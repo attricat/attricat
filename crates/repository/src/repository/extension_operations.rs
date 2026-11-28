@@ -11,9 +11,12 @@ use serde_json::{Value, json};
 use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
-use crate::task_queue::{TaskInsert, TaskKind, TaskStatus};
+use crate::task_queue::{MAX_TASK_ERROR_MESSAGE_BYTES, TaskInsert, TaskKind, TaskStatus};
 
-use super::{AttricatRepository, ClaimedTask, RepositoryError, bounded_task_error_message};
+use super::{
+    AttricatRepository, ClaimedTask, RepositoryError, bounded_task_error_message,
+    extension_secrets::{UNCHECKED_DIAGNOSTIC, without_secrets},
+};
 
 const MAX_JSON_BYTES: usize = 64 * 1024;
 const MAX_IDEMPOTENCY_BYTES: usize = 128;
@@ -102,10 +105,12 @@ pub struct ExtensionOperationRun {
     pub completed_at: Option<DateTime<Utc>>,
 }
 
-/// A failed run, or one retrying after a failure, for operators.
+/// A failed run, one retrying after a failure, or a completed run that
+/// reports failed records, for operators.
 #[derive(Clone, Debug, sqlx::FromRow)]
 pub struct ExtensionRunFailure {
     pub id: Uuid,
+    pub extension_id: String,
     pub operation_id: String,
     pub status: String,
     /// The schedule that started the run, if one did.
@@ -114,7 +119,38 @@ pub struct ExtensionRunFailure {
     pub last_error_code: Option<String>,
     /// The stored diagnostic; see [`ExtensionOperationRun::last_error_message`].
     pub last_error_message: Option<String>,
+    /// For a completed run, how many records it reports as failed
+    /// (`progress.outcome.failed`).
+    pub failed_records: Option<i64>,
+    /// For a completed run, the message of the first failed record in
+    /// `progress.results`.
+    pub failed_record_message: Option<String>,
     pub updated_at: DateTime<Utc>,
+}
+
+/// A run's stored error as the code and message people read. The component's
+/// own code and text message win over the host's generic code; a diagnostic
+/// with other fields is shown whole.
+pub fn run_diagnostic_parts(
+    code: Option<String>,
+    diagnostic: Option<String>,
+) -> (Option<String>, Option<String>) {
+    let Some(diagnostic) = diagnostic else {
+        return (code, None);
+    };
+    let Ok(Value::Object(mut fields)) = serde_json::from_str::<Value>(&diagnostic) else {
+        return (code, Some(diagnostic));
+    };
+    let code = match fields.remove(RUN_DIAGNOSTIC_CODE_FIELD) {
+        Some(Value::String(own)) => Some(own),
+        _ => code,
+    };
+    let message = match fields.remove(RUN_DIAGNOSTIC_MESSAGE_FIELD) {
+        Some(Value::String(message)) => Some(message),
+        _ if fields.is_empty() => None,
+        _ => Some(Value::Object(fields).to_string()),
+    };
+    (code, message)
 }
 
 fn bounded_object(value: &Value, name: &str) -> Result<(), RepositoryError> {
@@ -160,34 +196,78 @@ fn redact(value: &Value) -> Value {
     }
 }
 
-fn bounded_message(value: &str) -> String {
-    // Runtime errors are supplied by untrusted components. Keep structured
-    // diagnostics only after applying the same recursive redaction used by
-    // management-visible snapshots; opaque trap text is not safe to persist.
-    // The task envelope rejects failure messages over its byte limit, so the
-    // bound is in bytes rather than characters.
-    match serde_json::from_str::<Value>(value) {
+fn bounded_message(value: &str, secrets: &[String]) -> String {
+    // Runtime errors are supplied by untrusted components. The extension's
+    // secret values are removed first; structured diagnostics then get the
+    // same recursive redaction as management-visible snapshots, and plain
+    // text is kept as the diagnostic's message. The task envelope rejects
+    // failure messages over its byte limit, so the bound is in bytes.
+    let value = without_secrets(value, secrets);
+    match serde_json::from_str::<Value>(&value) {
         Ok(value) => bounded_task_error_message(
-            &serde_json::to_string(&redact(&value))
-                .unwrap_or_else(|_| "operation failure (diagnostics redacted)".into()),
+            &serde_json::to_string(&redact(&value)).unwrap_or_else(|_| UNCHECKED_DIAGNOSTIC.into()),
         ),
-        Err(_) => "operation failure (diagnostics redacted)".into(),
+        Err(_) => text_diagnostic(&value),
+    }
+}
+
+/// Plain failure text as a diagnostic `{"message": ...}` within the byte
+/// limit, shortening the text rather than cutting the JSON.
+fn text_diagnostic(text: &str) -> String {
+    let mut text = text;
+    loop {
+        let diagnostic = json!({ RUN_DIAGNOSTIC_MESSAGE_FIELD: text }).to_string();
+        if diagnostic.len() <= MAX_TASK_ERROR_MESSAGE_BYTES {
+            return diagnostic;
+        }
+        // Escaping can make the JSON longer than the text, so shrink the
+        // text in proportion, by at least one byte each time.
+        let keep = (text.len() * MAX_TASK_ERROR_MESSAGE_BYTES / diagnostic.len())
+            .min(text.len().saturating_sub(1));
+        text = &text[..text.floor_char_boundary(keep)];
     }
 }
 
 impl AttricatRepository {
-    /// The extension's dead-lettered runs and runs waiting to retry after a
-    /// failure, newest first, from before the `before` position of a
-    /// previous page.
+    /// A run failure as stored: without the run's extension's secret values,
+    /// redacted and bounded. When the secrets cannot be read, only a fixed
+    /// notice is kept.
+    async fn run_failure_diagnostic(&self, run_id: Uuid, error: &str) -> String {
+        let secrets = async {
+            let extension_id: Option<String> = sqlx::query_scalar(
+                "SELECT extension_id FROM extension_operation_runs WHERE id = $1 AND workspace_id = $2",
+            )
+            .bind(run_id)
+            .bind(self.workspace_id())
+            .fetch_optional(&self.pool)
+            .await?;
+            match extension_id {
+                Some(extension_id) => self.extension_secret_values(&extension_id).await,
+                None => Ok(Vec::new()),
+            }
+        }
+        .await;
+        match secrets {
+            Ok(secrets) => bounded_message(error, &secrets),
+            Err(error) => {
+                tracing::warn!(%run_id, %error, "run failure kept without its text");
+                UNCHECKED_DIAGNOSTIC.into()
+            }
+        }
+    }
+
+    /// Dead-lettered runs, runs waiting to retry after a failure, and
+    /// completed runs that report failed records, of one extension or of all,
+    /// newest first, from before the `before` position of a previous page.
     pub async fn extension_run_failures(
         &self,
-        extension_id: &str,
+        extension_id: Option<&str>,
         before: Option<(DateTime<Utc>, Uuid)>,
         limit: i64,
     ) -> Result<Vec<ExtensionRunFailure>, RepositoryError> {
         let (before_at, before_id) = before.unzip();
         Ok(sqlx::query_as(
-            "SELECT id, operation_id, status, schedule_id, attempts, last_error_code, last_error_message, updated_at FROM extension_operation_runs WHERE workspace_id = $1 AND extension_id = $2 AND (status = $3 OR (status IN ($4, $5) AND last_error_code IS NOT NULL)) AND ($6::timestamptz IS NULL OR (updated_at, id) < ($6, $7)) ORDER BY updated_at DESC, id DESC LIMIT $8",
+            "SELECT id, extension_id, operation_id, status, schedule_id, attempts, last_error_code, last_error_message, CASE WHEN status = $9 THEN (progress->'outcome'->>'failed')::numeric::bigint END AS failed_records, CASE WHEN status = $9 THEN jsonb_path_query_first(progress, '$.results[*] ? (@.outcome == \"failed\" && @.message.type() == \"string\").message') #>> '{}' END AS failed_record_message, updated_at FROM extension_operation_runs WHERE workspace_id = $1 AND ($2::text IS NULL OR extension_id = $2) AND (status = $3 OR (status IN ($4, $5) AND last_error_code IS NOT NULL) OR (status = $9 AND jsonb_typeof(progress->'outcome'->'failed') = 'number' AND (progress->'outcome'->>'failed')::numeric > 0)) AND ($6::timestamptz IS NULL OR (updated_at, id) < ($6, $7)) ORDER BY updated_at DESC, id DESC LIMIT $8",
         )
         .bind(self.workspace_id())
         .bind(extension_id)
@@ -197,6 +277,7 @@ impl AttricatRepository {
         .bind(before_at)
         .bind(before_id)
         .bind(limit.clamp(1, MAX_RUN_FAILURES))
+        .bind(RunStatus::Completed.as_str())
         .fetch_all(&self.pool)
         .await?)
     }
@@ -614,7 +695,7 @@ impl AttricatRepository {
         task: &ClaimedTask,
         error: &str,
     ) -> Result<bool, RepositoryError> {
-        let error = bounded_message(error);
+        let error = self.run_failure_diagnostic(task.subject_id, error).await;
         let mut transaction = self.pool.begin().await?;
         self.for_task(task)
             .ensure_task_fence(&mut transaction)
@@ -646,7 +727,7 @@ impl AttricatRepository {
         error: &str,
         at: chrono::DateTime<Utc>,
     ) -> Result<bool, RepositoryError> {
-        let error = bounded_message(error);
+        let error = self.run_failure_diagnostic(task.subject_id, error).await;
         let mut transaction = self.pool.begin().await?;
         self.for_task(task)
             .ensure_task_fence(&mut transaction)
@@ -699,7 +780,7 @@ impl AttricatRepository {
         at: chrono::DateTime<Utc>,
         limit: Option<i32>,
     ) -> Result<bool, RepositoryError> {
-        let message = bounded_message(message);
+        let message = self.run_failure_diagnostic(task.subject_id, message).await;
         let mut transaction = self.pool.begin().await?;
         self.for_task(task)
             .ensure_task_fence(&mut transaction)
@@ -738,7 +819,7 @@ impl AttricatRepository {
         task: &ClaimedTask,
         error: &str,
     ) -> Result<(), RepositoryError> {
-        let error = bounded_message(error);
+        let error = self.run_failure_diagnostic(task.subject_id, error).await;
         let mut transaction = self.pool.begin().await?;
         self.for_task(task)
             .ensure_task_fence(&mut transaction)
@@ -960,22 +1041,88 @@ mod tests {
     }
 
     #[test]
-    fn opaque_failure_diagnostics_are_not_persisted() {
+    fn failure_text_is_kept_without_the_extensions_secret_values() {
+        let secrets = ["top-secret".to_owned(), "q\"uote".to_owned(), String::new()];
         assert_eq!(
-            bounded_message("wasm trap: token=top-secret"),
-            "operation failure (diagnostics redacted)"
+            bounded_message("GET /invoices.json?api_token=top-secret: 401", &secrets),
+            r#"{"message":"GET /invoices.json?api_token=[redacted]: 401"}"#
         );
         assert_eq!(
-            bounded_message(r#"{"password":"top-secret","safe":"detail"}"#),
+            bounded_message(
+                r#"{"password":"x","detail":"sent q\"uote and top-secret"}"#,
+                &secrets
+            ),
+            r#"{"password":"[redacted]","detail":"sent [redacted] and [redacted]"}"#
+        );
+        assert_eq!(
+            bounded_message(r#"{"password":"top","safe":"detail"}"#, &[]),
             r#"{"password":"[redacted]","safe":"detail"}"#
         );
     }
 
     #[test]
+    fn long_failure_text_is_shortened_inside_its_diagnostic() {
+        let message = bounded_message(&"\u{0105}\n".repeat(1024), &[]);
+        assert!(message.len() <= MAX_TASK_ERROR_MESSAGE_BYTES);
+        let value: Value = serde_json::from_str(&message).unwrap();
+        assert!(value["message"].as_str().unwrap().starts_with('\u{0105}'));
+    }
+
+    #[test]
     fn multibyte_failure_diagnostics_fit_the_task_error_byte_limit() {
-        let message = bounded_message(&json!({"detail": "\u{0105}".repeat(1024)}).to_string());
+        let message = bounded_message(&json!({"detail": "\u{0105}".repeat(1024)}).to_string(), &[]);
         assert!(message.len() <= 1024);
         assert!(message.starts_with(r#"{"detail":""#));
         assert!(message.ends_with('\u{0105}'));
+    }
+}
+
+#[cfg(test)]
+mod diagnostic_tests {
+    use super::run_diagnostic_parts;
+
+    fn parts(code: Option<&str>, diagnostic: Option<&str>) -> (Option<String>, Option<String>) {
+        run_diagnostic_parts(code.map(Into::into), diagnostic.map(Into::into))
+    }
+
+    #[test]
+    fn a_typed_failure_shows_its_own_code_and_message() {
+        assert_eq!(
+            parts(
+                Some("rejected"),
+                Some(r#"{"message":"NIP is invalid","rejection_code":"client_rejected"}"#)
+            ),
+            (
+                Some("client_rejected".into()),
+                Some("NIP is invalid".into())
+            )
+        );
+        assert_eq!(
+            parts(Some("retry"), Some(r#"{"message":"Fakturownia is down"}"#)),
+            (Some("retry".into()), Some("Fakturownia is down".into()))
+        );
+    }
+
+    #[test]
+    fn other_diagnostics_are_shown_whole() {
+        assert_eq!(
+            parts(Some("operation"), Some(r#"{"status":503}"#)),
+            (Some("operation".into()), Some(r#"{"status":503}"#.into()))
+        );
+        assert_eq!(
+            parts(
+                Some("operation"),
+                Some("operation failure (diagnostics redacted)")
+            ),
+            (
+                Some("operation".into()),
+                Some("operation failure (diagnostics redacted)".into())
+            )
+        );
+        assert_eq!(
+            parts(Some("rejected"), Some("{}")),
+            (Some("rejected".into()), None)
+        );
+        assert_eq!(parts(None, None), (None, None));
     }
 }

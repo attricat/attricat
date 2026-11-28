@@ -714,6 +714,14 @@ pub fn router(state: AppState) -> Router {
             get(extension_failures::delivery_failures),
         )
         .route(
+            "/extension-failures/runs",
+            get(extension_failures::all_run_failures),
+        )
+        .route(
+            "/extension-failures/deliveries",
+            get(extension_failures::all_delivery_failures),
+        )
+        .route(
             "/extensions/{extension_id}/lifecycle",
             get(extensions::lifecycle),
         )

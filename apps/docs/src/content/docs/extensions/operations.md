@@ -72,7 +72,7 @@ acli extension operation replay <run-id>
 
 `--input-file-id` attaches a ready workspace file as the operation's input. The component opens it as `open-input("source")`; it never sees file IDs or storage keys.
 
-Run lists never include inputs, configuration, or checkpoints. Values in configuration and diagnostics whose names suggest secrets, credentials, passwords, tokens, keys, or authorization are replaced with `[redacted]`.
+Run lists never include inputs, configuration, or checkpoints. Values in configuration and diagnostics whose names suggest secrets, credentials, passwords, tokens, keys, or authorization are replaced with `[redacted]`. A failure's text is kept, and shown to the person who started the run and to operators, with every value of the extension's secrets replaced with `[redacted]`. Still, write failure messages for people and never put credentials in them.
 
 ## Outputs
 
@@ -106,7 +106,7 @@ When a run starts, Attricat checks that the user can read every selected record 
 - `attricat-data.batch` accepts `update`, `relationships`, and `annotate` intents for selected records only, checked against the user's current permissions.
 - If the user leaves the workspace, the run stops with a safe reason rather than continuing with the extension's own grants.
 
-Capture what you need from each record once and keep it in the checkpoint, so a retried batch renders the same bytes. Report progress as `{"completed": n, "total": n, "outcome": {"succeeded": n, "failed": n, "skipped": n}}`; Attricat shows these counts separately from the run status, so a run can complete with some records failed.
+Capture what you need from each record once and keep it in the checkpoint, so a retried batch renders the same bytes. Report progress as `{"completed": n, "total": n, "outcome": {"succeeded": n, "failed": n, "skipped": n}}`; Attricat shows these counts separately from the run status, so a run can complete with some records failed. To say why, add `"results": [{"record_id": "...", "outcome": "failed", "message": "..."}]` (`outcome` is `succeeded`, `failed` or `skipped`; `record_id` and `message` are optional). The run page lists the failed records with their messages, the notification of a run that completed with failed records is a warning that quotes the first message, and the run appears under **Manage → Extensions → Failures**. Keep `results` within the progress size limit; the counts can cover more records than it lists.
 
 Users see their runs under **Profile → Extension runs**. Only the user who started a run and people with `extensions.manage` can see it. The user who started it can always cancel it, but can open it and download its results only while they can still read every selected record. People with `extensions.manage` can open, cancel, and download any run.
 

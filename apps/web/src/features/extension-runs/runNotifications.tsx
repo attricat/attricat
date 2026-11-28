@@ -2,7 +2,7 @@ import { Button } from '@mui/material';
 import type { UseNavigateResult } from '@tanstack/react-router';
 import { toast } from '../../components/toast';
 import i18n from '../../i18n';
-import type { ExtensionRun } from './schemas';
+import { failedRunCount, failedRunResults, type ExtensionRun } from './schemas';
 import { useRunWatchStore } from './runWatchStore';
 import { extensionRunStatuses } from './constants';
 
@@ -40,9 +40,28 @@ export const notifyRunStarted = (
 /** Announces a watched run's terminal execution status. */
 export const notifyRunFinished = (run: ExtensionRun, navigate: Navigate) => {
   const action = viewRunAction(run.id, navigate);
-  if (run.status === extensionRunStatuses.completed)
-    toast.success(i18n.t('extensionRuns.finished'), { action });
-  else if (run.status === extensionRunStatuses.cancelled)
+  if (run.status === extensionRunStatuses.completed) {
+    // A completed run can still have failed some of its records.
+    const failed = failedRunCount(run.progress);
+    const reason = failedRunResults(run.progress).find(
+      (result) => result.message,
+    )?.message;
+    if (failed === 0)
+      toast.success(i18n.t('extensionRuns.finished'), { action });
+    else if (reason)
+      toast.warning(
+        i18n.t('extensionRuns.finishedWithFailuresReason', {
+          count: failed,
+          reason,
+        }),
+        { action },
+      );
+    else
+      toast.warning(
+        i18n.t('extensionRuns.finishedWithFailures', { count: failed }),
+        { action },
+      );
+  } else if (run.status === extensionRunStatuses.cancelled)
     toast.info(i18n.t('extensionRuns.cancelledNotice'), { action });
   // The extension's own explanation is shown as it wrote it.
   else if (run.failure_message)

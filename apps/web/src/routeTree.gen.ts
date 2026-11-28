@@ -43,6 +43,7 @@ import { Route as ManageContextsIndexRouteImport } from './routes/manage/context
 import { Route as ManageContextsNewRouteImport } from './routes/manage/contexts/new'
 import { Route as ManageExtensionsIndexRouteImport } from './routes/manage/extensions/index'
 import { Route as ManageExtensionsExtensionIdRouteImport } from './routes/manage/extensions/$extensionId'
+import { Route as ManageExtensionsFailuresRouteImport } from './routes/manage/extensions/failures'
 import { Route as ManageExtensionsInstalledRouteImport } from './routes/manage/extensions/installed'
 import { Route as ManageExtensionsLayoutRouteImport } from './routes/manage/extensions/layout'
 import { Route as ManageExtensionsMarketplaceRouteImport } from './routes/manage/extensions/marketplace'
@@ -255,6 +256,12 @@ const ManageExtensionsExtensionIdRoute =
   ManageExtensionsExtensionIdRouteImport.update({
     id: '/manage/extensions/$extensionId',
     path: '/manage/extensions/$extensionId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ManageExtensionsFailuresRoute =
+  ManageExtensionsFailuresRouteImport.update({
+    id: '/manage/extensions/failures',
+    path: '/manage/extensions/failures',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ManageExtensionsInstalledRoute =
@@ -505,6 +512,7 @@ export interface FileRoutesByFullPath {
   '/manage/blueprints/new': typeof ManageBlueprintsNewRoute
   '/manage/contexts/new': typeof ManageContextsNewRoute
   '/manage/extensions/$extensionId': typeof ManageExtensionsExtensionIdRoute
+  '/manage/extensions/failures': typeof ManageExtensionsFailuresRoute
   '/manage/extensions/installed': typeof ManageExtensionsInstalledRoute
   '/manage/extensions/layout': typeof ManageExtensionsLayoutRoute
   '/manage/extensions/marketplace': typeof ManageExtensionsMarketplaceRoute
@@ -576,6 +584,7 @@ export interface FileRoutesByTo {
   '/manage/blueprints/new': typeof ManageBlueprintsNewRoute
   '/manage/contexts/new': typeof ManageContextsNewRoute
   '/manage/extensions/$extensionId': typeof ManageExtensionsExtensionIdRoute
+  '/manage/extensions/failures': typeof ManageExtensionsFailuresRoute
   '/manage/extensions/installed': typeof ManageExtensionsInstalledRoute
   '/manage/extensions/layout': typeof ManageExtensionsLayoutRoute
   '/manage/extensions/marketplace': typeof ManageExtensionsMarketplaceRoute
@@ -651,6 +660,7 @@ export interface FileRoutesById {
   '/manage/blueprints/new': typeof ManageBlueprintsNewRoute
   '/manage/contexts/new': typeof ManageContextsNewRoute
   '/manage/extensions/$extensionId': typeof ManageExtensionsExtensionIdRoute
+  '/manage/extensions/failures': typeof ManageExtensionsFailuresRoute
   '/manage/extensions/installed': typeof ManageExtensionsInstalledRoute
   '/manage/extensions/layout': typeof ManageExtensionsLayoutRoute
   '/manage/extensions/marketplace': typeof ManageExtensionsMarketplaceRoute
@@ -728,6 +738,7 @@ export interface FileRouteTypes {
     | '/manage/blueprints/new'
     | '/manage/contexts/new'
     | '/manage/extensions/$extensionId'
+    | '/manage/extensions/failures'
     | '/manage/extensions/installed'
     | '/manage/extensions/layout'
     | '/manage/extensions/marketplace'
@@ -799,6 +810,7 @@ export interface FileRouteTypes {
     | '/manage/blueprints/new'
     | '/manage/contexts/new'
     | '/manage/extensions/$extensionId'
+    | '/manage/extensions/failures'
     | '/manage/extensions/installed'
     | '/manage/extensions/layout'
     | '/manage/extensions/marketplace'
@@ -873,6 +885,7 @@ export interface FileRouteTypes {
     | '/manage/blueprints/new'
     | '/manage/contexts/new'
     | '/manage/extensions/$extensionId'
+    | '/manage/extensions/failures'
     | '/manage/extensions/installed'
     | '/manage/extensions/layout'
     | '/manage/extensions/marketplace'
@@ -946,6 +959,7 @@ export interface RootRouteChildren {
   ManageBlueprintsNewRoute: typeof ManageBlueprintsNewRoute
   ManageContextsNewRoute: typeof ManageContextsNewRoute
   ManageExtensionsExtensionIdRoute: typeof ManageExtensionsExtensionIdRoute
+  ManageExtensionsFailuresRoute: typeof ManageExtensionsFailuresRoute
   ManageExtensionsInstalledRoute: typeof ManageExtensionsInstalledRoute
   ManageExtensionsLayoutRoute: typeof ManageExtensionsLayoutRoute
   ManageExtensionsMarketplaceRoute: typeof ManageExtensionsMarketplaceRoute
@@ -1217,6 +1231,13 @@ declare module '@tanstack/react-router' {
       path: '/manage/extensions/$extensionId'
       fullPath: '/manage/extensions/$extensionId'
       preLoaderRoute: typeof ManageExtensionsExtensionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/manage/extensions/failures': {
+      id: '/manage/extensions/failures'
+      path: '/manage/extensions/failures'
+      fullPath: '/manage/extensions/failures'
+      preLoaderRoute: typeof ManageExtensionsFailuresRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/manage/extensions/installed': {
@@ -1608,6 +1629,7 @@ const rootRouteChildren: RootRouteChildren = {
   ManageBlueprintsNewRoute: ManageBlueprintsNewRoute,
   ManageContextsNewRoute: ManageContextsNewRoute,
   ManageExtensionsExtensionIdRoute: ManageExtensionsExtensionIdRoute,
+  ManageExtensionsFailuresRoute: ManageExtensionsFailuresRoute,
   ManageExtensionsInstalledRoute: ManageExtensionsInstalledRoute,
   ManageExtensionsLayoutRoute: ManageExtensionsLayoutRoute,
   ManageExtensionsMarketplaceRoute: ManageExtensionsMarketplaceRoute,

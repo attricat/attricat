@@ -1435,6 +1435,64 @@ async fn batch_failures_retry_reject_or_fault_by_their_kind(pool: sqlx::PgPool) 
     assert_eq!(status, "completed", "{checkpoint}");
     assert_eq!(mapping_status(&pool, invalid).await.unwrap().0, "rejected");
     assert_eq!(mapping_status(&pool, valid).await.unwrap().0, "synced");
+    // A completed run that reports failed records is listed with the first
+    // failed record's message, in the extension's and the workspace's lists.
+    sqlx::query("UPDATE extension_operation_runs SET progress=$2 WHERE id=$1")
+        .bind(partial[0])
+        .bind(serde_json::json!({
+            "outcome": {"succeeded": 1, "failed": 1},
+            "results": [
+                {"record_id": valid.to_string(), "outcome": "succeeded", "message": "FV 1"},
+                {"record_id": invalid.to_string(), "outcome": "failed", "message": "no GTIN"}
+            ]
+        }))
+        .execute(&pool)
+        .await
+        .unwrap();
+    {
+        let (base_url, server) = start_server_with_object_store(pool.clone(), store.clone()).await;
+        let client = authenticated_client();
+        let list = |path: String| {
+            let request = client.get(format!("{base_url}{path}"));
+            async move {
+                request
+                    .send()
+                    .await
+                    .unwrap()
+                    .error_for_status()
+                    .unwrap()
+                    .json::<serde_json::Value>()
+                    .await
+                    .unwrap()
+            }
+        };
+        let own = list(format!("/extensions/{EXTENSION}/failures/runs")).await;
+        let all = list("/extension-failures/runs".to_owned()).await;
+        let deliveries = list("/extension-failures/deliveries".to_owned()).await;
+        server.abort();
+        for page in [&own, &all] {
+            let run = page["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|run| run["id"] == partial[0].to_string())
+                .expect("the partly failed run is listed");
+            assert_eq!(run["state"], "completed_with_failures");
+            assert_eq!(run["extension_id"], EXTENSION);
+            assert_eq!(run["failed_records"], 1);
+            assert_eq!(run["error_message"], "no GTIN");
+            assert!(run["error_code"].is_null());
+        }
+        assert!(
+            all["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|run| run["id"] == rejected[0].to_string()),
+            "{all}"
+        );
+        assert!(deliveries["items"].is_array(), "{deliveries}");
+    }
 
     // An error returned by a lifecycle call fails the run without
     // quarantining the extension.

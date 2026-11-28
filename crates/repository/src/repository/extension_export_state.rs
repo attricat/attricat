@@ -102,6 +102,7 @@ pub struct HandlerAttemptOutcome<'a> {
 #[derive(Clone, Debug, FromRow, Serialize)]
 pub struct HandlerFailure {
     pub event_id: Uuid,
+    pub extension_id: String,
     pub event_type: String,
     pub handler_id: String,
     #[sqlx(try_from = "String")]
@@ -111,6 +112,15 @@ pub struct HandlerFailure {
     pub error_message: Option<String>,
     pub record_id: Option<Uuid>,
     pub updated_at: DateTime<Utc>,
+}
+
+/// Where a page of handler failures continues: before this failure.
+#[derive(Clone, Debug)]
+pub struct HandlerFailureCursor {
+    pub updated_at: DateTime<Utc>,
+    pub event_id: Uuid,
+    pub extension_id: String,
+    pub handler_id: String,
 }
 
 /// One record's mapping to a destination.
@@ -372,11 +382,18 @@ impl AttricatRepository {
         &self,
         outcome: HandlerAttemptOutcome<'_>,
     ) -> Result<(), RepositoryError> {
+        let error_message = match outcome.error_message {
+            Some(message) => Some(
+                self.without_extension_secrets(outcome.extension_id, message)
+                    .await,
+            ),
+            None => None,
+        };
         sqlx::query("INSERT INTO extension_handler_attempts(workspace_id,event_id,extension_id,handler_id,installed_release_id,status,attempts,next_attempt_at,error_code,error_message,record_id,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,clock_timestamp()) ON CONFLICT(workspace_id,event_id,extension_id,handler_id) DO UPDATE SET installed_release_id=$5,status=$6,attempts=$7,next_attempt_at=$8,error_code=$9,error_message=$10,record_id=$11,updated_at=clock_timestamp()")
             .bind(self.workspace_id()).bind(outcome.event_id).bind(outcome.extension_id)
             .bind(outcome.handler_id).bind(outcome.installed_release_id).bind(outcome.status.as_str())
             .bind(outcome.attempts).bind(outcome.next_attempt_at).bind(outcome.error_code)
-            .bind(outcome.error_message).bind(outcome.record_id)
+            .bind(error_message).bind(outcome.record_id)
             .execute(&self.pool).await?;
         Ok(())
     }
@@ -398,7 +415,7 @@ impl AttricatRepository {
         extension_id: &str,
         limit: i64,
     ) -> Result<Vec<HandlerFailure>, RepositoryError> {
-        Ok(sqlx::query_as("SELECT a.event_id,e.event_type,a.handler_id,a.status,a.attempts,a.error_code,a.error_message,a.record_id,a.updated_at FROM extension_handler_attempts a JOIN domain_events e ON e.id=a.event_id WHERE a.workspace_id=$1 AND a.extension_id=$2 AND a.status IN ('rejected','exhausted') ORDER BY a.updated_at DESC LIMIT $3")
+        Ok(sqlx::query_as("SELECT a.event_id,a.extension_id,e.event_type,a.handler_id,a.status,a.attempts,a.error_code,a.error_message,a.record_id,a.updated_at FROM extension_handler_attempts a JOIN domain_events e ON e.id=a.event_id WHERE a.workspace_id=$1 AND a.extension_id=$2 AND a.status IN ('rejected','exhausted') ORDER BY a.updated_at DESC LIMIT $3")
             .bind(self.workspace_id()).bind(extension_id).bind(limit.clamp(1, MAX_HANDLER_FAILURES))
             .fetch_all(&self.pool).await?)
     }
@@ -407,18 +424,24 @@ impl AttricatRepository {
     /// the `before` position of a previous page.
     pub async fn extension_handler_failure_page(
         &self,
-        extension_id: &str,
-        before: Option<(DateTime<Utc>, Uuid, String)>,
+        extension_id: Option<&str>,
+        before: Option<HandlerFailureCursor>,
         limit: i64,
     ) -> Result<Vec<HandlerFailure>, RepositoryError> {
-        let (before_at, before_event, before_handler) = match before {
-            Some((at, event, handler)) => (Some(at), Some(event), Some(handler)),
-            None => (None, None, None),
+        let (before_at, before_event, before_extension, before_handler) = match before {
+            Some(cursor) => (
+                Some(cursor.updated_at),
+                Some(cursor.event_id),
+                Some(cursor.extension_id),
+                Some(cursor.handler_id),
+            ),
+            None => (None, None, None, None),
         };
-        Ok(sqlx::query_as("SELECT a.event_id,e.event_type,a.handler_id,a.status,a.attempts,a.error_code,a.error_message,a.record_id,a.updated_at FROM extension_handler_attempts a JOIN domain_events e ON e.id=a.event_id WHERE a.workspace_id=$1 AND a.extension_id=$2 AND a.status IN ('rejected','exhausted') AND ($3::timestamptz IS NULL OR (a.updated_at,a.event_id,a.handler_id) < ($3,$4,$5)) ORDER BY a.updated_at DESC, a.event_id DESC, a.handler_id DESC LIMIT $6")
+        Ok(sqlx::query_as("SELECT a.event_id,a.extension_id,e.event_type,a.handler_id,a.status,a.attempts,a.error_code,a.error_message,a.record_id,a.updated_at FROM extension_handler_attempts a JOIN domain_events e ON e.id=a.event_id WHERE a.workspace_id=$1 AND ($2::text IS NULL OR a.extension_id=$2) AND a.status IN ('rejected','exhausted') AND ($3::timestamptz IS NULL OR (a.updated_at,a.event_id,a.extension_id,a.handler_id) < ($3,$4,$7,$5)) ORDER BY a.updated_at DESC, a.event_id DESC, a.extension_id DESC, a.handler_id DESC LIMIT $6")
             .bind(self.workspace_id()).bind(extension_id)
             .bind(before_at).bind(before_event).bind(before_handler)
             .bind(limit.clamp(1, MAX_HANDLER_FAILURES))
+            .bind(before_extension)
             .fetch_all(&self.pool).await?)
     }
 
@@ -1004,6 +1027,7 @@ impl AttricatRepository {
         code: &str,
         message: &str,
     ) -> Result<RejectionRecord, RepositoryError> {
+        let message = &self.without_extension_secrets(extension_id, message).await;
         let result = async {
             let update = ExportMappingUpdate {
                 status: ExportStatus::Rejected.as_str().into(),
@@ -1078,6 +1102,7 @@ impl AttricatRepository {
         code: &str,
         message: &str,
     ) -> Result<u64, RepositoryError> {
+        let message = self.without_extension_secrets(extension_id, message).await;
         // A deleted record's lease only ends: its mapping accepts nothing
         // but a withdrawal, so a retrying status would never clear.
         Ok(sqlx::query(AssertSqlSafe(format!("UPDATE extension_export_mappings m SET status=CASE WHEN r.deleted_at IS NULL THEN 'retrying' ELSE m.status END,error=CASE WHEN r.deleted_at IS NULL THEN jsonb_build_object('code',$4::text,'message',$5::text) ELSE m.error END,attempts=CASE WHEN r.deleted_at IS NULL THEN m.attempts+1 ELSE m.attempts END,{CLEAR_LEASE},updated_at=clock_timestamp() FROM records r WHERE r.workspace_id=m.workspace_id AND r.id=m.record_id AND m.workspace_id=$1 AND m.extension_id=$2 AND m.lease_holder=$3")))

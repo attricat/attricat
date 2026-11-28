@@ -9,8 +9,11 @@ import {
 } from './api';
 import { extensionFailureQueryKeys } from './queryKeys';
 
-/** Pages of one installed extension's failed and retrying runs. */
-export const runFailuresOptions = (extensionId: string) =>
+/**
+ * Pages of the failed, retrying and partly failed runs of one installed
+ * extension, or of every extension without an ID.
+ */
+export const runFailuresOptions = (extensionId?: string) =>
   infiniteQueryOptions({
     queryKey: extensionFailureQueryKeys.runs(extensionId),
     queryFn: ({ pageParam }) => listRunFailures(extensionId, pageParam),
@@ -18,8 +21,8 @@ export const runFailuresOptions = (extensionId: string) =>
     getNextPageParam: (page) => nextKeysetCursor(page, runFailureCursor),
   });
 
-/** Pages of the event deliveries its handlers rejected or gave up on. */
-export const deliveryFailuresOptions = (extensionId: string) =>
+/** Pages of the event deliveries handlers rejected or gave up on. */
+export const deliveryFailuresOptions = (extensionId?: string) =>
   infiniteQueryOptions({
     queryKey: extensionFailureQueryKeys.deliveries(extensionId),
     queryFn: ({ pageParam }) => listDeliveryFailures(extensionId, pageParam),

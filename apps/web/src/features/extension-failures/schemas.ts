@@ -5,6 +5,8 @@ export const runFailureStates = {
   /** Dead-lettered: it runs again only when someone replays it. */
   failed: 'failed',
   retrying: 'retrying',
+  /** It completed, but reports some of its records as failed. */
+  completedWithFailures: 'completed_with_failures',
 } as const;
 
 export type RunFailureState =
@@ -13,6 +15,7 @@ export type RunFailureState =
 /** A run that failed, or waits to retry after a failure. */
 export const runFailureSchema = z.object({
   id: z.uuid(),
+  extension_id: z.string(),
   operation_id: z.string(),
   state: z.enum(runFailureStates),
   /** A schedule started the run, not a person. */
@@ -20,6 +23,8 @@ export const runFailureSchema = z.object({
   attempts: z.number().int(),
   error_code: z.string().nullable(),
   error_message: z.string().nullable(),
+  /** How many records a completed run reports as failed. */
+  failed_records: z.number().int().nullable(),
   updated_at: z.string(),
 });
 export type RunFailure = z.infer<typeof runFailureSchema>;

@@ -68,6 +68,7 @@ export const workspaceExportStatusSchema = z.object({
 
 export const handlerFailureSchema = z.object({
   event_id: z.uuid(),
+  extension_id: z.string(),
   event_type: z.string(),
   handler_id: z.string(),
   status: z.string(),

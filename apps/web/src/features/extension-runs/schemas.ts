@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   extensionRunFailures,
+  extensionRunResultOutcomes,
   extensionRunSelectionScopes,
   extensionRunStatuses,
 } from './constants';
@@ -62,3 +63,35 @@ export const runProgressCountsSchema = z.object({
   completed: z.number().int().nonnegative(),
   total: z.number().int().positive(),
 });
+
+/** One record's result, as an extension may report it in `progress.results`. */
+const runResultSchema = z.object({
+  record_id: z.string().min(1).optional(),
+  outcome: z.enum(extensionRunResultOutcomes),
+  message: z.string().optional(),
+});
+export type ExtensionRunResult = z.infer<typeof runResultSchema>;
+
+/** The well-formed entries of `progress.results`; others are ignored. */
+export const runResults = (progress: Record<string, unknown>) =>
+  Array.isArray(progress.results)
+    ? progress.results.flatMap((item) => {
+        const result = runResultSchema.safeParse(item);
+        return result.success ? [result.data] : [];
+      })
+    : [];
+
+/** The records a finished run reports as failed, with their reasons. */
+export const failedRunResults = (progress: Record<string, unknown>) =>
+  runResults(progress).filter(
+    (result) => result.outcome === extensionRunResultOutcomes.failed,
+  );
+
+/** How many records the extension counted as failed. */
+export const failedRunCount = (progress: Record<string, unknown>) => {
+  const outcome = runOutcomeSchema.safeParse(progress.outcome);
+  return Math.max(
+    outcome.success ? (outcome.data.failed ?? 0) : 0,
+    failedRunResults(progress).length,
+  );
+};

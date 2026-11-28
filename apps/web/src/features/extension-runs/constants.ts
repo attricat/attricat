@@ -18,6 +18,15 @@ export const activeExtensionRunStatuses: readonly ExtensionRunStatus[] = [
   extensionRunStatuses.cancelling,
 ];
 
+/** Per-record outcomes an extension may report in `progress.results`. */
+export const extensionRunResultOutcomes = {
+  succeeded: 'succeeded',
+  failed: 'failed',
+  skipped: 'skipped',
+} as const;
+/** Failed records listed on a run's page; the counts still cover them all. */
+export const maximumShownFailedResults = 50;
+
 export const extensionRunFailures = [
   'access_revoked',
   'extension_failed',

@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::error::ApiError;
+use crate::repository::HandlerFailureCursor;
 
 fn incomplete() -> ApiError {
     ApiError::invalid_input("every cursor field is required".to_owned())
@@ -38,13 +39,35 @@ pub(super) struct HandlerPageQuery {
     before_time: Option<DateTime<Utc>>,
     before_id: Option<Uuid>,
     before_handler: Option<String>,
+    /// Required when the listing covers every extension.
+    before_extension: Option<String>,
 }
 
 impl HandlerPageQuery {
-    pub fn before(self) -> Result<Option<(DateTime<Utc>, Uuid, String)>, ApiError> {
-        match (self.before_time, self.before_id, self.before_handler) {
-            (Some(time), Some(id), Some(handler)) => Ok(Some((time, id, handler))),
-            (None, None, None) => Ok(None),
+    /// The position to continue before. A listing of one extension knows its
+    /// ID, so its cursor may leave it out.
+    pub fn before(
+        self,
+        extension_id: Option<&str>,
+    ) -> Result<Option<HandlerFailureCursor>, ApiError> {
+        let extension = self
+            .before_extension
+            .or_else(|| extension_id.map(str::to_owned));
+        match (
+            self.before_time,
+            self.before_id,
+            self.before_handler,
+            extension,
+        ) {
+            (Some(updated_at), Some(event_id), Some(handler_id), Some(extension_id)) => {
+                Ok(Some(HandlerFailureCursor {
+                    updated_at,
+                    event_id,
+                    extension_id,
+                    handler_id,
+                }))
+            }
+            (None, None, None, _) => Ok(None),
             _ => Err(incomplete()),
         }
     }
@@ -100,14 +123,37 @@ mod tests {
             .before()
             .is_err()
         );
+        let handler = |extension: Option<&str>| HandlerPageQuery {
+            before_time: Some(at),
+            before_id: Some(Uuid::nil()),
+            before_handler: Some("sync".into()),
+            before_extension: extension.map(Into::into),
+        };
         assert!(
             HandlerPageQuery {
-                before_time: Some(at),
-                before_id: Some(Uuid::nil()),
                 before_handler: None,
+                ..handler(None)
             }
-            .before()
+            .before(Some("one"))
             .is_err()
+        );
+        // A listing of every extension needs the extension in the cursor.
+        assert!(handler(None).before(None).is_err());
+        assert_eq!(
+            handler(Some("two"))
+                .before(None)
+                .unwrap()
+                .unwrap()
+                .extension_id,
+            "two"
+        );
+        assert_eq!(
+            handler(None)
+                .before(Some("one"))
+                .unwrap()
+                .unwrap()
+                .extension_id,
+            "one"
         );
     }
 }

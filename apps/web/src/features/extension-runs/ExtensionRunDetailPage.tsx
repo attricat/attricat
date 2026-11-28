@@ -13,7 +13,8 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftIcon, DownloadIcon } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
-import { RouterButton } from '../../components/RouterLink';
+import { RouterButton, RouterLink } from '../../components/RouterLink';
+import { useRecordLabels } from '../records/useRecordLabels';
 import { QueryErrorNotice } from '../../components/QueryErrorNotice';
 import { httpStatus } from '../../api/httpStatus';
 import { ApiRequestError } from '../../api/request';
@@ -24,6 +25,7 @@ import { cancelExtensionRun, extensionRunArtifactUrl } from './api';
 import {
   extensionRunStatuses,
   extensionRunsPagePath,
+  maximumShownFailedResults,
   runDetailSkeletonHeight,
 } from './constants';
 import {
@@ -32,7 +34,57 @@ import {
 } from './ExtensionRunSummary';
 import { extensionRunQueryKeys } from './queryKeys';
 import { extensionRunDetailOptions } from './queryOptions';
-import type { ExtensionRunDetail } from './schemas';
+import {
+  failedRunCount,
+  failedRunResults,
+  type ExtensionRunDetail,
+} from './schemas';
+
+/** The records the extension reports as failed, each with its reason. */
+const FailedResults = ({ run }: { run: ExtensionRunDetail }) => {
+  const { t } = useTranslation();
+  const failed = failedRunResults(run.progress);
+  const shown = failed.slice(0, maximumShownFailedResults);
+  const labels = useRecordLabels(
+    shown.flatMap((result) => (result.record_id ? [result.record_id] : [])),
+  );
+  if (failed.length === 0) return null;
+  const more = failedRunCount(run.progress) - shown.length;
+  return (
+    <Box component="section">
+      <Typography component="h3" gutterBottom variant="subtitle1">
+        {t('extensionRuns.failedRecords')}
+      </Typography>
+      <List dense disablePadding>
+        {shown.map((result, index) => (
+          <ListItem disableGutters key={`${result.record_id ?? ''}-${index}`}>
+            <ListItemText
+              primary={
+                result.record_id ? (
+                  <RouterLink
+                    params={{ recordId: result.record_id }}
+                    to="/records/$recordId"
+                  >
+                    {labels.get(result.record_id) ?? result.record_id}
+                  </RouterLink>
+                ) : undefined
+              }
+              secondary={result.message}
+              slotProps={{
+                secondary: { sx: { overflowWrap: 'anywhere' } },
+              }}
+            />
+          </ListItem>
+        ))}
+      </List>
+      {more > 0 && (
+        <Typography color="text.secondary" variant="body2">
+          {t('extensionRuns.failedRecordsMore', { count: more })}
+        </Typography>
+      )}
+    </Box>
+  );
+};
 
 const Outputs = ({ run }: { run: ExtensionRunDetail }) => {
   const { t } = useTranslation();
@@ -169,6 +221,7 @@ export const ExtensionRunDetailPage = ({ runId }: { runId: string }) => {
             </Alert>
           )}
           <ExtensionRunProgress run={run.data} />
+          <FailedResults run={run.data} />
           <Box component="section">
             <Typography component="h3" gutterBottom variant="subtitle1">
               {t('extensionRuns.outputs')}

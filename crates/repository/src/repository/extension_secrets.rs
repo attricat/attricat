@@ -72,6 +72,35 @@ fn open(
     .ok_or_else(|| RepositoryError::InvalidExtension("stored secret cannot be decrypted".into()))
 }
 
+/// What a failure's text says in place of an extension secret's value.
+pub(super) const REDACTED_SECRET: &str = "[redacted]";
+/// What is stored when a failure cannot be checked for secret values.
+pub(super) const UNCHECKED_DIAGNOSTIC: &str = "operation failure (diagnostics redacted)";
+
+/// Replaces every value of the extension's secrets in `text`, as written and
+/// as escaped inside a JSON string. These are the only credentials a
+/// component can read (connection tokens never reach it), so the text left
+/// is safe to show to the people who may see the run.
+pub(super) fn without_secrets(text: &str, secrets: &[String]) -> String {
+    let mut secrets: Vec<&str> = secrets
+        .iter()
+        .map(String::as_str)
+        .filter(|secret| !secret.is_empty())
+        .collect();
+    // A longer secret may contain a shorter one; replace it whole first.
+    secrets.sort_by_key(|secret| std::cmp::Reverse(secret.len()));
+    let mut text = text.to_owned();
+    for secret in secrets {
+        text = text.replace(secret, REDACTED_SECRET);
+        let escaped = serde_json::to_string(secret).unwrap_or_default();
+        let escaped = escaped.trim_matches('"');
+        if !escaped.is_empty() && escaped != secret {
+            text = text.replace(escaped, REDACTED_SECRET);
+        }
+    }
+    text
+}
+
 impl AttricatRepository {
     /// Lists an installed extension's secret names and timestamps, never
     /// values.
@@ -154,6 +183,36 @@ impl AttricatRepository {
         }
         transaction.commit().await?;
         Ok(deleted)
+    }
+
+    /// Every value of `extension_id`'s secrets, to keep them out of text the
+    /// extension wrote. Do not expose this through a management response.
+    pub(super) async fn extension_secret_values(
+        &self,
+        extension_id: &str,
+    ) -> Result<Vec<String>, RepositoryError> {
+        let rows: Vec<(String, Vec<u8>)> = sqlx::query_as(
+            "SELECT name, value_ciphertext FROM extension_secrets WHERE workspace_id = $1 AND extension_id = $2",
+        )
+        .bind(self.workspace_id())
+        .bind(extension_id)
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter()
+            .map(|(name, ciphertext)| open(self.workspace_id(), extension_id, name, ciphertext))
+            .collect()
+    }
+
+    /// `text` an extension wrote, without its secret values; only a fixed
+    /// notice when its secrets cannot be read.
+    pub(super) async fn without_extension_secrets(&self, extension_id: &str, text: &str) -> String {
+        match self.extension_secret_values(extension_id).await {
+            Ok(secrets) => without_secrets(text, &secrets),
+            Err(error) => {
+                tracing::warn!(extension = %extension_id, %error, "extension text kept without its content");
+                UNCHECKED_DIAGNOSTIC.into()
+            }
+        }
     }
 
     /// The value of `extension_id`'s secret `name`, for that extension's

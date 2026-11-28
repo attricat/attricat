@@ -10,7 +10,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { CircleXIcon, RotateCwIcon } from 'lucide-react';
+import { CircleAlertIcon, CircleXIcon, RotateCwIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { EmptyState } from '../../components/EmptyState';
@@ -18,6 +18,9 @@ import { NextPageButton } from '../../components/LoadMoreButton';
 import { StatusChip, type StatusChipStyle } from '../../components/StatusChip';
 import { ExtensionFailureIcon } from '../../components/systemIcons';
 import { Timestamp } from '../../time/Timestamp';
+import { RouterLink } from '../../components/RouterLink';
+import { useCan } from '../auth/useCan';
+import { capabilities } from '../auth/capabilities';
 import { HandlerFailuresTable } from '../extension-exports/HandlerFailuresTable';
 import { formatPushError } from '../extension-exports/pushErrors';
 import { deliveryFailuresOptions, runFailuresOptions } from './queryOptions';
@@ -30,10 +33,39 @@ import {
 const stateChips = {
   [runFailureStates.failed]: { color: 'error', icon: CircleXIcon },
   [runFailureStates.retrying]: { color: 'warning', icon: RotateCwIcon },
+  [runFailureStates.completedWithFailures]: {
+    color: 'warning',
+    icon: CircleAlertIcon,
+  },
 } as const satisfies Record<RunFailureState, StatusChipStyle>;
 
-const RunFailuresTable = ({ failures }: { failures: RunFailure[] }) => {
+/** What went wrong: the error, or a completed run's failed records. */
+const RunFailureError = ({ failure }: { failure: RunFailure }) => {
   const { t } = useTranslation();
+  if (failure.state !== runFailureStates.completedWithFailures)
+    return formatPushError({
+      code: failure.error_code,
+      message: failure.error_message,
+    });
+  const count = failure.failed_records ?? 0;
+  return failure.error_message
+    ? t('extensionFailures.failedRecordsReason', {
+        count,
+        reason: failure.error_message,
+      })
+    : t('extensionFailures.failedRecords', { count });
+};
+
+const RunFailuresTable = ({
+  failures,
+  showExtension,
+}: {
+  failures: RunFailure[];
+  showExtension: boolean;
+}) => {
+  const { t } = useTranslation();
+  // Operators open any run; others only their own.
+  const canOpenRuns = useCan(capabilities.extensionsManage);
   return (
     <Stack spacing={1}>
       <Typography component="h3" variant="subtitle1">
@@ -42,6 +74,9 @@ const RunFailuresTable = ({ failures }: { failures: RunFailure[] }) => {
       <Table size="small">
         <TableHead>
           <TableRow>
+            {showExtension && (
+              <TableCell>{t('extensionFailures.extension')}</TableCell>
+            )}
             <TableCell>{t('extensionFailures.operation')}</TableCell>
             <TableCell>{t('extensionFailures.state')}</TableCell>
             <TableCell>{t('extensionFailures.error')}</TableCell>
@@ -52,8 +87,27 @@ const RunFailuresTable = ({ failures }: { failures: RunFailure[] }) => {
         <TableBody>
           {failures.map((failure) => (
             <TableRow key={failure.id}>
+              {showExtension && (
+                <TableCell>
+                  <RouterLink
+                    params={{ extensionId: failure.extension_id }}
+                    to="/manage/extensions/$extensionId"
+                  >
+                    {failure.extension_id}
+                  </RouterLink>
+                </TableCell>
+              )}
               <TableCell>
-                {failure.operation_id}
+                {canOpenRuns ? (
+                  <RouterLink
+                    params={{ runId: failure.id }}
+                    to="/profile/extension-runs/$runId"
+                  >
+                    {failure.operation_id}
+                  </RouterLink>
+                ) : (
+                  failure.operation_id
+                )}
                 {failure.scheduled && (
                   <Typography color="text.secondary" variant="body2">
                     {t('extensionFailures.scheduled')}
@@ -67,10 +121,7 @@ const RunFailuresTable = ({ failures }: { failures: RunFailure[] }) => {
                 />
               </TableCell>
               <TableCell sx={{ overflowWrap: 'anywhere' }}>
-                {formatPushError({
-                  code: failure.error_code,
-                  message: failure.error_message,
-                })}
+                <RunFailureError failure={failure} />
               </TableCell>
               <TableCell>{failure.attempts}</TableCell>
               <TableCell>
@@ -85,17 +136,19 @@ const RunFailuresTable = ({ failures }: { failures: RunFailure[] }) => {
 };
 
 /**
- * Background work of the extension that failed: event deliveries its
- * handlers rejected or gave up on, and operation runs, scheduled ones
- * included, that failed or wait to retry. Each shows the extension's own
- * error code and message.
+ * Background work that failed, of one extension or, without an ID, of every
+ * extension: event deliveries handlers rejected or gave up on, operation
+ * runs, scheduled ones included, that failed or wait to retry, and completed
+ * runs that report failed records. Each shows the extension's own error
+ * code and message.
  */
 export const ExtensionFailuresSection = ({
   extensionId,
 }: {
-  extensionId: string;
+  extensionId?: string;
 }) => {
   const { t } = useTranslation();
+  const showExtension = extensionId === undefined;
   const runs = useInfiniteQuery(runFailuresOptions(extensionId));
   const deliveries = useInfiniteQuery(deliveryFailuresOptions(extensionId));
   const runFailures = runs.data?.pages.flatMap((page) => page.items) ?? [];
@@ -107,7 +160,11 @@ export const ExtensionFailuresSection = ({
         {t('extensionFailures.title')}
       </Typography>
       <Typography color="text.secondary" sx={{ mb: 2 }} variant="body2">
-        {t('extensionFailures.description')}
+        {t(
+          showExtension
+            ? 'extensionFailures.allDescription'
+            : 'extensionFailures.description',
+        )}
       </Typography>
       <ApiErrorAlert error={runs.error ?? deliveries.error} />
       {runs.data &&
@@ -115,7 +172,11 @@ export const ExtensionFailuresSection = ({
         !handlerFailures.length &&
         !runFailures.length && (
           <EmptyState
-            description={t('extensionFailures.emptyDescription')}
+            description={t(
+              showExtension
+                ? 'extensionFailures.allEmptyDescription'
+                : 'extensionFailures.emptyDescription',
+            )}
             icon={ExtensionFailureIcon}
             title={t('extensionFailures.empty')}
           />
@@ -123,13 +184,19 @@ export const ExtensionFailuresSection = ({
       <Stack spacing={3}>
         {runFailures.length > 0 && (
           <Box>
-            <RunFailuresTable failures={runFailures} />
+            <RunFailuresTable
+              failures={runFailures}
+              showExtension={showExtension}
+            />
             <NextPageButton query={runs} sx={{ mt: 2 }} />
           </Box>
         )}
         {handlerFailures.length > 0 && (
           <Box>
-            <HandlerFailuresTable failures={handlerFailures} />
+            <HandlerFailuresTable
+              failures={handlerFailures}
+              showExtension={showExtension}
+            />
             <NextPageButton query={deliveries} sx={{ mt: 2 }} />
           </Box>
         )}

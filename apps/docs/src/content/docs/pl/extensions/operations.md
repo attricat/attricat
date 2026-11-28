@@ -72,7 +72,7 @@ acli extension operation replay <run-id>
 
 `--input-file-id` dołącza gotowy plik obszaru roboczego jako dane wejściowe operacji. Komponent otwiera go jako `open-input("source")`; nigdy nie widzi identyfikatorów plików ani kluczy magazynu.
 
-Listy wykonań nigdy nie zawierają danych wejściowych, konfiguracji ani punktów kontrolnych. Wartości w konfiguracji i diagnostyce, których nazwy sugerują sekrety, dane uwierzytelniające, hasła, tokeny, klucze lub autoryzację, są zastępowane przez `[redacted]`.
+Listy wykonań nigdy nie zawierają danych wejściowych, konfiguracji ani punktów kontrolnych. Wartości w konfiguracji i diagnostyce, których nazwy sugerują sekrety, dane uwierzytelniające, hasła, tokeny, klucze lub autoryzację, są zastępowane przez `[redacted]`. Tekst błędu jest zachowywany i pokazywany osobie, która rozpoczęła wykonanie, oraz operatorom, a każda wartość sekretów rozszerzenia jest w nim zastępowana przez `[redacted]`. Mimo to pisz komunikaty błędów dla ludzi i nigdy nie umieszczaj w nich danych uwierzytelniających.
 
 ## Dane wyjściowe
 
@@ -106,7 +106,7 @@ Przy starcie Attricat sprawdza, czy użytkownik może odczytać każdy zaznaczon
 - `attricat-data.batch` przyjmuje intencje `update`, `relationships` i `annotate` tylko dla zaznaczonych rekordów, sprawdzane względem bieżących uprawnień użytkownika.
 - Jeśli użytkownik opuści obszar roboczy, wykonanie zatrzymuje się z bezpiecznym powodem zamiast działać dalej z uprawnieniami rozszerzenia.
 
-Pobierz z każdego rekordu to, czego potrzebujesz, raz i zapisz w punkcie kontrolnym, aby ponowiona partia tworzyła te same bajty. Raportuj postęp jako `{"completed": n, "total": n, "outcome": {"succeeded": n, "failed": n, "skipped": n}}`; Attricat pokazuje te liczby niezależnie od statusu wykonania, więc wykonanie może się zakończyć mimo niepowodzeń części rekordów.
+Pobierz z każdego rekordu to, czego potrzebujesz, raz i zapisz w punkcie kontrolnym, aby ponowiona partia tworzyła te same bajty. Raportuj postęp jako `{"completed": n, "total": n, "outcome": {"succeeded": n, "failed": n, "skipped": n}}`; Attricat pokazuje te liczby niezależnie od statusu wykonania, więc wykonanie może się zakończyć mimo niepowodzeń części rekordów. Aby wyjaśnić przyczynę, dodaj `"results": [{"record_id": "...", "outcome": "failed", "message": "..."}]` (`outcome` to `succeeded`, `failed` lub `skipped`; `record_id` i `message` są opcjonalne). Strona wykonania wymienia nieudane rekordy z ich komunikatami, powiadomienie o wykonaniu zakończonym z nieudanymi rekordami jest ostrzeżeniem z pierwszym komunikatem, a wykonanie pojawia się w **Zarządzanie → Rozszerzenia → Błędy**. Zmieść `results` w limicie rozmiaru postępu; liczby mogą obejmować więcej rekordów, niż lista wymienia.
 
 Użytkownicy widzą swoje wykonania w **Profil → Wykonania rozszerzeń**. Wykonanie widzą tylko osoba, która je rozpoczęła, i osoby z `extensions.manage`. Osoba, która je rozpoczęła, zawsze może je anulować, ale otworzyć je i pobrać wyniki może tylko dopóty, dopóki może odczytać każdy zaznaczony rekord. Osoby z `extensions.manage` mogą otwierać, anulować i pobierać każde wykonanie.
 

@@ -9,6 +9,11 @@ import { listDeliveryFailures, listRunFailures } from './api';
 import { ExtensionFailuresSection } from './ExtensionFailuresSection';
 import { runFailureStates, type RunFailure } from './schemas';
 
+vi.mock(
+  '@tanstack/react-router',
+  async () => (await import('../../test/routerLinkMock')).routerLinkMock,
+);
+vi.mock('../auth/useCan', () => ({ useCan: () => true }));
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./api')>()),
   listDeliveryFailures: vi.fn(),
@@ -18,17 +23,20 @@ vi.mock('./api', async (importOriginal) => ({
 const extensionId = 'acme.invoices';
 const run = (overrides: Partial<RunFailure> = {}): RunFailure => ({
   id: '00000000-0000-4000-8000-000000000001',
+  extension_id: extensionId,
   operation_id: 'issue-invoices',
   state: runFailureStates.failed,
   scheduled: false,
   attempts: 1,
   error_code: 'client_rejected',
   error_message: 'NIP is invalid',
+  failed_records: null,
   updated_at: '2026-11-28T10:00:00Z',
   ...overrides,
 });
 const delivery: HandlerFailure = {
   event_id: '00000000-0000-4000-8000-000000000002',
+  extension_id: extensionId,
   event_type: 'record.updated.v1',
   handler_id: 'push-client',
   status: 'rejected',
@@ -39,14 +47,14 @@ const delivery: HandlerFailure = {
   updated_at: '2026-11-28T09:00:00Z',
 };
 
-const renderSection = () =>
+const renderSection = ({ every = false } = {}) =>
   render(
     <QueryClientProvider
       client={
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
-      <ExtensionFailuresSection extensionId={extensionId} />
+      <ExtensionFailuresSection extensionId={every ? undefined : extensionId} />
     </QueryClientProvider>,
   );
 
@@ -130,5 +138,39 @@ describe('ExtensionFailuresSection', () => {
     renderSection();
 
     expect(await screen.findByText('No failures')).toBeTruthy();
+  });
+
+  it('lists every extension, with completed runs that failed records', async () => {
+    vi.mocked(listRunFailures).mockResolvedValue({
+      items: [
+        run({
+          state: runFailureStates.completedWithFailures,
+          error_code: null,
+          error_message: 'Buyer has no NIP',
+          failed_records: 2,
+        }),
+      ],
+      has_more: false,
+    });
+    vi.mocked(listDeliveryFailures).mockResolvedValue({
+      items: [delivery],
+      has_more: false,
+    });
+    renderSection({ every: true });
+
+    expect(
+      await screen.findByText('2 records failed: Buyer has no NIP'),
+    ).toBeTruthy();
+    expect(screen.getByText('Completed with failures')).toBeTruthy();
+    expect(listRunFailures).toHaveBeenCalledWith(undefined, undefined);
+    // Each failure names its extension and links to it; a run opens its page.
+    const links = screen.getAllByRole('link', { name: extensionId });
+    expect(links).toHaveLength(2);
+    expect(links[0]?.getAttribute('href')).toBe(
+      `/manage/extensions/${extensionId}`,
+    );
+    expect(
+      screen.getByRole('link', { name: 'issue-invoices' }).getAttribute('href'),
+    ).toBe('/profile/extension-runs/00000000-0000-4000-8000-000000000001');
   });
 });

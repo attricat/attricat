@@ -258,7 +258,7 @@ pub use extension_connector_pages::{
 pub use extension_export_state::{
     ExportBegin, ExportConnectionLabel, ExportMapping, ExportMappingUpdate, ExportRetryJobError,
     ExportRetryOutcome, ExportRetryRequest, ExportRetrySelection, ExportStatusCount,
-    HandlerAttempt, HandlerAttemptOutcome, HandlerFailure, MAX_EXPORT_LEASE,
+    HandlerAttempt, HandlerAttemptOutcome, HandlerFailure, HandlerFailureCursor, MAX_EXPORT_LEASE,
     MAX_EXPORT_MAPPING_PAGE, MAX_EXPORT_RETRY_RECORDS, MappingKey, RejectionRecord,
     record_ids_selection, sorted_record_ids, valid_connection_key,
 };
@@ -277,7 +277,7 @@ pub use extension_operation_schedules::{
 pub use extension_operations::{
     ClaimedExtensionOperationRun, ExtensionOperationRun, ExtensionRunFailure,
     RUN_DIAGNOSTIC_CODE_FIELD, RUN_DIAGNOSTIC_MESSAGE_FIELD, RUN_REJECTED_ERROR_CODE,
-    StartExtensionOperation,
+    StartExtensionOperation, run_diagnostic_parts,
 };
 pub use extension_registries::ExtensionRegistrySource;
 pub use extension_scoped_configuration::ExtensionConfigurationScope;

@@ -5,7 +5,9 @@
 //! authorization grant: the initiator's current access is checked again by
 //! every selection read, catalog write and artifact download.
 
-use super::{RUN_DIAGNOSTIC_MESSAGE_FIELD, RUN_REJECTED_ERROR_CODE};
+#[cfg(test)]
+use super::RUN_REJECTED_ERROR_CODE;
+use super::run_diagnostic_parts;
 use attricat_domain::canonical_json::canonical_json_sha256;
 use attricat_domain::states::RunStatus;
 use sqlx::AssertSqlSafe;
@@ -152,7 +154,8 @@ pub struct InteractiveRun {
     pub status: InteractiveRunStatus,
     pub progress: Value,
     pub failure: Option<InteractiveRunFailure>,
-    /// The extension's own explanation of an `extension_failed` run.
+    /// Why an `extension_failed` run failed: the extension's own message, or
+    /// the stored diagnostic, with the extension's secret values removed.
     pub failure_message: Option<String>,
     pub can_cancel: bool,
     pub scope: InteractiveScope,
@@ -176,17 +179,6 @@ pub struct InteractiveRunArtifact {
     pub completed_at: Option<DateTime<Utc>>,
 }
 
-/// The text message a stored rejection diagnostic keeps, if any.
-fn rejection_message(diagnostic: Option<&str>) -> Option<String> {
-    match serde_json::from_str::<Value>(diagnostic?).ok()? {
-        Value::Object(mut fields) => match fields.remove(RUN_DIAGNOSTIC_MESSAGE_FIELD)? {
-            Value::String(message) => Some(message),
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
 impl From<InteractiveRunRow> for InteractiveRun {
     fn from(row: InteractiveRunRow) -> Self {
         let started = row.lifecycle_started || row.attempts > 0;
@@ -205,10 +197,9 @@ impl From<InteractiveRunRow> for InteractiveRun {
                 _ => InteractiveRunFailure::ExtensionFailed,
             },
         );
-        let failure_message = (failure == Some(InteractiveRunFailure::ExtensionFailed)
-            && row.last_error_code.as_deref() == Some(RUN_REJECTED_ERROR_CODE))
-        .then(|| rejection_message(row.last_error_message.as_deref()))
-        .flatten();
+        let failure_message = (failure == Some(InteractiveRunFailure::ExtensionFailed))
+            .then(|| run_diagnostic_parts(None, row.last_error_message.clone()).1)
+            .flatten();
         Self {
             id: row.id,
             extension_id: row.extension_id,
@@ -1071,7 +1062,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_rejection_explains_a_failed_run_to_its_user() {
+    fn a_failed_run_explains_itself_to_its_user() {
         let failed = |code: &str, diagnostic: &str| {
             let mut run = row(RunStatus::DeadLetter);
             run.last_error_code = Some(code.into());
@@ -1086,9 +1077,23 @@ mod tests {
             .as_deref(),
             Some("NIP is invalid")
         );
-        // Other fields, and the text of other failures, stay operator-only.
-        assert_eq!(failed(RUN_REJECTED_ERROR_CODE, r#"{"status":422}"#), None);
-        assert_eq!(failed("operation", r#"{"message":"trap at 0x2a"}"#), None);
+        // Any failure's message is shown; a diagnostic without one, whole.
+        assert_eq!(
+            failed(
+                "operation",
+                r#"{"code":"configuration_invalid","message":"no published blueprint has the code x"}"#
+            )
+            .as_deref(),
+            Some("no published blueprint has the code x")
+        );
+        assert_eq!(
+            failed(RUN_REJECTED_ERROR_CODE, r#"{"status":422}"#).as_deref(),
+            Some(r#"{"status":422}"#)
+        );
+        assert_eq!(
+            failed("operation", "extension runtime failed: wasm trap").as_deref(),
+            Some("extension runtime failed: wasm trap")
+        );
         let mut running = row(RunStatus::Pending);
         running.last_error_code = Some(RUN_REJECTED_ERROR_CODE.into());
         running.last_error_message = Some(r#"{"message":"later"}"#.into());

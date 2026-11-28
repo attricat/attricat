@@ -310,6 +310,7 @@ export const extensionManagementTabIndex = {
   installed: 0,
   marketplace: 1,
   layout: 2,
+  failures: 3,
 } as const;
 
 /**

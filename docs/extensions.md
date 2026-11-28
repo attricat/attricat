@@ -1260,14 +1260,18 @@ Users follow their runs under **Profile → Extension runs**
 status (`queued`, `running`, `cancelling`, `cancelled`, `completed`, `failed`)
 is separate from the extension's domain outcome: a completed run can report
 per-record failures. Extensions report progress as a bounded object; the host
-displays the optional fields `completed`, `total`, and
-`outcome: {succeeded, failed, skipped}`. A fatal runtime failure quarantines
+displays the optional fields `completed`, `total`,
+`outcome: {succeeded, failed, skipped}`, and `results`, the per-record list
+whose failed entries it shows with their messages. A fatal runtime failure quarantines
 the extension and pauses the run, which stays pending until the extension is
 enabled again or the run is cancelled.
 
 Runs started in a tab are polled only while active and announced with a
 notification that links to the run, so users can close the dialog or leave the
-page. Only the initiator and `extensions.manage` operators can see a run.
+page. The tab keeps the runs it watches in `sessionStorage`, so a reload still
+announces them. A failed run's notification quotes its message; a completed
+run that reports failed records gets a warning with the count and the first
+failed record's message. Only the initiator and `extensions.manage` operators can see a run.
 Operators can read, cancel, or download any run, except with `?scope=own` on
 `GET /extension-runs/{run_id}`, its `cancel` and artifact `download` routes,
 which limits every caller to runs they started. Run responses include
@@ -2754,15 +2758,25 @@ the most recent 200; `GET /extension-operation-runs/{id}` retrieves an older
 run by ID. Run history includes `schedule_id` and `outputs_expired`
 without exposing input or secrets. `last_error_code` names the host's category
 of the last failure (`rejected`, `retry` or `operation`) and
-`last_error_message` holds its diagnostic, kept only as structured JSON with
-secret-named fields redacted. The text message of a typed `rejected` or
-`retry` failure is the component's message for people, so it is kept in a
-`message` field beside the rejection's `rejection_code`; a JSON-object message
-keeps its own fields instead. A fault's or trap's text is untrusted and stored
-as `operation failure (diagnostics redacted)`. A committed batch clears the
-run's last failure. The extension's Failures tab in the web app, backed by
-`GET /extensions/{extension_id}/failures/runs` and `/failures/deliveries`, lists failed and retrying runs with
-their messages beside rejected and exhausted handler deliveries. Reject with a
+`last_error_message` holds its diagnostic as JSON. Every value of the
+extension's secrets is first replaced with `[redacted]` (they are the only
+credentials a component can read; connection tokens never reach it), then a
+JSON diagnostic gets secret-named fields redacted and plain text, such as a
+fault's or trap's, is kept as `{"message": ...}`. The text message of a typed
+`rejected` or `retry` failure is kept in a `message` field beside the
+rejection's `rejection_code`; a JSON-object message keeps its own fields
+instead. Only when the extension's secrets cannot be read is the text stored
+as `operation failure (diagnostics redacted)`. Handler and export-status
+messages lose the secret values the same way. A committed batch clears the
+run's last failure. The run's page shows the failure's message to the person
+who started it, and lists the records a completed run reports as failed in
+`progress.results` (`[{record_id?, outcome, message?}]`, `outcome` being
+`succeeded`, `failed` or `skipped`). The extension's Failures tab, backed by
+`GET /extensions/{extension_id}/failures/runs` and `/failures/deliveries`, and
+**Manage → Extensions → Failures** for every extension, backed by
+`GET /extension-failures/runs` and `/extension-failures/deliveries`, list
+failed and retrying runs and completed runs with failed records, with their
+messages, beside rejected and exhausted handler deliveries. Reject with a
 specific code and a message a person can act on, and never put a secret in
 either.
 

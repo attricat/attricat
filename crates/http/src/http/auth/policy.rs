@@ -233,6 +233,7 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
     if path == "/extensions"
         || path == "/extensions/sideload"
         || path.starts_with("/extensions/{extension_id}")
+        || path.starts_with("/extension-failures/")
     {
         return Some(Policy {
             permission: if method == Method::GET {
