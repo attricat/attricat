@@ -75,8 +75,10 @@ segment must be a relationship and relationship-path leaves must be scalar.
 Direct columns may also be file attributes when a compatible renderer is used.
 Paths are resolved with each linked record's pinned blueprint revision; incompatible
 historical revisions yield an empty cell. `label` is optional; a direct column
-defaults to the attribute's `name`, and a column without either uses the
-humanized field path.
+defaults to the attribute's `name`. A relationship-path column defaults to
+"Blueprint: field", the name of the blueprint that declares the leaf and the
+leaf's `name` (or humanized code), such as "Customer: Name"; when several of
+the last hop's targets declare the leaf, only the field's name is shown.
 
 Use `attricat.table_image@1` to render a direct, image-only single-file attribute
 as a thumbnail:

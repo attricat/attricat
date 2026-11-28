@@ -215,16 +215,17 @@ async fn table_columns_show_and_sort_values_through_several_targets(pool: PgPool
     let paths = &listed["blueprint"]["table_path_attributes"];
     assert_eq!(
         paths[1],
-        json!({"code": "spec.thickness_mm", "value_type": "number", "sortable": true})
+        // Sheets and tubes both declare it, so no one blueprint is named.
+        json!({"code": "spec.thickness_mm", "value_type": "number", "sortable": true, "name": "Thickness"})
     );
     assert_eq!(
         paths[2],
-        json!({"code": "spec.grade.code", "value_type": "string", "sortable": true})
+        json!({"code": "spec.grade.code", "value_type": "string", "sortable": true, "blueprint_name": "Grade"})
     );
     // Only sheets have a width: the path is valid and names where it is.
     assert_eq!(
         paths[3],
-        json!({"code": "spec.width_mm", "value_type": "number", "sortable": true, "declared_on": ["mtp_sheet"]})
+        json!({"code": "spec.width_mm", "value_type": "number", "sortable": true, "declared_on": ["mtp_sheet"], "blueprint_name": "mtp_sheet"})
     );
 
     let cells = |sku: &str, path: &str| {

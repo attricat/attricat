@@ -20,11 +20,14 @@ const attributes = [
   }),
 ];
 
-const blueprintWithTable = (table: unknown) =>
+const blueprintWithTable = (
+  table: unknown,
+  tablePathAttributes: BlueprintWithAttributes['table_path_attributes'] = [],
+) =>
   ({
     blueprint: { views: { table } },
     attributes,
-    table_path_attributes: [],
+    table_path_attributes: tablePathAttributes,
   }) as unknown as BlueprintWithAttributes;
 
 describe('buildExplorerTableColumns', () => {
@@ -58,6 +61,58 @@ describe('buildExplorerTableColumns', () => {
       'Family',
       'Line',
       'brand.brand name',
+    ]);
+  });
+
+  it('names a related field by its blueprint and its own name', () => {
+    const columns = buildExplorerTableColumns(
+      blueprintWithTable(
+        {
+          type: 'table',
+          columns: [
+            { field: 'brand.brand_name' },
+            { field: 'brand.country.iso_code' },
+            { field: 'brand.founded', label: 'Since' },
+            { field: 'spec.thickness_mm' },
+          ],
+        },
+        [
+          {
+            code: 'brand.brand_name',
+            value_type: 'string',
+            sortable: true,
+            name: 'Name',
+            blueprint_name: 'Brand',
+          },
+          {
+            code: 'brand.country.iso_code',
+            value_type: 'string',
+            sortable: true,
+            blueprint_name: 'Country',
+          },
+          {
+            code: 'brand.founded',
+            value_type: 'date',
+            sortable: true,
+            name: 'Founded',
+            blueprint_name: 'Brand',
+          },
+          // Several blueprints declare it, so none is named.
+          {
+            code: 'spec.thickness_mm',
+            value_type: 'number',
+            sortable: true,
+            name: 'Thickness',
+          },
+        ],
+      ),
+      true,
+    );
+    expect(columns.map(configuredColumnLabel)).toEqual([
+      'Brand: Name',
+      'Country: iso code',
+      'Since',
+      'Thickness',
     ]);
   });
 });

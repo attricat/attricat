@@ -3815,6 +3815,7 @@ impl AttricatRepository {
                 vec![PathBlueprint {
                     id: selected.blueprint.id,
                     code: selected.blueprint.code.clone(),
+                    name: Some(selected.blueprint.name.clone()),
                     attributes: selected.attributes.as_slice().into(),
                 }],
             ));

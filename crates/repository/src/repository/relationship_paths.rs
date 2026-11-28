@@ -19,6 +19,9 @@ use super::{AttricatRepository, RepositoryError};
 pub(crate) struct PathBlueprint {
     pub id: Uuid,
     pub code: String,
+    /// The blueprint's name, for labels; `None` from loaders whose walks only
+    /// validate a path.
+    pub name: Option<String>,
     pub attributes: Arc<[Attribute]>,
 }
 

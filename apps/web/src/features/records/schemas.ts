@@ -169,6 +169,10 @@ export const blueprintWithAttributesSchema = z.object({
          * that declare its leaf when not all of them do.
          */
         declared_on: z.array(z.string()).optional(),
+        /** For a relationship path, the leaf attribute's name. */
+        name: z.string().optional(),
+        /** The blueprint that declares the leaf, when only one does. */
+        blueprint_name: z.string().optional(),
       }),
     )
     .default([]),

@@ -363,6 +363,7 @@ async fn published_path_blueprint(
     Ok(Some(PathBlueprint {
         id,
         code: code.to_owned(),
+        name: None,
         attributes: attributes.into(),
     }))
 }
@@ -571,6 +572,7 @@ fn draft_path_blueprint(compiled: &CompiledBlueprint) -> PathBlueprint {
     PathBlueprint {
         id: Uuid::nil(),
         code: compiled.code.clone(),
+        name: Some(compiled.name.clone()),
         attributes: compiled
             .attributes
             .iter()

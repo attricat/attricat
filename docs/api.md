@@ -521,7 +521,10 @@ custom one-hop cell renderers. Blueprint responses expose
 whether every hop is single-valued; the Explorer uses that metadata for filter
 controls and sortable headers. For a path through a relationship to several
 blueprints, `declared_on` lists the blueprints that declare its leaf when not
-all of them do; records linked to the others have no value there.
+all of them do; records linked to the others have no value there. A path
+also carries its leaf's `name`, and `blueprint_name` when a single blueprint
+declares the leaf, which the Explorer shows as the default heading
+"Blueprint: field".
 
 ## Lexicon
 

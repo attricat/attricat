@@ -27,6 +27,23 @@ export const isRelationshipPath = (field: string) =>
 
 const humanizeField = (field: string) => field.replaceAll('_', ' ');
 
+/**
+ * A relationship path's column heading: the leaf attribute's name, after
+ * the name of the blueprint that declares it when only one does.
+ */
+export const relationshipPathLabel = (
+  field: string,
+  path: { name?: string; blueprint_name?: string },
+) => {
+  const leaf = attributeLabel({
+    code: field.split(relationshipPathSeparator).at(-1) ?? field,
+    name: path.name,
+  });
+  return path.blueprint_name
+    ? `${lexiconText(path.blueprint_name)}: ${leaf}`
+    : leaf;
+};
+
 export const configuredColumnLabel = (column: ExplorerTableColumn) =>
   column.label ?? humanizeField(column.field);
 
@@ -35,13 +52,18 @@ export const buildExplorerTableColumns = (
   blueprint: BlueprintWithAttributes,
   relationshipSortAvailable: boolean,
 ): ExplorerTableColumn[] => {
-  // Local columns default to the attribute's name; relationship paths keep
-  // the humanized path.
+  // Local columns default to the attribute's name; relationship paths to
+  // "Blueprint: field" in the related blueprint's own words.
   const defaultLabel = (field: string) => {
     const attribute = blueprint.attributes.find(
       (candidate) => candidate.code === field,
     );
-    return attribute ? attributeLabel(attribute) : undefined;
+    if (attribute) return attributeLabel(attribute);
+    const path = blueprint.table_path_attributes.find(
+      (candidate) => candidate.code === field,
+    );
+    if (!path || !isRelationshipPath(field)) return undefined;
+    return relationshipPathLabel(field, path);
   };
   const tableView =
     blueprint.blueprint.views.table?.type === viewBlockTypes.table

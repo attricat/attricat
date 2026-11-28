@@ -447,6 +447,13 @@ pub struct TablePathAttribute {
     /// declare the leaf when not all of them do; others show no value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub declared_on: Option<Vec<String>>,
+    /// For a path through relationships, the leaf attribute's name and, when
+    /// a single blueprint declares it, that blueprint's name, so its column
+    /// reads like "Category: Name" rather than the path.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blueprint_name: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]

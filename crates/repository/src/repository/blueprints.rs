@@ -844,16 +844,20 @@ impl AttricatRepository {
         let Some((id, version)) = latest else {
             return Ok(None);
         };
-        let attributes = match self.cached_revision(&self.revision_key(id, version)).await {
-            Some(revision) => revision.1.clone(),
+        let (name, attributes) = match self.cached_revision(&self.revision_key(id, version)).await {
+            Some(revision) => (revision.0.name.clone(), revision.1.clone()),
             None => match self.blueprint_revision_row(id, version).await? {
-                Some(blueprint) => self.revision_attributes(&blueprint).await?,
+                Some(blueprint) => (
+                    blueprint.name.clone(),
+                    self.revision_attributes(&blueprint).await?,
+                ),
                 None => return Ok(None),
             },
         };
         Ok(Some(super::relationship_paths::PathBlueprint {
             id,
             code: code.to_owned(),
+            name: Some(name),
             attributes: attributes.into(),
         }))
     }
@@ -931,6 +935,8 @@ impl AttricatRepository {
                         ValueType::File | ValueType::Json | ValueType::Relationship
                     ),
                     declared_on: None,
+                    name: None,
+                    blueprint_name: None,
                 });
                 continue;
             }
@@ -953,11 +959,28 @@ impl AttricatRepository {
             };
             let value_type = path_attribute.leaf.value_type;
             if !matches!(value_type, ValueType::Relationship | ValueType::File) {
+                // The blueprint that declares the leaf, when only one does;
+                // a path into several would be misnamed by any one of them.
+                let targets = path_attribute.hops.targets();
+                let declaring = path_attribute
+                    .partially_declared_on
+                    .as_ref()
+                    .map_or(targets.len(), Vec::len);
+                let blueprint_name = (declaring == 1)
+                    .then(|| {
+                        targets
+                            .iter()
+                            .find(|target| target.id == path_attribute.leaf.blueprint_id)
+                            .and_then(|target| target.name.clone())
+                    })
+                    .flatten();
                 resolved.push(TablePathAttribute {
                     code: path.to_owned(),
                     value_type,
                     sortable: path_attribute.hops.single_valued && value_type != ValueType::Json,
                     declared_on: path_attribute.partially_declared_on,
+                    name: path_attribute.leaf.name.clone(),
+                    blueprint_name,
                 });
             }
         }

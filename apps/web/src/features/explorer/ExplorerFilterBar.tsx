@@ -56,6 +56,10 @@ import {
 } from '../extension-exports/ExportStatusFilterControl';
 import { DataQualityFilterControl } from '../rules/DataQualityFilterControl';
 import type { DataQualityFilter } from '../rules/constants';
+import {
+  isRelationshipPath,
+  relationshipPathLabel,
+} from './explorerTableColumns';
 
 type Props = {
   filters: AttributeFilter[];
@@ -70,6 +74,8 @@ type Props = {
     code: string;
     value_type: Attribute['value_type'];
     declared_on?: string[];
+    name?: string;
+    blueprint_name?: string;
   }[];
   relationshipAttributes?: RelationshipFilterAttribute[];
   onAdd: (filter: AttributeFilter) => void;
@@ -215,8 +221,9 @@ export const ExplorerFilterBar = ({
     ...new Map(
       [
         ...localAttributes,
-        // Table path entries carry only a code and type; never let one replace
-        // a local attribute's name and schema (status and assignee pickers).
+        // Table path entries carry only a code, type and names; never let one
+        // replace a local attribute's name and schema (status and assignee
+        // pickers). A relationship path is named like its column.
         ...pathAttributes
           .filter(
             (path) =>
@@ -224,7 +231,13 @@ export const ExplorerFilterBar = ({
                 (attribute) => attribute.code === path.code,
               ),
           )
-          .map(({ code, value_type }) => ({ code, value_type })),
+          .map((path) => ({
+            code: path.code,
+            value_type: path.value_type,
+            ...(isRelationshipPath(path.code) && {
+              name: relationshipPathLabel(path.code, path),
+            }),
+          })),
         ...relationshipAttributes,
         ...relationshipPaths.relationshipPaths,
       ].map((attribute) => [attribute.code, attribute]),

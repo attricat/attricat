@@ -164,7 +164,10 @@ attributes:
             json!({
                 "code": "family.class.kind.name",
                 "value_type": "string",
-                "sortable": true
+                "sortable": true,
+                // The column reads "Deep kind: name": the declaring
+                // blueprint's name and the leaf's (here only its code).
+                "blueprint_name": "Deep kind"
             })
         );
         assert_eq!(
