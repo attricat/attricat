@@ -22,8 +22,8 @@ vi.mock('../../components/RouterLink', () => ({
   }) => <button data-search={JSON.stringify(search)}>{children}</button>,
 }));
 
-vi.mock('../blueprints/BlueprintLink', () => ({
-  BlueprintLink: ({
+vi.mock('./ExplorerActionsMenu', () => ({
+  ExplorerActionsMenu: ({
     blueprint,
   }: {
     blueprint: { id: string; name: string };
@@ -77,7 +77,7 @@ describe('ExplorerPageHeader', () => {
     expect(screen.getByRole('heading', { name: 'Product' })).toBeTruthy();
   });
 
-  it('links the explored blueprint to its management page', () => {
+  it('offers the explored blueprint in its Actions menu', () => {
     render(
       <ExplorerPageHeader
         blueprint="product"

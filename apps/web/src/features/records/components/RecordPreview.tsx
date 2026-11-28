@@ -44,6 +44,7 @@ import {
 import { attributeValueTypes } from '../valueTypes';
 import { commentsSectionId } from '../../record-comments/constants';
 import { RecordCommentsLink } from '../../record-comments/RecordCommentsLink';
+import { useRecordCommentCount } from '../../record-comments/useRecordCommentCount';
 import { RelatedRecordPreviewContext } from '../linkedRecord';
 import { pageTitleLabel } from '../pageTitle';
 import { useRecordReadAhead } from '../useRecordReadAhead';
@@ -236,6 +237,7 @@ export const RecordPreview = ({
   );
   const canCreateRecords = useCan(capabilities.recordsWrite);
   const canAskAgent = useCan(capabilities.agentsRun);
+  const commentCount = useRecordCommentCount(recordId, showComments);
   const agentsUnavailableReason = useAgentsUnavailableReason();
   const hasRecordControls = useHasRecordControls(recordId);
   const publications = useRecordPublications(recordId, contextId, canPublish);
@@ -433,10 +435,40 @@ export const RecordPreview = ({
             : undefined,
         headerActions: (
           <RecordBlueprintHeaderActions
-            blueprint={blueprint.data?.blueprint}
-            hideBlueprintLink={compact}
             schemaOutdated={schemaOutdated}
             isSample={resolvedRecord?.is_sample}
+            trailing={
+              <RecordPreviewToolbar
+                blueprint={blueprint.data?.blueprint}
+                recordId={recordId}
+                onOpenAgent={() => openAgent(null)}
+                schemaOutdated={schemaOutdated}
+                loaded={Boolean(loaded)}
+                canWrite={recordForm.data?.can_write === true}
+                canCreate={canCreateRecords}
+                canAskAgent={canAskAgent}
+                agentsUnavailableReason={agentsUnavailableReason}
+                onDuplicate={() => setDuplicateOpen(true)}
+                onReverse={canReverse ? () => setReverseOpen(true) : undefined}
+                canDelete={canDeleteRecords && Boolean(resolved.data)}
+                onDelete={() => setDeleteOpen(true)}
+                canPublish={canPublish}
+                publications={publications}
+                extensionActions={
+                  blueprint.data &&
+                  resolved.data && (
+                    <ExtensionActionMenuItems
+                      outlet={extensionOutlets.recordHeaderAction}
+                      runtimeScope={{
+                        blueprintId: blueprint.data.blueprint.id,
+                        blueprintVersion: blueprint.data.blueprint.version,
+                      }}
+                      target={headerTarget!}
+                    />
+                  )
+                }
+              />
+            }
           >
             <DataQualityFindingsChip
               recordId={recordId}
@@ -500,37 +532,6 @@ export const RecordPreview = ({
                 </Box>
               )}
               <ApiErrorAlert error={actionError} sx={{ mt: 3 }} />
-              <RecordPreviewToolbar
-                blueprint={blueprint.data?.blueprint}
-                recordId={recordId}
-                agentPanelOpen={agentPanelOpen}
-                onOpenAgent={() => openAgent(null)}
-                schemaOutdated={schemaOutdated}
-                loaded={Boolean(loaded)}
-                canWrite={recordForm.data?.can_write === true}
-                canCreate={canCreateRecords}
-                canAskAgent={canAskAgent}
-                agentsUnavailableReason={agentsUnavailableReason}
-                onDuplicate={() => setDuplicateOpen(true)}
-                onReverse={canReverse ? () => setReverseOpen(true) : undefined}
-                canDelete={canDeleteRecords && Boolean(resolved.data)}
-                onDelete={() => setDeleteOpen(true)}
-                canPublish={canPublish}
-                publications={publications}
-                extensionActions={
-                  blueprint.data &&
-                  resolved.data && (
-                    <ExtensionActionMenuItems
-                      outlet={extensionOutlets.recordHeaderAction}
-                      runtimeScope={{
-                        blueprintId: blueprint.data.blueprint.id,
-                        blueprintVersion: blueprint.data.blueprint.version,
-                      }}
-                      target={headerTarget!}
-                    />
-                  )
-                }
-              />
               {contexts.isPending && (
                 <LoadingSpinner
                   label={t('records.loadingContexts')}
@@ -603,29 +604,14 @@ export const RecordPreview = ({
                           </Box>
                         ),
                     },
-                    {
-                      key: recordPreviewTabs.dataQuality,
-                      icon: RuleIcon,
-                      label: t('rules.recordFindings.title'),
-                      content: (
-                        <RecordFindingsPanel
-                          attributes={blueprint.data?.attributes}
-                          blueprintId={resolvedRecord.blueprint_id}
-                          blueprintVersion={resolvedRecord.blueprint_version}
-                          contextCodes={contexts.data?.map(
-                            (context) => context.code,
-                          )}
-                          onRevealField={revealFindingField}
-                          recordId={recordId}
-                        />
-                      ),
-                    },
                     ...(showComments
                       ? [
                           {
                             key: recordPreviewTabs.comments,
                             icon: CommentIcon,
                             label: t('comments.title'),
+                            count: commentCount.data,
+                            countLoading: commentCount.isLoading,
                             content: (
                               <Suspense
                                 fallback={
@@ -643,6 +629,23 @@ export const RecordPreview = ({
                           },
                         ]
                       : []),
+                    {
+                      key: recordPreviewTabs.dataQuality,
+                      icon: RuleIcon,
+                      label: t('rules.recordFindings.title'),
+                      content: (
+                        <RecordFindingsPanel
+                          attributes={blueprint.data?.attributes}
+                          blueprintId={resolvedRecord.blueprint_id}
+                          blueprintVersion={resolvedRecord.blueprint_version}
+                          contextCodes={contexts.data?.map(
+                            (context) => context.code,
+                          )}
+                          onRevealField={revealFindingField}
+                          recordId={recordId}
+                        />
+                      ),
+                    },
                     ...(canAskAgent
                       ? [
                           {

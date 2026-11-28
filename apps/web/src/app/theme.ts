@@ -92,8 +92,9 @@ export const makeTheme = (mode: DesignMode) => {
     lineHeight: r.lineHeight,
     letterSpacing: r.tracking,
   });
-  // A floated field label shrinks from body to label size.
-  const shrunkLabelScale = role.label.size / role.body.size;
+  // A floated field label stays at body size, as read-only field labels
+  // (bold body2) are, so labels read the same in both modes.
+  const shrunkLabelScale = 1;
   const border = `1px solid ${c.border.default}`;
   const subtleBorder = `1px solid ${c.border.subtle}`;
 
@@ -256,13 +257,25 @@ export const makeTheme = (mode: DesignMode) => {
           },
           input: { fontSize: role.body.size },
           // The notch is sized by a hidden copy of the floated label.
-          notchedOutline: { '& legend': { fontSize: `${shrunkLabelScale}em` } },
+          notchedOutline: {
+            '& legend': {
+              fontSize: `${shrunkLabelScale}em`,
+              fontWeight: role.label.weight,
+            },
+          },
         },
       },
       MuiInputLabel: {
         styleOverrides: {
           root: { fontSize: role.body.size },
+          // A floated label takes the label weight in the primary text colour,
+          // legible above its value; focus, error and disabled states keep
+          // their own colours.
           shrink: {
+            fontWeight: role.label.weight,
+            '&:not(.Mui-focused, .Mui-error, .Mui-disabled)': {
+              color: c.text.primary,
+            },
             '&.MuiInputLabel-outlined': {
               transform: `translate(14px, -9px) scale(${shrunkLabelScale})`,
             },

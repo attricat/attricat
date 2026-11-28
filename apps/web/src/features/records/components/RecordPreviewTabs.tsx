@@ -1,5 +1,6 @@
 import {
   Box,
+  CircularProgress,
   ListItemIcon,
   Menu,
   MenuItem,
@@ -11,7 +12,10 @@ import {
 import { ChevronDownIcon, EllipsisIcon, type LucideIcon } from 'lucide-react';
 import { useId, useState, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { compactIconSize } from '../../../components/iconSizes';
+import {
+  captionIconSize,
+  compactIconSize,
+} from '../../../components/iconSizes';
 import { recordPreviewMoreTab, type RecordPreviewTabKey } from '../constants';
 
 type RecordPreviewTab = {
@@ -19,9 +23,33 @@ type RecordPreviewTab = {
   /** The system icon of the section's concept. */
   icon: LucideIcon;
   label: string;
+  /** How many items the section holds, shown after its label. */
+  count?: number;
+  /** The count is loading; a tiny spinner holds its place. */
+  countLoading?: boolean;
   content: ReactNode;
   /** Listed in the More menu rather than the tab bar. */
   overflow?: boolean;
+};
+
+/**
+ * A tab's label, followed by its count in parentheses when it has one, or by
+ * a tiny spinner while the count loads.
+ */
+const TabLabel = ({
+  count,
+  countLoading,
+  label,
+}: Pick<RecordPreviewTab, 'count' | 'countLoading' | 'label'>) => {
+  if (countLoading)
+    return (
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        <span>{label}</span>
+        {/* The tab keeps its name while the count loads. */}
+        <CircularProgress aria-hidden size={captionIconSize} />
+      </Stack>
+    );
+  return count ? `${label} (${count})` : label;
 };
 
 /**
@@ -77,7 +105,13 @@ export const RecordPreviewTabs = ({
               icon={<tab.icon aria-hidden size={compactIconSize} />}
               id={`${id}-tab-${tab.key}`}
               key={tab.key}
-              label={tab.label}
+              label={
+                <TabLabel
+                  count={tab.count}
+                  countLoading={tab.countLoading}
+                  label={tab.label}
+                />
+              }
               value={tab.key}
             />
           ))}
@@ -124,7 +158,11 @@ export const RecordPreviewTabs = ({
             <ListItemIcon>
               <tab.icon aria-hidden size={compactIconSize} />
             </ListItemIcon>
-            {tab.label}
+            <TabLabel
+              count={tab.count}
+              countLoading={tab.countLoading}
+              label={tab.label}
+            />
           </MenuItem>
         ))}
       </Menu>

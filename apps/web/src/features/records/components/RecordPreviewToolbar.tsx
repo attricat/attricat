@@ -1,17 +1,12 @@
 import type { ReactNode } from 'react';
-import { AgentIcon } from '../../../components/systemIcons';
-import { Box, IconButton, Tooltip } from '@mui/material';
-import { useTranslation } from 'react-i18next';
-import { RecordToolbar } from './RecordToolbar';
 import { RecordActionsMenu } from './RecordActionsMenu';
 import { RecordPublishControls } from './RecordPublishControls';
 import type { RecordPublications } from './useRecordPublications';
 
 type Props = {
-  /** The record's blueprint, offered for creating another record. */
-  blueprint?: { code: string; name: string };
+  /** The record's blueprint, to open and to create another record of. */
+  blueprint?: { id: string; code: string; name: string };
   recordId: string;
-  agentPanelOpen: boolean;
   onOpenAgent: () => void;
   schemaOutdated?: boolean;
   /** The record has loaded, so an agent can be asked about it. */
@@ -35,10 +30,13 @@ type Props = {
   extensionActions?: ReactNode;
 };
 
+/**
+ * The record's publication status and Actions menu, placed at the end of the
+ * page header's actions row.
+ */
 export const RecordPreviewToolbar = ({
   blueprint,
   recordId,
-  agentPanelOpen,
   onOpenAgent,
   schemaOutdated,
   loaded,
@@ -54,16 +52,20 @@ export const RecordPreviewToolbar = ({
   publications,
   extensionActions,
 }: Props) => {
-  const { t } = useTranslation();
-  const askLabel = t('records.askAboutRecord');
   return (
-    <RecordToolbar label={t('records.recordPreview')}>
+    <>
+      <RecordPublishControls
+        canPublish={canPublish}
+        publications={publications}
+      />
       <RecordActionsMenu
+        agentsUnavailableReason={agentsUnavailableReason}
         blueprint={blueprint}
         canCreate={canCreate}
         canDelete={canDelete}
         canWrite={canWrite}
         extensionActions={extensionActions}
+        onAskAgent={loaded && canAskAgent ? onOpenAgent : undefined}
         onDelete={onDelete}
         onDuplicate={onDuplicate}
         onReverse={onReverse}
@@ -71,25 +73,6 @@ export const RecordPreviewToolbar = ({
         recordId={recordId}
         schemaOutdated={schemaOutdated}
       />
-      <Box sx={{ flexGrow: 1 }} />
-      <RecordPublishControls
-        canPublish={canPublish}
-        publications={publications}
-      />
-      {loaded && canAskAgent && (
-        <Tooltip title={agentsUnavailableReason ?? askLabel}>
-          <span>
-            <IconButton
-              aria-expanded={agentPanelOpen}
-              aria-label={askLabel}
-              disabled={Boolean(agentsUnavailableReason)}
-              onClick={onOpenAgent}
-            >
-              <AgentIcon />
-            </IconButton>
-          </span>
-        </Tooltip>
-      )}
-    </RecordToolbar>
+    </>
   );
 };

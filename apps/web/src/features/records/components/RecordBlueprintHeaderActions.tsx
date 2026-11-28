@@ -1,28 +1,26 @@
-import { Box, Chip, Tooltip } from '@mui/material';
+import { Box, Chip } from '@mui/material';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RouterButton } from '../../../components/RouterLink';
-import { BlueprintIcon } from '../../../components/systemIcons';
-import { lexiconText } from '../../lexicon/lexicon';
 import { RecordSchemaStatus } from './RecordSchemaStatus';
 
 type Props = {
-  blueprint?: { id: string; name: string };
-  children?: ReactNode;
-  /** Omits the link to the blueprint, such as where a panel already names it. */
-  hideBlueprintLink?: boolean;
-  isSample?: boolean;
   /** Shows whether the record matches the blueprint's current schema. */
   schemaOutdated?: boolean;
+  children?: ReactNode;
+  isSample?: boolean;
+  /** Record controls placed last in the row, such as the actions menu. */
+  trailing?: ReactNode;
 };
 
-/** Page header actions identifying a record's blueprint and sample state. */
+/**
+ * Page header actions: the record's status chips, its sample state and
+ * schema status, then its controls. The Actions menu leads to the blueprint.
+ */
 export const RecordBlueprintHeaderActions = ({
-  blueprint,
   children,
-  hideBlueprintLink = false,
   isSample = false,
   schemaOutdated,
+  trailing,
 }: Props) => {
   const { t } = useTranslation();
   return (
@@ -33,24 +31,10 @@ export const RecordBlueprintHeaderActions = ({
       {isSample && (
         <Chip color="info" label={t('records.sample')} size="small" />
       )}
-      {blueprint && !hideBlueprintLink && (
-        <Tooltip title={lexiconText(blueprint.name)}>
-          <RouterButton
-            params={{ blueprintId: blueprint.id }}
-            size="small"
-            startIcon={<BlueprintIcon />}
-            to="/manage/blueprints/$blueprintId"
-            variant="text"
-          >
-            {t('records.blueprintLabel', {
-              name: lexiconText(blueprint.name),
-            })}
-          </RouterButton>
-        </Tooltip>
-      )}
-      {blueprint && schemaOutdated !== undefined && (
+      {schemaOutdated !== undefined && (
         <RecordSchemaStatus schemaOutdated={schemaOutdated} />
       )}
+      {trailing}
     </Box>
   );
 };

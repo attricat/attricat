@@ -1,7 +1,7 @@
 import {
-  ChevronDownIcon,
   CircleArrowUpIcon,
   CopyIcon,
+  EllipsisIcon,
   GlobeIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -20,7 +20,12 @@ import {
   ActionMenuItemContent,
 } from '../../../components/ActionMenuItem';
 import { lexiconText } from '../../lexicon/lexicon';
-import { RecordIdIcon, AuditLogIcon } from '../../../components/systemIcons';
+import {
+  AgentIcon,
+  AuditLogIcon,
+  BlueprintIcon,
+  RecordIdIcon,
+} from '../../../components/systemIcons';
 import { publicationStatuses } from '../constants';
 import { publicationReadinessText } from '../checkViolations';
 import type { RecordPublications } from './useRecordPublications';
@@ -28,29 +33,35 @@ import { ActionMenuCloseContext } from '../../extensions/actions';
 import { useActionMenuAnchor } from '../../extensions/useActionMenuAnchor';
 
 /**
- * The record's Actions menu: history, copying, creating, extension actions,
- * publishing and deleting.
+ * The record's Actions menu: history, asking an agent, its blueprint, copying, creating,
+ * extension actions, publishing and deleting.
  */
 export const RecordActionsMenu = ({
+  agentsUnavailableReason,
   blueprint,
   canCreate,
   canDelete,
   canWrite,
   extensionActions,
   onDelete,
+  onAskAgent,
   onDuplicate,
   onReverse,
   publications,
   recordId,
   schemaOutdated,
 }: {
-  /** The record's blueprint, offered for creating another record. */
-  blueprint?: { code: string; name: string };
+  /** Why agents cannot run; disables asking and says so. */
+  agentsUnavailableReason?: string;
+  /** The record's blueprint, to open and to create another record of. */
+  blueprint?: { id: string; code: string; name: string };
   /** The caller may create records in the workspace. */
   canCreate: boolean;
   canDelete: boolean;
   /** The caller may change this record (duplicate it or upgrade its blueprint). */
   canWrite: boolean;
+  /** Opens the agent panel; given when the caller may ask about the record. */
+  onAskAgent?: () => void;
   onDelete: () => void;
   onDuplicate: () => void;
   /** Reverses a movement record; given when the record can be reversed. */
@@ -82,20 +93,22 @@ export const RecordActionsMenu = ({
         aria-expanded={Boolean(anchor)}
         aria-haspopup="menu"
         color="inherit"
-        endIcon={<ChevronDownIcon />}
         onClick={open}
         size="small"
+        startIcon={<EllipsisIcon />}
       >
         {t('records.recordActions')}
       </Button>
       <Menu
         anchorEl={anchor}
+        anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
         id={menuId}
         // Extension actions load with the page, so their item is ready when
         // the menu opens.
         keepMounted
         onClose={close}
         open={Boolean(anchor)}
+        transformOrigin={{ horizontal: 'right', vertical: 'top' }}
       >
         <RouterMenuItem
           onClick={close}
@@ -106,6 +119,29 @@ export const RecordActionsMenu = ({
             {t('records.changes')}
           </ActionMenuItemContent>
         </RouterMenuItem>
+        {onAskAgent && (
+          <ActionMenuItem
+            disabled={Boolean(agentsUnavailableReason)}
+            icon={AgentIcon}
+            onClick={choose(onAskAgent)}
+            secondary={agentsUnavailableReason}
+          >
+            {t('records.askAboutRecord')}
+          </ActionMenuItem>
+        )}
+        {blueprint && (
+          <RouterMenuItem
+            onClick={close}
+            params={{ blueprintId: blueprint.id }}
+            to="/manage/blueprints/$blueprintId"
+          >
+            <ActionMenuItemContent icon={BlueprintIcon}>
+              {t('records.openBlueprint', {
+                name: lexiconText(blueprint.name),
+              })}
+            </ActionMenuItemContent>
+          </RouterMenuItem>
+        )}
         <ActionMenuItem
           icon={RecordIdIcon}
           onClick={choose(() => void copyText(recordId))}

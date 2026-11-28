@@ -220,8 +220,8 @@ describe('RecordPreviewPage', () => {
       capabilities: { records_delete: false },
     } as never);
     const { unmount } = renderPage();
-    // The eyebrow links the blueprint once the record has loaded.
-    await screen.findByText('See all');
+    // The eyebrow leads to the blueprint's records once the record has loaded.
+    await screen.findByText(/^See all: /);
     // Field notes are asked for once, for this record in its context.
     await waitFor(() =>
       expect(fieldNotesRender).toHaveBeenCalledWith({
@@ -417,9 +417,11 @@ describe('RecordPreviewPage', () => {
     expect(outletRender).not.toHaveBeenCalledWith(
       expect.objectContaining({ outlet: 'record_header_action' }),
     );
-    await userEvent
-      .setup()
-      .click(screen.getByRole('button', { name: 'Ask about this record' }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(
+      screen.getByRole('menuitem', { name: 'Ask about this record' }),
+    );
     expect(agentDrawerRender).toHaveBeenCalledWith(
       expect.objectContaining({
         recordId: '00000000-0000-4000-8000-000000000001',
@@ -593,7 +595,7 @@ describe('RecordPreviewPage', () => {
     ).toBe('true');
   });
 
-  it('shows the data, data quality, comments, record control and exports in tabs, one at a time', async () => {
+  it('shows the data, comments, data quality, record control and exports in tabs, one at a time', async () => {
     const user = userEvent.setup();
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
@@ -658,8 +660,8 @@ describe('RecordPreviewPage', () => {
     const tabs = within(await screen.findByRole('tablist')).getAllByRole('tab');
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       'Data',
-      'Data quality',
       'Comments',
+      'Data quality',
       'Record control',
       'Tags and metadata',
       'Exports',

@@ -20,6 +20,7 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 const storefront = '123e4567-e89b-12d3-a456-426614174000';
+const blueprintId = '123e4567-e89b-12d3-a456-426614174002';
 const notReady: RecordPublicationReadiness = {
   context_id: storefront,
   context_code: 'storefront',
@@ -59,7 +60,6 @@ const renderToolbar = (
   render(
     wrap(
       <RecordPreviewToolbar
-        agentPanelOpen={false}
         canAskAgent
         canCreate
         canDelete={false}
@@ -149,7 +149,6 @@ describe('record actions menu', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <RecordPreviewToolbar
-          agentPanelOpen={false}
           canAskAgent
           canCreate
           canDelete={false}
@@ -215,10 +214,22 @@ describe('record actions menu', () => {
   });
 
   it("offers to create another record of the record's blueprint", async () => {
-    renderActions({ blueprint: { code: 'product', name: 'Product' } });
+    renderActions({
+      blueprint: { id: blueprintId, code: 'product', name: 'Product' },
+    });
     const menu = await openActions();
     expect(
       menu.getByRole('menuitem', { name: 'Create another Product' }),
+    ).toBeTruthy();
+  });
+
+  it("opens the record's blueprint from the menu", async () => {
+    renderActions({
+      blueprint: { id: blueprintId, code: 'product', name: 'Product' },
+    });
+    const menu = await openActions();
+    expect(
+      menu.getByRole('menuitem', { name: 'Open blueprint: Product' }),
     ).toBeTruthy();
   });
 
@@ -230,48 +241,48 @@ describe('record actions menu', () => {
     ).toBeTruthy();
   });
 
-  it('disables asking an agent when none can run', () => {
+  it('disables asking an agent when none can run', async () => {
     const onOpenAgent = vi.fn();
     renderActions({
       agentsUnavailableReason: 'No provider',
       loaded: true,
       onOpenAgent,
     });
-    const ask = screen.getByRole<HTMLButtonElement>('button', {
-      name: 'Ask about this record',
-    });
-    expect(ask.disabled).toBe(true);
-    expect(ask.parentElement?.getAttribute('aria-label')).toBe('No provider');
+    const menu = await openActions();
+    const ask = menu.getByRole('menuitem', { name: /Ask about this record/ });
+    expect(ask.getAttribute('aria-disabled')).toBe('true');
+    expect(ask.textContent).toContain('No provider');
   });
 
   it('hides actions the caller may not take', async () => {
     renderActions({
-      blueprint: { code: 'product', name: 'Product' },
+      blueprint: { id: blueprintId, code: 'product', name: 'Product' },
       canAskAgent: false,
       canCreate: false,
       canWrite: false,
       schemaOutdated: true,
       loaded: true,
     });
+    const menu = await openActions();
+    expect(
+      menu.getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['Changes', 'Open blueprint: Product', 'Copy record ID']);
+  });
+
+  it('asks an agent from the menu once the record has loaded', async () => {
+    const onOpenAgent = vi.fn();
+    renderActions({ loaded: true, onOpenAgent });
     expect(
       screen.queryByRole('button', { name: 'Ask about this record' }),
     ).toBeNull();
     const menu = await openActions();
-    expect(
-      menu.getAllByRole('menuitem').map((item) => item.textContent),
-    ).toEqual(['Changes', 'Copy record ID']);
-  });
-
-  it('keeps the agent beside the menu once the record has loaded', async () => {
-    const onOpenAgent = vi.fn();
-    renderActions({ loaded: true, onOpenAgent });
+    expect(menu.getAllByRole('menuitem')[1]?.textContent).toBe(
+      'Ask about this record',
+    );
     await userEvent.click(
-      screen.getByRole('button', { name: 'Ask about this record' }),
+      menu.getByRole('menuitem', { name: 'Ask about this record' }),
     );
     expect(onOpenAgent).toHaveBeenCalledOnce();
-    const menu = await openActions();
-    expect(
-      menu.queryByRole('menuitem', { name: 'Ask about this record' }),
-    ).toBeNull();
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 });

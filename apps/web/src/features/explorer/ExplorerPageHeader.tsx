@@ -9,7 +9,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { RouterButton } from '../../components/RouterLink';
 import { ExplorerIcon } from '../../components/systemIcons';
 import { Box } from '@mui/material';
-import { BlueprintLink } from '../blueprints/BlueprintLink';
+import { ExplorerActionsMenu } from './ExplorerActionsMenu';
 import { BlueprintMigrationBadge } from '../blueprints/BlueprintMigrationBadge';
 import { useCan } from '../auth/useCan';
 import { capabilities } from '../auth/capabilities';
@@ -18,7 +18,7 @@ type Props = {
   blueprint: string | undefined;
   /** Name of the selected blueprint, which titles the page. */
   blueprintName: string | undefined;
-  /** The selected blueprint, linked from the eyebrow once it has loaded. */
+  /** The selected blueprint, opened from the Actions menu once it has loaded. */
   blueprintRecord?: { id: string; name: string };
   locked: boolean;
   /** The search's relationship facets; a picker's new record starts from them. */
@@ -60,30 +60,31 @@ export const ExplorerPageHeader = ({
   return (
     <PageHeader
       actions={
-        canCreate && (
-          <RouterButton
-            search={createSearch(blueprint, locked, picker, relationshipFacets)}
-            to="/records/new"
-            variant="contained"
-          >
-            {blueprintName
-              ? t('explorer.createBlueprint', { blueprint: blueprintName })
-              : t('explorer.create')}
-          </RouterButton>
-        )
+        <Box sx={{ alignItems: 'center', display: 'flex', gap: 1 }}>
+          {blueprintRecord && (
+            <ExplorerActionsMenu blueprint={blueprintRecord} />
+          )}
+          {canCreate && (
+            <RouterButton
+              search={createSearch(
+                blueprint,
+                locked,
+                picker,
+                relationshipFacets,
+              )}
+              to="/records/new"
+              variant="contained"
+            >
+              {blueprintName
+                ? t('explorer.createBlueprint', { blueprint: blueprintName })
+                : t('explorer.create')}
+            </RouterButton>
+          )}
+        </Box>
       }
       eyebrow={
         blueprintRecord && (
-          <Box
-            component="span"
-            sx={{ alignItems: 'center', display: 'inline-flex', gap: 1 }}
-          >
-            <BlueprintLink
-              blueprint={blueprintRecord}
-              style={{ textDecoration: 'none' }}
-            />
-            <BlueprintMigrationBadge blueprintId={blueprintRecord.id} />
-          </Box>
+          <BlueprintMigrationBadge blueprintId={blueprintRecord.id} />
         )
       }
       // A blueprint's title already names what the list holds.
