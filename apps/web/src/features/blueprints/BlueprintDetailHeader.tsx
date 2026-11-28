@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Box, Button, Chip, Stack, Typography } from '@mui/material';
+import { Button, Chip, Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { CircleArrowUpIcon, PencilIcon, SendIcon } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
@@ -11,7 +11,6 @@ import { BlueprintIcon } from '../../components/systemIcons';
 import { lexiconText } from '../lexicon/lexicon';
 import { useCanOn } from '../auth/useCan';
 import { capabilities, accessTargetKinds } from '../auth/capabilities';
-import { monoFontFamily } from '../../app/theme';
 import { blueprintKindLabel } from './constants';
 
 export const BlueprintDetailHeader = ({
@@ -117,11 +116,6 @@ export const BlueprintDetailHeader = ({
         />
       </Stack>
       <Typography color="text.secondary" sx={{ mt: 1.5 }}>
-        {t('blueprints.id')}:{' '}
-        <Box component="span" sx={{ fontFamily: monoFontFamily }}>
-          {blueprint.id}
-        </Box>
-        {' · '}
         {t('blueprints.updated')}:{' '}
         <Timestamp
           fallback={t('blueprints.notPublished')}

@@ -1099,7 +1099,6 @@
     "latestVersion": "Najnowsza: w{{version}}",
     "updated": "Zaktualizowano",
     "notPublished": "Nie opublikowano",
-    "id": "ID",
     "loadingBlueprint": "Wczytywanie schematu...",
     "loadingBlueprintSource": "Wczytywanie źródła schematu...",
     "versionMetadata": "Metadane wersji {{version}}",

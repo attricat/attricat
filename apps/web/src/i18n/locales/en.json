@@ -1041,7 +1041,6 @@
     "latestVersion": "Latest: v{{version}}",
     "updated": "Updated",
     "notPublished": "Not published",
-    "id": "ID",
     "loadingBlueprint": "Loading blueprint...",
     "loadingBlueprintSource": "Loading blueprint source...",
     "versionMetadata": "Version {{version}} metadata",
