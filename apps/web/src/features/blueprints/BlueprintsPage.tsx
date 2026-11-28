@@ -119,7 +119,7 @@ export const BlueprintsPage = () => {
                         >
                           {lexiconText(blueprint.name)}
                         </Link>
-                        <Typography color="text.secondary" variant="caption">
+                        <Typography color="textSecondary" variant="caption">
                           {blueprint.code}
                         </Typography>
                       </Stack>

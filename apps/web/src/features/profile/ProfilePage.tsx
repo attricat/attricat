@@ -112,7 +112,7 @@ export const ProfilePage = () => {
               <Typography component="p" noWrap variant="h4">
                 {name ?? <Skeleton width={profileSkeletonWidth} />}
               </Typography>
-              <Typography color="text.secondary" noWrap variant="body2">
+              <Typography color="textSecondary" noWrap variant="body2">
                 {account
                   ? account.display_name
                     ? account.email

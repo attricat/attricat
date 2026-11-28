@@ -228,7 +228,7 @@ export const MentionTextField = ({
                   </Typography>
                   {user.display_name?.trim() && (
                     <Typography
-                      color="text.secondary"
+                      color="textSecondary"
                       component="span"
                       sx={{ display: 'block', overflowWrap: 'anywhere' }}
                       variant="caption"
@@ -241,7 +241,7 @@ export const MentionTextField = ({
             ))}
           </Box>
           <Typography
-            color="text.secondary"
+            color="textSecondary"
             component="div"
             sx={{
               borderColor: 'divider',

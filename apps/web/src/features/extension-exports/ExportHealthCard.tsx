@@ -29,7 +29,7 @@ export const ExportHealthCard = () => {
       <Typography component="h2" variant="h6">
         {t('extensionExports.healthTitle')}
       </Typography>
-      <Typography color="text.secondary" sx={{ mb: 1 }} variant="body2">
+      <Typography color="textSecondary" sx={{ mb: 1 }} variant="body2">
         {t('extensionExports.healthDescription')}
       </Typography>
       <Stack spacing={1}>
@@ -61,7 +61,7 @@ export const ExportHealthCard = () => {
               >
                 {title}
               </Link>
-              <Typography color="text.secondary" variant="body2">
+              <Typography color="textSecondary" variant="body2">
                 {t('extensionExports.syncedCount', { count: total('synced') })}
               </Typography>
               {exportProblemStatuses.map((status) =>

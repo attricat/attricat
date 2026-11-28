@@ -71,7 +71,7 @@ const BackgroundProcessingStatus = () => {
           </Alert>
         )}
         {rows && (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="textSecondary">
             <Trans
               components={{
                 timestamp: (
@@ -101,7 +101,7 @@ const BackgroundProcessingStatus = () => {
           </Paper>
         )}
         {!!rows?.length && <BackgroundProcessingTable rows={rows} />}
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" color="textSecondary">
           {t('backgroundProcessing.explanation')}
         </Typography>
       </Stack>

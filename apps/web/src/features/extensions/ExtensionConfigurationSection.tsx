@@ -71,7 +71,7 @@ export const ExtensionConfigurationSection = ({
       <Typography component="h2" variant="h6">
         {t('extensions.configuration')}
       </Typography>
-      <Typography color="text.secondary" variant="body2">
+      <Typography color="textSecondary" variant="body2">
         {t('extensions.serverValidation')}
       </Typography>
       <ApiErrorAlert error={config.error} sx={{ mb: 2 }} />

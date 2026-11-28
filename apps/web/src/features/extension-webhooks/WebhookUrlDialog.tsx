@@ -47,11 +47,11 @@ export const WebhookUrlDialog = ({
             value={value}
           />
           {!issued.url && (
-            <Typography color="text.secondary" variant="body2">
+            <Typography color="textSecondary" variant="body2">
               {t('extensionWebhooks.pathExplanation')}
             </Typography>
           )}
-          <Typography color="text.secondary" variant="body2">
+          <Typography color="textSecondary" variant="body2">
             {t('extensionWebhooks.urlInstructions')}
           </Typography>
           <Button

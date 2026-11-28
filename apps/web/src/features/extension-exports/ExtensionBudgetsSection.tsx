@@ -132,7 +132,7 @@ export const ExtensionBudgetsSection = ({
       <Typography component="h2" variant="h6">
         {t('extensionExports.budgets')}
       </Typography>
-      <Typography color="text.secondary" sx={{ mb: 1 }} variant="body2">
+      <Typography color="textSecondary" sx={{ mb: 1 }} variant="body2">
         {t('extensionExports.budgetsDescription')}
       </Typography>
       <Table size="small">

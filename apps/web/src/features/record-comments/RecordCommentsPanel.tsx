@@ -100,11 +100,11 @@ const CommentItem = ({
             variant="outlined"
           />
         )}
-        <Typography component="span" variant="caption" color="text.secondary">
+        <Typography component="span" variant="caption" color="textSecondary">
           <Timestamp value={comment.created_at} />
         </Typography>
         {comment.revision > 1 && (
-          <Typography component="span" variant="caption" color="text.secondary">
+          <Typography component="span" variant="caption" color="textSecondary">
             {t('comments.edited')} <Timestamp value={comment.updated_at} />
           </Typography>
         )}

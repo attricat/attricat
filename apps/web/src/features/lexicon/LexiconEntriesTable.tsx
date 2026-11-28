@@ -72,7 +72,7 @@ export const LexiconEntriesTable = ({
               </TableCell>
               <TableCell>
                 {entry.context ?? (
-                  <Typography color="text.secondary" variant="body2">
+                  <Typography color="textSecondary" variant="body2">
                     {t('lexicon.noContext')}
                   </Typography>
                 )}
@@ -91,7 +91,7 @@ export const LexiconEntriesTable = ({
                 {entry.source === LEXICON_SOURCES.solutionPack ? (
                   <Stack spacing={0.25}>
                     <span>{t('lexicon.sources.solutionPack')}</span>
-                    <Typography color="text.secondary" variant="caption">
+                    <Typography color="textSecondary" variant="caption">
                       {entry.solution_pack_id}
                     </Typography>
                   </Stack>

@@ -250,7 +250,7 @@ const ConnectionRow = ({
           <Typography sx={{ overflowWrap: 'anywhere' }}>
             {connection.display_name}
           </Typography>
-          <Typography color="text.secondary" variant="body2">
+          <Typography color="textSecondary" variant="body2">
             {connection.connection} · {connection.kind} ·{' '}
             {t(`extensionExports.grantTypes.${connection.grant_type}`)}
           </Typography>
@@ -261,7 +261,7 @@ const ConnectionRow = ({
           style={statusChips[connection.status]}
         />
       </Stack>
-      <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
+      <Typography color="textSecondary" sx={{ mt: 1 }} variant="body2">
         {connection.last_refreshed_at ? (
           <>
             {t('extensionExports.lastRefreshed')}{' '}
@@ -297,7 +297,7 @@ const ConnectionRow = ({
       )}
       {canManage && connection.redirect_uri && (
         <Typography
-          color="text.secondary"
+          color="textSecondary"
           sx={{ mt: 1, overflowWrap: 'anywhere' }}
           variant="body2"
         >
@@ -442,7 +442,7 @@ export const ExtensionConnectionsSection = ({
           </Button>
         )}
       </Stack>
-      <Typography color="text.secondary" variant="body2">
+      <Typography color="textSecondary" variant="body2">
         {t('extensionExports.connectionsDescription')}
       </Typography>
       <ApiErrorAlert error={connections.error} />

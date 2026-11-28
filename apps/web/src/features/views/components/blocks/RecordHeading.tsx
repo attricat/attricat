@@ -67,7 +67,7 @@ export const RecordHeading = ({
         heading.children.slice(1).map((child, index) => {
           if (child.type === viewBlockTypes.text)
             return (
-              <Typography color="text.secondary" key={index}>
+              <Typography color="textSecondary" key={index}>
                 {child.text}
               </Typography>
             );
@@ -102,7 +102,7 @@ export const RecordHeading = ({
             if (status)
               return <StatusValue config={status} key={index} value={value} />;
             return (
-              <Typography color="text.secondary" key={index}>
+              <Typography color="textSecondary" key={index}>
                 <AttributeValueText attribute={attribute} value={value} />
               </Typography>
             );

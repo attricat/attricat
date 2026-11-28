@@ -119,7 +119,7 @@ export const StatusValue = ({
         }}
       />
       {!option && (
-        <Typography color="text.secondary" variant="caption">
+        <Typography color="textSecondary" variant="caption">
           {t('records.statusUnknown', { value: label })}
         </Typography>
       )}

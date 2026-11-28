@@ -101,7 +101,7 @@ export const RecordChangeEvent = ({
         <Timestamp style="dateTimeSeconds" value={event.occurred_at} />
       </Typography>
       {approval && (
-        <Typography color="text.secondary" component="div" variant="body2">
+        <Typography color="textSecondary" component="div" variant="body2">
           {approval}
         </Typography>
       )}
@@ -165,12 +165,12 @@ export const RecordChangeEvent = ({
             )}
           </Typography>
           {change.origin === valueOrigins.defaultFrom && (
-            <Typography color="text.secondary" variant="body2">
+            <Typography color="textSecondary" variant="body2">
               {t('records.changeDefaultedFromRelated')}
             </Typography>
           )}
           {change.deleted_file_ids.length > 0 && (
-            <Typography color="text.secondary" variant="body2">
+            <Typography color="textSecondary" variant="body2">
               {t('records.changeFilesDeleted', {
                 count: change.deleted_file_ids.length,
               })}

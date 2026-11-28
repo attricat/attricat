@@ -97,7 +97,7 @@ const AgentSettingsForm = ({ settings }: { settings: AgentSettings }) => {
                         <Typography>
                           {t(`workspace.bulkEditPolicies.${policy}.label`)}
                         </Typography>
-                        <Typography color="text.secondary" variant="body2">
+                        <Typography color="textSecondary" variant="body2">
                           {t(
                             `workspace.bulkEditPolicies.${policy}.description`,
                           )}
@@ -175,7 +175,7 @@ export const WorkspaceAgentSection = ({
       <Typography component="h2" variant="h6">
         {t('workspace.agentSettingsTitle')}
       </Typography>
-      <Typography color="text.secondary">
+      <Typography color="textSecondary">
         {t('workspace.agentSettingsDescription')}
       </Typography>
       {settings.isPending && (

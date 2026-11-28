@@ -194,7 +194,7 @@ const ProviderState = ({
       <Typography component="h3" variant="subtitle1">
         {t('workspace.signInTestTitle')}
       </Typography>
-      <Typography color="text.secondary" variant="body2">
+      <Typography color="textSecondary" variant="body2">
         {verified
           ? t('workspace.signInVerified')
           : t('workspace.signInTestDescription')}
@@ -296,7 +296,7 @@ export const WorkspaceSignInSection = ({
         <Typography component="h2" variant="h6">
           {t('workspace.signInTitle')}
         </Typography>
-        <Typography color="text.secondary">
+        <Typography color="textSecondary">
           {t('workspace.signInDescription')}
         </Typography>
       </Stack>

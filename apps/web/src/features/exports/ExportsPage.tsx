@@ -82,14 +82,14 @@ export const ExportsPage = () => {
   return (
     <PageContainer>
       <PageHeader icon={ExportIcon} title={t('exports.title')} />
-      <Typography color="text.secondary" sx={{ mt: 1 }}>
+      <Typography color="textSecondary" sx={{ mt: 1 }}>
         {t('exports.description')}
       </Typography>
       {contexts.data &&
         !channelAccess.isPending &&
         !contexts.data.some((context) => channelAccess.can(context.id)) && (
           // Without context write access every control below is disabled.
-          <Typography color="text.secondary" sx={{ mt: 2 }} variant="body2">
+          <Typography color="textSecondary" sx={{ mt: 2 }} variant="body2">
             {t('exports.readOnly')}
           </Typography>
         )}

@@ -24,7 +24,7 @@ export const InlineSaveStatus = ({
   return (
     <Typography
       aria-live="polite"
-      color="text.secondary"
+      color="textSecondary"
       sx={{ display: 'block', minHeight: '1.5em', mb: 1 }}
       variant="caption"
     >

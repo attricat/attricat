@@ -38,7 +38,7 @@ export const DefinitionEditorActions = ({
 export const DefinitionSaveHint = ({ unchanged }: { unchanged: boolean }) => {
   const { t } = useTranslation();
   return (
-    <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
+    <Typography color="textSecondary" sx={{ mt: 1 }} variant="body2">
       {unchanged
         ? t('definitionEditor.makeChangeBeforeSaving')
         : t('definitionEditor.saveShortcut')}

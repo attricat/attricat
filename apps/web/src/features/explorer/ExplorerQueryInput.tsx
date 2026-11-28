@@ -288,7 +288,7 @@ export const ExplorerQueryInput = ({
         >
           {valueHint !== undefined && (
             <Typography
-              color="text.secondary"
+              color="textSecondary"
               sx={{ px: 3, pt: 2, pb: suggestions.length ? 1 : 2 }}
               variant="body2"
             >
@@ -307,7 +307,7 @@ export const ExplorerQueryInput = ({
               sx={{ alignItems: 'center', px: 3, py: 2 }}
             >
               <CircularProgress size={compactIconSize} />
-              <Typography color="text.secondary" variant="body2">
+              <Typography color="textSecondary" variant="body2">
                 {t('explorer.loadingRelationshipFields')}
               </Typography>
             </Stack>
@@ -355,7 +355,7 @@ export const ExplorerQueryInput = ({
           )}
           {suggestions.length > 0 && (
             <Typography
-              color="text.secondary"
+              color="textSecondary"
               component="div"
               sx={{
                 borderColor: 'divider',

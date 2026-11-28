@@ -146,7 +146,7 @@ export const LexiconPage = ({
         title={t('lexicon.title')}
       />
       {session.data && !canEdit && (
-        <Typography color="text.secondary" sx={{ mt: 2 }} variant="body2">
+        <Typography color="textSecondary" sx={{ mt: 2 }} variant="body2">
           {t('lexicon.readOnly')}
         </Typography>
       )}
@@ -195,7 +195,7 @@ export const LexiconPage = ({
             <Typography component="h2" variant="h6">
               {t('lexicon.translationsIn', { language: languageName })}
             </Typography>
-            <Typography color="text.secondary" variant="body2">
+            <Typography color="textSecondary" variant="body2">
               {t('lexicon.translationCount', {
                 count: languageEntries.length,
               })}

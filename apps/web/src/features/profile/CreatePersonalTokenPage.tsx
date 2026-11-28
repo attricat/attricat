@@ -226,7 +226,7 @@ export const CreatePersonalTokenPage = () => {
                   </Typography>
                   <Typography
                     aria-live="polite"
-                    color="text.secondary"
+                    color="textSecondary"
                     variant="caption"
                   >
                     {t('profile.selectedPermissions', {

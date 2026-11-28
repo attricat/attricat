@@ -187,7 +187,7 @@ export const FieldNotesRow = ({ attributeCode }: { attributeCode: string }) => {
           ),
           entry.note && (
             <Typography
-              color="text.secondary"
+              color="textSecondary"
               key={`${entry.extensionId}:note`}
               variant="caption"
             >
@@ -209,7 +209,7 @@ export const FileNotes = ({ fileId }: { fileId: string }) => {
       <Stack spacing={0.5}>
         {entries.map((entry) => (
           <Typography
-            color="text.secondary"
+            color="textSecondary"
             key={entry.extensionId}
             variant="caption"
           >

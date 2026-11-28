@@ -226,7 +226,7 @@ export const BlueprintViewsPreview = ({
 
   return (
     <>
-      <Typography color="text.secondary" sx={{ mt: 1 }}>
+      <Typography color="textSecondary" sx={{ mt: 1 }}>
         {t('blueprints.sandboxDescription')}
       </Typography>
       {blueprintCode && contextId && (

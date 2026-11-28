@@ -66,7 +66,7 @@ export const AuditLogPage = () => {
       />
       {loadedEvents && total !== undefined && (
         <Box sx={{ mt: 2 }}>
-          <Typography color="text.secondary" variant="body2">
+          <Typography color="textSecondary" variant="body2">
             {t('audit.showing', {
               from: loadedEvents.length > 0 ? 1 : 0,
               to: loadedEvents.length,

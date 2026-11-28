@@ -127,7 +127,7 @@ const TagColorsEditor = ({ colors }: { colors: TagColors }) => {
                   variant="outlined"
                 />
                 <Typography
-                  color="text.secondary"
+                  color="textSecondary"
                   sx={{ ...codeTypography, mt: 0.5, wordBreak: 'break-all' }}
                 >
                   {tag}
@@ -236,7 +236,7 @@ export const WorkspaceTagColorsSection = ({
       <Typography component="h2" variant="h6">
         {t('workspace.tagColorsTitle')}
       </Typography>
-      <Typography color="text.secondary">
+      <Typography color="textSecondary">
         {t('workspace.tagColorsDescription')}
       </Typography>
       {colors.isPending && (

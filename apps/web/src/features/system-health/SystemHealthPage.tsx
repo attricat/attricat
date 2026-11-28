@@ -33,7 +33,7 @@ const BuildDetails = ({ build }: { build: SystemHealth['build'] }) => {
           <Typography component="h2" id={headingId} variant="h4">
             {t('systemHealth.buildTitle')}
           </Typography>
-          <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
+          <Typography color="textSecondary" sx={{ mt: 1 }} variant="body2">
             {t('systemHealth.buildDescription')}
           </Typography>
         </Box>

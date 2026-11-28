@@ -100,7 +100,7 @@ export const NotificationListItem = ({
           // Comment excerpts are Markdown; show their text only, since the
           // row is already a link.
           <Typography
-            color="text.secondary"
+            color="textSecondary"
             component="span"
             sx={{
               display: '-webkit-box',
@@ -116,7 +116,7 @@ export const NotificationListItem = ({
             </ReactMarkdown>
           </Typography>
         )}
-        <Typography color="text.secondary" component="span" variant="caption">
+        <Typography color="textSecondary" component="span" variant="caption">
           <Timestamp focusable={false} value={notification.created_at} />
         </Typography>
       </Stack>

@@ -146,7 +146,7 @@ const MigrationReviewNote = ({
         <Typography variant="body2">{review.message}</Typography>
         {review.previousValue && (
           <Typography
-            color="text.secondary"
+            color="textSecondary"
             sx={{ overflowWrap: 'anywhere' }}
             variant="body2"
           >

@@ -63,7 +63,7 @@ export const RuleFindingCounts = ({ rule }: { rule: RuleDetails }) => {
         )}
       </Typography>
       {acknowledged > 0 && (
-        <Typography color="text.secondary" variant="caption">
+        <Typography color="textSecondary" variant="caption">
           <Link
             search={{ rule: rule.id, state: findingStates.acknowledged }}
             to={ruleRoutes.findings}
@@ -92,7 +92,7 @@ export const RuleDescriptionText = ({
 }) =>
   description ? (
     <Typography
-      color="text.secondary"
+      color="textSecondary"
       component="p"
       sx={{
         whiteSpace: 'pre-line',

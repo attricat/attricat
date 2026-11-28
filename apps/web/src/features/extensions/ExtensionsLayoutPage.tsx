@@ -86,7 +86,7 @@ export const ExtensionsLayoutPage = () => {
         <Typography component="h2" variant="h5">
           {t('extensions.layout')}
         </Typography>
-        <Typography color="text.secondary" sx={{ mb: 2 }}>
+        <Typography color="textSecondary" sx={{ mb: 2 }}>
           {t('extensions.layoutDescription')}
         </Typography>
         <form.Field

@@ -21,12 +21,12 @@ export const InspectorSessionPane = () => {
           <Typography variant="body2">
             {t('inspector.signedInAs', { email: session.data.email })}
           </Typography>
-          <Typography color="text.secondary" variant="caption">
+          <Typography color="textSecondary" variant="caption">
             {t('inspector.workspace', {
               workspace: session.data.login_identifier,
             })}
           </Typography>
-          <Typography color="text.secondary" variant="caption">
+          <Typography color="textSecondary" variant="caption">
             {t('inspector.tokenHelp')}
           </Typography>
           <Link href={tokensPath}>{t('inspector.manageTokens')}</Link>

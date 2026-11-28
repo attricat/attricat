@@ -40,7 +40,7 @@ export const ReusableAttributePreview = ({
 
   return (
     <>
-      <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
+      <Typography color="textSecondary" sx={{ mt: 1 }} variant="body2">
         {reusable.value_type} · {reusable.namespace}:{reusable.code}
       </Typography>
       {flags.length > 0 && (
@@ -50,7 +50,7 @@ export const ReusableAttributePreview = ({
           ))}
         </Stack>
       )}
-      <Typography color="text.secondary" sx={{ mt: 2 }} variant="body2">
+      <Typography color="textSecondary" sx={{ mt: 2 }} variant="body2">
         {t('blueprints.sandboxDescription')}
       </Typography>
       <Paper sx={{ mt: 1, p: 2.5 }} variant="outlined">

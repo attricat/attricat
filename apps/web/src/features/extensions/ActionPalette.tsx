@@ -118,7 +118,7 @@ export const ActionPalette = () => {
           ))}
         </List>
         {!entries.length && (
-          <Typography color="text.secondary" variant="body2">
+          <Typography color="textSecondary" variant="body2">
             {t('extensions.paletteEmpty')}
           </Typography>
         )}

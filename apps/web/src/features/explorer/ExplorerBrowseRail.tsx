@@ -318,7 +318,7 @@ const BrowseLevel = ({
   );
   if (!items.length && ancestry.length === 0)
     return (
-      <Typography color="text.secondary" sx={{ px: 1, py: 1 }} variant="body2">
+      <Typography color="textSecondary" sx={{ px: 1, py: 1 }} variant="body2">
         {t('explorer.browse.empty')}
       </Typography>
     );
@@ -400,7 +400,7 @@ const BrowseNode = ({
             primary={label}
             slotProps={{ primary: { noWrap: true, title: label } }}
           />
-          <Typography color="text.secondary" variant="caption">
+          <Typography color="textSecondary" variant="caption">
             {item.count}
           </Typography>
         </ListItemButton>

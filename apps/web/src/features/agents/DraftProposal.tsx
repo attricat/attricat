@@ -75,7 +75,7 @@ export const DraftProposal = ({
         {t('records.applySmartFill')}
       </Button>
       {conflicts.length > 0 && (
-        <Typography color="text.secondary" variant="body2">
+        <Typography color="textSecondary" variant="body2">
           {t('records.draftChanged', { fields: conflicts.join(', ') })}
         </Typography>
       )}

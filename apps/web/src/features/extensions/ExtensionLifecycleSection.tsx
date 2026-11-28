@@ -39,7 +39,7 @@ const ExtensionLifecycleRecord = ({ record }: { record: LifecycleRecord }) => {
           next: stateLabel(record.new_state),
         })}
       </Typography>
-      <Typography color="text.secondary" variant="body2">
+      <Typography color="textSecondary" variant="body2">
         <Timestamp style="dateTimeSeconds" value={record.created_at} />
         {record.actor_user_id && (
           <>

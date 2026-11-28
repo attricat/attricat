@@ -48,7 +48,7 @@ export const ImageGallery = ({
   return (
     <Stack spacing={2}>
       {!files.length && !pendingTiles.length && (
-        <Typography color="text.secondary">{t('files.noImages')}</Typography>
+        <Typography color="textSecondary">{t('files.noImages')}</Typography>
       )}
       <Box
         sx={{

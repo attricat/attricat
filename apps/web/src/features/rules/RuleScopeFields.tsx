@@ -96,7 +96,7 @@ export const RuleScopeFields = ({
   const { t } = useTranslation();
   return (
     <Paper component="section" sx={{ mt: 3, p: 2 }} variant="outlined">
-      <Typography color="text.secondary" variant="body2">
+      <Typography color="textSecondary" variant="body2">
         {t('rules.editor.scopeDescription')}
       </Typography>
       <Stack

@@ -131,7 +131,7 @@ export const FreshnessSection = ({ query }: SectionProps<FreshnessBand>) => {
             <Typography component="p" variant="h5">
               {band.records}
             </Typography>
-            <Typography color="text.secondary" variant="body2">
+            <Typography color="textSecondary" variant="body2">
               {band.label}
             </Typography>
           </Box>
@@ -182,7 +182,7 @@ export const CompletenessSection = ({
       sx={{ mt: 4 }}
       title={t('dataHealth.defaultCompleteness')}
     >
-      <Typography color="text.secondary" sx={{ mb: 2 }}>
+      <Typography color="textSecondary" sx={{ mb: 2 }}>
         {t('dataHealth.completenessDescription')}
       </Typography>
       <ApiErrorAlert error={query.error} />

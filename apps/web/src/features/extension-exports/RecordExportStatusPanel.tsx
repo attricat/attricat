@@ -165,7 +165,7 @@ export const RecordExportStatusPanel = ({ recordId }: { recordId: string }) => {
                   <Typography variant="body2">
                     {destination?.title ?? extensionId}
                   </Typography>
-                  <Typography color="text.secondary" variant="caption">
+                  <Typography color="textSecondary" variant="caption">
                     {connection?.display_name ??
                       mapping?.connection ??
                       t('extensionExports.defaultConnection')}
@@ -176,7 +176,7 @@ export const RecordExportStatusPanel = ({ recordId }: { recordId: string }) => {
                     {mapping ? (
                       <ExportStatusChip status={mapping.status} />
                     ) : (
-                      <Typography color="text.secondary" variant="body2">
+                      <Typography color="textSecondary" variant="body2">
                         {t('extensionExports.notExported')}
                       </Typography>
                     )}

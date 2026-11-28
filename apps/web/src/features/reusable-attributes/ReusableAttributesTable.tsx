@@ -59,7 +59,7 @@ export const ReusableAttributesTable = ({
                     to="/manage/reusable-attributes/$definitionId"
                   >
                     <Typography>{lexiconText(attribute.name)}</Typography>
-                    <Typography color="text.secondary" variant="caption">
+                    <Typography color="textSecondary" variant="caption">
                       {attribute.namespace}:{attribute.code}
                     </Typography>
                   </Link>

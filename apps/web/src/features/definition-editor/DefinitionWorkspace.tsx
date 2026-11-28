@@ -378,7 +378,7 @@ export const DefinitionWorkspace = ({
             </Alert>
           )}
           {check.result === undefined ? (
-            <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
+            <Typography color="textSecondary" sx={{ mt: 1 }} variant="body2">
               {check.status === checkStatuses.checking
                 ? t('definitionEditor.preview.checking')
                 : t('definitionEditor.preview.empty')}
@@ -387,7 +387,7 @@ export const DefinitionWorkspace = ({
             <>
               {check.stale && check.status === checkStatuses.invalid && (
                 <Typography
-                  color="text.secondary"
+                  color="textSecondary"
                   sx={{ mt: 1 }}
                   variant="body2"
                 >

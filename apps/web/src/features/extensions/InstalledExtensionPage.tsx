@@ -434,7 +434,7 @@ export const InstalledExtensionPage = ({
               (update) => update.extension_id === installation.extension_id,
             )}
           />
-          <Typography color="text.secondary" variant="body2">
+          <Typography color="textSecondary" variant="body2">
             {t('extensions.versionLabel', { version: installation.version })}
           </Typography>
           {marketplace && (

@@ -21,7 +21,7 @@ export const EmptyValue = ({ label: override }: { label?: string } = {}) => {
       <Typography
         aria-describedby={undefined}
         title={undefined}
-        color="text.secondary"
+        color="textSecondary"
         component="span"
         // Matches the text around it; a wider target than the dash alone that keeps its place in the layout.
         // Positioned so the hidden label stays inside the cell: otherwise it

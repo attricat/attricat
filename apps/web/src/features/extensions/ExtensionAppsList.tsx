@@ -30,7 +30,7 @@ export const ExtensionAppsList = ({
   if (extensions.length === 0)
     return (
       <Box sx={{ px: 1, py: 1 }}>
-        <Typography color="text.secondary" variant="body2">
+        <Typography color="textSecondary" variant="body2">
           {t('extensions.noApps')}
         </Typography>
         {canBrowseExtensions && (

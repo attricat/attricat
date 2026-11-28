@@ -87,7 +87,7 @@ export const ExtensionsInstalledPage = () => {
                     {name} <InstallationStateChip state={extension.state} />{' '}
                     <ExtensionUpdateChip update={update} />
                   </Typography>
-                  <Typography color="text.secondary">
+                  <Typography color="textSecondary">
                     {t('extensions.idVersionSource', {
                       id: extension.extension_id,
                       version: extension.version,

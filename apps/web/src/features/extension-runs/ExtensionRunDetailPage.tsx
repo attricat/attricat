@@ -78,7 +78,7 @@ const FailedResults = ({ run }: { run: ExtensionRunDetail }) => {
         ))}
       </List>
       {more > 0 && (
-        <Typography color="text.secondary" variant="body2">
+        <Typography color="textSecondary" variant="body2">
           {t('extensionRuns.failedRecordsMore', { count: more })}
         </Typography>
       )}
@@ -90,7 +90,7 @@ const Outputs = ({ run }: { run: ExtensionRunDetail }) => {
   const { t } = useTranslation();
   if (run.status !== extensionRunStatuses.completed)
     return (
-      <Typography color="text.secondary" variant="body2">
+      <Typography color="textSecondary" variant="body2">
         {t('extensionRuns.outputsAfterCompletion')}
       </Typography>
     );
@@ -98,14 +98,14 @@ const Outputs = ({ run }: { run: ExtensionRunDetail }) => {
     return <Alert severity="info">{t('extensionRuns.outputsExpired')}</Alert>;
   if (run.artifacts.length === 0)
     return (
-      <Typography color="text.secondary" variant="body2">
+      <Typography color="textSecondary" variant="body2">
         {t('extensionRuns.noOutputs')}
       </Typography>
     );
   return (
     <Stack spacing={2}>
       {run.outputs_expire_at && (
-        <Typography color="text.secondary" variant="body2">
+        <Typography color="textSecondary" variant="body2">
           <Trans
             components={{
               timestamp: (

@@ -72,7 +72,7 @@ export const TranscriptMessage = ({
         }}
       >
         <Typography
-          color="text.secondary"
+          color="textSecondary"
           sx={{ display: 'block', mb: 0.5 }}
           variant="caption"
         >

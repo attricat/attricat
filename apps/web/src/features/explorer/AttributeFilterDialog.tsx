@@ -250,7 +250,7 @@ export const AttributeFilterDialog = ({
                     <Chip label={blueprintName} size="small" />
                     <Typography>{attributeLabel(item)}</Typography>
                     {partialFields[item.code] && (
-                      <Typography color="text.secondary" variant="caption">
+                      <Typography color="textSecondary" variant="caption">
                         {t('explorer.fieldOnlyOn', {
                           blueprints: partialFields[item.code],
                         })}
@@ -264,7 +264,7 @@ export const AttributeFilterDialog = ({
           )}
         </form.Field>
         {relationshipPathsLoading && (
-          <Typography color="text.secondary" variant="caption">
+          <Typography color="textSecondary" variant="caption">
             {t('explorer.loadingRelationshipFields')}
           </Typography>
         )}

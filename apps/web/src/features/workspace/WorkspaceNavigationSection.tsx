@@ -99,7 +99,7 @@ export const WorkspaceNavigationSection = ({
       <Typography component="h2" variant="h6">
         {t('workspace.navigationTitle')}
       </Typography>
-      <Typography color="text.secondary">
+      <Typography color="textSecondary">
         {t('workspace.navigationDescription')}
       </Typography>
       <ApiErrorAlert

@@ -93,7 +93,7 @@ export const RunsSection = ({
             {action}
           </Stack>
           {runs && (
-            <Typography color="text.secondary" variant="body2">
+            <Typography color="textSecondary" variant="body2">
               {t('rules.lastExecuted')}:{' '}
               <Timestamp
                 fallback={t('rules.neverExecuted')}

@@ -154,7 +154,7 @@ export const RuleChangelog = ({
                           )}
                         />
                       ) : (
-                        <Typography color="text.secondary" variant="body2">
+                        <Typography color="textSecondary" variant="body2">
                           {t('rules.changelog.unknownAuthor')}
                         </Typography>
                       )}
@@ -188,7 +188,7 @@ export const RuleChangelog = ({
           <Typography component="h2" variant="h6">
             {t('rules.changelog.compareTitle')}
           </Typography>
-          <Typography color="text.secondary" sx={{ mt: 1 }}>
+          <Typography color="textSecondary" sx={{ mt: 1 }}>
             {t('rules.changelog.compareDescription')}
           </Typography>
           <Stack
@@ -231,7 +231,7 @@ export const RuleChangelog = ({
               </Suspense>
             ) : (
               <>
-                <Typography color="text.secondary" variant="body2">
+                <Typography color="textSecondary" variant="body2">
                   {t('rules.changelog.firstRevision')}
                 </Typography>
                 <DefinitionEditor

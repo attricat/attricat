@@ -19,7 +19,7 @@ export const PersonalTokensPage = () => {
         spacing={4}
         sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}
       >
-        <Typography color="text.secondary" variant="body2">
+        <Typography color="textSecondary" variant="body2">
           {t('profile.tokensDescription')}
         </Typography>
         {canManage && (

@@ -50,7 +50,7 @@ export const RulePreview = ({
           </Typography>
           <FindingSeverityChip severity={rule.severity} />
         </Stack>
-        <Typography color="text.secondary" variant="caption">
+        <Typography color="textSecondary" variant="caption">
           {rule.code}
         </Typography>
         <RuleDescriptionText description={rule.description} />
@@ -105,7 +105,7 @@ export const RulePreview = ({
             ))}
           </Box>
         ) : (
-          <Typography color="text.secondary" variant="body2">
+          <Typography color="textSecondary" variant="body2">
             {t('rules.preview.reportsOnly')}
           </Typography>
         )}

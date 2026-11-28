@@ -61,7 +61,7 @@ const DiagnosticSection = ({
 }) => (
   <Box component="section">
     <Typography
-      color="text.secondary"
+      color="textSecondary"
       component="h3"
       sx={{ fontWeight: 'fontWeightBold', mb: 0.5 }}
       variant="caption"
@@ -304,7 +304,7 @@ const FieldDiagnostics = ({
             </Typography>
             {attribute.value_type === attributeValueTypes.relationship &&
               attribute.cardinality && (
-                <Typography color="text.secondary" variant="body2">
+                <Typography color="textSecondary" variant="body2">
                   {attribute.cardinality === attributeCardinalities.many
                     ? t('records.fieldDiagnostics.linksToMany')
                     : t('records.fieldDiagnostics.linksToOne')}
@@ -333,7 +333,7 @@ const FieldDiagnostics = ({
                           })}
               </Typography>
             )}
-            <Typography color="text.secondary" variant="body2">
+            <Typography color="textSecondary" variant="body2">
               {fallsBack
                 ? t('records.fieldDiagnostics.fallsBack')
                 : t('records.fieldDiagnostics.noFallback')}{' '}
@@ -369,7 +369,7 @@ const FieldDiagnostics = ({
           )}
           {diagnostics.findingsStatus === fieldFindingsStatuses.loading && (
             <DiagnosticSection title={t('records.fieldDiagnostics.findings')}>
-              <Typography color="text.secondary" variant="body2">
+              <Typography color="textSecondary" variant="body2">
                 {t('records.fieldDiagnostics.loadingFindings')}
               </Typography>
             </DiagnosticSection>
@@ -386,7 +386,7 @@ const FieldDiagnostics = ({
           {findings && (
             <DiagnosticSection title={t('records.fieldDiagnostics.findings')}>
               {findings.length === 0 ? (
-                <Typography color="text.secondary" variant="body2">
+                <Typography color="textSecondary" variant="body2">
                   {t('records.fieldDiagnostics.noFindings')}
                 </Typography>
               ) : (

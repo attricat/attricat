@@ -33,7 +33,7 @@ export const EmptyState = ({
       {title}
     </Typography>
     {description && (
-      <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
+      <Typography color="textSecondary" sx={{ mt: 1 }} variant="body2">
         {description}
       </Typography>
     )}

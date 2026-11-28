@@ -880,7 +880,7 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
         <FormActionBar inset={formPadding} status={status}>
           {changedCodes.size > 0 && (
             <Typography
-              color="text.secondary"
+              color="textSecondary"
               sx={{ alignSelf: 'center' }}
               variant="body2"
             >

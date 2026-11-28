@@ -74,7 +74,7 @@ const SecretNameCell = ({ secret }: { secret: ExtensionSecret }) => {
       {secret.title && <Typography variant="body2">{secret.title}</Typography>}
       <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
         <Typography
-          color={secret.title ? 'text.secondary' : undefined}
+          color={secret.title ? 'textSecondary' : undefined}
           component="code"
           sx={{ fontFamily: monoFontFamily, overflowWrap: 'anywhere' }}
           variant="body2"
@@ -87,7 +87,7 @@ const SecretNameCell = ({ secret }: { secret: ExtensionSecret }) => {
         />
       </Stack>
       {secret.description && (
-        <Typography color="text.secondary" variant="caption">
+        <Typography color="textSecondary" variant="caption">
           {secret.description}
         </Typography>
       )}
@@ -153,7 +153,7 @@ export const ExtensionSecretsSection = ({
           </Button>
         )}
       </Stack>
-      <Typography color="text.secondary" sx={{ mb: 1 }} variant="body2">
+      <Typography color="textSecondary" sx={{ mb: 1 }} variant="body2">
         {t('extensions.secretsDescription')}
       </Typography>
       <ApiErrorAlert error={secrets.error} sx={{ mb: 2 }} />

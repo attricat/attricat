@@ -77,13 +77,13 @@ export const ExtensionRunHeader = ({
           >
             {run.operation_id}
           </Typography>
-          <Typography color="text.secondary" variant="body2">
+          <Typography color="textSecondary" variant="body2">
             {run.extension_id}
           </Typography>
         </Box>
         <ExtensionRunStatusChip status={run.status} />
       </Stack>
-      <Typography color="text.secondary" variant="body2">
+      <Typography color="textSecondary" variant="body2">
         {run.scope === extensionRunSelectionScopes.blueprint
           ? t('extensionRuns.wholeBlueprint')
           : t('extensionRuns.recordCount', { count: run.selection_count })}
@@ -119,7 +119,7 @@ export const ExtensionRunProgress = ({ run }: { run: ExtensionRun }) => {
             value={percentOf(counts.data.completed, counts.data.total)}
             variant="determinate"
           />
-          <Typography color="text.secondary" variant="body2">
+          <Typography color="textSecondary" variant="body2">
             {t('extensionRuns.progress', {
               completed: counts.data.completed,
               total: counts.data.total,

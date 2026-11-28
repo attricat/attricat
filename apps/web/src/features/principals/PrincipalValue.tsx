@@ -39,7 +39,7 @@ export const PrincipalValue = ({ value }: { value: unknown }) => {
         </Typography>
       );
     return (
-      <Typography color="text.secondary" variant="body2">
+      <Typography color="textSecondary" variant="body2">
         {directory.data !== undefined
           ? t('principals.unknown', { value: String(value) })
           : t('principals.loading')}
@@ -68,7 +68,7 @@ export const PrincipalValue = ({ value }: { value: unknown }) => {
         />
       )}
       {!isAssignable(principal) && (
-        <Typography color="text.secondary" variant="caption">
+        <Typography color="textSecondary" variant="caption">
           {t(
             principal.kind === principalKinds.team
               ? 'principals.deletedTeam'

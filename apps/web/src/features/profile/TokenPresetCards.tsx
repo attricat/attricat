@@ -76,7 +76,7 @@ export const TokenPresetCards = ({
                 }}
               >
                 <Typography
-                  color={unavailable ? 'text.disabled' : undefined}
+                  color={unavailable ? 'textDisabled' : undefined}
                   variant="subtitle1"
                 >
                   {t(preset.nameKey)}
@@ -88,7 +88,7 @@ export const TokenPresetCards = ({
                 )}
               </Stack>
               <Typography
-                color="text.secondary"
+                color="textSecondary"
                 component="p"
                 sx={{ mt: 1 }}
                 variant="caption"
@@ -98,7 +98,7 @@ export const TokenPresetCards = ({
                   : t(preset.descriptionKey)}
               </Typography>
               <Typography
-                color="text.secondary"
+                color="textSecondary"
                 component="p"
                 sx={{ mt: 2 }}
                 variant="caption"

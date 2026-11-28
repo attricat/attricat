@@ -116,7 +116,7 @@ const RuleDefinition = ({ rule }: { rule: RuleDetails }) => {
       >
         <RuleLifecycleChip rule={rule} />
         {severity && <FindingSeverityChip severity={severity} />}
-        <Typography color="text.secondary" variant="body2">
+        <Typography color="textSecondary" variant="body2">
           {t('rules.rulePage.checks')}{' '}
           <Link
             params={{ blueprintId: rule.blueprint_id }}
@@ -133,7 +133,7 @@ const RuleDefinition = ({ rule }: { rule: RuleDetails }) => {
               ? contextLabel(t, context.code)
               : t('rules.unknownContext')}
         </Typography>
-        <Typography color="text.secondary" variant="body2">
+        <Typography color="textSecondary" variant="body2">
           <Trans
             components={{
               timestamp: <Timestamp relative value={rule.updated_at} />,

@@ -250,7 +250,7 @@ export const RuleEditorPage = ({ ruleId }: { ruleId?: string }) => {
           scope={scope}
         />
       ) : (
-        <Typography color="text.secondary" sx={{ mt: 2 }} variant="body2">
+        <Typography color="textSecondary" sx={{ mt: 2 }} variant="body2">
           {t('rules.editor.fixedScope', {
             blueprint: blueprint.data
               ? lexiconText(blueprint.data.blueprint.name)
@@ -343,7 +343,7 @@ export const RuleEditorPage = ({ ruleId }: { ruleId?: string }) => {
         value={definition}
       />
       {creating && !scopeReady ? (
-        <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
+        <Typography color="textSecondary" sx={{ mt: 1 }} variant="body2">
           {t('rules.editor.chooseBlueprint')}
         </Typography>
       ) : (
@@ -360,7 +360,7 @@ export const RuleEditorPage = ({ ruleId }: { ruleId?: string }) => {
                 <Typography component="h2" variant="h6">
                   {t('rules.editor.changesTitle')}
                 </Typography>
-                <Typography color="text.secondary" variant="body2">
+                <Typography color="textSecondary" variant="body2">
                   {t('rules.editor.changesDescription')}
                 </Typography>
               </Box>

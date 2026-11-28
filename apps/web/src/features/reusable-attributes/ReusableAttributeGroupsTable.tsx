@@ -48,7 +48,7 @@ export const ReusableAttributeGroupsTable = ({
             <TableRow key={group.id}>
               <TableCell>
                 <Typography>{group.name}</Typography>
-                <Typography color="text.secondary" variant="caption">
+                <Typography color="textSecondary" variant="caption">
                   {group.code}
                 </Typography>
               </TableCell>

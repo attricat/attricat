@@ -100,7 +100,7 @@ export const InspectorExtensionsPane = () => {
           {t('inspector.extensions.running')}
         </Typography>
         {runList.length === 0 ? (
-          <Typography color="text.secondary" variant="body2">
+          <Typography color="textSecondary" variant="body2">
             {t('inspector.extensions.noneRunning')}
           </Typography>
         ) : (
@@ -122,7 +122,7 @@ export const InspectorExtensionsPane = () => {
           {t('inspector.extensions.requests')}
         </Typography>
         {requests.length === 0 ? (
-          <Typography color="text.secondary" variant="body2">
+          <Typography color="textSecondary" variant="body2">
             {t('inspector.extensions.noRequests')}
           </Typography>
         ) : (
@@ -147,7 +147,7 @@ export const InspectorExtensionsPane = () => {
           {t('inspector.extensions.dropped')}
         </Typography>
         {drops.length === 0 ? (
-          <Typography color="text.secondary" variant="body2">
+          <Typography color="textSecondary" variant="body2">
             {t('inspector.extensions.nothingDropped')}
           </Typography>
         ) : (
@@ -162,7 +162,7 @@ export const InspectorExtensionsPane = () => {
         )}
       </Box>
       <Box sx={{ alignItems: 'center', display: 'flex', gap: 1 }}>
-        <Typography color="text.secondary" sx={{ flex: 1 }} variant="caption">
+        <Typography color="textSecondary" sx={{ flex: 1 }} variant="caption">
           {t('inspector.extensions.privacy')}
         </Typography>
         <Button onClick={clear} size="small">

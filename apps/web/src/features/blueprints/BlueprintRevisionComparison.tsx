@@ -42,7 +42,7 @@ export const BlueprintRevisionComparison = ({
       <Typography component="h2" variant="h6">
         {t('blueprints.compareDefinitions')}
       </Typography>
-      <Typography color="text.secondary" sx={{ mt: 1 }}>
+      <Typography color="textSecondary" sx={{ mt: 1 }}>
         {t('blueprints.compareDefinitionsDescription')}
       </Typography>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mt: 2 }}>

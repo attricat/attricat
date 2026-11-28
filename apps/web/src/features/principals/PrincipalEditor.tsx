@@ -78,7 +78,7 @@ export const PrincipalEditor = ({
             <span>{option.principal.label}</span>
             {option.principal.kind === principalKinds.user &&
               option.principal.user.display_name && (
-                <Typography color="text.secondary" variant="caption">
+                <Typography color="textSecondary" variant="caption">
                   {option.principal.user.email}
                 </Typography>
               )}

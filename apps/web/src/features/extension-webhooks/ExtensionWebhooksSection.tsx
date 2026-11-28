@@ -237,7 +237,7 @@ export const ExtensionWebhooksSection = ({
           </Button>
         )}
       </Stack>
-      <Typography color="text.secondary" sx={{ mb: 1 }} variant="body2">
+      <Typography color="textSecondary" sx={{ mb: 1 }} variant="body2">
         {t('extensionWebhooks.description')}
       </Typography>
       <ApiErrorAlert error={endpoints.error} />

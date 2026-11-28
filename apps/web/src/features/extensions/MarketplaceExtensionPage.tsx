@@ -99,7 +99,7 @@ export const MarketplaceExtensionPage = ({
       {details.data && (
         <>
           <Paper sx={{ p: 2 }}>
-            <Typography color="text.secondary">
+            <Typography color="textSecondary">
               {t('extensions.origin', {
                 origin: details.data.extension.registry_source,
               })}

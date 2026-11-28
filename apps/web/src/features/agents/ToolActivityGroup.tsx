@@ -40,7 +40,7 @@ export const ToolActivityGroup = ({
           </Typography>
           {names.length > 0 && (
             <Typography
-              color="text.secondary"
+              color="textSecondary"
               noWrap
               sx={{ fontFamily: 'monospace' }}
               variant="caption"

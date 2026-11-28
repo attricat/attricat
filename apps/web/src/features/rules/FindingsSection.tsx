@@ -242,7 +242,7 @@ export const FindingsSection = ({
           sx={{ alignItems: 'center', flexWrap: 'wrap', px: 2, pb: 1 }}
         >
           <Typography
-            color="text.secondary"
+            color="textSecondary"
             role="status"
             sx={{ flexGrow: 1 }}
             variant="body2"
@@ -289,7 +289,7 @@ export const FindingsSection = ({
             {findings?.length === 0 && (
               <Typography
                 component="li"
-                color="text.secondary"
+                color="textSecondary"
                 sx={{ px: 2, py: 1.5 }}
                 variant="body2"
               >
@@ -320,7 +320,7 @@ export const FindingsSection = ({
                     sx={{ alignItems: 'center', flexWrap: 'wrap' }}
                   >
                     <FindingSeverityChip severity={finding.severity} />
-                    <Typography color="text.secondary" variant="caption">
+                    <Typography color="textSecondary" variant="caption">
                       {stateOf(finding)}
                     </Typography>
                   </Stack>

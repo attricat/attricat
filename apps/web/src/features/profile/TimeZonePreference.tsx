@@ -95,7 +95,7 @@ export const TimeZonePreference = ({ disabled }: { disabled: boolean }) => {
         value={selected}
       />
       <Typography
-        color="text.secondary"
+        color="textSecondary"
         sx={{ alignItems: 'center', display: 'flex', gap: 2 }}
         variant="body2"
       >

@@ -262,7 +262,7 @@ export const SystemTagFilterPicker = ({
                         {systemTagLabel(item.tag)}
                       </Typography>
                     </Box>
-                    <Typography color="text.secondary" variant="caption">
+                    <Typography color="textSecondary" variant="caption">
                       {t('explorer.systemTagRecordCount', {
                         count: item.count,
                       })}

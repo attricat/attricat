@@ -65,7 +65,7 @@ export const SideloadExtensionPage = () => {
               </Button>
             )}
           </form.Field>
-          <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
+          <Typography color="textSecondary" sx={{ mt: 1 }} variant="body2">
             {t('extensions.archiveHelp')}
           </Typography>
           <form.Subscribe selector={(state) => state.values.archive}>

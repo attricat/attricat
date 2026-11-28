@@ -58,7 +58,7 @@ export const ManagementDashboardPage = () => {
                 <Typography component="h2" variant="h6">
                   {t(item.labelKey)}
                 </Typography>
-                <Typography color="text.secondary">
+                <Typography color="textSecondary">
                   {t(item.descriptionKey)}
                 </Typography>
               </Stack>

@@ -41,7 +41,7 @@ export const RecordSystemAnnotationsPanel = ({ tags, metadata }: Props) => {
           {hasTags ? (
             <SystemTagChips tags={tags} />
           ) : (
-            <Typography color="text.secondary" variant="body2">
+            <Typography color="textSecondary" variant="body2">
               {t('records.systemAnnotations.noTags')}
             </Typography>
           )}
@@ -55,7 +55,7 @@ export const RecordSystemAnnotationsPanel = ({ tags, metadata }: Props) => {
           {hasMetadata ? (
             <JsonBlock value={metadata} />
           ) : (
-            <Typography color="text.secondary" variant="body2">
+            <Typography color="textSecondary" variant="body2">
               {t('records.systemAnnotations.noMetadata')}
             </Typography>
           )}

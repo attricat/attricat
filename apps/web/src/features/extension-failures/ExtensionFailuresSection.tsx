@@ -109,7 +109,7 @@ const RunFailuresTable = ({
                   failure.operation_id
                 )}
                 {failure.scheduled && (
-                  <Typography color="text.secondary" variant="body2">
+                  <Typography color="textSecondary" variant="body2">
                     {t('extensionFailures.scheduled')}
                   </Typography>
                 )}
@@ -159,7 +159,7 @@ export const ExtensionFailuresSection = ({
       <Typography component="h2" sx={{ mb: 1 }} variant="h6">
         {t('extensionFailures.title')}
       </Typography>
-      <Typography color="text.secondary" sx={{ mb: 2 }} variant="body2">
+      <Typography color="textSecondary" sx={{ mb: 2 }} variant="body2">
         {t(
           showExtension
             ? 'extensionFailures.allDescription'

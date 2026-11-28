@@ -150,7 +150,7 @@ export const ExtensionUpgradeSection = ({
                   <Typography variant="body2">
                     {releaseName(release)}
                   </Typography>
-                  <Typography color="text.secondary" variant="caption">
+                  <Typography color="textSecondary" variant="caption">
                     <Published release={release} />
                   </Typography>
                 </div>

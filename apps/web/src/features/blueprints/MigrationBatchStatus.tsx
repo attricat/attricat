@@ -73,7 +73,7 @@ export const MigrationBatchStatus = ({
           <Typography component="h2" variant="h6">
             {t('blueprints.migrationBatches')}
           </Typography>
-          <Typography color="text.secondary" sx={{ mt: 0.5 }}>
+          <Typography color="textSecondary" sx={{ mt: 0.5 }}>
             {t('blueprints.migrationBatchesDescription')}
           </Typography>
         </div>

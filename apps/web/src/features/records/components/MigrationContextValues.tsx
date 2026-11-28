@@ -45,7 +45,7 @@ export const MigrationContextValues = ({
       <Typography component="h2" sx={{ mb: 1 }} variant="h5">
         {t('records.migrationOtherContexts')}
       </Typography>
-      <Typography color="text.secondary" sx={{ mb: 2 }} variant="body2">
+      <Typography color="textSecondary" sx={{ mb: 2 }} variant="body2">
         {t('records.migrationOtherContextsDescription')}
       </Typography>
       <Stack spacing={1}>
@@ -67,12 +67,12 @@ export const MigrationContextValues = ({
                   context,
                 })}
               </Typography>
-              <Typography color="text.secondary" variant="body2">
+              <Typography color="textSecondary" variant="body2">
                 {value.message}
               </Typography>
               {stored && (
                 <Typography
-                  color="text.secondary"
+                  color="textSecondary"
                   sx={{ overflowWrap: 'anywhere' }}
                   variant="body2"
                 >

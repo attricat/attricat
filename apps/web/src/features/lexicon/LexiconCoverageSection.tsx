@@ -55,7 +55,7 @@ export const LexiconCoverageSection = ({
             ? t('lexicon.needsTranslation', { count: gapCount })
             : t('lexicon.allTranslated')}
         </Typography>
-        <Typography color="text.secondary" variant="body2">
+        <Typography color="textSecondary" variant="body2">
           {gapCount
             ? t('lexicon.needsTranslationDescription', {
                 language: languageName,

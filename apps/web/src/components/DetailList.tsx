@@ -40,7 +40,7 @@ export const Detail = ({
   mono?: boolean;
 }) => (
   <>
-    <Typography color="text.secondary" component="dt" variant="subtitle2">
+    <Typography color="textSecondary" component="dt" variant="subtitle2">
       {label}
     </Typography>
     <Typography

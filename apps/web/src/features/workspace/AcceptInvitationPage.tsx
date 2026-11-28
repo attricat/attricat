@@ -48,7 +48,7 @@ const PasswordInvitationForm = ({
       }}
       spacing={2}
     >
-      <Typography color="text.secondary" variant="body2">
+      <Typography color="textSecondary" variant="body2">
         {t('workspace.acceptWithPasswordHint')}
       </Typography>
       <form.Field name="email">

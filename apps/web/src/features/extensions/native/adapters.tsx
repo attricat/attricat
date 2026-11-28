@@ -675,7 +675,7 @@ export const TableAdapter = ({ props, emit, listens }: AdapterProps) => {
           {visible.length === 0 ? (
             <TableRow>
               <TableCell colSpan={Math.max(columns.length, 1)}>
-                <Typography color="text.secondary" variant="body2">
+                <Typography color="textSecondary" variant="body2">
                   {text(props.emptyText) ?? t('extensions.native.tableEmpty')}
                 </Typography>
               </TableCell>

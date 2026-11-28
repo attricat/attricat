@@ -416,7 +416,7 @@ export const ExplorerFilterBar = ({
         />
       )}
       {maximumReached && (
-        <Typography color="text.secondary" variant="body2">
+        <Typography color="textSecondary" variant="body2">
           {t('explorer.maximumAttributeFilters', {
             count: maximumAttributeFilters,
           })}

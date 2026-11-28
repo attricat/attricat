@@ -61,7 +61,7 @@ export const MigrationIssueList = ({
           <Typography component="h2" sx={{ mb: 1 }} variant="h5">
             {t('records.removedInVersion', { version: targetVersion })}
           </Typography>
-          <Typography color="text.secondary" sx={{ mb: 2 }} variant="body2">
+          <Typography color="textSecondary" sx={{ mb: 2 }} variant="body2">
             {t('records.removedInVersionDescription')}
           </Typography>
           <Stack spacing={1}>
@@ -80,7 +80,7 @@ export const MigrationIssueList = ({
                   </Typography>
                   {value && (
                     <Typography
-                      color="text.secondary"
+                      color="textSecondary"
                       sx={{ overflowWrap: 'anywhere' }}
                       variant="body2"
                     >

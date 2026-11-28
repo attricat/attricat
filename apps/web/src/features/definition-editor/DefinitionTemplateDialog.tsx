@@ -39,7 +39,7 @@ export const DefinitionTemplateDialog = ({
     <Dialog fullWidth maxWidth="md" onClose={onClose} open={open}>
       <DialogTitle>{t('definitionEditor.templates.title')}</DialogTitle>
       <DialogContent>
-        <Typography color="text.secondary">
+        <Typography color="textSecondary">
           {t('definitionEditor.templates.description')}
         </Typography>
         <Box
@@ -72,7 +72,7 @@ export const DefinitionTemplateDialog = ({
                     <Typography component="h3" variant="h6">
                       {t(template.labelKey)}
                     </Typography>
-                    <Typography color="text.secondary" sx={{ mt: 1 }}>
+                    <Typography color="textSecondary" sx={{ mt: 1 }}>
                       {t(template.descriptionKey)}
                     </Typography>
                   </CardContent>

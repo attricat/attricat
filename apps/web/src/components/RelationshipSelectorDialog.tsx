@@ -78,7 +78,7 @@ export const RelationshipSelectorDialog = ({
             </Typography>
             {selectedLabel && (
               <Typography
-                color="text.secondary"
+                color="textSecondary"
                 sx={{ display: 'block' }}
                 variant="body2"
               >

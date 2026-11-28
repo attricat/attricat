@@ -258,7 +258,7 @@ export const UiKitGallery = () => {
           icon={ExtensionIcon}
           title={t('extensions.native.gallery.title', { version: latestUiKit })}
         />
-        <Typography aria-live="polite" color="text.secondary" variant="body2">
+        <Typography aria-live="polite" color="textSecondary" variant="body2">
           {lastEvent || t('extensions.native.gallery.eventsHint')}
         </Typography>
       </Box>

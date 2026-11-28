@@ -96,7 +96,7 @@ export const WorkflowsPage = () => {
                           >
                             {workflow.name}
                           </Link>
-                          <Typography color="text.secondary" variant="caption">
+                          <Typography color="textSecondary" variant="caption">
                             {workflow.code}
                           </Typography>
                         </Stack>
@@ -140,10 +140,7 @@ export const WorkflowsPage = () => {
                             sx={{ alignItems: 'flex-start' }}
                           >
                             <RunStatusChip status={summary.latest_status} />
-                            <Typography
-                              color="text.secondary"
-                              variant="caption"
-                            >
+                            <Typography color="textSecondary" variant="caption">
                               <Timestamp
                                 fallback={t('workflows.notAvailable')}
                                 value={summary.latest_created_at}

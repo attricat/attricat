@@ -23,14 +23,14 @@ const InspectorBuild = ({ apiHealth }: { apiHealth: ApiHealthState }) => {
   });
   if (health.isError)
     return (
-      <Typography color="text.secondary" variant="caption">
+      <Typography color="textSecondary" variant="caption">
         {t('inspector.buildUnavailable')}
       </Typography>
     );
   if (!health.data) return null;
   const { branch, commit, version } = health.data.build;
   return (
-    <Typography color="text.secondary" title={commit} variant="caption">
+    <Typography color="textSecondary" title={commit} variant="caption">
       {t('inspector.build', {
         branch,
         commit: commit.slice(0, shortCommitLength),
@@ -54,7 +54,7 @@ export const InspectorServerPane = ({
         })}
       </Typography>
       <InspectorBuild apiHealth={apiHealth} />
-      <Typography color="text.secondary" variant="caption">
+      <Typography color="textSecondary" variant="caption">
         {apiHealth === apiHealthStates.restarting
           ? t('inspector.waitingForHealthCheck')
           : t('inspector.healthCheckInterval', {

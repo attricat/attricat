@@ -353,7 +353,7 @@ export const MigrateRecordPage = ({ recordId }: { recordId: string }) => {
                 })}
               </Typography>
               {summary.length > 0 && (
-                <Typography color="text.secondary" variant="body2">
+                <Typography color="textSecondary" variant="body2">
                   {summary.join(' · ')}
                 </Typography>
               )}

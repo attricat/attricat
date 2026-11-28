@@ -95,14 +95,14 @@ export const WorkspaceOnboardingPage = ({
                 {createElement(step.icon, {
                   color: theme.palette.primary.main,
                 })}
-                <Typography color="text.secondary" variant="overline">
+                <Typography color="textSecondary" variant="overline">
                   {t('onboarding.stepNumber', { number: index + 1 })}
                 </Typography>
               </Stack>
               <Typography component="h2" variant="h6">
                 {t(step.titleKey)}
               </Typography>
-              <Typography color="text.secondary" sx={{ flexGrow: 1 }}>
+              <Typography color="textSecondary" sx={{ flexGrow: 1 }}>
                 {t(step.descriptionKey)}
               </Typography>
               <Stack

@@ -32,7 +32,7 @@ export const DataHealthSummaryCards = ({
     >
       {cards.map(([label, value]) => (
         <Paper key={String(label)} sx={{ minWidth: summaryCardMinWidth, p: 2 }}>
-          <Typography color="text.secondary" variant="body2">
+          <Typography color="textSecondary" variant="body2">
             {label}
           </Typography>
           <Typography component="p" variant="h4">

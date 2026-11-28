@@ -41,7 +41,7 @@ export const DryRunResult = ({
           enableTrackSlot
           size={progressSizes.compact}
         />
-        <Typography color="text.secondary" role="status" variant="body2">
+        <Typography color="textSecondary" role="status" variant="body2">
           {t('rules.dryRunResult.checking')}
         </Typography>
       </Stack>
@@ -96,14 +96,14 @@ export const DryRunResult = ({
                     recordId={failure.record_id}
                   />
                 </Typography>
-                <Typography color="text.secondary" variant="body2">
+                <Typography color="textSecondary" variant="body2">
                   {findingMessage(failure.message, attributes)}
                 </Typography>
               </Box>
             ))}
           </Box>
           {count > failures.length && (
-            <Typography color="text.secondary" variant="caption">
+            <Typography color="textSecondary" variant="caption">
               {t('rules.dryRunResult.showingFirst', {
                 count,
                 shown: failures.length,

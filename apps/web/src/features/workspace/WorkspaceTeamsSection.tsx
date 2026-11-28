@@ -180,7 +180,7 @@ export const WorkspaceTeamsSection = ({
       .join(', ');
   return (
     <Stack spacing={2} sx={{ mt: 3 }}>
-      <Typography color="text.secondary" variant="body2">
+      <Typography color="textSecondary" variant="body2">
         {t('workspace.teamsDescription')}
       </Typography>
       <ApiErrorAlert error={teams.error} />

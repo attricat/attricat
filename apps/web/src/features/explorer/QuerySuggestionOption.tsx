@@ -138,7 +138,7 @@ export const QuerySuggestionOption = ({
           </Typography>
           {type && (
             <Typography
-              color="text.secondary"
+              color="textSecondary"
               component="span"
               sx={{ flexShrink: 0 }}
               variant="caption"
@@ -149,7 +149,7 @@ export const QuerySuggestionOption = ({
         </Stack>
         {description && (
           <Typography
-            color="text.secondary"
+            color="textSecondary"
             component="span"
             sx={{ display: 'block' }}
             variant="caption"

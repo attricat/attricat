@@ -17,7 +17,7 @@ import { personName } from '../../components/personName';
 const Detail = ({ label, value }: { label: string; value: unknown }) => (
   <Box>
     <Typography
-      color="text.secondary"
+      color="textSecondary"
       sx={{ display: 'block', mb: 0.5 }}
       variant="caption"
     >
@@ -105,7 +105,7 @@ export const AuditEventDrawer = ({
             />
             {event.approval_decision && (
               <Box>
-                <Typography color="text.secondary" variant="caption">
+                <Typography color="textSecondary" variant="caption">
                   {t('audit.agentApproval')}
                 </Typography>
                 <Typography variant="body2">

@@ -202,7 +202,7 @@ const PasswordLoginForm = ({
         {t('auth.signInTo', { workspace: workspaceName ?? identifier })}
       </AuthFormTitle>
       {workspaceName && (
-        <Typography color="text.secondary" variant="body2">
+        <Typography color="textSecondary" variant="body2">
           {identifier}
         </Typography>
       )}

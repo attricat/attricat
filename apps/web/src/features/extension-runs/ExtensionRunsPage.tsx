@@ -52,7 +52,7 @@ export const ExtensionRunsPage = () => {
   const runs = useQuery(extensionRunListOptions());
   return (
     <Stack spacing={5}>
-      <Typography color="text.secondary" variant="body2">
+      <Typography color="textSecondary" variant="body2">
         {t('extensionRuns.description')}
       </Typography>
       {runs.isPending && (

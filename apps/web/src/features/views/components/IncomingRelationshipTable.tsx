@@ -213,7 +213,7 @@ export const IncomingRelationshipTable = ({
               {items.length === 0 && !adding && (
                 <TableRow>
                   <TableCell colSpan={columns.length + 1}>
-                    <Typography color="text.secondary" variant="body2">
+                    <Typography color="textSecondary" variant="body2">
                       {t('views.incomingTable.empty')}
                     </Typography>
                   </TableCell>
@@ -224,7 +224,7 @@ export const IncomingRelationshipTable = ({
         </TableContainer>
       )}
       {total > items.length && (
-        <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
+        <Typography color="textSecondary" sx={{ mt: 1 }} variant="body2">
           {t('views.incomingTable.more', { shown: items.length, total })}
         </Typography>
       )}

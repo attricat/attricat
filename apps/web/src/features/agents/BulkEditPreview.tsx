@@ -23,7 +23,7 @@ const BulkValue = ({ value }: { value: unknown }) => {
   const { t } = useTranslation();
   const text = formatBulkValue(value);
   return text === null ? (
-    <Typography color="text.secondary" component="span" variant="body2">
+    <Typography color="textSecondary" component="span" variant="body2">
       {t('agents.bulkEdit.noValue')}
     </Typography>
   ) : (

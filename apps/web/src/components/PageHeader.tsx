@@ -38,7 +38,7 @@ export const PageHeader = ({
         </PageTitle>
       )}
       {description && (
-        <Typography color="text.secondary">{description}</Typography>
+        <Typography color="textSecondary">{description}</Typography>
       )}
     </Box>
     {actions && <Box sx={{ alignSelf: { sm: 'center' } }}>{actions}</Box>}

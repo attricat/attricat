@@ -85,7 +85,7 @@ const ApprovalCauseText = ({
   const { t } = useTranslation();
   if (!cause) {
     return (
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         {t('records.recordControls.causeUnrecorded')}
       </Typography>
     );
@@ -121,7 +121,7 @@ const ApprovalCauseText = ({
   };
   const channel = cause.channel ? channels[cause.channel] : null;
   return (
-    <Typography variant="body2" color="text.secondary">
+    <Typography variant="body2" color="textSecondary">
       {[
         entered,
         operation,
@@ -174,13 +174,13 @@ const ApprovalItem = ({
       }}
     >
       {contexts.length > 1 && (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" color="textSecondary">
           {t('records.recordControls.contexts', {
             contexts: contexts.map((context) => context.code).join(', '),
           })}
         </Typography>
       )}
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         <Trans
           components={{
             user: approval.approved_by_user_id ? (
@@ -202,7 +202,7 @@ const ApprovalItem = ({
       />
       {approval.end_reason === approvalEndReasons.contentChanged &&
         approval.ended_at && (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="textSecondary">
             {t('records.recordControls.voidedOn')}{' '}
             <Timestamp value={approval.ended_at} />
             {approval.void_status &&
@@ -217,7 +217,7 @@ const ApprovalItem = ({
       {digests.size === 1 ? (
         <Typography
           variant="caption"
-          color="text.secondary"
+          color="textSecondary"
           sx={{ fontFamily: monoFontFamily, wordBreak: 'break-all' }}
         >
           {t('records.recordControls.digest', {
@@ -230,7 +230,7 @@ const ApprovalItem = ({
             key={context.id}
             variant="caption"
             component="p"
-            color="text.secondary"
+            color="textSecondary"
             sx={{ fontFamily: monoFontFamily, wordBreak: 'break-all' }}
           >
             {t('records.recordControls.contextDigest', {
@@ -274,7 +274,7 @@ const HoldItem = ({
           : { label: t('records.recordControls.holdEnded'), color: 'default' }
       }
     >
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         {t('records.recordControls.heldUntil')}{' '}
         <Timestamp value={hold.held_until} />
       </Typography>

@@ -36,7 +36,7 @@ export const InspectorPerformancePane = () => {
   return (
     <Box sx={{ display: 'grid', gap: 0.5 }}>
       {timings.length === 0 ? (
-        <Typography color="text.secondary" variant="body2">
+        <Typography color="textSecondary" variant="body2">
           {t('inspector.noTimings')}
         </Typography>
       ) : (
@@ -48,7 +48,7 @@ export const InspectorPerformancePane = () => {
           </Typography>
         ))
       )}
-      <Typography color="text.secondary" variant="caption">
+      <Typography color="textSecondary" variant="caption">
         {t('inspector.timingPrivacy')}
       </Typography>
     </Box>

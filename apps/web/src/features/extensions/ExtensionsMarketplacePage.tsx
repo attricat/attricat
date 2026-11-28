@@ -57,10 +57,10 @@ export const ExtensionsMarketplacePage = () => {
                   <Typography component="h3" variant="h6">
                     {extension.name}
                   </Typography>
-                  <Typography color="text.secondary">
+                  <Typography color="textSecondary">
                     {extension.description}
                   </Typography>
-                  <Typography color="text.secondary" variant="caption">
+                  <Typography color="textSecondary" variant="caption">
                     {extension.registry_source}
                   </Typography>
                 </Box>

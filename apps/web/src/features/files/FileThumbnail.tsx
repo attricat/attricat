@@ -129,7 +129,7 @@ const ThumbnailPreviewContent = ({
           }}
         >
           {isUnavailable ? (
-            <Typography color="text.secondary" variant="caption">
+            <Typography color="textSecondary" variant="caption">
               {t('files.thumbnailUnavailable')}
             </Typography>
           ) : (

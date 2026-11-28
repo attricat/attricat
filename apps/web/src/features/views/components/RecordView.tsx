@@ -107,7 +107,7 @@ export const RecordView = ({
       );
     if (node.type === viewBlockTypes.text)
       return (
-        <Typography color="text.secondary" key={key}>
+        <Typography color="textSecondary" key={key}>
           {node.text}
         </Typography>
       );
@@ -174,7 +174,7 @@ export const RecordView = ({
     if (node.type === viewBlockTypes.incomingRelationshipList) {
       if (!recordId)
         return (
-          <Typography color="text.secondary" key={key}>
+          <Typography color="textSecondary" key={key}>
             {t('views.availableOnPreviews', {
               label: lexiconText(node.label),
             })}

@@ -96,7 +96,7 @@ export const ExplorerResultsToolbar = ({
           />
         )}
         {selectionMode && selectedItems.length >= maximumAgentSelection && (
-          <Typography color="text.secondary" variant="caption">
+          <Typography color="textSecondary" variant="caption">
             {t('explorer.selectionLimit', { count: maximumAgentSelection })}
           </Typography>
         )}

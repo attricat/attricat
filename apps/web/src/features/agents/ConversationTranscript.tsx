@@ -75,7 +75,7 @@ export const ConversationTranscript = ({
             enableTrackSlot
             size={progressSizes.standard}
           />
-          <Typography color="text.secondary" role="status">
+          <Typography color="textSecondary" role="status">
             {t('agents.loadingConversation')}
           </Typography>
         </Stack>

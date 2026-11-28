@@ -312,7 +312,7 @@ export const RecordFindingsPanel = ({
                 enableTrackSlot
                 size={progressSizes.compact}
               />
-              <Typography variant="body2" color="text.secondary" role="status">
+              <Typography variant="body2" color="textSecondary" role="status">
                 {t('rules.recordFindings.checking')}
               </Typography>
             </Stack>

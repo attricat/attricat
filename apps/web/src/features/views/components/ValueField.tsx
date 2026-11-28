@@ -178,7 +178,7 @@ export const ValueField = ({
               {resolved?.source_context &&
                 contextId &&
                 resolved.source_context.id !== contextId && (
-                  <Typography color="text.secondary" variant="caption">
+                  <Typography color="textSecondary" variant="caption">
                     {resolved.source_context.code === defaultContextCode
                       ? t('views.inheritedFromDefaultContext')
                       : t('views.inheritedFromContext', {

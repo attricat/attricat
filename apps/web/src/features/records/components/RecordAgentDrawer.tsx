@@ -194,7 +194,7 @@ export const RecordAgentDrawer = ({
               createConversation={start}
               draft={draft}
               empty={
-                <Typography color="text.secondary" variant="body2">
+                <Typography color="textSecondary" variant="body2">
                   {t('records.agentConversations.startHint')}
                 </Typography>
               }

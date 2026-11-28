@@ -25,7 +25,7 @@ export const ThinkingIndicator = () => {
       sx={{ alignItems: 'center' }}
     >
       <AgentAvatar />
-      <Typography color="text.secondary" variant="body2">
+      <Typography color="textSecondary" variant="body2">
         {t('agents.thinking')}
         <Box
           component="span"

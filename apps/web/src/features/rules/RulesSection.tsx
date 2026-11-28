@@ -118,7 +118,7 @@ export const RulesSection = ({
                             </Typography>
                             <RuleSkipsRevisionsIcon rule={rule} />
                           </Stack>
-                          <Typography color="text.secondary" variant="caption">
+                          <Typography color="textSecondary" variant="caption">
                             {rule.code}
                           </Typography>
                           <RuleDescriptionText
@@ -130,7 +130,7 @@ export const RulesSection = ({
                       </TableCell>
                       <TableCell>
                         {blueprintName(rule.blueprint_id) ?? (
-                          <Typography color="text.secondary" variant="body2">
+                          <Typography color="textSecondary" variant="body2">
                             {t('rules.unknownBlueprint')}
                           </Typography>
                         )}
@@ -150,7 +150,7 @@ export const RulesSection = ({
                               version: rule.version,
                             })}
                           </Typography>
-                          <Typography color="text.secondary" variant="caption">
+                          <Typography color="textSecondary" variant="caption">
                             <Timestamp relative value={rule.updated_at} />
                           </Typography>
                         </Stack>

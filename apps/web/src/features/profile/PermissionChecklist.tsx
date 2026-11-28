@@ -39,7 +39,7 @@ export const PermissionChecklist = ({
       {[...groupPermissions(permissions)].map(([group, items]) => (
         <Box component="fieldset" key={group} sx={{ border: 0, m: 0, p: 0 }}>
           <Typography
-            color="text.secondary"
+            color="textSecondary"
             component="legend"
             sx={{ fontFamily: monoFontFamily, mb: 1 }}
             variant="overline"
@@ -81,7 +81,7 @@ export const PermissionChecklist = ({
                       {permission.code}
                     </Typography>
                     <Typography
-                      color="text.secondary"
+                      color="textSecondary"
                       id={descriptionId}
                       sx={{ display: 'block' }}
                       variant="caption"

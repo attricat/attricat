@@ -115,7 +115,7 @@ export const BlueprintDetailHeader = ({
           label={t('blueprints.latestVersion', { version: blueprint.version })}
         />
       </Stack>
-      <Typography color="text.secondary" sx={{ mt: 1.5 }}>
+      <Typography color="textSecondary" sx={{ mt: 1.5 }}>
         {t('blueprints.updated')}:{' '}
         <Timestamp
           fallback={t('blueprints.notPublished')}

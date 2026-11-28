@@ -104,7 +104,7 @@ export const WorkflowDefinitionForm = ({
         onRestore={restoreDraft}
       />
       <Stack spacing={2}>
-        <Typography color="text.secondary">
+        <Typography color="textSecondary">
           {t('workflows.validationHelp')}
         </Typography>
         <Stack direction="row" spacing={1}>

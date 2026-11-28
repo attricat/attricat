@@ -37,7 +37,7 @@ const LinkedRecordValues = ({
   const blueprint = useRecordBlueprintRevision(resolved.data?.record);
   if (resolved.isError || blueprint.isError)
     return (
-      <Typography color="text.secondary" variant="body2">
+      <Typography color="textSecondary" variant="body2">
         {t('records.relatedRecordUnavailable')}
       </Typography>
     );

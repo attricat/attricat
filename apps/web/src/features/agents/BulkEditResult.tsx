@@ -71,7 +71,7 @@ export const BulkEditResult = ({ result }: { result: BulkEditOutcome }) => {
               recordId={failure.record_id}
             />
           </Typography>
-          <Typography color="text.secondary" variant="body2">
+          <Typography color="textSecondary" variant="body2">
             {apiErrorText(failure)}
           </Typography>
         </Box>
