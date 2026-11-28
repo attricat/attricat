@@ -115,7 +115,8 @@ describe('useExtensionFrame', () => {
       );
       const { postMessage } = loadFrame();
       await waitFor(() => expect(inits(postMessage)).toHaveLength(1));
-      const port = (inits(postMessage)[0][2] as MessagePort[])[0];
+      const [, , transfer] = inits(postMessage)[0] as unknown[];
+      const port = (transfer as MessagePort[])[0];
       for (const type of before) port.postMessage({ type });
       port.postMessage({ type: extensionMessageTypes.error, error: 'boom' });
 
