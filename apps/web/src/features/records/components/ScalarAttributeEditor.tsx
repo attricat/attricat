@@ -1,5 +1,5 @@
 import { Box, TextField } from '@mui/material';
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
   Attribute,
@@ -22,6 +22,21 @@ import { principalConfiguration } from '../../principals/principal';
 import { PrincipalEditor } from '../../principals/PrincipalEditor';
 import { attributeMaxLength } from '../attributeHints';
 import { FieldHint } from '../../../components/FieldHint';
+import { CompactFieldsContext } from './compactFields';
+
+/**
+ * The widest a number, date or time input grows: its value is short, and a
+ * full-width outline leaves it lost at one end of an empty box.
+ */
+const SHORT_VALUE_FIELD_MAX_WIDTH = 320;
+
+const shortValueTypes: ReadonlySet<string> = new Set([
+  attributeValueTypes.number,
+  attributeValueTypes.integer,
+  attributeValueTypes.date,
+  attributeValueTypes.datetime,
+  attributeValueTypes.time,
+]);
 
 const isJson = (text: string) => {
   try {
@@ -78,6 +93,9 @@ const TextValueEditor = ({
   onChange,
 }: ValueEditorProps) => {
   const { t } = useTranslation();
+  // A table cell sizes its own inputs.
+  const compact = useContext(CompactFieldsContext);
+  const short = !compact && shortValueTypes.has(attribute.value_type);
   const json = attribute.value_type === attributeValueTypes.json;
   const date = attribute.value_type === attributeValueTypes.date;
   const maxLength = attributeMaxLength(attribute);
@@ -119,6 +137,7 @@ const TextValueEditor = ({
         inputLabel: date ? { shrink: true } : undefined,
         htmlInput: { inputMode: numeric(attribute) ? 'decimal' : undefined },
       }}
+      sx={short ? { maxWidth: SHORT_VALUE_FIELD_MAX_WIDTH } : undefined}
       type={date ? 'date' : numeric(attribute) ? 'number' : undefined}
     />
   );

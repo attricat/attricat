@@ -2,7 +2,6 @@ import {
   Box,
   Button,
   Collapse,
-  Divider,
   Skeleton,
   Stack,
   Typography,
@@ -21,7 +20,10 @@ import {
 import { useResolvedRecordPreview } from '../useRecordContexts';
 import { useRecordBlueprintRevision } from '../useRecordPreviewData';
 import { fieldSkeletons } from '../constants';
-import { compactOutlinedActionButtonSx } from '../../../components/CompactOutlinedActionButton';
+import { quietOutlinedActionButtonSx } from '../../../components/CompactOutlinedActionButton';
+
+/** The rule along the leading edge of a linked record's preview, in pixels. */
+const previewRuleWidth = 2;
 
 const LinkedRecordValues = ({
   contextId,
@@ -62,6 +64,7 @@ const LinkedRecordValues = ({
         attributes={blueprint.data.attributes}
         contextId={contextId}
         fallbackVisibilityScope="detail"
+        readOnly
         recordId={recordId}
         singleColumn
         skipComponentId={recordHeadingComponentId}
@@ -94,7 +97,7 @@ export const RelatedRecordPreviewToggle = ({
           : 'records.relatedRecordPreview',
         { record: label },
       )}
-      color="primary"
+      color="inherit"
       endIcon={
         <ChevronDownIcon
           size={compactIconSize}
@@ -109,7 +112,7 @@ export const RelatedRecordPreviewToggle = ({
       onClick={preview.toggle}
       size="small"
       sx={{
-        ...compactOutlinedActionButtonSx,
+        ...quietOutlinedActionButtonSx,
         '& .MuiButton-endIcon': { ml: 0.5 },
       }}
     >
@@ -140,10 +143,26 @@ export const RelatedRecordPreviewDetails = ({
         aria-label={t('records.relatedRecordPreview', { record: label })}
         id={preview.detailsId}
         role="region"
-        // A disabled field fades its text; the linked record is still content.
-        sx={{ color: 'text.primary', WebkitTextFillColor: 'currentcolor' }}
+        sx={{
+          // An inset with a rule on its leading edge sets the linked record's
+          // fields apart from the fields of the record that links to it.
+          bgcolor: 'background.inset',
+          borderBottomRightRadius: 1,
+          borderLeftColor: 'divider',
+          borderLeftStyle: 'solid',
+          borderLeftWidth: previewRuleWidth,
+          borderTopRightRadius: 1,
+          // A disabled field fades its text; the linked record is still
+          // content. Each element takes its own colour back, so labels stay
+          // secondary rather than inheriting one resolved fill.
+          color: 'text.primary',
+          mt: 1.5,
+          pl: 2,
+          pr: 1.5,
+          py: 1.5,
+          '&, & *': { WebkitTextFillColor: 'currentcolor' },
+        }}
       >
-        <Divider sx={{ my: 1.5 }} />
         <LinkedRecordValues
           contextId={preview.contextId}
           recordId={preview.recordId}

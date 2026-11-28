@@ -93,7 +93,8 @@ export const makeTheme = (mode: DesignMode) => {
     letterSpacing: r.tracking,
   });
   // A floated field label stays at body size, as read-only field labels
-  // (bold body2) are, so labels read the same in both modes.
+  // (bold body2 in the secondary text colour) are, so labels read the same in
+  // both modes.
   const shrunkLabelScale = 1;
   const border = `1px solid ${c.border.default}`;
   const subtleBorder = `1px solid ${c.border.subtle}`;
@@ -268,13 +269,13 @@ export const makeTheme = (mode: DesignMode) => {
       MuiInputLabel: {
         styleOverrides: {
           root: { fontSize: role.body.size },
-          // A floated label takes the label weight in the primary text colour,
-          // legible above its value; focus, error and disabled states keep
-          // their own colours.
+          // A floated label takes the label weight in the secondary text
+          // colour, so the value below it is the darkest text in the field;
+          // focus, error and disabled states keep their own colours.
           shrink: {
             fontWeight: role.label.weight,
             '&:not(.Mui-focused, .Mui-error, .Mui-disabled)': {
-              color: c.text.primary,
+              color: c.text.secondary,
             },
             '&.MuiInputLabel-outlined': {
               transform: `translate(14px, -9px) scale(${shrunkLabelScale})`,

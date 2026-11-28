@@ -1,3 +1,4 @@
+import type { SxProps, Theme } from '@mui/material';
 import { createContext, useContext, useId, useState } from 'react';
 import type { Attribute } from './api';
 import { attributeCardinalities } from './constants';
@@ -89,6 +90,14 @@ export const useRelatedRecordPreview = (
  * Opens a related record in a new tab, so the record being read or edited
  * stays where it is.
  */
+/**
+ * A linked record's pill at body size: its name is the field's value, so it
+ * reads as large as any other value rather than as a small tag.
+ */
+export const linkedRecordChipSx = {
+  fontSize: (theme: Theme) => theme.typography.body2.fontSize,
+} satisfies SxProps<Theme>;
+
 export const relatedRecordLinkProps = {
   rel: 'noopener',
   target: '_blank',

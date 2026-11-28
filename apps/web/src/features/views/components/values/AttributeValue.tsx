@@ -17,6 +17,7 @@ import { StatusValue } from '../../controls/values';
 import { principalConfiguration } from '../../../principals/principal';
 import { PrincipalValue } from '../../../principals/PrincipalValue';
 import {
+  linkedRecordChipSx,
   relatedRecordLinkProps,
   isRelationshipValue,
   singleLinkedRecord,
@@ -104,6 +105,7 @@ export const AttributeValue = ({
               icon={<NewTabIcon />}
               label={item.display ?? item.id}
               size={tight ? 'small' : undefined}
+              sx={tight ? undefined : linkedRecordChipSx}
             />
           </Link>
         ))}

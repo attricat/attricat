@@ -1,5 +1,6 @@
 import {
   Autocomplete,
+  Box,
   FormControl,
   FormControlLabel,
   FormHelperText,
@@ -22,9 +23,15 @@ import { FieldHint } from '../../../components/FieldHint';
 /** Choices at most this many are radio buttons; longer lists are searched. */
 const RADIO_CHOICE_LIMIT = 5;
 
+/** The outline's padding before the legend, as in an outlined input's notch. */
+const outlineInset = 8;
+/** Space on each side of the legend text, as in an outlined input's notch. */
+const legendGap = 5;
+
 /**
- * Names a group of choice controls the way a text field names its input, with
- * the same required mark, error colour and helper text.
+ * Names a group of choice controls the way an outlined text field names its
+ * input: the same outline, the label on its border at the same inset and
+ * weight, the same required mark, error colour and helper text below.
  */
 const ChoiceFieldFrame = ({
   label,
@@ -46,17 +53,43 @@ const ChoiceFieldFrame = ({
   const help = error ?? (helperText && <FieldHint>{helperText}</FieldHint>);
   return (
     <FormControl
-      aria-describedby={help ? helpId : undefined}
-      component="fieldset"
       disabled={disabled}
       error={Boolean(error)}
       fullWidth
       required={required}
     >
-      <FormLabel component="legend" id={labelId} sx={{ mb: 0.5, p: 0 }}>
-        {label}
-      </FormLabel>
-      {children(labelId)}
+      <Box
+        aria-describedby={help ? helpId : undefined}
+        component="fieldset"
+        disabled={disabled}
+        sx={{
+          border: 1,
+          borderColor: error ? 'error.main' : 'divider',
+          borderRadius: 1,
+          m: 0,
+          minWidth: 0,
+          // Places the legend where an outlined input's notch puts its label.
+          pb: 0.5,
+          pt: 0,
+          px: `${outlineInset}px`,
+        }}
+      >
+        <FormLabel
+          component="legend"
+          id={labelId}
+          sx={{
+            fontWeight: 'fontWeightBold',
+            px: `${legendGap}px`,
+            '&:not(.Mui-focused, .Mui-error, .Mui-disabled)': {
+              color: 'text.secondary',
+            },
+          }}
+        >
+          {label}
+        </FormLabel>
+        {/* Lines the controls up with the label and with a text field's value. */}
+        <Box sx={{ pl: `${legendGap}px` }}>{children(labelId)}</Box>
+      </Box>
       {help && <FormHelperText id={helpId}>{help}</FormHelperText>}
     </FormControl>
   );

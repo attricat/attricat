@@ -27,6 +27,14 @@ import { AttributeValue } from './values/AttributeValue';
 /** Room between a field and the edge of the tint that marks its findings. */
 const fieldFindingTintInset = 1.5;
 
+/**
+ * The narrowest a read-only field gets before its label moves beside its
+ * value, in pixels; narrower, the label stays above.
+ */
+const SIDE_LABEL_MIN_FIELD_WIDTH = 480;
+/** The label column of a field with its label beside its value; longer labels wrap. */
+const SIDE_LABEL_COLUMN = '12rem';
+
 export type ResolvedValue = {
   value: unknown;
   source_context?: { id: string; code: string };
@@ -65,6 +73,8 @@ export const ValueField = ({
         : undefined;
   // An editor host returns nothing for a value it does not let the user edit.
   const editor = renderEditor?.(attribute, component, editorReference) ?? null;
+  // Beside editors a read-only field keeps its label above, as they do.
+  const sideLabels = renderEditor === undefined;
   const diagnostics = useFieldDiagnostics();
   const findings = useFieldFindings(attribute.code);
   const severity = findings && worstSeverity(findings);
@@ -95,26 +105,49 @@ export const ValueField = ({
         // An editor marks its own field.
         data-field-code={editor === null ? attribute.code : undefined}
         spacing={0.5}
-        sx={
+        sx={{
+          // A read-only view lays each label beside its value when there is
+          // room, so values line up in one column to read down.
+          ...(sideLabels && { containerType: 'inline-size' }),
           // The tint reaches past the field by as much as it pads it, so
           // marking a field with data quality findings does not move the
           // layout.
-          severity
-            ? {
-                bgcolor: `${findingSeverityColor(severity)}.tint`,
-                borderRadius: 1,
-                m: -fieldFindingTintInset,
-                p: fieldFindingTintInset,
-              }
-            : undefined
-        }
+          ...(severity && {
+            bgcolor: `${findingSeverityColor(severity)}.tint`,
+            borderRadius: 1,
+            m: -fieldFindingTintInset,
+            p: fieldFindingTintInset,
+          }),
+        }}
       >
         {editorField !== null ? (
           editorField
         ) : (
-          <>
-            <Box sx={{ alignItems: 'center', display: 'flex', gap: 0.5 }}>
-              <Typography sx={{ fontWeight: 'fontWeightBold' }} variant="body2">
+          <Box
+            sx={{
+              display: 'grid',
+              rowGap: 0.5,
+              ...(sideLabels && {
+                [`@container (min-width: ${SIDE_LABEL_MIN_FIELD_WIDTH}px)`]: {
+                  alignItems: 'baseline',
+                  columnGap: 3,
+                  gridTemplateColumns: `${SIDE_LABEL_COLUMN} minmax(0, 1fr)`,
+                },
+              }),
+            }}
+          >
+            <Box
+              sx={{
+                alignItems: 'center',
+                display: 'flex',
+                gap: 0.5,
+                minWidth: 0,
+              }}
+            >
+              <Typography
+                sx={{ color: 'text.secondary', fontWeight: 'fontWeightBold' }}
+                variant="body2"
+              >
                 {labelIcon ? (
                   <IconLabel icon={labelIcon}>{label}</IconLabel>
                 ) : (
@@ -128,31 +161,33 @@ export const ValueField = ({
                 resolved={resolved}
               />
             </Box>
-            {(() => {
-              const ValueRenderer =
-                resolveValueRenderer(component) ?? AttributeValue;
-              return (
-                <ValueRenderer
-                  attribute={attribute}
-                  component={component}
-                  contextId={contextId}
-                  recordId={recordId}
-                  value={resolved?.value}
-                />
-              );
-            })()}
-            {resolved?.source_context &&
-              contextId &&
-              resolved.source_context.id !== contextId && (
-                <Typography color="text.secondary" variant="caption">
-                  {resolved.source_context.code === defaultContextCode
-                    ? t('views.inheritedFromDefaultContext')
-                    : t('views.inheritedFromContext', {
-                        context: resolved.source_context.code,
-                      })}
-                </Typography>
-              )}
-          </>
+            <Stack spacing={0.5} sx={{ minWidth: 0 }}>
+              {(() => {
+                const ValueRenderer =
+                  resolveValueRenderer(component) ?? AttributeValue;
+                return (
+                  <ValueRenderer
+                    attribute={attribute}
+                    component={component}
+                    contextId={contextId}
+                    recordId={recordId}
+                    value={resolved?.value}
+                  />
+                );
+              })()}
+              {resolved?.source_context &&
+                contextId &&
+                resolved.source_context.id !== contextId && (
+                  <Typography color="text.secondary" variant="caption">
+                    {resolved.source_context.code === defaultContextCode
+                      ? t('views.inheritedFromDefaultContext')
+                      : t('views.inheritedFromContext', {
+                          context: resolved.source_context.code,
+                        })}
+                  </Typography>
+                )}
+            </Stack>
+          </Box>
         )}
         <FieldNotesRow attributeCode={attribute.code} />
       </Stack>

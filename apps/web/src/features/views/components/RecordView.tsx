@@ -50,6 +50,11 @@ export type RecordViewProps = {
   invalidFields?: ReadonlySet<string>;
   /** Lays grids out in one column regardless of the viewport, as in a narrow panel. */
   singleColumn?: boolean;
+  /**
+   * Shows lists of records linking here without their add, edit and delete
+   * controls, as in a linked record's preview inside another record.
+   */
+  readOnly?: boolean;
 };
 
 export const RecordView = ({
@@ -63,6 +68,7 @@ export const RecordView = ({
   fallbackVisibilityScope,
   invalidFields,
   singleColumn = false,
+  readOnly = false,
 }: RecordViewProps) => {
   const { t } = useTranslation();
   const spacing = renderEditor ? VIEW_EDIT_LAYOUT_SPACING : VIEW_LAYOUT_SPACING;
@@ -181,7 +187,11 @@ export const RecordView = ({
       return createElement(Renderer, {
         recordId,
         key,
-        node: { ...node, label: lexiconText(node.label) },
+        node: {
+          ...node,
+          label: lexiconText(node.label),
+          ...(readOnly && { editable: false }),
+        },
       });
     }
     if (

@@ -20,7 +20,7 @@ import {
   type SxProps,
   type Theme,
 } from '@mui/material';
-import { compactOutlinedActionButtonSx } from '../../../components/CompactOutlinedActionButton';
+import { quietOutlinedActionButtonSx } from '../../../components/CompactOutlinedActionButton';
 import {
   RelationshipIcon,
   RelationshipPickerIcon,
@@ -240,14 +240,14 @@ export const RelationshipField = ({
                       ) : (
                         <Button
                           aria-label={selectorLabel}
-                          color="primary"
+                          color="inherit"
                           disabled={selectorDisabled}
                           onClick={openSelector}
                           size="small"
                           startIcon={
                             <RelationshipPickerIcon size={smallIconSize} />
                           }
-                          sx={compactOutlinedActionButtonSx}
+                          sx={quietOutlinedActionButtonSx}
                           variant="outlined"
                         >
                           {t('records.openRelationshipSelector')}
