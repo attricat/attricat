@@ -10,20 +10,23 @@ import { AppProviders } from './app/AppProviders';
 import { toast } from './components/toast';
 import i18n, { applyInstallationLanguage, i18nReady } from './i18n';
 import { clientConfigQueryKey, loadClientConfig } from './app/clientConfig';
+import { preventPageZoom } from './app/preventPageZoom';
 import { router } from './app/router';
 import { authQueryKeys } from './features/auth/queryKeys';
-import { recheckSessionWhenSignedOut } from './features/auth/sessionExpiry';
+import { signOutWhenUnauthenticated } from './features/auth/sessionExpiry';
 import { contextQueryKeys } from './features/contexts/queryKeys';
 import { recordQueryKeys } from './features/records/queryKeys';
 import { reusableAttributeQueryKeys } from './features/reusable-attributes/queryKeys';
 
+preventPageZoom(document);
+
 const queryClient: QueryClient = new QueryClient({
   defaultOptions: { queries: { retry: retryUnlessRefused } },
   queryCache: new QueryCache({
-    onError: (error) => recheckSessionWhenSignedOut(queryClient)(error),
+    onError: (error) => signOutWhenUnauthenticated(queryClient)(error),
   }),
   mutationCache: new MutationCache({
-    onError: (error) => recheckSessionWhenSignedOut(queryClient)(error),
+    onError: (error) => signOutWhenUnauthenticated(queryClient)(error),
     onSuccess: (_, __, ___, mutation) => {
       if (mutation.options.meta?.toast === false) return;
       toast.success(i18n.t('common.actionCompleted'));

@@ -12,11 +12,14 @@ describe('takeReturnLocation', () => {
     expect(takeReturnLocation()).toBeUndefined();
   });
 
-  it.each(['//evil.example', 'https://evil.example', 'records'])(
-    'ignores %s',
-    (stored) => {
-      sessionStorage.setItem(returnToStorageKey, stored);
-      expect(takeReturnLocation()).toBeUndefined();
-    },
-  );
+  it.each([
+    '//evil.example',
+    'https://evil.example',
+    'records',
+    '/login',
+    '/login/acme?next=1',
+  ])('ignores %s', (stored) => {
+    sessionStorage.setItem(returnToStorageKey, stored);
+    expect(takeReturnLocation()).toBeUndefined();
+  });
 });

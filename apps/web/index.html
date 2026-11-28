@@ -2,7 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- The app lays itself out for small screens; pinch zoom only shifts the
+         page under fixed bars. iOS Safari ignores user-scalable, so the
+         theme's touch-action and preventPageZoom cover it too. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
     <link
       rel="icon"
       type="image/svg+xml"

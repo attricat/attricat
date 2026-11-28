@@ -175,6 +175,9 @@ export const makeTheme = (mode: DesignMode) => {
     components: {
       MuiCssBaseline: {
         styleOverrides: {
+          // Scrolling only: no pinch or double-tap zoom of the whole page.
+          // Elements that handle gestures themselves set `none`.
+          html: { touchAction: 'pan-x pan-y' },
           body: {
             scrollbarColor: `${c.border.strong} ${c.background.default}`,
           },

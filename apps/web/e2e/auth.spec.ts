@@ -43,6 +43,49 @@ test('returns to an authenticated deep link after sign in', async ({
   ).toBeVisible();
 });
 
+test('signs in again and returns to the page after the session ends', async ({
+  page,
+}) => {
+  const signIn = async () => {
+    await page
+      .getByLabel('Workspace', { exact: true })
+      .fill(e2eLoginIdentifier);
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByLabel('Email').fill('fixture@example.test');
+    await page.getByLabel('Password').fill('e2e-only-fixture-password');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+  };
+  await page.context().clearCookies();
+  // Signing in as soon as the form shows, as a person might.
+  await page.goto('/manage/data-health?staleAfterDays=45#freshness');
+  await signIn();
+  await expect(
+    page.getByRole('heading', { name: 'Data health' }),
+  ).toBeVisible();
+
+  // The session ends while the page is open; the next request finds out.
+  // One 401 is enough: the app does not ask again for every failed query,
+  // which a proxy's rate limit on /api/auth/ would refuse.
+  let sessionChecks = 0;
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname === '/api/auth/session' || pathname === '/api/auth/access')
+      sessionChecks += 1;
+  });
+  await page.context().clearCookies();
+  // Coming back to the window refetches what is on screen.
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event('visibilitychange')),
+  );
+  await expect(page).toHaveURL(/\/login$/);
+  expect(sessionChecks).toBeLessThanOrEqual(1);
+  await signIn();
+
+  await expect(page).toHaveURL(
+    /\/manage\/data-health\?staleAfterDays=45#freshness$/,
+  );
+});
+
 test('resets a password using a Mailpit-delivered one-time link', async ({
   page,
 }) => {

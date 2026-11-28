@@ -1,4 +1,6 @@
 import { returnToStorageKey } from '../../app/storageKeys';
+import { publicRoutes } from '../../components/navigation';
+import { isWithinRoute } from '../../components/sideNavigationLayout';
 import {
   readStored,
   storageAreas,
@@ -26,12 +28,13 @@ export const leaveForProvider = (authorizationUrl: string) => {
 
 /**
  * The remembered location, forgotten once read. Only same-origin paths are
- * returned, so a stored value cannot redirect elsewhere.
+ * returned, so a stored value cannot redirect elsewhere, and never the login
+ * page itself, which would only lead on to the start page.
  */
 export const takeReturnLocation = () => {
   const returnTo = readStored(storageAreas.session, returnToStorageKey);
   writeStored(storageAreas.session, returnToStorageKey, null);
-  return returnTo?.startsWith('/') && !returnTo.startsWith('//')
-    ? returnTo
-    : undefined;
+  if (!returnTo?.startsWith('/') || returnTo.startsWith('//')) return undefined;
+  const { pathname } = new URL(returnTo, window.location.origin);
+  return isWithinRoute(pathname, publicRoutes.login) ? undefined : returnTo;
 };

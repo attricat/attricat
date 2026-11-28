@@ -13,7 +13,7 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material';
-import { Fragment, useEffect, useLayoutEffect, useState } from 'react';
+import { Fragment, useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { pageTitle } from '../app/pageTitle';
 import { logout } from '../features/auth/api';
@@ -37,10 +37,11 @@ import { mainContentId, SkipToContentLink } from './SkipToContentLink';
 
 const signOutErrorMaxWidth = 480;
 
-// Rendered before the login redirect so its effect records the original
-// location before navigation replaces it.
+// Rendered before the login redirect. `Navigate` redirects in a layout
+// effect, so this records the original location in one too: sibling layout
+// effects run in order, before navigation replaces the location.
 const RememberReturnLocation = () => {
-  useEffect(rememberReturnLocation, []);
+  useLayoutEffect(rememberReturnLocation, []);
   return null;
 };
 
