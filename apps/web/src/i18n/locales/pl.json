@@ -2119,6 +2119,7 @@
     "contentLoadFailed": "Nie udało się wczytać zawartości rozszerzenia.",
     "startTimedOut": "Przekroczono czas uruchamiania rozszerzenia.",
     "startFailed": "Nie udało się uruchomić rozszerzenia.",
+    "stoppedWorking": "Rozszerzenie przestało działać i nie ma nic do pokazania.",
     "loadingPage": "Ładowanie strony rozszerzenia",
     "pageUnavailable": "Ta strona rozszerzenia jest niedostępna.",
     "idVersionSource": "{{id}} · v{{version}} · {{source}}",

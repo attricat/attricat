@@ -242,4 +242,4 @@ Every other context object contains `context_version: 1`.
 
 Record and Explorer contributions follow the order their blueprint view lists them in. Contributions to other outlets are ordered by extension ID, then contribution ID, unless a workspace administrator sets a layout. Disabling, quarantining, upgrading, or revoking a grant removes contributions; open frames poll for this and are closed within 15 seconds, and their pending calls are rejected.
 
-If a frame fails to start, the host shows a warning in its place without exposing your code or host details.
+If a frame fails to start, the host shows a warning in its place without exposing your code or host details. The same happens when an uncaught error leaves a running frame empty, for example when your UI library drops its tree after a render error; an error that leaves content on screen is left to your code.

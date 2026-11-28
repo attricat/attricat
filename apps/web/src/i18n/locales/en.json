@@ -2029,6 +2029,7 @@
     "contentLoadFailed": "Extension content could not be loaded.",
     "startTimedOut": "The extension timed out while starting.",
     "startFailed": "The extension could not be started.",
+    "stoppedWorking": "The extension stopped working and has nothing to show.",
     "loadingPage": "Loading extension page",
     "pageUnavailable": "This extension page is unavailable.",
     "idVersionSource": "{{id}} · v{{version}} · {{source}}",

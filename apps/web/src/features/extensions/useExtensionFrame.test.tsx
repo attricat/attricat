@@ -41,17 +41,20 @@ const contribution: ExtensionContribution = {
 };
 
 const Frame = ({ contribution }: { contribution: ExtensionContribution }) => {
-  const { frameKey, handleFrameLoad, iframeRef } = useExtensionFrame({
+  const { errorKey, frameKey, handleFrameLoad, iframeRef } = useExtensionFrame({
     contribution,
     context: {},
   });
   return (
-    <iframe
-      key={frameKey}
-      onLoad={handleFrameLoad}
-      ref={iframeRef}
-      title="frame"
-    />
+    <>
+      {errorKey && <p role="alert">{errorKey}</p>}
+      <iframe
+        key={frameKey}
+        onLoad={handleFrameLoad}
+        ref={iframeRef}
+        title="frame"
+      />
+    </>
   );
 };
 
@@ -94,4 +97,29 @@ describe('useExtensionFrame', () => {
     });
     expect(inits(first.postMessage)).toHaveLength(1);
   });
+
+  it.each([
+    ['could not start', [], 'extensions.startFailed'],
+    [
+      'stopped working after it started',
+      [extensionMessageTypes.ready],
+      'extensions.stoppedWorking',
+    ],
+  ])(
+    'says the frame %s when it reports an error',
+    async (_, before, errorKey) => {
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <Frame contribution={contribution} />
+        </QueryClientProvider>,
+      );
+      const { postMessage } = loadFrame();
+      await waitFor(() => expect(inits(postMessage)).toHaveLength(1));
+      const port = (inits(postMessage)[0][2] as MessagePort[])[0];
+      for (const type of before) port.postMessage({ type });
+      port.postMessage({ type: extensionMessageTypes.error, error: 'boom' });
+
+      expect((await screen.findByRole('alert')).textContent).toBe(errorKey);
+    },
+  );
 });

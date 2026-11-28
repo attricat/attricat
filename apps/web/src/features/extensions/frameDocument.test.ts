@@ -54,4 +54,14 @@ describe('extension frame bootstrap', () => {
     expect(frameDocument).toContain("call('storage.delete'");
     expect(frameDocument).toContain("call('storage.list'");
   });
+
+  it('reports an uncaught error that leaves the mounted frame empty', () => {
+    expect(frameDocument).toContain("window.addEventListener('error'");
+    expect(frameDocument).toContain(
+      'root.getBoundingClientRect().height === 0',
+    );
+    expect(frameDocument).not.toContain(
+      "addEventListener('unhandledrejection'",
+    );
+  });
 });

@@ -27,7 +27,8 @@ type FrameContext = Record<string, unknown>;
 type FrameErrorKey =
   | 'extensions.contentLoadFailed'
   | 'extensions.startFailed'
-  | 'extensions.startTimedOut';
+  | 'extensions.startTimedOut'
+  | 'extensions.stoppedWorking';
 
 type UseExtensionFrameOptions = {
   contribution: ExtensionContribution;
@@ -138,11 +139,13 @@ export const useExtensionFrame = ({
         if (disposed || !iframeRef.current?.contentWindow) return;
         const channel = new MessageChannel();
         const hostPort = channel.port1;
+        let started = false;
         port = hostPort;
         portRef.current = hostPort;
         hostPort.onmessage = async ({ data }) => {
           if (!data || typeof data !== 'object') return;
           if (data.type === extensionMessageTypes.ready) {
+            started = true;
             window.clearTimeout(timer);
             recordRun(runKey, {
               ...identity,
@@ -154,7 +157,10 @@ export const useExtensionFrame = ({
             return;
           }
           if (data.type === extensionMessageTypes.error) {
-            fail('extensions.startFailed');
+            // After it started, the frame reports an error that left it empty.
+            fail(
+              started ? 'extensions.stoppedWorking' : 'extensions.startFailed',
+            );
             return;
           }
           if (
