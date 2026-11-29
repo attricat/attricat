@@ -89,7 +89,8 @@ leaf's `name` (or humanized code), such as "Customer: Name"; when several of
 the last hop's targets declare the leaf, only the field's name is shown.
 
 Use `attricat.table_image@1` to render a direct, image-only single-file attribute
-as a thumbnail:
+as a thumbnail. Such a column falls back to the thumbnail when it names no
+renderer; other file columns without one show the record's file count:
 
 ```yaml
 views:

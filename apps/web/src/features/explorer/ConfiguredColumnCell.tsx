@@ -5,7 +5,9 @@ import type { Attribute, RecordItem } from '../records/api';
 import type { ExtensionContribution } from '../extensions/api';
 import { resolveValueRenderer } from '../views/components/registry';
 import { AttributeValue } from '../views/components/values/AttributeValue';
+import { TableImageValue } from '../views/components/values/TableImageValue';
 import { EmptyValue } from '../../components/EmptyValue';
+import { attributeCardinalities } from '../records/constants';
 import { attributeValueTypes } from '../records/valueTypes';
 import { linkedRecordsColumnMinWidth } from './constants';
 import { DeclaredCell } from './DeclaredCell';
@@ -75,12 +77,25 @@ export const ConfiguredColumnCell = ({
   const { renderer } = column;
   const pathValues = record.table_values[column.field] ?? [];
   const primaryValue = pathValues.length > 1 ? pathValues : pathValues[0];
+  // The value renderers take a file attribute's value as its list of
+  // files, even when it holds one.
+  const directFiles =
+    !relatedPath && attribute.value_type === attributeValueTypes.file;
   const fallback = relatedPath ? (
     <RelatedPathValue value={primaryValue} />
   ) : attribute.value_type === attributeValueTypes.relationship ? (
     <LinkedRecordsValue value={primaryValue} />
+  ) : directFiles &&
+    attribute.file_policy?.image_only &&
+    attribute.file_policy.cardinality === attributeCardinalities.one ? (
+    // A single-image column shows the image unless the view names a renderer.
+    <TableImageValue value={pathValues} />
   ) : (
-    <AttributeValue attribute={attribute} compact value={primaryValue} />
+    <AttributeValue
+      attribute={attribute}
+      compact
+      value={directFiles ? pathValues : primaryValue}
+    />
   );
   const Renderer = resolveValueRenderer(renderer);
   if (Renderer)

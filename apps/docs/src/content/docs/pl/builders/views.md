@@ -152,7 +152,7 @@ Kolumny można sortować, gdy prowadzą do wartości skalarnej, a każda relacja
 
 ### Miniatury obrazów
 
-`attricat.table_image` pokazuje miniaturę dla atrybutu z jednym obrazem. Atrybut musi mieć `value_type: file`, `cardinality: one` (domyślnie) i `image_only: true`.
+`attricat.table_image` pokazuje miniaturę dla atrybutu z jednym obrazem. Atrybut musi mieć `value_type: file`, `cardinality: one` (domyślnie) i `image_only: true`. Kolumna takiego atrybutu pokazuje miniaturę także bez `renderer`; wskazanie go zapisuje ten wybór wprost. Pozostałe kolumny plików pokazują, ile plików ma rekord.
 
 ```yaml
 views:

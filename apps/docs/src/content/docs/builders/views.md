@@ -152,7 +152,7 @@ Columns can be sorted when they resolve to a scalar and every relationship in th
 
 ### Image thumbnails
 
-`attricat.table_image` shows a thumbnail for a single-image attribute. The attribute must have `value_type: file`, `cardinality: one` (the default), and `image_only: true`.
+`attricat.table_image` shows a thumbnail for a single-image attribute. The attribute must have `value_type: file`, `cardinality: one` (the default), and `image_only: true`. A column for such an attribute shows the thumbnail even without a `renderer`; naming it keeps the choice explicit. Other file columns show how many files a record has.
 
 ```yaml
 views:

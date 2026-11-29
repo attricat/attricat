@@ -162,3 +162,66 @@ describe('declared extension cells', () => {
     ).toBeTruthy();
   });
 });
+
+describe('file columns without a renderer', () => {
+  const photo = {
+    id: '123e4567-e89b-12d3-a456-426614174002',
+    filename: 'photo.jpeg',
+    mime_type: 'image/jpeg',
+    byte_size: 29059,
+    sha256: 'a'.repeat(64),
+    status: 'ready',
+    variants: [
+      {
+        kind: 'thumbnail',
+        mime_type: 'image/webp',
+        width: 320,
+        height: 320,
+        byte_size: 2846,
+        sha256: 'b'.repeat(64),
+      },
+    ],
+  };
+  const renderFiles = (imageOnly: boolean, files: unknown[]) =>
+    render(
+      <ConfiguredColumnCell
+        attribute={{
+          code: 'photo',
+          value_type: 'file',
+          file_policy: {
+            allowed_extensions: [],
+            allowed_mime_groups: [],
+            cardinality: 'one',
+            image_only: imageOnly,
+            ordered: false,
+            purposes: [],
+          },
+        }}
+        column={{
+          field: 'photo',
+          renderer: null,
+          relationshipSortBlocked: false,
+          sortable: false,
+        }}
+        record={{ ...record, table_values: { photo: files } }}
+        extension={undefined}
+      />,
+    );
+
+  it('shows the thumbnail of a single image', () => {
+    renderFiles(true, [photo]);
+    expect(
+      screen.getByRole('img', { name: 'Thumbnail for photo.jpeg' }),
+    ).toBeTruthy();
+  });
+
+  it('keeps an empty image column aligned', () => {
+    renderFiles(true, []);
+    expect(screen.getByRole('img', { name: 'No image' })).toBeTruthy();
+  });
+
+  it('counts a single file that is not an image', () => {
+    renderFiles(false, [{ ...photo, filename: 'drawing.pdf' }]);
+    expect(screen.getByText('1 file')).toBeTruthy();
+  });
+});
