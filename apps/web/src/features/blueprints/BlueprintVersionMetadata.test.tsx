@@ -38,4 +38,30 @@ describe('BlueprintVersionMetadata', () => {
       expect(tab?.getAttribute('aria-controls')).toBe(panel.id);
     });
   });
+
+  it('offers the publication policy only for record blueprints', () => {
+    const { unmount } = render(
+      <BlueprintVersionMetadata
+        blueprint={{
+          ...blueprint,
+          blueprint: { ...blueprint.blueprint, kind: 'record' },
+        }}
+      />,
+    );
+    expect(
+      screen.getByRole('tab', { name: 'Publication policy' }),
+    ).toBeTruthy();
+    unmount();
+    render(
+      <BlueprintVersionMetadata
+        blueprint={{
+          ...blueprint,
+          blueprint: { ...blueprint.blueprint, kind: 'mixin' },
+        }}
+      />,
+    );
+    expect(
+      screen.queryByRole('tab', { name: 'Publication policy' }),
+    ).toBeNull();
+  });
 });

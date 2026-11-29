@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import type { BlueprintWithAttributes } from './api';
 import { BlueprintViewsPreview } from './BlueprintViewsPreview';
 import {
+  blueprintKinds,
   blueprintVersionMetadataTabs as tabs,
   type BlueprintVersionMetadataTab,
 } from './constants';
@@ -35,6 +36,8 @@ export const BlueprintVersionMetadata = ({
   const { t } = useTranslation();
   const tabId = useTabAccessibility();
   const [tab, setTab] = useState<BlueprintVersionMetadataTab>(tabs.attributes);
+  // Publication applies to records, which a mixin does not have.
+  const holdsRecords = blueprint.blueprint.kind !== blueprintKinds.mixin;
   const metadataAttributes = blueprint.attributes.filter(
     (attribute) => !isHiddenByDefault(attribute, 'metadata'),
   );
@@ -70,10 +73,12 @@ export const BlueprintVersionMetadata = ({
           label={t('blueprints.recordSchema')}
         />
         <Tab {...tabId.tab(tabs.includes)} label={t('blueprints.includes')} />
-        <Tab
-          {...tabId.tab(tabs.publicationPolicy)}
-          label={t('blueprints.publicationPolicy')}
-        />
+        {holdsRecords && (
+          <Tab
+            {...tabId.tab(tabs.publicationPolicy)}
+            label={t('blueprints.publicationPolicy')}
+          />
+        )}
       </Tabs>
       <Box {...tabId.panel(tab)} sx={{ mt: 2 }}>
         {tab === tabs.includes && (
@@ -82,7 +87,7 @@ export const BlueprintVersionMetadata = ({
             value={blueprint.blueprint.includes}
           />
         )}
-        {tab === tabs.publicationPolicy && (
+        {holdsRecords && tab === tabs.publicationPolicy && (
           <JsonMetadata
             label={t('blueprints.publicationPolicy')}
             value={{
