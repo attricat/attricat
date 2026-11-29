@@ -17,7 +17,7 @@ You provide and operate the rest:
 
 - **PostgreSQL 18**;
 - a private **S3-compatible** bucket;
-- an **SMTP** server with TLS. Outside `ATTRICAT_DEVTOOLS` and `ATTRICAT_DEMO_MODE`, the API refuses to start until `SMTP_HOST`, `MAIL_FROM`, `PASSWORD_RESET_URL`, `WORKSPACE_INVITATION_URL`, and `WORKSPACE_ONBOARDING_URL` are set;
+- an **SMTP** server with TLS. Outside `ATTRICAT_DEVTOOLS`, the API refuses to start until `SMTP_HOST`, `MAIL_FROM`, `PASSWORD_RESET_URL`, `WORKSPACE_INVITATION_URL`, and `WORKSPACE_ONBOARDING_URL` are set;
 - optionally an **OTLP** trace collector and **Prometheus**;
 - optionally **Redis**, to share a cache between several API replicas.
 

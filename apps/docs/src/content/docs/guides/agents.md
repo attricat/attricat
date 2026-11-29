@@ -7,8 +7,6 @@ The Attricat agent is a conversational assistant that can read your catalog and 
 
 Agents are optional. Until an administrator [configures an AI provider](/reference/configuration/#agents), the agent controls stay disabled, and their tooltips say why.
 
-In the public demo the agent is read-only. It can do everything listed under *Without approval*, and when you ask for a change it explains what it would do instead of proposing it. The conversation shows a **Read only** notice.
-
 ## Start a conversation
 
 Open **Agents** in the sidebar, choose **New conversation**, and describe what you want. The conversation is named after your first message, and Attricat may replace that name with a generated title shortly after. To change it, choose **Change conversation title**.

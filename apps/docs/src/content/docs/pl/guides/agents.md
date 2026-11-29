@@ -7,8 +7,6 @@ Agent Attricat to asystent konwersacyjny, który może odczytywać katalog i pro
 
 Agenci są opcjonalni. Dopóki administrator nie [skonfiguruje dostawcy AI](/pl/reference/configuration/#agenci), elementy sterujące agentów pozostają wyłączone, a ich podpowiedzi wyjaśniają dlaczego.
 
-W publicznym demo agent działa tylko w trybie odczytu. Może robić wszystko, co opisano w części *Bez zatwierdzenia*, a gdy poprosisz o zmianę, objaśnia, co by zrobił, zamiast ją proponować. Rozmowa pokazuje komunikat **Tylko odczyt**.
-
 ## Rozpocznij rozmowę
 
 Otwórz **Agenci** na pasku bocznym, wybierz **Nowa rozmowa** i opisz, czego potrzebujesz. Rozmowa otrzymuje nazwę od Twojej pierwszej wiadomości, a wkrótce potem Attricat może zastąpić ją wygenerowanym tytułem. Aby go zmienić, wybierz **Zmień tytuł rozmowy**.

@@ -17,7 +17,7 @@ Resztę zapewniasz i utrzymujesz samodzielnie:
 
 - **PostgreSQL 18**;
 - prywatny zasobnik (bucket) **zgodny z S3**;
-- serwer **SMTP** z TLS. Poza `ATTRICAT_DEVTOOLS` i `ATTRICAT_DEMO_MODE` API nie uruchomi się, dopóki nie ustawisz `SMTP_HOST`, `MAIL_FROM`, `PASSWORD_RESET_URL`, `WORKSPACE_INVITATION_URL` i `WORKSPACE_ONBOARDING_URL`;
+- serwer **SMTP** z TLS. Poza `ATTRICAT_DEVTOOLS` API nie uruchomi się, dopóki nie ustawisz `SMTP_HOST`, `MAIL_FROM`, `PASSWORD_RESET_URL`, `WORKSPACE_INVITATION_URL` i `WORKSPACE_ONBOARDING_URL`;
 - opcjonalnie kolektor śladów **OTLP** i **Prometheus**;
 - opcjonalnie **Redis**, aby kilka replik API współdzieliło bufor.
 

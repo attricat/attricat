@@ -553,7 +553,7 @@ A new provider is unverified and off. It can be enabled with `PATCH { "enabled":
 
 ### Operator API
 
-These routes run the deployment rather than one workspace, and exist only when the `operator_api_token` secret is set. They accept only `Authorization: Bearer <operator token>`: personal tokens and browser sessions are refused, and the operator token works nowhere else. Block `/api/operator` at your proxy so that only trusted networks reach it. Demo deployments refuse these routes.
+These routes run the deployment rather than one workspace, and exist only when the `operator_api_token` secret is set. They accept only `Authorization: Bearer <operator token>`: personal tokens and browser sessions are refused, and the operator token works nowhere else. Block `/api/operator` at your proxy so that only trusted networks reach it.
 
 | Method | Path | Description |
 | --- | --- | --- |
