@@ -81,6 +81,61 @@ describe('ExplorerSearchForm version scope', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it('lists unlisted blueprints only when asked, keeping the menu open', async () => {
+    const onBlueprintChange = vi.fn();
+    const user = userEvent.setup();
+    const line = {
+      ...revisions[0],
+      code: 'order_line',
+      name: 'Order line',
+      views: { explorer: { type: 'explorer' as const, listed: false } },
+    };
+    render(
+      <ExplorerSearchForm
+        blueprints={[revisions[0], line]}
+        currentVersion={3}
+        onBlueprintChange={onBlueprintChange}
+        onSubmit={vi.fn()}
+        revisions={revisions}
+        search={{}}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('combobox', { name: /select a blueprint/i }),
+    );
+    expect(screen.queryByRole('option', { name: /Order line/ })).toBeNull();
+    await user.click(
+      screen.getByRole('option', { name: 'Show all blueprints (1 more)' }),
+    );
+    expect(onBlueprintChange).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('option', { name: /Order line/ }));
+    expect(onBlueprintChange).toHaveBeenCalledWith('order_line');
+  });
+
+  it('names an unlisted blueprint that is already chosen', () => {
+    render(
+      <ExplorerSearchForm
+        blueprints={[
+          revisions[0],
+          {
+            ...revisions[0],
+            code: 'order_line',
+            name: 'Order line',
+            views: { explorer: { type: 'explorer', listed: false } },
+          },
+        ]}
+        currentVersion={3}
+        onSubmit={vi.fn()}
+        revisions={revisions}
+        search={{ blueprint: 'order_line' }}
+      />,
+    );
+    expect(
+      screen.getByRole('combobox', { name: /select a blueprint/i }).textContent,
+    ).toBe('Order line (order_line)');
+  });
+
   it('offers a context choice only beside the default context', async () => {
     const onContextChange = vi.fn();
     const user = userEvent.setup();

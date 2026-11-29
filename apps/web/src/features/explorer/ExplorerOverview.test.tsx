@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n';
 import { ApiRequestError, type Blueprint } from '../records/api';
@@ -80,6 +80,48 @@ describe('ExplorerOverview', () => {
     expect(screen.getByRole('region', { name: 'products' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'brands' })).toBeNull();
     expect(screen.getByRole('region', { name: 'colors' })).toBeTruthy();
+  });
+
+  it('browses only listed blueprints, but searches every one', () => {
+    vi.mocked(useExplorerOverview).mockReturnValue([withItems(1)]);
+    const line = {
+      ...blueprint('order_lines'),
+      views: { explorer: { type: 'explorer' as const, listed: false } },
+    };
+    render(
+      <ExplorerOverview
+        blueprints={[blueprints[0], line]}
+        contextCode="default"
+        contextCodes={['default']}
+        contextId={undefined}
+        onExplore={vi.fn()}
+        publicationSortAvailable
+        search={{}}
+      />,
+    );
+
+    expect(vi.mocked(useExplorerOverview).mock.calls[0][0]).toEqual([
+      blueprints[0],
+    ]);
+    expect(screen.queryByRole('region', { name: 'order_lines' })).toBeNull();
+
+    cleanup();
+    vi.mocked(useExplorerOverview).mockReturnValue([
+      withItems(1),
+      withItems(1),
+    ]);
+    render(
+      <ExplorerOverview
+        blueprints={[blueprints[0], line]}
+        contextCode="default"
+        contextCodes={['default']}
+        contextId={undefined}
+        onExplore={vi.fn()}
+        publicationSortAvailable
+        search={{ query: 'FV/2026/1' }}
+      />,
+    );
+    expect(screen.getByRole('region', { name: 'order_lines' })).toBeTruthy();
   });
 
   it('says nothing matched when results are empty or rejected', () => {

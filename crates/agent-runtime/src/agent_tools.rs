@@ -484,7 +484,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
         ),
         definition(
             "list_blueprints",
-            "List the catalogue's blueprints as summaries of their latest revision: id, code, name, kind (record or mixin), version, status (draft or published) and timestamps. Use get_blueprint for a blueprint's definition and attributes.",
+            "List the catalogue's blueprints as summaries of their latest revision: id, code, name, kind (record or mixin), version, status (draft or published), listed (false for blueprints such as order lines that people reach through another record rather than from the Explorer) and timestamps. Use get_blueprint for a blueprint's definition and attributes.",
             json!({"type":"object","additionalProperties":false}),
         ),
         definition(
@@ -947,6 +947,15 @@ impl ExtensionFailureInput {
 
 fn extension_failure_parameters() -> Value {
     json!({"type":"object","properties":{"extension_id":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":MAX_DIAGNOSTIC_PAGE_LIMIT}},"additionalProperties":false})
+}
+
+/// Whether the blueprint's `views.explorer.listed` leaves it in the
+/// Explorer's blueprint list; only an explicit `false` removes it.
+fn explorer_listed(views: &Value) -> bool {
+    views
+        .pointer("/explorer/listed")
+        .and_then(Value::as_bool)
+        .unwrap_or(true)
 }
 
 fn safe_workflow_run(run: crate::repository::WorkflowRun) -> Value {
@@ -1555,6 +1564,7 @@ pub async fn execute_read(
         "list_blueprints" => json!(repository.list_blueprints().await?.into_iter()
             .map(|blueprint| json!({"id":blueprint.id,"code":blueprint.code,"name":blueprint.name,
                 "kind":blueprint.kind,"version":blueprint.version,"status":blueprint.status,
+                "listed":explorer_listed(&blueprint.views),
                 "published_at":blueprint.published_at,"updated_at":blueprint.updated_at}))
             .collect::<Vec<_>>()),
         "get_blueprint" => {
@@ -3717,6 +3727,18 @@ mod tests {
         assert!(!safe.to_string().contains("hidden"));
         assert!(safe.get("progress").is_none());
         assert!(safe.get("checkpoint").is_none());
+    }
+
+    #[test]
+    fn only_an_explicit_false_unlists_a_blueprint() {
+        assert!(super::explorer_listed(&json!({})));
+        assert!(super::explorer_listed(
+            &json!({"explorer":{"type":"explorer"}})
+        ));
+        assert!(super::explorer_listed(&json!({"explorer":{"listed":true}})));
+        assert!(!super::explorer_listed(
+            &json!({"explorer":{"listed":false}})
+        ));
     }
 
     #[test]

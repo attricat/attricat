@@ -515,6 +515,7 @@ views:
 | Key | Type | Description |
 | --- | --- | --- |
 | `browse_by` | attribute code, relationship path, or `false` | Relationship attribute the **Browse by** panel lists until a person picks another. A relationship to several blueprints lists their records together, without a tree. A dotted path such as `model.brand` follows up to three relationships, each with a single target blueprint and `cardinality: one`, and lists the last one's targets. `false` keeps the panel closed until a person opens it. |
+| `listed` | boolean | `false` leaves the blueprint out of the Explorer's blueprint list, out of the **All blueprints** overview until a search query is typed, and out of the new record form's blueprint choice, such as order lines reached through their order. **Show all blueprints**, search queries and links still reach its records. Not access control. Defaults to `true`. |
 
 Only a record blueprint can define it, and only under the name `explorer`. Without `browse_by`, the panel opens for the first relationship whose target has a hierarchy. Relationships after the first on a path are checked against the published target blueprints when the blueprint is saved and published.
 

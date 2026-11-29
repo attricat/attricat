@@ -980,3 +980,58 @@ test('shows, sorts and filters a path through a relationship to several blueprin
   await expect(page.getByText('1 result', { exact: true })).toBeVisible();
   await expect(row('Thick sheet')).toBeVisible();
 });
+
+test('leaves unlisted blueprints out of browsing and the create form, but not out of search', async ({
+  page,
+}) => {
+  const id = suffix();
+  const attributes =
+    'attributes:\n  - code: title\n    value_type: string\n    tags: [searchable]';
+  const order = await createRecordBlueprint(
+    `orders_${id}`,
+    `Orders ${id}`,
+    attributes,
+  );
+  const line = await createRecordBlueprint(
+    `order_lines_${id}`,
+    `Order lines ${id}`,
+    attributes,
+    { views: 'views:\n  explorer:\n    type: explorer\n    listed: false' },
+  );
+  await createRecord(order, [scalar('title', `Order ${id}`)]);
+  await createRecord(line, [scalar('title', `Line ${id}`)]);
+  const lineOption = `Order lines ${id} (order_lines_${id})`;
+
+  // Browsing the overview shows the order but not its lines.
+  await page.goto('/');
+  await expect(
+    page.getByRole('region', { name: `Orders ${id}` }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: `Order lines ${id}` }),
+  ).toHaveCount(0);
+
+  // A query searches unlisted blueprints too.
+  await page.getByLabel('Query').fill(`Line ${id}`);
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(
+    page.getByRole('region', { name: `Order lines ${id}` }),
+  ).toBeVisible();
+
+  // The blueprint list hides them until the person asks for every one.
+  await page.getByLabel('Select a Blueprint').click();
+  await expect(page.getByRole('option', { name: lineOption })).toHaveCount(0);
+  await page.getByRole('option', { name: /^Show all blueprints/ }).click();
+  await page.getByRole('option', { name: lineOption }).click();
+  await expect(
+    page.getByRole('cell', { name: `Line ${id}`, exact: true }).first(),
+  ).toBeVisible();
+
+  // The create form offers the order but not its lines.
+  await page.goto('/records/new');
+  await page.getByLabel('Blueprint').click();
+  await expect(
+    page.getByRole('option', { name: `Orders ${id} (orders_${id})` }),
+  ).toBeVisible();
+  await expect(page.getByRole('option', { name: lineOption })).toHaveCount(0);
+});

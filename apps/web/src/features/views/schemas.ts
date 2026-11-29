@@ -95,7 +95,7 @@ export type ViewDefinition =
       }[];
       component?: ComponentReference | null;
     }
-  | { type: 'explorer'; browse_by?: string | false | null }
+  | { type: 'explorer'; browse_by?: string | false | null; listed?: boolean }
   | Exclude<
       ViewNode,
       {
@@ -238,6 +238,7 @@ const viewDefinitionSchema: z.ZodType<ViewDefinition> = z.lazy(() =>
     z.object({
       type: z.literal(viewBlockTypes.explorer),
       browse_by: z.union([z.string(), z.literal(false)]).nullish(),
+      listed: z.boolean().optional(),
     }),
     ...containerBlockSchemas(),
   ]),

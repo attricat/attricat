@@ -222,6 +222,25 @@ views:
 
 Każda relacja na ścieżce musi mieć jeden schemat docelowy i `cardinality: one`. Jeśli ostatni schemat docelowy ma hierarchię, panel wyświetla jego drzewo. Lista **Przeglądaj według** w panelu również proponuje takie ścieżki, po relacjach bezpośrednich, z etykietami w rodzaju „Model → Marka”.
 
+## Ukrywanie schematu w Przeglądarce rekordów
+
+Niektóre schematy mają sens tylko wewnątrz innego rekordu, na przykład pozycje zamówienia, które edytuje się w tabeli zamówienia. Aby nie pokazywać takiego schematu na liście schematów **Przeglądarki rekordów**, ustaw `listed: false` w `views.explorer`:
+
+```yaml
+views:
+  explorer:
+    type: explorer
+    listed: false
+```
+
+Schemat znika wtedy z listy schematów **Przeglądarki rekordów**, z przeglądu **Wszystkie schematy**, dopóki ktoś nie wpisze zapytania wyszukiwania, oraz z wyboru schematu w formularzu nowego rekordu. Jego rekordy pozostają dostępne w pozostałych miejscach:
+
+- **Pokaż wszystkie schematy** na końcu listy w **Przeglądarce rekordów** odsłania ukryte schematy do końca wizyty;
+- zapytanie wyszukiwania w widoku **Wszystkie schematy** nadal zwraca ich rekordy;
+- odnośniki, zapisane wyszukiwania, pola relacji, strona rekordu, API, CLI i agent działają jak dotąd.
+
+`listed: false` nie służy do kontroli dostępu: o tym, kto może odczytywać i zmieniać rekordy, nadal decydują [uprawnienia](/pl/reference/permissions/).
+
 ## Kontrolki pól
 
 Atrybut `string` jest domyślnie zwykłym tekstem. Aby pokazać go jako kolor, adres e-mail, URL, numer telefonu lub Markdown, wskaż komponent wyświetlania w jego polu szczegółów (lub kolumnie tabeli). Tam, gdzie pole jest edytowalne, aplikacja internetowa używa kontrolki powiązanej z tym komponentem wyświetlania:

@@ -1467,6 +1467,7 @@
     "createBlueprint": "Utwórz: {{blueprint}}",
     "actions": "Akcje",
     "allBlueprints": "Wszystkie schematy",
+    "showAllBlueprints": "Pokaż wszystkie schematy (jeszcze {{count}})",
     "showAll": "Pokaż wszystkie",
     "showAllOfBlueprint": "Pokaż wszystkie rekordy: {{blueprint}}",
     "noBlueprints": "Brak schematów.",

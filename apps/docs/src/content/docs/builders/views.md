@@ -222,6 +222,25 @@ views:
 
 Every relationship on a path must have a single target blueprint and `cardinality: one`. When the last target has a hierarchy, the panel shows its tree. The panel's **Browse by** list also offers such paths after the direct relationships, labelled like "Model → Brand".
 
+## Hide a blueprint from the Explorer
+
+Some blueprints only make sense inside another record, such as order lines that people edit in their order's table. To keep one out of the Explorer's blueprint list, set `listed: false` in `views.explorer`:
+
+```yaml
+views:
+  explorer:
+    type: explorer
+    listed: false
+```
+
+The blueprint then no longer appears in the Explorer's blueprint list, in the **All blueprints** overview until someone types a search query, or in the blueprint choice of a new record form. Its records are still reachable everywhere else:
+
+- **Show all blueprints** at the end of the Explorer's list reveals unlisted blueprints for the rest of the visit;
+- a search query under **All blueprints** still returns their records;
+- links, saved searches, relationship fields, the record page, the API, the CLI and the agent work as before.
+
+`listed: false` is not access control: who can read and change the records is still decided by [permissions](/reference/permissions/).
+
 ## Field controls
 
 A `string` attribute is plain text by default. To show it as a color, email address, URL, phone number, or Markdown, name a display component on its detail field (or table column). Where the field is editable, the web app uses the input that goes with that display component:

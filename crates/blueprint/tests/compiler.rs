@@ -1198,7 +1198,8 @@ attributes:
     assert_eq!(
         compiled.views.get("explorer"),
         Some(&ViewDefinition::Explorer {
-            browse_by: Some(BrowseBy::Field("categories".to_owned()))
+            browse_by: Some(BrowseBy::Field("categories".to_owned())),
+            listed: None
         })
     );
     let hidden = source.replace("browse_by: categories", "browse_by: false");
@@ -1208,9 +1209,24 @@ attributes:
             .views
             .get("explorer"),
         Some(&ViewDefinition::Explorer {
-            browse_by: Some(BrowseBy::Hidden(false))
+            browse_by: Some(BrowseBy::Hidden(false)),
+            listed: None
         })
     );
+
+    let unlisted = source.replace("browse_by: categories", "listed: false");
+    assert_eq!(
+        compile(parse(&unlisted).unwrap(), &[], &unlisted)
+            .unwrap()
+            .views
+            .get("explorer"),
+        Some(&ViewDefinition::Explorer {
+            browse_by: None,
+            listed: Some(false)
+        })
+    );
+    let not_boolean = source.replace("browse_by: categories", "listed: sometimes");
+    assert!(parse(&not_boolean).is_err());
 
     // Later hops resolve against published targets when the blueprint is saved.
     // A single field may link to several blueprints, listed together.
@@ -1222,7 +1238,8 @@ attributes:
                 .views
                 .get("explorer"),
             Some(&ViewDefinition::Explorer {
-                browse_by: Some(BrowseBy::Field(path.to_owned()))
+                browse_by: Some(BrowseBy::Field(path.to_owned())),
+                listed: None
             })
         );
     }

@@ -19,6 +19,14 @@ that do not define them.
   the rail closed (see [Relationship tree facets](search-facets.md)). The
   compiler checks the first hop; saving and publishing resolve the rest
   through the published target blueprints, as for table column paths.
+  `listed: false` leaves the blueprint out of the Explorer's blueprint select
+  (`ExplorerSearchForm`), the **All blueprints** overview while it has no
+  query (`ExplorerOverview`), and the create form's blueprint choice
+  (`RecordBlueprintSelect`), all through `isExplorerListed`. **Show all
+  blueprints** reveals them in the select, an overview query searches them,
+  links still open their records, and the agent's `list_blueprints` reports
+  `listed`. It is a navigation hint, not access
+  control.
 
 `detail` uses a recursive layout root. A table column may reference a
 local scalar field or a scalar leaf through at most three relationship hops.

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { EmptyState } from '../../components/EmptyState';
 import { BlueprintIcon, RecordIcon } from '../../components/systemIcons';
 import type { Blueprint } from '../records/api';
+import { isExplorerListed } from '../records/explorerListing';
 import { ExplorerLoadingIndicator } from './ExplorerLoadingIndicator';
 import { ExplorerOverviewSection } from './ExplorerOverviewSection';
 import type { OpenRecordPanel } from './ExplorerTableCells';
@@ -23,9 +24,13 @@ type Props = {
   search: ExplorerSearch;
 };
 
-/** One section per blueprint with matching records, shown when none is chosen. */
+/**
+ * One section per blueprint with matching records, shown when none is
+ * chosen. Browsing without a query leaves out unlisted blueprints, such as
+ * order lines; a query searches them too.
+ */
 export const ExplorerOverview = ({
-  blueprints,
+  blueprints: allBlueprints,
   contextCode,
   contextCodes,
   contextId,
@@ -35,6 +40,9 @@ export const ExplorerOverview = ({
   search,
 }: Props) => {
   const { t } = useTranslation();
+  const blueprints = search.query?.trim()
+    ? allBlueprints
+    : allBlueprints?.filter(isExplorerListed);
   const results = useExplorerOverview(blueprints ?? [], {
     contextCode,
     query: search.query ?? '',

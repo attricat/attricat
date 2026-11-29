@@ -11,6 +11,8 @@ Pick a blueprint from the selector, or from a shortcut in the sidebar. Workspace
 
 Choose **All blueprints** to see one section per blueprint with its first five matching records. A search query applies to every blueprint, and blueprints with no matches, or whose fields the query does not fit, are left out. Select **Show all** or a column header to open that blueprint. The Explorer remembers the last blueprint you opened in the browser tab until you choose **All blueprints** again.
 
+Blueprints whose records belong to another record, such as order lines, can be left out of the list and of the overview by whoever builds the blueprint. Choose **Show all blueprints** at the end of the list to see them too; a search query under **All blueprints** includes them.
+
 The **Version scope** selector controls which blueprint revisions you see:
 
 - **Current** (the default) shows records on the latest published revision. If older records exist, a notice tells you how many are hidden and links to them.

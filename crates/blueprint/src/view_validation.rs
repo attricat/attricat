@@ -63,7 +63,7 @@ pub(crate) fn validate_view(
             validate_component(component.as_ref(), view, "table", None)?;
             validate_table_columns(columns, attributes, component.as_ref())?;
         }
-        ViewDefinition::Explorer { browse_by } => {
+        ViewDefinition::Explorer { browse_by, .. } => {
             if view != "explorer" || *blueprint_kind != BlueprintKind::Record {
                 return Err(BlueprintError::InvalidExplorerView);
             }

@@ -515,6 +515,7 @@ views:
 | Klucz | Typ | Opis |
 | --- | --- | --- |
 | `browse_by` | kod atrybutu, ścieżka relacji lub `false` | Atrybut relacji wyświetlany w panelu **Przeglądaj według**, dopóki użytkownik nie wybierze innego. Relacja do kilku schematów wyświetla ich rekordy razem, bez drzewa. Ścieżka z kropkami, na przykład `model.brand`, przechodzi przez maksymalnie trzy relacje, z których każda ma jeden schemat docelowy i `cardinality: one`, i wyświetla cele ostatniej z nich. `false` pozostawia panel zamknięty, dopóki użytkownik go nie otworzy. |
+| `listed` | wartość logiczna | `false` usuwa schemat z listy schematów **Przeglądarki rekordów**, z przeglądu **Wszystkie schematy**, dopóki nie wpisano zapytania wyszukiwania, oraz z wyboru schematu w formularzu nowego rekordu, na przykład pozycje zamówienia dostępne przez zamówienie. **Pokaż wszystkie schematy**, zapytania wyszukiwania i odnośniki nadal prowadzą do jego rekordów. Nie służy do kontroli dostępu. Domyślnie `true`. |
 
 Może go zdefiniować tylko schemat rekordów i tylko pod nazwą `explorer`. Bez `browse_by` panel otwiera się dla pierwszej relacji, której schemat docelowy ma hierarchię. Kolejne relacje na ścieżce są sprawdzane względem opublikowanych schematów docelowych podczas zapisywania i publikowania schematu.
 

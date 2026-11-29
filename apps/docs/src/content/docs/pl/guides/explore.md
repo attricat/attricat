@@ -11,6 +11,8 @@ Wybierz schemat z selektora lub ze skrótu na pasku bocznym. Administratorzy obs
 
 Wybierz **Wszystkie schematy**, aby zobaczyć osobną sekcję dla każdego schematu z pierwszymi pięcioma pasującymi rekordami. Zapytanie wyszukiwania dotyczy wszystkich schematów, a schematy bez dopasowań lub takie, do których pól zapytanie nie pasuje, są pomijane. Wybierz **Pokaż wszystkie** lub nagłówek kolumny, aby otworzyć dany schemat. Przeglądarka zapamiętuje w karcie przeglądarki ostatnio otwarty schemat, dopóki ponownie nie wybierzesz **Wszystkie schematy**.
 
+Schematy, których rekordy należą do innego rekordu, na przykład pozycje zamówienia, mogą zostać ukryte na liście i w przeglądzie przez osobę tworzącą schemat. Wybierz **Pokaż wszystkie schematy** na końcu listy, aby zobaczyć także je; zapytanie wyszukiwania w widoku **Wszystkie schematy** je obejmuje.
+
 Selektor **Zakres wersji** określa, które wersje schematu widzisz:
 
 - **Aktualny** (domyślnie) pokazuje rekordy w najnowszej opublikowanej wersji. Jeśli istnieją starsze rekordy, komunikat informuje, ile z nich jest ukrytych, i zawiera link do nich.

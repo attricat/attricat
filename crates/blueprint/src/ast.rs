@@ -257,6 +257,13 @@ pub enum ViewDefinition {
         /// `cardinality: one`, and lists the last one's targets.
         #[serde(default)]
         browse_by: Option<BrowseBy>,
+        /// `false` leaves the blueprint out of the Explorer's blueprint list
+        /// and overview and out of the create form's blueprint choice, such
+        /// as order lines that people reach through their order. Its records
+        /// stay reachable by link, in searches across all blueprints, and
+        /// through the API. Not access control.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        listed: Option<bool>,
     },
     /// Blocks stacked vertically. A `detail` stack without children keeps
     /// the default record layout and only lists `extensions`.

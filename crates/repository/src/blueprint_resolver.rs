@@ -377,6 +377,7 @@ async fn validate_browse_by(
 ) -> Result<(), RepositoryError> {
     let Some(ViewDefinition::Explorer {
         browse_by: Some(BrowseBy::Field(path)),
+        ..
     }) = compiled.views.get("explorer")
     else {
         return Ok(());

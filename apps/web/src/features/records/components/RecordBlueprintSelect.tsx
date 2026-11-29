@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Alert, MenuItem, TextField, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { lexiconText } from '../../lexicon/lexicon';
+import { isExplorerListed } from '../explorerListing';
 import { recordBlueprintsOptions } from '../queryOptions';
 
 type Props = {
@@ -24,14 +25,18 @@ export const RecordBlueprintSelect = ({ onChange, value }: Props) => {
         value={value}
       >
         <MenuItem value="">{t('records.selectBlueprint')}</MenuItem>
-        {(blueprints.data ?? []).map((option) => (
-          <MenuItem key={option.code} value={option.code}>
-            {t('records.blueprintOption', {
-              name: lexiconText(option.name),
-              code: option.code,
-            })}
-          </MenuItem>
-        ))}
+        {/* Unlisted blueprints, such as order lines, are created from
+            the record they belong to; one already chosen stays. */}
+        {(blueprints.data ?? [])
+          .filter((option) => isExplorerListed(option) || option.code === value)
+          .map((option) => (
+            <MenuItem key={option.code} value={option.code}>
+              {t('records.blueprintOption', {
+                name: lexiconText(option.name),
+                code: option.code,
+              })}
+            </MenuItem>
+          ))}
       </TextField>
       {blueprints.isError && (
         <Alert severity="error">{t('records.couldNotLoadBlueprints')}</Alert>

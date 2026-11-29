@@ -629,6 +629,7 @@ fn validate_table_paths(
         }
         if let Some(ViewDefinition::Explorer {
             browse_by: Some(BrowseBy::Field(path)),
+            ..
         }) = owner.views.get("explorer")
         {
             let hops = path.split('.').collect::<Vec<_>>();
