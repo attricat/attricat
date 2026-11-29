@@ -334,32 +334,108 @@ fn chat_completions_url(base_url: &Url) -> Url {
     url
 }
 
-fn status(status: StatusCode) -> Result<(), ProviderError> {
-    if status.is_success() {
-        Ok(())
-    } else if status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error() {
-        tracing::warn!(%status, "agent provider returned an unavailable status");
-        Err(ProviderError::Unavailable)
-    } else {
-        tracing::warn!(%status, "agent provider rejected the request");
-        Err(ProviderError::Rejected)
+/// How much of a provider's error message is logged.
+const MAX_LOGGED_REASON_CHARS: usize = 500;
+
+/// What an OpenAI-compatible provider says about a request it refused:
+/// `{"error": {"message", "type", "code", "param"}}`. Anything else is logged
+/// as its raw text.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct RefusalReason {
+    code: Option<String>,
+    kind: Option<String>,
+    param: Option<String>,
+    message: Option<String>,
+}
+
+impl RefusalReason {
+    fn parse(body: &[u8]) -> Self {
+        #[derive(Deserialize)]
+        struct Envelope {
+            error: Detail,
+        }
+        #[derive(Deserialize)]
+        struct Detail {
+            #[serde(default)]
+            message: Option<String>,
+            #[serde(rename = "type", default)]
+            kind: Option<String>,
+            #[serde(default)]
+            code: Option<serde_json::Value>,
+            #[serde(default)]
+            param: Option<String>,
+        }
+        let text = |value: &str| {
+            let value = value.trim();
+            (!value.is_empty()).then(|| value.chars().take(MAX_LOGGED_REASON_CHARS).collect())
+        };
+        match serde_json::from_slice::<Envelope>(body) {
+            Ok(Envelope { error }) => Self {
+                // Some providers send a numeric code.
+                code: error.code.and_then(|code| match code {
+                    serde_json::Value::String(code) => text(&code),
+                    serde_json::Value::Number(code) => Some(code.to_string()),
+                    _ => None,
+                }),
+                kind: error.kind.as_deref().and_then(text),
+                param: error.param.as_deref().and_then(text),
+                message: error.message.as_deref().and_then(text),
+            },
+            Err(_) => Self {
+                message: text(&String::from_utf8_lossy(body)),
+                ..Self::default()
+            },
+        }
+    }
+
+    fn log(&self, status: StatusCode, summary: &'static str) {
+        tracing::warn!(
+            %status,
+            provider_code = self.code.as_deref(),
+            provider_type = self.kind.as_deref(),
+            provider_param = self.param.as_deref(),
+            provider_message = self.message.as_deref(),
+            "{summary}"
+        );
     }
 }
-/// Passes a successful response on. A refusal because the request is too long
-/// has its own error, since retrying the same conversation can never succeed.
+
+/// Reads at most `MAX_REFUSAL_BODY_BYTES` of a refusal's body.
+async fn refusal_body(response: reqwest::Response) -> Vec<u8> {
+    let mut body = Vec::new();
+    let mut stream = response.bytes_stream();
+    while let Some(Ok(chunk)) = stream.next().await {
+        let room = MAX_REFUSAL_BODY_BYTES - body.len();
+        body.extend_from_slice(&chunk[..chunk.len().min(room)]);
+        if body.len() == MAX_REFUSAL_BODY_BYTES {
+            break;
+        }
+    }
+    body
+}
+
+/// Passes a successful response on, and logs why the provider refused any
+/// other. A refusal because the request is too long has its own error, since
+/// retrying the same conversation can never succeed.
 async fn accepted(response: reqwest::Response) -> Result<reqwest::Response, ProviderError> {
     let code = response.status();
-    if code == StatusCode::BAD_REQUEST || code == StatusCode::PAYLOAD_TOO_LARGE {
-        let body = response.bytes().await.unwrap_or_default();
-        if refuses_length(&body) {
-            tracing::warn!(%code, "agent provider refused the conversation's length");
-            return Err(ProviderError::ConversationTooLong);
-        }
-        tracing::warn!(%code, "agent provider rejected the request");
-        return Err(ProviderError::Rejected);
+    if code.is_success() {
+        return Ok(response);
     }
-    status(code)?;
-    Ok(response)
+    let body = refusal_body(response).await;
+    let reason = RefusalReason::parse(&body);
+    if code == StatusCode::TOO_MANY_REQUESTS || code.is_server_error() {
+        reason.log(code, "agent provider returned an unavailable status");
+        return Err(ProviderError::Unavailable);
+    }
+    if (code == StatusCode::BAD_REQUEST || code == StatusCode::PAYLOAD_TOO_LARGE)
+        && refuses_length(&body)
+    {
+        reason.log(code, "agent provider refused the conversation's length");
+        return Err(ProviderError::ConversationTooLong);
+    }
+    reason.log(code, "agent provider rejected the request");
+    Err(ProviderError::Rejected)
 }
 
 /// What OpenAI-compatible providers say when a request exceeds a model's limit.
@@ -470,6 +546,41 @@ mod tests {
         assert!(!super::refuses_length(
             b"{\"error\":\"invalid tool schema\"}"
         ));
+    }
+
+    #[test]
+    fn reads_why_a_provider_refused_a_request() {
+        use super::RefusalReason;
+        assert_eq!(
+            RefusalReason::parse(
+                br#"{"error":{"message":"The model `gpt-x` does not exist or you do not have access to it.","type":"invalid_request_error","param":"model","code":"model_not_found"}}"#
+            ),
+            RefusalReason {
+                code: Some("model_not_found".into()),
+                kind: Some("invalid_request_error".into()),
+                param: Some("model".into()),
+                message: Some(
+                    "The model `gpt-x` does not exist or you do not have access to it.".into()
+                ),
+            }
+        );
+        assert_eq!(
+            RefusalReason::parse(br#"{"error":{"message":"Bad","code":400,"param":null}}"#),
+            RefusalReason {
+                code: Some("400".into()),
+                message: Some("Bad".into()),
+                ..RefusalReason::default()
+            }
+        );
+        // Text that is not the OpenAI error shape is logged as it is, cut short.
+        let long = "x".repeat(super::MAX_LOGGED_REASON_CHARS + 10);
+        assert_eq!(
+            RefusalReason::parse(long.as_bytes())
+                .message
+                .map(|text| text.len()),
+            Some(super::MAX_LOGGED_REASON_CHARS)
+        );
+        assert_eq!(RefusalReason::parse(b""), RefusalReason::default());
     }
 
     use super::{
