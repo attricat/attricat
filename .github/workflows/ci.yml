@@ -175,10 +175,18 @@ jobs:
         run: |
           docker compose -f deploy/monitoring/compose.exporters.yml config --quiet
           docker compose -f deploy/monitoring/compose.alloy.yml config --quiet
+          CENTRAL_URL=https://monitor.example.com DEPLOYMENT=ci \
+            docker compose -f deploy/monitoring/compose.alloy-central.yml config --quiet
       - name: Check the Alloy configuration is formatted and parses
         run: |
           docker run --rm -v "$PWD/deploy/monitoring:/m:ro" grafana/alloy:v1.22.0 \
             fmt /m/alloy.example.alloy | diff - deploy/monitoring/alloy.example.alloy
+          docker run --rm -v "$PWD/deploy/monitoring:/m:ro" grafana/alloy:v1.22.0 \
+            fmt /m/alloy.central.alloy | diff - deploy/monitoring/alloy.central.alloy
+      - name: Check the blackbox_exporter configuration
+        run: |
+          docker run --rm -v "$PWD/deploy/monitoring:/m:ro" prom/blackbox-exporter:v0.29.1 \
+            --config.file=/m/blackbox.yml --config.check
 
   web:
     runs-on: ubuntu-latest

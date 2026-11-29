@@ -47,18 +47,18 @@
         "hide": 0
       },
       {
-        "name": "instance",
-        "label": "Instance",
+        "name": "deployment",
+        "label": "Deployment",
         "type": "query",
         "datasource": {
           "type": "prometheus",
           "uid": "${datasource}"
         },
         "query": {
-          "query": "label_values(up{job=~\"attricat-api|attricat-file-worker\"}, instance)",
-          "refId": "instance"
+          "query": "label_values(up, deployment)",
+          "refId": "deployment"
         },
-        "definition": "label_values(up{job=~\"attricat-api|attricat-file-worker\"}, instance)",
+        "definition": "label_values(up, deployment)",
         "includeAll": true,
         "multi": true,
         "allValue": ".*",
@@ -79,10 +79,34 @@
           "uid": "${datasource}"
         },
         "query": {
-          "query": "label_values(node_uname_info, instance)",
+          "query": "label_values(up{deployment=~\"$deployment\"}, host)",
           "refId": "host"
         },
-        "definition": "label_values(node_uname_info, instance)",
+        "definition": "label_values(up{deployment=~\"$deployment\"}, host)",
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "hide": 0
+      },
+      {
+        "name": "instance",
+        "label": "Instance",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "query": "label_values(up{job=~\"attricat-api|attricat-file-worker\",deployment=~\"$deployment\",host=~\"$host\"}, instance)",
+          "refId": "instance"
+        },
+        "definition": "label_values(up{job=~\"attricat-api|attricat-file-worker\",deployment=~\"$deployment\",host=~\"$host\"}, instance)",
         "includeAll": true,
         "multi": true,
         "allValue": ".*",
@@ -157,7 +181,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(up{job=~\"attricat-api|attricat-file-worker\",instance=~\"$instance\"})",
+          "expr": "sum(up{job=~\"attricat-api|attricat-file-worker\",deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"})",
           "legendFormat": "",
           "refId": "A"
         }
@@ -215,7 +239,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(rate(attricat_http_requests_total{instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum(rate(attricat_http_requests_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "",
           "refId": "A"
         }
@@ -268,7 +292,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "(sum(rate(attricat_http_requests_total{instance=~\"$instance\",status=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(attricat_http_requests_total{instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "(sum(rate(attricat_http_requests_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",status=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(attricat_http_requests_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "",
           "refId": "A"
         }
@@ -329,7 +353,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(attricat_http_request_duration_seconds_bucket{instance=~\"$instance\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(attricat_http_request_duration_seconds_bucket{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval])))",
           "legendFormat": "",
           "refId": "A"
         }
@@ -390,7 +414,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "min(attricat_database_ready{instance=~\"$instance\"})",
+          "expr": "min(attricat_database_ready{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"})",
           "legendFormat": "",
           "refId": "A"
         }
@@ -462,7 +486,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "min(attricat_object_store_ready{instance=~\"$instance\"})",
+          "expr": "min(attricat_object_store_ready{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"})",
           "legendFormat": "",
           "refId": "A"
         }
@@ -532,7 +556,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(max by (kind) (attricat_task_queue_depth{instance=~\"$instance\",status=\"dead_letter\"}))",
+          "expr": "sum(max by (deployment, kind) (attricat_task_queue_depth{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",status=\"dead_letter\"}))",
           "legendFormat": "",
           "refId": "A"
         }
@@ -590,7 +614,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(max by (workspace_id, consumer) (attricat_event_delivery_queue_depth{instance=~\"$instance\",status=\"dead_letter\"}))",
+          "expr": "sum(max by (deployment, workspace_id, consumer) (attricat_event_delivery_queue_depth{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",status=\"dead_letter\"}))",
           "legendFormat": "",
           "refId": "A"
         }
@@ -648,7 +672,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(max by (extension) (attricat_extension_operation_runs{instance=~\"$instance\",status=\"dead_letter\"})) or vector(0)",
+          "expr": "sum(max by (deployment, extension) (attricat_extension_operation_runs{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",status=\"dead_letter\"})) or vector(0)",
           "legendFormat": "",
           "refId": "A"
         }
@@ -705,7 +729,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(increase(attricat_file_worker_jobs_failed_total{instance=~\"$instance\"}[1h]))",
+          "expr": "sum(increase(attricat_file_worker_jobs_failed_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[1h]))",
           "legendFormat": "",
           "refId": "A"
         }
@@ -763,7 +787,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "min(attricat_query_cache_redis_connected{instance=~\"$instance\"})",
+          "expr": "min(attricat_query_cache_redis_connected{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"})",
           "legendFormat": "",
           "refId": "A"
         }
@@ -835,7 +859,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max(sum by (instance, process, pool) (attricat_db_pool_connections{instance=~\"$instance\",state=\"in_use\"}) / sum by (instance, process, pool) (attricat_db_pool_max_connections{instance=~\"$instance\"}))",
+          "expr": "max(sum by (deployment, host, instance, process, pool) (attricat_db_pool_connections{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",state=\"in_use\"}) / sum by (deployment, host, instance, process, pool) (attricat_db_pool_max_connections{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}))",
           "legendFormat": "",
           "refId": "A"
         }
@@ -897,7 +921,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(increase(attricat_record_mutations_total{instance=~\"$instance\"}[1h]))",
+          "expr": "sum(increase(attricat_record_mutations_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[1h]))",
           "legendFormat": "",
           "refId": "A"
         }
@@ -951,7 +975,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "min(attricat_temp_dir_free_bytes{job=~\"attricat-api|attricat-file-worker\",instance=~\"$instance\"} / attricat_temp_dir_size_bytes{job=~\"attricat-api|attricat-file-worker\",instance=~\"$instance\"})",
+          "expr": "min(attricat_temp_dir_free_bytes{job=~\"attricat-api|attricat-file-worker\",deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"} / attricat_temp_dir_size_bytes{job=~\"attricat-api|attricat-file-worker\",deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"})",
           "legendFormat": "",
           "refId": "A"
         }
@@ -1013,7 +1037,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "min(node_filesystem_avail_bytes{instance=~\"$host\",fstype!~\"tmpfs|ramfs|overlay|squashfs|nsfs\"} / node_filesystem_size_bytes{instance=~\"$host\",fstype!~\"tmpfs|ramfs|overlay|squashfs|nsfs\"})",
+          "expr": "min(node_filesystem_avail_bytes{deployment=~\"$deployment\",host=~\"$host\",fstype!~\"tmpfs|ramfs|overlay|squashfs|nsfs\"} / node_filesystem_size_bytes{deployment=~\"$deployment\",host=~\"$host\",fstype!~\"tmpfs|ramfs|overlay|squashfs|nsfs\"})",
           "legendFormat": "",
           "refId": "A"
         }
@@ -1076,7 +1100,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max(attricat_database_size_bytes{instance=~\"$instance\"})",
+          "expr": "max(attricat_database_size_bytes{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"})",
           "legendFormat": "",
           "refId": "A"
         }
@@ -1142,7 +1166,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (status) (rate(attricat_http_requests_total{instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (status) (rate(attricat_http_requests_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{status}}",
           "refId": "A"
         }
@@ -1195,7 +1219,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.5, sum by (le) (rate(attricat_http_request_duration_seconds_bucket{instance=~\"$instance\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(attricat_http_request_duration_seconds_bucket{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval])))",
           "legendFormat": "p50",
           "refId": "A"
         },
@@ -1204,7 +1228,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(attricat_http_request_duration_seconds_bucket{instance=~\"$instance\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(attricat_http_request_duration_seconds_bucket{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval])))",
           "legendFormat": "p95",
           "refId": "B"
         },
@@ -1213,7 +1237,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(attricat_http_request_duration_seconds_bucket{instance=~\"$instance\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(attricat_http_request_duration_seconds_bucket{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval])))",
           "legendFormat": "p99",
           "refId": "C"
         }
@@ -1262,7 +1286,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "topk(10, histogram_quantile(0.95, sum by (le, method, route) (rate(attricat_http_request_duration_seconds_bucket{instance=~\"$instance\"}[$__rate_interval]))))",
+          "expr": "topk(10, histogram_quantile(0.95, sum by (le, method, route) (rate(attricat_http_request_duration_seconds_bucket{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval]))))",
           "legendFormat": "{{method}} {{route}}",
           "refId": "A"
         }
@@ -1311,7 +1335,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "topk(10, sum by (method, route) (rate(attricat_http_requests_total{instance=~\"$instance\",status=~\"5..\"}[$__rate_interval]))) > 0",
+          "expr": "topk(10, sum by (method, route) (rate(attricat_http_requests_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",status=~\"5..\"}[$__rate_interval]))) > 0",
           "legendFormat": "{{method}} {{route}}",
           "refId": "A"
         }
@@ -1373,7 +1397,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (process, pool, state) (attricat_db_pool_connections{instance=~\"$instance\"})",
+          "expr": "sum by (process, pool, state) (attricat_db_pool_connections{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"})",
           "legendFormat": "{{process}} {{pool}} {{state}}",
           "refId": "A"
         },
@@ -1382,7 +1406,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (process, pool) (attricat_db_pool_max_connections{instance=~\"$instance\"})",
+          "expr": "sum by (process, pool) (attricat_db_pool_max_connections{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"})",
           "legendFormat": "{{process}} {{pool}} max",
           "refId": "B"
         }
@@ -1432,7 +1456,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, process) (rate(attricat_db_pool_acquire_seconds_bucket{instance=~\"$instance\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, process) (rate(attricat_db_pool_acquire_seconds_bucket{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval])))",
           "legendFormat": "{{process}}",
           "refId": "A"
         }
@@ -1481,7 +1505,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "topk(10, histogram_quantile(0.95, sum by (le, scope) (rate(attricat_db_round_trips_per_operation_bucket{instance=~\"$instance\"}[$__rate_interval]))))",
+          "expr": "topk(10, histogram_quantile(0.95, sum by (le, scope) (rate(attricat_db_round_trips_per_operation_bucket{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval]))))",
           "legendFormat": "{{scope}}",
           "refId": "A"
         }
@@ -1531,7 +1555,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "topk(10, sum by (scope) (rate(attricat_db_round_trips_total{instance=~\"$instance\"}[$__rate_interval])))",
+          "expr": "topk(10, sum by (scope) (rate(attricat_db_round_trips_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval])))",
           "legendFormat": "{{scope}}",
           "refId": "A"
         }
@@ -1593,8 +1617,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (job, instance) (rate(process_cpu_seconds_total{job=~\"attricat-api|attricat-file-worker\",instance=~\"$instance\"}[$__rate_interval]))",
-          "legendFormat": "{{job}} {{instance}}",
+          "expr": "sum by (deployment, host, job, instance) (rate(process_cpu_seconds_total{job=~\"attricat-api|attricat-file-worker\",deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{host}} {{job}} {{instance}}",
           "refId": "A"
         }
       ],
@@ -1643,8 +1667,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "process_resident_memory_bytes{job=~\"attricat-api|attricat-file-worker\",instance=~\"$instance\"}",
-          "legendFormat": "{{job}} {{instance}}",
+          "expr": "process_resident_memory_bytes{job=~\"attricat-api|attricat-file-worker\",deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}",
+          "legendFormat": "{{host}} {{job}} {{instance}}",
           "refId": "A"
         }
       ],
@@ -1693,8 +1717,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "attricat_temp_dir_free_bytes{job=~\"attricat-api|attricat-file-worker\",instance=~\"$instance\"}",
-          "legendFormat": "{{job}} {{instance}}",
+          "expr": "attricat_temp_dir_free_bytes{job=~\"attricat-api|attricat-file-worker\",deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}",
+          "legendFormat": "{{host}} {{job}} {{instance}}",
           "refId": "A"
         }
       ],
@@ -1743,7 +1767,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max(attricat_database_size_bytes{instance=~\"$instance\"})",
+          "expr": "max(attricat_database_size_bytes{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"})",
           "legendFormat": "database",
           "refId": "A"
         }
@@ -1791,8 +1815,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "process_open_fds{job=~\"attricat-api|attricat-file-worker\",instance=~\"$instance\"} / process_max_fds{job=~\"attricat-api|attricat-file-worker\",instance=~\"$instance\"}",
-          "legendFormat": "{{job}} {{instance}}",
+          "expr": "process_open_fds{job=~\"attricat-api|attricat-file-worker\",deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"} / process_max_fds{job=~\"attricat-api|attricat-file-worker\",deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}",
+          "legendFormat": "{{host}} {{job}} {{instance}}",
           "refId": "A"
         }
       ],
@@ -1841,8 +1865,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "1 - sum by (instance) (rate(node_cpu_seconds_total{instance=~\"$host\",mode=\"idle\"}[$__rate_interval])) / sum by (instance) (rate(node_cpu_seconds_total{instance=~\"$host\"}[$__rate_interval]))",
-          "legendFormat": "{{instance}}",
+          "expr": "1 - sum by (deployment, host, instance) (rate(node_cpu_seconds_total{deployment=~\"$deployment\",host=~\"$host\",mode=\"idle\"}[$__rate_interval])) / sum by (deployment, host, instance) (rate(node_cpu_seconds_total{deployment=~\"$deployment\",host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "{{host}} {{instance}}",
           "refId": "A"
         }
       ],
@@ -1891,8 +1915,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "1 - node_memory_MemAvailable_bytes{instance=~\"$host\"} / node_memory_MemTotal_bytes{instance=~\"$host\"}",
-          "legendFormat": "{{instance}}",
+          "expr": "1 - node_memory_MemAvailable_bytes{deployment=~\"$deployment\",host=~\"$host\"} / node_memory_MemTotal_bytes{deployment=~\"$deployment\",host=~\"$host\"}",
+          "legendFormat": "{{host}} {{instance}}",
           "refId": "A"
         }
       ],
@@ -1940,8 +1964,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "node_filesystem_avail_bytes{instance=~\"$host\",fstype!~\"tmpfs|ramfs|overlay|squashfs|nsfs\"} / node_filesystem_size_bytes{instance=~\"$host\",fstype!~\"tmpfs|ramfs|overlay|squashfs|nsfs\"}",
-          "legendFormat": "{{instance}} {{mountpoint}}",
+          "expr": "node_filesystem_avail_bytes{deployment=~\"$deployment\",host=~\"$host\",fstype!~\"tmpfs|ramfs|overlay|squashfs|nsfs\"} / node_filesystem_size_bytes{deployment=~\"$deployment\",host=~\"$host\",fstype!~\"tmpfs|ramfs|overlay|squashfs|nsfs\"}",
+          "legendFormat": "{{host}} {{mountpoint}}",
           "refId": "A"
         }
       ],
@@ -1989,8 +2013,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{name!=\"\"}[$__rate_interval]))",
-          "legendFormat": "{{name}}",
+          "expr": "sum by (deployment, host, name) (rate(container_cpu_usage_seconds_total{deployment=~\"$deployment\",host=~\"$host\",name!=\"\"}[$__rate_interval]))",
+          "legendFormat": "{{host}} {{name}}",
           "refId": "A"
         }
       ],
@@ -2039,8 +2063,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "container_memory_working_set_bytes{name!=\"\"}",
-          "legendFormat": "{{name}}",
+          "expr": "container_memory_working_set_bytes{deployment=~\"$deployment\",host=~\"$host\",name!=\"\"}",
+          "legendFormat": "{{host}} {{name}}",
           "refId": "A"
         }
       ],
@@ -2101,8 +2125,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (kind, status) (attricat_task_queue_depth{instance=~\"$instance\",status!=\"dead_letter\"})",
-          "legendFormat": "{{kind}} {{status}}",
+          "expr": "max by (deployment, kind, status) (attricat_task_queue_depth{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",status!=\"dead_letter\"})",
+          "legendFormat": "{{deployment}} {{kind}} {{status}}",
           "refId": "A"
         }
       ],
@@ -2128,7 +2152,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "description": "Every API replica reports the same queue, so this takes the largest report."
     },
     {
       "type": "timeseries",
@@ -2150,8 +2175,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (kind) (attricat_task_queue_oldest_age_seconds{instance=~\"$instance\",status=\"queued\"})",
-          "legendFormat": "{{kind}}",
+          "expr": "max by (deployment, kind) (attricat_task_queue_oldest_age_seconds{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",status=\"queued\"})",
+          "legendFormat": "{{deployment}} {{kind}}",
           "refId": "A"
         }
       ],
@@ -2199,7 +2224,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (kind, outcome) (rate(attricat_tasks_total{instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (kind, outcome) (rate(attricat_tasks_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{kind}} {{outcome}}",
           "refId": "A"
         }
@@ -2248,7 +2273,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, kind) (rate(attricat_task_worker_task_duration_seconds_bucket{instance=~\"$instance\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, kind) (rate(attricat_task_worker_task_duration_seconds_bucket{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval])))",
           "legendFormat": "{{kind}}",
           "refId": "A"
         }
@@ -2297,7 +2322,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (consumer) (max by (workspace_id, consumer) (attricat_event_delivery_queue_depth{instance=~\"$instance\",status=\"pending\"}))",
+          "expr": "sum by (deployment, consumer) (max by (deployment, workspace_id, consumer) (attricat_event_delivery_queue_depth{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",status=\"pending\"}))",
           "legendFormat": "{{consumer}}",
           "refId": "A"
         }
@@ -2346,7 +2371,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (outcome) (rate(attricat_event_deliveries_total{instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (outcome) (rate(attricat_event_deliveries_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{outcome}}",
           "refId": "A"
         }
@@ -2395,8 +2420,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (status) (attricat_file_worker_queue_depth{instance=~\"$instance\"})",
-          "legendFormat": "{{status}}",
+          "expr": "max by (deployment, status) (attricat_file_worker_queue_depth{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"})",
+          "legendFormat": "{{deployment}} {{status}}",
           "refId": "A"
         }
       ],
@@ -2444,8 +2469,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (status) (attricat_file_worker_oldest_age_seconds{instance=~\"$instance\"})",
-          "legendFormat": "{{status}}",
+          "expr": "max by (deployment, status) (attricat_file_worker_oldest_age_seconds{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"})",
+          "legendFormat": "{{deployment}} {{status}}",
           "refId": "A"
         }
       ],
@@ -2506,7 +2531,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (extension, outcome) (rate(attricat_extension_invocations_total{instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval]))",
+          "expr": "sum by (extension, outcome) (rate(attricat_extension_invocations_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval]))",
           "legendFormat": "{{extension}} {{outcome}}",
           "refId": "A"
         }
@@ -2555,7 +2580,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (extension) (rate(attricat_extension_invocations_total{instance=~\"$instance\",extension=~\"$extension\",outcome=~\"failed|exhausted|rejected\"}[$__rate_interval])) / sum by (extension) (rate(attricat_extension_invocations_total{instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval]))",
+          "expr": "sum by (extension) (rate(attricat_extension_invocations_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",extension=~\"$extension\",outcome=~\"failed|exhausted|rejected\"}[$__rate_interval])) / sum by (extension) (rate(attricat_extension_invocations_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval]))",
           "legendFormat": "{{extension}}",
           "refId": "A"
         }
@@ -2604,7 +2629,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, extension, hook) (rate(attricat_extension_component_duration_seconds_bucket{instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, extension, hook) (rate(attricat_extension_component_duration_seconds_bucket{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval])))",
           "legendFormat": "{{extension}} {{hook}}",
           "refId": "A"
         }
@@ -2654,7 +2679,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (extension, hook, reason) (increase(attricat_extension_component_terminations_total{instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval]))",
+          "expr": "sum by (extension, hook, reason) (increase(attricat_extension_component_terminations_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval]))",
           "legendFormat": "{{extension}} {{hook}} {{reason}}",
           "refId": "A"
         }
@@ -2704,7 +2729,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, extension, hook) (rate(attricat_extension_component_fuel_consumed_bucket{instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, extension, hook) (rate(attricat_extension_component_fuel_consumed_bucket{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval])))",
           "legendFormat": "{{extension}} {{hook}}",
           "refId": "A"
         }
@@ -2754,7 +2779,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, extension, hook) (rate(attricat_extension_component_memory_bytes_bucket{instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, extension, hook) (rate(attricat_extension_component_memory_bytes_bucket{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval])))",
           "legendFormat": "{{extension}} {{hook}}",
           "refId": "A"
         }
@@ -2803,7 +2828,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (extension, outcome) (rate(attricat_extension_operations_total{instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval]))",
+          "expr": "sum by (extension, outcome) (rate(attricat_extension_operations_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval]))",
           "legendFormat": "{{extension}} {{outcome}}",
           "refId": "A"
         }
@@ -2852,7 +2877,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (extension) (attricat_extension_operation_oldest_age_seconds{instance=~\"$instance\",status=\"pending\",extension=~\"$extension\"})",
+          "expr": "max by (deployment, extension) (attricat_extension_operation_oldest_age_seconds{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",status=\"pending\",extension=~\"$extension\"})",
           "legendFormat": "{{extension}}",
           "refId": "A"
         }
@@ -2901,7 +2926,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (extension, operation) (rate(attricat_extension_host_calls_total{instance=~\"$instance\",extension=~\"$extension\",outcome=\"denied\"}[$__rate_interval]))",
+          "expr": "sum by (extension, operation) (rate(attricat_extension_host_calls_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",extension=~\"$extension\",outcome=\"denied\"}[$__rate_interval]))",
           "legendFormat": "{{extension}} {{operation}}",
           "refId": "A"
         }
@@ -2951,7 +2976,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (extension, outcome) (rate(attricat_extension_network_requests_total{instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval]))",
+          "expr": "sum by (extension, outcome) (rate(attricat_extension_network_requests_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval]))",
           "legendFormat": "{{extension}} {{outcome}}",
           "refId": "A"
         }
@@ -3000,7 +3025,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, extension, host_permission) (rate(attricat_extension_network_duration_seconds_bucket{instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, extension, host_permission) (rate(attricat_extension_network_duration_seconds_bucket{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval])))",
           "legendFormat": "{{extension}} {{host_permission}}",
           "refId": "A"
         }
@@ -3049,7 +3074,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (extension, outcome) (rate(attricat_extension_webhook_requests_total{instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (extension, outcome) (rate(attricat_extension_webhook_requests_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{extension}} {{outcome}}",
           "refId": "A"
         }
@@ -3098,7 +3123,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (extension, contribution, kind) (increase(attricat_extension_frame_failures_total{instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval]))",
+          "expr": "sum by (extension, contribution, kind) (increase(attricat_extension_frame_failures_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval]))",
           "legendFormat": "{{extension}} {{contribution}} {{kind}}",
           "refId": "A"
         }
@@ -3148,7 +3173,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (extension, outcome) (rate(attricat_extension_export_pushes_total{instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval]))",
+          "expr": "sum by (extension, outcome) (rate(attricat_extension_export_pushes_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval]))",
           "legendFormat": "{{extension}} {{outcome}}",
           "refId": "A"
         }
@@ -3197,7 +3222,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (extension, outcome) (increase(attricat_extension_connection_refreshes_total{instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval]))",
+          "expr": "sum by (extension, outcome) (increase(attricat_extension_connection_refreshes_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",extension=~\"$extension\"}[$__rate_interval]))",
           "legendFormat": "{{extension}} {{outcome}}",
           "refId": "A"
         }
@@ -3259,7 +3284,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (method, outcome) (increase(attricat_auth_sign_ins_total{instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (method, outcome) (increase(attricat_auth_sign_ins_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{method}} {{outcome}}",
           "refId": "A"
         }
@@ -3308,7 +3333,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (limiter) (increase(attricat_rate_limited_requests_total{instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (limiter) (increase(attricat_rate_limited_requests_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{limiter}}",
           "refId": "A"
         }
@@ -3357,7 +3382,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (operation) (rate(attricat_record_mutations_total{instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (operation) (rate(attricat_record_mutations_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{operation}}",
           "refId": "A"
         }
@@ -3410,7 +3435,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "topk(10, sum by (workspace_id) (rate(attricat_record_mutations_total{instance=~\"$instance\"}[$__rate_interval])))",
+          "expr": "topk(10, sum by (workspace_id) (rate(attricat_record_mutations_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval])))",
           "legendFormat": "{{workspace_id}}",
           "refId": "A"
         }
@@ -3472,7 +3497,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (namespace) (rate(attricat_query_cache_requests_total{instance=~\"$instance\",outcome=~\"hit|remote_hit\"}[$__rate_interval])) / sum by (namespace) (rate(attricat_query_cache_requests_total{instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (namespace) (rate(attricat_query_cache_requests_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\",outcome=~\"hit|remote_hit\"}[$__rate_interval])) / sum by (namespace) (rate(attricat_query_cache_requests_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{namespace}}",
           "refId": "A"
         }
@@ -3521,7 +3546,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (operation, outcome) (rate(attricat_object_store_operations_total{instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (operation, outcome) (rate(attricat_object_store_operations_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{operation}} {{outcome}}",
           "refId": "A"
         }
@@ -3570,7 +3595,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (outcome) (rate(attricat_file_uploads_total{instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (outcome) (rate(attricat_file_uploads_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "upload {{outcome}}",
           "refId": "A"
         },
@@ -3579,7 +3604,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (outcome) (rate(attricat_file_downloads_total{instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (outcome) (rate(attricat_file_downloads_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "download {{outcome}}",
           "refId": "B"
         }
@@ -3628,7 +3653,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (family) (increase(attricat_retention_rows_purged_total{instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (family) (increase(attricat_retention_rows_purged_total{deployment=~\"$deployment\",host=~\"$host\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{family}}",
           "refId": "A"
         }
@@ -3690,7 +3715,7 @@
             "type": "loki",
             "uid": "${loki}"
           },
-          "expr": "sum by (service, level) (count_over_time({job=\"attricat\", service=~\"api|file-worker\", level=~\"error|warn\"} [$__auto]))",
+          "expr": "sum by (service, level) (count_over_time({job=\"attricat\", deployment=~\"$deployment\", host=~\"$host\", service=~\"api|file-worker\", level=~\"error|warn\"} [$__auto]))",
           "legendFormat": "{{service}} {{level}}",
           "refId": "A"
         }
@@ -3741,7 +3766,7 @@
             "type": "loki",
             "uid": "${loki}"
           },
-          "expr": "topk(10, sum by (route) (count_over_time({job=\"attricat\", service=\"api\", level=\"error\"} | route != \"\" [$__auto])))",
+          "expr": "topk(10, sum by (route) (count_over_time({job=\"attricat\", deployment=~\"$deployment\", host=~\"$host\", service=\"api\", level=\"error\"} | route != \"\" [$__auto])))",
           "legendFormat": "{{route}}",
           "refId": "A"
         }
@@ -3791,8 +3816,8 @@
             "type": "loki",
             "uid": "${loki}"
           },
-          "expr": "sum(count_over_time({job=\"attricat\", service=\"web\", kind=\"exception\"} [$__auto]))",
-          "legendFormat": "exceptions",
+          "expr": "sum by (deployment) (count_over_time({job=\"attricat\", service=\"web\", kind=\"exception\", deployment=~\"$deployment\"} [$__auto]))",
+          "legendFormat": "{{deployment}}",
           "refId": "A"
         }
       ],
@@ -3842,7 +3867,7 @@
             "type": "loki",
             "uid": "${loki}"
           },
-          "expr": "topk(10, sum by (page_url) (count_over_time({job=\"attricat\", service=\"web\", kind=\"exception\"} | logfmt page_url [$__auto])))",
+          "expr": "topk(10, sum by (page_url) (count_over_time({job=\"attricat\", service=\"web\", kind=\"exception\", deployment=~\"$deployment\"} | logfmt page_url [$__auto])))",
           "legendFormat": "{{page_url}}",
           "refId": "A"
         }
@@ -3892,7 +3917,7 @@
             "type": "loki",
             "uid": "${loki}"
           },
-          "expr": "{job=\"attricat\"} | request_id = \"$request_id\"",
+          "expr": "{job=\"attricat\", deployment=~\"$deployment\", host=~\"$host\"} | request_id = \"$request_id\"",
           "legendFormat": "",
           "refId": "A"
         }
@@ -3927,7 +3952,7 @@
             "type": "loki",
             "uid": "${loki}"
           },
-          "expr": "{job=\"attricat\", service=~\"api|file-worker\", level=\"error\"}",
+          "expr": "{job=\"attricat\", deployment=~\"$deployment\", host=~\"$host\", service=~\"api|file-worker\", level=\"error\"}",
           "legendFormat": "",
           "refId": "A"
         }
@@ -3961,7 +3986,7 @@
             "type": "loki",
             "uid": "${loki}"
           },
-          "expr": "{job=\"attricat\", service=\"web\", kind=\"exception\"}",
+          "expr": "{job=\"attricat\", service=\"web\", kind=\"exception\", deployment=~\"$deployment\"}",
           "legendFormat": "",
           "refId": "A"
         }

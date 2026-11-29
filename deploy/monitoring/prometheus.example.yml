@@ -43,3 +43,22 @@ scrape_configs:
         action: keep
     static_configs:
       - targets: ["cadvisor:8080"]
+
+  # Health checks from outside with blackbox_exporter and blackbox.yml. Run
+  # them from a different machine than the deployment, or an outage of the
+  # host silences the check with it.
+  - job_name: attricat-probe
+    metrics_path: /probe
+    params:
+      module: [attricat_ready]
+    scrape_interval: 30s
+    static_configs:
+      - targets: ["https://attricat.example.com/health/ready"]
+        labels: {deployment: example}
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115

@@ -217,3 +217,68 @@ tests:
               instance: node-exporter:9100
             exp_annotations:
               summary: node-exporter:9100 has used over 90% of its CPU for 15 minutes
+
+  - name: Deployments sharing one Prometheus alert separately
+    interval: 15s
+    input_series:
+      - series: attricat_task_queue_depth{deployment="alpha",host="alpha-1",instance="api:3000",kind="workflow_run.v1",status="dead_letter"}
+        values: "0 2"
+      - series: attricat_task_queue_depth{deployment="beta",host="beta-1",instance="api:3000",kind="workflow_run.v1",status="dead_letter"}
+        values: "0 1"
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: AttricatTaskDeadLetters
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              deployment: alpha
+              kind: workflow_run.v1
+            exp_annotations:
+              summary: 2 workflow_run.v1 tasks failed for good
+              description: See Manage → Background processing.
+          - exp_labels:
+              severity: page
+              deployment: beta
+              kind: workflow_run.v1
+            exp_annotations:
+              summary: 1 workflow_run.v1 tasks failed for good
+              description: See Manage → Background processing.
+
+  - name: A failing outside health check pages after two minutes
+    interval: 30s
+    input_series:
+      - series: probe_success{job="attricat-probe",instance="https://attricat.example.com/health/ready",deployment="example"}
+        values: "1 0x8"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: AttricatEndpointDown
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: AttricatEndpointDown
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              job: attricat-probe
+              instance: https://attricat.example.com/health/ready
+              deployment: example
+            exp_annotations:
+              summary: https://attricat.example.com/health/ready has failed its health check from outside for two minutes
+              description: The API is down, not ready, or unreachable through DNS, TLS or the reverse proxy. probe_http_status_code and probe_failed_due_to_regex tell which.
+
+  - name: A deployment that stops reporting pages, one that keeps reporting does not
+    interval: 1m
+    input_series:
+      - series: up{job="attricat-api",deployment="alpha",host="alpha-1",instance="api:3000"}
+        values: "1x10 _x20"
+      - series: up{job="attricat-api",deployment="beta",host="beta-1",instance="api:3000"}
+        values: "1x30"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: AttricatDeploymentSilent
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              deployment: alpha
+              host: alpha-1
+            exp_annotations:
+              summary: alpha on alpha-1 has stopped reporting

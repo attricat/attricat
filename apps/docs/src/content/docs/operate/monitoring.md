@@ -90,10 +90,12 @@ The repository's `deploy/monitoring` directory has what you need to watch Attric
 | File | What it is |
 | --- | --- |
 | `prometheus.example.yml` | Scrape jobs for the API and the file worker, with their bearer tokens. The dashboard and alerts expect the job names `attricat-api` and `attricat-file-worker`. |
-| `attricat-alerts.yml` | Alert rules. `severity: page` for outages and anything that failed for good; `severity: warning` for stalled queues, a saturated connection pool, sign-in failure bursts, failing extensions, low memory, busy CPUs and filling disks. A temp directory or host disk with less than 10% free raises a `page` alert. `attricat-alerts.test.yml` tests them with `promtool test rules`. |
+| `attricat-alerts.yml` | Alert rules. `severity: page` for outages and anything that failed for good; `severity: warning` for stalled queues, a saturated connection pool, sign-in failure bursts, failing extensions, low memory, busy CPUs and filling disks. A temp directory or host disk with less than 10% free raises a `page` alert, and so do a failing health check from outside and a deployment that stops reporting. `attricat-alerts.test.yml` tests them with `promtool test rules`. |
 | `grafana-dashboard.json` | A dashboard with overview tiles and rows for HTTP, the database, background work, extensions, sign-ins and usage, cache and storage, and logs. It also has a resources row: CPU, memory, open files and temp space of each process, database size, and, with the exporters below, CPU, memory and disks of each host and container. The logs row needs Loki and the Alloy setup below: errors by service and route, browser exceptions, and every line of one request, found by the request ID box. Filter it by instance, host and extension. |
 | `compose.exporters.yml` | `node_exporter` for the CPU, memory and disks of the host, and cAdvisor for the CPU and memory of each container, PostgreSQL and Redis included. Both join the `attricat_default` network and publish no ports. |
 | `alloy.example.alloy`, `compose.alloy.yml` | Grafana Alloy: collects the Attricat containers' logs into Loki, forwards the API's traces to Tempo, and runs the Faro receiver for the web app. Configured through `LOKI_PUSH_URL`, `TEMPO_OTLP_ENDPOINT` and `FARO_ALLOWED_ORIGIN`. |
+| `alloy.central.alloy`, `compose.alloy-central.yml` | Grafana Alloy for a deployment that reports to a central monitoring server: scrapes the API, the file worker and the exporters, and pushes metrics, logs and traces there with basic auth. See [Central monitoring server](#central-monitoring-server). |
+| `blackbox.yml` | A `blackbox_exporter` module that checks a deployment's public `/health/ready` from outside, with the `attricat-probe` job in `prometheus.example.yml`. |
 
 1. Give Prometheus both metrics tokens as files, add the scrape jobs from `prometheus.example.yml` with your targets, and load `attricat-alerts.yml` as a rule file. Route the alerts with Alertmanager or Grafana Alerting.
 2. For host and container figures, run `docker compose -f deploy/monitoring/compose.exporters.yml up -d` on every host after Attricat is up, and keep the `node` and `cadvisor` scrape jobs. If your platform already runs `node_exporter` and cAdvisor, scrape those instead.
@@ -101,6 +103,18 @@ The repository's `deploy/monitoring` directory has what you need to watch Attric
 4. In Grafana, open **Dashboards → New → Import**, upload `grafana-dashboard.json`, and pick your Prometheus and Loki data sources.
 
 Tune the alert thresholds to your import and export volume.
+
+### Central monitoring server
+
+One Grafana, Prometheus, Loki and Tempo can watch several deployments. The server accepts Prometheus remote write, Loki pushes and OTLP over HTTP behind basic auth, and Grafana Faro reports. On each deployment host:
+
+1. Put the server's ingest password in the secrets directory as `central_ingest_password`, next to `api_metrics_token` and `file_worker_metrics_token`.
+2. Set `ATTRICAT_LOG_FORMAT=json`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://alloy:4317`, `ATTRICAT_FARO_URL` to the server's `/faro/collect` and `ATTRICAT_FARO_ENVIRONMENT` to the deployment's name.
+3. Start `compose.exporters.yml`, then `CENTRAL_URL=… DEPLOYMENT=… HOST_NAME=… docker compose -f deploy/monitoring/compose.alloy-central.yml up -d`.
+
+Every series, log line and span gets `deployment` and `host` labels; give each machine of a multi-host deployment its own `HOST_NAME`. The dashboard's **Deployment** and **Host** filters use them, and the alert rules group by them, so two deployments never merge into one alert. Browser reports take their `deployment` from the Faro environment.
+
+To know when a deployment is down even if its whole host is, check it from the monitoring server: run `blackbox_exporter` with `blackbox.yml` and list each deployment's `https://…/health/ready` in the `attricat-probe` job. `AttricatEndpointDown` pages after two minutes of failed checks, `AttricatDeploymentSilent` when a deployment that reported in the last day stops, and `AttricatCertificateExpiring` warns two weeks before a certificate expires. Route alerts to people with Alertmanager or a Grafana Alerting contact point.
 
 ## Browser telemetry
 

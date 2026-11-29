@@ -1,0 +1,58 @@
+# Grafana Alloy with alloy.central.alloy: metrics, logs and traces of this
+# host's Attricat, pushed to a central monitoring server. Run
+# compose.exporters.yml next to it for host and container figures.
+#
+#   CENTRAL_URL=https://monitor.example.com DEPLOYMENT=acme-production \
+#   HOST_NAME=acme-prod-1 docker compose -f deploy/monitoring/compose.alloy-central.yml up -d
+#
+# Put the central server's ingest password in the secrets directory as
+# `central_ingest_password`, next to the metrics tokens. Start Attricat first.
+name: attricat-alloy
+
+services:
+  alloy:
+    image: grafana/alloy:v1.22.0
+    command:
+      - run
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    environment:
+      CENTRAL_URL: ${CENTRAL_URL:?Set CENTRAL_URL to the central monitoring server}
+      DEPLOYMENT: ${DEPLOYMENT:?Set DEPLOYMENT to this deployment's name}
+      # One name per machine; the deployment name when unset.
+      HOST_NAME: ${HOST_NAME:-}
+      INGEST_USER: ${INGEST_USER:-attricat}
+      ATTRICAT_COMPOSE_PROJECT: ${ATTRICAT_COMPOSE_PROJECT:-attricat}
+    secrets:
+      - central_ingest_password
+      - api_metrics_token
+      - file_worker_metrics_token
+    volumes:
+      - ./alloy.central.alloy:/etc/alloy/config.alloy:ro
+      # Lists containers and reads their logs. Docker's socket grants control
+      # of the host, so keep this container's config under your control.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Holds unsent data across restarts and outages of the central server.
+      - alloy-data:/var/lib/alloy/data
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  alloy-data:
+
+# The same directory as deploy/compose.yml's secrets.
+secrets:
+  central_ingest_password:
+    file: ${ATTRICAT_SECRETS_HOST_DIR:-../secrets}/central_ingest_password
+  api_metrics_token:
+    file: ${ATTRICAT_SECRETS_HOST_DIR:-../secrets}/api_metrics_token
+  file_worker_metrics_token:
+    file: ${ATTRICAT_SECRETS_HOST_DIR:-../secrets}/file_worker_metrics_token
+
+networks:
+  default:
+    # The network `deploy/compose.yml` creates; the API sends traces to
+    # `alloy:4317` over it.
+    name: attricat_default
+    external: true

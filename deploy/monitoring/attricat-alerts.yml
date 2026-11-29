@@ -1,7 +1,9 @@
 # Prometheus alerting rules for Attricat. `severity: page` needs someone now;
 # `severity: warning` needs a look during working hours. Tune the thresholds to
 # your import and export volume. `promtool test rules attricat-alerts.test.yml`
-# checks them.
+# checks them. Rules group by `deployment` and, per machine, `host`: the labels
+# alloy.central.alloy adds, so deployments sharing one Prometheus never merge.
+# Without them the groups are simply empty.
 groups:
   - name: attricat-availability
     rules:
@@ -13,6 +15,35 @@ groups:
         annotations:
           summary: "{{ $labels.job }} at {{ $labels.instance }} has not answered two scrapes"
           description: The process is down, or its metrics token no longer matches.
+
+      - alert: AttricatEndpointDown
+        expr: probe_success{job="attricat-probe"} == 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.instance }} has failed its health check from outside for two minutes"
+          description: The API is down, not ready, or unreachable through DNS, TLS or the reverse proxy. probe_http_status_code and probe_failed_due_to_regex tell which.
+
+      - alert: AttricatDeploymentSilent
+        # A deployment that reported in the last day but no longer does: its
+        # host, network or Alloy agent is down. A deployment removed on
+        # purpose stops firing after a day.
+        expr: |
+          group by (deployment, host) (max_over_time(up{job=~"attricat-api|attricat-file-worker"}[1d]))
+            unless group by (deployment, host) (up{job=~"attricat-api|attricat-file-worker"})
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.deployment }} on {{ $labels.host }} has stopped reporting"
+
+      - alert: AttricatCertificateExpiring
+        expr: (probe_ssl_earliest_cert_expiry{job="attricat-probe"} - time()) / 86400 < 14
+        labels:
+          severity: warning
+        annotations:
+          summary: "The certificate of {{ $labels.instance }} expires in {{ $value | humanize }} days"
 
       - alert: AttricatDatabaseUnavailable
         expr: attricat_database_ready == 0 or attricat_file_worker_database_ready == 0
@@ -32,8 +63,8 @@ groups:
 
       - alert: AttricatHighErrorRate
         expr: |
-          sum by (job) (rate(attricat_http_requests_total{status=~"5.."}[5m]))
-            / sum by (job) (rate(attricat_http_requests_total[5m])) > 0.05
+          sum by (deployment, job) (rate(attricat_http_requests_total{status=~"5.."}[5m]))
+            / sum by (deployment, job) (rate(attricat_http_requests_total[5m])) > 0.05
         for: 10m
         labels:
           severity: page
@@ -44,7 +75,7 @@ groups:
       - alert: AttricatSlowRequests
         expr: |
           histogram_quantile(0.95,
-            sum by (le) (rate(attricat_http_request_duration_seconds_bucket[5m]))
+            sum by (deployment, le) (rate(attricat_http_request_duration_seconds_bucket[5m]))
           ) > 2
         for: 15m
         labels:
@@ -71,7 +102,7 @@ groups:
   - name: attricat-queues
     rules:
       - alert: AttricatTaskDeadLetters
-        expr: max by (kind) (attricat_task_queue_depth{status="dead_letter"}) > 0
+        expr: max by (deployment, kind) (attricat_task_queue_depth{status="dead_letter"}) > 0
         labels:
           severity: page
         annotations:
@@ -79,7 +110,7 @@ groups:
           description: See Manage → Background processing.
 
       - alert: AttricatTaskQueueStalled
-        expr: max by (kind) (attricat_task_queue_oldest_age_seconds{status="queued"}) > 300
+        expr: max by (deployment, kind) (attricat_task_queue_oldest_age_seconds{status="queued"}) > 300
         for: 10m
         labels:
           severity: warning
@@ -87,14 +118,14 @@ groups:
           summary: "The oldest queued {{ $labels.kind }} task has waited over five minutes"
 
       - alert: AttricatFileJobsFailing
-        expr: sum(increase(attricat_file_worker_jobs_failed_total[15m])) > 0
+        expr: sum by (deployment) (increase(attricat_file_worker_jobs_failed_total[15m])) > 0
         labels:
           severity: warning
         annotations:
           summary: File processing jobs failed in the last 15 minutes
 
       - alert: AttricatFileQueueStalled
-        expr: max(attricat_file_worker_oldest_age_seconds{status="queued"}) > 300
+        expr: max by (deployment) (attricat_file_worker_oldest_age_seconds{status="queued"}) > 300
         for: 10m
         labels:
           severity: warning
@@ -102,7 +133,7 @@ groups:
           summary: The oldest queued file job has waited over five minutes
 
       - alert: AttricatEventDeadLetters
-        expr: sum by (consumer) (attricat_event_delivery_queue_depth{status="dead_letter"}) > 0
+        expr: sum by (deployment, consumer) (attricat_event_delivery_queue_depth{status="dead_letter"}) > 0
         labels:
           severity: page
         annotations:
@@ -110,7 +141,7 @@ groups:
           description: List them with `acli event dead-letters`, fix the cause, then replay.
 
       - alert: AttricatEventBacklogGrowing
-        expr: deriv(sum(attricat_event_delivery_queue_depth{status="pending"})[15m:1m]) > 0
+        expr: deriv(sum by (deployment) (attricat_event_delivery_queue_depth{status="pending"})[15m:1m]) > 0
         for: 15m
         labels:
           severity: warning
@@ -118,14 +149,14 @@ groups:
           summary: Pending event deliveries have grown for 15 minutes
 
       - alert: AttricatRetentionFailing
-        expr: sum by (family) (increase(attricat_retention_cleanup_total{outcome="failed"}[1h])) > 0
+        expr: sum by (deployment, family) (increase(attricat_retention_cleanup_total{outcome="failed"}[1h])) > 0
         labels:
           severity: warning
         annotations:
           summary: "Retention cleanup of {{ $labels.family }} failed in the last hour"
 
       - alert: AttricatObjectStoreErrors
-        expr: sum by (operation) (increase(attricat_object_store_operations_total{outcome="failure"}[15m])) > 0
+        expr: sum by (deployment, operation) (increase(attricat_object_store_operations_total{outcome="failure"}[15m])) > 0
         labels:
           severity: warning
         annotations:
@@ -135,8 +166,8 @@ groups:
     rules:
       - alert: AttricatConnectionPoolSaturated
         expr: |
-          sum by (instance, process, pool) (attricat_db_pool_connections{state="in_use"})
-            / sum by (instance, process, pool) (attricat_db_pool_max_connections) > 0.9
+          sum by (deployment, host, instance, process, pool) (attricat_db_pool_connections{state="in_use"})
+            / sum by (deployment, host, instance, process, pool) (attricat_db_pool_max_connections) > 0.9
         for: 10m
         labels:
           severity: warning
@@ -145,7 +176,7 @@ groups:
           description: Requests wait for a database connection. Look for slow queries, or raise DATABASE_REQUEST_POOL_CONNECTIONS or DATABASE_TASK_POOL_CONNECTIONS.
 
       - alert: AttricatSignInFailuresSpike
-        expr: sum(increase(attricat_auth_sign_ins_total{outcome="invalid_credentials"}[15m])) > 50
+        expr: sum by (deployment) (increase(attricat_auth_sign_ins_total{outcome="invalid_credentials"}[15m])) > 50
         labels:
           severity: warning
         annotations:
@@ -155,7 +186,7 @@ groups:
   - name: attricat-extensions
     rules:
       - alert: AttricatExtensionOperationDeadLetters
-        expr: max by (extension) (attricat_extension_operation_runs{status="dead_letter"}) > 0
+        expr: max by (deployment, extension) (attricat_extension_operation_runs{status="dead_letter"}) > 0
         labels:
           severity: page
         annotations:
@@ -163,7 +194,7 @@ groups:
           description: See the extension's page under Manage → Extensions, fix the cause, then replay.
 
       - alert: AttricatExtensionOperationStalled
-        expr: max by (extension) (attricat_extension_operation_oldest_age_seconds{status="pending"}) > 300
+        expr: max by (deployment, extension) (attricat_extension_operation_oldest_age_seconds{status="pending"}) > 300
         for: 10m
         labels:
           severity: warning
@@ -173,17 +204,17 @@ groups:
       - alert: AttricatExtensionFailing
         expr: |
           (
-            sum by (extension) (increase(attricat_extension_invocations_total{outcome=~"failed|exhausted"}[15m]))
-              / sum by (extension) (increase(attricat_extension_invocations_total[15m]))
+            sum by (deployment, extension) (increase(attricat_extension_invocations_total{outcome=~"failed|exhausted"}[15m]))
+              / sum by (deployment, extension) (increase(attricat_extension_invocations_total[15m]))
           ) > 0.1
-          and sum by (extension) (increase(attricat_extension_invocations_total[15m])) >= 10
+          and sum by (deployment, extension) (increase(attricat_extension_invocations_total[15m])) >= 10
         labels:
           severity: warning
         annotations:
           summary: "More than 10% of {{ $labels.extension }} event handler calls failed in 15 minutes"
 
       - alert: AttricatExtensionTerminated
-        expr: sum by (extension, hook, reason) (increase(attricat_extension_component_terminations_total[15m])) > 0
+        expr: sum by (deployment, extension, hook, reason) (increase(attricat_extension_component_terminations_total[15m])) > 0
         labels:
           severity: warning
         annotations:
@@ -191,7 +222,7 @@ groups:
           description: fuel_exhausted, memory_limit and timeout mean the extension hit a limit; trap means it crashed.
 
       - alert: AttricatExtensionFramesFailing
-        expr: sum by (extension, contribution, kind) (increase(attricat_extension_frame_failures_total[15m])) >= 3
+        expr: sum by (deployment, extension, contribution, kind) (increase(attricat_extension_frame_failures_total[15m])) >= 3
         labels:
           severity: warning
         annotations:
@@ -199,7 +230,7 @@ groups:
           description: People see a page or panel of the extension that could not start or went blank.
 
       - alert: AttricatExtensionWebhooksFailing
-        expr: sum by (extension, outcome) (increase(attricat_extension_webhook_requests_total{outcome=~"failed|unavailable|unknown_endpoint"}[15m])) > 0
+        expr: sum by (deployment, extension, outcome) (increase(attricat_extension_webhook_requests_total{outcome=~"failed|unavailable|unknown_endpoint"}[15m])) > 0
         labels:
           severity: warning
         annotations:
@@ -253,8 +284,8 @@ groups:
         # A share of all CPU time, not 1 - idle per second: in virtual machines
         # the counters can run slower than the wall clock.
         expr: |
-          1 - sum by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))
-            / sum by (instance) (rate(node_cpu_seconds_total[5m])) > 0.9
+          1 - sum by (deployment, host, instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))
+            / sum by (deployment, host, instance) (rate(node_cpu_seconds_total[5m])) > 0.9
         for: 15m
         labels:
           severity: warning
@@ -273,7 +304,7 @@ groups:
           description: Past the limit the kernel kills it. Raise the limit or find what grows.
 
       - alert: AttricatContainerOutOfMemory
-        expr: sum by (instance, name) (increase(container_oom_events_total{name!=""}[15m])) > 0
+        expr: sum by (deployment, host, instance, name) (increase(container_oom_events_total{name!=""}[15m])) > 0
         labels:
           severity: warning
         annotations:

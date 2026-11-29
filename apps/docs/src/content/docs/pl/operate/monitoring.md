@@ -90,10 +90,12 @@ Katalog `deploy/monitoring` w repozytorium zawiera wszystko, czego potrzeba do o
 | Plik | Co zawiera |
 | --- | --- |
 | `prometheus.example.yml` | Zadania pobierania metryk z API i procesu roboczego plików, z ich tokenami. Pulpit i alerty oczekują nazw zadań `attricat-api` i `attricat-file-worker`. |
-| `attricat-alerts.yml` | Reguły alertów. `severity: page` dla awarii i wszystkiego, co nie powiodło się na stałe; `severity: warning` dla zatrzymanych kolejek, wyczerpanej puli połączeń, serii nieudanych logowań, rozszerzeń, które zawodzą, oraz małej ilości wolnej pamięci, obciążonych procesorów i zapełniających się dysków. Katalog tymczasowy lub dysk hosta z mniej niż 10% wolnego miejsca wywołuje `page`. `attricat-alerts.test.yml` testuje je poleceniem `promtool test rules`. |
+| `attricat-alerts.yml` | Reguły alertów. `severity: page` dla awarii i wszystkiego, co nie powiodło się na stałe; `severity: warning` dla zatrzymanych kolejek, wyczerpanej puli połączeń, serii nieudanych logowań, rozszerzeń, które zawodzą, oraz małej ilości wolnej pamięci, obciążonych procesorów i zapełniających się dysków. Katalog tymczasowy lub dysk hosta z mniej niż 10% wolnego miejsca wywołuje `page`, podobnie jak nieudane sprawdzenie stanu z zewnątrz i wdrożenie, które przestaje raportować. `attricat-alerts.test.yml` testuje je poleceniem `promtool test rules`. |
 | `grafana-dashboard.json` | Pulpit z kafelkami przeglądu i wierszami dla HTTP, bazy danych, pracy w tle, rozszerzeń, logowań i użycia, pamięci podręcznej i magazynu plików oraz logów. Ma też wiersz zasobów: procesor, pamięć, otwarte pliki i miejsce tymczasowe każdego procesu, rozmiar bazy danych oraz, z eksporterami opisanymi niżej, procesor, pamięć i dyski każdego hosta i kontenera. Wiersz logów wymaga Loki i opisanej niżej konfiguracji Alloy: błędy według usługi i trasy, wyjątki w przeglądarce oraz wszystkie wiersze jednego żądania, wyszukiwane w polu identyfikatora żądania. Można go filtrować według instancji, hosta i rozszerzenia. |
 | `compose.exporters.yml` | `node_exporter` dla procesora, pamięci i dysków hosta oraz cAdvisor dla procesora i pamięci każdego kontenera, także PostgreSQL i Redis. Oba dołączają do sieci `attricat_default` i nie publikują portów. |
 | `alloy.example.alloy`, `compose.alloy.yml` | Grafana Alloy: zbiera logi kontenerów Attricat do Loki, przekazuje ślady API do Tempo i uruchamia odbiornik Faro dla aplikacji webowej. Konfigurowany przez `LOKI_PUSH_URL`, `TEMPO_OTLP_ENDPOINT` i `FARO_ALLOWED_ORIGIN`. |
+| `alloy.central.alloy`, `compose.alloy-central.yml` | Grafana Alloy dla wdrożenia, które raportuje do centralnego serwera monitorowania: pobiera metryki z API, procesu roboczego plików i eksporterów oraz wysyła tam metryki, logi i ślady z uwierzytelnianiem basic. Zobacz [Centralny serwer monitorowania](#centralny-serwer-monitorowania). |
+| `blackbox.yml` | Moduł `blackbox_exporter`, który sprawdza publiczny `/health/ready` wdrożenia z zewnątrz, wraz z zadaniem `attricat-probe` w `prometheus.example.yml`. |
 
 1. Przekaż Prometheusowi oba tokeny metryk jako pliki, dodaj zadania pobierania z `prometheus.example.yml` z własnymi celami i załaduj `attricat-alerts.yml` jako plik reguł. Kieruj alerty przez Alertmanager lub Grafana Alerting.
 2. Aby mieć dane hostów i kontenerów, po uruchomieniu Attricat wykonaj na każdym hoście `docker compose -f deploy/monitoring/compose.exporters.yml up -d` i zostaw zadania pobierania `node` i `cadvisor`. Jeśli Twoja platforma już uruchamia `node_exporter` i cAdvisor, pobieraj metryki z nich.
@@ -101,6 +103,18 @@ Katalog `deploy/monitoring` w repozytorium zawiera wszystko, czego potrzeba do o
 4. W Grafanie otwórz **Dashboards → New → Import**, prześlij `grafana-dashboard.json` i wybierz swoje źródła danych Prometheus i Loki.
 
 Dostosuj progi alertów do wolumenu importów i eksportów.
+
+### Centralny serwer monitorowania
+
+Jedna Grafana z Prometheusem, Loki i Tempo może obserwować wiele wdrożeń. Serwer przyjmuje Prometheus remote write, wysyłki do Loki i OTLP przez HTTP z uwierzytelnianiem basic oraz raporty Grafana Faro. Na każdym hoście wdrożenia:
+
+1. Umieść hasło przyjmowania danych serwera w katalogu sekretów jako `central_ingest_password`, obok `api_metrics_token` i `file_worker_metrics_token`.
+2. Ustaw `ATTRICAT_LOG_FORMAT=json`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://alloy:4317`, `ATTRICAT_FARO_URL` na `/faro/collect` serwera i `ATTRICAT_FARO_ENVIRONMENT` na nazwę wdrożenia.
+3. Uruchom `compose.exporters.yml`, a następnie `CENTRAL_URL=… DEPLOYMENT=… HOST_NAME=… docker compose -f deploy/monitoring/compose.alloy-central.yml up -d`.
+
+Każda seria, wiersz logu i span dostaje etykiety `deployment` i `host`; każdej maszynie wdrożenia na wielu hostach nadaj własną `HOST_NAME`. Używają ich filtry pulpitu **Deployment** i **Host**, a reguły alertów grupują według nich, więc dwa wdrożenia nigdy nie łączą się w jeden alert. Raporty przeglądarki biorą `deployment` ze środowiska Faro.
+
+Aby wiedzieć, że wdrożenie nie działa, nawet gdy padł cały jego host, sprawdzaj je z serwera monitorowania: uruchom `blackbox_exporter` z `blackbox.yml` i wypisz `https://…/health/ready` każdego wdrożenia w zadaniu `attricat-probe`. `AttricatEndpointDown` wywołuje `page` po dwóch minutach nieudanych sprawdzeń, `AttricatDeploymentSilent`, gdy wdrożenie, które raportowało w ostatniej dobie, przestaje, a `AttricatCertificateExpiring` ostrzega dwa tygodnie przed wygaśnięciem certyfikatu. Kieruj alerty do ludzi przez Alertmanager lub punkt kontaktowy Grafana Alerting.
 
 ## Telemetria przeglądarki
 

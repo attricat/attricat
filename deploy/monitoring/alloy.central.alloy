@@ -1,0 +1,216 @@
+// Grafana Alloy for an Attricat host that reports to a central monitoring
+// server: scrapes the API, the file worker and the exporters of
+// compose.exporters.yml, and pushes those metrics, the containers' logs and
+// the API's traces to it. Every series, log line and span gets `deployment`
+// and `host` labels, which the dashboard filters by. compose.alloy-central.yml runs it; settings come from its
+// environment:
+//
+//   CENTRAL_URL       The central server, such as https://monitor.example.com
+//   DEPLOYMENT        This deployment's name in dashboards, such as acme-production
+//   HOST_NAME         This machine's name in dashboards, DEPLOYMENT when unset;
+//                     give each host of a multi-host deployment its own
+//   INGEST_USER       Basic-auth user of the central ingest endpoints, `attricat` when unset
+//
+// and the central ingest password from the `central_ingest_password` secret.
+// Give the API and the file worker ATTRICAT_LOG_FORMAT=json and
+// OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://alloy:4317, and point
+// ATTRICAT_FARO_URL at the central server's /faro/collect.
+
+local.file "ingest_password" {
+	filename  = "/run/secrets/central_ingest_password"
+	is_secret = true
+}
+
+// ---------------------------------------------------------------- Metrics
+
+prometheus.scrape "attricat_api" {
+	job_name     = "attricat-api"
+	targets      = [{"__address__" = coalesce(sys.env("API_TARGET"), "api:3000")}]
+	metrics_path = "/api/metrics"
+
+	authorization {
+		type             = "Bearer"
+		credentials_file = "/run/secrets/api_metrics_token"
+	}
+	forward_to = [prometheus.remote_write.central.receiver]
+}
+
+prometheus.scrape "attricat_file_worker" {
+	job_name     = "attricat-file-worker"
+	targets      = [{"__address__" = coalesce(sys.env("FILE_WORKER_TARGET"), "file-worker:3001")}]
+	metrics_path = "/metrics"
+
+	authorization {
+		type             = "Bearer"
+		credentials_file = "/run/secrets/file_worker_metrics_token"
+	}
+	forward_to = [prometheus.remote_write.central.receiver]
+}
+
+prometheus.scrape "node" {
+	job_name   = "node"
+	targets    = [{"__address__" = coalesce(sys.env("NODE_EXPORTER_TARGET"), "node-exporter:9100")}]
+	forward_to = [prometheus.remote_write.central.receiver]
+}
+
+prometheus.scrape "cadvisor" {
+	job_name   = "cadvisor"
+	targets    = [{"__address__" = coalesce(sys.env("CADVISOR_TARGET"), "cadvisor:8080")}]
+	forward_to = [prometheus.relabel.cadvisor.receiver]
+}
+
+// Keeps only the container series the dashboard and alerts use, and `up`.
+prometheus.relabel "cadvisor" {
+	rule {
+		source_labels = ["__name__"]
+		regex         = "up|container_(cpu_usage_seconds_total|memory_working_set_bytes|spec_memory_limit_bytes|fs_usage_bytes|fs_limit_bytes|oom_events_total)"
+		action        = "keep"
+	}
+	forward_to = [prometheus.remote_write.central.receiver]
+}
+
+prometheus.remote_write "central" {
+	endpoint {
+		url = sys.env("CENTRAL_URL") + "/prometheus/api/v1/write"
+
+		basic_auth {
+			username = coalesce(sys.env("INGEST_USER"), "attricat")
+			password = local.file.ingest_password.content
+		}
+	}
+	external_labels = {
+		deployment = sys.env("DEPLOYMENT"),
+		host       = coalesce(sys.env("HOST_NAME"), sys.env("DEPLOYMENT")),
+	}
+}
+
+// ---------------------------------------------------------------- Logs
+
+discovery.docker "containers" {
+	host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "attricat" {
+	targets = discovery.docker.containers.targets
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+		regex         = coalesce(sys.env("ATTRICAT_COMPOSE_PROJECT"), "attricat")
+		action        = "keep"
+	}
+
+	// `api`, `file-worker` or `migrate`.
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		target_label  = "service"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_name"]
+		regex         = "/(.*)"
+		target_label  = "container"
+	}
+}
+
+loki.source.docker "attricat" {
+	host       = "unix:///var/run/docker.sock"
+	targets    = discovery.relabel.attricat.output
+	labels     = {job = "attricat"}
+	forward_to = [loki.process.attricat.receiver]
+}
+
+// The same processing as alloy.example.alloy: only the level becomes a label.
+loki.process "attricat" {
+	stage.json {
+		expressions = {
+			timestamp  = "",
+			level      = "",
+			request_id = "",
+			trace_id   = "",
+			route      = "",
+		}
+	}
+
+	stage.timestamp {
+		source = "timestamp"
+		format = "RFC3339Nano"
+	}
+
+	stage.labels {
+		values = {level = ""}
+	}
+
+	stage.structured_metadata {
+		values = {
+			request_id = "",
+			trace_id   = "",
+			route      = "",
+		}
+	}
+
+	forward_to = [loki.write.central.receiver]
+}
+
+loki.write "central" {
+	endpoint {
+		url = sys.env("CENTRAL_URL") + "/loki/api/v1/push"
+
+		basic_auth {
+			username = coalesce(sys.env("INGEST_USER"), "attricat")
+			password = local.file.ingest_password.content
+		}
+	}
+	external_labels = {
+		deployment = sys.env("DEPLOYMENT"),
+		host       = coalesce(sys.env("HOST_NAME"), sys.env("DEPLOYMENT")),
+	}
+}
+
+// ---------------------------------------------------------------- Traces
+
+otelcol.receiver.otlp "default" {
+	grpc {
+		endpoint = "0.0.0.0:4317"
+	}
+
+	output {
+		traces = [otelcol.processor.attributes.deployment.input]
+	}
+}
+
+// Tags each span like the metrics and logs.
+otelcol.processor.attributes "deployment" {
+	action {
+		key    = "deployment"
+		value  = sys.env("DEPLOYMENT")
+		action = "upsert"
+	}
+
+	action {
+		key    = "host"
+		value  = coalesce(sys.env("HOST_NAME"), sys.env("DEPLOYMENT"))
+		action = "upsert"
+	}
+
+	output {
+		traces = [otelcol.processor.batch.default.input]
+	}
+}
+
+otelcol.processor.batch "default" {
+	output {
+		traces = [otelcol.exporter.otlphttp.central.input]
+	}
+}
+
+otelcol.auth.basic "central" {
+	username = coalesce(sys.env("INGEST_USER"), "attricat")
+	password = local.file.ingest_password.content
+}
+
+otelcol.exporter.otlphttp "central" {
+	client {
+		endpoint = sys.env("CENTRAL_URL") + "/otlp"
+		auth     = otelcol.auth.basic.central.handler
+	}
+}

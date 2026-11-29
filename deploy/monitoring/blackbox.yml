@@ -1,0 +1,16 @@
+# blackbox_exporter modules for checking Attricat from outside, as people
+# reach it: DNS, TLS, the reverse proxy and the API's readiness together.
+# Run it away from the deployments it checks, such as on a central
+# monitoring server; prometheus.example.yml has the matching job.
+modules:
+  # GET /health/ready answers 200 only when the API can reach PostgreSQL and
+  # the object store.
+  attricat_ready:
+    prober: http
+    timeout: 10s
+    http:
+      method: GET
+      valid_status_codes: [200]
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: true
+      follow_redirects: false
