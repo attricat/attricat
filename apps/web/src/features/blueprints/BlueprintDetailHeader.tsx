@@ -89,18 +89,23 @@ export const BlueprintDetailHeader = ({
                 {t('blueprints.publishRecords')}
               </Button>
             )}
-            {holdsRecords && canPublish && canStartSafeMigration && (
-              <Button
-                disabled={!migrationStatusKnown || migrationActive}
-                onClick={onMigrate}
-                startIcon={<CircleArrowUpIcon />}
-                variant="contained"
-              >
-                {migrationActive
-                  ? t('blueprints.migrationInProgress')
-                  : t('blueprints.migrateCompatibleRecords')}
-              </Button>
-            )}
+            {holdsRecords &&
+              canPublish &&
+              canStartSafeMigration &&
+              // A newer draft is where the blueprint is going next, so
+              // records wait for it rather than moving now.
+              blueprint.status === revisionStatuses.published && (
+                <Button
+                  disabled={!migrationStatusKnown || migrationActive}
+                  onClick={onMigrate}
+                  startIcon={<CircleArrowUpIcon />}
+                  variant="contained"
+                >
+                  {migrationActive
+                    ? t('blueprints.migrationInProgress')
+                    : t('blueprints.migrateCompatibleRecords')}
+                </Button>
+              )}
           </Stack>
         }
         eyebrow={t('blueprints.blueprint')}
