@@ -30,50 +30,52 @@ export const HandlerFailuresTable = ({
       <Typography variant="subtitle1">
         {t('extensionExports.handlerFailures')}
       </Typography>
-      <Table size="small">
-        <TableHead>
-          <TableRow>
-            {showExtension && (
-              <TableCell>{t('extensionFailures.extension')}</TableCell>
-            )}
-            <TableCell>{t('extensionExports.event')}</TableCell>
-            <TableCell>{t('extensionExports.error')}</TableCell>
-            <TableCell>{t('extensionExports.attempts')}</TableCell>
-            <TableCell>{t('extensionExports.updated')}</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {failures.map((failure) => (
-            <TableRow
-              key={`${failure.event_id}:${failure.extension_id}:${failure.handler_id}`}
-            >
+      <Box sx={{ overflowX: 'auto' }}>
+        <Table size="small">
+          <TableHead>
+            <TableRow>
               {showExtension && (
-                <TableCell>
-                  <RouterLink
-                    params={{ extensionId: failure.extension_id }}
-                    to="/manage/extensions/$extensionId"
-                  >
-                    {failure.extension_id}
-                  </RouterLink>
-                </TableCell>
+                <TableCell>{t('extensionFailures.extension')}</TableCell>
               )}
-              <TableCell>
-                {failure.event_type} · {failure.handler_id}
-              </TableCell>
-              <TableCell>
-                {formatPushError({
-                  code: failure.error_code,
-                  message: failure.error_message,
-                })}
-              </TableCell>
-              <TableCell>{failure.attempts}</TableCell>
-              <TableCell>
-                <Timestamp value={failure.updated_at} />
-              </TableCell>
+              <TableCell>{t('extensionExports.event')}</TableCell>
+              <TableCell>{t('extensionExports.error')}</TableCell>
+              <TableCell>{t('extensionExports.attempts')}</TableCell>
+              <TableCell>{t('extensionExports.updated')}</TableCell>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHead>
+          <TableBody>
+            {failures.map((failure) => (
+              <TableRow
+                key={`${failure.event_id}:${failure.extension_id}:${failure.handler_id}`}
+              >
+                {showExtension && (
+                  <TableCell>
+                    <RouterLink
+                      params={{ extensionId: failure.extension_id }}
+                      to="/manage/extensions/$extensionId"
+                    >
+                      {failure.extension_id}
+                    </RouterLink>
+                  </TableCell>
+                )}
+                <TableCell>
+                  {failure.event_type} · {failure.handler_id}
+                </TableCell>
+                <TableCell>
+                  {formatPushError({
+                    code: failure.error_code,
+                    message: failure.error_message,
+                  })}
+                </TableCell>
+                <TableCell>{failure.attempts}</TableCell>
+                <TableCell>
+                  <Timestamp value={failure.updated_at} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </Box>
     </Box>
   );
 };

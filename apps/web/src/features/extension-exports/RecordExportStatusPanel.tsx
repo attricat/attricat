@@ -147,108 +147,113 @@ export const RecordExportStatusPanel = ({ recordId }: { recordId: string }) => {
   return (
     <Box>
       <RetryResultAlerts retry={retry} sx={{ mb: 2 }} />
-      <Table size="small">
-        <TableHead>
-          <TableRow>
-            <TableCell>{t('extensionExports.destination')}</TableCell>
-            <TableCell>{t('extensionExports.statusColumn')}</TableCell>
-            <TableCell>{t('extensionExports.externalId')}</TableCell>
-            <TableCell>{t('extensionExports.lastSynced')}</TableCell>
-            <TableCell align="right">{t('extensionExports.actions')}</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {rows.map(
-            ({ connection, destination, extensionId, key, mapping }) => (
-              <TableRow key={key}>
-                <TableCell>
-                  <Typography variant="body2">
-                    {destination?.title ?? extensionId}
-                  </Typography>
-                  <Typography color="textSecondary" variant="caption">
-                    {connection?.display_name ??
-                      mapping?.connection ??
-                      t('extensionExports.defaultConnection')}
-                  </Typography>
-                </TableCell>
-                <TableCell>
-                  <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
-                    {mapping ? (
-                      <ExportStatusChip status={mapping.status} />
+      <Box sx={{ overflowX: 'auto' }}>
+        <Table size="small">
+          <TableHead>
+            <TableRow>
+              <TableCell>{t('extensionExports.destination')}</TableCell>
+              <TableCell>{t('extensionExports.statusColumn')}</TableCell>
+              <TableCell>{t('extensionExports.externalId')}</TableCell>
+              <TableCell>{t('extensionExports.lastSynced')}</TableCell>
+              <TableCell align="right">
+                {t('extensionExports.actions')}
+              </TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {rows.map(
+              ({ connection, destination, extensionId, key, mapping }) => (
+                <TableRow key={key}>
+                  <TableCell>
+                    <Typography variant="body2">
+                      {destination?.title ?? extensionId}
+                    </Typography>
+                    <Typography color="textSecondary" variant="caption">
+                      {connection?.display_name ??
+                        mapping?.connection ??
+                        t('extensionExports.defaultConnection')}
+                    </Typography>
+                  </TableCell>
+                  <TableCell>
+                    <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
+                      {mapping ? (
+                        <ExportStatusChip status={mapping.status} />
+                      ) : (
+                        <Typography color="textSecondary" variant="body2">
+                          {t('extensionExports.notExported')}
+                        </Typography>
+                      )}
+                      {mapping?.error && (
+                        <Typography color="error" variant="caption">
+                          {formatPushError(mapping.error)}
+                        </Typography>
+                      )}
+                    </Stack>
+                  </TableCell>
+                  <TableCell sx={{ overflowWrap: 'break-word' }}>
+                    {mapping?.external_id ?? <EmptyValue />}
+                  </TableCell>
+                  <TableCell>
+                    {mapping?.synced_at ? (
+                      <Timestamp value={mapping.synced_at} />
                     ) : (
-                      <Typography color="textSecondary" variant="body2">
-                        {t('extensionExports.notExported')}
-                      </Typography>
+                      <EmptyValue />
                     )}
-                    {mapping?.error && (
-                      <Typography color="error" variant="caption">
-                        {formatPushError(mapping.error)}
-                      </Typography>
-                    )}
-                  </Stack>
-                </TableCell>
-                <TableCell sx={{ overflowWrap: 'anywhere' }}>
-                  {mapping?.external_id ?? <EmptyValue />}
-                </TableCell>
-                <TableCell>
-                  {mapping?.synced_at ? (
-                    <Timestamp value={mapping.synced_at} />
-                  ) : (
-                    <EmptyValue />
-                  )}
-                </TableCell>
-                <TableCell align="right">
-                  <Stack
-                    direction="row"
-                    spacing={1}
-                    sx={{ justifyContent: 'flex-end' }}
-                  >
-                    {/* A destination of a connection kind previews for a
+                  </TableCell>
+                  <TableCell align="right">
+                    <Stack
+                      direction="row"
+                      spacing={1}
+                      sx={{ justifyContent: 'flex-end' }}
+                    >
+                      {/* A destination of a connection kind previews for a
                         connection, which a record never exported has not
                         got yet. */}
-                    {canPreview &&
-                      destination?.preview &&
-                      (!destination.connection_kind || mapping?.connection) && (
-                        <Button
-                          size="small"
-                          startIcon={<EyeIcon />}
-                          onClick={() =>
-                            setPreview({
-                              destination,
-                              connection: mapping?.connection ?? null,
-                            })
-                          }
-                        >
-                          {t('extensionExports.preview')}
-                        </Button>
-                      )}
-                    {canRetry &&
-                      mapping &&
-                      retryableExportStatuses.includes(mapping.status) && (
-                        <Button
-                          disabled={retry.isPending}
-                          size="small"
-                          startIcon={<RotateCcwIcon />}
-                          onClick={() =>
-                            retry.mutate({
-                              extensionId: mapping.extension_id,
-                              selection: {
-                                connection: mapping.connection,
-                                recordIds: [recordId],
-                              },
-                            })
-                          }
-                        >
-                          {t('extensionExports.retry')}
-                        </Button>
-                      )}
-                  </Stack>
-                </TableCell>
-              </TableRow>
-            ),
-          )}
-        </TableBody>
-      </Table>
+                      {canPreview &&
+                        destination?.preview &&
+                        (!destination.connection_kind ||
+                          mapping?.connection) && (
+                          <Button
+                            size="small"
+                            startIcon={<EyeIcon />}
+                            onClick={() =>
+                              setPreview({
+                                destination,
+                                connection: mapping?.connection ?? null,
+                              })
+                            }
+                          >
+                            {t('extensionExports.preview')}
+                          </Button>
+                        )}
+                      {canRetry &&
+                        mapping &&
+                        retryableExportStatuses.includes(mapping.status) && (
+                          <Button
+                            disabled={retry.isPending}
+                            size="small"
+                            startIcon={<RotateCcwIcon />}
+                            onClick={() =>
+                              retry.mutate({
+                                extensionId: mapping.extension_id,
+                                selection: {
+                                  connection: mapping.connection,
+                                  recordIds: [recordId],
+                                },
+                              })
+                            }
+                          >
+                            {t('extensionExports.retry')}
+                          </Button>
+                        )}
+                    </Stack>
+                  </TableCell>
+                </TableRow>
+              ),
+            )}
+          </TableBody>
+        </Table>
+      </Box>
       {preview && (
         <ExportPreviewDialog
           connection={preview.connection}

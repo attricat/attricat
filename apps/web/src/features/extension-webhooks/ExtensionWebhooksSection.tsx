@@ -1,4 +1,5 @@
 import {
+  Box,
   Button,
   Paper,
   Stack,
@@ -119,7 +120,7 @@ const EndpointRow = ({
   };
   return (
     <TableRow>
-      <TableCell sx={{ overflowWrap: 'anywhere' }}>
+      <TableCell sx={{ overflowWrap: 'break-word' }}>
         {endpoint.endpoint}
       </TableCell>
       <TableCell>{webhookTitle}</TableCell>
@@ -249,29 +250,31 @@ export const ExtensionWebhooksSection = ({
         />
       )}
       {!!endpoints.data?.length && (
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell>{t('extensionWebhooks.endpointName')}</TableCell>
-              <TableCell>{t('extensionWebhooks.webhook')}</TableCell>
-              <TableCell>{t('extensionWebhooks.lastRequest')}</TableCell>
-              <TableCell>{t('extensionWebhooks.lastReply')}</TableCell>
-              {canManage && <ActionsHeaderCell />}
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {endpoints.data.map((endpoint) => (
-              <EndpointRow
-                canManage={canManage}
-                endpoint={endpoint}
-                extensionId={extensionId}
-                key={endpoint.id}
-                onIssued={setIssued}
-                webhookTitle={webhookTitle(endpoint.webhook)}
-              />
-            ))}
-          </TableBody>
-        </Table>
+        <Box sx={{ overflowX: 'auto' }}>
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <TableCell>{t('extensionWebhooks.endpointName')}</TableCell>
+                <TableCell>{t('extensionWebhooks.webhook')}</TableCell>
+                <TableCell>{t('extensionWebhooks.lastRequest')}</TableCell>
+                <TableCell>{t('extensionWebhooks.lastReply')}</TableCell>
+                {canManage && <ActionsHeaderCell />}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {endpoints.data.map((endpoint) => (
+                <EndpointRow
+                  canManage={canManage}
+                  endpoint={endpoint}
+                  extensionId={extensionId}
+                  key={endpoint.id}
+                  onIssued={setIssued}
+                  webhookTitle={webhookTitle(endpoint.webhook)}
+                />
+              ))}
+            </TableBody>
+          </Table>
+        </Box>
       )}
       {creating && (
         <WebhookEndpointDialog

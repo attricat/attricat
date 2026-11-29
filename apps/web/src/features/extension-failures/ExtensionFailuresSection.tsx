@@ -71,66 +71,68 @@ const RunFailuresTable = ({
       <Typography component="h3" variant="subtitle1">
         {t('extensionFailures.runs')}
       </Typography>
-      <Table size="small">
-        <TableHead>
-          <TableRow>
-            {showExtension && (
-              <TableCell>{t('extensionFailures.extension')}</TableCell>
-            )}
-            <TableCell>{t('extensionFailures.operation')}</TableCell>
-            <TableCell>{t('extensionFailures.state')}</TableCell>
-            <TableCell>{t('extensionFailures.error')}</TableCell>
-            <TableCell>{t('extensionFailures.attempts')}</TableCell>
-            <TableCell>{t('extensionFailures.updated')}</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {failures.map((failure) => (
-            <TableRow key={failure.id}>
+      <Box sx={{ overflowX: 'auto' }}>
+        <Table size="small">
+          <TableHead>
+            <TableRow>
               {showExtension && (
-                <TableCell>
-                  <RouterLink
-                    params={{ extensionId: failure.extension_id }}
-                    to="/manage/extensions/$extensionId"
-                  >
-                    {failure.extension_id}
-                  </RouterLink>
-                </TableCell>
+                <TableCell>{t('extensionFailures.extension')}</TableCell>
               )}
-              <TableCell>
-                {canOpenRuns ? (
-                  <RouterLink
-                    params={{ runId: failure.id }}
-                    to="/profile/extension-runs/$runId"
-                  >
-                    {failure.operation_id}
-                  </RouterLink>
-                ) : (
-                  failure.operation_id
-                )}
-                {failure.scheduled && (
-                  <Typography color="textSecondary" variant="body2">
-                    {t('extensionFailures.scheduled')}
-                  </Typography>
-                )}
-              </TableCell>
-              <TableCell>
-                <StatusChip
-                  label={t(`extensionFailures.states.${failure.state}`)}
-                  style={stateChips[failure.state]}
-                />
-              </TableCell>
-              <TableCell sx={{ overflowWrap: 'anywhere' }}>
-                <RunFailureError failure={failure} />
-              </TableCell>
-              <TableCell>{failure.attempts}</TableCell>
-              <TableCell>
-                <Timestamp value={failure.updated_at} />
-              </TableCell>
+              <TableCell>{t('extensionFailures.operation')}</TableCell>
+              <TableCell>{t('extensionFailures.state')}</TableCell>
+              <TableCell>{t('extensionFailures.error')}</TableCell>
+              <TableCell>{t('extensionFailures.attempts')}</TableCell>
+              <TableCell>{t('extensionFailures.updated')}</TableCell>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHead>
+          <TableBody>
+            {failures.map((failure) => (
+              <TableRow key={failure.id}>
+                {showExtension && (
+                  <TableCell>
+                    <RouterLink
+                      params={{ extensionId: failure.extension_id }}
+                      to="/manage/extensions/$extensionId"
+                    >
+                      {failure.extension_id}
+                    </RouterLink>
+                  </TableCell>
+                )}
+                <TableCell>
+                  {canOpenRuns ? (
+                    <RouterLink
+                      params={{ runId: failure.id }}
+                      to="/profile/extension-runs/$runId"
+                    >
+                      {failure.operation_id}
+                    </RouterLink>
+                  ) : (
+                    failure.operation_id
+                  )}
+                  {failure.scheduled && (
+                    <Typography color="textSecondary" variant="body2">
+                      {t('extensionFailures.scheduled')}
+                    </Typography>
+                  )}
+                </TableCell>
+                <TableCell>
+                  <StatusChip
+                    label={t(`extensionFailures.states.${failure.state}`)}
+                    style={stateChips[failure.state]}
+                  />
+                </TableCell>
+                <TableCell sx={{ overflowWrap: 'break-word' }}>
+                  <RunFailureError failure={failure} />
+                </TableCell>
+                <TableCell>{failure.attempts}</TableCell>
+                <TableCell>
+                  <Timestamp value={failure.updated_at} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </Box>
     </Stack>
   );
 };

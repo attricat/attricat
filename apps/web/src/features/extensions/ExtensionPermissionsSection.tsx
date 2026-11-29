@@ -83,7 +83,7 @@ export const ExtensionPermissionsSection = ({
             <TableBody>
               {pending.map((item) => (
                 <TableRow key={grantKey(item.kind, item.id)}>
-                  <TableCell sx={{ overflowWrap: 'anywhere' }}>
+                  <TableCell sx={{ overflowWrap: 'break-word' }}>
                     {item.id}
                   </TableCell>
                   <TableCell>{t(grantKindLabelKey(item.kind))}</TableCell>
@@ -109,7 +109,7 @@ export const ExtensionPermissionsSection = ({
               ))}
               {grants.map((item) => (
                 <TableRow key={grantKey(item.grant_kind, item.grant_id)}>
-                  <TableCell sx={{ overflowWrap: 'anywhere' }}>
+                  <TableCell sx={{ overflowWrap: 'break-word' }}>
                     {item.grant_id}
                   </TableCell>
                   <TableCell>{t(grantKindLabelKey(item.grant_kind))}</TableCell>
