@@ -7,7 +7,7 @@ use chrono::{DateTime, Utc};
 use serde::Serialize;
 use uuid::Uuid;
 
-use attricat_domain::{permissions::Permission, states::RunStatus};
+use attricat_domain::permissions::Permission;
 
 use super::{
     AppState,
@@ -16,22 +16,10 @@ use super::{
     extractors::{ApiPath, ApiQuery},
     page_cursor::{HandlerPageQuery, Page, PageQuery},
 };
-use crate::repository::{ExtensionRunFailure, HandlerFailure, run_diagnostic_parts};
+use crate::repository::{ExtensionRunFailure, HandlerFailure, RunFailureState};
 
 /// How many failures one page lists.
 const FAILURE_PAGE_SIZE: usize = 50;
-
-/// Whether a failed run has stopped or will try again.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub(super) enum RunFailureState {
-    /// Dead-lettered: it runs again only when someone replays it.
-    Failed,
-    /// It failed and waits to try again.
-    Retrying,
-    /// It completed, but reports some of its records as failed.
-    CompletedWithFailures,
-}
 
 #[derive(Serialize)]
 pub(super) struct RunFailure {
@@ -50,20 +38,8 @@ pub(super) struct RunFailure {
 
 impl From<ExtensionRunFailure> for RunFailure {
     fn from(run: ExtensionRunFailure) -> Self {
-        let state = if run.status == RunStatus::DeadLetter.as_str() {
-            RunFailureState::Failed
-        } else if run.status == RunStatus::Completed.as_str() {
-            RunFailureState::CompletedWithFailures
-        } else {
-            RunFailureState::Retrying
-        };
-        // A completed run's last error is from an attempt it recovered from;
-        // its failed records explain it instead.
-        let (error_code, error_message) = if state == RunFailureState::CompletedWithFailures {
-            (None, run.failed_record_message)
-        } else {
-            run_diagnostic_parts(run.last_error_code, run.last_error_message)
-        };
+        let state = run.state();
+        let (error_code, error_message) = run.error();
         Self {
             id: run.id,
             extension_id: run.extension_id,

@@ -35,6 +35,7 @@ Agent działa w Twoim imieniu. Widzi i zmienia tylko to, na co pozwala Twoja rol
 - odczytywać stan danych, ustalenia i wykonania reguł, wykonania przepływów pracy oraz definicje reguł i przepływów pracy;
 - sprawdzać roboczą definicję reguły lub przepływu pracy;
 - oglądać obrazy i odczytywać pliki tekstowe, PDF, Word i Excel w obszarze roboczym;
+- wyjaśniać, dlaczego praca rozszerzenia się nie powiodła, na podstawie nieudanych wykonań i odrzuconych dostarczeń zdarzeń (z uprawnieniami `extensions.read` i `records.read`);
 - odczytywać wykonania operacji rozszerzeń i zadania konektorów (z uprawnieniem `extensions.manage`);
 - wyjaśniać przejścia statusów encji, jej zatwierdzenia i blokady retencji;
 - odczytywać komentarze rekordu;

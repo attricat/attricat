@@ -128,6 +128,44 @@ pub struct ExtensionRunFailure {
     pub updated_at: DateTime<Utc>,
 }
 
+/// Whether a failed run has stopped or will try again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RunFailureState {
+    /// Dead-lettered: it runs again only when someone replays it.
+    Failed,
+    /// It failed and waits to try again.
+    Retrying,
+    /// It completed, but reports some of its records as failed.
+    CompletedWithFailures,
+}
+
+impl ExtensionRunFailure {
+    pub fn state(&self) -> RunFailureState {
+        if self.status == RunStatus::DeadLetter.as_str() {
+            RunFailureState::Failed
+        } else if self.status == RunStatus::Completed.as_str() {
+            RunFailureState::CompletedWithFailures
+        } else {
+            RunFailureState::Retrying
+        }
+    }
+
+    /// The error code and message people read. A completed run's last error
+    /// is from an attempt it recovered from; its first failed record's
+    /// message explains it instead.
+    pub fn error(&self) -> (Option<String>, Option<String>) {
+        if self.state() == RunFailureState::CompletedWithFailures {
+            (None, self.failed_record_message.clone())
+        } else {
+            run_diagnostic_parts(
+                self.last_error_code.clone(),
+                self.last_error_message.clone(),
+            )
+        }
+    }
+}
+
 /// A run's stored error as the code and message people read. The component's
 /// own code and text message win over the host's generic code; a diagnostic
 /// with other fields is shown whole.

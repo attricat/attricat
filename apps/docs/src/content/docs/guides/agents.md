@@ -35,6 +35,7 @@ The agent acts as you. It can only see and change what your role allows.
 - read data health, rule findings and runs, workflow runs, and rule and workflow definitions;
 - check a draft rule or workflow definition;
 - view images and read text, PDF, Word and Excel files in the workspace;
+- explain why extension work failed, from failed runs and rejected event deliveries (with `extensions.read` and `records.read`);
 - read extension operation runs and connector jobs (with `extensions.manage`);
 - explain a record's status transitions, approvals, and retention holds;
 - read a record's comments;

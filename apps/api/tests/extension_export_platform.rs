@@ -1493,6 +1493,35 @@ async fn batch_failures_retry_reject_or_fault_by_their_kind(pool: sqlx::PgPool) 
         );
         assert!(deliveries["items"].is_array(), "{deliveries}");
     }
+    // The agent reads the same failures, with the same explanation.
+    let owner = BOOTSTRAP_OWNER_ID.parse().unwrap();
+    let failures = api::agent_tools::execute_read(
+        &repository,
+        owner,
+        BOOTSTRAP_WORKSPACE_ID.parse().unwrap(),
+        "list_extension_run_failures",
+        serde_json::json!({"extension_id": EXTENSION}),
+    )
+    .await
+    .unwrap();
+    let run = failures["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|run| run["id"] == partial[0].to_string())
+        .expect("the agent lists the partly failed run");
+    assert_eq!(run["state"], "completed_with_failures");
+    assert_eq!(run["error_message"], "no GTIN");
+    let deliveries = api::agent_tools::execute_read(
+        &repository,
+        owner,
+        BOOTSTRAP_WORKSPACE_ID.parse().unwrap(),
+        "list_extension_delivery_failures",
+        serde_json::json!({}),
+    )
+    .await
+    .unwrap();
+    assert!(deliveries["items"].is_array(), "{deliveries}");
 
     // An error returned by a lifecycle call fails the run without
     // quarantining the extension.

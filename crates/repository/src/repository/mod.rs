@@ -279,7 +279,7 @@ pub use extension_operation_schedules::{
 pub use extension_operations::{
     ClaimedExtensionOperationRun, ExtensionOperationRun, ExtensionRunFailure,
     RUN_DIAGNOSTIC_CODE_FIELD, RUN_DIAGNOSTIC_MESSAGE_FIELD, RUN_REJECTED_ERROR_CODE,
-    StartExtensionOperation, run_diagnostic_parts,
+    RunFailureState, StartExtensionOperation, run_diagnostic_parts,
 };
 pub use extension_registries::ExtensionRegistrySource;
 pub use extension_scoped_configuration::ExtensionConfigurationScope;

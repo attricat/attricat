@@ -578,6 +578,16 @@ pub fn definitions() -> Vec<ToolDefinition> {
             json!({"type":"object","required":["run_id"],"properties":{"run_id":{"type":"string","format":"uuid"}},"additionalProperties":false}),
         ),
         definition(
+            "list_extension_run_failures",
+            "List extension operation runs that failed, wait to retry after a failure, or completed but report failed records, newest first, of one extension or of all. Each item has state (failed, retrying or completed_with_failures), scheduled, attempts, error_code, error_message (the extension's explanation, with secrets removed; for completed_with_failures, the first failed record's message), failed_records and updated_at. Use it to explain why extension work failed. Requires extensions.read and workspace-wide records.read.",
+            extension_failure_parameters(),
+        ),
+        definition(
+            "list_extension_delivery_failures",
+            "List event deliveries that an extension's handlers rejected or gave up on, newest first, of one extension or of all. Each item has event_id, extension_id, event_type, handler_id, status (rejected or exhausted), attempts, error_code, error_message, record_id (the record the event concerns, if any) and updated_at. Use it to explain why an extension did not react to a record change, such as an export that did not happen. Requires extensions.read and workspace-wide records.read.",
+            extension_failure_parameters(),
+        ),
+        definition(
             "list_blueprint_connector_jobs",
             "Read bounded connector-job declarations for one blueprint without stored inputs or file references. Requires extensions.manage.",
             json!({"type":"object","required":["blueprint_id"],"properties":{"blueprint_id":{"type":"string","format":"uuid"},"limit":{"type":"integer","minimum":1,"maximum":MAX_DIAGNOSTIC_PAGE_LIMIT},"offset":{"type":"integer","minimum":0,"maximum":MAX_PAGE_OFFSET}},"additionalProperties":false}),
@@ -910,6 +920,35 @@ fn safe_extension_operation_run(run: crate::repository::ExtensionOperationRun) -
         "created_at":run.created_at,"completed_at":run.completed_at})
 }
 
+/// Arguments of the extension failure lists: an optional extension and how
+/// many of the newest failures to return.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ExtensionFailureInput {
+    extension_id: Option<String>,
+    limit: Option<i64>,
+}
+
+impl ExtensionFailureInput {
+    fn limit(&self) -> Result<i64, ToolError> {
+        if self
+            .extension_id
+            .as_ref()
+            .is_some_and(|id| id.is_empty() || id.len() > MAX_EXTENSION_ID_BYTES)
+        {
+            return Err(ToolError::InvalidArguments(format!(
+                "extension_id must be 1-{MAX_EXTENSION_ID_BYTES} characters"
+            )));
+        }
+        let (limit, _) = diagnostic_page_arguments(self.limit, None)?;
+        Ok(limit)
+    }
+}
+
+fn extension_failure_parameters() -> Value {
+    json!({"type":"object","properties":{"extension_id":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":MAX_DIAGNOSTIC_PAGE_LIMIT}},"additionalProperties":false})
+}
+
 fn safe_workflow_run(run: crate::repository::WorkflowRun) -> Value {
     json!({"id":run.id,"workflow_id":run.workflow_id,"workflow_version":run.workflow_version,
         "source":run.source,"status":run.status,"attempts":run.attempts,
@@ -1019,6 +1058,8 @@ pub fn kind(name: &str) -> Result<ToolKind, ToolError> {
         | "list_workflow_runs"
         | "list_extension_operation_runs"
         | "get_extension_operation_run"
+        | "list_extension_run_failures"
+        | "list_extension_delivery_failures"
         | "list_blueprint_connector_jobs"
         | "get_record_preview_link"
         | "get_record_labels"
@@ -1725,6 +1766,24 @@ pub async fn execute_read(
         "get_extension_operation_run" => {
             safe_extension_operation_run(repository.extension_operation_run(parse_uuid(&arguments, "run_id")?).await?
                 .ok_or(RepositoryError::NotFound("extension operation run"))?)
+        }
+        "list_extension_run_failures" => {
+            let input: ExtensionFailureInput = decode(arguments)?;
+            let limit = input.limit()?;
+            let failures = repository.extension_run_failures(input.extension_id.as_deref(), None, limit).await?;
+            json!({"items":failures.into_iter().map(|run| {
+                let (error_code, error_message) = run.error();
+                json!({"id":run.id,"extension_id":run.extension_id,"operation_id":run.operation_id,
+                    "state":run.state(),"scheduled":run.schedule_id.is_some(),"attempts":run.attempts,
+                    "error_code":error_code,"error_message":error_message,
+                    "failed_records":run.failed_records,"updated_at":run.updated_at})
+            }).collect::<Vec<_>>()})
+        }
+        "list_extension_delivery_failures" => {
+            let input: ExtensionFailureInput = decode(arguments)?;
+            let limit = input.limit()?;
+            let failures = repository.extension_handler_failure_page(input.extension_id.as_deref(), None, limit).await?;
+            json!({"items":failures})
         }
         "list_blueprint_connector_jobs" => {
             #[derive(Deserialize)]
@@ -3324,6 +3383,26 @@ async fn read_authorized(
         "list_extension_operation_runs"
         | "get_extension_operation_run"
         | "list_blueprint_connector_jobs" => (Permission::ExtensionsManage, None, None),
+        // Like the HTTP failure lists: they name records and carry the
+        // extension's error text, so they also need workspace-wide
+        // records.read.
+        "list_extension_run_failures" | "list_extension_delivery_failures" => {
+            for permission in [Permission::ExtensionsRead, Permission::RecordsRead] {
+                if !repository
+                    .principal_may(
+                        tool_actor(repository, actor),
+                        workspace,
+                        permission,
+                        None,
+                        None,
+                    )
+                    .await?
+                {
+                    return Ok(false);
+                }
+            }
+            return Ok(true);
+        }
         "list_contexts" => (Permission::ContextsRead, None, Some("__context_list__")),
         "get_workspace_directory" => (Permission::RecordsRead, None, None),
         "get_context" => (

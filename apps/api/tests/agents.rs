@@ -2022,6 +2022,8 @@ async fn agent_read_tools_enforce_initiator_permissions_and_scopes(pool: PgPool)
             "get_extension_operation_run",
             json!({"run_id":Uuid::new_v4()}),
         ),
+        ("list_extension_run_failures", json!({})),
+        ("list_extension_delivery_failures", json!({})),
         (
             "list_blueprint_connector_jobs",
             json!({"blueprint_id":Uuid::new_v4()}),
