@@ -4,7 +4,11 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import '../../i18n';
-import { publishBlueprintRevision, type BlueprintWithAttributes } from './api';
+import {
+  listBlueprintMigrationBatches,
+  publishBlueprintRevision,
+  type BlueprintWithAttributes,
+} from './api';
 import { blueprintQueryKeys } from './queryKeys';
 import { BlueprintDetailPage } from './BlueprintDetailPage';
 
@@ -156,6 +160,7 @@ const revision = (version: number, status: 'draft' | 'published') => ({
 const renderWithRevisions = (
   revisions: ReturnType<typeof revision>[],
   metadataVersion: number,
+  initialTab?: 'migrations',
 ) => {
   const client = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity } },
@@ -173,7 +178,7 @@ const renderWithRevisions = (
   } as unknown as BlueprintWithAttributes);
   render(
     <QueryClientProvider client={client}>
-      <BlueprintDetailPage blueprintId={id} />
+      <BlueprintDetailPage blueprintId={id} initialTab={initialTab} />
     </QueryClientProvider>,
   );
 };
@@ -195,4 +200,27 @@ it('shows the latest draft metadata before any version is published', () => {
   expect(
     screen.getByRole('heading', { name: 'Version 2 metadata' }),
   ).toBeTruthy();
+});
+
+it('leaves record migration and publishing off a mixin', () => {
+  vi.mocked(listBlueprintMigrationBatches).mockClear();
+  const mixin = (version: number) => ({
+    ...revision(version, 'published'),
+    code: 'seo',
+    kind: 'mixin',
+  });
+  // Even when linked straight to the Migrations tab.
+  renderWithRevisions([mixin(2), mixin(1)], 2, 'migrations');
+  expect(screen.queryByRole('tab', { name: 'Migrations' })).toBeNull();
+  expect(
+    screen.getByRole('heading', { name: 'Version 2 metadata' }),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Publish records' })).toBeNull();
+  expect(listBlueprintMigrationBatches).not.toHaveBeenCalled();
+});
+
+it('offers record migration on a record blueprint', () => {
+  renderWithRevisions([revision(2, 'published'), revision(1, 'published')], 2);
+  expect(screen.getByRole('tab', { name: 'Migrations' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Publish records' })).toBeTruthy();
 });

@@ -24,6 +24,7 @@ import { BlueprintVersionMetadata } from './BlueprintVersionMetadata';
 import {
   archiveRemovalDisposition,
   blueprintDetailTabs,
+  blueprintKinds,
   type BlueprintDetailTab,
   blueprintDetailTabNames,
   type BlueprintDetailTabName,
@@ -84,8 +85,18 @@ export const BlueprintDetailPage = ({
   const revisions = useQuery(blueprintRevisionListOptions(blueprintId));
   const revisionItems = revisions.data ?? [];
   const comparison = useBlueprintRevisionComparison(blueprintId, revisionItems);
-  const migration = useSafeBlueprintMigration(blueprintId, revisionItems);
   const blueprint = revisionItems[0];
+  // A mixin has no records of its own: the blueprints that include it do.
+  const holdsRecords = blueprint?.kind !== blueprintKinds.mixin;
+  const migration = useSafeBlueprintMigration(
+    blueprintId,
+    holdsRecords ? revisionItems : [],
+    revisions.isSuccess && holdsRecords,
+  );
+  const shownTab =
+    holdsRecords || pageTab !== blueprintDetailTabs.migrations
+      ? pageTab
+      : blueprintDetailTabs.metadata;
   // Metadata describes the version records use: the latest published one,
   // or the latest draft before anything is published.
   const publishedRevision = revisionItems.find(
@@ -119,6 +130,7 @@ export const BlueprintDetailPage = ({
           <BlueprintDetailHeader
             blueprint={blueprint}
             hasPublishedRevision={publishedRevision !== undefined}
+            holdsRecords={holdsRecords}
             canStartSafeMigration={migration.canStart}
             migrationActive={migration.currentVersionMigrationActive}
             migrationStatusKnown={migration.migrationBatches.isSuccess}
@@ -153,7 +165,7 @@ export const BlueprintDetailPage = ({
             onChange={(_, value: BlueprintDetailTab) => setPageTab(value)}
             scrollButtons="auto"
             sx={{ mt: 3 }}
-            value={pageTab}
+            value={shownTab}
             variant="scrollable"
           >
             <Tab
@@ -173,13 +185,15 @@ export const BlueprintDetailPage = ({
               icon={<GitCompareArrowsIcon aria-hidden size={compactIconSize} />}
               label={t('blueprints.compareDefinitions')}
             />
-            <Tab
-              {...tabId.tab(blueprintDetailTabs.migrations)}
-              icon={<CircleArrowUpIcon aria-hidden size={compactIconSize} />}
-              label={t('blueprints.migrations')}
-            />
+            {holdsRecords && (
+              <Tab
+                {...tabId.tab(blueprintDetailTabs.migrations)}
+                icon={<CircleArrowUpIcon aria-hidden size={compactIconSize} />}
+                label={t('blueprints.migrations')}
+              />
+            )}
           </Tabs>
-          {pageTab === blueprintDetailTabs.metadata && (
+          {shownTab === blueprintDetailTabs.metadata && (
             <Box {...tabId.panel(blueprintDetailTabs.metadata)}>
               {metadata.isPending && (
                 <LoadingState>{t('blueprints.loadingBlueprint')}</LoadingState>
@@ -202,7 +216,7 @@ export const BlueprintDetailPage = ({
               )}
             </Box>
           )}
-          {pageTab === blueprintDetailTabs.revisionHistory && (
+          {shownTab === blueprintDetailTabs.revisionHistory && (
             <Box {...tabId.panel(blueprintDetailTabs.revisionHistory)}>
               <RevisionHistory
                 blueprintId={blueprintId}
@@ -210,14 +224,14 @@ export const BlueprintDetailPage = ({
               />
             </Box>
           )}
-          {pageTab === blueprintDetailTabs.compareDefinitions && (
+          {shownTab === blueprintDetailTabs.compareDefinitions && (
             <BlueprintRevisionComparison
               {...tabId.panel(blueprintDetailTabs.compareDefinitions)}
               comparison={comparison}
               revisions={revisionItems}
             />
           )}
-          {pageTab === blueprintDetailTabs.migrations && (
+          {shownTab === blueprintDetailTabs.migrations && (
             <Box {...tabId.panel(blueprintDetailTabs.migrations)}>
               <MigrationBatchStatus batches={migration.migrationBatches} />
             </Box>

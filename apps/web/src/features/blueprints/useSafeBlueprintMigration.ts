@@ -17,6 +17,8 @@ import type { Blueprint } from './schemas';
 export const useSafeBlueprintMigration = (
   blueprintId: string,
   revisions: readonly Blueprint[],
+  /** False while the blueprint is unknown or cannot have records. */
+  enabled = true,
 ) => {
   const latestPublished = revisions.find(
     (revision) => revision.status === revisionStatuses.published,
@@ -30,9 +32,10 @@ export const useSafeBlueprintMigration = (
             revision.version < targetVersion &&
             revision.status === revisionStatuses.published,
         )?.version;
-  const migrationBatches = useQuery(
-    blueprintMigrationBatchesOptions(blueprintId),
-  );
+  const migrationBatches = useQuery({
+    ...blueprintMigrationBatchesOptions(blueprintId),
+    enabled,
+  });
   const source = useQuery(blueprintRevisionOptions(blueprintId, sourceVersion));
   const target = useQuery(blueprintRevisionOptions(blueprintId, targetVersion));
   const compatible =

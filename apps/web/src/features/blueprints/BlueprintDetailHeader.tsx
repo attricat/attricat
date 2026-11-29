@@ -21,6 +21,7 @@ export const BlueprintDetailHeader = ({
   onMigrate,
   onPublish,
   hasPublishedRevision,
+  holdsRecords,
   onPublishRecords,
 }: {
   blueprint: Blueprint;
@@ -31,6 +32,8 @@ export const BlueprintDetailHeader = ({
   onPublish: () => void;
   /** Whether a revision records can be on exists, even under a newer draft. */
   hasPublishedRevision: boolean;
+  /** False for a mixin, whose attributes live on other blueprints' records. */
+  holdsRecords: boolean;
   onPublishRecords: () => void;
 }) => {
   const { t } = useTranslation();
@@ -77,7 +80,7 @@ export const BlueprintDetailHeader = ({
                 {t('blueprints.publish')}
               </Button>
             )}
-            {canPublishRecords && hasPublishedRevision && (
+            {holdsRecords && canPublishRecords && hasPublishedRevision && (
               <Button
                 onClick={onPublishRecords}
                 startIcon={<SendIcon />}
@@ -86,7 +89,7 @@ export const BlueprintDetailHeader = ({
                 {t('blueprints.publishRecords')}
               </Button>
             )}
-            {canPublish && canStartSafeMigration && (
+            {holdsRecords && canPublish && canStartSafeMigration && (
               <Button
                 disabled={!migrationStatusKnown || migrationActive}
                 onClick={onMigrate}
