@@ -97,8 +97,17 @@ const renderNotice = (
   );
 };
 
-const notice = (...args: Parameters<typeof renderNotice>) =>
-  renderNotice(...args).container.textContent;
+/** The notice's full explanation, which shows once its details are open. */
+const notice = async (...args: Parameters<typeof renderNotice>) => {
+  const { container } = renderNotice(...args);
+  const toggle = screen.queryByRole('button', { name: 'Details' });
+  if (!toggle) return container.textContent;
+  await userEvent.click(toggle);
+  return screen
+    .getAllByRole('paragraph')
+    .map((paragraph) => paragraph.textContent)
+    .join(' | ');
+};
 
 afterEach(() => {
   cleanup();
@@ -106,36 +115,56 @@ afterEach(() => {
 });
 
 describe('StatusLockNotice', () => {
-  it('names the locking status and the transitions the user can make', () => {
-    expect(
-      notice(saleStatus('all'), 'sold', [
-        edge('reserved', true),
-        edge('archived', true),
-      ]),
-    ).toBe(
-      "Fields can't be changed while Sale status is Sold. To unlock, first change Sale status to Reserved or Archived.",
+  it('shows a short line and opens the explanation on request', async () => {
+    renderNotice(saleStatus(['price']), 'sold', [edge('reserved', true)]);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Some fields locked (Sold)Details',
     );
-  });
-
-  it('names the fields a partial lock covers', () => {
+    const toggle = screen.getByRole('button', { name: 'Details' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    await userEvent.click(toggle);
+    const hide = screen.getByRole('button', { name: 'Hide details' });
+    expect(hide.getAttribute('aria-expanded')).toBe('true');
     expect(
-      notice(saleStatus(['price']), 'sold', [edge('reserved', true)]),
+      document.getElementById(hide.getAttribute('aria-controls')!)?.textContent,
     ).toBe(
       "Price can't be changed while Sale status is Sold. To unlock, first change Sale status to Reserved.",
     );
   });
 
-  it('says when no unlocking transition is available to the user', () => {
-    expect(notice(saleStatus('all'), 'sold', [edge('reserved', false)])).toBe(
-      "Fields can't be changed while Sale status is Sold. You can't make any of the transitions that unlock it.",
-    );
-    expect(notice(saleStatus('all'), 'archived', [])).toBe(
-      "Fields can't be changed while Sale status is Archived. No transition leaves this status, so the lock is permanent.",
+  it('names the locking status and the transitions the user can make', async () => {
+    expect(
+      await notice(saleStatus('all'), 'sold', [
+        edge('reserved', true),
+        edge('archived', true),
+      ]),
+    ).toBe(
+      "Record locked (Sold) | Fields can't be changed while Sale status is Sold. To unlock, first change Sale status to Reserved or Archived.",
     );
   });
 
-  it('renders nothing when no status locks the record', () => {
-    expect(notice(saleStatus('all'), 'reserved', [])).toBe('');
+  it('names the fields a partial lock covers', async () => {
+    expect(
+      await notice(saleStatus(['price']), 'sold', [edge('reserved', true)]),
+    ).toBe(
+      "Some fields locked (Sold) | Price can't be changed while Sale status is Sold. To unlock, first change Sale status to Reserved.",
+    );
+  });
+
+  it('says when no unlocking transition is available to the user', async () => {
+    expect(
+      await notice(saleStatus('all'), 'sold', [edge('reserved', false)]),
+    ).toBe(
+      "Record locked (Sold) | Fields can't be changed while Sale status is Sold. You can't make any of the transitions that unlock it.",
+    );
+    cleanup();
+    expect(await notice(saleStatus('all'), 'archived', [])).toBe(
+      "Record locked (Archived) | Fields can't be changed while Sale status is Archived. No transition leaves this status, so the lock is permanent.",
+    );
+  });
+
+  it('renders nothing when no status locks the record', async () => {
+    expect(await notice(saleStatus('all'), 'reserved', [])).toBe('');
   });
 
   it('lets owners unlock to any status, outside the declared transitions', async () => {
@@ -144,7 +173,7 @@ describe('StatusLockNotice', () => {
     );
     renderNotice(saleStatus('all'), 'archived', [], { records_unlock: true });
     expect(screen.getByRole('alert').textContent).toBe(
-      "Fields can't be changed while Sale status is Archived.Unlock…",
+      'Record locked (Archived)DetailsUnlock…',
     );
     await userEvent.click(screen.getByRole('button', { name: 'Unlock…' }));
     await userEvent.click(screen.getByRole('button', { name: 'Unlock' }));
@@ -160,6 +189,6 @@ describe('StatusLockNotice', () => {
 
   it('offers no unlock without the permission', () => {
     renderNotice(saleStatus('all'), 'archived', []);
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Unlock…' })).toBeNull();
   });
 });

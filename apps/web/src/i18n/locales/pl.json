@@ -577,6 +577,8 @@
     "reverseRecordConfirmation": "Powstanie nowy rekord, który przesunie tę samą ilość z powrotem. Oryginalny rekord pozostanie bez zmian, a każdy rekord można wycofać tylko raz.",
     "lockedByStatus": "Zablokowane, gdy rekord ma status {{status}}. Odblokowuje je dozwolone przejście korygujące.",
     "statusLock": {
+      "summaryAll": "Rekord zablokowany ({{status}})",
+      "summarySome": "Część pól zablokowana ({{status}})",
       "all": "Pól nie można zmieniać, gdy {{attribute}} ma status {{status}}.",
       "some": "Nie można zmieniać pól {{fields}}, gdy {{attribute}} ma status {{status}}.",
       "unlockBy": "Aby odblokować, najpierw zmień {{attribute}} na {{targets}}.",

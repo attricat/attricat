@@ -559,6 +559,8 @@
     "reverseRecordConfirmation": "This creates a new record that moves the same amount back. The original record stays unchanged, and each record can be reversed only once.",
     "lockedByStatus": "Locked while the record is {{status}}. A permitted correction transition unlocks it.",
     "statusLock": {
+      "summaryAll": "Record locked ({{status}})",
+      "summarySome": "Some fields locked ({{status}})",
       "all": "Fields can't be changed while {{attribute}} is {{status}}.",
       "some": "{{fields}} can't be changed while {{attribute}} is {{status}}.",
       "unlockBy": "To unlock, first change {{attribute}} to {{targets}}.",

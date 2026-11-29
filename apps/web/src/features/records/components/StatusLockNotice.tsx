@@ -1,5 +1,6 @@
-import { Alert, Box, Button } from '@mui/material';
-import { useState } from 'react';
+import { Alert, Box, Button, Collapse, useTheme } from '@mui/material';
+import { ChevronDownIcon } from 'lucide-react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCanOn } from '../../auth/useCan';
 import type { Attribute, StatusTransitionAccess } from '../api';
@@ -8,6 +9,7 @@ import { statusCodeLabel, statusOptionLabel, type StatusLock } from '../status';
 import { UnlockStatusDialog } from './UnlockStatusDialog';
 import { capabilities, accessTargetKinds } from '../../auth/capabilities';
 import { statusCoverageAll } from '../constants';
+import { compactIconSize } from '../../../components/iconSizes';
 
 type StatusLockNoticeProps = {
   locks: readonly StatusLock[];
@@ -35,6 +37,9 @@ export const StatusLockNotice = ({
   updatedAt,
 }: StatusLockNoticeProps) => {
   const { t, i18n } = useTranslation();
+  const { transitions: motion } = useTheme();
+  const detailsId = useId();
+  const [expanded, setExpanded] = useState(false);
   const canUnlock =
     useCanOn(capabilities.recordsUnlock, accessTargetKinds.record, recordId) &&
     updatedAt !== undefined;
@@ -52,34 +57,70 @@ export const StatusLockNotice = ({
           edge.allowed,
       )
       .flatMap((edge) => (edge.to === null ? [] : [edge.to]));
+  const detailsToggle = (
+    <Button
+      // The details are only in the page while they are shown.
+      aria-controls={
+        expanded
+          ? locks.map((lock) => `${detailsId}-${lock.attribute.code}`).join(' ')
+          : undefined
+      }
+      aria-expanded={expanded}
+      color="inherit"
+      endIcon={
+        <ChevronDownIcon
+          size={compactIconSize}
+          style={{
+            transform: expanded ? 'rotate(180deg)' : undefined,
+            transition: motion.create('transform', {
+              duration: motion.duration.shortest,
+            }),
+          }}
+        />
+      }
+      onClick={() => setExpanded(!expanded)}
+      size="small"
+      sx={{ px: 0.5, whiteSpace: 'nowrap' }}
+    >
+      {t(expanded ? 'records.hideRecordDetails' : 'records.showRecordDetails')}
+    </Button>
+  );
   const unlockingLock = locks.find((lock) => lock.attribute.code === unlocking);
 
   return (
     <>
-      <Alert severity="info" sx={{ mb: 2 }}>
-        {locks.map((lock) => {
+      <Alert
+        severity="info"
+        // The text spans the alert, so an action stays at its end.
+        sx={{ mb: 2, '& .MuiAlert-message': { flexGrow: 1 } }}
+      >
+        {locks.map((lock, index) => {
           const { attribute, config, option, lockedCodes } = lock;
           const status = attributeLabel(attribute);
           const value = statusOptionLabel(option);
-          const locked =
-            option.lock === statusCoverageAll
-              ? t('records.statusLock.all', {
-                  attribute: status,
-                  status: value,
-                })
-              : t('records.statusLock.some', {
-                  attribute: status,
-                  status: value,
-                  fields: list(
-                    lockedCodes.map((code) => {
-                      const field = attributes.find(
-                        (item) => item.code === code,
-                      );
-                      return field ? attributeLabel(field) : code;
-                    }),
-                    'conjunction',
-                  ),
-                });
+          const all = option.lock === statusCoverageAll;
+          const summary = t(
+            all
+              ? 'records.statusLock.summaryAll'
+              : 'records.statusLock.summarySome',
+            { status: value },
+          );
+          const locked = all
+            ? t('records.statusLock.all', {
+                attribute: status,
+                status: value,
+              })
+            : t('records.statusLock.some', {
+                attribute: status,
+                status: value,
+                fields: list(
+                  lockedCodes.map((code) => {
+                    const field = attributes.find((item) => item.code === code);
+                    return field ? attributeLabel(field) : code;
+                  }),
+                  'conjunction',
+                ),
+              });
           const declared = transitions.some(
             (edge) =>
               edge.attribute_code === attribute.code &&
@@ -101,30 +142,51 @@ export const StatusLockNotice = ({
                   ? t('records.statusLock.unlockNotPermitted')
                   : t('records.statusLock.unlockNone');
           return (
-            <Box
-              key={attribute.code}
-              sx={{
-                alignItems: 'center',
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: 1,
-                justifyContent: 'space-between',
-              }}
-            >
-              <Box component="p" sx={{ m: 0 }}>
-                {locked}
-                {unlock && ` ${unlock}`}
-              </Box>
-              {canUnlock && (
-                <Button
-                  color="inherit"
-                  onClick={() => setUnlocking(attribute.code)}
-                  size="small"
-                  variant="outlined"
+            <Box key={attribute.code}>
+              <Box
+                sx={{
+                  alignItems: 'center',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 1,
+                  justifyContent: 'space-between',
+                }}
+              >
+                <Box
+                  sx={{
+                    alignItems: 'center',
+                    columnGap: 1,
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                  }}
                 >
-                  {t('records.statusLock.unlockAction')}
-                </Button>
-              )}
+                  <Box component="p" sx={{ fontWeight: 500, m: 0 }}>
+                    {summary}
+                  </Box>
+                  {/* One toggle opens every lock's explanation. */}
+                  {index === 0 && detailsToggle}
+                </Box>
+                {canUnlock && (
+                  <Button
+                    color="inherit"
+                    onClick={() => setUnlocking(attribute.code)}
+                    size="small"
+                    variant="outlined"
+                  >
+                    {t('records.statusLock.unlockAction')}
+                  </Button>
+                )}
+              </Box>
+              <Collapse in={expanded} unmountOnExit>
+                <Box
+                  component="p"
+                  id={`${detailsId}-${attribute.code}`}
+                  sx={{ mb: 0, mt: 0.5 }}
+                >
+                  {locked}
+                  {unlock && ` ${unlock}`}
+                </Box>
+              </Collapse>
             </Box>
           );
         })}
