@@ -46,6 +46,7 @@ import {
   unknownReferences,
 } from './definitionReferenceTargets';
 import type { TextRange } from '../../components/yamlOutline';
+import { unselectedIncludeAttributes } from './unselectedIncludeAttributes';
 
 export type DefinitionModelConfig = {
   kind: DefinitionKind;
@@ -67,11 +68,11 @@ const modelConfigs = new WeakMap<
   { current: DefinitionModelConfig }
 >();
 const registeredInstances = new WeakSet<Monaco>();
+type LocatedFix = { fix: DefinitionFix; marker: editor.IMarkerData };
 /** Quick fixes for each model's current client-side markers. */
-const modelFixes = new WeakMap<
-  editor.ITextModel,
-  { fix: DefinitionFix; marker: editor.IMarkerData }[]
->();
+const modelFixes = new WeakMap<editor.ITextModel, LocatedFix[]>();
+/** Quick fixes for the markers that depend on workspace lookups. */
+const modelReferenceFixes = new WeakMap<editor.ITextModel, LocatedFix[]>();
 
 const quickFixKind = 'quickfix';
 
@@ -205,7 +206,10 @@ const registerProviders = (monaco: Monaco) => {
       _range: unknown,
       context: languages.CodeActionContext,
     ) => {
-      const fixes = modelFixes.get(model) ?? [];
+      const fixes = [
+        ...(modelFixes.get(model) ?? []),
+        ...(modelReferenceFixes.get(model) ?? []),
+      ];
       const actions = context.markers.flatMap((marker) =>
         fixes
           .filter((candidate) => sameMarker(candidate.marker, marker))
@@ -404,6 +408,7 @@ export const attachDefinitionModel = (
     releaseOutline();
     modelConfigs.delete(model);
     modelFixes.delete(model);
+    modelReferenceFixes.delete(model);
     if (!model.isDisposed()) {
       monaco.editor.setModelMarkers(model, diagnosticsOwner, []);
       monaco.editor.setModelMarkers(model, serverDiagnosticsOwner, []);
@@ -466,18 +471,26 @@ const updateReferenceDiagnostics = async (
   const config = modelConfigs.get(model)?.current;
   if (!config) return;
   const version = model.getVersionId();
-  const unknown = await unknownReferences(kind, {
-    outline: scanYaml(model.getValue()),
-    references: config.references,
-  });
+  const outline = scanYaml(model.getValue());
+  const [unknown, hints] = await Promise.all([
+    unknownReferences(kind, { outline, references: config.references }),
+    unselectedIncludeAttributes(kind, outline, config.references),
+  ]);
   if (model.isDisposed() || model.getVersionId() !== version) return;
-  monaco.editor.setModelMarkers(
+  const located = hints.map((hint) => ({
+    fix: hint.fix,
+    marker: errorMarker(monaco, model, hint, monaco.MarkerSeverity.Info),
+  }));
+  modelReferenceFixes.set(
     model,
-    referenceDiagnosticsOwner,
-    unknown.map((diagnostic) =>
+    located.flatMap(({ fix, marker }) => (fix ? [{ fix, marker }] : [])),
+  );
+  monaco.editor.setModelMarkers(model, referenceDiagnosticsOwner, [
+    ...unknown.map((diagnostic) =>
       errorMarker(monaco, model, diagnostic, monaco.MarkerSeverity.Warning),
     ),
-  );
+    ...located.map(({ marker }) => marker),
+  ]);
 };
 
 /** Marks where the server's save check failed, or clears the mark. */

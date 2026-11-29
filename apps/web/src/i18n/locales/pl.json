@@ -1213,12 +1213,17 @@
       "unknownReference": "„{{value}}” nie istnieje w tym obszarze roboczym.",
       "viewExtensionOtherView": "„{{value}}” należy do widoku {{view}}, więc nie pojawi się tutaj.",
       "viewExtensionWithoutView": "„{{value}}” nie deklaruje widoku schematu, więc nie pojawi się tutaj.",
+      "unselectedIncludeAttributes_one": "Mixin {{code}} w wersji {{version}} ma atrybut, którego ten schemat nie wybiera: {{codes}}. Schemat dostaje tylko te atrybuty mixinu, które wybiera przez „from: {{alias}}.…”.",
+      "unselectedIncludeAttributes_few": "Mixin {{code}} w wersji {{version}} ma {{count}} atrybuty, których ten schemat nie wybiera: {{codes}}. Schemat dostaje tylko te atrybuty mixinu, które wybiera przez „from: {{alias}}.…”.",
+      "unselectedIncludeAttributes_many": "Mixin {{code}} w wersji {{version}} ma {{count}} atrybutów, których ten schemat nie wybiera: {{codes}}. Schemat dostaje tylko te atrybuty mixinu, które wybiera przez „from: {{alias}}.…”.",
+      "unselectedIncludeAttributes_other": "Mixin {{code}} w wersji {{version}} ma {{count}} atrybutu, których ten schemat nie wybiera: {{codes}}. Schemat dostaje tylko te atrybuty mixinu, które wybiera przez „from: {{alias}}.…”.",
       "unsupportedTag": "Znacznik „{{value}}” nie jest obsługiwany. Użyj !!str, !!int, !!float, !!bool, !!null, !!seq, !!map lub !."
     },
     "fixes": {
       "insertKey": "Dodaj „{{key}}”",
       "renameKey": "Zmień na „{{key}}”",
-      "replaceValue": "Zmień na {{value}}"
+      "replaceValue": "Zmień na {{value}}",
+      "selectIncludeAttributes": "Wybierz {{codes}}"
     },
     "hover": {
       "allowedValues": "Dozwolone wartości: {{values}}",

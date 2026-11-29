@@ -1,5 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fieldByLabel, replaceDefinition, suffix } from './helpers';
+import {
+  createBlueprint,
+  fieldByLabel,
+  publishRevision,
+  replaceDefinition,
+  suffix,
+} from './helpers';
 
 const openInsertGroup = async (page: Page, group: string) => {
   await page.getByRole('button', { name: 'Insert' }).click();
@@ -210,6 +216,36 @@ test('renames a new blueprint attribute everywhere it is used', async ({
       .getByText(/Records store values under the saved code headline/)
       .first(),
   ).toBeVisible();
+});
+
+test('offers to select the attributes an included mixin adds', async ({
+  page,
+}) => {
+  const mixin = `catalog_${suffix()}`;
+  await publishRevision(
+    await createBlueprint(
+      `format_version: 1\ncode: ${mixin}\nname: Catalog\nkind: mixin\n\nattributes:\n  - code: title\n    value_type: string\n  - code: caption\n    value_type: string\n`,
+    ),
+  );
+  await page.goto('/manage/blueprints/new');
+  await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
+  await replaceDefinition(
+    page,
+    `format_version: 1\ncode: sheet_${suffix()}\nname: Sheet\nkind: record\n\nincludes:\n  - alias: catalog\n    code: ${mixin}\n    version: 1\n\nviews:\n  dropdown_option:\n    type: dropdown_option\n    fields: [title]\n\nattributes:\n  - code: title\n    from: catalog.title\n`,
+  );
+  await expect(page.getByText('Ready to save')).toBeVisible();
+
+  const editor = page.locator('.monaco-editor').first();
+  await expect(editor.locator('.squiggly-info')).toBeVisible();
+  await page
+    .locator('.monaco-editor .view-line', { hasText: /(^|\s)version:\s1/ })
+    .getByText('1', { exact: true })
+    .click();
+  await page.keyboard.press('Control+.');
+  await page.getByText('Select caption').click();
+  await expect(editor).toContainText('from: catalog.caption');
+  await expect(editor.locator('.squiggly-info')).toHaveCount(0);
+  await expect(fieldByLabel(preview(page), 'caption')).toBeVisible();
 });
 
 test('resizes and hides the definition preview', async ({ page }) => {

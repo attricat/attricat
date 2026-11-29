@@ -293,7 +293,7 @@ attributes:
     from: seo.meta_description
 ```
 
-An include pins an exact mixin revision. Publishing `seo` version 2 does not change `product` until you publish a new `product` revision that includes version 2.
+An include pins an exact mixin revision. Publishing `seo` version 2 does not change `product` until you publish a new `product` revision that includes version 2. Attributes that version 2 adds don't arrive on their own either: select each one with `from`. The editor marks an include whose mixin has attributes the blueprint doesn't select, and its quick fix (Ctrl+. or Command+.) adds them.
 
 ## Step 10: control a record's lifecycle
 

@@ -1153,12 +1153,15 @@
       "unknownReference": "“{{value}}” does not exist in this workspace.",
       "viewExtensionOtherView": "“{{value}}” belongs to the {{view}} view, so it will not appear here.",
       "viewExtensionWithoutView": "“{{value}}” does not declare a blueprint view, so it will not appear here.",
+      "unselectedIncludeAttributes_one": "Mixin {{code}} version {{version}} has an attribute this blueprint does not select: {{codes}}. A blueprint only gets the mixin attributes it selects with “from: {{alias}}.…”.",
+      "unselectedIncludeAttributes_other": "Mixin {{code}} version {{version}} has {{count}} attributes this blueprint does not select: {{codes}}. A blueprint only gets the mixin attributes it selects with “from: {{alias}}.…”.",
       "unsupportedTag": "The tag “{{value}}” is not supported. Use !!str, !!int, !!float, !!bool, !!null, !!seq, !!map or !."
     },
     "fixes": {
       "insertKey": "Add “{{key}}”",
       "renameKey": "Change to “{{key}}”",
-      "replaceValue": "Change to {{value}}"
+      "replaceValue": "Change to {{value}}",
+      "selectIncludeAttributes": "Select {{codes}}"
     },
     "hover": {
       "allowedValues": "Allowed values: {{values}}",

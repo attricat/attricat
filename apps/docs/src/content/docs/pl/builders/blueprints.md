@@ -293,7 +293,7 @@ attributes:
     from: seo.meta_description
 ```
 
-Include przypina konkretną wersję mixinu. Opublikowanie wersji 2 `seo` nie zmienia `product`, dopóki nie opublikujesz nowej wersji `product`, której include wskazuje wersję 2.
+Include przypina konkretną wersję mixinu. Opublikowanie wersji 2 `seo` nie zmienia `product`, dopóki nie opublikujesz nowej wersji `product`, której include wskazuje wersję 2. Atrybuty dodane w wersji 2 też nie pojawią się same: każdy trzeba wybrać przez `from`. Edytor oznacza include, którego mixin ma atrybuty niewybrane przez schemat, a szybka poprawka (Ctrl+. lub Command+.) je dodaje.
 
 ## Krok 10: kontroluj cykl życia rekordu
 
