@@ -1968,6 +1968,7 @@
   },
   "extensions": {
     "appsDescription": "Aplikacje są udostępniane przez zainstalowane rozszerzenia. Wybierz aplikację z nawigacji, aby rozpocząć.",
+    "actions": "Akcje",
     "openApp": "Otwórz {{name}}",
     "appsTitle": "Aplikacje",
     "noApps": "Nie ma tu jeszcze aplikacji. Pojawią się, gdy włączone rozszerzenie je udostępni.",

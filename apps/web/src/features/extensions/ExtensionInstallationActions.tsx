@@ -1,12 +1,18 @@
-import { Button, Stack } from '@mui/material';
+import { Button, Menu, MenuItem } from '@mui/material';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  EllipsisIcon,
   PowerIcon,
   PowerOffIcon,
   ShieldAlertIcon,
   Trash2Icon,
   UploadIcon,
 } from 'lucide-react';
+import {
+  ActionMenuItem,
+  ActionMenuItemContent,
+} from '../../components/ActionMenuItem';
 import { extensionArchiveAccept, installationStates } from './constants';
 import type {
   ExtensionInstallation,
@@ -21,6 +27,27 @@ type ExtensionInstallationActionsProps = {
   onRemove: () => void;
 };
 
+/**
+ * Turns on an installation that is not enabled: the next step after
+ * installing it, so it stays beside the heading rather than in the menu.
+ */
+export const ExtensionEnableButton = ({
+  busy,
+  onLifecycleAction,
+}: Pick<ExtensionInstallationActionsProps, 'busy' | 'onLifecycleAction'>) => {
+  const { t } = useTranslation();
+  return (
+    <Button
+      disabled={busy}
+      onClick={() => onLifecycleAction('enable')}
+      startIcon={<PowerIcon />}
+      variant="contained"
+    >
+      {t('extensions.enable')}
+    </Button>
+  );
+};
+
 /** What an operator can do to an installation, from any tab of its page. */
 export const ExtensionInstallationActions = ({
   busy,
@@ -30,61 +57,81 @@ export const ExtensionInstallationActions = ({
   onRemove,
 }: ExtensionInstallationActionsProps) => {
   const { t } = useTranslation();
+  const menuId = useId();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const close = () => setAnchor(null);
   const enabled = installation.state === installationStates.enabled;
+  const run = (action: () => void) => () => {
+    close();
+    action();
+  };
   return (
-    <Stack
-      direction="row"
-      sx={{
-        flexWrap: { xs: 'wrap', lg: 'nowrap' },
-        whiteSpace: 'nowrap',
-        gap: 1,
-        justifyContent: { sm: 'flex-end' },
-      }}
-    >
+    <>
       <Button
-        disabled={busy}
-        onClick={() => onLifecycleAction(enabled ? 'disable' : 'enable')}
-        startIcon={enabled ? <PowerOffIcon /> : <PowerIcon />}
-        variant="outlined"
+        aria-controls={anchor ? menuId : undefined}
+        aria-expanded={Boolean(anchor)}
+        aria-haspopup="menu"
+        color="inherit"
+        onClick={(event) => setAnchor(event.currentTarget)}
+        size="small"
+        startIcon={<EllipsisIcon />}
       >
-        {enabled ? t('extensions.disable') : t('extensions.enable')}
+        {t('extensions.actions')}
       </Button>
-      <Button
-        component="label"
-        disabled={busy}
-        startIcon={<UploadIcon />}
-        variant="outlined"
+      <Menu
+        anchorEl={anchor}
+        anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
+        id={menuId}
+        onClose={close}
+        open={Boolean(anchor)}
+        transformOrigin={{ horizontal: 'right', vertical: 'top' }}
       >
-        {t('extensions.upgradeFromArchive')}
-        <input
-          accept={extensionArchiveAccept}
-          hidden
-          onChange={(event) => {
-            const archive = event.target.files?.[0];
-            event.target.value = '';
-            if (archive) onArchiveChosen(archive);
-          }}
-          type="file"
-        />
-      </Button>
-      <Button
-        color="warning"
-        disabled={busy || installation.state === installationStates.quarantined}
-        onClick={() => onLifecycleAction('quarantine')}
-        startIcon={<ShieldAlertIcon />}
-        variant="outlined"
-      >
-        {t('extensions.quarantine')}
-      </Button>
-      <Button
-        color="error"
-        disabled={busy}
-        onClick={onRemove}
-        startIcon={<Trash2Icon />}
-        variant="outlined"
-      >
-        {t('extensions.remove')}
-      </Button>
-    </Stack>
+        {enabled && (
+          <ActionMenuItem
+            disabled={busy}
+            icon={PowerOffIcon}
+            onClick={run(() => onLifecycleAction('disable'))}
+          >
+            {t('extensions.disable')}
+          </ActionMenuItem>
+        )}
+        {/* The menu stays open while the file picker is, so the input is
+            still mounted when the person chooses an archive. */}
+        <MenuItem component="label" disabled={busy}>
+          <ActionMenuItemContent icon={UploadIcon}>
+            {t('extensions.upgradeFromArchive')}
+          </ActionMenuItemContent>
+          <input
+            accept={extensionArchiveAccept}
+            hidden
+            onChange={(event) => {
+              const archive = event.target.files?.[0];
+              event.target.value = '';
+              close();
+              if (archive) onArchiveChosen(archive);
+            }}
+            type="file"
+          />
+        </MenuItem>
+        <ActionMenuItem
+          disabled={
+            busy || installation.state === installationStates.quarantined
+          }
+          icon={ShieldAlertIcon}
+          onClick={run(() => onLifecycleAction('quarantine'))}
+          tone="reversal"
+        >
+          {t('extensions.quarantine')}
+        </ActionMenuItem>
+        <ActionMenuItem
+          disabled={busy}
+          icon={Trash2Icon}
+          onClick={run(onRemove)}
+          tone="destructive"
+        >
+          {t('extensions.remove')}
+        </ActionMenuItem>
+      </Menu>
+    </>
   );
 };

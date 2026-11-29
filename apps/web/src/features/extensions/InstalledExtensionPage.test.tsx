@@ -134,6 +134,9 @@ const renderPage = async (
   await screen.findByRole('tab', { name: 'Overview' });
 };
 
+const openActions = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Actions' }));
+
 const tabNames = () => screen.getAllByRole('tab').map((tab) => tab.textContent);
 
 describe('InstalledExtensionPage', () => {
@@ -357,15 +360,26 @@ describe('InstalledExtensionPage', () => {
     ).toBeTruthy();
   });
 
+  it('keeps Enable beside the heading and the other actions in a menu', async () => {
+    await renderPage({});
+    expect(screen.getByRole('button', { name: 'Enable' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    openActions();
+    expect(
+      (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
+    ).toEqual(['Upgrade from archive', 'Quarantine', 'Remove']);
+  });
+
   it('upgrades from an archive only after the person confirms', async () => {
     vi.mocked(upgradeExtensionFromArchive).mockResolvedValue(
       undefined as never,
     );
     await renderPage({});
     const archive = new File(['x'], 'example.tar.zst');
-    const input = screen
-      .getByText('Upgrade from archive')
-      .querySelector('input');
+    openActions();
+    const input = (
+      await screen.findByRole('menuitem', { name: 'Upgrade from archive' })
+    ).querySelector('input');
     fireEvent.change(input as HTMLInputElement, {
       target: { files: [archive] },
     });
@@ -390,7 +404,8 @@ describe('InstalledExtensionPage', () => {
     await renderPage({});
     const reads = vi.mocked(extensionDetail).mock.calls.length;
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    openActions();
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }));
     expect(removeExtension).not.toHaveBeenCalled();
     fireEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', {

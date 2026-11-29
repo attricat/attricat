@@ -30,6 +30,7 @@ import {
   type ExtensionLifecycleAction,
 } from './managementApi';
 import {
+  installationStates,
   installedExtensionTabs,
   secretsReadCapability,
   type InstalledExtensionTab,
@@ -45,9 +46,13 @@ import {
   marketplaceRepository,
 } from './extensionPageUtils';
 import { ExtensionAppLinks } from './ExtensionAppLinks';
+import { useExtensionApps } from './useExtensionApps';
 import { ExtensionConfigurationSection } from './ExtensionConfigurationSection';
 import { ExtensionDetailsSection } from './ExtensionDetailsSection';
-import { ExtensionInstallationActions } from './ExtensionInstallationActions';
+import {
+  ExtensionEnableButton,
+  ExtensionInstallationActions,
+} from './ExtensionInstallationActions';
 import { ExtensionLifecycleSection } from './ExtensionLifecycleSection';
 import { ExtensionPermissionsSection } from './ExtensionPermissionsSection';
 import { ExtensionUpdateChip } from './ExtensionUpdateChip';
@@ -374,6 +379,7 @@ export const InstalledExtensionPage = ({
   // Waiting for the person to confirm upgrading to this registry release.
   const [upgrade, setUpgrade] = useState<PendingExtensionUpgrade | null>(null);
   const updates = useExtensionUpdates();
+  const apps = useExtensionApps(extensionId);
   const [removeOpen, setRemoveOpen] = useState(false);
   const closeArchiveDialog = () => {
     setArchive(null);
@@ -383,6 +389,10 @@ export const InstalledExtensionPage = ({
   const marketplace = installation
     ? marketplaceRepository(installation.source)
     : undefined;
+  const showEnable =
+    canManage &&
+    installation !== undefined &&
+    installation.state !== installationStates.enabled;
   return (
     <PageContainer>
       <RouterButton
@@ -394,33 +404,46 @@ export const InstalledExtensionPage = ({
       </RouterButton>
       <PageHeader
         actions={
-          <Stack
-            direction="row"
-            sx={{
-              flexWrap: 'wrap',
-              gap: 1,
-              justifyContent: { sm: 'flex-end' },
-            }}
-          >
-            <ExtensionAppLinks extensionId={extensionId} />
-            {canManage && installation && (
-              <ExtensionInstallationActions
-                busy={action.isPending}
-                installation={installation}
-                onArchiveChosen={(chosen) => {
-                  action.reset();
-                  setArchive(chosen);
-                }}
-                onLifecycleAction={(lifecycleAction) =>
-                  action.mutate({ action: lifecycleAction })
-                }
-                onRemove={() => {
-                  action.reset();
-                  setRemoveOpen(true);
-                }}
-              />
-            )}
-          </Stack>
+          (apps.length > 0 || showEnable) && (
+            <Stack
+              direction="row"
+              sx={{
+                flexWrap: 'wrap',
+                gap: 1,
+                justifyContent: { sm: 'flex-end' },
+              }}
+            >
+              {showEnable && (
+                <ExtensionEnableButton
+                  busy={action.isPending}
+                  onLifecycleAction={(lifecycleAction) =>
+                    action.mutate({ action: lifecycleAction })
+                  }
+                />
+              )}
+              <ExtensionAppLinks apps={apps} />
+            </Stack>
+          )
+        }
+        menu={
+          canManage &&
+          installation && (
+            <ExtensionInstallationActions
+              busy={action.isPending}
+              installation={installation}
+              onArchiveChosen={(chosen) => {
+                action.reset();
+                setArchive(chosen);
+              }}
+              onLifecycleAction={(lifecycleAction) =>
+                action.mutate({ action: lifecycleAction })
+              }
+              onRemove={() => {
+                action.reset();
+                setRemoveOpen(true);
+              }}
+            />
+          )
         }
         description={
           installation
