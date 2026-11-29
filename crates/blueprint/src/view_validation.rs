@@ -27,7 +27,11 @@ pub(crate) fn validate_view(
                 if field.trim().is_empty() || !unique_fields.insert(field) {
                     return Err(BlueprintError::DuplicateDropdownOptionField(field.clone()));
                 }
-                validate_view_field(view, field, attributes, false)?;
+                if field.contains(LABEL_PATH_SEPARATOR) {
+                    validate_label_path(field, attributes)?;
+                } else {
+                    validate_view_field(view, field, attributes, false)?;
+                }
             }
         }
         ViewDefinition::PageTitle { fields, .. } => {
@@ -421,6 +425,41 @@ fn validate_table_columns(
                 });
             }
         }
+    }
+    Ok(())
+}
+
+/// Separates the hops of a label path such as `product.name`.
+const LABEL_PATH_SEPARATOR: char = '.';
+
+/// Checks the local part of a `dropdown_option` path such as `product.name`:
+/// one to three hops and a leaf, all codes, the first a relationship of this
+/// blueprint with `cardinality: one`. The later hops and the leaf are resolved
+/// against the published target blueprints when the blueprint is saved.
+fn validate_label_path(
+    path: &str,
+    attributes: &[EffectiveAttribute],
+) -> Result<(), BlueprintError> {
+    let invalid = || BlueprintError::InvalidDropdownOptionPath(path.to_owned());
+    let parts: Vec<_> = path.split(LABEL_PATH_SEPARATOR).collect();
+    if !(2..=MAX_RELATIONSHIP_HOPS + 1).contains(&parts.len())
+        || parts
+            .iter()
+            .any(|part| !attricat_validation::is_valid_code(part))
+    {
+        return Err(invalid());
+    }
+    let first = attributes
+        .iter()
+        .find(|attribute| attribute.code == parts[0])
+        .ok_or_else(|| BlueprintError::UnknownViewField {
+            view: "dropdown_option".to_owned(),
+            field: parts[0].to_owned(),
+        })?;
+    if first.value_type != ValueType::Relationship
+        || first.cardinality != Some(attricat_domain::attribute_options::Cardinality::One)
+    {
+        return Err(invalid());
     }
     Ok(())
 }

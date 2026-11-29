@@ -19,7 +19,7 @@ Nie ma operatorów `OR` i `NOT`, grupowania ani cudzysłowów, więc termin nie 
 
 ## Zwykłe terminy
 
-Termin bez dwukropka przeszukuje własne atrybuty skalarne wybranego schematu. Pasuje w dowolnym miejscu wartości i nie rozróżnia wielkości liter. Liczby, daty i godziny pasują według zapisanej postaci, na przykład `2026-05`, więc `4` znajduje też 40 i 14. Aby znaleźć dokładną liczbę, podaj jej atrybut: zobacz [Liczby](#liczby). Nie podąża za relacjami.
+Termin bez dwukropka przeszukuje własne atrybuty skalarne wybranego schematu. Pasuje w dowolnym miejscu wartości i nie rozróżnia wielkości liter. Liczby, daty i godziny pasują według zapisanej postaci, na przykład `2026-05`, więc `4` znajduje też 40 i 14. Aby znaleźć dokładną liczbę, podaj jej atrybut: zobacz [Liczby](#liczby). Nie podąża za relacjami, z wyjątkiem tych, które wskazuje etykieta schematu: gdy pozycja magazynowa ma etykietę z `product.name`, zwykły termin pasuje też do nazwy jej produktu, dla osób, które mogą odczytać ten produkt. Zobacz [`dropdown_option`](/pl/reference/blueprint/#dropdown_option).
 
 ```text
 linen

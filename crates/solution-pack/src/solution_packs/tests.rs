@@ -5449,7 +5449,7 @@ fn a_default_from_cycle_is_a_pack_error() {
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("blueprint default_from references contain a cycle"),
+        error.contains("blueprint default_from or dropdown_option references contain a cycle"),
         "{error}"
     );
 }

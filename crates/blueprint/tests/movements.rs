@@ -528,3 +528,127 @@ fn a_reserved_balance_names_another_balance() {
         }
     }
 }
+
+/// The goods issue with its target picked by clients.
+fn editable_issue() -> String {
+    goods_issue(
+        &ISSUE.replace(
+            "      values: {product: product}\n",
+            "      values: {product: product}\n      editable: true\n",
+        ),
+        "",
+    )
+    .replacen(
+        "    target_blueprint: stock_item\n    cardinality: one\n",
+        "    target_blueprint: stock_item\n    cardinality: one\n    context_editable: default\n",
+        1,
+    )
+}
+
+#[test]
+fn an_editable_target_is_an_input_clients_write() {
+    let compiled = compiled(&editable_issue()).unwrap();
+    let movement = &compiled.movements[0];
+    assert!(movement.target.editable);
+    assert!(
+        movement
+            .input_attributes()
+            .any(|input| input == "stock_item")
+    );
+    assert_eq!(
+        movement.managed_attributes().collect::<Vec<_>>(),
+        ["base_quantity"]
+    );
+    let attribute = |code: &str| {
+        compiled
+            .attributes
+            .iter()
+            .find(|attribute| attribute.code == code)
+            .unwrap()
+    };
+    assert!(!attribute("stock_item").readonly);
+    assert!(attribute("base_quantity").readonly);
+    // Stored definitions without the key read as not editable, and an
+    // editable target round-trips.
+    let stored = serde_json::to_value(movement).unwrap();
+    assert_eq!(stored["target"]["editable"], true);
+    let plain = compiled_movement_json(&goods_issue(ISSUE, ""));
+    assert!(plain["target"].get("editable").is_none());
+}
+
+fn compiled_movement_json(source: &str) -> serde_json::Value {
+    serde_json::to_value(&compiled(source).unwrap().movements[0]).unwrap()
+}
+
+#[test]
+fn an_editable_target_is_read_from_the_default_context() {
+    let source = editable_issue().replacen(
+        "    target_blueprint: stock_item\n    cardinality: one\n    context_editable: default\n",
+        "    target_blueprint: stock_item\n    cardinality: one\n",
+        1,
+    );
+    let message = movement_error(&source);
+    assert!(
+        message.contains("'stock_item' is read by the movement"),
+        "{message}"
+    );
+}
+
+#[test]
+fn movements_sharing_a_target_agree_on_whether_it_is_editable() {
+    let order = |movements: &str| {
+        production_order(movements).replacen(
+            "    target_blueprint: stock_item\n    cardinality: one\n",
+            "    target_blueprint: stock_item\n    cardinality: one\n    context_editable: default\n",
+            1,
+        )
+    };
+    let editable = |movement: String| {
+        movement.replace(
+            "      values: {item: item}\n",
+            "      values: {item: item}\n      editable: true\n",
+        )
+    };
+    let all = [
+        editable(stock_movement(
+            "reserve",
+            "in",
+            "reserved",
+            "    apply_on: [{attribute: status, to: approved}]\n",
+        )),
+        editable(stock_movement(
+            "consume",
+            "out",
+            "quantity",
+            "    apply_on: [{attribute: status, to: completed}]\n    requires: [reserve]\n",
+        )),
+    ]
+    .concat();
+    let compiled = compiled(&order(&all)).unwrap();
+    assert!(
+        compiled
+            .movements
+            .iter()
+            .all(|movement| movement.target.editable)
+    );
+
+    let mixed = [
+        editable(stock_movement("reserve", "in", "reserved", "")),
+        stock_movement("consume", "out", "quantity", ""),
+    ]
+    .concat();
+    let message = movement_error_any(&order(&mixed));
+    assert!(
+        message.contains("must all set target.editable"),
+        "{message}"
+    );
+
+    let different = [
+        editable(stock_movement("reserve", "in", "reserved", "")),
+        editable(stock_movement("consume", "out", "quantity", ""))
+            .replace("key: item", "key: other"),
+    ]
+    .concat();
+    let message = movement_error_any(&order(&different));
+    assert!(message.contains("must find the same record"), "{message}");
+}

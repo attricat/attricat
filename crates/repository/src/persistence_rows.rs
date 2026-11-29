@@ -194,6 +194,7 @@ impl DomainRow for Attribute {
             generated: row.try_get("generated")?,
             balance: row.try_get("balance")?,
             target_scope: row.try_get("target_scope")?,
+            picker_filter: row.try_get("picker_filter")?,
             position: row.try_get("position")?,
             created_at: row.try_get("created_at")?,
             updated_at: row.try_get("updated_at")?,

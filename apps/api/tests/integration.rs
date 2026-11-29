@@ -84,6 +84,7 @@ mod record_search_related_projections;
 mod record_system_metadata;
 mod relationship_aware_search;
 mod relationship_constraints;
+mod relationship_pickers;
 mod relationships;
 mod reservations;
 mod retention_sweep;

@@ -228,6 +228,14 @@ pub enum RepositoryError {
     #[error("attribute '{attribute}' of a reversal must match the record it reverses")]
     MovementReversalMismatch { attribute: String },
     #[error(
+        "attribute '{attribute}' does not match '{key_attribute}' of the picked movement target {record_id}"
+    )]
+    MovementTargetMismatch {
+        attribute: String,
+        key_attribute: String,
+        record_id: Uuid,
+    },
+    #[error(
         "the sequence's next value is already {current}; it can only be raised, not set to {requested}"
     )]
     GeneratedSequenceNotRaised { current: i64, requested: i64 },

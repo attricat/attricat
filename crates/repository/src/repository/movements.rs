@@ -16,7 +16,9 @@
 //! 1. Before the record is inserted, [`AttricatRepository::prepare_movements_in`]
 //!    reads the quantity and factor from the submitted default-context
 //!    values, finds the target through its unique key and locks its row,
-//!    creating it with a zero balance when the movement allows. Target rows
+//!    creating it with a zero balance when the movement allows. A movement
+//!    whose target is `editable` takes the target the client picked instead,
+//!    when there is one, and copies its key values into the record. Target rows
 //!    are record rows, so they are locked before the new record's counters
 //!    and unique keys, as the lock order requires.
 //! 2. The record is written with the target and the moved amount, which
@@ -41,6 +43,7 @@ use attricat_blueprint::{
 };
 use attricat_domain::attribute_options::{Cardinality, MovementDirection};
 use attricat_domain::value_type::ValueType;
+use attricat_validation::saved_search::FilterConditionError;
 use rust_decimal::Decimal;
 use serde_json::{Value, json};
 use sqlx::{Postgres, Transaction};
@@ -141,8 +144,8 @@ struct PublishedBlueprint {
 }
 
 impl AttricatRepository {
-    /// Checks the movements and target scopes of a revision about to be
-    /// published against the blueprints they reference.
+    /// Checks the movements, target scopes and picker filters of a revision
+    /// about to be published against the blueprints they reference.
     pub(super) async fn validate_publication_movements(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
@@ -156,6 +159,62 @@ impl AttricatRepository {
         }
         for attribute in &compiled.attributes {
             self.validate_target_scope(transaction, attribute).await?;
+            self.validate_picker_filter(transaction, attribute).await?;
+        }
+        Ok(())
+    }
+
+    /// A picker filter's conditions name attributes of the target blueprint,
+    /// with an operator and value that suit each one's type, as record search
+    /// checks a filter. Like a scope, it is not checked while the target has
+    /// no published revision.
+    async fn validate_picker_filter(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        attribute: &EffectiveAttribute,
+    ) -> Result<(), RepositoryError> {
+        if attribute.picker_filter.is_empty() {
+            return Ok(());
+        }
+        let Some(target_code) = attribute.target_blueprints.first() else {
+            return Ok(());
+        };
+        let Some(target) = self.published_blueprint(transaction, target_code).await? else {
+            return Ok(());
+        };
+        let invalid = |message: String| {
+            RepositoryError::InvalidBlueprintDefinition(format!(
+                "relationship attribute '{}' has an invalid picker_filter: {message}",
+                attribute.code
+            ))
+        };
+        for condition in &attribute.picker_filter {
+            let value_type = target
+                .attributes
+                .get(&condition.field)
+                .and_then(ReferencedAttribute::value_type)
+                .ok_or_else(|| {
+                    invalid(format!(
+                        "'{}' is not an attribute of '{target_code}'",
+                        condition.field
+                    ))
+                })?;
+            attricat_validation::saved_search::filter_condition_value(
+                value_type,
+                &condition.operator,
+                &condition.value,
+            )
+            .map_err(|error| {
+                invalid(match error {
+                    FilterConditionError::Operator => format!(
+                        "operator '{}' does not apply to {value_type} attribute '{}'",
+                        condition.operator, condition.field
+                    ),
+                    FilterConditionError::Value => {
+                        format!("value of '{}' is not a valid {value_type}", condition.field)
+                    }
+                })
+            })?;
         }
         Ok(())
     }
@@ -419,23 +478,28 @@ pub(super) struct PreparedMovement {
     quantity: String,
     target_id: Uuid,
     target_relationship: String,
+    /// The record holds the target already, because a client picked it.
+    picked: bool,
     balance: String,
     result: Option<String>,
     amount: Decimal,
-    /// A reversal's inputs the record did not submit, copied from the
-    /// record it reverses.
+    /// Inputs the record did not submit: a reversal's, copied from the
+    /// record it reverses, or key values copied from a picked target.
     copied: Vec<NewAttributeValue>,
 }
 
 impl PreparedMovement {
-    /// The values core sets on the movement record: its target and, when
-    /// declared, the moved amount.
+    /// The values core sets on the movement record: its target, unless the
+    /// record holds it already, and, when declared, the moved amount.
     fn record_values(&self, default_context_id: Uuid) -> Vec<NewAttributeValue> {
-        let mut values = vec![relationship_value(
-            &self.target_relationship,
-            default_context_id,
-            self.target_id,
-        )];
+        let mut values = Vec::new();
+        if !self.picked {
+            values.push(relationship_value(
+                &self.target_relationship,
+                default_context_id,
+                self.target_id,
+            ));
+        }
         if let Some(result) = &self.result {
             values.push(scalar_value(
                 result,
@@ -599,6 +663,52 @@ fn same_input(given: &Submitted, original: &Submitted) -> bool {
     }
 }
 
+/// The target a client picked for an editable movement, if any.
+fn picked_target(movement: &MovementDefinition, inputs: &SubmittedValues) -> Option<Uuid> {
+    movement
+        .target
+        .editable
+        .then(|| inputs.relationship(&movement.target.relationship))
+        .flatten()
+}
+
+/// Whether a record's key value is the target's, compared as the unique key
+/// compares them (case-insensitively unless the key is case-sensitive).
+fn same_key_value(
+    value_type: Option<ValueType>,
+    case_sensitive: bool,
+    given: &Submitted,
+    held: &Submitted,
+) -> bool {
+    let component = |value: &Submitted| {
+        let input = match value {
+            Submitted::Relationship(target) => Value::String(target.to_string()),
+            Submitted::Scalar(value) => value.clone(),
+        };
+        value_type.and_then(|value_type| {
+            attricat_validation::unique_key::normalize_key_component(
+                value_type,
+                &input,
+                case_sensitive,
+            )
+        })
+    };
+    match (component(given), component(held)) {
+        (Some(given), Some(held)) => given == held,
+        _ => same_input(given, held),
+    }
+}
+
+/// A saved scalar written back: a number's exact decimal text as a number.
+fn typed_scalar(value_type: Option<ValueType>, value: Value) -> Value {
+    match (&value, value_type) {
+        (Value::String(text), Some(ValueType::Number | ValueType::Integer)) => {
+            text.parse::<Decimal>().map_or(value.clone(), decimal_json)
+        }
+        _ => value,
+    }
+}
+
 /// A decimal as the JSON number the value pipeline parses back into it.
 fn decimal_json(value: Decimal) -> Value {
     serde_json::from_str(&value.normalize().to_string()).expect("a decimal is a JSON number")
@@ -757,6 +867,14 @@ impl AttricatRepository {
             .iter()
             .filter(|movement| movement.applies_on_create())
         {
+            if let Some(picked) = picked_target(movement, &submitted) {
+                self.validate_relationship_target(
+                    transaction,
+                    picked,
+                    std::slice::from_ref(&movement.target.blueprint),
+                )
+                .await?;
+            }
             prepared.push(
                 self.resolve_movement(
                     transaction,
@@ -820,26 +938,45 @@ impl AttricatRepository {
                 attribute: movement.quantity.clone(),
             }
         })?;
-        let target_id = self
-            .movement_target_in(
-                transaction,
-                movement,
-                inputs,
-                value_types,
-                default_context_id,
-                sample,
-            )
-            .await?;
+        let (target_id, picked, copied) = match picked_target(movement, inputs) {
+            Some(picked) => {
+                let copied = self
+                    .picked_target_in(
+                        transaction,
+                        movement,
+                        picked,
+                        inputs,
+                        value_types,
+                        default_context_id,
+                    )
+                    .await?;
+                (picked, true, copied)
+            }
+            None => (
+                self.movement_target_in(
+                    transaction,
+                    movement,
+                    inputs,
+                    value_types,
+                    default_context_id,
+                    sample,
+                )
+                .await?,
+                false,
+                Vec::new(),
+            ),
+        };
         Ok(PreparedMovement {
             code: movement.code.clone(),
             direction: movement.direction,
             quantity: movement.quantity.clone(),
             target_id,
             target_relationship: movement.target.relationship.clone(),
+            picked,
             balance: movement.target.balance.clone(),
             result: movement.result.clone(),
             amount,
-            copied: Vec::new(),
+            copied,
         })
     }
 
@@ -935,6 +1072,17 @@ impl AttricatRepository {
                 })?;
             let direction = MovementDirection::parse(&application.direction)
                 .ok_or(RepositoryError::InvalidStoredAttributeValue)?;
+            // A reversal moves back on the original's target, whichever
+            // record a client names.
+            if movement.target.editable
+                && submitted
+                    .relationship(&movement.target.relationship)
+                    .is_some_and(|given| given != application.target_record_id)
+            {
+                return Err(RepositoryError::MovementReversalMismatch {
+                    attribute: movement.target.relationship.clone(),
+                });
+            }
             let inputs = std::iter::once(movement.quantity.as_str())
                 .chain(
                     movement
@@ -989,6 +1137,7 @@ impl AttricatRepository {
                 quantity: movement.quantity.clone(),
                 target_id: application.target_record_id,
                 target_relationship: movement.target.relationship.clone(),
+                picked: false,
                 balance: application.balance_code,
                 result: movement.result.clone(),
                 amount: application.amount,
@@ -1930,23 +2079,15 @@ impl AttricatRepository {
         Ok(())
     }
 
-    /// The target blueprint, unique key and normalized key hash a movement's
-    /// inputs find its target by, and the values a missing target is
-    /// created with.
-    async fn movement_target_key(
+    /// The latest published revision of a movement's target blueprint and
+    /// the unique key that finds its target.
+    async fn target_unique_key(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
         movement: &MovementDefinition,
-        inputs: &SubmittedValues,
-        value_types: &HashMap<String, ValueType>,
-        default_context_id: Uuid,
-    ) -> Result<TargetKey, RepositoryError> {
+    ) -> Result<(Uuid, i64, EnforcedUniqueKey), RepositoryError> {
         let workspace_id = self.workspace_id.0;
         let blueprint = &movement.target.blueprint;
-        let missing = || RepositoryError::MovementTargetMissing {
-            blueprint: blueprint.clone(),
-            key: movement.target.key.clone(),
-        };
         let (blueprint_id, version): (Uuid, i64) = sqlx::query_as(concat!(
             "SELECT id, version",
             latest_published_record_blueprint_sql!()
@@ -1975,6 +2116,83 @@ impl AttricatRepository {
                 movement.code, movement.target.key
             ))
         })?;
+        Ok((blueprint_id, version, key))
+    }
+
+    /// Locks the target a client picked for an editable movement and
+    /// returns the key values the record lacks, copied from the target. It
+    /// must be a live record of the target blueprint, and the key values the
+    /// record has must be the target's: `422 movement_target_mismatch`.
+    async fn picked_target_in(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        movement: &MovementDefinition,
+        picked: Uuid,
+        inputs: &SubmittedValues,
+        value_types: &HashMap<String, ValueType>,
+        default_context_id: Uuid,
+    ) -> Result<Vec<NewAttributeValue>, RepositoryError> {
+        let (blueprint_id, _, key) = self.target_unique_key(transaction, movement).await?;
+        let target = self
+            .lock_record(transaction, picked)
+            .await
+            .map_err(|error| match error {
+                RepositoryError::NotFound(_) => {
+                    RepositoryError::NotFound("relationship target record")
+                }
+                error => error,
+            })?;
+        if target.blueprint_id != blueprint_id {
+            return Err(RepositoryError::RelationshipTargetTypeMismatch);
+        }
+        let target_values = self
+            .saved_inputs(transaction, picked, default_context_id)
+            .await?;
+        let mut copied = Vec::new();
+        for (key_attribute, source) in &movement.target.values {
+            let value_type = value_types.get(source).copied();
+            let mismatch = || RepositoryError::MovementTargetMismatch {
+                attribute: source.clone(),
+                key_attribute: key_attribute.clone(),
+                record_id: picked,
+            };
+            match (inputs.get(source), target_values.get(key_attribute)) {
+                (Some(given), Some(held)) => {
+                    if !same_key_value(value_type, key.case_sensitive, given, held) {
+                        return Err(mismatch());
+                    }
+                }
+                (Some(_), None) => return Err(mismatch()),
+                (None, Some(held)) => copied.push(match held.clone() {
+                    Submitted::Relationship(linked) => {
+                        relationship_value(source, default_context_id, linked)
+                    }
+                    Submitted::Scalar(value) => {
+                        scalar_value(source, default_context_id, typed_scalar(value_type, value))
+                    }
+                }),
+                (None, None) => {}
+            }
+        }
+        Ok(copied)
+    }
+
+    /// The target blueprint, unique key and normalized key hash a movement's
+    /// inputs find its target by, and the values a missing target is
+    /// created with.
+    async fn movement_target_key(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        movement: &MovementDefinition,
+        inputs: &SubmittedValues,
+        value_types: &HashMap<String, ValueType>,
+        default_context_id: Uuid,
+    ) -> Result<TargetKey, RepositoryError> {
+        let missing = || RepositoryError::MovementTargetMissing {
+            blueprint: movement.target.blueprint.clone(),
+            key: movement.target.key.clone(),
+        };
+        let (blueprint_id, version, key) = self.target_unique_key(transaction, movement).await?;
         let mut components = Vec::with_capacity(key.attributes.len());
         let mut create_values = Vec::with_capacity(key.attributes.len());
         for key_attribute in &key.attributes {
@@ -2022,6 +2240,9 @@ impl AttricatRepository {
         value_types: &HashMap<String, ValueType>,
         default_context_id: Uuid,
     ) -> Result<Option<Uuid>, RepositoryError> {
+        if let Some(picked) = picked_target(movement, inputs) {
+            return Ok(Some(picked));
+        }
         let Ok(key) = self
             .movement_target_key(
                 transaction,

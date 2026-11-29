@@ -20,6 +20,7 @@ import {
 import { CompactFieldsContext } from '../../records/components/compactFields';
 import { RecordFormAttributeEditor } from '../../records/components/RecordFormAttributeEditor';
 import { RelationshipScopeContext } from '../../records/components/relationshipScope';
+import { movementTargetFilledCodes } from '../../records/movements';
 import {
   useDefaultFromSuggestions,
   useFormAssistSuggestions,
@@ -190,13 +191,22 @@ export const NewIncomingRow = ({
     },
   });
 
+  // The server fills these from the target the user picked.
+  const filledByTarget = movementTargetFilledCodes(
+    blueprint.blueprint.movements,
+    values,
+  );
   const save = () => {
     if (!link || create.isPending) return;
     const validation = validateRecordForm(
       [...cells.values(), link],
       values,
-      requiredAttributes,
-      formRecordSchema(blueprint.blueprint.record_schema, attributes),
+      requiredAttributes.filter((code) => !filledByTarget.has(code)),
+      formRecordSchema(
+        blueprint.blueprint.record_schema,
+        attributes,
+        filledByTarget,
+      ),
       entryValidationMessages(attributes),
       fieldRules,
     );
@@ -266,7 +276,10 @@ export const NewIncomingRow = ({
                             return next;
                           });
                         }}
-                        required={requiredAttributes.includes(attribute.code)}
+                        required={
+                          requiredAttributes.includes(attribute.code) &&
+                          !filledByTarget.has(attribute.code)
+                        }
                         resolvedValues={{}}
                         suggestionNotes={suggestionNotes}
                         value={fields[attribute.code] ?? ''}

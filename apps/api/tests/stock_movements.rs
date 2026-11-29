@@ -1375,3 +1375,404 @@ async fn a_targets_movement_history_lists_its_movements_in_order(pool: PgPool) {
 
     server.abort();
 }
+
+/// `GOODS_ISSUE` whose user picks the stock item, under `sm_picked_issue`.
+/// The product it records is required, and filled from the stock item.
+fn picked_issue() -> String {
+    goods_issue_as("sm_picked_issue")
+        .replace(
+            "      values: {product: product}\n",
+            "      values: {product: product}\n      editable: true\n",
+        )
+        .replace(
+            "    target_blueprint: sm_stock_item\n    cardinality: one\n",
+            "    target_blueprint: sm_stock_item\n    cardinality: one\n    context_editable: default\n",
+        )
+        .replace(
+            "attributes:\n  - code: number\n",
+            "record_schema: '{\"type\": \"object\", \"required\": [\"product\", \"quantity\"]}'\nattributes:\n  - code: number\n",
+        )
+}
+
+/// The record a relationship of `record` links to, if any.
+async fn linked(pool: &PgPool, record: &Value, code: &str) -> Option<Uuid> {
+    sqlx::query_scalar(
+        r#"SELECT av.relationship_target_record_id FROM attribute_values av
+           JOIN attributes a ON a.id = av.attribute_id
+           WHERE av.record_id = $1 AND a.code = $2 AND av.active"#,
+    )
+    .bind(record_uuid(record))
+    .bind(code)
+    .fetch_optional(pool)
+    .await
+    .unwrap()
+}
+
+/// Posts a picked-target issue of `quantity` from `stock_item`, with `extra`.
+async fn picked(
+    client: &Client,
+    base_url: &str,
+    stock_item: Uuid,
+    quantity: Value,
+    extra: Vec<Value>,
+) -> reqwest::Response {
+    let mut values = vec![
+        relationship("stock_item", &json!({"id": stock_item})),
+        scalar("quantity", quantity),
+    ];
+    values.extend(extra);
+    post_record(client, base_url, "sm_picked_issue", Value::Array(values)).await
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn an_editable_target_is_picked_and_fills_its_key_values(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let bolt = inventory(&client, &base_url).await;
+    let issue = create_blueprint(&client, &base_url, &picked_issue()).await;
+    assert_eq!(
+        issue["blueprint"]["movements"][0]["target"]["editable"],
+        true
+    );
+    assert_eq!(attribute(&issue, "stock_item")["readonly"], false);
+    assert_eq!(attribute(&issue, "base_quantity")["readonly"], true);
+
+    let receipt = expect_success(
+        movement(
+            &client,
+            &base_url,
+            "sm_goods_receipt",
+            &bolt,
+            json!(10),
+            None,
+        )
+        .await,
+    )
+    .await;
+    let bolts = stock_item_of(&pool, &receipt).await;
+
+    // The required product comes from the picked stock item.
+    let first = expect_success(picked(&client, &base_url, bolts, json!(4), Vec::new()).await).await;
+    assert_eq!(stock_item_of(&pool, &first).await, bolts);
+    assert_eq!(
+        linked(&pool, &first, "product").await,
+        Some(record_uuid(&bolt))
+    );
+    assert_eq!(balance_after(&pool, &first).await, "6");
+    assert_eq!(
+        stored_number(&pool, record_uuid(&first), "base_quantity")
+            .await
+            .as_deref(),
+        Some("4")
+    );
+
+    // A product that agrees with the stock item is accepted.
+    expect_success(
+        picked(
+            &client,
+            &base_url,
+            bolts,
+            json!(1),
+            vec![relationship("product", &bolt)],
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(
+        stored_number(&pool, bolts, "quantity").await.as_deref(),
+        Some("5")
+    );
+
+    // One that does not is refused, and nothing moves.
+    let nut = product(&client, &base_url, "Nut").await;
+    let body = expect_error(
+        picked(
+            &client,
+            &base_url,
+            bolts,
+            json!(1),
+            vec![relationship("product", &nut)],
+        )
+        .await,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "movement_target_mismatch",
+    )
+    .await;
+    let details = &body["error"]["details"];
+    assert_eq!(details["attribute"], "product", "{body}");
+    assert_eq!(details["key_attribute"], "product", "{body}");
+    assert_eq!(details["record_id"], bolts.to_string(), "{body}");
+    assert_eq!(
+        stored_number(&pool, bolts, "quantity").await.as_deref(),
+        Some("5")
+    );
+
+    // The balance's minimum still applies to a picked target.
+    let body = expect_error(
+        picked(&client, &base_url, bolts, json!(6), Vec::new()).await,
+        StatusCode::CONFLICT,
+        "balance_below_minimum",
+    )
+    .await;
+    assert_eq!(body["error"]["details"]["available"], "5", "{body}");
+    assert_eq!(body["error"]["details"]["record_id"], bolts.to_string());
+
+    // Without a pick, the issue finds its stock item by product as before.
+    let by_key = expect_success(
+        movement(&client, &base_url, "sm_picked_issue", &bolt, json!(1), None).await,
+    )
+    .await;
+    assert_eq!(stock_item_of(&pool, &by_key).await, bolts);
+    assert_eq!(
+        stored_number(&pool, bolts, "quantity").await.as_deref(),
+        Some("4")
+    );
+
+    // Neither a record of another blueprint nor a deleted one is a target.
+    expect_error(
+        picked(&client, &base_url, record_uuid(&nut), json!(1), Vec::new()).await,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "relationship_target_type_mismatch",
+    )
+    .await;
+    let nut_receipt = expect_success(
+        movement(&client, &base_url, "sm_goods_receipt", &nut, json!(1), None).await,
+    )
+    .await;
+    let nuts = stock_item_of(&pool, &nut_receipt).await;
+    expect_success(
+        reversal(
+            &client,
+            &base_url,
+            "sm_goods_receipt",
+            &nut_receipt,
+            Vec::new(),
+        )
+        .await,
+    )
+    .await;
+    expect_success(
+        client
+            .delete(format!("{base_url}/records/{nuts}"))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    let (status, body) =
+        status_json(picked(&client, &base_url, nuts, json!(1), Vec::new()).await).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
+
+    // Once applied, the picked target cannot change.
+    let first_id = record_uuid(&first);
+    let washer = product(&client, &base_url, "Washer").await;
+    let other = expect_success(
+        movement(
+            &client,
+            &base_url,
+            "sm_goods_receipt",
+            &washer,
+            json!(3),
+            None,
+        )
+        .await,
+    )
+    .await;
+    let body = expect_error(
+        client
+            .put(format!("{base_url}/v1/records/{first_id}"))
+            .json(&json!({"relationships": [{"attribute_code": "stock_item", "target_record_ids": [stock_item_of(&pool, &other).await]}]}))
+            .send()
+            .await
+            .unwrap(),
+        StatusCode::CONFLICT,
+        "movement_immutable",
+    )
+    .await;
+    assert_eq!(body["error"]["details"]["attribute"], "stock_item");
+
+    // A receipt's target stays the server's to find.
+    let body = expect_error(
+        post_record(
+            &client,
+            &base_url,
+            "sm_goods_receipt",
+            json!([
+                relationship("product", &bolt),
+                scalar("quantity", 1),
+                relationship("stock_item", &json!({"id": bolts}))
+            ]),
+        )
+        .await,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "movement_attribute_readonly",
+    )
+    .await;
+    assert_eq!(body["error"]["details"]["attribute"], "stock_item");
+
+    server.abort();
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_picked_target_issue_reverses_on_its_target(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let bolt = inventory(&client, &base_url).await;
+    create_blueprint(&client, &base_url, &picked_issue()).await;
+    let receipt = expect_success(
+        movement(
+            &client,
+            &base_url,
+            "sm_goods_receipt",
+            &bolt,
+            json!(10),
+            None,
+        )
+        .await,
+    )
+    .await;
+    let bolts = stock_item_of(&pool, &receipt).await;
+    let nut = product(&client, &base_url, "Nut").await;
+    let nut_receipt = expect_success(
+        movement(
+            &client,
+            &base_url,
+            "sm_goods_receipt",
+            &nut,
+            json!(10),
+            None,
+        )
+        .await,
+    )
+    .await;
+    let nuts = stock_item_of(&pool, &nut_receipt).await;
+    let issue = expect_success(picked(&client, &base_url, bolts, json!(3), Vec::new()).await).await;
+    assert_eq!(
+        stored_number(&pool, bolts, "quantity").await.as_deref(),
+        Some("7")
+    );
+
+    // A reversal naming another stock item is refused.
+    let body = expect_error(
+        reversal(
+            &client,
+            &base_url,
+            "sm_picked_issue",
+            &issue,
+            vec![relationship("stock_item", &json!({"id": nuts}))],
+        )
+        .await,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "movement_reversal_mismatch",
+    )
+    .await;
+    assert_eq!(body["error"]["details"]["attribute"], "stock_item");
+
+    // The reversal takes the original's target and its filled-in product.
+    let undo =
+        expect_success(reversal(&client, &base_url, "sm_picked_issue", &issue, Vec::new()).await)
+            .await;
+    assert_eq!(stock_item_of(&pool, &undo).await, bolts);
+    assert_eq!(
+        linked(&pool, &undo, "product").await,
+        Some(record_uuid(&bolt))
+    );
+    assert_eq!(
+        stored_number(&pool, bolts, "quantity").await.as_deref(),
+        Some("10")
+    );
+    assert_eq!(
+        stored_number(&pool, nuts, "quantity").await.as_deref(),
+        Some("10")
+    );
+
+    server.abort();
+}
+
+/// The IDs of the stock items a picker search with `query` and `filters` finds.
+async fn stock_item_search(
+    client: &Client,
+    base_url: &str,
+    query: &str,
+    filters: Value,
+) -> Vec<Uuid> {
+    let body: Value = client
+        .post(format!("{base_url}/v1/records/search"))
+        .json(&json!({
+            "blueprint": {"code": "sm_stock_item"},
+            "query": query,
+            "filters": filters,
+            "page": {"size": 25},
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert!(body["items"].is_array(), "{body}");
+    let mut ids: Vec<Uuid> = body["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| Uuid::parse_str(item["id"].as_str().unwrap()).unwrap())
+        .collect();
+    ids.sort();
+    ids
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_picker_finds_stock_items_in_stock_by_their_product(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let bolt = inventory(&client, &base_url).await;
+    let nut = product(&client, &base_url, "Nut").await;
+    let bolts = stock_item_of(
+        &pool,
+        &expect_success(
+            movement(
+                &client,
+                &base_url,
+                "sm_goods_receipt",
+                &bolt,
+                json!(2),
+                None,
+            )
+            .await,
+        )
+        .await,
+    )
+    .await;
+    let nut_receipt = expect_success(
+        movement(&client, &base_url, "sm_goods_receipt", &nut, json!(1), None).await,
+    )
+    .await;
+    let nuts = stock_item_of(&pool, &nut_receipt).await;
+    expect_success(movement(&client, &base_url, "sm_goods_issue", &nut, json!(1), None).await)
+        .await;
+
+    // A term qualified by the relationship path matches the linked product.
+    assert_eq!(
+        stock_item_search(&client, &base_url, "product.name:bolt", json!([])).await,
+        [bolts]
+    );
+    // A picker_filter of quantity above zero offers stock on hand.
+    let in_stock = json!([{"field": "quantity", "operator": "gt", "value": 0}]);
+    assert_eq!(
+        stock_item_search(&client, &base_url, "", in_stock.clone()).await,
+        [bolts]
+    );
+    assert_eq!(
+        stock_item_search(&client, &base_url, "product.name:nut", in_stock).await,
+        Vec::<Uuid>::new()
+    );
+    // Without the filter, the empty stock item is offered too.
+    let mut every = vec![bolts, nuts];
+    every.sort();
+    assert_eq!(
+        stock_item_search(&client, &base_url, "", json!([])).await,
+        every
+    );
+
+    server.abort();
+}

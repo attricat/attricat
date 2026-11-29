@@ -51,12 +51,32 @@ export const contextDisplayLabel = (
   contextCodes.map((code) => display?.[code]).find(Boolean) ||
   displayLabel(display, recordId);
 
+/** Separates the hops of a label path such as `product.name`. */
+const labelPathSeparator = '.';
+
+/**
+ * Whether a blueprint's `dropdown_option` names a value of a linked record,
+ * such as `product.name`, which only the server's label can show.
+ */
+export const dropdownOptionHasPaths = (views: Record<string, unknown>) => {
+  const definition = fieldListViewSchema.safeParse(
+    views[viewBlockTypes.dropdownOption],
+  );
+  return (
+    definition.success &&
+    definition.data.fields.some((field) => field.includes(labelPathSeparator))
+  );
+};
+
 export const dropdownOptionLabel = (
   preview: Record<string, unknown>,
   views: Record<string, unknown>,
 ): string | undefined => {
   const values = previewSchema.safeParse(preview).data?.default;
   if (!values) return undefined;
+  // A label naming a linked record's value is resolved by the server, for
+  // what the reader may read; use its display instead.
+  if (dropdownOptionHasPaths(views)) return undefined;
   return fieldListViewLabel(views[viewBlockTypes.dropdownOption], (field) => {
     const value = values[field];
     return value === null || value === undefined ? undefined : String(value);

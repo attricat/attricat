@@ -229,6 +229,7 @@ attributes:
 | `acyclic` | boolean | `false` | Rejects links that would form a cycle through this attribute. Requires `context_editable: default`, and the targets must include the blueprint itself. See [Hierarchies](#hierarchies). |
 | `tree` | boolean | `false` | An acyclic hierarchy in which every record has at most one target (its parent). Implies `acyclic: true` and defaults `cardinality` to `"one"`; `cardinality: many` is rejected. |
 | `target_scope` | mapping | Unset | `{attribute, equals}`: the record picker offers only targets whose `attribute` links to the same record as this record's `equals`. See [Target scope](#target-scope). |
+| `picker_filter` | list of conditions | Unset | Up to 20 `{field, operator, value}` conditions, all of which a target must meet for the record picker to offer it, such as stock above zero. See [Picker filter](#picker-filter). |
 
 `cardinality: one` gives a single-select field whose options can be shared, such as a brand. Add `target_cardinality: one` only for an exclusive pairing, where each target can be claimed once. A write that breaks either limit returns `409 relationship_cardinality_conflict`.
 
@@ -272,6 +273,24 @@ With `target_scope`, the record picker of `conversion` lists only the unit conve
 
 - The attribute must be a relationship with exactly one target blueprint. `equals` must be another relationship of this blueprint with `cardinality: one`, and `attribute` a relationship of the target blueprint with `cardinality: one`. Publication checks `attribute` when the target blueprint has a published revision.
 - The scope only filters the picker. To refuse a mismatching link on save, add a [record check](#record-checks) such as `{"type": "linked", "relationship_code": "conversion", "predicate": {"type": "compare", "attribute_code": "product", "op": "eq", "subject_attribute_code": "product"}}`.
+
+#### Picker filter
+
+```yaml
+attributes:
+  - code: stock_item
+    value_type: relationship
+    target_blueprint: stock_item
+    cardinality: one
+    picker_filter:
+      - {field: quantity, operator: gt, value: 0}
+```
+
+With `picker_filter`, the record picker of `stock_item` lists only stock items whose `quantity` is above zero. Each condition is written like a [record search filter](/reference/api/#search), and a target must meet all of them.
+
+- The relationship must have exactly one target blueprint. `field` is an attribute of that blueprint, and `operator` one that suits its type: `eq`, `contains` and `starts_with` for text; `eq`, `gt`, `gte`, `lt` and `lte` for numbers, dates and times; `eq` for booleans; and `is_set`, with `true` or `false`, for any of them and files. `value` must be of the field's type. Publication checks the fields, operators and values when the target blueprint has a published revision.
+- The picker applies the conditions together with a `target_scope` and whatever is typed in its search box. **Browse** opens the Explorer with the same conditions.
+- The filter only shapes what the picker offers. The server does not check saved links against it: imports, the API and records saved earlier can link to any target. Put rules that must hold in a [balance](#balances-and-movements)'s `min`, a [record check](#record-checks) or a `target_scope`.
 
 Relationships cannot have `value_schema` or `default_value`. Constrain them with `record_schema` instead.
 
@@ -458,10 +477,26 @@ views:
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `fields` | array of attribute codes | Required | One or more unique attributes joined into the label. |
+| `fields` | array of attribute codes or paths | Required | One or more unique attributes joined into the label. A field may be a relationship path such as `product.name`. |
 | `separator` | string | `" · "` | Text placed between fields. |
 
 Labels are resolved per context and follow each attribute's `context_fallback`.
+
+A field can show a value of a linked record, such as a stock item's product name and code:
+
+```yaml
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [number, product.name, product.code]
+```
+
+The stock item is then labelled "STK-00012 · Bolt M8 · B-8", in pickers, filters, search results and everywhere else its label appears.
+
+- A path is one to three relationships with `cardinality: one`, then a scalar attribute of the record they reach, like a table column. Saving the blueprint checks the path against the latest published revisions of the blueprints it passes through, so publish those first.
+- The value is read whenever the label is shown, so renaming the product changes the label at once. Relationships on the path are read in the default context; the leaf value follows its record's contexts like any other.
+- A reader sees a linked value only if they may read every record on its path. Otherwise that part of the label is left out.
+- A plain search term also matches through the paths, so typing a product's name or code finds its stock item in the Explorer and in relationship pickers. See [Search syntax](/guides/search-syntax/#plain-terms).
 
 ### `page_title`
 
@@ -789,6 +824,47 @@ movements:
 
 A goods receipt is the same with `direction: in` and `create_missing: true`, so the first receipt of a product creates its stock item.
 
+### Picking the target
+
+By default the server finds the target from the key values, so a goods issue names the product and the server takes from its stock item. With `target.editable: true`, the person issuing goods picks the stock item instead, and the server fills in the product from it:
+
+```yaml
+# goods_issue: the user picks the stock item to take from
+attributes:
+  # ...
+  - code: stock_item
+    value_type: relationship
+    target_blueprint: stock_item
+    cardinality: one
+    context_editable: default
+    picker_filter:
+      - {field: quantity, operator: gt, value: 0}
+movements:
+  - code: stock
+    direction: out
+    quantity: quantity
+    factor: {relationship: conversion, attribute: factor}
+    result: base_quantity
+    target:
+      relationship: stock_item
+      blueprint: stock_item
+      balance: quantity
+      key: product
+      values: {product: product}
+      editable: true
+    reversal: {relationship: reverses}
+```
+
+- The target relationship must be `context_editable: default`, like every attribute a movement reads. Until the movement applies, it can be set and changed like any other field; afterwards it cannot (`409 movement_immutable`).
+- When the movement applies with a target picked, the target must be a record of `target.blueprint` that the person saving can read (`422 relationship_target_type_mismatch`, `404 not_found`). The server copies the target's key values into the empty attributes of `target.values`, such as `product`. A key value the record already holds must be the target's, or the save returns `422 movement_target_mismatch` with the record's `attribute`, the target's `key_attribute` and the target's `record_id`.
+- With the relationship empty, the movement finds its target from the key values as before, and `create_missing` still applies. Imports and API clients that send only the product keep working.
+- A key value filled from the target satisfies a `record_schema` `required` on a record whose movement applies when it is created, because the value is filled before the record is validated. A status-triggered movement fills it only at its transition, so an earlier save without the key value is still refused when the schema requires it.
+- Movements that share a target relationship must all set `editable`, or none.
+- Leave goods receipts as they are: without `editable`, the server finds or creates the stock item and clients cannot set the relationship (`422 movement_attribute_readonly`).
+- The [`picker_filter`](#picker-filter) above offers only stock items holding stock. It shapes the picker and nothing else: the balance's `min` still decides the save, which returns `409 balance_below_minimum` when the issue takes more than is free, reserved stock included.
+- To find a stock item by its product, label it with the product's name and code, `fields: [number, product.name, product.code]` in its [`dropdown_option`](#dropdown_option). Typing the product's name or code in the picker then finds it.
+- `target_scope` filters by the record a relationship of the same form links to. When the server fills the product from the stock item, the form does not know the product yet, so a conversion scoped by `{attribute: product, equals: product}` lists every conversion until the product is set.
+
 ### Balance attributes
 
 | Key | Type | Default | Description |
@@ -812,26 +888,27 @@ A goods receipt is the same with `direction: in` and `create_missing: true`, so 
 | `factor.relationship` | attribute code | No | Relationship with `cardinality: one` and one target blueprint, to the record holding a conversion factor. |
 | `factor.attribute` | code | With `factor` | `number` or `integer` attribute of the linked record. The moved amount is `quantity × factor`; without a link it is the quantity. |
 | `result` | attribute code | For `reversal` | `number` attribute in which the server stores the moved amount, in the balance's unit. `integer` only for an integer quantity without a factor. |
-| `target.relationship` | attribute code | Yes | Relationship with `cardinality: one` and `target_blueprint: <target.blueprint>`, in which the server stores the target. |
+| `target.relationship` | attribute code | Yes | Relationship with `cardinality: one` and `target_blueprint: <target.blueprint>`, in which the server stores the target. With `target.editable`, the user may set it. |
 | `target.blueprint` | code | Yes | Record blueprint of the target. |
 | `target.balance` | code | Yes | Balance attribute of the target blueprint. |
 | `target.key` | code | Yes | Unique key of the target blueprint, with `scope: workspace`, that finds the target. |
 | `target.values` | mapping | Yes | Every attribute of the key, mapped to the attribute of this record holding its value, such as `{product: product}`. The types must match. |
 | `target.create_missing` | boolean | `false` | Create the target with the key values when no record has them. Otherwise the movement fails. |
+| `target.editable` | boolean | `false` | Let the user pick the target in `target.relationship` until the movement applies. The server then fills the key values from it. See [Picking the target](#picking-the-target). |
 | `reversal.relationship` | attribute code | No | Relationship with `cardinality: one` to this same blueprint. A record that sets it reverses the linked record. See [Reversals](#reversals). |
 | `apply_on` | list | Apply on create | Up to 8 status transitions that apply the movement instead of the create: `{attribute, to, from?}`, optionally with `relationship`. See [Status-triggered movements](#status-triggered-movements). |
 | `requires` | list of codes | None | Movements of this blueprint, declared earlier, that must have applied to the record first; otherwise this one is skipped. |
 
-The attributes a movement reads (the quantity, the factor relationship, the key values, the reversal relationship and a trigger's relationship) must be `context_editable: default`. Publication checks the target and factor blueprints at their latest published revisions, so publish the stock item and unit conversion blueprints first.
+The attributes a movement reads (the quantity, the factor relationship, the key values, the reversal relationship, a trigger's relationship and an editable target relationship) must be `context_editable: default`. Publication checks the target and factor blueprints at their latest published revisions, so publish the stock item and unit conversion blueprints first.
 
 ### How a movement applies
 
 When a movement applies (when its record is created, unless it has `apply_on`):
 
 1. The quantity must be greater than zero, or the save returns `422 movement_quantity_invalid`. A linked factor must be greater than zero, or it returns `409 movement_factor_invalid`.
-2. The server finds the target through `target.key` and the record's key values. With `create_missing: true` a missing target is created; otherwise the save returns `409 movement_target_missing` with the `blueprint` and `key`. Concurrent first receipts of one product create one target.
+2. The server takes the target the record picked, when its target is `editable` and the relationship is set, and fills in its key values. Otherwise it finds the target through `target.key` and the record's key values. With `create_missing: true` a missing target is created; otherwise the save returns `409 movement_target_missing` with the `blueprint` and `key`. Concurrent first receipts of one product create one target.
 3. The target's balance changes by `quantity × factor`. If it would go below `min`, the save returns `409 balance_below_minimum`, and `error.details` has the `attribute`, the target `record_id`, the `available` balance, the `requested` amount, and the `minimum`. Nothing is saved: neither the record nor the change.
-4. The server stores the target in `target.relationship` and the amount in `result`. Clients cannot write them: `422 movement_attribute_readonly`.
+4. The server stores the target in `target.relationship` and the amount in `result`. Clients cannot write them, unless the target is `editable`: `422 movement_attribute_readonly`.
 
 The target's change is an ordinary update. Its status locks apply, it is audited as `attricat.records.movement.balance_update` with the movement record in the metadata, and it emits `record.updated.v1`.
 
@@ -869,7 +946,7 @@ movements:
 - `attribute` is a status attribute and `to` (and the optional `from`) its option codes. A transition into `to` from `from`, or from any option, applies the movement.
 - Each movement applies once per record, at the first matching transition. Re-entering the status does nothing.
 - With `requires`, a movement applies only after the movements it names. Cancelling a draft order releases nothing, because nothing was reserved.
-- Movements that find the same record may share a target relationship, such as `stock_item` above.
+- Movements that find the same record may share a target relationship, such as `stock_item` above. With `editable: true` on all of them, the order picks the stock item once and every movement uses it.
 - The movements apply in the transaction of the save that changes the status, in declaration order, whichever way the status changes: a form, a record batch, a workflow, an agent or an extension. If one fails, for example on `409 balance_below_minimum`, the save fails and the status stays as it was.
 
 #### Order lines
@@ -927,7 +1004,7 @@ attributes:
 
 A record that sets `reversal.relationship` reverses the record it links to. It moves back every movement that applied to the original, latest first, on the original's targets. Movements that have not applied are skipped; a record with nothing applied cannot be reversed (`409 movement_not_applied`). A reversal applies when it is created, and its own status never applies its movements again.
 
-- The reversal takes the original's quantity, factor link and key values. Values submitted for them must match, or the save returns `422 movement_reversal_mismatch`; numbers compare by value.
+- The reversal takes the original's quantity, factor link and key values, and moves back on the original's targets. Values submitted for them, including a picked target, must match, or the save returns `422 movement_reversal_mismatch`; numbers compare by value.
 - A record can be reversed once. A second reversal returns `409 movement_already_reversed`, with the `record_id` and the reversal that already exists in `reversed_by`. A reversal cannot be reversed: `409 movement_reversal_of_reversal`.
 - The reversal is subject to the balance's minimum. Reversing a receipt whose goods were already issued returns `409 balance_below_minimum`; reverse the issues first.
 
@@ -992,6 +1069,8 @@ A few compile-time rules that are easy to miss:
 - `target_blueprint`, `target_blueprints`, `acyclic`, and `tree` on a non-relationship attribute are rejected.
 - `unique_keys` on a mixin, a key naming an unknown, `json`, file, or many-target relationship attribute, or a key listing an attribute twice is rejected.
 - `from` must be `alias.code` where `code` matches the attribute's own code.
+- A `dropdown_option` path that does not start with a relationship with `cardinality: one`, has more than three hops, passes through a relationship holding several values or does not end on a scalar attribute is rejected.
+- `picker_filter` on an attribute other than a relationship with one target blueprint, or with a field, operator or value that does not suit the target's attribute, is rejected.
 - `balance` on a mixin, a `from` selection, a type other than `number` or `integer`, or together with `generated` or `default_value` is rejected.
-- A movement naming an unknown attribute, using an attribute in two roles, reading an attribute that is not `context_editable: default`, or declaring `reversal` without `result` is rejected. Publication rejects a movement whose target blueprint is not published or lacks the balance or key, and a factor that is not a number.
+- A movement naming an unknown attribute, using an attribute in two roles, reading an attribute that is not `context_editable: default`, or declaring `reversal` without `result` is rejected, and so are movements sharing a target relationship that do not all set `target.editable`, or none. Publication rejects a movement whose target blueprint is not published or lacks the balance or key, and a factor that is not a number.
 - `generated` on a mixin, a `from` selection, an `extension_type`, a status, or a user or team assignment, on a type other than `string` or `integer`, or together with `default_value` is rejected. So is a `format` without exactly one `{n}`, with an unknown placeholder, or longer than 100 characters, and a `reset` whose period the `format` does not identify.

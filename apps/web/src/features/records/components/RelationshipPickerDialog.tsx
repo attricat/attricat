@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import type { RelationshipTargetFilter } from './relationshipScope';
+import type { RecordSearchFilter } from '../schemas';
 import { useTranslation } from 'react-i18next';
 import { Stack, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
@@ -48,6 +49,7 @@ export const RelationshipPickerDialog = ({
   recentPreviews,
   selectionLabels,
   targetFilters,
+  targetValueFilters,
 }: {
   /** Blueprints the relationship may link to; the first is searched first. */
   allowedTargets: readonly string[];
@@ -67,6 +69,8 @@ export const RelationshipPickerDialog = ({
   selectionLabels: ReadonlyMap<string, string>;
   /** Narrows the offered targets, such as a relationship's `target_scope`. */
   targetFilters?: readonly RelationshipTargetFilter[];
+  /** Narrows the offered targets by their values, such as stock on hand. */
+  targetValueFilters?: readonly RecordSearchFilter[];
 }) => {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
@@ -85,6 +89,7 @@ export const RelationshipPickerDialog = ({
     query,
     open,
     targetFilters,
+    targetValueFilters,
   );
   const refetchTargets = useLatestCallback(() => targets.refetch());
   useEffect(() => {
@@ -124,6 +129,7 @@ export const RelationshipPickerDialog = ({
           ? relationshipPickerModes.one
           : relationshipPickerModes.many,
         targetFilters,
+        targetValueFilters,
         token: pickerToken,
       })
     : undefined;

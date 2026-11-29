@@ -6,6 +6,7 @@ mod generated;
 mod lexicon_text;
 mod movements;
 mod parser;
+mod picker_filter;
 mod view_validation;
 
 pub use ast::{
@@ -31,3 +32,4 @@ pub use movements::{
     MovementReversal, MovementTarget, MovementTrigger, TargetScope,
 };
 pub use parser::{ONE_TO_ONE_CARDINALITY, definition_json_schema, parse};
+pub use picker_filter::PickerFilter;

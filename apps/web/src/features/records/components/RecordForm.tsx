@@ -1,5 +1,5 @@
 import { VIEW_EDIT_LAYOUT_SPACING } from '../../views/constants';
-import { movementManagedCodes } from '../movements';
+import { movementManagedCodes, movementTargetFilledCodes } from '../movements';
 import { RelationshipScopeContext } from './relationshipScope';
 import { useForm, useStore } from '@tanstack/react-form';
 import {
@@ -347,16 +347,22 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
     });
     const validateFields = (fields: Record<string, string>) => {
       if (!blueprint) return { fieldErrors: {} };
+      // The server fills these from the target the user picked.
+      const filled = movementTargetFilledCodes(
+        blueprint.blueprint.movements,
+        fields,
+      );
       const validation = validateRecordForm(
         editableAttributes,
         fields,
         // Schema-required fields read as required rather than as a schema
         // failure once they are cleared.
-        [...requiredCodes],
+        [...requiredCodes].filter((code) => !filled.has(code)),
         contextId === defaultContextId
           ? formRecordSchema(
               blueprint.blueprint.record_schema,
               blueprint.attributes,
+              filled,
             )
           : undefined,
         {
@@ -532,10 +538,18 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
 
     useImperativeHandle(ref, () => ({ clearDraft: draft.clear }));
 
+    // Required unless the server fills it from the target the user picked.
+    const filledByTarget = movementTargetFilledCodes(
+      blueprint?.blueprint.movements,
+      fields,
+    );
+    const requiredNow = new Set(
+      [...requiredCodes].filter((code) => !filledByTarget.has(code)),
+    );
     const missingRequired = missingRequiredAttributes(
       submittedAttributes,
       fields,
-      requiredCodes,
+      requiredNow,
       fileCounts,
     );
     const shownFieldErrors = Object.fromEntries(
@@ -811,7 +825,7 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
                         resolveEditComponent(component) ??
                         fieldComponents.get(attribute.code)
                       }
-                      required={requiredCodes.has(attribute.code)}
+                      required={requiredNow.has(attribute.code)}
                       onChange={handleFieldChange(attribute)}
                       value={field.state.value[attribute.code] ?? ''}
                     />
@@ -836,7 +850,7 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
                           onChange={handleFieldChange(attribute)}
                           readOnly={busy}
                           reference={editorReference}
-                          required={requiredCodes.has(attribute.code)}
+                          required={requiredNow.has(attribute.code)}
                           value={field.state.value[attribute.code] ?? ''}
                         />
                       ) : (

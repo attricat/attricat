@@ -216,8 +216,10 @@ pub struct IncomingRelationship {
 pub enum ViewDefinition {
     /// Label shown for the record in relationship dropdowns.
     DropdownOption {
-        /// Attributes joined into the label.
-        #[schemars(extend("x-attricat-reference" = "attribute"))]
+        /// Attributes joined into the label, or relationship paths such as
+        /// `product.name`: one to three relationships with `cardinality:
+        /// one`, then an attribute of the linked record.
+        #[schemars(extend("x-attricat-reference" = "attribute_path"))]
         fields: Vec<String>,
         /// Text between label fields. Defaults to ` · `.
         #[serde(default = "default_display_separator")]
@@ -640,6 +642,7 @@ pub struct LocalAttributeDeclaration {
     pub generated: Option<crate::GeneratedValue>,
     pub balance: Option<crate::BalancePolicy>,
     pub target_scope: Option<crate::TargetScope>,
+    pub picker_filter: Vec<crate::PickerFilter>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -694,6 +697,9 @@ pub struct EffectiveAttribute {
     pub balance: Option<crate::BalancePolicy>,
     /// Filters the record picker; carried over by `from` selections.
     pub target_scope: Option<crate::TargetScope>,
+    /// Conditions on the targets the record picker offers; carried over by
+    /// `from` selections. Saved links are not checked against them.
+    pub picker_filter: Vec<crate::PickerFilter>,
     pub position: i64,
 }
 

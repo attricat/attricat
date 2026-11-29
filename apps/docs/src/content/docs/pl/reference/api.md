@@ -63,6 +63,7 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 | `balance_below_minimum` | 409 | Przesunięcie obniżyłoby saldo poniżej `min`. `details` zawiera `attribute`, `record_id`, `available`, `requested` i `minimum` jako napisy dziesiętne oraz `reserved`, gdy saldo ma rezerwacje; `available` to wtedy wolna ilość. |
 | `balance_record_not_empty` | 409 | Rekord nadal ma saldo i nie można go usunąć. `details` zawiera `attribute` i `balance`. |
 | `movement_attribute_readonly` | 422 | Żądanie próbuje zapisać cel lub wynik, które serwer ustawia w rekordzie [przesunięcia](/pl/reference/blueprint/#jak-działa-przesunięcie). `details.attribute` go wskazuje. |
+| `movement_target_mismatch` | 422 | Wartość klucza rekordu różni się od celu [wybranego](/pl/reference/blueprint/#wybór-celu) przez użytkownika. `details` zawiera `attribute` rekordu, `key_attribute` celu i `record_id` celu. |
 | `movement_quantity_invalid` | 422 | Ilości przesunięcia brakuje albo nie jest większa od zera. `details.attribute` ją wskazuje. |
 | `movement_factor_invalid` | 409 | Przelicznika powiązanego rekordu brakuje albo nie jest większy od zera. `details.attribute` go wskazuje. |
 | `movement_target_missing` | 409 | Żaden rekord nie ma wartości klucza przesunięcia, a przesunięcie go nie tworzy. `details` zawiera `blueprint` i `key`. |

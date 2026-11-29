@@ -58,6 +58,7 @@ pub fn compile(
             generated,
             balance,
             target_scope,
+            picker_filter,
         ) = match declaration {
             AttributeDeclaration::Local(local) => (
                 local.code.clone(),
@@ -85,6 +86,7 @@ pub fn compile(
                 local.generated.clone(),
                 local.balance.clone(),
                 local.target_scope.clone(),
+                local.picker_filter.clone(),
             ),
             AttributeDeclaration::Selection {
                 code,
@@ -123,6 +125,7 @@ pub fn compile(
                     None,
                     None,
                     attribute.target_scope.clone(),
+                    attribute.picker_filter.clone(),
                 )
             }
         };
@@ -147,6 +150,7 @@ pub fn compile(
             generated,
             balance,
             target_scope,
+            picker_filter,
             position: position as i64,
         });
     }
@@ -160,6 +164,7 @@ pub fn compile(
     validate_unique_key_attributes(&definition.unique_keys, &attributes)?;
     validate_selected_hierarchies(&definition.code, &definition.kind, &attributes)?;
     crate::movements::validate_target_scopes(&attributes)?;
+    crate::picker_filter::validate_picker_filters(&attributes)?;
     crate::movements::validate_reserved_balances(&attributes)?;
     crate::movements::validate_movement_attributes(
         &definition.code,

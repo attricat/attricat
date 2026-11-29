@@ -10,7 +10,8 @@ use serde_json::Value;
 
 pub const EXPLORER_SEARCH_KIND: &str = "explorer_search";
 pub const MAX_STATE_BYTES: usize = 32 * 1024;
-pub(crate) const MAX_FILTERS: usize = 20;
+/// Most attribute filters a search, and a relationship picker, applies.
+pub const MAX_FILTERS: usize = 20;
 /// Most system tags a search filters by, and a saved search stores.
 pub const MAX_SYSTEM_TAG_FILTERS: usize = MAX_FILTERS;
 pub const MAX_SELECTED_IDS: usize = 100;
@@ -79,14 +80,8 @@ fn valid_attribute_filter(filter: &Value) -> bool {
             && filter
                 .get("operator")
                 .and_then(Value::as_str)
-                .is_some_and(|operator| FILTER_OPERATORS.contains(&operator))
-            && filter.get("value").is_some_and(|value| {
-                if filter.get("operator").and_then(Value::as_str) == Some(FILTER_OPERATOR_IS_SET) {
-                    value.is_boolean()
-                } else {
-                    value.is_string() || value.is_number() || value.is_boolean()
-                }
-            })
+                .zip(filter.get("value"))
+                .is_some_and(|(operator, value)| filter_condition_shape_valid(operator, value))
     })
 }
 
@@ -507,4 +502,84 @@ mod tests {
         assert!(field_path("a.b.c.d.e").is_err());
         assert!(field_path("a..b").is_err());
     }
+}
+
+/// Why a filter condition does not suit the attribute it names.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FilterConditionError {
+    /// The operator does not apply to the attribute's value type.
+    Operator,
+    /// The value is not one of the attribute's value type.
+    Value,
+}
+
+/// Checks a `{field, operator, value}` condition on an attribute of
+/// `value_type`, as record search and relationship pickers apply it, and
+/// returns the value as the text a search compares. `is_set` takes a boolean;
+/// strings compare with `eq`, `contains` and `starts_with`; numbers, dates
+/// and times also order; booleans compare with `eq`; a file only has
+/// `is_set`.
+pub fn filter_condition_value(
+    value_type: ValueType,
+    operator: &str,
+    value: &Value,
+) -> Result<String, FilterConditionError> {
+    let presence = operator == FILTER_OPERATOR_IS_SET;
+    let valid_operator = match value_type {
+        ValueType::String => presence || matches!(operator, "eq" | "contains" | "starts_with"),
+        ValueType::Number
+        | ValueType::Integer
+        | ValueType::Date
+        | ValueType::Datetime
+        | ValueType::Time => presence || matches!(operator, "eq" | "gt" | "gte" | "lt" | "lte"),
+        ValueType::Boolean => presence || operator == "eq",
+        // A file value has no comparable scalar, only attached files.
+        ValueType::File => presence,
+        _ => false,
+    };
+    if !valid_operator {
+        return Err(FilterConditionError::Operator);
+    }
+    if presence {
+        return value
+            .as_bool()
+            .map(|value| value.to_string())
+            .ok_or(FilterConditionError::Value);
+    }
+    match value_type {
+        ValueType::String => value.as_str().map(str::to_owned),
+        ValueType::Number => value.as_number().map(ToString::to_string),
+        ValueType::Integer => value.as_i64().map(|value| value.to_string()),
+        ValueType::Boolean => value.as_bool().map(|value| value.to_string()),
+        ValueType::Date => value.as_str().and_then(|value| {
+            chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
+                .ok()
+                .map(|_| value.to_owned())
+        }),
+        ValueType::Datetime => value.as_str().and_then(|value| {
+            chrono::DateTime::parse_from_rfc3339(value)
+                .ok()
+                .map(|_| value.to_owned())
+        }),
+        ValueType::Time => value.as_str().and_then(|value| {
+            ["%H:%M", "%H:%M:%S", "%H:%M:%S%.f"]
+                .iter()
+                .any(|format| chrono::NaiveTime::parse_from_str(value, format).is_ok())
+                .then(|| value.to_owned())
+        }),
+        _ => None,
+    }
+    .ok_or(FilterConditionError::Value)
+}
+
+/// Whether a `{field, operator, value}` condition is well formed, before its
+/// field is resolved: a known operator and a scalar value (a boolean for
+/// `is_set`).
+pub fn filter_condition_shape_valid(operator: &str, value: &Value) -> bool {
+    FILTER_OPERATORS.contains(&operator)
+        && if operator == FILTER_OPERATOR_IS_SET {
+            value.is_boolean()
+        } else {
+            value.is_string() || value.is_number() || value.is_boolean()
+        }
 }

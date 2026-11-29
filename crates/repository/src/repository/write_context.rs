@@ -57,11 +57,11 @@ pub(super) struct WriteAttribute {
     pub generated: Option<sqlx::types::Json<GeneratedValue>>,
     /// A balance only movements change; clients never write it.
     pub balance: Option<sqlx::types::Json<BalancePolicy>>,
-    /// Set by a movement of the record's own blueprint (its target or
-    /// result); clients never write it.
+    /// Set by a movement of the record's own blueprint (its result, or a
+    /// target clients cannot pick); clients never write it.
     pub movement_managed: bool,
     /// Read by a movement of the record's own blueprint (its quantity, factor
-    /// link, key values or reversal link). A movement applies once, so the
+    /// link, key values, reversal link or a target clients pick). A movement applies once, so the
     /// value never changes after it has.
     pub movement_input: bool,
     /// Part of a unique key some movement finds its target by, such as a
@@ -285,7 +285,9 @@ impl WriteContext {
                           SELECT 1 FROM blueprints b, jsonb_array_elements(b.movements) movement
                           WHERE b.workspace_id = attributes.workspace_id
                             AND b.id = attributes.blueprint_id AND b.version = attributes.blueprint_version
-                            AND attributes.code IN (movement -> 'target' ->> 'relationship', movement ->> 'result')
+                            AND (attributes.code = movement ->> 'result'
+                                 OR (attributes.code = movement -> 'target' ->> 'relationship'
+                                     AND NOT COALESCE((movement -> 'target' ->> 'editable')::boolean, false)))
                       ) AS movement_managed,
                       record_id IS NULL AND EXISTS (
                           SELECT 1 FROM blueprints b, jsonb_array_elements(b.movements) movement
@@ -294,6 +296,8 @@ impl WriteContext {
                             AND (attributes.code IN (movement ->> 'quantity',
                                                      movement -> 'factor' ->> 'relationship',
                                                      movement -> 'reversal' ->> 'relationship')
+                                 OR (attributes.code = movement -> 'target' ->> 'relationship'
+                                     AND COALESCE((movement -> 'target' ->> 'editable')::boolean, false))
                                  OR EXISTS (SELECT 1 FROM jsonb_each_text(movement -> 'target' -> 'values') source
                                             WHERE source.value = attributes.code))
                       ) AS movement_input,

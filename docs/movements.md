@@ -64,6 +64,22 @@ Write semantics (`crates/repository/src/repository/movements.rs`), inside
    below `min` fails with `409 balance_below_minimum` and rolls the whole
    create back.
 
+With `target.editable`, the target link is an input rather than a managed
+value: clients may write it until the movement applies, and it is guarded by
+`movement_immutable` afterwards (`WriteAttribute::movement_input`, not
+`movement_managed`). When the link is set, `resolve_movement` takes it instead
+of the key lookup (`picked_target_in`): the create path first checks it like a
+client link (`validate_relationship_target`), then the target row is locked,
+must belong to `target.blueprint`'s family, and its key values are copied into
+the record's empty `target.values` attributes before the record is validated,
+so a `required` key value is satisfied. A key value the record holds must
+equal the target's under the key's normalization, or the write fails with
+`422 movement_target_mismatch`. Without a link the key lookup applies
+unchanged. Movements sharing a target link must all be editable or none
+(`validate_movement_declarations`); pre-locking of status-triggered movements
+uses the picked link. A reversal of a picked-target record moves back on the
+recorded `target_record_id` and refuses a different submitted link.
+
 A reversal (a record that sets `reversal.relationship`) locks the original and
 its target in ID order, refuses a reversal of a reversal and a second
 reversal (checked under the original's row lock), moves the original's

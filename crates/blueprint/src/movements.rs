@@ -148,7 +148,7 @@ pub struct MovementFactor {
 #[serde(deny_unknown_fields)]
 pub struct MovementTarget {
     /// Single-target relationship of this record in which core stores the
-    /// target. Clients cannot write it.
+    /// target. Clients cannot write it unless the target is `editable`.
     #[schemars(extend("x-attricat-reference" = "relationship_attribute"))]
     pub relationship: String,
     /// Record blueprint of the target.
@@ -171,6 +171,12 @@ pub struct MovementTarget {
     /// values. Otherwise the movement fails.
     #[serde(default)]
     pub create_missing: bool,
+    /// Clients may pick the target in `relationship` themselves until the
+    /// movement applies, such as the stock item a goods issue takes from.
+    /// Core then fills the key values from the picked target; without a
+    /// pick it finds the target by the key values as usual.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub editable: bool,
 }
 
 /// `reversal: { … }` of a movement.
@@ -198,15 +204,25 @@ pub struct TargetScope {
 }
 
 impl MovementDefinition {
-    /// Attributes core writes on the movement record.
+    /// Attributes core writes on the movement record and clients cannot:
+    /// its result and, unless clients may pick it, its target.
     pub fn managed_attributes(&self) -> impl Iterator<Item = &str> {
-        std::iter::once(self.target.relationship.as_str()).chain(self.result.as_deref())
+        (!self.target.editable)
+            .then_some(self.target.relationship.as_str())
+            .into_iter()
+            .chain(self.result.as_deref())
     }
 
     /// Attributes of the movement record the movement reads. A movement
     /// applies once, so changing them later would leave the balance wrong.
     pub fn input_attributes(&self) -> impl Iterator<Item = &str> {
         std::iter::once(self.quantity.as_str())
+            // A target clients pick is read like any other input.
+            .chain(
+                self.target
+                    .editable
+                    .then_some(self.target.relationship.as_str()),
+            )
             .chain(
                 self.factor
                     .iter()
@@ -244,6 +260,7 @@ fn same_record(first: &MovementTarget, second: &MovementTarget) -> bool {
         && first.key == second.key
         && first.values == second.values
         && first.create_missing == second.create_missing
+        && first.editable == second.editable
 }
 
 /// Structural checks that need only the declaration: codes, limits and that
@@ -325,6 +342,22 @@ pub(crate) fn validate_movement_declarations(
         {
             if !attribute_codes.contains(attribute) {
                 return Err(invalid(format!("unknown attribute '{attribute}'")));
+            }
+        }
+        // Movements sharing a target link agree on whether clients pick it,
+        // so a picked target is one every movement of the record reads.
+        if let Some(other) = targets.get(movement.target.relationship.as_str()) {
+            if other.editable != movement.target.editable {
+                return Err(invalid(format!(
+                    "target relationship '{}' is shared by movements that must all set target.editable, or none",
+                    movement.target.relationship
+                )));
+            }
+            if movement.target.editable && !same_record(other, &movement.target) {
+                return Err(invalid(format!(
+                    "movements sharing the editable target relationship '{}' must find the same record",
+                    movement.target.relationship
+                )));
             }
         }
         let used_twice = |attribute: &str| {
@@ -454,6 +487,10 @@ pub(crate) fn validate_movement_attributes(
                 "target relationship '{}' must target exactly blueprint '{}'",
                 movement.target.relationship, movement.target.blueprint
             )));
+        }
+        // A picked target is read when the movement applies.
+        if movement.target.editable {
+            default_context_only(target)?;
         }
         for source in movement.target.values.values() {
             let source = attribute(source)?;

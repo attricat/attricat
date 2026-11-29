@@ -70,7 +70,15 @@ export const recordQueryKeys = {
     blueprint: string | null | undefined,
     query: string,
     filters?: readonly RelationshipTargetFilter[],
-  ) => ['relationship-targets', blueprint, query, filters ?? []] as const,
+    valueFilters?: readonly RecordSearchFilter[],
+  ) =>
+    [
+      'relationship-targets',
+      blueprint,
+      query,
+      filters ?? [],
+      valueFilters ?? [],
+    ] as const,
   forms: () => ['record-form'] as const,
   form: (recordId: string) => [...recordQueryKeys.forms(), recordId] as const,
   allLabels: () => ['record-labels'] as const,

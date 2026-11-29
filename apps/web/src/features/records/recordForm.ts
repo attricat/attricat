@@ -163,11 +163,14 @@ export const missingRequiredAttributes = (
 /**
  * The record schema a form checks before saving. The server assigns
  * generated attributes when it creates the record, so a form never has their
- * values and their top-level requirement is left to the server.
+ * values and their top-level requirement is left to the server. So is that
+ * of the `filled` attributes, which the server fills from a target the
+ * user picked.
  */
 export const formRecordSchema = (
   recordSchema: JsonSchema | null | undefined,
   attributes: readonly Attribute[],
+  filled: ReadonlySet<string> = new Set(),
 ): JsonSchema | null | undefined => {
   if (
     typeof recordSchema !== 'object' ||
@@ -175,11 +178,12 @@ export const formRecordSchema = (
     !Array.isArray(recordSchema.required)
   )
     return recordSchema;
-  const generated = new Set(
-    attributes
+  const generated = new Set([
+    ...attributes
       .filter((attribute) => attribute.generated)
       .map((attribute) => attribute.code),
-  );
+    ...filled,
+  ]);
   if (generated.size === 0) return recordSchema;
   return {
     ...recordSchema,

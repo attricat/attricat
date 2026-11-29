@@ -246,6 +246,16 @@ struct RawAttributeDeclaration {
     /// product. A picker filter; record checks guard saved values.
     #[schemars(extend("x-attricat-value-types" = ["relationship"]))]
     target_scope: Option<crate::TargetScope>,
+    /// Conditions on the target records, ANDed, written like record search
+    /// filters: the record picker offers only targets that meet them, such
+    /// as stock above zero. Saved links are not checked against them; use
+    /// balances, record checks or `target_scope` for rules.
+    #[serde(default)]
+    #[schemars(
+        length(max = attricat_validation::saved_search::MAX_FILTERS),
+        extend("x-attricat-value-types" = ["relationship"])
+    )]
+    picker_filter: Vec<crate::PickerFilter>,
     /// Selects `<include alias>.<attribute code>` from an include. The
     /// attribute code must match `code`.
     #[schemars(extend("x-attricat-reference" = "include_attribute"))]
@@ -593,6 +603,12 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
                             return Err(BlueprintError::InvalidAttributeTag(attribute.code));
                         }
                     }
+                    if !attribute.picker_filter.is_empty() && value_type != ValueType::Relationship {
+                        return Err(BlueprintError::InvalidPickerFilter {
+                            code: attribute.code,
+                            message: "only relationship attributes can filter their picker".into(),
+                        });
+                    }
                     if attribute.target_scope.is_some() && value_type != ValueType::Relationship {
                         return Err(BlueprintError::InvalidTargetScope {
                             code: attribute.code,
@@ -652,6 +668,7 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
                         generated,
                         balance,
                         target_scope: attribute.target_scope,
+                        picker_filter: attribute.picker_filter,
                     }))
                 }
                 (None, None, Some(source))
@@ -727,6 +744,7 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
                         generated: None,
                         balance: None,
                         target_scope: None,
+                        picker_filter: Vec::new(),
                     }))
                 }
                 _ => return Err(BlueprintError::InvalidAttributeDeclaration(attribute.code)),
@@ -773,6 +791,7 @@ impl RawAttributeDeclaration {
         self.generated.is_some()
             || self.balance.is_some()
             || self.target_scope.is_some()
+            || !self.picker_filter.is_empty()
             || self.default_from.is_some()
     }
 }

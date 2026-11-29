@@ -177,8 +177,8 @@
               "items": {
                 "type": "string"
               },
-              "description": "Attributes joined into the label.",
-              "x-attricat-reference": "attribute"
+              "description": "Attributes joined into the label, or relationship paths such as\n`product.name`: one to three relationships with `cardinality:\none`, then an attribute of the linked record.",
+              "x-attricat-reference": "attribute_path"
             },
             "separator": {
               "type": "string",
@@ -1376,7 +1376,7 @@
       "properties": {
         "relationship": {
           "type": "string",
-          "description": "Single-target relationship of this record in which core stores the\ntarget. Clients cannot write it.",
+          "description": "Single-target relationship of this record in which core stores the\ntarget. Clients cannot write it unless the target is `editable`.",
           "x-attricat-reference": "relationship_attribute"
         },
         "blueprint": {
@@ -1406,6 +1406,10 @@
           "type": "boolean",
           "description": "Create the target, with a zero balance, when no record has the key\nvalues. Otherwise the movement fails.",
           "default": false
+        },
+        "editable": {
+          "type": "boolean",
+          "description": "Clients may pick the target in `relationship` themselves until the\nmovement applies, such as the stock item a goods issue takes from.\nCore then fills the key values from the picked target; without a\npick it finds the target by the key values as usual."
         }
       },
       "required": [
@@ -1778,6 +1782,18 @@
             "relationship"
           ]
         },
+        "picker_filter": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PickerFilter"
+          },
+          "description": "Conditions on the target records, ANDed, written like record search\nfilters: the record picker offers only targets that meet them, such\nas stock above zero. Saved links are not checked against them; use\nbalances, record checks or `target_scope` for rules.",
+          "maxItems": 20,
+          "default": [],
+          "x-attricat-value-types": [
+            "relationship"
+          ]
+        },
         "from": {
           "type": [
             "string",
@@ -1882,6 +1898,40 @@
         "equals"
       ],
       "description": "`target_scope: { … }` on a relationship attribute: the record picker\noffers only targets whose `attribute` links to the same record as this\nrecord's `equals`. Record checks, not the scope, guard saved values."
+    },
+    "PickerFilter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "Attribute of the target blueprint.",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "operator": {
+          "type": "string",
+          "description": "Comparison, as in record search filters.",
+          "enum": [
+            "eq",
+            "contains",
+            "starts_with",
+            "gt",
+            "gte",
+            "lt",
+            "lte",
+            "is_set"
+          ]
+        },
+        "value": {
+          "description": "Value compared with, of the field's type; a boolean for `is_set`."
+        }
+      },
+      "required": [
+        "field",
+        "operator",
+        "value"
+      ],
+      "description": "One condition of a `picker_filter`, written like a record search filter."
     }
   }
 }

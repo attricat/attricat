@@ -1,6 +1,7 @@
 import { defaultStringifySearch } from '@tanstack/react-router';
 import type { relationshipPickerModes } from './constants';
 import type { RelationshipTargetFilter } from './components/relationshipScope';
+import type { RecordSearchFilter } from './schemas';
 
 /**
  * The Explorer tab a relationship picker opens to choose records of
@@ -11,12 +12,15 @@ export const relationshipPickerExplorerHref = ({
   blueprint,
   mode,
   targetFilters,
+  targetValueFilters,
   token,
 }: {
   blueprint: string;
   mode: (typeof relationshipPickerModes)[keyof typeof relationshipPickerModes];
   /** Narrows the offered targets, such as a relationship's `target_scope`. */
   targetFilters?: readonly RelationshipTargetFilter[];
+  /** Narrows the offered targets by their values, such as a `picker_filter`. */
+  targetValueFilters?: readonly RecordSearchFilter[];
   token: string;
 }) =>
   `/${defaultStringifySearch({
@@ -29,6 +33,9 @@ export const relationshipPickerExplorerHref = ({
             selectedIds: filter.selected_target_ids,
           })),
         }
+      : {}),
+    ...(targetValueFilters?.length
+      ? { attributeFilters: [...targetValueFilters] }
       : {}),
     relationshipPicker: token,
     relationshipPickerMode: mode,

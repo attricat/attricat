@@ -229,6 +229,7 @@ attributes:
 | `acyclic` | wartość logiczna | `false` | Odrzuca powiązania, które utworzyłyby cykl przez ten atrybut. Wymaga `context_editable: default`, a cele muszą obejmować sam schemat. Zobacz [Hierarchie](#hierarchie). |
 | `tree` | wartość logiczna | `false` | Hierarchia acykliczna, w której każdy rekord ma co najwyżej jeden cel (rodzica). Oznacza `acyclic: true` i domyślnie ustawia `cardinality` na `"one"`; `cardinality: many` jest odrzucane. |
 | `target_scope` | mapowanie | Nieustawiony | `{attribute, equals}`: wybór rekordu pokazuje tylko cele, których `attribute` wskazuje ten sam rekord co `equals` tego rekordu. Zobacz [Zakres celu](#zakres-celu). |
+| `picker_filter` | lista warunków | Nieustawiony | Do 20 warunków `{field, operator, value}`, które cel musi spełnić wszystkie, aby wybór rekordu go pokazał, np. stan powyżej zera. Zobacz [Filtr wyboru](#filtr-wyboru). |
 
 `cardinality: one` daje pole jednokrotnego wyboru, którego opcje mogą być współdzielone, np. marka. Dodaj `target_cardinality: one` tylko dla wyłącznego powiązania, w którym każdy cel może zostać zajęty raz. Zapis naruszający którykolwiek limit zwraca `409 relationship_cardinality_conflict`.
 
@@ -272,6 +273,24 @@ Z `target_scope` wybór rekordu w polu `conversion` pokazuje tylko przeliczniki 
 
 - Atrybut musi być relacją z dokładnie jednym schematem docelowym. `equals` musi być inną relacją tego schematu z `cardinality: one`, a `attribute` relacją schematu docelowego z `cardinality: one`. Publikacja sprawdza `attribute`, gdy schemat docelowy ma opublikowaną wersję.
 - Zakres tylko filtruje wybór. Aby odrzucić niepasujące powiązanie przy zapisie, dodaj [kontrolę rekordu](#kontrole-rekordów), np. `{"type": "linked", "relationship_code": "conversion", "predicate": {"type": "compare", "attribute_code": "product", "op": "eq", "subject_attribute_code": "product"}}`.
+
+#### Filtr wyboru
+
+```yaml
+attributes:
+  - code: stock_item
+    value_type: relationship
+    target_blueprint: stock_item
+    cardinality: one
+    picker_filter:
+      - {field: quantity, operator: gt, value: 0}
+```
+
+Z `picker_filter` wybór rekordu w polu `stock_item` pokazuje tylko pozycje magazynowe, których `quantity` jest większe od zera. Każdy warunek zapisuje się jak [filtr wyszukiwania rekordów](/pl/reference/api/#wyszukiwanie), a cel musi spełnić wszystkie.
+
+- Relacja musi mieć dokładnie jeden schemat docelowy. `field` jest atrybutem tego schematu, a `operator` musi pasować do jego typu: `eq`, `contains` i `starts_with` dla tekstu; `eq`, `gt`, `gte`, `lt` i `lte` dla liczb, dat i godzin; `eq` dla wartości logicznych; `is_set` z `true` lub `false` dla każdego z nich i dla plików. `value` musi mieć typ pola. Publikacja sprawdza pola, operatory i wartości, gdy schemat docelowy ma opublikowaną wersję.
+- Wybór stosuje warunki razem z `target_scope` i tym, co wpisano w jego polu wyszukiwania. **Przeglądaj** otwiera przeglądarkę rekordów z tymi samymi warunkami.
+- Filtr tylko kształtuje to, co pokazuje wybór. Serwer nie sprawdza według niego zapisanych powiązań: importy, API i wcześniej zapisane rekordy mogą wskazywać dowolny cel. Reguły, które muszą obowiązywać, umieść w `min` [salda](#salda-i-przesunięcia), w [kontroli rekordu](#kontrole-rekordów) albo w `target_scope`.
 
 Relacje nie mogą mieć `value_schema` ani `default_value`. Ograniczaj je zamiast tego przez `record_schema`.
 
@@ -458,10 +477,26 @@ views:
 
 | Klucz | Typ | Domyślnie | Opis |
 | --- | --- | --- | --- |
-| `fields` | tablica kodów atrybutów | Wymagany | Jeden lub więcej unikalnych atrybutów łączonych w etykietę. |
+| `fields` | tablica kodów atrybutów lub ścieżek | Wymagany | Jeden lub więcej unikalnych atrybutów łączonych w etykietę. Pole może być ścieżką relacji, np. `product.name`. |
 | `separator` | ciąg znaków | `" · "` | Tekst wstawiany między pola. |
 
 Etykiety są rozstrzygane dla każdego kontekstu i respektują `context_fallback` każdego atrybutu.
+
+Pole może pokazywać wartość powiązanego rekordu, np. nazwę i kod produktu pozycji magazynowej:
+
+```yaml
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [number, product.name, product.code]
+```
+
+Pozycja magazynowa ma wtedy etykietę „STK-00012 · Śruba M8 · B-8” w wyborach, filtrach, wynikach wyszukiwania i wszędzie, gdzie pojawia się jej etykieta.
+
+- Ścieżka to od jednej do trzech relacji z `cardinality: one`, a po nich atrybut skalarny rekordu, do którego prowadzą, jak w kolumnie tabeli. Zapis schematu sprawdza ścieżkę względem najnowszych opublikowanych wersji schematów, przez które przechodzi, więc opublikuj je najpierw.
+- Wartość jest odczytywana za każdym razem, gdy etykieta jest pokazywana, więc zmiana nazwy produktu od razu zmienia etykietę. Relacje na ścieżce są odczytywane w kontekście domyślnym; wartość końcowa respektuje konteksty swojego rekordu jak każda inna.
+- Osoba czytająca widzi wartość powiązanego rekordu tylko wtedy, gdy może odczytać każdy rekord na jej ścieżce. W przeciwnym razie ta część etykiety jest pomijana.
+- Zwykły termin wyszukiwania pasuje także przez ścieżki, więc wpisanie nazwy lub kodu produktu znajduje jego pozycję magazynową w przeglądarce rekordów i w wyborach relacji. Zobacz [Składnia wyszukiwania](/pl/guides/search-syntax/#zwykłe-terminy).
 
 ### `page_title`
 
@@ -789,6 +824,47 @@ movements:
 
 Przyjęcie towaru wygląda tak samo, z `direction: in` i `create_missing: true`, więc pierwsze przyjęcie produktu tworzy jego pozycję magazynową.
 
+### Wybór celu
+
+Domyślnie serwer odnajduje cel według wartości klucza, więc wydanie towaru wskazuje produkt, a serwer pobiera go z jego pozycji magazynowej. Z `target.editable: true` osoba wydająca towar sama wybiera pozycję magazynową, a serwer uzupełnia produkt na jej podstawie:
+
+```yaml
+# goods_issue: użytkownik wybiera pozycję magazynową, z której wydaje
+attributes:
+  # ...
+  - code: stock_item
+    value_type: relationship
+    target_blueprint: stock_item
+    cardinality: one
+    context_editable: default
+    picker_filter:
+      - {field: quantity, operator: gt, value: 0}
+movements:
+  - code: stock
+    direction: out
+    quantity: quantity
+    factor: {relationship: conversion, attribute: factor}
+    result: base_quantity
+    target:
+      relationship: stock_item
+      blueprint: stock_item
+      balance: quantity
+      key: product
+      values: {product: product}
+      editable: true
+    reversal: {relationship: reverses}
+```
+
+- Relacja celu musi mieć `context_editable: default`, jak każdy atrybut odczytywany przez przesunięcie. Dopóki przesunięcie nie jest zaksięgowane, można ją ustawiać i zmieniać jak każde inne pole; potem już nie (`409 movement_immutable`).
+- Gdy przesunięcie jest księgowane z wybranym celem, cel musi być rekordem `target.blueprint`, który osoba zapisująca może odczytać (`422 relationship_target_type_mismatch`, `404 not_found`). Serwer kopiuje wartości klucza celu do pustych atrybutów z `target.values`, np. `product`. Wartość klucza, którą rekord już ma, musi być wartością celu, inaczej zapis zwraca `422 movement_target_mismatch` z `attribute` rekordu, `key_attribute` celu i `record_id` celu.
+- Gdy relacja jest pusta, przesunięcie odnajduje cel według wartości klucza jak dotąd, a `create_missing` nadal obowiązuje. Importy i klienci API, którzy wysyłają tylko produkt, działają bez zmian.
+- Wartość klucza uzupełniona z celu spełnia `required` w `record_schema` rekordu, którego przesunięcie jest księgowane przy utworzeniu, bo jest uzupełniana przed walidacją rekordu. Przesunięcie wyzwalane statusem uzupełnia ją dopiero przy swojej zmianie statusu, więc wcześniejszy zapis bez wartości klucza jest nadal odrzucany, gdy schemat jej wymaga.
+- Przesunięcia, które dzielą relację celu, muszą wszystkie ustawiać `editable` albo żadne.
+- Przyjęcia towaru zostaw bez zmian: bez `editable` serwer odnajduje lub tworzy pozycję magazynową, a klienci nie mogą ustawić relacji (`422 movement_attribute_readonly`).
+- Powyższy [`picker_filter`](#filtr-wyboru) pokazuje tylko pozycje magazynowe, na których jest towar. Kształtuje wyłącznie wybór: o zapisie nadal decyduje `min` salda, a zapis zwraca `409 balance_below_minimum`, gdy wydanie pobiera więcej, niż jest wolne, z uwzględnieniem rezerwacji.
+- Aby znaleźć pozycję magazynową po produkcie, nadaj jej etykietę z nazwą i kodem produktu, `fields: [number, product.name, product.code]` w jej [`dropdown_option`](#dropdown_option). Wpisanie nazwy lub kodu produktu w wyborze ją wtedy znajduje.
+- `target_scope` filtruje według rekordu, który wskazuje relacja tego samego formularza. Gdy serwer uzupełnia produkt z pozycji magazynowej, formularz nie zna jeszcze produktu, więc przelicznik zawężony przez `{attribute: product, equals: product}` pokazuje wszystkie przeliczniki, dopóki produkt nie zostanie ustawiony.
+
 ### Atrybuty sald
 
 | Klucz | Typ | Domyślnie | Opis |
@@ -812,26 +888,27 @@ Przyjęcie towaru wygląda tak samo, z `direction: in` i `create_missing: true`,
 | `factor.relationship` | kod atrybutu | Nie | Relacja z `cardinality: one` i jednym schematem docelowym do rekordu z przelicznikiem. |
 | `factor.attribute` | kod | Z `factor` | Atrybut `number` lub `integer` powiązanego rekordu. Przesunięta ilość to `quantity × factor`; bez powiązania jest równa ilości. |
 | `result` | kod atrybutu | Dla `reversal` | Atrybut `number`, w którym serwer zapisuje przesuniętą ilość w jednostce salda. `integer` tylko dla ilości całkowitej bez przelicznika. |
-| `target.relationship` | kod atrybutu | Tak | Relacja z `cardinality: one` i `target_blueprint: <target.blueprint>`, w której serwer zapisuje cel. |
+| `target.relationship` | kod atrybutu | Tak | Relacja z `cardinality: one` i `target_blueprint: <target.blueprint>`, w której serwer zapisuje cel. Z `target.editable` może ją ustawić użytkownik. |
 | `target.blueprint` | kod | Tak | Schemat rekordów celu. |
 | `target.balance` | kod | Tak | Atrybut salda schematu docelowego. |
 | `target.key` | kod | Tak | Klucz unikalny schematu docelowego z `scope: workspace`, który odnajduje cel. |
 | `target.values` | mapowanie | Tak | Każdy atrybut klucza przypisany do atrybutu tego rekordu z jego wartością, np. `{product: product}`. Typy muszą się zgadzać. |
 | `target.create_missing` | wartość logiczna | `false` | Utwórz cel z wartościami klucza, gdy żaden rekord ich nie ma. W przeciwnym razie przesunięcie się nie powiedzie. |
+| `target.editable` | wartość logiczna | `false` | Pozwól użytkownikowi wybrać cel w `target.relationship`, dopóki przesunięcie nie jest zaksięgowane. Serwer uzupełnia wtedy z niego wartości klucza. Zobacz [Wybór celu](#wybór-celu). |
 | `reversal.relationship` | kod atrybutu | Nie | Relacja z `cardinality: one` do tego samego schematu. Rekord, który ją ustawia, wycofuje powiązany rekord. Zobacz [Wycofania](#wycofania). |
 | `apply_on` | lista | Przy utworzeniu | Do 8 zmian statusu, które księgują przesunięcie zamiast utworzenia rekordu: `{attribute, to, from?}`, opcjonalnie z `relationship`. Zobacz [Przesunięcia wyzwalane statusem](#przesunięcia-wyzwalane-statusem). |
 | `requires` | lista kodów | Brak | Wcześniej zadeklarowane przesunięcia tego schematu, które muszą być już zaksięgowane na rekordzie; w przeciwnym razie to przesunięcie jest pomijane. |
 
-Atrybuty odczytywane przez przesunięcie (ilość, relacja przelicznika, wartości klucza, relacja wycofania i relacja wyzwalacza) muszą mieć `context_editable: default`. Publikacja sprawdza schematy celu i przelicznika w ich najnowszych opublikowanych wersjach, więc najpierw opublikuj schematy pozycji magazynowej i przelicznika jednostek.
+Atrybuty odczytywane przez przesunięcie (ilość, relacja przelicznika, wartości klucza, relacja wycofania, relacja wyzwalacza i edytowalna relacja celu) muszą mieć `context_editable: default`. Publikacja sprawdza schematy celu i przelicznika w ich najnowszych opublikowanych wersjach, więc najpierw opublikuj schematy pozycji magazynowej i przelicznika jednostek.
 
 ### Jak działa przesunięcie
 
 Gdy przesunięcie jest księgowane (przy utworzeniu rekordu, chyba że ma `apply_on`):
 
 1. Ilość musi być większa od zera, inaczej zapis zwraca `422 movement_quantity_invalid`. Powiązany przelicznik musi być większy od zera, inaczej zapis zwraca `409 movement_factor_invalid`.
-2. Serwer odnajduje cel przez `target.key` i wartości klucza rekordu. Z `create_missing: true` brakujący cel zostaje utworzony; w przeciwnym razie zapis zwraca `409 movement_target_missing` z `blueprint` i `key`. Równoczesne pierwsze przyjęcia jednego produktu tworzą jeden cel.
+2. Gdy cel jest `editable`, a relacja jest ustawiona, serwer bierze wybrany cel i uzupełnia jego wartości klucza. W przeciwnym razie odnajduje cel przez `target.key` i wartości klucza rekordu. Z `create_missing: true` brakujący cel zostaje utworzony; w przeciwnym razie zapis zwraca `409 movement_target_missing` z `blueprint` i `key`. Równoczesne pierwsze przyjęcia jednego produktu tworzą jeden cel.
 3. Saldo celu zmienia się o `quantity × factor`. Jeśli spadłoby poniżej `min`, zapis zwraca `409 balance_below_minimum`, a `error.details` zawiera `attribute`, `record_id` celu, dostępne saldo `available`, żądaną ilość `requested` i `minimum`. Nic nie zostaje zapisane: ani rekord, ani zmiana.
-4. Serwer zapisuje cel w `target.relationship`, a ilość w `result`. Klienci nie mogą ich zapisać: `422 movement_attribute_readonly`.
+4. Serwer zapisuje cel w `target.relationship`, a ilość w `result`. Klienci nie mogą ich zapisać, chyba że cel jest `editable`: `422 movement_attribute_readonly`.
 
 Zmiana celu jest zwykłą aktualizacją. Obowiązują jego blokady statusów, jest audytowana jako `attricat.records.movement.balance_update` z rekordem przesunięcia w metadanych i emituje `record.updated.v1`.
 
@@ -869,7 +946,7 @@ movements:
 - `attribute` to atrybut statusu, a `to` (i opcjonalne `from`) to kody jego opcji. Przejście do `to` z `from` albo z dowolnej opcji księguje przesunięcie.
 - Każde przesunięcie jest księgowane raz na rekord, przy pierwszym pasującym przejściu. Ponowne wejście w status niczego nie zmienia.
 - Z `requires` przesunięcie jest księgowane dopiero po wskazanych przesunięciach. Anulowanie zlecenia w wersji roboczej niczego nie zwalnia, bo nic nie zostało zarezerwowane.
-- Przesunięcia, które odnajdują ten sam rekord, mogą dzielić relację celu, jak `stock_item` powyżej.
+- Przesunięcia, które odnajdują ten sam rekord, mogą dzielić relację celu, jak `stock_item` powyżej. Gdy wszystkie mają `editable: true`, zlecenie wybiera pozycję magazynową raz i każde przesunięcie jej używa.
 - Przesunięcia są księgowane w transakcji zapisu, który zmienia status, w kolejności deklaracji, niezależnie od tego, co zmienia status: formularz, partia rekordów, przepływ pracy, agent czy rozszerzenie. Jeśli któreś się nie powiedzie, np. z `409 balance_below_minimum`, zapis się nie udaje, a status pozostaje bez zmian.
 
 #### Pozycje zlecenia
@@ -927,7 +1004,7 @@ attributes:
 
 Rekord, który ustawia `reversal.relationship`, wycofuje rekord, który wskazuje. Cofa każde przesunięcie zaksięgowane na oryginale, od najpóźniejszego, na celach oryginału. Przesunięcia niezaksięgowane są pomijane; rekordu bez zaksięgowanych przesunięć nie można wycofać (`409 movement_not_applied`). Wycofanie jest księgowane przy utworzeniu, a jego własny status nigdy nie księguje przesunięć ponownie.
 
-- Wycofanie przejmuje ilość, powiązanie przelicznika i wartości klucza oryginału. Przesłane wartości muszą się z nimi zgadzać, inaczej zapis zwraca `422 movement_reversal_mismatch`; liczby są porównywane według wartości.
+- Wycofanie przejmuje ilość, powiązanie przelicznika i wartości klucza oryginału i cofa przesunięcia na celach oryginału. Przesłane wartości, także wybrany cel, muszą się z nimi zgadzać, inaczej zapis zwraca `422 movement_reversal_mismatch`; liczby są porównywane według wartości.
 - Rekord można wycofać raz. Drugie wycofanie zwraca `409 movement_already_reversed` z `record_id` i istniejącym wycofaniem w `reversed_by`. Wycofania nie można wycofać: `409 movement_reversal_of_reversal`.
 - Wycofanie podlega minimum salda. Wycofanie przyjęcia, którego towar został już wydany, zwraca `409 balance_below_minimum`; najpierw wycofaj wydania.
 
@@ -992,6 +1069,8 @@ Kilka reguł kompilacji, które łatwo przeoczyć:
 - `target_blueprint`, `target_blueprints`, `acyclic` i `tree` w atrybucie innym niż relacja są odrzucane.
 - `unique_keys` w mixinie, klucz wskazujący nieznany atrybut, atrybut `json`, plikowy lub relację z wieloma celami, a także klucz wymieniający atrybut dwa razy są odrzucane.
 - `from` musi mieć postać `alias.code`, gdzie `code` odpowiada kodowi samego atrybutu.
+- Ścieżka w `dropdown_option`, która nie zaczyna się od relacji z `cardinality: one`, ma więcej niż trzy przejścia, przechodzi przez relację z wieloma wartościami albo nie kończy się na atrybucie skalarnym, jest odrzucana.
+- `picker_filter` na atrybucie innym niż relacja z jednym schematem docelowym albo z polem, operatorem lub wartością niepasującą do atrybutu celu jest odrzucany.
 - `balance` w mixinie, w atrybucie wybranym przez `from`, w typie innym niż `number` lub `integer` albo razem z `generated` lub `default_value` jest odrzucane.
-- Przesunięcie wskazujące nieznany atrybut, używające atrybutu w dwóch rolach, odczytujące atrybut bez `context_editable: default` albo deklarujące `reversal` bez `result` jest odrzucane. Publikacja odrzuca przesunięcie, którego schemat docelowy nie jest opublikowany albo nie ma salda lub klucza, oraz przelicznik, który nie jest liczbą.
+- Przesunięcie wskazujące nieznany atrybut, używające atrybutu w dwóch rolach, odczytujące atrybut bez `context_editable: default` albo deklarujące `reversal` bez `result` jest odrzucane, podobnie jak przesunięcia dzielące relację celu, z których nie wszystkie albo nie żadne ustawiają `target.editable`. Publikacja odrzuca przesunięcie, którego schemat docelowy nie jest opublikowany albo nie ma salda lub klucza, oraz przelicznik, który nie jest liczbą.
 - `generated` w mixinie, w atrybucie wybranym przez `from`, w `extension_type`, w statusie lub w przypisaniu użytkownika lub zespołu, w typie innym niż `string` lub `integer` albo razem z `default_value` jest odrzucany. Odrzucany jest też `format` bez dokładnie jednego `{n}`, z nieznanym symbolem zastępczym lub dłuższy niż 100 znaków, a także `reset`, którego okresu `format` nie identyfikuje.

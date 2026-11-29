@@ -674,14 +674,15 @@ fn validate_table_paths(
     Ok(dependencies)
 }
 
-/// Resolves `default_from` paths within the pack as the repository does when
-/// the blueprint is saved: every hop holds a single target, and the leaf is a
-/// scalar the attribute's value type can copy (an `integer` may fill a
-/// `number`). A leaf that only some targets of a multi-target hop declare is
-/// allowed. Returns the other blueprints each path reads from, which must be
-/// published before the owner; a path back to the owner reads the revision
-/// being saved, so it adds no dependency. The edges must be acyclic, since
-/// neither end of a cycle could be saved first.
+/// Resolves `default_from` and `views.dropdown_option` paths within the pack
+/// as the repository does when the blueprint is saved: every hop holds a
+/// single target; a `default_from` leaf is a scalar the attribute's value type
+/// can copy (an `integer` may fill a `number`), and a label leaf any scalar. A
+/// leaf that only some targets of a multi-target hop declare is allowed.
+/// Returns the other blueprints each path reads from, which must be published
+/// before the owner; a path back to the owner reads the revision being saved,
+/// so it adds no dependency. The edges must be acyclic, since neither end of a
+/// cycle could be saved first.
 fn validate_default_from_paths(
     blueprints: &HashMap<String, CompiledBlueprint>,
 ) -> Result<BTreeMap<String, BTreeSet<String>>, SolutionPackError> {
@@ -703,41 +704,44 @@ fn validate_default_from_paths(
                     attribute.code
                 ))
             };
-            let parts = path.split('.').collect::<Vec<_>>();
-            let (leaf, hops) = parts.split_last().expect("a path has a leaf");
-            let mut frontier = vec![(owner.code.as_str(), owner.attributes.as_slice())];
-            for hop in hops {
-                let segment = resolve_in(path, hop, frontier.iter().copied(), CodeMatch::Exact)
-                    .map_err(|error| path_error(error.to_string()))?;
-                if !segment.single_valued() {
-                    return Err(path_error(
-                        "must follow relationships with cardinality: one".into(),
-                    ));
-                }
-                let targets = segment
-                    .next_frontier(path)
-                    .map_err(|error| path_error(error.to_string()))?;
-                frontier = Vec::with_capacity(targets.len());
-                for target_code in &targets {
-                    let target_key = by_code.get(target_code.as_str()).ok_or_else(|| {
-                        path_error(format!(
-                            "target '{target_code}' is not declared by the pack"
-                        ))
-                    })?;
-                    if *target_key != owner_key.as_str() {
-                        owner_dependencies.insert((*target_key).to_owned());
-                    }
-                    let target = &blueprints[*target_key];
-                    frontier.push((target.code.as_str(), target.attributes.as_slice()));
-                }
-            }
-            let leaf = resolve_in(path, leaf, frontier, CodeMatch::Exact)
-                .map_err(|error| path_error(error.to_string()))?;
-            if !leaf.value_type.copies_into(attribute.value_type) {
+            let leaf = single_valued_path_leaf(
+                path,
+                (owner_key, owner),
+                blueprints,
+                &by_code,
+                &mut owner_dependencies,
+            )
+            .map_err(path_error)?;
+            if !leaf.copies_into(attribute.value_type) {
                 return Err(path_error(format!(
-                    "ends on a {} attribute, which cannot fill a {} attribute",
-                    leaf.value_type, attribute.value_type
+                    "ends on a {leaf} attribute, which cannot fill a {} attribute",
+                    attribute.value_type
                 )));
+            }
+        }
+        if let Some(ViewDefinition::DropdownOption { fields, .. }) =
+            owner.views.get("dropdown_option")
+        {
+            for path in fields.iter().filter(|field| field.contains('.')) {
+                let path_error = |message: String| {
+                    SolutionPackError::Invalid(format!(
+                        "blueprint '{owner_key}' views.dropdown_option field '{path}' {message}"
+                    ))
+                };
+                let leaf = single_valued_path_leaf(
+                    path,
+                    (owner_key, owner),
+                    blueprints,
+                    &by_code,
+                    &mut owner_dependencies,
+                )
+                .map_err(path_error)?;
+                if matches!(
+                    leaf,
+                    ValueType::Relationship | ValueType::File | ValueType::Json
+                ) {
+                    return Err(path_error("must end on a scalar attribute".into()));
+                }
             }
         }
         dependencies.insert(owner_key.clone(), owner_dependencies);
@@ -752,8 +756,48 @@ fn validate_default_from_paths(
             )
         })
         .collect::<HashMap<_, _>>();
-    validate_acyclic(&graph, "blueprint default_from")?;
+    validate_acyclic(&graph, "blueprint default_from or dropdown_option")?;
     Ok(dependencies)
+}
+
+/// Walks a path whose every hop holds a single target from `owner` through
+/// the pack's blueprints, adding the other blueprints it reads from to
+/// `dependencies`, and returns its leaf's value type. The error is the
+/// message for the caller to place.
+fn single_valued_path_leaf(
+    path: &str,
+    (owner_key, owner): (&String, &CompiledBlueprint),
+    blueprints: &HashMap<String, CompiledBlueprint>,
+    by_code: &HashMap<&str, &str>,
+    dependencies: &mut BTreeSet<String>,
+) -> Result<ValueType, String> {
+    let parts = path.split('.').collect::<Vec<_>>();
+    let (leaf, hops) = parts.split_last().expect("a path has a leaf");
+    let mut frontier = vec![(owner.code.as_str(), owner.attributes.as_slice())];
+    for hop in hops {
+        let segment = resolve_in(path, hop, frontier.iter().copied(), CodeMatch::Exact)
+            .map_err(|error| error.to_string())?;
+        if !segment.single_valued() {
+            return Err("must follow relationships with cardinality: one".into());
+        }
+        let targets = segment
+            .next_frontier(path)
+            .map_err(|error| error.to_string())?;
+        frontier = Vec::with_capacity(targets.len());
+        for target_code in &targets {
+            let target_key = by_code
+                .get(target_code.as_str())
+                .ok_or_else(|| format!("target '{target_code}' is not declared by the pack"))?;
+            if *target_key != owner_key.as_str() {
+                dependencies.insert((*target_key).to_owned());
+            }
+            let target = &blueprints[*target_key];
+            frontier.push((target.code.as_str(), target.attributes.as_slice()));
+        }
+    }
+    let leaf =
+        resolve_in(path, leaf, frontier, CodeMatch::Exact).map_err(|error| error.to_string())?;
+    Ok(leaf.first().value_type)
 }
 
 fn validate_incoming_relationships(

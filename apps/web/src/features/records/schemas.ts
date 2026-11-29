@@ -78,6 +78,12 @@ export const attributeSchema = z
     target_scope: z
       .object({ attribute: z.string(), equals: z.string() })
       .nullish(),
+    /**
+     * Conditions on the targets the record picker offers, written like
+     * record search filters. The server does not check saved links against
+     * them.
+     */
+    picker_filter: z.array(z.lazy(() => recordSearchFilterSchema)).nullish(),
     tags: z.array(z.string()).optional(),
     /**
      * A relationship path whose value the server copies into this empty
@@ -129,6 +135,8 @@ export const movementSchema = z.object({
     key: z.string(),
     values: z.record(z.string(), z.string()),
     create_missing: z.boolean(),
+    /** Clients may pick the target until the movement applies. */
+    editable: z.boolean().optional(),
   }),
   reversal: z.object({ relationship: z.string() }).optional(),
   apply_on: z

@@ -3,6 +3,7 @@ import {
   attributeLabel,
   contextDisplayLabel,
   displayLabel,
+  dropdownOptionHasPaths,
   dropdownOptionLabel,
 } from './recordDisplay';
 
@@ -34,6 +35,24 @@ describe('displayLabel', () => {
         },
       ),
     ).toBe('Navy / #1c2d4a');
+  });
+
+  it('leaves a label naming linked values to the server', () => {
+    const views = {
+      dropdown_option: {
+        type: 'dropdown_option',
+        fields: ['number', 'product.name'],
+      },
+    };
+    expect(dropdownOptionHasPaths(views)).toBe(true);
+    expect(
+      dropdownOptionLabel({ default: { number: 'STK-1' } }, views),
+    ).toBeUndefined();
+    expect(
+      dropdownOptionHasPaths({
+        dropdown_option: { type: 'dropdown_option', fields: ['number'] },
+      }),
+    ).toBe(false);
   });
 });
 

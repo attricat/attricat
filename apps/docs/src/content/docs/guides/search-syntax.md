@@ -19,7 +19,7 @@ There is no `OR`, `NOT`, grouping, or quoting, so a term cannot contain a space.
 
 ## Plain terms
 
-A term without a colon searches the chosen blueprint's own scalar attributes. It matches anywhere in a value and ignores case. Numbers, dates, and times match by their stored form, such as `2026-05`, so `4` also finds 40 and 14. To find an exact number, name its attribute: see [Numbers](#numbers). It does not follow relationships.
+A term without a colon searches the chosen blueprint's own scalar attributes. It matches anywhere in a value and ignores case. Numbers, dates, and times match by their stored form, such as `2026-05`, so `4` also finds 40 and 14. To find an exact number, name its attribute: see [Numbers](#numbers). It does not follow relationships, except those the blueprint's label names: when a stock item is labelled with `product.name`, a plain term also matches its product's name, for readers who may read that product. See [`dropdown_option`](/reference/blueprint/#dropdown_option).
 
 ```text
 linen

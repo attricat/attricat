@@ -3,6 +3,7 @@ import type { Attribute } from './api';
 import {
   movementInputCodes,
   movementManagedCodes,
+  movementTargetFilledCodes,
   reversalRelationship,
   type Movement,
 } from './movements';
@@ -79,5 +80,29 @@ describe('movements', () => {
         { product },
       ),
     ).toBeUndefined();
+  });
+
+  it('lets users pick an editable target and fills its key values', () => {
+    const picked: Movement = {
+      ...issue,
+      target: { ...issue.target, editable: true },
+    };
+    // The picked target is an input like the others, not set by the server.
+    expect([...movementManagedCodes([picked])]).toEqual(['base_quantity']);
+    expect(movementInputCodes([picked], ['stock']).has('stock_item')).toBe(
+      true,
+    );
+    expect(movementInputCodes([picked], []).has('stock_item')).toBe(false);
+    // Once a stock item is picked, the server fills in its product.
+    const stockItem = '123e4567-e89b-12d3-a456-426614174001';
+    expect([
+      ...movementTargetFilledCodes([picked], { stock_item: stockItem }),
+    ]).toEqual(['product']);
+    expect(movementTargetFilledCodes([picked], { stock_item: '' }).size).toBe(
+      0,
+    );
+    expect(
+      movementTargetFilledCodes([issue], { stock_item: stockItem }).size,
+    ).toBe(0);
   });
 });

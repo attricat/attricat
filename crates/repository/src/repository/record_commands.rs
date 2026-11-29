@@ -2021,7 +2021,7 @@ impl AttricatRepository {
         ))
     }
 
-    async fn validate_relationship_target(
+    pub(super) async fn validate_relationship_target(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
         target_record_id: Uuid,

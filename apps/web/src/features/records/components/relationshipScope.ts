@@ -1,5 +1,6 @@
 import { createContext } from 'react';
 import type { Attribute } from '../api';
+import type { RecordSearchFilter } from '../schemas';
 import { relationshipIdsForField } from '../recordForm';
 
 /** A record search filter on a relationship field. */
@@ -33,3 +34,13 @@ export const relationshipScopeFilters = (
     ? [{ field: scope.attribute, selected_target_ids: ids }]
     : undefined;
 };
+
+/**
+ * The conditions a relationship's `picker_filter` sets on the targets its
+ * picker offers, such as stock above zero; none without one. They narrow the
+ * picker only: the server does not check saved links against them.
+ */
+export const relationshipPickerFilters = (
+  attribute: Attribute,
+): RecordSearchFilter[] | undefined =>
+  attribute.picker_filter?.length ? [...attribute.picker_filter] : undefined;

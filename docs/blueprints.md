@@ -423,6 +423,8 @@ row (`attributes.target_scope`) and is only a picker filter: the web form sends
 it as a `relationshipFilters` entry. Guard saved values with a `linked` record
 check.
 
+Picker filters and label paths are described in the view configuration guide.
+
 File attributes declare their cardinality and upload policy. `many` values are
 ordered by default; set `ordered: false` when callers must not rely on their
 order. File policy fields are valid only with `value_type: file`.

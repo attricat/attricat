@@ -103,6 +103,7 @@ async fn compile_source(
     resolve_extension_attribute_types(transaction, workspace_id, &mut compiled).await?;
     validate_table_columns(transaction, workspace_id, &compiled).await?;
     validate_default_from_paths(transaction, workspace_id, &compiled).await?;
+    validate_dropdown_option_paths(transaction, workspace_id, &compiled).await?;
     validate_field_editors(transaction, workspace_id, &compiled).await?;
     validate_form_assists(transaction, workspace_id, &compiled).await?;
     validate_browse_by(transaction, workspace_id, &compiled).await?;
@@ -566,6 +567,63 @@ async fn validate_default_from_paths(
     Ok(())
 }
 
+/// A `dropdown_option` path such as `product.name` resolves like a
+/// `default_from` path, through the latest published revisions of the
+/// blueprints it reaches, to one scalar: every hop holds a single target, and
+/// the leaf is not a relationship, file or JSON value. A leaf that only some
+/// targets of a multi-target hop declare is allowed; the others show nothing.
+async fn validate_dropdown_option_paths(
+    transaction: &mut Transaction<'_, Postgres>,
+    workspace_id: Uuid,
+    compiled: &CompiledBlueprint,
+) -> Result<(), RepositoryError> {
+    let Some(ViewDefinition::DropdownOption { fields, .. }) = compiled.views.get("dropdown_option")
+    else {
+        return Ok(());
+    };
+    if !fields.iter().any(|field| field.contains('.')) {
+        return Ok(());
+    }
+    // A path back to this blueprint, such as a parent's name, sees the
+    // revision being saved.
+    let mut loaded =
+        LoadedBlueprints::from([(compiled.code.clone(), Some(draft_path_blueprint(compiled)))]);
+    for path in fields.iter().filter(|field| field.contains('.')) {
+        let invalid = |message: String| {
+            RepositoryError::InvalidBlueprintDefinition(format!(
+                "views.dropdown_option field '{path}' {message}"
+            ))
+        };
+        let parts: Vec<_> = path.split('.').collect();
+        let resolved = walk_relationship_path(
+            path,
+            &parts,
+            (&compiled.code, &compiled.attributes),
+            OnceLoader {
+                inner: TransactionPathLoader {
+                    transaction: &mut *transaction,
+                    workspace_id,
+                },
+                loaded: &mut loaded,
+            },
+        )
+        .await
+        .map_err(|error| error.into_repository(|error| invalid(error.to_string())))?;
+        if !resolved.hops.single_valued {
+            return Err(invalid(
+                "must follow relationships with cardinality: one".into(),
+            ));
+        }
+        if matches!(
+            resolved.leaf.value_type,
+            ValueType::Relationship | ValueType::File | ValueType::Json
+        ) {
+            return Err(invalid("must end on a scalar attribute".into()));
+        }
+    }
+    Ok(())
+}
+
 /// The blueprint being saved as a path walk sees it: only the fields a walk
 /// reads (code, value type, targets and cardinality) are meaningful.
 fn draft_path_blueprint(compiled: &CompiledBlueprint) -> PathBlueprint {
@@ -602,6 +660,7 @@ fn draft_path_blueprint(compiled: &CompiledBlueprint) -> PathBlueprint {
                 generated: None,
                 balance: None,
                 target_scope: None,
+                picker_filter: None,
                 position: attribute.position,
                 created_at: now,
                 updated_at: now,

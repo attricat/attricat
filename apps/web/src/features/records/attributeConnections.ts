@@ -274,8 +274,15 @@ const definitionConnections = (definition: string): AttributeConnection[] => {
       .map((include) => [include.alias, include]),
   );
   const views = isJsonObject(source.views) ? source.views : {};
+  // A path such as `product.name` connects the label to its relationship.
   const dropdown = isJsonObject(views.dropdown_option)
-    ? strings(views.dropdown_option.fields)
+    ? [
+        ...new Set(
+          strings(views.dropdown_option.fields).map(
+            (field) => field.split('.')[0],
+          ),
+        ),
+      ]
     : [];
   return [
     ...(Array.isArray(source.unique_keys) ? source.unique_keys : [])

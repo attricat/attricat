@@ -74,6 +74,8 @@ pub enum BlueprintError {
     InvalidMovement { movement: String, message: String },
     #[error("relationship attribute '{code}' has an invalid target_scope: {message}")]
     InvalidTargetScope { code: String, message: String },
+    #[error("relationship attribute '{code}' has an invalid picker_filter: {message}")]
+    InvalidPickerFilter { code: String, message: String },
     #[error("file attribute '{0}' has an invalid file policy")]
     InvalidFilePolicy(String),
     #[error("relationship attribute '{0}' has an invalid cardinality")]
@@ -138,6 +140,10 @@ pub enum BlueprintError {
     UnknownViewField { view: String, field: String },
     #[error("view '{view}' field '{field}' must be scalar")]
     NonScalarViewField { view: String, field: String },
+    #[error(
+        "views.dropdown_option field '{0}' must be one to three relationships with cardinality: one followed by an attribute"
+    )]
+    InvalidDropdownOptionPath(String),
     #[error("table view must define columns")]
     EmptyTableColumns,
     #[error("table column '{field}' is invalid")]

@@ -170,7 +170,9 @@ impl AttricatRepository {
                  AND (a.generated IS NOT NULL OR a.balance IS NOT NULL
                       OR EXISTS (
                           SELECT 1 FROM jsonb_array_elements(b.movements) movement
-                          WHERE a.code IN (movement -> 'target' ->> 'relationship', movement ->> 'result')))"#,
+                          WHERE a.code = movement ->> 'result'
+                             OR (a.code = movement -> 'target' ->> 'relationship'
+                                 AND NOT COALESCE((movement -> 'target' ->> 'editable')::boolean, false))))"#,
         )
         .bind(blueprint_id)
         .bind(blueprint_version)

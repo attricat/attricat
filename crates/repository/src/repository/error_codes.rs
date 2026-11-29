@@ -94,6 +94,7 @@ error_codes! {
     MovementLinesExceeded = "movement_lines_exceeded",
     MovementReversalOfReversal = "movement_reversal_of_reversal",
     MovementReversalMismatch = "movement_reversal_mismatch",
+    MovementTargetMismatch = "movement_target_mismatch",
     GeneratedResetChanged = "generated_reset_changed",
     GeneratedSequenceNotRaised = "generated_sequence_not_raised",
     GlobalRelationshipSearchBudgetExceeded = "global_relationship_search_budget_exceeded",
@@ -524,6 +525,15 @@ impl RepositoryError {
             Self::MovementReversalMismatch { attribute } => {
                 about_attribute(Unprocessable, Code::MovementReversalMismatch, attribute)
             }
+            Self::MovementTargetMismatch {
+                attribute,
+                key_attribute,
+                record_id,
+            } => plain(Unprocessable, Code::MovementTargetMismatch).with_details(json!({
+                "attribute": attribute,
+                "key_attribute": key_attribute,
+                "record_id": record_id,
+            })),
             Self::GeneratedResetChanged {
                 attribute,
                 previous,

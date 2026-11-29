@@ -6,7 +6,8 @@ use attricat_validation::predicate::MAX_TAG_LENGTH;
 use std::collections::HashMap;
 
 use attricat_validation::saved_search::{
-    FILTER_OPERATOR_IS_SET, MAX_RELATIONSHIP_HOPS, SYSTEM_TAG_SORT_PREFIX, system_tag_sort,
+    FilterConditionError, MAX_RELATIONSHIP_HOPS, SYSTEM_TAG_SORT_PREFIX, filter_condition_value,
+    system_tag_sort,
 };
 use thiserror::Error;
 use tracing::Instrument;
@@ -361,62 +362,18 @@ impl AttricatRepository {
                 value,
             });
         }
-        let presence = filter.operator == FILTER_OPERATOR_IS_SET;
-        let valid_operator = match value_type {
-            ValueType::String => {
-                presence || matches!(filter.operator.as_str(), "eq" | "contains" | "starts_with")
-            }
-            ValueType::Number
-            | ValueType::Integer
-            | ValueType::Date
-            | ValueType::Datetime
-            | ValueType::Time => {
-                presence || matches!(filter.operator.as_str(), "eq" | "gt" | "gte" | "lt" | "lte")
-            }
-            ValueType::Boolean => presence || filter.operator == "eq",
-            // A file value has no comparable scalar, only attached files.
-            ValueType::File => presence,
-            _ => false,
-        };
-        if !valid_operator {
-            return Err(invalid(format!(
-                "operator '{}' is not supported for {} attribute '{}'",
-                filter.operator, value_type, filter.field
-            )));
-        }
-        let value = if presence {
-            filter.value.as_bool().map(|value| value.to_string())
-        } else {
-            match value_type {
-                ValueType::String => filter.value.as_str().map(str::to_owned),
-                ValueType::Number => filter.value.as_number().map(ToString::to_string),
-                ValueType::Integer => filter.value.as_i64().map(|value| value.to_string()),
-                ValueType::Boolean => filter.value.as_bool().map(|value| value.to_string()),
-                ValueType::Date => filter.value.as_str().and_then(|value| {
-                    chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
-                        .ok()
-                        .map(|_| value.to_owned())
-                }),
-                ValueType::Datetime => filter.value.as_str().and_then(|value| {
-                    chrono::DateTime::parse_from_rfc3339(value)
-                        .ok()
-                        .map(|_| value.to_owned())
-                }),
-                ValueType::Time => filter.value.as_str().and_then(|value| {
-                    ["%H:%M", "%H:%M:%S", "%H:%M:%S%.f"]
-                        .iter()
-                        .any(|format| chrono::NaiveTime::parse_from_str(value, format).is_ok())
-                        .then(|| value.to_owned())
-                }),
-                _ => None,
-            }
-        }
-        .ok_or_else(|| {
-            invalid(format!(
-                "filters.value is invalid for {} attribute '{}'",
-                value_type, filter.field
-            ))
-        })?;
+        let value = filter_condition_value(value_type, &filter.operator, &filter.value).map_err(
+            |error| match error {
+                FilterConditionError::Operator => invalid(format!(
+                    "operator '{}' is not supported for {} attribute '{}'",
+                    filter.operator, value_type, filter.field
+                )),
+                FilterConditionError::Value => invalid(format!(
+                    "filters.value is invalid for {} attribute '{}'",
+                    value_type, filter.field
+                )),
+            },
+        )?;
         Ok(RecordSearchFilter {
             field: filter.field.clone(),
             relationship_path,

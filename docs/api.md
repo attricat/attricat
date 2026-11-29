@@ -863,7 +863,7 @@ results report the same `code`, `message` and `details`.
 | `409` | `generated_sequence_not_raised` | `current` next value and the lower `requested` one; counters can only be raised |
 | `409` | `generated_reset_changed` | `attribute`, and the `previous` and `requested` `reset`; a blueprint revision cannot change the `reset` of an attribute an earlier revision generated |
 | `422` | `balance_attribute_readonly` | `attribute`: a [balance](movements.md), which only movements change |
-| `422` | `movement_attribute_readonly` | `attribute`: the target link or result a movement sets |
+| `422` | `movement_attribute_readonly` | `attribute`: the result, or the target link of a movement whose target is not `editable` |
 | `409` | `balance_below_minimum` | `attribute`, target `record_id`, and `available`, `requested`, `minimum` as decimal strings; `reserved` when the balance has reservations, with `available` the free amount |
 | `409` | `balance_record_not_empty` | `attribute` and its `balance` (decimal string) |
 | `409` | `movement_target_missing` | target `blueprint` and `key` |
@@ -878,6 +878,7 @@ results report the same `code`, `message` and `details`.
 | `409` | `movement_lines_locked` | `order_id` whose lines' movements applied |
 | `422` | `movement_lines_exceeded` | `limit` of lines one transition applies |
 | `422` | `movement_reversal_mismatch` | `attribute` of the reversal that differs from the original |
+| `422` | `movement_target_mismatch` | `attribute` of the record, `key_attribute` of the picked target and its `record_id`, when a key value differs from the target's |
 | `409` | `annotation_revision_conflict` | `expected`, `actual` revisions |
 | `409` | `rule_dry_run_required` | none when no completed full dry run of the definition exists; run `run-now` with `"dry_run": true` first, and the unsaved `definition` when saving a change. When the latest one was truncated: `truncated: true` and `existing_violations` (found among the candidates it checked), with a distinct message; pass `accept_existing_violations` |
 | `409` | `rule_has_existing_violations` | `existing_violations` (a count); fix the records or pass `accept_existing_violations` |

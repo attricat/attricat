@@ -280,6 +280,9 @@ pub struct ResolvedTextTerm {
     selected_levels: Vec<usize>,
     /// Set for an `@id` term, which matches these records instead of a value.
     ids: Option<Vec<Uuid>>,
+    /// The term is another way to match the term before it, either of which
+    /// suffices, such as a plain term matching through a label path.
+    or_previous: bool,
 }
 
 /// How a typed term compares its leaf's column: each bound with its operator,
@@ -1047,7 +1050,16 @@ fn record_filters_clause(matching: RecordMatching<'_>, first_parameter: usize) -
         } else {
             FilterPlan::FromValue
         };
-        conditions.push(text_term_sql(term, workspace, next, plan));
+        let condition = text_term_sql(term, workspace, next, plan);
+        match conditions.pop() {
+            Some(previous) if term.or_previous => {
+                conditions.push(format!("({previous} OR {condition})"));
+            }
+            previous => {
+                conditions.extend(previous);
+                conditions.push(condition);
+            }
+        }
         next += TEXT_TERM_PARAMETERS;
     }
     for facet in &filters.tree_facets {
@@ -1272,7 +1284,13 @@ impl AttricatRepository {
         .bind(self.workspace_id.0)
         .fetch_all(&self.pool)
         .await?;
-        let mut items: Vec<_> = rows.into_iter().map(record_preview).collect();
+        let label_paths = self
+            .label_path_values(rows.iter().map(|row| (row.id, &row.blueprint_views)))
+            .await?;
+        let mut items: Vec<_> = rows
+            .into_iter()
+            .map(|row| record_preview(row, &label_paths))
+            .collect();
         let next_cursor = next_page_cursor(&mut items, limit, |item| item.id);
         Ok(RecordPreviewPage { items, next_cursor })
     }
@@ -1301,13 +1319,16 @@ impl AttricatRepository {
         .bind(self.workspace_id.0)
         .fetch_all(&self.pool)
         .await?;
+        let label_paths = self
+            .label_path_values(rows.iter().map(|row| (row.id, &row.blueprint_views)))
+            .await?;
         Ok(rows
             .into_iter()
             .map(|row| RecordLabel {
                 id: row.id,
                 blueprint_code: row.blueprint_code,
                 display: super::record_projection::display_labels(
-                    &row.preview,
+                    &super::label_paths::labelled_preview(&row.preview, label_paths.get(&row.id)),
                     &row.blueprint_views,
                     &row.blueprint_context_fallback,
                 ),
@@ -1408,7 +1429,13 @@ impl AttricatRepository {
         .bind(self.workspace_id.0)
         .fetch_all(&self.pool)
         .await?;
-        let mut items: Vec<_> = rows.into_iter().map(incoming_relationship_item).collect();
+        let label_paths = self
+            .label_path_values(rows.iter().map(|row| (row.id, &row.blueprint_views)))
+            .await?;
+        let mut items: Vec<_> = rows
+            .into_iter()
+            .map(|row| incoming_relationship_item(row, &label_paths))
+            .collect();
         let next_cursor = next_page_cursor(&mut items, limit, |item| {
             encode_search_cursor(item.created_at, item.id)
         });
@@ -1494,7 +1521,13 @@ impl AttricatRepository {
         )
         .fetch_all(&self.pool)
         .await?;
-        let mut items: Vec<_> = rows.into_iter().map(record_preview).collect();
+        let label_paths = self
+            .label_path_values(rows.iter().map(|row| (row.id, &row.blueprint_views)))
+            .await?;
+        let mut items: Vec<_> = rows
+            .into_iter()
+            .map(|row| record_preview(row, &label_paths))
+            .collect();
         let next_cursor = next_page_cursor(&mut items, limit, |item| {
             encode_search_cursor(item.created_at, item.id)
         });
@@ -1962,8 +1995,13 @@ impl AttricatRepository {
         let next_cursor = next_page_cursor(&mut rows, limit, |row| {
             encode_sorted_search_cursor(sort, row)
         });
+        let label_paths = self
+            .label_path_values(rows.iter().map(|row| (row.id, &row.blueprint_views)))
+            .await?;
         Ok((
-            rows.into_iter().map(sorted_record_preview).collect(),
+            rows.into_iter()
+                .map(|row| sorted_record_preview(row, &label_paths))
+                .collect(),
             next_cursor,
         ))
     }
@@ -2075,8 +2113,13 @@ impl AttricatRepository {
         let next_cursor = next_page_cursor(&mut rows, limit, |row| {
             encode_sorted_search_cursor(sort, row)
         });
+        let label_paths = self
+            .label_path_values(rows.iter().map(|row| (row.id, &row.blueprint_views)))
+            .await?;
         Ok((
-            rows.into_iter().map(sorted_record_preview).collect(),
+            rows.into_iter()
+                .map(|row| sorted_record_preview(row, &label_paths))
+                .collect(),
             next_cursor,
         ))
     }
@@ -2248,8 +2291,13 @@ impl AttricatRepository {
         let next_cursor = next_page_cursor(&mut rows, limit, |row| {
             encode_sorted_search_cursor(sort, row)
         });
+        let label_paths = self
+            .label_path_values(rows.iter().map(|row| (row.id, &row.blueprint_views)))
+            .await?;
         Ok((
-            rows.into_iter().map(sorted_record_preview).collect(),
+            rows.into_iter()
+                .map(|row| sorted_record_preview(row, &label_paths))
+                .collect(),
             next_cursor,
         ))
     }
@@ -2783,6 +2831,13 @@ impl AttricatRepository {
         let readable = self
             .actor_readable_record_ids(&rows.iter().map(|row| row.id).collect::<Vec<_>>())
             .await?;
+        let label_paths = self
+            .label_path_values(
+                rows.iter()
+                    .filter(|row| Self::actor_may_read(&readable, &row.id))
+                    .map(|row| (row.id, &row.blueprint_views)),
+            )
+            .await?;
         for row in rows {
             if !Self::actor_may_read(&readable, &row.id) {
                 continue;
@@ -2799,7 +2854,10 @@ impl AttricatRepository {
                     relationship_context_id: row.relationship_context_id,
                     relationship_context_code: row.relationship_context_code,
                     display: super::record_projection::display_labels(
-                        &row.preview,
+                        &super::label_paths::labelled_preview(
+                            &row.preview,
+                            label_paths.get(&row.id),
+                        ),
                         &row.blueprint_views,
                         &row.blueprint_context_fallback,
                     ),
@@ -2977,7 +3035,7 @@ impl AttricatRepository {
 
         let selected: HashSet<_> = selected_target_ids.iter().copied().collect();
         let labeled: HashSet<_> = page.iter().chain(&selected).copied().collect();
-        let labels: HashMap<_, _> = sqlx::query_as::<_, RelationshipTreeNodeRow>(
+        let nodes = sqlx::query_as::<_, RelationshipTreeNodeRow>(
             r#"SELECT record.id, record.projections -> 'preview' AS preview,
                       blueprint.views,
                       (SELECT COALESCE(jsonb_object_agg(attribute.code, attribute.context_fallback), '{}'::jsonb)
@@ -2995,21 +3053,25 @@ impl AttricatRepository {
         .bind(target_blueprint_ids)
         .bind(labeled.into_iter().collect::<Vec<_>>())
         .fetch_all(&self.pool)
-        .await?
-        .into_iter()
-        .map(|row| {
-            let display = display_label(
-                &row.preview,
-                &row.views,
-                &row.context_fallback,
-                &requested_context.code,
-            )
-            .as_str()
-            .unwrap_or_default()
-            .to_owned();
-            (row.id, display)
-        })
-        .collect();
+        .await?;
+        let label_paths = self
+            .label_path_values(nodes.iter().map(|row| (row.id, &row.views)))
+            .await?;
+        let labels: HashMap<_, _> = nodes
+            .into_iter()
+            .map(|row| {
+                let display = display_label(
+                    &super::label_paths::labelled_preview(&row.preview, label_paths.get(&row.id)),
+                    &row.views,
+                    &row.context_fallback,
+                    &requested_context.code,
+                )
+                .as_str()
+                .unwrap_or_default()
+                .to_owned();
+                (row.id, display)
+            })
+            .collect();
         if selected.iter().any(|id| !labels.contains_key(id)) {
             return Err(RepositoryError::RelationshipTargetTypeMismatch);
         }
@@ -3573,6 +3635,7 @@ impl AttricatRepository {
         for term in terms {
             let plan = self.compile_search_term(selected, &term).await?;
             if !matches!(plan, TermPlan::Reachable) {
+                let plain = matches!(plan, TermPlan::Any);
                 let similar = self.similar_search_values(&term, &plan).await?;
                 text_terms.push(resolved_text_term(
                     selected.blueprint.id,
@@ -3580,6 +3643,11 @@ impl AttricatRepository {
                     plan,
                     similar,
                 ));
+                // A plain term also finds records by what their label shows
+                // of the records they link to, such as a product's name.
+                if plain {
+                    text_terms.extend(self.label_path_terms(selected, &term).await?);
+                }
                 continue;
             }
             let result = self
@@ -3663,6 +3731,163 @@ impl AttricatRepository {
         } else {
             SimilarValues::Listed(values)
         }))
+    }
+
+    /// The terms that let a plain term match through the relationship paths
+    /// of the selected blueprint's `dropdown_option` label, each an
+    /// alternative to the term before it. A path that no longer resolves, or
+    /// that the term cannot compare, such as text on a number, adds nothing.
+    /// A reader who may not read every record of the blueprints on a path
+    /// matches only the linked records they may read, at most
+    /// [`MAX_LABEL_PATH_MATCHES`] of them, so search never reveals a value of
+    /// a record its label hides.
+    async fn label_path_terms(
+        &self,
+        selected: &BlueprintWithAttributes,
+        term: &SearchTerm,
+    ) -> Result<Vec<ResolvedTextTerm>, RepositoryError> {
+        let mut terms = Vec::new();
+        for path in super::label_paths::label_paths(&selected.blueprint.views) {
+            let path_term = SearchTerm {
+                selector: Some(path.to_owned()),
+                ..term.clone()
+            };
+            let plan = match self.compile_search_term(selected, &path_term).await {
+                Ok(plan @ TermPlan::Relationship { .. }) => plan,
+                Ok(_)
+                | Err(
+                    RepositoryError::InvalidSearchQuery(_)
+                    | RepositoryError::RelationshipPathConflict(_),
+                ) => continue,
+                Err(error) => return Err(error),
+            };
+            let TermPlan::Relationship {
+                fields,
+                source_blueprint_ids,
+                target_blueprint_ids,
+                attribute,
+            } = plan
+            else {
+                unreachable!("matched a relationship plan above");
+            };
+            // The blueprints of the records the path passes through and ends on.
+            let hop_blueprints: Vec<Uuid> = source_blueprint_ids
+                .iter()
+                .skip(1)
+                .flatten()
+                .copied()
+                .collect();
+            let plan = if self
+                .actor_reads_blueprints(hop_blueprints.iter().chain(&target_blueprint_ids))
+                .await?
+            {
+                TermPlan::Relationship {
+                    fields,
+                    source_blueprint_ids,
+                    target_blueprint_ids,
+                    attribute,
+                }
+            } else {
+                // Through blueprints the reader reads only in part, a path
+                // matches the readable records it ends on; one through
+                // records they may not all read matches nothing.
+                let Some(leaf) = attribute.filter(|_| hop_blueprints.is_empty()) else {
+                    continue;
+                };
+                let ids = self
+                    .readable_label_path_matches(&path_term, &leaf.code, &target_blueprint_ids)
+                    .await?;
+                if ids.is_empty() {
+                    continue;
+                }
+                TermPlan::Ids {
+                    fields,
+                    source_blueprint_ids,
+                    target_blueprint_ids,
+                    ids,
+                }
+            };
+            let similar = self.similar_search_values(&path_term, &plan).await?;
+            let mut resolved = resolved_text_term(selected.blueprint.id, &path_term, plan, similar);
+            resolved.or_previous = true;
+            terms.push(resolved);
+        }
+        Ok(terms)
+    }
+
+    /// Whether the actor may read every record of each of `blueprints`:
+    /// through a workspace or blueprint-family grant, and a token that
+    /// allows reading. Without an actor, the caller authorized the read.
+    async fn actor_reads_blueprints(
+        &self,
+        blueprints: impl Iterator<Item = &Uuid>,
+    ) -> Result<bool, RepositoryError> {
+        let Some(actor) = self.authorization_actor else {
+            return Ok(true);
+        };
+        let blueprints: Vec<Uuid> = blueprints
+            .copied()
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect();
+        if !self
+            .principal_token_permits(actor, self.workspace_id.0, Permission::RecordsRead)
+            .await?
+        {
+            return Ok(false);
+        }
+        let granted = self
+            .authorized_target_ids(
+                actor.user_id,
+                self.workspace_id.0,
+                Permission::RecordsRead,
+                super::authorization::AuthorizationTargetKind::Blueprint,
+                &blueprints,
+            )
+            .await?;
+        Ok(blueprints
+            .iter()
+            .all(|blueprint| granted.contains(blueprint)))
+    }
+
+    /// The records of `blueprints` whose `leaf` value contains a term, as a
+    /// plain term matches values, that the actor may read: at most
+    /// [`MAX_LABEL_PATH_MATCHES`], lowest IDs first.
+    async fn readable_label_path_matches(
+        &self,
+        term: &SearchTerm,
+        leaf: &str,
+        blueprints: &[Uuid],
+    ) -> Result<Vec<Uuid>, RepositoryError> {
+        let value = if text_only_search(&term.value) {
+            "av.value_text"
+        } else {
+            "COALESCE(av.value_text, av.value_number::text, av.value_integer::text, \
+             av.value_boolean::text, av.value_date::text, av.value_datetime::text, \
+             av.value_time::text)"
+        };
+        let ids: Vec<Uuid> = sqlx::query_scalar(AssertSqlSafe(format!(
+            r#"SELECT DISTINCT e.id FROM records e
+               JOIN attribute_values av ON av.record_id = e.id AND av.workspace_id = $1
+                AND av.active AND av.relationship_target_record_id IS NULL
+               JOIN attributes a ON a.id = av.attribute_id AND a.workspace_id = $1
+                AND a.deleted_at IS NULL AND a.code = $3
+               WHERE e.workspace_id = $1 AND e.deleted_at IS NULL AND e.blueprint_id = ANY($2)
+                 AND {value} ILIKE $4
+               ORDER BY e.id LIMIT $5"#
+        )))
+        .bind(self.workspace_id.0)
+        .bind(blueprints)
+        .bind(leaf)
+        .bind(search_pattern(term))
+        .bind(MAX_LABEL_PATH_MATCHES)
+        .fetch_all(&self.pool)
+        .await?;
+        let readable = self.actor_readable_record_ids(&ids).await?;
+        Ok(ids
+            .into_iter()
+            .filter(|id| Self::actor_may_read(&readable, id))
+            .collect())
     }
 
     async fn compile_search_term(
@@ -4298,6 +4523,10 @@ enum TermPlan {
 }
 /// Linked records one relationship cell of a table lists.
 const MAX_TABLE_RELATIONSHIP_ITEMS: usize = 5;
+/// Linked records a plain term matches through one label path for a reader
+/// who may read only some of the path's records. A term matching more finds
+/// the records linked to the first of them, by ID.
+const MAX_LABEL_PATH_MATCHES: i64 = 200;
 /// Path leaf that matches records by ID instead of by attribute value.
 const ID_SELECTOR: &str = "@id";
 /// Bounds one `@id` term; saved-view queries are length-limited as well.
@@ -4450,6 +4679,7 @@ fn resolved_text_term(
             .collect(),
         levels,
         ids,
+        or_previous: false,
     }
 }
 
@@ -5069,20 +5299,30 @@ pub(super) fn empty_projections() -> Value {
     Value::Object(Map::from_iter([(String::from("preview"), empty_preview())]))
 }
 
-fn sorted_record_preview(row: SortedRecordPreviewRow) -> RecordPreview {
-    record_preview(RecordPreviewRow {
-        id: row.id,
-        blueprint_version: row.blueprint_version,
-        is_sample: row.is_sample,
-        system_tags: row.system_tags,
-        created_at: row.created_at,
-        preview: row.preview,
-        blueprint_views: row.blueprint_views,
-        blueprint_context_fallback: row.blueprint_context_fallback,
-    })
+fn sorted_record_preview(
+    row: SortedRecordPreviewRow,
+    label_paths: &super::label_paths::LabelPathValues,
+) -> RecordPreview {
+    record_preview(
+        RecordPreviewRow {
+            id: row.id,
+            blueprint_version: row.blueprint_version,
+            is_sample: row.is_sample,
+            system_tags: row.system_tags,
+            created_at: row.created_at,
+            preview: row.preview,
+            blueprint_views: row.blueprint_views,
+            blueprint_context_fallback: row.blueprint_context_fallback,
+        },
+        label_paths,
+    )
 }
 
-fn record_preview(row: RecordPreviewRow) -> RecordPreview {
+/// A page row as its preview, labelled with its label path values.
+fn record_preview(
+    row: RecordPreviewRow,
+    label_paths: &super::label_paths::LabelPathValues,
+) -> RecordPreview {
     RecordPreview {
         id: row.id,
         blueprint_version: row.blueprint_version,
@@ -5091,7 +5331,7 @@ fn record_preview(row: RecordPreviewRow) -> RecordPreview {
         system_tags: row.system_tags,
         created_at: row.created_at,
         display: super::record_projection::display_labels(
-            &row.preview,
+            &super::label_paths::labelled_preview(&row.preview, label_paths.get(&row.id)),
             &row.blueprint_views,
             &row.blueprint_context_fallback,
         ),
@@ -5110,7 +5350,10 @@ struct IncomingRelationshipPreview {
     display: Value,
 }
 
-fn incoming_relationship_item(row: IncomingRelationshipRow) -> IncomingRelationshipPreview {
+fn incoming_relationship_item(
+    row: IncomingRelationshipRow,
+    label_paths: &super::label_paths::LabelPathValues,
+) -> IncomingRelationshipPreview {
     IncomingRelationshipPreview {
         id: row.id,
         blueprint_code: row.blueprint_code,
@@ -5118,7 +5361,7 @@ fn incoming_relationship_item(row: IncomingRelationshipRow) -> IncomingRelations
         is_sample: row.is_sample,
         created_at: row.created_at,
         display: super::record_projection::display_labels(
-            &row.preview,
+            &super::label_paths::labelled_preview(&row.preview, label_paths.get(&row.id)),
             &row.blueprint_views,
             &row.blueprint_context_fallback,
         ),

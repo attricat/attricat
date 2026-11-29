@@ -141,8 +141,11 @@ pub(super) async fn get_resolved_preview(
 pub(super) async fn list_previews(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
+    principal: super::auth::AuthenticatedPrincipal,
     ApiQuery(query): ApiQuery<ListPreviewsQuery>,
 ) -> Result<Json<RecordPreviewPage>, ApiError> {
+    // Labels show linked records' values only to readers of those records.
+    let repository = repository.with_authorization_actor(principal.actor());
     let limit = query.limit.unwrap_or(DEFAULT_PAGE_SIZE);
     if limit == 0 || limit > state.max_record_page_size {
         return Err(ApiError::invalid_input(format!(
@@ -445,8 +448,11 @@ async fn resolve_tree_facet_target(
 pub(super) async fn relationship_tree_facet_children(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
+    principal: super::auth::AuthenticatedPrincipal,
     ApiJson(input): ApiJson<RelationshipTreeFacetChildrenRequest>,
 ) -> Result<Json<RelationshipTreeFacetChildrenResponse>, ApiError> {
+    // Labels show linked records' values only to readers of those records.
+    let repository = repository.with_authorization_actor(principal.actor());
     if input.blueprint.code.is_empty() {
         return Err(ApiError::invalid_input(
             "blueprint.code must not be empty".to_owned(),
@@ -691,10 +697,12 @@ pub(super) struct RecordLabelsResponse {
 /// unknown IDs are omitted alike, so the response does not reveal which exist.
 pub(super) async fn record_labels(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
-    super::auth::AuthenticatedPrincipal(caller, _): super::auth::AuthenticatedPrincipal,
+    principal @ super::auth::AuthenticatedPrincipal(caller, _): super::auth::AuthenticatedPrincipal,
     super::auth::ActiveWorkspace(workspace): super::auth::ActiveWorkspace,
     ApiJson(input): ApiJson<RecordLabelsRequest>,
 ) -> Result<Json<RecordLabelsResponse>, ApiError> {
+    // Labels show linked records' values only to readers of those records.
+    let repository = repository.with_authorization_actor(principal.actor());
     let mut record_ids = input.record_ids;
     record_ids.sort_unstable();
     record_ids.dedup();

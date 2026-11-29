@@ -41,6 +41,7 @@ import {
 import { RelationshipPickerDialog } from './RelationshipPickerDialog';
 import { CompactFieldsContext } from './compactFields';
 import {
+  relationshipPickerFilters,
   RelationshipScopeContext,
   relationshipScopeFilters,
 } from './relationshipScope';
@@ -305,6 +306,7 @@ export const RelationshipField = ({
         recentPreviews={recentPreviews}
         selectionLabels={selectionLabels}
         targetFilters={targetFilters}
+        targetValueFilters={relationshipPickerFilters(attribute)}
       />
     </>
   );

@@ -219,6 +219,82 @@ describe('RelationshipField', () => {
     );
   });
 
+  it('offers only targets that meet the picker filter, with scope and search', async () => {
+    Element.prototype.scrollTo = vi.fn();
+    vi.mocked(searchRecords).mockResolvedValue(
+      page([{ id: firstId, label: 'STK-1 · Bolt' }], null),
+    );
+    mockLabels({});
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RelationshipScopeContext value={{ product: laterId }}>
+          <RelationshipField
+            attribute={{
+              ...attribute,
+              cardinality: 'one',
+              target_scope: { attribute: 'product', equals: 'product' },
+              picker_filter: [
+                { field: 'quantity', operator: 'gt', value: 0 },
+                { field: 'active', operator: 'eq', value: true },
+              ],
+            }}
+            onChange={vi.fn()}
+            value=""
+          />
+        </RelationshipScopeContext>
+      </QueryClientProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', { name: 'Choose related products' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'Search options' }),
+      'bolt',
+    );
+    // Every condition applies together with the scope and the typed search.
+    await waitFor(() =>
+      expect(searchRecords).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          blueprint: 'product',
+          query: 'bolt',
+          relationshipFilters: [
+            { field: 'product', selected_target_ids: [laterId] },
+          ],
+          filters: [
+            { field: 'quantity', operator: 'gt', value: 0 },
+            { field: 'active', operator: 'eq', value: true },
+          ],
+        }),
+      ),
+    );
+    // Browsing in the Explorer keeps the same conditions.
+    const link = within(dialog).getByRole('link', { name: 'Browse' });
+    const href = new URL(link.getAttribute('href')!, window.location.origin);
+    expect(JSON.parse(href.searchParams.get('attributeFilters')!)).toEqual([
+      { field: 'quantity', operator: 'gt', value: 0 },
+      { field: 'active', operator: 'eq', value: true },
+    ]);
+    expect(href.searchParams.get('relationshipFacets')).toContain(laterId);
+  });
+
+  it('searches without conditions when the relationship sets none', async () => {
+    vi.mocked(searchRecords).mockResolvedValue(page([], null));
+    mockLabels({});
+    renderField(vi.fn(), { ...attribute, picker_filter: [] });
+    const user = userEvent.setup();
+    await openSelector(user);
+    await waitFor(() =>
+      expect(searchRecords).toHaveBeenLastCalledWith(
+        expect.objectContaining({ filters: undefined }),
+      ),
+    );
+  });
+
   it('labels selected records of different blueprints in one lookup', async () => {
     mockLabels({ [firstId]: 'Oak chair', [laterId]: 'Walnut veneer' });
 

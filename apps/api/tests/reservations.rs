@@ -791,3 +791,139 @@ async fn trigger_relationships_name_status_options_of_their_target(pool: PgPool)
     );
     server.abort();
 }
+
+/// `order()` under `po_picked_order`, whose user picks the stock item.
+fn picked_order() -> String {
+    order()
+        .replace("po_order", "po_picked_order")
+        .replace(
+            "values: {item: item}}",
+            "values: {item: item}, editable: true}",
+        )
+        .replace(
+            "    target_blueprint: po_stock_item\n    cardinality: one\n",
+            "    target_blueprint: po_stock_item\n    cardinality: one\n    context_editable: default\n",
+        )
+}
+
+impl Fixture {
+    /// The stock item of `material`.
+    async fn stock_item(&self, material: &Value) -> Value {
+        let id: uuid::Uuid = sqlx::query_scalar(
+            r#"SELECT s.record_id FROM attribute_values s
+               JOIN attributes sa ON sa.id = s.attribute_id AND sa.code = 'item'
+               JOIN records r ON r.id = s.record_id AND r.deleted_at IS NULL
+               JOIN blueprints b ON b.id = r.blueprint_id AND b.version = r.blueprint_version
+                AND b.code = 'po_stock_item'
+               WHERE s.relationship_target_record_id = $1::uuid AND s.active"#,
+        )
+        .bind(material["id"].as_str().unwrap())
+        .fetch_one(&self.pool)
+        .await
+        .unwrap();
+        json!({"id": id})
+    }
+
+    async fn linked(&self, record: &Value, code: &str) -> Value {
+        let body = get_json(&self.client, self.record_url(record)).await;
+        body["values"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|value| value["attribute_code"] == code)
+            .map(|value| value["target_record_id"].clone())
+            .unwrap_or(Value::Null)
+    }
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn status_movements_share_a_picked_target(pool: PgPool) {
+    let (fixture, server) = Fixture::new(pool).await;
+    expect_status(
+        publish_response(&fixture.client, &fixture.base_url, &picked_order()).await,
+        StatusCode::OK,
+    )
+    .await;
+    let steel = fixture.material("Steel").await;
+    let copper = fixture.material("Copper").await;
+    fixture.receive(&steel, 10).await;
+    fixture.receive(&copper, 10).await;
+    let steel_stock = fixture.stock_item(&steel).await;
+    let copper_stock = fixture.stock_item(&copper).await;
+
+    // A draft picks its stock item and may pick another before approval.
+    let order = fixture
+        .create(
+            "po_picked_order",
+            json!([
+                scalar("status", "draft"),
+                relationship("stock_item", &copper_stock),
+                scalar("quantity", 6)
+            ]),
+        )
+        .await;
+    expect_success(
+        fixture
+            .put(
+                &order,
+                json!({"relationships": [{"attribute_code": "stock_item", "target_record_ids": [steel_stock["id"]]}]}),
+            )
+            .await,
+    )
+    .await;
+    assert_eq!(fixture.linked(&order, "item").await, Value::Null);
+
+    // Approval reserves on the picked stock item and fills in its material.
+    expect_success(fixture.set_status(&order, "approved").await).await;
+    assert_eq!(fixture.stock(&steel).await, stock("10", "6"));
+    assert_eq!(fixture.stock(&copper).await, stock("10", "0"));
+    assert_eq!(fixture.linked(&order, "item").await, steel["id"]);
+    let body = expect_error(
+        fixture
+            .put(
+                &order,
+                json!({"relationships": [{"attribute_code": "stock_item", "target_record_ids": [copper_stock["id"]]}]}),
+            )
+            .await,
+        StatusCode::CONFLICT,
+        "movement_immutable",
+    )
+    .await;
+    assert_eq!(body["error"]["details"]["attribute"], "stock_item");
+
+    // Completion releases and consumes on the same stock item.
+    expect_success(fixture.set_status(&order, "completed").await).await;
+    assert_eq!(fixture.stock(&steel).await, stock("4", "0"));
+    assert_eq!(
+        fixture.applied(&order).await,
+        ["consume", "release", "reserve"]
+    );
+
+    // An order without a pick still finds its stock item by material.
+    let by_item = fixture
+        .create(
+            "po_picked_order",
+            json!([
+                scalar("status", "draft"),
+                relationship("item", &copper),
+                scalar("quantity", 2)
+            ]),
+        )
+        .await;
+    expect_success(fixture.set_status(&by_item, "approved").await).await;
+    assert_eq!(fixture.stock(&copper).await, stock("10", "2"));
+    assert_eq!(
+        fixture.linked(&by_item, "stock_item").await,
+        copper_stock["id"]
+    );
+
+    // A reversal moves everything back on the picked stock item.
+    fixture
+        .create(
+            "po_picked_order",
+            json!([scalar("status", "draft"), relationship("reverses", &order)]),
+        )
+        .await;
+    assert_eq!(fixture.stock(&steel).await, stock("10", "0"));
+    server.abort();
+}

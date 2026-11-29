@@ -18,9 +18,18 @@ queries may use recursive CTEs for hierarchy traversal.
 Search produces candidate IDs for the selected blueprint, then applies the
 existing version, system-tag, outdated, facet, ordering, and cursor filters.
 
-For a bare free-text term, the server searches only non-relationship scalar
-values on records of the selected blueprint (depth 0). It does not traverse
-relationships.
+For a bare free-text term, the server searches the non-relationship scalar
+values on records of the selected blueprint (depth 0), and the paths its
+`dropdown_option` label names, such as `product.name`
+(`label_path_terms` in `record_search.rs`). Each path becomes another
+resolved term with `or_previous` set, so the clause ORs it with the bare
+term while terms still intersect. A path reuses the qualified-term plan when
+the reader holds a workspace or blueprint-family read grant on every
+blueprint after the first hop (or has no actor). Otherwise a one-hop path
+matches the linked records the reader may read, at most
+`MAX_LABEL_PATH_MATCHES` (200), as an `@id` plan, and a longer one adds
+nothing, so search never reveals what the label hides. Other relationships are
+not traversed.
 
 A relationship-qualified term, such as `color.name:red` or
 `family.product_type.name:graphics`, follows up to three named **active

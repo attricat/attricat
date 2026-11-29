@@ -562,6 +562,7 @@ mod tests {
             generated: None,
             balance: None,
             target_scope: None,
+            picker_filter: None,
             position: 0,
             created_at: Utc::now(),
             updated_at: Utc::now(),

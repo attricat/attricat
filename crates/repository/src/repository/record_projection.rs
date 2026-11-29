@@ -274,8 +274,14 @@ impl AttricatRepository {
             .resolved_preview_for(&record, &blueprint.attributes, &scope, relationship_depth)
             .await?;
         let requested_context = resolved.requested_context.code;
+        let label_paths = self
+            .label_path_values([(record.id, &blueprint.blueprint.views)])
+            .await?;
         let current_display = display_label(
-            record.projections.get("preview").unwrap_or(&Value::Null),
+            &super::label_paths::labelled_preview(
+                record.projections.get("preview").unwrap_or(&Value::Null),
+                label_paths.get(&record.id),
+            ),
             &blueprint.blueprint.views,
             &serde_json::json!({}),
             &requested_context,
@@ -428,6 +434,15 @@ impl AttricatRepository {
             }
             depth -= 1;
         }
+        // Linked records' labels may name paths of their own.
+        let label_paths = self
+            .label_path_values(
+                rows.values()
+                    .flatten()
+                    .filter(|row| row.relationship_position <= relationship_limit)
+                    .map(|row| (row.target_id, &row.target_views)),
+            )
+            .await?;
         assemble_preview(
             record_id,
             projections,
@@ -435,6 +450,7 @@ impl AttricatRepository {
             relationship_limit,
             path,
             &rows,
+            &label_paths,
         )
     }
 
@@ -721,6 +737,7 @@ fn assemble_preview(
     relationship_limit: i64,
     path: &mut HashSet<Uuid>,
     rows: &HashMap<(Uuid, u8), Vec<PreviewRelationship>>,
+    label_paths: &super::label_paths::LabelPathValues,
 ) -> Result<Value, RepositoryError> {
     let mut preview = projections
         .get("preview")
@@ -765,6 +782,7 @@ fn assemble_preview(
             relationship_limit,
             path,
             rows,
+            label_paths,
         )?;
         let mut target_values = target_preview
             .get(&context_code)
@@ -782,7 +800,10 @@ fn assemble_preview(
         target_values.insert(
             "display".to_owned(),
             display_label(
-                &target_preview,
+                &super::label_paths::labelled_preview(
+                    &target_preview,
+                    label_paths.get(&relationship.target_id),
+                ),
                 &relationship.target_views,
                 &relationship.target_context_fallback,
                 &context_code,

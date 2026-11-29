@@ -129,6 +129,7 @@ mod generated_sequences;
 mod generations;
 mod health;
 mod identity_providers;
+mod label_paths;
 mod leadership;
 mod lexicon;
 mod members;

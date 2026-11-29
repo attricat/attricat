@@ -362,3 +362,28 @@ Status is not a view component: it is configured on the attribute's
 
 See [Component Authoring](component-authoring.md) for the implementation and
 verification workflow.
+
+## Picker filter
+
+`picker_filter: [{field, operator, value}]` on a relationship with exactly one
+target blueprint is a list of record-search conditions the web picker sends as
+`filters` (and the Explorer link as `attributeFilters`), together with any
+`target_scope` and the typed query. The compiler checks the shape
+(`picker_filter.rs`, `saved_search::filter_condition_shape_valid`);
+publication checks each field, operator and value against the target's latest
+published revision with `saved_search::filter_condition_value`, the check
+record search applies to its filters. It is stored in `attributes.picker_filter`
+and never enforced on save.
+
+## Label paths
+
+A `dropdown_option` field may be a relationship path (`product.name`). The
+compiler checks the first hop is a local `cardinality: one` relationship;
+saving walks the rest through published revisions like `default_from`
+(single-valued hops, scalar leaf), and solution packs order the targets first.
+Labels are built at read time (`label_paths.rs`): one query per hop depth in
+the default context, one for the leaves' previews and one authorization check
+per page of labels, and a path value is shown only when the actor may read
+every record on it. Values are not stored in previews, so a renamed product
+needs no rewrite of the records linking to it and readers see only what they
+may read. The web app uses the server's `display` for such labels.

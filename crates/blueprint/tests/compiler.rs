@@ -59,6 +59,7 @@ attributes:
                     generated: None,
                     balance: None,
                     target_scope: None,
+                    picker_filter: Vec::new(),
                     position: 0,
                 },
                 EffectiveAttribute {
@@ -82,6 +83,7 @@ attributes:
                     generated: None,
                     balance: None,
                     target_scope: None,
+                    picker_filter: Vec::new(),
                     position: 1,
                 },
             ],

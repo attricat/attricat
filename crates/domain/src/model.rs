@@ -89,6 +89,11 @@ pub struct Attribute {
     /// `attricat_blueprint::TargetScope`.
     #[serde(default)]
     pub target_scope: Option<Value>,
+    /// Conditions on the targets the record picker offers, written like
+    /// record search filters; see `attricat_blueprint::PickerFilter`. Saved
+    /// links are not checked against them.
+    #[serde(default)]
+    pub picker_filter: Option<Value>,
     pub position: i64,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
