@@ -108,15 +108,8 @@ export const StatusValue = ({
       <Chip
         label={label}
         color={option?.tone ?? 'default'}
+        title={label}
         variant="outlined"
-        sx={{
-          maxWidth: '100%',
-          height: 'auto',
-          '& .MuiChip-label': {
-            whiteSpace: 'normal',
-            overflowWrap: 'anywhere',
-          },
-        }}
       />
       {!option && (
         <Typography color="textSecondary" variant="caption">
