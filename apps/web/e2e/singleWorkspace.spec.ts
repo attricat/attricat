@@ -35,6 +35,7 @@ test('the server publishes the defaults it was started with', async () => {
   expect(await response.json()).toEqual({
     default_language: null,
     sign_in_workspace: null,
+    faro: null,
   });
 });
 
