@@ -1,3 +1,4 @@
+import { Box } from '@mui/material';
 import type { ReactNode } from 'react';
 import { RecordActionsMenu } from './RecordActionsMenu';
 import { RecordPublishControls } from './RecordPublishControls';
@@ -32,7 +33,8 @@ type Props = {
 
 /**
  * The record's publication status and Actions menu, placed at the end of the
- * page header's actions row.
+ * page header's actions row. Where that row spans the page, as on a phone,
+ * the menu keeps to its right edge.
  */
 export const RecordPreviewToolbar = ({
   blueprint,
@@ -58,21 +60,23 @@ export const RecordPreviewToolbar = ({
         canPublish={canPublish}
         publications={publications}
       />
-      <RecordActionsMenu
-        agentsUnavailableReason={agentsUnavailableReason}
-        blueprint={blueprint}
-        canCreate={canCreate}
-        canDelete={canDelete}
-        canWrite={canWrite}
-        extensionActions={extensionActions}
-        onAskAgent={loaded && canAskAgent ? onOpenAgent : undefined}
-        onDelete={onDelete}
-        onDuplicate={onDuplicate}
-        onReverse={onReverse}
-        publications={canPublish ? publications : undefined}
-        recordId={recordId}
-        schemaOutdated={schemaOutdated}
-      />
+      <Box sx={{ ml: 'auto' }}>
+        <RecordActionsMenu
+          agentsUnavailableReason={agentsUnavailableReason}
+          blueprint={blueprint}
+          canCreate={canCreate}
+          canDelete={canDelete}
+          canWrite={canWrite}
+          extensionActions={extensionActions}
+          onAskAgent={loaded && canAskAgent ? onOpenAgent : undefined}
+          onDelete={onDelete}
+          onDuplicate={onDuplicate}
+          onReverse={onReverse}
+          publications={canPublish ? publications : undefined}
+          recordId={recordId}
+          schemaOutdated={schemaOutdated}
+        />
+      </Box>
     </>
   );
 };

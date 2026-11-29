@@ -8,7 +8,6 @@ import {
 import { PageHeader } from '../../components/PageHeader';
 import { RouterButton } from '../../components/RouterLink';
 import { ExplorerIcon } from '../../components/systemIcons';
-import { Box } from '@mui/material';
 import { ExplorerActionsMenu } from './ExplorerActionsMenu';
 import { BlueprintMigrationBadge } from '../blueprints/BlueprintMigrationBadge';
 import { useCan } from '../auth/useCan';
@@ -60,27 +59,22 @@ export const ExplorerPageHeader = ({
   return (
     <PageHeader
       actions={
-        <Box sx={{ alignItems: 'center', display: 'flex', gap: 1 }}>
-          {blueprintRecord && (
-            <ExplorerActionsMenu blueprint={blueprintRecord} />
-          )}
-          {canCreate && (
-            <RouterButton
-              search={createSearch(
-                blueprint,
-                locked,
-                picker,
-                relationshipFacets,
-              )}
-              to="/records/new"
-              variant="contained"
-            >
-              {blueprintName
-                ? t('explorer.createBlueprint', { blueprint: blueprintName })
-                : t('explorer.create')}
-            </RouterButton>
-          )}
-        </Box>
+        canCreate && (
+          <RouterButton
+            search={createSearch(blueprint, locked, picker, relationshipFacets)}
+            // The page's main action takes a phone's full width.
+            sx={{ width: { xs: '100%', sm: 'auto' } }}
+            to="/records/new"
+            variant="contained"
+          >
+            {blueprintName
+              ? t('explorer.createBlueprint', { blueprint: blueprintName })
+              : t('explorer.create')}
+          </RouterButton>
+        )
+      }
+      menu={
+        blueprintRecord && <ExplorerActionsMenu blueprint={blueprintRecord} />
       }
       eyebrow={
         blueprintRecord && (
