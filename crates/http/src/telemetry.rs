@@ -1,6 +1,8 @@
 use std::{
     collections::HashMap,
     error::Error,
+    io::IsTerminal,
+    str::FromStr,
     sync::{Mutex, OnceLock},
 };
 
@@ -11,7 +13,7 @@ use opentelemetry_otlp::{SpanExporter, WithExportConfig};
 use opentelemetry_sdk::{resource::Resource, trace::SdkTracerProvider};
 use tracing::{Event, Id, Subscriber};
 use tracing_subscriber::{
-    EnvFilter, Layer, fmt,
+    EnvFilter, Layer, Registry, fmt,
     layer::{Context, SubscriberExt},
     registry::LookupSpan,
     util::SubscriberInitExt,
@@ -20,11 +22,44 @@ use tracing_subscriber::{
 use crate::{
     extension_runtime,
     http::{MILLIS_PER_SECOND, RequestTiming},
+    json_log::{JsonLines, TraceIdLayer},
 };
 
 /// Content type of the Prometheus text exposition format.
 pub const PROMETHEUS_CONTENT_TYPE: &str = "text/plain; version=0.0.4; charset=utf-8";
 const DEFAULT_LOG_FILTER: &str = "info";
+
+/// How log lines are written to standard output, `ATTRICAT_LOG_FORMAT`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LogFormat {
+    /// Human-readable lines, coloured only on a terminal.
+    #[default]
+    Text,
+    /// One JSON object per line, for Loki and other log stores.
+    Json,
+}
+
+impl LogFormat {
+    pub const ALL: [Self; 2] = [Self::Text, Self::Json];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Text => "text",
+            Self::Json => "json",
+        }
+    }
+}
+
+impl FromStr for LogFormat {
+    type Err = ();
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::ALL
+            .into_iter()
+            .find(|format| format.as_str() == value)
+            .ok_or(())
+    }
+}
 
 /// Upper bounds, in seconds, of every `_seconds` histogram: from a cached read
 /// to an extension call near its time limit. Buckets, unlike summaries, can be
@@ -183,13 +218,27 @@ impl tracing::field::Visit for ElapsedSeconds {
 pub fn init_tracing(
     service_name: &str,
     log_filter: Option<&str>,
+    log_format: LogFormat,
     otlp_traces_endpoint: Option<&str>,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
     let filter = log_filter
         .and_then(|directives| EnvFilter::try_new(directives).ok())
         .unwrap_or_else(|| EnvFilter::new(DEFAULT_LOG_FILTER));
+    let output: Box<dyn Layer<Registry> + Send + Sync> = match log_format {
+        // Colour codes would end up in files and log stores.
+        LogFormat::Text => fmt::layer()
+            .with_target(false)
+            .with_ansi(std::io::stdout().is_terminal())
+            .with_filter(filter)
+            .boxed(),
+        LogFormat::Json => fmt::layer()
+            .fmt_fields(fmt::format::JsonFields::new())
+            .event_format(JsonLines)
+            .with_filter(filter)
+            .boxed(),
+    };
     let subscriber = tracing_subscriber::registry()
-        .with(fmt::layer().with_target(false).with_filter(filter))
+        .with(output)
         .with(SqlTimingLayer);
 
     if let Some(endpoint) = otlp_traces_endpoint.filter(|endpoint| !endpoint.trim().is_empty()) {
@@ -209,6 +258,7 @@ pub fn init_tracing(
         global::set_tracer_provider(provider);
         subscriber
             .with(tracing_opentelemetry::layer().with_tracer(tracer))
+            .with(TraceIdLayer::default())
             .try_init()?;
     } else {
         subscriber.try_init()?;

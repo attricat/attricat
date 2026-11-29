@@ -91,14 +91,14 @@ The repository's `deploy/monitoring` directory has what you need to watch Attric
 | --- | --- |
 | `prometheus.example.yml` | Scrape jobs for the API and the file worker, with their bearer tokens. The dashboard and alerts expect the job names `attricat-api` and `attricat-file-worker`. |
 | `attricat-alerts.yml` | Alert rules. `severity: page` for outages and anything that failed for good; `severity: warning` for stalled queues, a saturated connection pool, sign-in failure bursts, failing extensions, low memory, busy CPUs and filling disks. A temp directory or host disk with less than 10% free raises a `page` alert. `attricat-alerts.test.yml` tests them with `promtool test rules`. |
-| `grafana-dashboard.json` | A dashboard with overview tiles and rows for HTTP, the database, background work, extensions, sign-ins and usage, and cache and storage. It also has a resources row: CPU, memory, open files and temp space of each process, database size, and, with the exporters below, CPU, memory and disks of each host and container. Filter it by instance, host and extension. |
+| `grafana-dashboard.json` | A dashboard with overview tiles and rows for HTTP, the database, background work, extensions, sign-ins and usage, cache and storage, and logs. It also has a resources row: CPU, memory, open files and temp space of each process, database size, and, with the exporters below, CPU, memory and disks of each host and container. The logs row needs Loki and the Alloy setup below: errors by service and route, browser exceptions, and every line of one request, found by the request ID box. Filter it by instance, host and extension. |
 | `compose.exporters.yml` | `node_exporter` for the CPU, memory and disks of the host, and cAdvisor for the CPU and memory of each container, PostgreSQL and Redis included. Both join the `attricat_default` network and publish no ports. |
+| `alloy.example.alloy`, `compose.alloy.yml` | Grafana Alloy: collects the Attricat containers' logs into Loki, forwards the API's traces to Tempo, and runs the Faro receiver for the web app. Configured through `LOKI_PUSH_URL`, `TEMPO_OTLP_ENDPOINT` and `FARO_ALLOWED_ORIGIN`. |
 
 1. Give Prometheus both metrics tokens as files, add the scrape jobs from `prometheus.example.yml` with your targets, and load `attricat-alerts.yml` as a rule file. Route the alerts with Alertmanager or Grafana Alerting.
 2. For host and container figures, run `docker compose -f deploy/monitoring/compose.exporters.yml up -d` on every host after Attricat is up, and keep the `node` and `cadvisor` scrape jobs. If your platform already runs `node_exporter` and cAdvisor, scrape those instead.
-3. In Grafana, open **Dashboards → New → Import**, upload `grafana-dashboard.json`, and pick your Prometheus data source.
-4. For traces, set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` to Grafana Tempo or to an Alloy OTLP receiver.
-5. For logs, collect the containers' standard output into Loki, for example with Alloy. Search them by `x-request-id`.
+3. For logs and traces, set `ATTRICAT_LOG_FORMAT=json` and `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://alloy:4317`, then start Alloy on every host with `LOKI_PUSH_URL=… TEMPO_OTLP_ENDPOINT=… FARO_ALLOWED_ORIGIN=… docker compose -f deploy/monitoring/compose.alloy.yml up -d`. It collects the containers of the Compose project `attricat`; set `ATTRICAT_COMPOSE_PROJECT` for another name. Only `level`, `service`, `container` and `job` become Loki labels; `request_id`, `route` and `trace_id` are structured metadata. In Grafana, give the Loki data source a derived field on `trace_id` that links to Tempo.
+4. In Grafana, open **Dashboards → New → Import**, upload `grafana-dashboard.json`, and pick your Prometheus and Loki data sources.
 
 Tune the alert thresholds to your import and export volume.
 
@@ -113,7 +113,7 @@ Set `ATTRICAT_FARO_URL` to a [Grafana Faro](https://grafana.com/oss/faro/) colle
 
 Every report carries the release version, and the environment from `ATTRICAT_FARO_ENVIRONMENT`. Before anything leaves the browser, query strings and fragments are removed from every URL, because search text and filters live there. Console output is not sent and no one's identity is attached. Error messages are sent as they are, so treat the collector as part of your data processing.
 
-The collector must accept requests from the app's address: in Grafana Cloud, add it to the app's allowed origins; with Alloy, to `cors_allowed_origins`. Unset, browsers load nothing extra and send nothing.
+The collector must accept requests from the app's address: in Grafana Cloud, add it to the app's allowed origins; with `compose.alloy.yml`, set `FARO_ALLOWED_ORIGIN`. Its receiver listens on `127.0.0.1:12347`; publish it through your reverse proxy and set `ATTRICAT_FARO_URL` to that address ending in `/collect`. In Loki, browser reports have `service="web"` and a `kind` label: `exception`, `event`, `measurement` or `log`. Unset, browsers load nothing extra and send nothing.
 
 
 ## Memory use
@@ -136,7 +136,7 @@ Every API response has a `Server-Timing` header with the total handling time (`a
 
 ## Logs and traces
 
-The API and file worker log structured events controlled by `RUST_LOG`. Each request has an `x-request-id`, returned in the response and recorded in the audit log, so you can find the log lines for a change someone reports.
+The API and file worker log structured events controlled by `RUST_LOG`. `ATTRICAT_LOG_FORMAT=json` writes one JSON object per line, with the fields of the request a line belongs to, such as `request_id`, `route` and `status`, and, when traces are exported, its `trace_id` and `span_id`. The default `text` format is meant for people and is coloured only on a terminal. Each request has an `x-request-id`, returned in the response and recorded in the audit log, so you can find the log lines for a change someone reports.
 
 Set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` to send traces to an OTLP/gRPC collector.
 

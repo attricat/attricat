@@ -69,6 +69,7 @@ Proces roboczy plików odczytuje tę samą konfigurację, a gdy jego nasłuch op
 | `WEB_DIST_DIR` | Nieustawiona | Katalog ze skompilowaną aplikacją webową. Gdy jest ustawiona, API serwuje aplikację pod każdą ścieżką poza `/api` i sondami stanu. Obraz kontenera ustawia `/srv/attricat/web`. |
 | `ATTRICAT_SECRETS_DIR` | `/run/secrets` | Katalog z [plikami sekretów](#sekrety). |
 | `RUST_LOG` | `info` | Filtr logów, np. `api=debug`. |
+| `ATTRICAT_LOG_FORMAT` | `text` | `json` zapisuje jeden obiekt JSON w każdym wierszu logu, z polami żądania i identyfikatorami śladów, dla Loki i innych magazynów logów. `text` jest kolorowany tylko w terminalu. |
 | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | Nieustawiona | Punkt końcowy OTLP/gRPC do eksportu śladów z API i procesu roboczego plików. Pozostaw nieustawioną, aby wyłączyć eksport śladów. |
 | `ATTRICAT_FARO_URL` | Nieustawiona | Kolektor [Grafana Faro](/pl/operate/monitoring/#telemetria-przeglądarki), do którego aplikacja webowa wysyła błędy, wskaźniki Web Vitals i czasy ładowania stron, na przykład adres Grafana Cloud Frontend Observability lub `faro.receiver` w Alloy. Pozostaw nieustawioną, aby wyłączyć telemetrię przeglądarki. |
 | `ATTRICAT_FARO_ENVIRONMENT` | Nieustawiona | Nazwa środowiska zgłaszana do Faro, na przykład `production` lub `staging`. Wymaga `ATTRICAT_FARO_URL`. |

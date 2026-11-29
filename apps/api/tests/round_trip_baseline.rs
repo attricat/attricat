@@ -33,7 +33,7 @@ use api::{
     rule_runtime,
     storage::FakeObjectStore,
     task_worker::{self, TaskHandlerRegistry, TaskWorkerConfig},
-    telemetry::{init_metrics, init_tracing},
+    telemetry::{LogFormat, init_metrics, init_tracing},
     workflow_runtime,
 };
 use support::*;
@@ -301,6 +301,7 @@ async fn database_round_trips(pool: PgPool) {
     init_tracing(
         "round-trip-baseline",
         std::env::var("RUST_LOG").ok().as_deref(),
+        LogFormat::Text,
         None,
     )
     .unwrap();

@@ -91,14 +91,14 @@ Katalog `deploy/monitoring` w repozytorium zawiera wszystko, czego potrzeba do o
 | --- | --- |
 | `prometheus.example.yml` | Zadania pobierania metryk z API i procesu roboczego plików, z ich tokenami. Pulpit i alerty oczekują nazw zadań `attricat-api` i `attricat-file-worker`. |
 | `attricat-alerts.yml` | Reguły alertów. `severity: page` dla awarii i wszystkiego, co nie powiodło się na stałe; `severity: warning` dla zatrzymanych kolejek, wyczerpanej puli połączeń, serii nieudanych logowań, rozszerzeń, które zawodzą, oraz małej ilości wolnej pamięci, obciążonych procesorów i zapełniających się dysków. Katalog tymczasowy lub dysk hosta z mniej niż 10% wolnego miejsca wywołuje `page`. `attricat-alerts.test.yml` testuje je poleceniem `promtool test rules`. |
-| `grafana-dashboard.json` | Pulpit z kafelkami przeglądu i wierszami dla HTTP, bazy danych, pracy w tle, rozszerzeń, logowań i użycia oraz pamięci podręcznej i magazynu plików. Ma też wiersz zasobów: procesor, pamięć, otwarte pliki i miejsce tymczasowe każdego procesu, rozmiar bazy danych oraz, z eksporterami opisanymi niżej, procesor, pamięć i dyski każdego hosta i kontenera. Można go filtrować według instancji, hosta i rozszerzenia. |
+| `grafana-dashboard.json` | Pulpit z kafelkami przeglądu i wierszami dla HTTP, bazy danych, pracy w tle, rozszerzeń, logowań i użycia, pamięci podręcznej i magazynu plików oraz logów. Ma też wiersz zasobów: procesor, pamięć, otwarte pliki i miejsce tymczasowe każdego procesu, rozmiar bazy danych oraz, z eksporterami opisanymi niżej, procesor, pamięć i dyski każdego hosta i kontenera. Wiersz logów wymaga Loki i opisanej niżej konfiguracji Alloy: błędy według usługi i trasy, wyjątki w przeglądarce oraz wszystkie wiersze jednego żądania, wyszukiwane w polu identyfikatora żądania. Można go filtrować według instancji, hosta i rozszerzenia. |
 | `compose.exporters.yml` | `node_exporter` dla procesora, pamięci i dysków hosta oraz cAdvisor dla procesora i pamięci każdego kontenera, także PostgreSQL i Redis. Oba dołączają do sieci `attricat_default` i nie publikują portów. |
+| `alloy.example.alloy`, `compose.alloy.yml` | Grafana Alloy: zbiera logi kontenerów Attricat do Loki, przekazuje ślady API do Tempo i uruchamia odbiornik Faro dla aplikacji webowej. Konfigurowany przez `LOKI_PUSH_URL`, `TEMPO_OTLP_ENDPOINT` i `FARO_ALLOWED_ORIGIN`. |
 
 1. Przekaż Prometheusowi oba tokeny metryk jako pliki, dodaj zadania pobierania z `prometheus.example.yml` z własnymi celami i załaduj `attricat-alerts.yml` jako plik reguł. Kieruj alerty przez Alertmanager lub Grafana Alerting.
 2. Aby mieć dane hostów i kontenerów, po uruchomieniu Attricat wykonaj na każdym hoście `docker compose -f deploy/monitoring/compose.exporters.yml up -d` i zostaw zadania pobierania `node` i `cadvisor`. Jeśli Twoja platforma już uruchamia `node_exporter` i cAdvisor, pobieraj metryki z nich.
-3. W Grafanie otwórz **Dashboards → New → Import**, prześlij `grafana-dashboard.json` i wybierz swoje źródło danych Prometheus.
-4. Dla śladów ustaw `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` na Grafana Tempo lub odbiornik OTLP w Alloy.
-5. Dla logów zbieraj standardowe wyjście kontenerów do Loki, na przykład przez Alloy. Wyszukuj je po `x-request-id`.
+3. Dla logów i śladów ustaw `ATTRICAT_LOG_FORMAT=json` i `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://alloy:4317`, a następnie uruchom Alloy na każdym hoście poleceniem `LOKI_PUSH_URL=… TEMPO_OTLP_ENDPOINT=… FARO_ALLOWED_ORIGIN=… docker compose -f deploy/monitoring/compose.alloy.yml up -d`. Zbiera on kontenery projektu Compose `attricat`; dla innej nazwy ustaw `ATTRICAT_COMPOSE_PROJECT`. Etykietami Loki zostają tylko `level`, `service`, `container` i `job`; `request_id`, `route` i `trace_id` są metadanymi strukturalnymi. W Grafanie dodaj w źródle danych Loki pole pochodne `trace_id` z odnośnikiem do Tempo.
+4. W Grafanie otwórz **Dashboards → New → Import**, prześlij `grafana-dashboard.json` i wybierz swoje źródła danych Prometheus i Loki.
 
 Dostosuj progi alertów do wolumenu importów i eksportów.
 
@@ -113,7 +113,7 @@ Ustaw `ATTRICAT_FARO_URL` na kolektor [Grafana Faro](https://grafana.com/oss/far
 
 Każde zgłoszenie zawiera wersję wydania oraz środowisko z `ATTRICAT_FARO_ENVIRONMENT`. Zanim cokolwiek opuści przeglądarkę, z każdego adresu URL usuwane są parametry zapytania i fragmenty, bo tam trafiają wyszukiwane teksty i filtry. Wyjście konsoli nie jest wysyłane i nie jest dołączana tożsamość użytkownika. Komunikaty błędów są wysyłane bez zmian, więc traktuj kolektor jako część przetwarzania danych.
 
-Kolektor musi przyjmować żądania z adresu aplikacji: w Grafana Cloud dodaj go do dozwolonych źródeł aplikacji, a w Alloy do `cors_allowed_origins`. Gdy zmienna nie jest ustawiona, przeglądarki nie wczytują niczego dodatkowo i niczego nie wysyłają.
+Kolektor musi przyjmować żądania z adresu aplikacji: w Grafana Cloud dodaj go do dozwolonych źródeł aplikacji, a przy `compose.alloy.yml` ustaw `FARO_ALLOWED_ORIGIN`. Odbiornik nasłuchuje na `127.0.0.1:12347`; udostępnij go przez reverse proxy i ustaw `ATTRICAT_FARO_URL` na ten adres zakończony `/collect`. W Loki raporty przeglądarki mają `service="web"` i etykietę `kind`: `exception`, `event`, `measurement` lub `log`. Gdy zmienna nie jest ustawiona, przeglądarki nie wczytują niczego dodatkowo i niczego nie wysyłają.
 
 
 ## Zużycie pamięci
@@ -136,7 +136,7 @@ Każda odpowiedź API ma nagłówek `Server-Timing` z łącznym czasem obsługi 
 
 ## Logi i ślady
 
-API i proces roboczy plików zapisują ustrukturyzowane zdarzenia sterowane przez `RUST_LOG`. Każde żądanie ma `x-request-id`, zwracany w odpowiedzi i zapisywany w dzienniku audytu, dzięki czemu możesz znaleźć wiersze logu dla zmiany zgłoszonej przez użytkownika.
+API i proces roboczy plików zapisują ustrukturyzowane zdarzenia sterowane przez `RUST_LOG`. `ATTRICAT_LOG_FORMAT=json` zapisuje jeden obiekt JSON w wierszu, z polami żądania, do którego należy wiersz, takimi jak `request_id`, `route` i `status`, a gdy ślady są eksportowane, także z jego `trace_id` i `span_id`. Domyślny format `text` jest przeznaczony dla ludzi i jest kolorowany tylko w terminalu. Każde żądanie ma `x-request-id`, zwracany w odpowiedzi i zapisywany w dzienniku audytu, dzięki czemu możesz znaleźć wiersze logu dla zmiany zgłoszonej przez użytkownika.
 
 Ustaw `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, aby wysyłać ślady do kolektora OTLP/gRPC.
 

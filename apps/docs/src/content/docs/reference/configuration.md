@@ -69,6 +69,7 @@ The file worker reads the same configuration and also needs the `file_worker_met
 | `WEB_DIST_DIR` | Unset | Directory containing the compiled web app. When set, the API serves the app for every path outside `/api` and the health probes. The container image sets `/srv/attricat/web`. |
 | `ATTRICAT_SECRETS_DIR` | `/run/secrets` | Directory holding the [secret files](#secrets). |
 | `RUST_LOG` | `info` | Log filter, for example `api=debug`. |
+| `ATTRICAT_LOG_FORMAT` | `text` | `json` writes one JSON object per log line, with request fields and trace IDs, for Loki and other log stores. `text` is coloured only on a terminal. |
 | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | Unset | OTLP/gRPC endpoint for trace export from the API and file worker. Leave unset to disable tracing export. |
 | `ATTRICAT_FARO_URL` | Unset | [Grafana Faro](/operate/monitoring/#browser-telemetry) collector the web app sends errors, web vitals and page timings to, such as a Grafana Cloud Frontend Observability URL or an Alloy `faro.receiver`. Leave unset to keep browser telemetry off. |
 | `ATTRICAT_FARO_ENVIRONMENT` | Unset | Environment name Faro reports, such as `production` or `staging`. Needs `ATTRICAT_FARO_URL`. |

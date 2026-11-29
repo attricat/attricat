@@ -13,5 +13,6 @@ pub use attricat_storage as storage;
 
 pub mod constants;
 pub mod http;
+mod json_log;
 pub mod mail;
 pub mod telemetry;

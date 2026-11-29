@@ -41,6 +41,7 @@ use crate::{
     repository::is_login_identifier,
     storage::StorageConfig,
     task_worker::TaskWorkerConfig,
+    telemetry::LogFormat,
 };
 use attricat_cache::CacheConfig;
 
@@ -148,6 +149,7 @@ pub struct Config {
 pub struct TelemetryConfig {
     /// `RUST_LOG` directives.
     pub log_filter: Option<String>,
+    pub log_format: LogFormat,
     pub otlp_traces_endpoint: Option<String>,
 }
 
@@ -372,6 +374,7 @@ impl Config {
         Ok(Self {
             telemetry: TelemetryConfig {
                 log_filter: source.owned("RUST_LOG"),
+                log_format: log_format(source)?,
                 otlp_traces_endpoint: source.owned("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"),
             },
             database: DatabaseConfig {
@@ -546,6 +549,16 @@ fn default_language(source: &Source) -> Result<Option<InterfaceLanguage>, Config
 }
 
 /// Browser telemetry stays off unless an operator names a collector.
+fn log_format(source: &Source) -> Result<LogFormat, ConfigError> {
+    source
+        .var("ATTRICAT_LOG_FORMAT")
+        .map_or(Ok(LogFormat::default()), |value| {
+            value
+                .parse()
+                .map_err(|()| "ATTRICAT_LOG_FORMAT must be `text` or `json`".into())
+        })
+}
+
 fn faro(source: &Source) -> Result<Option<FaroConfig>, ConfigError> {
     let Some(value) = source.var("ATTRICAT_FARO_URL") else {
         if source.var("ATTRICAT_FARO_ENVIRONMENT").is_some() {
@@ -1250,6 +1263,18 @@ mod tests {
             );
         }
         assert!(load(&secrets, &[("ATTRICAT_FARO_ENVIRONMENT", "staging")]).is_err());
+    }
+
+    #[test]
+    fn logs_are_text_unless_json_is_chosen() {
+        let secrets = required_secrets();
+        let format = |vars: &[(&str, &str)]| load(&secrets, vars).map(|c| c.telemetry.log_format);
+        assert_eq!(format(&[]).unwrap(), LogFormat::Text);
+        assert_eq!(
+            format(&[("ATTRICAT_LOG_FORMAT", "json")]).unwrap(),
+            LogFormat::Json
+        );
+        assert!(format(&[("ATTRICAT_LOG_FORMAT", "JSON")]).is_err());
     }
 
     #[test]

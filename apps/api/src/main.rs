@@ -67,6 +67,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     init_tracing(
         "attricat-api",
         telemetry.log_filter.as_deref(),
+        telemetry.log_format,
         telemetry.otlp_traces_endpoint.as_deref(),
     )?;
     let metrics = init_metrics()?;

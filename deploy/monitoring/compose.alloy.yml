@@ -1,0 +1,46 @@
+# Grafana Alloy with alloy.example.alloy: container logs to Loki, traces to
+# Tempo, and the Grafana Faro receiver for the web app.
+#
+#   LOKI_PUSH_URL=http://loki:3100/loki/api/v1/push \
+#   TEMPO_OTLP_ENDPOINT=tempo:4317 \
+#   FARO_ALLOWED_ORIGIN=https://attricat.example.com \
+#   docker compose -f deploy/monitoring/compose.alloy.yml up -d
+#
+# Run it on every host of a deployment, after Attricat is up.
+name: attricat-alloy
+
+services:
+  alloy:
+    image: grafana/alloy:v1.22.0
+    command:
+      - run
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    environment:
+      LOKI_PUSH_URL: ${LOKI_PUSH_URL:?Set LOKI_PUSH_URL to Loki's push API}
+      TEMPO_OTLP_ENDPOINT: ${TEMPO_OTLP_ENDPOINT:?Set TEMPO_OTLP_ENDPOINT to Tempo's OTLP gRPC address}
+      FARO_ALLOWED_ORIGIN: ${FARO_ALLOWED_ORIGIN:?Set FARO_ALLOWED_ORIGIN to the URL people open Attricat at}
+      ATTRICAT_COMPOSE_PROJECT: ${ATTRICAT_COMPOSE_PROJECT:-attricat}
+    volumes:
+      - ./alloy.example.alloy:/etc/alloy/config.alloy:ro
+      # Lists containers and reads their logs. Docker's socket grants control
+      # of the host, so keep this container's config under your control.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Remembers how far each log was read across restarts.
+      - alloy-data:/var/lib/alloy/data
+    ports:
+      # The Faro receiver, for your reverse proxy only.
+      - "127.0.0.1:12347:12347"
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  alloy-data:
+
+networks:
+  default:
+    # The network `deploy/compose.yml` creates; the API sends traces to
+    # `alloy:4317` over it. Start Attricat first.
+    name: attricat_default
+    external: true

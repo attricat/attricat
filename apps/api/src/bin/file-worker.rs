@@ -40,6 +40,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     init_tracing(
         "attricat-file-worker",
         config.telemetry.log_filter.as_deref(),
+        config.telemetry.log_format,
         config.telemetry.otlp_traces_endpoint.as_deref(),
     )?;
     let metrics = init_metrics()?;

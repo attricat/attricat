@@ -1,0 +1,160 @@
+// Grafana Alloy for one Attricat host: ships the containers' logs to Loki and
+// the API's traces to Tempo, and receives browser telemetry from Grafana Faro.
+// compose.alloy.yml runs it with this file; the settings come from its
+// environment:
+//
+//   LOKI_PUSH_URL          Loki's push API, such as http://loki:3100/loki/api/v1/push
+//   TEMPO_OTLP_ENDPOINT    Tempo's OTLP gRPC receiver, such as tempo:4317
+//   FARO_ALLOWED_ORIGIN    The URL people open Attricat at, such as https://attricat.example.com
+//   ATTRICAT_COMPOSE_PROJECT  The Compose project to collect, `attricat` when unset
+//
+// Give the API and the file worker ATTRICAT_LOG_FORMAT=json and
+// OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://alloy:4317.
+
+// ---------------------------------------------------------------- Server logs
+
+discovery.docker "containers" {
+	host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "attricat" {
+	targets = discovery.docker.containers.targets
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+		regex         = coalesce(sys.env("ATTRICAT_COMPOSE_PROJECT"), "attricat")
+		action        = "keep"
+	}
+
+	// `api`, `file-worker` or `migrate`.
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		target_label  = "service"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_name"]
+		regex         = "/(.*)"
+		target_label  = "container"
+	}
+}
+
+loki.source.docker "attricat" {
+	host       = "unix:///var/run/docker.sock"
+	targets    = discovery.relabel.attricat.output
+	labels     = {job = "attricat"}
+	forward_to = [loki.process.attricat.receiver]
+}
+
+// Reads the JSON lines of ATTRICAT_LOG_FORMAT=json. Only the level becomes a
+// label; request and trace IDs and routes are structured metadata, which
+// Loki can filter on without an index entry per value.
+loki.process "attricat" {
+	stage.json {
+		expressions = {
+			timestamp  = "",
+			level      = "",
+			request_id = "",
+			trace_id   = "",
+			route      = "",
+		}
+	}
+
+	stage.timestamp {
+		source = "timestamp"
+		format = "RFC3339Nano"
+	}
+
+	stage.labels {
+		values = {level = ""}
+	}
+
+	stage.structured_metadata {
+		values = {
+			request_id = "",
+			trace_id   = "",
+			route      = "",
+		}
+	}
+
+	forward_to = [loki.write.default.receiver]
+}
+
+// ---------------------------------------------------------------- Traces
+
+otelcol.receiver.otlp "default" {
+	grpc {
+		endpoint = "0.0.0.0:4317"
+	}
+
+	output {
+		traces = [otelcol.processor.batch.default.input]
+	}
+}
+
+otelcol.processor.batch "default" {
+	output {
+		traces = [otelcol.exporter.otlp.tempo.input]
+	}
+}
+
+otelcol.exporter.otlp "tempo" {
+	client {
+		endpoint = sys.env("TEMPO_OTLP_ENDPOINT")
+
+		// Alloy and Tempo share a private network.
+		tls {
+			insecure = true
+		}
+	}
+}
+
+// ---------------------------------------------------------------- Browser
+
+// Set ATTRICAT_FARO_URL to this receiver's public URL ending in /collect,
+// served through your reverse proxy.
+faro.receiver "browser" {
+	server {
+		listen_address       = "0.0.0.0"
+		listen_port          = 12347
+		cors_allowed_origins = [sys.env("FARO_ALLOWED_ORIGIN")]
+	}
+
+	// Attricat publishes no source maps; don't fetch pages to look for them.
+	sourcemaps {
+		download = false
+	}
+
+	output {
+		logs   = [loki.process.browser.receiver]
+		traces = [otelcol.processor.batch.default.input]
+	}
+}
+
+// Faro sends logfmt lines. `kind` is exception, event, measurement or log.
+loki.process "browser" {
+	stage.logfmt {
+		mapping = {kind = ""}
+	}
+
+	stage.labels {
+		values = {kind = ""}
+	}
+
+	stage.static_labels {
+		values = {
+			job     = "attricat",
+			service = "web",
+		}
+	}
+
+	forward_to = [loki.write.default.receiver]
+}
+
+// ---------------------------------------------------------------- Loki
+
+loki.write "default" {
+	endpoint {
+		url = sys.env("LOKI_PUSH_URL")
+	}
+}
