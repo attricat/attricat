@@ -33,6 +33,15 @@ messages, and pull request descriptions. Core features stay generic; put
 customer-specific blueprints, rules and configuration in solution packs or
 extensions, and keep customer notes outside this repository.
 
+# Operations specifics
+
+This repository is public. Our own hosts, domains, IP addresses, alert
+destinations, where credentials live, and the configuration of the servers we
+run, including the central monitoring server, belong in the private
+`attricat/ops` repository, checked out next to this one. Keep `deploy/`
+generic, with placeholders such as `monitor.example.com`, and change what
+those servers run from `attricat/ops`.
+
 # Development
 
 The app's development server is already running through Process Compose.
