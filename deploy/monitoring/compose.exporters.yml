@@ -1,0 +1,49 @@
+# Host and container metrics for the machine that runs `deploy/compose.yml`:
+# node_exporter reports CPU, memory and every disk of the host, cAdvisor the
+# CPU, memory and disk use of each container, PostgreSQL and Redis included.
+#
+#   docker compose -f deploy/monitoring/compose.exporters.yml up -d
+#
+# Both join the Attricat network and publish no ports, so only a Prometheus on
+# that network (see prometheus.example.yml) can scrape them. Run them on every
+# host of a deployment.
+name: attricat-exporters
+
+services:
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.12.1
+    command:
+      - --path.rootfs=/host
+    # Sees the host's processes and file systems, read-only.
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+    read_only: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:0.57.0
+    command:
+      # Keeps its own memory use and the series count down.
+      - --docker_only=true
+      - --housekeeping_interval=15s
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    devices:
+      - /dev/kmsg
+    privileged: true
+    restart: unless-stopped
+
+networks:
+  default:
+    # The network `deploy/compose.yml` creates; start Attricat first.
+    name: attricat_default
+    external: true

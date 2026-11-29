@@ -34,6 +34,7 @@ log = "0.4"
 metrics = "0.24"
 # Only the recorder; the HTTP listener and push gateway pull in a second TLS stack.
 metrics-exporter-prometheus = { version = "0.18", default-features = false }
+metrics-process = "2.4"
 moka = "0.12"
 opentelemetry = "0.33"
 opentelemetry-otlp = { version = "0.33", default-features = false, features = ["trace", "grpc-tonic"] }
@@ -60,6 +61,7 @@ subtle = "2.6"
 tar = "0.4"
 thiserror = "2"
 libc = "0.2"
+rustix = { version = "1.1", features = ["fs"] }
 rlimit = "0.11"
 wasmparser = { version = "0.263", default-features = false, features = ["std", "component-model"] }
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }

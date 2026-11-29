@@ -17,6 +17,7 @@ pub mod file_access;
 mod persistence_rows;
 pub mod pool_metrics;
 pub mod repository;
+pub mod resource_metrics;
 pub mod round_trips;
 pub mod solution_pack_extensions;
 

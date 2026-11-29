@@ -75,8 +75,11 @@ Przydatne serie:
 | `attricat_auth_sign_ins_total{method,outcome}` | Seria `invalid_credentials`, która może oznaczać zgadywanie haseł. Pozostałe wyniki to `succeeded`, `rate_limited`, `not_permitted`, `expired` i `error`. |
 | `attricat_rate_limited_requests_total{limiter}` | Żądania odrzucone przez limity `login`, `workspace_discovery`, `oidc_start` lub `password_reset`. |
 | `attricat_record_mutations_total{workspace_id,operation}` | Rekordy `created`, `duplicated`, `updated`, `deleted`, `migrated` lub `restored`, liczone po zapisaniu. Pokazuje, ile zmienia się w każdym obszarze roboczym. |
+| `process_cpu_seconds_total`, `process_resident_memory_bytes`, `process_open_fds`, `process_max_fds`, `process_threads` | Standardowe serie procesu Prometheusa dla każdej repliki API i procesu roboczego plików. Pamięć, która rośnie i się nie stabilizuje, albo liczba otwartych plików bliska limitu. |
+| `attricat_temp_dir_free_bytes`, `attricat_temp_dir_size_bytes` | Wolne i całkowite miejsce w systemie plików katalogu tymczasowego (`TMPDIR`), w którym przesyłane pliki i artefakty rozszerzeń czekają, zanim trafią do magazynu obiektów. Gdy miejsce się skończy, przesyłanie plików się nie udaje. |
+| `attricat_database_size_bytes` | Rozmiar bazy danych raportowany przez API. Porównuj jego wzrost z dyskiem, na którym PostgreSQL ją przechowuje. |
 
-Wskaźnik dostarczania zdarzeń jest odświeżany co pięć sekund. Dla każdego odbiorcy, który ma dostarczenia w obszarze roboczym, raportowane są wszystkie cztery statusy, a statusy bez dostarczeń mają wartość `0`.
+Serie zasobów są odświeżane co 15 sekund, a wskaźnik dostarczania zdarzeń co pięć sekund. Dla każdego odbiorcy, który ma dostarczenia w obszarze roboczym, raportowane są wszystkie cztery statusy, a statusy bez dostarczeń mają wartość `0`.
 
 Każda trasa żądania, rodzaj zadania i pętla w tle to osobny `scope` liczby zapytań. Aby zapisywać tę liczbę w logu dla każdej operacji, ustaw `RUST_LOG=attricat_repository::round_trips=debug`.
 
@@ -87,13 +90,15 @@ Katalog `deploy/monitoring` w repozytorium zawiera wszystko, czego potrzeba do o
 | Plik | Co zawiera |
 | --- | --- |
 | `prometheus.example.yml` | Zadania pobierania metryk z API i procesu roboczego plików, z ich tokenami. Pulpit i alerty oczekują nazw zadań `attricat-api` i `attricat-file-worker`. |
-| `attricat-alerts.yml` | Reguły alertów. `severity: page` dla awarii i wszystkiego, co nie powiodło się na stałe; `severity: warning` dla zatrzymanych kolejek, wyczerpanej puli połączeń, serii nieudanych logowań i rozszerzeń, które zawodzą. `attricat-alerts.test.yml` testuje je poleceniem `promtool test rules`. |
-| `grafana-dashboard.json` | Pulpit z kafelkami przeglądu i wierszami dla HTTP, bazy danych, pracy w tle, rozszerzeń, logowań i użycia oraz pamięci podręcznej i magazynu plików. Można go filtrować według instancji i rozszerzenia. |
+| `attricat-alerts.yml` | Reguły alertów. `severity: page` dla awarii i wszystkiego, co nie powiodło się na stałe; `severity: warning` dla zatrzymanych kolejek, wyczerpanej puli połączeń, serii nieudanych logowań, rozszerzeń, które zawodzą, oraz małej ilości wolnej pamięci, obciążonych procesorów i zapełniających się dysków. Katalog tymczasowy lub dysk hosta z mniej niż 10% wolnego miejsca wywołuje `page`. `attricat-alerts.test.yml` testuje je poleceniem `promtool test rules`. |
+| `grafana-dashboard.json` | Pulpit z kafelkami przeglądu i wierszami dla HTTP, bazy danych, pracy w tle, rozszerzeń, logowań i użycia oraz pamięci podręcznej i magazynu plików. Ma też wiersz zasobów: procesor, pamięć, otwarte pliki i miejsce tymczasowe każdego procesu, rozmiar bazy danych oraz, z eksporterami opisanymi niżej, procesor, pamięć i dyski każdego hosta i kontenera. Można go filtrować według instancji, hosta i rozszerzenia. |
+| `compose.exporters.yml` | `node_exporter` dla procesora, pamięci i dysków hosta oraz cAdvisor dla procesora i pamięci każdego kontenera, także PostgreSQL i Redis. Oba dołączają do sieci `attricat_default` i nie publikują portów. |
 
 1. Przekaż Prometheusowi oba tokeny metryk jako pliki, dodaj zadania pobierania z `prometheus.example.yml` z własnymi celami i załaduj `attricat-alerts.yml` jako plik reguł. Kieruj alerty przez Alertmanager lub Grafana Alerting.
-2. W Grafanie otwórz **Dashboards → New → Import**, prześlij `grafana-dashboard.json` i wybierz swoje źródło danych Prometheus.
-3. Dla śladów ustaw `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` na Grafana Tempo lub odbiornik OTLP w Alloy.
-4. Dla logów zbieraj standardowe wyjście kontenerów do Loki, na przykład przez Alloy. Wyszukuj je po `x-request-id`.
+2. Aby mieć dane hostów i kontenerów, po uruchomieniu Attricat wykonaj na każdym hoście `docker compose -f deploy/monitoring/compose.exporters.yml up -d` i zostaw zadania pobierania `node` i `cadvisor`. Jeśli Twoja platforma już uruchamia `node_exporter` i cAdvisor, pobieraj metryki z nich.
+3. W Grafanie otwórz **Dashboards → New → Import**, prześlij `grafana-dashboard.json` i wybierz swoje źródło danych Prometheus.
+4. Dla śladów ustaw `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` na Grafana Tempo lub odbiornik OTLP w Alloy.
+5. Dla logów zbieraj standardowe wyjście kontenerów do Loki, na przykład przez Alloy. Wyszukuj je po `x-request-id`.
 
 Dostosuj progi alertów do wolumenu importów i eksportów.
 

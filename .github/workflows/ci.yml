@@ -167,6 +167,8 @@ jobs:
             prom/prometheus:v3.5.0 test rules attricat-alerts.test.yml
           docker run --rm --entrypoint promtool -v "$PWD/deploy/monitoring:/m:ro" -w /m \
             prom/prometheus:v3.5.0 check config --syntax-only prometheus.example.yml
+      - name: Check the exporters compose file
+        run: docker compose -f deploy/monitoring/compose.exporters.yml config --quiet
 
   web:
     runs-on: ubuntu-latest

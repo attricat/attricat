@@ -75,8 +75,11 @@ Useful series:
 | `attricat_auth_sign_ins_total{method,outcome}` | A burst of `invalid_credentials`, which can be password guessing. Other outcomes are `succeeded`, `rate_limited`, `not_permitted`, `expired`, and `error`. |
 | `attricat_rate_limited_requests_total{limiter}` | Requests refused by the `login`, `workspace_discovery`, `oidc_start` or `password_reset` limits. |
 | `attricat_record_mutations_total{workspace_id,operation}` | Records `created`, `duplicated`, `updated`, `deleted`, `migrated` or `restored`, counted after they are saved. Shows how much each workspace changes. |
+| `process_cpu_seconds_total`, `process_resident_memory_bytes`, `process_open_fds`, `process_max_fds`, `process_threads` | The standard Prometheus process series of each API replica and file worker. Memory that keeps growing without levelling off, or open files close to the limit. |
+| `attricat_temp_dir_free_bytes`, `attricat_temp_dir_size_bytes` | Free and total space of the file system holding the temp directory (`TMPDIR`), where uploads and extension artifacts stage before they reach the object store. Uploads fail when it runs out. |
+| `attricat_database_size_bytes` | Size of the database, reported by the API. Watch its growth against the disk PostgreSQL stores it on. |
 
-The event delivery gauge is refreshed every five seconds. For each consumer with deliveries in a workspace, all four statuses are reported, and statuses without deliveries read `0`.
+The resource series are refreshed every 15 seconds; the event delivery gauge every five seconds. For each consumer with deliveries in a workspace, all four statuses are reported, and statuses without deliveries read `0`.
 
 Each request route, task kind and background loop is a round-trip `scope`. To log the count for every operation, set `RUST_LOG=attricat_repository::round_trips=debug`.
 
@@ -87,13 +90,15 @@ The repository's `deploy/monitoring` directory has what you need to watch Attric
 | File | What it is |
 | --- | --- |
 | `prometheus.example.yml` | Scrape jobs for the API and the file worker, with their bearer tokens. The dashboard and alerts expect the job names `attricat-api` and `attricat-file-worker`. |
-| `attricat-alerts.yml` | Alert rules. `severity: page` for outages and anything that failed for good; `severity: warning` for stalled queues, a saturated connection pool, sign-in failure bursts and failing extensions. `attricat-alerts.test.yml` tests them with `promtool test rules`. |
-| `grafana-dashboard.json` | A dashboard with overview tiles and rows for HTTP, the database, background work, extensions, sign-ins and usage, and cache and storage. Filter it by instance and by extension. |
+| `attricat-alerts.yml` | Alert rules. `severity: page` for outages and anything that failed for good; `severity: warning` for stalled queues, a saturated connection pool, sign-in failure bursts, failing extensions, low memory, busy CPUs and filling disks. A temp directory or host disk with less than 10% free raises a `page` alert. `attricat-alerts.test.yml` tests them with `promtool test rules`. |
+| `grafana-dashboard.json` | A dashboard with overview tiles and rows for HTTP, the database, background work, extensions, sign-ins and usage, and cache and storage. It also has a resources row: CPU, memory, open files and temp space of each process, database size, and, with the exporters below, CPU, memory and disks of each host and container. Filter it by instance, host and extension. |
+| `compose.exporters.yml` | `node_exporter` for the CPU, memory and disks of the host, and cAdvisor for the CPU and memory of each container, PostgreSQL and Redis included. Both join the `attricat_default` network and publish no ports. |
 
 1. Give Prometheus both metrics tokens as files, add the scrape jobs from `prometheus.example.yml` with your targets, and load `attricat-alerts.yml` as a rule file. Route the alerts with Alertmanager or Grafana Alerting.
-2. In Grafana, open **Dashboards → New → Import**, upload `grafana-dashboard.json`, and pick your Prometheus data source.
-3. For traces, set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` to Grafana Tempo or to an Alloy OTLP receiver.
-4. For logs, collect the containers' standard output into Loki, for example with Alloy. Search them by `x-request-id`.
+2. For host and container figures, run `docker compose -f deploy/monitoring/compose.exporters.yml up -d` on every host after Attricat is up, and keep the `node` and `cadvisor` scrape jobs. If your platform already runs `node_exporter` and cAdvisor, scrape those instead.
+3. In Grafana, open **Dashboards → New → Import**, upload `grafana-dashboard.json`, and pick your Prometheus data source.
+4. For traces, set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` to Grafana Tempo or to an Alloy OTLP receiver.
+5. For logs, collect the containers' standard output into Loki, for example with Alloy. Search them by `x-request-id`.
 
 Tune the alert thresholds to your import and export volume.
 

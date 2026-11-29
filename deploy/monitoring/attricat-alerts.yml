@@ -205,3 +205,76 @@ groups:
         annotations:
           summary: "Webhook requests to {{ $labels.extension }} ended with {{ $labels.outcome }}"
           description: failed means the extension could not answer; unavailable that it is disabled or lacks its grant; unknown_endpoint that a sender uses a deleted or rotated URL.
+
+  # The node and container rules need compose.exporters.yml or your
+  # platform's own node_exporter and cAdvisor.
+  - name: attricat-resources
+    rules:
+      - alert: AttricatTempDirLow
+        expr: attricat_temp_dir_free_bytes / attricat_temp_dir_size_bytes < 0.1
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.job }} at {{ $labels.instance }} has less than 10% of its temp directory left"
+          description: Uploads and extension installs stage there and fail when it is full. Grow the volume behind TMPDIR or look for leftover attricat-* files.
+
+      - alert: AttricatHostDiskLow
+        expr: |
+          node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|overlay|squashfs|nsfs"}
+            / node_filesystem_size_bytes < 0.1
+          and node_filesystem_readonly == 0
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.mountpoint }} on {{ $labels.instance }} has less than 10% free"
+
+      - alert: AttricatHostDiskFillingUp
+        expr: |
+          predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|overlay|squashfs|nsfs"}[6h], 24 * 3600) < 0
+          and node_filesystem_avail_bytes / node_filesystem_size_bytes < 0.25
+          and node_filesystem_readonly == 0
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.mountpoint }} on {{ $labels.instance }} fills up within a day at the current rate"
+
+      - alert: AttricatHostMemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} has had less than 10% of its memory available for 10 minutes"
+
+      - alert: AttricatHostCpuSaturated
+        # A share of all CPU time, not 1 - idle per second: in virtual machines
+        # the counters can run slower than the wall clock.
+        expr: |
+          1 - sum by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))
+            / sum by (instance) (rate(node_cpu_seconds_total[5m])) > 0.9
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} has used over 90% of its CPU for 15 minutes"
+
+      - alert: AttricatContainerMemoryNearLimit
+        expr: |
+          container_memory_working_set_bytes{name!=""}
+            / (container_spec_memory_limit_bytes{name!=""} > 0) > 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ $labels.name }} uses over 90% of its memory limit"
+          description: Past the limit the kernel kills it. Raise the limit or find what grows.
+
+      - alert: AttricatContainerOutOfMemory
+        expr: sum by (instance, name) (increase(container_oom_events_total{name!=""}[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ $labels.name }} ran out of memory in the last 15 minutes"

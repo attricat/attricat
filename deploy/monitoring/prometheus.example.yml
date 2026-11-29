@@ -27,3 +27,19 @@ scrape_configs:
     static_configs:
       # The operations listener, FILE_WORKER_OPERATIONS_BIND_ADDR.
       - targets: ["file-worker:3001"]
+
+  # Host and container metrics from compose.exporters.yml. Leave these out if
+  # your platform already collects them, and point the dashboard's Host
+  # variable at the instances it uses.
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  - job_name: cadvisor
+    # Drops the series of cAdvisor's own build and machine detail.
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: container_(cpu_usage_seconds_total|memory_working_set_bytes|spec_memory_limit_bytes|fs_usage_bytes|fs_limit_bytes|oom_events_total)
+        action: keep
+    static_configs:
+      - targets: ["cadvisor:8080"]

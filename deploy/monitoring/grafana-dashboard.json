@@ -1,7 +1,7 @@
 {
   "title": "Attricat",
   "uid": "attricat-overview",
-  "description": "Health, background work, extensions and usage of one Attricat deployment.",
+  "description": "Health, resources, background work, extensions and usage of one Attricat deployment.",
   "tags": [
     "attricat"
   ],
@@ -39,6 +39,30 @@
           "refId": "instance"
         },
         "definition": "label_values(up{job=~\"attricat-api|attricat-file-worker\"}, instance)",
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "hide": 0
+      },
+      {
+        "name": "host",
+        "label": "Host",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "query": "label_values(node_uname_info, instance)",
+          "refId": "host"
+        },
+        "definition": "label_values(node_uname_info, instance)",
         "includeAll": true,
         "multi": true,
         "allValue": ".*",
@@ -888,10 +912,188 @@
       }
     },
     {
+      "type": "stat",
+      "title": "Temp space free",
+      "id": 15,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "min(attricat_temp_dir_free_bytes{job=~\"attricat-api|attricat-file-worker\",instance=~\"$instance\"} / attricat_temp_dir_size_bytes{job=~\"attricat-api|attricat-file-worker\",instance=~\"$instance\"})",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.1
+              },
+              {
+                "color": "green",
+                "value": 0.25
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "The fullest temp directory of any API replica or file worker. Uploads fail when it runs out."
+    },
+    {
+      "type": "stat",
+      "title": "Host disk free",
+      "id": 16,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "min(node_filesystem_avail_bytes{instance=~\"$host\",fstype!~\"tmpfs|ramfs|overlay|squashfs|nsfs\"} / node_filesystem_size_bytes{instance=~\"$host\",fstype!~\"tmpfs|ramfs|overlay|squashfs|nsfs\"})",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.1
+              },
+              {
+                "color": "green",
+                "value": 0.25
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No node_exporter"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "The fullest disk of any host, from node_exporter."
+    },
+    {
+      "type": "stat",
+      "title": "Database size",
+      "id": 17,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max(attricat_database_size_bytes{instance=~\"$instance\"})",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
       "type": "row",
       "title": "HTTP",
       "collapsed": false,
-      "id": 15,
+      "id": 18,
       "gridPos": {
         "h": 1,
         "w": 24,
@@ -903,7 +1105,7 @@
     {
       "type": "timeseries",
       "title": "Requests by status",
-      "id": 16,
+      "id": 19,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -956,7 +1158,7 @@
     {
       "type": "timeseries",
       "title": "Latency",
-      "id": 17,
+      "id": 20,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1023,7 +1225,7 @@
     {
       "type": "timeseries",
       "title": "Slowest routes (p95)",
-      "id": 18,
+      "id": 21,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1072,7 +1274,7 @@
     {
       "type": "timeseries",
       "title": "Routes with server errors",
-      "id": 19,
+      "id": 22,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1122,7 +1324,7 @@
       "type": "row",
       "title": "Database",
       "collapsed": false,
-      "id": 20,
+      "id": 23,
       "gridPos": {
         "h": 1,
         "w": 24,
@@ -1134,7 +1336,7 @@
     {
       "type": "timeseries",
       "title": "Connection pool",
-      "id": 21,
+      "id": 24,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1193,7 +1395,7 @@
     {
       "type": "timeseries",
       "title": "Waiting for a connection (p95)",
-      "id": 22,
+      "id": 25,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1242,7 +1444,7 @@
     {
       "type": "timeseries",
       "title": "Round trips per operation (p95, top 10)",
-      "id": 23,
+      "id": 26,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1292,7 +1494,7 @@
     {
       "type": "timeseries",
       "title": "Round trips / s",
-      "id": 24,
+      "id": 27,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1340,9 +1542,9 @@
     },
     {
       "type": "row",
-      "title": "Background work",
+      "title": "Resources",
       "collapsed": false,
-      "id": 25,
+      "id": 28,
       "gridPos": {
         "h": 1,
         "w": 24,
@@ -1353,8 +1555,8 @@
     },
     {
       "type": "timeseries",
-      "title": "Task queue",
-      "id": 26,
+      "title": "Attricat CPU",
+      "id": 29,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1364,6 +1566,514 @@
         "w": 12,
         "x": 0,
         "y": 48
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (job, instance) (rate(process_cpu_seconds_total{job=~\"attricat-api|attricat-file-worker\",instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{job}} {{instance}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "description": "CPU cores each process keeps busy; 1 is one full core."
+    },
+    {
+      "type": "timeseries",
+      "title": "Attricat memory",
+      "id": 30,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 48
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "process_resident_memory_bytes{job=~\"attricat-api|attricat-file-worker\",instance=~\"$instance\"}",
+          "legendFormat": "{{job}} {{instance}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "description": "Resident memory of each API replica and file worker."
+    },
+    {
+      "type": "timeseries",
+      "title": "Temp space free",
+      "id": 31,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 56
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "attricat_temp_dir_free_bytes{job=~\"attricat-api|attricat-file-worker\",instance=~\"$instance\"}",
+          "legendFormat": "{{job}} {{instance}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "description": "Free space where uploads and extension artifacts stage, TMPDIR."
+    },
+    {
+      "type": "timeseries",
+      "title": "Database size",
+      "id": 32,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 56
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max(attricat_database_size_bytes{instance=~\"$instance\"})",
+          "legendFormat": "database",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Open files",
+      "id": 33,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 64
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "process_open_fds{job=~\"attricat-api|attricat-file-worker\",instance=~\"$instance\"} / process_max_fds{job=~\"attricat-api|attricat-file-worker\",instance=~\"$instance\"}",
+          "legendFormat": "{{job}} {{instance}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "description": "Share of the file descriptor limit in use; sockets count too."
+    },
+    {
+      "type": "timeseries",
+      "title": "Host CPU",
+      "id": 34,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 64
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "1 - sum by (instance) (rate(node_cpu_seconds_total{instance=~\"$host\",mode=\"idle\"}[$__rate_interval])) / sum by (instance) (rate(node_cpu_seconds_total{instance=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "{{instance}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "description": "Busy share of all CPU time, from node_exporter."
+    },
+    {
+      "type": "timeseries",
+      "title": "Host memory used",
+      "id": 35,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 72
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "1 - node_memory_MemAvailable_bytes{instance=~\"$host\"} / node_memory_MemTotal_bytes{instance=~\"$host\"}",
+          "legendFormat": "{{instance}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Host disk free",
+      "id": 36,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 72
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "node_filesystem_avail_bytes{instance=~\"$host\",fstype!~\"tmpfs|ramfs|overlay|squashfs|nsfs\"} / node_filesystem_size_bytes{instance=~\"$host\",fstype!~\"tmpfs|ramfs|overlay|squashfs|nsfs\"}",
+          "legendFormat": "{{instance}} {{mountpoint}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Container CPU",
+      "id": 37,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 80
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{name!=\"\"}[$__rate_interval]))",
+          "legendFormat": "{{name}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "description": "CPU cores per container, from cAdvisor. Covers PostgreSQL, Redis and the object store when they run on the same hosts."
+    },
+    {
+      "type": "timeseries",
+      "title": "Container memory",
+      "id": 38,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 80
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "container_memory_working_set_bytes{name!=\"\"}",
+          "legendFormat": "{{name}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "row",
+      "title": "Background work",
+      "collapsed": false,
+      "id": 39,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 88
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Task queue",
+      "id": 40,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 89
       },
       "targets": [
         {
@@ -1403,7 +2113,7 @@
     {
       "type": "timeseries",
       "title": "Oldest queued task",
-      "id": 27,
+      "id": 41,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1412,7 +2122,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 48
+        "y": 89
       },
       "targets": [
         {
@@ -1452,7 +2162,7 @@
     {
       "type": "timeseries",
       "title": "Task outcomes",
-      "id": 28,
+      "id": 42,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1461,7 +2171,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 56
+        "y": 97
       },
       "targets": [
         {
@@ -1501,7 +2211,7 @@
     {
       "type": "timeseries",
       "title": "Task duration (p95)",
-      "id": 29,
+      "id": 43,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1510,7 +2220,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 56
+        "y": 97
       },
       "targets": [
         {
@@ -1550,7 +2260,7 @@
     {
       "type": "timeseries",
       "title": "Event deliveries pending",
-      "id": 30,
+      "id": 44,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1559,7 +2269,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 64
+        "y": 105
       },
       "targets": [
         {
@@ -1599,7 +2309,7 @@
     {
       "type": "timeseries",
       "title": "Event delivery outcomes",
-      "id": 31,
+      "id": 45,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1608,7 +2318,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 64
+        "y": 105
       },
       "targets": [
         {
@@ -1648,7 +2358,7 @@
     {
       "type": "timeseries",
       "title": "File jobs",
-      "id": 32,
+      "id": 46,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1657,7 +2367,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 72
+        "y": 113
       },
       "targets": [
         {
@@ -1697,7 +2407,7 @@
     {
       "type": "timeseries",
       "title": "Oldest file job",
-      "id": 33,
+      "id": 47,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1706,7 +2416,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 72
+        "y": 113
       },
       "targets": [
         {
@@ -1747,19 +2457,19 @@
       "type": "row",
       "title": "Extensions",
       "collapsed": false,
-      "id": 34,
+      "id": 48,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 80
+        "y": 121
       },
       "panels": []
     },
     {
       "type": "timeseries",
       "title": "Invocations by outcome",
-      "id": 35,
+      "id": 49,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1768,7 +2478,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 81
+        "y": 122
       },
       "targets": [
         {
@@ -1808,7 +2518,7 @@
     {
       "type": "timeseries",
       "title": "Failed invocation share",
-      "id": 36,
+      "id": 50,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1817,7 +2527,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 81
+        "y": 122
       },
       "targets": [
         {
@@ -1857,7 +2567,7 @@
     {
       "type": "timeseries",
       "title": "Component run time (p95)",
-      "id": 37,
+      "id": 51,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1866,7 +2576,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 89
+        "y": 130
       },
       "targets": [
         {
@@ -1907,7 +2617,7 @@
     {
       "type": "timeseries",
       "title": "Abnormal ends",
-      "id": 38,
+      "id": 52,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1916,7 +2626,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 89
+        "y": 130
       },
       "targets": [
         {
@@ -1957,7 +2667,7 @@
     {
       "type": "timeseries",
       "title": "Fuel used (p95)",
-      "id": 39,
+      "id": 53,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1966,7 +2676,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 97
+        "y": 138
       },
       "targets": [
         {
@@ -2007,7 +2717,7 @@
     {
       "type": "timeseries",
       "title": "Peak memory (p95)",
-      "id": 40,
+      "id": 54,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2016,7 +2726,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 97
+        "y": 138
       },
       "targets": [
         {
@@ -2056,7 +2766,7 @@
     {
       "type": "timeseries",
       "title": "Operations",
-      "id": 41,
+      "id": 55,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2065,7 +2775,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 105
+        "y": 146
       },
       "targets": [
         {
@@ -2105,7 +2815,7 @@
     {
       "type": "timeseries",
       "title": "Oldest pending operation",
-      "id": 42,
+      "id": 56,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2114,7 +2824,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 105
+        "y": 146
       },
       "targets": [
         {
@@ -2154,7 +2864,7 @@
     {
       "type": "timeseries",
       "title": "Denied host calls",
-      "id": 43,
+      "id": 57,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2163,7 +2873,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 113
+        "y": 154
       },
       "targets": [
         {
@@ -2204,7 +2914,7 @@
     {
       "type": "timeseries",
       "title": "Network requests",
-      "id": 44,
+      "id": 58,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2213,7 +2923,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 113
+        "y": 154
       },
       "targets": [
         {
@@ -2253,7 +2963,7 @@
     {
       "type": "timeseries",
       "title": "Network latency (p95)",
-      "id": 45,
+      "id": 59,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2262,7 +2972,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 121
+        "y": 162
       },
       "targets": [
         {
@@ -2302,7 +3012,7 @@
     {
       "type": "timeseries",
       "title": "Webhooks",
-      "id": 46,
+      "id": 60,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2311,7 +3021,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 121
+        "y": 162
       },
       "targets": [
         {
@@ -2351,7 +3061,7 @@
     {
       "type": "timeseries",
       "title": "Frames failing in browsers",
-      "id": 47,
+      "id": 61,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2360,7 +3070,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 129
+        "y": 170
       },
       "targets": [
         {
@@ -2401,7 +3111,7 @@
     {
       "type": "timeseries",
       "title": "Export pushes",
-      "id": 48,
+      "id": 62,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2410,7 +3120,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 129
+        "y": 170
       },
       "targets": [
         {
@@ -2450,7 +3160,7 @@
     {
       "type": "timeseries",
       "title": "Connection token refreshes",
-      "id": 49,
+      "id": 63,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2459,7 +3169,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 137
+        "y": 178
       },
       "targets": [
         {
@@ -2500,19 +3210,19 @@
       "type": "row",
       "title": "Sign-ins and usage",
       "collapsed": false,
-      "id": 50,
+      "id": 64,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 145
+        "y": 186
       },
       "panels": []
     },
     {
       "type": "timeseries",
       "title": "Sign-ins",
-      "id": 51,
+      "id": 65,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2521,7 +3231,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 146
+        "y": 187
       },
       "targets": [
         {
@@ -2561,7 +3271,7 @@
     {
       "type": "timeseries",
       "title": "Rate-limited requests",
-      "id": 52,
+      "id": 66,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2570,7 +3280,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 146
+        "y": 187
       },
       "targets": [
         {
@@ -2610,7 +3320,7 @@
     {
       "type": "timeseries",
       "title": "Record changes",
-      "id": 53,
+      "id": 67,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2619,7 +3329,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 154
+        "y": 195
       },
       "targets": [
         {
@@ -2663,7 +3373,7 @@
     {
       "type": "timeseries",
       "title": "Busiest workspaces",
-      "id": 54,
+      "id": 68,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2672,7 +3382,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 154
+        "y": 195
       },
       "targets": [
         {
@@ -2713,19 +3423,19 @@
       "type": "row",
       "title": "Cache and storage",
       "collapsed": false,
-      "id": 55,
+      "id": 69,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 162
+        "y": 203
       },
       "panels": []
     },
     {
       "type": "timeseries",
       "title": "Query cache hit share",
-      "id": 56,
+      "id": 70,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2734,7 +3444,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 163
+        "y": 204
       },
       "targets": [
         {
@@ -2774,7 +3484,7 @@
     {
       "type": "timeseries",
       "title": "Object store operations",
-      "id": 57,
+      "id": 71,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2783,7 +3493,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 163
+        "y": 204
       },
       "targets": [
         {
@@ -2823,7 +3533,7 @@
     {
       "type": "timeseries",
       "title": "Uploads and downloads",
-      "id": 58,
+      "id": 72,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2832,7 +3542,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 171
+        "y": 212
       },
       "targets": [
         {
@@ -2881,7 +3591,7 @@
     {
       "type": "timeseries",
       "title": "Retention: rows deleted",
-      "id": 59,
+      "id": 73,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2890,7 +3600,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 171
+        "y": 212
       },
       "targets": [
         {

@@ -19,7 +19,7 @@ use api::{
     maintenance, migration_connect_options,
     pool_metrics::{self, DatabasePool, ServiceProcess},
     repository::{AttricatRepository, RepositoryError, SystemRepository},
-    rule_runtime,
+    resource_metrics, rule_runtime,
     runtime::{clear_stale_temp_files, ready_object_store, shutdown_signal},
     solution_pack_extensions::{
         LocalExtensionReleases, OfficialExtensionRegistry, OfficialExtensionReleases,
@@ -372,6 +372,8 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         ],
         shutdown_receiver.clone(),
     );
+    let resource_metrics =
+        resource_metrics::start(Some(task_pool.clone()), shutdown_receiver.clone());
     let maintenance_worker = maintenance::start(
         task_repository.clone(),
         object_store.clone(),
@@ -415,6 +417,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .map(|handle| ("event dispatcher", handle))
         .chain([
             ("database pool metrics", pool_metrics),
+            ("resource metrics", resource_metrics),
             ("maintenance", maintenance_worker),
             ("solution pack housekeeping", solution_pack_housekeeping),
             (

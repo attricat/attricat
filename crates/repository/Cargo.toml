@@ -27,8 +27,10 @@ chrono-tz.workspace = true
 futures-util.workspace = true
 log.workspace = true
 metrics.workspace = true
+metrics-process.workspace = true
 moka = { workspace = true, features = ["future"] }
 reqwest.workspace = true
+rustix.workspace = true
 ring.workspace = true
 rust_decimal.workspace = true
 semver.workspace = true

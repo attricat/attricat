@@ -124,3 +124,96 @@ tests:
       - eval_time: 16m
         alertname: AttricatExtensionFailing
         exp_alerts: []
+
+  - name: A nearly full temp directory pages
+    interval: 1m
+    input_series:
+      - series: attricat_temp_dir_free_bytes{job="attricat-api",instance="api:3000"}
+        values: "50 9x10"
+      - series: attricat_temp_dir_size_bytes{job="attricat-api",instance="api:3000"}
+        values: "100x10"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: AttricatTempDirLow
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: AttricatTempDirLow
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              job: attricat-api
+              instance: api:3000
+            exp_annotations:
+              summary: attricat-api at api:3000 has less than 10% of its temp directory left
+              description: Uploads and extension installs stage there and fail when it is full. Grow the volume behind TMPDIR or look for leftover attricat-* files.
+
+  - name: Only writable disk file systems count
+    interval: 1m
+    input_series:
+      - series: node_filesystem_avail_bytes{instance="node-exporter:9100",mountpoint="/",fstype="ext4"}
+        values: "5x15"
+      - series: node_filesystem_size_bytes{instance="node-exporter:9100",mountpoint="/",fstype="ext4"}
+        values: "100x15"
+      - series: node_filesystem_readonly{instance="node-exporter:9100",mountpoint="/",fstype="ext4"}
+        values: "0x15"
+      - series: node_filesystem_avail_bytes{instance="node-exporter:9100",mountpoint="/run",fstype="tmpfs"}
+        values: "1x15"
+      - series: node_filesystem_size_bytes{instance="node-exporter:9100",mountpoint="/run",fstype="tmpfs"}
+        values: "100x15"
+      - series: node_filesystem_readonly{instance="node-exporter:9100",mountpoint="/run",fstype="tmpfs"}
+        values: "0x15"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: AttricatHostDiskLow
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              instance: node-exporter:9100
+              mountpoint: /
+              fstype: ext4
+            exp_annotations:
+              summary: / on node-exporter:9100 has less than 10% free
+
+  - name: Containers without a memory limit never warn
+    interval: 1m
+    input_series:
+      - series: container_memory_working_set_bytes{instance="cadvisor:8080",name="attricat-api-1"}
+        values: "95x15"
+      - series: container_spec_memory_limit_bytes{instance="cadvisor:8080",name="attricat-api-1"}
+        values: "100x15"
+      - series: container_memory_working_set_bytes{instance="cadvisor:8080",name="attricat-file-worker-1"}
+        values: "95x15"
+      - series: container_spec_memory_limit_bytes{instance="cadvisor:8080",name="attricat-file-worker-1"}
+        values: "0x15"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: AttricatContainerMemoryNearLimit
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: cadvisor:8080
+              name: attricat-api-1
+            exp_annotations:
+              summary: Container attricat-api-1 uses over 90% of its memory limit
+              description: Past the limit the kernel kills it. Raise the limit or find what grows.
+
+  - name: Sustained CPU use warns per host
+    interval: 1m
+    input_series:
+      - series: node_cpu_seconds_total{instance="node-exporter:9100",cpu="0",mode="idle"}
+        values: "0+3x30"
+      - series: node_cpu_seconds_total{instance="node-exporter:9100",cpu="1",mode="idle"}
+        values: "0+3x30"
+      - series: node_cpu_seconds_total{instance="node-exporter:9100",cpu="0",mode="user"}
+        values: "0+57x30"
+      - series: node_cpu_seconds_total{instance="node-exporter:9100",cpu="1",mode="user"}
+        values: "0+57x30"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: AttricatHostCpuSaturated
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: node-exporter:9100
+            exp_annotations:
+              summary: node-exporter:9100 has used over 90% of its CPU for 15 minutes

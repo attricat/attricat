@@ -4,6 +4,7 @@ use api::{
     config::Config,
     file_worker::FileWorker,
     pool_metrics::{self, DatabasePool, ServiceProcess},
+    resource_metrics,
     runtime::{clear_stale_temp_files, ready_object_store, shutdown_signal},
     storage::ObjectStore,
     telemetry::{PROMETHEUS_CONTENT_TYPE, init_metrics, init_tracing},
@@ -76,6 +77,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         vec![(DatabasePool::FileJobs, pool.clone())],
         shutdown_sender.subscribe(),
     );
+    // The API measures the database; the file worker reports its own disk.
+    resource_metrics::start(None, shutdown_sender.subscribe());
     let operations_state = OperationsState {
         pool,
         store: object_store,
