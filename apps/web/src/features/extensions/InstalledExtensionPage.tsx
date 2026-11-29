@@ -44,6 +44,7 @@ import {
   invalidateExtensions,
   marketplaceRepository,
 } from './extensionPageUtils';
+import { ExtensionAppLinks } from './ExtensionAppLinks';
 import { ExtensionConfigurationSection } from './ExtensionConfigurationSection';
 import { ExtensionDetailsSection } from './ExtensionDetailsSection';
 import { ExtensionInstallationActions } from './ExtensionInstallationActions';
@@ -393,24 +394,33 @@ export const InstalledExtensionPage = ({
       </RouterButton>
       <PageHeader
         actions={
-          canManage &&
-          installation && (
-            <ExtensionInstallationActions
-              busy={action.isPending}
-              installation={installation}
-              onArchiveChosen={(chosen) => {
-                action.reset();
-                setArchive(chosen);
-              }}
-              onLifecycleAction={(lifecycleAction) =>
-                action.mutate({ action: lifecycleAction })
-              }
-              onRemove={() => {
-                action.reset();
-                setRemoveOpen(true);
-              }}
-            />
-          )
+          <Stack
+            direction="row"
+            sx={{
+              flexWrap: 'wrap',
+              gap: 1,
+              justifyContent: { sm: 'flex-end' },
+            }}
+          >
+            <ExtensionAppLinks extensionId={extensionId} />
+            {canManage && installation && (
+              <ExtensionInstallationActions
+                busy={action.isPending}
+                installation={installation}
+                onArchiveChosen={(chosen) => {
+                  action.reset();
+                  setArchive(chosen);
+                }}
+                onLifecycleAction={(lifecycleAction) =>
+                  action.mutate({ action: lifecycleAction })
+                }
+                onRemove={() => {
+                  action.reset();
+                  setRemoveOpen(true);
+                }}
+              />
+            )}
+          </Stack>
         }
         description={
           installation

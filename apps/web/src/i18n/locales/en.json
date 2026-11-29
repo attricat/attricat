@@ -1882,6 +1882,7 @@
   },
   "extensions": {
     "appsDescription": "Apps can be contributed by extensions. Select an app from the navigation to get started.",
+    "openApp": "Open {{name}}",
     "appsTitle": "Apps",
     "noApps": "No apps here yet. Apps appear when an enabled extension provides them.",
     "browseExtensions": "Browse extensions",

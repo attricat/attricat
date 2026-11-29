@@ -17,6 +17,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n';
 import { InstalledExtensionPage } from './InstalledExtensionPage';
+import { useExtensionRuntime } from './useExtensionRuntime';
 import {
   extensionDetail,
   extensionSecrets,
@@ -53,6 +54,9 @@ vi.mock('../extension-exports/ExtensionConnectionsSection', () => ({
 }));
 vi.mock('../extension-webhooks/ExtensionWebhooksSection', () => ({
   ExtensionWebhooksSection: () => <p>webhooks</p>,
+}));
+vi.mock('./useExtensionRuntime', () => ({
+  useExtensionRuntime: vi.fn(() => ({ data: [] })),
 }));
 vi.mock('./ExtensionSecretsSection', () => ({
   ExtensionSecretsSection: () => <p>secrets</p>,
@@ -228,6 +232,30 @@ describe('InstalledExtensionPage', () => {
       screen.queryByRole('link', { name: 'View in marketplace' }),
     ).toBeNull();
     expect(registryDetails).not.toHaveBeenCalled();
+  });
+
+  it('opens the apps this extension contributes, and no other', async () => {
+    const app = (extension_id: string, id: string, title: string) => ({
+      extension_id,
+      id,
+      release_id: `${extension_id}-release`,
+      kind: 'navigation',
+      outlet: 'navigation',
+      route: id,
+      title,
+      translations: {},
+    });
+    vi.mocked(useExtensionRuntime).mockReturnValue({
+      data: [
+        app('example', 'workbench', 'Workbench'),
+        app('other', 'reports', 'Reports'),
+      ],
+    } as never);
+    await renderPage({});
+    expect(
+      screen.getByRole('link', { name: 'Open Workbench' }).getAttribute('href'),
+    ).toBe('/extensions/example/workbench');
+    expect(screen.queryByRole('link', { name: 'Open Reports' })).toBeNull();
   });
 
   it('says when this version cannot read the stored manifest', async () => {
