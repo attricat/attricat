@@ -21,6 +21,8 @@ impl<S: RepositoryScope> AttricatRepository<S> {
             cache: self.cache.clone(),
             // Generations belong to the workspace they were read for.
             generations: None,
+            // A tally belongs to one write in one workspace.
+            staged_record_mutations: None,
         }
     }
 

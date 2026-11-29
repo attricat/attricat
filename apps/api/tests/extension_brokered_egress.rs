@@ -333,6 +333,7 @@ async fn brokered_requests_carry_host_managed_credentials_only(pool: sqlx::PgPoo
                 .invoke_command(
                     &installation,
                     repository,
+                    api::extension_runtime::ExtensionHook::Command,
                     "call",
                     &json!({"operation": operation, "request": request}).to_string(),
                     "",
@@ -847,6 +848,7 @@ attributes:
             .invoke_command(
                 &installation,
                 repository.clone(),
+                api::extension_runtime::ExtensionHook::Command,
                 "call",
                 &json!({"operation": "files.link.v1", "request": {
                     "file_id": file_id, "record_id": record_id, "expires_in_seconds": 7200
@@ -981,6 +983,7 @@ attributes:
             .invoke_command(
                 &installation,
                 repository.clone(),
+                api::extension_runtime::ExtensionHook::Command,
                 "call",
                 &json!({"operation": "files.link.v1", "request": {
                     "file_id": file_id, "record_id": record_id, "expires_in_seconds": 7200
@@ -1144,6 +1147,7 @@ async fn a_response_too_large_to_return_is_uncertain_not_an_error(pool: sqlx::Pg
         .invoke_command(
             &installation,
             repository,
+            api::extension_runtime::ExtensionHook::Command,
             "call",
             &request.to_string(),
             "",

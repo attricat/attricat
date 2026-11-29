@@ -8,9 +8,19 @@ export const clientConfigSchema = z.object({
   default_language: z.enum(supportedLanguages).nullable().catch(null),
   /** The only workspace a single-workspace deployment signs in to. */
   sign_in_workspace: z.string().nullable(),
+  /** The Grafana Faro collector browsers report to; `null` keeps it off. */
+  faro: z
+    .object({
+      url: z.string(),
+      environment: z.string().nullable(),
+      version: z.string(),
+    })
+    .nullable()
+    .catch(null),
 });
 
 export type ClientConfig = z.infer<typeof clientConfigSchema>;
+export type FaroClientConfig = NonNullable<ClientConfig['faro']>;
 
 export const clientConfigQueryKey = ['client-config'] as const;
 

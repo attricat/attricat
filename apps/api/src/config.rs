@@ -36,7 +36,7 @@ use crate::{
     extension_policy::ExtensionPolicy,
     extension_registry::{DEFAULT_OFFICIAL_REGISTRY, GitHubRepository},
     file_worker::WorkerConfig,
-    http::InterfaceLanguage,
+    http::{FaroConfig, InterfaceLanguage},
     maintenance::RetentionConfig,
     repository::is_login_identifier,
     storage::StorageConfig,
@@ -178,6 +178,9 @@ pub struct HttpConfig {
     pub web_dist_dir: Option<String>,
     /// `None` leaves the web app's language to the browser.
     pub default_language: Option<InterfaceLanguage>,
+    /// `ATTRICAT_FARO_URL`: the Grafana Faro collector browsers report to.
+    /// `None` keeps browser telemetry off.
+    pub faro: Option<FaroConfig>,
     pub session_cookie_secure: bool,
     pub devtools_enabled: bool,
     pub operator_api_token: Option<SecretString>,
@@ -387,6 +390,7 @@ impl Config {
                 bind_addr: source.parsed("BIND_ADDR", DEFAULT_BIND_ADDR)?,
                 web_dist_dir: source.owned("WEB_DIST_DIR"),
                 default_language: default_language(source)?,
+                faro: faro(source)?,
                 session_cookie_secure: source.boolean("SESSION_COOKIE_SECURE", true)?,
                 devtools_enabled,
                 operator_api_token: operator_api_token(source)?,
@@ -539,6 +543,24 @@ fn default_language(source: &Source) -> Result<Option<InterfaceLanguage>, Config
             })
         })
         .transpose()
+}
+
+/// Browser telemetry stays off unless an operator names a collector.
+fn faro(source: &Source) -> Result<Option<FaroConfig>, ConfigError> {
+    let Some(value) = source.var("ATTRICAT_FARO_URL") else {
+        if source.var("ATTRICAT_FARO_ENVIRONMENT").is_some() {
+            return Err("ATTRICAT_FARO_ENVIRONMENT needs ATTRICAT_FARO_URL".into());
+        }
+        return Ok(None);
+    };
+    let url = plain_http_url(value.trim())
+        .ok_or("ATTRICAT_FARO_URL must be an http(s) URL without credentials, query or fragment")?;
+    Ok(Some(FaroConfig {
+        url: url.to_string(),
+        environment: source
+            .var("ATTRICAT_FARO_ENVIRONMENT")
+            .map(|value| value.trim().to_owned()),
+    }))
 }
 
 fn bootstrap(source: &Source, demo_mode: bool) -> Result<BootstrapConfig, ConfigError> {
@@ -1197,6 +1219,37 @@ mod tests {
             .unwrap()
             .to_string();
         assert!(error.contains("en, pl"), "{error}");
+    }
+
+    #[test]
+    fn browser_telemetry_is_off_unless_a_collector_is_named() {
+        let secrets = required_secrets();
+        assert!(load(&secrets, &[]).unwrap().http.faro.is_none());
+        let faro = load(
+            &secrets,
+            &[
+                ("ATTRICAT_FARO_URL", "https://faro.example.test/collect/key"),
+                ("ATTRICAT_FARO_ENVIRONMENT", "staging"),
+            ],
+        )
+        .unwrap()
+        .http
+        .faro
+        .unwrap();
+        assert_eq!(faro.url, "https://faro.example.test/collect/key");
+        assert_eq!(faro.environment.as_deref(), Some("staging"));
+        for invalid in [
+            "faro.example.test/collect",
+            "ftp://faro.example.test/collect",
+            "https://user:secret@faro.example.test/collect",
+            "https://faro.example.test/collect?key=1",
+        ] {
+            assert!(
+                load(&secrets, &[("ATTRICAT_FARO_URL", invalid)]).is_err(),
+                "{invalid}"
+            );
+        }
+        assert!(load(&secrets, &[("ATTRICAT_FARO_ENVIRONMENT", "staging")]).is_err());
     }
 
     #[test]

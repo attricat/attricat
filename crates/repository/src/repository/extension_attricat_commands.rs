@@ -115,6 +115,8 @@ impl AttricatRepository {
                 return Ok(outcome);
             }
         }
+        // A dry run rolls back, so what it staged is never counted.
+        let repository = self.tracking_record_mutations();
         let result = match intent {
             ExtensionAttricatIntent::Annotate {
                 record_id,
@@ -140,7 +142,7 @@ impl AttricatRepository {
                 )
                 .await
                 .map(|revision| (record_id, Some(revision))),
-            intent => self
+            intent => repository
                 .apply_extension_attricat_intent(&mut transaction, intent)
                 .await
                 .map(|record_id| (record_id, None)),
@@ -167,6 +169,7 @@ impl AttricatRepository {
                 sqlx::query("INSERT INTO extension_attricat_batch_intents(workspace_id,extension_id,batch_key,intent_key,input_hash,outcome) VALUES($1,$2,$3,$4,$5,$6)")
                     .bind(ws).bind(extension_id).bind(batch_key).bind(&key).bind(input_hash).bind(serde_json::to_value(&outcome).expect("outcome serializes")).execute(&mut *transaction).await?;
                 transaction.commit().await?;
+                repository.count_committed_record_mutations();
                 Ok(outcome)
             }
             Err(error) => {

@@ -149,6 +149,8 @@ impl AttricatRepository {
         self.lock_generated_sequences_in(&mut transaction, &created)
             .await?;
 
+        // Counts each record the batch writes, and those its movements update.
+        let repository = self.tracking_record_mutations();
         let mut results = Vec::with_capacity(operation_count);
         for ((index, operation), revision) in
             request.operations.into_iter().enumerate().zip(revisions)
@@ -159,7 +161,7 @@ impl AttricatRepository {
                 record_id,
                 source: Box::new(source),
             };
-            let result = self
+            let result = repository
                 .apply_record_batch_operation(
                     &mut transaction,
                     index,
@@ -172,6 +174,7 @@ impl AttricatRepository {
             results.push(result);
         }
         transaction.commit().await?;
+        repository.count_committed_record_mutations();
         Ok(RecordBatchResponse {
             operations: results,
         })

@@ -4,11 +4,17 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { notifyRunStarted } from '../extension-runs/runNotifications';
 import { useActionDialogStore } from './actionDialogStore';
-import { getExtensionArtifact, type ExtensionContribution } from './api';
+import {
+  getExtensionArtifact,
+  reportExtensionFrameFailure,
+  type ExtensionContribution,
+} from './api';
 import {
   defaultExtensionFrameHeight,
   extensionMessageTypes,
   extensionStartTimeout,
+  type FrameFailureKind,
+  frameFailureKinds,
   renderingModes,
   maximumExtensionFrameHeight,
 } from './constants';
@@ -29,6 +35,12 @@ type FrameErrorKey =
   | 'extensions.startFailed'
   | 'extensions.startTimedOut'
   | 'extensions.stoppedWorking';
+
+/** The failures reported to the server, by the key the frame shows. */
+const reportedFailures: Partial<Record<FrameErrorKey, FrameFailureKind>> = {
+  'extensions.startFailed': frameFailureKinds.startFailed,
+  'extensions.stoppedWorking': frameFailureKinds.stoppedWorking,
+};
 
 type UseExtensionFrameOptions = {
   contribution: ExtensionContribution;
@@ -118,7 +130,18 @@ export const useExtensionFrame = ({
     };
     const startedAt = performance.now();
     recordRun(runKey, { ...identity, state: extensionRunStates.starting });
+    let reported = false;
     const fail = (key: FrameErrorKey) => {
+      const kind = reportedFailures[key];
+      // Once per frame, without waiting: the frame shows its failure either way.
+      if (kind && !reported) {
+        reported = true;
+        reportExtensionFrameFailure(
+          contribution.extension_id,
+          contribution.id,
+          kind,
+        ).catch(() => undefined);
+      }
       recordRun(runKey, {
         ...identity,
         state: extensionRunStates.failed,

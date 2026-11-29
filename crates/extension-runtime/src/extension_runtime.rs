@@ -64,6 +64,7 @@ use attricat_workers::coordinator;
 #[cfg(test)]
 mod abi_evolution_tests;
 mod compilation;
+mod component_metrics;
 pub mod connections;
 mod connector_v2;
 mod export_host;
@@ -76,6 +77,11 @@ mod transfer;
 mod unified;
 mod webhooks;
 pub use compilation::{COMPILE_COMPONENT_COMMAND, ComponentCompiler, run_compile_command};
+pub use component_metrics::{
+    COMPONENT_DURATION_METRIC, COMPONENT_FUEL_BUCKETS, COMPONENT_FUEL_METRIC,
+    COMPONENT_MEMORY_METRIC, COMPONENT_TERMINATIONS_METRIC, ExtensionHook,
+};
+use component_metrics::{CallEnd, ComponentProbe, ComponentUsage};
 
 use unified::host_unified::attricat::host as wit;
 
@@ -337,6 +343,22 @@ impl InvocationGate {
 struct InvocationLimits {
     memory_bytes_left: usize,
     table_elements_left: usize,
+    /// Linear memory granted so far. Memories never shrink, so this is the
+    /// invocation's peak.
+    memory_bytes_granted: usize,
+    /// Whether a growth was refused for exceeding the memory limit.
+    memory_refused: bool,
+}
+
+impl InvocationLimits {
+    fn new(max_memory_bytes: usize, max_table_elements: usize) -> Self {
+        Self {
+            memory_bytes_left: max_memory_bytes,
+            table_elements_left: max_table_elements,
+            memory_bytes_granted: 0,
+            memory_refused: false,
+        }
+    }
 }
 
 impl wasmtime::ResourceLimiter for InvocationLimits {
@@ -348,9 +370,11 @@ impl wasmtime::ResourceLimiter for InvocationLimits {
     ) -> wasmtime::Result<bool> {
         let added = desired.saturating_sub(current);
         if added > self.memory_bytes_left {
+            self.memory_refused = true;
             return Ok(false);
         }
         self.memory_bytes_left -= added;
+        self.memory_bytes_granted += added;
         Ok(true)
     }
 
@@ -480,16 +504,18 @@ impl ExtensionRuntime {
             Some(revision) => dev_artifact_key(installation.installed_release_id, revision),
             None => installed_artifact_key(installation.installed_release_id, &artifact.id),
         };
-        self.cached_component(key, || async {
+        self.cached_component(&installation.extension_id, key, || async {
             Ok(self.object_store.get(&object_key).await?.bytes)
         })
         .await
     }
 
-    /// Returns the compiled component for `key`, compiling the bytes from
-    /// `load` on a miss. Concurrent misses share one compilation.
+    /// Returns the compiled component for `key`, a component of `extension`,
+    /// compiling the bytes from `load` on a miss. Concurrent misses share one
+    /// compilation.
     async fn cached_component<Load, Loading, Bytes>(
         &self,
+        extension: &str,
         key: ComponentCacheKey,
         load: Load,
     ) -> Result<Arc<Component>, ExtensionRuntimeError>
@@ -504,8 +530,12 @@ impl ExtensionRuntime {
                 .lock()
                 .expect("component cache is not poisoned");
             if let Some(component) = cache.get(&key) {
-                metrics::counter!("attricat_extension_component_cache_total", "outcome" => "hit")
-                    .increment(1);
+                counter!(
+                    "attricat_extension_component_cache_total",
+                    "extension" => extension.to_owned(),
+                    "outcome" => "hit"
+                )
+                .increment(1);
                 return Ok(component);
             }
             if cache.failed_recently(&key) {
@@ -545,6 +575,7 @@ impl ExtensionRuntime {
                 // leaving it running unseen while another one starts.
                 let runtime = self.clone();
                 let key = key.clone();
+                let extension = extension.to_owned();
                 tokio::spawn(async move {
                     let _permit = permit;
                     let component = compilation::compile(
@@ -555,8 +586,9 @@ impl ExtensionRuntime {
                     .await;
                     match component {
                         Ok(component) => {
-                            metrics::counter!(
+                            counter!(
                                 "attricat_extension_component_cache_total",
+                                "extension" => extension,
                                 "outcome" => "miss"
                             )
                             .increment(1);
@@ -646,13 +678,16 @@ impl ExtensionRuntime {
     }
 
     /// Invokes a component command after its HTTP broker has resolved a
-    /// locked enabled-release snapshot. `locale` is the invoking person's
-    /// language, empty when unknown; only 1.3 `commands` receive it. A 1.3
-    /// rejection is [`ExtensionRuntimeError::CommandRejected`].
+    /// locked enabled-release snapshot. `hook` names the feature the command
+    /// serves in metrics. `locale` is the invoking person's language, empty
+    /// when unknown; only 1.3 `commands` receive it. A 1.3 rejection is
+    /// [`ExtensionRuntimeError::CommandRejected`].
+    #[allow(clippy::too_many_arguments)]
     pub async fn invoke_command(
         &self,
         installation: &ExtensionRuntimeInstallation,
         repository: AttricatRepository,
+        hook: ExtensionHook,
         handler: &str,
         request: &str,
         locale: &str,
@@ -661,6 +696,7 @@ impl ExtensionRuntime {
         self.invoke_unified_command(
             installation,
             repository,
+            hook,
             handler,
             request,
             locale,
@@ -891,6 +927,9 @@ struct HostState {
     /// Set while the component answers a webhook request, which reaches only
     /// read operations.
     receiving_webhook: bool,
+    /// The entry point the host called, for metrics. The host state an
+    /// operation run's own interfaces build is always a run's.
+    hook: ExtensionHook,
 }
 
 /// The export lease holder of an operation run.
@@ -912,16 +951,14 @@ impl HostState {
         Self {
             installation,
             repository,
-            limits: InvocationLimits {
-                memory_bytes_left: max_memory_bytes,
-                table_elements_left: MAX_TABLE_ELEMENTS,
-            },
+            limits: InvocationLimits::new(max_memory_bytes, MAX_TABLE_ELEMENTS),
             log_bytes_left: MAX_INVOCATION_LOG_BYTES,
             lease_holder: None,
             run_id: None,
             run_facts: Arc::default(),
             network_wait: NetworkWait::default(),
             receiving_webhook: false,
+            hook: ExtensionHook::Operation,
         }
     }
 
@@ -991,7 +1028,14 @@ impl HostState {
         // revoked grants in `self.installation`.
         self.refresh_installation().await?;
         if let Err(error) = self.require(required) {
-            metrics::counter!("attricat_extension_host_calls_total", "outcome" => "denied", "operation" => operation).increment(1);
+            counter!(
+                "attricat_extension_host_calls_total",
+                "extension" => self.installation.extension_id.clone(),
+                "hook" => self.hook.label(),
+                "outcome" => "denied",
+                "operation" => operation
+            )
+            .increment(1);
             return Err(error.to_string());
         }
         if operation == "configuration.get.v1" {
@@ -1902,13 +1946,18 @@ impl ExtensionOperationTaskHandler {
         &self,
         repository: &AttricatRepository,
         task: &ClaimedTask,
+        extension_id: &str,
     ) -> Result<TaskOutcome, TaskHandlerError> {
         repository
             .fail_extension_operation_for_revoked_initiator(task)
             .await
             .map_err(operation_task_error)?;
-        counter!("attricat_extension_operations_total", "outcome" => "initiator_revoked")
-            .increment(1);
+        counter!(
+            "attricat_extension_operations_total",
+            "extension" => extension_id.to_owned(),
+            "outcome" => "initiator_revoked"
+        )
+        .increment(1);
         Ok(TaskOutcome::DeadLettered)
     }
 }
@@ -1944,7 +1993,12 @@ impl TaskHandler for ExtensionOperationTaskHandler {
         else {
             return Ok(TaskOutcome::Complete);
         };
-        counter!("attricat_extension_operations_total", "outcome" => "started").increment(1);
+        counter!(
+            "attricat_extension_operations_total",
+            "extension" => run.extension_id.clone(),
+            "outcome" => "started"
+        )
+        .increment(1);
         let operation_started = Instant::now();
         let Some(installation) = repository
             .runtime_extension_installation(&run.extension_id, run.installed_release_id)
@@ -1987,7 +2041,9 @@ impl TaskHandler for ExtensionOperationTaskHandler {
             None => false,
         };
         if initiator_revoked && !cancellation_requested {
-            return self.fail_for_revoked_initiator(&repository, &task).await;
+            return self
+                .fail_for_revoked_initiator(&repository, &task, &run.extension_id)
+                .await;
         }
         let (deferrable, result) = self
             .runtime
@@ -2001,7 +2057,9 @@ impl TaskHandler for ExtensionOperationTaskHandler {
         let batch = match result {
             Ok(batch) => batch,
             Err(_) if initiator_revoked => {
-                return self.fail_for_revoked_initiator(&repository, &task).await;
+                return self
+                    .fail_for_revoked_initiator(&repository, &task, &run.extension_id)
+                    .await;
             }
             Err(error) => {
                 return self
@@ -2065,9 +2123,18 @@ impl TaskHandler for ExtensionOperationTaskHandler {
         } else {
             "rescheduled"
         };
-        counter!("attricat_extension_operations_total", "outcome" => outcome).increment(1);
-        histogram!("attricat_extension_operation_duration_seconds", "outcome" => outcome)
-            .record(operation_started.elapsed().as_secs_f64());
+        counter!(
+            "attricat_extension_operations_total",
+            "extension" => run.extension_id.clone(),
+            "outcome" => outcome
+        )
+        .increment(1);
+        histogram!(
+            "attricat_extension_operation_duration_seconds",
+            "extension" => run.extension_id.clone(),
+            "outcome" => outcome
+        )
+        .record(operation_started.elapsed().as_secs_f64());
         if terminal {
             Ok(TaskOutcome::Complete)
         } else {
@@ -2298,9 +2365,18 @@ impl ExtensionOperationTaskHandler {
                 .await
                 .map_err(operation_task_error)?;
         }
-        counter!("attricat_extension_operations_total", "outcome" => outcome).increment(1);
-        histogram!("attricat_extension_operation_duration_seconds", "outcome" => outcome)
-            .record(operation_started.elapsed().as_secs_f64());
+        counter!(
+            "attricat_extension_operations_total",
+            "extension" => run.extension_id.clone(),
+            "outcome" => outcome
+        )
+        .increment(1);
+        histogram!(
+            "attricat_extension_operation_duration_seconds",
+            "extension" => run.extension_id.clone(),
+            "outcome" => outcome
+        )
+        .record(operation_started.elapsed().as_secs_f64());
         // Only a failed or rejected run is dead-lettered; one that waits
         // resumes, so the task metric must not count it as a dead letter.
         Ok(match outcome {
@@ -2546,8 +2622,13 @@ impl WasmExtensionTaskHandler {
                         None,
                     ))
                     .await?;
-                counter!("attricat_extension_invocations_total", "outcome" => "superseded")
-                    .increment(1);
+                counter!(
+                    "attricat_extension_invocations_total",
+                    "extension" => installation.extension_id.clone(),
+                    "hook" => ExtensionHook::Event.label(),
+                    "outcome" => "superseded"
+                )
+                .increment(1);
                 return Ok(HandlerStep::Settled);
             }
         }
@@ -2623,8 +2704,13 @@ impl WasmExtensionTaskHandler {
             .await;
         let failure = match outcome {
             Ok(Ok(())) => {
-                counter!("attricat_extension_invocations_total", "outcome" => "completed")
-                    .increment(1);
+                counter!(
+                    "attricat_extension_invocations_total",
+                    "extension" => installation.extension_id.clone(),
+                    "hook" => ExtensionHook::Event.label(),
+                    "outcome" => "completed"
+                )
+                .increment(1);
                 return Ok(HandlerStep::Completed);
             }
             Ok(Err(failure)) => failure,
@@ -2638,8 +2724,13 @@ impl WasmExtensionTaskHandler {
         };
         match failure {
             InvocationFailure::Rejected(rejection) => {
-                counter!("attricat_extension_invocations_total", "outcome" => "rejected")
-                    .increment(1);
+                counter!(
+                    "attricat_extension_invocations_total",
+                    "extension" => installation.extension_id.clone(),
+                    "hook" => ExtensionHook::Event.label(),
+                    "outcome" => "rejected"
+                )
+                .increment(1);
                 // A rejection that names no connection belongs to the
                 // default destination. The record's status is written before
                 // the handler's outcome, so a retried delivery that fails in
@@ -2695,8 +2786,13 @@ impl WasmExtensionTaskHandler {
                 Ok(HandlerStep::Settled)
             }
             InvocationFailure::Retry { message, .. } if attempt >= MAX_HANDLER_ATTEMPTS => {
-                counter!("attricat_extension_invocations_total", "outcome" => "exhausted")
-                    .increment(1);
+                counter!(
+                    "attricat_extension_invocations_total",
+                    "extension" => installation.extension_id.clone(),
+                    "hook" => ExtensionHook::Event.label(),
+                    "outcome" => "exhausted"
+                )
+                .increment(1);
                 // Records the handler still leases show as retrying, so an
                 // operator finds and retries them, and its leases end.
                 if exports_mappings(installation) {
@@ -2719,8 +2815,13 @@ impl WasmExtensionTaskHandler {
                 Ok(HandlerStep::Settled)
             }
             InvocationFailure::Retry { message, after } => {
-                counter!("attricat_extension_invocations_total", "outcome" => "retrying")
-                    .increment(1);
+                counter!(
+                    "attricat_extension_invocations_total",
+                    "extension" => installation.extension_id.clone(),
+                    "hook" => ExtensionHook::Event.label(),
+                    "outcome" => "retrying"
+                )
+                .increment(1);
                 let delay = after.unwrap_or_else(|| retry_backoff(attempt as u32));
                 let due =
                     now + chrono::TimeDelta::from_std(delay).unwrap_or(chrono::TimeDelta::zero());
@@ -2735,8 +2836,13 @@ impl WasmExtensionTaskHandler {
                 Ok(HandlerStep::Settled)
             }
             InvocationFailure::Fault(error) => {
-                metrics::counter!("attricat_extension_invocations_total", "outcome" => "failed")
-                    .increment(1);
+                counter!(
+                    "attricat_extension_invocations_total",
+                    "extension" => installation.extension_id.clone(),
+                    "hook" => ExtensionHook::Event.label(),
+                    "outcome" => "failed"
+                )
+                .increment(1);
                 tracing::warn!(
                     extension = %installation.extension_id,
                     installed_release_id = %installation.installed_release_id,
@@ -2955,23 +3061,21 @@ mod tests {
     #[test]
     fn memory_is_limited_across_all_of_an_invocations_memories() {
         const MIB: usize = 1024 * 1024;
-        let mut limits = super::InvocationLimits {
-            memory_bytes_left: 32 * MIB,
-            table_elements_left: 0,
-        };
+        let mut limits = super::InvocationLimits::new(32 * MIB, 0);
         assert!(limits.memory_growing(0, 20 * MIB, None).unwrap());
+        assert!(!limits.memory_refused);
         // A second memory draws on the same budget, and shrinking gives none back.
         assert!(!limits.memory_growing(0, 20 * MIB, None).unwrap());
+        assert!(limits.memory_refused);
         assert!(limits.memory_growing(0, 12 * MIB, None).unwrap());
         assert!(!limits.memory_growing(12 * MIB, 12 * MIB + 1, None).unwrap());
+        // The peak is what was granted, across every memory.
+        assert_eq!(limits.memory_bytes_granted, 32 * MIB);
     }
 
     #[test]
     fn table_elements_are_limited_across_all_of_an_invocations_tables() {
-        let mut limits = super::InvocationLimits {
-            memory_bytes_left: 0,
-            table_elements_left: super::MAX_TABLE_ELEMENTS,
-        };
+        let mut limits = super::InvocationLimits::new(0, super::MAX_TABLE_ELEMENTS);
         assert!(
             limits
                 .table_growing(0, super::MAX_TABLE_ELEMENTS, None)
@@ -3088,6 +3192,8 @@ mod tests {
 
     /// The smallest valid component: the component-model binary header.
     const EMPTY_COMPONENT: &[u8] = b"\0asm\x0d\x00\x01\x00";
+    /// The extension the cached test components belong to.
+    const TEST_EXTENSION: &str = "acme.cache";
 
     fn runtime() -> super::ExtensionRuntime {
         super::ExtensionRuntime::new(
@@ -3116,13 +3222,16 @@ mod tests {
             Ok(EMPTY_COMPONENT)
         };
         let (first, second) = tokio::join!(
-            runtime.cached_component(key.clone(), load),
-            runtime.cached_component(key.clone(), load),
+            runtime.cached_component(TEST_EXTENSION, key.clone(), load),
+            runtime.cached_component(TEST_EXTENSION, key.clone(), load),
         );
         assert!(std::sync::Arc::ptr_eq(&first.unwrap(), &second.unwrap()));
         assert_eq!(loads.load(std::sync::atomic::Ordering::SeqCst), 1);
         // Later calls are cache hits and leave no compilation behind.
-        runtime.cached_component(key, load).await.unwrap();
+        runtime
+            .cached_component(TEST_EXTENSION, key, load)
+            .await
+            .unwrap();
         assert_eq!(loads.load(std::sync::atomic::Ordering::SeqCst), 1);
         assert!(runtime.components.lock().unwrap().compiling.is_empty());
     }
@@ -3134,20 +3243,22 @@ mod tests {
         let invalid: &[u8] = b"not a component";
         assert!(
             runtime
-                .cached_component(key.clone(), || async { Ok(invalid) })
+                .cached_component(TEST_EXTENSION, key.clone(), || async { Ok(invalid) })
                 .await
                 .is_err()
         );
         assert!(runtime.components.lock().unwrap().compiling.is_empty());
         let error = runtime
-            .cached_component(key.clone(), || async { Ok(EMPTY_COMPONENT) })
+            .cached_component(TEST_EXTENSION, key.clone(), || async {
+                Ok(EMPTY_COMPONENT)
+            })
             .await
             .err()
             .unwrap();
         assert!(error.to_string().contains("failed to compile recently"));
         runtime.components.lock().unwrap().failed.clear();
         runtime
-            .cached_component(key, || async { Ok(EMPTY_COMPONENT) })
+            .cached_component(TEST_EXTENSION, key, || async { Ok(EMPTY_COMPONENT) })
             .await
             .unwrap();
     }
@@ -3158,14 +3269,14 @@ mod tests {
         let key = cache_key();
         assert!(
             runtime
-                .cached_component(key.clone(), || async {
+                .cached_component(TEST_EXTENSION, key.clone(), || async {
                     Err::<&[u8], _>(super::ExtensionRuntimeError::Runtime("store outage".into()))
                 })
                 .await
                 .is_err()
         );
         runtime
-            .cached_component(key, || async { Ok(EMPTY_COMPONENT) })
+            .cached_component(TEST_EXTENSION, key, || async { Ok(EMPTY_COMPONENT) })
             .await
             .unwrap();
     }

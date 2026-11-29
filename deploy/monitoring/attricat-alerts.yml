@@ -1,0 +1,207 @@
+# Prometheus alerting rules for Attricat. `severity: page` needs someone now;
+# `severity: warning` needs a look during working hours. Tune the thresholds to
+# your import and export volume. `promtool test rules attricat-alerts.test.yml`
+# checks them.
+groups:
+  - name: attricat-availability
+    rules:
+      - alert: AttricatMetricsMissing
+        expr: up{job=~"attricat-api|attricat-file-worker"} == 0
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.job }} at {{ $labels.instance }} has not answered two scrapes"
+          description: The process is down, or its metrics token no longer matches.
+
+      - alert: AttricatDatabaseUnavailable
+        expr: attricat_database_ready == 0 or attricat_file_worker_database_ready == 0
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.job }} at {{ $labels.instance }} cannot reach PostgreSQL"
+
+      - alert: AttricatObjectStoreUnavailable
+        expr: attricat_object_store_ready == 0
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.instance }} cannot reach the object store"
+
+      - alert: AttricatHighErrorRate
+        expr: |
+          sum by (job) (rate(attricat_http_requests_total{status=~"5.."}[5m]))
+            / sum by (job) (rate(attricat_http_requests_total[5m])) > 0.05
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: "More than 5% of {{ $labels.job }} requests fail with a server error"
+          description: Find the failing routes on the Attricat dashboard, then their logs by `x-request-id`.
+
+      - alert: AttricatSlowRequests
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(attricat_http_request_duration_seconds_bucket[5m]))
+          ) > 2
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: The slowest 5% of API requests take longer than 2 seconds
+
+      - alert: AttricatRedisDisconnected
+        expr: attricat_query_cache_redis_connected == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} lost Redis and caches in memory only"
+
+      - alert: AttricatScheduleCoordinatorUnhealthy
+        expr: attricat_schedule_coordinator_healthy == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The {{ $labels.kind }} schedule coordinator is not running"
+
+  - name: attricat-queues
+    rules:
+      - alert: AttricatTaskDeadLetters
+        expr: max by (kind) (attricat_task_queue_depth{status="dead_letter"}) > 0
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $value }} {{ $labels.kind }} tasks failed for good"
+          description: See Manage → Background processing.
+
+      - alert: AttricatTaskQueueStalled
+        expr: max by (kind) (attricat_task_queue_oldest_age_seconds{status="queued"}) > 300
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The oldest queued {{ $labels.kind }} task has waited over five minutes"
+
+      - alert: AttricatFileJobsFailing
+        expr: sum(increase(attricat_file_worker_jobs_failed_total[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: File processing jobs failed in the last 15 minutes
+
+      - alert: AttricatFileQueueStalled
+        expr: max(attricat_file_worker_oldest_age_seconds{status="queued"}) > 300
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: The oldest queued file job has waited over five minutes
+
+      - alert: AttricatEventDeadLetters
+        expr: sum by (consumer) (attricat_event_delivery_queue_depth{status="dead_letter"}) > 0
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $value }} event deliveries to {{ $labels.consumer }} failed for good"
+          description: List them with `acli event dead-letters`, fix the cause, then replay.
+
+      - alert: AttricatEventBacklogGrowing
+        expr: deriv(sum(attricat_event_delivery_queue_depth{status="pending"})[15m:1m]) > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Pending event deliveries have grown for 15 minutes
+
+      - alert: AttricatRetentionFailing
+        expr: sum by (family) (increase(attricat_retention_cleanup_total{outcome="failed"}[1h])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Retention cleanup of {{ $labels.family }} failed in the last hour"
+
+      - alert: AttricatObjectStoreErrors
+        expr: sum by (operation) (increase(attricat_object_store_operations_total{outcome="failure"}[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Object store {{ $labels.operation }} operations failed in the last 15 minutes"
+
+  - name: attricat-platform
+    rules:
+      - alert: AttricatConnectionPoolSaturated
+        expr: |
+          sum by (instance, process, pool) (attricat_db_pool_connections{state="in_use"})
+            / sum by (instance, process, pool) (attricat_db_pool_max_connections) > 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The {{ $labels.process }} {{ $labels.pool }} pool on {{ $labels.instance }} has been over 90% in use for 10 minutes"
+          description: Requests wait for a database connection. Look for slow queries, or raise DATABASE_REQUEST_POOL_CONNECTIONS or DATABASE_TASK_POOL_CONNECTIONS.
+
+      - alert: AttricatSignInFailuresSpike
+        expr: sum(increase(attricat_auth_sign_ins_total{outcome="invalid_credentials"}[15m])) > 50
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} sign-ins with wrong credentials in 15 minutes"
+          description: Possibly password guessing; repeated failures are rate limited.
+
+  - name: attricat-extensions
+    rules:
+      - alert: AttricatExtensionOperationDeadLetters
+        expr: max by (extension) (attricat_extension_operation_runs{status="dead_letter"}) > 0
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $value }} operation runs of {{ $labels.extension }} failed for good"
+          description: See the extension's page under Manage → Extensions, fix the cause, then replay.
+
+      - alert: AttricatExtensionOperationStalled
+        expr: max by (extension) (attricat_extension_operation_oldest_age_seconds{status="pending"}) > 300
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The oldest pending operation of {{ $labels.extension }} has waited over five minutes"
+
+      - alert: AttricatExtensionFailing
+        expr: |
+          (
+            sum by (extension) (increase(attricat_extension_invocations_total{outcome=~"failed|exhausted"}[15m]))
+              / sum by (extension) (increase(attricat_extension_invocations_total[15m]))
+          ) > 0.1
+          and sum by (extension) (increase(attricat_extension_invocations_total[15m])) >= 10
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 10% of {{ $labels.extension }} event handler calls failed in 15 minutes"
+
+      - alert: AttricatExtensionTerminated
+        expr: sum by (extension, hook, reason) (increase(attricat_extension_component_terminations_total[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.extension }} was stopped mid-call ({{ $labels.reason }}) in its {{ $labels.hook }} code"
+          description: fuel_exhausted, memory_limit and timeout mean the extension hit a limit; trap means it crashed.
+
+      - alert: AttricatExtensionFramesFailing
+        expr: sum by (extension, contribution, kind) (increase(attricat_extension_frame_failures_total[15m])) >= 3
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.extension }} {{ $labels.contribution }} failed in browsers ({{ $labels.kind }})"
+          description: People see a page or panel of the extension that could not start or went blank.
+
+      - alert: AttricatExtensionWebhooksFailing
+        expr: sum by (extension, outcome) (increase(attricat_extension_webhook_requests_total{outcome=~"failed|unavailable|unknown_endpoint"}[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Webhook requests to {{ $labels.extension }} ended with {{ $labels.outcome }}"
+          description: failed means the extension could not answer; unavailable that it is disabled or lacks its grant; unknown_endpoint that a sender uses a deleted or rotated URL.

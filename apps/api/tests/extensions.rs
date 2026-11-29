@@ -19,8 +19,8 @@ use api::{
 };
 use async_trait::async_trait;
 use support::{
-    Value, append_file, authenticated_client, bootstrap_workspace_id, build_test_component,
-    is_published, json, publish_in_channel, start_server_with_config,
+    METRICS_TOKEN, Value, append_file, authenticated_client, bootstrap_workspace_id,
+    build_test_component, is_published, json, publish_in_channel, start_server_with_config,
     start_server_with_object_store,
 };
 use uuid::Uuid;
@@ -4018,6 +4018,66 @@ async fn client_artifacts_revalidate_against_the_installed_release(pool: sqlx::P
         .await
         .unwrap();
     assert_eq!(stale.status(), reqwest::StatusCode::OK);
+    server.abort();
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn frame_failures_are_counted_only_for_enabled_contributions(pool: sqlx::PgPool) {
+    let workspace = Uuid::from_u128(0x00000000000040008000000000000002);
+    let repository = AttricatRepository::system(pool.clone()).for_workspace(workspace);
+    let store = Arc::new(FakeObjectStore::available());
+    ExtensionInstaller::new(repository.clone(), store.clone())
+        .install(
+            "github:acme/client@v1.0.0",
+            &client_release_archive("acme.client"),
+        )
+        .await
+        .unwrap();
+    repository
+        .grant_extension("acme.client", "capability", "configuration.read")
+        .await
+        .unwrap();
+    let (base, server) = start_server_with_object_store(pool, store).await;
+    let client = authenticated_client();
+    let report = |contribution: &str, kind: &str| {
+        client
+            .post(format!(
+                "{base}/extensions/acme.client/{contribution}/frame-failures"
+            ))
+            .json(&json!({ "kind": kind }))
+            .send()
+    };
+    // A disabled extension's frame never runs, so it is not counted.
+    let disabled = report("panel", "start_failed").await.unwrap();
+    assert_eq!(disabled.status(), reqwest::StatusCode::NOT_FOUND);
+
+    repository.enable_extension("acme.client").await.unwrap();
+    for kind in ["start_failed", "stopped_working"] {
+        assert_eq!(
+            report("panel", kind).await.unwrap().status(),
+            reqwest::StatusCode::NO_CONTENT
+        );
+    }
+    let unknown = report("unknown", "start_failed").await.unwrap();
+    assert_eq!(unknown.status(), reqwest::StatusCode::NOT_FOUND);
+    let invalid = report("panel", "exploded").await.unwrap();
+    assert!(invalid.status().is_client_error());
+
+    let metrics = reqwest::Client::new()
+        .get(format!("{base}/metrics"))
+        .bearer_auth(METRICS_TOKEN)
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    for kind in ["start_failed", "stopped_working"] {
+        assert!(metrics.contains(&format!(
+            "attricat_extension_frame_failures_total{{extension=\"acme.client\",contribution=\"panel\",kind=\"{kind}\"}}"
+        )));
+    }
+    assert!(!metrics.contains("contribution=\"unknown\""));
     server.abort();
 }
 

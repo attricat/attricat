@@ -17,6 +17,7 @@ use api::{
     },
     mail::SmtpMailDelivery,
     maintenance, migration_connect_options,
+    pool_metrics::{self, DatabasePool, ServiceProcess},
     repository::{AttricatRepository, RepositoryError, SystemRepository},
     rule_runtime,
     runtime::{clear_stale_temp_files, ready_object_store, shutdown_signal},
@@ -217,7 +218,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     // A statement outlasting the request would keep its connection after the
     // client got its timeout, until enough of them stalled every request.
     let request_statement_timeout = http.request_timeout.as_millis().to_string();
-    let request_pool = PgPoolOptions::new()
+    let request_pool = pool_metrics::pool_options()
         .max_connections(request_pool_connections)
         .after_connect(move |connection, _| {
             let timeout = request_statement_timeout.clone();
@@ -231,7 +232,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         })
         .connect(database_url)
         .await?;
-    let task_pool = PgPoolOptions::new()
+    let task_pool = pool_metrics::pool_options()
         .max_connections(task_pool_connections)
         .after_connect(|connection, _| Box::pin(api::disable_jit(connection)))
         .connect(database_url)
@@ -363,6 +364,14 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     // Each background loop reports when it ends. Before shutdown that means it
     // panicked, and the process would otherwise keep serving without it.
     let (loop_ended, mut ended_loops) = tokio::sync::mpsc::unbounded_channel();
+    let pool_metrics = pool_metrics::start(
+        ServiceProcess::Api,
+        vec![
+            (DatabasePool::Request, request_pool.clone()),
+            (DatabasePool::Task, task_pool.clone()),
+        ],
+        shutdown_receiver.clone(),
+    );
     let maintenance_worker = maintenance::start(
         task_repository.clone(),
         object_store.clone(),
@@ -405,6 +414,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .into_iter()
         .map(|handle| ("event dispatcher", handle))
         .chain([
+            ("database pool metrics", pool_metrics),
             ("maintenance", maintenance_worker),
             ("solution pack housekeeping", solution_pack_housekeeping),
             (
@@ -478,6 +488,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             client_config: ClientConfig {
                 default_language: http.default_language,
                 sign_in_workspace: single_workspace.then(|| bootstrap_login_identifier.clone()),
+                faro: http.faro.clone().map(Into::into),
             },
             build_info: BuildInfo {
                 version: env!("CARGO_PKG_VERSION"),

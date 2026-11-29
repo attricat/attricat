@@ -25,6 +25,7 @@
     "@dnd-kit/react": "0.5.3",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
+    "@grafana/faro-web-sdk": "^2.15.0",
     "@monaco-editor/react": "^4.7.0",
     "@mui/material": "^9.5.0",
     "@quilted/threads": "4.1.0",

@@ -40,19 +40,27 @@ Oba procesy udostępniają metryki Prometheus. Trzymaj je w sieci prywatnej.
 | API | `GET /api/metrics` | `Authorization: Bearer <token>`, sekret `api_metrics_token`. Metryki obejmują wszystkie obszary robocze, więc sesje i tokeny osobiste są odrzucane. Bez sekretu punkt końcowy pozostaje zamknięty. |
 | Proces roboczy plików | `GET /metrics` na nasłuchu operacyjnym (port 3001) | `Authorization: Bearer <token>`, sekret `file_worker_metrics_token`. |
 
-Etykiety mają ograniczony zbiór wartości: trasy są raportowane jako szablony, a nazwa pliku, identyfikator ani URL nigdy nie są etykietą. Jedyną serią z etykietą obszaru roboczego jest `attricat_event_delivery_queue_depth` (`workspace_id`).
+Etykiety mają ograniczony zbiór wartości: trasy są raportowane jako szablony, a nazwa pliku, identyfikator ani URL nigdy nie są etykietą. Rozszerzenia są oznaczane identyfikatorem rozszerzenia, który mogą podać tylko zainstalowane rozszerzenia. Jedynymi seriami z etykietą obszaru roboczego są `attricat_event_delivery_queue_depth` i `attricat_record_mutations_total` (`workspace_id`).
+
+Czasy (`_seconds`), rozmiary (`_bytes`), paliwo rozszerzeń i liczby zapytań do bazy danych są histogramami z przedziałami, więc Prometheus może je sumować między replikami i wyliczać dowolny percentyl.
 
 Przydatne serie:
 
 | Seria | Na co zwracać uwagę |
 | --- | --- |
-| `attricat_database_ready`, `attricat_file_worker_database_ready`, `attricat_object_store_ready` | Zero przez dwa interwały sondy. |
+| `attricat_database_ready`, `attricat_file_worker_database_ready`, `attricat_object_store_ready` | Zero przez dwa interwały sondy. Ustawia je każde wywołanie `/health/ready`, na przykład kontrola stanu kontenera. |
 | `attricat_task_queue_depth`, `attricat_task_queue_oldest_age_seconds`, `attricat_task_queue_retries` | Rosnąca głębokość, stare zadania, jakiekolwiek martwe wiadomości. |
 | `attricat_file_worker_queue_depth`, `attricat_file_worker_oldest_age_seconds`, `attricat_file_worker_retries` | To samo dla przetwarzania plików. |
 | `attricat_file_worker_jobs_failed_total` | Wzrosty. |
 | `attricat_event_delivery_queue_depth{workspace_id,consumer,status}` | Rosnące `pending`, jakiekolwiek `dead_letter`. |
 | `attricat_event_deliveries_total{outcome}` | Wzrosty `dead_letter`. |
-| `attricat_extension_operation_runs`, `attricat_extension_operation_oldest_age_seconds` | Zablokowane operacje rozszerzeń. |
+| `attricat_extension_operation_runs{extension,status}`, `attricat_extension_operation_oldest_age_seconds{extension,status}` | Zablokowane operacje rozszerzeń, jakiekolwiek `dead_letter`. |
+| `attricat_extension_invocations_total{extension,hook,outcome}` | Rosnący udział wywołań obsługi zdarzeń zakończonych `failed` lub `exhausted`. Wywołania `retrying` zostaną ponowione później. |
+| `attricat_extension_component_duration_seconds{extension,hook,outcome}`, `attricat_extension_component_fuel_consumed{extension,hook}`, `attricat_extension_component_memory_bytes{extension,hook}` | Czas, paliwo i szczytowa pamięć każdego wywołania kodu rozszerzenia, według `hook`: `event`, `command`, `form_assist`, `field_notes`, `export_preview`, `operation` lub `webhook_receive`. Wartości zbliżające się do limitów rozszerzenia. |
+| `attricat_extension_component_terminations_total{extension,hook,reason}` | Każdy wzrost. `fuel_exhausted`, `memory_limit` i `timeout` oznaczają, że rozszerzenie osiągnęło limit; `trap` oznacza awarię jego kodu. |
+| `attricat_extension_frame_failures_total{extension,contribution,kind}` | Strony i panele rozszerzeń, które w czyjejś przeglądarce nie uruchomiły się (`start_failed`) albo przestały działać i zostały puste (`stopped_working`). |
+| `attricat_extension_host_calls_total{extension,hook,operation,outcome}` | `denied`: rozszerzenie poprosiło o coś, na co nie pozwalają przyznane mu uprawnienia. |
+| `attricat_extension_network_requests_total{extension,hook,outcome}`, `attricat_extension_network_duration_seconds` | Wyniki `unreachable`, `throttled` lub `rate_limited` żądań wychodzących rozszerzenia. |
 | `attricat_extension_webhook_requests_total{outcome}` | Rosnące `failed` (rozszerzenie nie zdołało odpowiedzieć), `unavailable` (rozszerzenie jest wyłączone lub nie ma uprawnienia) lub `unknown_endpoint` (nadawca używa usuniętego albo zmienionego adresu URL). Pozostałe wyniki to `too_large`, `rate_limited`, `answered`, `kept` i `duplicate`. |
 | `attricat_file_uploads_total`, `attricat_file_downloads_total`, `attricat_object_store_operations_total` | Wyniki z błędem. |
 | `attricat_retention_cleanup_total{family,outcome}` | `failed`. Powtarzające się `budget_exhausted` dla danej rodziny (`family`) oznacza, że każde wykonanie czyszczenia kończy się, zanim usunie wszystkie stare dane tego rodzaju; zwiększ `RETENTION_SWEEP_BUDGET_SECONDS`. Zaległość `domain_events`, która nie maleje, zwykle oznacza martwą wiadomość (dead letter) w dostarczeniach lub zatrzymanego odbiorcę. `attricat_retention_rows_purged_total{family}` zlicza usunięte wiersze. |
@@ -62,12 +70,46 @@ Przydatne serie:
 | `attricat_query_cache_redis_circuit_opened_total` | Wzrosty: Redis jest połączony, ale stale przekracza limit czasu lub gubi polecenia, więc repliki co jakiś czas pomijają go na kilka sekund. |
 | `attricat_db_round_trips_per_operation{scope}` | Rosnąca liczba zapytań do bazy danych na trasę żądania, rodzaj zadania lub pętlę w tle. |
 | `attricat_db_round_trips_total{scope}` | Rosnące tempo dla `unscoped` albo pętla w tle, której tempo rośnie, gdy katalog jest bezczynny. |
+| `attricat_db_pool_connections{process,pool,state}`, `attricat_db_pool_max_connections{process,pool}` | `in_use` blisko maksimum: żądania czekają na połączenie z bazą danych. Zwiększ `DATABASE_REQUEST_POOL_CONNECTIONS` lub `DATABASE_TASK_POOL_CONNECTIONS` albo poszukaj wolnych zapytań. |
+| `attricat_db_pool_acquire_seconds{process}` | Rosnący czas uzyskania połączenia. |
+| `attricat_auth_sign_ins_total{method,outcome}` | Seria `invalid_credentials`, która może oznaczać zgadywanie haseł. Pozostałe wyniki to `succeeded`, `rate_limited`, `not_permitted`, `expired` i `error`. |
+| `attricat_rate_limited_requests_total{limiter}` | Żądania odrzucone przez limity `login`, `workspace_discovery`, `oidc_start` lub `password_reset`. |
+| `attricat_record_mutations_total{workspace_id,operation}` | Rekordy `created`, `duplicated`, `updated`, `deleted`, `migrated` lub `restored`, liczone po zapisaniu. Pokazuje, ile zmienia się w każdym obszarze roboczym. |
 
 Wskaźnik dostarczania zdarzeń jest odświeżany co pięć sekund. Dla każdego odbiorcy, który ma dostarczenia w obszarze roboczym, raportowane są wszystkie cztery statusy, a statusy bez dostarczeń mają wartość `0`.
 
 Każda trasa żądania, rodzaj zadania i pętla w tle to osobny `scope` liczby zapytań. Aby zapisywać tę liczbę w logu dla każdej operacji, ustaw `RUST_LOG=attricat_repository::round_trips=debug`.
 
-Sugerowane alerty: powiadamiaj dyżurnego, gdy wskaźnik gotowości wynosi zero przez dwa interwały, gdy liczba martwych wiadomości lub nieudanych zadań jest większa od zera albo gdy rosną liczniki niepowodzeń. Ostrzegaj, gdy najstarszy element w kolejce jest starszy niż pięć minut przez dziesięć minut lub gdy kolejka rośnie przez piętnaście minut. Alarmuj, jeśli metryki znikną na dwa interwały pobierania. Dostosuj progi do wolumenu importów i eksportów.
+## Grafana
+
+Katalog `deploy/monitoring` w repozytorium zawiera wszystko, czego potrzeba do obserwowania Attricat w Grafanie:
+
+| Plik | Co zawiera |
+| --- | --- |
+| `prometheus.example.yml` | Zadania pobierania metryk z API i procesu roboczego plików, z ich tokenami. Pulpit i alerty oczekują nazw zadań `attricat-api` i `attricat-file-worker`. |
+| `attricat-alerts.yml` | Reguły alertów. `severity: page` dla awarii i wszystkiego, co nie powiodło się na stałe; `severity: warning` dla zatrzymanych kolejek, wyczerpanej puli połączeń, serii nieudanych logowań i rozszerzeń, które zawodzą. `attricat-alerts.test.yml` testuje je poleceniem `promtool test rules`. |
+| `grafana-dashboard.json` | Pulpit z kafelkami przeglądu i wierszami dla HTTP, bazy danych, pracy w tle, rozszerzeń, logowań i użycia oraz pamięci podręcznej i magazynu plików. Można go filtrować według instancji i rozszerzenia. |
+
+1. Przekaż Prometheusowi oba tokeny metryk jako pliki, dodaj zadania pobierania z `prometheus.example.yml` z własnymi celami i załaduj `attricat-alerts.yml` jako plik reguł. Kieruj alerty przez Alertmanager lub Grafana Alerting.
+2. W Grafanie otwórz **Dashboards → New → Import**, prześlij `grafana-dashboard.json` i wybierz swoje źródło danych Prometheus.
+3. Dla śladów ustaw `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` na Grafana Tempo lub odbiornik OTLP w Alloy.
+4. Dla logów zbieraj standardowe wyjście kontenerów do Loki, na przykład przez Alloy. Wyszukuj je po `x-request-id`.
+
+Dostosuj progi alertów do wolumenu importów i eksportów.
+
+## Telemetria przeglądarki
+
+Ustaw `ATTRICAT_FARO_URL` na kolektor [Grafana Faro](https://grafana.com/oss/faro/), na przykład aplikację Frontend Observability w Grafana Cloud lub `faro.receiver` w Alloy, a aplikacja webowa będzie zgłaszać to, co widzą przeglądarki użytkowników:
+
+- nieobsłużone błędy wraz ze śladami stosu;
+- wskaźniki Web Vitals i czasy ładowania stron;
+- czasy pobierania plików i żądań API, które wczytuje strona;
+- stronę, na której ktoś jest, nazwaną według trasy, na przykład `/records/$recordId/`, nigdy według rekordu.
+
+Każde zgłoszenie zawiera wersję wydania oraz środowisko z `ATTRICAT_FARO_ENVIRONMENT`. Zanim cokolwiek opuści przeglądarkę, z każdego adresu URL usuwane są parametry zapytania i fragmenty, bo tam trafiają wyszukiwane teksty i filtry. Wyjście konsoli nie jest wysyłane i nie jest dołączana tożsamość użytkownika. Komunikaty błędów są wysyłane bez zmian, więc traktuj kolektor jako część przetwarzania danych.
+
+Kolektor musi przyjmować żądania z adresu aplikacji: w Grafana Cloud dodaj go do dozwolonych źródeł aplikacji, a w Alloy do `cors_allowed_origins`. Gdy zmienna nie jest ustawiona, przeglądarki nie wczytują niczego dodatkowo i niczego nie wysyłają.
+
 
 ## Zużycie pamięci
 

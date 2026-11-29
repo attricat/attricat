@@ -5,13 +5,14 @@
 //! rollout: the worker remains supervised but never leases unhandled work.
 
 use std::{
-    collections::HashMap,
+    collections::{BTreeSet, HashMap},
     panic::AssertUnwindSafe,
-    sync::Arc,
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
 use async_trait::async_trait;
+use attricat_domain::states::RunStatus;
 use attricat_repository::round_trips::measure;
 use chrono::Utc;
 use futures_util::FutureExt;
@@ -25,6 +26,12 @@ use crate::{
 };
 
 const MAX_WORKER_ID_BYTES: usize = 128;
+const OPERATION_RUNS_METRIC: &str = "attricat_extension_operation_runs";
+const OPERATION_OLDEST_AGE_METRIC: &str = "attricat_extension_operation_oldest_age_seconds";
+const OPERATION_RETRIES_METRIC: &str = "attricat_extension_operation_retries";
+/// Extensions whose operation runs this process has reported; installed
+/// extensions bound it.
+static REPORTED_OPERATION_EXTENSIONS: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
 /// How often queue-depth gauges are refreshed.
 const METRICS_INTERVAL: Duration = Duration::from_secs(5);
 /// The pause after a failed claim before the worker polls again.
@@ -309,17 +316,32 @@ async fn record_queue_metrics(
             .set(retries as f64);
     }
 
-    const OPERATION_STATUSES: [&str; 3] = ["pending", "leased", "dead_letter"];
-    for status in OPERATION_STATUSES {
-        gauge!("attricat_extension_operation_runs", "status" => status).set(0.0);
-        gauge!("attricat_extension_operation_oldest_age_seconds", "status" => status).set(0.0);
-        gauge!("attricat_extension_operation_retries", "status" => status).set(0.0);
+    const OPERATION_STATUSES: [RunStatus; 3] =
+        [RunStatus::Pending, RunStatus::Leased, RunStatus::DeadLetter];
+    let health = repository.extension_operation_health().await?;
+    // An extension whose runs all finish drops out of the query; its series are
+    // set back to zero rather than left showing the last backlog.
+    let mut reported = REPORTED_OPERATION_EXTENSIONS
+        .lock()
+        .expect("reported extensions lock is not poisoned");
+    reported.extend(health.iter().map(|(extension, ..)| extension.clone()));
+    for extension in reported.iter() {
+        for status in OPERATION_STATUSES {
+            let labels = [
+                ("extension", extension.clone()),
+                ("status", status.as_str().to_owned()),
+            ];
+            gauge!(OPERATION_RUNS_METRIC, &labels).set(0.0);
+            gauge!(OPERATION_OLDEST_AGE_METRIC, &labels).set(0.0);
+            gauge!(OPERATION_RETRIES_METRIC, &labels).set(0.0);
+        }
     }
-    for (status, count, oldest_age, retries) in repository.extension_operation_health().await? {
-        gauge!("attricat_extension_operation_runs", "status" => status.clone()).set(count as f64);
-        gauge!("attricat_extension_operation_oldest_age_seconds", "status" => status.clone())
-            .set(oldest_age.max(0.0));
-        gauge!("attricat_extension_operation_retries", "status" => status).set(retries as f64);
+    drop(reported);
+    for (extension, status, count, oldest_age, retries) in health {
+        let labels = [("extension", extension), ("status", status)];
+        gauge!(OPERATION_RUNS_METRIC, &labels).set(count as f64);
+        gauge!(OPERATION_OLDEST_AGE_METRIC, &labels).set(oldest_age.max(0.0));
+        gauge!(OPERATION_RETRIES_METRIC, &labels).set(retries as f64);
     }
     Ok(())
 }

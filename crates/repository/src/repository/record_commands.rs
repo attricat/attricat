@@ -172,8 +172,10 @@ impl AttricatRepository {
             },
             (false, None) => return Err(RepositoryError::InvalidFileReferences),
         };
+        // Movements the create applies update other records in its transaction.
+        let repository = self.tracking_record_mutations();
         let mut transaction = self.pool.begin().await?;
-        let (record, changes, event) = self
+        let (record, changes, event) = repository
             .create_record_in_transaction(
                 &mut transaction,
                 ChosenIdRecordCreate {
@@ -188,7 +190,8 @@ impl AttricatRepository {
                 },
             )
             .await?;
-        self.commit_record_mutation(transaction, changes, event)
+        repository
+            .commit_record_mutation(transaction, changes, event)
             .await?;
         Ok(record)
     }
@@ -560,8 +563,9 @@ impl AttricatRepository {
         // so a failed file link cannot leave a partial duplicate behind. The
         // create links the files before it validates the copy, so a record
         // schema that requires a file attribute is satisfied.
+        let repository = self.tracking_record_mutations();
         let mut transaction = self.pool.begin().await?;
-        let (record, changes, event) = self
+        let (record, changes, event) = repository
             .create_record_in_transaction(
                 &mut transaction,
                 ChosenIdRecordCreate {
@@ -580,7 +584,8 @@ impl AttricatRepository {
                 },
             )
             .await?;
-        self.commit_record_mutation(transaction, changes, event)
+        repository
+            .commit_record_mutation_as(transaction, changes, event, RecordMutation::Duplicated)
             .await?;
         Ok(record)
     }
@@ -644,8 +649,10 @@ impl AttricatRepository {
         // Committed workspace state is prefetched before the transaction
         // opens; the transaction uses it only at the same generations.
         let prefetch = self.write_prefetch().await?;
+        // Movements a status change applies update other records too.
+        let repository = self.tracking_record_mutations();
         let mut transaction = self.pool.begin().await?;
-        let (record, changes, event) = self
+        let (record, changes, event) = repository
             .update_record_in_transaction_with(
                 &mut transaction,
                 record_id,
@@ -661,7 +668,8 @@ impl AttricatRepository {
                 ValueOrigin::Client,
             )
             .await?;
-        self.commit_record_mutation(transaction, changes, event)
+        repository
+            .commit_record_mutation(transaction, changes, event)
             .await?;
         Ok(record)
     }
@@ -680,7 +688,8 @@ impl AttricatRepository {
         let record = self.lock_record(&mut transaction, record_id).await?;
         let mut annotations = super::system_annotations::PatchedAnnotations::default();
         annotations.apply(&record, patch)?;
-        let (record, changes, event) = self
+        let repository = self.tracking_record_mutations();
+        let (record, changes, event) = repository
             .update_record_in_transaction_with(
                 &mut transaction,
                 record_id,
@@ -696,7 +705,8 @@ impl AttricatRepository {
                 ValueOrigin::Client,
             )
             .await?;
-        self.commit_record_mutation(transaction, changes, event)
+        repository
+            .commit_record_mutation(transaction, changes, event)
             .await?;
         Ok(record)
     }

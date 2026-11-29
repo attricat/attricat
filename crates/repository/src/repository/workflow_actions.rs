@@ -162,14 +162,17 @@ impl AttricatRepository {
         let record = self
             .lock_record(&mut transaction, event.aggregate_id)
             .await?;
-        self.apply_workflow_actions(
-            &mut transaction,
-            record,
-            std::slice::from_ref(action),
-            event,
-        )
-        .await?;
+        let repository = self.tracking_record_mutations();
+        repository
+            .apply_workflow_actions(
+                &mut transaction,
+                record,
+                std::slice::from_ref(action),
+                event,
+            )
+            .await?;
         transaction.commit().await?;
+        repository.count_committed_record_mutations();
         Ok(super::WorkflowActionResult::Executed)
     }
 
@@ -464,15 +467,18 @@ impl AttricatRepository {
         .bind(status.as_str())
         .execute(&mut *transaction)
         .await?;
+        let repository = self.tracking_record_mutations();
         if marker.rows_affected() == 1
             && let Some(record) = record.filter(|_| references)
         {
-            self.apply_workflow_actions(&mut transaction, record, action.actions, action.event)
+            repository
+                .apply_workflow_actions(&mut transaction, record, action.actions, action.event)
                 .await?;
         } else {
             self.ensure_task_fence(&mut transaction).await?;
         }
         transaction.commit().await?;
+        repository.count_committed_record_mutations();
         Ok(true)
     }
 

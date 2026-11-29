@@ -213,6 +213,7 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
     if path == "/extensions/runtime"
         || path == "/extensions/{extension_id}/field-notes-source"
         || path == "/extensions/{extension_id}/{contribution_id}/artifact"
+        || path == "/extensions/{extension_id}/{contribution_id}/frame-failures"
         || path == "/extensions/{extension_id}/{contribution_id}/storage/{release_id}"
     {
         return Some(Policy {
@@ -1003,6 +1004,15 @@ mod tests {
             policy(
                 &Method::POST,
                 "/extensions/{extension_id}/{contribution_id}/storage/{release_id}"
+            )
+            .unwrap()
+            .permission,
+            Permission::RecordsRead
+        );
+        assert_eq!(
+            policy(
+                &Method::POST,
+                "/extensions/{extension_id}/{contribution_id}/frame-failures"
             )
             .unwrap()
             .permission,

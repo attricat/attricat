@@ -1036,6 +1036,7 @@ pub(super) async fn command(
         .invoke_command(
             &installation,
             repository.for_extension(&extension_id),
+            crate::extension_runtime::ExtensionHook::Command,
             &command.handler,
             &request,
             &locale,
@@ -1468,6 +1469,57 @@ pub(super) async fn dev_server_artifact(
     repository
         .record_extension_dev_server_artifact(release_id, &revision)
         .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Frame failures browsers report, by `extension`, `contribution` and `kind`.
+pub const FRAME_FAILURES_METRIC: &str = "attricat_extension_frame_failures_total";
+
+/// How an extension frame failed in the browser, the `kind` label of
+/// [`FRAME_FAILURES_METRIC`].
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum FrameFailureKind {
+    /// The frame reported an error before it was ready.
+    StartFailed,
+    /// The frame reported an error that left it empty after it was ready.
+    StoppedWorking,
+}
+
+impl FrameFailureKind {
+    const fn label(self) -> &'static str {
+        match self {
+            Self::StartFailed => "start_failed",
+            Self::StoppedWorking => "stopped_working",
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct FrameFailureReport {
+    kind: FrameFailureKind,
+}
+
+/// `POST /extensions/{extension_id}/{contribution_id}/frame-failures`: counts
+/// a frame of an enabled contribution that failed in the viewer's browser.
+/// Only enabled contributions are counted, which keeps the labels bounded;
+/// any other is not found.
+pub(super) async fn frame_failure(
+    ScopedRepository(repository): ScopedRepository,
+    ApiPath((extension_id, contribution_id)): ApiPath<(String, String)>,
+    ApiJson(input): ApiJson<FrameFailureReport>,
+) -> Result<StatusCode, ApiError> {
+    let contribution = repository
+        .client_extension_contribution(&extension_id, &contribution_id)
+        .await?;
+    metrics::counter!(
+        FRAME_FAILURES_METRIC,
+        "extension" => contribution.extension_id,
+        "contribution" => contribution.id,
+        "kind" => input.kind.label()
+    )
+    .increment(1);
     Ok(StatusCode::NO_CONTENT)
 }
 

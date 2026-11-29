@@ -1,7 +1,15 @@
 import type { z } from 'zod';
 import i18n from '../../i18n';
-import { jsonRequest, request, requestText } from '../../api/request';
-import { maximumExtensionResponseBytes } from './constants';
+import {
+  jsonRequest,
+  request,
+  requestNoContent,
+  requestText,
+} from '../../api/request';
+import {
+  type FrameFailureKind,
+  maximumExtensionResponseBytes,
+} from './constants';
 import {
   extensionCommandRequestSchema,
   type ExtensionStorageRequest,
@@ -65,6 +73,17 @@ export const getExtensionArtifact = async (
   extensionId: string,
   contributionId: string,
 ) => requestText(`${contributionPath(extensionId, contributionId)}/artifact`);
+
+/** Tells the server a contribution's frame failed, for its metrics. */
+export const reportExtensionFrameFailure = (
+  extensionId: string,
+  contributionId: string,
+  kind: FrameFailureKind,
+) =>
+  requestNoContent(
+    `${contributionPath(extensionId, contributionId)}/frame-failures`,
+    jsonRequest('POST', { kind }),
+  );
 
 const parseExtensionResponse = (
   text: string,

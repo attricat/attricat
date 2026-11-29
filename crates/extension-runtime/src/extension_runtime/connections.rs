@@ -284,8 +284,12 @@ pub async fn access_token(
             let message =
                 format!("connection '{connection}' has no refresh token; authorize it again");
             let _ = refresh.fail(&message, true).await;
-            counter!("attricat_extension_connection_refreshes_total", "outcome" => "rejected")
-                .increment(1);
+            counter!(
+                "attricat_extension_connection_refreshes_total",
+                "extension" => installation.extension_id.clone(),
+                "outcome" => "rejected"
+            )
+            .increment(1);
             return Err(TokenError::Invalid(message));
         }
     }
@@ -310,15 +314,23 @@ pub async fn access_token(
                 .complete(tokens)
                 .await
                 .map_err(|error| TokenError::Temporary(error.to_string()))?;
-            counter!("attricat_extension_connection_refreshes_total", "outcome" => "refreshed")
-                .increment(1);
+            counter!(
+                "attricat_extension_connection_refreshes_total",
+                "extension" => installation.extension_id.clone(),
+                "outcome" => "refreshed"
+            )
+            .increment(1);
             Ok((token, kind))
         }
         Err(error) => {
             let revoked = matches!(error, TokenError::Rejected(_));
             let _ = refresh.fail(&error.to_string(), revoked).await;
-            counter!("attricat_extension_connection_refreshes_total", "outcome" => if revoked { "rejected" } else { "failed" })
-                .increment(1);
+            counter!(
+                "attricat_extension_connection_refreshes_total",
+                "extension" => installation.extension_id.clone(),
+                "outcome" => if revoked { "rejected" } else { "failed" }
+            )
+            .increment(1);
             Err(error)
         }
     }

@@ -477,6 +477,7 @@ async fn ask(
         .invoke_command(
             &installation,
             repository,
+            crate::extension_runtime::ExtensionHook::FormAssist,
             &command.handler,
             &request,
             "",

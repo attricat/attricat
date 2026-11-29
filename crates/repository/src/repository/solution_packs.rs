@@ -4166,6 +4166,8 @@ impl AttricatRepository {
         object_store: &dyn ObjectStore,
     ) -> Result<bool, RepositoryError> {
         let workspace_id = self.workspace_id.0;
+        // Counts the sample record a step creates, once the step commits.
+        let sample_records = self.tracking_record_mutations();
         let mut tx = self.pool.begin().await?;
         set_solution_pack_transaction_timeouts(&mut tx).await?;
         let (state, plan_id, resumable_until) = sqlx::query_as::<_, (String, Uuid, Option<DateTime<Utc>>)>(
@@ -4342,7 +4344,8 @@ impl AttricatRepository {
                 | PlanResourceKind::Workflow
                 | PlanResourceKind::SavedSearch => self.apply_seed_step(&mut tx, &step).await?,
                 PlanResourceKind::SampleRecord => {
-                    self.apply_sample_record_step(&mut tx, plan_id, &step, object_store)
+                    sample_records
+                        .apply_sample_record_step(&mut tx, plan_id, &step, object_store)
                         .await?
                 }
                 PlanResourceKind::PresentationAsset => {
@@ -4444,6 +4447,7 @@ impl AttricatRepository {
             self.enqueue_event(&mut tx, event).await?;
         }
         tx.commit().await?;
+        sample_records.count_committed_record_mutations();
         Ok(true)
     }
 

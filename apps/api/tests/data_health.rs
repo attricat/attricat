@@ -166,6 +166,9 @@ async fn metrics_endpoint_exposes_low_cardinality_request_metrics(pool: PgPool) 
     assert!(metrics.contains("attricat_http_requests_total"));
     assert!(metrics.contains("route=\"/health\""));
     assert!(!metrics.contains(&base_url));
+    // Durations are buckets, which add up across replicas, not summaries.
+    assert!(metrics.contains("attricat_http_request_duration_seconds_bucket{"));
+    assert!(!metrics.contains("attricat_http_request_duration_seconds{"));
 
     server.abort();
 }

@@ -149,6 +149,25 @@ jobs:
       - run: corepack enable
       - run: pnpm audit --prod --audit-level=high
 
+  monitoring:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - name: Check the dashboard and alerts name emitted metrics
+        run: node scripts/check-monitoring.mjs
+      - name: Check the alert rules and the example scrape configuration
+        run: |
+          docker run --rm --entrypoint promtool -v "$PWD/deploy/monitoring:/m:ro" -w /m \
+            prom/prometheus:v3.5.0 check rules attricat-alerts.yml
+          docker run --rm --entrypoint promtool -v "$PWD/deploy/monitoring:/m:ro" -w /m \
+            prom/prometheus:v3.5.0 test rules attricat-alerts.test.yml
+          docker run --rm --entrypoint promtool -v "$PWD/deploy/monitoring:/m:ro" -w /m \
+            prom/prometheus:v3.5.0 check config --syntax-only prometheus.example.yml
+
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -270,7 +289,7 @@ jobs:
 
   release-path:
     # Publishing below must never outrun a failing check of the same commit.
-    needs: [rust-quality, rust-test, extension-scaffold, web, e2e, release-binaries]
+    needs: [rust-quality, rust-test, extension-scaffold, monitoring, web, e2e, release-binaries]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     # Serialize release runs per ref so an older main build cannot move

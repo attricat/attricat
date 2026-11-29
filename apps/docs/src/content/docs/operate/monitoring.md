@@ -40,19 +40,27 @@ Both processes expose Prometheus metrics. Keep them on a private network.
 | API | `GET /api/metrics` | `Authorization: Bearer <token>`, the `api_metrics_token` secret. Metrics cover every workspace, so sessions and personal tokens are refused. Without the secret the endpoint stays closed. |
 | File worker | `GET /metrics` on the operations listener (port 3001) | `Authorization: Bearer <token>`, the `file_worker_metrics_token` secret. |
 
-Labels are bounded: routes are reported as templates, and no file name, ID, or URL is ever a label. The only series labelled by workspace is `attricat_event_delivery_queue_depth` (`workspace_id`).
+Labels are bounded: routes are reported as templates, and no file name, ID, or URL is ever a label. Extensions are labelled by extension ID, which only installed extensions supply. The only series labelled by workspace are `attricat_event_delivery_queue_depth` and `attricat_record_mutations_total` (`workspace_id`).
+
+Durations (`_seconds`), sizes (`_bytes`), extension fuel and database round trips are histograms with buckets, so Prometheus can add them up across replicas and compute any percentile.
 
 Useful series:
 
 | Series | Watch for |
 | --- | --- |
-| `attricat_database_ready`, `attricat_file_worker_database_ready`, `attricat_object_store_ready` | Zero for two probe intervals. |
+| `attricat_database_ready`, `attricat_file_worker_database_ready`, `attricat_object_store_ready` | Zero for two probe intervals. Each call to `/health/ready`, such as the container healthcheck, sets them. |
 | `attricat_task_queue_depth`, `attricat_task_queue_oldest_age_seconds`, `attricat_task_queue_retries` | Growing depth, old tasks, any dead letters. |
 | `attricat_file_worker_queue_depth`, `attricat_file_worker_oldest_age_seconds`, `attricat_file_worker_retries` | Same, for file processing. |
 | `attricat_file_worker_jobs_failed_total` | Increases. |
 | `attricat_event_delivery_queue_depth{workspace_id,consumer,status}` | Growing `pending`, any `dead_letter`. |
 | `attricat_event_deliveries_total{outcome}` | `dead_letter` increases. |
-| `attricat_extension_operation_runs`, `attricat_extension_operation_oldest_age_seconds` | Stuck extension operations. |
+| `attricat_extension_operation_runs{extension,status}`, `attricat_extension_operation_oldest_age_seconds{extension,status}` | Stuck extension operations, any `dead_letter`. |
+| `attricat_extension_invocations_total{extension,hook,outcome}` | A growing share of `failed` or `exhausted` event handler calls. `retrying` calls run again later. |
+| `attricat_extension_component_duration_seconds{extension,hook,outcome}`, `attricat_extension_component_fuel_consumed{extension,hook}`, `attricat_extension_component_memory_bytes{extension,hook}` | Time, fuel and peak memory per call into an extension's code, by `hook`: `event`, `command`, `form_assist`, `field_notes`, `export_preview`, `operation`, or `webhook_receive`. Values creeping towards the extension's limits. |
+| `attricat_extension_component_terminations_total{extension,hook,reason}` | Any increase. `fuel_exhausted`, `memory_limit` and `timeout` mean the extension hit a limit; `trap` means its code crashed. |
+| `attricat_extension_frame_failures_total{extension,contribution,kind}` | Extension pages and panels that could not start (`start_failed`) or went blank (`stopped_working`) in someone's browser. |
+| `attricat_extension_host_calls_total{extension,hook,operation,outcome}` | `denied`: the extension asked for something its granted permissions don't allow. |
+| `attricat_extension_network_requests_total{extension,hook,outcome}`, `attricat_extension_network_duration_seconds` | `unreachable`, `throttled` or `rate_limited` outcomes from an extension's outbound requests. |
 | `attricat_extension_webhook_requests_total{outcome}` | Increasing `failed` (the extension couldn't answer), `unavailable` (the extension is disabled or lacks its grant), or `unknown_endpoint` (a sender uses a deleted or rotated URL). Other outcomes are `too_large`, `rate_limited`, `answered`, `kept`, and `duplicate`. |
 | `attricat_file_uploads_total`, `attricat_file_downloads_total`, `attricat_object_store_operations_total` | Error outcomes. |
 | `attricat_retention_cleanup_total{family,outcome}` | `failed`. Repeated `budget_exhausted` for a `family` means each cleanup run ends with old data of that kind still left to delete; raise `RETENTION_SWEEP_BUDGET_SECONDS`. A `domain_events` backlog that never shrinks usually means a dead-lettered delivery or a stalled consumer. `attricat_retention_rows_purged_total{family}` counts deleted rows. |
@@ -62,12 +70,46 @@ Useful series:
 | `attricat_query_cache_redis_circuit_opened_total` | Increases: Redis is connected but keeps timing out or dropping commands, so replicas skip it for a few seconds at a time. |
 | `attricat_db_round_trips_per_operation{scope}` | Rising database round trips per request route, task kind or background loop. |
 | `attricat_db_round_trips_total{scope}` | A growing `unscoped` rate, or a background loop whose rate rises while the catalog is idle. |
+| `attricat_db_pool_connections{process,pool,state}`, `attricat_db_pool_max_connections{process,pool}` | `in_use` close to the maximum: requests wait for a database connection. Raise `DATABASE_REQUEST_POOL_CONNECTIONS` or `DATABASE_TASK_POOL_CONNECTIONS`, or look for slow queries. |
+| `attricat_db_pool_acquire_seconds{process}` | Rising time to get a connection. |
+| `attricat_auth_sign_ins_total{method,outcome}` | A burst of `invalid_credentials`, which can be password guessing. Other outcomes are `succeeded`, `rate_limited`, `not_permitted`, `expired`, and `error`. |
+| `attricat_rate_limited_requests_total{limiter}` | Requests refused by the `login`, `workspace_discovery`, `oidc_start` or `password_reset` limits. |
+| `attricat_record_mutations_total{workspace_id,operation}` | Records `created`, `duplicated`, `updated`, `deleted`, `migrated` or `restored`, counted after they are saved. Shows how much each workspace changes. |
 
 The event delivery gauge is refreshed every five seconds. For each consumer with deliveries in a workspace, all four statuses are reported, and statuses without deliveries read `0`.
 
 Each request route, task kind and background loop is a round-trip `scope`. To log the count for every operation, set `RUST_LOG=attricat_repository::round_trips=debug`.
 
-Suggested alerts: page when a readiness gauge is zero for two intervals, when any dead-letter or failed count is above zero, or when failure counters increase. Warn when the oldest queued item is older than five minutes for ten minutes, or a queue grows for fifteen minutes. Alert if metrics disappear for two scrape intervals. Tune thresholds to your import and export volume.
+## Grafana
+
+The repository's `deploy/monitoring` directory has what you need to watch Attricat in Grafana:
+
+| File | What it is |
+| --- | --- |
+| `prometheus.example.yml` | Scrape jobs for the API and the file worker, with their bearer tokens. The dashboard and alerts expect the job names `attricat-api` and `attricat-file-worker`. |
+| `attricat-alerts.yml` | Alert rules. `severity: page` for outages and anything that failed for good; `severity: warning` for stalled queues, a saturated connection pool, sign-in failure bursts and failing extensions. `attricat-alerts.test.yml` tests them with `promtool test rules`. |
+| `grafana-dashboard.json` | A dashboard with overview tiles and rows for HTTP, the database, background work, extensions, sign-ins and usage, and cache and storage. Filter it by instance and by extension. |
+
+1. Give Prometheus both metrics tokens as files, add the scrape jobs from `prometheus.example.yml` with your targets, and load `attricat-alerts.yml` as a rule file. Route the alerts with Alertmanager or Grafana Alerting.
+2. In Grafana, open **Dashboards → New → Import**, upload `grafana-dashboard.json`, and pick your Prometheus data source.
+3. For traces, set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` to Grafana Tempo or to an Alloy OTLP receiver.
+4. For logs, collect the containers' standard output into Loki, for example with Alloy. Search them by `x-request-id`.
+
+Tune the alert thresholds to your import and export volume.
+
+## Browser telemetry
+
+Set `ATTRICAT_FARO_URL` to a [Grafana Faro](https://grafana.com/oss/faro/) collector, such as a Grafana Cloud Frontend Observability app or an Alloy `faro.receiver`, and the web app reports what people's browsers see:
+
+- uncaught errors, with their stack traces;
+- web vitals and page load timings;
+- the timing of the files and API requests a page loads;
+- which page someone is on, named by route, such as `/records/$recordId/`, never by record.
+
+Every report carries the release version, and the environment from `ATTRICAT_FARO_ENVIRONMENT`. Before anything leaves the browser, query strings and fragments are removed from every URL, because search text and filters live there. Console output is not sent and no one's identity is attached. Error messages are sent as they are, so treat the collector as part of your data processing.
+
+The collector must accept requests from the app's address: in Grafana Cloud, add it to the app's allowed origins; with Alloy, to `cors_allowed_origins`. Unset, browsers load nothing extra and send nothing.
+
 
 ## Memory use
 

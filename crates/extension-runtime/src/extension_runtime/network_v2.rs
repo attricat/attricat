@@ -405,8 +405,13 @@ impl HostState {
         // a throttled request never causes a token refresh. A request refused
         // by its own validation above spends none.
         if let Err(wait) = admit_request(&self.repository, &self.installation, rule).await {
-            counter!("attricat_extension_network_requests_total", "outcome" => "throttled")
-                .increment(1);
+            counter!(
+                "attricat_extension_network_requests_total",
+                "extension" => self.installation.extension_id.clone(),
+                "hook" => self.hook.label(),
+                "outcome" => "throttled"
+            )
+            .increment(1);
             return bounded_serialize(&json!({
                 "outcome": "rate_limited",
                 "retry_after_ms": wait.as_millis().max(1) as u64,
@@ -451,14 +456,24 @@ impl HostState {
             // A connection or TLS handshake that failed sent nothing, so the
             // request may safely be sent again.
             Err(error) if error.is_connect() => {
-                counter!("attricat_extension_network_requests_total", "outcome" => "unreachable")
-                    .increment(1);
+                counter!(
+                    "attricat_extension_network_requests_total",
+                    "extension" => self.installation.extension_id.clone(),
+                    "hook" => self.hook.label(),
+                    "outcome" => "unreachable"
+                )
+                .increment(1);
                 return bounded_serialize(&json!({"outcome": "unreachable"}));
             }
             // No automatic retries: the peer may have received the request.
             Err(_) => {
-                counter!("attricat_extension_network_requests_total", "outcome" => "uncertain")
-                    .increment(1);
+                counter!(
+                    "attricat_extension_network_requests_total",
+                    "extension" => self.installation.extension_id.clone(),
+                    "hook" => self.hook.label(),
+                    "outcome" => "uncertain"
+                )
+                .increment(1);
                 return bounded_serialize(&json!({"outcome": "uncertain"}));
             }
         };
@@ -494,8 +509,13 @@ impl HostState {
         // The request was sent and may have been applied, so a response too
         // large to return is `uncertain`, not an error a component retries.
         let too_large = || {
-            counter!("attricat_extension_network_requests_total", "outcome" => "uncertain")
-                .increment(1);
+            counter!(
+                "attricat_extension_network_requests_total",
+                "extension" => self.installation.extension_id.clone(),
+                "hook" => self.hook.label(),
+                "outcome" => "uncertain"
+            )
+            .increment(1);
             bounded_serialize(&json!({
                 "outcome": "uncertain",
                 "status": status,
@@ -528,7 +548,13 @@ impl HostState {
         })) else {
             return too_large();
         };
-        counter!("attricat_extension_network_requests_total", "outcome" => "response").increment(1);
+        counter!(
+            "attricat_extension_network_requests_total",
+            "extension" => self.installation.extension_id.clone(),
+            "hook" => self.hook.label(),
+            "outcome" => "response"
+        )
+        .increment(1);
         histogram!("attricat_extension_network_duration_seconds", "extension" => self.installation.extension_id.clone(), "host_permission" => rule.id.clone()).record(started.elapsed());
         Ok(answer)
     }

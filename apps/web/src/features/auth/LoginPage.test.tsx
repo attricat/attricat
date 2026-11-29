@@ -55,6 +55,7 @@ const clientWithConfig = (signInWorkspace: string | null = null) => {
   client.setQueryData(clientConfigQueryKey, {
     default_language: null,
     sign_in_workspace: signInWorkspace,
+    faro: null,
   });
   return client;
 };

@@ -586,6 +586,7 @@ async fn ask(
         .invoke_command(
             &installation,
             repository,
+            crate::extension_runtime::ExtensionHook::FieldNotes,
             &command.handler,
             &request,
             locale,

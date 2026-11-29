@@ -16,6 +16,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use attricat_domain::states::SessionAuthMethod;
 use attricat_extension_manifest::extensions::is_public_destination;
 use axum::{
     Json,
@@ -49,6 +50,7 @@ use super::{
     extractors::{ApiJson, ApiPath, ApiQuery},
     members::opaque_secret,
     sessions::{discover_workspace, issue_session, session_redirect},
+    sign_in_metrics::SignInOutcome,
 };
 use crate::repository::{
     IdentityProviderSignIn, NewOidcLoginRequest, NewOidcSession, OidcIntent, OidcLoginRequest,
@@ -403,10 +405,23 @@ pub(super) async fn start(
     headers: axum::http::HeaderMap,
     ApiJson(input): ApiJson<StartRequest>,
 ) -> Result<Response, ApiError> {
+    let started = start_sign_in(&state, &headers, input).await;
+    // A sign-in that starts ends at the callback, which counts it.
+    if started.is_err() {
+        SignInOutcome::of(&started).count(SessionAuthMethod::Oidc);
+    }
+    started
+}
+
+async fn start_sign_in(
+    state: &AppState,
+    headers: &axum::http::HeaderMap,
+    input: StartRequest,
+) -> Result<Response, ApiError> {
     if state.demo_mode {
         return Err(ApiError::disabled_in_demo());
     }
-    let client = settings(&state)?
+    let client = settings(state)?
         .client_ip_header
         .as_ref()
         .and_then(|header| headers.get(header))
@@ -426,7 +441,7 @@ pub(super) async fn start(
         return Err(ApiError::rate_limited());
     }
     let identifier = input.login_identifier.trim().to_lowercase();
-    let workspace = discover_workspace(&state, &identifier).await?;
+    let workspace = discover_workspace(state, &identifier).await?;
     let provider = state
         .repository
         .identity_provider_for_sign_in(workspace.id)
@@ -439,7 +454,7 @@ pub(super) async fn start(
         },
         None => OidcIntent::SignIn,
     };
-    begin(&state, workspace.id, &provider, intent).await
+    begin(state, workspace.id, &provider, intent).await
 }
 
 #[derive(Deserialize)]
@@ -806,10 +821,18 @@ pub(super) async fn callback(
     let query = query.map_or_else(|_| CallbackQuery::default(), |ApiQuery(query)| query);
     let taken = take_request(&state, workspace_id, &query, &headers).await;
     let spent = taken.is_ok();
+    // A callback whose request is unknown is counted as the sign-in it most
+    // likely was; linking an identity is not a sign-in.
+    let signs_in = taken.as_ref().map_or(true, |(request, _)| {
+        !matches!(request.intent, OidcIntent::Link { .. })
+    });
     let outcome = match taken {
         Ok((request, cookie)) => complete(&state, request, cookie, query, &headers).await,
         Err(error) => Err(error),
     };
+    if signs_in {
+        SignInOutcome::of(&outcome).count(SessionAuthMethod::Oidc);
+    }
     let mut response = match outcome {
         Ok(CallbackOutcome::SignedIn(response)) => response,
         Ok(CallbackOutcome::Linked) => redirect_response(&completion(

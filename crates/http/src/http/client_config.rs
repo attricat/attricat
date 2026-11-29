@@ -46,6 +46,35 @@ pub struct ClientConfig {
     /// Set by `ATTRICAT_SINGLE_WORKSPACE`: the sign-in identifier of the only
     /// workspace, which sign-in opens without asking for one.
     pub sign_in_workspace: Option<String>,
+    /// Where the web app sends Grafana Faro telemetry; `null` keeps it off.
+    pub faro: Option<FaroClientConfig>,
+}
+
+/// The deployment's Grafana Faro collector, set by `ATTRICAT_FARO_URL`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FaroConfig {
+    pub url: String,
+    /// `ATTRICAT_FARO_ENVIRONMENT`, such as `production` or `staging`.
+    pub environment: Option<String>,
+}
+
+/// What the web app needs to report to Faro.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct FaroClientConfig {
+    pub url: String,
+    pub environment: Option<String>,
+    /// The release, so Faro can tell versions apart.
+    pub version: &'static str,
+}
+
+impl From<FaroConfig> for FaroClientConfig {
+    fn from(config: FaroConfig) -> Self {
+        Self {
+            url: config.url,
+            environment: config.environment,
+            version: env!("CARGO_PKG_VERSION"),
+        }
+    }
 }
 
 pub(super) async fn client_config(State(state): State<AppState>) -> Json<ClientConfig> {

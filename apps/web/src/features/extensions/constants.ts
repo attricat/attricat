@@ -1,6 +1,13 @@
 export const defaultExtensionFrameHeight = 48;
 export const extensionStartTimeout = 10_000;
 export const extensionRuntimeRefetchInterval = 15_000;
+/** Frame failures the host reports to the server, which counts them. */
+export const frameFailureKinds = {
+  startFailed: 'start_failed',
+  stoppedWorking: 'stopped_working',
+} as const;
+export type FrameFailureKind =
+  (typeof frameFailureKinds)[keyof typeof frameFailureKinds];
 export const maximumExtensionFrameHeight = 2_048;
 export const maximumExtensionStorageKeyBytes = 256;
 export const maximumExtensionRequestBytes = 65_536;

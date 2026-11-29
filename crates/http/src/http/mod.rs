@@ -40,6 +40,7 @@ mod roles;
 mod rules;
 mod saved_views;
 mod sessions;
+mod sign_in_metrics;
 mod solution_packs;
 mod streams;
 mod system;
@@ -185,7 +186,7 @@ pub struct OidcSettings {
     pub client_ip_header: Option<axum::http::HeaderName>,
     pub starting_metadata: oidc::StartingMetadataCache,
 }
-pub use self::client_config::{ClientConfig, InterfaceLanguage};
+pub use self::client_config::{ClientConfig, FaroClientConfig, FaroConfig, InterfaceLanguage};
 pub use self::sessions::{SampleAccount, SampleLogins};
 pub use self::streams::StreamControl;
 pub use self::system::BuildInfo;
@@ -840,6 +841,10 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/extensions/{extension_id}/{contribution_id}/artifact",
             get(extensions::artifact),
+        )
+        .route(
+            "/extensions/{extension_id}/{contribution_id}/frame-failures",
+            post(extensions::frame_failure),
         )
         .route(
             "/extensions/{extension_id}/field-notes-source",

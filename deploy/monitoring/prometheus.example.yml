@@ -1,0 +1,29 @@
+# Scrapes one Attricat deployment. The targets are the services of
+# `deploy/compose.yml`; list every API replica and file worker you run. Keep
+# both endpoints on a private network; each needs its own bearer token.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - attricat-alerts.yml
+
+scrape_configs:
+  - job_name: attricat-api
+    metrics_path: /api/metrics
+    authorization:
+      type: Bearer
+      # The `api_metrics_token` secret. Without it the endpoint stays closed.
+      credentials_file: /etc/prometheus/secrets/api_metrics_token
+    static_configs:
+      - targets: ["api:3000"]
+
+  - job_name: attricat-file-worker
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      # The `file_worker_metrics_token` secret.
+      credentials_file: /etc/prometheus/secrets/file_worker_metrics_token
+    static_configs:
+      # The operations listener, FILE_WORKER_OPERATIONS_BIND_ADDR.
+      - targets: ["file-worker:3001"]

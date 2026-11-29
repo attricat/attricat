@@ -3,6 +3,7 @@ use std::sync::Arc;
 use api::{
     config::Config,
     file_worker::FileWorker,
+    pool_metrics::{self, DatabasePool, ServiceProcess},
     runtime::{clear_stale_temp_files, ready_object_store, shutdown_signal},
     storage::ObjectStore,
     telemetry::{PROMETHEUS_CONTENT_TYPE, init_metrics, init_tracing},
@@ -16,7 +17,7 @@ use axum::{
 };
 use metrics_exporter_prometheus::PrometheusHandle;
 use secrecy::ExposeSecret;
-use sqlx::{PgPool, postgres::PgPoolOptions};
+use sqlx::PgPool;
 use subtle::ConstantTimeEq;
 
 /// A job holds a transaction while its lease heartbeat renews.
@@ -45,7 +46,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     clear_stale_temp_files().await;
     let object_store = ready_object_store(config.storage).await?;
     let concurrency = file_worker.concurrency;
-    let pool = PgPoolOptions::new()
+    let pool = pool_metrics::pool_options()
         .max_connections(concurrency as u32 * CONNECTIONS_PER_JOB + SHARED_CONNECTIONS)
         .connect(config.database.url.expose_secret())
         .await?;
@@ -69,6 +70,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .metrics_token
         .map(|token| Arc::<str>::from(token.expose_secret()));
     let operations_listener = tokio::net::TcpListener::bind(operations_addr).await?;
+    let (shutdown_sender, mut operations_shutdown) = tokio::sync::watch::channel(());
+    pool_metrics::start(
+        ServiceProcess::FileWorker,
+        vec![(DatabasePool::FileJobs, pool.clone())],
+        shutdown_sender.subscribe(),
+    );
     let operations_state = OperationsState {
         pool,
         store: object_store,
@@ -80,7 +87,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .route("/health/ready", get(worker_readiness))
         .route("/metrics", get(worker_metrics))
         .with_state(operations_state);
-    let (shutdown_sender, mut operations_shutdown) = tokio::sync::watch::channel(());
     let operations_server = tokio::spawn(async move {
         axum::serve(operations_listener, operations_router)
             .with_graceful_shutdown(async move {

@@ -11,6 +11,7 @@ use super::{
     auth::{ActiveWorkspace, AuthenticatedPrincipal, AuthenticatedSession, ScopedRepository},
     error::ApiError,
     extractors::ApiJson,
+    sign_in_metrics::SignInOutcome,
 };
 use crate::{
     account::{
@@ -339,6 +340,12 @@ pub(super) async fn login(
     State(state): State<AppState>,
     ApiJson(request): ApiJson<LoginRequest>,
 ) -> Result<Response, ApiError> {
+    let result = password_sign_in(&state, request).await;
+    SignInOutcome::of(&result).count(SessionAuthMethod::LocalPassword);
+    result
+}
+
+async fn password_sign_in(state: &AppState, request: LoginRequest) -> Result<Response, ApiError> {
     let identifier = request.login_identifier.trim().to_lowercase();
     let workspace = state
         .repository
@@ -406,7 +413,7 @@ pub(super) async fn login(
         }
     }
     session_response(
-        &state,
+        state,
         credential.user_id,
         workspace.id,
         workspace.login_identifier,

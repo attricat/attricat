@@ -45,6 +45,8 @@
 
 use std::{collections::HashSet, sync::Arc};
 
+use crate::activity_metrics::{RecordMutation, RecordMutationTally};
+
 use attricat_cache::{CacheKey, Policy};
 
 use attricat_validation::is_valid_code;
@@ -376,6 +378,9 @@ pub struct AttricatRepository<S = WorkspaceScope> {
     /// The workspace's generations as read by this request's authentication.
     /// Generation-keyed caches are consulted only when this is known.
     generations: Option<WorkspaceGenerations>,
+    /// Record mutations staged by the write in progress, counted once its
+    /// transaction commits. Set by [`Self::tracking_record_mutations`].
+    staged_record_mutations: Option<Arc<RecordMutationTally>>,
 }
 
 /// A user, and optionally the personal API token, that initiated an
@@ -550,6 +555,7 @@ impl AttricatRepository {
             transition_operation: TransitionOperation::Edit,
             cache: QueryCache::default(),
             generations: None,
+            staged_record_mutations: None,
         }
     }
 
@@ -1040,22 +1046,74 @@ impl AttricatRepository {
 
     pub(crate) async fn commit_record_mutation(
         &self,
-        mut transaction: Transaction<'_, Postgres>,
+        transaction: Transaction<'_, Postgres>,
         changes: Vec<AuditEventChange>,
         event: NewDomainEvent,
     ) -> Result<(), RepositoryError> {
-        self.stage_record_mutation(&mut transaction, changes, event)
+        let mutation = RecordMutation::for_event_type(&event.event_type);
+        self.commit_record_mutation_as(transaction, changes, event, mutation)
+            .await
+    }
+
+    /// [`Self::commit_record_mutation`], counting the record as `mutation`
+    /// rather than as what its event announces. Counts every other mutation
+    /// staged in the transaction too, when this repository tracks them.
+    pub(crate) async fn commit_record_mutation_as(
+        &self,
+        mut transaction: Transaction<'_, Postgres>,
+        changes: Vec<AuditEventChange>,
+        event: NewDomainEvent,
+        mutation: RecordMutation,
+    ) -> Result<(), RepositoryError> {
+        self.stage_record_mutation_as(&mut transaction, changes, event, mutation)
             .await?;
         transaction.commit().await?;
+        if self.staged_record_mutations.is_some() {
+            self.count_committed_record_mutations();
+        } else {
+            mutation.committed(self.workspace_id.0, 1);
+        }
         Ok(())
+    }
+
+    /// This repository, counting the record mutations it stages until
+    /// [`Self::count_committed_record_mutations`]. A write whose transaction
+    /// stages through [`Self::stage_record_mutation`] and commits it itself
+    /// derives the repository it writes with from this.
+    pub(crate) fn tracking_record_mutations(&self) -> Self {
+        let mut repository = self.clone();
+        repository.staged_record_mutations = Some(Arc::default());
+        repository
+    }
+
+    /// Counts what this repository staged, after its transaction committed.
+    pub(crate) fn count_committed_record_mutations(&self) {
+        if let Some(tally) = &self.staged_record_mutations {
+            tally.committed(self.workspace_id.0);
+        }
     }
 
     pub(in crate::repository) async fn stage_record_mutation(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
         changes: Vec<AuditEventChange>,
-        mut event: NewDomainEvent,
+        event: NewDomainEvent,
     ) -> Result<(), RepositoryError> {
+        let mutation = RecordMutation::for_event_type(&event.event_type);
+        self.stage_record_mutation_as(transaction, changes, event, mutation)
+            .await
+    }
+
+    async fn stage_record_mutation_as(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        changes: Vec<AuditEventChange>,
+        mut event: NewDomainEvent,
+        mutation: RecordMutation,
+    ) -> Result<(), RepositoryError> {
+        if let Some(tally) = &self.staged_record_mutations {
+            tally.stage(mutation);
+        }
         self.ensure_task_fence(transaction).await?;
         let retained = self
             .reconcile_record_publication(transaction, event.aggregate_id, "record_changed")

@@ -6,6 +6,7 @@ pub use attricat_extension_manifest::{extension_policy, extensions};
 pub use attricat_solution_pack::{solution_pack_sample_data, solution_pack_seeds, solution_packs};
 pub use attricat_storage as storage;
 
+pub mod activity_metrics;
 pub mod attricat_read_service;
 pub mod attricat_service;
 mod blueprint_resolver;
@@ -14,6 +15,7 @@ pub mod extension_installer;
 pub mod extension_registry;
 pub mod file_access;
 mod persistence_rows;
+pub mod pool_metrics;
 pub mod repository;
 pub mod round_trips;
 pub mod solution_pack_extensions;

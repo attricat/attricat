@@ -183,8 +183,13 @@ impl HostState {
                     .await
                     .map_err(error)?;
                 if matches!(begin, ExportBegin::Stale { .. }) {
-                    counter!("attricat_extension_export_pushes_total", "outcome" => "stale")
-                        .increment(1);
+                    counter!(
+                        "attricat_extension_export_pushes_total",
+                        "extension" => extension_id.to_owned(),
+                        "hook" => self.hook.label(),
+                        "outcome" => "stale"
+                    )
+                    .increment(1);
                 }
                 bounded_serialize(&begin)
             }
@@ -209,8 +214,13 @@ impl HostState {
                     )
                     .await
                     .map_err(error)?;
-                counter!("attricat_extension_export_pushes_total", "outcome" => mapping.status.as_str())
-                    .increment(1);
+                counter!(
+                    "attricat_extension_export_pushes_total",
+                    "extension" => extension_id.to_owned(),
+                    "hook" => self.hook.label(),
+                    "outcome" => mapping.status.as_str()
+                )
+                .increment(1);
                 bounded_serialize(&json!({"mapping": mapping}))
             }
             "mappings.release.v1" => {

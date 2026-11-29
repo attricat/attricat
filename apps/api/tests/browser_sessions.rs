@@ -603,7 +603,7 @@ async fn client_config_is_public_and_follows_the_deployment(pool: PgPool) {
     let (base_url, server) = start_server_with_config(pool.clone(), |_| {}).await;
     assert_eq!(
         client_config(base_url).await,
-        json!({ "default_language": null, "sign_in_workspace": null })
+        json!({ "default_language": null, "sign_in_workspace": null, "faro": null })
     );
     server.abort();
 
@@ -611,12 +611,27 @@ async fn client_config_is_public_and_follows_the_deployment(pool: PgPool) {
         state.client_config = api::http::ClientConfig {
             default_language: Some(api::http::InterfaceLanguage::Pl),
             sign_in_workspace: Some("acme.example".to_owned()),
+            faro: Some(
+                api::http::FaroConfig {
+                    url: "https://faro.example.test/collect/key".to_owned(),
+                    environment: Some("staging".to_owned()),
+                }
+                .into(),
+            ),
         };
     })
     .await;
     assert_eq!(
         client_config(base_url).await,
-        json!({ "default_language": "pl", "sign_in_workspace": "acme.example" })
+        json!({
+            "default_language": "pl",
+            "sign_in_workspace": "acme.example",
+            "faro": {
+                "url": "https://faro.example.test/collect/key",
+                "environment": "staging",
+                "version": env!("CARGO_PKG_VERSION"),
+            },
+        })
     );
     server.abort();
 }

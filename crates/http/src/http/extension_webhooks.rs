@@ -34,6 +34,9 @@ use crate::{
 
 /// The longest URL token accepted; issued tokens have 43 characters.
 const MAX_WEBHOOK_TOKEN_BYTES: usize = 128;
+/// The `extension` label of a webhook request whose endpoint is unknown.
+/// Prometheus treats an empty label as absent, and no extension ID is empty.
+const UNKNOWN_EXTENSION_LABEL: &str = "";
 /// Outcomes of public webhook requests, the `outcome` label of
 /// `attricat_extension_webhook_requests_total`.
 #[derive(Clone, Copy)]
@@ -62,9 +65,14 @@ impl RequestOutcome {
         }
     }
 
-    fn count(self) {
-        counter!("attricat_extension_webhook_requests_total", "outcome" => self.label())
-            .increment(1);
+    /// Counts a request to an endpoint of `extension`.
+    fn count(self, extension: &str) {
+        counter!(
+            "attricat_extension_webhook_requests_total",
+            "extension" => extension.to_owned(),
+            "outcome" => self.label()
+        )
+        .increment(1);
     }
 }
 
@@ -185,7 +193,7 @@ pub(super) async fn receive(
     request: Request,
 ) -> Result<Response, ApiError> {
     if token.is_empty() || token.len() > MAX_WEBHOOK_TOKEN_BYTES {
-        RequestOutcome::UnknownEndpoint.count();
+        RequestOutcome::UnknownEndpoint.count(UNKNOWN_EXTENSION_LABEL);
         return Err(ApiError::not_found("webhook endpoint"));
     }
     let Some(endpoint) = state
@@ -193,11 +201,11 @@ pub(super) async fn receive(
         .resolve_extension_webhook_endpoint(&webhook_token_digest(&token))
         .await?
     else {
-        RequestOutcome::UnknownEndpoint.count();
+        RequestOutcome::UnknownEndpoint.count(UNKNOWN_EXTENSION_LABEL);
         return Err(ApiError::not_found("webhook endpoint"));
     };
     if !extension_runtime::allow_webhook_request(endpoint.id).await {
-        RequestOutcome::RateLimited.count();
+        RequestOutcome::RateLimited.count(&endpoint.extension_id);
         return Err(ApiError::webhook_rate_limited());
     }
     let repository = state.repository.for_workspace(endpoint.workspace_id);
@@ -222,7 +230,7 @@ async fn answer(
     request: Request,
 ) -> Result<Response, ApiError> {
     let unavailable = || {
-        RequestOutcome::Unavailable.count();
+        RequestOutcome::Unavailable.count(&endpoint.extension_id);
         ApiError::service_unavailable("the extension cannot receive webhooks now")
     };
     // A fresh enabled, fully granted snapshot of the installed release.
@@ -254,11 +262,11 @@ async fn answer(
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.parse::<u64>().ok());
     if declared_length.is_some_and(|length| length > webhook.max_body_bytes) {
-        RequestOutcome::TooLarge.count();
+        RequestOutcome::TooLarge.count(&endpoint.extension_id);
         return Err(ApiError::payload_too_large());
     }
     let Ok(body) = axum::body::to_bytes(body, webhook.max_body_bytes as usize).await else {
-        RequestOutcome::TooLarge.count();
+        RequestOutcome::TooLarge.count(&endpoint.extension_id);
         return Err(ApiError::payload_too_large());
     };
     let request = WebhookRequest::new(
@@ -284,7 +292,7 @@ async fn answer(
     {
         Ok(outcome) => outcome,
         Err(error) => {
-            RequestOutcome::Failed.count();
+            RequestOutcome::Failed.count(&endpoint.extension_id);
             tracing::warn!(
                 extension = %endpoint.extension_id,
                 webhook = %endpoint.webhook,
@@ -306,9 +314,11 @@ async fn answer(
         None => None,
     };
     match kept {
-        Some(KeptWebhookPayload::Stored(_)) => RequestOutcome::Kept.count(),
-        Some(KeptWebhookPayload::Duplicate) => RequestOutcome::Duplicate.count(),
-        None => RequestOutcome::Answered.count(),
+        Some(KeptWebhookPayload::Stored(_)) => RequestOutcome::Kept.count(&endpoint.extension_id),
+        Some(KeptWebhookPayload::Duplicate) => {
+            RequestOutcome::Duplicate.count(&endpoint.extension_id)
+        }
+        None => RequestOutcome::Answered.count(&endpoint.extension_id),
     }
     Ok(reply(outcome))
 }

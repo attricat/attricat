@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use wasmtime::Store;
 
 use super::{
-    ExtensionRuntimeError, MAX_HOST_JSON_BYTES,
+    CallEnd, ExtensionRuntimeError, MAX_HOST_JSON_BYTES,
     outcomes::{InvocationFailure, component_delay},
     unified::host_unified::exports::attricat::host as v16,
 };
@@ -182,20 +182,28 @@ fn to_json(value: &Value) -> Result<String, ExtensionRuntimeError> {
     serde_json::to_string(value).map_err(|error| ExtensionRuntimeError::Runtime(error.to_string()))
 }
 
-fn flatten<T>(result: wasmtime::Result<Result<T, String>>) -> Result<T, BatchError> {
+/// A lifecycle call's result; a trap is also noted in `trapped`.
+fn flatten<T>(
+    result: wasmtime::Result<Result<T, String>>,
+    trapped: &mut Option<CallEnd>,
+) -> Result<T, BatchError> {
     result
-        .map_err(|error| BatchError::Runtime(ExtensionRuntimeError::Runtime(error.to_string())))?
+        .map_err(|error| {
+            *trapped = Some(CallEnd::trapped(&error));
+            BatchError::Runtime(ExtensionRuntimeError::Runtime(error.to_string()))
+        })?
         .map_err(BatchError::Lifecycle)
 }
 
 /// Runs one batch of `run` against an instantiated operations export: cancel,
 /// or prepare/start on the first batch, then process, validate, checkpoint and
-/// finish when done.
+/// finish when done. A call that trapped is noted in `trapped`, for metrics.
 pub(super) async fn run_operation_batch<E: OperationsExport, T: Send + 'static>(
     store: &mut Store<T>,
     operations: &E,
     run: &ClaimedExtensionOperationRun,
     cancelling: bool,
+    trapped: &mut Option<CallEnd>,
 ) -> Result<BatchResult, BatchError> {
     let mut request = E::request(run)?;
     if cancelling {
@@ -203,6 +211,7 @@ pub(super) async fn run_operation_batch<E: OperationsExport, T: Send + 'static>(
             operations
                 .call(store, LifecycleCall::Cancel, &request)
                 .await,
+            trapped,
         )?;
         return Ok(BatchResult {
             checkpoint: run.checkpoint.clone(),
@@ -213,13 +222,16 @@ pub(super) async fn run_operation_batch<E: OperationsExport, T: Send + 'static>(
     }
     if !run.lifecycle_started {
         for call in [LifecycleCall::Prepare, LifecycleCall::Start] {
-            flatten(operations.call(store, call, &request).await)?;
+            flatten(operations.call(store, call, &request).await, trapped)?;
         }
     }
     let output = operations
         .process_batch(store, &request)
         .await
-        .map_err(|error| ExtensionRuntimeError::Runtime(error.to_string()))??;
+        .map_err(|error| {
+            *trapped = Some(CallEnd::trapped(&error));
+            ExtensionRuntimeError::Runtime(error.to_string())
+        })??;
     let (checkpoint, progress) = validate_batch_output(&output, run.max_checkpoint_bytes)?;
     // A finished run has nothing left to resume.
     let resume_after = output
@@ -231,12 +243,14 @@ pub(super) async fn run_operation_batch<E: OperationsExport, T: Send + 'static>(
         operations
             .call(store, LifecycleCall::Checkpoint, &request)
             .await,
+        trapped,
     )?;
     if output.done {
         flatten(
             operations
                 .call(store, LifecycleCall::Finish, &request)
                 .await,
+            trapped,
         )?;
     }
     Ok(BatchResult {

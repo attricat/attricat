@@ -1,0 +1,126 @@
+# Unit tests of attricat-alerts.yml:
+#   promtool test rules attricat-alerts.test.yml
+rule_files:
+  - attricat-alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  - name: A database outage pages after a minute, not at once
+    interval: 15s
+    input_series:
+      - series: attricat_database_ready{job="attricat-api",instance="api:3000"}
+        values: "1 0x8"
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: AttricatDatabaseUnavailable
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: AttricatDatabaseUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              job: attricat-api
+              instance: api:3000
+            exp_annotations:
+              summary: attricat-api at api:3000 cannot reach PostgreSQL
+
+  - name: Server errors page only above five percent
+    interval: 1m
+    input_series:
+      - series: attricat_http_requests_total{job="attricat-api",status="200"}
+        values: "0+100x20"
+      - series: attricat_http_requests_total{job="attricat-api",status="500"}
+        values: "0+3x20"
+      - series: attricat_http_requests_total{job="attricat-file-worker",status="200"}
+        values: "0+10x20"
+      - series: attricat_http_requests_total{job="attricat-file-worker",status="503"}
+        values: "0+2x20"
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: AttricatHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              job: attricat-file-worker
+            exp_annotations:
+              summary: More than 5% of attricat-file-worker requests fail with a server error
+              description: Find the failing routes on the Attricat dashboard, then their logs by `x-request-id`.
+
+  - name: A dead-lettered task pages per task kind
+    interval: 15s
+    input_series:
+      - series: attricat_task_queue_depth{instance="api:3000",kind="workflow_run.v1",status="dead_letter"}
+        values: "0 2"
+      - series: attricat_task_queue_depth{instance="api:3001",kind="workflow_run.v1",status="dead_letter"}
+        values: "0 2"
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: AttricatTaskDeadLetters
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              kind: workflow_run.v1
+            exp_annotations:
+              summary: 2 workflow_run.v1 tasks failed for good
+              description: See Manage → Background processing.
+
+  - name: A pool over 90% in use for ten minutes warns
+    interval: 1m
+    input_series:
+      - series: attricat_db_pool_connections{instance="api:3000",process="api",pool="request",state="in_use"}
+        values: "10x15"
+      - series: attricat_db_pool_max_connections{instance="api:3000",process="api",pool="request"}
+        values: "10x15"
+      - series: attricat_db_pool_connections{instance="api:3000",process="api",pool="task",state="in_use"}
+        values: "2x15"
+      - series: attricat_db_pool_max_connections{instance="api:3000",process="api",pool="task"}
+        values: "10x15"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AttricatConnectionPoolSaturated
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: AttricatConnectionPoolSaturated
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: api:3000
+              process: api
+              pool: request
+            exp_annotations:
+              summary: The api request pool on api:3000 has been over 90% in use for 10 minutes
+              description: Requests wait for a database connection. Look for slow queries, or raise DATABASE_REQUEST_POOL_CONNECTIONS or DATABASE_TASK_POOL_CONNECTIONS.
+
+  - name: An extension stopped mid-call warns with its reason
+    interval: 1m
+    input_series:
+      - series: attricat_extension_component_terminations_total{instance="api:3000",extension="attricat-extension-example",hook="event",reason="fuel_exhausted"}
+        values: "0 0 1 1 1"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: AttricatExtensionTerminated
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: AttricatExtensionTerminated
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              extension: attricat-extension-example
+              hook: event
+              reason: fuel_exhausted
+            exp_annotations:
+              summary: attricat-extension-example was stopped mid-call (fuel_exhausted) in its event code
+              description: fuel_exhausted, memory_limit and timeout mean the extension hit a limit; trap means it crashed.
+
+  - name: A few failed calls of a busy extension do not warn
+    interval: 1m
+    input_series:
+      - series: attricat_extension_invocations_total{extension="attricat-extension-example",hook="event",outcome="completed"}
+        values: "0+20x20"
+      - series: attricat_extension_invocations_total{extension="attricat-extension-example",hook="event",outcome="failed"}
+        values: "0+1x20"
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: AttricatExtensionFailing
+        exp_alerts: []

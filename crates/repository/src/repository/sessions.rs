@@ -6,13 +6,21 @@ use attricat_domain::{constants::SESSION_MAX_AGE_HOURS, states::SessionAuthMetho
 
 use crate::account::{ActionTokenDigest, PasswordHash, SessionDigest};
 
-use crate::constants::LOGIN_ATTEMPTS_PER_WINDOW;
+use crate::{activity_metrics::RateLimiterKind, constants::LOGIN_ATTEMPTS_PER_WINDOW};
 
 use super::{AttricatRepository, RepositoryError, oidc_sign_in::NewOidcSession};
 
 /// Sign-on starts per client in a window. A whole office can share one address,
 /// so this only stops a flood from pushing out other people's sign-ins.
 const OIDC_START_ATTEMPTS_PER_WINDOW: i32 = 300;
+
+/// Passes a limiter's decision through, counting a rejection.
+fn admitted(allowed: bool, limiter: RateLimiterKind) -> bool {
+    if !allowed {
+        limiter.rejected();
+    }
+    allowed
+}
 
 pub struct LocalLoginCredential {
     pub user_id: Uuid,
@@ -93,7 +101,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             "INSERT INTO workspace_discovery_rate_limits (key_digest, window_started_at, attempts) VALUES ($1, clock_timestamp(), 1) ON CONFLICT (key_digest) DO UPDATE SET attempts = CASE WHEN workspace_discovery_rate_limits.window_started_at <= clock_timestamp() - interval '15 minutes' THEN 1 ELSE workspace_discovery_rate_limits.attempts + 1 END, window_started_at = CASE WHEN workspace_discovery_rate_limits.window_started_at <= clock_timestamp() - interval '15 minutes' THEN clock_timestamp() ELSE workspace_discovery_rate_limits.window_started_at END RETURNING attempts <= 20",
         ).bind(key.as_ref()).fetch_one(&mut *tx).await?;
         self.commit_mutation(tx).await?;
-        Ok(allowed)
+        Ok(admitted(allowed, RateLimiterKind::WorkspaceDiscovery))
     }
 
     /// Counts a single sign-on start from one client, in the window that
@@ -110,7 +118,10 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         .fetch_one(&mut *tx)
         .await?;
         self.commit_mutation(tx).await?;
-        Ok(attempts <= OIDC_START_ATTEMPTS_PER_WINDOW)
+        Ok(admitted(
+            attempts <= OIDC_START_ATTEMPTS_PER_WINDOW,
+            RateLimiterKind::OidcStart,
+        ))
     }
 
     pub async fn reserve_password_reset_attempt(
@@ -125,7 +136,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         .fetch_one(&mut *tx)
         .await?;
         self.commit_mutation(tx).await?;
-        Ok(allowed)
+        Ok(admitted(allowed, RateLimiterKind::PasswordReset))
     }
 
     pub async fn local_login_credential(
@@ -327,7 +338,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             "INSERT INTO browser_login_rate_limits (key_digest, window_started_at, failures) VALUES ($1, clock_timestamp(), 1) ON CONFLICT (key_digest) DO UPDATE SET failures = CASE WHEN browser_login_rate_limits.window_started_at <= clock_timestamp() - interval '15 minutes' THEN 1 ELSE browser_login_rate_limits.failures + 1 END, window_started_at = CASE WHEN browser_login_rate_limits.window_started_at <= clock_timestamp() - interval '15 minutes' THEN clock_timestamp() ELSE browser_login_rate_limits.window_started_at END RETURNING failures <= $2",
         ).bind(key.as_ref()).bind(LOGIN_ATTEMPTS_PER_WINDOW).fetch_one(&mut *tx).await?;
         self.commit_mutation(tx).await?;
-        Ok(allowed)
+        Ok(admitted(allowed, RateLimiterKind::Login))
     }
 
     pub async fn clear_login_failures(&self, key: &SessionDigest) -> Result<(), RepositoryError> {

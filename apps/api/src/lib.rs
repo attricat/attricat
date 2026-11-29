@@ -29,8 +29,8 @@ pub use attricat_extension_manifest::{extension_policy, extensions};
 pub use attricat_extension_runtime as extension_runtime;
 pub use attricat_http::{http, mail, telemetry};
 pub use attricat_repository::{
-    attricat_service, extension_installer, extension_registry, file_access, repository,
-    solution_pack_extensions,
+    activity_metrics, attricat_service, extension_installer, extension_registry, file_access,
+    pool_metrics, repository, solution_pack_extensions,
 };
 pub use attricat_solution_pack::solution_packs;
 pub use attricat_storage as storage;

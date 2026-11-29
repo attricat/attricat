@@ -19,6 +19,9 @@ use std::{
     },
 };
 
+/// Histogram of statements per scope, including nested scopes.
+pub const ROUND_TRIPS_PER_OPERATION_METRIC: &str = "attricat_db_round_trips_per_operation";
+
 tokio::task_local! {
     static CURRENT: Arc<Scope>;
 }
@@ -43,7 +46,7 @@ impl Drop for Report {
         metrics::counter!("attricat_db_round_trips_total", "scope" => scope.name.to_string())
             .increment(own);
         metrics::histogram!(
-            "attricat_db_round_trips_per_operation",
+            ROUND_TRIPS_PER_OPERATION_METRIC,
             "scope" => scope.name.to_string()
         )
         .record(total as f64);

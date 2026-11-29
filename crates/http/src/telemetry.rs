@@ -4,7 +4,8 @@ use std::{
     sync::{Mutex, OnceLock},
 };
 
-use metrics_exporter_prometheus::{PrometheusBuilder, PrometheusHandle};
+use attricat_repository::round_trips::ROUND_TRIPS_PER_OPERATION_METRIC;
+use metrics_exporter_prometheus::{Matcher, PrometheusBuilder, PrometheusHandle};
 use opentelemetry::{KeyValue, global, trace::TracerProvider};
 use opentelemetry_otlp::{SpanExporter, WithExportConfig};
 use opentelemetry_sdk::{resource::Resource, trace::SdkTracerProvider};
@@ -16,11 +17,36 @@ use tracing_subscriber::{
     util::SubscriberInitExt,
 };
 
-use crate::http::{MILLIS_PER_SECOND, RequestTiming};
+use crate::{
+    extension_runtime,
+    http::{MILLIS_PER_SECOND, RequestTiming},
+};
 
 /// Content type of the Prometheus text exposition format.
 pub const PROMETHEUS_CONTENT_TYPE: &str = "text/plain; version=0.0.4; charset=utf-8";
 const DEFAULT_LOG_FILTER: &str = "info";
+
+/// Upper bounds, in seconds, of every `_seconds` histogram: from a cached read
+/// to an extension call near its time limit. Buckets, unlike summaries, can be
+/// added up across replicas and turned into any quantile by the dashboard.
+const DURATION_BUCKETS_SECONDS: &[f64] = &[
+    0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0,
+];
+/// Upper bounds of every `_bytes` histogram, 64 KiB to 1 GiB in steps of four.
+const SIZE_BUCKETS_BYTES: &[f64] = &[
+    65_536.0,
+    262_144.0,
+    1_048_576.0,
+    4_194_304.0,
+    16_777_216.0,
+    67_108_864.0,
+    268_435_456.0,
+    1_073_741_824.0,
+];
+/// Upper bounds of database round trips per request, task or loop.
+const ROUND_TRIP_BUCKETS: &[f64] = &[1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0];
+const DURATION_SUFFIX: &str = "_seconds";
+const SIZE_SUFFIX: &str = "_bytes";
 
 static METRICS: Mutex<Option<PrometheusHandle>> = Mutex::new(None);
 static REQUEST_TIMINGS: OnceLock<Mutex<HashMap<Id, RequestTiming>>> = OnceLock::new();
@@ -82,6 +108,9 @@ where
     }
 
     fn on_event(&self, event: &Event<'_>, context: Context<'_, S>) {
+        if attricat_repository::pool_metrics::observe_acquire(event) {
+            return;
+        }
         if event.metadata().target() != "sqlx::query" {
             return;
         }
@@ -194,7 +223,21 @@ pub fn init_metrics() -> Result<PrometheusHandle, Box<dyn Error + Send + Sync>> 
     if let Some(handle) = metrics.as_ref() {
         return Ok(handle.clone());
     }
-    let handle = PrometheusBuilder::new().install_recorder()?;
+    let handle = PrometheusBuilder::new()
+        .set_buckets_for_metric(
+            Matcher::Suffix(DURATION_SUFFIX.to_owned()),
+            DURATION_BUCKETS_SECONDS,
+        )?
+        .set_buckets_for_metric(Matcher::Suffix(SIZE_SUFFIX.to_owned()), SIZE_BUCKETS_BYTES)?
+        .set_buckets_for_metric(
+            Matcher::Full(ROUND_TRIPS_PER_OPERATION_METRIC.to_owned()),
+            ROUND_TRIP_BUCKETS,
+        )?
+        .set_buckets_for_metric(
+            Matcher::Full(extension_runtime::COMPONENT_FUEL_METRIC.to_owned()),
+            extension_runtime::COMPONENT_FUEL_BUCKETS,
+        )?
+        .install_recorder()?;
     *metrics = Some(handle.clone());
     Ok(handle)
 }

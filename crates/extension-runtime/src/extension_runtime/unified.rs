@@ -373,13 +373,15 @@ fn to_wit_v16_event(event: &DomainEvent) -> v16::api::Event {
 }
 
 impl ExtensionRuntime {
-    /// Instantiates a unified component with every import linked. `operation`
-    /// is present only for an operation-run batch; `lease_holder` names the
-    /// invocation for the export leases it takes.
+    /// Instantiates a unified component with every import linked. `hook` is
+    /// the entry point the invocation calls; `operation` is present only for
+    /// an operation-run batch; `lease_holder` names the invocation for the
+    /// export leases it takes.
     async fn instantiate_unified(
         &self,
         installation: &ExtensionRuntimeInstallation,
         repository: AttricatRepository,
+        hook: ExtensionHook,
         operation: Option<OperationState>,
         lease_holder: Option<String>,
     ) -> Result<
@@ -399,6 +401,7 @@ impl ExtensionRuntime {
             self.config.max_memory_bytes,
         );
         host.lease_holder = lease_holder;
+        host.hook = hook;
         host.run_id = operation.as_ref().map(|operation| operation.run_id);
         let network_wait = host.network_wait.clone();
         let mut operation = operation;
@@ -500,6 +503,7 @@ impl ExtensionRuntime {
             .instantiate_unified(
                 installation,
                 repository,
+                ExtensionHook::Event,
                 None,
                 Some(super::handler_lease_holder(event.id, &handler.id)),
             )
@@ -513,6 +517,7 @@ impl ExtensionRuntime {
             "attricat:host/event-handler or attricat:host/handler",
         )?;
         let wit_event = to_wit_v16_event(event);
+        let probe = start_probe(&store, self.config.invocation_timeout);
         Ok(match export {
             Export::V11(guest) => {
                 let delivery = v11_event_handler::Delivery {
@@ -522,44 +527,52 @@ impl ExtensionRuntime {
                     source_kind: event.source_kind.clone(),
                     source_name: event.source_name.clone(),
                 };
-                match guest
+                let called = guest
                     .call_handle_event(&mut store, &wit_event, &delivery)
-                    .await
-                {
+                    .await;
+                finish_probe(probe, &store, CallEnd::of(&called));
+                match called {
                     Ok(Ok(())) => Ok(()),
                     Ok(Err(failure)) => Err(failure.into()),
                     Err(error) => Err(InvocationFailure::Fault(error.to_string())),
                 }
             }
-            Export::V10(guest) => match guest.call_handle_event(&mut store, &wit_event).await {
-                Ok(Ok(())) => Ok(()),
-                Ok(Err(message)) => Err(InvocationFailure::Fault(format!(
-                    "handler '{}' failed: {message}",
-                    handler.id
-                ))),
-                Err(error) => Err(InvocationFailure::Fault(error.to_string())),
-            },
+            Export::V10(guest) => {
+                let called = guest.call_handle_event(&mut store, &wit_event).await;
+                finish_probe(probe, &store, CallEnd::of(&called));
+                match called {
+                    Ok(Ok(())) => Ok(()),
+                    Ok(Err(message)) => Err(InvocationFailure::Fault(format!(
+                        "handler '{}' failed: {message}",
+                        handler.id
+                    ))),
+                    Err(error) => Err(InvocationFailure::Fault(error.to_string())),
+                }
+            }
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) async fn invoke_unified_command(
         &self,
         installation: &ExtensionRuntimeInstallation,
         repository: AttricatRepository,
+        hook: ExtensionHook,
         handler: &str,
         request: &str,
         locale: &str,
         max_response_bytes: u64,
     ) -> Result<String, ExtensionRuntimeError> {
         let (mut store, pre, instance) = self
-            .instantiate_unified(installation, repository, None, None)
+            .instantiate_unified(installation, repository, hook, None, None)
             .await?;
         // A 1.3 component answers through `commands`, which can refuse with a
         // message for the person; older ones through their command export.
         if let Ok(guest) = v13_commands::GuestIndices::new(&pre)
             .and_then(|indices| indices.load(&mut store, &instance))
         {
-            let response = guest
+            let probe = start_probe(&store, self.config.invocation_timeout);
+            let called = guest
                 .call_handle_command(
                     &mut store,
                     &v13_commands::CommandRequest {
@@ -568,24 +581,23 @@ impl ExtensionRuntime {
                         locale: locale.to_owned(),
                     },
                 )
-                .await
-                .map(|result| {
-                    result
-                        .map(|response| response.payload)
-                        .map_err(|failure| match failure {
-                            v13_commands::CommandFailure::Rejected(rejection) => {
-                                ExtensionRuntimeError::CommandRejected(
-                                    super::CommandRejection::new(
-                                        &rejection.code,
-                                        &rejection.message,
-                                    ),
-                                )
-                            }
-                            v13_commands::CommandFailure::Fault(error) => {
-                                ExtensionRuntimeError::Runtime(error)
-                            }
-                        })
-                });
+                .await;
+            finish_probe(probe, &store, CallEnd::of(&called));
+            let response = called.map(|result| {
+                result
+                    .map(|response| response.payload)
+                    .map_err(|failure| match failure {
+                        v13_commands::CommandFailure::Rejected(rejection) => {
+                            ExtensionRuntimeError::CommandRejected(super::CommandRejection::new(
+                                &rejection.code,
+                                &rejection.message,
+                            ))
+                        }
+                        v13_commands::CommandFailure::Fault(error) => {
+                            ExtensionRuntimeError::Runtime(error)
+                        }
+                    })
+            });
             return match response {
                 Ok(Ok(payload)) => bounded_command_response(payload, max_response_bytes),
                 Ok(Err(error)) => Err(error),
@@ -602,6 +614,7 @@ impl ExtensionRuntime {
             |pre, store, instance| v16_handler::GuestIndices::new(pre)?.load(store, instance),
             "attricat:host/command-handler or attricat:host/handler",
         )?;
+        let probe = start_probe(&store, self.config.invocation_timeout);
         let response = match export {
             Export::V11(guest) => guest
                 .call_handle_command(
@@ -624,6 +637,7 @@ impl ExtensionRuntime {
                 .await
                 .map(|result| result.map(|response| response.payload)),
         };
+        finish_probe(probe, &store, CallEnd::of(&response));
         match response {
             Ok(Ok(payload)) => bounded_command_response(payload, max_response_bytes),
             Ok(Err(error)) => Err(ExtensionRuntimeError::Runtime(error)),
@@ -648,6 +662,7 @@ impl ExtensionRuntime {
             .instantiate_unified(
                 installation,
                 repository,
+                ExtensionHook::Operation,
                 Some(operation),
                 Some(super::run_lease_holder(run.id)),
             )
@@ -667,16 +682,26 @@ impl ExtensionRuntime {
             Ok(export) => export,
             Err(error) => return (false, Err(error.into())),
         };
-        match export {
+        // The batch's lifecycle calls are measured together, as one call.
+        let probe = start_probe(&store, self.config.invocation_timeout);
+        let mut trapped = None;
+        let (deferrable, result) = match export {
             Export::V11(operations) => (
                 true,
-                run_operation_batch(&mut store, &operations, run, cancelling).await,
+                run_operation_batch(&mut store, &operations, run, cancelling, &mut trapped).await,
             ),
             Export::V10(operations) => (
                 false,
-                run_operation_batch(&mut store, &operations, run, cancelling).await,
+                run_operation_batch(&mut store, &operations, run, cancelling, &mut trapped).await,
             ),
-        }
+        };
+        let end = trapped.unwrap_or(if result.is_ok() {
+            CallEnd::Completed
+        } else {
+            CallEnd::Failed
+        });
+        finish_probe(probe, &store, end);
+        (deferrable, result)
     }
 }
 
@@ -707,7 +732,13 @@ impl ExtensionRuntime {
         timeout: Duration,
     ) -> Result<super::WebhookOutcome, ExtensionRuntimeError> {
         let (mut store, pre, instance) = self
-            .instantiate_unified(installation, repository, None, None)
+            .instantiate_unified(
+                installation,
+                repository,
+                ExtensionHook::WebhookReceive,
+                None,
+                None,
+            )
             .await?;
         store.data_mut().host.receiving_webhook = true;
         store.set_fuel(fuel).map_err(runtime_error)?;
@@ -731,9 +762,10 @@ impl ExtensionRuntime {
                 .collect(),
             body: request.body,
         };
-        let outcome = guest
-            .call_receive(&mut store, &request)
-            .await
+        let probe = start_probe(&store, timeout);
+        let called = guest.call_receive(&mut store, &request).await;
+        finish_probe(probe, &store, CallEnd::of(&called));
+        let outcome = called
             .map_err(runtime_error)?
             .map_err(ExtensionRuntimeError::Runtime)?;
         Ok(super::WebhookOutcome {
@@ -753,6 +785,31 @@ impl ExtensionRuntime {
             }),
         })
     }
+}
+
+/// Starts measuring a call of the store's component, which may run for
+/// `timeout`.
+fn start_probe(store: &Store<UnifiedState>, timeout: Duration) -> ComponentProbe {
+    let host = &store.data().host;
+    ComponentProbe::start(
+        &host.installation.extension_id,
+        host.hook,
+        store.get_fuel().unwrap_or_default(),
+        timeout,
+        host.network_wait.clone(),
+    )
+}
+
+fn finish_probe(probe: ComponentProbe, store: &Store<UnifiedState>, end: CallEnd) {
+    let limits = &store.data().host.limits;
+    probe.finish(
+        ComponentUsage {
+            fuel_left: store.get_fuel().unwrap_or_default(),
+            peak_memory_bytes: limits.memory_bytes_granted,
+            memory_refused: limits.memory_refused,
+        },
+        end,
+    );
 }
 
 /// The export a component provides: the 1.1 interface or its 1.0 predecessor.

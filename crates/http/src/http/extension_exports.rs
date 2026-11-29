@@ -1108,6 +1108,7 @@ pub(super) async fn preview_export(
         .invoke_command(
             &installation,
             repository.for_extension(&extension_id),
+            crate::extension_runtime::ExtensionHook::ExportPreview,
             &command.handler,
             &payload.to_string(),
             "",

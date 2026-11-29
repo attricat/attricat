@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
-import type { ExtensionContribution } from './api';
-import { extensionMessageTypes } from './constants';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { reportExtensionFrameFailure, type ExtensionContribution } from './api';
+import { extensionMessageTypes, frameFailureKinds } from './constants';
 import { useExtensionFrame } from './useExtensionFrame';
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
 vi.mock('./api', () => ({
   getExtensionArtifact: vi.fn(async () => 'export const mount = () => {};'),
+  reportExtensionFrameFailure: vi.fn(async () => undefined),
 }));
 
 const contribution: ExtensionContribution = {
@@ -73,6 +74,8 @@ const inits = (postMessage: ReturnType<typeof loadFrame>['postMessage']) =>
   );
 
 describe('useExtensionFrame', () => {
+  beforeEach(() => vi.mocked(reportExtensionFrameFailure).mockClear());
+
   it('loads a new frame instead of initialising the same one twice', async () => {
     const client = new QueryClient();
     const tree = (next: ExtensionContribution) => (
@@ -99,15 +102,25 @@ describe('useExtensionFrame', () => {
   });
 
   it.each([
-    ['could not start', [], 'extensions.startFailed'],
+    [
+      'could not start',
+      [],
+      'extensions.startFailed',
+      frameFailureKinds.startFailed,
+    ],
     [
       'stopped working after it started',
       [extensionMessageTypes.ready],
       'extensions.stoppedWorking',
+      frameFailureKinds.stoppedWorking,
     ],
   ])(
-    'says the frame %s when it reports an error',
-    async (_, before, errorKey) => {
+    'says the frame %s when it reports an error, and reports it once',
+    async (_, before, errorKey, kind) => {
+      // A report that fails changes nothing the viewer sees.
+      vi.mocked(reportExtensionFrameFailure).mockRejectedValueOnce(
+        new Error('offline'),
+      );
       render(
         <QueryClientProvider client={new QueryClient()}>
           <Frame contribution={contribution} />
@@ -121,6 +134,16 @@ describe('useExtensionFrame', () => {
       port.postMessage({ type: extensionMessageTypes.error, error: 'boom' });
 
       expect((await screen.findByRole('alert')).textContent).toBe(errorKey);
+      port.postMessage({ type: extensionMessageTypes.error, error: 'again' });
+      await waitFor(() =>
+        expect(reportExtensionFrameFailure).toHaveBeenCalledWith(
+          contribution.extension_id,
+          contribution.id,
+          kind,
+        ),
+      );
+      expect(reportExtensionFrameFailure).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('alert').textContent).toBe(errorKey);
     },
   );
 });

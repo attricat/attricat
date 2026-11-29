@@ -70,6 +70,8 @@ The file worker reads the same configuration and also needs the `file_worker_met
 | `ATTRICAT_SECRETS_DIR` | `/run/secrets` | Directory holding the [secret files](#secrets). |
 | `RUST_LOG` | `info` | Log filter, for example `api=debug`. |
 | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | Unset | OTLP/gRPC endpoint for trace export from the API and file worker. Leave unset to disable tracing export. |
+| `ATTRICAT_FARO_URL` | Unset | [Grafana Faro](/operate/monitoring/#browser-telemetry) collector the web app sends errors, web vitals and page timings to, such as a Grafana Cloud Frontend Observability URL or an Alloy `faro.receiver`. Leave unset to keep browser telemetry off. |
+| `ATTRICAT_FARO_ENVIRONMENT` | Unset | Environment name Faro reports, such as `production` or `staging`. Needs `ATTRICAT_FARO_URL`. |
 | `ATTRICAT_DEFAULT_LANGUAGE` | Unset | Language the web app opens in: `en` or `pl`. It applies to everyone who has not picked a language with the language switcher in that browser, and replaces the browser's own language. Unset, the app follows the browser's language and falls back to English. Email is always in English. |
 | `ATTRICAT_DEVTOOLS` | `false` | Enables the web Inspector and the Explorer's SQL timing entries in the `Server-Timing` header. The local development `.env` sets it to `true`; keep it `false` in production. In other builds, including production, a browser can load the Inspector on demand by setting local storage `attricat.inspector-enabled` to `true` and reloading; SQL timings still require this setting on the API. SQL text and bind values are never exposed. |
 

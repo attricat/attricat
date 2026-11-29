@@ -39,4 +39,5 @@ wasmparser.workspace = true
 wasmtime.workspace = true
 
 [dev-dependencies]
+metrics-util = { version = "0.20", default-features = false, features = ["debugging"] }
 wit-parser = "0.258"

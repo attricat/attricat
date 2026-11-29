@@ -64,6 +64,18 @@ void Promise.all([i18nReady, loadClientConfig()]).then(async ([, config]) => {
     queryClient.setQueryData(clientConfigQueryKey, config);
     await applyInstallationLanguage(config.default_language);
   }
+  // Loaded only where an operator set up Faro, and never in the way of the
+  // app: a collector that fails to load leaves the app as it was.
+  const faro = config?.faro;
+  if (faro)
+    void import('./app/faro')
+      .then(({ startFaro }) =>
+        startFaro(faro, {
+          subscribe: (event, listener) => router.subscribe(event, listener),
+          currentRoute: () => router.state.matches.at(-1)?.routeId,
+        }),
+      )
+      .catch(() => undefined);
   createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <AppProviders />
