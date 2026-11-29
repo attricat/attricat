@@ -23,10 +23,14 @@ local.file "ingest_password" {
 
 // ---------------------------------------------------------------- Metrics
 
+// Every 15 s, like prometheus.example.yml, so dashboards that rate() over
+// $__rate_interval get enough samples at Grafana's default 15 s interval.
+
 prometheus.scrape "attricat_api" {
-	job_name     = "attricat-api"
-	targets      = [{"__address__" = coalesce(sys.env("API_TARGET"), "api:3000")}]
-	metrics_path = "/api/metrics"
+	job_name        = "attricat-api"
+	scrape_interval = "15s"
+	targets         = [{"__address__" = coalesce(sys.env("API_TARGET"), "api:3000")}]
+	metrics_path    = "/api/metrics"
 
 	authorization {
 		type             = "Bearer"
@@ -36,9 +40,10 @@ prometheus.scrape "attricat_api" {
 }
 
 prometheus.scrape "attricat_file_worker" {
-	job_name     = "attricat-file-worker"
-	targets      = [{"__address__" = coalesce(sys.env("FILE_WORKER_TARGET"), "file-worker:3001")}]
-	metrics_path = "/metrics"
+	job_name        = "attricat-file-worker"
+	scrape_interval = "15s"
+	targets         = [{"__address__" = coalesce(sys.env("FILE_WORKER_TARGET"), "file-worker:3001")}]
+	metrics_path    = "/metrics"
 
 	authorization {
 		type             = "Bearer"
@@ -48,15 +53,17 @@ prometheus.scrape "attricat_file_worker" {
 }
 
 prometheus.scrape "node" {
-	job_name   = "node"
-	targets    = [{"__address__" = coalesce(sys.env("NODE_EXPORTER_TARGET"), "node-exporter:9100")}]
-	forward_to = [prometheus.remote_write.central.receiver]
+	job_name        = "node"
+	scrape_interval = "15s"
+	targets         = [{"__address__" = coalesce(sys.env("NODE_EXPORTER_TARGET"), "node-exporter:9100")}]
+	forward_to      = [prometheus.remote_write.central.receiver]
 }
 
 prometheus.scrape "cadvisor" {
-	job_name   = "cadvisor"
-	targets    = [{"__address__" = coalesce(sys.env("CADVISOR_TARGET"), "cadvisor:8080")}]
-	forward_to = [prometheus.relabel.cadvisor.receiver]
+	job_name        = "cadvisor"
+	scrape_interval = "15s"
+	targets         = [{"__address__" = coalesce(sys.env("CADVISOR_TARGET"), "cadvisor:8080")}]
+	forward_to      = [prometheus.relabel.cadvisor.receiver]
 }
 
 // Keeps only the container series the dashboard and alerts use, and `up`.
