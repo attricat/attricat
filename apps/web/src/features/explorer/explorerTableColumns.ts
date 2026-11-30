@@ -18,6 +18,8 @@ export type ExplorerTableColumn = {
     version: number;
     props: Record<string, unknown>;
   } | null;
+  /** Values link to the records they come from. */
+  link?: boolean;
   relationshipSortBlocked: boolean;
   sortable: boolean;
 };

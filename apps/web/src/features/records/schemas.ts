@@ -257,6 +257,13 @@ export const recordItemSchema = z.object({
   /** Omitted by searches that exclude previews. */
   preview: z.record(z.string(), jsonObjectSchema).default({}),
   table_values: z.record(z.string(), z.array(z.unknown())).default({}),
+  /** For `link: true` relationship paths, each value and its record. */
+  table_links: z
+    .record(
+      z.string(),
+      z.array(z.object({ id: uuidSchema, value: z.unknown() })),
+    )
+    .default({}),
   related: z
     .record(
       z.string(),

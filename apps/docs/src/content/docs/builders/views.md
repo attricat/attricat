@@ -150,6 +150,21 @@ A path can pass through a relationship to several blueprints. Say a stock record
 
 Columns can be sorted when they resolve to a scalar and every relationship in the path has `cardinality: one`.
 
+### Links to related records
+
+Add `link: true` to a relationship column or a relationship path to make its values links. Each label in a relationship column opens the record it names, and each value of a path opens the record it was read from. In `category.name`, that is the category:
+
+```yaml
+views:
+  table:
+    type: table
+    columns:
+      - {field: title, label: Product}
+      - {field: category.name, label: Category, link: true}
+```
+
+`link` is not allowed on a local scalar or file column, which has no other record to open, or together with a `renderer`.
+
 ### Image thumbnails
 
 `attricat.table_image` shows a thumbnail for a single-image attribute. The attribute must have `value_type: file`, `cardinality: one` (the default), and `image_only: true`. A column for such an attribute shows the thumbnail even without a `renderer`; naming it keeps the choice explicit. Other file columns show how many files a record has.

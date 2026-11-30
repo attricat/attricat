@@ -121,6 +121,7 @@ const item: RecordItem = {
   related: {},
   schema_outdated: false,
   table_values: {},
+  table_links: {},
 };
 const secondItem: RecordItem = {
   ...item,

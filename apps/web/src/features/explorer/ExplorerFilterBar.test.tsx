@@ -75,6 +75,7 @@ const targetPage: RecordSearchResponse = {
       preview: {},
       schema_outdated: false,
       table_values: {},
+      table_links: {},
     },
   ],
   next_cursor: null,

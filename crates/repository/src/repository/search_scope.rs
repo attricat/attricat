@@ -3,11 +3,11 @@
 //! filters, relationship paths and `@me` mean the same thing in both.
 use attricat_domain::value_type::ValueType;
 use attricat_validation::predicate::MAX_TAG_LENGTH;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use attricat_validation::saved_search::{
-    FilterConditionError, MAX_RELATIONSHIP_HOPS, SYSTEM_TAG_SORT_PREFIX, filter_condition_value,
-    system_tag_sort,
+    FIELD_PATH_SEPARATOR, FilterConditionError, MAX_RELATIONSHIP_HOPS, SYSTEM_TAG_SORT_PREFIX,
+    filter_condition_value, system_tag_sort,
 };
 use thiserror::Error;
 use tracing::Instrument;
@@ -615,22 +615,41 @@ pub fn table_value_paths(blueprint: &BlueprintWithAttributes) -> HashMap<String,
         .collect()
 }
 
-/// The direct relationships table columns traverse, with their target
-/// blueprint codes.
-pub fn table_relationship_targets(
-    blueprint: &BlueprintWithAttributes,
-) -> HashMap<String, Vec<String>> {
-    let Some(columns) = blueprint
+/// The columns of the blueprint's table view, as stored.
+fn table_columns(blueprint: &BlueprintWithAttributes) -> impl Iterator<Item = &serde_json::Value> {
+    blueprint
         .blueprint
         .views
         .get("table")
         .and_then(|table| table.get("columns"))
         .and_then(serde_json::Value::as_array)
-    else {
-        return HashMap::new();
-    };
-    columns
-        .iter()
+        .into_iter()
+        .flatten()
+}
+
+/// The relationship-path table columns whose values link to the records that
+/// hold them (`link: true`). Direct relationship columns already carry their
+/// targets' IDs.
+pub fn table_linked_paths(blueprint: &BlueprintWithAttributes) -> HashSet<String> {
+    table_columns(blueprint)
+        .filter(|column| {
+            column
+                .get("link")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false)
+        })
+        .filter_map(|column| column.get("field").and_then(serde_json::Value::as_str))
+        .filter(|field| field.contains(FIELD_PATH_SEPARATOR))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The direct relationships table columns traverse, with their target
+/// blueprint codes.
+pub fn table_relationship_targets(
+    blueprint: &BlueprintWithAttributes,
+) -> HashMap<String, Vec<String>> {
+    table_columns(blueprint)
         .filter_map(|column| column.get("field").and_then(serde_json::Value::as_str))
         .filter_map(|field| field.split_once('.').map(|(relationship, _)| relationship))
         .filter_map(|relationship| {
@@ -649,19 +668,11 @@ pub fn table_relationship_targets(
 /// Whether a table column renders through an extension, whose cell context
 /// carries the row's preview and related records.
 pub(super) fn has_extension_table_renderer(blueprint: &BlueprintWithAttributes) -> bool {
-    blueprint
-        .blueprint
-        .views
-        .get("table")
-        .and_then(|table| table.get("columns"))
-        .and_then(serde_json::Value::as_array)
-        .is_some_and(|columns| {
-            columns.iter().any(|column| {
-                column
-                    .get("renderer")
-                    .and_then(|renderer| renderer.get("id"))
-                    .and_then(serde_json::Value::as_str)
-                    .is_some_and(|id| !id.starts_with("attricat."))
-            })
-        })
+    table_columns(blueprint).any(|column| {
+        column
+            .get("renderer")
+            .and_then(|renderer| renderer.get("id"))
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|id| !id.starts_with("attricat."))
+    })
 }

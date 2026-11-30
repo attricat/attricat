@@ -65,6 +65,7 @@ const carPage: RecordSearchResponse = {
       display: { default: 'Golf' },
       preview: {},
       table_values: {},
+      table_links: {},
     },
   ],
   next_cursor: null,

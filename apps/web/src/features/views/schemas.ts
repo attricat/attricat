@@ -229,6 +229,8 @@ const viewDefinitionSchema: z.ZodType<ViewDefinition> = z.lazy(() =>
             field: z.string(),
             label: z.string().nullable().optional(),
             renderer: componentReferenceSchema.nullish(),
+            /** Values link to the records they come from. */
+            link: z.boolean().optional(),
           }),
         )
         .nullish()

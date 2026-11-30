@@ -545,6 +545,10 @@
           ],
           "description": "Cell renderer, such as `attricat.table_image`.",
           "default": null
+        },
+        "link": {
+          "type": "boolean",
+          "description": "On a relationship column or a relationship path, each value links to\nthe record it was read from."
         }
       },
       "required": [

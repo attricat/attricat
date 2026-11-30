@@ -394,6 +394,12 @@ fn validate_table_columns(
         for part in &parts {
             validate_code(part, "table column path segment")?;
         }
+        // A linked cell is drawn by the table, so a renderer would hide it.
+        if column.link && column.renderer.is_some() {
+            return Err(BlueprintError::TableColumnLinkWithRenderer {
+                field: column.field.clone(),
+            });
+        }
         if parts.len() == 1 {
             // A relationship column lists the linked records' labels, whatever
             // blueprints they belong to.
@@ -403,6 +409,12 @@ fn validate_table_columns(
                 continue;
             }
             let attribute = validate_view_field("table", parts[0], attributes, false)?;
+            // A local value belongs to the row itself, which has nothing to link to.
+            if column.link {
+                return Err(BlueprintError::TableColumnLinkRequiresRelationship {
+                    field: column.field.clone(),
+                });
+            }
             // A local scalar column also checks the component's value type.
             validate_component(
                 table_component,
