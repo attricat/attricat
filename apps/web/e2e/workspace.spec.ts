@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { e2eMailpitUrl } from './ports.ts';
-import { suffix } from './helpers.ts';
+import { createRecordBlueprint, request, suffix } from './helpers.ts';
 
 const futureDateTime = () =>
   new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 16);
@@ -170,4 +170,86 @@ test('revokes a pending workspace invitation', async ({ page }) => {
   await expect(invitation).toBeVisible();
   await invitation.getByRole('button', { name: 'Revoke' }).click();
   await expect(invitation.getByRole('button', { name: 'Revoke' })).toBeHidden();
+});
+
+test('groups shortcuts into collapsible sections by dragging', async ({
+  page,
+}) => {
+  const id = suffix();
+  const orders = `Orders ${id}`;
+  const invoices = `Invoices ${id}`;
+  const section = `Sales ${id}`;
+  for (const [code, name] of [
+    [`orders_${id}`, orders],
+    [`invoices_${id}`, invoices],
+  ])
+    await createRecordBlueprint(
+      code,
+      name,
+      'attributes:\n  - code: title\n    value_type: string',
+    );
+  const setNavigation = (entries: object[]) =>
+    request('/workspace/navigation', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ explore_navigation: entries }),
+    });
+  await setNavigation([
+    { blueprint_code: `orders_${id}` },
+    { blueprint_code: `invoices_${id}` },
+  ]);
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/manage/workspace/navigation');
+    await page.getByRole('button', { name: 'Add section' }).click();
+    await page.getByRole('textbox', { name: 'Section name' }).fill(section);
+
+    const handle = await page
+      .getByRole('button', { name: `Drag ${invoices}` })
+      .boundingBox();
+    const dropZone = await page
+      .getByText(
+        'Drag shortcuts here. A section without shortcuts is not saved.',
+      )
+      .boundingBox();
+    if (!handle || !dropZone) throw new Error('drag targets are not visible');
+    const x = handle.x + handle.width / 2;
+    await page.mouse.move(x, handle.y + handle.height / 2);
+    await page.mouse.down();
+    // Move in steps so the pointer sensor activates and sorting follows.
+    await page.mouse.move(x, handle.y + handle.height, { steps: 5 });
+    await page.mouse.move(x, dropZone.y + dropZone.height / 2, { steps: 20 });
+    await page.mouse.up();
+    await expect(
+      page.getByText(
+        'Drag shortcuts here. A section without shortcuts is not saved.',
+      ),
+    ).toBeHidden();
+    await page.getByRole('button', { name: 'Save navigation' }).click();
+    await expect
+      .poll(() => request('/workspace/navigation'))
+      .toEqual([
+        { blueprint_code: `orders_${id}` },
+        { blueprint_code: `invoices_${id}`, section },
+      ]);
+
+    await page.goto('/');
+    const explorer = page.getByRole('navigation', {
+      name: /record explorer/i,
+    });
+    const header = explorer.getByRole('button', { name: section });
+    await expect(
+      explorer.getByRole('group', { name: section }).getByRole('link'),
+    ).toHaveText([invoices]);
+    await header.click();
+    await expect(header).toHaveAttribute('aria-expanded', 'false');
+    await expect(explorer.getByRole('link', { name: invoices })).toBeHidden();
+    await expect(explorer.getByRole('link', { name: orders })).toBeVisible();
+    await page.reload();
+    await expect(
+      explorer.getByRole('button', { name: section }),
+    ).toHaveAttribute('aria-expanded', 'false');
+  } finally {
+    await setNavigation([]);
+  }
 });

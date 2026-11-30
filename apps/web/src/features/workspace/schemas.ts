@@ -2,6 +2,7 @@ import { z } from 'zod';
 import i18n from 'i18next';
 import {
   bulkEditPolicies,
+  exploreNavigationSectionMaxLength,
   maxBulkEditMaxRecords,
   scopeTypes,
 } from './constants';
@@ -58,12 +59,13 @@ export const grantTargetSchema = z.object({ id: uuid, label: z.string() });
 export const exploreNavigationEntrySchema = z.object({
   blueprint_code: z.string().min(1),
   visible_to_role_codes: z.array(z.string()).default([]),
+  section: z.string().min(1).max(exploreNavigationSectionMaxLength).optional(),
 });
 export const exploreNavigationItemSchema = exploreNavigationEntrySchema
   .pick({
     blueprint_code: true,
   })
-  .extend({ blueprint_name: z.string() });
+  .extend({ blueprint_name: z.string(), section: z.string().optional() });
 
 export const permissionCodesSchema = z
   .array(z.string())

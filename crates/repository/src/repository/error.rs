@@ -422,6 +422,8 @@ pub enum RepositoryError {
     InvalidAgentSettings(String),
     #[error("invalid tag colors: {0}")]
     InvalidTagColors(String),
+    #[error("invalid Explore navigation: {0}")]
+    InvalidExploreNavigation(String),
     #[error("invalid workflow definition: {0}")]
     InvalidWorkflowDefinition(String),
     #[error("invalid rule definition: {0}")]

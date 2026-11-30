@@ -350,7 +350,9 @@ pub use upload_intents::AbandonedUpload;
 pub use users::UserAccount;
 pub use workflow_runs::{ClaimedWorkflowRun, WorkflowActionResult, WorkflowRunTarget};
 pub use workflow_runs::{WorkflowRun, WorkflowRunSummary};
-pub use workspace_navigation::{ExploreNavigationEntry, ExploreNavigationItem};
+pub use workspace_navigation::{
+    ExploreNavigationEntry, ExploreNavigationItem, MAX_EXPLORE_NAVIGATION_SECTION_CHARS,
+};
 
 #[derive(Clone)]
 /// The stable catalog persistence facade. Feature modules add inherent methods

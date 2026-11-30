@@ -5313,13 +5313,17 @@ fn parse_explore_navigation_payload(
         .map(|entry| ExploreNavigationEntry {
             blueprint_code: entry.blueprint_code,
             visible_to_role_codes: entry.visible_to_role_codes,
+            section: None,
         })
         .collect())
 }
 
+/// What a pack's shortcut must match: the blueprint and its roles. Packs do
+/// not group shortcuts, so the section the workspace put one in is ignored.
 fn canonical_navigation_entry(entry: &ExploreNavigationEntry) -> ExploreNavigationEntry {
     let mut entry = entry.clone();
     entry.visible_to_role_codes.sort();
+    entry.section = None;
     entry
 }
 
@@ -5956,6 +5960,22 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
 mod tests {
     use super::*;
     use sqlx::PgPool;
+
+    #[test]
+    fn pack_navigation_matches_shortcuts_in_any_section() {
+        let entry = |section: Option<&str>| ExploreNavigationEntry {
+            blueprint_code: "item".into(),
+            visible_to_role_codes: vec!["editor".into(), "owner".into()],
+            section: section.map(Into::into),
+        };
+        let current = [entry(Some("Sales"))];
+        let desired = [ExploreNavigationEntry {
+            visible_to_role_codes: vec!["owner".into(), "editor".into()],
+            ..entry(None)
+        }];
+        assert!(navigation_entries_all_exact(&current, &desired));
+        assert!(navigation_entries_appendable(&current, &desired));
+    }
 
     #[test]
     fn extension_enabled_check_fails_closed_for_host_policy() {
