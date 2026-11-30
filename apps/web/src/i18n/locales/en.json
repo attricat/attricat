@@ -2127,7 +2127,7 @@
     "navigationUngrouped": "Shortcuts",
     "navigationUnnamedSection": "Unnamed section",
     "navigationUngroupedEmpty": "Drag shortcuts here to list them outside any section.",
-    "navigationSectionEmpty": "Drag shortcuts here. A section without shortcuts is not saved.",
+    "navigationSectionEmpty": "Drag shortcuts here, or choose this section on a shortcut.",
     "navigationSectionRequired": "Name the section.",
     "navigationSectionDuplicate": "Another section has this name.",
     "addSection": "Add section",

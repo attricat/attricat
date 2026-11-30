@@ -17,7 +17,7 @@ import {
   roleSchema,
   permissionSchema,
   grantTargetSchema,
-  exploreNavigationEntrySchema,
+  exploreNavigationConfigurationSchema,
   exploreNavigationItemSchema,
   grantInputSchema,
   invitationInputSchema,
@@ -155,22 +155,21 @@ export const acceptInvitation = (secret: string) =>
 export const listRoles = () =>
   request('/api/workspace/roles', z.array(roleSchema));
 export const listExploreNavigation = () =>
-  request('/api/workspace/navigation', z.array(exploreNavigationEntrySchema));
+  request('/api/workspace/navigation', exploreNavigationConfigurationSchema);
 export const listSidebarExploreNavigation = () =>
   request(
     '/api/workspace/navigation/sidebar',
     z.array(exploreNavigationItemSchema),
   );
 export const updateExploreNavigation = (
-  explore_navigation: z.input<typeof exploreNavigationEntrySchema>[],
+  configuration: z.input<typeof exploreNavigationConfigurationSchema>,
 ) =>
   requestNoContent(
     '/api/workspace/navigation',
-    jsonRequest('PUT', {
-      explore_navigation: z
-        .array(exploreNavigationEntrySchema)
-        .parse(explore_navigation),
-    }),
+    jsonRequest(
+      'PUT',
+      exploreNavigationConfigurationSchema.parse(configuration),
+    ),
   );
 export const getAgentSettings = () =>
   request('/api/workspace/agent-settings', agentSettingsSchema);

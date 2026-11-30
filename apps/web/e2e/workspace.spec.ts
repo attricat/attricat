@@ -209,7 +209,7 @@ test('groups shortcuts into collapsible sections by dragging', async ({
       .boundingBox();
     const dropZone = await page
       .getByText(
-        'Drag shortcuts here. A section without shortcuts is not saved.',
+        'Drag shortcuts here, or choose this section on a shortcut.',
       )
       .boundingBox();
     if (!handle || !dropZone) throw new Error('drag targets are not visible');
@@ -222,16 +222,19 @@ test('groups shortcuts into collapsible sections by dragging', async ({
     await page.mouse.up();
     await expect(
       page.getByText(
-        'Drag shortcuts here. A section without shortcuts is not saved.',
+        'Drag shortcuts here, or choose this section on a shortcut.',
       ),
     ).toBeHidden();
     await page.getByRole('button', { name: 'Save navigation' }).click();
     await expect
       .poll(() => request('/workspace/navigation'))
-      .toEqual([
-        { blueprint_code: `orders_${id}` },
-        { blueprint_code: `invoices_${id}`, section },
-      ]);
+      .toEqual({
+        explore_navigation: [
+          { blueprint_code: `orders_${id}` },
+          { blueprint_code: `invoices_${id}`, section },
+        ],
+        sections: [section],
+      });
 
     await page.goto('/');
     const explorer = page.getByRole('navigation', {

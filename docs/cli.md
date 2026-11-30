@@ -174,7 +174,7 @@ acli rule acknowledge-many --finding-id <uuid>...
 acli rule acknowledge-many --matching [--record-id <uuid>] [--rule-id <uuid>] [--blueprint-id <uuid>] [--context-id <uuid>] [--severity info|warning|error|critical]
 
 acli workspace navigation get|sidebar
-acli workspace navigation set --entries <json-or-file>
+acli workspace navigation set --entries <json-or-file> [--sections <json-or-file>]
 acli workspace agent get
 acli workspace agent set [--bulk-edits per-proposal|per-record] [--bulk-edit-max-records <1-5000>]
 acli workspace tag-color list
@@ -472,7 +472,7 @@ of `{ "source_blueprint": "…", "field": "…" }`. Migration `--values` and
 previews the migration and then submits supplied remediation input unless the
 migration is blocked or `--dry-run` is selected.
 
-`workspace navigation set --entries` takes the `explore_navigation` array.
+`workspace navigation set --entries` takes the `explore_navigation` array, and `--sections` the ordered section names, including empty sections. Without `--sections`, the sections the entries name are declared in the order of their first entry.
 `workspace agent set` changes only the settings it is given and keeps the others.
 `workspace tag-color reset` returns a Core tag to its default color and removes
 any other tag's color.

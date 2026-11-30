@@ -351,7 +351,8 @@ pub use users::UserAccount;
 pub use workflow_runs::{ClaimedWorkflowRun, WorkflowActionResult, WorkflowRunTarget};
 pub use workflow_runs::{WorkflowRun, WorkflowRunSummary};
 pub use workspace_navigation::{
-    ExploreNavigationEntry, ExploreNavigationItem, MAX_EXPLORE_NAVIGATION_SECTION_CHARS,
+    ConfiguredExploreNavigation, ExploreNavigationEntry, ExploreNavigationItem,
+    MAX_EXPLORE_NAVIGATION_SECTION_CHARS,
 };
 
 #[derive(Clone)]

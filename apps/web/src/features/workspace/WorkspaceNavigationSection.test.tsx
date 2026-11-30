@@ -34,11 +34,17 @@ vi.mock('./api', async (importOriginal) => ({
   updateExploreNavigation: vi.fn(),
 }));
 
+// jsdom lays nothing out, so it has no scrollIntoView.
+Element.prototype.scrollIntoView = vi.fn();
+
 describe('WorkspaceNavigationSection', () => {
   it('picks visible roles from the workspace roles and keeps saved ones', async () => {
-    vi.mocked(listExploreNavigation).mockResolvedValue([
-      { blueprint_code: 'product', visible_to_role_codes: ['retired'] },
-    ]);
+    vi.mocked(listExploreNavigation).mockResolvedValue({
+      explore_navigation: [
+        { blueprint_code: 'product', visible_to_role_codes: ['retired'] },
+      ],
+      sections: [],
+    });
     vi.mocked(listRecordBlueprints).mockResolvedValue([
       { code: 'product', name: 'Product' },
     ] as never);
@@ -62,9 +68,12 @@ describe('WorkspaceNavigationSection', () => {
   });
 
   it('asks before leaving with unsaved shortcut changes', async () => {
-    vi.mocked(listExploreNavigation).mockResolvedValue([
-      { blueprint_code: 'product', visible_to_role_codes: [] },
-    ]);
+    vi.mocked(listExploreNavigation).mockResolvedValue({
+      explore_navigation: [
+        { blueprint_code: 'product', visible_to_role_codes: [] },
+      ],
+      sections: [],
+    });
     vi.mocked(listRecordBlueprints).mockResolvedValue([
       { code: 'product', name: 'Product' },
     ] as never);
@@ -96,10 +105,13 @@ describe('WorkspaceNavigationSection', () => {
   });
 
   it('prevents assigning the same blueprint to two shortcuts', async () => {
-    vi.mocked(listExploreNavigation).mockResolvedValue([
-      { blueprint_code: 'product', visible_to_role_codes: [] },
-      { blueprint_code: 'other', visible_to_role_codes: [] },
-    ]);
+    vi.mocked(listExploreNavigation).mockResolvedValue({
+      explore_navigation: [
+        { blueprint_code: 'product', visible_to_role_codes: [] },
+        { blueprint_code: 'other', visible_to_role_codes: [] },
+      ],
+      sections: [],
+    });
     vi.mocked(listRecordBlueprints).mockResolvedValue([
       { code: 'product', name: 'Product' },
       { code: 'other', name: 'Other' },
@@ -122,9 +134,12 @@ describe('WorkspaceNavigationSection', () => {
   });
 
   it('keeps the saved navigation snapshot stable until the request finishes', async () => {
-    vi.mocked(listExploreNavigation).mockResolvedValue([
-      { blueprint_code: 'product', visible_to_role_codes: [] },
-    ]);
+    vi.mocked(listExploreNavigation).mockResolvedValue({
+      explore_navigation: [
+        { blueprint_code: 'product', visible_to_role_codes: [] },
+      ],
+      sections: [],
+    });
     vi.mocked(listRecordBlueprints).mockResolvedValue([
       { code: 'product', name: 'Product' },
       { code: 'other', name: 'Other' },
@@ -158,9 +173,12 @@ describe('WorkspaceNavigationSection', () => {
   });
 
   it('keeps chosen roles and saves plain entries after changing a blueprint', async () => {
-    vi.mocked(listExploreNavigation).mockResolvedValue([
-      { blueprint_code: 'product', visible_to_role_codes: [] },
-    ]);
+    vi.mocked(listExploreNavigation).mockResolvedValue({
+      explore_navigation: [
+        { blueprint_code: 'product', visible_to_role_codes: [] },
+      ],
+      sections: [],
+    });
     vi.mocked(listRecordBlueprints).mockResolvedValue([
       { code: 'product', name: 'Product' },
       { code: 'other', name: 'Other' },
@@ -198,17 +216,23 @@ describe('WorkspaceNavigationSection', () => {
     ).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Save navigation' }));
     await waitFor(() =>
-      expect(vi.mocked(updateExploreNavigation).mock.calls[0]?.[0]).toEqual([
-        { blueprint_code: 'other', visible_to_role_codes: ['reader'] },
-        { blueprint_code: 'product', visible_to_role_codes: [] },
-      ]),
+      expect(vi.mocked(updateExploreNavigation).mock.calls[0]?.[0]).toEqual({
+        explore_navigation: [
+          { blueprint_code: 'other', visible_to_role_codes: ['reader'] },
+          { blueprint_code: 'product', visible_to_role_codes: [] },
+        ],
+        sections: [],
+      }),
     );
   });
   it('groups shortcuts into named sections and saves them', async () => {
-    vi.mocked(listExploreNavigation).mockResolvedValue([
-      { blueprint_code: 'product', visible_to_role_codes: [] },
-      { blueprint_code: 'order', visible_to_role_codes: [] },
-    ]);
+    vi.mocked(listExploreNavigation).mockResolvedValue({
+      explore_navigation: [
+        { blueprint_code: 'product', visible_to_role_codes: [] },
+        { blueprint_code: 'order', visible_to_role_codes: [] },
+      ],
+      sections: [],
+    });
     vi.mocked(listRecordBlueprints).mockResolvedValue([
       { code: 'product', name: 'Product' },
       { code: 'order', name: 'Order' },
@@ -224,13 +248,16 @@ describe('WorkspaceNavigationSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add section' }));
     const name = screen.getByRole('textbox', { name: 'Section name' });
     expect(document.activeElement).toBe(name);
+    // A new section is listed after every shortcut, so it scrolls into view.
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
     expect(
       screen.getByText(
-        'Drag shortcuts here. A section without shortcuts is not saved.',
+        'Drag shortcuts here, or choose this section on a shortcut.',
       ),
     ).toBeTruthy();
 
-    // Moving a shortcut into the unnamed section asks for its name.
+    // The new section needs a name before saving.
+    expect(screen.getByText('Name the section.')).toBeTruthy();
     fireEvent.mouseDown(
       screen.getAllByRole('combobox', { name: 'Section' })[1],
     );
@@ -245,21 +272,69 @@ describe('WorkspaceNavigationSection', () => {
     expect(save.hasAttribute('disabled')).toBe(false);
     fireEvent.click(save);
     await waitFor(() =>
-      expect(vi.mocked(updateExploreNavigation).mock.calls[0]?.[0]).toEqual([
-        { blueprint_code: 'product', visible_to_role_codes: [] },
+      expect(vi.mocked(updateExploreNavigation).mock.calls[0]?.[0]).toEqual({
+        explore_navigation: [
+          { blueprint_code: 'product', visible_to_role_codes: [] },
+          {
+            blueprint_code: 'order',
+            section: 'Sales',
+            visible_to_role_codes: [],
+          },
+        ],
+        sections: ['Sales'],
+      }),
+    );
+  });
+
+  it('saves and reloads a section without shortcuts', async () => {
+    vi.mocked(listExploreNavigation).mockResolvedValue({
+      explore_navigation: [
+        { blueprint_code: 'order', visible_to_role_codes: [] },
+      ],
+      sections: ['Later'],
+    });
+    vi.mocked(listRecordBlueprints).mockResolvedValue([
+      { code: 'order', name: 'Order' },
+    ] as never);
+    vi.mocked(listRoles).mockResolvedValue([]);
+    vi.mocked(updateExploreNavigation).mockResolvedValue(undefined as never);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <WorkspaceNavigationSection canManage />
+      </QueryClientProvider>,
+    );
+    expect(
+      (
+        (await screen.findByRole('textbox', {
+          name: 'Section name',
+        })) as HTMLInputElement
+      ).value,
+    ).toBe('Later');
+    fireEvent.click(screen.getByRole('button', { name: 'Add section' }));
+    const names = screen.getAllByRole('textbox', { name: 'Section name' });
+    fireEvent.change(names[1], { target: { value: 'Empty' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save navigation' }));
+    await waitFor(() =>
+      expect(vi.mocked(updateExploreNavigation).mock.calls[0]?.[0]).toEqual({
+        explore_navigation: [
+          { blueprint_code: 'order', visible_to_role_codes: [] },
+        ],
+        sections: ['Later', 'Empty'],
+      }),
+    );
+  });
+
+  it('keeps the shortcuts of a removed section', async () => {
+    vi.mocked(listExploreNavigation).mockResolvedValue({
+      explore_navigation: [
         {
           blueprint_code: 'order',
           section: 'Sales',
           visible_to_role_codes: [],
         },
-      ]),
-    );
-  });
-
-  it('keeps the shortcuts of a removed section', async () => {
-    vi.mocked(listExploreNavigation).mockResolvedValue([
-      { blueprint_code: 'order', section: 'Sales', visible_to_role_codes: [] },
-    ]);
+      ],
+      sections: ['Sales'],
+    });
     vi.mocked(listRecordBlueprints).mockResolvedValue([
       { code: 'order', name: 'Order' },
     ] as never);
@@ -281,9 +356,12 @@ describe('WorkspaceNavigationSection', () => {
     expect(screen.queryByRole('textbox', { name: 'Section name' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Save navigation' }));
     await waitFor(() =>
-      expect(vi.mocked(updateExploreNavigation).mock.calls[0]?.[0]).toEqual([
-        { blueprint_code: 'order', visible_to_role_codes: [] },
-      ]),
+      expect(vi.mocked(updateExploreNavigation).mock.calls[0]?.[0]).toEqual({
+        explore_navigation: [
+          { blueprint_code: 'order', visible_to_role_codes: [] },
+        ],
+        sections: [],
+      }),
     );
   });
 });

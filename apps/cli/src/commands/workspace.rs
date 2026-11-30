@@ -181,6 +181,9 @@ pub(crate) enum NavigationCommand {
     Set {
         #[arg(long)]
         entries: String,
+        /// Section names in sidebar order, including empty sections.
+        #[arg(long)]
+        sections: Option<String>,
     },
     Sidebar,
 }
@@ -493,11 +496,30 @@ const TAG_COLORS_PATH: &str = "/workspace/tag-colors";
 async fn navigation_command(api: &Api, command: NavigationCommand) -> Result<String, CliError> {
     match command {
         NavigationCommand::Get => api.get("/workspace/navigation").await,
-        NavigationCommand::Set { entries } => {
+        NavigationCommand::Set { entries, sections } => {
             let entries = json_array_input(&entries, "--entries")?;
+            // Without --sections, declare the sections the shortcuts use in
+            // the order of their first shortcut.
+            let sections = match sections {
+                Some(sections) => json_array_input(&sections, "--sections")?,
+                None => {
+                    let mut names: Vec<&Value> = Vec::new();
+                    for section in entries
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|entry| entry.get("section"))
+                    {
+                        if !names.contains(&section) {
+                            names.push(section);
+                        }
+                    }
+                    json!(names)
+                }
+            };
             api.put_json(
                 "/workspace/navigation",
-                json!({ "explore_navigation": entries }),
+                json!({ "explore_navigation": entries, "sections": sections }),
             )
             .await
         }

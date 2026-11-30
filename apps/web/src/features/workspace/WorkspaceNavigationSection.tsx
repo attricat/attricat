@@ -15,7 +15,16 @@ import {
   Typography,
   MenuItem,
 } from '@mui/material';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowDownIcon,
@@ -42,12 +51,12 @@ import { sortablePlugins } from '../../components/sortableAccessibility';
 import {
   addSection,
   moveRowToSection,
-  navigationDraftEntries,
-  navigationDraftFromEntries,
+  navigationDraftConfiguration,
+  navigationDraftFromConfiguration,
   removeSection,
   rowKeysBySection,
-  sectionNameProblemsByKey,
-  sectionNameProblems,
+  sectionProblemsByKey,
+  sectionProblems,
   ungroupedSectionKey,
   withRowKeysBySection,
   type NavigationDraftSection,
@@ -65,6 +74,17 @@ const sortableSectionId = (key: string) => `sortable-section:${key}`;
 
 type Blueprint = { code: string; name: string };
 
+/** A section as the per-shortcut section picker lists it. */
+type SectionOption = { key: string; label: string };
+
+/** Edits a shortcut row asks for, naming itself by section and row key. */
+type RowActionHandlers = {
+  change: (sectionKey: string, row: NavigationRow) => void;
+  move: (sectionKey: string, index: number, direction: -1 | 1) => void;
+  moveToSection: (rowKey: string, sectionKey: string) => void;
+  remove: (sectionKey: string, rowKey: string) => void;
+};
+
 /** Buttons kept together on one line, level with the fields beside them. */
 const RowActions = ({ children }: { children: ReactNode }) => (
   <Stack
@@ -76,39 +96,51 @@ const RowActions = ({ children }: { children: ReactNode }) => (
   </Stack>
 );
 
+/**
+ * Every prop is stable unless this row's own data changes, so editing one of
+ * many shortcuts re-renders only that row.
+ */
 type ShortcutRowProps = {
+  actions: RowActionHandlers;
   blueprints: readonly Blueprint[] | undefined;
-  /** Blueprints other shortcuts already use. */
-  blueprintsInUse: ReadonlySet<string>;
+  /** JSON list of the blueprint codes any shortcut uses, this one's included. */
+  usedCodesKey: string;
   count: number;
   disabled: boolean;
   index: number;
-  onChange: (row: NavigationRow) => void;
-  onMove: (direction: -1 | 1) => void;
-  onMoveToSection: (sectionKey: string) => void;
-  onRemove: () => void;
   roleCodes: readonly string[];
   row: NavigationRow;
   sectionKey: string;
-  sections: readonly NavigationDraftSection[];
+  /** JSON list of `[key, label]` for each section. */
+  sectionOptionsKey: string;
 };
 
-const ShortcutRow = ({
+const ShortcutRow = memo(function ShortcutRow({
+  actions,
   blueprints,
-  blueprintsInUse,
+  usedCodesKey,
   count,
   disabled,
   index,
-  onChange,
-  onMove,
-  onMoveToSection,
-  onRemove,
   roleCodes,
   row,
   sectionKey,
-  sections,
-}: ShortcutRowProps) => {
+  sectionOptionsKey,
+}: ShortcutRowProps) {
   const { t } = useTranslation();
+  const blueprintsInUse = useMemo(
+    () => new Set(JSON.parse(usedCodesKey) as string[]),
+    [usedCodesKey],
+  );
+  const sectionOptions = useMemo(
+    () =>
+      (JSON.parse(sectionOptionsKey) as [string, string][]).map(
+        ([key, label]): SectionOption => ({ key, label }),
+      ),
+    [sectionOptionsKey],
+  );
+  const onChange = (changed: NavigationRow) =>
+    actions.change(sectionKey, changed);
   const { handleRef, isDragSource, ref } = useSortable({
     accept: dragTypes.shortcut,
     disabled,
@@ -173,7 +205,10 @@ const ShortcutRow = ({
           )}
           {(blueprints ?? []).map((blueprint) => (
             <MenuItem
-              disabled={blueprintsInUse.has(blueprint.code)}
+              disabled={
+                blueprint.code !== row.blueprint_code &&
+                blueprintsInUse.has(blueprint.code)
+              }
               key={blueprint.code}
               value={blueprint.code}
             >
@@ -214,21 +249,20 @@ const ShortcutRow = ({
             ),
           )}
         </TextField>
-        {sections.length > 1 && (
+        {sectionOptions.length > 1 && (
           <TextField
             disabled={disabled}
             label={t('workspace.navigationSection')}
-            onChange={(event) => onMoveToSection(event.target.value)}
+            onChange={(event) =>
+              actions.moveToSection(row.rowKey, event.target.value)
+            }
             select
             value={sectionKey}
             sx={{ minWidth: navigationSelectMinWidth }}
           >
-            {sections.map((section) => (
+            {sectionOptions.map((section) => (
               <MenuItem key={section.key} value={section.key}>
-                {section.name === null
-                  ? t('workspace.navigationUngrouped')
-                  : section.name.trim() ||
-                    t('workspace.navigationUnnamedSection')}
+                {section.label}
               </MenuItem>
             ))}
           </TextField>
@@ -236,21 +270,21 @@ const ShortcutRow = ({
         <RowActions>
           <Button
             disabled={disabled}
-            onClick={onRemove}
+            onClick={() => actions.remove(sectionKey, row.rowKey)}
             startIcon={<Trash2Icon />}
           >
             {t('workspace.remove')}
           </Button>
           <Button
             disabled={disabled || index === 0}
-            onClick={() => onMove(-1)}
+            onClick={() => actions.move(sectionKey, index, -1)}
             startIcon={<ArrowUpIcon />}
           >
             {t('workspace.moveUp')}
           </Button>
           <Button
             disabled={disabled || index === count - 1}
-            onClick={() => onMove(1)}
+            onClick={() => actions.move(sectionKey, index, 1)}
             startIcon={<ArrowDownIcon />}
           >
             {t('workspace.moveDown')}
@@ -259,7 +293,7 @@ const ShortcutRow = ({
       </Stack>
     </Paper>
   );
-};
+});
 
 /** Where shortcuts can be dropped, even while the section is empty. */
 const ShortcutDropZone = ({
@@ -343,7 +377,10 @@ const NamedSection = ({
   const name = section.name ?? '';
   const nameRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (focusName) nameRef.current?.focus();
+    if (!focusName) return;
+    // A new section comes after every shortcut, often far below the fold.
+    nameRef.current?.scrollIntoView({ block: 'center' });
+    nameRef.current?.focus({ preventScroll: true });
   }, [focusName]);
   return (
     <Paper
@@ -461,23 +498,76 @@ export const WorkspaceNavigationSection = ({
   // Saving sends the whole list, so it needs the saved shortcuts first.
   const loaded = navigation.data !== undefined;
   const savedSections = useMemo(
-    () => navigationDraftFromEntries(navigation.data ?? []),
+    () =>
+      navigationDraftFromConfiguration(
+        navigation.data ?? { explore_navigation: [], sections: [] },
+      ),
     [navigation.data],
   );
   const sections = draft ?? savedSections;
   const [ungrouped, ...namedSections] = sections;
   const rows = sections.flatMap((section) => section.rows);
+  // Rows re-render only when what they show changes, so what every row
+  // shares is passed as a string they compare by value.
+  const usedCodes = rows.map((row) => row.blueprint_code);
+  const usedCodesKey = JSON.stringify(usedCodes);
   const unusedBlueprint = blueprints.data?.find(
-    (blueprint) => !rows.some((row) => row.blueprint_code === blueprint.code),
+    (blueprint) => !usedCodes.includes(blueprint.code),
   );
-  const problems = sectionNameProblemsByKey(sections);
+  const roleCodes = useMemo(
+    () => (roles.data ?? []).map((role) => role.code),
+    [roles.data],
+  );
+  const sectionLabels = sections.map((section) =>
+    section.name === null
+      ? t('workspace.navigationUngrouped')
+      : section.name.trim() || t('workspace.navigationUnnamedSection'),
+  );
+  const sectionOptionsKey = JSON.stringify(
+    sections.map((section, index) => [section.key, sectionLabels[index]]),
+  );
+  // Typing a section name renames it in every row's picker; let the field
+  // keep up and the rows follow.
+  const deferredSectionOptionsKey = useDeferredValue(sectionOptionsKey);
+  const problems = sectionProblemsByKey(sections);
+  const edit = useCallback(
+    (update: (current: NavigationDraftSection[]) => NavigationDraftSection[]) =>
+      setDraft((current) => update(current ?? savedSections)),
+    [savedSections],
+  );
+  const rowActions = useMemo<RowActionHandlers>(() => {
+    const inSection = (
+      key: string,
+      update: (rows: NavigationRow[]) => NavigationRow[],
+    ) =>
+      edit((current) =>
+        current.map((section) =>
+          section.key === key
+            ? { ...section, rows: update(section.rows) }
+            : section,
+        ),
+      );
+    return {
+      change: (sectionKey, changed) =>
+        inSection(sectionKey, (current) =>
+          current.map((row) => (row.rowKey === changed.rowKey ? changed : row)),
+        ),
+      move: (sectionKey, index, direction) =>
+        inSection(sectionKey, (current) =>
+          swapped(current, index, index + direction),
+        ),
+      moveToSection: (rowKey, sectionKey) =>
+        edit((current) => moveRowToSection(current, rowKey, sectionKey)),
+      remove: (sectionKey, rowKey) =>
+        inSection(sectionKey, (current) =>
+          current.filter((row) => row.rowKey !== rowKey),
+        ),
+    };
+  }, [edit]);
   const save = useMutation({
     mutationFn: updateExploreNavigation,
-    onSuccess: (_, savedEntries) => {
-      queryClient.setQueryData(
-        workspaceQueryKeys.exploreNavigation(),
-        savedEntries,
-      );
+    onSuccess: (_, saved) => {
+      queryClient.setQueryData(workspaceQueryKeys.exploreNavigation(), saved);
       void queryClient.invalidateQueries({
         queryKey: workspaceQueryKeys.exploreNavigation(),
       });
@@ -492,30 +582,33 @@ export const WorkspaceNavigationSection = ({
   useBeforeUnloadWarning(unsaved);
   const disabled = save.isPending;
   // dnd-kit announces IDs in English by default; announce shortcut and
-  // section names in the user's language instead.
+  // section names in the user's language instead. The plugins are rebuilt
+  // only when a name changes, not on every move or role edit.
+  const shortcutCount = sections.reduce(
+    (count, section) => count + section.rows.length,
+    0,
+  );
+  const dragLabelsKey = JSON.stringify([
+    ...sections.map(
+      (section, index) =>
+        [sortableSectionId(section.key), sectionLabels[index]] as const,
+    ),
+    ...rows.map((row) => {
+      const name = blueprints.data?.find(
+        (blueprint) => blueprint.code === row.blueprint_code,
+      )?.name;
+      return [
+        row.rowKey,
+        name ? lexiconText(name) : row.blueprint_code,
+      ] as const;
+    }),
+  ]);
   const plugins = useMemo(() => {
-    const labels = new Map<string, string>([
-      ...sections.map(
-        (section) =>
-          [
-            sortableSectionId(section.key),
-            section.name?.trim() || t('workspace.navigationUnnamedSection'),
-          ] as const,
-      ),
-      ...sections.flatMap((section) =>
-        section.rows.map((row) => {
-          const name = blueprints.data?.find(
-            (blueprint) => blueprint.code === row.blueprint_code,
-          )?.name;
-          return [
-            row.rowKey,
-            name ? lexiconText(name) : row.blueprint_code,
-          ] as const;
-        }),
-      ),
-    ]);
+    const labels = new Map<string, string>(
+      JSON.parse(dragLabelsKey) as [string, string][],
+    );
     return sortablePlugins({
-      count: rows.length,
+      count: shortcutCount,
       describe: (id) => ({ item: labels.get(id) ?? id }),
       messages: {
         cancel: 'workspace.navigationDragCancel',
@@ -526,7 +619,7 @@ export const WorkspaceNavigationSection = ({
       },
       t,
     });
-  }, [blueprints.data, rows.length, sections, t]);
+  }, [dragLabelsKey, shortcutCount, t]);
 
   if (!canManage)
     return (
@@ -544,9 +637,9 @@ export const WorkspaceNavigationSection = ({
     );
   const problemText = (key: string) => {
     const problem = problems.get(key);
-    if (problem === sectionNameProblems.required)
+    if (problem === sectionProblems.required)
       return t('workspace.navigationSectionRequired');
-    if (problem === sectionNameProblems.duplicate)
+    if (problem === sectionProblems.duplicate)
       return t('workspace.navigationSectionDuplicate');
     return undefined;
   };
@@ -557,47 +650,17 @@ export const WorkspaceNavigationSection = ({
     >
       {section.rows.map((row, index) => (
         <ShortcutRow
+          actions={rowActions}
           blueprints={blueprints.data}
-          blueprintsInUse={
-            new Set(
-              rows
-                .filter((other) => other.rowKey !== row.rowKey)
-                .map((other) => other.blueprint_code),
-            )
-          }
+          usedCodesKey={usedCodesKey}
           count={section.rows.length}
           disabled={disabled}
           index={index}
           key={row.rowKey}
-          onChange={(changed) =>
-            updateSection(section.key, (current) => ({
-              ...current,
-              rows: current.rows.map((candidate) =>
-                candidate.rowKey === row.rowKey ? changed : candidate,
-              ),
-            }))
-          }
-          onMove={(direction) =>
-            updateSection(section.key, (current) => ({
-              ...current,
-              rows: swapped(current.rows, index, index + direction),
-            }))
-          }
-          onMoveToSection={(key) =>
-            setDraft(moveRowToSection(sections, row.rowKey, key))
-          }
-          onRemove={() =>
-            updateSection(section.key, (current) => ({
-              ...current,
-              rows: current.rows.filter(
-                (candidate) => candidate.rowKey !== row.rowKey,
-              ),
-            }))
-          }
-          roleCodes={(roles.data ?? []).map((role) => role.code)}
+          roleCodes={roleCodes}
           row={row}
           sectionKey={section.key}
-          sections={sections}
+          sectionOptionsKey={deferredSectionOptionsKey}
         />
       ))}
     </ShortcutDropZone>
@@ -723,7 +786,7 @@ export const WorkspaceNavigationSection = ({
         </Button>
         <Button
           disabled={!loaded || disabled || problems.size > 0}
-          onClick={() => save.mutate(navigationDraftEntries(sections))}
+          onClick={() => save.mutate(navigationDraftConfiguration(sections))}
           variant="contained"
         >
           {t('workspace.saveNavigation')}

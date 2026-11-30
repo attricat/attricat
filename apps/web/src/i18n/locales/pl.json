@@ -2221,7 +2221,7 @@
     "navigationUngrouped": "Skróty",
     "navigationUnnamedSection": "Sekcja bez nazwy",
     "navigationUngroupedEmpty": "Przeciągnij tu skróty, aby wyświetlić je poza sekcjami.",
-    "navigationSectionEmpty": "Przeciągnij tu skróty. Sekcja bez skrótów nie zostanie zapisana.",
+    "navigationSectionEmpty": "Przeciągnij tu skróty lub wybierz tę sekcję przy skrócie.",
     "navigationSectionRequired": "Nazwij sekcję.",
     "navigationSectionDuplicate": "Inna sekcja ma już tę nazwę.",
     "addSection": "Dodaj sekcję",

@@ -61,6 +61,11 @@ export const exploreNavigationEntrySchema = z.object({
   visible_to_role_codes: z.array(z.string()).default([]),
   section: z.string().min(1).max(exploreNavigationSectionMaxLength).optional(),
 });
+/** Shortcuts with the sections they may name, in sidebar order. */
+export const exploreNavigationConfigurationSchema = z.object({
+  explore_navigation: z.array(exploreNavigationEntrySchema),
+  sections: z.array(z.string().min(1).max(exploreNavigationSectionMaxLength)),
+});
 export const exploreNavigationItemSchema = exploreNavigationEntrySchema
   .pick({
     blueprint_code: true,
@@ -92,6 +97,9 @@ export type Invitation = z.infer<typeof invitationSchema>;
 export type GrantTarget = z.infer<typeof grantTargetSchema>;
 export type ScopeType = z.infer<typeof scopeTypeSchema>;
 export type GrantInput = z.infer<typeof grantInputSchema>;
+export type ExploreNavigationConfiguration = z.infer<
+  typeof exploreNavigationConfigurationSchema
+>;
 export type ExploreNavigationEntry = z.infer<
   typeof exploreNavigationEntrySchema
 >;

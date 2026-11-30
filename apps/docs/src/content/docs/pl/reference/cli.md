@@ -384,7 +384,7 @@ acli workspace invitation accept --secret-stdin
 acli workspace user create --email <email> [--display-name <name>] [--invite-role-id <id> --scope-type workspace|blueprint-family|record|context-subtree --scope-target-id <id> --expires-at <rfc3339>]
 acli workspace user set-password --onboarding-secret-stdin --invitation-secret-stdin --password-stdin
 acli workspace navigation get | sidebar
-acli workspace navigation set --entries <json>
+acli workspace navigation set --entries <json> [--sections <json>]
 acli workspace agent get
 acli workspace agent set [--bulk-edits per-proposal|per-record] [--bulk-edit-max-records <1-5000>]
 acli workspace tag-color list

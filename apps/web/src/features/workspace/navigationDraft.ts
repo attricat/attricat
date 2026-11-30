@@ -1,6 +1,8 @@
 import { randomUuid } from '../../components/randomUuid';
-import type { ExploreNavigationEntry } from './schemas';
-import { groupExploreNavigation } from './exploreNavigationSections';
+import type {
+  ExploreNavigationConfiguration,
+  ExploreNavigationEntry,
+} from './schemas';
 
 /** A shortcut with a key that survives changing its blueprint. */
 export type NavigationRow = Omit<ExploreNavigationEntry, 'section'> & {
@@ -17,18 +19,22 @@ export type NavigationDraftSection = {
 /** Keys the always-present group of shortcuts without a section. */
 export const ungroupedSectionKey = 'ungrouped';
 
-/** Why a section name cannot be saved, if it cannot. */
-export const sectionNameProblems = {
+/** Why a section cannot be saved, if it cannot. */
+export const sectionProblems = {
   required: 'required',
   duplicate: 'duplicate',
 } as const;
-export type SectionNameProblem =
-  (typeof sectionNameProblems)[keyof typeof sectionNameProblems];
+export type SectionProblem =
+  (typeof sectionProblems)[keyof typeof sectionProblems];
 
-/** The editable sections for saved entries, ungrouped shortcuts first. */
-export const navigationDraftFromEntries = (
-  entries: readonly ExploreNavigationEntry[],
-): NavigationDraftSection[] => {
+/**
+ * The editable sections for saved navigation: ungrouped shortcuts first, then
+ * each declared section in order, empty ones included.
+ */
+export const navigationDraftFromConfiguration = ({
+  explore_navigation,
+  sections,
+}: ExploreNavigationConfiguration): NavigationDraftSection[] => {
   // Saved shortcuts and section names are unique, which keys them until
   // edited.
   const row = ({
@@ -39,28 +45,33 @@ export const navigationDraftFromEntries = (
     rowKey: blueprint_code,
     visible_to_role_codes,
   });
-  const { ungrouped, sections } = groupExploreNavigation(entries);
+  const inSection = (name: string | undefined) =>
+    explore_navigation.filter((entry) => entry.section === name).map(row);
   return [
-    { key: ungroupedSectionKey, name: null, rows: ungrouped.map(row) },
-    ...sections.map((section) => ({
-      key: `section:${section.name}`,
-      name: section.name,
-      rows: section.items.map(row),
+    { key: ungroupedSectionKey, name: null, rows: inSection(undefined) },
+    ...sections.map((name) => ({
+      key: `section:${name}`,
+      name,
+      rows: inSection(name),
     })),
   ];
 };
 
-/** The entries to save; sections without shortcuts are left out. */
-export const navigationDraftEntries = (
+/** The navigation to save, with every section in its current order. */
+export const navigationDraftConfiguration = (
   sections: readonly NavigationDraftSection[],
-): ExploreNavigationEntry[] =>
-  sections.flatMap(({ name, rows }) =>
+): ExploreNavigationConfiguration => ({
+  explore_navigation: sections.flatMap(({ name, rows }) =>
     rows.map(({ blueprint_code, visible_to_role_codes }) => ({
       blueprint_code,
       visible_to_role_codes,
       ...(name === null ? {} : { section: name.trim() }),
     })),
-  );
+  ),
+  sections: sections.flatMap(({ name }) =>
+    name === null ? [] : [name.trim()],
+  ),
+});
 
 /** Every row's key by section key, the shape dnd-kit's `move` rearranges. */
 export const rowKeysBySection = (
@@ -132,19 +143,17 @@ export const addSection = (
 };
 
 /** What keeps each named section from being saved, by section key. */
-export const sectionNameProblemsByKey = (
+export const sectionProblemsByKey = (
   sections: readonly NavigationDraftSection[],
-): Map<string, SectionNameProblem> => {
-  const problems = new Map<string, SectionNameProblem>();
+): Map<string, SectionProblem> => {
+  const problems = new Map<string, SectionProblem>();
   const seen = new Set<string>();
-  for (const { key, name, rows } of sections) {
-    // Empty sections are not saved, so their names do not matter.
-    if (name === null || rows.length === 0) continue;
+  for (const { key, name } of sections) {
+    if (name === null) continue;
     const trimmed = name.trim();
-    if (!trimmed) problems.set(key, sectionNameProblems.required);
-    else if (seen.has(trimmed))
-      problems.set(key, sectionNameProblems.duplicate);
-    seen.add(trimmed);
+    if (!trimmed) problems.set(key, sectionProblems.required);
+    else if (seen.has(trimmed)) problems.set(key, sectionProblems.duplicate);
+    if (trimmed) seen.add(trimmed);
   }
   return problems;
 };

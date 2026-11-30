@@ -446,10 +446,10 @@ async fn explore_navigation_lists_only_readable_published_entries(pool: PgPool) 
     let response = owner
         .put(format!("{base_url}/workspace/navigation"))
         .json(&json!({ "explore_navigation": [
-            { "blueprint_code": "nav_gamma" },
             { "blueprint_code": "nav_alpha", "section": "Sales" },
+            { "blueprint_code": "nav_gamma" },
             { "blueprint_code": "nav_beta", "visible_to_role_codes": ["owner"], "section": "Sales" }
-        ] }))
+        ], "sections": ["Empty", "Sales"] }))
         .send()
         .await
         .unwrap();
@@ -462,8 +462,10 @@ async fn explore_navigation_lists_only_readable_published_entries(pool: PgPool) 
         .json::<Value>()
         .await
         .unwrap();
-    assert_eq!(configured[0].get("section"), None);
-    assert_eq!(configured[1]["section"], "Sales");
+    // Sections persist in their own order, even without shortcuts.
+    assert_eq!(configured["sections"], json!(["Empty", "Sales"]));
+    assert_eq!(configured["explore_navigation"][0]["section"], "Sales");
+    assert_eq!(configured["explore_navigation"][1].get("section"), None);
     let sidebar = owner
         .get(format!("{base_url}/workspace/navigation/sidebar"))
         .send()
@@ -474,16 +476,22 @@ async fn explore_navigation_lists_only_readable_published_entries(pool: PgPool) 
         .unwrap();
     assert_eq!(sidebar[0].get("section"), None);
     assert_eq!(sidebar[2]["section"], "Sales");
-    for section in [
-        json!(""),
-        json!(" Sales"),
-        json!("x".repeat(api::repository::MAX_EXPLORE_NAVIGATION_SECTION_CHARS + 1)),
+    // Invalid, duplicate and undeclared sections are rejected.
+    for (section, sections) in [
+        (json!(""), json!([""])),
+        (json!(" Sales"), json!([" Sales"])),
+        (
+            json!("x".repeat(api::repository::MAX_EXPLORE_NAVIGATION_SECTION_CHARS + 1)),
+            json!(["x".repeat(api::repository::MAX_EXPLORE_NAVIGATION_SECTION_CHARS + 1)]),
+        ),
+        (json!("Sales"), json!(["Sales", "Sales"])),
+        (json!("Sales"), json!([])),
     ] {
         let response = owner
             .put(format!("{base_url}/workspace/navigation"))
             .json(&json!({ "explore_navigation": [
                 { "blueprint_code": "nav_alpha", "section": section }
-            ] }))
+            ], "sections": sections }))
             .send()
             .await
             .unwrap();

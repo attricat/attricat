@@ -20,9 +20,8 @@ pub struct ExploreNavigationEntry {
     pub blueprint_code: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub visible_to_role_codes: Vec<String>,
-    /// The sidebar section this shortcut is grouped under; shortcuts without
-    /// one are listed first. Sections appear in the order of their first
-    /// shortcut, and the label may contain lexicon references.
+    /// The declared section this shortcut is grouped under; shortcuts without
+    /// one are listed first. The label may contain lexicon references.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub section: Option<String>,
 }
@@ -35,9 +34,24 @@ fn valid_section_label(section: &str) -> bool {
         && section.chars().count() <= MAX_EXPLORE_NAVIGATION_SECTION_CHARS
 }
 
+/// Where the ordered section names are stored, beside the shortcuts in
+/// `settings.explore_navigation`. Solution packs match only the shortcuts.
+const SECTIONS_SETTING: &str = "explore_navigation_sections";
+
+/// Workspace navigation as administrators edit it: the shortcuts, and the
+/// sections in sidebar order, including those without shortcuts yet.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ConfiguredExploreNavigation {
+    pub explore_navigation: Vec<ExploreNavigationEntry>,
+    #[serde(default)]
+    pub sections: Vec<String>,
+}
+
 /// The workspace-wide part of Explore navigation.
 #[derive(Debug, Deserialize, Serialize)]
 struct ExploreNavigationConfiguration {
+    /// Shortcuts in sidebar order: ungrouped first, then by declared section.
     entries: Vec<ExploreNavigationEntry>,
     /// Latest published name by blueprint code.
     names: HashMap<String, String>,
@@ -49,6 +63,81 @@ pub struct ExploreNavigationItem {
     pub blueprint_name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub section: Option<String>,
+}
+
+/// Orders shortcuts as the sidebar lists them: those without a section first,
+/// then each declared section in turn, then sections that were never
+/// declared (from data written before sections were declared) in the order of
+/// their first shortcut. The saved order is kept within each group.
+fn in_sidebar_order(
+    entries: Vec<ExploreNavigationEntry>,
+    sections: &[String],
+) -> Vec<ExploreNavigationEntry> {
+    let mut rank: HashMap<&str, usize> = sections
+        .iter()
+        .enumerate()
+        .map(|(index, name)| (name.as_str(), index + 1))
+        .collect();
+    let mut keyed = Vec::with_capacity(entries.len());
+    for (position, entry) in entries.iter().enumerate() {
+        let group = match entry.section.as_deref() {
+            None => 0,
+            Some(name) => {
+                let next = rank.len() + 1;
+                *rank.entry(name).or_insert(next)
+            }
+        };
+        keyed.push((group, position));
+    }
+    keyed.sort_unstable();
+    let mut entries: Vec<Option<ExploreNavigationEntry>> = entries.into_iter().map(Some).collect();
+    keyed
+        .into_iter()
+        .filter_map(|(_, position)| entries[position].take())
+        .collect()
+}
+
+fn read_navigation_settings(settings: &serde_json::Value) -> ConfiguredExploreNavigation {
+    ConfiguredExploreNavigation {
+        explore_navigation: settings
+            .get("explore_navigation")
+            .cloned()
+            .and_then(|value| serde_json::from_value(value).ok())
+            .unwrap_or_default(),
+        sections: settings
+            .get(SECTIONS_SETTING)
+            .cloned()
+            .and_then(|value| serde_json::from_value(value).ok())
+            .unwrap_or_default(),
+    }
+}
+
+/// Checks the declared sections: valid, distinct labels that every shortcut's
+/// section names.
+fn validate_sections(navigation: &ConfiguredExploreNavigation) -> Result<(), RepositoryError> {
+    let mut declared = HashSet::new();
+    for section in &navigation.sections {
+        if !valid_section_label(section) {
+            return Err(RepositoryError::InvalidExploreNavigation(format!(
+                "section labels must be 1-{MAX_EXPLORE_NAVIGATION_SECTION_CHARS} characters without surrounding whitespace"
+            )));
+        }
+        if !declared.insert(section.as_str()) {
+            return Err(RepositoryError::InvalidExploreNavigation(format!(
+                "section \"{section}\" is listed more than once"
+            )));
+        }
+    }
+    for entry in &navigation.explore_navigation {
+        if let Some(section) = &entry.section
+            && !declared.contains(section.as_str())
+        {
+            return Err(RepositoryError::InvalidExploreNavigation(format!(
+                "shortcut section \"{section}\" must be listed in sections"
+            )));
+        }
+    }
+    Ok(())
 }
 
 impl AttricatRepository {
@@ -140,14 +229,14 @@ impl AttricatRepository {
             // below. Treat malformed legacy data as no navigation rather than
             // failing sidebar rendering.
             let settings: serde_json::Value = sqlx::query_scalar(
-                "SELECT COALESCE(settings->'explore_navigation', '[]'::jsonb) FROM workspaces WHERE id = $1 AND deleted_at IS NULL",
+                "SELECT settings FROM workspaces WHERE id = $1 AND deleted_at IS NULL",
             )
             .bind(workspace_id)
             .fetch_optional(&self.pool)
             .await?
-            .unwrap_or(serde_json::json!([]));
-            let entries: Vec<ExploreNavigationEntry> =
-                serde_json::from_value(settings).unwrap_or_default();
+            .unwrap_or(serde_json::json!({}));
+            let navigation = read_navigation_settings(&settings);
+            let entries = in_sidebar_order(navigation.explore_navigation, &navigation.sections);
             let codes: Vec<&str> = entries
                 .iter()
                 .map(|entry| entry.blueprint_code.as_str())
@@ -189,36 +278,57 @@ impl AttricatRepository {
         }
     }
 
+    /// The shortcuts and declared sections. Sections a shortcut uses but that
+    /// were never declared are listed after the declared ones, so saving
+    /// them back is valid.
     pub async fn configured_explore_navigation(
         &self,
         actor_id: Uuid,
         workspace_id: Uuid,
-    ) -> Result<Vec<ExploreNavigationEntry>, RepositoryError> {
+    ) -> Result<ConfiguredExploreNavigation, RepositoryError> {
         self.require_workspace_navigation_permission(actor_id, workspace_id)
             .await?;
         let settings: serde_json::Value = sqlx::query_scalar(
-            "SELECT COALESCE(settings->'explore_navigation', '[]'::jsonb) FROM workspaces WHERE id = $1 AND deleted_at IS NULL",
+            "SELECT settings FROM workspaces WHERE id = $1 AND deleted_at IS NULL",
         )
         .bind(workspace_id)
         .fetch_optional(&self.pool)
         .await?
-        .unwrap_or(serde_json::json!([]));
-        Ok(serde_json::from_value(settings).unwrap_or_default())
+        .unwrap_or(serde_json::json!({}));
+        let mut navigation = read_navigation_settings(&settings);
+        for entry in &navigation.explore_navigation {
+            if let Some(section) = &entry.section
+                && !navigation.sections.contains(section)
+            {
+                navigation.sections.push(section.clone());
+            }
+        }
+        Ok(navigation)
     }
 
     pub async fn update_explore_navigation(
         &self,
         actor_id: Uuid,
         workspace_id: Uuid,
-        entries: &[ExploreNavigationEntry],
+        navigation: &ConfiguredExploreNavigation,
     ) -> Result<(), RepositoryError> {
         self.require_workspace_navigation_permission(actor_id, workspace_id)
             .await?;
+        validate_sections(navigation)?;
+        let entries = &navigation.explore_navigation;
         let mut tx = self.pool.begin().await?;
         self.lock_workspace_for_explore_navigation_in_transaction(&mut tx, workspace_id)
             .await?;
         self.validate_explore_navigation_entries_in_transaction(&mut tx, workspace_id, entries)
             .await?;
+        sqlx::query(
+            "UPDATE workspaces SET settings = jsonb_set(settings, ARRAY[$1], $2::jsonb, true) WHERE id = $3 AND deleted_at IS NULL",
+        )
+        .bind(SECTIONS_SETTING)
+        .bind(serde_json::to_value(&navigation.sections).expect("section names serialize"))
+        .bind(workspace_id)
+        .execute(&mut *tx)
+        .await?;
         self.write_explore_navigation_in_transaction(&mut tx, workspace_id, entries)
             .await?;
         self.commit_mutation(tx).await
@@ -256,8 +366,9 @@ impl AttricatRepository {
         entries: &[ExploreNavigationEntry],
     ) -> Result<(), RepositoryError> {
         let mut codes = HashSet::new();
+        let mut role_codes = HashSet::new();
         for entry in entries {
-            if entry.blueprint_code.is_empty() || !codes.insert(&entry.blueprint_code) {
+            if entry.blueprint_code.is_empty() || !codes.insert(entry.blueprint_code.as_str()) {
                 return Err(RepositoryError::InvalidCode);
             }
             if let Some(section) = &entry.section
@@ -267,32 +378,39 @@ impl AttricatRepository {
                     "section labels must be 1-{MAX_EXPLORE_NAVIGATION_SECTION_CHARS} characters without surrounding whitespace"
                 )));
             }
-            let blueprint_id: Option<Uuid> = sqlx::query_scalar(
-                "SELECT id FROM blueprints WHERE workspace_id = $1 AND code = $2 AND kind = 'record' AND status = 'published' AND deleted_at IS NULL ORDER BY version DESC LIMIT 1 FOR SHARE",
-            )
-            .bind(workspace_id)
-            .bind(&entry.blueprint_code)
-            .fetch_optional(&mut **tx)
-            .await?;
-            if blueprint_id.is_none() {
-                return Err(RepositoryError::NotFound("published record blueprint"));
-            }
-            let role_codes: HashSet<_> = entry.visible_to_role_codes.iter().collect();
-            if role_codes.len() != entry.visible_to_role_codes.len() {
+            let entry_roles: HashSet<_> = entry.visible_to_role_codes.iter().collect();
+            if entry_roles.len() != entry.visible_to_role_codes.len() {
                 return Err(RepositoryError::InvalidCode);
             }
-            let known_roles: HashSet<String> = sqlx::query_scalar(
-                "SELECT code FROM roles WHERE code = ANY($1) AND (is_system OR workspace_id = $2) FOR SHARE",
-            )
-            .bind(&entry.visible_to_role_codes)
-            .bind(workspace_id)
-            .fetch_all(&mut **tx)
-            .await?
-            .into_iter()
-            .collect();
-            if known_roles.len() != entry.visible_to_role_codes.len() {
-                return Err(RepositoryError::NotFound("workspace role"));
-            }
+            role_codes.extend(entry.visible_to_role_codes.iter().map(String::as_str));
+        }
+        // One query each for all blueprints and all roles, however many
+        // shortcuts there are; the shared locks keep them until commit.
+        let codes: Vec<&str> = codes.into_iter().collect();
+        let published: HashSet<String> = sqlx::query_scalar(
+            "SELECT code FROM blueprints WHERE workspace_id = $1 AND code = ANY($2) AND kind = 'record' AND status = 'published' AND deleted_at IS NULL FOR SHARE",
+        )
+        .bind(workspace_id)
+        .bind(&codes)
+        .fetch_all(&mut **tx)
+        .await?
+        .into_iter()
+        .collect();
+        if published.len() != codes.len() {
+            return Err(RepositoryError::NotFound("published record blueprint"));
+        }
+        let role_codes: Vec<&str> = role_codes.into_iter().collect();
+        let known_roles: HashSet<String> = sqlx::query_scalar(
+            "SELECT code FROM roles WHERE code = ANY($1) AND (is_system OR workspace_id = $2) FOR SHARE",
+        )
+        .bind(&role_codes)
+        .bind(workspace_id)
+        .fetch_all(&mut **tx)
+        .await?
+        .into_iter()
+        .collect();
+        if known_roles.len() != role_codes.len() {
+            return Err(RepositoryError::NotFound("workspace role"));
         }
         Ok(())
     }
@@ -365,6 +483,48 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+
+    fn entry(code: &str, section: Option<&str>) -> ExploreNavigationEntry {
+        ExploreNavigationEntry {
+            blueprint_code: code.into(),
+            visible_to_role_codes: Vec::new(),
+            section: section.map(Into::into),
+        }
+    }
+
+    #[test]
+    fn sidebar_order_follows_declared_sections_then_undeclared_ones() {
+        let ordered = in_sidebar_order(
+            vec![
+                entry("a", Some("Sales")),
+                entry("b", Some("Legacy")),
+                entry("c", None),
+                entry("d", Some("Stock")),
+                entry("e", Some("Sales")),
+            ],
+            &["Stock".into(), "Empty".into(), "Sales".into()],
+        );
+        let codes: Vec<_> = ordered.iter().map(|e| e.blueprint_code.as_str()).collect();
+        assert_eq!(codes, ["c", "d", "a", "e", "b"]);
+    }
+
+    #[test]
+    fn sections_must_be_distinct_valid_and_declared() {
+        let navigation = |sections: &[&str], entries| ConfiguredExploreNavigation {
+            explore_navigation: entries,
+            sections: sections.iter().map(|s| (*s).into()).collect(),
+        };
+        assert!(
+            validate_sections(&navigation(
+                &["Sales", "Empty"],
+                vec![entry("a", Some("Sales"))]
+            ))
+            .is_ok()
+        );
+        assert!(validate_sections(&navigation(&["Sales", "Sales"], vec![])).is_err());
+        assert!(validate_sections(&navigation(&[" Sales"], vec![])).is_err());
+        assert!(validate_sections(&navigation(&[], vec![entry("a", Some("Sales"))])).is_err());
+    }
 
     #[sqlx::test(migrator = "crate::TEST_MIGRATOR")]
     async fn workspace_lock_serializes_navigation_mutations(pool: sqlx::PgPool) {
