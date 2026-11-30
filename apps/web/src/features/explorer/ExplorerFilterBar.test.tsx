@@ -186,15 +186,73 @@ describe('ExplorerFilterBar', () => {
     const field = screen.getByRole('combobox', { name: 'Field' });
     await user.click(field);
     const thirdHop = await screen.findByRole('option', {
-      name: /family\.class\.kind/i,
+      name: /family → class → kind/i,
     });
     await user.click(thirdHop);
 
     expect(
       await screen.findByRole('dialog', {
-        name: /^Select family\.class\.kind \(kind\)/,
+        name: /^Select family → class → kind \(kind\)/,
       }),
     ).toBeTruthy();
+  });
+
+  it('offers a relationship back to the same blueprint once, without following it again', async () => {
+    vi.mocked(getBlueprintByCode).mockImplementation((code) => {
+      if (code === 'issue')
+        return Promise.resolve(
+          blueprint(code, [
+            relationship('reverses', 'issue'),
+            relationship('order', 'order'),
+          ]),
+        );
+      if (code === 'order')
+        return Promise.resolve(
+          blueprint(code, [
+            relationship('customer', 'customer'),
+            relationship('issues', 'issue'),
+          ]),
+        );
+      return Promise.resolve(blueprint(code, []));
+    });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ExplorerFilterBar
+          attributes={[]}
+          blueprint="issue"
+          filters={[]}
+          onAdd={vi.fn()}
+          onRemove={vi.fn()}
+          onUpdate={vi.fn()}
+          relationshipAttributes={[
+            relationship('reverses', 'issue'),
+            relationship('order', 'order'),
+          ]}
+        />
+      </QueryClientProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Add filter' }));
+    await user.click(screen.getByRole('combobox', { name: 'Field' }));
+    await screen.findByRole('option', { name: /reverses → order → customer/ });
+    const options = screen.getAllByRole('option');
+    const codes = options.map((option) => option.getAttribute('data-value'));
+
+    expect(codes.filter((code) => code?.includes('reverses'))).toEqual([
+      'reverses',
+      'reverses.order',
+      'reverses.order.customer',
+    ]);
+    expect(codes).toContain('order.customer');
+    expect(codes).not.toContain('order.issues');
+    expect(
+      options.find((option) => option.dataset.value === 'reverses')
+        ?.textContent,
+    ).toMatch(/reverses$/);
   });
 
   it('keeps local attribute names and status options when a table column has the same code', async () => {
