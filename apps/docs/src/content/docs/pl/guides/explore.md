@@ -7,7 +7,7 @@ description: Znajduj rekordy za pomocą wyszukiwania, filtrów, faset relacji i 
 
 ## Wybierz, co chcesz przeglądać
 
-Wybierz schemat z selektora lub ze skrótu na pasku bocznym. Administratorzy obszaru roboczego decydują, które schematy pojawiają się jako skróty na pasku bocznym.
+Wybierz schemat z selektora lub ze skrótu na pasku bocznym. Administratorzy obszaru roboczego decydują, które schematy pojawiają się jako skróty na pasku bocznym, i mogą grupować je w sekcje. Wybierz nazwę sekcji, aby ją zwinąć lub rozwinąć; przeglądarka zapamiętuje zwinięte sekcje.
 
 Wybierz **Wszystkie schematy**, aby zobaczyć osobną sekcję dla każdego schematu z pierwszymi pięcioma pasującymi rekordami. Zapytanie wyszukiwania dotyczy wszystkich schematów, a schematy bez dopasowań lub takie, do których pól zapytanie nie pasuje, są pomijane. Wybierz **Pokaż wszystkie** lub nagłówek kolumny, aby otworzyć dany schemat. Przeglądarka zapamiętuje w karcie przeglądarki ostatnio otwarty schemat, dopóki ponownie nie wybierzesz **Wszystkie schematy**.
 

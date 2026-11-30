@@ -13,6 +13,8 @@ export const defaultInvitationLifetimeMilliseconds = 7 * millisecondsPerDay;
 export const roleCodePattern = /^[a-z][a-z0-9_-]*$/;
 export const activeMemberState = 'active';
 export const navigationSelectMinWidth = 250;
+/** The longest Explore navigation section label the API accepts. */
+export const exploreNavigationSectionMaxLength = 64;
 /** Fits the longest color name with its swatch. */
 export const tagColorSelectMinWidth = 180;
 /** How the agent's bulk value edits are approved; see the API's settings. */

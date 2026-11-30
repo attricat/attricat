@@ -447,13 +447,52 @@ async fn explore_navigation_lists_only_readable_published_entries(pool: PgPool) 
         .put(format!("{base_url}/workspace/navigation"))
         .json(&json!({ "explore_navigation": [
             { "blueprint_code": "nav_gamma" },
-            { "blueprint_code": "nav_alpha" },
-            { "blueprint_code": "nav_beta", "visible_to_role_codes": ["owner"] }
+            { "blueprint_code": "nav_alpha", "section": "Sales" },
+            { "blueprint_code": "nav_beta", "visible_to_role_codes": ["owner"], "section": "Sales" }
         ] }))
         .send()
         .await
         .unwrap();
     assert!(response.status().is_success(), "{}", response.status());
+    let configured = owner
+        .get(format!("{base_url}/workspace/navigation"))
+        .send()
+        .await
+        .unwrap()
+        .json::<Value>()
+        .await
+        .unwrap();
+    assert_eq!(configured[0].get("section"), None);
+    assert_eq!(configured[1]["section"], "Sales");
+    let sidebar = owner
+        .get(format!("{base_url}/workspace/navigation/sidebar"))
+        .send()
+        .await
+        .unwrap()
+        .json::<Value>()
+        .await
+        .unwrap();
+    assert_eq!(sidebar[0].get("section"), None);
+    assert_eq!(sidebar[2]["section"], "Sales");
+    for section in [
+        json!(""),
+        json!(" Sales"),
+        json!("x".repeat(api::repository::MAX_EXPLORE_NAVIGATION_SECTION_CHARS + 1)),
+    ] {
+        let response = owner
+            .put(format!("{base_url}/workspace/navigation"))
+            .json(&json!({ "explore_navigation": [
+                { "blueprint_code": "nav_alpha", "section": section }
+            ] }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            response.json::<Value>().await.unwrap()["error"]["code"],
+            "invalid_input"
+        );
+    }
 
     // A member whose only read grant is the alpha blueprint family.
     let workspace_id: Uuid = BOOTSTRAP_WORKSPACE_ID.parse().unwrap();

@@ -98,6 +98,10 @@ Wiadomości z zaproszeniami i linkami wdrożeniowymi wymagają [skonfigurowanego
 
 Karta **Nawigacja** określa skróty do schematów na pasku bocznym przeglądarki rekordów. Przypnij opublikowane schematy rekordów i opcjonalnie ogranicz każdy skrót do wybranych ról, aby użytkownicy widzieli te części katalogu, nad którymi pracują.
 
+Aby pogrupować skróty, wybierz **Dodaj sekcję**, nazwij ją i przeciągnij do niej skróty za uchwyty. Przeciągaj skróty lub całe sekcje, aby zmienić ich kolejność, albo użyj przycisków **W górę** i **W dół** oraz pola **Sekcja** przy skrócie. Skróty spoza sekcji są wyświetlane jako pierwsze, w grupie **Skróty**. **Usuń sekcję** zachowuje jej skróty i przenosi je do tej grupy. Sekcja bez skrótów nie zostanie zapisana.
+
+Każdy użytkownik może zwinąć sekcję na pasku bocznym, wybierając jej nazwę. Przeglądarka zapamiętuje zwinięte sekcje osobno dla każdego obszaru roboczego, a sekcja po zmianie nazwy jest znowu rozwinięta.
+
 Zmiana nawigacji wymaga uprawnienia `workspace_navigation.manage`.
 
 ## Kolory znaczników

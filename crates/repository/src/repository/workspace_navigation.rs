@@ -12,11 +12,27 @@ use super::generations::{Generation, advance_generation};
 use super::{AttricatRepository, RepositoryError};
 use attricat_domain::permissions::Permission;
 
+/// The longest section label, in characters.
+pub const MAX_EXPLORE_NAVIGATION_SECTION_CHARS: usize = 64;
+
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct ExploreNavigationEntry {
     pub blueprint_code: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub visible_to_role_codes: Vec<String>,
+    /// The sidebar section this shortcut is grouped under; shortcuts without
+    /// one are listed first. Sections appear in the order of their first
+    /// shortcut, and the label may contain lexicon references.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
+}
+
+/// Whether `section` is a label the sidebar can show: not blank, without
+/// surrounding whitespace, and at most [`MAX_EXPLORE_NAVIGATION_SECTION_CHARS`].
+fn valid_section_label(section: &str) -> bool {
+    !section.is_empty()
+        && section.trim() == section
+        && section.chars().count() <= MAX_EXPLORE_NAVIGATION_SECTION_CHARS
 }
 
 /// The workspace-wide part of Explore navigation.
@@ -31,6 +47,8 @@ struct ExploreNavigationConfiguration {
 pub struct ExploreNavigationItem {
     pub blueprint_code: String,
     pub blueprint_name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
 }
 
 impl AttricatRepository {
@@ -103,6 +121,7 @@ impl AttricatRepository {
                 items.push(ExploreNavigationItem {
                     blueprint_name: blueprint_name.clone(),
                     blueprint_code: entry.blueprint_code.clone(),
+                    section: entry.section.clone(),
                 });
             }
         }
@@ -241,6 +260,13 @@ impl AttricatRepository {
             if entry.blueprint_code.is_empty() || !codes.insert(&entry.blueprint_code) {
                 return Err(RepositoryError::InvalidCode);
             }
+            if let Some(section) = &entry.section
+                && !valid_section_label(section)
+            {
+                return Err(RepositoryError::InvalidExploreNavigation(format!(
+                    "section labels must be 1-{MAX_EXPLORE_NAVIGATION_SECTION_CHARS} characters without surrounding whitespace"
+                )));
+            }
             let blueprint_id: Option<Uuid> = sqlx::query_scalar(
                 "SELECT id FROM blueprints WHERE workspace_id = $1 AND code = $2 AND kind = 'record' AND status = 'published' AND deleted_at IS NULL ORDER BY version DESC LIMIT 1 FOR SHARE",
             )
@@ -298,6 +324,8 @@ struct StoredExploreNavigationEntry {
     blueprint_code: String,
     #[serde(default)]
     visible_to_role_codes: Vec<String>,
+    #[serde(default)]
+    section: Option<String>,
 }
 
 pub(super) fn parse_stored_explore_navigation(
@@ -309,11 +337,19 @@ pub(super) fn parse_stored_explore_navigation(
         .map(|entry| ExploreNavigationEntry {
             blueprint_code: entry.blueprint_code,
             visible_to_role_codes: entry.visible_to_role_codes,
+            section: entry.section,
         })
         .collect::<Vec<_>>();
     let mut blueprint_codes = HashSet::new();
     for entry in &entries {
         if entry.blueprint_code.is_empty() || !blueprint_codes.insert(&entry.blueprint_code) {
+            return Err(());
+        }
+        if entry
+            .section
+            .as_deref()
+            .is_some_and(|section| !valid_section_label(section))
+        {
             return Err(());
         }
         let role_codes = entry.visible_to_role_codes.iter().collect::<HashSet<_>>();

@@ -147,10 +147,10 @@ password, cookie, CSRF, expiry, and revocation contract is documented in
 | `GET` | `/event-deliveries/dead-letters` | List terminal event-handler deliveries for the active workspace (`roles.manage`). |
 | `POST` | `/event-deliveries/{consumer_id}/{event_id}/replay` | Reactivate one terminal delivery as pending; it preserves the event and attempts (`roles.manage`). |
 | `GET` | `/workspace/roles` | List fixed and workspace-local roles with permissions (`roles.manage`). |
-| `GET`, `PUT` | `/workspace/navigation` | Read or replace configured workspace navigation (`workspace_navigation.manage`). |
+| `GET`, `PUT` | `/workspace/navigation` | Read or replace configured workspace navigation (`workspace_navigation.manage`). Each `explore_navigation` entry has a `blueprint_code`, optional `visible_to_role_codes`, and an optional `section` label (1–64 characters, no surrounding whitespace, may contain lexicon references) that groups it in the sidebar; an invalid label returns `422 invalid_input`. |
 | `GET`, `PATCH` | `/workspace/tag-colors` | Read (`records.read`) or change (`tag_colors.manage`) record system tag colors, stored in `workspaces.settings.tag_colors` as overrides of the Core defaults; `PATCH` takes `{"set": {tag: color}, "reset": [tag]}` under a row lock, so concurrent changes to different tags both apply. |
 | `GET`, `PUT` | `/workspace/agent-settings` | Read or replace how agent bulk value edits are approved (`agents.manage`): `bulk_edits` is `per_proposal` (default; one approval per `bulk_set_record_values` proposal) or `per_record` (the tool is not offered), and `bulk_edit_max_records` (1–5000, default 500) bounds one proposal. Out-of-range values return `422 invalid_input`. |
-| `GET` | `/workspace/navigation/sidebar` | Read the caller-visible navigation tree. |
+| `GET` | `/workspace/navigation/sidebar` | Read the caller-visible shortcuts in order, each with `blueprint_code`, `blueprint_name` and its `section` when it has one. Clients list shortcuts without a section first, then each section in the order of its first shortcut. |
 | `POST` | `/workspace/roles` | Create a workspace-local role. |
 | `PUT` | `/workspace/roles/{role_id}` | Update a workspace-local role. Fixed roles are immutable. |
 | `POST` | `/workspace/roles/{role_id}/duplicate` | Duplicate a fixed or local role as a custom role. |

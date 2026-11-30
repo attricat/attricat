@@ -394,6 +394,7 @@ impl RepositoryError {
             | Self::InvalidTeam(_)
             | Self::InvalidAgentSettings(_)
             | Self::InvalidTagColors(_)
+            | Self::InvalidExploreNavigation(_)
             | Self::InvalidPublicationChannel(_)
             | Self::InvalidContextData
             | Self::InvalidContext
