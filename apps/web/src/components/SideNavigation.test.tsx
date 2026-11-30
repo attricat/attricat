@@ -390,7 +390,12 @@ describe('SideNavigation', () => {
       expect(screen.queryByRole('link', { name: 'Items' })).toBeNull();
       // The open Products blueprint is inside the collapsed section.
       expect(sales.className).toContain('Mui-selected');
-      expect(screen.getByText('Shortcuts')).toBeTruthy();
+      // Sections come first, then the shortcuts outside any section.
+      const shortcutsHeading = screen.getByText('Shortcuts');
+      expect(
+        stock.compareDocumentPosition(shortcutsHeading) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
       expect(screen.getByRole('link', { name: 'Customers' })).toBeTruthy();
 
       fireEvent.click(sales);

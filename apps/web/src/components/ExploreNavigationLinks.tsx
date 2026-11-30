@@ -132,12 +132,6 @@ export const ExploreNavigationLinks = ({
   const hasShortcuts = ungrouped.length > 0 || sections.length > 0;
   return (
     <>
-      {ungrouped.length ? (
-        <ListSubheader component="div" disableSticky>
-          {t('navigation.shortcuts')}
-        </ListSubheader>
-      ) : null}
-      <ShortcutLinks {...links} shortcuts={ungrouped} />
       {sections.map((section) => (
         <ShortcutSection
           {...links}
@@ -148,6 +142,13 @@ export const ExploreNavigationLinks = ({
           shortcuts={section.items}
         />
       ))}
+      {/* Shortcuts outside any section follow the workspace's sections. */}
+      {ungrouped.length ? (
+        <ListSubheader component="div" disableSticky>
+          {t('navigation.shortcuts')}
+        </ListSubheader>
+      ) : null}
+      <ShortcutLinks {...links} shortcuts={ungrouped} />
       {/* Every blueprint at once comes after the workspace's own shortcuts. */}
       {hasShortcuts && (
         <Divider
