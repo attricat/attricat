@@ -659,26 +659,40 @@ pub(super) struct DefaultValuesRequest {
 #[derive(serde::Serialize)]
 pub(super) struct DefaultValuesResponse {
     values: Vec<crate::model::DefaultValuePreview>,
+    /// The layout's suffix paths that start with the relationship, by path,
+    /// as they read from the target. Omitted when none has a value.
+    #[serde(skip_serializing_if = "serde_json::Map::is_empty")]
+    suffix_values: serde_json::Map<String, serde_json::Value>,
 }
 
-/// The values `default_from` attributes would copy when the form's
-/// relationship links to the target, read with the caller's permissions.
+/// The values `default_from` attributes would copy, and the suffix values
+/// the layout would show, when the form's relationship links to the target,
+/// read with the caller's permissions.
 pub(super) async fn default_values(
     principal: super::auth::AuthenticatedPrincipal,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiJson(input): ApiJson<DefaultValuesRequest>,
 ) -> Result<Json<DefaultValuesResponse>, ApiError> {
+    let repository = repository.with_authorization_actor(principal.actor());
+    let (values, suffix_values) = tokio::try_join!(
+        repository.preview_defaults_from(
+            input.blueprint_id,
+            input.blueprint_version,
+            input.context_id,
+            &input.relationship,
+            input.target_record_id,
+        ),
+        repository.preview_suffixes_from(
+            input.blueprint_id,
+            input.blueprint_version,
+            input.context_id,
+            &input.relationship,
+            input.target_record_id,
+        ),
+    )?;
     Ok(Json(DefaultValuesResponse {
-        values: repository
-            .with_authorization_actor(principal.actor())
-            .preview_defaults_from(
-                input.blueprint_id,
-                input.blueprint_version,
-                input.context_id,
-                &input.relationship,
-                input.target_record_id,
-            )
-            .await?,
+        values,
+        suffix_values,
     }))
 }
 

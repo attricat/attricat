@@ -94,6 +94,7 @@ const page = (
     preview: {},
     table_values: {},
     table_links: {},
+    suffix_values: {},
   })),
   next_cursor: nextCursor,
   total_count: null,

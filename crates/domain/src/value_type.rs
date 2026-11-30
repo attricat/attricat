@@ -42,6 +42,11 @@ impl ValueType {
             Self::Json | Self::Relationship | Self::File => false,
         }
     }
+
+    /// `number` or `integer`: the types a view may show with a unit `suffix`.
+    pub const fn is_numeric(self) -> bool {
+        matches!(self, Self::Number | Self::Integer)
+    }
 }
 
 #[cfg(test)]

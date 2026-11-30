@@ -258,6 +258,7 @@ describe('IncomingRelationshipTable', () => {
     } as never);
     vi.mocked(getDefaultValues).mockResolvedValue({
       values: [{ attribute_code: 'currency', value: 'PLN' }],
+      suffix_values: {},
     });
     vi.mocked(getRecordLabels).mockResolvedValue({
       items: [

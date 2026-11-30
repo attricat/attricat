@@ -170,7 +170,7 @@ Public routes that need no credentials: `/health`, `/health/live`, `/health/read
 | `GET` | `/v1/records/reusable-attributes?blueprint=…` | The reusable attributes the Explorer offers as filters on a blueprint: those attached to its current-version records whose revision sets `searchable` and `facetable`. |
 | `POST` | `/v1/records/facets/system-tags` | The system tags a blueprint's records carry, with counts. See [System tag facet](#system-tag-facet). |
 | `GET` | `/records/{id}/preview` | Values per context, with related records inline. |
-| `GET` | `/records/{id}/resolved-preview?context_id=…` | Values resolved in one context, with the context each came from. |
+| `GET` | `/records/{id}/resolved-preview?context_id=…` | Values resolved in one context, with the context each came from, and in `suffix_values` the values of the layout's [`suffix`](/builders/views/#units-after-numbers) paths, keyed by path. |
 | `GET` | `/records/{id}/hierarchy` | Ancestors along a relationship. |
 | `POST` | `/v1/records/{id}/incoming-relationships` | Records linking to this one. |
 | `GET` | `/records` | Browse relationship targets. |
@@ -274,6 +274,7 @@ POST /api/v1/records/search
 - `system_tags` (at most 20) keeps records that carry every listed tag, including [Core tags](#system-tags) such as `attricat.needs_attention`.
 - Responses contain `items`, `next_cursor`, `result_version_scope`, and, for each item, `system_tags` and `table_values`. Pass `next_cursor` back as `page.cursor` with the same sort.
 - For a relationship-path column with `link: true`, an item also has `table_links`: for that column's path, a list of `{id, value}`, each value with the ID of the record it was read from. Items without such values leave `table_links` out.
+- For columns with a [`suffix`](/builders/views/#units-in-table-columns), an item also has `suffix_values`: the value of each suffix path that has one for the caller, keyed by path, resolved in `context_code`. A column shows its first listed path's value after each number. Items without such values leave `suffix_values` out.
 - `include_total` returns a first-page total in `total_count`, capped at 500; `total_count_capped` says when the cap was reached.
 - `include_blueprint: false` leaves `blueprint` out of the response, for later pages when you kept the first page's.
 - `include_previews: false` leaves out each item's `preview` and `related` records, unless a table column uses an extension renderer. `display` and `table_values` are always returned.

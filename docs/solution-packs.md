@@ -63,10 +63,10 @@ selection.
 - With `publish`, apply creates blueprints in dependency order, whatever their
   declaration or key order: included blueprints, the blueprints a table column
   or `browse_by` path reads, a movement's target and factor blueprints, and the
-  blueprints an attribute's `default_from` path reads are created first. A
-  `default_from` path back to the blueprint itself (a variant's `base.price`)
-  adds no dependency. A cycle among `default_from` paths is rejected at
-  inspection. With `draft`, a blueprint whose table path or `default_from`
+  blueprints an attribute's `default_from` path, a label path or a view's
+  `suffix` path reads are created first. Such a path back to the blueprint
+  itself (a variant's `base.price`) adds no dependency. A cycle among these
+  paths is rejected at inspection. With `draft`, a blueprint whose table path or `default_from`
   reads another new blueprint is blocked as
   `draft_table_path_target_unpublished` or
   `draft_default_from_target_unpublished`, because saving resolves those paths

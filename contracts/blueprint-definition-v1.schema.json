@@ -549,6 +549,19 @@
         "link": {
           "type": "boolean",
           "description": "On a relationship column or a relationship path, each value links to\nthe record it was read from."
+        },
+        "suffix": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "On a `number` or `integer` column, attribute paths read for a unit\nshown after each value, such as `item.base_unit.code`; the first with\na value the reader may see is shown.",
+          "minItems": 1,
+          "maxItems": 4,
+          "x-attricat-reference": "attribute_path"
         }
       },
       "required": [
@@ -892,6 +905,19 @@
                 }
               ],
               "description": "An extension's attribute editor that edits this field in\n`views.detail`, by `id`, `version` and `props`. The default\ncontrol is used whenever the editor is unavailable."
+            },
+            "suffix": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "description": "On a `number` or `integer` field, attribute paths read for a unit\nshown after the value, such as `[conversion.unit.code,\nitem.base_unit.code]`: a local attribute, or up to three\nrelationships with `cardinality: one` and an attribute of the\nlinked record. The first with a value the reader may see is shown.",
+              "minItems": 1,
+              "maxItems": 4,
+              "x-attricat-reference": "attribute_path"
             }
           },
           "required": [

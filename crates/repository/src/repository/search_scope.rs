@@ -644,6 +644,16 @@ pub fn table_linked_paths(blueprint: &BlueprintWithAttributes) -> HashSet<String
         .collect()
 }
 
+/// The `suffix` paths of the blueprint's table columns.
+pub fn table_suffix_paths(blueprint: &BlueprintWithAttributes) -> HashSet<String> {
+    table_columns(blueprint)
+        .filter_map(|column| column.get("suffix").and_then(serde_json::Value::as_array))
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+        .map(str::to_owned)
+        .collect()
+}
+
 /// The direct relationships table columns traverse, with their target
 /// blueprint codes.
 pub fn table_relationship_targets(

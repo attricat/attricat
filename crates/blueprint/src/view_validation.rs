@@ -5,8 +5,9 @@ use attricat_validation::saved_search::{MAX_RELATIONSHIP_HOPS, browse_hop};
 
 use crate::{
     BlueprintError, BlueprintKind, BrowseBy, ComponentReference, EditorReference,
-    EffectiveAttribute, MAX_VIEW_EXTENSIONS, TableColumn, ViewDefinition, ViewNode,
-    component_manifest::validate_component, parser::validate_code, view_extension_key,
+    EffectiveAttribute, MAX_SUFFIX_PATHS, MAX_VIEW_EXTENSIONS, TABLE_VIEW, TableColumn,
+    ViewDefinition, ViewNode, component_manifest::validate_component, parser::validate_code,
+    view_extension_key,
 };
 
 pub(crate) fn validate_view(
@@ -219,8 +220,16 @@ fn validate_view_nodes(
                 field,
                 component,
                 editor,
+                suffix,
             } => {
                 let attribute = validate_view_field(view, field, attributes, false)?;
+                validate_suffix(
+                    view,
+                    field,
+                    suffix.as_deref(),
+                    Some(attribute.value_type),
+                    attributes,
+                )?;
                 validate_component(
                     component.as_ref(),
                     view,
@@ -403,12 +412,26 @@ fn validate_table_columns(
         if parts.len() == 1 {
             // A relationship column lists the linked records' labels, whatever
             // blueprints they belong to.
-            if attributes.iter().any(|attribute| {
+            if let Some(relationship) = attributes.iter().find(|attribute| {
                 attribute.code == parts[0] && attribute.value_type == ValueType::Relationship
             }) {
+                validate_suffix(
+                    TABLE_VIEW,
+                    &column.field,
+                    column.suffix.as_deref(),
+                    Some(relationship.value_type),
+                    attributes,
+                )?;
                 continue;
             }
             let attribute = validate_view_field("table", parts[0], attributes, false)?;
+            validate_suffix(
+                TABLE_VIEW,
+                &column.field,
+                column.suffix.as_deref(),
+                Some(attribute.value_type),
+                attributes,
+            )?;
             // A local value belongs to the row itself, which has nothing to link to.
             if column.link {
                 return Err(BlueprintError::TableColumnLinkRequiresRelationship {
@@ -436,6 +459,14 @@ fn validate_table_columns(
                     field: column.field.clone(),
                 });
             }
+            // The leaf's type is known once the path is resolved on save.
+            validate_suffix(
+                TABLE_VIEW,
+                &column.field,
+                column.suffix.as_deref(),
+                None,
+                attributes,
+            )?;
         }
     }
     Ok(())
@@ -452,26 +483,98 @@ fn validate_label_path(
     path: &str,
     attributes: &[EffectiveAttribute],
 ) -> Result<(), BlueprintError> {
-    let invalid = || BlueprintError::InvalidDropdownOptionPath(path.to_owned());
+    single_valued_path_start(path, attributes).map_err(|error| match error {
+        PathStartError::UnknownField(field) => BlueprintError::UnknownViewField {
+            view: "dropdown_option".to_owned(),
+            field,
+        },
+        PathStartError::Invalid => BlueprintError::InvalidDropdownOptionPath(path.to_owned()),
+    })
+}
+
+/// Why the local part of a single-valued path is invalid.
+enum PathStartError {
+    /// The blueprint has no attribute named by the first segment.
+    UnknownField(String),
+    Invalid,
+}
+
+/// Checks the local part of a path that reads one value, as label and
+/// suffix paths do: a scalar attribute of this blueprint, or one to three
+/// hops and a leaf, all codes, the first a relationship with `cardinality:
+/// one`. The later hops and the leaf are resolved against the published
+/// target blueprints when the blueprint is saved.
+fn single_valued_path_start(
+    path: &str,
+    attributes: &[EffectiveAttribute],
+) -> Result<(), PathStartError> {
     let parts: Vec<_> = path.split(LABEL_PATH_SEPARATOR).collect();
-    if !(2..=MAX_RELATIONSHIP_HOPS + 1).contains(&parts.len())
+    if parts.len() > MAX_RELATIONSHIP_HOPS + 1
         || parts
             .iter()
             .any(|part| !attricat_validation::is_valid_code(part))
     {
-        return Err(invalid());
+        return Err(PathStartError::Invalid);
     }
     let first = attributes
         .iter()
         .find(|attribute| attribute.code == parts[0])
-        .ok_or_else(|| BlueprintError::UnknownViewField {
-            view: "dropdown_option".to_owned(),
-            field: parts[0].to_owned(),
-        })?;
-    if first.value_type != ValueType::Relationship
-        || first.cardinality != Some(attricat_domain::attribute_options::Cardinality::One)
+        .ok_or_else(|| PathStartError::UnknownField(parts[0].to_owned()))?;
+    let valid = if parts.len() == 1 {
+        first.value_type.is_scalar()
+    } else {
+        first.value_type == ValueType::Relationship
+            && first.cardinality == Some(attricat_domain::attribute_options::Cardinality::One)
+    };
+    if !valid {
+        return Err(PathStartError::Invalid);
+    }
+    Ok(())
+}
+
+/// Checks a field's or column's `suffix`: one to [`MAX_SUFFIX_PATHS`]
+/// distinct paths, each a local scalar or a single-valued relationship path,
+/// on a `number` or `integer` value. `value_type` is `None` for a
+/// relationship-path column, whose leaf is checked when the blueprint is
+/// saved.
+fn validate_suffix(
+    view: &str,
+    field: &str,
+    suffix: Option<&[String]>,
+    value_type: Option<ValueType>,
+    attributes: &[EffectiveAttribute],
+) -> Result<(), BlueprintError> {
+    let Some(suffix) = suffix else {
+        return Ok(());
+    };
+    if value_type.is_some_and(|value_type| !value_type.is_numeric()) {
+        return Err(BlueprintError::SuffixRequiresNumber {
+            view: view.to_owned(),
+            field: field.to_owned(),
+        });
+    }
+    let mut unique = HashSet::new();
+    if suffix.is_empty()
+        || suffix.len() > MAX_SUFFIX_PATHS
+        || !suffix.iter().all(|path| unique.insert(path))
     {
-        return Err(invalid());
+        return Err(BlueprintError::InvalidSuffixList {
+            view: view.to_owned(),
+            field: field.to_owned(),
+        });
+    }
+    for path in suffix {
+        single_valued_path_start(path, attributes).map_err(|error| match error {
+            PathStartError::UnknownField(unknown) => BlueprintError::UnknownViewField {
+                view: view.to_owned(),
+                field: unknown,
+            },
+            PathStartError::Invalid => BlueprintError::InvalidSuffixPath {
+                view: view.to_owned(),
+                field: field.to_owned(),
+                path: path.clone(),
+            },
+        })?;
     }
     Ok(())
 }

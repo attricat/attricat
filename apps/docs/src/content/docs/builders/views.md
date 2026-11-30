@@ -78,6 +78,28 @@ views:
 
 The detail layout drives both display and editing. On the record page, every field the user may change is an editable control in its place in the layout; readonly fields, fields locked by the record's status, and fields managed in the default context show their value. Editable attributes the layout leaves out appear after it under **Other attributes**, so a required attribute is always reachable. The create form uses the same layout.
 
+### Units after numbers
+
+A number often needs a unit that another record holds. A stock line's quantity is in the unit of its unit conversion, or, without one, in its item's base unit. Add `suffix` to a `field` block on a `number` or `integer` attribute, balances included, to show that unit after the value:
+
+```yaml
+views:
+  detail:
+    type: stack
+    children:
+      - {type: field, field: quantity, suffix: [conversion.unit.code, item.base_unit.code]}
+      - {type: field, field: base_quantity, suffix: [item.base_unit.code]}
+```
+
+`suffix` lists one to four paths in the same syntax as table columns: a scalar attribute of the record, or up to three relationships with `cardinality: one` followed by a scalar attribute of the linked record. The first path that has a value is shown: after the value on the record page, at the end of the number input while editing, and after each value in a table column with its own `suffix` (see [Explorer table](#explorer-table)).
+
+- The unit is read whenever the record is shown, never stored, so renaming a unit changes every record that shows it.
+- Each relationship and the unit are read in the context the record is shown in, falling back to parent contexts like other values.
+- A reader sees a unit only if they may read every record on its path. A path that is empty or that they may not read falls through to the next one; when none has a value, the number is shown without a unit.
+- When you change a relationship a path starts with, such as the unit conversion, the form shows the new unit before you save.
+
+Saving checks each path against the published blueprints it reaches.
+
 ## Record heading
 
 To give the detail page a proper title, wrap fields in a `stack` with the `attricat.record_heading` component. Its first child must be a scalar field and becomes the page heading. Later children, text or scalar fields, form the subtitle.
@@ -164,6 +186,20 @@ views:
 ```
 
 `link` is not allowed on a local scalar or file column, which has no other record to open, or together with a `renderer`.
+
+### Units in table columns
+
+A `number` or `integer` column can take a `suffix` too, with the same paths as a [field](#units-after-numbers). Each value in the column is followed by the first path's value:
+
+```yaml
+views:
+  table:
+    type: table
+    columns:
+      - {field: quantity, suffix: [conversion.unit.code, item.base_unit.code]}
+```
+
+A relationship-path column with a `suffix`, such as `item.weight`, must end on a number.
 
 ### Image thumbnails
 

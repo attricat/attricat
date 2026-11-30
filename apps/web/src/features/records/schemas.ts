@@ -26,9 +26,26 @@ import {
 } from './constants';
 
 export const uuidSchema = z.uuid();
-/** Values `default_from` would copy for a chosen relationship target. */
+/**
+ * The value of each `suffix` path that has one for the reader, by path; a
+ * field shows its first listed path's value.
+ */
+const suffixValuesSchema = z.record(z.string(), z.unknown()).default({});
+/**
+ * Values `default_from` would copy for a chosen relationship target, and the
+ * values of the suffix paths that start with the relationship.
+ */
+export type DefaultValuesRequest = {
+  blueprintId: string;
+  blueprintVersion: number;
+  /** The context the relationship is written in; the default when `null`. */
+  contextId: string | null;
+  relationship: string;
+  targetRecordId: string;
+};
 export const defaultValuesResponseSchema = z.object({
   values: z.array(z.object({ attribute_code: z.string(), value: z.json() })),
+  suffix_values: suffixValuesSchema,
 });
 export const recordLabelsResponseSchema = z.object({
   items: z.array(
@@ -264,6 +281,8 @@ export const recordItemSchema = z.object({
       z.array(z.object({ id: uuidSchema, value: z.unknown() })),
     )
     .default({}),
+  /** Values of the table columns' suffix paths. */
+  suffix_values: suffixValuesSchema,
   related: z
     .record(
       z.string(),
@@ -299,6 +318,8 @@ const resolvedRecordPreviewSchema = z.object({
   values: z.record(z.string(), resolvedPreviewEntrySchema),
   reusable_attributes: z.array(attributeSchema).default([]),
   reusable_values: z.record(z.string(), resolvedPreviewEntrySchema).default({}),
+  /** Values of the layout's suffix paths in the requested context. */
+  suffix_values: suffixValuesSchema,
 });
 const resultVersionScopeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal(resultVersionScopeKinds.empty) }),

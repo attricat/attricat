@@ -122,6 +122,7 @@ const item: RecordItem = {
   schema_outdated: false,
   table_values: {},
   table_links: {},
+  suffix_values: {},
 };
 const secondItem: RecordItem = {
   ...item,

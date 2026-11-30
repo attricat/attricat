@@ -182,6 +182,7 @@ export const RecordPreviewContent = ({
               refreshing={formRefreshing}
               resolvedValues={resolved.values}
               reusableResolvedValues={resolved.reusable_values ?? {}}
+              suffixValues={resolved.suffix_values}
               singleColumn={singleColumn}
               statusParentContextIds={statusParentContextIds}
               statusTransitions={statusTransitions}
@@ -200,6 +201,7 @@ export const RecordPreviewContent = ({
                 view={blueprint.blueprint.views.detail}
                 singleColumn={singleColumn}
                 skipComponentId={recordHeadingComponentId}
+                suffixValues={resolved.suffix_values}
               />
               {(resolved.reusable_attributes?.length ?? 0) > 0 && (
                 <Box component="section" sx={{ mt: 4 }}>

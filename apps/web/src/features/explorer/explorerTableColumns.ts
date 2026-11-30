@@ -20,6 +20,8 @@ export type ExplorerTableColumn = {
   } | null;
   /** Values link to the records they come from. */
   link?: boolean;
+  /** Paths read for a unit shown after each number. */
+  suffix?: string[];
   relationshipSortBlocked: boolean;
   sortable: boolean;
 };

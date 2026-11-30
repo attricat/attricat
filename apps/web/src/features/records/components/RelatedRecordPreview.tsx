@@ -68,6 +68,7 @@ const LinkedRecordValues = ({
         recordId={recordId}
         singleColumn
         skipComponentId={recordHeadingComponentId}
+        suffixValues={resolved.data.suffix_values}
         values={resolved.data.values}
         view={blueprint.data.blueprint.views.detail}
       />

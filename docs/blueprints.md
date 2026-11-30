@@ -423,7 +423,8 @@ row (`attributes.target_scope`) and is only a picker filter: the web form sends
 it as a `relationshipFilters` entry. Guard saved values with a `linked` record
 check.
 
-Picker filters and label paths are described in the view configuration guide.
+Picker filters, label paths and unit suffixes are described in the view
+configuration guide.
 
 File attributes declare their cardinality and upload policy. `many` values are
 ordered by default; set `ordered: false` when callers must not rely on their
@@ -705,7 +706,7 @@ A relationship column is listed in `table_path_attributes` with
 `MAX_TABLE_RELATIONSHIP_ITEMS` (5) linked records of any target blueprint,
 labelled in the requested context (`table_relationship_values`).
 `link: true` makes a relationship or relationship-path column's values links to
-their records; see [Views](views.md).
+their records, and `suffix` shows a unit after a number; see [Views](views.md).
 `label` is optional. The legacy `fields: [title, stock_on_hand]`
 shorthand remains supported for local scalar fields, but cannot be combined
 with `columns`.

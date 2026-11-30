@@ -24,6 +24,7 @@ const record: RecordItem = {
   preview: {},
   table_values: {},
   table_links: {},
+  suffix_values: {},
 };
 
 const renderCell = (field: string, values: unknown[], version = 1) =>
@@ -339,5 +340,51 @@ describe('file columns without a renderer', () => {
   it('counts a single file that is not an image', () => {
     renderFiles(false, [{ ...photo, filename: 'drawing.pdf' }]);
     expect(screen.getByText('1 file')).toBeTruthy();
+  });
+});
+
+describe('number column suffixes', () => {
+  const renderQuantity = (
+    values: unknown[],
+    suffixValues: Record<string, unknown>,
+  ) =>
+    render(
+      <ConfiguredColumnCell
+        attribute={{ code: 'quantity', value_type: 'number' }}
+        column={{
+          field: 'quantity',
+          suffix: ['conversion.unit.code', 'item.base_unit.code'],
+          relationshipSortBlocked: false,
+          sortable: false,
+        }}
+        record={{
+          ...record,
+          table_values: { quantity: values },
+          suffix_values: suffixValues,
+        }}
+        extension={undefined}
+      />,
+    );
+
+  it('shows the first path with a value after the number', () => {
+    renderQuantity([4], {
+      'conversion.unit.code': 'box',
+      'item.base_unit.code': 'pcs',
+    });
+    expect(screen.getByText('4')).toBeTruthy();
+    expect(screen.getByText('box')).toBeTruthy();
+    expect(screen.queryByText('pcs')).toBeNull();
+  });
+
+  it('falls back to the next path', () => {
+    renderQuantity([4], { 'item.base_unit.code': 'pcs' });
+    expect(screen.getByText('pcs')).toBeTruthy();
+  });
+
+  it('shows no unit beside an empty cell or without a value', () => {
+    renderQuantity([], { 'item.base_unit.code': 'pcs' });
+    expect(screen.queryByText('pcs')).toBeNull();
+    renderQuantity([7], {});
+    expect(screen.getByText('7')).toBeTruthy();
   });
 });

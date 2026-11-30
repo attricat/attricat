@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { request, requestNoContent, jsonRequest } from '../../api/request';
 import type { DataQualityFilter } from '../rules/constants';
+import type { DefaultValuesRequest } from './schemas';
 import { RECORD_CHANGES_PAGE_SIZE, RECORD_SEARCH_PAGE_SIZE } from './constants';
 import {
   blueprintSchema,
@@ -50,6 +51,7 @@ export type {
   Blueprint,
   BlueprintWithAttributes,
   AttricatRecord,
+  DefaultValuesRequest,
   RecordApproval,
   RecordAuditChange,
   RecordFormResponse,
@@ -224,17 +226,12 @@ export const getRecordLabels = (
     ...(signal === undefined ? {} : { signal }),
   });
 /**
- * The values `default_from` attributes of a blueprint revision would copy
- * when `relationship` links to `targetRecordId` in `contextId`.
+ * The values `default_from` attributes of a blueprint revision would copy,
+ * and the values its layout's suffix paths would show, when `relationship`
+ * links to `targetRecordId` in `contextId`.
  */
 export const getDefaultValues = (
-  input: {
-    blueprintId: string;
-    blueprintVersion: number;
-    contextId: string | null;
-    relationship: string;
-    targetRecordId: string;
-  },
+  input: DefaultValuesRequest,
   signal?: AbortSignal,
 ) =>
   request('/api/v1/records/default-values', defaultValuesResponseSchema, {

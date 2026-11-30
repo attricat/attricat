@@ -6,6 +6,8 @@ import { makeTheme } from '../../../app/theme';
 import '../../../i18n';
 import { FieldDiagnosticsContext } from '../../records/fieldDiagnostics';
 import type { Finding } from '../../rules/schemas';
+import { ScalarAttributeEditor } from '../../records/components/ScalarAttributeEditor';
+import { ValueSuffixContext } from '../suffixes';
 import { ValueField } from './ValueField';
 
 const theme = makeTheme('light');
@@ -70,5 +72,77 @@ describe('ValueField', () => {
     expect(getComputedStyle(fieldOf('description')).backgroundColor).not.toBe(
       cssColor(theme.palette.error.tint!),
     );
+  });
+});
+
+describe('ValueField suffix', () => {
+  const quantity = {
+    code: 'quantity',
+    name: 'Quantity',
+    value_type: 'number' as const,
+  };
+
+  it('shows the unit after a number on the detail page', () => {
+    render(
+      <ThemeProvider theme={theme}>
+        <ValueField attribute={quantity} resolved={{ value: 12 }} suffix="kg" />
+      </ThemeProvider>,
+    );
+    expect(screen.getByText('12')).toBeTruthy();
+    expect(screen.getByText('kg')).toBeTruthy();
+  });
+
+  it('leaves the unit out while the number is empty', () => {
+    render(
+      <ThemeProvider theme={theme}>
+        <ValueField
+          attribute={quantity}
+          resolved={{ value: null }}
+          suffix="kg"
+        />
+      </ThemeProvider>,
+    );
+    expect(screen.queryByText('kg')).toBeNull();
+  });
+
+  it('puts the unit at the end of the number input while editing', () => {
+    render(
+      <ThemeProvider theme={theme}>
+        <ValueField
+          attribute={quantity}
+          renderEditor={(attribute) => (
+            <ScalarAttributeEditor
+              attribute={attribute}
+              disabled={false}
+              onChange={() => undefined}
+              value="12"
+            />
+          )}
+          suffix="box"
+        />
+      </ThemeProvider>,
+    );
+    const input = screen.getByRole('spinbutton', { name: 'Quantity' });
+    expect(
+      input
+        .closest('.MuiInputBase-root')
+        ?.querySelector('.MuiInputAdornment-root')?.textContent,
+    ).toBe('box');
+  });
+
+  it('gives a text input no unit', () => {
+    render(
+      <ThemeProvider theme={theme}>
+        <ValueSuffixContext value="box">
+          <ScalarAttributeEditor
+            attribute={{ code: 'note', name: 'Note', value_type: 'string' }}
+            disabled={false}
+            onChange={() => undefined}
+            value="hello"
+          />
+        </ValueSuffixContext>
+      </ThemeProvider>,
+    );
+    expect(screen.queryByText('box')).toBeNull();
   });
 });

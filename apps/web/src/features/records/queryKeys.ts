@@ -2,6 +2,7 @@ import type { RelationshipTargetFilter } from './components/relationshipScope';
 import type { DataQualityFilter } from '../rules/constants';
 import { ruleQueryKeys } from '../rules/queryKeys';
 import type {
+  DefaultValuesRequest,
   RecordSearchFilter,
   RelationshipTreeFacetChildrenRequest,
   SystemTagFacetRequest,
@@ -103,6 +104,12 @@ export const recordQueryKeys = {
     [...recordQueryKeys.publication(recordId), 'readiness'] as const,
   migrationPreview: (recordId: string) =>
     ['record-migration-preview', recordId] as const,
+  /**
+   * What `default_from` and the layout's suffix paths read from a target the
+   * form's relationship links to.
+   */
+  defaultValues: (input: DefaultValuesRequest) =>
+    ['record-default-values', input] as const,
   allResolvedPreviews: () => ['record-resolved-preview'] as const,
   resolvedPreviews: (recordId: string) =>
     [...recordQueryKeys.allResolvedPreviews(), recordId] as const,

@@ -156,6 +156,21 @@ pub enum BlueprintError {
     TableColumnLinkRequiresRelationship { field: String },
     #[error("table column '{field}' cannot link and use a renderer")]
     TableColumnLinkWithRenderer { field: String },
+    #[error("views.{view} field '{field}' can have a suffix only on a number or integer attribute")]
+    SuffixRequiresNumber { view: String, field: String },
+    #[error(
+        "views.{view} field '{field}' suffix must list 1 to {max} distinct paths",
+        max = crate::MAX_SUFFIX_PATHS
+    )]
+    InvalidSuffixList { view: String, field: String },
+    #[error(
+        "views.{view} field '{field}' suffix '{path}' must name a scalar attribute, or up to three relationships with cardinality: one and an attribute of the linked record"
+    )]
+    InvalidSuffixPath {
+        view: String,
+        field: String,
+        path: String,
+    },
     #[error("table column renderer props must be an object")]
     InvalidTableColumnRendererProps,
     #[error("view '{view}' field '{field}' may name an editor only in views.detail")]

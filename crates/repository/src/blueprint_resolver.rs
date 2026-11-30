@@ -104,6 +104,7 @@ async fn compile_source(
     validate_table_columns(transaction, workspace_id, &compiled).await?;
     validate_default_from_paths(transaction, workspace_id, &compiled).await?;
     validate_dropdown_option_paths(transaction, workspace_id, &compiled).await?;
+    validate_suffix_paths(transaction, workspace_id, &compiled).await?;
     validate_field_editors(transaction, workspace_id, &compiled).await?;
     validate_form_assists(transaction, workspace_id, &compiled).await?;
     validate_browse_by(transaction, workspace_id, &compiled).await?;
@@ -474,6 +475,13 @@ async fn validate_table_columns(
                 }
                 resolved.leaf.value_type
             };
+            // The compiler checked the type of a local column's suffix.
+            if column.suffix.is_some() && !value_type.is_numeric() {
+                return Err(RepositoryError::InvalidBlueprintDefinition(format!(
+                    "table column '{}' can have a suffix only on a number or integer value",
+                    column.field
+                )));
+            }
             if let Some(renderer) = &column.renderer {
                 if renderer.id == "attricat.table_image" {
                     let image_attribute = (parts.len() == 1)
@@ -619,6 +627,68 @@ async fn validate_dropdown_option_paths(
             ValueType::Relationship | ValueType::File | ValueType::Json
         ) {
             return Err(invalid("must end on a scalar attribute".into()));
+        }
+    }
+    Ok(())
+}
+
+/// A `suffix` path resolves like a `dropdown_option` path, through the latest
+/// published revisions of the blueprints it reaches, to one scalar: every hop
+/// holds a single target, and the leaf is not a relationship, file or JSON
+/// value. A local path was checked by the compiler.
+async fn validate_suffix_paths(
+    transaction: &mut Transaction<'_, Postgres>,
+    workspace_id: Uuid,
+    compiled: &CompiledBlueprint,
+) -> Result<(), RepositoryError> {
+    let mut suffixes: Vec<_> = compiled
+        .views
+        .iter()
+        .flat_map(|(view, definition)| {
+            definition
+                .suffixes()
+                .into_iter()
+                .map(move |(field, paths)| (view, field, paths))
+        })
+        .collect();
+    if suffixes.is_empty() {
+        return Ok(());
+    }
+    // Views are a map; report the first invalid path the same way each time.
+    suffixes.sort_unstable();
+    // A path back to this blueprint sees the revision being saved.
+    let mut loaded =
+        LoadedBlueprints::from([(compiled.code.clone(), Some(draft_path_blueprint(compiled)))]);
+    for (view, field, paths) in suffixes {
+        for path in paths.iter().filter(|path| path.contains('.')) {
+            let invalid = |message: String| {
+                RepositoryError::InvalidBlueprintDefinition(format!(
+                    "views.{view} field '{field}' suffix '{path}' {message}"
+                ))
+            };
+            let parts: Vec<_> = path.split('.').collect();
+            let resolved = walk_relationship_path(
+                path,
+                &parts,
+                (&compiled.code, &compiled.attributes),
+                OnceLoader {
+                    inner: TransactionPathLoader {
+                        transaction: &mut *transaction,
+                        workspace_id,
+                    },
+                    loaded: &mut loaded,
+                },
+            )
+            .await
+            .map_err(|error| error.into_repository(|error| invalid(error.to_string())))?;
+            if !resolved.hops.single_valued {
+                return Err(invalid(
+                    "must follow relationships with cardinality: one".into(),
+                ));
+            }
+            if !resolved.leaf.value_type.is_scalar() {
+                return Err(invalid("must end on a scalar attribute".into()));
+            }
         }
     }
     Ok(())

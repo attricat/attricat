@@ -111,6 +111,9 @@ pub struct ConnectorJobTrigger {
 
 /// The most extension contributions one view may list under `extensions`.
 pub const MAX_VIEW_EXTENSIONS: usize = 32;
+
+/// Most attribute paths one `suffix` lists, tried in order.
+pub const MAX_SUFFIX_PATHS: usize = 4;
 /// The view whose `extensions` place record actions, tabs and form assists.
 pub const DETAIL_VIEW: &str = "detail";
 /// The view whose `extensions` place Explorer actions.
@@ -359,6 +362,67 @@ impl ViewDefinition {
             Self::DropdownOption { .. } | Self::PageTitle { .. } | Self::Explorer { .. } => &[],
         }
     }
+
+    /// Each `suffix` the view lists, with the field or table column path it
+    /// follows, in layout order.
+    pub fn suffixes(&self) -> Vec<(&str, &[String])> {
+        let mut found = Vec::new();
+        match self {
+            Self::Table {
+                columns: Some(columns),
+                ..
+            } => found.extend(
+                columns
+                    .iter()
+                    .filter_map(|column| Some((column.field.as_str(), column.suffix.as_deref()?))),
+            ),
+            Self::Stack { children, .. }
+            | Self::Grid { children, .. }
+            | Self::Section { children, .. } => node_suffixes(children, &mut found),
+            Self::Tabs { tabs, .. } => {
+                for tab in tabs {
+                    node_suffixes(&tab.children, &mut found);
+                }
+            }
+            Self::Accordion { sections, .. } => {
+                for section in sections {
+                    node_suffixes(&section.children, &mut found);
+                }
+            }
+            Self::Table { columns: None, .. }
+            | Self::DropdownOption { .. }
+            | Self::PageTitle { .. }
+            | Self::Explorer { .. } => {}
+        }
+        found
+    }
+}
+
+/// Adds the `suffix` of each field block in `nodes` to `found`.
+fn node_suffixes<'a>(nodes: &'a [ViewNode], found: &mut Vec<(&'a str, &'a [String])>) {
+    for node in nodes {
+        match node {
+            ViewNode::Field {
+                field,
+                suffix: Some(suffix),
+                ..
+            } => found.push((field, suffix)),
+            ViewNode::Stack { children, .. }
+            | ViewNode::Grid { children, .. }
+            | ViewNode::Section { children, .. } => node_suffixes(children, found),
+            ViewNode::Tabs { tabs, .. } => {
+                for tab in tabs {
+                    node_suffixes(&tab.children, found);
+                }
+            }
+            ViewNode::Accordion { sections, .. } => {
+                for section in sections {
+                    node_suffixes(&section.children, found);
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 /// Splits a view `extensions` entry into its extension and contribution IDs.
@@ -408,6 +472,13 @@ pub struct TableColumn {
     /// the record it was read from.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub link: bool,
+    /// On a `number` or `integer` column, attribute paths read for a unit
+    /// shown after each value, such as `item.base_unit.code`; the first with
+    /// a value the reader may see is shown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1, max = MAX_SUFFIX_PATHS))]
+    #[schemars(extend("x-attricat-reference" = "attribute_path"))]
+    pub suffix: Option<Vec<String>>,
 }
 
 /// A view block. Containers hold `children`, `tabs`, or `sections`; leaves
@@ -490,6 +561,15 @@ pub enum ViewNode {
         /// control is used whenever the editor is unavailable.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         editor: Option<EditorReference>,
+        /// On a `number` or `integer` field, attribute paths read for a unit
+        /// shown after the value, such as `[conversion.unit.code,
+        /// item.base_unit.code]`: a local attribute, or up to three
+        /// relationships with `cardinality: one` and an attribute of the
+        /// linked record. The first with a value the reader may see is shown.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(length(min = 1, max = MAX_SUFFIX_PATHS))]
+        #[schemars(extend("x-attricat-reference" = "attribute_path"))]
+        suffix: Option<Vec<String>>,
     },
     /// A relationship attribute's linked records.
     RelationshipList {

@@ -1716,3 +1716,96 @@ attributes:
             .contains("only record blueprints")
     );
 }
+
+const SUFFIX_SOURCE: &str = r#"
+format_version: 1
+code: stock_line
+name: Stock line
+kind: record
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [note]
+  detail:
+    type: stack
+    children:
+      - {type: field, field: quantity, suffix: [conversion.unit.code, item.base_unit.code]}
+      - {type: field, field: count, suffix: [unit_code]}
+      - {type: field, field: note}
+  table:
+    type: table
+    columns:
+      - {field: quantity, suffix: [conversion.unit.code, item.base_unit.code]}
+      - {field: item.weight, suffix: [item.weight_unit]}
+attributes:
+  - code: note
+    value_type: string
+  - code: quantity
+    value_type: number
+  - code: count
+    value_type: integer
+  - code: unit_code
+    value_type: string
+  - code: item
+    value_type: relationship
+    target_blueprint: item
+    cardinality: one
+  - code: conversion
+    value_type: relationship
+    target_blueprint: conversion
+    cardinality: one
+  - code: lots
+    value_type: relationship
+    target_blueprint: lot
+    cardinality: many
+"#;
+
+#[test]
+fn suffixes_name_single_valued_paths_on_number_fields() {
+    compile_source(SUFFIX_SOURCE).unwrap();
+    let replaced = |from: &str, to: &str| {
+        assert!(SUFFIX_SOURCE.contains(from), "{from}");
+        compile_source(&SUFFIX_SOURCE.replace(from, to))
+    };
+    assert!(matches!(
+        replaced("{type: field, field: note}", "{type: field, field: note, suffix: [unit_code]}"),
+        Err(BlueprintError::SuffixRequiresNumber { view, field }) if view == "detail" && field == "note"
+    ));
+    assert!(matches!(
+        replaced("{field: quantity, suffix:", "{field: item, suffix:"),
+        Err(BlueprintError::SuffixRequiresNumber { field, .. }) if field == "item"
+    ));
+    assert!(matches!(
+        replaced("suffix: [unit_code]", "suffix: []"),
+        Err(BlueprintError::InvalidSuffixList { field, .. }) if field == "count"
+    ));
+    assert!(matches!(
+        replaced("suffix: [unit_code]", "suffix: [unit_code, unit_code]"),
+        Err(BlueprintError::InvalidSuffixList { .. })
+    ));
+    assert!(matches!(
+        replaced(
+            "suffix: [unit_code]",
+            "suffix: [unit_code, item.a, item.b, item.c, item.d]"
+        ),
+        Err(BlueprintError::InvalidSuffixList { .. })
+    ));
+    // A many-valued relationship could name several units.
+    assert!(matches!(
+        replaced("suffix: [unit_code]", "suffix: [lots.unit.code]"),
+        Err(BlueprintError::InvalidSuffixPath { path, .. }) if path == "lots.unit.code"
+    ));
+    // A relationship is not a scalar to show.
+    assert!(matches!(
+        replaced("suffix: [unit_code]", "suffix: [item]"),
+        Err(BlueprintError::InvalidSuffixPath { path, .. }) if path == "item"
+    ));
+    assert!(matches!(
+        replaced("suffix: [unit_code]", "suffix: [item.a.b.c.d]"),
+        Err(BlueprintError::InvalidSuffixPath { .. })
+    ));
+    assert!(matches!(
+        replaced("suffix: [unit_code]", "suffix: [missing.code]"),
+        Err(BlueprintError::UnknownViewField { field, .. }) if field == "missing"
+    ));
+}

@@ -7,6 +7,8 @@ import type { ExtensionContribution } from '../extensions/api';
 import { resolveValueRenderer } from '../views/components/registry';
 import { AttributeValue } from '../views/components/values/AttributeValue';
 import { TableImageValue } from '../views/components/values/TableImageValue';
+import { ValueWithSuffix } from '../views/components/values/ValueWithSuffix';
+import { suffixText } from '../views/suffixes';
 import { EmptyValue } from '../../components/EmptyValue';
 import { attributeCardinalities } from '../records/constants';
 import { attributeValueTypes } from '../records/valueTypes';
@@ -146,7 +148,11 @@ export const ConfiguredColumnCell = ({
   const directFiles =
     !relatedPath && attribute.value_type === attributeValueTypes.file;
   const link = column.link ?? false;
-  const fallback = relatedPath ? (
+  const suffix =
+    primaryValue === null || primaryValue === undefined || primaryValue === ''
+      ? undefined
+      : suffixText(column.suffix, record.suffix_values);
+  const value = relatedPath ? (
     link ? (
       <LinkedPathValue
         links={record.table_links[column.field]}
@@ -169,6 +175,13 @@ export const ConfiguredColumnCell = ({
       value={directFiles ? pathValues : primaryValue}
     />
   );
+  // A number column's unit follows each value it shows.
+  const fallback =
+    suffix === undefined ? (
+      value
+    ) : (
+      <ValueWithSuffix suffix={suffix}>{value}</ValueWithSuffix>
+    );
   const Renderer = resolveValueRenderer(renderer);
   if (Renderer)
     return createElement(Renderer, {

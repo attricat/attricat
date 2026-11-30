@@ -59,6 +59,8 @@ export type ViewNode =
       field: string;
       component?: ComponentReference | null;
       editor?: EditorReference | null;
+      /** Paths read for a unit shown after a number; the first with a value is shown. */
+      suffix?: string[];
     }
   | {
       type: 'relationship_list';
@@ -92,6 +94,8 @@ export type ViewDefinition =
         field: string;
         label?: string | null;
         renderer?: ComponentReference | null;
+        link?: boolean;
+        suffix?: string[];
       }[];
       component?: ComponentReference | null;
     }
@@ -186,6 +190,7 @@ const viewNodeSchema: z.ZodType<ViewNode> = z.lazy(() =>
       field: z.string(),
       component: componentReferenceSchema.nullish(),
       editor: editorReferenceSchema.nullish(),
+      suffix: z.array(z.string()).optional(),
     }),
     z.object({
       type: z.literal(viewBlockTypes.relationshipList),
@@ -231,6 +236,8 @@ const viewDefinitionSchema: z.ZodType<ViewDefinition> = z.lazy(() =>
             renderer: componentReferenceSchema.nullish(),
             /** Values link to the records they come from. */
             link: z.boolean().optional(),
+            /** Paths read for a unit shown after each number. */
+            suffix: z.array(z.string()).optional(),
           }),
         )
         .nullish()

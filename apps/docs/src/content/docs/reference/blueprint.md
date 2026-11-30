@@ -535,6 +535,7 @@ views:
 | `columns[].label` | string | Column header. Defaults to the attribute name; for a relationship path, to the related blueprint's name and the field's name, such as "Customer: Name" (only the field's name when several linked blueprints declare it). |
 | `columns[].renderer` | component reference | `attricat.table_image@1`, a string display component (`attricat.color_display@1`, `attricat.email_display@1`, `attricat.url_display@1`, or `attricat.phone_display@1`), or an extension's table cell. |
 | `columns[].link` | boolean | Default `false`. On a relationship column or a relationship path, each value links to the record it comes from. Not allowed on local scalar or file columns, or with `renderer`. |
+| `columns[].suffix` | list of paths | On a `number` or `integer` column, one to four paths whose first value is shown after each number as its unit. See [Units after numbers](/builders/views/#units-after-numbers). |
 | `component` | component reference | Optional table component. |
 
 A column can be sorted in the Explorer only when it is scalar and every relationship hop in its path has `cardinality: one`.
@@ -566,7 +567,7 @@ Only a record blueprint can define it, and only under the name `explorer`. Witho
 | `section` | `children` | A grouped region. |
 | `tabs` | `tabs`: list of `{label, children}` | One tab per entry. |
 | `accordion` | `sections`: list of `{label, children}` | Collapsible sections. |
-| `field` | `field`; optional `editor` | One scalar or file attribute. In `detail`, `editor` names an extension's attribute editor by `extension_id`, `id`, `version` and `props`; see [Attribute editors](/extensions/manifest/#attribute-editors). |
+| `field` | `field`; optional `editor`, `suffix` | One scalar or file attribute. In `detail`, `editor` names an extension's attribute editor by `extension_id`, `id`, `version` and `props`; see [Attribute editors](/extensions/manifest/#attribute-editors). On a `number` or `integer` attribute, `suffix` lists one to four paths, each a scalar attribute or up to three `cardinality: one` relationships and a scalar attribute, whose first value is shown after the number as its unit; see [Units after numbers](/builders/views/#units-after-numbers). |
 | `relationship_list` | `field` | One relationship attribute and its targets. |
 | `incoming_relationship_list` | `label`, `relationships`, `page_size`, `display`, `editable`, `columns` | A link that opens the Explorer in a new tab, filtered to records linking to this one; one link per relationship. `relationships` is a list of `{source_blueprint, field}`. `page_size` is capped by the server's `INCOMING_RELATIONSHIP_MAX_PAGE_SIZE`. With `display: table` (default `links`), the records of exactly one relationship are listed in a table on the page instead, up to `page_size` of them, with the source attributes `columns` names (every attribute but the link back when omitted). `editable: true` makes the table's cells editable and adds **Add** and **Delete** to it; see [Order lines](#order-lines). Allowed only in `detail`. |
 | `heading` | `text` | Static heading. |

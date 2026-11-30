@@ -79,12 +79,29 @@ pub struct SearchContext {
 }
 
 impl SearchContext {
+    /// Context `id` and the contexts it falls back to, nearest first.
+    pub(super) fn in_tree(
+        tree: &super::record_values::ContextTree,
+        id: Uuid,
+    ) -> Result<Self, RepositoryError> {
+        let ids = tree.path(id, true)?;
+        let codes = ids
+            .iter()
+            .map(|id| {
+                tree.get(*id)
+                    .map(|context| context.code.clone())
+                    .ok_or(RepositoryError::InvalidContext)
+            })
+            .collect::<Result<_, _>>()?;
+        Ok(SearchContext { ids, codes })
+    }
+
     pub fn requested_id(&self) -> Uuid {
         self.ids[0]
     }
 
     /// The nearest non-null value of `code` in a preview projection.
-    fn resolve_preview<'a>(
+    pub(super) fn resolve_preview<'a>(
         &self,
         preview: &'a Value,
         code: &str,
@@ -108,7 +125,7 @@ impl SearchContext {
 /// the context path bound at `path`: rows of the nearest context on the path
 /// with an active value of the same record attribute. `attribute` supplies
 /// `context_fallback`.
-fn resolved_context(value: &str, attribute: &str, path: &str) -> String {
+pub(super) fn resolved_context(value: &str, attribute: &str, path: &str) -> String {
     format!(
         "{value}.context_id = ANY({path}::uuid[]) AND ({value}.context_id = ({path}::uuid[])[1] \
          OR ({attribute}.context_fallback <> 'none' AND NOT EXISTS (\
@@ -466,26 +483,11 @@ struct RelationshipTreeNodeRow {
     context_fallback: Value,
 }
 
-#[derive(sqlx::FromRow)]
-struct TablePathEdgeRow {
-    source_id: Uuid,
-    code: String,
-    target_id: Uuid,
-}
-
-#[derive(sqlx::FromRow)]
-struct TablePathLeafRow {
-    id: Uuid,
-    code: String,
-    #[sqlx(try_from = "String")]
-    value_type: ValueType,
-    inherit: bool,
-    preview: Option<Value>,
-}
-
 /// Table cell values by record and column path.
 type TableValues = HashMap<Uuid, HashMap<String, Vec<Value>>>;
 type TableLinks = HashMap<Uuid, HashMap<String, Vec<TableLink>>>;
+/// Suffix path values by record and path.
+type SuffixValues = HashMap<Uuid, serde_json::Map<String, Value>>;
 
 #[derive(sqlx::FromRow)]
 struct RelatedTablePreviewRow {
@@ -1232,16 +1234,7 @@ impl AttricatRepository {
                 )
             }
         };
-        let ids = tree.path(requested.id, true)?;
-        let codes = ids
-            .iter()
-            .map(|id| {
-                tree.get(*id)
-                    .map(|context| context.code.clone())
-                    .ok_or(RepositoryError::InvalidContext)
-            })
-            .collect::<Result<_, _>>()?;
-        Ok(Some(SearchContext { ids, codes }))
+        SearchContext::in_tree(&tree, requested.id).map(Some)
     }
 
     pub async fn list_previews(
@@ -2307,22 +2300,24 @@ impl AttricatRepository {
     /// Fills the table cells of a page: configured table paths and direct
     /// relationship targets, resolved concurrently for `context`. The
     /// relationship paths in `linked` also record which record each value
-    /// came from.
+    /// came from, and `suffix_paths` fill each item's `suffix_values`.
     pub async fn hydrate_table_values(
         &self,
         items: &mut [RecordPreview],
         paths: &HashMap<String, ValueType>,
         linked: &HashSet<String>,
+        suffix_paths: &HashSet<String>,
         relationships: &HashMap<String, Vec<String>>,
         context: &SearchContext,
     ) -> Result<(), RepositoryError> {
-        let ((mut values, mut links), related) = tokio::try_join!(
-            self.table_path_values(items, paths, linked, context),
+        let ((mut values, mut links, mut suffixes), related) = tokio::try_join!(
+            self.table_path_values(items, paths, linked, suffix_paths, context),
             self.related_table_previews(items, relationships, context),
         )?;
         for item in items.iter_mut() {
             item.table_values = values.remove(&item.id).unwrap_or_default();
             item.table_links = links.remove(&item.id).unwrap_or_default();
+            item.suffix_values = suffixes.remove(&item.id).unwrap_or_default();
         }
         if let Some(mut related) = related {
             for item in items.iter_mut() {
@@ -2439,18 +2434,20 @@ impl AttricatRepository {
     /// metadata is selected from every record's pinned blueprint revision and scalar
     /// leaves come from preview projections. Every hop and leaf is resolved for `context`,
     /// and a path stops at a linked record the reader may not read. Paths in
-    /// `linked` also pair each value with the record that holds it.
+    /// `linked` also pair each value with the record that holds it. The
+    /// first value of each of `suffix_paths` is read in the same walk.
     async fn table_path_values(
         &self,
         items: &[RecordPreview],
         paths: &HashMap<String, ValueType>,
         linked: &HashSet<String>,
+        suffix_paths: &HashSet<String>,
         context: &SearchContext,
-    ) -> Result<(TableValues, TableLinks), RepositoryError> {
+    ) -> Result<(TableValues, TableLinks, SuffixValues), RepositoryError> {
         let mut values_by_root = TableValues::new();
         let mut links_by_root = TableLinks::new();
         if items.is_empty() {
-            return Ok((values_by_root, links_by_root));
+            return Ok((values_by_root, links_by_root, SuffixValues::new()));
         }
         let roots: Vec<_> = items.iter().map(|item| item.id).collect();
         // Direct columns of every type are resolved with one query for file
@@ -2587,204 +2584,59 @@ impl AttricatRepository {
                 }
             }
         }
-        // Relationship paths are walked one depth at a time for every column
-        // together, so columns sharing a prefix share its hops and each depth
-        // costs one query. `reached` maps a hop prefix to the (root, record)
-        // pairs at its end.
-        let relationship_paths: Vec<(&str, ValueType, Vec<&str>)> = paths
+        // Relationship columns and suffix paths are walked together, so they
+        // share hops and the page's queries. A path that is both keeps the
+        // column's leaf type.
+        let mut walked: HashMap<String, Option<ValueType>> = suffix_paths
             .iter()
-            .filter_map(|(path, leaf_type)| {
-                let parts: Vec<_> = path.split('.').collect();
-                (2..=MAX_RELATIONSHIP_HOPS + 1)
-                    .contains(&parts.len())
-                    .then_some((path.as_str(), *leaf_type, parts))
-            })
+            .map(|path| (path.clone(), None))
             .collect();
-        let mut reached: HashMap<String, Vec<(Uuid, Uuid)>> =
-            HashMap::from([(String::new(), roots.iter().map(|id| (*id, *id)).collect())]);
-        let depths = relationship_paths
-            .iter()
-            .map(|(_, _, parts)| parts.len() - 1)
-            .max()
-            .unwrap_or(0);
-        for depth in 0..depths {
-            let hops: HashSet<(String, &str)> = relationship_paths
+        walked.extend(
+            paths
                 .iter()
-                .filter(|(_, _, parts)| parts.len() - 1 > depth)
-                .map(|(_, _, parts)| (parts[..depth].join("."), parts[depth]))
-                .collect();
-            let requested: HashSet<(Uuid, &str)> = hops
-                .iter()
-                .flat_map(|(prefix, relationship)| {
-                    reached
-                        .get(prefix)
-                        .into_iter()
-                        .flatten()
-                        .map(|(_, current)| (*current, *relationship))
-                })
-                .collect();
-            if requested.is_empty() {
-                break;
-            }
-            let (sources, codes): (Vec<Uuid>, Vec<&str>) = requested.into_iter().unzip();
-            let edges = sqlx::query_as::<_, TablePathEdgeRow>(AssertSqlSafe(
-                r#"SELECT av.record_id AS source_id, a.code, target.id AS target_id
-                   FROM UNNEST($1::uuid[], $2::text[]) AS hop(source_id, code)
-                   JOIN attribute_values av ON av.record_id = hop.source_id
-                    AND av.workspace_id = $3 AND av.active
-                    AND av.relationship_target_record_id IS NOT NULL
-                   JOIN records source ON source.id = av.record_id
-                    AND source.workspace_id = $3 AND source.deleted_at IS NULL
-                   JOIN attributes a ON a.id = av.attribute_id
-                    AND a.blueprint_id = source.blueprint_id
-                    AND a.blueprint_version = source.blueprint_version
-                    AND a.workspace_id = $3
-                    AND a.code = hop.code AND a.value_type = 'relationship'
-                   JOIN records target ON target.id = av.relationship_target_record_id
-                    AND target.workspace_id = $3 AND target.deleted_at IS NULL
-                   JOIN blueprints target_blueprint ON target_blueprint.id = target.blueprint_id
-                    AND target_blueprint.version = target.blueprint_version
-                    AND (target_blueprint.code = a.target_blueprint_code
-                         OR target_blueprint.code = ANY(a.target_blueprint_codes))
-                  WHERE {edge_context}"#
-                    .replace("{edge_context}", &resolved_context("av", "a", "$4")),
-            ))
-            .bind(&sources)
-            .bind(&codes)
-            .bind(self.workspace_id.0)
-            .bind(&context.ids)
-            .fetch_all(&self.pool)
-            .await?;
-            // A reader sees neither a record they may not read nor anything
-            // reached through it.
-            let readable = self
-                .actor_readable_record_ids(
-                    &edges
-                        .iter()
-                        .map(|edge| edge.target_id)
-                        .collect::<HashSet<_>>()
-                        .into_iter()
-                        .collect::<Vec<_>>(),
-                )
-                .await?;
-            let mut targets: HashMap<(Uuid, String), Vec<Uuid>> = HashMap::new();
-            for edge in edges
-                .into_iter()
-                .filter(|edge| Self::actor_may_read(&readable, &edge.target_id))
-            {
-                targets
-                    .entry((edge.source_id, edge.code))
-                    .or_default()
-                    .push(edge.target_id);
-            }
-            for (prefix, relationship) in hops {
-                let next: Vec<_> = reached
-                    .get(&prefix)
-                    .into_iter()
-                    .flatten()
-                    .flat_map(|(root, current)| {
-                        targets
-                            .get(&(*current, relationship.to_owned()))
-                            .into_iter()
-                            .flatten()
-                            .map(move |target| (*root, *target))
-                    })
-                    .collect();
-                let path = if prefix.is_empty() {
-                    relationship.to_owned()
-                } else {
-                    format!("{prefix}.{relationship}")
-                };
-                reached.insert(path, next);
-            }
-        }
-        // Every leaf of every path is read in one query; only the leaf
-        // attribute of each context's preview is selected.
-        let requested: HashSet<(Uuid, &str, ValueType)> = relationship_paths
-            .iter()
-            .flat_map(|(_, leaf_type, parts)| {
-                let leaf = parts[parts.len() - 1];
-                reached
-                    .get(&parts[..parts.len() - 1].join("."))
-                    .into_iter()
-                    .flatten()
-                    .map(move |(_, id)| (*id, leaf, *leaf_type))
-            })
-            .collect();
-        if requested.is_empty() {
-            return Ok((values_by_root, links_by_root));
-        }
-        let mut leaf_ids = Vec::with_capacity(requested.len());
-        let mut leaf_codes = Vec::with_capacity(requested.len());
-        let mut leaf_types = Vec::with_capacity(requested.len());
-        for (id, code, value_type) in requested {
-            leaf_ids.push(id);
-            leaf_codes.push(code);
-            leaf_types.push(value_type.as_str());
-        }
-        let leaves: HashMap<(Uuid, String, ValueType), Value> = sqlx::query_as::<_, TablePathLeafRow>(
-            r#"SELECT e.id, leaf.code, leaf.value_type, a.context_fallback <> 'none' AS inherit,
-                      (SELECT jsonb_object_agg(context.key, jsonb_build_object(leaf.code, context.value -> leaf.code))
-                         FROM jsonb_each(e.projections -> 'preview') context
-                        WHERE context.value ? leaf.code) AS preview
-               FROM UNNEST($1::uuid[], $2::text[], $3::text[]) AS leaf(id, code, value_type)
-               JOIN records e ON e.id = leaf.id
-                AND e.workspace_id = $4 AND e.deleted_at IS NULL
-               JOIN attributes a ON a.blueprint_id = e.blueprint_id
-                AND a.blueprint_version = e.blueprint_version
-                AND a.code = leaf.code AND a.value_type = leaf.value_type
-                AND a.workspace_id = $4 AND a.deleted_at IS NULL"#,
-        )
-        .bind(&leaf_ids)
-        .bind(&leaf_codes)
-        .bind(&leaf_types)
-        .bind(self.workspace_id.0)
-        .fetch_all(&self.pool)
-        .await?
-        .into_iter()
-        .filter_map(|row| {
-            let preview = row.preview?;
-            let value = context
-                .resolve_preview(&preview, &row.code, row.inherit)
-                .cloned()?;
-            Some(((row.id, row.code, row.value_type), value))
-        })
-        .collect();
-        for (path, leaf_type, parts) in &relationship_paths {
-            let leaf = parts[parts.len() - 1];
-            for (root, id) in reached
-                .get(&parts[..parts.len() - 1].join("."))
-                .into_iter()
-                .flatten()
-            {
-                let key = (*id, leaf.to_owned(), *leaf_type);
-                if let Some(value) = leaves.get(&key) {
-                    let values = values_by_root
-                        .entry(*root)
+                .filter(|(path, _)| path.contains(FIELD_PATH_SEPARATOR))
+                .map(|(path, leaf_type)| (path.clone(), Some(*leaf_type))),
+        );
+        let mut path_values = self.path_values(&roots, &walked, context).await?;
+        let mut suffixes_by_root = SuffixValues::new();
+        for (root, mut found) in path_values.drain() {
+            for path in suffix_paths {
+                if let Some((_, value)) = found.get(path).and_then(|values| values.first()) {
+                    suffixes_by_root
+                        .entry(root)
                         .or_default()
-                        .entry((*path).to_owned())
-                        .or_default();
+                        .insert(path.clone(), value.clone());
+                }
+            }
+            for path in paths
+                .keys()
+                .filter(|path| path.contains(FIELD_PATH_SEPARATOR))
+            {
+                let Some(pairs) = found.remove(path) else {
+                    continue;
+                };
+                let values = values_by_root
+                    .entry(root)
+                    .or_default()
+                    .entry(path.clone())
+                    .or_default();
+                for (_, value) in &pairs {
                     if !values.contains(value) {
                         values.push(value.clone());
                     }
-                    if linked.contains(*path) {
-                        let link = TableLink {
-                            id: *id,
-                            value: value.clone(),
-                        };
-                        let links = links_by_root
-                            .entry(*root)
-                            .or_default()
-                            .entry((*path).to_owned())
-                            .or_default();
-                        if !links.contains(&link) {
-                            links.push(link);
-                        }
-                    }
+                }
+                if linked.contains(path) {
+                    links_by_root.entry(root).or_default().insert(
+                        path.clone(),
+                        pairs
+                            .into_iter()
+                            .map(|(id, value)| TableLink { id, value })
+                            .collect(),
+                    );
                 }
             }
         }
-        Ok((values_by_root, links_by_root))
+        Ok((values_by_root, links_by_root, suffixes_by_root))
     }
 
     /// Adds direct relationship targets used by table columns in one query for the entire page.
@@ -5377,6 +5229,7 @@ fn record_preview(
         preview: row.preview,
         table_values: HashMap::new(),
         table_links: HashMap::new(),
+        suffix_values: serde_json::Map::new(),
         related: HashMap::new(),
     }
 }

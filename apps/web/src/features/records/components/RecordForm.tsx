@@ -99,6 +99,7 @@ import {
   useFormSuggestions,
   useSuggestionNotes,
 } from './useFormSuggestions';
+import { useSuffixValues } from '../useSuffixValues';
 
 export type RecordFormHandle = {
   /** Removes the persisted draft after a confirmed save. */
@@ -495,6 +496,13 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
       suggestions,
     });
     const suggestionNotes = useSuggestionNotes(suggestions.suggestions);
+    // Units of number fields, read from the relationships chosen so far.
+    const suffixValues = useSuffixValues({
+      blueprint: blueprint?.blueprint,
+      view: detailView,
+      contextId,
+      fields,
+    });
     // A form can start with a relationship chosen, such as one created from
     // a relationship picker; its defaults show once the blueprint loads.
     const startingDefaultsFor = useRef<string>(undefined);
@@ -879,6 +887,7 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
                             invalidFields={new Set(Object.keys(allFieldErrors))}
                             otherAttributes={otherAttributes}
                             renderEditor={renderEditor}
+                            suffixValues={suffixValues}
                             values={noResolvedValues}
                             view={shownView}
                           />

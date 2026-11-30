@@ -23,6 +23,8 @@ import { attributeValueTypes } from '../../records/valueTypes';
 import { FieldErrorBoundary } from './boundaries/FieldErrorBoundary';
 import { resolveValueRenderer } from './registry';
 import { AttributeValue } from './values/AttributeValue';
+import { ValueWithSuffix } from './values/ValueWithSuffix';
+import { ValueSuffixContext } from '../suffixes';
 
 /** Room between a field and the edge of the tint that marks its findings. */
 const fieldFindingTintInset = 1.5;
@@ -48,6 +50,7 @@ export const ValueField = ({
   editor: editorReference,
   contextId,
   recordId,
+  suffix,
 }: {
   attribute: Attribute;
   resolved?: ResolvedValue;
@@ -61,6 +64,8 @@ export const ValueField = ({
   editor?: EditorReference | null;
   contextId?: string;
   recordId?: string;
+  /** The unit shown after a number value, such as `kg`. */
+  suffix?: string;
 }) => {
   const { t } = useTranslation();
   const label = attributeLabel(attribute);
@@ -72,7 +77,20 @@ export const ValueField = ({
         ? RelationshipIcon
         : undefined;
   // An editor host returns nothing for a value it does not let the user edit.
-  const editor = renderEditor?.(attribute, component, editorReference) ?? null;
+  const rendered =
+    renderEditor?.(attribute, component, editorReference) ?? null;
+  // A number input shows the unit at its end.
+  const editor =
+    rendered !== null && suffix !== undefined ? (
+      <ValueSuffixContext value={suffix}>{rendered}</ValueSuffixContext>
+    ) : (
+      rendered
+    );
+  const showsSuffix =
+    suffix !== undefined &&
+    resolved?.value !== null &&
+    resolved?.value !== undefined &&
+    resolved.value !== '';
   // Beside editors a read-only field keeps its label above, as they do.
   const sideLabels = renderEditor === undefined;
   const diagnostics = useFieldDiagnostics();
@@ -165,7 +183,7 @@ export const ValueField = ({
               {(() => {
                 const ValueRenderer =
                   resolveValueRenderer(component) ?? AttributeValue;
-                return (
+                const value = (
                   <ValueRenderer
                     attribute={attribute}
                     component={component}
@@ -173,6 +191,11 @@ export const ValueField = ({
                     recordId={recordId}
                     value={resolved?.value}
                   />
+                );
+                return showsSuffix ? (
+                  <ValueWithSuffix suffix={suffix}>{value}</ValueWithSuffix>
+                ) : (
+                  value
                 );
               })()}
               {resolved?.source_context &&

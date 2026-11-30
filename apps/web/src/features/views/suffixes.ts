@@ -1,0 +1,57 @@
+import { createContext } from 'react';
+import { isLayoutView } from './layoutView';
+import { viewBlockTypes, type ViewDefinition, type ViewNode } from './schemas';
+
+/**
+ * The value of each `suffix` path that has one for the reader, by path, as
+ * record reads, search items and the form's relationship previews return it.
+ */
+export type SuffixValues = Readonly<Record<string, unknown>>;
+
+const isShown = (value: unknown) =>
+  value !== null && value !== undefined && value !== '';
+
+/**
+ * The unit a field or column shows after its number: the value of the first
+ * of `paths` that has one, or `undefined` when none does.
+ */
+export const suffixText = (
+  paths: readonly string[] | undefined,
+  values: SuffixValues | undefined,
+): string | undefined => {
+  if (!paths || !values) return undefined;
+  const path = paths.find((candidate) => isShown(values[candidate]));
+  return path === undefined ? undefined : String(values[path]);
+};
+
+/** Adds the `suffix` paths of `node` and the blocks it holds to `found`. */
+const addNodeSuffixPaths = (node: ViewNode, found: Set<string>) => {
+  if (node.type === viewBlockTypes.field)
+    node.suffix?.forEach((path) => found.add(path));
+  const children =
+    node.type === viewBlockTypes.stack ||
+    node.type === viewBlockTypes.grid ||
+    node.type === viewBlockTypes.section
+      ? node.children
+      : node.type === viewBlockTypes.tabs
+        ? node.tabs.flatMap((tab) => tab.children)
+        : node.type === viewBlockTypes.accordion
+          ? node.sections.flatMap((section) => section.children)
+          : [];
+  children.forEach((child) => addNodeSuffixPaths(child, found));
+};
+
+/** Every `suffix` path of a layout's field blocks. */
+export const layoutSuffixPaths = (
+  view: ViewDefinition | undefined,
+): string[] => {
+  const found = new Set<string>();
+  if (isLayoutView(view)) addNodeSuffixPaths(view, found);
+  return [...found];
+};
+
+/**
+ * The unit the field being edited shows after its number, which a number
+ * input shows at its end.
+ */
+export const ValueSuffixContext = createContext<string | undefined>(undefined);
