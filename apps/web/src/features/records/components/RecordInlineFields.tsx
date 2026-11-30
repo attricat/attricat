@@ -53,6 +53,8 @@ import { schemaMismatchField } from '../recordFieldSaves';
 import { recordFormOptions } from '../queryOptions';
 import { savedStatusLocks } from '../status';
 import { useRecordFieldSaves } from '../useRecordFieldSaves';
+import { useSuffixValues } from '../useSuffixValues';
+import type { SuffixValues } from '../../views/suffixes';
 import { RecordFormAttributeEditor } from './RecordFormAttributeEditor';
 import { StatusLockNotice } from './StatusLockNotice';
 import { FieldValueAtRest } from './FieldValueAtRest';
@@ -78,6 +80,8 @@ type Props = {
   statusTransitions?: readonly StatusTransitionAccess[];
   resolvedValues: Record<string, ResolvedValue>;
   reusableResolvedValues: Record<string, ResolvedValue>;
+  /** The saved record's suffix values in this context. */
+  suffixValues?: SuffixValues;
   view: RecordFormResponse['blueprint']['blueprint']['views']['detail'];
   /** Reports whether changes are waiting to be saved in this context. */
   onPendingChange?: (pending: boolean) => void;
@@ -114,6 +118,7 @@ export const RecordInlineFields = ({
   statusTransitions = [],
   resolvedValues,
   reusableResolvedValues,
+  suffixValues: savedSuffixValues,
   view,
   onPendingChange,
   onHeldDraftsChange,
@@ -166,6 +171,15 @@ export const RecordInlineFields = ({
     updatedAt: form.record.updated_at,
     fieldRules,
     onPendingChange,
+  });
+  // A changed relationship shows its new target's units before it is saved.
+  const suffixValues = useSuffixValues({
+    blueprint: form.blueprint.blueprint,
+    view,
+    contextId,
+    saved: savedSuffixValues,
+    savedFields: latestFields,
+    fields: saves.fields,
   });
   const hasPending = Object.keys(saves.pending).length > 0;
   const undoFields = saves.lastSaveFields.map((code) => {
@@ -412,6 +426,7 @@ export const RecordInlineFields = ({
     invalidFields: new Set([...Object.keys(fieldErrors), ...heldDraftCodes]),
     renderEditor,
     singleColumn,
+    suffixValues,
   };
   const blueprintChangeable = changeable.filter((attribute) =>
     attributes.some((placed) => placed.code === attribute.code),

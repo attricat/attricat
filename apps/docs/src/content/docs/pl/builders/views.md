@@ -78,6 +78,28 @@ views:
 
 Układ szczegółów steruje zarówno wyświetlaniem, jak i edycją. Na stronie rekordu każde pole, które użytkownik może zmienić, jest edytowalną kontrolką w swoim miejscu układu; pola tylko do odczytu, pola zablokowane przez status rekordu i pola zarządzane w kontekście domyślnym pokazują samą wartość. Edytowalne atrybuty pominięte w układzie pojawiają się pod nim w sekcji **Pozostałe atrybuty**, więc wymagany atrybut jest zawsze dostępny. Formularz tworzenia korzysta z tego samego układu.
 
+### Jednostki po liczbach
+
+Liczba często potrzebuje jednostki zapisanej w innym rekordzie. Ilość w pozycji magazynowej jest wyrażona w jednostce jej przelicznika jednostek, a bez przelicznika w jednostce podstawowej towaru. Dodaj `suffix` do bloku `field` z atrybutem `number` lub `integer`, także stanem, aby pokazać tę jednostkę po wartości:
+
+```yaml
+views:
+  detail:
+    type: stack
+    children:
+      - {type: field, field: quantity, suffix: [conversion.unit.code, item.base_unit.code]}
+      - {type: field, field: base_quantity, suffix: [item.base_unit.code]}
+```
+
+`suffix` wymienia od jednej do czterech ścieżek w tej samej składni co kolumny tabeli: atrybut skalarny rekordu albo do trzech relacji z `cardinality: one`, po których następuje atrybut skalarny powiązanego rekordu. Pokazywana jest pierwsza ścieżka, która ma wartość: po wartości na stronie rekordu, na końcu pola liczbowego podczas edycji oraz po każdej wartości w kolumnie tabeli z własnym `suffix` (zobacz [Tabela Przeglądarki rekordów](#tabela-przeglądarki-rekordów)).
+
+- Jednostka jest odczytywana przy każdym wyświetleniu rekordu i nigdy nie jest zapisywana, więc zmiana nazwy jednostki zmienia ją we wszystkich rekordach, które ją pokazują.
+- Każda relacja i sama jednostka są odczytywane w kontekście, w którym wyświetlany jest rekord, z dziedziczeniem z kontekstów nadrzędnych jak inne wartości.
+- Czytelnik widzi jednostkę tylko wtedy, gdy może odczytać każdy rekord na jej ścieżce. Ścieżka pusta lub niedostępna dla czytelnika ustępuje następnej; gdy żadna nie ma wartości, liczba jest pokazywana bez jednostki.
+- Gdy zmienisz relację, od której zaczyna się ścieżka, na przykład przelicznik jednostek, formularz pokaże nową jednostkę jeszcze przed zapisem.
+
+Zapis sprawdza każdą ścieżkę względem opublikowanych schematów, do których prowadzi.
+
 ## Nagłówek rekordu
 
 Aby nadać stronie szczegółów właściwy tytuł, umieść pola w `stack` z komponentem `attricat.record_heading`. Jego pierwszy element podrzędny musi być polem skalarnym i staje się nagłówkiem strony. Kolejne elementy, tekst lub pola skalarne, tworzą podtytuł.
@@ -164,6 +186,20 @@ views:
 ```
 
 `link` nie jest dozwolone w lokalnej kolumnie skalarnej ani plikowej, która nie ma innego rekordu do otwarcia, ani razem z `renderer`.
+
+### Jednostki w kolumnach tabeli
+
+Kolumna `number` lub `integer` także może mieć `suffix` z takimi samymi ścieżkami jak [pole](#jednostki-po-liczbach). Po każdej wartości w kolumnie pokazywana jest wartość pierwszej ścieżki:
+
+```yaml
+views:
+  table:
+    type: table
+    columns:
+      - {field: quantity, suffix: [conversion.unit.code, item.base_unit.code]}
+```
+
+Kolumna ścieżki przez relacje z `suffix`, na przykład `item.weight`, musi kończyć się liczbą.
 
 ### Miniatury obrazów
 

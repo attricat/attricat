@@ -1,4 +1,4 @@
-import { Box, TextField } from '@mui/material';
+import { Box, InputAdornment, TextField } from '@mui/material';
 import { useContext, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
@@ -23,6 +23,7 @@ import { PrincipalEditor } from '../../principals/PrincipalEditor';
 import { attributeMaxLength } from '../attributeHints';
 import { FieldHint } from '../../../components/FieldHint';
 import { CompactFieldsContext } from './compactFields';
+import { ValueSuffixContext } from '../../views/suffixes';
 
 /**
  * The widest a number, date or time input grows: its value is short, and a
@@ -95,6 +96,9 @@ const TextValueEditor = ({
   const { t } = useTranslation();
   // A table cell sizes its own inputs.
   const compact = useContext(CompactFieldsContext);
+  // The view's unit for a number, such as `kg`, sits at the input's end.
+  const viewSuffix = useContext(ValueSuffixContext);
+  const suffix = numeric(attribute) ? viewSuffix : undefined;
   const short = !compact && shortValueTypes.has(attribute.value_type);
   const json = attribute.value_type === attributeValueTypes.json;
   const date = attribute.value_type === attributeValueTypes.date;
@@ -136,6 +140,13 @@ const TextValueEditor = ({
         // Native date inputs show date segments even while empty.
         inputLabel: date ? { shrink: true } : undefined,
         htmlInput: { inputMode: numeric(attribute) ? 'decimal' : undefined },
+        input: suffix
+          ? {
+              endAdornment: (
+                <InputAdornment position="end">{suffix}</InputAdornment>
+              ),
+            }
+          : undefined,
       }}
       sx={short ? { maxWidth: SHORT_VALUE_FIELD_MAX_WIDTH } : undefined}
       type={date ? 'date' : numeric(attribute) ? 'number' : undefined}

@@ -32,6 +32,7 @@ import { ViewTabs } from './ViewTabs';
 import { ViewAccordionSection } from './ViewAccordionSection';
 import { lexiconText } from '../../lexicon/lexicon';
 import { isLayoutView } from '../layoutView';
+import { suffixText, type SuffixValues } from '../suffixes';
 
 export type RecordViewProps = {
   view?: ViewDefinition;
@@ -55,6 +56,8 @@ export type RecordViewProps = {
    * controls, as in a linked record's preview inside another record.
    */
   readOnly?: boolean;
+  /** Values of the layout's `suffix` paths, which fields show after a number. */
+  suffixValues?: SuffixValues;
 };
 
 export const RecordView = ({
@@ -69,6 +72,7 @@ export const RecordView = ({
   invalidFields,
   singleColumn = false,
   readOnly = false,
+  suffixValues,
 }: RecordViewProps) => {
   const { t } = useTranslation();
   const spacing = renderEditor ? VIEW_EDIT_LAYOUT_SPACING : VIEW_LAYOUT_SPACING;
@@ -209,6 +213,11 @@ export const RecordView = ({
           key={key}
           renderEditor={renderEditor}
           resolved={values[attribute.code]}
+          suffix={
+            node.type === viewBlockTypes.field
+              ? suffixText(node.suffix, suffixValues)
+              : undefined
+          }
         />
       ) : null;
     }

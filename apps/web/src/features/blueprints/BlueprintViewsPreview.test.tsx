@@ -66,6 +66,7 @@ const carPage: RecordSearchResponse = {
       preview: {},
       table_values: {},
       table_links: {},
+      suffix_values: {},
     },
   ],
   next_cursor: null,
@@ -264,6 +265,7 @@ views:
       },
       reusable_attributes: [],
       reusable_values: {},
+      suffix_values: {},
     });
     const user = userEvent.setup();
     // Linked records render as links to their record pages.

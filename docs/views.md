@@ -97,6 +97,9 @@ Saving rejects `link` on a local scalar or file column, which has no other
 record to open, and together with a `renderer`, which would draw the cell
 instead.
 
+A `number` or `integer` column may list `suffix` paths, whose first value is
+shown after each number as its unit; see [Unit suffixes](#unit-suffixes).
+
 Use `attricat.table_image@1` to render a direct, image-only single-file attribute
 as a thumbnail. Such a column falls back to the thumbnail when it names no
 renderer; other file columns without one show the record's file count:
@@ -189,6 +192,10 @@ views:
 
 Every referenced field must be an effective attribute. `field` accepts scalar
 attributes; `relationship_list` accepts relationships only.
+
+A `field` block on a `number` or `integer` attribute, balances included, may
+list `suffix` paths for a unit shown after the value; see
+[Unit suffixes](#unit-suffixes).
 
 When editable, a relationship field opens the record picker for its allowed target
 blueprints. When the attribute lists several `target_blueprints`, or names no
@@ -397,3 +404,54 @@ per page of labels, and a path value is shown only when the actor may read
 every record on it. Values are not stored in previews, so a renamed product
 needs no rewrite of the records linking to it and readers see only what they
 may read. The web app uses the server's `display` for such labels.
+
+## Unit suffixes
+
+A number often means something only with a unit that lives on another record:
+a stock line's quantity is in its unit conversion's unit, or else in its
+item's base unit. A `field` block or table column on a `number` or `integer`
+attribute (balances included) may list `suffix` paths; the first that has a
+value the reader may see is shown after the number:
+
+```yaml
+views:
+  detail:
+    type: stack
+    children:
+      - {type: field, field: quantity, suffix: [conversion.unit.code, item.base_unit.code]}
+      - {type: field, field: base_quantity, suffix: [item.base_unit.code]}
+  table:
+    type: table
+    columns:
+      - {field: quantity, suffix: [conversion.unit.code, item.base_unit.code]}
+```
+
+Each path uses table-column syntax: a local scalar attribute, or up to three
+`cardinality: one` relationships and a scalar attribute of the linked record.
+The compiler (`view_validation.rs`) checks that the list holds 1 to
+`MAX_SUFFIX_PATHS` (4) distinct paths, that the field is a number, and each
+path's first hop; saving walks the rest through published revisions like
+label paths (single-valued hops, scalar leaf), and checks that a
+relationship-path column carrying a suffix ends on a number. Solution packs
+order the targets first. Invalid suffixes are `invalid_blueprint_definition`.
+
+Suffixes are read, never stored (`suffixes.rs`): renaming a unit changes every
+record that shows it. Each hop and leaf resolves in the displayed context with
+fallback, and a path through a record the reader may not read has no value. A
+path that is empty or unreadable falls through to the next; when none has a
+value there is no suffix, and nothing fails. Reads return the value of each
+path in `suffix_values`, keyed by path, and clients pick each field's first
+listed path with a value:
+
+- `GET /records/{id}/resolved-preview` returns the layout's paths for the
+  requested context; the record page shows them after values and as the end
+  adornment of number inputs (`ValueField`, `ScalarAttributeEditor`).
+- Search items return the table columns' paths. They are walked with the
+  table's relationship columns by `path_values.rs`, so a page costs one query
+  per hop depth, one authorization check per depth and one leaf query in
+  total, and a suffix that follows a column's path adds none.
+- While a record is edited, a relationship the user changes reads its paths
+  from the new target through `POST /v1/records/default-values`
+  (`useSuffixValues`), before anything is saved; a local path follows the
+  field as typed.
+

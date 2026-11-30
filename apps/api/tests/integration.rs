@@ -105,6 +105,7 @@ mod solution_packs;
 mod staged_file_uploads;
 mod status_control;
 mod stock_movements;
+mod suffixes;
 mod system_users;
 mod table_links;
 mod tag_colors;

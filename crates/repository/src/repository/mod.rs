@@ -101,6 +101,8 @@ mod bootstrap;
 mod checks;
 mod contexts;
 mod default_from;
+mod path_values;
+mod suffixes;
 pub use default_from::accepted_attribute_value;
 mod domain_events;
 mod error;
@@ -325,7 +327,7 @@ pub use search_page::{
 };
 pub use search_scope::{
     MAX_SEARCH_FILTERS, SearchScope, SearchScopeError, SearchScopeRequest, table_linked_paths,
-    table_relationship_targets, table_value_paths,
+    table_relationship_targets, table_suffix_paths, table_value_paths,
 };
 pub use solution_packs::SolutionPackCheckResult;
 pub use solution_packs::{

@@ -1,3 +1,4 @@
+use super::record_search::SearchContext;
 use super::record_values::{ContextNode, ContextTree, resolve_on_path};
 use super::values::{ProjectionNativeValueRow, native_value_json};
 use super::*;
@@ -59,13 +60,23 @@ impl AttricatRepository {
             Some(record) => record,
             None => return Ok(None),
         };
-        let attributes = self
-            .list_attributes(record.blueprint_id, record.blueprint_version)
-            .await?;
-        let scope = self.preview_scope(context_id).await?;
-        self.resolved_preview_for(&record, &attributes, &scope, relationship_depth)
-            .await
-            .map(Some)
+        let (attributes, views, scope) = tokio::try_join!(
+            self.list_attributes(record.blueprint_id, record.blueprint_version),
+            self.revision_views(record.blueprint_id, record.blueprint_version),
+            self.preview_scope(context_id),
+        )?;
+        // Suffix paths are read in the requested context as the values are.
+        let suffix_paths = views
+            .as_ref()
+            .map(super::suffixes::layout_suffix_paths)
+            .unwrap_or_default();
+        let context = SearchContext::in_tree(&scope.tree, scope.requested_context.id)?;
+        let (mut preview, suffix_values) = tokio::try_join!(
+            self.resolved_preview_for(&record, &attributes, &scope, relationship_depth),
+            self.suffix_values(record.id, suffix_paths, &context),
+        )?;
+        preview.suffix_values = suffix_values;
+        Ok(Some(preview))
     }
 
     /// [`Self::resolved_preview`] for a record and attributes the caller
@@ -241,6 +252,7 @@ impl AttricatRepository {
             values: Value::Object(values),
             reusable_attributes,
             reusable_values: Value::Object(reusable_values),
+            suffix_values: Map::new(),
         })
     }
 

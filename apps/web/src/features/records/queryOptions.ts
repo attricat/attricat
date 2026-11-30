@@ -6,6 +6,7 @@ import {
 import {
   getBlueprintByCode,
   getCurrentBlueprint,
+  getDefaultValues,
   getRecordHierarchy,
   getRecordApprovals,
   getRecordForm,
@@ -16,6 +17,7 @@ import {
   getResolvedRecordPreview,
   getStatusTransitions,
   listRecordBlueprints,
+  type DefaultValuesRequest,
 } from './api';
 import { recordQueryKeys } from './queryKeys';
 import { listUnresolvedRecordFindings, type Finding } from '../rules/api';
@@ -41,6 +43,16 @@ export const recordLabelOptions = (recordId: string) =>
   queryOptions({
     queryKey: recordQueryKeys.labels([recordId]),
     queryFn: ({ signal }) => getRecordLabels([recordId], signal),
+  });
+
+/**
+ * What a record form's relationship would bring once it links to a target:
+ * the values `default_from` copies and the values of suffix paths through it.
+ */
+export const defaultValuesOptions = (input: DefaultValuesRequest) =>
+  queryOptions({
+    queryKey: recordQueryKeys.defaultValues(input),
+    queryFn: ({ signal }) => getDefaultValues(input, signal),
   });
 
 /** A record's values as seen from a context. */

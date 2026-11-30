@@ -484,6 +484,11 @@ pub struct RecordPreview {
     /// each value with the record it was read from. Empty when no column links.
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub table_links: HashMap<String, Vec<TableLink>>,
+    /// The value of each table column `suffix` path that has one for the
+    /// reader, keyed by path. A column shows its first listed path's value.
+    /// Empty when no column has a suffix.
+    #[serde(default, skip_serializing_if = "serde_json::Map::is_empty")]
+    pub suffix_values: serde_json::Map<String, Value>,
     /// Direct relationship targets required by the current table columns, keyed by relationship
     /// attribute code. Each target is loaded once for the page and carries scalar cache only.
     #[serde(default)]
@@ -576,6 +581,11 @@ pub struct ResolvedRecordPreviewResponse {
     /// fields injected into blueprint-controlled layouts.
     pub reusable_attributes: Vec<RecordReusableAttribute>,
     pub reusable_values: Value,
+    /// The value of each `suffix` path of the record's layout that has one
+    /// for the reader in the requested context, keyed by path. A field shows
+    /// its first listed path's value. Empty when the layout has no suffix.
+    #[serde(default, skip_serializing_if = "serde_json::Map::is_empty")]
+    pub suffix_values: serde_json::Map<String, Value>,
 }
 
 #[derive(Clone, Debug, Serialize)]

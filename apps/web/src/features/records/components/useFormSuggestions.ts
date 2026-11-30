@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { Attribute, BlueprintWithAttributes } from '../api';
-import { getDefaultValues } from '../api';
+import { defaultValuesOptions } from '../queryOptions';
 import { getFormAssists, runFormAssist } from '../../extensions/api';
 import {
   extensionOutlets,
@@ -98,6 +98,7 @@ export const useDefaultFromSuggestions = ({
   getFields: () => Fields;
   offer: ReturnType<typeof useFormSuggestions>['offer'];
 }) => {
+  const client = useQueryClient();
   const pending = useRef(new Map<string, AbortController>());
   /** Call after the user changes relationship `attribute` to `value`. */
   return (attribute: Attribute, value: string) => {
@@ -116,16 +117,17 @@ export const useDefaultFromSuggestions = ({
     if (!target || others.length > 0) return;
     const controller = new AbortController();
     pending.current.set(attribute.code, controller);
-    getDefaultValues(
-      {
-        blueprintId: blueprint.blueprint.id,
-        blueprintVersion: blueprint.blueprint.version,
-        contextId,
-        relationship: attribute.code,
-        targetRecordId: target,
-      },
-      controller.signal,
-    )
+    // Shares the request that reads the suffixes through the relationship.
+    client
+      .fetchQuery(
+        defaultValuesOptions({
+          blueprintId: blueprint.blueprint.id,
+          blueprintVersion: blueprint.blueprint.version,
+          contextId,
+          relationship: attribute.code,
+          targetRecordId: target,
+        }),
+      )
       .then((response) => {
         // A later choice replaced this one.
         if (

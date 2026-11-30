@@ -625,6 +625,12 @@ fn validate_table_paths(
                         column.field
                     ));
                 }
+                if column.suffix.is_some() && !leaf.value_type.is_numeric() {
+                    return invalid(format!(
+                        "blueprint '{owner_key}' table column '{}' can have a suffix only on a number or integer value",
+                        column.field
+                    ));
+                }
             }
         }
         if let Some(ViewDefinition::Explorer {
@@ -674,11 +680,12 @@ fn validate_table_paths(
     Ok(dependencies)
 }
 
-/// Resolves `default_from` and `views.dropdown_option` paths within the pack
-/// as the repository does when the blueprint is saved: every hop holds a
-/// single target; a `default_from` leaf is a scalar the attribute's value type
-/// can copy (an `integer` may fill a `number`), and a label leaf any scalar. A
-/// leaf that only some targets of a multi-target hop declare is allowed.
+/// Resolves `default_from`, `views.dropdown_option` and `suffix` paths within
+/// the pack as the repository does when the blueprint is saved: every hop
+/// holds a single target; a `default_from` leaf is a scalar the attribute's
+/// value type can copy (an `integer` may fill a `number`), and a label or
+/// suffix leaf any scalar. A leaf that only some targets of a multi-target hop
+/// declare is allowed.
 /// Returns the other blueprints each path reads from, which must be published
 /// before the owner; a path back to the owner reads the revision being saved,
 /// so it adds no dependency. The edges must be acyclic, since neither end of a
@@ -744,6 +751,38 @@ fn validate_default_from_paths(
                 }
             }
         }
+        let mut suffixes: Vec<_> = owner
+            .views
+            .iter()
+            .flat_map(|(view, definition)| {
+                definition
+                    .suffixes()
+                    .into_iter()
+                    .map(move |(field, paths)| (view, field, paths))
+            })
+            .collect();
+        // Views are a map; report the first invalid path the same way each time.
+        suffixes.sort_unstable();
+        for (view, field, paths) in suffixes {
+            for path in paths.iter().filter(|path| path.contains('.')) {
+                let path_error = |message: String| {
+                    SolutionPackError::Invalid(format!(
+                        "blueprint '{owner_key}' views.{view} field '{field}' suffix '{path}' {message}"
+                    ))
+                };
+                let leaf = single_valued_path_leaf(
+                    path,
+                    (owner_key, owner),
+                    blueprints,
+                    &by_code,
+                    &mut owner_dependencies,
+                )
+                .map_err(path_error)?;
+                if !leaf.is_scalar() {
+                    return Err(path_error("must end on a scalar attribute".into()));
+                }
+            }
+        }
         dependencies.insert(owner_key.clone(), owner_dependencies);
     }
 
@@ -756,7 +795,7 @@ fn validate_default_from_paths(
             )
         })
         .collect::<HashMap<_, _>>();
-    validate_acyclic(&graph, "blueprint default_from or dropdown_option")?;
+    validate_acyclic(&graph, "blueprint default_from, dropdown_option or suffix")?;
     Ok(dependencies)
 }
 

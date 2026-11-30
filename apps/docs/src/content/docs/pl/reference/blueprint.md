@@ -535,6 +535,7 @@ views:
 | `columns[].label` | ciąg znaków | Nagłówek kolumny. Domyślnie nazwa atrybutu; dla ścieżki przez relacje nazwa powiązanego schematu i nazwa pola, np. „Klient: Nazwa” (tylko nazwa pola, gdy deklaruje je kilka powiązanych schematów). |
 | `columns[].renderer` | odwołanie do komponentu | `attricat.table_image@1`, komponent wyświetlania tekstu (`attricat.color_display@1`, `attricat.email_display@1`, `attricat.url_display@1` lub `attricat.phone_display@1`) albo komórka tabeli z rozszerzenia. |
 | `columns[].link` | wartość logiczna | Domyślnie `false`. W kolumnie relacji lub ścieżce przez relacje każda wartość jest linkiem do rekordu, z którego pochodzi. Niedozwolone w lokalnych kolumnach skalarnych i plikowych ani razem z `renderer`. |
+| `columns[].suffix` | lista ścieżek | W kolumnie `number` lub `integer` od jednej do czterech ścieżek, których pierwsza wartość jest pokazywana po każdej liczbie jako jej jednostka. Zobacz [Jednostki po liczbach](/pl/builders/views/#jednostki-po-liczbach). |
 | `component` | odwołanie do komponentu | Opcjonalny komponent tabeli. |
 
 Kolumnę można sortować w przeglądarce rekordów tylko wtedy, gdy jest skalarna, a każdy krok relacji w jej ścieżce ma `cardinality: one`.
@@ -566,7 +567,7 @@ Może go zdefiniować tylko schemat rekordów i tylko pod nazwą `explorer`. Bez
 | `section` | `children` | Zgrupowany obszar. |
 | `tabs` | `tabs`: lista `{label, children}` | Jedna karta na wpis. |
 | `accordion` | `sections`: lista `{label, children}` | Zwijane sekcje. |
-| `field` | `field`; opcjonalnie `editor` | Jeden atrybut skalarny lub plikowy. W `detail` klucz `editor` wskazuje edytor atrybutu z rozszerzenia przez `extension_id`, `id`, `version` i `props`; zobacz [Edytory atrybutów](/pl/extensions/manifest/#edytory-atrybutów). |
+| `field` | `field`; opcjonalnie `editor`, `suffix` | Jeden atrybut skalarny lub plikowy. W `detail` klucz `editor` wskazuje edytor atrybutu z rozszerzenia przez `extension_id`, `id`, `version` i `props`; zobacz [Edytory atrybutów](/pl/extensions/manifest/#edytory-atrybutów). Przy atrybucie `number` lub `integer` klucz `suffix` wymienia od jednej do czterech ścieżek, każdą jako atrybut skalarny albo do trzech relacji z `cardinality: one` i atrybut skalarny, których pierwsza wartość jest pokazywana po liczbie jako jej jednostka; zobacz [Jednostki po liczbach](/pl/builders/views/#jednostki-po-liczbach). |
 | `relationship_list` | `field` | Jeden atrybut relacji i jego cele. |
 | `incoming_relationship_list` | `label`, `relationships`, `page_size`, `display`, `editable`, `columns` | Link otwierający Przeglądarkę rekordów w nowej karcie, przefiltrowaną do rekordów wskazujących na ten rekord; osobny link dla każdej relacji. `relationships` to lista `{source_blueprint, field}`. `page_size` jest ograniczane przez `INCOMING_RELATIONSHIP_MAX_PAGE_SIZE` serwera. Z `display: table` (domyślnie `links`) rekordy dokładnie jednej relacji są zamiast tego wyświetlane w tabeli na stronie, najwyżej `page_size`, z atrybutami źródła wskazanymi w `columns` (bez niego ze wszystkimi poza relacją zwrotną). `editable: true` pozwala edytować komórki tabeli i dodaje do niej **Dodaj** oraz **Usuń**; zobacz [Pozycje zlecenia](#pozycje-zlecenia). Dozwolone tylko w `detail`. |
 | `heading` | `text` | Statyczny nagłówek. |

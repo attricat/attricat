@@ -523,6 +523,13 @@ holds it, so the table can link each value. Items omit `table_links` when no
 column links. A direct relationship column's `table_values` entry already
 carries its targets' IDs.
 
+A column with `suffix` paths fills `suffix_values[path]` with each path's value
+that the reader may see, read in the same walk as the columns; a column shows
+its first listed path's value after each number. Items omit `suffix_values`
+when no path has a value. `GET /records/{id}/resolved-preview` returns the
+same map for the `suffix` paths of the record's layout, read in the requested
+context. See [Unit suffixes](views.md#unit-suffixes).
+
 Direct `related[relationship]` previews remain available for compatibility with
 custom one-hop cell renderers. Blueprint responses expose
 `table_path_attributes` with each configured path's scalar `value_type` and
@@ -674,6 +681,12 @@ target in the form fills each empty field that
 defaults from it, or one still holding the previous default, and says which
 record the value came from; a field the user typed in is never changed. The
 server rule still applies on save.
+
+The response also carries `suffix_values`: the values of the layout's
+[`suffix`](views.md#unit-suffixes) paths that start with `relationship`, keyed
+by their full path and read from the target in `context_id`, omitted when none
+has a value or the caller may not read the target. The form shows a changed
+relationship's units with them before it saves.
 
 ## Record batches
 

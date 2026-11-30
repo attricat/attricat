@@ -57,3 +57,37 @@ describe('RecordView', () => {
     expect(screen.getByText('Lines: read-only')).toBeTruthy();
   });
 });
+
+describe('RecordView suffixes', () => {
+  it("shows each field's first suffix path with a value", () => {
+    render(
+      <RecordView
+        attributes={[
+          { code: 'quantity', name: 'Quantity', value_type: 'number' },
+          {
+            code: 'base_quantity',
+            name: 'Base quantity',
+            value_type: 'number',
+          },
+        ]}
+        suffixValues={{ 'item.base_unit.code': 'pcs' }}
+        values={{ quantity: { value: 2 }, base_quantity: { value: 100 } }}
+        view={{
+          type: 'stack',
+          children: [
+            {
+              type: 'field',
+              field: 'quantity',
+              suffix: ['conversion.unit.code', 'item.base_unit.code'],
+            },
+            { type: 'field', field: 'base_quantity' },
+          ],
+        }}
+      />,
+    );
+
+    // Only the field that lists a suffix shows one.
+    expect(screen.getAllByText('pcs')).toHaveLength(1);
+    expect(screen.getByText('2').parentElement?.textContent).toBe('2pcs');
+  });
+});

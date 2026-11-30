@@ -170,7 +170,7 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 | `GET` | `/v1/records/reusable-attributes?blueprint=…` | Atrybuty wielokrotnego użytku, które **Przeglądarka rekordów** oferuje jako filtry schematu: dołączone do rekordów jego bieżącej wersji, których wersja atrybutu ustawia `searchable` i `facetable`. |
 | `POST` | `/v1/records/facets/system-tags` | Tagi systemowe rekordów danego schematu, z liczebnościami. Zobacz [Faseta tagów systemowych](#faseta-tagów-systemowych). |
 | `GET` | `/records/{id}/preview` | Wartości w poszczególnych kontekstach, z powiązanymi rekordami osadzonymi w odpowiedzi. |
-| `GET` | `/records/{id}/resolved-preview?context_id=…` | Wartości rozstrzygnięte w jednym kontekście, wraz z kontekstem, z którego pochodzi każda z nich. |
+| `GET` | `/records/{id}/resolved-preview?context_id=…` | Wartości rozstrzygnięte w jednym kontekście, wraz z kontekstem, z którego pochodzi każda z nich, oraz w `suffix_values` wartości ścieżek [`suffix`](/pl/builders/views/#jednostki-po-liczbach) układu według ścieżki. |
 | `GET` | `/records/{id}/hierarchy` | Przodkowie wzdłuż relacji. |
 | `POST` | `/v1/records/{id}/incoming-relationships` | Rekordy wskazujące na ten rekord. |
 | `GET` | `/records` | Przeglądanie celów relacji. |
@@ -274,6 +274,7 @@ POST /api/v1/records/search
 - `system_tags` (najwyżej 20) zostawia rekordy, które mają wszystkie podane tagi, także [tagi Core](#tagi-systemowe), takie jak `attricat.needs_attention`.
 - Odpowiedzi zawierają `items`, `next_cursor`, `result_version_scope`, a dla każdego elementu `system_tags` i `table_values`. Przekaż `next_cursor` z powrotem jako `page.cursor` przy tym samym sortowaniu.
 - Dla kolumny ścieżki przez relacje z `link: true` element ma też `table_links`: dla ścieżki tej kolumny listę `{id, value}`, czyli każdą wartość z identyfikatorem rekordu, z którego została odczytana. Elementy bez takich wartości pomijają `table_links`.
+- Dla kolumn z [`suffix`](/pl/builders/views/#jednostki-w-kolumnach-tabeli) element ma też `suffix_values`: wartość każdej ścieżki jednostki, która ma wartość dla wywołującego, według ścieżki, rozstrzygniętą w `context_code`. Kolumna pokazuje po każdej liczbie wartość pierwszej wymienionej ścieżki. Elementy bez takich wartości pomijają `suffix_values`.
 - `include_total` zwraca w `total_count` łączną liczbę wyników dla pierwszej strony, ograniczoną do 500; `total_count_capped` informuje o osiągnięciu limitu.
 - `include_blueprint: false` pomija `blueprint` w odpowiedzi, na przykład na kolejnych stronach, gdy klient ma już blueprint z pierwszej strony.
 - `include_previews: false` pomija `preview` i rekordy `related` każdego elementu, chyba że kolumna tabeli używa renderera z rozszerzenia. `display` i `table_values` są zwracane zawsze.

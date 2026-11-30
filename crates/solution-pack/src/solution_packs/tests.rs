@@ -5449,7 +5449,101 @@ fn a_default_from_cycle_is_a_pack_error() {
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("blueprint default_from or dropdown_option references contain a cycle"),
+        error.contains(
+            "blueprint default_from, dropdown_option or suffix references contain a cycle"
+        ),
+        "{error}"
+    );
+}
+
+/// A stock document whose quantity shows the unit of its conversion, or else
+/// its item's base unit.
+fn suffixed_line(suffix: &str) -> String {
+    format!(
+        "format_version: 1\ncode: stock_line\nname: stock_line\nkind: record\nviews:\n  dropdown_option:\n    type: dropdown_option\n    fields: [name]\n  detail:\n    type: stack\n    children:\n      - {{type: field, field: quantity, suffix: {suffix}}}\nattributes:\n  - code: name\n    value_type: string\n  - code: quantity\n    value_type: number\n  - code: item\n    value_type: relationship\n    target_blueprint: blueprints/item\n    cardinality: one\n  - code: conversion\n    value_type: relationship\n    target_blueprint: blueprints/conversion\n    cardinality: one\n"
+    )
+}
+
+fn suffix_targets() -> [(&'static str, String); 3] {
+    [
+        (
+            "blueprints/unit",
+            simple_blueprint("unit", "  - code: code\n    value_type: string\n"),
+        ),
+        (
+            "blueprints/item",
+            simple_blueprint(
+                "item",
+                "  - code: base_unit\n    value_type: relationship\n    target_blueprint: blueprints/unit\n    cardinality: one\n  - code: variants\n    value_type: relationship\n    target_blueprint: blueprints/unit\n    cardinality: many\n",
+            ),
+        ),
+        (
+            "blueprints/conversion",
+            simple_blueprint(
+                "conversion",
+                "  - code: unit\n    value_type: relationship\n    target_blueprint: blueprints/unit\n    cardinality: one\n",
+            ),
+        ),
+    ]
+}
+
+#[test]
+fn planner_orders_suffix_targets_before_their_owner() {
+    let line = suffixed_line("[conversion.unit.code, item.base_unit.code]");
+    let targets = suffix_targets();
+    let mut blueprints = vec![("blueprints/stock_line", line.as_str())];
+    blueprints.extend(targets.iter().map(|(key, source)| (*key, source.as_str())));
+    let pack = default_from_pack(&blueprints).unwrap();
+    assert_eq!(
+        pack.blueprints["blueprints/stock_line"].default_from_dependencies(),
+        &BTreeSet::from([
+            "blueprints/conversion".to_owned(),
+            "blueprints/item".to_owned(),
+            "blueprints/unit".to_owned(),
+        ])
+    );
+    let publish = build_solution_pack_plan(
+        &pack,
+        "sfx",
+        BlueprintPublication::Publish,
+        &default_from_workspace(),
+    )
+    .unwrap();
+    assert!(publish.ready);
+    let order = publish
+        .actions
+        .iter()
+        .map(|action| action.logical_key.as_str())
+        .collect::<Vec<_>>();
+    let position = |key| {
+        order
+            .iter()
+            .position(|candidate| *candidate == key)
+            .unwrap()
+    };
+    for target in [
+        "blueprints/unit",
+        "blueprints/item",
+        "blueprints/conversion",
+    ] {
+        assert!(
+            position(target) < position("blueprints/stock_line"),
+            "{target}"
+        );
+    }
+}
+
+#[test]
+fn a_suffix_through_a_many_valued_relationship_is_a_pack_error() {
+    let line = suffixed_line("[item.variants.code]");
+    let targets = suffix_targets();
+    let mut blueprints = vec![("blueprints/stock_line", line.as_str())];
+    blueprints.extend(targets.iter().map(|(key, source)| (*key, source.as_str())));
+    let error = default_from_pack(&blueprints).unwrap_err().to_string();
+    assert!(
+        error.contains(
+            "views.detail field 'quantity' suffix 'item.variants.code' must follow relationships with cardinality: one"
+        ),
         "{error}"
     );
 }
