@@ -652,3 +652,59 @@ fn movements_sharing_a_target_agree_on_whether_it_is_editable() {
     let message = movement_error_any(&order(&different));
     assert!(message.contains("must find the same record"), "{message}");
 }
+
+#[test]
+fn a_signed_movement_parses_compiles_and_round_trips() {
+    let signed = goods_issue(
+        &ISSUE.replace(
+            "    quantity: quantity\n",
+            "    quantity: quantity\n    signed: true\n",
+        ),
+        "",
+    );
+    let signed_blueprint = compiled(&signed).unwrap();
+    let movement = &signed_blueprint.movements[0];
+    assert!(movement.signed);
+    // Nothing else about the movement changes: the same attributes are
+    // inputs and managed values.
+    let plain = compiled(&goods_issue(ISSUE, "")).unwrap();
+    assert_eq!(
+        movement.input_attributes().collect::<Vec<_>>(),
+        plain.movements[0].input_attributes().collect::<Vec<_>>()
+    );
+    assert_eq!(
+        movement.managed_attributes().collect::<Vec<_>>(),
+        plain.movements[0].managed_attributes().collect::<Vec<_>>()
+    );
+    assert_eq!(compiled_movement_json(&signed)["signed"], true);
+    // Stored definitions without the key read as unsigned, and an unsigned
+    // movement stores none.
+    assert!(!plain.movements[0].signed);
+    assert!(
+        compiled_movement_json(&goods_issue(ISSUE, ""))
+            .get("signed")
+            .is_none()
+    );
+    let explicit = goods_issue(
+        &ISSUE.replace(
+            "    quantity: quantity\n",
+            "    quantity: quantity\n    signed: false\n",
+        ),
+        "",
+    );
+    assert!(!compiled(&explicit).unwrap().movements[0].signed);
+}
+
+#[test]
+fn signed_is_a_boolean() {
+    for value in ["\"yes\"", "1", "[true]"] {
+        let source = goods_issue(
+            &ISSUE.replace(
+                "    quantity: quantity\n",
+                &format!("    quantity: quantity\n    signed: {value}\n"),
+            ),
+            "",
+        );
+        assert!(parse(&source).is_err(), "signed: {value} is rejected");
+    }
+}

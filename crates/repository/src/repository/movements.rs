@@ -482,7 +482,11 @@ pub(super) struct PreparedMovement {
     picked: bool,
     balance: String,
     result: Option<String>,
+    /// What the target's balance moves by in `direction`, never negative.
     amount: Decimal,
+    /// What `result` holds: `quantity × factor`, negative when a `signed`
+    /// movement's negative quantity turned `direction` around.
+    signed_amount: Decimal,
     /// Inputs the record did not submit: a reversal's, copied from the
     /// record it reverses, or key values copied from a picked target.
     copied: Vec<NewAttributeValue>,
@@ -504,7 +508,7 @@ impl PreparedMovement {
             values.push(scalar_value(
                 result,
                 default_context_id,
-                decimal_json(self.amount),
+                decimal_json(self.signed_amount),
             ));
         }
         values.extend(self.copied.iter().cloned());
@@ -875,7 +879,7 @@ impl AttricatRepository {
                 )
                 .await?;
             }
-            prepared.push(
+            prepared.extend(
                 self.resolve_movement(
                     transaction,
                     movement,
@@ -900,6 +904,8 @@ impl AttricatRepository {
     }
 
     /// The amount a movement moves and its target, locked or created.
+    /// `None` when a `signed` movement's quantity is zero or empty: it moves
+    /// nothing, so it does not apply, reads no factor and finds no target.
     async fn resolve_movement(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
@@ -908,13 +914,20 @@ impl AttricatRepository {
         value_types: &HashMap<String, ValueType>,
         default_context_id: Uuid,
         sample: bool,
-    ) -> Result<PreparedMovement, RepositoryError> {
-        let quantity = inputs
-            .decimal(&movement.quantity)
-            .filter(|quantity| *quantity > Decimal::ZERO)
-            .ok_or_else(|| RepositoryError::MovementQuantityInvalid {
-                attribute: movement.quantity.clone(),
-            })?;
+    ) -> Result<Option<PreparedMovement>, RepositoryError> {
+        let quantity = inputs.decimal(&movement.quantity);
+        let quantity = if movement.signed {
+            match quantity.filter(|quantity| !quantity.is_zero()) {
+                Some(quantity) => quantity,
+                None => return Ok(None),
+            }
+        } else {
+            quantity
+                .filter(|quantity| *quantity > Decimal::ZERO)
+                .ok_or_else(|| RepositoryError::MovementQuantityInvalid {
+                    attribute: movement.quantity.clone(),
+                })?
+        };
         let factor = match &movement.factor {
             Some(factor) => match inputs.relationship(&factor.relationship) {
                 Some(linked) => self
@@ -933,11 +946,17 @@ impl AttricatRepository {
             },
             None => Decimal::ONE,
         };
-        let amount = quantity.checked_mul(factor).ok_or_else(|| {
+        let signed_amount = quantity.checked_mul(factor).ok_or_else(|| {
             RepositoryError::MovementQuantityInvalid {
                 attribute: movement.quantity.clone(),
             }
         })?;
+        // Only a signed quantity can be negative: it moves the other way.
+        let direction = if signed_amount.is_sign_negative() {
+            movement.direction.reversed()
+        } else {
+            movement.direction
+        };
         let (target_id, picked, copied) = match picked_target(movement, inputs) {
             Some(picked) => {
                 let copied = self
@@ -966,18 +985,19 @@ impl AttricatRepository {
                 Vec::new(),
             ),
         };
-        Ok(PreparedMovement {
+        Ok(Some(PreparedMovement {
             code: movement.code.clone(),
-            direction: movement.direction,
+            direction,
             quantity: movement.quantity.clone(),
             target_id,
             target_relationship: movement.target.relationship.clone(),
             picked,
             balance: movement.target.balance.clone(),
             result: movement.result.clone(),
-            amount,
+            amount: signed_amount.abs(),
+            signed_amount,
             copied,
-        })
+        }))
     }
 
     /// A reversal of `original_id`: every movement that applied to the
@@ -1131,6 +1151,13 @@ impl AttricatRepository {
                     None => {}
                 }
             }
+            // The reversal's result is the original's: negative when a
+            // signed quantity moved the original against its direction.
+            let signed_amount = if direction == movement.direction {
+                application.amount
+            } else {
+                -application.amount
+            };
             prepared.push(PreparedMovement {
                 code: movement.code.clone(),
                 direction: direction.reversed(),
@@ -1141,6 +1168,7 @@ impl AttricatRepository {
                 balance: application.balance_code,
                 result: movement.result.clone(),
                 amount: application.amount,
+                signed_amount,
                 copied,
             });
         }
@@ -1422,7 +1450,8 @@ impl AttricatRepository {
     }
 
     /// Resolves triggered movements in declaration order, skipping those that
-    /// applied already or whose `requires` have not applied.
+    /// applied already, whose `requires` have not applied, or that are
+    /// `signed` with a zero or empty quantity.
     async fn prepare_triggered_in(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
@@ -1445,8 +1474,10 @@ impl AttricatRepository {
             {
                 continue;
             }
-            prepared.push(
-                self.resolve_movement(
+            // A signed movement with nothing to move does not apply, so the
+            // movements that require it are skipped too.
+            if let Some(movement) = self
+                .resolve_movement(
                     transaction,
                     movement,
                     inputs,
@@ -1454,9 +1485,11 @@ impl AttricatRepository {
                     default_context_id,
                     record.is_sample,
                 )
-                .await?,
-            );
-            applied.insert(movement.code.clone());
+                .await?
+            {
+                applied.insert(movement.code.clone());
+                prepared.push(movement);
+            }
         }
         Ok(prepared)
     }

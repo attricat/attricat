@@ -886,10 +886,11 @@ movements:
 | --- | --- | --- | --- |
 | `code` | kod | Tak | Unikalny w obrębie schematu. |
 | `direction` | `"in"` lub `"out"` | Tak | `in` dodaje przesuniętą ilość do salda, `out` ją odejmuje. |
-| `quantity` | kod atrybutu | Tak | Atrybut `number` lub `integer` z ilością. Musi być większa od zera. |
+| `quantity` | kod atrybutu | Tak | Atrybut `number` lub `integer` z ilością. Musi być większa od zera, chyba że przesunięcie ma `signed`. |
+| `signed` | wartość logiczna | `false` | Dopuść ilość ujemną, która przesuwa w przeciwną stronę, oraz zerową lub pustą, która nie przesuwa niczego. Zobacz [Ilości ze znakiem](#ilości-ze-znakiem). |
 | `factor.relationship` | kod atrybutu | Nie | Relacja z `cardinality: one` i jednym schematem docelowym do rekordu z przelicznikiem. |
 | `factor.attribute` | kod | Z `factor` | Atrybut `number` lub `integer` powiązanego rekordu. Przesunięta ilość to `quantity × factor`; bez powiązania jest równa ilości. |
-| `result` | kod atrybutu | Dla `reversal` | Atrybut `number`, w którym serwer zapisuje przesuniętą ilość w jednostce salda. `integer` tylko dla ilości całkowitej bez przelicznika. |
+| `result` | kod atrybutu | Dla `reversal` | Atrybut `number`, w którym serwer zapisuje przesuniętą ilość, `quantity × factor`, w jednostce salda. Dla ujemnej ilości przesunięcia z `signed` jest ujemna. `integer` tylko dla ilości całkowitej bez przelicznika. |
 | `target.relationship` | kod atrybutu | Tak | Relacja z `cardinality: one` i `target_blueprint: <target.blueprint>`, w której serwer zapisuje cel. Z `target.editable` może ją ustawić użytkownik. |
 | `target.blueprint` | kod | Tak | Schemat rekordów celu. |
 | `target.balance` | kod | Tak | Atrybut salda schematu docelowego. |
@@ -907,7 +908,7 @@ Atrybuty odczytywane przez przesunięcie (ilość, relacja przelicznika, wartoś
 
 Gdy przesunięcie jest księgowane (przy utworzeniu rekordu, chyba że ma `apply_on`):
 
-1. Ilość musi być większa od zera, inaczej zapis zwraca `422 movement_quantity_invalid`. Powiązany przelicznik musi być większy od zera, inaczej zapis zwraca `409 movement_factor_invalid`.
+1. Ilość musi być większa od zera, inaczej zapis zwraca `422 movement_quantity_invalid`. Przesunięcie [ze znakiem](#ilości-ze-znakiem) przyjmuje też ilość ujemną, a przy zerowej lub pustej pomija pozostałe kroki. Powiązany przelicznik musi być większy od zera, inaczej zapis zwraca `409 movement_factor_invalid`.
 2. Gdy cel jest `editable`, a relacja jest ustawiona, serwer bierze wybrany cel i uzupełnia jego wartości klucza. W przeciwnym razie odnajduje cel przez `target.key` i wartości klucza rekordu. Z `create_missing: true` brakujący cel zostaje utworzony; w przeciwnym razie zapis zwraca `409 movement_target_missing` z `blueprint` i `key`. Równoczesne pierwsze przyjęcia jednego produktu tworzą jeden cel.
 3. Saldo celu zmienia się o `quantity × factor`. Jeśli spadłoby poniżej `min`, zapis zwraca `409 balance_below_minimum`, a `error.details` zawiera `attribute`, `record_id` celu, dostępne saldo `available`, żądaną ilość `requested` i `minimum`. Nic nie zostaje zapisane: ani rekord, ani zmiana.
 4. Serwer zapisuje cel w `target.relationship`, a ilość w `result`. Klienci nie mogą ich zapisać, chyba że cel jest `editable`: `422 movement_attribute_readonly`.
@@ -1009,6 +1010,35 @@ Rekord, który ustawia `reversal.relationship`, wycofuje rekord, który wskazuje
 - Wycofanie przejmuje ilość, powiązanie przelicznika i wartości klucza oryginału i cofa przesunięcia na celach oryginału. Przesłane wartości, także wybrany cel, muszą się z nimi zgadzać, inaczej zapis zwraca `422 movement_reversal_mismatch`; liczby są porównywane według wartości.
 - Rekord można wycofać raz. Drugie wycofanie zwraca `409 movement_already_reversed` z `record_id` i istniejącym wycofaniem w `reversed_by`. Wycofania nie można wycofać: `409 movement_reversal_of_reversal`.
 - Wycofanie podlega minimum salda. Wycofanie przyjęcia, którego towar został już wydany, zwraca `409 balance_below_minimum`; najpierw wycofaj wydania.
+
+### Ilości ze znakiem
+
+Dokument korygujący poprawia wcześniejsze przyjęcia i wydania, więc jego pozycje zmieniają stan w obie strony: pozycja może dodać to, czego przyjęto za mało, zabrać to, czego przyjęto za dużo, albo zmienić tylko cenę i niczego nie przesuwać. Z `signed: true` ilość przesunięcia może być dodatnia, ujemna lub zerowa:
+
+```yaml
+# correction_line
+movements:
+  - code: stock
+    direction: in
+    quantity: quantity_change
+    signed: true
+    factor: {relationship: conversion, attribute: factor}
+    result: base_quantity_change
+    target: {relationship: stock_item, blueprint: stock_item, balance: quantity,
+             key: product, values: {product: product}}
+    apply_on: [{relationship: document, attribute: status, to: posted}]
+```
+
+- Dodatnia ilość przesuwa `quantity × factor` w kierunku `direction`, tak jak bez `signed`.
+- Ujemna ilość przesuwa swoją wartość bezwzględną w przeciwną stronę: pozycja `-3` powyżej zdejmuje ze stanu 3. `min` salda i rezerwacje dotyczą kierunku, w którym stan faktycznie się zmienia, więc zabranie więcej, niż jest dostępne, zwraca `409 balance_below_minimum` z dodatnią ilością `requested`.
+- Zerowa lub pusta ilość niczego nie przesuwa, a zapis się udaje. Przesunięcie nie jest księgowane: serwer nie szuka celu, nie zapisuje ani `target.relationship`, ani `result`, a `applied_movements` rekordu go nie podaje. Przesunięcia, których `requires` je wymienia, są pomijane.
+- `result` przechowuje `quantity × factor` ze znakiem, np. `-36` dla `-3` opakowań po 12. Pozostaje puste, gdy przesunięcie niczego nie przesunęło.
+- Historia przesunięć (`GET /v1/records/{id}/movements`) podaje przesuniętą ilość, zawsze dodatnią, z kierunkiem, w którym się przesunęła. Odtworzenie historii nie wymaga obsługi znaku.
+- Wycofanie cofa to, co zostało zaksięgowane, w którąkolwiek stronę. Rekord, którego przesunięcia ze znakiem niczego nie przesunęły, nie ma czego wycofać (`409 movement_not_applied`) i można go usunąć.
+- Pozycje dokumentu są zamknięte, gdy którakolwiek z nich została zaksięgowana, także pozycja zerowa: nie można jej usunąć ani przenieść do innego dokumentu. Dokument, którego pozycje niczego nie przesunęły, nie zamyka żadnej z nich.
+- Wartości pozycji zerowej można edytować także po zaksięgowaniu dokumentu, bo jej przesunięcie nie zostało zaksięgowane, a zmiana ilości go wtedy nie zaksięguje.
+
+Bez `signed` zerowa, ujemna lub pusta ilość zwraca `422 movement_quantity_invalid`, jak dotąd. Ujemna ilość musi też być poprawną wartością atrybutu, więc nie ustawiaj w jego `value_schema` `minimum` równego `0`.
 
 ## Zadania konektorów
 

@@ -1318,8 +1318,12 @@
         },
         "quantity": {
           "type": "string",
-          "description": "Number or integer attribute of this record holding the quantity. It\nmust be greater than zero.",
+          "description": "Number or integer attribute of this record holding the quantity. It\nmust be greater than zero, unless the movement is `signed`.",
           "x-attricat-reference": "attribute"
+        },
+        "signed": {
+          "type": "boolean",
+          "description": "The quantity may be negative or zero, such as a line of a correction\ndocument. A negative quantity moves its absolute value opposite to\n`direction`; a zero or empty one does not apply the movement, without\nan error. `result` keeps the sign."
         },
         "factor": {
           "anyOf": [
@@ -1337,7 +1341,7 @@
             "string",
             "null"
           ],
-          "description": "Number attribute of this record in which core stores the moved\namount, in the balance's unit. Clients cannot write it.",
+          "description": "Number attribute of this record in which core stores the moved\namount, in the balance's unit: `quantity × factor`, negative for a\nnegative `signed` quantity. Clients cannot write it.",
           "x-attricat-reference": "attribute"
         },
         "target": {

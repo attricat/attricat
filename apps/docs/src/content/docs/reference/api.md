@@ -64,7 +64,7 @@ Public routes that need no credentials: `/health`, `/health/live`, `/health/read
 | `balance_record_not_empty` | 409 | The record still holds a balance and cannot be deleted. `details` has `attribute` and `balance`. |
 | `movement_attribute_readonly` | 422 | The request tries to write the target or result that the server sets on a [movement](/reference/blueprint/#how-a-movement-applies) record. `details.attribute` names it. |
 | `movement_target_mismatch` | 422 | A key value of the record differs from the target the user [picked](/reference/blueprint/#picking-the-target). `details` has the record's `attribute`, the target's `key_attribute`, and the target's `record_id`. |
-| `movement_quantity_invalid` | 422 | A movement's quantity is missing or not greater than zero. `details.attribute` names it. |
+| `movement_quantity_invalid` | 422 | A movement's quantity is missing or not greater than zero, and the movement is not [signed](/reference/blueprint/#signed-quantities). `details.attribute` names it. |
 | `movement_factor_invalid` | 409 | The linked record's conversion factor is missing or not greater than zero. `details.attribute` names it. |
 | `movement_target_missing` | 409 | No record has the movement's key values, and the movement does not create one. `details` has `blueprint` and `key`. |
 | `movement_immutable` | 409 | A value the record's movement read or set cannot change. Reverse the record instead. `details.attribute` names it. |
