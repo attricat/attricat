@@ -185,6 +185,9 @@ pub struct HttpConfig {
     pub faro: Option<FaroConfig>,
     pub session_cookie_secure: bool,
     pub devtools_enabled: bool,
+    /// `ATTRICAT_SETUP_MODE`: allows setup-only operations, such as the
+    /// catalog reset, for a deployment that holds no data worth keeping yet.
+    pub setup_mode: bool,
     pub operator_api_token: Option<SecretString>,
     /// Bearer token of `/metrics`, which stays closed without it.
     pub api_metrics_token: Option<SecretString>,
@@ -396,6 +399,7 @@ impl Config {
                 faro: faro(source)?,
                 session_cookie_secure: source.boolean("SESSION_COOKIE_SECURE", true)?,
                 devtools_enabled,
+                setup_mode: source.boolean("ATTRICAT_SETUP_MODE", false)?,
                 operator_api_token: operator_api_token(source)?,
                 api_metrics_token: source.secret(secret::API_METRICS_TOKEN)?,
                 oidc: oidc_config(source)?,

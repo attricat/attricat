@@ -330,7 +330,10 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
             target: TargetKind::None,
         });
     }
-    if path == "/workspace/identity-provider" || path == "/workspace/members/{member_id}/identity" {
+    if path == "/workspace/identity-provider"
+        || path == "/workspace/members/{member_id}/identity"
+        || path == "/workspace/catalog-reset"
+    {
         return Some(Policy {
             permission: Permission::WorkspaceManage,
             target: TargetKind::None,

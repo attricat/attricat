@@ -54,7 +54,7 @@ fn valid_archive() -> Vec<u8> {
     archive_with_blueprint(PRODUCT_BLUEPRINT)
 }
 
-fn archive_with_sample_data() -> Vec<u8> {
+pub(crate) fn archive_with_sample_data() -> Vec<u8> {
     archive_with_sample_blueprint(PRODUCT_BLUEPRINT)
 }
 

@@ -540,6 +540,7 @@ async fn start_configured_server(
         default_body_limit: 2 * 1024 * 1024,
         devtools_enabled,
         demo_mode: false,
+        setup_mode: false,
         oidc: None,
         operator_token: None,
         metrics_token: Some(OperatorToken::new(METRICS_TOKEN)),

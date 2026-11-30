@@ -390,6 +390,7 @@ acli workspace agent set [--bulk-edits per-proposal|per-record] [--bulk-edit-max
 acli workspace tag-color list
 acli workspace tag-color set <tag> gray|blue|teal|green|yellow|orange|red|purple|pink
 acli workspace tag-color reset <tag>
+acli workspace reset-catalog --dry-run | --confirm <login-identifier>
 acli workspace publication-channel list
 acli workspace publication-channel set <context-id> --enabled true|false [--required-rule-code <code> ... | --clear-required-rule-codes] [--require-valid-record true|false]
 acli workspace grant-target list workspace|blueprint-family|record|context-subtree
@@ -404,6 +405,8 @@ acli audit list [--limit <n>] [--offset <n>] [--occurred-after <t>] [--occurred-
 ```
 
 `workspace user set-password` reads three lines from standard input: the onboarding secret, the invitation secret, then the password.
+
+`workspace reset-catalog` (`workspace.manage`) returns the workspace's catalog to that of a new workspace so a solution pack can be applied again; see [Start over](/builders/solution-packs/#start-over). `--dry-run` prints how many rows each table would lose and changes nothing. `--confirm` takes the workspace's login identifier and needs a server running in setup mode (`ATTRICAT_SETUP_MODE=true`); the reset cannot be undone.
 
 ### Extensions
 

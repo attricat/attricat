@@ -4,6 +4,7 @@ mod audit;
 mod audit_events;
 mod auth;
 mod blueprints;
+mod catalog_reset;
 mod client_config;
 mod conditional;
 mod contexts;
@@ -133,6 +134,9 @@ pub struct AppState {
     pub devtools_enabled: bool,
     /// A public demo: actions that could lock visitors out are refused.
     pub demo_mode: bool,
+    /// Allows setup-only operations, such as the catalog reset, that would
+    /// destroy data a deployment in use needs.
+    pub setup_mode: bool,
     /// Single sign-on settings; workspaces cannot sign in through a provider
     /// without them.
     pub oidc: Option<OidcSettings>,
@@ -997,6 +1001,7 @@ pub fn router(state: AppState) -> Router {
             "/workspace/tag-colors",
             get(tag_colors::get).patch(tag_colors::update),
         )
+        .route("/workspace/catalog-reset", post(catalog_reset::reset))
         .route(
             "/workspace/extension-layout",
             get(extensions::workspace_extension_layout)

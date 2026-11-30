@@ -180,6 +180,7 @@ acli workspace agent set [--bulk-edits per-proposal|per-record] [--bulk-edit-max
 acli workspace tag-color list
 acli workspace tag-color set <tag> gray|blue|teal|green|yellow|orange|red|purple|pink
 acli workspace tag-color reset <tag>
+acli workspace reset-catalog --dry-run | --confirm <login-identifier>
 acli workspace token-permission list
 acli workspace grant-target list workspace|blueprint-family|record|context-subtree
 acli workspace publication-channel list
@@ -476,6 +477,12 @@ migration is blocked or `--dry-run` is selected.
 `workspace agent set` changes only the settings it is given and keeps the others.
 `workspace tag-color reset` returns a Core tag to its default color and removes
 any other tag's color.
+`workspace reset-catalog` (`workspace.manage`) returns the workspace's catalog to
+that of a new workspace so a solution pack can be applied again; see
+[Start over](solution-packs.md#start-over). `--dry-run` prints how many rows each
+table would lose and changes nothing; `--confirm` takes the workspace's login
+identifier, needs a server running with `ATTRICAT_SETUP_MODE=true`, and cannot
+be undone.
 Extension `configure` takes its configuration JSON directly; `storage --body`
 takes exactly one tagged storage request (`get`, `set`, `delete`, or `list`),
 and `command --payload` is the contribution-defined JSON payload.

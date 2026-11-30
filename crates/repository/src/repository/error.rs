@@ -156,6 +156,8 @@ pub enum RepositoryError {
     RolePermissionsRequired,
     #[error("a saved search with this name already exists")]
     SavedSearchNameTaken,
+    #[error("confirm the catalog reset with the workspace's login identifier")]
+    CatalogResetNotConfirmed,
     #[error("attribute can only be edited in the default context")]
     DefaultContextOnly,
     #[error("attribute does not belong to the record blueprint version")]

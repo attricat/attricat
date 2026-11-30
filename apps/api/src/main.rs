@@ -478,6 +478,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             readiness_permits: Arc::new(Semaphore::new(READINESS_PROBE_PERMITS)),
             default_body_limit: http.default_body_limit,
             devtools_enabled: http.devtools_enabled,
+            setup_mode: http.setup_mode,
             demo_mode,
             oidc: oidc_settings,
             operator_token: http

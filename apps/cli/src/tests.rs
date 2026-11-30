@@ -27,7 +27,8 @@ use crate::commands::solution_pack::{
 use crate::commands::team::team_request;
 use crate::commands::token::{GENERATOR_TOKEN_LABEL, GENERATOR_TOKEN_PERMISSIONS};
 use crate::commands::workspace::{
-    AgentSettingsCommand, WorkspaceCommand, changed_agent_settings, tag_color_patch,
+    AgentSettingsCommand, WorkspaceCommand, catalog_reset_request, changed_agent_settings,
+    tag_color_patch,
 };
 use crate::error::CliError;
 use crate::events::{EventParser, ServerEvent};
@@ -296,6 +297,43 @@ fn tag_color_commands_send_one_change() {
             "attricat.needs_attention"
         ]),
         Some(json!({"reset": ["attricat.needs_attention"]}))
+    );
+}
+
+#[test]
+fn reset_catalog_needs_a_dry_run_or_a_confirmation() {
+    let request = |args: &[&str]| match Cli::try_parse_from(args).map(|cli| cli.command) {
+        Ok(Command::Workspace {
+            command: WorkspaceCommand::ResetCatalog { dry_run, confirm },
+        }) => Some(catalog_reset_request(dry_run, confirm)),
+        Ok(_) => unreachable!(),
+        Err(_) => None,
+    };
+    assert_eq!(
+        request(&["acli", "workspace", "reset-catalog", "--dry-run"]),
+        Some(json!({"dry_run": true, "confirm": null}))
+    );
+    assert_eq!(
+        request(&[
+            "acli",
+            "workspace",
+            "reset-catalog",
+            "--confirm",
+            "acme.example"
+        ]),
+        Some(json!({"dry_run": false, "confirm": "acme.example"}))
+    );
+    assert_eq!(request(&["acli", "workspace", "reset-catalog"]), None);
+    assert_eq!(
+        request(&[
+            "acli",
+            "workspace",
+            "reset-catalog",
+            "--dry-run",
+            "--confirm",
+            "acme.example"
+        ]),
+        None
     );
 }
 

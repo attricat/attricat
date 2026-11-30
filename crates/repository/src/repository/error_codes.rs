@@ -52,6 +52,7 @@ error_codes! {
     BlueprintMigrationNotSafe = "blueprint_migration_not_safe",
     BlueprintNotPublished = "blueprint_not_published",
     BlueprintRevisionUnchanged = "blueprint_revision_unchanged",
+    CatalogResetNotConfirmed = "catalog_reset_not_confirmed",
     CodeTaken = "code_taken",
     CommentConflict = "comment_conflict",
     Conflict = "conflict",
@@ -177,6 +178,7 @@ error_codes! {
     RuleViolation = "rule_violation",
     SavedSearchNameTaken = "saved_search_name_taken",
     ServiceUnavailable = "service_unavailable",
+    SetupModeRequired = "setup_mode_required",
     SolutionPackApplicationFailed = "solution_pack_application_failed",
     SolutionPackApplicationInvalid = "solution_pack_application_invalid",
     SolutionPackPlanExpired = "solution_pack_plan_expired",
@@ -368,6 +370,7 @@ impl RepositoryError {
             Self::LastWorkspaceOwner => plain(Conflict, Code::LastWorkspaceOwner),
             Self::RolePermissionsRequired => plain(Unprocessable, Code::RolePermissionsRequired),
             Self::SavedSearchNameTaken => plain(Conflict, Code::SavedSearchNameTaken),
+            Self::CatalogResetNotConfirmed => plain(Unprocessable, Code::CatalogResetNotConfirmed),
             Self::DefaultContextOnly => plain(Unprocessable, Code::DefaultContextOnly),
             Self::RecordLocked {
                 attribute,

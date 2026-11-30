@@ -98,6 +98,7 @@ mod blueprint_migration_batches;
 mod blueprints;
 pub(crate) use blueprints::{ATTRIBUTE_COLUMNS, LATEST_PUBLISHED_BY_CODE};
 mod bootstrap;
+mod catalog_reset;
 mod checks;
 mod contexts;
 mod default_from;
@@ -198,6 +199,9 @@ fn summarize_violations(violations: &[CheckViolation]) -> String {
 
 pub use agent_settings::{
     AgentSettings, BulkEditPolicy, DEFAULT_BULK_EDIT_MAX_RECORDS, MAX_BULK_EDIT_MAX_RECORDS,
+};
+pub use catalog_reset::{
+    CATALOG_RESET_AUDIT_KEY, CATALOG_RESET_TABLES, CatalogResetHandling, CatalogResetSummary,
 };
 pub use checks::{
     CheckSource, CheckTransition, CheckViolation, MAX_REPORTED_VIOLATIONS, PublicationReadiness,

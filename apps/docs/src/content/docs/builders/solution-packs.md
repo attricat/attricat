@@ -159,3 +159,18 @@ A pack can ship [label translations](/builders/translations/), shown as the `wor
 Packs cannot change existing contexts or channels, change membership or role grants, install extensions from anywhere but the official registry, upgrade installed extensions, run executable installers, install required packs, or update existing blueprints, rules, workflows, or saved searches.
 
 There is no pack-level uninstall or rollback. Administrators may edit or remove individual resources through ordinary operations, subject to authorization, dependencies, publication, and retention rules. Review business data before deleting anything; resources referenced by application history may be shared or modified.
+
+## Start over
+
+While a workspace holds no data worth keeping, for example while a pack is still changing before go-live, an owner can return its catalog to that of a new workspace and apply the pack again:
+
+```sh
+acli workspace reset-catalog --dry-run
+acli workspace reset-catalog --confirm <login-identifier>
+acli solution-pack plan create --file <archive> --prefix <prefix> --blueprint-publication publish [--include-sample-data]
+acli solution-pack apply <plan-id>
+```
+
+The reset requires `workspace.manage`, which only owners have, and works only while the server runs in setup mode (`ATTRICAT_SETUP_MODE=true`); otherwise it fails with `setup_mode_required`, though `--dry-run` still works. Turn setup mode off once the deployment holds data worth keeping. The reset cannot be undone. It deletes every blueprint and everything built on it: records with their values, history, comments, approvals, publications, and movements; shared attributes; contexts other than `default`; publication channels; rules and workflows with their runs; saved views; translations supplied by packs; extension runs, export mappings, and blueprint-scoped extension configuration; solution pack plans, applications, and sample-data reservations; the event history, the audit log, and notifications. Workspace settings (navigation, tag colors, extension layout, agent settings) return to their defaults. Role grants and pending invitations scoped to a blueprint, record, or context are removed.
+
+Members, workspace-wide role grants, roles, teams, personal API tokens, single sign-on, installed extensions with their configuration and data, workspace translations, files, and agent conversations stay. Work that is already running stops at its next step without a retry. The audit log starts again with one entry recording how many rows the reset deleted.

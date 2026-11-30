@@ -26,6 +26,7 @@ mod blueprint_migration_batches;
 mod blueprints;
 mod browser_sessions;
 mod cardinality;
+mod catalog_reset;
 mod context_search;
 mod contexts;
 mod controlled_records;

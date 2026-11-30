@@ -34,6 +34,22 @@ pub(crate) enum WorkspaceCommand {
         #[command(subcommand)]
         command: TagColorCommand,
     },
+    /// Delete every blueprint and what depends on it (records, values,
+    /// contexts, rules, workflows, saved views, pack plans and applications),
+    /// the event and audit history, and workspace settings, keeping members,
+    /// roles, tokens and installed extensions, so a solution pack can be
+    /// applied again. Requires `workspace.manage`; cannot be undone.
+    #[command(group(
+        clap::ArgGroup::new("mode").required(true).args(["dry_run", "confirm"])
+    ))]
+    ResetCatalog {
+        /// Show how many rows a reset would delete, changing nothing.
+        #[arg(long)]
+        dry_run: bool,
+        /// The workspace's login identifier, confirming the reset.
+        #[arg(long, value_name = "LOGIN_IDENTIFIER")]
+        confirm: Option<String>,
+    },
     TokenPermission {
         #[command(subcommand)]
         command: TokenPermissionCommand,
@@ -97,6 +113,11 @@ pub(crate) enum TagColorCommand {
     Set { tag: String, color: String },
     /// Remove a tag's color, returning a Core tag to its default.
     Reset { tag: String },
+}
+
+/// The request `acli workspace reset-catalog` sends.
+pub(crate) fn catalog_reset_request(dry_run: bool, confirm: Option<String>) -> Value {
+    json!({ "dry_run": dry_run, "confirm": confirm })
 }
 
 /// The patch an `acli workspace tag-color` change sends.
@@ -375,6 +396,10 @@ pub(crate) async fn workspace_command(
             None => api.get(TAG_COLORS_PATH).await,
             Some(patch) => api.patch_json(TAG_COLORS_PATH, patch).await,
         },
+        WorkspaceCommand::ResetCatalog { dry_run, confirm } => {
+            api.post_json(CATALOG_RESET_PATH, catalog_reset_request(dry_run, confirm))
+                .await
+        }
         WorkspaceCommand::TokenPermission {
             command: TokenPermissionCommand::List,
         } => api.get("/workspace/token-permissions").await,
@@ -492,6 +517,7 @@ pub(crate) async fn workspace_command(
 const AGENT_SETTINGS_PATH: &str = "/workspace/agent-settings";
 const IDENTITY_PROVIDER_PATH: &str = "/workspace/identity-provider";
 const TAG_COLORS_PATH: &str = "/workspace/tag-colors";
+const CATALOG_RESET_PATH: &str = "/workspace/catalog-reset";
 
 async fn navigation_command(api: &Api, command: NavigationCommand) -> Result<String, CliError> {
     match command {

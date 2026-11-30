@@ -390,6 +390,7 @@ acli workspace agent set [--bulk-edits per-proposal|per-record] [--bulk-edit-max
 acli workspace tag-color list
 acli workspace tag-color set <tag> gray|blue|teal|green|yellow|orange|red|purple|pink
 acli workspace tag-color reset <tag>
+acli workspace reset-catalog --dry-run | --confirm <login-identifier>
 acli workspace publication-channel list
 acli workspace publication-channel set <context-id> --enabled true|false [--required-rule-code <code> ... | --clear-required-rule-codes] [--require-valid-record true|false]
 acli workspace grant-target list workspace|blueprint-family|record|context-subtree
@@ -404,6 +405,8 @@ acli audit list [--limit <n>] [--offset <n>] [--occurred-after <t>] [--occurred-
 ```
 
 `workspace user set-password` czyta ze standardowego wejścia trzy wiersze: sekret wdrożeniowy, sekret zaproszenia, a potem hasło.
+
+`workspace reset-catalog` (`workspace.manage`) przywraca katalog obszaru roboczego do stanu nowego obszaru, aby można było ponownie zastosować pakiet rozwiązań; zobacz [Zacznij od nowa](/pl/builders/solution-packs/#zacznij-od-nowa). `--dry-run` wypisuje, ile wierszy straciłaby każda tabela, i niczego nie zmienia. `--confirm` przyjmuje identyfikator logowania obszaru roboczego i wymaga serwera działającego w trybie konfiguracji (`ATTRICAT_SETUP_MODE=true`); resetu nie można cofnąć.
 
 ### Rozszerzenia
 

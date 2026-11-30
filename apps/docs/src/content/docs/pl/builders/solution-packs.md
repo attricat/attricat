@@ -159,3 +159,18 @@ Pakiet może zawierać [tłumaczenia etykiet](/pl/builders/translations/), widoc
 Pakiety nie mogą zmieniać istniejących kontekstów ani kanałów, zmieniać członkostwa lub ról, instalować rozszerzeń spoza oficjalnego rejestru, aktualizować zainstalowanych rozszerzeń, uruchamiać wykonywalnych instalatorów, instalować wymaganych pakietów ani aktualizować istniejących Schematów, reguł, przepływów pracy czy zapisanych wyszukiwań.
 
 Nie ma odinstalowania ani wycofania całego pakietu. Administratorzy mogą edytować lub usuwać pojedyncze zasoby zwykłymi operacjami, z uwzględnieniem autoryzacji, zależności, publikacji i zasad przechowywania. Przed usunięciem sprawdź dane biznesowe; zasoby wskazane w historii zastosowania mogą być współdzielone lub zmodyfikowane.
+
+## Zacznij od nowa
+
+Dopóki obszar roboczy nie zawiera danych wartych zachowania, na przykład gdy pakiet wciąż się zmienia przed uruchomieniem produkcyjnym, właściciel może przywrócić katalog do stanu nowego obszaru roboczego i ponownie zastosować pakiet:
+
+```sh
+acli workspace reset-catalog --dry-run
+acli workspace reset-catalog --confirm <login-identifier>
+acli solution-pack plan create --file <archive> --prefix <prefix> --blueprint-publication publish [--include-sample-data]
+acli solution-pack apply <plan-id>
+```
+
+Reset wymaga uprawnienia `workspace.manage`, które mają tylko właściciele, i działa tylko wtedy, gdy serwer pracuje w trybie konfiguracji (`ATTRICAT_SETUP_MODE=true`); w przeciwnym razie kończy się błędem `setup_mode_required`, choć `--dry-run` nadal działa. Wyłącz tryb konfiguracji, gdy wdrożenie zawiera dane warte zachowania. Resetu nie można cofnąć. Usuwa wszystkie Schematy i wszystko, co na nich zbudowano: rekordy z ich wartościami, historią, komentarzami, zatwierdzeniami, publikacjami i przesunięciami; atrybuty współdzielone; konteksty inne niż `default`; kanały publikacji; reguły i przepływy pracy z ich wykonaniami; zapisane widoki; tłumaczenia dostarczone przez pakiety; wykonania rozszerzeń, mapowania eksportu i konfigurację rozszerzeń na poziomie Schematu; plany, zastosowania i rezerwacje danych przykładowych pakietów rozwiązań; historię zdarzeń, dziennik audytu i powiadomienia. Ustawienia obszaru roboczego (nawigacja, kolory tagów, układ rozszerzeń, ustawienia agenta) wracają do domyślnych. Usuwane są nadania ról i oczekujące zaproszenia ograniczone do Schematu, rekordu lub kontekstu.
+
+Zostają członkowie, nadania ról dla całego obszaru roboczego, role, zespoły, osobiste tokeny API, logowanie jednokrotne, zainstalowane rozszerzenia z ich konfiguracją i danymi, tłumaczenia obszaru roboczego, pliki i rozmowy z agentem. Praca, która już trwa, kończy się na następnym kroku bez ponawiania. Dziennik audytu zaczyna się od nowa jednym wpisem z liczbą wierszy usuniętych przez reset.

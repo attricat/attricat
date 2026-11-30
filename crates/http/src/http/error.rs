@@ -106,6 +106,14 @@ impl ApiError {
             "this action is disabled in the demo",
         )
     }
+    /// Setup-only operations need `ATTRICAT_SETUP_MODE`.
+    pub(super) fn setup_mode_required() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            ErrorCode::SetupModeRequired,
+            "this action is only available while the server runs in setup mode",
+        )
+    }
     pub(super) fn not_found(resource: &'static str) -> Self {
         Self::new(
             StatusCode::NOT_FOUND,
