@@ -60,6 +60,7 @@ import {
   rowKeysBySection,
   sectionProblemsByKey,
   sectionProblems,
+  splitDraftSections,
   ungroupedSectionKey,
   withRowKeysBySection,
   type NavigationDraftSection,
@@ -467,7 +468,7 @@ export const WorkspaceNavigationSection = ({
     [navigation.data],
   );
   const sections = draft ?? savedSections;
-  const [ungrouped, ...namedSections] = sections;
+  const { named: namedSections, ungrouped } = splitDraftSections(sections);
   const rows = sections.flatMap((section) => section.rows);
   const usedCodes = new Set(rows.map((row) => row.blueprint_code));
   const unusedBlueprints = (blueprints.data ?? []).filter(
@@ -660,22 +661,12 @@ export const WorkspaceNavigationSection = ({
             ]),
           );
           setDraft([
-            ungrouped,
             ...order.flatMap((key) => byKey.get(key) ?? []),
+            ungrouped,
           ]);
         }}
         plugins={plugins}
       >
-        <Paper variant="outlined">
-          <Typography
-            component="h3"
-            sx={{ borderBottom: 1, borderColor: 'divider', px: 2, py: 1 }}
-            variant="subtitle2"
-          >
-            {t('workspace.navigationUngrouped')}
-          </Typography>
-          {renderRows(ungrouped, 0)}
-        </Paper>
         {namedSections.map((section, index) => (
           <NamedSection
             focusName={section.key === addedSectionKey}
@@ -685,8 +676,8 @@ export const WorkspaceNavigationSection = ({
             key={section.key}
             onMove={(direction) =>
               setDraft([
-                ungrouped,
                 ...swapped(namedSections, index, index + direction),
+                ungrouped,
               ])
             }
             onRemove={() => setDraft(removeSection(sections, section.key))}
@@ -696,9 +687,20 @@ export const WorkspaceNavigationSection = ({
             problem={problemText(section.key)}
             section={section}
           >
-            {renderRows(section, index + 1)}
+            {renderRows(section, index)}
           </NamedSection>
         ))}
+        {/* Shortcuts outside any section follow the sections, as in the sidebar. */}
+        <Paper variant="outlined">
+          <Typography
+            component="h3"
+            sx={{ borderBottom: 1, borderColor: 'divider', px: 2, py: 1 }}
+            variant="subtitle2"
+          >
+            {t('workspace.navigationUngrouped')}
+          </Typography>
+          {renderRows(ungrouped, namedSections.length)}
+        </Paper>
       </DragDropProvider>
       <Stack
         direction="row"

@@ -274,7 +274,7 @@ describe('WorkspaceNavigationSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add section' }));
     const name = screen.getByRole('textbox', { name: 'Section name' });
     expect(document.activeElement).toBe(name);
-    // A new section is listed after every shortcut, so it scrolls into view.
+    // A new section scrolls into view.
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
     expect(
       screen.getByText(
@@ -284,8 +284,9 @@ describe('WorkspaceNavigationSection', () => {
 
     // The new section needs a name before saving.
     expect(screen.getByText('Name the section.')).toBeTruthy();
-    // The last shortcut's down arrow moves it into the section below.
-    fireEvent.click(screen.getByRole('button', { name: 'Move Order down' }));
+    // Ungrouped shortcuts follow the sections: the first one's up arrow
+    // moves it into the section above.
+    fireEvent.click(screen.getByRole('button', { name: 'Move Product up' }));
     expect(
       screen.queryByText(
         'Drag shortcuts here, or move them here with their arrows.',
@@ -293,7 +294,7 @@ describe('WorkspaceNavigationSection', () => {
     ).toBeNull();
     expect(
       screen
-        .getByRole('button', { name: 'Move Order down' })
+        .getByRole('button', { name: 'Move Product up' })
         .hasAttribute('disabled'),
     ).toBe(true);
     expect(screen.getByText('Name the section.')).toBeTruthy();
@@ -306,12 +307,12 @@ describe('WorkspaceNavigationSection', () => {
     await waitFor(() =>
       expect(vi.mocked(updateExploreNavigation).mock.calls[0]?.[0]).toEqual({
         explore_navigation: [
-          { blueprint_code: 'product', visible_to_role_codes: [] },
           {
-            blueprint_code: 'order',
+            blueprint_code: 'product',
             section: 'Sales',
             visible_to_role_codes: [],
           },
+          { blueprint_code: 'order', visible_to_role_codes: [] },
         ],
         sections: ['Sales'],
       }),

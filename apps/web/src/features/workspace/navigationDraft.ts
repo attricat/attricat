@@ -28,8 +28,9 @@ export type SectionProblem =
   (typeof sectionProblems)[keyof typeof sectionProblems];
 
 /**
- * The editable sections for saved navigation: ungrouped shortcuts first, then
- * each declared section in order, empty ones included.
+ * The editable sections for saved navigation: each declared section in order,
+ * empty ones included, then the ungrouped shortcuts, as the sidebar shows
+ * them.
  */
 export const navigationDraftFromConfiguration = ({
   explore_navigation,
@@ -48,13 +49,26 @@ export const navigationDraftFromConfiguration = ({
   const inSection = (name: string | undefined) =>
     explore_navigation.filter((entry) => entry.section === name).map(row);
   return [
-    { key: ungroupedSectionKey, name: null, rows: inSection(undefined) },
     ...sections.map((name) => ({
       key: `section:${name}`,
       name,
       rows: inSection(name),
     })),
+    { key: ungroupedSectionKey, name: null, rows: inSection(undefined) },
   ];
+};
+
+/** The named sections in order and the ungrouped shortcuts that follow them. */
+export const splitDraftSections = (
+  sections: readonly NavigationDraftSection[],
+): { named: NavigationDraftSection[]; ungrouped: NavigationDraftSection } => {
+  const ungrouped = sections.find(
+    (section) => section.key === ungroupedSectionKey,
+  ) ?? { key: ungroupedSectionKey, name: null, rows: [] };
+  return {
+    named: sections.filter((section) => section.key !== ungroupedSectionKey),
+    ungrouped,
+  };
 };
 
 /** The navigation to save, with every section in its current order. */
@@ -171,7 +185,12 @@ export const addSection = (
   sections: readonly NavigationDraftSection[],
 ): { key: string; sections: NavigationDraftSection[] } => {
   const key = randomUuid();
-  return { key, sections: [...sections, { key, name: '', rows: [] }] };
+  const { named, ungrouped } = splitDraftSections(sections);
+  // A new section goes after the others, still above the ungrouped shortcuts.
+  return {
+    key,
+    sections: [...named, { key, name: '', rows: [] }, ungrouped],
+  };
 };
 
 /** What keeps each named section from being saved, by section key. */

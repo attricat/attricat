@@ -215,7 +215,8 @@ test('groups shortcuts into collapsible sections by dragging', async ({
     await page.mouse.move(x, handle.y + handle.height / 2);
     await page.mouse.down();
     // Move in steps so the pointer sensor activates and sorting follows.
-    await page.mouse.move(x, handle.y + handle.height, { steps: 5 });
+    // The new section sits above the ungrouped shortcuts.
+    await page.mouse.move(x, handle.y - handle.height / 2, { steps: 5 });
     await page.mouse.move(x, dropZone.y + dropZone.height / 2, { steps: 20 });
     await page.mouse.up();
     await expect(
@@ -228,8 +229,8 @@ test('groups shortcuts into collapsible sections by dragging', async ({
       .poll(() => request('/workspace/navigation'))
       .toEqual({
         explore_navigation: [
-          { blueprint_code: `orders_${id}` },
           { blueprint_code: `invoices_${id}`, section },
+          { blueprint_code: `orders_${id}` },
         ],
         sections: [section],
       });
