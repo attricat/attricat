@@ -203,6 +203,7 @@ export const ExplorerFilterBar = ({
   // relationships lead to the relationships of their targets. Scalar fields
   // through any relationship come from the table's path columns.
   const relationshipPaths = useRelationshipFilterPaths(
+    blueprint,
     relationshipAttributes.filter(hasSingleFilterTarget),
     open && editor.editingIndex === null,
   );
