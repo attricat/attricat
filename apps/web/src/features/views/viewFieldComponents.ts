@@ -10,7 +10,8 @@ import {
   resolveValueEditor,
 } from './components/registry';
 
-const viewNodes = (view?: ViewDefinition | ViewNode) => {
+/** Every node of a view, depth first, including the containers. */
+export const viewNodes = (view?: ViewDefinition | ViewNode) => {
   const nodes: (ViewNode | ViewDefinition)[] = [];
   const visit = (node: ViewNode | ViewDefinition) => {
     nodes.push(node);

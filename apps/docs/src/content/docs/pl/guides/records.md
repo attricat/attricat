@@ -11,7 +11,9 @@ Strona rekordu ma jeden rząd kart pod paskiem narzędzi. Karta **Dane**, wybran
 
 W Przeglądarce wybierz **Utwórz rekord** (lub **Utwórz: *Schemat***, gdy wybrany jest schemat). Wypełnij formularz i zapisz. Nowe rekordy zawsze korzystają z bieżącej opublikowanej wersji schematu.
 
-Formularz tworzenia przechowuje niezapisane wartości na czas trwania karty przeglądarki. Jeśli przeładujesz stronę lub do niej wrócisz, Attricat zaproponuje **Przywróć szkic** lub **Odrzuć szkic**. Szkic jest usuwany po zapisaniu. Szkice nigdy nie zawierają haseł ani plików.
+Jeśli schemat pokazuje powiązane rekordy w edytowalnej tabeli, na przykład pozycje zlecenia, tę tabelę możesz wypełnić już w formularzu tworzenia; wiersze zostaną utworzone razem z rekordem w tym samym zapisie. Zobacz [Pozycje zlecenia](/pl/reference/blueprint/#pozycje-zlecenia).
+
+Formularz tworzenia przechowuje niezapisane wartości, także te wiersze, na czas trwania karty przeglądarki. Jeśli przeładujesz stronę lub do niej wrócisz, Attricat zaproponuje **Przywróć szkic** lub **Odrzuć szkic**. Szkic jest usuwany po zapisaniu. Szkice nigdy nie zawierają haseł ani plików.
 
 Wartości wpisane podczas tworzenia rekordu są zapisywane w kontekście domyślnym. Atrybuty z `default_value` są od początku wypełnione.
 

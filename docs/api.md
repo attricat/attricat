@@ -720,9 +720,9 @@ event and domain event, or nothing does.
 }
 ```
 
-- `create` takes the `POST /v1/records` fields except `files`, plus an
-  optional caller-chosen `record_id`, so later operations can link to the new
-  record.
+- `create` takes the `POST /v1/records` fields, including staged `files`,
+  plus an optional caller-chosen `record_id`, so later operations can link to
+  the new record. Files are claimed only if the batch commits.
   An existing ID returns `409 record_id_taken`.
 - `update` takes the `PUT /v1/records/{id}` fields (`values`,
   `relationships`, `remove_values`, `system_tags`, `system_metadata`, and
@@ -736,7 +736,7 @@ event and domain event, or nothing does.
   operations so each is valid at its turn, for example release a unique value
   before reusing it.
 - A batch has 1–50 operations and at most 1,000 values, relationship targets,
-  and removals. Each record appears in at most one operation; combine its
+  files, and removals. Each record appears in at most one operation; combine its
   changes. Violations return `422 invalid_input`.
 - Every operation is authorized before anything runs: `records.write` on the
   record for updates, `records.delete` for deletes, and workspace

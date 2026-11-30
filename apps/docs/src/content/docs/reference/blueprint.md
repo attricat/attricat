@@ -984,6 +984,8 @@ To work on the lines from the order's page, list them in an editable table:
 
 The table's cells edit each line in place, and every changed cell saves when you leave it, as fields do on a record's page. Cells a line doesn't let you change show its value. **Add** opens a new row at the bottom of the table: fill in its cells and press Enter or its save button, and the line is created with the order already set while the row empties for the next one. Escape or its discard button closes it. Required values you didn't fill in are marked in their cells. **Open** shows a line's whole record beside the order, and **Delete** removes one. Once the lines are settled, the table only shows and opens them.
 
+The table is on the create form too, so you can enter a new order and its lines and save them together. Add rows with **Add**, or press Enter in the last row to start the next one. When you create the order, its lines are created with it in one save: if a line has a problem, nothing is created and the line shows what to fix. Rows you leave empty are skipped. The lines are kept in the form's draft until you save. Values a line copies from the order with `default_from` are filled in when it is created. One save holds at most 50 records, the order included.
+
 A number column shows the unit that the line blueprint's own `views.table` declares for that field with [`suffix`](/builders/views/#units-in-table-columns), such as `quantity` in its conversion's unit. The list's `columns` stay attribute codes.
 
 ### Reservations

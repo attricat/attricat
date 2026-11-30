@@ -48,6 +48,7 @@ import { resolveEditComponent } from '../../views/components/registry';
 import { EditableRecordLayout } from '../../views/components/EditableRecordLayout';
 import { DraftRestoreDialog } from '../../drafts/DraftRestoreDialog';
 import { useRecordFormDraft, type RecordFormDraft } from './useRecordFormDraft';
+import type { StagedIncomingDraft } from '../../views/stagedIncoming';
 import type { MigrationFieldReview } from '../migrationReview';
 import {
   forwardRef,
@@ -185,6 +186,14 @@ type RecordFormProps = {
   addAnotherLabel?: string;
   /** Asks before an in-app navigation drops entered values; needs a router. */
   guardUnsavedChanges?: boolean;
+  /**
+   * Records entered to link to the new record, kept in its draft and
+   * restored with it.
+   */
+  relatedDraft?: {
+    value: StagedIncomingDraft;
+    restore: (value: StagedIncomingDraft) => void;
+  };
   onSubmit: (input: {
     expected_updated_at?: string;
     values: ReturnType<typeof serializeAttributeValues>;
@@ -225,6 +234,7 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
       onChangeBlueprint,
       addAnotherLabel,
       guardUnsavedChanges = false,
+      relatedDraft,
       onSubmit,
       submitLabel,
     },
@@ -525,20 +535,23 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
       }
     });
     const {
+      changed: formChanged,
       draft,
-      fieldsChanged,
-      restore: restoredDraftFields,
+      restore: restoredDraft,
     } = useRecordFormDraft({
       editableAttributes,
       fields,
       initialFields,
       options: draftOptions,
       ready: Boolean(blueprint),
+      related: relatedDraft?.value,
     });
 
     const restoreDraft = () => {
-      const restoredFields = restoredDraftFields();
-      if (!restoredFields) return;
+      const restored = restoredDraft();
+      if (!restored) return;
+      relatedDraft?.restore(restored.related);
+      const restoredFields = restored.fields;
       const nextFields = { ...form.state.values.fields, ...restoredFields };
       markTouched(Object.keys(restoredFields));
       validateFields(nextFields);
@@ -718,7 +731,7 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
           onDiscard={draft.discard}
           onRestore={restoreDraft}
         />
-        {guardUnsavedChanges && !busy && (fieldsChanged || hasQueuedFiles) && (
+        {guardUnsavedChanges && !busy && (formChanged || hasQueuedFiles) && (
           <UnsavedChangesGuard
             description={t('records.unsavedFormDescription')}
             onDiscard={draft.clear}
@@ -782,7 +795,7 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
               <Button
                 disabled={busy}
                 onClick={() =>
-                  fieldsChanged || hasQueuedFiles
+                  formChanged || hasQueuedFiles
                     ? setConfirmingBlueprintChange(true)
                     : onChangeBlueprint()
                 }

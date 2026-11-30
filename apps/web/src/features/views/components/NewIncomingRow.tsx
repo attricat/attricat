@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Alert, Box, TableCell, TableRow } from '@mui/material';
+import { Alert, TableCell, TableRow } from '@mui/material';
 import { CheckIcon, XIcon } from 'lucide-react';
 import {
   useEffect,
@@ -18,9 +18,7 @@ import {
   type BlueprintWithAttributes,
 } from '../../records/api';
 import { CompactFieldsContext } from '../../records/components/compactFields';
-import { RecordFormAttributeEditor } from '../../records/components/RecordFormAttributeEditor';
 import { RelationshipScopeContext } from '../../records/components/relationshipScope';
-import { movementTargetFilledCodes } from '../../records/movements';
 import {
   useDefaultFromSuggestions,
   useFormAssistSuggestions,
@@ -29,30 +27,11 @@ import {
 } from '../../records/components/useFormSuggestions';
 import { attributeValueTypes } from '../../records/valueTypes';
 import { invalidateRecordSearches } from '../../records/invalidateRecord';
-import {
-  formRecordSchema,
-  entryValidationMessages,
-  relationshipTargetsForForm,
-  relationshipValueInputs,
-  serializeAttributeValues,
-  validateRecordForm,
-} from '../../records/recordForm';
-import {
-  editableFormAttributes,
-  recordSchemaRequiredAttributes,
-} from '../../records/recordFormAttributes';
-import {
-  viewFieldEditComponents,
-  viewFieldEditors,
-} from '../viewFieldComponents';
-import { cellEditorSx, rowActionsCellSx } from './cellEditorSx';
+import { rowActionsCellSx } from './cellEditorSx';
 import { useSuffixValues } from '../../records/useSuffixValues';
-import {
-  columnSuffixPaths,
-  suffixText,
-  ValueSuffixContext,
-  type ColumnSuffixes,
-} from '../suffixes';
+import { columnSuffixPaths, type ColumnSuffixes } from '../suffixes';
+import { incomingRowModel } from './incomingRowModel';
+import { IncomingRowCells } from './IncomingRowCells';
 
 const noValues: Readonly<Record<string, string>> = {};
 
@@ -98,29 +77,8 @@ export const NewIncomingRow = ({
   const [formError, setFormError] = useState<string>();
   // Starts again in the first cell when the row opens and after each save.
   const [round, setRound] = useState(0);
-  const attributes = blueprint.attributes;
-  const editable = editableFormAttributes(attributes, {
-    contextId,
-    defaultContextId: contextId,
-  }).filter((attribute) => attribute.code !== field);
-  const cells = new Map(
-    editable
-      .filter((attribute) =>
-        columns.some((column) => column.code === attribute.code),
-      )
-      .map((attribute) => [attribute.code, attribute]),
-  );
-  const link = attributes.find((attribute) => attribute.code === field);
-  const editComponents = viewFieldEditComponents(
-    blueprint.blueprint.views.detail,
-  );
-  const fieldRules = viewFieldEditors(editComponents, editable);
-  const requiredAttributes = recordSchemaRequiredAttributes(
-    blueprint.blueprint.record_schema,
-  ).filter(
-    (code) =>
-      !attributes.find((attribute) => attribute.code === code)?.generated,
-  );
+  const model = incomingRowModel({ blueprint, columns, contextId, field });
+  const { link } = model;
   const values = { ...fields, [field]: recordId };
   // Number cells show the unit of the relationships chosen in the row, read
   // from each target before the record exists.
@@ -177,29 +135,19 @@ export const NewIncomingRow = ({
 
   const create = useMutation({
     meta: { toast: false },
-    mutationFn: () => {
-      if (!link) throw new Error('the linking relationship is missing');
-      // A suggested value of a field without a column is submitted too, as
-      // the row showed nothing to change it.
-      const submitted = editable.filter(
-        (attribute) =>
-          cells.has(attribute.code) ||
-          suggestions.suggestions[attribute.code] !== undefined,
-      );
-      return createRecord({
+    mutationFn: () =>
+      createRecord({
         blueprint: {
           code: blueprint.blueprint.code,
           version: blueprint.blueprint.version,
         },
-        values: [
-          ...serializeAttributeValues(submitted, fields, contextId, fieldRules),
-          ...relationshipValueInputs(
-            relationshipTargetsForForm([...submitted, link], values),
-            contextId,
-          ),
-        ],
-      });
-    },
+        // A suggested value of a field without a column is submitted too, as
+        // the row showed nothing to change it.
+        values: model.recordValues(
+          values,
+          (code) => suggestions.suggestions[code] !== undefined,
+        ),
+      }),
     onSuccess: () => {
       setFields(noValues);
       suggestions.reset();
@@ -209,25 +157,9 @@ export const NewIncomingRow = ({
     },
   });
 
-  // The server fills these from the target the user picked.
-  const filledByTarget = movementTargetFilledCodes(
-    blueprint.blueprint.movements,
-    values,
-  );
   const save = () => {
     if (!link || create.isPending) return;
-    const validation = validateRecordForm(
-      [...cells.values(), link],
-      values,
-      requiredAttributes.filter((code) => !filledByTarget.has(code)),
-      formRecordSchema(
-        blueprint.blueprint.record_schema,
-        attributes,
-        filledByTarget,
-      ),
-      entryValidationMessages(attributes),
-      fieldRules,
-    );
+    const validation = model.validate(values);
     setFieldErrors(validation.fieldErrors);
     setFormError(validation.formError);
     if (Object.keys(validation.fieldErrors).length > 0 || validation.formError)
@@ -262,58 +194,33 @@ export const NewIncomingRow = ({
             ref={row}
             selected
           >
-            {columns.map((column) => {
-              const attribute = cells.get(column.code);
-              return (
-                <TableCell key={column.code}>
-                  {attribute && (
-                    <Box sx={cellEditorSx}>
-                      <ValueSuffixContext
-                        value={suffixText(
-                          suffixes.get(attribute.code),
-                          suffixValues,
-                        )}
-                      >
-                        <RecordFormAttributeEditor
-                          attribute={attribute}
-                          component={editComponents.get(attribute.code)}
-                          contextId={contextId}
-                          defaultContextId={contextId}
-                          disabled={create.isPending}
-                          existingValues={[]}
-                          fieldErrors={fieldErrors}
-                          onChange={(value) => {
-                            setFields({
-                              ...latestFields.current,
-                              [attribute.code]: value,
-                            });
-                            if (
-                              attribute.value_type ===
-                              attributeValueTypes.relationship
-                            )
-                              suggestDefaults(attribute, value);
-                            else suggestions.markEdited(attribute.code);
-                            assistFieldChanged(attribute.code);
-                            setFieldErrors((current) => {
-                              const next = { ...current };
-                              delete next[attribute.code];
-                              return next;
-                            });
-                          }}
-                          required={
-                            requiredAttributes.includes(attribute.code) &&
-                            !filledByTarget.has(attribute.code)
-                          }
-                          resolvedValues={{}}
-                          suggestionNotes={suggestionNotes}
-                          value={fields[attribute.code] ?? ''}
-                        />
-                      </ValueSuffixContext>
-                    </Box>
-                  )}
-                </TableCell>
-              );
-            })}
+            <IncomingRowCells
+              columns={columns}
+              contextId={contextId}
+              disabled={create.isPending}
+              fieldErrors={fieldErrors}
+              // The link is not a cell, but movements read it.
+              fields={values}
+              model={model}
+              onChange={(attribute, value) => {
+                setFields({
+                  ...latestFields.current,
+                  [attribute.code]: value,
+                });
+                if (attribute.value_type === attributeValueTypes.relationship)
+                  suggestDefaults(attribute, value);
+                else suggestions.markEdited(attribute.code);
+                assistFieldChanged(attribute.code);
+                setFieldErrors((current) => {
+                  const next = { ...current };
+                  delete next[attribute.code];
+                  return next;
+                });
+              }}
+              suffixes={suffixes}
+              suffixValues={suffixValues}
+              suggestionNotes={suggestionNotes}
+            />
             <TableCell align="right" sx={rowActionsCellSx}>
               <LabeledIconButton
                 label={t('views.incomingTable.saveNew', { name })}

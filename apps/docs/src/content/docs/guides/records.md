@@ -11,7 +11,9 @@ The record page has one row of tabs under its toolbar. The **Data** tab, selecte
 
 In the Explorer, choose **Create record** (or **Create *Blueprint*** when a blueprint is selected). Fill in the form and save. New records always use the blueprint's current published revision.
 
-The create form keeps your unsaved values for the browser tab. If you reload or come back, Attricat offers **Restore draft** or **Discard draft**. A draft is cleared once you save. Drafts never contain passwords or files.
+If the blueprint lists related records in an editable table, such as an order's lines, you can fill that table on the create form too; the rows are created with the record in the same save. See [Order lines](/reference/blueprint/#order-lines).
+
+The create form keeps your unsaved values, including those rows, for the browser tab. If you reload or come back, Attricat offers **Restore draft** or **Discard draft**. A draft is cleared once you save. Drafts never contain passwords or files.
 
 Values you enter when creating a record are stored in the default context. Attributes with a `default_value` start filled in.
 

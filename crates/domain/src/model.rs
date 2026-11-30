@@ -923,6 +923,10 @@ pub enum RecordBatchOperation {
         blueprint: SearchBlueprint,
         #[serde(default)]
         values: Vec<NewAttributeValue>,
+        /// Files the caller staged for the blueprint's file attributes, as on
+        /// `POST /v1/records`.
+        #[serde(default)]
+        files: Vec<NewFileAttributeValue>,
         #[serde(default)]
         system_tags: Vec<String>,
         #[serde(default = "empty_json_object")]
@@ -974,7 +978,13 @@ impl RecordBatchOperation {
 
     pub fn value_count(&self) -> usize {
         match self {
-            Self::Create { values, .. } => values.len(),
+            Self::Create { values, files, .. } => {
+                values.len()
+                    + files
+                        .iter()
+                        .map(|file| file.file_ids.len().max(1))
+                        .sum::<usize>()
+            }
             Self::Update {
                 values,
                 relationships,

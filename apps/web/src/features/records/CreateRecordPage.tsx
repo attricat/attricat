@@ -11,7 +11,10 @@ import {
   type QueuedFiles,
 } from '../files/queuedFileUploads';
 import { ApiRequestError } from '../../api/request';
-import { createRecord } from './api';
+import { createRecord, createRecords, type RecordBatchCreate } from './api';
+import { recordBatchErrorDetailsSchema } from './schemas';
+import { useStagedIncoming } from './useStagedIncoming';
+import { StagedIncomingContext } from '../views/stagedIncoming';
 import { RecordForm, type RecordFormHandle } from './components/RecordForm';
 import { RecordPage } from './components/RecordPage';
 import { invalidateRecordSearches } from './invalidateRecord';
@@ -22,6 +25,13 @@ import { blueprintByCodeOptions } from './queryOptions';
 import { contextListOptions } from '../contexts/queryOptions';
 import { RELATIONSHIP_ID_JOINER, relationshipPickerModes } from './constants';
 import { addPickerCreatedRecord } from '../explorer/relationshipPickerStorage';
+
+/** Whether a batch save failed on one of the related records, not the new one. */
+const relatedFailure = (error: unknown) => {
+  if (!(error instanceof ApiRequestError)) return false;
+  const details = recordBatchErrorDetailsSchema.safeParse(error.details);
+  return details.success && details.data.operation_index > 0;
+};
 
 export const CreateRecordPage = ({
   search,
@@ -93,11 +103,17 @@ export const CreateRecordPage = ({
       values,
       relationships,
       files,
+      recordId,
+      related,
     }: {
       values: Parameters<typeof createRecord>[0]['values'];
       relationships: { attribute_code: string; target_record_ids: string[] }[];
       files: QueuedFiles;
       addAnother: boolean;
+      /** The ID the staged related records link to. */
+      recordId: string;
+      /** Records linking to the new one, created with it. */
+      related: RecordBatchCreate[];
     }) => {
       const resolved = blueprint.data;
       if (!resolved) throw new Error(t('records.chooseBeforeCreate'));
@@ -122,21 +138,31 @@ export const CreateRecordPage = ({
               .join(', '),
           }),
         );
+      const input = {
+        blueprint: {
+          code: resolved.blueprint.code,
+          version: resolved.blueprint.version,
+        },
+        values: [
+          ...values.map((value) => ({
+            ...value,
+            context_id: defaultContextId,
+          })),
+          ...relationshipValueInputs(relationships, defaultContextId),
+        ],
+        files: staged.staged,
+      };
       try {
-        return await createRecord({
-          blueprint: {
-            code: resolved.blueprint.code,
-            version: resolved.blueprint.version,
-          },
-          values: [
-            ...values.map((value) => ({
-              ...value,
-              context_id: defaultContextId,
-            })),
-            ...relationshipValueInputs(relationships, defaultContextId),
+        if (related.length === 0) return await createRecord(input);
+        // One transaction: the record and the records linking to it are
+        // created together, or none is.
+        const result = await createRecords({
+          operations: [
+            { op: 'create', record_id: recordId, ...input },
+            ...related,
           ],
-          files: staged.staged,
         });
+        return result.operations[0].record;
       } catch (error) {
         // Staged files that can no longer be claimed, such as after their
         // upload expired, upload again on the next attempt.
@@ -148,8 +174,17 @@ export const CreateRecordPage = ({
         throw error;
       }
     },
+    onError: (error) => {
+      // The failing row may be out of sight, such as in another tab.
+      if (relatedFailure(error))
+        show({
+          message: t('records.stagedRowsNeedAttention'),
+          severity: 'error',
+        });
+    },
     onSuccess: (record, { addAnother }) => {
       recordFormRef.current?.clearDraft();
+      stagedIncoming.reset();
       void invalidateRecordSearches(client);
       if (pickerToken) {
         addPickerCreatedRecord(pickerToken, record.id);
@@ -186,6 +221,25 @@ export const CreateRecordPage = ({
       });
     },
   });
+  const stagedIncoming = useStagedIncoming({
+    blueprint: blueprint.data,
+    contextId: defaultContextId ?? null,
+    disabled: create.isPending,
+    error: create.error,
+  });
+  const relatedDraft = useMemo(
+    () => ({ value: stagedIncoming.draft, restore: stagedIncoming.restore }),
+    [stagedIncoming.draft, stagedIncoming.restore],
+  );
+  // Finds the first row needing attention and focuses its first cell.
+  const revealStagedRow = (rowKey: string) =>
+    requestAnimationFrame(() => {
+      const row = document.querySelector<HTMLElement>(
+        `[data-staged-row="${CSS.escape(rowKey)}"]`,
+      );
+      row?.scrollIntoView?.({ block: 'center' });
+      row?.querySelector<HTMLElement>('input:not([type="hidden"])')?.focus();
+    });
   return (
     <RecordPage
       blueprint={blueprint.data?.blueprint}
@@ -193,63 +247,91 @@ export const CreateRecordPage = ({
       title={t('records.createRecord')}
     >
       <QueuedFileUploadsContext value={queuedFiles.queue}>
-        <RecordForm
-          addAnotherLabel={t('records.createAndAddAnother')}
-          blueprint={blueprint.data}
-          contextId={defaultContextId}
-          draft={
-            blueprint.data && {
-              editor: draftEditors.recordCreate,
-              resource: [blueprint.data.blueprint.id],
-              source: String(blueprint.data.blueprint.version),
+        <StagedIncomingContext value={stagedIncoming.value}>
+          <RecordForm
+            addAnotherLabel={t('records.createAndAddAnother')}
+            blueprint={blueprint.data}
+            contextId={defaultContextId}
+            draft={
+              blueprint.data && {
+                editor: draftEditors.recordCreate,
+                resource: [blueprint.data.blueprint.id],
+                source: String(blueprint.data.blueprint.version),
+              }
             }
-          }
-          defaultContextId={defaultContextId}
-          error={blueprint.error ?? create.error}
-          guardUnsavedChanges
-          initialValues={initialValues}
-          key={formKey}
-          // A background refresh must not disable the fields being filled in.
-          isLoadingBlueprint={blueprint.isLoading}
-          isSubmitting={create.isPending}
-          lockedBlueprint={search.locked}
-          onChangeBlueprint={() => {
-            // The values and files chosen for the old blueprint are discarded.
-            queuedFiles.clear();
-            setFormKey((key) => key + 1);
-            void navigate({
-              replace: true,
-              search: { ...search, blueprint: undefined },
-            });
-          }}
-          onCancel={() =>
-            pickerToken
-              ? returnToPicker()
-              : canGoBack
-                ? router.history.back()
-                : void navigate({ to: '/' })
-          }
-          onLoadBlueprint={(code) =>
-            void navigate({
-              replace: true,
-              search: { ...search, blueprint: code },
-            })
-          }
-          onSubmit={({ values, relationships, addAnother }) =>
-            create.mutate({
-              values,
-              relationships,
-              files: queuedFiles.queue.pending,
-              addAnother,
-            })
-          }
-          ref={recordFormRef}
-          submitLabel={
-            blueprint.data
-              ? t('records.createRecord')
-              : t('records.loadBlueprint')
-          }
-        />
+            defaultContextId={defaultContextId}
+            // A related record's failure is shown on its row.
+            error={
+              blueprint.error ??
+              (relatedFailure(create.error) ? null : create.error)
+            }
+            guardUnsavedChanges
+            initialValues={initialValues}
+            key={formKey}
+            // A background refresh must not disable the fields being filled in.
+            isLoadingBlueprint={blueprint.isLoading}
+            isSubmitting={create.isPending}
+            lockedBlueprint={search.locked}
+            onChangeBlueprint={() => {
+              // The values and files chosen for the old blueprint are discarded.
+              queuedFiles.clear();
+              stagedIncoming.reset();
+              setFormKey((key) => key + 1);
+              void navigate({
+                replace: true,
+                search: { ...search, blueprint: undefined },
+              });
+            }}
+            onCancel={() =>
+              pickerToken
+                ? returnToPicker()
+                : canGoBack
+                  ? router.history.back()
+                  : void navigate({ to: '/' })
+            }
+            onLoadBlueprint={(code) =>
+              void navigate({
+                replace: true,
+                search: { ...search, blueprint: code },
+              })
+            }
+            onSubmit={({ values, relationships, addAnother }) => {
+              let related: ReturnType<typeof stagedIncoming.creates>;
+              try {
+                related = stagedIncoming.creates();
+              } catch {
+                show({
+                  message: t('views.incomingTable.stagedUnavailable'),
+                  severity: 'error',
+                });
+                return;
+              }
+              if ('invalidRowKey' in related) {
+                show({
+                  message: t('records.stagedRowsNeedAttention'),
+                  severity: 'error',
+                });
+                revealStagedRow(related.invalidRowKey);
+                return;
+              }
+              create.mutate({
+                values,
+                relationships,
+                files: queuedFiles.queue.pending,
+                addAnother,
+                recordId: stagedIncoming.parentId,
+                related: related.operations,
+              });
+            }}
+            relatedDraft={relatedDraft}
+            ref={recordFormRef}
+            submitLabel={
+              blueprint.data
+                ? t('records.createRecord')
+                : t('records.loadBlueprint')
+            }
+          />
+        </StagedIncomingContext>
       </QueuedFileUploadsContext>
     </RecordPage>
   );

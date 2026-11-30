@@ -2563,7 +2563,7 @@ pub async fn execute_mutation(
             let input: crate::model::RecordBatchRequest = decode(arguments)?;
             serde_json::to_value(
                 AttricatMutationService::new(repository)
-                    .apply_record_batch(input)
+                    .apply_record_batch(input, None)
                     .await?,
             )
             .expect("batch results serialize")

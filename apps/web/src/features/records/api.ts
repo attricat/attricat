@@ -34,6 +34,8 @@ import {
   uuidSchema,
   recordChangesPageSchema,
   recordsPublicationsResponseSchema,
+  recordBatchCreateRequestSchema,
+  recordBatchCreateResponseSchema,
 } from './schemas';
 
 import { uuidSegment, versionSegment } from '../../api/pathSegments';
@@ -64,6 +66,7 @@ export type {
   JsonSchema,
   NewAttributeValue,
   NewFileAttributeValue,
+  RecordBatchCreate,
   RelationshipTargets,
   RelationshipTreeFacetChild,
   RelationshipTreeFacetChildrenRequest,
@@ -286,6 +289,16 @@ export const createRecord = (
 ) => {
   const payload = createRecordRequestSchema.parse(input);
   return request('/api/v1/records', recordSchema, jsonRequest('POST', payload));
+};
+export const createRecords = (
+  input: z.input<typeof recordBatchCreateRequestSchema>,
+) => {
+  const payload = recordBatchCreateRequestSchema.parse(input);
+  return request(
+    '/api/v1/records/batch',
+    recordBatchCreateResponseSchema,
+    jsonRequest('POST', payload),
+  );
 };
 export const deleteRecord = (id: string) =>
   requestNoContent(`/api/records/${uuidSegment(id)}`, {

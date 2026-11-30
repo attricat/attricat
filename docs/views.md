@@ -276,6 +276,20 @@ server refuses the changes anyway (`movement_lines_locked`, `movement_immutable`
 The compiler requires exactly one relationship for a table, and `editable`
 and `columns` only with it.
 
+On the create form an editable table takes rows before the record exists
+(`StagedIncomingTable`). `CreateRecordPage` provides `StagedIncomingContext`
+from `useStagedIncoming`: it chooses the new record's ID up front, keeps the
+rows (also in the form's session draft, as `related`), and builds each
+table's `incomingRowModel` from the source blueprint, which `NewIncomingRow`
+shares, so rows in tabs that are not mounted are still submitted. On save,
+empty rows are skipped, the others are validated like a new row, and the
+record and its rows go to `POST /v1/records/batch` as creates, the record's
+first with its chosen `record_id` and its staged files, so all of them are
+created or none is. A failed row's `operation_index` puts the error on that
+row instead of the form. A staged row reads nothing from the unsaved record;
+`default_from` paths through the link back are filled by the server when the
+row is created. A record without rows still uses `POST /v1/records`.
+
 `views.detail` lays out both display and editing: the record page renders
 every field the user may change as an editor in its place, and the create and
 migration forms use the same layout. The compiler rejects a `views.edit`.

@@ -1012,7 +1012,8 @@
     "coreSystemTags": {
       "needsAttention": "Wymaga uwagi"
     },
-    "chooseInExplorer": "Przeglądaj"
+    "chooseInExplorer": "Przeglądaj",
+    "stagedRowsNeedAttention": "Niektóre pozycje wymagają poprawy."
   },
   "exports": {
     "title": "Eksporty",
@@ -2491,7 +2492,12 @@
       "settled": "Te pozycje zostały zaksięgowane wraz ze statusem rekordu, więc nie można ich dodawać, zmieniać ani usuwać.",
       "actions": "Akcje",
       "empty": "Nic tu jeszcze nie ma.",
-      "more": "Wyświetlono {{shown}} z {{total}}."
+      "more": "Wyświetlono {{shown}} z {{total}}.",
+      "stagedHint": "Zostaną utworzone razem z tym rekordem.",
+      "stagedRow": "{{name}} {{number}}",
+      "removeStaged": "Usuń: {{name}} {{number}}",
+      "stagedFull": "Jeden zapis obejmuje najwyżej {{count}} rekordów, łącznie z tym.",
+      "stagedUnavailable": "Nie udało się wczytać danych potrzebnych tym wierszom. Odśwież stronę, aby spróbować ponownie."
     }
   },
   "common": {

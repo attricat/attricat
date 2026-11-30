@@ -12,7 +12,7 @@ use attricat_domain::permissions::Permission;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use super::record_commands::ChosenIdRecordCreate;
+use super::record_commands::{ChosenIdRecordCreate, CreateFileValues};
 use super::{AttricatRepository, AuthorizationActor, RepositoryError, validate_code};
 use crate::model::{
     MAX_RECORD_BATCH_OPERATIONS, MAX_RECORD_BATCH_VALUES, RecordBatchOperation,
@@ -73,10 +73,12 @@ impl AttricatRepository {
 
     /// Applies every operation or none. A failing operation aborts the batch
     /// with [`RepositoryError::RecordBatchOperationFailed`], which names the
-    /// operation and keeps its original error.
+    /// operation and keeps its original error. Creates may claim files that
+    /// `uploaded_by` staged; without an uploader none may be given.
     pub async fn apply_record_batch(
         &self,
         request: RecordBatchRequest,
+        uploaded_by: Option<Uuid>,
     ) -> Result<RecordBatchResponse, RepositoryError> {
         validate_record_batch(&request)?;
         // A batch takes locks over its whole length, so it can lose a deadlock
@@ -85,7 +87,10 @@ impl AttricatRepository {
         let mut attempts = 0;
         loop {
             attempts += 1;
-            match self.apply_record_batch_once(request.clone()).await {
+            match self
+                .apply_record_batch_once(request.clone(), uploaded_by)
+                .await
+            {
                 Err(error) if error.is_deadlock() && attempts < MAX_BATCH_DEADLOCK_ATTEMPTS => {
                     tracing::warn!(attempts, "record batch lost a deadlock; retrying");
                 }
@@ -97,6 +102,7 @@ impl AttricatRepository {
     async fn apply_record_batch_once(
         &self,
         request: RecordBatchRequest,
+        uploaded_by: Option<Uuid>,
     ) -> Result<RecordBatchResponse, RepositoryError> {
         let operation_count = request.operations.len();
         let mut transaction = self.pool.begin().await?;
@@ -168,6 +174,7 @@ impl AttricatRepository {
                     operation_count,
                     operation,
                     revision,
+                    uploaded_by,
                 )
                 .await
                 .map_err(failed)?;
@@ -187,15 +194,25 @@ impl AttricatRepository {
         operation_count: usize,
         operation: RecordBatchOperation,
         revision: Option<Result<(Uuid, i64), RepositoryError>>,
+        uploaded_by: Option<Uuid>,
     ) -> Result<RecordBatchOperationResult, RepositoryError> {
         Ok(match operation {
             RecordBatchOperation::Create {
                 record_id,
                 blueprint: _,
                 values,
+                files,
                 system_tags,
                 system_metadata,
             } => {
+                let files = match (files.is_empty(), uploaded_by) {
+                    (true, _) => CreateFileValues::None,
+                    (false, Some(uploaded_by)) => CreateFileValues::Staged {
+                        uploaded_by,
+                        values: files,
+                    },
+                    (false, None) => return Err(RepositoryError::InvalidFileReferences),
+                };
                 let record_id = record_id.unwrap_or_else(Uuid::new_v4);
                 let taken = sqlx::query_scalar::<_, bool>(
                     "SELECT EXISTS (SELECT 1 FROM records WHERE id = $1)",
@@ -217,7 +234,7 @@ impl AttricatRepository {
                             blueprint_id,
                             blueprint_version,
                             values,
-                            files: super::record_commands::CreateFileValues::None,
+                            files,
                             system_tags,
                             system_metadata,
                             host_sample_marker: false,

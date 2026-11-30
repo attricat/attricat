@@ -184,6 +184,66 @@ async fn a_staged_file_satisfies_a_required_file_attribute(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_batch_create_claims_staged_files_only_when_the_batch_commits(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let blueprint = required_image_blueprint(&client, &base_url, "batch_image").await;
+    let file_id = stage_png(&client, &base_url, &blueprint, "image").await;
+    let record_id = Uuid::new_v4();
+    let create = json!({
+        "op": "create",
+        "record_id": record_id,
+        "blueprint": {"code": "batch_image"},
+        "files": [{"attribute_code": "image", "file_ids": [file_id]}],
+    });
+
+    // A later operation fails, so the batch rolls back and the file stays
+    // staged for its uploader.
+    let failed = expect_status(
+        client
+            .post(format!("{base_url}/v1/records/batch"))
+            .json(&json!({"operations": [
+                create,
+                {"op": "create", "blueprint": {"code": "missing_blueprint"}},
+            ]}))
+            .send()
+            .await
+            .unwrap(),
+        StatusCode::NOT_FOUND,
+    )
+    .await;
+    assert_eq!(failed["error"]["details"]["operation_index"], 1, "{failed}");
+    assert_eq!(
+        count(
+            &pool,
+            &format!("SELECT count(*) FROM files WHERE id = '{file_id}' AND staged_upload_user_id IS NOT NULL"),
+        )
+        .await,
+        1
+    );
+
+    let applied = expect_status(
+        client
+            .post(format!("{base_url}/v1/records/batch"))
+            .json(&json!({"operations": [create]}))
+            .send()
+            .await
+            .unwrap(),
+        StatusCode::OK,
+    )
+    .await;
+    assert_eq!(
+        applied["operations"][0]["record"]["id"],
+        record_id.to_string()
+    );
+    assert_eq!(
+        linked_files(&pool, &record_id.to_string()).await,
+        vec![file_id.parse::<Uuid>().unwrap()]
+    );
+    server.abort();
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
 async fn a_required_file_it_already_has_does_not_stop_a_record_migrating(pool: PgPool) {
     let (base_url, server) = start_server(pool.clone()).await;
     let client = authenticated_client();

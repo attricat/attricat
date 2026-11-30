@@ -2,18 +2,21 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import '../../i18n';
 import { listContexts } from '../contexts/api';
 import { uploadStagedFiles } from '../files/api';
 import { useQueuedFileUploadsContext } from '../files/queuedFileUploads';
-import { createRecord, getBlueprintByCode } from './api';
+import { ApiRequestError } from '../../api/request';
+import { createRecord, createRecords, getBlueprintByCode } from './api';
+import { StagedIncomingContext } from '../views/stagedIncoming';
 import { CreateRecordPage } from './CreateRecordPage';
 import { useToastStore } from '../../components/toastStore';
 
 const navigate = vi.fn();
-vi.mock('@tanstack/react-router', () => ({
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
   useCanGoBack: () => false,
   useNavigate: () => navigate,
   useRouter: () => ({ history: { back: vi.fn() } }),
@@ -22,6 +25,7 @@ vi.mock('../contexts/api', () => ({ listContexts: vi.fn() }));
 vi.mock('../files/api', () => ({ uploadStagedFiles: vi.fn() }));
 vi.mock('./api', () => ({
   createRecord: vi.fn(),
+  createRecords: vi.fn(),
   getBlueprintByCode: vi.fn(),
 }));
 vi.mock('./components/RecordPage', () => ({
@@ -42,8 +46,23 @@ vi.mock('./components/RecordForm', () => ({
   }) => {
     const queue = useQueuedFileUploadsContext();
     const queued = Object.values(queue?.pending ?? {}).flat().length;
+    // Enters a line as the order's lines table would.
+    const staged = useContext(StagedIncomingContext);
     return (
       <>
+        {staged?.lists.has('order_line.order') && (
+          <button
+            onClick={() =>
+              staged.updateRows('order_line.order', (rows) => [
+                ...rows,
+                { key: `line-${rows.length}`, fields: { quantity: '2' } },
+              ])
+            }
+            type="button"
+          >
+            Enter line
+          </button>
+        )}
         <button
           onClick={() =>
             queue?.update('photo', (items) => [
@@ -86,19 +105,58 @@ const blueprintId = '123e4567-e89b-12d3-a456-426614174000';
 const contextId = '123e4567-e89b-12d3-a456-426614174001';
 const fileId = '123e4567-e89b-12d3-a456-426614174002';
 const recordId = '123e4567-e89b-12d3-a456-426614174003';
+const lineBlueprintId = '123e4567-e89b-12d3-a456-426614174004';
 
 beforeEach(() => {
   vi.mocked(createRecord).mockReset();
+  vi.mocked(createRecords).mockReset();
   vi.mocked(uploadStagedFiles).mockReset();
   navigate.mockReset();
   vi.mocked(listContexts).mockResolvedValue([
     { id: contextId, code: 'default' },
   ] as unknown as Awaited<ReturnType<typeof listContexts>>);
   vi.mocked(getBlueprintByCode).mockResolvedValue({
-    blueprint: { id: blueprintId, code: 'product', version: 2 },
+    blueprint: { id: blueprintId, code: 'product', version: 2, views: {} },
     attributes: [],
   } as unknown as Awaited<ReturnType<typeof getBlueprintByCode>>);
 });
+
+const linesNode = {
+  type: 'incoming_relationship_list',
+  label: 'Lines',
+  page_size: 50,
+  relationships: [{ source_blueprint: 'order_line', field: 'order' }],
+  display: 'table',
+  editable: true,
+};
+
+/** An order whose detail view enters its lines. */
+const mockOrderWithLines = () =>
+  vi.mocked(getBlueprintByCode).mockImplementation(
+    async (code) =>
+      (code === 'order_line'
+        ? {
+            blueprint: {
+              id: lineBlueprintId,
+              code: 'order_line',
+              version: 4,
+              views: {},
+            },
+            attributes: [
+              { code: 'order', name: 'Order', value_type: 'relationship' },
+              { code: 'quantity', name: 'Quantity', value_type: 'number' },
+            ],
+          }
+        : {
+            blueprint: {
+              id: blueprintId,
+              code: 'product',
+              version: 2,
+              views: { detail: { type: 'stack', children: [linesNode] } },
+            },
+            attributes: [],
+          }) as unknown as Awaited<ReturnType<typeof getBlueprintByCode>>,
+  );
 
 const renderPage = async () => {
   const client = new QueryClient({
@@ -183,4 +241,74 @@ it('stays on an empty form after creating a record to add another', async () => 
   expect(navigate).toHaveBeenCalledWith(
     expect.objectContaining({ params: { recordId } }),
   );
+});
+
+it('creates the record and its entered lines in one batch', async () => {
+  mockOrderWithLines();
+  vi.mocked(createRecords).mockImplementation(
+    async ({ operations }) =>
+      ({
+        operations: operations.map((operation) => ({
+          op: 'create' as const,
+          record: { id: operation.record_id ?? recordId },
+        })),
+      }) as unknown as Awaited<ReturnType<typeof createRecords>>,
+  );
+  const user = await renderPage();
+  await user.click(await screen.findByRole('button', { name: 'Enter line' }));
+  await user.click(screen.getByRole('button', { name: 'Create record' }));
+
+  await vi.waitFor(() => expect(createRecords).toHaveBeenCalled());
+  expect(createRecord).not.toHaveBeenCalled();
+  const [order, line] = vi.mocked(createRecords).mock.calls[0][0].operations;
+  expect(order).toMatchObject({
+    op: 'create',
+    blueprint: { code: 'product', version: 2 },
+  });
+  expect(order.record_id).toBeTruthy();
+  expect(line).toEqual({
+    op: 'create',
+    blueprint: { code: 'order_line', version: 4 },
+    values: expect.arrayContaining([
+      {
+        kind: 'scalar',
+        attribute_code: 'quantity',
+        context_id: contextId,
+        value: 2,
+      },
+      {
+        kind: 'relationship',
+        attribute_code: 'order',
+        context_id: contextId,
+        target_record_id: order.record_id,
+      },
+    ]),
+  });
+  await vi.waitFor(() =>
+    expect(navigate).toHaveBeenCalledWith(
+      expect.objectContaining({ params: { recordId: order.record_id } }),
+    ),
+  );
+});
+
+it("keeps a line's failure off the record's form", async () => {
+  mockOrderWithLines();
+  vi.mocked(createRecords).mockRejectedValue(
+    new ApiRequestError(422, 'operation 1: invalid', 'invalid_input', {
+      operation_index: 1,
+      record_id: null,
+    }),
+  );
+  const user = await renderPage();
+  await user.click(await screen.findByRole('button', { name: 'Enter line' }));
+  await user.click(screen.getByRole('button', { name: 'Create record' }));
+
+  await vi.waitFor(() =>
+    expect(useToastStore.getState().toasts.at(-1)).toMatchObject({
+      message: 'Some items need attention.',
+      severity: 'error',
+    }),
+  );
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(navigate).not.toHaveBeenCalled();
 });

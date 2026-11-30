@@ -211,11 +211,16 @@ impl<'a> AttricatMutationService<'a> {
 
     /// Applies several record writes atomically. Callers authorize every
     /// operation first with `AttricatRepository::is_authorized_for_record_batch`.
+    /// Creates may claim files that `uploaded_by` staged; without an
+    /// uploader none may be given.
     pub async fn apply_record_batch(
         &self,
         request: RecordBatchRequest,
+        uploaded_by: Option<Uuid>,
     ) -> Result<RecordBatchResponse, RepositoryError> {
-        self.repository.apply_record_batch(request).await
+        self.repository
+            .apply_record_batch(request, uploaded_by)
+            .await
     }
 
     pub async fn publish_record(
