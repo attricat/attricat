@@ -3,7 +3,7 @@ import { Box, Tabs } from '@mui/material';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SettingsPage } from '../../components/CenteredPage';
+import { PageContainer } from '../../components/PageContainer';
 import { PageHeader } from '../../components/PageHeader';
 import { compactIconSize } from '../../components/iconSizes';
 import {
@@ -41,7 +41,7 @@ export const ProfileTabs = ({ children, tab }: ProfileTabsProps) => {
   const { t } = useTranslation();
   const tabId = useTabAccessibility();
   return (
-    <SettingsPage>
+    <PageContainer>
       <PageHeader
         description={t('profile.description')}
         icon={ProfileIcon}
@@ -60,6 +60,6 @@ export const ProfileTabs = ({ children, tab }: ProfileTabsProps) => {
         ))}
       </Tabs>
       <Box {...tabId.panel(tab)}>{children}</Box>
-    </SettingsPage>
+    </PageContainer>
   );
 };

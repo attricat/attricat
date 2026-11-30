@@ -5,7 +5,7 @@ import { Alert, Button, Stack, TextField, Typography } from '@mui/material';
 import { ArrowLeftIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SettingsPage } from '../../components/CenteredPage';
+import { PageContainer } from '../../components/PageContainer';
 import { PageHeader } from '../../components/PageHeader';
 import {
   PermissionIcon,
@@ -94,7 +94,7 @@ export const CreatePersonalTokenPage = () => {
 
   if (!canManage) {
     return (
-      <SettingsPage>
+      <PageContainer>
         <Stack spacing={4} sx={{ maxWidth: tokenFormMaxWidth, mx: 'auto' }}>
           <BackToTokens />
           <PageHeader
@@ -103,12 +103,12 @@ export const CreatePersonalTokenPage = () => {
           />
           <Alert severity="info">{t('profile.tokenUnavailable')}</Alert>
         </Stack>
-      </SettingsPage>
+      </PageContainer>
     );
   }
 
   return (
-    <SettingsPage>
+    <PageContainer>
       <SecretDialog
         onClose={() => void navigate({ to: tokensPath })}
         secret={secret}
@@ -252,6 +252,6 @@ export const CreatePersonalTokenPage = () => {
           </Button>
         </Stack>
       </Stack>
-    </SettingsPage>
+    </PageContainer>
   );
 };
