@@ -239,17 +239,19 @@ test('groups shortcuts into collapsible sections by dragging', async ({
       name: /record explorer/i,
     });
     const header = explorer.getByRole('button', { name: section });
-    await expect(
-      explorer.getByRole('group', { name: section }).getByRole('link'),
-    ).toHaveText([invoices]);
-    await header.click();
+    // Sections start collapsed; opening one is remembered.
     await expect(header).toHaveAttribute('aria-expanded', 'false');
     await expect(explorer.getByRole('link', { name: invoices })).toBeHidden();
     await expect(explorer.getByRole('link', { name: orders })).toBeVisible();
+    await header.click();
+    await expect(header).toHaveAttribute('aria-expanded', 'true');
+    await expect(
+      explorer.getByRole('group', { name: section }).getByRole('link'),
+    ).toHaveText([invoices]);
     await page.reload();
     await expect(
       explorer.getByRole('button', { name: section }),
-    ).toHaveAttribute('aria-expanded', 'false');
+    ).toHaveAttribute('aria-expanded', 'true');
   } finally {
     await setNavigation([]);
   }

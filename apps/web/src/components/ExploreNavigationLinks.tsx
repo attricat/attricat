@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import {
   Collapse,
+  Divider,
   List,
   ListItemButton,
   ListItemIcon,
@@ -15,10 +16,10 @@ import { groupExploreNavigation } from '../features/workspace/exploreNavigationS
 import { navigationRoutes } from './navigation';
 import { NavigationIcon } from './NavigationIcon';
 import { RouterListItemButton } from './RouterLink';
-import { ExplorerIcon, ExplorerShortcutIcon } from './systemIcons';
+import { ExplorerIcon } from './systemIcons';
 import { lexiconText } from '../features/lexicon/lexicon';
 import { compactIconSize } from './iconSizes';
-import { useCollapsedExploreSections } from './useCollapsedExploreSections';
+import { useExpandedExploreSection } from './useExpandedExploreSection';
 
 type ExploreShortcut = Awaited<
   ReturnType<typeof listSidebarExploreNavigation>
@@ -36,6 +37,10 @@ type ShortcutLinksProps = Pick<
   'onNavigate' | 'selectedBlueprintCode'
 > & { shortcuts: readonly ExploreShortcut[] };
 
+/**
+ * Shortcuts carry no icon: every one would show the same. They are indented
+ * under their heading instead.
+ */
 const ShortcutLinks = ({
   onNavigate,
   selectedBlueprintCode,
@@ -51,14 +56,15 @@ const ShortcutLinks = ({
       style={{ color: 'inherit', textDecoration: 'none' }}
       to={navigationRoutes.explore}
     >
-      <ListItemIcon>
-        <NavigationIcon icon={ExplorerShortcutIcon} />
-      </ListItemIcon>
-      <ListItemText primary={lexiconText(item.blueprint_name)} />
+      {/* The link's own padding is the theme's; the label is indented. */}
+      <ListItemText primary={lexiconText(item.blueprint_name)} sx={{ pl: 2 }} />
     </RouterListItemButton>
   ));
 
-/** A named group of shortcuts whose heading shows or hides them. */
+/**
+ * A named group of shortcuts whose heading shows or hides them. Sections
+ * start collapsed, and opening one closes the one that was open.
+ */
 const ShortcutSection = ({
   name,
   onToggle,
@@ -91,7 +97,7 @@ const ShortcutSection = ({
             primary: {
               color: 'textSecondary',
               noWrap: true,
-              sx: { fontWeight: 'fontWeightMedium' },
+              sx: { fontWeight: 'fontWeightBold' },
               variant: 'body2',
             },
           }}
@@ -120,22 +126,12 @@ export const ExploreNavigationLinks = ({
   shortcuts,
 }: ExploreNavigationLinksProps) => {
   const { t } = useTranslation();
-  const { collapsed, toggle } = useCollapsedExploreSections();
+  const { expanded, toggle } = useExpandedExploreSection();
   const { ungrouped, sections } = groupExploreNavigation(shortcuts ?? []);
   const links = { onNavigate, selectedBlueprintCode };
+  const hasShortcuts = ungrouped.length > 0 || sections.length > 0;
   return (
     <>
-      <ListItemButton
-        component={Link}
-        onClick={onNavigate}
-        selected={allRecordsSelected}
-        to={navigationRoutes.explore}
-      >
-        <ListItemIcon>
-          <NavigationIcon icon={ExplorerIcon} />
-        </ListItemIcon>
-        <ListItemText primary={t('navigation.allRecords')} />
-      </ListItemButton>
       {ungrouped.length ? (
         <ListSubheader component="div" disableSticky>
           {t('navigation.shortcuts')}
@@ -148,10 +144,29 @@ export const ExploreNavigationLinks = ({
           key={section.name}
           name={section.name}
           onToggle={() => toggle(section.name)}
-          open={!collapsed.has(section.name)}
+          open={expanded === section.name}
           shortcuts={section.items}
         />
       ))}
+      {/* Every blueprint at once comes after the workspace's own shortcuts. */}
+      {hasShortcuts && (
+        <Divider
+          component="div"
+          // The theme's subtle divider matches the sidebar's background.
+          sx={{ borderColor: 'divider', my: 1 }}
+        />
+      )}
+      <ListItemButton
+        component={Link}
+        onClick={onNavigate}
+        selected={allRecordsSelected}
+        to={navigationRoutes.explore}
+      >
+        <ListItemIcon>
+          <NavigationIcon icon={ExplorerIcon} />
+        </ListItemIcon>
+        <ListItemText primary={t('navigation.allRecords')} />
+      </ListItemButton>
     </>
   );
 };

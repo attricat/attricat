@@ -362,8 +362,9 @@ describe('SideNavigation', () => {
     expect(onNavigate).toHaveBeenCalledOnce();
   });
 
-  it('groups shortcuts into sections each person can collapse', async () => {
+  it('starts sections collapsed and opens one at a time', async () => {
     const workspaceId = '00000000-0000-4000-8000-000000000001';
+    const key = `attricat.explore-navigation.expanded.${workspaceId}`;
     vi.mocked(currentSession).mockResolvedValue({
       capabilities: {},
       workspace_id: workspaceId,
@@ -376,45 +377,50 @@ describe('SideNavigation', () => {
         blueprint_name: 'Products',
         section: 'Sales',
       },
+      { blueprint_code: 'items', blueprint_name: 'Items', section: 'Stock' },
     ]);
     localStorage.clear();
     try {
       renderNavigation();
       const sales = await screen.findByRole('button', { name: 'Sales' });
-      const section = within(screen.getByRole('group', { name: 'Sales' }));
-      expect(
-        section.getAllByRole('link').map((link) => link.textContent),
-      ).toEqual(['Orders', 'Products']);
+      const stock = screen.getByRole('button', { name: 'Stock' });
+      expect(sales.getAttribute('aria-expanded')).toBe('false');
+      expect(stock.getAttribute('aria-expanded')).toBe('false');
+      expect(screen.queryByRole('link', { name: 'Orders' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Items' })).toBeNull();
+      // The open Products blueprint is inside the collapsed section.
+      expect(sales.className).toContain('Mui-selected');
       expect(screen.getByText('Shortcuts')).toBeTruthy();
-      expect(sales.getAttribute('aria-expanded')).toBe('true');
+      expect(screen.getByRole('link', { name: 'Customers' })).toBeTruthy();
 
       fireEvent.click(sales);
+      expect(sales.getAttribute('aria-expanded')).toBe('true');
+      expect(
+        within(screen.getByRole('group', { name: 'Sales' }))
+          .getAllByRole('link')
+          .map((link) => link.textContent),
+      ).toEqual(['Orders', 'Products']);
+      expect(localStorage.getItem(key)).toBe('Sales');
+
+      // Opening another section closes the open one.
+      fireEvent.click(stock);
+      expect(stock.getAttribute('aria-expanded')).toBe('true');
       expect(sales.getAttribute('aria-expanded')).toBe('false');
+      expect(await screen.findByRole('link', { name: 'Items' })).toBeTruthy();
       await waitFor(() =>
         expect(screen.queryByRole('link', { name: 'Orders' })).toBeNull(),
       );
-      // The open Products blueprint is inside the collapsed section.
-      expect(sales.className).toContain('Mui-selected');
-      expect(screen.getByRole('link', { name: 'Customers' })).toBeTruthy();
-      expect(
-        localStorage.getItem(
-          `attricat.explore-navigation.collapsed.${workspaceId}`,
-        ),
-      ).toBe('["Sales"]');
+      expect(localStorage.getItem(key)).toBe('Stock');
 
-      fireEvent.click(sales);
-      expect(await screen.findByRole('link', { name: 'Orders' })).toBeTruthy();
-      expect(
-        localStorage.getItem(
-          `attricat.explore-navigation.collapsed.${workspaceId}`,
-        ),
-      ).toBeNull();
+      fireEvent.click(stock);
+      expect(stock.getAttribute('aria-expanded')).toBe('false');
+      expect(localStorage.getItem(key)).toBeNull();
     } finally {
       localStorage.clear();
     }
   });
 
-  it('keeps a section collapsed after reloading', async () => {
+  it('reopens the last opened section after reloading', async () => {
     const workspaceId = '00000000-0000-4000-8000-000000000001';
     vi.mocked(currentSession).mockResolvedValue({
       capabilities: {},
@@ -422,10 +428,11 @@ describe('SideNavigation', () => {
     } as never);
     vi.mocked(listSidebarExploreNavigation).mockResolvedValue([
       { blueprint_code: 'orders', blueprint_name: 'Orders', section: 'Sales' },
+      { blueprint_code: 'items', blueprint_name: 'Items', section: 'Stock' },
     ]);
     localStorage.setItem(
-      `attricat.explore-navigation.collapsed.${workspaceId}`,
-      '["Sales"]',
+      `attricat.explore-navigation.expanded.${workspaceId}`,
+      'Sales',
     );
     try {
       renderNavigation();
@@ -434,15 +441,19 @@ describe('SideNavigation', () => {
           screen
             .getByRole('button', { name: 'Sales' })
             .getAttribute('aria-expanded'),
-        ).toBe('false'),
+        ).toBe('true'),
       );
-      expect(screen.queryByRole('link', { name: 'Orders' })).toBeNull();
-      expect(screen.queryByText('Shortcuts')).toBeNull();
+      expect(screen.getByRole('link', { name: 'Orders' })).toBeTruthy();
+      expect(
+        screen
+          .getByRole('button', { name: 'Stock' })
+          .getAttribute('aria-expanded'),
+      ).toBe('false');
+      expect(screen.queryByRole('link', { name: 'Items' })).toBeNull();
     } finally {
       localStorage.clear();
     }
   });
-
   it('names the unread count on the inbox link and selects it on the inbox', async () => {
     vi.mocked(currentSession).mockResolvedValue({
       user_id: '00000000-0000-4000-8000-000000000020',

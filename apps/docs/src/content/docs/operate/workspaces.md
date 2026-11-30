@@ -98,9 +98,9 @@ Invitation and onboarding emails need [SMTP configured](/reference/configuration
 
 **Navigation** controls the blueprint shortcuts in the Explorer sidebar. Pin published record blueprints and, optionally, limit each shortcut to certain roles so people see the parts of the catalog they work on.
 
-To group shortcuts, choose **Add section**, name it, and drag shortcuts into it by their handles. Drag shortcuts or whole sections to reorder them, or use **Up**, **Down** and each shortcut's **Section** field instead. Shortcuts outside any section are listed first, under **Shortcuts**. **Remove section** keeps its shortcuts and moves them back there. An empty section is saved and keeps its place, but the sidebar shows it only once it has a shortcut you can see.
+To group shortcuts, choose **Add section**, name it, and drag shortcuts into it by their handles. Drag shortcuts or whole sections to reorder them, or use their up and down arrows; at a section's edge, a shortcut's arrows move it into the neighbouring section. **Add shortcut** asks which blueprint the shortcut opens. Shortcuts outside any section are listed first, under **Shortcuts**. **Remove section** keeps its shortcuts and moves them back there. An empty section is saved and keeps its place, but the sidebar shows it only once it has a shortcut you can see.
 
-Everyone can collapse a section in the sidebar by selecting its name. The browser remembers collapsed sections for each workspace, and a renamed section starts open again.
+Sections start collapsed in the sidebar, and only one is open at a time: selecting a section's name opens it and closes the one that was open. The browser remembers the last opened section for each workspace, and a renamed section starts collapsed again.
 
 Changing navigation needs `workspace_navigation.manage`.
 

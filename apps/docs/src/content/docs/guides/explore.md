@@ -7,7 +7,7 @@ The **Record explorer** is the home page of Attricat. It lists the records of on
 
 ## Choose what to browse
 
-Pick a blueprint from the selector, or from a shortcut in the sidebar. Workspace administrators decide which blueprints appear as sidebar shortcuts and may group them into sections. Select a section's name to collapse or expand it; your browser remembers which sections you collapsed.
+Pick a blueprint from the selector, or from a shortcut in the sidebar. Workspace administrators decide which blueprints appear as sidebar shortcuts and may group them into sections. Sections start collapsed; select a section's name to open it, which closes the section that was open. Your browser remembers the last section you opened.
 
 Choose **All blueprints** to see one section per blueprint with its first five matching records. A search query applies to every blueprint, and blueprints with no matches, or whose fields the query does not fit, are left out. Select **Show all** or a column header to open that blueprint. The Explorer remembers the last blueprint you opened in the browser tab until you choose **All blueprints** again.
 
