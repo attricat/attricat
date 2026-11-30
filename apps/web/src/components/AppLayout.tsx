@@ -50,6 +50,13 @@ export const AppLayout = () => {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
+  // While the route being opened loads, the router keeps rendering the page
+  // being left, so signing in would show the sign-in form inside the app.
+  const leavingLogin = useRouterState({
+    select: (state) =>
+      state.status === 'pending' &&
+      isWithinRoute(state.resolvedLocation?.pathname ?? '', publicRoutes.login),
+  });
   useLayoutEffect(() => {
     document.title = pageTitle(pathname, t);
   }, [pathname, t]);
@@ -106,7 +113,11 @@ export const AppLayout = () => {
     pathname === publicRoutes.singleSignOnComplete
   )
     return <Outlet />;
-  if (session.isPending || (session.isSuccess && !sessionBoundary.ready))
+  if (
+    session.isPending ||
+    (session.isSuccess && !sessionBoundary.ready) ||
+    (session.data && leavingLogin)
+  )
     return (
       <Box
         aria-label={t('app.loading')}
