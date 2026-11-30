@@ -207,6 +207,99 @@ when there is no label or the editor cannot read the record. An
 `incoming_relationship_list` may name such a field on any of its allowed target
 blueprints.
 
+## Incoming relationships
+
+`incoming_relationship_list` displays records that reference the current
+record through configured relationship fields. It opens a modal and does not
+request linked records until the user opens it. Results are cursor-paginated;
+`page_size` controls each requested page and is bounded by the API's
+`INCOMING_RELATIONSHIP_MAX_PAGE_SIZE` setting.
+
+```yaml
+views:
+  detail:
+    type: stack
+    children:
+      - {type: field, field: name}
+      - type: incoming_relationship_list
+        label: Products in this category
+        page_size: 10
+        relationships:
+          - {source_blueprint: product, field: categories}
+        component: {id: attricat.incoming_relationship_list_display, version: 1}
+```
+
+Each selector names a source blueprint and one of its relationship fields. A
+source record matched by multiple selectors appears once. Selecting an item
+opens that source record. A field with several `target_blueprints` can be
+listed on every allowed target blueprint.
+
+`display: table` lists one relationship's records on the page instead, such
+as an order's lines; `columns` names the source attributes it shows (every
+attribute but the link back when empty) and `editable: true` lets people who
+can write records edit their values in the table's cells, and add and delete
+them in place:
+
+```yaml
+      - type: incoming_relationship_list
+        label: Materials
+        display: table
+        editable: true
+        columns: [item, quantity, conversion]
+        page_size: 50
+        relationships:
+          - {source_blueprint: production_material, field: production_order}
+```
+
+The web app (`IncomingRelationshipTable`, loaded lazily because it uses the
+record editors that register into the view registry) searches the source
+blueprint with a relationship filter on this record and reads each row's
+resolved default-context values. A number column shows the unit the source
+blueprint's `views.table` declares for that field with `suffix`, after the
+value and as the end adornment of its input, and a relationship changed in
+a row moves it to the new target's unit before saving; declare units there,
+not on the incoming list (see [Unit suffixes](#unit-suffixes)). In
+an editable table each row (`IncomingEditableRow`) also loads its record
+form and edits the cells it may change with the same `InlineFieldEditor`,
+`useRecordFieldSaves` and `changeableInlineAttributes` the record page uses,
+so saves, conflicts, status locks and applied-movement locks behave alike; `CompactFieldsContext` makes
+choices a list and leaves out relationship previews in cells. **Add** opens a
+new row (`NewIncomingRow`) whose cells are the columns' editors; Enter or its
+save button validates them against the record schema and creates the record
+with the link set, then empties the row; Escape discards it. A required
+attribute outside `columns` fails that validation, so list every attribute a
+new row needs; **Open** shows the row in the record
+panel; **Delete** asks first. Once the record's status applied the rows'
+movements, the record form's `settled_lines` names the
+`{blueprint, relationship}` pair and the table only shows and opens rows; the
+server refuses the changes anyway (`movement_lines_locked`, `movement_immutable`).
+The compiler requires exactly one relationship for a table, and `editable`
+and `columns` only with it.
+
+`views.detail` lays out both display and editing: the record page renders
+every field the user may change as an editor in its place, and the create and
+migration forms use the same layout. The compiler rejects a `views.edit`.
+
+Field, relationship-list, and table blocks may optionally reference a
+platform-registered component:
+
+```yaml
+views:
+  detail:
+    children:
+      - type: field
+        field: website
+        component: {id: attricat.url_display, version: 1}
+```
+
+Component IDs use lowercase, underscore-separated dotted namespaces. React
+component definitions are assembled by the TypeScript registry at
+`apps/web/src/features/views/components/registry.ts`, with each
+definition in its own module. The Rust validation contract is
+`contracts/view-components.json`; it validates the
+version, allowed props, placement, value type, and requested view capability.
+The frontend registry test enforces matching metadata between the two.
+
 ## Record Heading
 
 The preview heading reuses a normal `stack` with the
