@@ -23,7 +23,111 @@
     />
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Shown until React renders into #root and replaces it, so a slow
+         connection shows the app starting instead of a blank page. Colors are
+         the design tokens' text.secondary and brand.primary per mode; the
+         mode follows the saved preference (src/app/colorMode.ts) or the
+         system's. The text cannot wait for i18n, so it follows the browser
+         language. It fades in late so fast loads do not flash it. -->
+    <style>
+      .boot {
+        --boot-text: #425466;
+        --boot-brand: #006ee0;
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        background: #f6f9fc;
+        color: var(--boot-text);
+        font:
+          500 14px/1.5 Inter,
+          system-ui,
+          sans-serif;
+        opacity: 0;
+        animation: boot-in 400ms cubic-bezier(0.2, 0, 0, 1) 300ms forwards;
+      }
+      .boot svg {
+        width: 48px;
+        height: 48px;
+        color: var(--boot-brand);
+        animation: boot-pulse 1600ms ease-in-out infinite;
+      }
+      .boot[data-mode='dark'] {
+        --boot-text: #a9b6c9;
+        --boot-brand: #7cbbff;
+        background: #0d1526;
+      }
+      @keyframes boot-in {
+        to {
+          opacity: 1;
+        }
+      }
+      @keyframes boot-pulse {
+        50% {
+          opacity: 0.45;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot,
+        .boot svg {
+          animation: none;
+          opacity: 1;
+        }
+      }
+    </style>
+    <div id="root">
+      <div class="boot" role="status">
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <g
+            transform="translate(6 6) scale(1.5)"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"
+            />
+            <path d="m7 16.5-4.74-2.85" />
+            <path d="m7 16.5 5-3" />
+            <path d="M7 16.5v5.17" />
+            <path
+              d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"
+            />
+            <path d="m17 16.5-5-3" />
+            <path d="m17 16.5 4.74-2.85" />
+            <path d="M17 16.5v5.17" />
+            <path
+              d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"
+            />
+            <path d="M12 8 7.26 5.15" />
+            <path d="m12 8 4.74-2.85" />
+            <path d="M12 13.5V8" />
+          </g>
+        </svg>
+        <span id="boot-text">Loading Attricat…</span>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var boot = document.querySelector('.boot');
+        var mode = null;
+        try {
+          mode = localStorage.getItem('attricat.color-mode');
+        } catch (e) {}
+        if (mode !== 'light' && mode !== 'dark')
+          mode = matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark'
+            : 'light';
+        boot.setAttribute('data-mode', mode);
+        if (/^pl\b/i.test(navigator.language || ''))
+          document.getElementById('boot-text').textContent =
+            'Wczytywanie Attricat…';
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
