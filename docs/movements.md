@@ -10,7 +10,8 @@ keys.
 movements:
   - code: stock
     direction: out            # in | out (MovementDirection)
-    quantity: quantity        # number/integer, > 0
+    quantity: quantity        # number/integer, > 0 unless signed
+    signed: false             # optional; see Signed quantities
     factor: {relationship: conversion, attribute: factor}   # optional
     result: base_quantity     # optional; required with reversal
     target:
@@ -28,8 +29,8 @@ Contract and checks:
 - `crates/blueprint/src/movements.rs` holds `BalancePolicy`,
   `MovementDefinition` and `TargetScope`. The parser checks structure (record
   blueprints only, codes, every named attribute declared, one role per
-  attribute); the compiler checks types against the effective attributes: the
-  quantity is a number, the factor, target and reversal links are
+  attribute, `signed` a boolean); the compiler checks types against the
+  effective attributes: the quantity is a number, the factor, target and reversal links are
   single-target relationships, the target link targets exactly
   `target.blueprint` and the reversal link this blueprint, and every attribute
   a movement reads is `context_editable: default`. The target link and the
@@ -102,6 +103,46 @@ sample records are exempt. A duplicate leaves out every core-assigned value
 
 Numbers cross the API as JSON (f64) numbers, while values, the arithmetic and
 error details are exact decimals; `error.details` carries decimal strings.
+
+## Signed quantities
+
+`signed: true` (default `false`) lets a movement's quantity be negative or
+zero, such as a line of a correction document that corrects an earlier
+receipt or issue line, or only its price. `resolve_movement` reads the sign:
+
+- Positive: as without `signed`, `quantity × factor` moves in `direction`.
+- Negative: `|quantity| × factor` moves opposite to `direction`. The balance
+  checks see the actual direction, so `balance_below_minimum` and
+  reservations apply as they would to a movement declared that way, with a
+  positive `requested`.
+- Zero or empty: the movement does not apply. It is not an error:
+  `resolve_movement` returns `None`, so core reads no factor, finds, locks or
+  creates no target, writes neither the target link nor `result`, and records
+  no application. A movement that `requires` it is skipped, as for any
+  movement that has not applied; on create, `requires` is not read.
+- `result` holds the signed amount, `quantity × factor`, negative for a
+  negative quantity. For zero or empty it stays empty, like the result of any
+  movement that has not applied.
+- The application row stores the actual direction and a positive amount, so
+  the movement history, `GET /v1/records/{id}/movements`,
+  `acli record movements` and the extension `movements` read list positive
+  amounts with a direction, as before.
+- A reversal moves back the application rows, whichever direction they hold,
+  and writes the original's signed `result`. A record whose signed movements
+  all moved nothing has no application, so reversing it fails with
+  `409 movement_not_applied`, and it may be deleted.
+- Line settling is per document and line blueprint: once any line of the
+  blueprint applied, every line of that blueprint on the document is settled
+  (`movement_lines_locked`), a zero line included. A document whose lines all
+  moved nothing settles nothing.
+- `movement_immutable` guards the values of applied movements only, so a
+  zero line's quantity stays editable after the transition that skipped it,
+  and a later edit does not apply it: the trigger has passed.
+
+Without `signed`, an empty, zero or negative quantity fails with
+`422 movement_quantity_invalid`, as before. The compiler does not check the
+quantity's `value_schema`: a blueprint author who wants negatives must allow
+them there.
 
 ## Applied movements
 

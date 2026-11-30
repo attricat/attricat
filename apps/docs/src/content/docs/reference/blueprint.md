@@ -885,10 +885,11 @@ movements:
 | --- | --- | --- | --- |
 | `code` | code | Yes | Unique within the blueprint. |
 | `direction` | `"in"` or `"out"` | Yes | `in` adds the moved amount to the balance; `out` subtracts it. |
-| `quantity` | attribute code | Yes | `number` or `integer` attribute holding the quantity. It must be greater than zero. |
+| `quantity` | attribute code | Yes | `number` or `integer` attribute holding the quantity. It must be greater than zero, unless the movement is `signed`. |
+| `signed` | boolean | `false` | Allow a negative quantity, which moves the other way, and a zero or empty one, which moves nothing. See [Signed quantities](#signed-quantities). |
 | `factor.relationship` | attribute code | No | Relationship with `cardinality: one` and one target blueprint, to the record holding a conversion factor. |
 | `factor.attribute` | code | With `factor` | `number` or `integer` attribute of the linked record. The moved amount is `quantity × factor`; without a link it is the quantity. |
-| `result` | attribute code | For `reversal` | `number` attribute in which the server stores the moved amount, in the balance's unit. `integer` only for an integer quantity without a factor. |
+| `result` | attribute code | For `reversal` | `number` attribute in which the server stores the moved amount, `quantity × factor`, in the balance's unit. It is negative for a negative `signed` quantity. `integer` only for an integer quantity without a factor. |
 | `target.relationship` | attribute code | Yes | Relationship with `cardinality: one` and `target_blueprint: <target.blueprint>`, in which the server stores the target. With `target.editable`, the user may set it. |
 | `target.blueprint` | code | Yes | Record blueprint of the target. |
 | `target.balance` | code | Yes | Balance attribute of the target blueprint. |
@@ -906,7 +907,7 @@ The attributes a movement reads (the quantity, the factor relationship, the key 
 
 When a movement applies (when its record is created, unless it has `apply_on`):
 
-1. The quantity must be greater than zero, or the save returns `422 movement_quantity_invalid`. A linked factor must be greater than zero, or it returns `409 movement_factor_invalid`.
+1. The quantity must be greater than zero, or the save returns `422 movement_quantity_invalid`. A [signed](#signed-quantities) movement also takes a negative quantity, and skips the remaining steps for a zero or empty one. A linked factor must be greater than zero, or it returns `409 movement_factor_invalid`.
 2. The server takes the target the record picked, when its target is `editable` and the relationship is set, and fills in its key values. Otherwise it finds the target through `target.key` and the record's key values. With `create_missing: true` a missing target is created; otherwise the save returns `409 movement_target_missing` with the `blueprint` and `key`. Concurrent first receipts of one product create one target.
 3. The target's balance changes by `quantity × factor`. If it would go below `min`, the save returns `409 balance_below_minimum`, and `error.details` has the `attribute`, the target `record_id`, the `available` balance, the `requested` amount, and the `minimum`. Nothing is saved: neither the record nor the change.
 4. The server stores the target in `target.relationship` and the amount in `result`. Clients cannot write them, unless the target is `editable`: `422 movement_attribute_readonly`.
@@ -1008,6 +1009,35 @@ A record that sets `reversal.relationship` reverses the record it links to. It m
 - The reversal takes the original's quantity, factor link and key values, and moves back on the original's targets. Values submitted for them, including a picked target, must match, or the save returns `422 movement_reversal_mismatch`; numbers compare by value.
 - A record can be reversed once. A second reversal returns `409 movement_already_reversed`, with the `record_id` and the reversal that already exists in `reversed_by`. A reversal cannot be reversed: `409 movement_reversal_of_reversal`.
 - The reversal is subject to the balance's minimum. Reversing a receipt whose goods were already issued returns `409 balance_below_minimum`; reverse the issues first.
+
+### Signed quantities
+
+A correction document fixes earlier receipts and issues, so its lines change stock in either direction: a line can add what was received short, take back what was received too much, or change only a price and move nothing. With `signed: true`, a movement's quantity can be positive, negative or zero:
+
+```yaml
+# correction_line
+movements:
+  - code: stock
+    direction: in
+    quantity: quantity_change
+    signed: true
+    factor: {relationship: conversion, attribute: factor}
+    result: base_quantity_change
+    target: {relationship: stock_item, blueprint: stock_item, balance: quantity,
+             key: product, values: {product: product}}
+    apply_on: [{relationship: document, attribute: status, to: posted}]
+```
+
+- A positive quantity moves `quantity × factor` in `direction`, as without `signed`.
+- A negative quantity moves its absolute value the other way: a line of `-3` above takes 3 out of stock. The balance's `min` and reservations apply to the direction the stock moves, so taking more than is available returns `409 balance_below_minimum`, with a positive `requested` amount.
+- A zero or empty quantity moves nothing, and the save succeeds. The movement does not apply: the server finds no target, writes neither `target.relationship` nor `result`, and the record's `applied_movements` leaves it out. Movements whose `requires` names it are skipped.
+- `result` holds `quantity × factor` with its sign, such as `-36` for `-3` boxes of 12. It stays empty when the movement moved nothing.
+- The movement history (`GET /v1/records/{id}/movements`) lists the amount that moved, always positive, with the direction it moved in. Replaying it needs no sign handling.
+- A reversal moves back what applied, in whichever direction that was. A record whose signed movements all moved nothing has nothing to reverse (`409 movement_not_applied`), and it can be deleted.
+- A document's lines are settled once any of them applied, a zero line included: it cannot be deleted or moved to another document. A document whose lines all moved nothing settles none of them.
+- A zero line's values stay editable after its document is posted, because its movement did not apply, and changing its quantity then does not apply it.
+
+Without `signed`, a zero, negative or empty quantity returns `422 movement_quantity_invalid`, as before. A negative quantity must also be valid for its attribute, so leave out a `value_schema` `minimum` of `0`.
 
 ## Connector jobs
 

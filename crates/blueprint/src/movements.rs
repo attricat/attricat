@@ -77,15 +77,22 @@ pub struct MovementDefinition {
     #[schemars(with = "String", extend("enum" = MovementDirection::codes()))]
     pub direction: MovementDirection,
     /// Number or integer attribute of this record holding the quantity. It
-    /// must be greater than zero.
+    /// must be greater than zero, unless the movement is `signed`.
     #[schemars(extend("x-attricat-reference" = "attribute"))]
     pub quantity: String,
+    /// The quantity may be negative or zero, such as a line of a correction
+    /// document. A negative quantity moves its absolute value opposite to
+    /// `direction`; a zero or empty one does not apply the movement, without
+    /// an error. `result` keeps the sign.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub signed: bool,
     /// Multiplies the quantity by a number on a linked record, such as a unit
     /// conversion. Without a link the factor is 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub factor: Option<MovementFactor>,
     /// Number attribute of this record in which core stores the moved
-    /// amount, in the balance's unit. Clients cannot write it.
+    /// amount, in the balance's unit: `quantity × factor`, negative for a
+    /// negative `signed` quantity. Clients cannot write it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(extend("x-attricat-reference" = "attribute"))]
     pub result: Option<String>,

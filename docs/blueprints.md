@@ -615,9 +615,11 @@ existing records already share a value, publication fails with
 
 A `balance` attribute holds an amount, such as a stock level, that only
 movements change, and a blueprint's `movements` change balances on other
-records in the same transaction, on create or on a status change. See
-[Balances and Movements](movements.md) for the contract, reservations and
-order lines.
+records in the same transaction, on create or on a status change. A
+`signed` movement also takes a negative quantity, which moves the other way,
+or a zero one, which moves nothing. See
+[Balances and Movements](movements.md) for the contract, signed quantities,
+reservations and order lines.
 
 ## Record Schema
 
