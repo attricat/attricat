@@ -529,7 +529,7 @@ describe('RecordForm', () => {
     writeDraft(draftKey(marketContextId), {
       savedAt: new Date().toISOString(),
       source: null,
-      value: { contact: 'invalid draft' },
+      value: { fields: { contact: 'invalid draft' } },
     });
     const { onSubmit } = renderForm({
       ...draftProps(marketContextId),
@@ -664,7 +664,7 @@ describe('RecordForm', () => {
     writeDraft(draftKey(marketContextId), {
       savedAt: new Date().toISOString(),
       source: JSON.stringify(['1', JSON.stringify({ hex: '' })]),
-      value: { hex: '#aBcDeF' },
+      value: { fields: { hex: '#aBcDeF' } },
     });
     renderForm({
       blueprint: colorBlueprint(),
@@ -702,7 +702,7 @@ describe('RecordForm', () => {
     writeDraft(draftKey(marketContextId), {
       savedAt: new Date().toISOString(),
       source: JSON.stringify(['1', JSON.stringify({ title: 'Loaded' })]),
-      value: { title: 'Draft title' },
+      value: { fields: { title: 'Draft title' } },
     });
     renderForm({
       blueprint: blueprint([attribute('title')]),
@@ -720,7 +720,7 @@ describe('RecordForm', () => {
     writeDraft(draftKey(marketContextId), {
       savedAt: new Date().toISOString(),
       source: null,
-      value: { title: 'Draft title' },
+      value: { fields: { title: 'Draft title' } },
     });
     renderForm({
       blueprint: blueprint([attribute('title')]),
@@ -734,7 +734,7 @@ describe('RecordForm', () => {
     writeDraft(draftKey(marketContextId), {
       savedAt: new Date().toISOString(),
       source: JSON.stringify(['1', JSON.stringify({ title: 'Older' })]),
-      value: { title: 'Draft title' },
+      value: { fields: { title: 'Draft title' } },
     });
     renderForm({
       blueprint: blueprint([attribute('title')]),
@@ -861,7 +861,7 @@ describe('RecordForm', () => {
       expect(
         JSON.parse(sessionStorage.getItem(draftKey(marketContextId)) ?? '{}')
           .value,
-      ).toEqual({ title: 'Edited' }),
+      ).toEqual({ fields: { title: 'Edited' } }),
     );
   });
 

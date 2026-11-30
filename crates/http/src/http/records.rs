@@ -119,7 +119,7 @@ pub(super) async fn apply_record_batch(
         return Err(ApiError::forbidden());
     }
     let response = AttricatMutationService::new(&repository)
-        .apply_record_batch(input)
+        .apply_record_batch(input, Some(user))
         .await?;
     invalidate_data_health(&state, &repository);
     Ok(Json(response))

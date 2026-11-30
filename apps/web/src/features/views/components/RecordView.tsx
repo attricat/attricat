@@ -1,5 +1,11 @@
 import { Alert, Box, Divider, Paper, Stack, Typography } from '@mui/material';
-import { createElement, type ReactNode } from 'react';
+import {
+  createElement,
+  lazy,
+  Suspense,
+  useContext,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   viewBlockTypes,
@@ -33,6 +39,16 @@ import { ViewAccordionSection } from './ViewAccordionSection';
 import { lexiconText } from '../../lexicon/lexicon';
 import { isLayoutView } from '../layoutView';
 import { suffixText, type SuffixValues } from '../suffixes';
+import { incomingDisplays } from '../schemas';
+import { StagedIncomingContext } from '../stagedIncoming';
+
+// Loaded on demand, like the saved record's table: it reaches the record
+// editors, which use the view registry.
+const StagedIncomingTable = lazy(() =>
+  import('./StagedIncomingTable').then(({ StagedIncomingTable }) => ({
+    default: StagedIncomingTable,
+  })),
+);
 
 export type RecordViewProps = {
   view?: ViewDefinition;
@@ -75,6 +91,7 @@ export const RecordView = ({
   suffixValues,
 }: RecordViewProps) => {
   const { t } = useTranslation();
+  const staged = useContext(StagedIncomingContext);
   const spacing = renderEditor ? VIEW_EDIT_LAYOUT_SPACING : VIEW_LAYOUT_SPACING;
   const byCode = new Map(
     attributes.map((attribute) => [attribute.code, attribute]),
@@ -176,6 +193,19 @@ export const RecordView = ({
         </Stack>
       );
     if (node.type === viewBlockTypes.incomingRelationshipList) {
+      // A record being created can be given the records linking to it in
+      // its editable tables; they are created together with it.
+      if (
+        !recordId &&
+        staged &&
+        node.display === incomingDisplays.table &&
+        node.editable
+      )
+        return (
+          <Suspense fallback={null} key={key}>
+            <StagedIncomingTable node={node} />
+          </Suspense>
+        );
       if (!recordId)
         return (
           <Typography color="textSecondary" key={key}>

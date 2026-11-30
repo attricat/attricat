@@ -569,6 +569,29 @@ export const createRecordRequestSchema = z.object({
   system_tags: z.array(z.string()).optional(),
   system_metadata: jsonObjectSchema.optional(),
 });
+/**
+ * Creates several records in one transaction (`POST /v1/records/batch`). A
+ * caller-chosen `record_id` lets later creates link to an earlier one.
+ */
+export const recordBatchCreateRequestSchema = z.object({
+  operations: z
+    .array(
+      createRecordRequestSchema.extend({
+        op: z.literal('create'),
+        record_id: uuidSchema.optional(),
+      }),
+    )
+    .min(1),
+});
+export const recordBatchCreateResponseSchema = z.object({
+  operations: z.array(
+    z.object({ op: z.literal('create'), record: recordSchema }),
+  ),
+});
+/** What a failed batch adds to its operation's own `error.details`. */
+export const recordBatchErrorDetailsSchema = z.object({
+  operation_index: z.number().int().nonnegative(),
+});
 export const updateRecordRequestSchema = z.object({
   expected_updated_at: z.string().datetime({ offset: true }).optional(),
   values: z.array(newAttributeValueSchema),
@@ -595,6 +618,9 @@ export type BlueprintWithAttributes = z.infer<
   typeof blueprintWithAttributesSchema
 >;
 export type NewAttributeValue = z.infer<typeof newAttributeValueSchema>;
+export type RecordBatchCreate = z.input<
+  typeof recordBatchCreateRequestSchema
+>['operations'][number];
 export type NewFileAttributeValue = z.infer<typeof newFileAttributeValueSchema>;
 export type FormAttributeValue = z.infer<typeof formAttributeValueSchema>;
 export type RelationshipTargets = z.infer<typeof relationshipTargetsSchema>;

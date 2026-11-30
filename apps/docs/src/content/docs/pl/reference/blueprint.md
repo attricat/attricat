@@ -984,6 +984,8 @@ Aby pracować na pozycjach ze strony zlecenia, pokaż je w edytowalnej tabeli:
 
 Komórki tabeli edytują każdą pozycję na miejscu, a zmieniona komórka zapisuje się po jej opuszczeniu, tak jak pola na stronie rekordu. Komórki, których pozycja nie pozwala zmienić, pokazują jej wartość. **Dodaj** otwiera nowy wiersz na dole tabeli: wypełnij jego komórki i naciśnij Enter lub jego przycisk zapisu, a pozycja zostanie utworzona z już ustawionym zleceniem, a wiersz opróżni się na kolejną. Escape lub przycisk odrzucenia go zamyka. Niewypełnione wymagane wartości są oznaczane w komórkach. **Otwórz** pokazuje cały rekord pozycji obok zlecenia, a **Usuń** ją usuwa. Gdy pozycje są zaksięgowane, tabela pozwala je tylko wyświetlać i otwierać.
 
+Tabela jest też w formularzu tworzenia, więc nowe zlecenie i jego pozycje możesz wprowadzić i zapisać razem. Wiersze dodasz przyciskiem **Dodaj** albo naciskając Enter w ostatnim wierszu. Gdy utworzysz zlecenie, jego pozycje powstaną razem z nim w jednym zapisie: jeśli któraś pozycja ma błąd, nic nie zostanie utworzone, a pozycja pokaże, co poprawić. Puste wiersze są pomijane. Pozycje są przechowywane w szkicu formularza do czasu zapisania. Wartości, które pozycja kopiuje ze zlecenia przez `default_from`, są uzupełniane przy jej tworzeniu. Jeden zapis obejmuje najwyżej 50 rekordów, łącznie ze zleceniem.
+
 Kolumna liczbowa pokazuje jednostkę, którą własny `views.table` blueprintu pozycji deklaruje dla tego pola przez [`suffix`](/pl/builders/views/#jednostki-w-kolumnach-tabeli), na przykład `quantity` w jednostce jej przelicznika. `columns` listy pozostają kodami atrybutów.
 
 ### Rezerwacje

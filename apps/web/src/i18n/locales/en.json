@@ -960,7 +960,8 @@
     "coreSystemTags": {
       "needsAttention": "Needs attention"
     },
-    "chooseInExplorer": "Browse"
+    "chooseInExplorer": "Browse",
+    "stagedRowsNeedAttention": "Some items need attention."
   },
   "exports": {
     "title": "Exports",
@@ -2395,7 +2396,12 @@
       "settled": "These lines were posted with the record's status, so they can't be added, changed or removed.",
       "actions": "Actions",
       "empty": "Nothing here yet.",
-      "more": "Showing {{shown}} of {{total}}."
+      "more": "Showing {{shown}} of {{total}}.",
+      "stagedHint": "Created together with this record.",
+      "stagedRow": "{{name}} {{number}}",
+      "removeStaged": "Remove {{name}} {{number}}",
+      "stagedFull": "One save holds at most {{count}} records, including this one.",
+      "stagedUnavailable": "Couldn't load what these rows need. Reload the page to try again."
     }
   },
   "common": {

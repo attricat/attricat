@@ -107,6 +107,9 @@ export const generatedSequenceResets = {
  */
 export const MAX_RELATIONSHIP_PICKER_SELECTION = 50;
 
+/** Most operations in one record batch, as the API's `MAX_RECORD_BATCH_OPERATIONS`. */
+export const MAX_RECORD_BATCH_OPERATIONS = 50;
+
 /**
  * How many records an Explorer tab opened from a relationship picker
  * returns, and what for: `filter` returns several for an Explorer filter
