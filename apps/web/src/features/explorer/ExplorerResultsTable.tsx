@@ -12,6 +12,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BlueprintWithAttributes, RecordItem } from '../records/api';
@@ -92,6 +93,8 @@ type Props = {
   onLoadMore: () => void;
   onSortChange: (field: string) => void;
   onFilterCell?: (draft: AttributeFilterDraft) => void;
+  /** The next step when the search matches nothing, such as creating a record. */
+  emptyAction?: ReactNode;
   /** Adds a clicked system tag to the search's tag filter. */
   onFilterSystemTag?: (tag: string) => void;
   onSaveSelectionAsSearch: (records: RecordItem[]) => void;
@@ -116,6 +119,7 @@ type Props = {
 
 export const ExplorerResultsTable = ({
   blueprint,
+  emptyAction,
   hasNextPage,
   isFetching,
   isFetchingNextPage,
@@ -426,6 +430,7 @@ export const ExplorerResultsTable = ({
         </ExplorerSortContext>
         {items.length === 0 && (
           <EmptyState
+            action={emptyAction}
             icon={RecordIcon}
             title={t('explorer.noMatchingRecords')}
           />

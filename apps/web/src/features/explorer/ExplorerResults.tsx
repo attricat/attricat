@@ -14,6 +14,8 @@ import { useCan } from '../auth/useCan';
 import type { RecordItem } from '../records/api';
 import { SaveSelectionAsSearchDialog } from '../saved-views/SaveSelectionAsSearchDialog';
 import { ExplorerResultsTable } from './ExplorerResultsTable';
+import { CreateRecordButton } from './CreateRecordButton';
+import { lexiconText } from '../lexicon/lexicon';
 import { HiddenOutdatedNotice } from './HiddenOutdatedNotice';
 import type { AttributeFilterDraft } from './attributeFilterValues';
 import type { OpenRecordPanel } from './ExplorerTableCells';
@@ -187,6 +189,15 @@ export const ExplorerResults = ({
           {resultBlueprint && (
             <ExplorerResultsTable
               blueprint={resultBlueprint}
+              emptyAction={
+                <CreateRecordButton
+                  blueprint={search.blueprint}
+                  blueprintName={lexiconText(resultBlueprint.blueprint.name)}
+                  locked={Boolean(search.locked)}
+                  relationshipFacets={search.relationshipFacets}
+                  variant="outlined"
+                />
+              }
               key={tableKey}
               resultsKey={shownSearch}
               hasNextPage={results.hasNextPage}
