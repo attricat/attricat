@@ -93,6 +93,7 @@ const page = (
     display: { default: label },
     preview: {},
     table_values: {},
+    table_links: {},
   })),
   next_cursor: nextCursor,
   total_count: null,

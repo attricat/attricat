@@ -513,8 +513,15 @@ For every configured table column, each returned item has
 `table_values[field_path]`, an array of scalar values. Relationship edges are
 traversed in page-level batches and scalar leaves are read from the target
 records' preview projections. Each hop uses the linked record's pinned
-blueprint revision. A missing or incompatible segment yields an empty array;
-many-valued paths may yield multiple values.
+blueprint revision and skips linked records the reader may not read. A missing
+or incompatible segment yields an empty array; many-valued paths may yield
+multiple values.
+
+A relationship-path column with `link: true` also fills
+`table_links[field_path]`: one `{id, value}` per value and the record that
+holds it, so the table can link each value. Items omit `table_links` when no
+column links. A direct relationship column's `table_values` entry already
+carries its targets' IDs.
 
 Direct `related[relationship]` previews remain available for compatibility with
 custom one-hop cell renderers. Blueprint responses expose

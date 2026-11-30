@@ -480,10 +480,21 @@ pub struct RecordPreview {
     /// columns contain client-safe file metadata rather than projection values.
     #[serde(default)]
     pub table_values: HashMap<String, Vec<Value>>,
+    /// For relationship-path columns with `link: true`, keyed like `table_values`:
+    /// each value with the record it was read from. Empty when no column links.
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub table_links: HashMap<String, Vec<TableLink>>,
     /// Direct relationship targets required by the current table columns, keyed by relationship
     /// attribute code. Each target is loaded once for the page and carries scalar cache only.
     #[serde(default)]
     pub related: HashMap<String, Vec<RelatedRecordPreview>>,
+}
+
+/// A relationship-path table value and the record that holds it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct TableLink {
+    pub id: Uuid,
+    pub value: Value,
 }
 
 #[derive(Clone, Debug, Serialize)]

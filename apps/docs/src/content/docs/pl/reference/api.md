@@ -273,6 +273,7 @@ POST /api/v1/records/search
 - `sort.field` musi być kolumną skalarną w widoku tabeli schematu, `blueprint_version`, `system_tag:<tag>` lub `publication_status` (z `sort.context_code` wskazującym kanał). `system_tag:<tag>` oddziela rekordy z tym tagiem od pozostałych, w każdej grupie według ID rekordu.
 - `system_tags` (najwyżej 20) zostawia rekordy, które mają wszystkie podane tagi, także [tagi Core](#tagi-systemowe), takie jak `attricat.needs_attention`.
 - Odpowiedzi zawierają `items`, `next_cursor`, `result_version_scope`, a dla każdego elementu `system_tags` i `table_values`. Przekaż `next_cursor` z powrotem jako `page.cursor` przy tym samym sortowaniu.
+- Dla kolumny ścieżki przez relacje z `link: true` element ma też `table_links`: dla ścieżki tej kolumny listę `{id, value}`, czyli każdą wartość z identyfikatorem rekordu, z którego została odczytana. Elementy bez takich wartości pomijają `table_links`.
 - `include_total` zwraca w `total_count` łączną liczbę wyników dla pierwszej strony, ograniczoną do 500; `total_count_capped` informuje o osiągnięciu limitu.
 - `include_blueprint: false` pomija `blueprint` w odpowiedzi, na przykład na kolejnych stronach, gdy klient ma już blueprint z pierwszej strony.
 - `include_previews: false` pomija `preview` i rekordy `related` każdego elementu, chyba że kolumna tabeli używa renderera z rozszerzenia. `display` i `table_values` są zwracane zawsze.

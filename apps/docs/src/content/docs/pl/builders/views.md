@@ -150,6 +150,21 @@ Kolumna to lokalny atrybut skalarny, lokalna relacja albo ścieżka przez maksym
 
 Kolumny można sortować, gdy prowadzą do wartości skalarnej, a każda relacja na ścieżce ma `cardinality: one`.
 
+### Linki do powiązanych rekordów
+
+Dodaj `link: true` do kolumny relacji lub ścieżki przez relacje, aby jej wartości stały się linkami. Każda etykieta w kolumnie relacji otwiera rekord, który wskazuje, a każda wartość ścieżki otwiera rekord, z którego została odczytana. W `category.name` jest to kategoria:
+
+```yaml
+views:
+  table:
+    type: table
+    columns:
+      - {field: title, label: Product}
+      - {field: category.name, label: Category, link: true}
+```
+
+`link` nie jest dozwolone w lokalnej kolumnie skalarnej ani plikowej, która nie ma innego rekordu do otwarcia, ani razem z `renderer`.
+
 ### Miniatury obrazów
 
 `attricat.table_image` pokazuje miniaturę dla atrybutu z jednym obrazem. Atrybut musi mieć `value_type: file`, `cardinality: one` (domyślnie) i `image_only: true`. Kolumna takiego atrybutu pokazuje miniaturę także bez `renderer`; wskazanie go zapisuje ten wybór wprost. Pozostałe kolumny plików pokazują, ile plików ma rekord.

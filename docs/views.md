@@ -88,6 +88,15 @@ defaults to the attribute's `name`. A relationship-path column defaults to
 leaf's `name` (or humanized code), such as "Customer: Name"; when several of
 the last hop's targets declare the leaf, only the field's name is shown.
 
+`link: true` on a relationship column or a relationship path makes each value a
+link: a relationship column's labels open their records, and a path's values
+open the records they were read from. A relationship column already carries its
+targets' IDs; for a path, search returns each value with its record in
+`table_links` (see [Search table path projections](api.md#search-table-path-projections)).
+Saving rejects `link` on a local scalar or file column, which has no other
+record to open, and together with a `renderer`, which would draw the cell
+instead.
+
 Use `attricat.table_image@1` to render a direct, image-only single-file attribute
 as a thumbnail. Such a column falls back to the thumbnail when it names no
 renderer; other file columns without one show the record's file count:

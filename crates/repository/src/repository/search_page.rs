@@ -12,7 +12,7 @@ use tracing::Instrument;
 use super::{
     AttricatRepository, RecordMatching, RecordSearchScope, RepositoryError, SearchScope,
     SearchScopeError, decode_search_cursor, search_scope::has_extension_table_renderer,
-    table_relationship_targets, table_value_paths,
+    table_linked_paths, table_relationship_targets, table_value_paths,
 };
 use crate::model::{
     ExportStatusFilter, RecordSearchResponse, SearchResultVersionScope, SearchSort,
@@ -286,6 +286,7 @@ impl AttricatRepository {
         self.hydrate_table_values(
             &mut items,
             &table_value_paths(&result_blueprint),
+            &table_linked_paths(&result_blueprint),
             &relationships,
             context,
         )

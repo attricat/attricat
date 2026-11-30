@@ -152,6 +152,10 @@ pub enum BlueprintError {
     DuplicateTableColumn { field: String },
     #[error("table column '{field}' must begin with a relationship")]
     TableColumnRelationshipRequired { field: String },
+    #[error("table column '{field}' can set link only on a relationship or relationship path")]
+    TableColumnLinkRequiresRelationship { field: String },
+    #[error("table column '{field}' cannot link and use a renderer")]
+    TableColumnLinkWithRenderer { field: String },
     #[error("table column renderer props must be an object")]
     InvalidTableColumnRendererProps,
     #[error("view '{view}' field '{field}' may name an editor only in views.detail")]

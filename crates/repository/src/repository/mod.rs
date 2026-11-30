@@ -324,7 +324,7 @@ pub use search_page::{
     SearchPhase,
 };
 pub use search_scope::{
-    MAX_SEARCH_FILTERS, SearchScope, SearchScopeError, SearchScopeRequest,
+    MAX_SEARCH_FILTERS, SearchScope, SearchScopeError, SearchScopeRequest, table_linked_paths,
     table_relationship_targets, table_value_paths,
 };
 pub use solution_packs::SolutionPackCheckResult;

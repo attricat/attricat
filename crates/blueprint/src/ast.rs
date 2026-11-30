@@ -404,6 +404,10 @@ pub struct TableColumn {
     /// Cell renderer, such as `attricat.table_image`.
     #[serde(default)]
     pub renderer: Option<ComponentReference>,
+    /// On a relationship column or a relationship path, each value links to
+    /// the record it was read from.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub link: bool,
 }
 
 /// A view block. Containers hold `children`, `tabs`, or `sections`; leaves

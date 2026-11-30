@@ -1,5 +1,6 @@
-import { createElement } from 'react';
+import { createElement, Fragment } from 'react';
 import { Typography } from '@mui/material';
+import { Link } from '@tanstack/react-router';
 import { JsonInline } from '../../components/JsonValue';
 import type { Attribute, RecordItem } from '../records/api';
 import type { ExtensionContribution } from '../extensions/api';
@@ -33,6 +34,53 @@ const RelatedPathValue = ({ value }: { value: unknown }) => {
   );
 };
 
+/** Each part links to its record's page, in the order given. */
+const RecordLinks = ({
+  links,
+  suffix,
+}: {
+  links: { id: string; label: string }[];
+  suffix?: string;
+}) => (
+  <Typography sx={{ minWidth: linkedRecordsColumnMinWidth }} variant="body2">
+    {links.map(({ id, label }, index) => (
+      // Two links can name one record, so the position is part of the key.
+      <Fragment key={`${index}:${id}`}>
+        {index > 0 && ', '}
+        <Link params={{ recordId: id }} to="/records/$recordId">
+          {label}
+        </Link>
+      </Fragment>
+    ))}
+    {suffix}
+  </Typography>
+);
+
+/**
+ * A linked relationship path: each value next to the record that holds it.
+ * Values the search left unlinked fall back to plain text.
+ */
+const LinkedPathValue = ({
+  links,
+  value,
+}: {
+  links: RecordItem['table_links'][string] | undefined;
+  value: unknown;
+}) => {
+  const scalar = links?.every(
+    (link) => link.value === null || typeof link.value !== 'object',
+  );
+  if (!links?.length || !scalar) return <RelatedPathValue value={value} />;
+  return (
+    <RecordLinks
+      links={links.map((link) => ({
+        id: link.id,
+        label: String(link.value),
+      }))}
+    />
+  );
+};
+
 type LinkedRecords = {
   items: { id: string; display?: string | null }[];
   truncated?: boolean;
@@ -48,9 +96,25 @@ const isLinkedRecords = (value: unknown): value is LinkedRecords =>
  * whichever blueprints they are, with an ellipsis when the server left some
  * out.
  */
-const LinkedRecordsValue = ({ value }: { value: unknown }) => {
+const LinkedRecordsValue = ({
+  link,
+  value,
+}: {
+  link: boolean;
+  value: unknown;
+}) => {
   if (!isLinkedRecords(value) || value.items.length === 0)
     return <EmptyValue />;
+  if (link)
+    return (
+      <RecordLinks
+        links={value.items.map((item) => ({
+          id: item.id,
+          label: item.display || item.id,
+        }))}
+        suffix={value.truncated ? ', …' : undefined}
+      />
+    );
   const labels = value.items.map((item) => item.display || item.id);
   return (
     <Typography sx={{ minWidth: linkedRecordsColumnMinWidth }} variant="body2">
@@ -81,10 +145,18 @@ export const ConfiguredColumnCell = ({
   // files, even when it holds one.
   const directFiles =
     !relatedPath && attribute.value_type === attributeValueTypes.file;
+  const link = column.link ?? false;
   const fallback = relatedPath ? (
-    <RelatedPathValue value={primaryValue} />
+    link ? (
+      <LinkedPathValue
+        links={record.table_links[column.field]}
+        value={primaryValue}
+      />
+    ) : (
+      <RelatedPathValue value={primaryValue} />
+    )
   ) : attribute.value_type === attributeValueTypes.relationship ? (
-    <LinkedRecordsValue value={primaryValue} />
+    <LinkedRecordsValue link={link} value={primaryValue} />
   ) : directFiles &&
     attribute.file_policy?.image_only &&
     attribute.file_policy.cardinality === attributeCardinalities.one ? (

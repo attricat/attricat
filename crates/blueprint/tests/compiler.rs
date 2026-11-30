@@ -1488,6 +1488,50 @@ attributes:
     ));
 }
 
+#[test]
+fn table_columns_link_only_through_relationships() {
+    let source = r#"
+format_version: 1
+code: product
+name: Product
+kind: record
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [title]
+  table:
+    type: table
+    columns:
+      - {field: title}
+      - {field: category, link: true}
+      - {field: category.name, link: true}
+attributes:
+  - code: title
+    value_type: string
+  - code: category
+    value_type: relationship
+    target_blueprint: category
+    cardinality: one
+"#;
+    compile_source(source).unwrap();
+    assert!(matches!(
+        compile_source(&source.replace("{field: title}", "{field: title, link: true}")),
+        Err(BlueprintError::TableColumnLinkRequiresRelationship { field }) if field == "title"
+    ));
+    // An unknown field is reported as such, not as a misplaced link.
+    assert!(matches!(
+        compile_source(&source.replace("{field: title}", "{field: missing, link: true}")),
+        Err(BlueprintError::UnknownViewField { field, .. }) if field == "missing"
+    ));
+    assert!(matches!(
+        compile_source(&source.replace(
+            "{field: category.name, link: true}",
+            "{field: category.name, link: true, renderer: {id: attricat.table_display, version: 1}}",
+        )),
+        Err(BlueprintError::TableColumnLinkWithRenderer { field }) if field == "category.name"
+    ));
+}
+
 fn compile_source(source: &str) -> Result<attricat_blueprint::CompiledBlueprint, BlueprintError> {
     compile(parse(source)?, &[], source)
 }

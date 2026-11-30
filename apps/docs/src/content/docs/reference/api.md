@@ -273,6 +273,7 @@ POST /api/v1/records/search
 - `sort.field` must be a scalar column in the blueprint's table view, `blueprint_version`, `system_tag:<tag>`, or `publication_status` (with `sort.context_code` naming a channel). `system_tag:<tag>` sorts records that carry the tag apart from the rest, by record ID within each group.
 - `system_tags` (at most 20) keeps records that carry every listed tag, including [Core tags](#system-tags) such as `attricat.needs_attention`.
 - Responses contain `items`, `next_cursor`, `result_version_scope`, and, for each item, `system_tags` and `table_values`. Pass `next_cursor` back as `page.cursor` with the same sort.
+- For a relationship-path column with `link: true`, an item also has `table_links`: for that column's path, a list of `{id, value}`, each value with the ID of the record it was read from. Items without such values leave `table_links` out.
 - `include_total` returns a first-page total in `total_count`, capped at 500; `total_count_capped` says when the cap was reached.
 - `include_blueprint: false` leaves `blueprint` out of the response, for later pages when you kept the first page's.
 - `include_previews: false` leaves out each item's `preview` and `related` records, unless a table column uses an extension renderer. `display` and `table_values` are always returned.

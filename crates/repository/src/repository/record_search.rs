@@ -5,6 +5,7 @@ use super::*;
 use super::{record_projection::display_label, system_annotations::validate_system_tag_filter};
 use crate::model::ExportStatusFilter;
 use attricat_domain::constants::DEFAULT_CONTEXT_CODE;
+use attricat_domain::model::TableLink;
 use attricat_domain::permissions::Permission;
 use attricat_domain::states::{DataQualityFilter, RuleFindingState};
 use attricat_validation::relationship_path::{CodeMatch, resolve_in};
@@ -484,6 +485,7 @@ struct TablePathLeafRow {
 
 /// Table cell values by record and column path.
 type TableValues = HashMap<Uuid, HashMap<String, Vec<Value>>>;
+type TableLinks = HashMap<Uuid, HashMap<String, Vec<TableLink>>>;
 
 #[derive(sqlx::FromRow)]
 struct RelatedTablePreviewRow {
@@ -2303,20 +2305,24 @@ impl AttricatRepository {
     }
 
     /// Fills the table cells of a page: configured table paths and direct
-    /// relationship targets, resolved concurrently for `context`.
+    /// relationship targets, resolved concurrently for `context`. The
+    /// relationship paths in `linked` also record which record each value
+    /// came from.
     pub async fn hydrate_table_values(
         &self,
         items: &mut [RecordPreview],
         paths: &HashMap<String, ValueType>,
+        linked: &HashSet<String>,
         relationships: &HashMap<String, Vec<String>>,
         context: &SearchContext,
     ) -> Result<(), RepositoryError> {
-        let (mut values, related) = tokio::try_join!(
-            self.table_path_values(items, paths, context),
+        let ((mut values, mut links), related) = tokio::try_join!(
+            self.table_path_values(items, paths, linked, context),
             self.related_table_previews(items, relationships, context),
         )?;
         for item in items.iter_mut() {
             item.table_values = values.remove(&item.id).unwrap_or_default();
+            item.table_links = links.remove(&item.id).unwrap_or_default();
         }
         if let Some(mut related) = related {
             for item in items.iter_mut() {
@@ -2431,16 +2437,20 @@ impl AttricatRepository {
 
     /// Resolves configured table paths in bounded, page-level batches. Relationship
     /// metadata is selected from every record's pinned blueprint revision and scalar
-    /// leaves come from preview projections. Every hop and leaf is resolved for `context`.
+    /// leaves come from preview projections. Every hop and leaf is resolved for `context`,
+    /// and a path stops at a linked record the reader may not read. Paths in
+    /// `linked` also pair each value with the record that holds it.
     async fn table_path_values(
         &self,
         items: &[RecordPreview],
         paths: &HashMap<String, ValueType>,
+        linked: &HashSet<String>,
         context: &SearchContext,
-    ) -> Result<TableValues, RepositoryError> {
+    ) -> Result<(TableValues, TableLinks), RepositoryError> {
         let mut values_by_root = TableValues::new();
+        let mut links_by_root = TableLinks::new();
         if items.is_empty() {
-            return Ok(values_by_root);
+            return Ok((values_by_root, links_by_root));
         }
         let roots: Vec<_> = items.iter().map(|item| item.id).collect();
         // Direct columns of every type are resolved with one query for file
@@ -2645,8 +2655,23 @@ impl AttricatRepository {
             .bind(&context.ids)
             .fetch_all(&self.pool)
             .await?;
+            // A reader sees neither a record they may not read nor anything
+            // reached through it.
+            let readable = self
+                .actor_readable_record_ids(
+                    &edges
+                        .iter()
+                        .map(|edge| edge.target_id)
+                        .collect::<HashSet<_>>()
+                        .into_iter()
+                        .collect::<Vec<_>>(),
+                )
+                .await?;
             let mut targets: HashMap<(Uuid, String), Vec<Uuid>> = HashMap::new();
-            for edge in edges {
+            for edge in edges
+                .into_iter()
+                .filter(|edge| Self::actor_may_read(&readable, &edge.target_id))
+            {
                 targets
                     .entry((edge.source_id, edge.code))
                     .or_default()
@@ -2687,7 +2712,7 @@ impl AttricatRepository {
             })
             .collect();
         if requested.is_empty() {
-            return Ok(values_by_root);
+            return Ok((values_by_root, links_by_root));
         }
         let mut leaf_ids = Vec::with_capacity(requested.len());
         let mut leaf_codes = Vec::with_capacity(requested.len());
@@ -2742,10 +2767,24 @@ impl AttricatRepository {
                     if !values.contains(value) {
                         values.push(value.clone());
                     }
+                    if linked.contains(*path) {
+                        let link = TableLink {
+                            id: *id,
+                            value: value.clone(),
+                        };
+                        let links = links_by_root
+                            .entry(*root)
+                            .or_default()
+                            .entry((*path).to_owned())
+                            .or_default();
+                        if !links.contains(&link) {
+                            links.push(link);
+                        }
+                    }
                 }
             }
         }
-        Ok(values_by_root)
+        Ok((values_by_root, links_by_root))
     }
 
     /// Adds direct relationship targets used by table columns in one query for the entire page.
@@ -5337,6 +5376,7 @@ fn record_preview(
         ),
         preview: row.preview,
         table_values: HashMap::new(),
+        table_links: HashMap::new(),
         related: HashMap::new(),
     }
 }

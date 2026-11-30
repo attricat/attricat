@@ -534,6 +534,7 @@ views:
 | `columns[].field` | ciąg znaków | Lokalny atrybut skalarny, lokalna relacja (etykiety powiązanych rekordów, najwyżej pięć, dowolnego schematu docelowego), lokalny atrybut plikowy ze zgodnym rendererem lub ścieżka o maksymalnie trzech krokach relacji zakończona atrybutem skalarnym, np. `family.product_type.name`. Krok może wskazywać kilka schematów; następny atrybut musi wtedy mieć jeden typ wartości w każdym schemacie, który go deklaruje. |
 | `columns[].label` | ciąg znaków | Nagłówek kolumny. Domyślnie nazwa atrybutu; dla ścieżki przez relacje nazwa powiązanego schematu i nazwa pola, np. „Klient: Nazwa” (tylko nazwa pola, gdy deklaruje je kilka powiązanych schematów). |
 | `columns[].renderer` | odwołanie do komponentu | `attricat.table_image@1`, komponent wyświetlania tekstu (`attricat.color_display@1`, `attricat.email_display@1`, `attricat.url_display@1` lub `attricat.phone_display@1`) albo komórka tabeli z rozszerzenia. |
+| `columns[].link` | wartość logiczna | Domyślnie `false`. W kolumnie relacji lub ścieżce przez relacje każda wartość jest linkiem do rekordu, z którego pochodzi. Niedozwolone w lokalnych kolumnach skalarnych i plikowych ani razem z `renderer`. |
 | `component` | odwołanie do komponentu | Opcjonalny komponent tabeli. |
 
 Kolumnę można sortować w przeglądarce rekordów tylko wtedy, gdy jest skalarna, a każdy krok relacji w jej ścieżce ma `cardinality: one`.

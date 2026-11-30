@@ -1,9 +1,17 @@
 // @vitest-environment jsdom
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import '../../i18n';
 import type { ExtensionContribution } from '../extensions/api';
-import type { RecordItem } from '../records/api';
+import type { Attribute, RecordItem } from '../records/api';
 import { ConfiguredColumnCell } from './ConfiguredColumnCell';
 
 const record: RecordItem = {
@@ -15,6 +23,7 @@ const record: RecordItem = {
   display: {},
   preview: {},
   table_values: {},
+  table_links: {},
 };
 
 const renderCell = (field: string, values: unknown[], version = 1) =>
@@ -160,6 +169,113 @@ describe('declared extension cells', () => {
     expect(
       screen.getByText('Steel wire 3 mm · MAT-0403, Hex nut M20, …'),
     ).toBeTruthy();
+  });
+});
+
+/** Renders `children` on a page of a router that knows the record route. */
+const renderInRouter = (children: ReactNode) => {
+  const rootRoute = createRootRoute();
+  const router = createRouter({
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+    routeTree: rootRoute.addChildren([
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: '/',
+        component: () => children,
+      }),
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: '/records/$recordId',
+      }),
+    ]),
+  });
+  return render(<RouterProvider router={router} />);
+};
+
+describe('linked columns', () => {
+  const shoes = '123e4567-e89b-12d3-a456-426614174010';
+  const boots = '123e4567-e89b-12d3-a456-426614174011';
+  const category: Attribute = {
+    code: 'category',
+    value_type: 'relationship',
+    target_blueprint_codes: ['category'],
+  };
+  const column = (field: string, link: boolean) => ({
+    field,
+    link,
+    relationshipSortBlocked: false,
+    sortable: false,
+  });
+  const hrefs = async () =>
+    (await screen.findAllByRole('link')).map((link) =>
+      link.getAttribute('href'),
+    );
+
+  it('links each record a relationship column lists', async () => {
+    renderInRouter(
+      <ConfiguredColumnCell
+        attribute={category}
+        column={column('category', true)}
+        record={{
+          ...record,
+          table_values: {
+            category: [
+              {
+                items: [
+                  { id: shoes, display: 'Shoes' },
+                  { id: boots, display: 'Boots' },
+                ],
+                truncated: true,
+              },
+            ],
+          },
+        }}
+        extension={undefined}
+      />,
+    );
+    expect(await hrefs()).toEqual([`/records/${shoes}`, `/records/${boots}`]);
+    expect(screen.getByText('Shoes').closest('p')?.textContent).toBe(
+      'Shoes, Boots, …',
+    );
+  });
+
+  it('links each relationship-path value to the record holding it', async () => {
+    renderInRouter(
+      <ConfiguredColumnCell
+        attribute={category}
+        column={column('category.name', true)}
+        record={{
+          ...record,
+          table_values: { 'category.name': ['Shoes', 'Boots'] },
+          table_links: {
+            'category.name': [
+              { id: shoes, value: 'Shoes' },
+              { id: boots, value: 'Boots' },
+            ],
+          },
+        }}
+        extension={undefined}
+      />,
+    );
+    expect(await hrefs()).toEqual([`/records/${shoes}`, `/records/${boots}`]);
+    expect(screen.getByRole('link', { name: 'Boots' })).toBeTruthy();
+  });
+
+  it('leaves a path column without `link` as text', async () => {
+    renderInRouter(
+      <ConfiguredColumnCell
+        attribute={category}
+        column={column('category.name', false)}
+        record={{
+          ...record,
+          table_values: { 'category.name': ['Shoes'] },
+          table_links: { 'category.name': [{ id: shoes, value: 'Shoes' }] },
+        }}
+        extension={undefined}
+      />,
+    );
+    expect(await screen.findByText('Shoes')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });
 
