@@ -981,6 +981,63 @@ test('shows, sorts and filters a path through a relationship to several blueprin
   await expect(row('Thick sheet')).toBeVisible();
 });
 
+test('opens related records from linked relationship and path columns', async ({
+  page,
+}) => {
+  const id = suffix();
+  const category = await createRecordBlueprint(
+    `link_category_${id}`,
+    'Link categories',
+    `attributes:
+  - code: title
+    value_type: string`,
+  );
+  const code = `link_product_${id}`;
+  const product = await createRecordBlueprint(
+    code,
+    'Link products',
+    `attributes:
+  - code: title
+    value_type: string
+  - code: category
+    value_type: relationship
+    cardinality: one
+    target_blueprint: link_category_${id}`,
+    {
+      views: `views:
+  table:
+    type: table
+    columns:
+      - {field: title, label: Product}
+      - {field: category, label: Category, link: true}
+      - {field: category.title, label: Category title, link: true}`,
+    },
+  );
+  const shoes = await createRecord(category, [scalar('title', 'Shoes')]);
+  const boots = await createRecord(category, [scalar('title', 'Boots')]);
+  await createRecord(product, [
+    scalar('title', 'Sneaker'),
+    relationship('category', shoes.id),
+  ]);
+  await createRecord(product, [
+    scalar('title', 'Riding boot'),
+    relationship('category', boots.id),
+  ]);
+
+  await page.goto(`/?blueprint=${code}`);
+  await expect(page.getByText('2 results')).toBeVisible();
+  const row = page.getByRole('row').filter({ hasText: 'Sneaker' });
+  // The relationship label and the path value both link to the category.
+  const links = row.getByRole('link', { name: 'Shoes', exact: true });
+  await expect(links).toHaveCount(2);
+  for (const link of await links.all())
+    await expect(link).toHaveAttribute('href', `/records/${shoes.id}`);
+
+  await links.last().click();
+  await expect(page).toHaveURL(new RegExp(`/records/${shoes.id}$`));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Shoes');
+});
+
 test('leaves unlisted blueprints out of browsing and the create form, but not out of search', async ({
   page,
 }) => {
