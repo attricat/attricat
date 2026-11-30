@@ -659,15 +659,16 @@ pub(super) struct DefaultValuesRequest {
 #[derive(serde::Serialize)]
 pub(super) struct DefaultValuesResponse {
     values: Vec<crate::model::DefaultValuePreview>,
-    /// The layout's suffix paths that start with the relationship, by path,
-    /// as they read from the target. Omitted when none has a value.
+    /// The suffix paths of the layouts and table columns that start with the
+    /// relationship, by path, as they read from the target. Omitted when
+    /// none has a value.
     #[serde(skip_serializing_if = "serde_json::Map::is_empty")]
     suffix_values: serde_json::Map<String, serde_json::Value>,
 }
 
 /// The values `default_from` attributes would copy, and the suffix values
-/// the layout would show, when the form's relationship links to the target,
-/// read with the caller's permissions.
+/// the layouts and table columns would show, when the form's relationship
+/// links to the target, read with the caller's permissions.
 pub(super) async fn default_values(
     principal: super::auth::AuthenticatedPrincipal,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,

@@ -984,6 +984,8 @@ Aby pracować na pozycjach ze strony zlecenia, pokaż je w edytowalnej tabeli:
 
 Komórki tabeli edytują każdą pozycję na miejscu, a zmieniona komórka zapisuje się po jej opuszczeniu, tak jak pola na stronie rekordu. Komórki, których pozycja nie pozwala zmienić, pokazują jej wartość. **Dodaj** otwiera nowy wiersz na dole tabeli: wypełnij jego komórki i naciśnij Enter lub jego przycisk zapisu, a pozycja zostanie utworzona z już ustawionym zleceniem, a wiersz opróżni się na kolejną. Escape lub przycisk odrzucenia go zamyka. Niewypełnione wymagane wartości są oznaczane w komórkach. **Otwórz** pokazuje cały rekord pozycji obok zlecenia, a **Usuń** ją usuwa. Gdy pozycje są zaksięgowane, tabela pozwala je tylko wyświetlać i otwierać.
 
+Kolumna liczbowa pokazuje jednostkę, którą własny `views.table` blueprintu pozycji deklaruje dla tego pola przez [`suffix`](/pl/builders/views/#jednostki-w-kolumnach-tabeli), na przykład `quantity` w jednostce jej przelicznika. `columns` listy pozostają kodami atrybutów.
+
 ### Rezerwacje
 
 Saldo z `reserved` odkłada część siebie na bok. `min` dotyczy salda pomniejszonego o saldo rezerwacji, po każdej zmianie któregokolwiek z nich:

@@ -984,6 +984,8 @@ To work on the lines from the order's page, list them in an editable table:
 
 The table's cells edit each line in place, and every changed cell saves when you leave it, as fields do on a record's page. Cells a line doesn't let you change show its value. **Add** opens a new row at the bottom of the table: fill in its cells and press Enter or its save button, and the line is created with the order already set while the row empties for the next one. Escape or its discard button closes it. Required values you didn't fill in are marked in their cells. **Open** shows a line's whole record beside the order, and **Delete** removes one. Once the lines are settled, the table only shows and opens them.
 
+A number column shows the unit that the line blueprint's own `views.table` declares for that field with [`suffix`](/builders/views/#units-in-table-columns), such as `quantity` in its conversion's unit. The list's `columns` stay attribute codes.
+
 ### Reservations
 
 A balance with `reserved` keeps part of itself aside. `min` applies to the balance minus the reserved balance, after every change to either:

@@ -100,6 +100,7 @@ import {
   useSuggestionNotes,
 } from './useFormSuggestions';
 import { useSuffixValues } from '../useSuffixValues';
+import { layoutSuffixPaths } from '../../views/suffixes';
 
 export type RecordFormHandle = {
   /** Removes the persisted draft after a confirmed save. */
@@ -499,7 +500,7 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
     // Units of number fields, read from the relationships chosen so far.
     const suffixValues = useSuffixValues({
       blueprint: blueprint?.blueprint,
-      view: detailView,
+      paths: layoutSuffixPaths(detailView),
       contextId,
       fields,
     });

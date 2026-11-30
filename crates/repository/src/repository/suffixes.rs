@@ -39,6 +39,27 @@ pub(super) fn layout_suffix_paths(views: &Value) -> HashSet<String> {
     found
 }
 
+/// The `suffix` paths of every view of a revision: its layouts' field blocks
+/// and its table's columns. A form previews them all, as both its own fields
+/// and a table of these records on another record's page (an incoming
+/// relationship table) show them while a row is edited.
+pub(super) fn view_suffix_paths(views: &Value) -> HashSet<String> {
+    let mut found = layout_suffix_paths(views);
+    found.extend(
+        views
+            .get(TABLE_VIEW)
+            .and_then(|table| table.get("columns"))
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|column| column.get("suffix").and_then(Value::as_array))
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(str::to_owned),
+    );
+    found
+}
+
 /// Adds the `suffix` paths of `node` and the blocks it contains.
 fn field_suffix_paths(node: &Value, found: &mut HashSet<String>) {
     match node {
@@ -97,10 +118,11 @@ impl AttricatRepository {
 
     /// The suffix values a new or edited record of a blueprint revision
     /// would show once its `relationship` links to `target`, in `context_id`
-    /// (the default context when `None`): the values of the layout's suffix
-    /// paths that start with `relationship`, keyed by path. The record form
-    /// shows them before it saves. Nothing is returned when the reader may
-    /// not read `target`.
+    /// (the default context when `None`): the values of the suffix paths of
+    /// its layouts and table columns that start with `relationship`, keyed by
+    /// path. The record form and incoming relationship table rows show them
+    /// before they save. Nothing is returned when the reader may not read
+    /// `target`.
     pub async fn preview_suffixes_from(
         &self,
         blueprint_id: Uuid,
@@ -114,7 +136,7 @@ impl AttricatRepository {
         };
         let prefix = format!("{relationship}{FIELD_PATH_SEPARATOR}");
         // Each path continues from `target`, past its first hop.
-        let paths: HashMap<String, Option<ValueType>> = layout_suffix_paths(&views)
+        let paths: HashMap<String, Option<ValueType>> = view_suffix_paths(&views)
             .iter()
             .filter_map(|path| path.strip_prefix(&prefix))
             .map(|rest| (rest.to_owned(), None))
@@ -200,5 +222,28 @@ mod tests {
             ])
         );
         assert!(layout_suffix_paths(&json!({})).is_empty());
+    }
+
+    #[test]
+    fn view_suffix_paths_add_the_table_columns() {
+        let views = json!({
+            "detail": {"type": "stack", "children": [
+                {"type": "field", "field": "quantity", "suffix": ["conversion.unit.code"]}
+            ]},
+            "table": {"type": "table", "columns": [
+                {"field": "number"},
+                {"field": "quantity", "suffix": ["conversion.unit.code", "item.base_unit.code"]},
+                {"field": "price", "suffix": ["currency"]}
+            ]}
+        });
+        assert_eq!(
+            view_suffix_paths(&views),
+            HashSet::from([
+                "conversion.unit.code".to_owned(),
+                "item.base_unit.code".to_owned(),
+                "currency".to_owned(),
+            ])
+        );
+        assert!(view_suffix_paths(&json!({"table": {"type": "table"}})).is_empty());
     }
 }

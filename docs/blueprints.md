@@ -800,11 +800,15 @@ them in place:
 The web app (`IncomingRelationshipTable`, loaded lazily because it uses the
 record editors that register into the view registry) searches the source
 blueprint with a relationship filter on this record and reads each row's
-resolved default-context values. In an editable table each row
-(`IncomingEditableRow`) also loads its record form and edits the cells it may
-change with the same `InlineFieldEditor`, `useRecordFieldSaves` and
-`changeableInlineAttributes` the record page uses, so saves, conflicts, status
-locks and applied-movement locks behave alike; `CompactFieldsContext` makes
+resolved default-context values. A number column shows the unit the source
+blueprint's `views.table` declares for that field with `suffix`, after the
+value and as the end adornment of its input, and a relationship changed in
+a row moves it to the new target's unit before saving; declare units there,
+not on the incoming list (see [Unit suffixes](views.md#unit-suffixes)). In
+an editable table each row (`IncomingEditableRow`) also loads its record
+form and edits the cells it may change with the same `InlineFieldEditor`,
+`useRecordFieldSaves` and `changeableInlineAttributes` the record page uses,
+so saves, conflicts, status locks and applied-movement locks behave alike; `CompactFieldsContext` makes
 choices a list and leaves out relationship previews in cells. **Add** opens a
 new row (`NewIncomingRow`) whose cells are the columns' editors; Enter or its
 save button validates them against the record schema and creates the record

@@ -3,7 +3,6 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ViewDefinition } from '../views/schemas';
 import { useSuffixValues } from './useSuffixValues';
 
 const api = vi.hoisted(() => ({ getDefaultValues: vi.fn() }));
@@ -16,16 +15,7 @@ const blueprint = { id: '123e4567-e89b-12d3-a456-426614174000', version: 3 };
 const crate = '123e4567-e89b-12d3-a456-426614174101';
 const pallet = '123e4567-e89b-12d3-a456-426614174102';
 const bolt = '123e4567-e89b-12d3-a456-426614174103';
-const view: ViewDefinition = {
-  type: 'stack',
-  children: [
-    {
-      type: 'field',
-      field: 'quantity',
-      suffix: ['conversion.unit.code', 'item.base_unit.code', 'unit_note'],
-    },
-  ],
-};
+const paths = ['conversion.unit.code', 'item.base_unit.code', 'unit_note'];
 const units: Record<string, Record<string, string>> = {
   [crate]: { 'conversion.unit.code': 'crate' },
   [pallet]: { 'conversion.unit.code': 'pallet' },
@@ -42,7 +32,7 @@ const renderValues = (fields: Record<string, string>) => {
     ({ current }: { current: Record<string, string> }) =>
       useSuffixValues({
         blueprint,
-        view,
+        paths,
         contextId: null,
         saved: { 'item.base_unit.code': 'pcs', unit_note: 'saved' },
         savedFields: { item: bolt, conversion: '', unit_note: 'saved' },

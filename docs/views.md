@@ -450,8 +450,18 @@ listed path with a value:
   table's relationship columns by `path_values.rs`, so a page costs one query
   per hop depth, one authorization check per depth and one leaf query in
   total, and a suffix that follows a column's path adds none.
+- An incoming relationship table (`display: table`) shows the source
+  blueprint's own `views.table` column suffixes: a listed number column takes
+  the paths of the first source table column for the same field, whatever
+  order either lists them in, from the search items' `suffix_values`. The
+  incoming list's `columns` stay plain attribute codes; declare a unit on the
+  source blueprint's table view, and a field that view gives no `suffix` has
+  no unit in the incoming table either.
 - While a record is edited, a relationship the user changes reads its paths
   from the new target through `POST /v1/records/default-values`
   (`useSuffixValues`), before anything is saved; a local path follows the
-  field as typed.
+  field as typed. That endpoint returns the paths of the layouts and of the
+  table columns, so the record form and an incoming table's edited or new
+  rows (`IncomingEditableRow`, `NewIncomingRow`) both follow a changed unit
+  conversion.
 

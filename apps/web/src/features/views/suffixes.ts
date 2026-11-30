@@ -55,3 +55,28 @@ export const layoutSuffixPaths = (
  * input shows at its end.
  */
 export const ValueSuffixContext = createContext<string | undefined>(undefined);
+
+/** The `suffix` paths of a table's columns, by the attribute they show. */
+export type ColumnSuffixes = ReadonlyMap<string, readonly string[]>;
+
+/**
+ * The `suffix` paths of a blueprint's table view, by column field, from the
+ * first column of each field that has them. A table of the blueprint's
+ * records on another record's page (an incoming relationship table) shows a
+ * unit after a column's numbers when its field is in here.
+ */
+export const tableColumnSuffixes = (
+  view: ViewDefinition | undefined,
+): ColumnSuffixes => {
+  const found = new Map<string, readonly string[]>();
+  if (view?.type !== viewBlockTypes.table) return found;
+  for (const column of view.columns ?? [])
+    if (column.suffix?.length && !found.has(column.field))
+      found.set(column.field, column.suffix);
+  return found;
+};
+
+/** Every path of `suffixes`, once. */
+export const columnSuffixPaths = (suffixes: ColumnSuffixes): string[] => [
+  ...new Set([...suffixes.values()].flat()),
+];

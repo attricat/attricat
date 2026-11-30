@@ -54,7 +54,7 @@ import { recordFormOptions } from '../queryOptions';
 import { savedStatusLocks } from '../status';
 import { useRecordFieldSaves } from '../useRecordFieldSaves';
 import { useSuffixValues } from '../useSuffixValues';
-import type { SuffixValues } from '../../views/suffixes';
+import { layoutSuffixPaths, type SuffixValues } from '../../views/suffixes';
 import { RecordFormAttributeEditor } from './RecordFormAttributeEditor';
 import { StatusLockNotice } from './StatusLockNotice';
 import { FieldValueAtRest } from './FieldValueAtRest';
@@ -175,7 +175,7 @@ export const RecordInlineFields = ({
   // A changed relationship shows its new target's units before it is saved.
   const suffixValues = useSuffixValues({
     blueprint: form.blueprint.blueprint,
-    view,
+    paths: layoutSuffixPaths(view),
     contextId,
     saved: savedSuffixValues,
     savedFields: latestFields,

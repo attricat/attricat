@@ -40,7 +40,23 @@ vi.mock('../../records/api', async (importOriginal) => ({
   updateRecord: vi.fn(),
 }));
 
+// The picker opens an Explorer tab; a row only needs a chosen target.
+vi.mock('../../records/components/RelationshipField', () => ({
+  RelationshipField: ({
+    attribute,
+    onChange,
+  }: {
+    attribute: { code: string };
+    onChange: (value: string) => void;
+  }) => (
+    <button onClick={() => onChange(boxId)} type="button">
+      Choose {attribute.code}
+    </button>
+  ),
+}));
+
 const orderId = '0190a6f2-7c1e-7b3a-9c4d-2e5f6a7b8c9d';
+const boxId = '0190a6f2-7c1e-7b3a-9c4d-2e5f6a7b8c91';
 const lineId = '0190a6f2-7c1e-7b3a-9c4d-2e5f6a7b8c9e';
 const defaultContextId = '00000000-0000-4000-8000-000000000001';
 
@@ -94,11 +110,73 @@ const lineForm = {
   context: {},
 };
 
-const renderTable = (settled: boolean, canWrite = true, writes = true) => {
+// Lines whose quantity is in their conversion's unit, or else their item's
+// base unit, as their own table view declares; the order lists its lines with
+// columns in another order.
+const unitLineBlueprint = {
+  ...lineBlueprint,
+  blueprint: {
+    ...lineBlueprint.blueprint,
+    views: {
+      table: {
+        type: 'table',
+        columns: [
+          { field: 'note' },
+          {
+            field: 'quantity',
+            suffix: ['conversion.unit.code', 'item.base_unit.code'],
+          },
+        ],
+      },
+    },
+  },
+  attributes: [
+    ...lineBlueprint.attributes,
+    {
+      code: 'conversion',
+      name: 'Conversion',
+      value_type: 'relationship',
+      cardinality: 'one',
+      target_blueprints: [{ code: 'conversion' }],
+    },
+  ],
+};
+const unitNode = { ...node, columns: ['conversion', 'quantity', 'note'] };
+
+const useUnitLines = () => {
+  rowForm = { ...lineForm, blueprint: unitLineBlueprint };
+  vi.mocked(searchRecords).mockResolvedValue({
+    blueprint: unitLineBlueprint,
+    items: [
+      {
+        id: lineId,
+        display: { default: 'Line 1' },
+        suffix_values: { 'item.base_unit.code': 'pcs' },
+      },
+    ],
+    next_cursor: null,
+    total_count: 1,
+  } as never);
+  vi.mocked(getBlueprintByCode).mockResolvedValue(unitLineBlueprint as never);
+  vi.mocked(getDefaultValues).mockResolvedValue({
+    values: [],
+    suffix_values: { 'conversion.unit.code': 'box' },
+  });
+};
+
+// The row's record form, read with its own blueprint revision.
+let rowForm: typeof lineForm = lineForm;
+
+const renderTable = (
+  settled: boolean,
+  canWrite = true,
+  writes = true,
+  tableNode: typeof node = node,
+) => {
   vi.mocked(getRecordForm).mockImplementation(
     async (id: string) =>
       (id === lineId
-        ? lineForm
+        ? rowForm
         : {
             blueprint: lineBlueprint,
             can_write: canWrite,
@@ -114,13 +192,15 @@ const renderTable = (settled: boolean, canWrite = true, writes = true) => {
       }
     >
       <RecordWritesContext value={writes}>
-        <IncomingRelationshipTable node={node} recordId={orderId} />
+        <IncomingRelationshipTable node={tableNode} recordId={orderId} />
       </RecordWritesContext>
     </QueryClientProvider>,
   );
 };
 
 beforeEach(() => {
+  vi.clearAllMocks();
+  rowForm = lineForm;
   vi.mocked(listContexts).mockResolvedValue([
     { id: defaultContextId, code: 'default' },
   ] as never);
@@ -331,5 +411,68 @@ describe('IncomingRelationshipTable', () => {
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add Order line' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete Line 1' })).toBeNull();
+  });
+
+  describe('units', () => {
+    it("shows a read-only cell's number with the source table's unit", async () => {
+      useUnitLines();
+      renderTable(true, true, true, unitNode);
+
+      const table = await screen.findByRole('table', { name: 'Lines' });
+      const quantity = (await within(table).findByText('6')).closest('td');
+      expect(quantity?.textContent).toBe('6pcs');
+      // A column the source table declares no suffix for shows none.
+      expect(
+        within(table)
+          .getAllByRole('columnheader')
+          .map((header) => header.textContent),
+      ).toEqual(['Conversion', 'Quantity', 'Note', 'Actions']);
+    });
+
+    it("shows the unit at the end of an editable row's number input, following a changed conversion", async () => {
+      useUnitLines();
+      renderTable(false, true, true, unitNode);
+
+      const quantity = await screen.findByRole('spinbutton', {
+        name: 'Quantity',
+      });
+      const cell = quantity.closest('td') as HTMLElement;
+      await waitFor(() => expect(within(cell).getByText('pcs')).toBeTruthy());
+
+      // The new conversion's unit shows before the change is saved.
+      vi.mocked(updateRecord).mockReturnValue(new Promise(() => {}));
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Choose conversion' }),
+      );
+      await waitFor(() => expect(within(cell).getByText('box')).toBeTruthy());
+      expect(within(cell).queryByText('pcs')).toBeNull();
+      expect(getDefaultValues).toHaveBeenCalledWith(
+        expect.objectContaining({
+          blueprintId: unitLineBlueprint.blueprint.id,
+          relationship: 'conversion',
+          targetRecordId: boxId,
+        }),
+        expect.any(AbortSignal),
+      );
+    });
+
+    it('shows the unit of a conversion chosen in a new row before saving', async () => {
+      useUnitLines();
+      renderTable(false, true, true, unitNode);
+
+      (await screen.findByRole('button', { name: 'Add Order line' })).click();
+      const row = await screen.findByRole('row', { name: 'New Order line' });
+      const quantity = await within(row).findByRole('spinbutton', {
+        name: 'Quantity',
+      });
+      const cell = quantity.closest('td') as HTMLElement;
+      expect(within(cell).queryByText('box')).toBeNull();
+
+      fireEvent.click(
+        within(row).getByRole('button', { name: 'Choose conversion' }),
+      );
+      await waitFor(() => expect(within(cell).getByText('box')).toBeTruthy());
+      expect(createRecord).not.toHaveBeenCalled();
+    });
   });
 });

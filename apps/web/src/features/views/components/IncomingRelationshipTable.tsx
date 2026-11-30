@@ -34,6 +34,7 @@ import { IncomingEditableRow } from './IncomingEditableRow';
 import { RecordWritesContext } from '../recordWrites';
 import { NewIncomingRow } from './NewIncomingRow';
 import { incomingTableColumns } from './incomingTableColumns';
+import { tableColumnSuffixes } from '../suffixes';
 
 type Relationship = IncomingRelationshipListNode['relationships'][number];
 
@@ -118,6 +119,9 @@ export const IncomingRelationshipTable = ({
     ? incomingTableColumns(blueprint, node, relationship.field)
     : [];
   const name = blueprint ? lexiconText(blueprint.blueprint.name) : '';
+  // Number cells show the units the source blueprint's own table columns
+  // declare, which the search read for each row.
+  const suffixes = tableColumnSuffixes(blueprint?.blueprint.views.table);
   const settled = (owner.data?.settled_lines ?? []).some(
     (lines) =>
       lines.blueprint === relationship.source_blueprint &&
@@ -197,6 +201,9 @@ export const IncomingRelationshipTable = ({
                   editable={editable}
                   key={item.id}
                   rowId={item.id}
+                  suffixBlueprint={blueprint.blueprint}
+                  suffixes={suffixes}
+                  suffixValues={item.suffix_values}
                 />
               ))}
               {adding && editable && (
@@ -208,6 +215,7 @@ export const IncomingRelationshipTable = ({
                   name={name}
                   onClose={() => setAdding(false)}
                   recordId={recordId}
+                  suffixes={suffixes}
                 />
               )}
               {items.length === 0 && !adding && (

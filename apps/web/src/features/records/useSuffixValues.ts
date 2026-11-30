@@ -1,7 +1,6 @@
 import { useQueries } from '@tanstack/react-query';
 import { relationshipPathSeparator } from '../explorer/constants';
-import { layoutSuffixPaths, type SuffixValues } from '../views/suffixes';
-import type { ViewDefinition } from '../views/schemas';
+import type { SuffixValues } from '../views/suffixes';
 import { defaultValuesOptions } from './queryOptions';
 import { relationshipIdsForField } from './recordForm';
 
@@ -14,14 +13,15 @@ const firstHop = (path: string) =>
     : undefined;
 
 /**
- * The suffix values a record's layout shows while it is edited: the saved
+ * The suffix values a record shows while it is edited, for `paths` such as
+ * its layout's (`layoutSuffixPaths`) or a table's columns': the saved
  * record's values, with a local path's value as the user types it, and the
  * paths through a relationship the user changed read from its new target
  * before anything is saved. Saving reads the same paths on the server.
  */
 export const useSuffixValues = ({
   blueprint,
-  view,
+  paths,
   contextId,
   saved = {},
   savedFields = {},
@@ -29,7 +29,8 @@ export const useSuffixValues = ({
 }: {
   /** The blueprint revision the form edits; nothing is read while unknown. */
   blueprint: { id: string; version: number } | undefined;
-  view: ViewDefinition | undefined;
+  /** The suffix paths shown, each read from the record or its relationships. */
+  paths: readonly string[];
   contextId: string | null;
   /** The saved record's suffix values in this context. */
   saved?: SuffixValues;
@@ -38,7 +39,6 @@ export const useSuffixValues = ({
   /** The form's current field values. */
   fields: Fields;
 }): SuffixValues => {
-  const paths = layoutSuffixPaths(view);
   const changed = [
     ...new Set(
       paths.flatMap((path) => {

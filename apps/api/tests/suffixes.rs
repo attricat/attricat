@@ -638,3 +638,258 @@ async fn measure_suffix_hydrate_queries(pool: PgPool) {
     }
     server.abort();
 }
+
+/// A document whose page lists its lines in an incoming relationship table.
+/// The lines' units come from their own table view, which lists the columns
+/// in another order and declares no unit for `base_quantity`; that field's
+/// layout suffix is not a table column's.
+const DOCUMENT: &str = r#"
+format_version: 1
+code: sx_document
+name: Document
+kind: record
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [number]
+  detail:
+    type: stack
+    children:
+      - {type: field, field: number}
+      - type: incoming_relationship_list
+        label: Lines
+        display: table
+        editable: true
+        columns: [number, base_quantity, quantity, conversion]
+        page_size: 50
+        relationships:
+          - {source_blueprint: sx_document_line, field: document}
+attributes:
+  - code: number
+    value_type: string
+"#;
+
+const DOCUMENT_LINE: &str = r#"
+format_version: 1
+code: sx_document_line
+name: Document line
+kind: record
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [number]
+  detail:
+    type: stack
+    children:
+      - {type: field, field: number}
+      - {type: field, field: base_quantity, suffix: [item.name]}
+  table:
+    type: table
+    columns:
+      - {field: quantity, suffix: [conversion.unit.code, item.base_unit.code]}
+      - {field: number}
+attributes:
+  - code: number
+    value_type: string
+  - code: quantity
+    value_type: number
+  - code: base_quantity
+    value_type: number
+  - code: document
+    value_type: relationship
+    target_blueprint: sx_document
+    cardinality: one
+  - code: item
+    value_type: relationship
+    target_blueprint: sx_item
+    cardinality: one
+  - code: conversion
+    value_type: relationship
+    target_blueprint: sx_conversion
+    cardinality: one
+"#;
+
+const ITEM_NAME_PATH: &str = "item.name";
+
+/// The `suffix_values` of the lines an incoming table on `document` lists,
+/// by line number, searched as the web app's table searches them.
+async fn incoming_lines(
+    client: &Client,
+    base_url: &str,
+    document: &Value,
+) -> HashMap<String, Value> {
+    let body = expect_success(
+        client
+            .post(format!("{base_url}/v1/records/search"))
+            .json(&json!({
+                "blueprint": {"code": "sx_document_line"},
+                "relationship_filters": [{"field": "document", "selected_target_ids": [document["id"]]}],
+                "page": {"size": 50},
+            }))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    suffixes_by_number(&body)
+}
+
+fn suffixes_by_number(body: &Value) -> HashMap<String, Value> {
+    body["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| {
+            (
+                item["table_values"]["number"][0]
+                    .as_str()
+                    .unwrap()
+                    .to_owned(),
+                item.get("suffix_values")
+                    .cloned()
+                    .unwrap_or_else(|| json!({})),
+            )
+        })
+        .collect()
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn an_incoming_table_reads_the_source_table_suffixes(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let mut catalog = Catalog::create(&client, &base_url).await;
+    for (code, definition) in [
+        ("sx_document", DOCUMENT),
+        ("sx_document_line", DOCUMENT_LINE),
+    ] {
+        catalog
+            .blueprints
+            .insert(code, create_blueprint(&client, &base_url, definition).await);
+    }
+    let stock = Stock::create(&client, &base_url).await;
+    let document = record(
+        &client,
+        &base_url,
+        "sx_document",
+        json!([scalar("number", "D-1")]),
+    )
+    .await;
+    let other = record(
+        &client,
+        &base_url,
+        "sx_document",
+        json!([scalar("number", "D-2")]),
+    )
+    .await;
+    let line = |number: &'static str, document: &Value, conversion: bool| {
+        let mut values = vec![
+            scalar("number", number),
+            scalar("quantity", 2),
+            scalar("base_quantity", 100),
+            relationship("document", document),
+            relationship("item", &stock.item),
+        ];
+        if conversion {
+            values.push(relationship("conversion", &stock.conversion));
+        }
+        record(&client, &base_url, "sx_document_line", Value::Array(values))
+    };
+    line("L-1", &document, true).await;
+    line("L-2", &document, false).await;
+    line("L-3", &other, true).await;
+
+    // The conversion's unit, falling back to the item's base unit; the
+    // layout-only path of `base_quantity` is not read.
+    let lines = incoming_lines(&client, &base_url, &document).await;
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert_eq!(
+        lines["L-1"],
+        json!({CONVERSION_PATH: "box", BASE_UNIT_PATH: "pcs"})
+    );
+    assert_eq!(lines["L-2"], json!({BASE_UNIT_PATH: "pcs"}));
+    assert!(
+        lines
+            .values()
+            .all(|values| values.get(ITEM_NAME_PATH).is_none())
+    );
+
+    // A reader who may not read the conversion falls through to the base unit.
+    let (reader, membership) = add_workspace_user(&pool).await;
+    for family in ["sx_document", "sx_document_line", "sx_item", "sx_unit"] {
+        grant_role(
+            &pool,
+            membership,
+            VIEWER_ROLE_ID,
+            GrantScope::BlueprintFamily(catalog.family(family)),
+        )
+        .await;
+    }
+    let repository = AttricatRepository::system(pool.clone())
+        .for_workspace(bootstrap_workspace_id())
+        .with_authorization_actor(AuthorizationActor {
+            user_id: reader,
+            token_id: None,
+        });
+    let blueprint = api::model::SearchBlueprint {
+        code: "sx_document_line".to_owned(),
+        version: None,
+    };
+    let relationship_filters: Vec<api::model::RelationshipFilter> = serde_json::from_value(
+        json!([{"field": "document", "selected_target_ids": [document["id"]]}]),
+    )
+    .unwrap();
+    let scope = repository
+        .resolve_search_scope(api::repository::SearchScopeRequest {
+            blueprint: &blueprint,
+            query: None,
+            filters: &[],
+            relationship_filters: &relationship_filters,
+            context_code: "default",
+            actor: reader,
+        })
+        .await
+        .unwrap();
+    let page = repository
+        .search_page(
+            &scope,
+            api::repository::SearchPageRequest {
+                code: "sx_document_line",
+                system_tags: &[],
+                outdated: false,
+                export_status: None,
+                data_quality: None,
+                sort: None,
+                cursor: None,
+                limit: 50,
+                loaded_filter_matches: api::repository::MAX_LOADED_FILTER_MATCHES,
+                include_total: false,
+                include_previews: false,
+            },
+            &|_| {},
+        )
+        .await
+        .unwrap();
+    let hidden = suffixes_by_number(&serde_json::to_value(&page).unwrap());
+    assert_eq!(hidden["L-1"], json!({BASE_UNIT_PATH: "pcs"}));
+
+    // A row whose conversion changes reads the table-only path from the new
+    // target before it saves.
+    let line_blueprint = &catalog.blueprints["sx_document_line"]["blueprint"];
+    let chosen = expect_success(
+        client
+            .post(format!("{base_url}/v1/records/default-values"))
+            .json(&json!({
+                "blueprint_id": line_blueprint["id"],
+                "blueprint_version": line_blueprint["version"],
+                "relationship": "conversion",
+                "target_record_id": stock.conversion["id"],
+            }))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(chosen["suffix_values"], json!({CONVERSION_PATH: "box"}));
+
+    server.abort();
+}

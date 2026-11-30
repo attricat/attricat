@@ -201,6 +201,8 @@ views:
 
 Kolumna ścieżki przez relacje z `suffix`, na przykład `item.weight`, musi kończyć się liczbą.
 
+Stąd jednostki bierze też edytowalna tabela pozycji na stronie innego rekordu, czyli `incoming_relationship_list` z `display: table`: każda kolumna liczbowa pokazuje jednostkę, którą ten widok tabeli deklaruje dla tego samego pola, niezależnie od kolejności kolumn. Deklaruj więc jednostki w `views.table` blueprintu pozycji, a nie na liście. Podczas edycji jednostka jest na końcu pola w komórce, a gdy zmienisz przelicznik jednostek pozycji, pokazuje jednostkę nowego przelicznika jeszcze przed zapisem. Pole, któremu ten widok tabeli nie nadaje `suffix`, nie ma jednostki w takich tabelach.
+
 ### Miniatury obrazów
 
 `attricat.table_image` pokazuje miniaturę dla atrybutu z jednym obrazem. Atrybut musi mieć `value_type: file`, `cardinality: one` (domyślnie) i `image_only: true`. Kolumna takiego atrybutu pokazuje miniaturę także bez `renderer`; wskazanie go zapisuje ten wybór wprost. Pozostałe kolumny plików pokazują, ile plików ma rekord.

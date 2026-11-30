@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { layoutSuffixPaths, suffixText } from './suffixes';
+import {
+  columnSuffixPaths,
+  layoutSuffixPaths,
+  suffixText,
+  tableColumnSuffixes,
+} from './suffixes';
 
 describe('suffixText', () => {
   const paths = ['conversion.unit.code', 'item.base_unit.code'];
@@ -66,5 +71,35 @@ describe('layoutSuffixPaths', () => {
       }),
     ).toEqual([]);
     expect(layoutSuffixPaths(undefined)).toEqual([]);
+  });
+});
+
+describe('tableColumnSuffixes', () => {
+  it('maps each column field to its first suffix paths', () => {
+    const suffixes = tableColumnSuffixes({
+      type: 'table',
+      columns: [
+        { field: 'number' },
+        { field: 'base_quantity', suffix: ['item.base_unit.code'] },
+        {
+          field: 'quantity',
+          suffix: ['conversion.unit.code', 'item.base_unit.code'],
+        },
+        { field: 'quantity', suffix: ['unit_note'] },
+      ],
+    });
+    expect([...suffixes]).toEqual([
+      ['base_quantity', ['item.base_unit.code']],
+      ['quantity', ['conversion.unit.code', 'item.base_unit.code']],
+    ]);
+    expect(columnSuffixPaths(suffixes)).toEqual([
+      'item.base_unit.code',
+      'conversion.unit.code',
+    ]);
+  });
+
+  it('finds nothing without a table view', () => {
+    expect(tableColumnSuffixes(undefined).size).toBe(0);
+    expect(tableColumnSuffixes({ type: 'stack', children: [] }).size).toBe(0);
   });
 });

@@ -29,11 +29,20 @@ import {
 } from '../../records/queryOptions';
 import { attributeLabel } from '../../records/recordDisplay';
 import { useRecordFieldSaves } from '../../records/useRecordFieldSaves';
+import { useSuffixValues } from '../../records/useSuffixValues';
+import {
+  columnSuffixPaths,
+  suffixText,
+  ValueSuffixContext,
+  type ColumnSuffixes,
+  type SuffixValues,
+} from '../suffixes';
 import {
   viewFieldEditComponents,
   viewFieldEditors,
 } from '../viewFieldComponents';
 import { AttributeValue } from './values/AttributeValue';
+import { ValueWithSuffix } from './values/ValueWithSuffix';
 import { cellEditorSx, rowActionsCellSx } from './cellEditorSx';
 import { EmptyValue } from '../../../components/EmptyValue';
 
@@ -51,6 +60,9 @@ export const IncomingEditableRow = ({
   contextId,
   editable,
   rowId,
+  suffixBlueprint,
+  suffixes,
+  suffixValues: savedSuffixValues,
 }: {
   actions: ReactNode;
   columns: readonly Attribute[];
@@ -58,6 +70,12 @@ export const IncomingEditableRow = ({
   /** Whether the page allows changing linked records at all. */
   editable: boolean;
   rowId: string;
+  /** The blueprint revision whose table view declares `suffixes`. */
+  suffixBlueprint: { id: string; version: number };
+  /** The source table view's column suffix paths, by attribute. */
+  suffixes: ColumnSuffixes;
+  /** The row's values of those paths, as the search read them. */
+  suffixValues: SuffixValues;
 }) => {
   const { t } = useTranslation();
   const client = useQueryClient();
@@ -96,6 +114,16 @@ export const IncomingEditableRow = ({
     updatedAt: form.data?.record.updated_at,
     fieldRules,
   });
+  // A changed relationship cell, such as the unit conversion, shows its new
+  // target's unit before it is saved.
+  const suffixValues = useSuffixValues({
+    blueprint: suffixBlueprint,
+    paths: columnSuffixPaths(suffixes),
+    contextId,
+    saved: savedSuffixValues,
+    savedFields: latestFields,
+    fields: saves.fields,
+  });
   const resolvedValues = preview.data?.values ?? {};
   // A failed save marks the fields it would have changed.
   const fieldErrors: Record<string, string> = saves.error
@@ -128,12 +156,18 @@ export const IncomingEditableRow = ({
   const renderCell = (column: Attribute) => {
     // The record's own blueprint version decides how the value is edited.
     const attribute = attributes.find((item) => item.code === column.code);
+    const suffix = suffixText(suffixes.get(column.code), suffixValues);
     if (!attribute || !changeableCodes.has(attribute.code)) {
       const value = resolvedValues[column.code]?.value;
-      return value === undefined || value === null ? (
-        <EmptyValue />
-      ) : (
+      if (value === undefined || value === null) return <EmptyValue />;
+      const shown = (
         <AttributeValue attribute={column} recordId={rowId} value={value} />
+      );
+      // A unit follows only a value that is shown.
+      return suffix === undefined || value === '' ? (
+        shown
+      ) : (
+        <ValueWithSuffix suffix={suffix}>{shown}</ValueWithSuffix>
       );
     }
     const editComponent = editComponents.get(attribute.code);
@@ -158,22 +192,25 @@ export const IncomingEditableRow = ({
           value={saves.fields[attribute.code] ?? ''}
         >
           {({ value, error, onChange }) => (
-            <RecordFormAttributeEditor
-              attribute={attribute}
-              component={editComponent}
-              contextId={contextId}
-              defaultContextId={contextId}
-              existingValues={existingValues}
-              fieldErrors={error ? { [attribute.code]: error } : fieldErrors}
-              lockedAttributes={locks}
-              movementManaged={movementManaged}
-              onChange={onChange}
-              onRecordUpdated={saves.noteRecordUpdated}
-              recordId={rowId}
-              required={required}
-              resolvedValues={resolvedValues}
-              value={value}
-            />
+            // A number input shows the unit at its end.
+            <ValueSuffixContext value={suffix}>
+              <RecordFormAttributeEditor
+                attribute={attribute}
+                component={editComponent}
+                contextId={contextId}
+                defaultContextId={contextId}
+                existingValues={existingValues}
+                fieldErrors={error ? { [attribute.code]: error } : fieldErrors}
+                lockedAttributes={locks}
+                movementManaged={movementManaged}
+                onChange={onChange}
+                onRecordUpdated={saves.noteRecordUpdated}
+                recordId={rowId}
+                required={required}
+                resolvedValues={resolvedValues}
+                value={value}
+              />
+            </ValueSuffixContext>
           )}
         </InlineFieldEditor>
         <FieldSaveStatus

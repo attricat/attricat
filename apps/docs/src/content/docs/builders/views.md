@@ -201,6 +201,8 @@ views:
 
 A relationship-path column with a `suffix`, such as `item.weight`, must end on a number.
 
+An editable table of lines on another record's page, an `incoming_relationship_list` with `display: table`, takes its units from here too: each number column shows the unit this table view declares for the same field, in any column order, so declare units on the line blueprint's `views.table`, not on the list. The unit sits at the end of the cell's input while you edit, and when you change a line's unit conversion it follows the new conversion before the line is saved. A field this table view gives no `suffix` has no unit in those tables.
+
 ### Image thumbnails
 
 `attricat.table_image` shows a thumbnail for a single-image attribute. The attribute must have `value_type: file`, `cardinality: one` (the default), and `image_only: true`. A column for such an attribute shows the thumbnail even without a `renderer`; naming it keeps the choice explicit. Other file columns show how many files a record has.

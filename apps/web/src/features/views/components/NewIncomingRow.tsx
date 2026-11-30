@@ -46,6 +46,13 @@ import {
   viewFieldEditors,
 } from '../viewFieldComponents';
 import { cellEditorSx, rowActionsCellSx } from './cellEditorSx';
+import { useSuffixValues } from '../../records/useSuffixValues';
+import {
+  columnSuffixPaths,
+  suffixText,
+  ValueSuffixContext,
+  type ColumnSuffixes,
+} from '../suffixes';
 
 const noValues: Readonly<Record<string, string>> = {};
 
@@ -62,6 +69,7 @@ export const NewIncomingRow = ({
   name,
   onClose,
   recordId,
+  suffixes,
 }: {
   /** The linking records' blueprint, as the table's rows were read with. */
   blueprint: BlueprintWithAttributes;
@@ -72,6 +80,8 @@ export const NewIncomingRow = ({
   name: string;
   onClose: () => void;
   recordId: string;
+  /** The source table view's column suffix paths, by attribute. */
+  suffixes: ColumnSuffixes;
 }) => {
   const { t } = useTranslation();
   const client = useQueryClient();
@@ -112,6 +122,14 @@ export const NewIncomingRow = ({
       !attributes.find((attribute) => attribute.code === code)?.generated,
   );
   const values = { ...fields, [field]: recordId };
+  // Number cells show the unit of the relationships chosen in the row, read
+  // from each target before the record exists.
+  const suffixValues = useSuffixValues({
+    blueprint: blueprint.blueprint,
+    paths: columnSuffixPaths(suffixes),
+    contextId,
+    fields: values,
+  });
   // The row is a new record: it previews the blueprint's `default_from`
   // values and runs its form assists, as the record form does. The link to
   // the page's record is set from the start, so defaults from it show at once.
@@ -250,40 +268,47 @@ export const NewIncomingRow = ({
                 <TableCell key={column.code}>
                   {attribute && (
                     <Box sx={cellEditorSx}>
-                      <RecordFormAttributeEditor
-                        attribute={attribute}
-                        component={editComponents.get(attribute.code)}
-                        contextId={contextId}
-                        defaultContextId={contextId}
-                        disabled={create.isPending}
-                        existingValues={[]}
-                        fieldErrors={fieldErrors}
-                        onChange={(value) => {
-                          setFields({
-                            ...latestFields.current,
-                            [attribute.code]: value,
-                          });
-                          if (
-                            attribute.value_type ===
-                            attributeValueTypes.relationship
-                          )
-                            suggestDefaults(attribute, value);
-                          else suggestions.markEdited(attribute.code);
-                          assistFieldChanged(attribute.code);
-                          setFieldErrors((current) => {
-                            const next = { ...current };
-                            delete next[attribute.code];
-                            return next;
-                          });
-                        }}
-                        required={
-                          requiredAttributes.includes(attribute.code) &&
-                          !filledByTarget.has(attribute.code)
-                        }
-                        resolvedValues={{}}
-                        suggestionNotes={suggestionNotes}
-                        value={fields[attribute.code] ?? ''}
-                      />
+                      <ValueSuffixContext
+                        value={suffixText(
+                          suffixes.get(attribute.code),
+                          suffixValues,
+                        )}
+                      >
+                        <RecordFormAttributeEditor
+                          attribute={attribute}
+                          component={editComponents.get(attribute.code)}
+                          contextId={contextId}
+                          defaultContextId={contextId}
+                          disabled={create.isPending}
+                          existingValues={[]}
+                          fieldErrors={fieldErrors}
+                          onChange={(value) => {
+                            setFields({
+                              ...latestFields.current,
+                              [attribute.code]: value,
+                            });
+                            if (
+                              attribute.value_type ===
+                              attributeValueTypes.relationship
+                            )
+                              suggestDefaults(attribute, value);
+                            else suggestions.markEdited(attribute.code);
+                            assistFieldChanged(attribute.code);
+                            setFieldErrors((current) => {
+                              const next = { ...current };
+                              delete next[attribute.code];
+                              return next;
+                            });
+                          }}
+                          required={
+                            requiredAttributes.includes(attribute.code) &&
+                            !filledByTarget.has(attribute.code)
+                          }
+                          resolvedValues={{}}
+                          suggestionNotes={suggestionNotes}
+                          value={fields[attribute.code] ?? ''}
+                        />
+                      </ValueSuffixContext>
                     </Box>
                   )}
                 </TableCell>

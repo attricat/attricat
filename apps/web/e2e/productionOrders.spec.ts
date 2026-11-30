@@ -227,7 +227,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
 /**
  * Publishes a production order whose material lines reserve stock on
  * approval, listed on the order's page as an editable table, and receives
- * 10 of a material.
+ * 10 of a material. The lines' own table view shows each quantity in its
+ * material's unit.
  */
 const productionWithLines = async () => {
   const run = suffix();
@@ -241,7 +242,7 @@ const productionWithLines = async () => {
   const material = await createRecordBlueprint(
     codes.material,
     `Line materials ${run}`,
-    'attributes:\n  - code: title\n    value_type: string\n    tags: [searchable]',
+    'attributes:\n  - code: title\n    value_type: string\n    tags: [searchable]\n  - code: unit\n    value_type: string',
   );
   await createRecordBlueprint(
     codes.stockItem,
@@ -315,7 +316,13 @@ attributes:
   await createRecordBlueprint(
     codes.line,
     `Material lines ${run}`,
-    `attributes:
+    `views:
+  table:
+    type: table
+    columns:
+      - {field: title}
+      - {field: quantity, suffix: [material.unit]}
+attributes:
   - code: title
     value_type: string
   - code: production
@@ -342,7 +349,10 @@ movements:
     target: {relationship: stock_item, blueprint: ${codes.stockItem}, balance: reserved, key: material, values: {material: material}}
     apply_on: [{relationship: production, attribute: status, to: approved}]`,
   );
-  const steel = await createRecord(material, [scalar('title', 'Steel')]);
+  const steel = await createRecord(material, [
+    scalar('title', 'Steel'),
+    scalar('unit', 'kg'),
+  ]);
   const received = await createRecord(receipt, [
     scalar('title', 'PZ/1'),
     relationship('material', steel.id),
@@ -377,6 +387,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const picker = page.getByRole('dialog', { name: /^Select / });
       await picker.getByRole('radio', { name: 'Steel' }).check();
       await picker.getByRole('button', { name: 'Apply' }).click();
+      // The chosen material's unit shows before the line is saved.
+      await expect(newRow.getByText('kg', { exact: true })).toBeVisible();
       await newRow.getByLabel('quantity', { exact: true }).fill(quantity);
       await newRow.getByLabel('quantity', { exact: true }).press('Enter');
       // The row empties for the next line once this one is saved.
@@ -395,6 +407,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(lines.getByRole('row')).toHaveCount(3);
     const quantities = lines.getByRole('spinbutton', { name: 'quantity' });
     await expect(quantities).toHaveCount(2);
+    // Each line's quantity input ends with its material's unit.
+    await expect(lines.getByText('kg', { exact: true })).toHaveCount(2);
 
     // A cell edits its line in place and saves when it is left.
     await quantities.first().fill('5');
@@ -426,6 +440,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     );
     await expect(lines.getByRole('spinbutton')).toHaveCount(0);
     await expect(lines.getByText('5', { exact: true })).toBeVisible();
+    await expect(lines.getByText('kg', { exact: true })).toBeVisible();
 
     // The line still opens beside the order, with its applied values locked.
     await lines.getByRole('button', { name: /^Open / }).click();
