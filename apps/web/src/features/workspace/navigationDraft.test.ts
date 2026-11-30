@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  moveRowToSection,
+  canMoveRow,
+  moveRow,
   navigationDraftConfiguration,
   navigationDraftFromConfiguration,
   removeSection,
@@ -43,39 +44,41 @@ describe('navigation draft', () => {
     ]);
   });
 
-  it('moves shortcuts between sections and keeps emptied sections', () => {
+  it('moves shortcuts one place, across section boundaries, and keeps emptied sections', () => {
     const sections = navigationDraftFromConfiguration(saved);
-    const sales = sections[1].key;
-    const moved = moveRowToSection(
-      moveRowToSection(sections, 'order', ungroupedSectionKey),
-      'invoice',
-      ungroupedSectionKey,
-    );
-    expect(moved[1].rows).toEqual([]);
-    expect(navigationDraftConfiguration(moved)).toEqual({
-      explore_navigation: [
-        { blueprint_code: 'product', visible_to_role_codes: ['reader'] },
-        { blueprint_code: 'order', visible_to_role_codes: [] },
-        { blueprint_code: 'invoice', visible_to_role_codes: [] },
-      ],
-      sections: ['Sales', 'Empty'],
-    });
-    expect(
-      navigationDraftConfiguration(moveRowToSection(sections, 'product', sales))
-        .explore_navigation,
-    ).toEqual([
-      { blueprint_code: 'order', section: 'Sales', visible_to_role_codes: [] },
-      {
-        blueprint_code: 'invoice',
-        section: 'Sales',
-        visible_to_role_codes: [],
-      },
-      {
-        blueprint_code: 'product',
-        section: 'Sales',
-        visible_to_role_codes: ['reader'],
-      },
+    const codes = (draft: typeof sections) =>
+      draft.map((section) => section.rows.map((row) => row.blueprint_code));
+    expect(codes(sections)).toEqual([['product'], ['order', 'invoice'], []]);
+    // Within a section, rows swap.
+    expect(codes(moveRow(sections, 'invoice', -1))).toEqual([
+      ['product'],
+      ['invoice', 'order'],
+      [],
     ]);
+    // Past a section's edge, a row joins the neighbour: at its end going up,
+    // at its start going down, and into an empty section.
+    expect(codes(moveRow(sections, 'order', -1))).toEqual([
+      ['product', 'order'],
+      ['invoice'],
+      [],
+    ]);
+    expect(codes(moveRow(sections, 'product', 1))).toEqual([
+      [],
+      ['product', 'order', 'invoice'],
+      [],
+    ]);
+    const emptied = moveRow(moveRow(sections, 'invoice', 1), 'order', 1);
+    expect(codes(emptied)).toEqual([['product'], [], ['order', 'invoice']]);
+    expect(navigationDraftConfiguration(emptied).sections).toEqual([
+      'Sales',
+      'Empty',
+    ]);
+    // Nothing moves before the first shortcut or after the last.
+    expect(codes(moveRow(emptied, 'invoice', 1))).toEqual(codes(emptied));
+    expect(canMoveRow(sections, 0, 0, -1)).toBe(false);
+    expect(canMoveRow(sections, 0, 0, 1)).toBe(true);
+    expect(canMoveRow(emptied, 2, 1, 1)).toBe(false);
+    expect(canMoveRow(emptied, 2, 0, -1)).toBe(true);
   });
 
   it('rearranges rows from dragged row keys', () => {

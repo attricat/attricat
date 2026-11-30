@@ -83,7 +83,7 @@ describe('WorkspaceNavigationSection', () => {
         <WorkspaceNavigationSection canManage />
       </QueryClientProvider>,
     );
-    await screen.findByRole('combobox', { name: 'Blueprint' });
+    await screen.findByText('Product');
     expect(
       screen.queryByRole('dialog', {
         name: 'Leave without saving the shortcuts?',
@@ -91,7 +91,7 @@ describe('WorkspaceNavigationSection', () => {
     ).toBeNull();
     blocker.status = 'blocked';
     try {
-      fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Product' }));
       const dialog = await screen.findByRole('dialog', {
         name: 'Leave without saving the shortcuts?',
       });
@@ -104,17 +104,15 @@ describe('WorkspaceNavigationSection', () => {
     }
   });
 
-  it('prevents assigning the same blueprint to two shortcuts', async () => {
+  it('shows each shortcut as one line, its blueprint fixed', async () => {
     vi.mocked(listExploreNavigation).mockResolvedValue({
       explore_navigation: [
         { blueprint_code: 'product', visible_to_role_codes: [] },
-        { blueprint_code: 'other', visible_to_role_codes: [] },
       ],
       sections: [],
     });
     vi.mocked(listRecordBlueprints).mockResolvedValue([
       { code: 'product', name: 'Product' },
-      { code: 'other', name: 'Other' },
     ] as never);
     vi.mocked(listRoles).mockResolvedValue([]);
     render(
@@ -122,15 +120,14 @@ describe('WorkspaceNavigationSection', () => {
         <WorkspaceNavigationSection canManage />
       </QueryClientProvider>,
     );
-    const selects = await screen.findAllByRole('combobox', {
-      name: 'Blueprint',
-    });
-    fireEvent.mouseDown(selects[1]);
+    expect(await screen.findByText('Product')).toBeTruthy();
+    expect(screen.getByText('product')).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: 'Blueprint' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Section' })).toBeNull();
+    // No roles chosen shows every role, not an empty field.
     expect(
-      (
-        await screen.findByRole('option', { name: 'Product (product)' })
-      ).getAttribute('aria-disabled'),
-    ).toBe('true');
+      screen.getByRole('combobox', { name: 'Visible to roles' }).textContent,
+    ).toBe('All roles');
   });
 
   it('keeps the saved navigation snapshot stable until the request finishes', async () => {
@@ -154,11 +151,13 @@ describe('WorkspaceNavigationSection', () => {
       </QueryClientProvider>,
     );
     const save = await screen.findByRole('button', { name: 'Save navigation' });
-    await screen.findByRole('button', { name: 'Remove' });
+    await screen.findByRole('button', { name: 'Remove Product' });
     fireEvent.click(save);
     await waitFor(() => expect(updateExploreNavigation).toHaveBeenCalledOnce());
     expect(
-      screen.getByRole('button', { name: 'Remove' }).hasAttribute('disabled'),
+      screen
+        .getByRole('button', { name: 'Remove Product' })
+        .hasAttribute('disabled'),
     ).toBe(true);
     expect(
       screen
@@ -172,7 +171,7 @@ describe('WorkspaceNavigationSection', () => {
     ).toBe('true');
   });
 
-  it('keeps chosen roles and saves plain entries after changing a blueprint', async () => {
+  it('adds a shortcut to a blueprint chosen in a dialog, offering only unused ones', async () => {
     vi.mocked(listExploreNavigation).mockResolvedValue({
       explore_navigation: [
         { blueprint_code: 'product', visible_to_role_codes: [] },
@@ -182,6 +181,7 @@ describe('WorkspaceNavigationSection', () => {
     vi.mocked(listRecordBlueprints).mockResolvedValue([
       { code: 'product', name: 'Product' },
       { code: 'other', name: 'Other' },
+      { code: 'order', name: 'Order' },
     ] as never);
     vi.mocked(listRoles).mockResolvedValue([{ code: 'reader' }] as never);
     vi.mocked(updateExploreNavigation).mockResolvedValue(undefined as never);
@@ -196,35 +196,61 @@ describe('WorkspaceNavigationSection', () => {
     fireEvent.mouseDown(roles);
     fireEvent.click(await screen.findByRole('option', { name: 'reader' }));
     fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Blueprint' }));
-    fireEvent.click(
-      await screen.findByRole('option', { name: 'Other (other)' }),
-    );
-    expect(roles.isConnected).toBe(true);
-    expect(roles.textContent).toBe('reader');
-    expect(
-      screen
-        .getByRole('button', { name: 'Add shortcut' })
-        .hasAttribute('disabled'),
-    ).toBe(false);
 
     fireEvent.click(screen.getByRole('button', { name: 'Add shortcut' }));
-    expect(
-      screen
-        .getByRole('button', { name: 'Add shortcut' })
-        .hasAttribute('disabled'),
-    ).toBe(true);
+    const dialog = await screen.findByRole('dialog', { name: 'Add shortcut' });
+    const submit = within(dialog).getByRole('button', { name: 'Add shortcut' });
+    expect(submit.hasAttribute('disabled')).toBe(true);
+    const picker = within(dialog).getByRole('combobox', { name: 'Blueprint' });
+    fireEvent.mouseDown(picker);
+    const options = (await screen.findAllByRole('option')).map(
+      (option) => option.textContent,
+    );
+    expect(options).toEqual(['Other (other)', 'Order (order)']);
+    fireEvent.click(screen.getByRole('option', { name: 'Other (other)' }));
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Add shortcut' })).toBeNull(),
+    );
+    expect(screen.getByText('Other')).toBeTruthy();
+    expect(roles.textContent).toBe('reader');
+
     fireEvent.click(screen.getByRole('button', { name: 'Save navigation' }));
     await waitFor(() =>
       expect(vi.mocked(updateExploreNavigation).mock.calls[0]?.[0]).toEqual({
         explore_navigation: [
-          { blueprint_code: 'other', visible_to_role_codes: ['reader'] },
-          { blueprint_code: 'product', visible_to_role_codes: [] },
+          { blueprint_code: 'product', visible_to_role_codes: ['reader'] },
+          { blueprint_code: 'other', visible_to_role_codes: [] },
         ],
         sections: [],
       }),
     );
   });
+
+  it('disables adding once every blueprint has a shortcut', async () => {
+    vi.mocked(listExploreNavigation).mockResolvedValue({
+      explore_navigation: [
+        { blueprint_code: 'product', visible_to_role_codes: [] },
+      ],
+      sections: [],
+    });
+    vi.mocked(listRecordBlueprints).mockResolvedValue([
+      { code: 'product', name: 'Product' },
+    ] as never);
+    vi.mocked(listRoles).mockResolvedValue([]);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <WorkspaceNavigationSection canManage />
+      </QueryClientProvider>,
+    );
+    await screen.findByText('Product');
+    expect(
+      screen
+        .getByRole('button', { name: 'Add shortcut' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+  });
+
   it('groups shortcuts into named sections and saves them', async () => {
     vi.mocked(listExploreNavigation).mockResolvedValue({
       explore_navigation: [
@@ -244,7 +270,7 @@ describe('WorkspaceNavigationSection', () => {
         <WorkspaceNavigationSection canManage />
       </QueryClientProvider>,
     );
-    await screen.findAllByRole('combobox', { name: 'Blueprint' });
+    await screen.findByText('Order');
     fireEvent.click(screen.getByRole('button', { name: 'Add section' }));
     const name = screen.getByRole('textbox', { name: 'Section name' });
     expect(document.activeElement).toBe(name);
@@ -252,18 +278,24 @@ describe('WorkspaceNavigationSection', () => {
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
     expect(
       screen.getByText(
-        'Drag shortcuts here, or choose this section on a shortcut.',
+        'Drag shortcuts here, or move them here with their arrows.',
       ),
     ).toBeTruthy();
 
     // The new section needs a name before saving.
     expect(screen.getByText('Name the section.')).toBeTruthy();
-    fireEvent.mouseDown(
-      screen.getAllByRole('combobox', { name: 'Section' })[1],
-    );
-    fireEvent.click(
-      await screen.findByRole('option', { name: 'Unnamed section' }),
-    );
+    // The last shortcut's down arrow moves it into the section below.
+    fireEvent.click(screen.getByRole('button', { name: 'Move Order down' }));
+    expect(
+      screen.queryByText(
+        'Drag shortcuts here, or move them here with their arrows.',
+      ),
+    ).toBeNull();
+    expect(
+      screen
+        .getByRole('button', { name: 'Move Order down' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
     expect(screen.getByText('Name the section.')).toBeTruthy();
     const save = screen.getByRole('button', { name: 'Save navigation' });
     expect(save.hasAttribute('disabled')).toBe(true);

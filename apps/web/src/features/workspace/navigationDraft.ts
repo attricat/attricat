@@ -100,25 +100,57 @@ export const withRowKeysBySection = (
   }));
 };
 
-/** Moves a row to the end of another section. */
-export const moveRowToSection = (
+/**
+ * Moves a row one place up (`-1`) or down (`1`). From a section's first or
+ * last row it moves into the neighbouring section, to its end when moving up
+ * and its start when moving down, so the arrows alone can place a shortcut
+ * in any section.
+ */
+export const moveRow = (
   sections: readonly NavigationDraftSection[],
   rowKey: string,
-  sectionKey: string,
+  direction: -1 | 1,
 ): NavigationDraftSection[] => {
-  const row = sections
-    .flatMap((section) => section.rows)
-    .find((candidate) => candidate.rowKey === rowKey);
-  if (!row) return [...sections];
-  return sections.map((section) => {
-    const rows = section.rows.filter(
-      (candidate) => candidate.rowKey !== rowKey,
+  const from = sections.findIndex((section) =>
+    section.rows.some((row) => row.rowKey === rowKey),
+  );
+  if (from < 0) return [...sections];
+  const { rows } = sections[from];
+  const index = rows.findIndex((row) => row.rowKey === rowKey);
+  const target = index + direction;
+  if (target >= 0 && target < rows.length) {
+    const next = [...rows];
+    [next[index], next[target]] = [next[target], next[index]];
+    return sections.map((section, at) =>
+      at === from ? { ...section, rows: next } : section,
     );
-    return section.key === sectionKey
-      ? { ...section, rows: [...rows, row] }
-      : { ...section, rows };
+  }
+  const to = from + direction;
+  if (to < 0 || to >= sections.length) return [...sections];
+  const row = rows[index];
+  return sections.map((section, at) => {
+    if (at === from)
+      return { ...section, rows: rows.filter((other) => other !== row) };
+    if (at === to)
+      return {
+        ...section,
+        rows: direction < 0 ? [...section.rows, row] : [row, ...section.rows],
+      };
+    return section;
   });
 };
+
+/** Whether `moveRow` can move the row: not before the first shortcut or after the last. */
+export const canMoveRow = (
+  sections: readonly NavigationDraftSection[],
+  sectionIndex: number,
+  index: number,
+  direction: -1 | 1,
+) =>
+  direction < 0
+    ? sectionIndex > 0 || index > 0
+    : sectionIndex < sections.length - 1 ||
+      index < sections[sectionIndex].rows.length - 1;
 
 /** Removes a section and keeps its shortcuts at the end of the ungrouped ones. */
 export const removeSection = (

@@ -6,6 +6,7 @@ import { useSortable } from '@dnd-kit/react/sortable';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
+  Box,
   Button,
   IconButton,
   Paper,
@@ -18,7 +19,6 @@ import {
 import {
   memo,
   useCallback,
-  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -37,8 +37,10 @@ import {
 import { listExploreNavigation, updateExploreNavigation } from './api';
 import {
   exploreNavigationSectionMaxLength,
-  navigationSelectMinWidth,
+  navigationRolesWidth,
+  navigationSectionNameMaxWidth,
 } from './constants';
+import { AddShortcutDialog } from './AddShortcutDialog';
 import { workspaceQueryKeys } from './queryKeys';
 import { lexiconText } from '../lexicon/lexicon';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
@@ -50,7 +52,8 @@ import { useBeforeUnloadWarning } from '../drafts/useBeforeUnloadWarning';
 import { sortablePlugins } from '../../components/sortableAccessibility';
 import {
   addSection,
-  moveRowToSection,
+  canMoveRow,
+  moveRow,
   navigationDraftConfiguration,
   navigationDraftFromConfiguration,
   removeSection,
@@ -72,29 +75,74 @@ const dragTypes = { shortcut: 'shortcut', section: 'section' } as const;
  */
 const sortableSectionId = (key: string) => `sortable-section:${key}`;
 
-type Blueprint = { code: string; name: string };
-
-/** A section as the per-shortcut section picker lists it. */
-type SectionOption = { key: string; label: string };
-
 /** Edits a shortcut row asks for, naming itself by section and row key. */
 type RowActionHandlers = {
   change: (sectionKey: string, row: NavigationRow) => void;
-  move: (sectionKey: string, index: number, direction: -1 | 1) => void;
-  moveToSection: (rowKey: string, sectionKey: string) => void;
+  move: (rowKey: string, direction: -1 | 1) => void;
   remove: (sectionKey: string, rowKey: string) => void;
 };
 
-/** Buttons kept together on one line, level with the fields beside them. */
-const RowActions = ({ children }: { children: ReactNode }) => (
-  <Stack
-    direction="row"
-    spacing={1}
-    sx={{ alignItems: 'center', minHeight: (theme) => theme.spacing(7) }}
-  >
-    {children}
-  </Stack>
+/** An icon-only action with its name as tooltip and accessible label. */
+const ActionButton = ({
+  disabled,
+  icon,
+  label,
+  onClick,
+  tooltip,
+}: {
+  disabled: boolean;
+  icon: ReactNode;
+  /** Names the action and what it acts on, for assistive technology. */
+  label: string;
+  onClick: () => void;
+  tooltip: string;
+}) => (
+  <Tooltip title={tooltip}>
+    {/* A disabled button fires no events, so the tooltip needs a wrapper. */}
+    <span>
+      <IconButton
+        aria-label={label}
+        disabled={disabled}
+        onClick={onClick}
+        size="small"
+      >
+        {icon}
+      </IconButton>
+    </span>
+  </Tooltip>
 );
+
+/** The drag handle of a shortcut or section. */
+const DragHandle = ({
+  disabled,
+  dragging,
+  handleRef,
+  label,
+}: {
+  disabled: boolean;
+  dragging: boolean;
+  handleRef: (element: Element | null) => void;
+  label: string;
+}) => (
+  <IconButton
+    aria-label={label}
+    disabled={disabled}
+    ref={handleRef}
+    size="small"
+    sx={{ cursor: dragging ? 'grabbing' : 'grab', touchAction: 'none' }}
+  >
+    <GripVerticalIcon />
+  </IconButton>
+);
+
+/** Lifts a dragged row or section above the others. */
+const draggingSx = (dragging: boolean) => ({
+  boxShadow: dragging ? 3 : undefined,
+  // Shadows barely show on dark paper, so outline the lifted item too.
+  outline: (theme: { palette: { divider: string } }) =>
+    dragging ? `1px solid ${theme.palette.divider}` : 'none',
+  zIndex: dragging ? 1 : undefined,
+});
 
 /**
  * Every prop is stable unless this row's own data changes, so editing one of
@@ -102,45 +150,29 @@ const RowActions = ({ children }: { children: ReactNode }) => (
  */
 type ShortcutRowProps = {
   actions: RowActionHandlers;
-  blueprints: readonly Blueprint[] | undefined;
-  /** JSON list of the blueprint codes any shortcut uses, this one's included. */
-  usedCodesKey: string;
-  count: number;
+  canMoveDown: boolean;
+  canMoveUp: boolean;
   disabled: boolean;
   index: number;
+  /** The blueprint's name, or its code once it is no longer published. */
+  label: string;
   roleCodes: readonly string[];
   row: NavigationRow;
   sectionKey: string;
-  /** JSON list of `[key, label]` for each section. */
-  sectionOptionsKey: string;
 };
 
 const ShortcutRow = memo(function ShortcutRow({
   actions,
-  blueprints,
-  usedCodesKey,
-  count,
+  canMoveDown,
+  canMoveUp,
   disabled,
   index,
+  label,
   roleCodes,
   row,
   sectionKey,
-  sectionOptionsKey,
 }: ShortcutRowProps) {
   const { t } = useTranslation();
-  const blueprintsInUse = useMemo(
-    () => new Set(JSON.parse(usedCodesKey) as string[]),
-    [usedCodesKey],
-  );
-  const sectionOptions = useMemo(
-    () =>
-      (JSON.parse(sectionOptionsKey) as [string, string][]).map(
-        ([key, label]): SectionOption => ({ key, label }),
-      ),
-    [sectionOptionsKey],
-  );
-  const onChange = (changed: NavigationRow) =>
-    actions.change(sectionKey, changed);
   const { handleRef, isDragSource, ref } = useSortable({
     accept: dragTypes.shortcut,
     disabled,
@@ -149,149 +181,99 @@ const ShortcutRow = memo(function ShortcutRow({
     index,
     type: dragTypes.shortcut,
   });
-  const blueprintName = blueprints?.find(
-    (blueprint) => blueprint.code === row.blueprint_code,
-  )?.name;
-  const label = blueprintName ? lexiconText(blueprintName) : row.blueprint_code;
   return (
-    <Paper
+    <Box
       ref={ref}
       sx={{
-        boxShadow: isDragSource ? 3 : undefined,
-        // Shadows barely show on dark paper, so outline the lifted row too.
-        outline: (theme) =>
-          isDragSource ? `1px solid ${theme.palette.divider}` : 'none',
-        p: 2,
-        zIndex: isDragSource ? 1 : undefined,
+        alignItems: 'center',
+        bgcolor: 'background.paper',
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: 1,
+        px: 1,
+        py: 0.5,
+        '& + &': { borderTop: 1, borderColor: 'divider' },
+        ...draggingSx(isDragSource),
       }}
     >
-      <Stack
-        direction={{ xs: 'column', md: 'row' }}
-        spacing={1.5}
-        sx={{ alignItems: { md: 'flex-start' }, flexWrap: 'wrap' }}
-        useFlexGap
-      >
-        <IconButton
-          aria-label={t('workspace.dragShortcut', { shortcut: label })}
-          disabled={disabled}
-          ref={handleRef}
-          size="small"
-          sx={{
-            alignSelf: 'flex-start',
-            // Centred on the fields beside it.
-            mt: { md: 1.5 },
-            cursor: isDragSource ? 'grabbing' : 'grab',
-            touchAction: 'none',
-          }}
-        >
-          <GripVerticalIcon />
-        </IconButton>
-        <TextField
-          disabled={disabled}
-          label={t('workspace.navigationBlueprint')}
-          onChange={(event) =>
-            onChange({ ...row, blueprint_code: event.target.value })
-          }
-          select
-          value={row.blueprint_code}
-          sx={{ minWidth: navigationSelectMinWidth }}
-        >
-          {/* Until blueprints load, or once this one is unpublished,
-              the saved code is still an option the field can show. */}
-          {!blueprints?.some(
-            (blueprint) => blueprint.code === row.blueprint_code,
-          ) && (
-            <MenuItem value={row.blueprint_code}>{row.blueprint_code}</MenuItem>
-          )}
-          {(blueprints ?? []).map((blueprint) => (
-            <MenuItem
-              disabled={
-                blueprint.code !== row.blueprint_code &&
-                blueprintsInUse.has(blueprint.code)
-              }
-              key={blueprint.code}
-              value={blueprint.code}
-            >
-              {lexiconText(blueprint.name)} ({blueprint.code})
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          disabled={disabled}
-          helperText={t('workspace.navigationEveryRole')}
-          label={t('workspace.navigationVisibleRoles')}
-          onChange={(event) => {
-            const { value } = event.target as { value: unknown };
-            onChange({
-              ...row,
-              visible_to_role_codes: Array.isArray(value)
-                ? value.map(String)
-                : String(value).split(','),
-            });
-          }}
-          select
-          slotProps={{
-            select: {
-              multiple: true,
-              renderValue: (selected) => (selected as string[]).join(', '),
+      <DragHandle
+        disabled={disabled}
+        dragging={isDragSource}
+        handleRef={handleRef}
+        label={t('workspace.dragShortcut', { shortcut: label })}
+      />
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography noWrap variant="body2">
+          {label}
+        </Typography>
+        <Typography color="textSecondary" noWrap variant="caption">
+          {row.blueprint_code}
+        </Typography>
+      </Box>
+      <TextField
+        disabled={disabled}
+        onChange={(event) => {
+          const { value } = event.target as { value: unknown };
+          actions.change(sectionKey, {
+            ...row,
+            visible_to_role_codes: Array.isArray(value)
+              ? value.map(String)
+              : String(value).split(','),
+          });
+        }}
+        select
+        size="small"
+        slotProps={{
+          select: {
+            // Every row has one; a visible label on each would crowd them.
+            SelectDisplayProps: {
+              'aria-label': t('workspace.navigationVisibleRoles'),
             },
-          }}
-          value={row.visible_to_role_codes}
-          sx={{ minWidth: navigationSelectMinWidth }}
-        >
-          {/* Saved codes stay selectable before roles load, or after a
-              role is deleted. */}
-          {[...new Set([...roleCodes, ...row.visible_to_role_codes])].map(
-            (code) => (
-              <MenuItem key={code} value={code}>
-                {code}
-              </MenuItem>
-            ),
-          )}
-        </TextField>
-        {sectionOptions.length > 1 && (
-          <TextField
-            disabled={disabled}
-            label={t('workspace.navigationSection')}
-            onChange={(event) =>
-              actions.moveToSection(row.rowKey, event.target.value)
-            }
-            select
-            value={sectionKey}
-            sx={{ minWidth: navigationSelectMinWidth }}
-          >
-            {sectionOptions.map((section) => (
-              <MenuItem key={section.key} value={section.key}>
-                {section.label}
-              </MenuItem>
-            ))}
-          </TextField>
+            displayEmpty: true,
+            multiple: true,
+            renderValue: (selected) =>
+              (selected as string[]).length > 0
+                ? (selected as string[]).join(', ')
+                : t('workspace.navigationAllRoles'),
+          },
+        }}
+        value={row.visible_to_role_codes}
+        sx={{ width: { xs: '100%', sm: navigationRolesWidth } }}
+      >
+        {/* Saved codes stay selectable before roles load, or after a
+            role is deleted. */}
+        {[...new Set([...roleCodes, ...row.visible_to_role_codes])].map(
+          (code) => (
+            <MenuItem key={code} value={code}>
+              {code}
+            </MenuItem>
+          ),
         )}
-        <RowActions>
-          <Button
-            disabled={disabled}
-            onClick={() => actions.remove(sectionKey, row.rowKey)}
-            startIcon={<Trash2Icon />}
-          >
-            {t('workspace.remove')}
-          </Button>
-          <Button
-            disabled={disabled || index === 0}
-            onClick={() => actions.move(sectionKey, index, -1)}
-            startIcon={<ArrowUpIcon />}
-          >
-            {t('workspace.moveUp')}
-          </Button>
-          <Button
-            disabled={disabled || index === count - 1}
-            onClick={() => actions.move(sectionKey, index, 1)}
-            startIcon={<ArrowDownIcon />}
-          >
-            {t('workspace.moveDown')}
-          </Button>
-        </RowActions>
+      </TextField>
+      <Stack direction="row">
+        <ActionButton
+          disabled={disabled || !canMoveUp}
+          icon={<ArrowUpIcon />}
+          label={t('workspace.moveShortcutUp', { shortcut: label })}
+          onClick={() => actions.move(row.rowKey, -1)}
+          tooltip={t('workspace.moveUp')}
+        />
+        <ActionButton
+          disabled={disabled || !canMoveDown}
+          icon={<ArrowDownIcon />}
+          label={t('workspace.moveShortcutDown', { shortcut: label })}
+          onClick={() => actions.move(row.rowKey, 1)}
+          tooltip={t('workspace.moveDown')}
+        />
+        <ActionButton
+          disabled={disabled}
+          icon={<Trash2Icon />}
+          label={t('workspace.removeShortcut', { shortcut: label })}
+          onClick={() => actions.remove(sectionKey, row.rowKey)}
+          tooltip={t('workspace.remove')}
+        />
       </Stack>
-    </Paper>
+    </Box>
   );
 });
 
@@ -313,14 +295,12 @@ const ShortcutDropZone = ({
     type: dragTypes.section,
   });
   return (
-    <Stack
+    <Box
       ref={ref}
-      spacing={1.5}
       sx={{
-        border: 1,
-        borderColor: isDropTarget ? 'primary.main' : 'transparent',
-        borderRadius: 1,
-        borderStyle: 'dashed',
+        outline: 1,
+        outlineColor: isDropTarget ? 'primary.main' : 'transparent',
+        outlineStyle: 'dashed',
         minHeight: (theme) => theme.spacing(6),
       }}
     >
@@ -336,7 +316,7 @@ const ShortcutDropZone = ({
             : t('workspace.navigationSectionEmpty')}
         </Typography>
       )}
-    </Stack>
+    </Box>
   );
 };
 
@@ -382,84 +362,65 @@ const NamedSection = ({
     nameRef.current?.scrollIntoView({ block: 'center' });
     nameRef.current?.focus({ preventScroll: true });
   }, [focusName]);
+  const label = name.trim() || t('workspace.navigationUnnamedSection');
   return (
-    <Paper
-      ref={ref}
-      sx={{
-        boxShadow: isDragSource ? 3 : undefined,
-        outline: (theme) =>
-          isDragSource ? `1px solid ${theme.palette.divider}` : 'none',
-        p: 2,
-        zIndex: isDragSource ? 1 : undefined,
-      }}
-      variant="outlined"
-    >
-      <Stack spacing={1.5}>
-        <Stack
-          direction={{ xs: 'column', md: 'row' }}
-          spacing={1.5}
-          sx={{ alignItems: { md: 'flex-start' }, flexWrap: 'wrap' }}
-          useFlexGap
-        >
-          <IconButton
-            aria-label={t('workspace.dragSection', {
-              section: name.trim() || t('workspace.navigationUnnamedSection'),
-            })}
-            disabled={disabled}
-            ref={handleRef}
-            size="small"
-            sx={{
-              alignSelf: 'flex-start',
-              mt: { md: 1.5 },
-              cursor: isDragSource ? 'grabbing' : 'grab',
-              touchAction: 'none',
-            }}
-          >
-            <GripVerticalIcon />
-          </IconButton>
-          <TextField
-            inputRef={nameRef}
-            disabled={disabled}
-            error={problem !== undefined}
-            helperText={problem}
-            label={t('workspace.navigationSectionName')}
-            onChange={(event) => onRename(event.target.value)}
-            slotProps={{
-              htmlInput: { maxLength: exploreNavigationSectionMaxLength },
-            }}
-            value={name}
-            sx={{ minWidth: navigationSelectMinWidth }}
+    <Paper ref={ref} sx={draggingSx(isDragSource)} variant="outlined">
+      <Box
+        sx={{
+          alignItems: 'flex-start',
+          borderBottom: 1,
+          borderColor: 'divider',
+          display: 'flex',
+          gap: 1,
+          px: 1,
+          py: 1,
+        }}
+      >
+        <DragHandle
+          disabled={disabled}
+          dragging={isDragSource}
+          handleRef={handleRef}
+          label={t('workspace.dragSection', { section: label })}
+        />
+        <TextField
+          inputRef={nameRef}
+          disabled={disabled}
+          error={problem !== undefined}
+          helperText={problem}
+          label={t('workspace.navigationSectionName')}
+          onChange={(event) => onRename(event.target.value)}
+          size="small"
+          slotProps={{
+            htmlInput: { maxLength: exploreNavigationSectionMaxLength },
+          }}
+          value={name}
+          sx={{ flex: 1, maxWidth: navigationSectionNameMaxWidth }}
+        />
+        <Stack direction="row" sx={{ ml: 'auto' }}>
+          <ActionButton
+            disabled={disabled || index === 0}
+            icon={<ArrowUpIcon />}
+            label={t('workspace.moveSectionUp', { section: label })}
+            onClick={() => onMove(-1)}
+            tooltip={t('workspace.moveUp')}
           />
-          <RowActions>
-            <Tooltip title={t('workspace.removeSectionHint')}>
-              <span>
-                <Button
-                  disabled={disabled}
-                  onClick={onRemove}
-                  startIcon={<Trash2Icon />}
-                >
-                  {t('workspace.removeSection')}
-                </Button>
-              </span>
-            </Tooltip>
-            <Button
-              disabled={disabled || index === 0}
-              onClick={() => onMove(-1)}
-              startIcon={<ArrowUpIcon />}
-            >
-              {t('workspace.moveUp')}
-            </Button>
-            <Button
-              disabled={disabled || index === count - 1}
-              onClick={() => onMove(1)}
-              startIcon={<ArrowDownIcon />}
-            >
-              {t('workspace.moveDown')}
-            </Button>
-          </RowActions>
+          <ActionButton
+            disabled={disabled || index === count - 1}
+            icon={<ArrowDownIcon />}
+            label={t('workspace.moveSectionDown', { section: label })}
+            onClick={() => onMove(1)}
+            tooltip={t('workspace.moveDown')}
+          />
+          <ActionButton
+            disabled={disabled}
+            icon={<Trash2Icon />}
+            label={t('workspace.removeSection')}
+            onClick={onRemove}
+            tooltip={t('workspace.removeSectionHint')}
+          />
         </Stack>
-        {children}
-      </Stack>
+      </Box>
+      {children}
     </Paper>
   );
 };
@@ -493,6 +454,7 @@ export const WorkspaceNavigationSection = ({
   const [draft, setDraft] = useState<NavigationDraftSection[] | undefined>();
   // The section just added, whose name field takes focus.
   const [addedSectionKey, setAddedSectionKey] = useState<string>();
+  const [addingShortcut, setAddingShortcut] = useState(false);
   // The arrangement before a drag, restored if it is cancelled.
   const beforeDrag = useRef<NavigationDraftSection[]>(undefined);
   // Saving sends the whole list, so it needs the saved shortcuts first.
@@ -507,13 +469,16 @@ export const WorkspaceNavigationSection = ({
   const sections = draft ?? savedSections;
   const [ungrouped, ...namedSections] = sections;
   const rows = sections.flatMap((section) => section.rows);
-  // Rows re-render only when what they show changes, so what every row
-  // shares is passed as a string they compare by value.
-  const usedCodes = rows.map((row) => row.blueprint_code);
-  const usedCodesKey = JSON.stringify(usedCodes);
-  const unusedBlueprint = blueprints.data?.find(
-    (blueprint) => !usedCodes.includes(blueprint.code),
+  const usedCodes = new Set(rows.map((row) => row.blueprint_code));
+  const unusedBlueprints = (blueprints.data ?? []).filter(
+    (blueprint) => !usedCodes.has(blueprint.code),
   );
+  const shortcutLabel = (code: string) => {
+    const name = blueprints.data?.find(
+      (blueprint) => blueprint.code === code,
+    )?.name;
+    return name ? lexiconText(name) : code;
+  };
   const roleCodes = useMemo(
     () => (roles.data ?? []).map((role) => role.code),
     [roles.data],
@@ -523,12 +488,6 @@ export const WorkspaceNavigationSection = ({
       ? t('workspace.navigationUngrouped')
       : section.name.trim() || t('workspace.navigationUnnamedSection'),
   );
-  const sectionOptionsKey = JSON.stringify(
-    sections.map((section, index) => [section.key, sectionLabels[index]]),
-  );
-  // Typing a section name renames it in every row's picker; let the field
-  // keep up and the rows follow.
-  const deferredSectionOptionsKey = useDeferredValue(sectionOptionsKey);
   const problems = sectionProblemsByKey(sections);
   const edit = useCallback(
     (update: (current: NavigationDraftSection[]) => NavigationDraftSection[]) =>
@@ -552,12 +511,8 @@ export const WorkspaceNavigationSection = ({
         inSection(sectionKey, (current) =>
           current.map((row) => (row.rowKey === changed.rowKey ? changed : row)),
         ),
-      move: (sectionKey, index, direction) =>
-        inSection(sectionKey, (current) =>
-          swapped(current, index, index + direction),
-        ),
-      moveToSection: (rowKey, sectionKey) =>
-        edit((current) => moveRowToSection(current, rowKey, sectionKey)),
+      move: (rowKey, direction) =>
+        edit((current) => moveRow(current, rowKey, direction)),
       remove: (sectionKey, rowKey) =>
         inSection(sectionKey, (current) =>
           current.filter((row) => row.rowKey !== rowKey),
@@ -593,15 +548,7 @@ export const WorkspaceNavigationSection = ({
       (section, index) =>
         [sortableSectionId(section.key), sectionLabels[index]] as const,
     ),
-    ...rows.map((row) => {
-      const name = blueprints.data?.find(
-        (blueprint) => blueprint.code === row.blueprint_code,
-      )?.name;
-      return [
-        row.rowKey,
-        name ? lexiconText(name) : row.blueprint_code,
-      ] as const;
-    }),
+    ...rows.map((row) => [row.rowKey, shortcutLabel(row.blueprint_code)]),
   ]);
   const plugins = useMemo(() => {
     const labels = new Map<string, string>(
@@ -643,7 +590,10 @@ export const WorkspaceNavigationSection = ({
       return t('workspace.navigationSectionDuplicate');
     return undefined;
   };
-  const renderRows = (section: NavigationDraftSection) => (
+  const renderRows = (
+    section: NavigationDraftSection,
+    sectionIndex: number,
+  ) => (
     <ShortcutDropZone
       empty={section.rows.length === 0}
       sectionKey={section.key}
@@ -651,16 +601,15 @@ export const WorkspaceNavigationSection = ({
       {section.rows.map((row, index) => (
         <ShortcutRow
           actions={rowActions}
-          blueprints={blueprints.data}
-          usedCodesKey={usedCodesKey}
-          count={section.rows.length}
+          canMoveDown={canMoveRow(sections, sectionIndex, index, 1)}
+          canMoveUp={canMoveRow(sections, sectionIndex, index, -1)}
           disabled={disabled}
           index={index}
           key={row.rowKey}
+          label={shortcutLabel(row.blueprint_code)}
           roleCodes={roleCodes}
           row={row}
           sectionKey={section.key}
-          sectionOptionsKey={deferredSectionOptionsKey}
         />
       ))}
     </ShortcutDropZone>
@@ -717,12 +666,16 @@ export const WorkspaceNavigationSection = ({
         }}
         plugins={plugins}
       >
-        <Stack spacing={1.5}>
-          <Typography component="h3" variant="subtitle1">
+        <Paper variant="outlined">
+          <Typography
+            component="h3"
+            sx={{ borderBottom: 1, borderColor: 'divider', px: 2, py: 1 }}
+            variant="subtitle2"
+          >
             {t('workspace.navigationUngrouped')}
           </Typography>
-          {renderRows(ungrouped)}
-        </Stack>
+          {renderRows(ungrouped, 0)}
+        </Paper>
         {namedSections.map((section, index) => (
           <NamedSection
             focusName={section.key === addedSectionKey}
@@ -743,7 +696,7 @@ export const WorkspaceNavigationSection = ({
             problem={problemText(section.key)}
             section={section}
           >
-            {renderRows(section)}
+            {renderRows(section, index + 1)}
           </NamedSection>
         ))}
       </DragDropProvider>
@@ -754,21 +707,8 @@ export const WorkspaceNavigationSection = ({
         useFlexGap
       >
         <Button
-          disabled={!loaded || disabled || !unusedBlueprint}
-          onClick={() => {
-            if (unusedBlueprint)
-              updateSection(ungroupedSectionKey, (current) => ({
-                ...current,
-                rows: [
-                  ...current.rows,
-                  {
-                    blueprint_code: unusedBlueprint.code,
-                    rowKey: randomUuid(),
-                    visible_to_role_codes: [],
-                  },
-                ],
-              }));
-          }}
+          disabled={!loaded || disabled || unusedBlueprints.length === 0}
+          onClick={() => setAddingShortcut(true)}
           startIcon={<PlusIcon />}
         >
           {t('workspace.addShortcut')}
@@ -793,6 +733,26 @@ export const WorkspaceNavigationSection = ({
         </Button>
       </Stack>
       <ApiErrorAlert error={save.error} />
+      {addingShortcut && (
+        <AddShortcutDialog
+          blueprints={unusedBlueprints}
+          onAdd={(blueprintCode) => {
+            updateSection(ungroupedSectionKey, (current) => ({
+              ...current,
+              rows: [
+                ...current.rows,
+                {
+                  blueprint_code: blueprintCode,
+                  rowKey: randomUuid(),
+                  visible_to_role_codes: [],
+                },
+              ],
+            }));
+            setAddingShortcut(false);
+          }}
+          onClose={() => setAddingShortcut(false)}
+        />
+      )}
       {unsaved && !disabled && (
         <UnsavedChangesGuard
           description={t('workspace.unsavedNavigationDescription')}

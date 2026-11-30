@@ -208,9 +208,7 @@ test('groups shortcuts into collapsible sections by dragging', async ({
       .getByRole('button', { name: `Drag ${invoices}` })
       .boundingBox();
     const dropZone = await page
-      .getByText(
-        'Drag shortcuts here, or choose this section on a shortcut.',
-      )
+      .getByText('Drag shortcuts here, or move them here with their arrows.')
       .boundingBox();
     if (!handle || !dropZone) throw new Error('drag targets are not visible');
     const x = handle.x + handle.width / 2;
@@ -222,7 +220,7 @@ test('groups shortcuts into collapsible sections by dragging', async ({
     await page.mouse.up();
     await expect(
       page.getByText(
-        'Drag shortcuts here, or choose this section on a shortcut.',
+        'Drag shortcuts here, or move them here with their arrows.',
       ),
     ).toBeHidden();
     await page.getByRole('button', { name: 'Save navigation' }).click();

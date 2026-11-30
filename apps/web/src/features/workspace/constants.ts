@@ -12,7 +12,10 @@ export const defaultInvitationLifetimeMilliseconds = 7 * millisecondsPerDay;
 /** A custom role code: lowercase, starting with a letter. */
 export const roleCodePattern = /^[a-z][a-z0-9_-]*$/;
 export const activeMemberState = 'active';
-export const navigationSelectMinWidth = 250;
+/** Width of a shortcut's visible roles select. */
+export const navigationRolesWidth = 220;
+/** Widest a section name field grows. */
+export const navigationSectionNameMaxWidth = 360;
 /** The longest Explore navigation section label the API accepts. */
 export const exploreNavigationSectionMaxLength = 64;
 /** Fits the longest color name with its swatch. */
