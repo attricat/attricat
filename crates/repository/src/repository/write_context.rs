@@ -68,6 +68,9 @@ pub(super) struct WriteAttribute {
     /// stock item's product. Movements already found the record by that key,
     /// so the value never changes once it is set.
     pub movement_key: bool,
+    /// Core refuses changes to the value once another record links to
+    /// this one; see [`AttricatRepository::ensure_referenced_values_unchanged`].
+    pub lock_when_referenced: bool,
     /// Attached to the record itself rather than a blueprint column.
     pub record_scoped: bool,
 }
@@ -126,6 +129,9 @@ pub(super) struct WriteContext {
     /// The record is created by this transaction, so a movement's values
     /// are still being set rather than changed.
     pub new_record: bool,
+    /// The record moves to another blueprint revision under an explicit
+    /// value mapping, which `lock_when_referenced` does not block.
+    pub blueprint_migration: bool,
 }
 
 #[derive(Debug, Default)]
@@ -182,6 +188,7 @@ impl WriteContext {
             family: OnceCell::new(),
             derived: Mutex::default(),
             new_record: false,
+            blueprint_migration: false,
         })
     }
 
@@ -280,7 +287,7 @@ impl WriteContext {
             r#"SELECT id, code, value_type, value_schema,
                       CASE WHEN cardinality(target_blueprint_codes) > 0 THEN target_blueprint_codes WHEN target_blueprint_code IS NULL THEN '{}'::text[] ELSE ARRAY[target_blueprint_code] END AS target_blueprint_codes,
                       cardinality, target_cardinality, context_editable, context_fallback, default_value,
-                      default_from, generated, balance,
+                      default_from, generated, balance, lock_when_referenced,
                       record_id IS NULL AND EXISTS (
                           SELECT 1 FROM blueprints b, jsonb_array_elements(b.movements) movement
                           WHERE b.workspace_id = attributes.workspace_id

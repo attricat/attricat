@@ -231,6 +231,11 @@ struct RawAttributeDeclaration {
     /// Preview-only in the Attricat web app. API writes remain allowed.
     #[serde(default)]
     readonly: bool,
+    /// Core refuses changes to the value once another record links to the
+    /// record that holds it, on every surface. Values stay editable until
+    /// then.
+    #[serde(default)]
+    lock_when_referenced: bool,
     /// Core assigns the value when a record is created, from a gapless
     /// counter per blueprint family and attribute. Clients cannot write it.
     /// Record blueprints only.
@@ -665,6 +670,7 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
                         context_fallback,
                         context_editable,
                         readonly,
+                        lock_when_referenced: attribute.lock_when_referenced,
                         generated,
                         balance,
                         target_scope: attribute.target_scope,
@@ -683,6 +689,7 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
                         code: attribute.code,
                         include_alias,
                         attribute_code,
+                        lock_when_referenced: attribute.lock_when_referenced,
                     }
                 }
                 (None, Some(extension_type), None) => {
@@ -741,6 +748,7 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
                         context_fallback,
                         context_editable,
                         readonly: attribute.readonly,
+                        lock_when_referenced: attribute.lock_when_referenced,
                         generated: None,
                         balance: None,
                         target_scope: None,

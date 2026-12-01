@@ -150,6 +150,7 @@ mod record_projection;
 mod record_publications;
 mod record_search;
 mod record_values;
+mod referenced_locks;
 mod references;
 pub(crate) mod relationship_paths;
 mod retention;

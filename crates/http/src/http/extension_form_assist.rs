@@ -559,6 +559,7 @@ mod tests {
             context_fallback: ContextFallback::Default,
             context_editable: ContextEditable::All,
             readonly: false,
+            lock_when_referenced: false,
             generated: None,
             balance: None,
             target_scope: None,

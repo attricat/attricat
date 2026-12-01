@@ -55,6 +55,7 @@ pub fn compile(
             context_fallback,
             context_editable,
             readonly,
+            lock_when_referenced,
             generated,
             balance,
             target_scope,
@@ -83,6 +84,7 @@ pub fn compile(
                 local.context_fallback,
                 local.context_editable,
                 local.readonly,
+                local.lock_when_referenced,
                 local.generated.clone(),
                 local.balance.clone(),
                 local.target_scope.clone(),
@@ -92,6 +94,7 @@ pub fn compile(
                 code,
                 include_alias,
                 attribute_code,
+                lock_when_referenced,
             } => {
                 let include = resolved_by_alias
                     .get(include_alias.as_str())
@@ -122,6 +125,7 @@ pub fn compile(
                     attribute.context_fallback,
                     attribute.context_editable,
                     attribute.readonly,
+                    attribute.lock_when_referenced || *lock_when_referenced,
                     None,
                     None,
                     attribute.target_scope.clone(),
@@ -147,6 +151,7 @@ pub fn compile(
             context_fallback,
             context_editable,
             readonly,
+            lock_when_referenced,
             generated,
             balance,
             target_scope,

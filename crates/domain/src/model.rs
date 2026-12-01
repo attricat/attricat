@@ -77,6 +77,10 @@ pub struct Attribute {
     pub context_fallback: crate::attribute_options::ContextFallback,
     pub context_editable: crate::attribute_options::ContextEditable,
     pub readonly: bool,
+    /// Core refuses changes to the value once another record links to the
+    /// record that holds it.
+    #[serde(default)]
+    pub lock_when_referenced: bool,
     /// How core numbers the attribute on record creation; see
     /// `attricat_blueprint::GeneratedValue`. Clients cannot write it.
     pub generated: Option<Value>,
@@ -1131,6 +1135,10 @@ pub struct RecordFormResponse {
     /// movements this record's status applied: they can no longer be added,
     /// moved or deleted.
     pub settled_lines: Vec<SettledLines>,
+    /// Another record links to this one, so its `lock_when_referenced`
+    /// attributes no longer change. Read only when the blueprint declares
+    /// such an attribute.
+    pub referenced: bool,
 }
 
 /// Lines of one blueprint, linking through `relationship`, that are settled.

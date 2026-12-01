@@ -56,6 +56,7 @@ attributes:
                     context_fallback: ContextFallback::Default,
                     context_editable: ContextEditable::All,
                     readonly: false,
+                    lock_when_referenced: false,
                     generated: None,
                     balance: None,
                     target_scope: None,
@@ -80,6 +81,7 @@ attributes:
                     context_fallback: ContextFallback::Default,
                     context_editable: ContextEditable::All,
                     readonly: false,
+                    lock_when_referenced: false,
                     generated: None,
                     balance: None,
                     target_scope: None,
@@ -340,6 +342,68 @@ attributes:
     let compiled = compile(parse(source).unwrap(), &[], source).unwrap();
     assert!(!compiled.attributes[0].readonly);
     assert!(compiled.attributes[1].readonly);
+}
+
+#[test]
+fn compiles_lock_when_referenced_locally_and_on_mixin_selections() {
+    let mixin = r#"
+format_version: 1
+code: identity
+name: Identity
+kind: mixin
+attributes:
+  - code: sku
+    value_type: string
+    lock_when_referenced: true
+  - code: ean
+    value_type: string
+"#;
+    let mixin = compile(parse(mixin).unwrap(), &[], mixin).unwrap();
+    assert!(mixin.attributes[0].lock_when_referenced);
+    assert!(!mixin.attributes[1].lock_when_referenced);
+    let source = r#"
+format_version: 1
+code: product
+name: Product
+kind: record
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [title]
+includes:
+  - alias: identity
+    code: identity
+    version: 1
+attributes:
+  - code: title
+    value_type: string
+  - code: unit
+    value_type: string
+    lock_when_referenced: true
+  - code: sku
+    from: identity.sku
+  - code: ean
+    from: identity.ean
+    lock_when_referenced: true
+"#;
+    let compiled = compile(
+        parse(source).unwrap(),
+        &[ResolvedInclude {
+            alias: "identity".to_owned(),
+            code: "identity".to_owned(),
+            version: 1,
+            attributes: mixin.attributes,
+        }],
+        source,
+    )
+    .unwrap();
+    let locked: Vec<_> = compiled
+        .attributes
+        .iter()
+        .filter(|attribute| attribute.lock_when_referenced)
+        .map(|attribute| attribute.code.as_str())
+        .collect();
+    assert_eq!(locked, ["unit", "sku", "ean"]);
 }
 
 #[test]

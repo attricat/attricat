@@ -191,6 +191,7 @@ impl DomainRow for Attribute {
             context_fallback: decode_code(row, "context_fallback")?,
             context_editable: decode_code(row, "context_editable")?,
             readonly: row.try_get("readonly")?,
+            lock_when_referenced: row.try_get("lock_when_referenced")?,
             generated: row.try_get("generated")?,
             balance: row.try_get("balance")?,
             target_scope: row.try_get("target_scope")?,

@@ -77,6 +77,26 @@ attributes:
 `readonly` is a UI hint only. To have Attricat assign a value that nobody can
 write, use a [generated value](#generated-values).
 
+Set `lock_when_referenced: true` to let a value change only until another
+record links to the record that holds it. Once any live record's relationship
+targets it, in any context, the API refuses changes to the value in every
+context with `409 referenced_value_locked`, for every caller: the web app, API,
+CLI, agents, workflows and extensions. The web app shows the field read-only
+and says why. Removing the last link makes it editable again. A record created
+in the same transaction is still being set up and is not checked, and an
+explicit [record migration](#record-migration-status) maps values across
+revisions regardless.
+
+```yaml
+attributes:
+  - code: unit
+    value_type: string
+    lock_when_referenced: true
+```
+
+A `from` selection may also set it, which locks the selected value even when
+the mixin attribute does not lock itself.
+
 Set `name` to give an attribute a human-readable label. The web app shows it in
 forms, previews, Explorer filters and facets, and as the default table column
 heading. Without it, the app humanizes the code (`product_family` becomes

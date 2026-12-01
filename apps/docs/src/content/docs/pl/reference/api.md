@@ -69,6 +69,7 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 | `movement_target_missing` | 409 | Żaden rekord nie ma wartości klucza przesunięcia, a przesunięcie go nie tworzy. `details` zawiera `blueprint` i `key`. |
 | `movement_immutable` | 409 | Wartość odczytana lub ustawiona przez przesunięcie rekordu nie może się zmienić. Zamiast tego wycofaj rekord. `details.attribute` ją wskazuje. |
 | `movement_target_key_immutable` | 409 | Atrybut należy do klucza unikalnego, po którym przesunięcia odnajdują ten rekord, np. produkt pozycji magazynowej, i nie może się zmienić. `details.attribute` go wskazuje. |
+| `referenced_value_locked` | 409 | Atrybut deklaruje [`lock_when_referenced`](/pl/reference/blueprint/#klucze-wspólne), a inny rekord wskazuje na ten rekord, więc wartości nie można zmienić. `details.attribute` go wskazuje. |
 | `movement_record_undeletable` | 409 | Rekordów przesunięć nie można usuwać. Zamiast tego wycofaj rekord. |
 | `movement_already_reversed` | 409 | Rekord jest już wycofany. `details` zawiera `record_id` i `reversed_by`. |
 | `movement_reversal_of_reversal` | 409 | Rekord wycofuje inny rekord i sam nie może zostać wycofany. `details.record_id` go wskazuje. |

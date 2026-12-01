@@ -112,3 +112,26 @@ pub(crate) async fn referencing_record_ids_by_target(
     }
     Ok(by_target)
 }
+
+/// Whether a live record other than `target` actively links to it, through
+/// any relationship attribute of the referencing record, in any context.
+pub(crate) async fn is_referenced(
+    conn: &mut PgConnection,
+    workspace_id: Uuid,
+    target: Uuid,
+) -> Result<bool, RepositoryError> {
+    Ok(sqlx::query_scalar(
+        r#"SELECT EXISTS (
+               SELECT 1
+               FROM attribute_values av
+               JOIN records e ON e.id = av.record_id AND e.workspace_id = av.workspace_id AND e.deleted_at IS NULL
+               JOIN attributes a ON a.id = av.attribute_id AND a.deleted_at IS NULL
+                AND ((a.blueprint_id = e.blueprint_id AND a.blueprint_version = e.blueprint_version) OR a.record_id = e.id)
+               WHERE av.workspace_id = $1 AND av.relationship_target_record_id = $2 AND av.active
+                 AND av.record_id <> $2)"#,
+    )
+    .bind(workspace_id)
+    .bind(target)
+    .fetch_one(conn)
+    .await?)
+}

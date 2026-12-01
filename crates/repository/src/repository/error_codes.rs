@@ -87,6 +87,7 @@ error_codes! {
     MovementFactorInvalid = "movement_factor_invalid",
     MovementImmutable = "movement_immutable",
     MovementTargetKeyImmutable = "movement_target_key_immutable",
+    ReferencedValueLocked = "referenced_value_locked",
     MovementRecordUndeletable = "movement_record_undeletable",
     BalanceRecordNotEmpty = "balance_record_not_empty",
     MovementAlreadyReversed = "movement_already_reversed",
@@ -499,6 +500,9 @@ impl RepositoryError {
             }
             Self::MovementTargetKeyImmutable { attribute } => {
                 about_attribute(Conflict, Code::MovementTargetKeyImmutable, attribute)
+            }
+            Self::ReferencedValueLocked { attribute } => {
+                about_attribute(Conflict, Code::ReferencedValueLocked, attribute)
             }
             Self::MovementRecordUndeletable => plain(Conflict, Code::MovementRecordUndeletable),
             Self::BalanceRecordNotEmpty { attribute, balance } => {

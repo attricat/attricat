@@ -738,6 +738,8 @@ pub struct LocalAttributeDeclaration {
     pub context_fallback: attricat_domain::attribute_options::ContextFallback,
     pub context_editable: attricat_domain::attribute_options::ContextEditable,
     pub readonly: bool,
+    /// Values are locked once another record links to this one.
+    pub lock_when_referenced: bool,
     pub generated: Option<crate::GeneratedValue>,
     pub balance: Option<crate::BalancePolicy>,
     pub target_scope: Option<crate::TargetScope>,
@@ -751,6 +753,9 @@ pub enum AttributeDeclaration {
         code: String,
         include_alias: String,
         attribute_code: String,
+        /// Locks the selected value once referenced, even when the mixin
+        /// does not.
+        lock_when_referenced: bool,
     },
 }
 
@@ -788,6 +793,9 @@ pub struct EffectiveAttribute {
     pub context_fallback: attricat_domain::attribute_options::ContextFallback,
     pub context_editable: attricat_domain::attribute_options::ContextEditable,
     pub readonly: bool,
+    /// Core refuses changes to the value once another record links to the
+    /// record that holds it, on every surface.
+    pub lock_when_referenced: bool,
     /// Set only on the record blueprint that declares it: a `from` selection
     /// never generates.
     pub generated: Option<crate::GeneratedValue>,

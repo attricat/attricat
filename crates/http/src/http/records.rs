@@ -178,6 +178,15 @@ pub(super) async fn get_record_form(
         async { Ok(repository.applied_movement_codes(record_id).await?) },
         async { Ok(repository.settled_lines(record_id).await?) },
     )?;
+    let referenced = if blueprint
+        .attributes
+        .iter()
+        .any(|attribute| attribute.lock_when_referenced)
+    {
+        repository.record_is_referenced(record_id).await?
+    } else {
+        false
+    };
     Ok(Json(RecordFormResponse {
         can_write,
         context: record
@@ -194,6 +203,7 @@ pub(super) async fn get_record_form(
         reusable_values,
         applied_movements,
         settled_lines,
+        referenced,
     }))
 }
 pub(super) async fn update_record_form(

@@ -915,8 +915,11 @@ impl AttricatRepository {
                         .len() as u64
                 })
                 .sum::<u64>();
-        let write =
+        let mut write =
             WriteContext::load(&mut transaction, self.workspace_id.0, &target_record).await?;
+        // The administrator's explicit mapping moves values between
+        // revisions, so values locked by references move with it.
+        write.blueprint_migration = true;
         if expected_updated_at.is_none() && Self::has_status_writes(&write, &input.values, &[]) {
             return Err(RepositoryError::StatusPreconditionRequired);
         }

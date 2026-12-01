@@ -210,6 +210,8 @@ pub enum RepositoryError {
         "attribute '{attribute}' is part of the key movements find this record by and cannot change"
     )]
     MovementTargetKeyImmutable { attribute: String },
+    #[error("attribute '{attribute}' cannot change because other records link to this record")]
+    ReferencedValueLocked { attribute: String },
     #[error("a movement record cannot be deleted; reverse it instead")]
     MovementRecordUndeletable,
     #[error("the record still holds {balance} in balance '{attribute}' and cannot be deleted")]

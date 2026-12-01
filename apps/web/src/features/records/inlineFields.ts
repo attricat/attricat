@@ -18,9 +18,23 @@ export const commitsImmediately = (
   choiceEditorOptions(attribute, component) !== undefined ||
   principalConfiguration(attribute) !== undefined;
 
+/** Codes of the attributes another record's link to this one locks. */
+export const referenceLockedCodes = (
+  form: Pick<RecordFormResponse, 'referenced'>,
+  attributes: readonly Attribute[],
+): ReadonlySet<string> =>
+  new Set(
+    form.referenced
+      ? attributes
+          .filter((attribute) => attribute.lock_when_referenced === true)
+          .map((attribute) => attribute.code)
+      : [],
+  );
+
 /**
  * The attributes the user may change in place: writable here, not locked by
- * a saved status, and not read by a movement that already applied.
+ * a saved status or by records linking to this one, and not read by a
+ * movement that already applied.
  */
 export const changeableInlineAttributes = (
   form: RecordFormResponse,
@@ -49,11 +63,13 @@ export const changeableInlineAttributes = (
     form.blueprint.blueprint.movements,
     form.applied_movements,
   );
+  const referenceLocked = referenceLockedCodes(form, attributes);
   // A movement applies once; what it read stays as it was.
   const changeable = editable.filter(
     (attribute) =>
       locks[attribute.code] === undefined &&
-      !movementInputs.has(attribute.code),
+      !movementInputs.has(attribute.code) &&
+      !referenceLocked.has(attribute.code),
   );
-  return { changeable, locks, movementInputs };
+  return { changeable, locks, movementInputs, referenceLocked };
 };

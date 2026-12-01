@@ -62,6 +62,7 @@ mod identity_providers;
 mod image_gallery;
 mod lexicon;
 mod lifecycle_credentials;
+mod lock_when_referenced;
 mod membership_revocation;
 mod multi_target_paths;
 mod notifications;

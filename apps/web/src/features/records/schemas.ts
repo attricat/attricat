@@ -76,6 +76,8 @@ export const attributeSchema = z
     context_fallback: z.enum(attributeContextFallbacks).optional(),
     context_editable: z.enum(attributeContextEditability).optional(),
     readonly: z.boolean().optional(),
+    /** The server refuses changes once another record links to this one. */
+    lock_when_referenced: z.boolean().optional(),
     /** Numbered by the server on record creation; never written by clients. */
     generated: z
       .object({
@@ -442,6 +444,8 @@ const recordFormResponseSchema = z.object({
   settled_lines: z
     .array(z.object({ blueprint: z.string(), relationship: z.string() }))
     .default([]),
+  /** Another record links to this one, locking `lock_when_referenced` fields. */
+  referenced: z.boolean().default(false),
 });
 const migrationIssueSchema = z.object({
   attribute_code: z.string().nullable(),

@@ -1263,7 +1263,7 @@ impl AttricatRepository {
 
     /// A record's values before this transaction and as this write leaves
     /// them; a record without values reads as empty.
-    async fn before_and_after(
+    pub(super) async fn before_and_after(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
         write: &WriteContext,

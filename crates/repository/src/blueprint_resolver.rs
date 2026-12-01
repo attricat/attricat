@@ -727,6 +727,7 @@ fn draft_path_blueprint(compiled: &CompiledBlueprint) -> PathBlueprint {
                 context_fallback: attribute.context_fallback,
                 context_editable: attribute.context_editable,
                 readonly: attribute.readonly,
+                lock_when_referenced: attribute.lock_when_referenced,
                 generated: None,
                 balance: None,
                 target_scope: None,

@@ -119,6 +119,7 @@
     "record_id_taken",
     "record_locked",
     "record_schema_mismatch",
+    "referenced_value_locked",
     "relationship_cardinality_conflict",
     "relationship_cycle",
     "relationship_hierarchy_violations",

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { MovementAppliedNotice } from './MovementAppliedNotice';
+import { ReferencedLockNotice } from './ReferencedLockNotice';
 import { RelationshipScopeContext } from './relationshipScope';
 import { movementManagedCodes } from '../movements';
 import {
@@ -131,11 +132,12 @@ export const RecordInlineFields = ({
   const violationText = useViolationText();
   const allAttributes = [...attributes, ...form.reusable_attributes];
   const existingValues = [...form.values, ...form.reusable_values];
-  const { changeable, locks, movementInputs } = changeableInlineAttributes(
-    form,
-    allAttributes,
-    { contextId, defaultContextId, statusParentContextIds },
-  );
+  const { changeable, locks, movementInputs, referenceLocked } =
+    changeableInlineAttributes(form, allAttributes, {
+      contextId,
+      defaultContextId,
+      statusParentContextIds,
+    });
   const movements = form.blueprint.blueprint.movements;
   const movementManaged = movementManagedCodes(movements);
   const changeableCodes = changeable.map((attribute) => attribute.code);
@@ -496,6 +498,12 @@ export const RecordInlineFields = ({
             attributes={attributes}
             inputs={movementInputs}
             saved={new Set(existingValues.map((value) => value.attribute_code))}
+          />
+        )}
+        {form.can_write && (
+          <ReferencedLockNotice
+            attributes={attributes}
+            locked={referenceLocked}
           />
         )}
         <InlineSaveStatus

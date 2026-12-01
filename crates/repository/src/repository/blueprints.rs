@@ -26,7 +26,7 @@ use uuid::Uuid;
 const BLUEPRINT_COLUMNS: &str = "id, code, name, kind, version, includes, views, record_schema, status, published_at, created_at, updated_at, deleted_at, definition, definition_hash, movements";
 
 /// The `attributes` columns an [`Attribute`] row is read from.
-pub(crate) const ATTRIBUTE_COLUMNS: &str = "id, blueprint_id, blueprint_version, code, name, value_type, value_schema, extension_type, default_value, default_from, file_policy, target_blueprint_code, target_blueprint_codes, cardinality, target_cardinality, hierarchy, tags, context_fallback, context_editable, readonly, generated, balance, target_scope, picker_filter, position, created_at, updated_at, deleted_at";
+pub(crate) const ATTRIBUTE_COLUMNS: &str = "id, blueprint_id, blueprint_version, code, name, value_type, value_schema, extension_type, default_value, default_from, file_policy, target_blueprint_code, target_blueprint_codes, cardinality, target_cardinality, hierarchy, tags, context_fallback, context_editable, readonly, lock_when_referenced, generated, balance, target_scope, picker_filter, position, created_at, updated_at, deleted_at";
 
 /// The ID and version of a blueprint's latest published revision, by code
 /// (`$1`) in a workspace (`$2`).
@@ -353,9 +353,9 @@ impl AttricatRepository {
             validate_attribute_default_value(&attribute)?;
             attributes.push(
                 sqlx::query_as::<_, Db<Attribute>>(
-                    r#"INSERT INTO attributes (id, workspace_id, blueprint_id, blueprint_version, code, name, value_type, value_schema, extension_type, default_value, default_from, file_policy, target_blueprint_code, cardinality, target_cardinality, tags, context_fallback, context_editable, readonly, position, target_blueprint_codes, hierarchy, generated, balance, target_scope, picker_filter)
-                       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
-                       RETURNING id, blueprint_id, blueprint_version, code, name, value_type, value_schema, extension_type, default_value, default_from, file_policy, target_blueprint_code, target_blueprint_codes, cardinality, target_cardinality, hierarchy, tags, context_fallback, context_editable, readonly, generated, balance, target_scope, picker_filter, position, created_at, updated_at, deleted_at"#,
+                    r#"INSERT INTO attributes (id, workspace_id, blueprint_id, blueprint_version, code, name, value_type, value_schema, extension_type, default_value, default_from, file_policy, target_blueprint_code, cardinality, target_cardinality, tags, context_fallback, context_editable, readonly, position, target_blueprint_codes, hierarchy, generated, balance, target_scope, picker_filter, lock_when_referenced)
+                       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)
+                       RETURNING id, blueprint_id, blueprint_version, code, name, value_type, value_schema, extension_type, default_value, default_from, file_policy, target_blueprint_code, target_blueprint_codes, cardinality, target_cardinality, hierarchy, tags, context_fallback, context_editable, readonly, lock_when_referenced, generated, balance, target_scope, picker_filter, position, created_at, updated_at, deleted_at"#,
                 )
                 .bind(Uuid::new_v4())
                 .bind(self.workspace_id.0)
@@ -387,6 +387,7 @@ impl AttricatRepository {
                 .bind(attribute.balance.map(|balance| serde_json::to_value(balance).expect("balance policy serializes")))
                 .bind(attribute.target_scope.map(|scope| serde_json::to_value(scope).expect("target scope serializes")))
                 .bind((!attribute.picker_filter.is_empty()).then(|| serde_json::to_value(&attribute.picker_filter).expect("picker filter serializes")))
+                .bind(attribute.lock_when_referenced)
                 .fetch_one(&mut **transaction)
                 .await?
                 .into_domain(),
@@ -1364,6 +1365,7 @@ async fn selected_descriptions<'e>(
                 code,
                 include_alias,
                 attribute_code,
+                ..
             } => Some((
                 code.as_str(),
                 include_alias.as_str(),

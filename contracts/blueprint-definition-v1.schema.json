@@ -1792,6 +1792,11 @@
           "description": "Preview-only in the Attricat web app. API writes remain allowed.",
           "default": false
         },
+        "lock_when_referenced": {
+          "type": "boolean",
+          "description": "Core refuses changes to the value once another record links to the\nrecord that holds it, on every surface. Values stay editable until\nthen.",
+          "default": false
+        },
         "generated": {
           "anyOf": [
             {
