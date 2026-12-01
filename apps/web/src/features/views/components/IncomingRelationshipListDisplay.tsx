@@ -2,7 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Stack } from '@mui/material';
 import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PlusIcon } from 'lucide-react';
 import { NewTabIcon } from '../../../components/NewTabIcon';
+import { capabilities } from '../../auth/capabilities';
+import { useCan } from '../../auth/useCan';
+import { linkedCreateSearch } from '../../records/linkedCreate';
 import { RouterButton } from '../../../components/RouterLink';
 import { incomingRelationshipSearch } from '../../explorer/search';
 import { lexiconText } from '../../lexicon/lexicon';
@@ -25,8 +29,9 @@ const IncomingRelationshipTable = lazy(() =>
 
 /**
  * Opens the records linking to this one in the Explorer. The Explorer searches
- * one blueprint at a time, so each relationship gets its own link. With
- * `display: table` they are listed on the page instead.
+ * one blueprint at a time, so each relationship gets its own link, and a New
+ * button that creates a record already linking here. With `display: table`
+ * they are listed on the page instead.
  */
 export const IncomingRelationshipListDisplay = (props: {
   recordId: string;
@@ -49,10 +54,12 @@ const IncomingRelationshipLinks = ({
 }) => {
   const { t } = useTranslation();
   const several = node.relationships.length > 1;
-  // Only several links need the source blueprint's name to tell them apart.
+  const canCreate = useCan(capabilities.recordsWrite);
+  // Several links need the source blueprint's name to tell them apart, and
+  // New buttons name what they create.
   const blueprints = useQuery({
     ...blueprintCatalogueOptions(),
-    enabled: several,
+    enabled: several || canCreate,
   });
   const blueprintName = (code: string) => {
     const blueprint = blueprints.data?.find(
@@ -80,6 +87,27 @@ const IncomingRelationshipLinks = ({
             : node.label}
         </RouterButton>
       ))}
+      {canCreate &&
+        blueprints.data &&
+        node.relationships
+          // A source blueprint the reader cannot see offers no form.
+          .filter((relationship) =>
+            blueprints.data.some(
+              (candidate) => candidate.code === relationship.source_blueprint,
+            ),
+          )
+          .map((relationship) => (
+            <RouterButton
+              key={`new.${relationship.source_blueprint}.${relationship.field}`}
+              search={linkedCreateSearch(relationship, recordId)}
+              startIcon={<PlusIcon />}
+              to="/records/new"
+            >
+              {t('records.quickCreate.newOf', {
+                blueprint: blueprintName(relationship.source_blueprint),
+              })}
+            </RouterButton>
+          ))}
     </Stack>
   );
 };

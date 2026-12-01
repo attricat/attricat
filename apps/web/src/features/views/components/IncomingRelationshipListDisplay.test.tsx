@@ -9,7 +9,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../i18n';
 import { listBlueprints } from '../../blueprints/api';
 import { parseExplorerRouteSearch } from '../../explorer/search';
@@ -19,6 +19,9 @@ vi.mock('../../blueprints/api', async (importOriginal) => ({
   ...(await importOriginal()),
   listBlueprints: vi.fn(),
 }));
+
+const access = vi.hoisted(() => ({ write: false }));
+vi.mock('../../auth/useCan', () => ({ useCan: () => access.write }));
 
 const recordId = '0190a6f2-7c1e-7b3a-9c4d-2e5f6a7b8c9d';
 
@@ -63,6 +66,33 @@ const explorerSearch = (link: HTMLElement) => {
 };
 
 describe('IncomingRelationshipListDisplay', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    access.write = false;
+  });
+
+  it('creates a record already linking here, for people who may write', async () => {
+    access.write = true;
+    vi.mocked(listBlueprints).mockResolvedValue([
+      { code: 'model', name: 'Model' },
+    ] as Awaited<ReturnType<typeof listBlueprints>>);
+    renderDisplay([
+      { source_blueprint: 'model', field: 'brand' },
+      { source_blueprint: 'unpublished', field: 'brand' },
+    ]);
+
+    const create = await screen.findByRole('link', { name: 'New Model' });
+    const url = new URL(create.getAttribute('href') ?? '', 'http://localhost');
+    expect(url.pathname).toBe('/records/new');
+    expect(defaultParseSearch(url.search)).toEqual({
+      blueprint: 'model',
+      locked: true,
+      values: { brand: [recordId] },
+    });
+    // A source blueprint that is not listed offers no form.
+    expect(screen.getAllByRole('link', { name: /^New / })).toHaveLength(1);
+  });
+
   it('links to the Explorer filtered to records linking here, in a new tab', async () => {
     renderDisplay([{ source_blueprint: 'model', field: 'brand' }]);
 

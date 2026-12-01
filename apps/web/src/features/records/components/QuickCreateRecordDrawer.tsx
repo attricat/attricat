@@ -185,22 +185,15 @@ const QuickCreateBody = ({
               }}
             >
               {conflictId && (
-                <Alert
-                  action={
-                    <Button
-                      color="inherit"
-                      onClick={() => onCreated(conflictId)}
-                      size="small"
-                    >
-                      {t('records.quickCreate.useExisting')}
-                    </Button>
-                  }
-                  severity="info"
+                // Below the form's own notice, which links to that record.
+                <Button
+                  onClick={() => onCreated(conflictId)}
+                  size="small"
+                  sx={{ alignSelf: 'flex-start' }}
+                  variant="outlined"
                 >
-                  {t('records.quickCreate.alreadyExists', {
-                    blueprint: blueprintName,
-                  })}
-                </Alert>
+                  {t('records.quickCreate.useExisting')}
+                </Button>
               )}
             </RecordCreateForm>
           </QuickCreateAllowedContext>

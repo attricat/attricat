@@ -515,7 +515,7 @@ Wybrany atrybut zachowuje wszystkie ustawienia z mixinu. Aby uwzględnić zmiany
 | `table` | Kolumny przeglądarki rekordów. | `table` |
 | `explorer` | Ustawienia domyślne przeglądarki rekordów, np. atrybut wyświetlany w panelu **Przeglądaj według**. | `explorer` |
 | `quick_create` | Pola formularza szybkiego tworzenia. Opcjonalny w schematach rekordów. | `quick_create` |
-| `linked_create` | Akcje **Nowy …** na stronie rekordu, które tworzą powiązane rekordy. Opcjonalny w schematach rekordów. | `linked_create` |
+| `linked_create` | Akcje **Utwórz: …** na stronie rekordu, które tworzą powiązane rekordy. Opcjonalny w schematach rekordów. | `linked_create` |
 
 Gdy brakuje `detail` lub `table`, aplikacja webowa wyświetla atrybuty w kolejności deklaracji.
 
@@ -607,7 +607,7 @@ views:
 | `actions[].field` | kod | Wymagany | Relacja schematu źródłowego, która wiąże nowy rekord z bieżącym. Jej cele muszą obejmować ten schemat. |
 
 - Może go zdefiniować tylko schemat rekordów i tylko pod nazwą `linked_create`.
-- Każda akcja pojawia się na stronie rekordu jako **Nowy** z nazwą schematu źródłowego. Jej formularz otwiera się z `field` ustawionym już na bieżący rekord.
+- Każda akcja pojawia się na stronie rekordu jako **Utwórz:** z nazwą schematu źródłowego. Jej formularz otwiera się z `field` ustawionym już na bieżący rekord.
 - Pakiet rozwiązań jest sprawdzany podczas planowania: `source_blueprint` musi być schematem z pakietu, a `field` jego relacją wskazującą ten schemat, tak jak w `relationships` listy `incoming_relationship_list`. Zapis przez API nie sprawdza drugiego schematu.
 - Dodanie, zmiana ani usunięcie widoku nigdy nie blokuje migracji rekordów.
 

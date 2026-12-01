@@ -142,15 +142,17 @@ export const RelationshipAutocomplete = ({
           else if (option.kind === optionKinds.create) onCreate?.(option.query);
           else onBrowse();
         }}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setOpen(false);
+          // The next opening searches afresh.
+          setTyped('');
+        }}
         onInputChange={(_event, next, reason) => {
           // Selecting an option writes its label; only typing searches.
           if (reason === 'input' || reason === 'clear') setTyped(next);
         }}
-        onOpen={() => {
-          setTyped('');
-          setOpen(true);
-        }}
+        // Typing opens the list after reporting the text, so opening keeps it.
+        onOpen={() => setOpen(true)}
         open={open}
         options={offered}
         renderInput={(params) => (

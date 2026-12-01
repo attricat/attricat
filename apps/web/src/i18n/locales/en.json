@@ -986,11 +986,11 @@
       "newOf": "New {{blueprint}}",
       "createNamed": "Create “{{query}}”",
       "createNamedEllipsis": "Create “{{query}}”…",
-      "browse": "Browse…",
+      "browse": "Choose…",
       "openFullForm": "Open full form",
       "showFewerFields": "Show fewer fields",
-      "useExisting": "Use existing",
-      "alreadyExists": "A {{blueprint}} record with this value already exists."
+      "useExisting": "Use the existing record",
+      "new": "New"
     }
   },
   "exports": {

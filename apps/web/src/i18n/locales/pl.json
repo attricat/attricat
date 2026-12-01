@@ -1044,11 +1044,11 @@
       "newOf": "Utwórz: {{blueprint}}",
       "createNamed": "Utwórz „{{query}}”",
       "createNamedEllipsis": "Utwórz „{{query}}”…",
-      "browse": "Przeglądaj…",
+      "browse": "Wybierz…",
       "openFullForm": "Pokaż pełny formularz",
       "showFewerFields": "Pokaż mniej pól",
-      "useExisting": "Użyj istniejącego",
-      "alreadyExists": "Istnieje już rekord ({{blueprint}}) z tą wartością."
+      "useExisting": "Użyj istniejącego rekordu",
+      "new": "Utwórz"
     }
   },
   "exports": {

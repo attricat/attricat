@@ -158,7 +158,7 @@ views:
     fields: [name, email, company]
 ```
 
-Wymień atrybuty, które ustawiają użytkownicy, także relacje. Formularz zawsze dodaje atrybuty wymagane przez `record_schema`, więc żadnego nie pominiesz przez pomyłkę. Bez tego widoku formularz pokazuje wymagane atrybuty, potem własne pola etykiety `dropdown_option`, a na końcu pełny układ szczegółów. Jeśli wartość powtarza [klucz unikalny](/pl/reference/blueprint/#klucze-unikalne), zapis to zgłasza i proponuje istniejący rekord. Reguły opisuje [`quick_create`](/pl/reference/blueprint/#quick_create).
+Wymień atrybuty, które ustawiają użytkownicy, także relacje. Formularz zawsze dodaje atrybuty wymagane przez `record_schema`, więc żadnego nie pominiesz przez pomyłkę. Bez tego widoku formularz pokazuje wymagane atrybuty, potem własne pola etykiety `dropdown_option`, a na końcu pełny układ szczegółów. Jeśli wartość [klucza unikalnego](/pl/reference/blueprint/#klucze-unikalne) ma już inny rekord, zapis to zgłasza i proponuje użycie tamtego rekordu. Reguły opisuje [`quick_create`](/pl/reference/blueprint/#quick_create).
 
 ## Tworzenie powiązanych rekordów
 
@@ -173,7 +173,7 @@ views:
       - {source_blueprint: contact, field: company}
 ```
 
-Akcja ma etykietę **Nowy** z nazwą schematu kontaktu, a jej formularz otwiera się z `company` ustawionym na tę firmę. `field` musi być relacją schematu źródłowego wskazującą ten schemat. Zobacz [`linked_create`](/pl/reference/blueprint/#linked_create).
+Akcja ma etykietę **Utwórz:** z nazwą schematu kontaktu, a jej formularz otwiera się z `company` ustawionym na tę firmę. `field` musi być relacją schematu źródłowego wskazującą ten schemat. Zobacz [`linked_create`](/pl/reference/blueprint/#linked_create).
 
 ## Hierarchie
 

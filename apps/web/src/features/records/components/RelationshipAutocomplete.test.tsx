@@ -149,15 +149,15 @@ describe('RelationshipField with one target record', () => {
     renderField();
     const user = userEvent.setup();
     await user.type(screen.getByRole('combobox', { name: 'Contact' }), 'Ada');
-    expect(await screen.findByRole('option', { name: 'Browse…' })).toBeTruthy();
+    expect(await screen.findByRole('option', { name: 'Choose…' })).toBeTruthy();
     expect(screen.queryByRole('option', { name: 'Create “Ada”…' })).toBeNull();
   });
 
-  it('opens the full picker from Browse', async () => {
+  it('opens the full picker from Choose', async () => {
     renderField();
     const user = userEvent.setup();
     await user.click(screen.getByRole('combobox', { name: 'Contact' }));
-    await user.click(await screen.findByRole('option', { name: 'Browse…' }));
+    await user.click(await screen.findByRole('option', { name: 'Choose…' }));
     expect(
       await screen.findByRole('dialog', { name: /^Select one contact/i }),
     ).toBeTruthy();
