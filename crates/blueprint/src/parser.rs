@@ -56,7 +56,8 @@ struct RawBlueprintDefinition {
     /// Exact, version-pinned mixins whose attributes can be selected with `from`.
     #[serde(default)]
     includes: Vec<IncludeRef>,
-    /// Named views: `dropdown_option`, `page_title`, `table`, `detail`, and `explorer`.
+    /// Named views: `dropdown_option`, `page_title`, `table`, `detail`, `explorer`,
+    /// `quick_create`, and `linked_create`.
     /// The `detail` layout also drives editing.
     #[serde(default)]
     #[schemars(extend("x-attricat-key-suggestions" = KNOWN_VIEW_NAMES))]

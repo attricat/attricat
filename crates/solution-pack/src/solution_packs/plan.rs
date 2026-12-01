@@ -16,7 +16,7 @@ use super::{
     MAX_SOLUTION_PACK_PRESENTATION_ASSETS, SolutionPackBlueprint, SolutionPackError,
     SolutionPackExploreNavigation, SolutionPackExtensionLayout, SolutionPackExtensionRequirement,
     SolutionPackManifest, SolutionPackResource, ValidatedSolutionPack,
-    blueprints::visit_embedded_predicate_blueprint_codes,
+    blueprints::{source_blueprint_selectors, visit_embedded_predicate_blueprint_codes},
     guidance::{json_deep_contains, resolve_configuration_template},
     invalid, is_valid_stable_code, parse_version_req, resource_code,
 };
@@ -1791,9 +1791,7 @@ fn normalize_view_references(
     node: &mut serde_json::Map<String, Value>,
     mappings: &BTreeMap<String, PlannedMapping>,
 ) {
-    if node.get("type").and_then(Value::as_str) == Some("incoming_relationship_list")
-        && let Some(relationships) = node.get_mut("relationships").and_then(Value::as_array_mut)
-    {
+    if let Some(relationships) = source_blueprint_selectors(node) {
         for relationship in relationships {
             if let Some(relationship) = relationship.as_object_mut() {
                 normalize_reference(relationship, "source_blueprint", mappings);

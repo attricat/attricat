@@ -1,6 +1,7 @@
 use attricat_blueprint::{
-    BlueprintError, BrowseBy, EffectiveAttribute, MAX_GRID_COLUMNS, MAX_VIEW_EXTENSIONS,
-    ResolvedInclude, ViewDefinition, compile, parse, raw_hash,
+    BlueprintError, BrowseBy, EffectiveAttribute, LinkedCreateAction, MAX_GRID_COLUMNS,
+    MAX_LINKED_CREATE_ACTIONS, MAX_VIEW_EXTENSIONS, ResolvedInclude, ViewDefinition, compile,
+    parse, raw_hash,
 };
 use attricat_domain::attribute_options::Cardinality;
 use attricat_domain::attribute_options::ContextEditable;
@@ -1907,5 +1908,187 @@ fn grid_columns_range_from_one_to_the_maximum() {
     assert!(matches!(
         compile_source(&root),
         Err(BlueprintError::InvalidGridColumns { .. })
+    ));
+}
+
+const QUICK_CREATE_SOURCE: &str = r#"
+format_version: 1
+code: contact
+name: Contact
+kind: record
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [name]
+  quick_create:
+    type: quick_create
+    fields: [name, company]
+attributes:
+  - code: name
+    value_type: string
+  - code: company
+    value_type: relationship
+    target_blueprint: company
+    cardinality: one
+  - code: tags
+    value_type: relationship
+    target_blueprint: tag
+    cardinality: many
+  - code: note
+    value_type: string
+    readonly: true
+  - code: number
+    value_type: string
+    generated:
+      format: 'C-{n}'
+  - code: level
+    value_type: integer
+    balance: {}
+"#;
+
+#[test]
+fn quick_create_view_lists_settable_attributes_including_relationships() {
+    let source = QUICK_CREATE_SOURCE;
+    let compiled = compile(parse(source).unwrap(), &[], source).unwrap();
+    assert_eq!(
+        compiled.views.get("quick_create"),
+        Some(&ViewDefinition::QuickCreate {
+            fields: vec!["name".to_owned(), "company".to_owned()],
+        })
+    );
+    let many = source.replace("fields: [name, company]", "fields: [tags]");
+    assert!(compile(parse(&many).unwrap(), &[], &many).is_ok());
+}
+
+#[test]
+fn quick_create_view_rejects_invalid_fields_and_placement() {
+    let source = QUICK_CREATE_SOURCE;
+    let with = |fields: &str| source.replace("fields: [name, company]", fields);
+    let empty = with("fields: []");
+    assert!(matches!(
+        compile(parse(&empty).unwrap(), &[], &empty),
+        Err(BlueprintError::EmptyQuickCreateFields)
+    ));
+    let duplicate = with("fields: [name, name]");
+    assert!(matches!(
+        compile(parse(&duplicate).unwrap(), &[], &duplicate),
+        Err(BlueprintError::DuplicateQuickCreateField(field)) if field == "name"
+    ));
+    for unknown in ["missing", "company.name"] {
+        let invalid = with(&format!("fields: [{unknown}]"));
+        assert!(matches!(
+            compile(parse(&invalid).unwrap(), &[], &invalid),
+            Err(BlueprintError::UnknownViewField { field, .. }) if field == unknown
+        ));
+    }
+    for unsettable in ["note", "number", "level"] {
+        let invalid = with(&format!("fields: [{unsettable}]"));
+        assert!(matches!(
+            compile(parse(&invalid).unwrap(), &[], &invalid),
+            Err(BlueprintError::NonWritableQuickCreateField(field)) if field == unsettable
+        ));
+    }
+    let owned = source.replace(
+        "attributes:\n",
+        "attributes:\n  - code: lines\n    value_type: owned_records\n    blueprint: contact_line\n    back_link: contact\n",
+    );
+    let owned = owned.replace("fields: [name, company]", "fields: [lines]");
+    assert!(matches!(
+        compile(parse(&owned).unwrap(), &[], &owned),
+        Err(BlueprintError::NonWritableQuickCreateField(field)) if field == "lines"
+    ));
+    let renamed = source.replace("  quick_create:\n", "  form:\n");
+    assert!(matches!(
+        compile(parse(&renamed).unwrap(), &[], &renamed),
+        Err(BlueprintError::InvalidQuickCreateView)
+    ));
+    let mixin = "format_version: 1\ncode: contact_fields\nname: Contact fields\nkind: mixin\nviews:\n  quick_create:\n    type: quick_create\n    fields: [name]\nattributes:\n  - code: name\n    value_type: string\n";
+    assert!(matches!(
+        compile(parse(mixin).unwrap(), &[], mixin),
+        Err(BlueprintError::InvalidQuickCreateView)
+    ));
+}
+
+const LINKED_CREATE_SOURCE: &str = r#"
+format_version: 1
+code: company
+name: Company
+kind: record
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [name]
+  linked_create:
+    type: linked_create
+    actions:
+      - {source_blueprint: contact, field: company}
+      - {source_blueprint: deal, field: company}
+attributes:
+  - code: name
+    value_type: string
+"#;
+
+#[test]
+fn linked_create_view_declares_distinct_actions_on_record_blueprints() {
+    let source = LINKED_CREATE_SOURCE;
+    let compiled = compile(parse(source).unwrap(), &[], source).unwrap();
+    assert_eq!(
+        compiled.views.get("linked_create"),
+        Some(&ViewDefinition::LinkedCreate {
+            actions: vec![
+                LinkedCreateAction {
+                    source_blueprint: "contact".to_owned(),
+                    field: "company".to_owned(),
+                },
+                LinkedCreateAction {
+                    source_blueprint: "deal".to_owned(),
+                    field: "company".to_owned(),
+                },
+            ],
+        })
+    );
+
+    let actions = "      - {source_blueprint: contact, field: company}\n      - {source_blueprint: deal, field: company}\n";
+    let empty = source.replace(&format!("    actions:\n{actions}"), "    actions: []\n");
+    assert!(matches!(
+        compile(parse(&empty).unwrap(), &[], &empty),
+        Err(BlueprintError::EmptyLinkedCreateActions)
+    ));
+    let duplicate = source.replace(
+        "{source_blueprint: deal, field: company}",
+        "{source_blueprint: contact, field: company}",
+    );
+    assert!(matches!(
+        compile(parse(&duplicate).unwrap(), &[], &duplicate),
+        Err(BlueprintError::DuplicateLinkedCreateAction { source_blueprint, field })
+            if source_blueprint == "contact" && field == "company"
+    ));
+    let too_many_actions: String = (0..=MAX_LINKED_CREATE_ACTIONS)
+        .map(|index| format!("      - {{source_blueprint: source_{index}, field: company}}\n"))
+        .collect();
+    let too_many = source.replace(actions, &too_many_actions);
+    assert!(matches!(
+        compile(parse(&too_many).unwrap(), &[], &too_many),
+        Err(BlueprintError::TooManyLinkedCreateActions { max }) if max == MAX_LINKED_CREATE_ACTIONS
+    ));
+    let bad_code = source.replace("source_blueprint: deal", "source_blueprint: 'a b'");
+    assert!(matches!(
+        compile(parse(&bad_code).unwrap(), &[], &bad_code),
+        Err(BlueprintError::InvalidCode {
+            field: "source_blueprint"
+        })
+    ));
+    let renamed = source.replace("  linked_create:\n", "  actions:\n");
+    assert!(matches!(
+        compile(parse(&renamed).unwrap(), &[], &renamed),
+        Err(BlueprintError::InvalidLinkedCreateView)
+    ));
+    let mixin = source.replace("kind: record", "kind: mixin").replace(
+        "  dropdown_option:\n    type: dropdown_option\n    fields: [name]\n",
+        "",
+    );
+    assert!(matches!(
+        compile(parse(&mixin).unwrap(), &[], &mixin),
+        Err(BlueprintError::InvalidLinkedCreateView)
     ));
 }

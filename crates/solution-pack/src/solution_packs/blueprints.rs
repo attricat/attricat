@@ -480,15 +480,31 @@ fn rewrite_blueprint_reference_list(
     Ok(())
 }
 
+/// View blocks whose list entries name a `source_blueprint` and its
+/// relationship `field` to the viewed blueprint, by block type and list key.
+const SOURCE_BLUEPRINT_SELECTOR_LISTS: &[(&str, &str)] = &[
+    ("incoming_relationship_list", "relationships"),
+    (attricat_blueprint::LINKED_CREATE_VIEW, "actions"),
+];
+
+/// The `source_blueprint` selectors of a view or view block, if it has any.
+pub(super) fn source_blueprint_selectors(
+    node: &mut serde_json::Map<String, Value>,
+) -> Option<&mut Vec<Value>> {
+    let node_type = node.get("type").and_then(Value::as_str)?;
+    let (_, list) = SOURCE_BLUEPRINT_SELECTOR_LISTS
+        .iter()
+        .find(|(selector_type, _)| *selector_type == node_type)?;
+    node.get_mut(*list).and_then(Value::as_array_mut)
+}
+
 fn rewrite_view_references(
     owner_key: &str,
     node: &mut serde_json::Map<String, Value>,
     blueprint_codes: &HashMap<&str, &str>,
     mut dependencies: Option<&mut BTreeSet<String>>,
 ) -> Result<(), SolutionPackError> {
-    if node.get("type").and_then(Value::as_str) == Some("incoming_relationship_list")
-        && let Some(relationships) = node.get_mut("relationships").and_then(Value::as_array_mut)
-    {
+    if let Some(relationships) = source_blueprint_selectors(node) {
         for relationship in relationships {
             if let Some(relationship) = relationship.as_object_mut() {
                 rewrite_blueprint_reference(
@@ -1025,8 +1041,22 @@ fn validate_incoming_relationships_in_view(
             }
             Ok(())
         }
+        ViewDefinition::LinkedCreate { actions } => {
+            for action in actions {
+                validate_source_blueprint_selector(
+                    owner_key,
+                    owner,
+                    "linked create action",
+                    &action.source_blueprint,
+                    &action.field,
+                    blueprints,
+                )?;
+            }
+            Ok(())
+        }
         ViewDefinition::DropdownOption { .. }
         | ViewDefinition::PageTitle { .. }
+        | ViewDefinition::QuickCreate { .. }
         | ViewDefinition::Table { .. }
         | ViewDefinition::Explorer { .. } => Ok(()),
     }
@@ -1067,36 +1097,14 @@ fn validate_incoming_relationships_in_nodes(
             }
             ViewNode::IncomingRelationshipList { relationships, .. } => {
                 for relationship in relationships {
-                    let (source_key, source) = blueprints
-                        .get(relationship.source_blueprint.as_str())
-                        .ok_or_else(|| {
-                            SolutionPackError::Invalid(format!(
-                                "blueprint '{owner_key}' incoming relationship references unavailable source blueprint '{}'",
-                                relationship.source_blueprint
-                            ))
-                        })?;
-                    let attribute = source
-                        .attributes
-                        .iter()
-                        .find(|attribute| attribute.code == relationship.field)
-                        .ok_or_else(|| {
-                            SolutionPackError::Invalid(format!(
-                                "blueprint '{owner_key}' incoming relationship source '{source_key}' has no field '{}'",
-                                relationship.field
-                            ))
-                        })?;
-                    if attribute.value_type != ValueType::Relationship {
-                        return invalid(format!(
-                            "blueprint '{owner_key}' incoming relationship source '{source_key}' field '{}' must be a relationship",
-                            relationship.field
-                        ));
-                    }
-                    if !attribute.target_blueprints.contains(&owner.code) {
-                        return invalid(format!(
-                            "blueprint '{owner_key}' incoming relationship source '{source_key}' field '{}' must target '{}'",
-                            relationship.field, owner.code
-                        ));
-                    }
+                    validate_source_blueprint_selector(
+                        owner_key,
+                        owner,
+                        "incoming relationship",
+                        &relationship.source_blueprint,
+                        &relationship.field,
+                        blueprints,
+                    )?;
                 }
             }
             ViewNode::Heading { .. }
@@ -1105,6 +1113,44 @@ fn validate_incoming_relationships_in_nodes(
             | ViewNode::Field { .. }
             | ViewNode::RelationshipList { .. } => {}
         }
+    }
+    Ok(())
+}
+
+/// An `incoming_relationship_list` selector or `linked_create` action names
+/// a pack blueprint and one of its relationships that targets `owner`.
+fn validate_source_blueprint_selector(
+    owner_key: &str,
+    owner: &CompiledBlueprint,
+    label: &str,
+    source_blueprint: &str,
+    field: &str,
+    blueprints: &HashMap<&str, (&str, &CompiledBlueprint)>,
+) -> Result<(), SolutionPackError> {
+    let (source_key, source) = blueprints.get(source_blueprint).ok_or_else(|| {
+        SolutionPackError::Invalid(format!(
+            "blueprint '{owner_key}' {label} references unavailable source blueprint '{source_blueprint}'"
+        ))
+    })?;
+    let attribute = source
+        .attributes
+        .iter()
+        .find(|attribute| attribute.code == field)
+        .ok_or_else(|| {
+            SolutionPackError::Invalid(format!(
+                "blueprint '{owner_key}' {label} source '{source_key}' has no field '{field}'"
+            ))
+        })?;
+    if attribute.value_type != ValueType::Relationship {
+        return invalid(format!(
+            "blueprint '{owner_key}' {label} source '{source_key}' field '{field}' must be a relationship"
+        ));
+    }
+    if !attribute.target_blueprints.contains(&owner.code) {
+        return invalid(format!(
+            "blueprint '{owner_key}' {label} source '{source_key}' field '{field}' must target '{}'",
+            owner.code
+        ));
     }
     Ok(())
 }

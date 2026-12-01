@@ -669,6 +669,11 @@ scalar leaves reached through relationship paths, as shown above.
 `incoming_relationship_list` lists the records that reference the current
 record; see [Incoming relationships](views.md#incoming-relationships).
 
+`views.quick_create` lists the quick-create form's fields and
+`views.linked_create` offers creating records of other blueprints linked to
+the current one; see [Quick create](views.md#quick-create) and
+[Linked create](views.md#linked-create).
+
 See [View Configuration](views.md) for the complete block grammar, heading
 configuration, and component contracts. See
 [Component Authoring](component-authoring.md) for the implementation workflow.

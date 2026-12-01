@@ -2405,6 +2405,93 @@ fn validates_incoming_relationship_selectors_across_blueprints() {
     );
 }
 
+/// `category` with a `linked_create` view whose action is `action`.
+fn category_with_linked_create(action: &str) -> Vec<u8> {
+    CATEGORY_BLUEPRINT.replace_ascii(
+        b"attributes:\n",
+        format!("  linked_create:\n    type: linked_create\n    actions:\n      - {action}\nattributes:\n")
+            .as_bytes(),
+    )
+}
+
+#[test]
+fn validates_linked_create_actions_across_blueprints() {
+    assert_blueprints_error(
+        PRODUCT_BLUEPRINT,
+        &category_with_linked_create("{source_blueprint: blueprints/order, field: categories}"),
+        "references undeclared view source blueprint 'blueprints/order'",
+    );
+    assert_blueprints_error(
+        PRODUCT_BLUEPRINT,
+        &category_with_linked_create("{source_blueprint: blueprints/product, field: missing}"),
+        "linked create action source 'blueprints/product' has no field 'missing'",
+    );
+    assert_blueprints_error(
+        PRODUCT_BLUEPRINT,
+        &category_with_linked_create("{source_blueprint: blueprints/product, field: name}"),
+        "linked create action source 'blueprints/product' field 'name' must be a relationship",
+    );
+    let wrong_target = PRODUCT_BLUEPRINT.replace_ascii(
+        b"  - code: categories\n",
+        b"  - code: related\n    value_type: relationship\n    target_blueprint: blueprints/product\n  - code: categories\n",
+    );
+    assert_blueprints_error(
+        &wrong_target,
+        &category_with_linked_create("{source_blueprint: blueprints/product, field: related}"),
+        "linked create action source 'blueprints/product' field 'related' must target 'category'",
+    );
+}
+
+#[test]
+fn planner_rewrites_linked_create_source_blueprints() {
+    let category =
+        category_with_linked_create("{source_blueprint: blueprints/product, field: categories}");
+    let files = vec![
+        ("blueprints/product.yaml", PRODUCT_BLUEPRINT),
+        ("blueprints/category.yaml", category.as_slice()),
+    ];
+    let mut manifest = manifest_value();
+    manifest["resources"]["blueprints"][1]["sha256"] = json!(digest(&category));
+    let pack = ValidatedSolutionPack::from_tar_zst(&archive(&manifest, &files)).unwrap();
+    let plan = build_solution_pack_plan(
+        &pack,
+        "ecom",
+        BlueprintPublication::Publish,
+        &PlanningWorkspaceSnapshot {
+            workspace_id: uuid::Uuid::nil(),
+            catalog_epoch: 0,
+            physical_codes: BTreeSet::from(["default".to_owned()]),
+            existing_blueprints: BTreeMap::new(),
+            existing_presentation_assets: BTreeMap::new(),
+            installed_extensions: BTreeMap::new(),
+            explore_navigation: Vec::new(),
+            explore_navigation_valid: true,
+            extension_layout: serde_json::json!({"version":1,"outlets":{}}),
+            extension_layout_valid: true,
+            role_codes: BTreeSet::new(),
+            published_record_codes: BTreeSet::new(),
+            seed: Default::default(),
+        },
+    )
+    .unwrap();
+    assert!(plan.ready);
+    let category_definition = plan
+        .actions
+        .iter()
+        .find(|action| action.logical_key == "blueprints/category")
+        .unwrap()
+        .normalized_payload
+        .as_ref()
+        .unwrap()["definition"]
+        .as_str()
+        .unwrap();
+    assert!(
+        category_definition.contains("{source_blueprint: ecom_product, field: categories}"),
+        "{category_definition}"
+    );
+    assert!(!category_definition.contains("blueprints/product, field"));
+}
+
 fn assert_blueprints_error(product: &[u8], category: &[u8], expected: &str) {
     let files = vec![
         ("blueprints/product.yaml", product),

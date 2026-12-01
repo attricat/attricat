@@ -13,6 +13,11 @@ that do not define them.
   `fields` with an optional `separator`. Record blueprints only, under that
   name. The page falls back to the `dropdown_option` label, then a short ID.
 - `table`: configured columns in the record explorer.
+- `quick_create`: the fields of the quick-create form, in order. Record
+  blueprints only, under that name; see [Quick create](#quick-create).
+- `linked_create`: **New …** actions on the record page that create a record
+  of another blueprint linked to this one. Record blueprints only, under that
+  name; see [Linked create](#linked-create).
 - `explorer`: Explorer defaults. `browse_by` names the single-target
   relationship the browse rail lists first, a relationship path of up to three
   hops with `cardinality: one` such as `model.brand`, or is `false` to keep
@@ -332,6 +337,58 @@ definition in its own module. The Rust validation contract is
 `contracts/view-components.json`; it validates the
 version, allowed props, placement, value type, and requested view capability.
 The frontend registry test enforces matching metadata between the two.
+
+## Quick create
+
+`views.quick_create` lists the fields the quick-create form shows, in order:
+
+```yaml
+views:
+  quick_create:
+    type: quick_create
+    fields: [name, email, company]
+```
+
+Each field is an attribute of this blueprint that people set: a scalar, file
+or relationship attribute with `cardinality: one` or `many`. The compiler
+rejects an empty list, duplicates, relationship paths such as
+`company.name`, and readonly (including movement-managed), `generated`,
+`balance` and `owned_records` attributes.
+
+The web app always adds the `record_schema`'s required attributes the view
+leaves out, so a quick-created record passes validation. Without a
+`quick_create` view the form shows the required attributes; when there are
+none, the local fields of the `dropdown_option` label; when there are still
+none, the full `detail` layout. A duplicate unique value
+(`[[unique_keys]]`) is reported on save, with an option to use the existing
+record instead.
+
+## Linked create
+
+`views.linked_create` declares actions on the record page that create a record
+of another blueprint whose relationship points at the current record:
+
+```yaml
+# on the company blueprint
+views:
+  linked_create:
+    type: linked_create
+    actions:
+      - {source_blueprint: contact, field: company}
+      - {source_blueprint: deal, field: company}
+```
+
+Each action shows as **New {source blueprint}**; its form opens with `field`
+set to the current record. The compiler requires one to
+`MAX_LINKED_CREATE_ACTIONS` (8) actions, each a distinct pair of valid codes.
+Like an `incoming_relationship_list` selector, solution-pack planning checks
+that `source_blueprint` is a pack blueprint and `field` one of its
+relationships whose targets include this blueprint, and rewrites the pack key
+to the installed code. Saving a blueprint through the API does not check the
+other blueprint, so an action can name one that is not published yet.
+
+Both views are presentation only: adding, changing or removing them never
+blocks automatic record migration.
 
 ## Record Heading
 

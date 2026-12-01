@@ -514,6 +514,8 @@ A selected attribute keeps all of the mixin's settings. To pick up changes in th
 | `edit` | Deprecated and ignored by the web app. Still accepted, and edit components in it are still validated. | A layout block |
 | `table` | Explorer columns. | `table` |
 | `explorer` | Explorer defaults, such as the field the **Browse by** panel lists. | `explorer` |
+| `quick_create` | Fields of the quick-create form. Optional on record blueprints. | `quick_create` |
+| `linked_create` | **New …** actions on the record page that create linked records. Optional on record blueprints. | `linked_create` |
 
 When `detail` or `table` is missing, the web app lists attributes in declaration order.
 
@@ -565,6 +567,49 @@ views:
 | `separator` | string | `" · "` | Text placed between fields. |
 
 Only a record blueprint can define it, and only under the name `page_title`. The title uses the values shown in the selected context. Without this view, or when all its fields are empty, the record page uses the `dropdown_option` label, then a short record ID.
+
+### `quick_create`
+
+```yaml
+views:
+  quick_create:
+    type: quick_create
+    fields: [name, email, company]
+```
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `fields` | array of attribute codes | Required | One or more unique attributes of this blueprint, in the order the quick-create form shows them. |
+
+- Only a record blueprint can define it, and only under the name `quick_create`.
+- A field is a scalar, file or relationship attribute of this blueprint; relationships with `cardinality: one` and `many` are both allowed. Relationship paths such as `company.name` are rejected, and so are readonly, `generated`, `balance` and `owned_records` attributes, which people do not set.
+- The form always adds the attributes the `record_schema` requires and the view leaves out, so a record created this way is valid.
+- Without this view, the form shows the required attributes; when there are none, the local fields of the `dropdown_option` label; when there are still none, the full `detail` layout.
+- A value that duplicates a [unique key](#unique-keys) is reported when saving, with an option to use the existing record instead.
+- Adding, changing or removing the view never blocks record migration.
+
+### `linked_create`
+
+```yaml
+# on the company blueprint
+views:
+  linked_create:
+    type: linked_create
+    actions:
+      - {source_blueprint: contact, field: company}
+      - {source_blueprint: deal, field: company}
+```
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `actions` | array of mappings | Required | One to 8 actions, each a unique pair of `source_blueprint` and `field`. |
+| `actions[].source_blueprint` | code | Required | Blueprint of the record the action creates. |
+| `actions[].field` | code | Required | Relationship of the source blueprint that links the new record to the current one. Its targets must include this blueprint. |
+
+- Only a record blueprint can define it, and only under the name `linked_create`.
+- Each action appears on the record page as **New** followed by the source blueprint's name. Its form opens with `field` already set to the current record.
+- A solution pack is checked while planning: `source_blueprint` must be a blueprint of the pack and `field` one of its relationships targeting this blueprint, as for the `relationships` of an `incoming_relationship_list`. Saving through the API does not check the other blueprint.
+- Adding, changing or removing the view never blocks record migration.
 
 ### `table`
 
