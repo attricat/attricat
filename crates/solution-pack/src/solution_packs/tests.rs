@@ -5584,6 +5584,22 @@ fn picker_filters_and_target_scopes_are_checked_against_the_packs_targets() {
     ))
     .unwrap();
 
+    // An extension type's value type is known only at publication, which
+    // checks conditions on it.
+    ValidatedSolutionPack::from_tar_zst(&archive_with_attribute_lines(
+        r#"  - code: main_category
+    value_type: relationship
+    target_blueprint: blueprints/category
+    cardinality: one
+    picker_filter:
+      - {field: rating, operator: gte, value: 3}
+"#,
+        r#"  - code: rating
+    extension_type: 'acme:stars@^1'
+"#,
+    ))
+    .unwrap();
+
     assert_invalid(
         &archive_with_attribute_lines(
             r#"  - code: main_category

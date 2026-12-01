@@ -1051,6 +1051,14 @@ pub(super) async fn command(
             rejection.message = repository
                 .without_extension_secrets(&extension_id, &rejection.message)
                 .await;
+            // The code is returned too; one that carried a secret is replaced.
+            if repository
+                .without_extension_secrets(&extension_id, &rejection.code)
+                .await
+                != rejection.code
+            {
+                rejection.code = crate::extension_runtime::DEFAULT_REJECTION_CODE.into();
+            }
             return Err(ApiError::extension_command_rejected(
                 &extension_id,
                 &rejection,

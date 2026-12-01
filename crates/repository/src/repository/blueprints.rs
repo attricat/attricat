@@ -528,8 +528,10 @@ impl AttricatRepository {
         version: i64,
     ) -> Result<Option<BlueprintWithAttributes>, RepositoryError> {
         validate_code(code)?;
-        if let Some(key) = self.revision_code_key(code, version)
-            && let Some(revision) = self.cached_decorated_revision(&key).await?
+        if let Some(family) = self.revision_family(code, version).await?
+            && let Some(revision) = self
+                .cached_decorated_revision(&self.revision_key(family, version))
+                .await?
         {
             return Ok(Some(revision));
         }
@@ -554,8 +556,10 @@ impl AttricatRepository {
         version: i64,
     ) -> Result<Option<BlueprintWithAttributes>, RepositoryError> {
         validate_code(code)?;
-        if let Some(key) = self.revision_code_key(code, version)
-            && let Some(revision) = self.cached_decorated_revision(&key).await?
+        if let Some(family) = self.revision_family(code, version).await?
+            && let Some(revision) = self
+                .cached_decorated_revision(&self.revision_key(family, version))
+                .await?
         {
             return Ok(Some(revision));
         }
@@ -998,21 +1002,44 @@ impl AttricatRepository {
         )
     }
 
-    /// The same revision by family code, at this request's catalog generation,
-    /// or `None` without generations. A code names one family until a catalog
-    /// reset deletes it and a new family takes the code; the reset advances
-    /// the generation, so the old revision is never served for the new one.
-    fn revision_code_key(&self, code: &str, version: i64) -> Option<CacheKey> {
-        let generations = self.generations()?;
-        Some(CacheKey::new(
-            "blueprint_revision_code",
+    /// The family of revision `version` of blueprint `code`, to find its
+    /// cached revision by ID. A code names one family until a catalog reset
+    /// deletes it and a new family takes the code; the reset advances the
+    /// catalog generation, so the lookup is cached at this request's
+    /// generation, and read from the table without one.
+    async fn revision_family(
+        &self,
+        code: &str,
+        version: i64,
+    ) -> Result<Option<Uuid>, RepositoryError> {
+        let query = || async {
+            Ok::<_, RepositoryError>(
+                sqlx::query_scalar(
+                    "SELECT id FROM blueprints WHERE workspace_id = $1 AND code = $2 AND version = $3 AND deleted_at IS NULL",
+                )
+                .bind(self.workspace_id.0)
+                .bind(code)
+                .bind(version)
+                .fetch_optional(&self.pool)
+                .await?,
+            )
+        };
+        let Some(generations) = self.generations() else {
+            return query().await;
+        };
+        let key = CacheKey::new(
+            "blueprint_revision_family",
             &[
                 &self.workspace_id.0,
                 &code,
                 &version,
                 &generations.attricat_generation,
             ],
-        ))
+        );
+        Ok(*self
+            .cache
+            .fetch(key, &[], Policy::Generation, query)
+            .await?)
     }
 
     /// A published revision previously cached by a committed read. A
@@ -1135,13 +1162,9 @@ impl AttricatRepository {
             .await?;
         let revision = Arc::new((blueprint.clone(), attributes.clone()));
         self.cache
-            .insert(key, revision.clone(), &[], Policy::Immutable)
+            .insert(key, revision, &[], Policy::Immutable)
             .await;
-        if let Some(code_key) = self.revision_code_key(&blueprint.code, blueprint.version) {
-            self.cache
-                .insert(code_key, revision, &[], Policy::Generation)
-                .await;
-        }
+
         Ok(attributes)
     }
 

@@ -787,8 +787,13 @@ impl AttricatRepository {
             return Err(invalid("content hash must be 1-128 bytes"));
         }
         if let Some(error) = &mut update.error {
+            if !error.is_object() {
+                return Err(invalid("export error must be an object"));
+            }
+            bounded_json(error, MAX_EXPORT_ERROR_BYTES, "export error")?;
             // Anyone who may read the record sees its export error, so the
-            // extension's secret values never reach it.
+            // extension's secret values never reach it. The error is checked
+            // as the extension wrote it; redaction may lengthen it slightly.
             *error = match self.extension_secret_values(extension_id).await {
                 Ok(secrets) => without_secrets_in_json(error, &secrets),
                 Err(error) => {
@@ -796,10 +801,6 @@ impl AttricatRepository {
                     json!({ RUN_DIAGNOSTIC_MESSAGE_FIELD: UNCHECKED_DIAGNOSTIC })
                 }
             };
-            if !error.is_object() {
-                return Err(invalid("export error must be an object"));
-            }
-            bounded_json(error, MAX_EXPORT_ERROR_BYTES, "export error")?;
         }
         if update.record_revision.is_some_and(|revision| revision < 0) {
             return Err(invalid("record revision must not be negative"));

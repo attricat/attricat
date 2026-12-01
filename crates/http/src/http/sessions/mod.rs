@@ -313,6 +313,9 @@ pub(super) async fn change_password(
             RepositoryError::NotFound(subject) if subject == STALE_PASSWORD_CREDENTIAL => {
                 ApiError::current_password_incorrect()
             }
+            // The membership or workspace went away during the change: the
+            // answer authentication gives the next request.
+            RepositoryError::NotFound(_) => ApiError::forbidden(),
             error => error.into(),
         })?;
     // The change is committed; how long the notice takes must not hold it up.

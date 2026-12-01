@@ -813,6 +813,9 @@ fn validate_target_references(
         .values()
         .map(|blueprint| (blueprint.code.as_str(), blueprint))
         .collect::<HashMap<_, _>>();
+    // An `extension_type` attribute's value type is only known once the
+    // extension resolves it at publication, so publication checks the
+    // references to it; here it is only known to exist.
     let shapes = |target: &CompiledBlueprint| {
         target
             .attributes
@@ -820,10 +823,16 @@ fn validate_target_references(
             .map(|attribute| {
                 (
                     attribute.code.clone(),
-                    TargetAttributeShape::from(attribute),
+                    attribute
+                        .extension_type
+                        .is_none()
+                        .then(|| TargetAttributeShape::from(attribute)),
                 )
             })
             .collect::<HashMap<_, _>>()
+    };
+    let resolved = |shapes: &HashMap<String, Option<TargetAttributeShape>>, code: &str| {
+        shapes.get(code).is_none_or(Option::is_some)
     };
     // Blueprints are a map; report the first invalid reference the same way
     // each time.
@@ -842,11 +851,17 @@ fn validate_target_references(
                     ))
                 })?;
                 let shapes = shapes(target);
+                let checkable = attribute
+                    .picker_filter
+                    .iter()
+                    .filter(|condition| resolved(&shapes, &condition.field))
+                    .cloned()
+                    .collect::<Vec<_>>();
                 problems.extend(picker_filter_problem(
                     &attribute.code,
-                    &attribute.picker_filter,
+                    &checkable,
                     target_code,
-                    |code| shapes.get(code).copied(),
+                    |code| shapes.get(code).copied().flatten(),
                 ));
             }
             if let Some(scope) = &attribute.target_scope
@@ -859,12 +874,14 @@ fn validate_target_references(
                     ))
                 })?;
                 let shapes = shapes(target);
-                problems.extend(target_scope_problem(
-                    &attribute.code,
-                    scope,
-                    target_code,
-                    |code| shapes.get(code).copied(),
-                ));
+                if resolved(&shapes, &scope.attribute) {
+                    problems.extend(target_scope_problem(
+                        &attribute.code,
+                        scope,
+                        target_code,
+                        |code| shapes.get(code).copied().flatten(),
+                    ));
+                }
             }
             if let Some(problem) = problems.into_iter().next() {
                 return invalid(format!("blueprint '{owner_key}' {problem}"));

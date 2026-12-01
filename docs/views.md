@@ -502,7 +502,9 @@ and never enforced on save.
 Publication skips that check while the target has no published revision, and a
 solution pack may publish the owner first, so pack planning repeats it against
 the pack's compiled target (`solution_packs/blueprints.rs`,
-`validate_target_references`) and refuses the pack. It adds no publication
+`validate_target_references`) and refuses the pack. Conditions and scopes on
+an `extension_type` attribute are left to publication, which knows the type the
+extension resolves. It adds no publication
 order, so blueprints may filter each other's pickers. All three paths call
 `attricat_blueprint::picker_filter_problem` and `target_scope_problem`
 (`target_references.rs`), so they report a problem in the same words.

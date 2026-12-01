@@ -116,17 +116,21 @@ pub(super) fn without_secrets_in_json(
                 .map(|item| without_secrets_in_json(item, secrets))
                 .collect(),
         ),
-        Value::Object(fields) => Value::Object(
-            fields
-                .iter()
-                .map(|(key, value)| {
-                    (
-                        without_secrets(key, secrets),
-                        without_secrets_in_json(value, secrets),
-                    )
-                })
-                .collect(),
-        ),
+        Value::Object(fields) => {
+            let mut redacted = serde_json::Map::with_capacity(fields.len());
+            for (key, value) in fields {
+                let mut key = without_secrets(key, secrets);
+                // Two keys may redact alike; keep every entry.
+                let base = key.clone();
+                let mut suffix = 1;
+                while redacted.contains_key(&key) {
+                    suffix += 1;
+                    key = format!("{base} {suffix}");
+                }
+                redacted.insert(key, without_secrets_in_json(value, secrets));
+            }
+            Value::Object(redacted)
+        }
         value => value.clone(),
     }
 }
@@ -286,6 +290,14 @@ mod tests {
                 "message": "key [redacted] refused",
                 "[redacted]": [1, "again [redacted]"],
             })
+        );
+        let colliding = serde_json::json!({"sk_live_ABC": 1, "[redacted]": 2});
+        assert_eq!(
+            without_secrets_in_json(&colliding, &secrets)
+                .as_object()
+                .unwrap()
+                .len(),
+            2
         );
     }
 
