@@ -2134,6 +2134,7 @@
     "moveSectionDown": "Move section {{section}} down",
     "addShortcut": "Add shortcut",
     "addShortcutDescription": "Choose the blueprint the shortcut opens. Blueprints that already have a shortcut are not listed.",
+    "blueprintOption": "{{name}} ({{code}})",
     "navigationSectionName": "Section name",
     "navigationUngrouped": "Shortcuts",
     "navigationUnnamedSection": "Unnamed section",

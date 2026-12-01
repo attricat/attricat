@@ -20,7 +20,10 @@ export const AddShortcutDialog = ({
   const { t } = useTranslation();
   const [selected, setSelected] = useState<Blueprint | null>(null);
   const label = (blueprint: Blueprint) =>
-    `${lexiconText(blueprint.name)} (${blueprint.code})`;
+    t('workspace.blueprintOption', {
+      name: lexiconText(blueprint.name),
+      code: blueprint.code,
+    });
   return (
     <FormDialog
       description={t('workspace.addShortcutDescription')}

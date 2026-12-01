@@ -2228,6 +2228,7 @@
     "moveSectionDown": "Przesuń sekcję {{section}} w dół",
     "addShortcut": "Dodaj skrót",
     "addShortcutDescription": "Wybierz schemat, który otworzy skrót. Schematy, które mają już skrót, nie są wyświetlane.",
+    "blueprintOption": "{{name}} ({{code}})",
     "navigationSectionName": "Nazwa sekcji",
     "navigationUngrouped": "Skróty",
     "navigationUnnamedSection": "Sekcja bez nazwy",
