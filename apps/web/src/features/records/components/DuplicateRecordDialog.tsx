@@ -1,11 +1,24 @@
+import { Stack } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   duplicateRecord,
   getDuplicatePreview,
+  type Attribute,
   type AttricatRecord,
+  type NewAttributeValue,
 } from '../api';
+import { recordFormOptions } from '../queryOptions';
+import {
+  entryValidationMessages,
+  relationshipIdsForField,
+  serializeAttributeValues,
+  validateRecordForm,
+} from '../recordForm';
+import { attributeValueKinds, attributeValueTypes } from '../valueTypes';
+import { RecordAttributeEditor } from './RecordAttributeEditor';
 import { invalidateRecordSearches } from '../invalidateRecord';
 import { recordQueryKeys } from '../queryKeys';
 import type { OwnedRecordCount } from '../schemas';
@@ -18,9 +31,12 @@ import { formatList } from '../../../i18n/listFormat';
 /**
  * Confirms copying a record, naming the records that are part of it
  * (its `owned_records`, such as an order's lines) which are copied with it,
- * then reports the copy. A record whose copy would lack a required unique
- * value cannot be copied, so the dialog then offers creating another record
- * of its blueprint instead.
+ * then reports the copy. The copy leaves out unique key values; when the
+ * record schema requires some, the dialog asks for new ones and sends them
+ * with the duplicate, where they are validated like any new record's. If it
+ * cannot ask, such as for a `readonly` attribute or a record that is part of
+ * the record, the duplicate fails and the dialog offers creating another
+ * record of its blueprint instead.
  */
 export const DuplicateRecordDialog = ({
   blueprint,
@@ -41,8 +57,21 @@ export const DuplicateRecordDialog = ({
     queryKey: recordQueryKeys.duplicatePreview(recordId),
     queryFn: ({ signal }) => getDuplicatePreview(recordId, signal),
   });
+  const requiredCodes = preview.data?.required_values ?? [];
+  const form = useQuery({
+    ...recordFormOptions(recordId),
+    enabled: requiredCodes.length > 0,
+  });
+  const requiredAttributes = (form.data?.blueprint.attributes ?? []).filter(
+    (attribute) =>
+      requiredCodes.includes(attribute.code) && attribute.readonly !== true,
+  );
+  const loadingFields = requiredCodes.length > 0 && form.isPending;
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const duplication = useMutation({
-    mutationFn: () => duplicateRecord(recordId),
+    mutationFn: (values: NewAttributeValue[]) =>
+      duplicateRecord(recordId, values),
     onSuccess: (copy) => {
       void invalidateRecordSearches(client);
       onDuplicated(copy);
@@ -65,9 +94,20 @@ export const DuplicateRecordDialog = ({
       error={duplication.error}
       isPending={duplication.isPending}
       onClose={onClose}
+      confirmDisabled={loadingFields}
+      maxWidth={requiredAttributes.length > 0 ? 'sm' : undefined}
       onConfirm={() => {
         if (!createInstead) {
-          duplication.mutate();
+          const validation = validateRecordForm(
+            requiredAttributes,
+            fields,
+            requiredCodes,
+            null,
+            entryValidationMessages(requiredAttributes),
+          );
+          setFieldErrors(validation.fieldErrors);
+          if (Object.keys(validation.fieldErrors).length > 0) return;
+          duplication.mutate(suppliedValues(requiredAttributes, fields));
           return;
         }
         onClose();
@@ -80,9 +120,66 @@ export const DuplicateRecordDialog = ({
     >
       {t('records.duplicateRecordConfirmation')}
       <OwnedRecordsNotice owned={preview.data?.owned_records ?? []} />
+      {requiredAttributes.length > 0 && (
+        <>
+          {' '}
+          {t('records.duplicateRequiredValues', {
+            count: requiredAttributes.length,
+          })}
+          <Stack spacing={2} sx={{ mt: 2 }}>
+            {requiredAttributes.map((attribute) => (
+              <RecordAttributeEditor
+                attribute={attribute}
+                contextId={null}
+                disabled={duplication.isPending}
+                error={fieldErrors[attribute.code]}
+                files={[]}
+                key={attribute.code}
+                onChange={(value) => {
+                  setFields((current) => ({
+                    ...current,
+                    [attribute.code]: value,
+                  }));
+                  setFieldErrors((current) =>
+                    Object.fromEntries(
+                      Object.entries(current).filter(
+                        ([code]) => code !== attribute.code,
+                      ),
+                    ),
+                  );
+                }}
+                required
+                value={fields[attribute.code] ?? ''}
+              />
+            ))}
+          </Stack>
+        </>
+      )}
     </ConfirmDialog>
   );
 };
+
+/** The default-context values the dialog's fields give the copy. */
+const suppliedValues = (
+  attributes: readonly Attribute[],
+  fields: Record<string, string>,
+): NewAttributeValue[] => [
+  ...serializeAttributeValues(attributes, fields),
+  ...attributes
+    .filter(
+      (attribute) => attribute.value_type === attributeValueTypes.relationship,
+    )
+    .flatMap((attribute) =>
+      relationshipIdsForField(fields[attribute.code] ?? '').map(
+        (target_record_id) => ({
+          kind: attributeValueKinds.relationship,
+          attribute_code: attribute.code,
+          context_id: null,
+          target_record_id,
+        }),
+      ),
+    ),
+];
 
 /** Names the owned records a duplicate copies too, with their counts. */
 const OwnedRecordsNotice = ({ owned }: { owned: OwnedRecordCount[] }) => {

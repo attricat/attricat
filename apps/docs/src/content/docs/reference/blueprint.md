@@ -711,6 +711,8 @@ A duplicate always copies the record's [owned records](#owned-records), such as 
 - A copy never posts a [movement](#balances-and-movements). If a line's copy would, because its status is copied as `posted`, or the order's copy would stay posted while its lines arrive unposted, the duplicate is refused. Reset the status with `duplicate.values` on the line or order blueprint to copy posted documents as drafts.
 - If you cannot read some of the lines, the duplicate is refused.
 
+A copy leaves out the values of the blueprint's [unique keys](#unique-keys), because it cannot share them with the original. When `record_schema` requires a key attribute, **Duplicate record** asks for a new value, and the API takes it in the duplicate's `values`; it is checked like any new record's. Records copied as part of another are not asked for values: give their key the owning relationship, or they cannot be copied.
+
 A record copied as part of another is copied even when its own blueprint declares no `duplicate`. Adding, changing, or removing `duplicate` never blocks a migration; existing records follow a new revision's setting once they are migrated to it.
 
 ## Publication

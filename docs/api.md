@@ -317,10 +317,19 @@ any new record's.
 Values of the family's enforced `unique_keys` attributes are left out,
 because the copy could never share them with its source: the default-context
 value for a workspace-scoped key, and every context's values for a
-context-scoped key. A record whose `record_schema` requires a key attribute
-therefore cannot be duplicated: the request fails with
-`422 duplicate_needs_unique_values`, naming those attributes, and nothing is
-created.
+context-scoped key.
+
+The optional request body `{ "values": [...] }` gives the copy new values for
+those attributes, shaped as `NewAttributeValue` in a create, in the default
+context only (`422 default_context_only` otherwise). A value for any other
+attribute fails with `422 duplicate_value_not_accepted` and
+`details.attribute_code`; an attribute the revision lacks with
+`422 attribute_not_applicable`. The values join the copy before the ordinary
+create, so type, `value_schema`, `record_schema`, unique keys (`409
+unique_key_conflict`), statuses and rules apply to them as to any new record.
+When the `record_schema` requires a key attribute and `values` does not
+supply it, the request fails with `422 duplicate_needs_unique_values`,
+naming the missing attributes, and nothing is created.
 
 #### Owned records
 
@@ -350,15 +359,17 @@ blueprint in the order first copied (empty when nothing is owned):
 ```
 
 `GET /v1/records/{id}/duplicate/preview` (`records.read` on the record)
-returns `{ "owned_records": [...] }` in the same shape without writing
-anything. It counts only records the caller can read and does not check
+returns `{ "owned_records": [...], "required_values": [...] }` without
+writing anything: the owned records in the same shape, and the codes of the
+required key attributes the duplicate's `values` must supply, in code order. It counts only records the caller can read and does not check
 whether the duplicate would succeed.
 
 The whole duplicate fails, and nothing is kept, when:
 
 - a record schema requires a unique key attribute an owned record's copy
   would lack: `422 duplicate_needs_unique_values`, whose
-  `details.blueprint_code` names that blueprint;
+  `details.blueprint_code` names that blueprint. `values` apply to the
+  duplicated record only, so give such a key the owning relationship;
 - the caller cannot read the source: `403 forbidden`; or an owned record:
   `403 duplicate_owned_records_forbidden` with `details.blueprint_codes`.
   Creating records needs a workspace-wide `records.write` grant, so the read
@@ -984,6 +995,7 @@ results report the same `code`, `message` and `details`.
 | `422` | `record_schema_mismatch` | `context`, `instance_path` |
 | `422` | `extension_command_rejected` | `extension_id`, `rejection_code` and `reason`: a 1.3 extension command refused the request; `reason` is the extension's own message for the person |
 | `422` | `duplicate_needs_unique_values` | `attributes`: the required unique-key attribute codes a copy would leave out |
+| `422` | `duplicate_value_not_accepted` | `attribute_code`: a duplicate value for an attribute whose value the copy keeps |
 | `422` | `invalid_blueprint_definition`, `invalid_rule_definition`, `invalid_workflow_definition` | `reason`: what is wrong with the definition, without the code's own prefix |
 | `400` | `ambiguous_reverse_relationship` | `path`, `blueprint`, `target`, and `relationships`: a query selector or filter path reaches back through `blueprint`, which links to the searched blueprint `target` through each of `relationships` |
 | `400` | `invalid_relationship_match` | `field`, `value`, and `allowed`: a relationship filter's `match` is not one of `allowed` |

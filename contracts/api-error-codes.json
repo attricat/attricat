@@ -35,6 +35,7 @@
     "duplicate_owned_movements_applied",
     "duplicate_owned_records_exceeded",
     "duplicate_owned_records_forbidden",
+    "duplicate_value_not_accepted",
     "export_job_resync_failed",
     "extension_already_installed",
     "extension_command_rejected",

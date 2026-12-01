@@ -315,9 +315,14 @@ pub(crate) enum RecordCommand {
     /// copied too; `owned_records` counts them per blueprint.
     Duplicate {
         record_id: Uuid,
-        /// Only report what a duplicate would copy along with the record.
-        #[arg(long)]
+        /// Only report what a duplicate would copy along with the record,
+        /// and the unique values it must be given (`required_values`).
+        #[arg(long, conflicts_with = "values")]
         preview: bool,
+        /// JSON array or file of default-context values for the unique key
+        /// attributes the copy leaves out, shaped as in `record create`.
+        #[arg(long)]
+        values: Option<String>,
     },
     /// Display labels of several records; ones you cannot read are left out.
     Labels {
@@ -730,12 +735,20 @@ pub(crate) async fn record_command(api: &Api, command: RecordCommand) -> Result<
             ))
             .await
         }
-        RecordCommand::Duplicate { record_id, preview } => {
+        RecordCommand::Duplicate {
+            record_id,
+            preview,
+            values,
+        } => {
             let path = format!("/v1/records/{}/duplicate", segment(record_id));
             if preview {
                 api.get(&format!("{path}/preview")).await
             } else {
-                api.post(&path).await
+                api.post_json(
+                    &path,
+                    json!({ "values": json_array_argument(values.as_deref(), "--values")? }),
+                )
+                .await
             }
         }
         RecordCommand::Labels { record_ids } => {

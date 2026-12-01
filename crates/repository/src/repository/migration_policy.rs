@@ -136,8 +136,8 @@ pub(super) fn migration_compatibility(
 
 /// Why records cannot carry a kept attribute's values over automatically.
 /// Options that only affect presentation, reads or later writes are not
-/// compared: `readonly`, `lock_when_referenced`, `owned_by_target` (what a
-/// duplicate copies), `context_fallback`,
+/// compared: `readonly`, `lock_when_referenced`, an `owned_records` attribute's
+/// `blueprint` and `back_link` (it holds no values), `context_fallback`,
 /// `default_value` and `default_from` (applied when a value is written),
 /// `target_scope` and `picker_filter` (checked when a link is chosen;
 /// publishing warns about relationships they no longer fit), labels and

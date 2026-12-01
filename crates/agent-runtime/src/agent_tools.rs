@@ -846,8 +846,8 @@ pub fn definitions() -> Vec<ToolDefinition> {
         ),
         definition(
             "duplicate_record",
-            "Create a copy of a record on its blueprint revision, with its values, relationships, file references, system tags and metadata in every context. Only records whose blueprint declares duplicate can be copied (duplicate_disabled otherwise). Unique-key values, reusable attributes and publications are not copied, so set new key values afterwards; the blueprint's duplicate.values replace the source's, such as a status reset to draft. Records that are part of it through its owned_records attributes, such as an order's lines, are copied with it, nested ones too, and linked to the copy; owned_records in the result counts them per blueprint. This change requires approval.",
-            json!({"type":"object","required":["record_id"],"properties":{"record_id":{"type":"string","format":"uuid"}},"additionalProperties":false}),
+            "Create a copy of a record on its blueprint revision, with its values, relationships, file references, system tags and metadata in every context. Only records whose blueprint declares duplicate can be copied (duplicate_disabled otherwise). Unique-key values, reusable attributes and publications are not copied: give new default-context key values in values (shaped as in create_record; only unique-key attributes are accepted), which is required when the record schema requires a key attribute (422 duplicate_needs_unique_values names them), or set them afterwards; the blueprint's duplicate.values replace the source's, such as a status reset to draft. Records that are part of it through its owned_records attributes, such as an order's lines, are copied with it, nested ones too, and linked to the copy; owned_records in the result counts them per blueprint. This change requires approval.",
+            json!({"type":"object","required":["record_id"],"properties":{"record_id":{"type":"string","format":"uuid"},"values":attribute_value_parameters()},"additionalProperties":false}),
         ),
         definition(
             "add_record_comment",
@@ -3129,12 +3129,22 @@ pub async fn execute_mutation(
                 .await?;
             json!({"deleted":true})
         }
-        "duplicate_record" => serde_json::to_value(
-            AttricatMutationService::new(repository)
-                .duplicate_record(parse_uuid(&arguments, "record_id")?)
-                .await?,
-        )
-        .expect("record serializes"),
+        "duplicate_record" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct Input {
+                record_id: Uuid,
+                #[serde(default)]
+                values: Vec<crate::model::NewAttributeValue>,
+            }
+            let input: Input = decode(arguments)?;
+            serde_json::to_value(
+                AttricatMutationService::new(repository)
+                    .duplicate_record(input.record_id, input.values)
+                    .await?,
+            )
+            .expect("record serializes")
+        }
         "add_record_comment" => {
             #[derive(Deserialize)]
             #[serde(deny_unknown_fields)]

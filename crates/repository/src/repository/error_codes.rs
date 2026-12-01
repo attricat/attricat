@@ -71,6 +71,7 @@ error_codes! {
     DuplicateOwnedMovementsApplied = "duplicate_owned_movements_applied",
     DuplicateOwnedRecordsExceeded = "duplicate_owned_records_exceeded",
     DuplicateOwnedRecordsForbidden = "duplicate_owned_records_forbidden",
+    DuplicateValueNotAccepted = "duplicate_value_not_accepted",
     // Not an error response: a job a retry could not resync, listed in its
     // `job_errors`.
     ExportJobResyncFailed = "export_job_resync_failed",
@@ -657,6 +658,10 @@ impl RepositoryError {
             Self::DuplicateDisabled { blueprint_code } => {
                 plain(Unprocessable, Code::DuplicateDisabled)
                     .with_details(json!({ "blueprint_code": blueprint_code }))
+            }
+            Self::DuplicateValueNotAccepted { attribute_code } => {
+                plain(Unprocessable, Code::DuplicateValueNotAccepted)
+                    .with_details(json!({ "attribute_code": attribute_code }))
             }
             Self::DuplicateOwnedRecordsForbidden { blueprint_codes } => {
                 plain(Forbidden, Code::DuplicateOwnedRecordsForbidden)
