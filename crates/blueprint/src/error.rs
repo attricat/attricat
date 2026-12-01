@@ -84,8 +84,6 @@ pub enum BlueprintError {
     InvalidTargetBlueprints { code: String, message: String },
     #[error("relationship attribute '{code}' has an invalid hierarchy: {message}")]
     InvalidRelationshipHierarchy { code: String, message: String },
-    #[error("attribute '{code}' has an invalid duplicate_value: {message}")]
-    InvalidDuplicateValue { code: String, message: String },
     #[error("duplicate is invalid: {0}")]
     InvalidDuplicatePolicy(String),
     #[error("relationship attribute '{code}' has an invalid owned_by_target: {message}")]

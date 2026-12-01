@@ -745,8 +745,6 @@ pub struct LocalAttributeDeclaration {
     /// A record of this blueprint is part of the record this relationship
     /// links to, which copies it when it is duplicated.
     pub owned_by_target: bool,
-    /// The value a duplicate's copy starts with instead of the source's.
-    pub duplicate_value: Option<serde_json::Value>,
     pub generated: Option<crate::GeneratedValue>,
     pub balance: Option<crate::BalancePolicy>,
     pub target_scope: Option<crate::TargetScope>,
@@ -806,9 +804,6 @@ pub struct EffectiveAttribute {
     /// The record is part of the record this relationship links to: a
     /// duplicate of the target copies it. Carried over by `from` selections.
     pub owned_by_target: bool,
-    /// The value a duplicate's copy starts with, in the default context,
-    /// instead of the source's values. Carried over by `from` selections.
-    pub duplicate_value: Option<serde_json::Value>,
     /// Set only on the record blueprint that declares it: a `from` selection
     /// never generates.
     pub generated: Option<crate::GeneratedValue>,

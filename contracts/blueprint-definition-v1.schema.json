@@ -1624,9 +1624,6 @@
         "default_value": {
           "description": "Value stored in the default context when a record is created.\nNot supported for relationships and files."
         },
-        "duplicate_value": {
-          "description": "Value a duplicate's copy starts with instead of the source's, in the\ndefault context, such as `draft` for a status; values in other\ncontexts are not copied. Scalars only; not with `generated`,\n`balance` or a unique key. Local attributes only."
-        },
         "default_from": {
           "type": [
             "string",

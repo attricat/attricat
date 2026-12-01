@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import type { BlueprintWithAttributes, RecordItem } from '../records/api';
 import { DeleteRecordDialog } from '../records/components/DeleteRecordDialog';
 import { DuplicateRecordDialog } from '../records/components/DuplicateRecordDialog';
+import { useRecordBlueprintRevision } from '../records/useRecordPreviewData';
 import {
   estimatedResultRowHeight,
   loadMoreRowKey,
@@ -194,6 +195,14 @@ export const ExplorerResultsTable = ({
     : undefined;
   if (activeActionRecord)
     publicationItems.set(activeActionRecord.id, activeActionRecord);
+  // Whether a record can be duplicated is its own revision's setting; a row
+  // may be on an older revision than the one the table shows.
+  const actionRevision = useRecordBlueprintRevision(
+    activeActionRecord && {
+      blueprint_id: blueprint.blueprint.id,
+      blueprint_version: activeActionRecord.blueprint_version,
+    },
+  );
   const canPublish = useCanOn(
     capabilities.recordsPublish,
     accessTargetKinds.record,
@@ -444,7 +453,7 @@ export const ExplorerResultsTable = ({
             canDuplicate={
               canCreateRecords &&
               !picking &&
-              Boolean(blueprint.blueprint.duplicate)
+              Boolean(actionRevision.data?.blueprint.duplicate)
             }
             record={activeActionRecord}
             onClose={() => setActionMenu(null)}

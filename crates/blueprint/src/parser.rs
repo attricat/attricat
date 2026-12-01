@@ -132,11 +132,6 @@ struct RawAttributeDeclaration {
     /// Value stored in the default context when a record is created.
     /// Not supported for relationships and files.
     default_value: Option<serde_json::Value>,
-    /// Value a duplicate's copy starts with instead of the source's, in the
-    /// default context, such as `draft` for a status; values in other
-    /// contexts are not copied. Scalars only; not with `generated`,
-    /// `balance` or a unique key. Local attributes only.
-    duplicate_value: Option<serde_json::Value>,
     /// A relationship path such as `item.sale_price_net`. When the path's
     /// first relationship gains a target and this attribute is empty and not
     /// written in the same request, the leaf's value is copied here, in the
@@ -482,24 +477,6 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
                             code: attribute.code,
                         });
                     }
-                    if attribute.duplicate_value.is_some() {
-                        let message = if matches!(
-                            value_type,
-                            ValueType::Relationship | ValueType::File
-                        ) {
-                            Some("only scalar attributes can have a duplicate_value")
-                        } else if attribute.generated.is_some() || attribute.balance.is_some() {
-                            Some("generated values and balances cannot have a duplicate_value")
-                        } else {
-                            None
-                        };
-                        if let Some(message) = message {
-                            return Err(BlueprintError::InvalidDuplicateValue {
-                                code: attribute.code,
-                                message: message.into(),
-                            });
-                        }
-                    }
                     let has_file_policy = (attribute.cardinality.is_some()
                         && value_type != ValueType::Relationship)
                         || attribute.ordered.is_some()
@@ -609,20 +586,6 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
                             }
                         })?;
                     }
-                    // A copy starts with it as a new record starts with its
-                    // default, so the status graph must allow it initially.
-                    if let (Some(schema), Some(value)) = (&value_schema, &attribute.duplicate_value)
-                    {
-                        attricat_validation::status::validate_status_transition(
-                            schema,
-                            &serde_json::Value::Null,
-                            value,
-                        )
-                        .map_err(|message| BlueprintError::InvalidDuplicateValue {
-                            code: attribute.code.clone(),
-                            message,
-                        })?;
-                    }
                     let default_from = parse_default_from(
                         &attribute.code,
                         attribute.default_from.clone(),
@@ -721,7 +684,6 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
                         readonly,
                         lock_when_referenced: attribute.lock_when_referenced,
                         owned_by_target: attribute.owned_by_target,
-                        duplicate_value: attribute.duplicate_value,
                         generated,
                         balance,
                         target_scope: attribute.target_scope,
@@ -801,7 +763,6 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
                         readonly: attribute.readonly,
                         lock_when_referenced: attribute.lock_when_referenced,
                         owned_by_target: false,
-                        duplicate_value: None,
                         generated: None,
                         balance: None,
                         target_scope: None,
@@ -848,11 +809,9 @@ impl RawAttributeDeclaration {
     }
 
     /// Whether the declaration sets options only a local attribute may have:
-    /// a generated value, a balance, a target scope, ownership or a
-    /// duplicate value.
+    /// a generated value, a balance, a target scope or ownership.
     fn declares_local_only_options(&self) -> bool {
         self.owned_by_target
-            || self.duplicate_value.is_some()
             || self.generated.is_some()
             || self.balance.is_some()
             || self.target_scope.is_some()

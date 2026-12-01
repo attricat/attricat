@@ -151,6 +151,14 @@ impl AttricatRepository {
             .get_record(record_id)
             .await?
             .ok_or(RepositoryError::NotFound("record"))?;
+        // Creating needs only a workspace write grant; the copy must not show
+        // the caller values of a record they cannot read.
+        self.ensure_actor_may(
+            &mut *self.pool.acquire().await?,
+            Permission::RecordsRead,
+            &[source.id],
+        )
+        .await?;
         let default_context_id = self.default_context_id().await?;
         let mut rules: HashMap<(Uuid, i64, Option<String>), CopyRules> = HashMap::new();
         let root_rules = self
@@ -172,7 +180,12 @@ impl AttricatRepository {
             root_rules,
         );
         let levels = self
-            .owned_records(source.id, default_context_id, owned_depth as usize)
+            .owned_records(
+                &mut *self.pool.acquire().await?,
+                source.id,
+                default_context_id,
+                owned_depth as usize,
+            )
             .await?;
         self.ensure_owned_records_readable(&levels).await?;
         for row in levels.iter().flatten() {
@@ -299,6 +312,45 @@ impl AttricatRepository {
                 blueprint_codes: blueprint_codes(&levels, |row| sources.contains(&row.id)),
             });
         }
+        // The sources were read before the transaction. Under the relationship
+        // lock no line can be linked or unlinked; with the sources locked
+        // none can be deleted. If the set changed in between, the copy would
+        // not match its source.
+        repository
+            .lock_relationship_cardinality_writes(&mut transaction)
+            .await?;
+        let mut source_ids = levels
+            .iter()
+            .flatten()
+            .map(|row| row.id)
+            .collect::<Vec<_>>();
+        source_ids.push(source.id);
+        source_ids.sort_unstable();
+        let live: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT id FROM records WHERE workspace_id = $1 AND id = ANY($2) AND deleted_at IS NULL ORDER BY id FOR SHARE",
+        )
+        .bind(self.workspace_id.0)
+        .bind(&source_ids)
+        .fetch_all(&mut *transaction)
+        .await?;
+        let current = self
+            .owned_records(
+                &mut transaction,
+                source.id,
+                default_context_id,
+                owned_depth as usize,
+            )
+            .await?;
+        let mut current_ids = current
+            .iter()
+            .flatten()
+            .map(|row| row.id)
+            .collect::<Vec<_>>();
+        current_ids.push(source.id);
+        current_ids.sort_unstable();
+        if live != source_ids || current_ids != source_ids {
+            return Err(RepositoryError::StaleRecord);
+        }
         transaction.commit().await?;
         repository.count_committed_record_mutations();
         Ok(DuplicatedRecord {
@@ -318,6 +370,12 @@ impl AttricatRepository {
             .get_record(record_id)
             .await?
             .ok_or(RepositoryError::NotFound("record"))?;
+        self.ensure_actor_may(
+            &mut *self.pool.acquire().await?,
+            Permission::RecordsRead,
+            &[source.id],
+        )
+        .await?;
         let default_context_id = self.default_context_id().await?;
         let rules = self
             .copy_rules(
@@ -333,7 +391,12 @@ impl AttricatRepository {
             });
         };
         let mut levels = self
-            .owned_records(source.id, default_context_id, owned_depth as usize)
+            .owned_records(
+                &mut *self.pool.acquire().await?,
+                source.id,
+                default_context_id,
+                owned_depth as usize,
+            )
             .await?;
         let ids = levels
             .iter()
@@ -366,6 +429,7 @@ impl AttricatRepository {
     /// default context, the only context that holds it.
     async fn owned_records(
         &self,
+        connection: &mut sqlx::PgConnection,
         root_id: Uuid,
         default_context_id: Uuid,
         depth: usize,
@@ -406,7 +470,7 @@ impl AttricatRepository {
             .bind(default_context_id)
             .bind(&seen)
             .bind(i64::try_from(remaining).expect("the copy limit fits i64") + 1)
-            .fetch_all(&self.pool)
+            .fetch_all(&mut *connection)
             .await?;
             if rows.is_empty() {
                 break;

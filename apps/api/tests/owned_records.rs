@@ -781,6 +781,105 @@ async fn lines_posted_by_their_document_copy_only_into_an_unposted_document(pool
     server.abort();
 }
 
+/// An order line whose movement its goods document's posting posts; the
+/// document is not part of the order, so a copy links to the same one.
+const ORDER_RECEIPT_LINE: &str = r#"format_version: 1
+code: own_order_receipt_line
+name: Order receipt line
+kind: record
+record_schema: '{"type":"object","required":["order"]}'
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [item]
+movements:
+  - code: receive
+    direction: in
+    quantity: quantity
+    target:
+      relationship: stock_item
+      blueprint: own_stock_item
+      balance: quantity
+      key: item
+      values: {item: item}
+      create_missing: true
+    apply_on: [{relationship: document, attribute: status, to: posted}]
+attributes:
+  - code: order
+    value_type: relationship
+    target_blueprint: own_order
+    cardinality: one
+    context_editable: default
+    owned_by_target: true
+  - code: document
+    value_type: relationship
+    target_blueprint: own_document
+    cardinality: one
+    context_editable: default
+  - code: item
+    value_type: string
+    context_editable: default
+  - code: quantity
+    value_type: number
+    context_editable: default
+  - code: stock_item
+    value_type: relationship
+    target_blueprint: own_stock_item
+    cardinality: one"#;
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn lines_posted_through_another_record_are_not_copied_onto_it(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    create_blueprint(&client, &base_url, ORDER).await;
+    create_blueprint(&client, &base_url, STOCK_ITEM).await;
+    create_blueprint(&client, &base_url, &document("own_document", "")).await;
+    create_blueprint(&client, &base_url, ORDER_RECEIPT_LINE).await;
+    let order = create_record_with(
+        &client,
+        &base_url,
+        "own_order",
+        json!([scalar("title", "Linked receipt")]),
+    )
+    .await;
+    let document = create_record_with(
+        &client,
+        &base_url,
+        "own_document",
+        json!([scalar("title", "Goods receipt")]),
+    )
+    .await;
+    create_record_with(
+        &client,
+        &base_url,
+        "own_order_receipt_line",
+        json!([
+            relationship("order", &order),
+            relationship("document", &document),
+            scalar("item", "washer"),
+            scalar("quantity", 2),
+        ]),
+    )
+    .await;
+    set_status(&client, &base_url, &document, "posted").await;
+    assert_eq!(applications(&pool).await, 1);
+
+    // The copy would join the posted document's settled lines unposted.
+    let orders = record_count(&pool, "own_order").await;
+    let lines = record_count(&pool, "own_order_receipt_line").await;
+    expect_error(
+        duplicate(&client, &base_url, &order).await,
+        StatusCode::CONFLICT,
+        "movement_lines_locked",
+    )
+    .await;
+    assert_eq!(record_count(&pool, "own_order").await, orders);
+    assert_eq!(record_count(&pool, "own_order_receipt_line").await, lines);
+    assert_eq!(applications(&pool).await, 1);
+
+    server.abort();
+}
+
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn a_caller_who_cannot_read_owned_records_copies_nothing(pool: PgPool) {
     let (base_url, server) = start_server(pool.clone()).await;
@@ -837,6 +936,25 @@ async fn a_caller_who_cannot_read_owned_records_copies_nothing(pool: PgPool) {
     );
     assert_eq!(record_count(&pool, "own_order").await, orders);
     assert_eq!(record_count(&pool, "own_line").await, 1);
+
+    // Reading the lines but not the order is not enough either: the copy
+    // would show the order's values.
+    let (line_reader, line_membership) = add_workspace_user(&pool).await;
+    grant_role(&pool, line_membership, writer, GrantScope::Workspace).await;
+    grant_role(
+        &pool,
+        line_membership,
+        reader,
+        GrantScope::BlueprintFamily(family(&line_blueprint)),
+    )
+    .await;
+    expect_error(
+        duplicate(&client_for(line_reader), &base_url, &order).await,
+        StatusCode::FORBIDDEN,
+        "forbidden",
+    )
+    .await;
+    assert_eq!(record_count(&pool, "own_order").await, orders);
 
     // Reading the lines too is enough.
     grant_role(

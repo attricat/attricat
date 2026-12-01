@@ -356,11 +356,11 @@ The whole duplicate fails, and nothing is kept, when:
 - a record schema requires a unique key attribute an owned record's copy
   would lack: `422 duplicate_needs_unique_values`, whose
   `details.blueprint_code` names that blueprint;
-- the caller cannot read an owned record: `403
-  duplicate_owned_records_forbidden` with `details.blueprint_codes`. Creating
-  records needs a workspace-wide `records.write` grant, so the read check is
-  what keeps a caller from copying values they cannot see into a record they
-  can;
+- the caller cannot read the source: `403 forbidden`; or an owned record:
+  `403 duplicate_owned_records_forbidden` with `details.blueprint_codes`.
+  Creating records needs a workspace-wide `records.write` grant, so the read
+  check is what keeps a caller from copying values they cannot see into a
+  record they can;
 - an owned record's copy would post a [movement](movements.md):
   `409 duplicate_owned_movements_applied` with `details.blueprint_codes`.
   Copies never post. A copy posts when its movement applies on create, or
@@ -372,6 +372,13 @@ The whole duplicate fails, and nothing is kept, when:
   that status: the copy would look posted without the movement. Same error.
   Give the owner's blueprint `duplicate.values` that reset the status, and the
   lines post when the copy is posted;
+- an owned record was added, unlinked or deleted while the duplicate ran:
+  `409 stale_record`. The sources are read before the transaction and checked
+  again under the relationship lock, with the sources locked, before it
+  commits; try again;
+- a copied line would join an owner whose lines are already settled by a
+  posted movement, such as a document the copy still links to:
+  `409 movement_lines_locked`, as for any new line;
 - there are more than `MAX_OWNED_RECORD_COPIES` (500) owned records:
   `422 duplicate_owned_records_exceeded` with `details.max_records` and
   `details.max_depth`.

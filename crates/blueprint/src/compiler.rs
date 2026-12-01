@@ -57,7 +57,6 @@ pub fn compile(
             readonly,
             lock_when_referenced,
             owned_by_target,
-            duplicate_value,
             generated,
             balance,
             target_scope,
@@ -88,7 +87,6 @@ pub fn compile(
                 local.readonly,
                 local.lock_when_referenced,
                 local.owned_by_target,
-                local.duplicate_value.clone(),
                 local.generated.clone(),
                 local.balance.clone(),
                 local.target_scope.clone(),
@@ -131,7 +129,6 @@ pub fn compile(
                     attribute.readonly,
                     attribute.lock_when_referenced || *lock_when_referenced,
                     attribute.owned_by_target,
-                    attribute.duplicate_value.clone(),
                     None,
                     None,
                     attribute.target_scope.clone(),
@@ -159,7 +156,6 @@ pub fn compile(
             readonly,
             lock_when_referenced,
             owned_by_target,
-            duplicate_value,
             generated,
             balance,
             target_scope,
@@ -178,7 +174,6 @@ pub fn compile(
     validate_selected_hierarchies(&definition.code, &definition.kind, &attributes)?;
     validate_owned_by_target(&definition, &attributes)?;
     crate::duplicate::validate_duplicate_policy(&definition, &attributes)?;
-    validate_duplicate_values(&definition, &attributes)?;
     crate::movements::validate_target_scopes(&attributes)?;
     crate::picker_filter::validate_picker_filters(&attributes)?;
     crate::movements::validate_reserved_balances(&attributes)?;
@@ -401,42 +396,6 @@ fn validate_owned_by_target(
         if !required {
             return Err(invalid(
                 "an owned_by_target relationship must be listed in record_schema.required".into(),
-            ));
-        }
-    }
-    Ok(())
-}
-
-/// A `duplicate_value` gives every copy the same value, so it cannot be part
-/// of a unique key, and cannot replace a value a movement sets.
-fn validate_duplicate_values(
-    definition: &BlueprintDefinition,
-    attributes: &[EffectiveAttribute],
-) -> Result<(), BlueprintError> {
-    for attribute in attributes
-        .iter()
-        .filter(|attribute| attribute.duplicate_value.is_some())
-    {
-        let invalid = |message: &str| BlueprintError::InvalidDuplicateValue {
-            code: attribute.code.clone(),
-            message: message.into(),
-        };
-        if definition
-            .unique_keys
-            .iter()
-            .any(|key| key.attributes.contains(&attribute.code))
-        {
-            return Err(invalid(
-                "a unique key attribute cannot have a duplicate_value",
-            ));
-        }
-        if definition
-            .movements
-            .iter()
-            .any(|movement| movement.result.as_deref() == Some(attribute.code.as_str()))
-        {
-            return Err(invalid(
-                "a value a movement sets cannot have a duplicate_value",
             ));
         }
     }
