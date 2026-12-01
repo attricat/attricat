@@ -82,7 +82,7 @@ installs the listed official release), `blocked`, or `skipped`.
 | --- | --- |
 | `create` | Create a new blueprint, context, publication channel, rule, workflow, saved search, asset, or selected sample record. |
 | `map` | Reuse an explicitly selected compatible resource, a selected context, or a resource a prerequisite pack installed. |
-| `append` | Add navigation, extension-layout, or translation entries. |
+| `append` | Add navigation (with the sections it uses, after the workspace's own), extension-layout, or translation entries. |
 | `satisfied` | The requested setting or publication channel is already present exactly. |
 | `skip` | Leave an optional unavailable item out. |
 | `conflict` | Existing workspace state prevents the operation. |
@@ -116,6 +116,12 @@ acli solution-pack plan create --file pack.tar.zst --prefix example \
   --blueprint-publication publish \
   --map-asset assets/brand-logo=<asset-id>
 ```
+
+A navigation shortcut the workspace already has for one of the pack's
+blueprints must match the pack: different role visibility is a
+`visibility_mismatch` conflict, and a shortcut in another section than the one
+the pack names is a `section_mismatch` conflict. Move or edit the shortcut in
+the workspace navigation settings, or remove it, and create a fresh plan.
 
 If an extension requirement is blocked, resolve it through normal extension
 administration and create a fresh plan. See [Extensions](#extensions).
@@ -347,8 +353,8 @@ publication channels; rules and workflows with their runs; saved views;
 translations supplied by packs; extension runs, export mappings and
 blueprint-scoped extension configuration; solution pack plans, applications and
 sample-data reservations; domain events, the audit log and notifications.
-Workspace settings (navigation, tag colors, extension layout, agent settings)
-return to empty. Role grants and pending invitations scoped to a blueprint,
+The settings packs apply, Explore navigation with its sections and the
+extension layout, are cleared; tag colors and agent settings stay. Role grants and pending invitations scoped to a blueprint,
 record or context are removed, since those ids never come back.
 
 The reset also advances the workspace's `catalog_epoch`, which pack planning
@@ -360,8 +366,8 @@ was never reset keeps the IDs it would have had without an epoch.
 
 Members, workspace-wide role grants, roles, teams, personal API tokens,
 single sign-on, installed extensions with their grants, secrets, connections,
-storage and schedules, workspace translations, presentation assets, files and
-agent conversations stay. Files no longer attached to anything are purged by
+storage and schedules, workspace translations, presentation assets, files,
+tag colors, agent settings and agent conversations stay. Files no longer attached to anything are purged by
 ordinary file retention. Data an extension keeps in its own storage may still
 name deleted records.
 

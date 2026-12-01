@@ -95,16 +95,22 @@ fn valid_files() -> Vec<(&'static str, &'static [u8])> {
     ]
 }
 
+const SECTIONED_EXPLORE_NAVIGATION: &[u8] = br#"{"format_version":1,"kind":"explore_navigation","sections":["Catalog"],"entries":[{"blueprint":"blueprints/product","visible_to_role_codes":["viewer","editor"],"section":"Catalog"}]}"#;
+
 fn archive_with_explore_navigation(required: bool) -> Vec<u8> {
+    archive_with_navigation_file(EXPLORE_NAVIGATION, required)
+}
+
+fn archive_with_navigation_file(navigation: &[u8], required: bool) -> Vec<u8> {
     let mut manifest = manifest_value();
     manifest["resources"]["workspace_settings"] = json!([{
         "key": "workspace/explore-navigation",
         "path": "workspace/explore-navigation.json",
         "required": required,
-        "sha256": digest(EXPLORE_NAVIGATION),
+        "sha256": digest(navigation),
     }]);
     let mut files = valid_files();
-    files.push(("workspace/explore-navigation.json", EXPLORE_NAVIGATION));
+    files.push(("workspace/explore-navigation.json", navigation));
     archive(&manifest, &files)
 }
 
@@ -574,6 +580,41 @@ fn validates_strict_explore_navigation_contract() {
             }),
             "too many role codes",
         ),
+        (
+            json!({
+                "format_version": 1,
+                "kind": "explore_navigation",
+                "entries": [{"blueprint": "blueprints/product", "section": "Catalog"}],
+            }),
+            "must be declared in sections",
+        ),
+        (
+            json!({
+                "format_version": 1,
+                "kind": "explore_navigation",
+                "sections": ["Catalog", "Empty"],
+                "entries": [{"blueprint": "blueprints/product", "section": "Catalog"}],
+            }),
+            "groups no entries",
+        ),
+        (
+            json!({
+                "format_version": 1,
+                "kind": "explore_navigation",
+                "sections": ["Catalog", "Catalog"],
+                "entries": [{"blueprint": "blueprints/product", "section": "Catalog"}],
+            }),
+            "declared more than once",
+        ),
+        (
+            json!({
+                "format_version": 1,
+                "kind": "explore_navigation",
+                "sections": [" Catalog"],
+                "entries": [{"blueprint": "blueprints/product", "section": " Catalog"}],
+            }),
+            "without surrounding whitespace",
+        ),
     ] {
         let navigation = serde_json::to_vec(&navigation).unwrap();
         let mut manifest = manifest_value();
@@ -991,6 +1032,7 @@ fn planner_appends_satisfies_and_conflicts_explore_navigation() {
     let exact = PlanningExploreNavigationEntry {
         blueprint_code: "ecom_product".to_owned(),
         visible_to_role_codes: vec!["viewer".to_owned(), "editor".to_owned()],
+        section: None,
     };
     let satisfied = build_solution_pack_plan(
         &pack,
@@ -1007,6 +1049,7 @@ fn planner_appends_satisfies_and_conflicts_explore_navigation() {
     let conflicting = PlanningExploreNavigationEntry {
         blueprint_code: "ecom_product".to_owned(),
         visible_to_role_codes: vec!["viewer".to_owned()],
+        section: None,
     };
     let conflicted = build_solution_pack_plan(
         &pack,
@@ -1020,6 +1063,87 @@ fn planner_appends_satisfies_and_conflicts_explore_navigation() {
         PlanActionKind::Conflict
     );
     assert!(!conflicted.ready);
+}
+
+#[test]
+fn planner_carries_and_matches_explore_navigation_sections() {
+    let pack = ValidatedSolutionPack::from_tar_zst(&archive_with_navigation_file(
+        SECTIONED_EXPLORE_NAVIGATION,
+        true,
+    ))
+    .unwrap();
+    assert_eq!(pack.explore_navigation().unwrap().sections, ["Catalog"]);
+    let workspace = |navigation| PlanningWorkspaceSnapshot {
+        workspace_id: uuid::Uuid::nil(),
+        catalog_epoch: 0,
+        physical_codes: BTreeSet::from(["default".to_owned()]),
+        existing_blueprints: BTreeMap::new(),
+        existing_presentation_assets: BTreeMap::new(),
+        installed_extensions: BTreeMap::new(),
+        explore_navigation: navigation,
+        explore_navigation_valid: true,
+        extension_layout: serde_json::json!({"version":1,"outlets":{}}),
+        extension_layout_valid: true,
+        role_codes: BTreeSet::from(["editor".to_owned(), "viewer".to_owned()]),
+        published_record_codes: BTreeSet::from(["ecom_product".to_owned()]),
+        seed: Default::default(),
+    };
+    let current = |section: Option<&str>| PlanningExploreNavigationEntry {
+        blueprint_code: "ecom_product".to_owned(),
+        visible_to_role_codes: vec!["editor".to_owned(), "viewer".to_owned()],
+        section: section.map(str::to_owned),
+    };
+    let plan = |navigation| {
+        build_solution_pack_plan(
+            &pack,
+            "ecom",
+            BlueprintPublication::Publish,
+            &workspace(navigation),
+        )
+        .unwrap()
+    };
+
+    let appended = plan(Vec::new());
+    let action = appended.actions.last().unwrap();
+    assert_eq!(action.action, PlanActionKind::Append);
+    let payload = action.normalized_payload.as_ref().unwrap();
+    assert_eq!(payload["sections"], json!(["Catalog"]));
+    assert_eq!(payload["entries"][0]["section"], "Catalog");
+    assert_eq!(action.summary["entries"][0]["section"], "Catalog");
+
+    let satisfied = plan(vec![current(Some("Catalog"))]);
+    assert_eq!(
+        satisfied.actions.last().unwrap().action,
+        PlanActionKind::Satisfied
+    );
+
+    for other in [None, Some("Elsewhere")] {
+        let conflicted = plan(vec![current(other)]);
+        let action = conflicted.actions.last().unwrap();
+        assert_eq!(
+            (action.action, action.reason_code),
+            (PlanActionKind::Conflict, "section_mismatch")
+        );
+        assert!(!conflicted.ready);
+    }
+
+    // A pack shortcut without a section accepts whatever group the
+    // workspace put it in.
+    let unsectioned =
+        ValidatedSolutionPack::from_tar_zst(&archive_with_explore_navigation(true)).unwrap();
+    let satisfied = build_solution_pack_plan(
+        &unsectioned,
+        "ecom",
+        BlueprintPublication::Publish,
+        &workspace(vec![current(Some("Elsewhere"))]),
+    )
+    .unwrap();
+    let action = satisfied.actions.last().unwrap();
+    assert_eq!(action.action, PlanActionKind::Satisfied);
+    assert_eq!(
+        action.normalized_payload.as_ref().unwrap()["sections"],
+        json!([])
+    );
 }
 
 #[test]
@@ -1640,6 +1764,19 @@ fn published_manifest_schema_accepts_the_v1_fixture_and_is_strict() {
     let navigation: Value = serde_json::from_slice(EXPLORE_NAVIGATION).unwrap();
     assert!(
         attricat_validation::validate_json_schema(&navigation_schema, &navigation)
+            .unwrap()
+            .is_empty()
+    );
+    let sectioned: Value = serde_json::from_slice(SECTIONED_EXPLORE_NAVIGATION).unwrap();
+    assert!(
+        attricat_validation::validate_json_schema(&navigation_schema, &sectioned)
+            .unwrap()
+            .is_empty()
+    );
+    let mut padded = sectioned;
+    padded["sections"] = json!(["Catalog "]);
+    assert!(
+        !attricat_validation::validate_json_schema(&navigation_schema, &padded)
             .unwrap()
             .is_empty()
     );

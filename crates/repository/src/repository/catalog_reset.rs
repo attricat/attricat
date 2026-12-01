@@ -7,13 +7,14 @@
 //! publications, movements), shared attributes, contexts other than the
 //! default one, publication channels, rules, workflows, saved views, pack
 //! lexicon entries, extension runs and record links, solution pack plans and
-//! applications, domain events, the audit log and notifications. Workspace
-//! settings return to empty.
+//! applications, domain events, the audit log and notifications. The
+//! workspace settings a pack applies, Explore navigation with its sections
+//! and the extension layout, are cleared; see [`CATALOG_SETTINGS`].
 //!
 //! Users, memberships, roles, teams, tokens, sign-in providers, installed
 //! extensions with their grants, secrets, connections, storage and schedules,
-//! workspace lexicon entries, presentation assets, files and agent
-//! conversations stay. Role grants and pending invitations scoped to a
+//! workspace lexicon entries, presentation assets, files, agent
+//! conversations, agent settings and tag colors stay. Role grants and pending invitations scoped to a
 //! blueprint, record or context go, since those ids never come back.
 //!
 //! Work already running is not waited for. Deleting its task envelope makes
@@ -35,6 +36,15 @@ use sqlx::{AssertSqlSafe, Postgres, Transaction};
 use uuid::Uuid;
 
 use super::{AttricatRepository, RepositoryError};
+
+/// The `workspaces.settings` keys a reset removes: those solution packs
+/// apply. Navigation names blueprints the reset deletes; the extension layout
+/// goes so a pack applied again lays out its contributions from scratch.
+pub const CATALOG_SETTINGS: &[&str] = &[
+    super::workspace_navigation::EXPLORE_NAVIGATION_SETTING,
+    super::workspace_navigation::SECTIONS_SETTING,
+    super::extensions::EXTENSION_LAYOUT_SETTING,
+];
 
 /// The audit metadata key under which a reset records its counts.
 pub const CATALOG_RESET_AUDIT_KEY: &str = "catalog_reset";
@@ -479,7 +489,8 @@ async fn wipe(
     // Every generation-keyed cache of the workspace starts over, and packs
     // applied from now on generate IDs the deleted rows never had.
     sqlx::query(
-        "UPDATE workspaces SET settings = '{}'::jsonb, \
+        "UPDATE workspaces SET settings = CASE WHEN jsonb_typeof(settings) = 'object' \
+                 THEN settings - $2::text[] ELSE '{}'::jsonb END, \
              attricat_generation = attricat_generation + 1, \
              contexts_generation = contexts_generation + 1, \
              extensions_generation = extensions_generation + 1, \
@@ -489,6 +500,7 @@ async fn wipe(
          WHERE id = $1",
     )
     .bind(workspace_id)
+    .bind(CATALOG_SETTINGS)
     .execute(&mut **tx)
     .await?;
     summary.updated("workspaces", 1);

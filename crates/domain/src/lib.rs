@@ -7,6 +7,7 @@ pub mod canonical_json;
 pub mod codes;
 pub mod constants;
 pub mod model;
+pub mod navigation;
 pub mod permissions;
 pub mod states;
 pub mod tag_colors;

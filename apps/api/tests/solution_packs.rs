@@ -520,7 +520,7 @@ fn archive_with_explore_navigation() -> Vec<u8> {
 }
 
 fn archive_with_explore_navigation_roles(role_codes: &[&str]) -> Vec<u8> {
-    let navigation = serde_json::to_vec(&json!({
+    archive_with_navigation_document(json!({
         "format_version": 1,
         "kind": "explore_navigation",
         "entries": [{
@@ -528,7 +528,10 @@ fn archive_with_explore_navigation_roles(role_codes: &[&str]) -> Vec<u8> {
             "visible_to_role_codes": role_codes,
         }],
     }))
-    .unwrap();
+}
+
+fn archive_with_navigation_document(navigation: Value) -> Vec<u8> {
+    let navigation = serde_json::to_vec(&navigation).unwrap();
     let manifest = serde_json::to_vec(&json!({
         "manifest_version": 1,
         "id": "attricat.navigation",
@@ -4061,6 +4064,72 @@ async fn apply_appends_explore_navigation_and_preserves_unrelated_settings(pool:
     .await
     .unwrap();
     assert_eq!(entry_count, 1);
+    server.abort();
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn apply_declares_pack_navigation_sections_after_the_workspace_ones(pool: PgPool) {
+    let workspace_id = BOOTSTRAP_WORKSPACE_ID.parse::<Uuid>().unwrap();
+    sqlx::query("UPDATE workspaces SET settings = '{\"explore_navigation\":[],\"explore_navigation_sections\":[\"Operations\"]}'::jsonb WHERE id=$1")
+        .bind(workspace_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let archive = || {
+        archive_with_navigation_document(json!({
+            "format_version": 1,
+            "kind": "explore_navigation",
+            "sections": ["Catalog"],
+            "entries": [{"blueprint": "blueprints/product", "section": "Catalog"}],
+        }))
+    };
+
+    let plan = create_plan_with_publication(&client, &base_url, archive(), "nav", "publish").await;
+    assert_eq!(plan.status(), StatusCode::CREATED);
+    let plan = plan.json::<Value>().await.unwrap();
+    let action = plan["actions"].as_array().unwrap().last().unwrap().clone();
+    assert_eq!(action["action"], "append");
+    assert_eq!(action["summary"]["entries"][0]["section"], "Catalog");
+
+    let applied = apply_plan(&client, &base_url, plan["id"].as_str().unwrap()).await;
+    assert_eq!(applied.status(), StatusCode::OK);
+    let settings: Value = sqlx::query_scalar("SELECT settings FROM workspaces WHERE id=$1")
+        .bind(workspace_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        settings["explore_navigation_sections"],
+        json!(["Operations", "Catalog"])
+    );
+    assert_eq!(
+        settings["explore_navigation"],
+        json!([{"blueprint_code": "nav_product", "section": "Catalog"}])
+    );
+
+    // The workspace moves the shortcut; the pack's section no longer holds,
+    // so planning again reports the conflict instead of moving it back.
+    let configured = json!({
+        "explore_navigation": [{"blueprint_code": "nav_product", "section": "Operations"}],
+        "sections": ["Operations", "Catalog"],
+    });
+    let moved = client
+        .put(format!("{base_url}/workspace/navigation"))
+        .json(&configured)
+        .send()
+        .await
+        .unwrap();
+    assert!(moved.status().is_success(), "{}", moved.status());
+    let replanned = create_plan_with_publication(&client, &base_url, archive(), "nav", "publish")
+        .await
+        .json::<Value>()
+        .await
+        .unwrap();
+    let action = replanned["actions"].as_array().unwrap().last().unwrap();
+    assert_eq!(action["action"], "conflict");
+    assert_eq!(action["reason_code"], "section_mismatch");
     server.abort();
 }
 

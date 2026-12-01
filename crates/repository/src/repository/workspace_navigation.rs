@@ -10,10 +10,8 @@ use uuid::Uuid;
 
 use super::generations::{Generation, advance_generation};
 use super::{AttricatRepository, RepositoryError};
+use attricat_domain::navigation::{MAX_EXPLORE_NAVIGATION_SECTION_CHARS, is_valid_section_label};
 use attricat_domain::permissions::Permission;
-
-/// The longest section label, in characters.
-pub const MAX_EXPLORE_NAVIGATION_SECTION_CHARS: usize = 64;
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct ExploreNavigationEntry {
@@ -26,17 +24,11 @@ pub struct ExploreNavigationEntry {
     pub section: Option<String>,
 }
 
-/// Whether `section` is a label the sidebar can show: not blank, without
-/// surrounding whitespace, and at most [`MAX_EXPLORE_NAVIGATION_SECTION_CHARS`].
-fn valid_section_label(section: &str) -> bool {
-    !section.is_empty()
-        && section.trim() == section
-        && section.chars().count() <= MAX_EXPLORE_NAVIGATION_SECTION_CHARS
-}
+/// Where the shortcuts are stored in `workspaces.settings`.
+pub(super) const EXPLORE_NAVIGATION_SETTING: &str = "explore_navigation";
 
-/// Where the ordered section names are stored, beside the shortcuts in
-/// `settings.explore_navigation`. Solution packs match only the shortcuts.
-const SECTIONS_SETTING: &str = "explore_navigation_sections";
+/// Where the ordered section names are stored, beside the shortcuts.
+pub(super) const SECTIONS_SETTING: &str = "explore_navigation_sections";
 
 /// Workspace navigation as administrators edit it: the shortcuts, and the
 /// sections in sidebar order, including those without shortcuts yet.
@@ -100,7 +92,7 @@ fn in_sidebar_order(
 fn read_navigation_settings(settings: &serde_json::Value) -> ConfiguredExploreNavigation {
     ConfiguredExploreNavigation {
         explore_navigation: settings
-            .get("explore_navigation")
+            .get(EXPLORE_NAVIGATION_SETTING)
             .cloned()
             .and_then(|value| serde_json::from_value(value).ok())
             .unwrap_or_default(),
@@ -117,7 +109,7 @@ fn read_navigation_settings(settings: &serde_json::Value) -> ConfiguredExploreNa
 fn validate_sections(navigation: &ConfiguredExploreNavigation) -> Result<(), RepositoryError> {
     let mut declared = HashSet::new();
     for section in &navigation.sections {
-        if !valid_section_label(section) {
+        if !is_valid_section_label(section) {
             return Err(RepositoryError::InvalidExploreNavigation(format!(
                 "section labels must be 1-{MAX_EXPLORE_NAVIGATION_SECTION_CHARS} characters without surrounding whitespace"
             )));
@@ -340,9 +332,10 @@ impl AttricatRepository {
         workspace_id: Uuid,
     ) -> Result<serde_json::Value, RepositoryError> {
         sqlx::query_scalar(
-            "SELECT COALESCE(settings->'explore_navigation', '[]'::jsonb) FROM workspaces WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+            "SELECT COALESCE(settings->$2, '[]'::jsonb) FROM workspaces WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
         )
         .bind(workspace_id)
+        .bind(EXPLORE_NAVIGATION_SETTING)
         .fetch_optional(&mut **tx)
         .await?
         .ok_or(RepositoryError::NotFound("workspace"))
@@ -372,7 +365,7 @@ impl AttricatRepository {
                 return Err(RepositoryError::InvalidCode);
             }
             if let Some(section) = &entry.section
-                && !valid_section_label(section)
+                && !is_valid_section_label(section)
             {
                 return Err(RepositoryError::InvalidExploreNavigation(format!(
                     "section labels must be 1-{MAX_EXPLORE_NAVIGATION_SECTION_CHARS} characters without surrounding whitespace"
@@ -415,6 +408,52 @@ impl AttricatRepository {
         Ok(())
     }
 
+    /// Adds the `sections` the workspace has not declared yet after the ones
+    /// it has, keeping the given order. Sections the `current` shortcuts use
+    /// without declaring them are declared first, so they keep their place
+    /// ahead of the new ones. The caller holds the workspace lock.
+    pub(super) async fn declare_explore_navigation_sections_in_transaction(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        workspace_id: Uuid,
+        current: &[ExploreNavigationEntry],
+        sections: &[String],
+    ) -> Result<(), RepositoryError> {
+        if sections.is_empty() {
+            return Ok(());
+        }
+        let stored: Option<serde_json::Value> = sqlx::query_scalar(
+            "SELECT settings->$1 FROM workspaces WHERE id = $2 AND deleted_at IS NULL",
+        )
+        .bind(SECTIONS_SETTING)
+        .bind(workspace_id)
+        .fetch_optional(&mut **tx)
+        .await?
+        .ok_or(RepositoryError::NotFound("workspace"))?;
+        let mut declared: Vec<String> = stored
+            .and_then(|value| serde_json::from_value(value).ok())
+            .unwrap_or_default();
+        let before = declared.len();
+        let in_use = current.iter().filter_map(|entry| entry.section.as_ref());
+        for section in in_use.chain(sections) {
+            if !declared.contains(section) {
+                declared.push(section.clone());
+            }
+        }
+        if declared.len() == before {
+            return Ok(());
+        }
+        sqlx::query(
+            "UPDATE workspaces SET settings = jsonb_set(settings, ARRAY[$1], $2::jsonb, true) WHERE id = $3 AND deleted_at IS NULL",
+        )
+        .bind(SECTIONS_SETTING)
+        .bind(serde_json::to_value(&declared).expect("section names serialize"))
+        .bind(workspace_id)
+        .execute(&mut **tx)
+        .await?;
+        Ok(())
+    }
+
     pub(super) async fn write_explore_navigation_in_transaction(
         &self,
         tx: &mut Transaction<'_, Postgres>,
@@ -422,10 +461,11 @@ impl AttricatRepository {
         entries: &[ExploreNavigationEntry],
     ) -> Result<(), RepositoryError> {
         let updated = sqlx::query(
-            "UPDATE workspaces SET settings = jsonb_set(settings, '{explore_navigation}', $1::jsonb, true), updated_at = now() WHERE id = $2 AND deleted_at IS NULL",
+            "UPDATE workspaces SET settings = jsonb_set(settings, ARRAY[$3], $1::jsonb, true), updated_at = now() WHERE id = $2 AND deleted_at IS NULL",
         )
         .bind(serde_json::to_value(entries).expect("navigation entries serialize"))
         .bind(workspace_id)
+        .bind(EXPLORE_NAVIGATION_SETTING)
         .execute(&mut **tx)
         .await?;
         if updated.rows_affected() != 1 {
@@ -466,7 +506,7 @@ pub(super) fn parse_stored_explore_navigation(
         if entry
             .section
             .as_deref()
-            .is_some_and(|section| !valid_section_label(section))
+            .is_some_and(|section| !is_valid_section_label(section))
         {
             return Err(());
         }

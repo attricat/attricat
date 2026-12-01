@@ -4,6 +4,7 @@
 //! module neither persists a pack nor applies its resources.
 
 use attricat_domain::attribute_options::{Cardinality, ContextEditable};
+use attricat_domain::navigation::{MAX_EXPLORE_NAVIGATION_SECTION_CHARS, is_valid_section_label};
 use attricat_domain::value_type::ValueType;
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap, HashSet},
@@ -314,6 +315,9 @@ pub struct SolutionPackConfigurationTemplateRef {
 pub struct SolutionPackExploreNavigation {
     pub format_version: u32,
     pub kind: String,
+    /// Section labels in sidebar order. Every one groups at least one entry.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sections: Vec<String>,
     pub entries: Vec<SolutionPackExploreNavigationEntry>,
 }
 
@@ -323,6 +327,10 @@ pub struct SolutionPackExploreNavigationEntry {
     pub blueprint: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub visible_to_role_codes: Vec<String>,
+    /// One of the declared `sections`. Without one, the pack leaves the
+    /// shortcut's grouping to the workspace.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
 }
 
 /// Translations for `{{…}}` references in the pack's catalog labels, applied
@@ -1518,6 +1526,43 @@ fn validate_explore_navigation(
     {
         return invalid(format!(
             "workspace Explore navigation must contain 1-{MAX_SOLUTION_PACK_EXPLORE_NAVIGATION_ENTRIES} entries"
+        ));
+    }
+    let mut declared_sections = HashSet::new();
+    for section in &navigation.sections {
+        if !is_valid_section_label(section) {
+            return invalid(format!(
+                "workspace Explore navigation section labels must be 1-{MAX_EXPLORE_NAVIGATION_SECTION_CHARS} characters without surrounding whitespace"
+            ));
+        }
+        if !declared_sections.insert(section.as_str()) {
+            return invalid(format!(
+                "workspace Explore navigation section '{section}' is declared more than once"
+            ));
+        }
+    }
+    let used_sections: HashSet<&str> = navigation
+        .entries
+        .iter()
+        .filter_map(|entry| entry.section.as_deref())
+        .collect();
+    if let Some(section) = navigation
+        .entries
+        .iter()
+        .filter_map(|entry| entry.section.as_deref())
+        .find(|section| !declared_sections.contains(section))
+    {
+        return invalid(format!(
+            "workspace Explore navigation entry section '{section}' must be declared in sections"
+        ));
+    }
+    if let Some(section) = navigation
+        .sections
+        .iter()
+        .find(|section| !used_sections.contains(section.as_str()))
+    {
+        return invalid(format!(
+            "workspace Explore navigation section '{section}' groups no entries"
         ));
     }
     let mut blueprint_keys = HashSet::new();

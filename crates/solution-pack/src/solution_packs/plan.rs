@@ -58,6 +58,7 @@ pub struct InstalledExtensionSnapshot {
 pub struct PlanningExploreNavigationEntry {
     pub blueprint_code: String,
     pub visible_to_role_codes: Vec<String>,
+    pub section: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
@@ -1338,14 +1339,19 @@ fn plan_explore_navigation_action(
     let mut evidence = Vec::with_capacity(navigation.entries.len());
     let mut payload_entries = Vec::with_capacity(navigation.entries.len());
     let mut unmet_reason = None;
-    let mut visibility_conflict = false;
+    // Sections the applied shortcuts use, so apply declares no empty ones.
+    let mut payload_sections = HashSet::new();
+    let mut conflict_reason = None;
     let current_by_code = workspace
         .explore_navigation
         .iter()
         .map(|entry| {
             let mut roles = entry.visible_to_role_codes.clone();
             roles.sort();
-            (entry.blueprint_code.as_str(), roles)
+            (
+                entry.blueprint_code.as_str(),
+                (roles, entry.section.as_deref()),
+            )
         })
         .collect::<HashMap<_, _>>();
     for entry in &navigation.entries {
@@ -1365,10 +1371,21 @@ fn plan_explore_navigation_action(
         let (outcome, reason) = if !roles_available {
             unmet_reason.get_or_insert("unknown_role_code");
             ("unmet", "unknown_role_code")
-        } else if let Some(current_roles) = current_by_code.get(mapping.target_code.as_str()) {
+        } else if let Some((current_roles, current_section)) =
+            current_by_code.get(mapping.target_code.as_str())
+        {
             if *current_roles != entry.visible_to_role_codes {
-                visibility_conflict = true;
+                conflict_reason.get_or_insert("visibility_mismatch");
                 ("conflict", "visibility_mismatch")
+            } else if entry
+                .section
+                .as_deref()
+                .is_some_and(|section| Some(section) != *current_section)
+            {
+                // A pack entry without a section leaves grouping to the
+                // workspace; one with a section needs the shortcut there.
+                conflict_reason.get_or_insert("section_mismatch");
+                ("conflict", "section_mismatch")
             } else if workspace
                 .published_record_codes
                 .contains(&mapping.target_code)
@@ -1398,6 +1415,7 @@ fn plan_explore_navigation_action(
             "blueprint": entry.blueprint,
             "blueprint_code": mapping.target_code,
             "visible_to_role_codes": entry.visible_to_role_codes,
+            "section": entry.section,
             "outcome": evidence_outcome,
             "reason_code": reason,
         }));
@@ -1406,12 +1424,18 @@ fn plan_explore_navigation_action(
                 "blueprint_key": entry.blueprint,
                 "blueprint_code": mapping.target_code,
                 "visible_to_role_codes": entry.visible_to_role_codes,
+                "section": entry.section,
             }));
+            if let Some(section) = &entry.section {
+                payload_sections.insert(section.as_str());
+            }
         }
     }
     let has_append = evidence.iter().any(|entry| entry["outcome"] == "append");
-    let outcome = if resource.required && visibility_conflict {
-        (PlanActionKind::Conflict, "visibility_mismatch")
+    let outcome = if resource.required
+        && let Some(reason) = conflict_reason
+    {
+        (PlanActionKind::Conflict, reason)
     } else if resource.required
         && let Some(reason) = unmet_reason
     {
@@ -1419,20 +1443,31 @@ fn plan_explore_navigation_action(
     } else if payload_entries.is_empty() {
         (
             PlanActionKind::Skip,
-            unmet_reason.unwrap_or("visibility_mismatch"),
+            unmet_reason
+                .or(conflict_reason)
+                .unwrap_or("visibility_mismatch"),
         )
     } else if has_append {
         (PlanActionKind::Append, "target_absent")
     } else {
         (PlanActionKind::Satisfied, "exact_match")
     };
-    workspace_setting_action(
+    let mut action = workspace_setting_action(
         resource,
         "explore_navigation",
         outcome,
         evidence,
         payload_entries,
-    )
+    );
+    if let Some(Value::Object(payload)) = &mut action.normalized_payload {
+        let sections: Vec<&String> = navigation
+            .sections
+            .iter()
+            .filter(|section| payload_sections.contains(section.as_str()))
+            .collect();
+        payload.insert("sections".into(), serde_json::json!(sections));
+    }
+    action
 }
 
 /// Lexicon entries never conflict: apply adds missing entries, updates ones a

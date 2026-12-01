@@ -201,7 +201,8 @@ pub use agent_settings::{
     AgentSettings, BulkEditPolicy, DEFAULT_BULK_EDIT_MAX_RECORDS, MAX_BULK_EDIT_MAX_RECORDS,
 };
 pub use catalog_reset::{
-    CATALOG_RESET_AUDIT_KEY, CATALOG_RESET_TABLES, CatalogResetHandling, CatalogResetSummary,
+    CATALOG_RESET_AUDIT_KEY, CATALOG_RESET_TABLES, CATALOG_SETTINGS, CatalogResetHandling,
+    CatalogResetSummary,
 };
 pub use checks::{
     CheckSource, CheckTransition, CheckViolation, MAX_REPORTED_VIOLATIONS, PublicationReadiness,
@@ -236,6 +237,7 @@ pub use agents::{
 };
 pub use attricat_cache::QueryCache;
 pub use attricat_domain::model::{FileMetadata, FileVariantMetadata};
+pub use attricat_domain::navigation::MAX_EXPLORE_NAVIGATION_SECTION_CHARS;
 pub use audit_events::{AuditEventFilter, AuditEventPage};
 pub use authorization::AuthorizationTargetKind;
 pub(crate) use authorization::GrantCodes;
@@ -356,7 +358,6 @@ pub use workflow_runs::{ClaimedWorkflowRun, WorkflowActionResult, WorkflowRunTar
 pub use workflow_runs::{WorkflowRun, WorkflowRunSummary};
 pub use workspace_navigation::{
     ConfiguredExploreNavigation, ExploreNavigationEntry, ExploreNavigationItem,
-    MAX_EXPLORE_NAVIGATION_SECTION_CHARS,
 };
 
 #[derive(Clone)]
