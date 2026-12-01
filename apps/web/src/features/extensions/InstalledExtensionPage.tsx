@@ -376,6 +376,9 @@ export const InstalledExtensionPage = ({
   });
   // Waiting for the person to confirm upgrading from this archive.
   const [archive, setArchive] = useState<File | null>(null);
+  // The closing dialog keeps naming the archive until it has faded out.
+  const [shownArchive, setShownArchive] = useState(archive);
+  if (archive !== null && archive !== shownArchive) setShownArchive(archive);
   // Waiting for the person to confirm upgrading to this registry release.
   const [upgrade, setUpgrade] = useState<PendingExtensionUpgrade | null>(null);
   const updates = useExtensionUpdates();
@@ -525,7 +528,7 @@ export const InstalledExtensionPage = ({
         open={archive !== null}
         title={t('extensions.upgradeFromArchive')}
       >
-        {t('extensions.upgradeArchiveQuestion', { name: archive?.name })}{' '}
+        {t('extensions.upgradeArchiveQuestion', { name: shownArchive?.name })}{' '}
         {t('extensions.upgradeEffect')}
       </ConfirmDialog>
       <ConfirmDialog

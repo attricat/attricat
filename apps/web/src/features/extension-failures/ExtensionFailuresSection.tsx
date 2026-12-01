@@ -14,6 +14,7 @@ import { CircleAlertIcon, CircleXIcon, RotateCwIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { EmptyState } from '../../components/EmptyState';
+import { LoadingState } from '../../components/LoadingState';
 import { NextPageButton } from '../../components/LoadMoreButton';
 import { StatusChip, type StatusChipStyle } from '../../components/StatusChip';
 import { ExtensionFailureIcon } from '../../components/systemIcons';
@@ -169,6 +170,9 @@ export const ExtensionFailuresSection = ({
         )}
       </Typography>
       <ApiErrorAlert error={runs.error ?? deliveries.error} />
+      {(runs.isPending || deliveries.isPending) && (
+        <LoadingState>{t('extensionFailures.loading')}</LoadingState>
+      )}
       {runs.data &&
         deliveries.data &&
         !handlerFailures.length &&

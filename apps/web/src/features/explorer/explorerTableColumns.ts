@@ -9,6 +9,7 @@ import {
   relationshipPathSeparator,
 } from './constants';
 import { lexiconText } from '../lexicon/lexicon';
+import i18n from '../../i18n';
 
 export type ExplorerTableColumn = {
   field: string;
@@ -44,7 +45,10 @@ export const relationshipPathLabel = (
     name: path.name,
   });
   return path.blueprint_name
-    ? `${lexiconText(path.blueprint_name)}: ${leaf}`
+    ? i18n.t('explorer.relationshipPathLabel', {
+        blueprint: lexiconText(path.blueprint_name),
+        field: leaf,
+      })
     : leaf;
 };
 

@@ -417,7 +417,7 @@ const NamedSection = ({
           <ActionButton
             disabled={disabled}
             icon={<Trash2Icon />}
-            label={t('workspace.removeSection')}
+            label={t('workspace.removeSection', { section: label })}
             onClick={onRemove}
             tooltip={t('workspace.removeSectionHint')}
           />

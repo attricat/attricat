@@ -16,6 +16,7 @@ import { ArrowLeftIcon, DownloadIcon } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { RouterButton, RouterLink } from '../../components/RouterLink';
 import { useRecordLabels } from '../records/useRecordLabels';
+import { uuidSchema } from '../records/schemas';
 import { QueryErrorNotice } from '../../components/QueryErrorNotice';
 import { httpStatus } from '../../api/httpStatus';
 import { ApiRequestError } from '../../api/request';
@@ -41,13 +42,19 @@ import {
   type ExtensionRunDetail,
 } from './schemas';
 
+/** Whether an extension-reported ID can name a record; others show as text. */
+const isRecordId = (id: string | undefined): id is string =>
+  uuidSchema.safeParse(id).success;
+
 /** The records the extension reports as failed, each with its reason. */
 const FailedResults = ({ run }: { run: ExtensionRunDetail }) => {
   const { t } = useTranslation();
   const failed = failedRunResults(run.progress);
   const shown = failed.slice(0, maximumShownFailedResults);
   const labels = useRecordLabels(
-    shown.flatMap((result) => (result.record_id ? [result.record_id] : [])),
+    shown.flatMap((result) =>
+      isRecordId(result.record_id) ? [result.record_id] : [],
+    ),
   );
   if (failed.length === 0) return null;
   const more = failedRunCount(run.progress) - shown.length;
@@ -61,14 +68,16 @@ const FailedResults = ({ run }: { run: ExtensionRunDetail }) => {
           <ListItem disableGutters key={`${result.record_id ?? ''}-${index}`}>
             <ListItemText
               primary={
-                result.record_id ? (
+                isRecordId(result.record_id) ? (
                   <RouterLink
                     params={{ recordId: result.record_id }}
                     to="/records/$recordId"
                   >
                     {labels.get(result.record_id) ?? result.record_id}
                   </RouterLink>
-                ) : undefined
+                ) : (
+                  result.record_id
+                )
               }
               secondary={result.message}
               slotProps={{

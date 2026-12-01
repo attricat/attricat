@@ -385,7 +385,9 @@ describe('WorkspaceNavigationSection', () => {
         })) as HTMLInputElement
       ).value,
     ).toBe('Sales');
-    fireEvent.click(screen.getByRole('button', { name: 'Remove section' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove section Sales' }),
+    );
     expect(screen.queryByRole('textbox', { name: 'Section name' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Save navigation' }));
     await waitFor(() =>

@@ -123,6 +123,23 @@ it('lists the records a completed run failed, each with its reason', async () =>
   expect(screen.getByText('And 1 more failed record.')).toBeTruthy();
 });
 
+it('shows a failed result whose ID is not a record as text', async () => {
+  vi.mocked(getRecordLabels).mockClear();
+  vi.mocked(getExtensionRun).mockResolvedValue(
+    completedRun({
+      outcome: { succeeded: 0, failed: 1 },
+      results: [
+        { record_id: 'row-7', outcome: 'failed', message: 'Missing price' },
+      ],
+    }),
+  );
+  renderPage();
+
+  expect(await screen.findByText('row-7')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'row-7' })).toBeNull();
+  expect(getRecordLabels).not.toHaveBeenCalled();
+});
+
 it('shows why a failed run failed, whatever kind of failure it was', async () => {
   vi.mocked(getExtensionRun).mockResolvedValue({
     ...completedRun({}),

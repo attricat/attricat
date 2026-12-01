@@ -1,5 +1,6 @@
 import { Alert } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { LoadingState } from '../../components/LoadingState';
@@ -31,8 +32,11 @@ export const ExtensionUpgradeDialog = ({
 }) => {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const owner = upgrade?.owner ?? '';
-  const repository = upgrade?.repository ?? '';
+  // The closing dialog keeps saying what it asked until it has faded out.
+  const [shown, setShown] = useState(upgrade);
+  if (upgrade !== null && upgrade !== shown) setShown(upgrade);
+  const owner = shown?.owner ?? '';
+  const repository = shown?.repository ?? '';
   // The update list names only a version; the upgrade needs its GitHub release.
   const details = useQuery({
     ...registryDetailsOptions(owner, repository),
@@ -40,8 +44,7 @@ export const ExtensionUpgradeDialog = ({
   });
   const release = details.data?.releases.find(
     (candidate) =>
-      upgrade !== null &&
-      releaseTagVersion(candidate.tag_name) === upgrade.version,
+      shown !== null && releaseTagVersion(candidate.tag_name) === shown.version,
   );
   const action = useMutation({
     mutationFn: (pending: PendingExtensionUpgrade & { releaseId: number }) =>
@@ -71,11 +74,11 @@ export const ExtensionUpgradeDialog = ({
           );
       }}
       open={upgrade !== null}
-      title={t('extensions.upgradeQuestion', { name: upgrade?.extensionName })}
+      title={t('extensions.upgradeQuestion', { name: shown?.extensionName })}
     >
       {t('extensions.upgradeVersions', {
-        from: upgrade?.installedVersion,
-        to: upgrade?.version,
+        from: shown?.installedVersion,
+        to: shown?.version,
       })}{' '}
       {t('extensions.upgradeEffect')}
       {details.isFetching && !release && (
@@ -85,7 +88,7 @@ export const ExtensionUpgradeDialog = ({
       )}
       {details.isSuccess && !details.isFetching && !release && (
         <Alert severity="warning" sx={{ mt: 2 }}>
-          {t('extensions.upgradeReleaseMissing', { version: upgrade?.version })}
+          {t('extensions.upgradeReleaseMissing', { version: shown?.version })}
         </Alert>
       )}
     </ConfirmDialog>

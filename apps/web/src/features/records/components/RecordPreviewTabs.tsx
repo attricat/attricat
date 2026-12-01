@@ -41,6 +41,7 @@ const TabLabel = ({
   countLoading,
   label,
 }: Pick<RecordPreviewTab, 'count' | 'countLoading' | 'label'>) => {
+  const { t } = useTranslation();
   if (countLoading)
     return (
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
@@ -49,7 +50,7 @@ const TabLabel = ({
         <CircularProgress aria-hidden size={captionIconSize} />
       </Stack>
     );
-  return count ? `${label} (${count})` : label;
+  return count ? t('records.tabWithCount', { label, count }) : label;
 };
 
 /**
