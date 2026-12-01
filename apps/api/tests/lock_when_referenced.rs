@@ -150,3 +150,58 @@ async fn locked_values_change_only_while_no_record_links_to_them(pool: PgPool) {
 
     server.abort();
 }
+
+/// A batch applies all or nothing, so linking a line to a product and
+/// changing the product in it is one change: the lock compares against the
+/// transaction start, when nothing linked to the product.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_batch_may_link_to_a_record_and_change_it_together(pool: PgPool) {
+    let (base_url, server) = start_server(pool).await;
+    let client = authenticated_client();
+    create_blueprint(&client, &base_url, PRODUCT).await;
+    create_blueprint(&client, &base_url, LINE).await;
+    let product = create_record_with(
+        &client,
+        &base_url,
+        "lwr_product",
+        json!([scalar("sku", "P-1")]),
+    )
+    .await;
+
+    expect_success(
+        client
+            .post(format!("{base_url}/v1/records/batch"))
+            .json(&json!({"operations": [
+                {
+                    "op": "create",
+                    "blueprint": {"code": "lwr_line"},
+                    "values": [{"kind": "relationship", "attribute_code": "item", "context_id": null, "target_record_id": product["id"]}],
+                },
+                {
+                    "op": "update",
+                    "record_id": product["id"],
+                    "values": [scalar("sku", "P-2")],
+                },
+            ]}))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert!(referenced(&client, &base_url, &product).await);
+    // Committed, the link locks the value.
+    expect_error(
+        update(
+            &client,
+            &base_url,
+            &product,
+            json!({"values": [scalar("sku", "P-3")]}),
+        )
+        .await,
+        StatusCode::CONFLICT,
+        "referenced_value_locked",
+    )
+    .await;
+
+    server.abort();
+}

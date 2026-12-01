@@ -1946,7 +1946,7 @@ impl AttricatRepository {
             .await?;
         self.ensure_movement_lines_open(transaction, write, record)
             .await?;
-        self.ensure_referenced_values_unchanged(transaction, write, record)
+        self.ensure_referenced_values_unchanged(transaction, write, record, mode)
             .await?;
         if mode == Revalidation::Write {
             // Movements a transition applies change other records through

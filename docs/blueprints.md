@@ -82,10 +82,15 @@ record links to the record that holds it. Once any live record's relationship
 targets it, in any context, the API refuses changes to the value in every
 context with `409 referenced_value_locked`, for every caller: the web app, API,
 CLI, agents, workflows and extensions. The web app shows the field read-only
-and says why. Removing the last link makes it editable again. A record created
-in the same transaction is still being set up and is not checked, and an
-explicit [record migration](#record-migration-status) maps values across
-revisions regardless.
+and says why. Removing the last link makes it editable again. Changes core makes
+as part of a write, such as a `default_from` copy or a status effect, are
+refused like the caller's own.
+
+Links and values are compared as they were when the transaction started, so a
+[record batch](api.md#record-batches) that links to a record and changes it applies as one
+change, as if the change came first. A record created in the same transaction
+is not checked, and an explicit [record migration](#record-migration-status)
+maps values across revisions regardless.
 
 ```yaml
 attributes:

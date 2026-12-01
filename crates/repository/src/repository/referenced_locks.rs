@@ -7,7 +7,8 @@ use uuid::Uuid;
 
 use super::{
     AttricatRepository, Record, RepositoryError,
-    record_values::{AttributeValues, RecordValues},
+    record_commands::Revalidation,
+    record_values::{RecordState, RecordValues, Selection, load_records},
     references::is_referenced,
     write_context::WriteContext,
 };
@@ -21,40 +22,55 @@ impl AttricatRepository {
     }
 
     /// Rejects a write that changes a `lock_when_referenced` value, in any
-    /// context, of a record another live record links to. A record created
-    /// by this transaction is still being set up, so its values are free,
-    /// and a blueprint migration's explicit mapping moves them.
+    /// context, of a record another live record linked to when the
+    /// transaction started. Both sides are taken at that point, like
+    /// movement locks: a batch that creates or edits a record and then links
+    /// to it is one change, so its later operations on the record are free.
+    /// A blueprint migration's explicit mapping moves locked values, and a
+    /// structural revalidation changes no direct value. Changes core derives
+    /// from the write, such as `default_from` copies or status effects, are
+    /// refused like the caller's own.
     pub(super) async fn ensure_referenced_values_unchanged(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
         write: &WriteContext,
         record: &Record,
+        mode: Revalidation,
     ) -> Result<(), RepositoryError> {
-        if write.new_record || write.blueprint_migration {
+        if write.new_record || write.blueprint_migration || mode == Revalidation::Structural {
             return Ok(());
         }
-        let locked: Vec<&str> = write
+        let locked: Vec<String> = write
             .attributes()
             .iter()
             .filter(|attribute| attribute.lock_when_referenced)
-            .map(|attribute| attribute.code.as_str())
+            .map(|attribute| attribute.code.clone())
             .collect();
-        if locked.is_empty() {
+        if locked.is_empty() || !is_referenced(transaction, self.workspace_id.0, record.id).await? {
             return Ok(());
         }
-        let (before, after) = self.before_and_after(transaction, write, record.id).await?;
-        let Some(changed) = locked
+        let before = load_records(
+            transaction,
+            self.workspace_id.0,
+            Selection::Records(&[record.id]),
+            Some(&locked),
+            RecordState::Before,
+        )
+        .await?
+        .remove(&record.id)
+        .unwrap_or_default();
+        // The full current values are cached for the validators that follow.
+        let after = write
+            .after_record(transaction, self.workspace_id.0, record.id)
+            .await?
+            .unwrap_or_default();
+        match locked
             .into_iter()
             .find(|code| !same_values(&before, &after, code))
-        else {
-            return Ok(());
-        };
-        if is_referenced(transaction, self.workspace_id.0, record.id).await? {
-            return Err(RepositoryError::ReferencedValueLocked {
-                attribute: changed.to_owned(),
-            });
+        {
+            Some(attribute) => Err(RepositoryError::ReferencedValueLocked { attribute }),
+            None => Ok(()),
         }
-        Ok(())
     }
 }
 
@@ -64,7 +80,7 @@ fn same_values(before: &RecordValues, after: &RecordValues, code: &str) -> bool 
         values
             .attributes
             .get(code)
-            .map(|attribute: &AttributeValues| {
+            .map(|attribute| {
                 attribute
                     .by_context
                     .iter()

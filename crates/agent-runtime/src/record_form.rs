@@ -135,10 +135,16 @@ impl RecordForm {
             }
             None => true,
         };
+        // Values another record's link locks are not proposed either.
+        let referenced = blueprint
+            .attributes
+            .iter()
+            .any(|attribute| attribute.lock_when_referenced)
+            && repository.record_is_referenced(record_id).await?;
         let mut fields = Vec::new();
         for attribute in &blueprint.attributes {
             if editable(
-                attribute.readonly,
+                attribute.readonly || (referenced && attribute.lock_when_referenced),
                 attribute.value_type,
                 attribute.context_editable,
                 is_default_context,
