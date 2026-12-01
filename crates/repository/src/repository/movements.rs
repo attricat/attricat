@@ -39,11 +39,13 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use attricat_blueprint::{
-    BalancePolicy, CompiledBlueprint, EffectiveAttribute, MovementDefinition, MovementTrigger,
+    BalancePolicy, BlueprintKind, CompiledBlueprint, EffectiveAttribute, MovementDefinition,
+    MovementTrigger, PickerFilter, TargetAttributeShape, TargetScope, picker_filter_problem,
+    picker_filter_target, target_scope_problem, target_scope_target,
 };
 use attricat_domain::attribute_options::{Cardinality, MovementDirection};
+use attricat_domain::states::RevisionStatus;
 use attricat_domain::value_type::ValueType;
-use attricat_validation::saved_search::FilterConditionError;
 use rust_decimal::Decimal;
 use serde_json::{Value, json};
 use sqlx::{Postgres, Transaction};
@@ -57,7 +59,9 @@ use super::status::StatusChange;
 use super::structural_constraints::{EnforcedUniqueKey, UniqueKeyScope, key_hash};
 use super::write_context::WriteContext;
 use super::{AttricatRepository, Record, RepositoryError};
-use crate::model::{NewAttributeValue, UpdateRecordFormRequest};
+use crate::model::{
+    NewAttributeValue, ReferenceWarning, TargetReferenceSetting, UpdateRecordFormRequest,
+};
 
 /// The latest published revision of a record blueprint, after the selected
 /// columns: workspace `$1`, blueprint code `$2`.
@@ -120,9 +124,12 @@ impl ReferencedAttribute {
         ValueType::parse(&self.value_type)
     }
 
-    fn single_relationship(&self) -> bool {
-        self.value_type() == Some(ValueType::Relationship)
-            && self.cardinality.as_deref() == Some(Cardinality::One.as_str())
+    /// The attribute as a picker filter or target scope check sees it.
+    fn shape(&self) -> Option<TargetAttributeShape> {
+        Some(TargetAttributeShape {
+            value_type: self.value_type()?,
+            cardinality: self.cardinality.as_deref().and_then(Cardinality::parse),
+        })
     }
 
     /// Every allowed target; a single target is stored only in
@@ -141,6 +148,20 @@ impl ReferencedAttribute {
 struct PublishedBlueprint {
     unique_keys: Vec<EnforcedUniqueKey>,
     attributes: HashMap<String, ReferencedAttribute>,
+}
+
+/// A relationship of a published blueprint that names attributes of its
+/// target in a picker filter or target scope.
+#[derive(sqlx::FromRow)]
+struct TargetReferenceRow {
+    blueprint_id: Uuid,
+    blueprint_code: String,
+    blueprint_name: String,
+    attribute_code: String,
+    target_blueprint_code: Option<String>,
+    target_blueprint_codes: Vec<String>,
+    picker_filter: Option<serde_json::Value>,
+    target_scope: Option<serde_json::Value>,
 }
 
 impl AttricatRepository {
@@ -164,6 +185,94 @@ impl AttricatRepository {
         Ok(())
     }
 
+    /// The relationships of published record blueprints, this one included,
+    /// whose `picker_filter` or `target_scope` the just-published `target`
+    /// revision no longer fits: their record pickers fail until they are
+    /// fixed. Publication is not refused for them, as the target may be
+    /// published before the blueprints that follow it.
+    pub(super) async fn target_reference_warnings(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        target: &CompiledBlueprint,
+    ) -> Result<Vec<ReferenceWarning>, RepositoryError> {
+        if target.kind != BlueprintKind::Record {
+            return Ok(Vec::new());
+        }
+        let owners: Vec<TargetReferenceRow> = sqlx::query_as(
+            r#"WITH latest AS (
+                   SELECT DISTINCT ON (id) id, version, code, name FROM blueprints
+                   WHERE workspace_id = $1 AND kind = $3 AND status = $4 AND deleted_at IS NULL
+                   ORDER BY id, version DESC
+               )
+               SELECT latest.id AS blueprint_id, latest.code AS blueprint_code,
+                      latest.name AS blueprint_name, a.code AS attribute_code,
+                      a.target_blueprint_code, a.target_blueprint_codes,
+                      a.picker_filter, a.target_scope
+               FROM latest
+               JOIN attributes a ON a.workspace_id = $1 AND a.blueprint_id = latest.id
+                AND a.blueprint_version = latest.version AND a.deleted_at IS NULL
+               WHERE (a.picker_filter IS NOT NULL OR a.target_scope IS NOT NULL)
+                 AND (a.target_blueprint_code = $2 OR $2 = ANY(a.target_blueprint_codes))
+               ORDER BY latest.code, a.code"#,
+        )
+        .bind(self.workspace_id.0)
+        .bind(&target.code)
+        .bind(BlueprintKind::Record.as_str())
+        .bind(RevisionStatus::Published.as_str())
+        .fetch_all(&mut **transaction)
+        .await?;
+        let shapes: HashMap<&str, TargetAttributeShape> = target
+            .attributes
+            .iter()
+            .map(|attribute| {
+                (
+                    attribute.code.as_str(),
+                    TargetAttributeShape::from(attribute),
+                )
+            })
+            .collect();
+        let shape = |code: &str| shapes.get(code).copied();
+        let mut warnings = Vec::new();
+        for owner in owners {
+            let mut warn = |setting, message| {
+                warnings.push(ReferenceWarning {
+                    blueprint_id: owner.blueprint_id,
+                    blueprint_code: owner.blueprint_code.clone(),
+                    blueprint_name: owner.blueprint_name.clone(),
+                    attribute_code: owner.attribute_code.clone(),
+                    setting,
+                    message,
+                });
+            };
+            // A single target is stored only in `target_blueprint_code`.
+            let only_target = if owner.target_blueprint_codes.is_empty() {
+                owner.target_blueprint_code.as_deref() == Some(target.code.as_str())
+            } else {
+                owner.target_blueprint_codes == [target.code.as_str()]
+            };
+            if only_target
+                && let Some(conditions) = owner.picker_filter.as_ref().and_then(|value| {
+                    serde_json::from_value::<Vec<PickerFilter>>(value.clone()).ok()
+                })
+                && let Some(problem) =
+                    picker_filter_problem(&owner.attribute_code, &conditions, &target.code, shape)
+            {
+                warn(TargetReferenceSetting::PickerFilter, problem);
+            }
+            if owner.target_blueprint_code.as_deref() == Some(target.code.as_str())
+                && let Some(scope) = owner
+                    .target_scope
+                    .as_ref()
+                    .and_then(|value| serde_json::from_value::<TargetScope>(value.clone()).ok())
+                && let Some(problem) =
+                    target_scope_problem(&owner.attribute_code, &scope, &target.code, shape)
+            {
+                warn(TargetReferenceSetting::TargetScope, problem);
+            }
+        }
+        Ok(warnings)
+    }
+
     /// A picker filter's conditions name attributes of the target blueprint,
     /// with an operator and value that suit each one's type, as record search
     /// checks a filter. Like a scope, it is not checked while the target has
@@ -176,47 +285,26 @@ impl AttricatRepository {
         if attribute.picker_filter.is_empty() {
             return Ok(());
         }
-        let Some(target_code) = attribute.target_blueprints.first() else {
+        let Some(target_code) = picker_filter_target(attribute) else {
             return Ok(());
         };
         let Some(target) = self.published_blueprint(transaction, target_code).await? else {
             return Ok(());
         };
-        let invalid = |message: String| {
-            RepositoryError::InvalidBlueprintDefinition(format!(
-                "relationship attribute '{}' has an invalid picker_filter: {message}",
-                attribute.code
-            ))
-        };
-        for condition in &attribute.picker_filter {
-            let value_type = target
-                .attributes
-                .get(&condition.field)
-                .and_then(ReferencedAttribute::value_type)
-                .ok_or_else(|| {
-                    invalid(format!(
-                        "'{}' is not an attribute of '{target_code}'",
-                        condition.field
-                    ))
-                })?;
-            attricat_validation::saved_search::filter_condition_value(
-                value_type,
-                &condition.operator,
-                &condition.value,
-            )
-            .map_err(|error| {
-                invalid(match error {
-                    FilterConditionError::Operator => format!(
-                        "operator '{}' does not apply to {value_type} attribute '{}'",
-                        condition.operator, condition.field
-                    ),
-                    FilterConditionError::Value => {
-                        format!("value of '{}' is not a valid {value_type}", condition.field)
-                    }
-                })
-            })?;
+        match picker_filter_problem(
+            &attribute.code,
+            &attribute.picker_filter,
+            target_code,
+            |code| {
+                target
+                    .attributes
+                    .get(code)
+                    .and_then(ReferencedAttribute::shape)
+            },
+        ) {
+            Some(problem) => Err(RepositoryError::InvalidBlueprintDefinition(problem)),
+            None => Ok(()),
         }
-        Ok(())
     }
 
     async fn validate_movement_targets(
@@ -411,23 +499,21 @@ impl AttricatRepository {
         let Some(scope) = &attribute.target_scope else {
             return Ok(());
         };
-        let Some(target_code) = attribute.target_blueprint.as_deref() else {
+        let Some(target_code) = target_scope_target(attribute) else {
             return Ok(());
         };
         let Some(target) = self.published_blueprint(transaction, target_code).await? else {
             return Ok(());
         };
-        if !target
-            .attributes
-            .get(&scope.attribute)
-            .is_some_and(ReferencedAttribute::single_relationship)
-        {
-            return Err(RepositoryError::InvalidBlueprintDefinition(format!(
-                "relationship attribute '{}' has an invalid target_scope: '{}' is not a relationship of '{target_code}' with cardinality: one",
-                attribute.code, scope.attribute
-            )));
+        match target_scope_problem(&attribute.code, scope, target_code, |code| {
+            target
+                .attributes
+                .get(code)
+                .and_then(ReferencedAttribute::shape)
+        }) {
+            Some(problem) => Err(RepositoryError::InvalidBlueprintDefinition(problem)),
+            None => Ok(()),
         }
-        Ok(())
     }
 
     async fn published_blueprint(

@@ -19,7 +19,11 @@ use sqlx::AssertSqlSafe;
 use sqlx::{FromRow, Postgres, Transaction};
 use uuid::Uuid;
 
-use super::{AttricatRepository, ErrorCode, RepositoryError};
+use super::{
+    AttricatRepository, ErrorCode, RepositoryError,
+    extension_operations::RUN_DIAGNOSTIC_MESSAGE_FIELD,
+    extension_secrets::{UNCHECKED_DIAGNOSTIC, without_secrets_in_json},
+};
 
 /// Whose lease a mapping commit honours.
 enum Lease<'a> {
@@ -761,7 +765,7 @@ impl AttricatRepository {
         connection: Option<&str>,
         record_id: Uuid,
         lease: Lease<'_>,
-        update: ExportMappingUpdate,
+        mut update: ExportMappingUpdate,
     ) -> Result<(ExportMapping, ExportMapping), RepositoryError> {
         check_connection(connection)?;
         let status =
@@ -782,11 +786,27 @@ impl AttricatRepository {
         {
             return Err(invalid("content hash must be 1-128 bytes"));
         }
-        if let Some(error) = &update.error {
+        if let Some(error) = &mut update.error {
             if !error.is_object() {
                 return Err(invalid("export error must be an object"));
             }
             bounded_json(error, MAX_EXPORT_ERROR_BYTES, "export error")?;
+            // Anyone who may read the record sees its export error, so the
+            // extension's secret values never reach it. The error is checked
+            // as the extension wrote it.
+            let unchecked = || json!({ RUN_DIAGNOSTIC_MESSAGE_FIELD: UNCHECKED_DIAGNOSTIC });
+            *error = match self.extension_secret_values(extension_id).await {
+                Ok(secrets) => without_secrets_in_json(error, &secrets),
+                Err(error) => {
+                    tracing::warn!(extension = %extension_id, %error, "export error kept without its content");
+                    unchecked()
+                }
+            };
+            // A short secret's marker is longer than the secret; keep the
+            // stored error within the bound all the same.
+            if bounded_json(error, MAX_EXPORT_ERROR_BYTES, "export error").is_err() {
+                *error = unchecked();
+            }
         }
         if update.record_revision.is_some_and(|revision| revision < 0) {
             return Err(invalid("record revision must not be negative"));

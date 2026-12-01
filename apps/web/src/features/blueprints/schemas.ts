@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ruleWarningSchema } from '../rules/schemas';
+import { targetReferenceSettings } from './constants';
 import { revisionStatusSchema } from '../../api/revisionStatus';
 import {
   attributeSchema as recordAttributeSchema,
@@ -55,11 +56,25 @@ export const blueprintWithAttributesSchema = z.object({
 });
 
 /**
- * A newly published revision with the enabled rules it no longer fits; they
- * skip its records.
+ * A relationship of another published blueprint whose picker filter or
+ * target scope names what a newly published revision no longer has.
+ */
+export const referenceWarningSchema = z.object({
+  blueprint_id: z.uuid(),
+  blueprint_code: z.string(),
+  blueprint_name: z.string(),
+  attribute_code: z.string(),
+  setting: z.enum(targetReferenceSettings),
+  message: z.string(),
+});
+
+/**
+ * A newly published revision with the enabled rules it no longer fits, which
+ * skip its records, and the record pickers it no longer fits.
  */
 export const publishedBlueprintSchema = blueprintWithAttributesSchema.extend({
   rule_warnings: z.array(ruleWarningSchema),
+  reference_warnings: z.array(referenceWarningSchema),
 });
 
 export type Blueprint = z.infer<typeof blueprintSchema>;
@@ -67,6 +82,7 @@ export type BlueprintWithAttributes = z.infer<
   typeof blueprintWithAttributesSchema
 >;
 export type PublishedBlueprint = z.infer<typeof publishedBlueprintSchema>;
+export type ReferenceWarning = z.infer<typeof referenceWarningSchema>;
 
 export const blueprintRecordPublicationSummarySchema = z.object({
   record_count: z.number().int().nonnegative(),

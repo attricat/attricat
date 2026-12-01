@@ -99,6 +99,8 @@ pub struct ExistingBlueprintSnapshot {
 #[derive(Debug)]
 pub struct PlanningWorkspaceSnapshot {
     pub workspace_id: uuid::Uuid,
+    /// How many catalog resets the workspace has had; see [`TargetIdScope`].
+    pub catalog_epoch: i64,
     pub physical_codes: BTreeSet<String>,
     /// Explicit selections keyed by pack-local blueprint key. Missing targets
     /// are rejected before the planner is called; the planner never searches.
@@ -112,6 +114,25 @@ pub struct PlanningWorkspaceSnapshot {
     pub role_codes: BTreeSet<String>,
     pub published_record_codes: BTreeSet<String>,
     pub seed: SeedWorkspaceSnapshot,
+}
+
+impl PlanningWorkspaceSnapshot {
+    pub(crate) fn target_id_scope(&self) -> TargetIdScope {
+        TargetIdScope {
+            workspace_id: self.workspace_id,
+            catalog_epoch: self.catalog_epoch,
+        }
+    }
+}
+
+/// What a pack's generated target IDs are unique to: the workspace, and its
+/// catalog epoch. A catalog reset advances the epoch, so re-applying a pack
+/// after one creates new IDs, and nothing cached under the IDs the reset
+/// deleted, such as an immutable published revision, is served for them.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct TargetIdScope {
+    pub workspace_id: uuid::Uuid,
+    pub catalog_epoch: i64,
 }
 
 /// A persisted kind or action that no variant names.
@@ -561,7 +582,7 @@ pub fn build_solution_pack_plan(
         pack,
         prefix,
         publication,
-        workspace.workspace_id,
+        workspace.target_id_scope(),
         &workspace.seed,
     );
     let mut mappings_by_key = plan_resource_mappings(pack, prefix, publication, workspace)?;
@@ -586,7 +607,7 @@ pub fn build_solution_pack_plan(
         pack,
         prefix,
         publication,
-        workspace.workspace_id,
+        workspace.target_id_scope(),
         &workspace.physical_codes,
         &created_blueprint_codes,
         &workspace.seed,
@@ -595,7 +616,7 @@ pub fn build_solution_pack_plan(
         pack,
         prefix,
         publication,
-        workspace_id: workspace.workspace_id,
+        target_ids: workspace.target_id_scope(),
         seed: &workspace.seed,
         blueprint_outcomes: &blueprints.outcomes,
         blueprint_mappings: &mappings_by_key,
@@ -751,8 +772,9 @@ fn plan_resource_mappings(
     workspace: &PlanningWorkspaceSnapshot,
 ) -> Result<BTreeMap<String, PlannedMapping>, SolutionPackError> {
     let manifest = pack.manifest();
-    let target_id =
-        |key: &str| deterministic_target_id(workspace.workspace_id, pack, prefix, publication, key);
+    let target_id = |key: &str| {
+        deterministic_target_id(workspace.target_id_scope(), pack, prefix, publication, key)
+    };
     let mut mappings = BTreeMap::new();
     for resource in &manifest.resources.blueprints {
         let logical_key = &resource.key;
@@ -1541,7 +1563,7 @@ fn blueprint_kind_name(kind: BlueprintKind) -> &'static str {
 }
 
 pub(crate) fn deterministic_target_id(
-    workspace_id: uuid::Uuid,
+    scope: TargetIdScope,
     pack: &ValidatedSolutionPack,
     prefix: &str,
     publication: BlueprintPublication,
@@ -1549,7 +1571,12 @@ pub(crate) fn deterministic_target_id(
 ) -> uuid::Uuid {
     let mut hasher = Sha256::new();
     hasher.update(b"attricat.solution-pack.target-id.v1\0");
-    hasher.update(workspace_id.as_bytes());
+    hasher.update(scope.workspace_id.as_bytes());
+    // A workspace that was never reset keeps the IDs it had before epochs.
+    if scope.catalog_epoch > 0 {
+        hasher.update(b"catalog-epoch\0");
+        hasher.update(scope.catalog_epoch.to_be_bytes());
+    }
     for value in [
         pack.archive_sha256(),
         prefix,

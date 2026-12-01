@@ -101,7 +101,7 @@ impl InvocationFailure {
 }
 
 /// The code of a rejection whose component gave none, or an unusable one.
-const DEFAULT_REJECTION_CODE: &str = "rejected";
+pub const DEFAULT_REJECTION_CODE: &str = "rejected";
 
 /// A 1.3 command's refusal, for the person who invoked the command.
 #[derive(Clone, Debug, PartialEq, Eq)]

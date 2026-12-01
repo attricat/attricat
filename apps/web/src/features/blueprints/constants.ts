@@ -10,6 +10,12 @@ export const migrationBatchStatuses = {
   superseded: 'superseded',
 } as const satisfies Record<string, BlueprintMigrationBatchStatus['status']>;
 
+/** A relationship setting that names attributes of its target blueprint. */
+export const targetReferenceSettings = {
+  pickerFilter: 'picker_filter',
+  targetScope: 'target_scope',
+} as const;
+
 /** What a blueprint describes: records, or attributes other blueprints include. */
 export const blueprintKinds = {
   record: 'record',

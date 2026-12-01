@@ -46,6 +46,7 @@ import {
 } from '../extensions/constants';
 import { LoadingState } from '../../components/LoadingState';
 import { RuleWarningsAlert } from '../rules/RuleWarningsAlert';
+import { ReferenceWarningsAlert } from './ReferenceWarningsAlert';
 
 type BlueprintDetailDialog = 'publish' | 'publishRecords' | 'safeMigration';
 
@@ -139,11 +140,18 @@ export const BlueprintDetailPage = ({
             onPublishRecords={() => openActionDialog('publishRecords')}
           />
           {publish.data && (
-            <RuleWarningsAlert
-              sx={{ mt: 2 }}
-              version={publish.data.blueprint.version}
-              warnings={publish.data.rule_warnings}
-            />
+            <>
+              <RuleWarningsAlert
+                sx={{ mt: 2 }}
+                version={publish.data.blueprint.version}
+                warnings={publish.data.rule_warnings}
+              />
+              <ReferenceWarningsAlert
+                sx={{ mt: 2 }}
+                version={publish.data.blueprint.version}
+                warnings={publish.data.reference_warnings}
+              />
+            </>
           )}
           {migration.wasEvaluated && !migration.canStart && (
             <Alert severity="info" sx={{ mt: 2 }}>

@@ -528,12 +528,17 @@ impl AttricatRepository {
         version: i64,
     ) -> Result<Option<BlueprintWithAttributes>, RepositoryError> {
         validate_code(code)?;
-        if let Some(revision) = self
-            .cached_decorated_revision(&self.revision_code_key(code, version))
-            .await?
-        {
-            return Ok(Some(revision));
+        if let Some(family) = self.revision_family(code, version).await? {
+            if let Some(revision) = self
+                .cached_decorated_revision(&self.revision_key(family, version))
+                .await?
+            {
+                return Ok(Some(revision));
+            }
+            let blueprint = self.blueprint_revision_row(family, version).await?;
+            return self.with_attributes(blueprint).await;
         }
+        // A family not found may be cached from before it was created.
         let blueprint = sqlx::query_as::<_, Db<Blueprint>>(AssertSqlSafe(format!(
             r#"SELECT {BLUEPRINT_COLUMNS}
                FROM blueprints
@@ -555,12 +560,21 @@ impl AttricatRepository {
         version: i64,
     ) -> Result<Option<BlueprintWithAttributes>, RepositoryError> {
         validate_code(code)?;
-        if let Some(revision) = self
-            .cached_decorated_revision(&self.revision_code_key(code, version))
-            .await?
-        {
-            return Ok(Some(revision));
+        if let Some(family) = self.revision_family(code, version).await? {
+            // Only published revisions are cached.
+            if let Some(revision) = self
+                .cached_decorated_revision(&self.revision_key(family, version))
+                .await?
+            {
+                return Ok(Some(revision));
+            }
+            let blueprint = self
+                .blueprint_revision_row(family, version)
+                .await?
+                .filter(|blueprint| blueprint.status == RevisionStatus::Published);
+            return self.with_attributes(blueprint).await;
         }
+        // A family not found may be cached from before it was created.
         let blueprint = sqlx::query_as::<_, Db<Blueprint>>(
             AssertSqlSafe(format!(r#"SELECT {BLUEPRINT_COLUMNS}
                FROM blueprints
@@ -596,7 +610,7 @@ impl AttricatRepository {
         .await?
         .into_domain()
         .ok_or(RepositoryError::NotFound("blueprint version"))?;
-        let rule_warnings = if blueprint.status == RevisionStatus::Draft {
+        let (rule_warnings, reference_warnings) = if blueprint.status == RevisionStatus::Draft {
             // Installed renderers and target revisions can change after a draft
             // is saved, so repeat resolution at the publication boundary.
             let compiled = crate::blueprint_resolver::compile_definition(
@@ -682,15 +696,18 @@ impl AttricatRepository {
             let rule_warnings = self
                 .warn_about_rules_not_fitting(&mut transaction, &blueprint)
                 .await?;
+            let reference_warnings = self
+                .target_reference_warnings(&mut transaction, &compiled)
+                .await?;
             self.commit_mutation_with_event(
                 transaction,
                 blueprint_event(self, BLUEPRINT_PUBLISHED_V1, &blueprint),
             )
             .await?;
-            rule_warnings
+            (rule_warnings, reference_warnings)
         } else {
             self.commit_mutation(transaction).await?;
-            Vec::new()
+            (Vec::new(), Vec::new())
         };
         Ok(PublishedBlueprint {
             blueprint: self
@@ -698,6 +715,7 @@ impl AttricatRepository {
                 .await?
                 .ok_or(RepositoryError::NotFound("blueprint version"))?,
             rule_warnings,
+            reference_warnings,
         })
     }
 
@@ -996,12 +1014,44 @@ impl AttricatRepository {
         )
     }
 
-    /// The same revision by family code; codes never move between families.
-    fn revision_code_key(&self, code: &str, version: i64) -> CacheKey {
-        CacheKey::new(
-            "blueprint_revision_code",
-            &[&self.workspace_id.0, &code, &version],
-        )
+    /// The family of revision `version` of blueprint `code`, to find its
+    /// cached revision by ID. A code names one family until a catalog reset
+    /// deletes it and a new family takes the code; the reset advances the
+    /// catalog generation, so the lookup is cached at this request's
+    /// generation, and read from the table without one.
+    async fn revision_family(
+        &self,
+        code: &str,
+        version: i64,
+    ) -> Result<Option<Uuid>, RepositoryError> {
+        let query = || async {
+            Ok::<_, RepositoryError>(
+                sqlx::query_scalar(
+                    "SELECT id FROM blueprints WHERE workspace_id = $1 AND code = $2 AND version = $3 AND deleted_at IS NULL",
+                )
+                .bind(self.workspace_id.0)
+                .bind(code)
+                .bind(version)
+                .fetch_optional(&self.pool)
+                .await?,
+            )
+        };
+        let Some(generations) = self.generations() else {
+            return query().await;
+        };
+        let key = CacheKey::new(
+            "blueprint_revision_family",
+            &[
+                &self.workspace_id.0,
+                &code,
+                &version,
+                &generations.attricat_generation,
+            ],
+        );
+        Ok(*self
+            .cache
+            .fetch(key, &[], Policy::Generation, query)
+            .await?)
     }
 
     /// A published revision previously cached by a committed read. A
@@ -1124,16 +1174,9 @@ impl AttricatRepository {
             .await?;
         let revision = Arc::new((blueprint.clone(), attributes.clone()));
         self.cache
-            .insert(key, revision.clone(), &[], Policy::Immutable)
+            .insert(key, revision, &[], Policy::Immutable)
             .await;
-        self.cache
-            .insert(
-                self.revision_code_key(&blueprint.code, blueprint.version),
-                revision,
-                &[],
-                Policy::Immutable,
-            )
-            .await;
+
         Ok(attributes)
     }
 

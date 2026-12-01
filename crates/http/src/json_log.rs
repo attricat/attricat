@@ -17,6 +17,7 @@ use tracing::{
     field::Field,
     span::{Attributes, Id},
 };
+use tracing_log::NormalizeEvent;
 use tracing_subscriber::{
     Layer,
     fmt::{
@@ -30,6 +31,8 @@ use tracing_subscriber::{
 const TIMESTAMP_KEY: &str = "timestamp";
 const LEVEL_KEY: &str = "level";
 const TARGET_KEY: &str = "target";
+/// The prefix of the fields `tracing-log` adds to records from the `log` crate.
+const LOG_FIELD_PREFIX: &str = "log.";
 const TRACE_ID_KEY: &str = "trace_id";
 const SPAN_ID_KEY: &str = "span_id";
 
@@ -47,7 +50,10 @@ where
         mut writer: Writer<'_>,
         event: &Event<'_>,
     ) -> fmt::Result {
-        let metadata = event.metadata();
+        // Records from the `log` crate arrive with target "log"; report the
+        // target they were logged under, as the built-in formatters do.
+        let normalized = event.normalized_metadata();
+        let metadata = normalized.as_ref().unwrap_or_else(|| event.metadata());
         let mut line = Map::new();
         line.insert(
             TIMESTAMP_KEY.to_owned(),
@@ -140,6 +146,11 @@ struct EventFields<'line>(&'line mut Map<String, Value>);
 
 impl EventFields<'_> {
     fn insert(&mut self, field: &Field, value: Value) {
+        // `log` records carry their origin as fields that the normalized
+        // metadata already reports.
+        if field.name().starts_with(LOG_FIELD_PREFIX) {
+            return;
+        }
         self.0.insert(field.name().to_owned(), value);
     }
 }

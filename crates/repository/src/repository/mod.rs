@@ -163,7 +163,7 @@ mod sealing;
 mod search_page;
 mod search_scope;
 mod sessions;
-pub use sessions::DiscoveredWorkspace;
+pub use sessions::{DiscoveredWorkspace, STALE_PASSWORD_CREDENTIAL};
 mod solution_packs;
 mod status;
 mod structural_constraints;

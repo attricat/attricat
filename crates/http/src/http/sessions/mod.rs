@@ -18,7 +18,7 @@ use crate::{
         ActionTokenSecret, LifecycleActionPurpose, SessionDigest, SessionSecret, validate_password,
     },
     constants::SESSION_LIFETIME_HOURS,
-    repository::{DiscoveredWorkspace, RepositoryError},
+    repository::{DiscoveredWorkspace, RepositoryError, STALE_PASSWORD_CREDENTIAL},
 };
 
 mod access;
@@ -310,7 +310,12 @@ pub(super) async fn change_password(
         .await
         // Another change won the race, so the proven password is stale.
         .map_err(|error| match error {
-            RepositoryError::NotFound(_) => ApiError::current_password_incorrect(),
+            RepositoryError::NotFound(subject) if subject == STALE_PASSWORD_CREDENTIAL => {
+                ApiError::current_password_incorrect()
+            }
+            // The membership or workspace went away during the change: the
+            // answer authentication gives the next request.
+            RepositoryError::NotFound(_) => ApiError::forbidden(),
             error => error.into(),
         })?;
     // The change is committed; how long the notice takes must not hold it up.

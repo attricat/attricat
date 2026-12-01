@@ -7,6 +7,7 @@ mod lexicon_text;
 mod movements;
 mod parser;
 mod picker_filter;
+mod target_references;
 mod view_validation;
 
 pub use ast::{
@@ -33,3 +34,7 @@ pub use movements::{
 };
 pub use parser::{ONE_TO_ONE_CARDINALITY, definition_json_schema, parse};
 pub use picker_filter::PickerFilter;
+pub use target_references::{
+    TargetAttributeShape, picker_filter_problem, picker_filter_target, target_scope_problem,
+    target_scope_target,
+};

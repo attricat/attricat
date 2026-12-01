@@ -3523,6 +3523,9 @@ impl AttricatRepository {
         let mut global_ids: Option<HashSet<Uuid>> = None;
         // Global `*:` terms share one request budget.
         let mut global_budget = GlobalSearchBudget::default();
+        // Every plain term walks the same label paths; ask once per path
+        // whether the reader reads all of its blueprints.
+        let mut label_path_reads = HashMap::new();
         for term in terms {
             let plan = self.compile_search_term(selected, &term).await?;
             if !matches!(plan, TermPlan::Reachable) {
@@ -3537,7 +3540,10 @@ impl AttricatRepository {
                 // A plain term also finds records by what their label shows
                 // of the records they link to, such as a product's name.
                 if plain {
-                    text_terms.extend(self.label_path_terms(selected, &term).await?);
+                    text_terms.extend(
+                        self.label_path_terms(selected, &term, &mut label_path_reads)
+                            .await?,
+                    );
                 }
                 continue;
             }
@@ -3636,6 +3642,7 @@ impl AttricatRepository {
         &self,
         selected: &BlueprintWithAttributes,
         term: &SearchTerm,
+        reads: &mut HashMap<String, bool>,
     ) -> Result<Vec<ResolvedTextTerm>, RepositoryError> {
         let mut terms = Vec::new();
         for path in super::label_paths::label_paths(&selected.blueprint.views) {
@@ -3668,10 +3675,17 @@ impl AttricatRepository {
                 .flatten()
                 .copied()
                 .collect();
-            let plan = if self
-                .actor_reads_blueprints(hop_blueprints.iter().chain(&target_blueprint_ids))
-                .await?
-            {
+            let reads_all = match reads.get(path) {
+                Some(reads_all) => *reads_all,
+                None => {
+                    let reads_all = self
+                        .actor_reads_blueprints(hop_blueprints.iter().chain(&target_blueprint_ids))
+                        .await?;
+                    reads.insert(path.to_owned(), reads_all);
+                    reads_all
+                }
+            };
+            let plan = if reads_all {
                 TermPlan::Relationship {
                     fields,
                     source_blueprint_ids,
@@ -3757,28 +3771,46 @@ impl AttricatRepository {
              av.value_boolean::text, av.value_date::text, av.value_datetime::text, \
              av.value_time::text)"
         };
-        let ids: Vec<Uuid> = sqlx::query_scalar(AssertSqlSafe(format!(
+        // Readability is checked per page of matches, so unreadable records
+        // cannot crowd every readable one out of the limit.
+        let sql = format!(
             r#"SELECT DISTINCT e.id FROM records e
                JOIN attribute_values av ON av.record_id = e.id AND av.workspace_id = $1
                 AND av.active AND av.relationship_target_record_id IS NULL
                JOIN attributes a ON a.id = av.attribute_id AND a.workspace_id = $1
                 AND a.deleted_at IS NULL AND a.code = $3
                WHERE e.workspace_id = $1 AND e.deleted_at IS NULL AND e.blueprint_id = ANY($2)
-                 AND {value} ILIKE $4
+                 AND {value} ILIKE $4 AND ($6::uuid IS NULL OR e.id > $6)
                ORDER BY e.id LIMIT $5"#
-        )))
-        .bind(self.workspace_id.0)
-        .bind(blueprints)
-        .bind(leaf)
-        .bind(search_pattern(term))
-        .bind(MAX_LABEL_PATH_MATCHES)
-        .fetch_all(&self.pool)
-        .await?;
-        let readable = self.actor_readable_record_ids(&ids).await?;
-        Ok(ids
-            .into_iter()
-            .filter(|id| Self::actor_may_read(&readable, id))
-            .collect())
+        );
+        let mut matches = Vec::new();
+        let mut after: Option<Uuid> = None;
+        for page in 1..=MAX_LABEL_PATH_MATCH_PAGES {
+            let ids: Vec<Uuid> = sqlx::query_scalar(AssertSqlSafe(sql.clone()))
+                .bind(self.workspace_id.0)
+                .bind(blueprints)
+                .bind(leaf)
+                .bind(search_pattern(term))
+                .bind(MAX_LABEL_PATH_MATCHES)
+                .bind(after)
+                .fetch_all(&self.pool)
+                .await?;
+            let exhausted = ids.len() < MAX_LABEL_PATH_MATCHES as usize;
+            after = ids.last().copied();
+            let readable = self.actor_readable_record_ids(&ids).await?;
+            matches.extend(
+                ids.into_iter()
+                    .filter(|id| Self::actor_may_read(&readable, id)),
+            );
+            if exhausted
+                || matches.len() >= MAX_LABEL_PATH_MATCHES as usize
+                || page == MAX_LABEL_PATH_MATCH_PAGES
+            {
+                break;
+            }
+        }
+        matches.truncate(MAX_LABEL_PATH_MATCHES as usize);
+        Ok(matches)
     }
 
     async fn compile_search_term(
@@ -4418,6 +4450,10 @@ const MAX_TABLE_RELATIONSHIP_ITEMS: usize = 5;
 /// who may read only some of the path's records. A term matching more finds
 /// the records linked to the first of them, by ID.
 const MAX_LABEL_PATH_MATCHES: i64 = 200;
+/// How many pages of [`MAX_LABEL_PATH_MATCHES`] candidates a plain term scans
+/// for records the reader may read, so one term stays a bounded number of
+/// queries however many records it matches.
+const MAX_LABEL_PATH_MATCH_PAGES: usize = 10;
 /// Path leaf that matches records by ID instead of by attribute value.
 const ID_SELECTOR: &str = "@id";
 /// Bounds one `@id` term; saved-view queries are length-limited as well.

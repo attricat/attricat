@@ -304,8 +304,8 @@ impl AttricatRepository {
         limit: i64,
     ) -> Result<Vec<ExtensionRunFailure>, RepositoryError> {
         let (before_at, before_id) = before.unzip();
-        Ok(sqlx::query_as(
-            "SELECT id, extension_id, operation_id, status, schedule_id, attempts, last_error_code, last_error_message, CASE WHEN status = $9 THEN (progress->'outcome'->>'failed')::numeric::bigint END AS failed_records, CASE WHEN status = $9 THEN jsonb_path_query_first(progress, '$.results[*] ? (@.outcome == \"failed\" && @.message.type() == \"string\").message') #>> '{}' END AS failed_record_message, updated_at FROM extension_operation_runs WHERE workspace_id = $1 AND ($2::text IS NULL OR extension_id = $2) AND (status = $3 OR (status IN ($4, $5) AND last_error_code IS NOT NULL) OR (status = $9 AND jsonb_typeof(progress->'outcome'->'failed') = 'number' AND (progress->'outcome'->>'failed')::numeric > 0)) AND ($6::timestamptz IS NULL OR (updated_at, id) < ($6, $7)) ORDER BY updated_at DESC, id DESC LIMIT $8",
+        let mut failures: Vec<ExtensionRunFailure> = sqlx::query_as(
+            "SELECT id, extension_id, operation_id, status, schedule_id, attempts, last_error_code, last_error_message, CASE WHEN status = $9 THEN LEAST((progress->'outcome'->>'failed')::numeric, $10)::bigint END AS failed_records, CASE WHEN status = $9 THEN jsonb_path_query_first(progress, '$.results[*] ? (@.outcome == \"failed\" && @.message.type() == \"string\").message') #>> '{}' END AS failed_record_message, updated_at FROM extension_operation_runs WHERE workspace_id = $1 AND ($2::text IS NULL OR extension_id = $2) AND (status = $3 OR (status IN ($4, $5) AND last_error_code IS NOT NULL) OR (status = $9 AND jsonb_typeof(progress->'outcome'->'failed') = 'number' AND (progress->'outcome'->>'failed')::numeric > 0)) AND ($6::timestamptz IS NULL OR (updated_at, id) < ($6, $7)) ORDER BY updated_at DESC, id DESC LIMIT $8",
         )
         .bind(self.workspace_id())
         .bind(extension_id)
@@ -316,8 +316,36 @@ impl AttricatRepository {
         .bind(before_id)
         .bind(limit.clamp(1, MAX_RUN_FAILURES))
         .bind(RunStatus::Completed.as_str())
+        // A component reports the count; saturate it rather than fail the
+        // whole listing on a number past bigint.
+        .bind(i64::MAX)
         .fetch_all(&self.pool)
-        .await?)
+        .await?;
+        // A failed record's message comes straight from the component's
+        // progress, which only has sensitive key names redacted.
+        let mut secrets_by_extension: std::collections::HashMap<String, Option<Vec<String>>> =
+            std::collections::HashMap::new();
+        for failure in &mut failures {
+            let Some(message) = failure.failed_record_message.take() else {
+                continue;
+            };
+            if !secrets_by_extension.contains_key(&failure.extension_id) {
+                let secrets = match self.extension_secret_values(&failure.extension_id).await {
+                    Ok(secrets) => Some(secrets),
+                    Err(error) => {
+                        tracing::warn!(extension = %failure.extension_id, %error, "failed record message kept without its text");
+                        None
+                    }
+                };
+                secrets_by_extension.insert(failure.extension_id.clone(), secrets);
+            }
+            failure.failed_record_message =
+                Some(match &secrets_by_extension[&failure.extension_id] {
+                    Some(secrets) => without_secrets(&message, secrets),
+                    None => UNCHECKED_DIAGNOSTIC.into(),
+                });
+        }
+        Ok(failures)
     }
 
     async fn enqueue_extension_operation_task(

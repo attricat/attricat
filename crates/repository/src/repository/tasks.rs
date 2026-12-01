@@ -586,11 +586,14 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
     /// Extension-operation domain health complements the generic envelope
     /// metrics with run status and lag visible to operators.
     /// Per extension and status: run count, oldest age in seconds, and retries.
+    /// A dead letter whose outputs expired can no longer be replayed, and
+    /// stays only until retention purges it, so it is not counted: an alert
+    /// on dead letters then names only runs someone can still act on.
     pub async fn extension_operation_health(
         &self,
     ) -> Result<Vec<(String, String, i64, f64, i64)>, TaskError> {
         Ok(sqlx::query_as(
-            "SELECT extension_id,status,count(*)::bigint,COALESCE(extract(epoch FROM (clock_timestamp()-min(created_at))),0)::float8,COALESCE(sum(GREATEST(attempts-1,0)),0)::bigint FROM extension_operation_runs WHERE status IN ('pending','leased','dead_letter') GROUP BY extension_id,status",
+            "SELECT extension_id,status,count(*)::bigint,COALESCE(extract(epoch FROM (clock_timestamp()-min(created_at))),0)::float8,COALESCE(sum(GREATEST(attempts-1,0)),0)::bigint FROM extension_operation_runs WHERE status IN ('pending','leased','dead_letter') AND NOT (status='dead_letter' AND outputs_expired) GROUP BY extension_id,status",
         )
         .fetch_all(&self.pool)
         .await?)

@@ -54,7 +54,7 @@ Useful series:
 | `attricat_file_worker_jobs_failed_total` | Increases. |
 | `attricat_event_delivery_queue_depth{workspace_id,consumer,status}` | Growing `pending`, any `dead_letter`. |
 | `attricat_event_deliveries_total{outcome}` | `dead_letter` increases. |
-| `attricat_extension_operation_runs{extension,status}`, `attricat_extension_operation_oldest_age_seconds{extension,status}` | Stuck extension operations, any `dead_letter`. |
+| `attricat_extension_operation_runs{extension,status}`, `attricat_extension_operation_oldest_age_seconds{extension,status}` | Stuck extension operations, any `dead_letter`. Dead letters count only while they can be replayed, for 30 days. |
 | `attricat_extension_invocations_total{extension,hook,outcome}` | A growing share of `failed` or `exhausted` event handler calls. `retrying` calls run again later. |
 | `attricat_extension_component_duration_seconds{extension,hook,outcome}`, `attricat_extension_component_fuel_consumed{extension,hook}`, `attricat_extension_component_memory_bytes{extension,hook}` | Time, fuel and peak memory per call into an extension's code, by `hook`: `event`, `command`, `form_assist`, `field_notes`, `export_preview`, `operation`, or `webhook_receive`. Values creeping towards the extension's limits. |
 | `attricat_extension_component_terminations_total{extension,hook,reason}` | Any increase. `fuel_exhausted`, `memory_limit` and `timeout` mean the extension hit a limit; `trap` means its code crashed. |

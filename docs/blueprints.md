@@ -418,7 +418,11 @@ links to the record this record's `equals` links to, such as the unit
 conversions of the selected product. `equals` must be another relationship
 of the blueprint with `cardinality: one`; publication checks that `attribute`
 is a single-target relationship of the target blueprint's latest published
-revision (`repository/movements.rs`). The scope is stored on the attribute
+revision (`repository/movements.rs`). The check itself is
+`attricat_blueprint::target_scope_problem` (`target_references.rs`), which
+solution-pack planning also applies against the pack's own target, and which
+warns when a target's new revision no longer fits (see
+[Picker filter](views.md#picker-filter)). The scope is stored on the attribute
 row (`attributes.target_scope`) and is only a picker filter: the web form sends
 it as a `relationshipFilters` entry. Guard saved values with a `linked` record
 check.
@@ -884,7 +888,10 @@ enforce (`enforcement`). A blueprint definition with a `rules` list is
 rejected. A rule checks every revision of its blueprint that it fits, so
 publishing a revision never waits for rules: the publish response lists the
 enabled rules the revision does not fit as `rule_warnings`, and those rules
-skip its records. See [Rules](rules.md#blueprint-revisions).
+skip its records. See [Rules](rules.md#blueprint-revisions). The response
+also lists, as `reference_warnings`, the relationships whose `picker_filter`
+or `target_scope` the revision no longer fits; see
+[Picker filter](views.md#picker-filter).
 
 Failures return `422 record_check_failed`, `transition_conditions_unmet` or
 `rule_violation` with `error.details.violations`. See

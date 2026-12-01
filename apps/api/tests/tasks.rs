@@ -871,3 +871,47 @@ async fn reclaiming_an_event_delivery_spends_no_failure(pool: PgPool) {
     assert_eq!(task.id, task_id);
     assert_eq!(task.failures, 4);
 }
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn operation_health_leaves_out_dead_letters_that_can_no_longer_be_replayed(pool: PgPool) {
+    let system = AttricatRepository::system(pool.clone());
+    let workspace_id = workspace(&pool, "tasks-operation-health").await;
+    let release_id = Uuid::new_v4();
+    sqlx::query("INSERT INTO installed_extension_releases (id, workspace_id, extension_id, version, manifest, manifest_sha256, source) VALUES ($1, $2, 'acme.health', '1.0.0', '{}'::jsonb, $3, 'side_load')")
+        .bind(release_id)
+        .bind(workspace_id)
+        .bind("0".repeat(64))
+        .execute(&pool)
+        .await
+        .unwrap();
+    for (status, outputs_expired) in [
+        ("dead_letter", false),
+        ("dead_letter", true),
+        ("pending", false),
+    ] {
+        let run_id = Uuid::new_v4();
+        sqlx::query("INSERT INTO extension_operation_runs (id, workspace_id, extension_id, installed_release_id, abi_version, operation_id, idempotency_key, status, outputs_expired) VALUES ($1, $2, 'acme.health', $3, '1.6.0', 'sync', $4, $5, $6)")
+            .bind(run_id)
+            .bind(workspace_id)
+            .bind(release_id)
+            .bind(run_id.to_string())
+            .bind(status)
+            .bind(outputs_expired)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    let mut counts: Vec<(String, i64)> = system
+        .extension_operation_health()
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|(extension, ..)| extension == "acme.health")
+        .map(|(_, status, count, ..)| (status, count))
+        .collect();
+    counts.sort();
+    assert_eq!(
+        counts,
+        [("dead_letter".to_owned(), 1), ("pending".to_owned(), 1)]
+    );
+}

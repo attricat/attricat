@@ -101,6 +101,40 @@ pub(super) fn without_secrets(text: &str, secrets: &[String]) -> String {
     text
 }
 
+/// [`without_secrets`] applied to every string, and every object key, in a
+/// JSON value an extension wrote.
+pub(super) fn without_secrets_in_json(
+    value: &serde_json::Value,
+    secrets: &[String],
+) -> serde_json::Value {
+    use serde_json::Value;
+    match value {
+        Value::String(text) => Value::String(without_secrets(text, secrets)),
+        Value::Array(items) => Value::Array(
+            items
+                .iter()
+                .map(|item| without_secrets_in_json(item, secrets))
+                .collect(),
+        ),
+        Value::Object(fields) => {
+            let mut redacted = serde_json::Map::with_capacity(fields.len());
+            for (key, value) in fields {
+                let mut key = without_secrets(key, secrets);
+                // Two keys may redact alike; keep every entry.
+                let base = key.clone();
+                let mut suffix = 1;
+                while redacted.contains_key(&key) {
+                    suffix += 1;
+                    key = format!("{base} {suffix}");
+                }
+                redacted.insert(key, without_secrets_in_json(value, secrets));
+            }
+            Value::Object(redacted)
+        }
+        value => value.clone(),
+    }
+}
+
 impl AttricatRepository {
     /// Lists an installed extension's secret names and timestamps, never
     /// values.
@@ -205,7 +239,7 @@ impl AttricatRepository {
 
     /// `text` an extension wrote, without its secret values; only a fixed
     /// notice when its secrets cannot be read.
-    pub(super) async fn without_extension_secrets(&self, extension_id: &str, text: &str) -> String {
+    pub async fn without_extension_secrets(&self, extension_id: &str, text: &str) -> String {
         match self.extension_secret_values(extension_id).await {
             Ok(secrets) => without_secrets(text, &secrets),
             Err(error) => {
@@ -242,6 +276,30 @@ impl AttricatRepository {
 mod tests {
     use super::*;
     use crate::repository::use_extension_credential_key;
+
+    #[test]
+    fn secrets_are_redacted_from_every_string_of_json() {
+        let secrets = vec!["sk_live_ABC".to_owned()];
+        let value = serde_json::json!({
+            "message": "key sk_live_ABC refused",
+            "sk_live_ABC": [1, "again sk_live_ABC"],
+        });
+        assert_eq!(
+            without_secrets_in_json(&value, &secrets),
+            serde_json::json!({
+                "message": "key [redacted] refused",
+                "[redacted]": [1, "again [redacted]"],
+            })
+        );
+        let colliding = serde_json::json!({"sk_live_ABC": 1, "[redacted]": 2});
+        assert_eq!(
+            without_secrets_in_json(&colliding, &secrets)
+                .as_object()
+                .unwrap()
+                .len(),
+            2
+        );
+    }
 
     #[test]
     fn ciphertexts_are_bound_to_their_workspace_extension_and_name() {

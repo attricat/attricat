@@ -149,10 +149,27 @@ describe('blueprint API client', () => {
       reason: 'attribute_missing',
       message: "unknown attribute 'title'",
     };
-    respond({ blueprint, attributes: [], rule_warnings: [warning] });
+    const referenceWarning = {
+      blueprint_id: blueprintId,
+      blueprint_code: 'issue',
+      blueprint_name: 'Issue',
+      attribute_code: 'stock_item',
+      setting: 'picker_filter',
+      message:
+        "relationship attribute 'stock_item' has an invalid picker_filter: 'quantity' is not an attribute of 'stock_item'",
+    };
+    respond({
+      blueprint,
+      attributes: [],
+      rule_warnings: [warning],
+      reference_warnings: [referenceWarning],
+    });
     await expect(
       publishBlueprintRevision(blueprintId, 2),
-    ).resolves.toMatchObject({ rule_warnings: [warning] });
+    ).resolves.toMatchObject({
+      rule_warnings: [warning],
+      reference_warnings: [referenceWarning],
+    });
     expect(fetchMock).toHaveBeenLastCalledWith(
       `/api/blueprints/${blueprintId}/versions/2/publish`,
       { method: 'POST' },

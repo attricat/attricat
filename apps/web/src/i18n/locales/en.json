@@ -1117,6 +1117,14 @@
     "blueprintKinds": {
       "record": "Record",
       "mixin": "Mixin"
+    },
+    "referenceWarnings": {
+      "title_one": "Revision {{version}} was published, but it no longer fits this relationship's record picker. Change the relationship to fit, or the picker fails:",
+      "title_other": "Revision {{version}} was published, but it no longer fits these relationships' record pickers. Change the relationships to fit, or the pickers fail:",
+      "settings": {
+        "picker_filter": "its picker filter names an attribute, operator or value this revision does not have or accept",
+        "target_scope": "its target scope names an attribute that is no longer a single-target relationship"
+      }
     }
   },
   "definitionEditor": {

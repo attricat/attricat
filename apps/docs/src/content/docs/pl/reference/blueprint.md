@@ -271,7 +271,7 @@ attributes:
 
 Z `target_scope` wybór rekordu w polu `conversion` pokazuje tylko przeliczniki jednostek, których `product` jest produktem wybranym w tym samym formularzu. Dopóki produkt nie jest wybrany, wybór pokazuje wszystkie przeliczniki.
 
-- Atrybut musi być relacją z dokładnie jednym schematem docelowym. `equals` musi być inną relacją tego schematu z `cardinality: one`, a `attribute` relacją schematu docelowego z `cardinality: one`. Publikacja sprawdza `attribute`, gdy schemat docelowy ma opublikowaną wersję.
+- Atrybut musi być relacją z dokładnie jednym schematem docelowym. `equals` musi być inną relacją tego schematu z `cardinality: one`, a `attribute` relacją schematu docelowego z `cardinality: one`. Publikacja sprawdza `attribute`, gdy schemat docelowy ma opublikowaną wersję, a pakiet rozwiązań jest sprawdzany względem własnego celu podczas planowania. Publikacja rewizji celu, która już nie pasuje, przebiega normalnie, a odpowiedź wymienia relację w `reference_warnings`.
 - Zakres tylko filtruje wybór. Aby odrzucić niepasujące powiązanie przy zapisie, dodaj [kontrolę rekordu](#kontrole-rekordów), np. `{"type": "linked", "relationship_code": "conversion", "predicate": {"type": "compare", "attribute_code": "product", "op": "eq", "subject_attribute_code": "product"}}`.
 
 #### Filtr wyboru
@@ -288,7 +288,7 @@ attributes:
 
 Z `picker_filter` wybór rekordu w polu `stock_item` pokazuje tylko pozycje magazynowe, których `quantity` jest większe od zera. Każdy warunek zapisuje się jak [filtr wyszukiwania rekordów](/pl/reference/api/#wyszukiwanie), a cel musi spełnić wszystkie.
 
-- Relacja musi mieć dokładnie jeden schemat docelowy. `field` jest atrybutem tego schematu, a `operator` musi pasować do jego typu: `eq`, `contains` i `starts_with` dla tekstu; `eq`, `gt`, `gte`, `lt` i `lte` dla liczb, dat i godzin; `eq` dla wartości logicznych; `is_set` z `true` lub `false` dla każdego z nich i dla plików. `value` musi mieć typ pola. Publikacja sprawdza pola, operatory i wartości, gdy schemat docelowy ma opublikowaną wersję.
+- Relacja musi mieć dokładnie jeden schemat docelowy. `field` jest atrybutem tego schematu, a `operator` musi pasować do jego typu: `eq`, `contains` i `starts_with` dla tekstu; `eq`, `gt`, `gte`, `lt` i `lte` dla liczb, dat i godzin; `eq` dla wartości logicznych; `is_set` z `true` lub `false` dla każdego z nich i dla plików. `value` musi mieć typ pola. Publikacja sprawdza pola, operatory i wartości, gdy schemat docelowy ma opublikowaną wersję, a pakiet rozwiązań jest sprawdzany względem własnego celu podczas planowania. Publikacja rewizji celu, która już nie pasuje, np. usuwa `quantity`, przebiega normalnie: odpowiedź wymienia relację w `reference_warnings`, a wybór rekordów nie działa, dopóki filtr nie zostanie zmieniony.
 - Wybór stosuje warunki razem z `target_scope` i tym, co wpisano w jego polu wyszukiwania. **Przeglądaj** otwiera przeglądarkę rekordów z tymi samymi warunkami.
 - Filtr tylko kształtuje to, co pokazuje wybór. Serwer nie sprawdza według niego zapisanych powiązań: importy, API i wcześniej zapisane rekordy mogą wskazywać dowolny cel. Reguły, które muszą obowiązywać, umieść w `min` [salda](#salda-i-przesunięcia), w [kontroli rekordu](#kontrole-rekordów) albo w `target_scope`.
 
