@@ -152,6 +152,14 @@ describe('MarketplaceExtensionPage', () => {
     );
   });
 
+  it('waits for the installed extensions before offering Install', async () => {
+    vi.mocked(installedExtensions).mockReturnValueOnce(new Promise(() => {}));
+    renderPage([release(1, 'v1.0.0', 'v1.0.0')]);
+
+    await screen.findByText('Loading extensions...');
+    expect(screen.queryByRole('button', { name: 'Install' })).toBeNull();
+  });
+
   it('explains when no release can be installed', async () => {
     renderPage([]);
 

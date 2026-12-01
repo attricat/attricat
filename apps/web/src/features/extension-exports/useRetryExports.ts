@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { randomUuid } from '../../components/randomUuid';
 import { retryExports } from './api';
+import { extensionFailureQueryKeys } from '../extension-failures/queryKeys';
 import { extensionExportQueryKeys } from './queryKeys';
 
 type RetrySelection = Omit<
@@ -25,9 +26,11 @@ export const useRetryExports = (onRetried?: () => void) => {
       }),
     onSuccess: () => {
       onRetried?.();
-      return client.invalidateQueries({
-        queryKey: extensionExportQueryKeys.all,
-      });
+      // Retried deliveries leave the failure lists too.
+      return Promise.all([
+        client.invalidateQueries({ queryKey: extensionExportQueryKeys.all }),
+        client.invalidateQueries({ queryKey: extensionFailureQueryKeys.all }),
+      ]);
     },
   });
 };

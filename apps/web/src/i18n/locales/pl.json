@@ -2120,6 +2120,7 @@
       "lifecycle": "Cykl życia"
     },
     "lifecycle": "Cykl życia i stan",
+    "loadingLifecycle": "Wczytywanie historii cyklu życia…",
     "noLifecycle": "Brak historii cyklu życia.",
     "configurationJsonError": "Konfiguracja musi być poprawnym kodem JSON.",
     "extensionFallback": "Rozszerzenie",

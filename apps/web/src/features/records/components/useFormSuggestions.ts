@@ -118,16 +118,21 @@ export const useDefaultFromSuggestions = ({
     const controller = new AbortController();
     pending.current.set(attribute.code, controller);
     // Shares the request that reads the suffixes through the relationship.
+    const options = defaultValuesOptions({
+      blueprintId: blueprint.blueprint.id,
+      blueprintVersion: blueprint.blueprint.version,
+      contextId,
+      relationship: attribute.code,
+      targetRecordId: target,
+    });
+    // A replaced request stops, unless something on the page still reads it.
+    controller.signal.addEventListener('abort', () => {
+      const filters = { queryKey: options.queryKey, exact: true };
+      if (client.getQueryCache().find(filters)?.getObserversCount() === 0)
+        void client.cancelQueries(filters);
+    });
     client
-      .fetchQuery(
-        defaultValuesOptions({
-          blueprintId: blueprint.blueprint.id,
-          blueprintVersion: blueprint.blueprint.version,
-          contextId,
-          relationship: attribute.code,
-          targetRecordId: target,
-        }),
-      )
+      .fetchQuery(options)
       .then((response) => {
         // A later choice replaced this one.
         if (

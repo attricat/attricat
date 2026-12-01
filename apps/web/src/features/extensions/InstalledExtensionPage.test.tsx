@@ -370,6 +370,18 @@ describe('InstalledExtensionPage', () => {
     ).toEqual(['Upgrade from archive', 'Quarantine', 'Remove']);
   });
 
+  it('opens the archive picker from the keyboard', async () => {
+    await renderPage({});
+    openActions();
+    const item = await screen.findByRole('menuitem', {
+      name: 'Upgrade from archive',
+    });
+    const input = item.querySelector('input') as HTMLInputElement;
+    const pick = vi.spyOn(input, 'click');
+    fireEvent.keyDown(item, { key: 'Enter' });
+    expect(pick).toHaveBeenCalledTimes(1);
+  });
+
   it('upgrades from an archive only after the person confirms', async () => {
     vi.mocked(upgradeExtensionFromArchive).mockResolvedValue(
       undefined as never,

@@ -11,6 +11,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { extensionFailureQueryKeys } from '../extension-failures/queryKeys';
 import { ArrowLeftIcon, DownloadIcon } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { RouterButton, RouterLink } from '../../components/RouterLink';
@@ -151,8 +152,16 @@ export const ExtensionRunDetailPage = ({ runId }: { runId: string }) => {
   const run = useQuery(extensionRunDetailOptions(runId));
   const cancel = useMutation({
     mutationFn: () => cancelExtensionRun(runId),
+    // A cancelled run that was retrying leaves the failure lists too.
     onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: extensionRunQueryKeys.all() }),
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: extensionRunQueryKeys.all(),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: extensionFailureQueryKeys.all,
+        }),
+      ]),
   });
   // The run is theirs, or the answer would be not-found. They may still stop it.
   const accessLost =

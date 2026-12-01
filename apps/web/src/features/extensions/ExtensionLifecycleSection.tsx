@@ -19,6 +19,7 @@ import type { LifecycleRecord } from './schemas';
 import { Timestamp } from '../../time/Timestamp';
 import { personName } from '../../components/personName';
 import { EmptyState } from '../../components/EmptyState';
+import { LoadingState } from '../../components/LoadingState';
 import { ExtensionIcon } from '../../components/systemIcons';
 
 const hasDiagnostics = (diagnostics: unknown) =>
@@ -88,6 +89,9 @@ export const ExtensionLifecycleSection = ({
         {t('extensions.lifecycle')}
       </Typography>
       <ApiErrorAlert error={pages.error} />
+      {pages.isPending && (
+        <LoadingState>{t('extensions.loadingLifecycle')}</LoadingState>
+      )}
       {!pages.data ? null : lifecycle.length === 0 ? (
         <EmptyState icon={ExtensionIcon} title={t('extensions.noLifecycle')} />
       ) : (

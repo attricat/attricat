@@ -1,5 +1,5 @@
 import { Button, Menu, MenuItem } from '@mui/material';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   EllipsisIcon,
@@ -59,6 +59,7 @@ export const ExtensionInstallationActions = ({
   const { t } = useTranslation();
   const menuId = useId();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const archiveInput = useRef<HTMLInputElement>(null);
   const close = () => setAnchor(null);
   const enabled = installation.state === installationStates.enabled;
   const run = (action: () => void) => () => {
@@ -96,12 +97,16 @@ export const ExtensionInstallationActions = ({
           </ActionMenuItem>
         )}
         {/* The menu stays open while the file picker is, so the input is
-            still mounted when the person chooses an archive. */}
-        <MenuItem component="label" disabled={busy}>
+            still mounted when the person chooses an archive. Clicking the
+            input from the item, not a label, opens it from the keyboard too. */}
+        <MenuItem disabled={busy} onClick={() => archiveInput.current?.click()}>
           <ActionMenuItemContent icon={UploadIcon}>
             {t('extensions.upgradeFromArchive')}
           </ActionMenuItemContent>
           <input
+            // Its click would reach the item and click it again.
+            onClick={(event) => event.stopPropagation()}
+            ref={archiveInput}
             accept={extensionArchiveAccept}
             hidden
             onChange={(event) => {

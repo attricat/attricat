@@ -36,6 +36,7 @@ import { RouterButton } from '../../components/RouterLink';
 import { ExtensionIcon } from '../../components/systemIcons';
 import { capabilities } from '../auth/capabilities';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
+import { LoadingState } from '../../components/LoadingState';
 import {
   githubMarkdownPlugins,
   githubMarkdownStyles,
@@ -56,7 +57,13 @@ export const MarketplaceExtensionPage = ({
     onSuccess: () => invalidateExtensions(client),
   });
   const canManage = useCan(capabilities.extensionsManage);
-  const installed = useQuery(installedExtensionsOptions());
+  const canRead = useCan(capabilities.extensionsRead);
+  const installed = useQuery({
+    ...installedExtensionsOptions(),
+    enabled: canRead,
+  });
+  // Until the installed list arrives, offering Install could repeat one.
+  const installedKnown = !canRead || !installed.isPending;
   // Installing it again would fail: an installed extension is upgraded.
   const installation = installed.data?.find(
     (candidate) =>
@@ -88,6 +95,7 @@ export const MarketplaceExtensionPage = ({
         }
       />
       <ApiErrorAlert error={details.error} sx={{ mb: 2 }} />
+      <ApiErrorAlert error={installed.error} sx={{ mb: 2 }} />
       <ApiErrorAlert error={install.error} sx={{ mb: 2 }} />
       {details.data && (
         <>
@@ -97,7 +105,11 @@ export const MarketplaceExtensionPage = ({
                 origin: details.data.extension.registry_source,
               })}
             </Typography>
-            {installation ? (
+            {!installedKnown ? (
+              <LoadingState sx={{ mt: 2 }}>
+                {t('extensions.loadingExtensions')}
+              </LoadingState>
+            ) : installation ? (
               <Alert
                 action={
                   <Stack direction="row" spacing={1}>
