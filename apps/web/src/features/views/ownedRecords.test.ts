@@ -3,6 +3,8 @@ import type { Attribute, ViewDefinition } from '../records/api';
 import { stagedIncomingNodes } from '../records/useStagedIncoming';
 import { OWNED_RECORDS_PAGE_SIZE, ownedRecordsNode } from './ownedRecords';
 import { incomingDisplays, viewBlockTypes } from './schemas';
+import { incomingTableColumns } from './components/incomingTableColumns';
+import type { BlueprintWithAttributes } from '../records/api';
 
 const lines = {
   code: 'lines',
@@ -20,6 +22,7 @@ const linesTable = {
   page_size: OWNED_RECORDS_PAGE_SIZE,
   display: incomingDisplays.table,
   editable: true,
+  ownedRecords: true,
 };
 
 describe('ownedRecordsNode', () => {
@@ -48,5 +51,51 @@ describe('stagedIncomingNodes', () => {
     expect(stagedIncomingNodes(undefined, [title, lines])).toEqual([
       linesTable,
     ]);
+  });
+});
+
+describe('incomingTableColumns for owned records', () => {
+  const line = (table?: unknown) =>
+    ({
+      blueprint: { code: 'order_line', views: table ? { table } : {} },
+      attributes: [
+        { code: 'order', value_type: 'relationship' },
+        { code: 'item', value_type: 'relationship' },
+        { code: 'quantity', value_type: 'number' },
+        { code: 'note', value_type: 'string' },
+      ],
+    }) as unknown as BlueprintWithAttributes;
+  const codes = (blueprint: BlueprintWithAttributes) =>
+    incomingTableColumns(blueprint, linesTable, 'order').map(
+      (attribute) => attribute.code,
+    );
+
+  it("shows the owned blueprint's table view columns, without paths or the back link", () => {
+    expect(
+      codes(
+        line({
+          type: 'table',
+          columns: [
+            { field: 'quantity' },
+            { field: 'item.name' },
+            { field: 'order' },
+            { field: 'item' },
+          ],
+        }),
+      ),
+    ).toEqual(['quantity', 'item']);
+  });
+
+  it('shows every attribute but the back link without a table view', () => {
+    expect(codes(line())).toEqual(['item', 'quantity', 'note']);
+  });
+
+  it('keeps an incoming table without columns showing every attribute', () => {
+    const blueprint = line({ type: 'table', columns: [{ field: 'note' }] });
+    expect(
+      incomingTableColumns(blueprint, {}, 'order').map(
+        (attribute) => attribute.code,
+      ),
+    ).toEqual(['item', 'quantity', 'note']);
   });
 });

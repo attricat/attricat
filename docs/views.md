@@ -287,8 +287,11 @@ attribute, allowed only in `detail` and without `editor` or `suffix`, renders
 the same editable table: `ownedRecordsNode` (`views/ownedRecords.ts`) turns
 the attribute into an `incoming_relationship_list` with `display: table`,
 `editable: true`, `OWNED_RECORDS_PAGE_SIZE` (50) rows, the attribute's label,
-and the owned blueprint's `back_link` as its one relationship, so every
-attribute but the back link is a column. Without a layout `detail` view each
+and the owned blueprint's `back_link` as its one relationship, marked
+`ownedRecords` so `incomingTableColumns` takes the columns from the owned
+blueprint's `views.table`: its local columns in order, without relationship
+paths or the back link, or every attribute but the back link when it lists
+none. Without a layout `detail` view each
 `owned_records` attribute shows this way by default. Editable incoming tables
 remain for links that are not ownership.
 

@@ -17,7 +17,8 @@ export const isOwnedRecords = (attribute: Attribute) =>
 /**
  * The editable table an `owned_records` attribute shows on its record's
  * page, such as an order's lines: the owned blueprint's records linking back
- * through its `back_link`. `undefined` for any other attribute.
+ * through its `back_link`, with the columns of the owned blueprint's table
+ * view (see `incomingTableColumns`). `undefined` for any other attribute.
  */
 export const ownedRecordsNode = (
   attribute: Attribute,
@@ -40,5 +41,6 @@ export const ownedRecordsNode = (
     page_size: OWNED_RECORDS_PAGE_SIZE,
     display: incomingDisplays.table,
     editable: true,
+    ownedRecords: true,
   };
 };
