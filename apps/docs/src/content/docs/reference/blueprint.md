@@ -563,7 +563,7 @@ Only a record blueprint can define it, and only under the name `explorer`. Witho
 | `type` | Keys | Description |
 | --- | --- | --- |
 | `stack` | `children` | Children stacked vertically. |
-| `grid` | `children` | Children in a responsive grid. |
+| `grid` | `children`; optional `columns` | Children in a responsive grid: one column on small screens, `columns` (1 to 4, default 2) on large ones, and at most two on medium ones. See [Building a detail layout](/builders/views/#building-a-detail-layout). |
 | `section` | `children` | A grouped region. |
 | `tabs` | `tabs`: list of `{label, children}` | One tab per entry. |
 | `accordion` | `sections`: list of `{label, children}` | Collapsible sections. |

@@ -35,7 +35,9 @@ export const VIEW_EDIT_LAYOUT_SPACING = 8;
 /** Space between a tab strip and its panel, clear of a first floating label. */
 export const VIEW_TAB_PANEL_SPACING = 2;
 export const VIEW_EDIT_TAB_PANEL_SPACING = 5;
-export const VIEW_GRID_COLUMNS = {
-  xs: '1fr',
-  md: 'repeat(2, minmax(0, 1fr))',
-} as const;
+/** Columns a `grid` block shows on wide screens when it sets none. */
+export const DEFAULT_GRID_COLUMNS = 2;
+/** The most columns a `grid` block may set, as the API enforces. */
+export const MAX_GRID_COLUMNS = 4;
+/** Columns a wider grid keeps on medium screens before its full count. */
+export const MEDIUM_GRID_COLUMNS = 2;

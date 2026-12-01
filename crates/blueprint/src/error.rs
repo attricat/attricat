@@ -156,6 +156,11 @@ pub enum BlueprintError {
     TableColumnLinkRequiresRelationship { field: String },
     #[error("table column '{field}' cannot link and use a renderer")]
     TableColumnLinkWithRenderer { field: String },
+    #[error(
+        "views.{view} grid columns must be from 1 to {max}",
+        max = crate::MAX_GRID_COLUMNS
+    )]
+    InvalidGridColumns { view: String },
     #[error("views.{view} field '{field}' can have a suffix only on a number or integer attribute")]
     SuffixRequiresNumber { view: String, field: String },
     #[error(

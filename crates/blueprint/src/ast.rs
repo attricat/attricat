@@ -112,6 +112,9 @@ pub struct ConnectorJobTrigger {
 /// The most extension contributions one view may list under `extensions`.
 pub const MAX_VIEW_EXTENSIONS: usize = 32;
 
+/// The most columns a `grid` block may set.
+pub const MAX_GRID_COLUMNS: u8 = 4;
+
 /// Most attribute paths one `suffix` lists, tried in order.
 pub const MAX_SUFFIX_PATHS: usize = 4;
 /// The view whose `extensions` place record actions, tabs and form assists.
@@ -287,10 +290,16 @@ pub enum ViewDefinition {
         #[schemars(extend("x-attricat-reference" = "view_extension"))]
         extensions: Vec<String>,
     },
-    /// Blocks arranged in a responsive grid.
+    /// Blocks arranged in a responsive grid: one column on narrow screens,
+    /// `columns` side by side on wide ones.
     Grid {
         /// Nested blocks.
         children: Vec<ViewNode>,
+        /// Columns on wide screens, from 1 to [`MAX_GRID_COLUMNS`]; 2 when
+        /// omitted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(range(min = 1, max = MAX_GRID_COLUMNS))]
+        columns: Option<u8>,
         /// Registered component that renders this block.
         #[serde(default)]
         component: Option<ComponentReference>,
@@ -494,10 +503,16 @@ pub enum ViewNode {
         #[serde(default)]
         component: Option<ComponentReference>,
     },
-    /// Blocks arranged in a responsive grid.
+    /// Blocks arranged in a responsive grid: one column on narrow screens,
+    /// `columns` side by side on wide ones.
     Grid {
         /// Nested blocks.
         children: Vec<ViewNode>,
+        /// Columns on wide screens, from 1 to [`MAX_GRID_COLUMNS`]; 2 when
+        /// omitted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(range(min = 1, max = MAX_GRID_COLUMNS))]
+        columns: Option<u8>,
         /// Registered component that renders this block.
         #[serde(default)]
         component: Option<ComponentReference>,

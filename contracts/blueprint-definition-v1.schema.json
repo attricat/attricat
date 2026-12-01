@@ -357,6 +357,16 @@
               },
               "description": "Nested blocks."
             },
+            "columns": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint8",
+              "minimum": 1,
+              "maximum": 4,
+              "description": "Columns on wide screens, from 1 to [`MAX_GRID_COLUMNS`]; 2 when\nomitted."
+            },
             "component": {
               "anyOf": [
                 {
@@ -383,7 +393,7 @@
             "type",
             "children"
           ],
-          "description": "Blocks arranged in a responsive grid."
+          "description": "Blocks arranged in a responsive grid: one column on narrow screens,\n`columns` side by side on wide ones."
         },
         {
           "type": "object",
@@ -661,6 +671,16 @@
               },
               "description": "Nested blocks."
             },
+            "columns": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint8",
+              "minimum": 1,
+              "maximum": 4,
+              "description": "Columns on wide screens, from 1 to [`MAX_GRID_COLUMNS`]; 2 when\nomitted."
+            },
             "component": {
               "anyOf": [
                 {
@@ -678,7 +698,7 @@
             "type",
             "children"
           ],
-          "description": "Blocks arranged in a responsive grid."
+          "description": "Blocks arranged in a responsive grid: one column on narrow screens,\n`columns` side by side on wide ones."
         },
         {
           "type": "object",

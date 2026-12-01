@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MAX_COMPONENT_PROTOCOL_VERSION } from '../records/constants';
+import { MAX_GRID_COLUMNS } from './constants';
 
 export const viewBlockTypes = {
   dropdownOption: 'dropdown_option',
@@ -34,8 +35,15 @@ export type ComponentReference = {
 export type EditorReference = ComponentReference & { extension_id: string };
 export type ViewNode =
   | {
-      type: 'stack' | 'grid' | 'section';
+      type: 'stack' | 'section';
       children: ViewNode[];
+      component?: ComponentReference | null;
+    }
+  | {
+      type: 'grid';
+      children: ViewNode[];
+      /** Columns on wide screens; `DEFAULT_GRID_COLUMNS` when omitted. */
+      columns?: number;
       component?: ComponentReference | null;
     }
   | {
@@ -146,6 +154,7 @@ const containerBlockSchemas = () =>
     z.object({
       type: z.literal(viewBlockTypes.grid),
       children: z.array(viewNodeSchema),
+      columns: z.number().int().min(1).max(MAX_GRID_COLUMNS).optional(),
       component: componentReferenceSchema.nullish(),
     }),
     z.object({

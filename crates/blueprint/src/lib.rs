@@ -15,7 +15,7 @@ pub use ast::{
     CONNECTOR_TRIGGER_EVENTS, CompiledBlueprint, ComponentReference, ConnectorJobDefinition,
     ConnectorJobTrigger, DETAIL_VIEW, EXTENSION_VIEWS, EditorReference, EffectiveAttribute,
     FilePolicy, IncludeRef, IncomingDisplay, IncomingRelationship, KNOWN_VIEW_NAMES,
-    LocalAttributeDeclaration, MAX_SUFFIX_PATHS, MAX_UNIQUE_KEY_ATTRIBUTES,
+    LocalAttributeDeclaration, MAX_GRID_COLUMNS, MAX_SUFFIX_PATHS, MAX_UNIQUE_KEY_ATTRIBUTES,
     MAX_VIEW_EXTENSION_ID_BYTES, MAX_VIEW_EXTENSIONS, PublicationPolicy, ResolvedInclude,
     TABLE_VIEW, TableColumn, UNIQUE_KEY_SCOPES, UniqueKeyDefinition, ViewDefinition, ViewNode,
     ViewSection, ViewTab, view_extension_key,

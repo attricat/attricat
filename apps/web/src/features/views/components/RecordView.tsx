@@ -26,7 +26,6 @@ import {
 } from '../../records/attributeVisibility';
 import {
   ROOT_NODE_KEY,
-  VIEW_GRID_COLUMNS,
   VIEW_EDIT_LAYOUT_SPACING,
   VIEW_EDIT_TAB_PANEL_SPACING,
   VIEW_TAB_PANEL_SPACING,
@@ -37,6 +36,7 @@ import { ValueField, type ResolvedValue } from './ValueField';
 import { ViewTabs } from './ViewTabs';
 import { ViewAccordionSection } from './ViewAccordionSection';
 import { lexiconText } from '../../lexicon/lexicon';
+import { gridTemplateColumns } from '../gridColumns';
 import { isLayoutView } from '../layoutView';
 import { suffixText, type SuffixValues } from '../suffixes';
 import { incomingDisplays } from '../schemas';
@@ -140,7 +140,9 @@ export const RecordView = ({
           sx={{
             display: 'grid',
             gap: spacing,
-            gridTemplateColumns: singleColumn ? '1fr' : VIEW_GRID_COLUMNS,
+            gridTemplateColumns: singleColumn
+              ? '1fr'
+              : gridTemplateColumns(node.columns),
           }}
         >
           {node.children.map((child, index) =>

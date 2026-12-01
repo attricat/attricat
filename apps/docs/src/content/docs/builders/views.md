@@ -55,6 +55,17 @@ views:
       - {type: grid, children: [{type: field, field: price}, {type: field, field: stock_on_hand}]}
 ```
 
+A `grid` puts its children side by side on wide screens and stacks them in one column on phones. It has two columns unless `columns` sets from 1 to 4. A grid with three or four columns shows two on medium-width screens and all of them on large ones. Children fill the columns row by row, so five children in a three-column grid make one full row and a second row of two:
+
+```yaml
+- type: grid
+  columns: 3
+  children:
+    - {type: field, field: length}
+    - {type: field, field: width}
+    - {type: field, field: height}
+```
+
 Tabs and accordions take a list of labeled groups:
 
 ```yaml

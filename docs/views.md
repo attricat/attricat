@@ -175,6 +175,12 @@ Container blocks are `stack`, `grid`, `section`, `tabs`, and `accordion`.
 contain named `children` collections. Leaf blocks are `field`,
 `relationship_list`, `heading`, `text`, and `divider`.
 
+A `grid` shows its children in one column on small screens and side by side
+from the `md` breakpoint. `columns` sets how many, from 1 to
+`MAX_GRID_COLUMNS` (4), and defaults to 2. A grid with more than two columns
+keeps two at `md` and shows all of them from `lg`. Children fill the columns
+row by row. Record previews render every grid as one column.
+
 ```yaml
 views:
   detail:

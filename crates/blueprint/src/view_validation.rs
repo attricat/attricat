@@ -5,9 +5,9 @@ use attricat_validation::saved_search::{MAX_RELATIONSHIP_HOPS, browse_hop};
 
 use crate::{
     BlueprintError, BlueprintKind, BrowseBy, ComponentReference, EditorReference,
-    EffectiveAttribute, MAX_SUFFIX_PATHS, MAX_VIEW_EXTENSIONS, TABLE_VIEW, TableColumn,
-    ViewDefinition, ViewNode, component_manifest::validate_component, parser::validate_code,
-    view_extension_key,
+    EffectiveAttribute, MAX_GRID_COLUMNS, MAX_SUFFIX_PATHS, MAX_VIEW_EXTENSIONS, TABLE_VIEW,
+    TableColumn, ViewDefinition, ViewNode, component_manifest::validate_component,
+    parser::validate_code, view_extension_key,
 };
 
 pub(crate) fn validate_view(
@@ -90,10 +90,15 @@ pub(crate) fn validate_view(
         }
         ViewDefinition::Grid {
             children,
+            columns,
             component,
             ..
+        } => {
+            validate_grid_columns(view, *columns)?;
+            validate_non_data_component(component.as_ref())?;
+            validate_view_nodes(view, children, attributes, blueprint_code)?;
         }
-        | ViewDefinition::Section {
+        ViewDefinition::Section {
             children,
             component,
             ..
@@ -184,9 +189,14 @@ fn validate_view_nodes(
             }
             ViewNode::Grid {
                 children,
+                columns,
                 component,
+            } => {
+                validate_grid_columns(view, *columns)?;
+                validate_non_data_component(component.as_ref())?;
+                validate_view_nodes(view, children, attributes, blueprint_code)?;
             }
-            | ViewNode::Section {
+            ViewNode::Section {
                 children,
                 component,
             } => {
@@ -530,6 +540,18 @@ fn single_valued_path_start(
         return Err(PathStartError::Invalid);
     }
     Ok(())
+}
+
+/// A `grid` sets from 1 to [`MAX_GRID_COLUMNS`] columns, or omits `columns`.
+fn validate_grid_columns(view: &str, columns: Option<u8>) -> Result<(), BlueprintError> {
+    match columns {
+        Some(columns) if !(1..=MAX_GRID_COLUMNS).contains(&columns) => {
+            Err(BlueprintError::InvalidGridColumns {
+                view: view.to_owned(),
+            })
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Checks a field's or column's `suffix`: one to [`MAX_SUFFIX_PATHS`]

@@ -55,6 +55,17 @@ views:
       - {type: grid, children: [{type: field, field: price}, {type: field, field: stock_on_hand}]}
 ```
 
+Blok `grid` układa elementy podrzędne obok siebie na szerokich ekranach, a na telefonach w jednej kolumnie. Ma dwie kolumny, chyba że `columns` ustawia od 1 do 4. Siatka z trzema lub czterema kolumnami pokazuje dwie na ekranach średniej szerokości i wszystkie na dużych. Elementy wypełniają kolumny wiersz po wierszu, więc pięć elementów w siatce z trzema kolumnami daje jeden pełny wiersz i drugi z dwoma:
+
+```yaml
+- type: grid
+  columns: 3
+  children:
+    - {type: field, field: length}
+    - {type: field, field: width}
+    - {type: field, field: height}
+```
+
 Karty i akordeony przyjmują listę grup z etykietami:
 
 ```yaml

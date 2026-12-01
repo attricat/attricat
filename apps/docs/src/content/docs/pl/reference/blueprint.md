@@ -563,7 +563,7 @@ Może go zdefiniować tylko schemat rekordów i tylko pod nazwą `explorer`. Bez
 | `type` | Klucze | Opis |
 | --- | --- | --- |
 | `stack` | `children` | Elementy podrzędne ułożone pionowo. |
-| `grid` | `children` | Elementy podrzędne w responsywnej siatce. |
+| `grid` | `children`; opcjonalnie `columns` | Elementy podrzędne w responsywnej siatce: jedna kolumna na małych ekranach, `columns` (od 1 do 4, domyślnie 2) na dużych i najwyżej dwie na średnich. Zobacz [Budowanie układu szczegółów](/pl/builders/views/#budowanie-układu-szczegółów). |
 | `section` | `children` | Zgrupowany obszar. |
 | `tabs` | `tabs`: lista `{label, children}` | Jedna karta na wpis. |
 | `accordion` | `sections`: lista `{label, children}` | Zwijane sekcje. |

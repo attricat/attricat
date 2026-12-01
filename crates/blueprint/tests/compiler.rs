@@ -1,6 +1,6 @@
 use attricat_blueprint::{
-    BlueprintError, BrowseBy, EffectiveAttribute, MAX_VIEW_EXTENSIONS, ResolvedInclude,
-    ViewDefinition, compile, parse, raw_hash,
+    BlueprintError, BrowseBy, EffectiveAttribute, MAX_GRID_COLUMNS, MAX_VIEW_EXTENSIONS,
+    ResolvedInclude, ViewDefinition, compile, parse, raw_hash,
 };
 use attricat_domain::attribute_options::Cardinality;
 use attricat_domain::attribute_options::ContextEditable;
@@ -1807,5 +1807,39 @@ fn suffixes_name_single_valued_paths_on_number_fields() {
     assert!(matches!(
         replaced("suffix: [unit_code]", "suffix: [missing.code]"),
         Err(BlueprintError::UnknownViewField { field, .. }) if field == "missing"
+    ));
+}
+
+#[test]
+fn grid_columns_range_from_one_to_the_maximum() {
+    let grid = |columns: &str| {
+        SUFFIX_SOURCE.replace(
+            "      - {type: field, field: note}\n",
+            &format!("      - {{type: grid, {columns}children: [{{type: field, field: note}}]}}\n"),
+        )
+    };
+    for columns in [
+        String::new(),
+        "columns: 1, ".to_owned(),
+        format!("columns: {MAX_GRID_COLUMNS}, "),
+    ] {
+        let source = grid(&columns);
+        assert!(source.contains("type: grid"));
+        compile_source(&source).unwrap();
+    }
+    for columns in [0, MAX_GRID_COLUMNS + 1] {
+        assert!(matches!(
+            compile_source(&grid(&format!("columns: {columns}, "))),
+            Err(BlueprintError::InvalidGridColumns { view }) if view == "detail"
+        ));
+    }
+    // A detail view that is itself a grid is checked the same way.
+    let root = SUFFIX_SOURCE.replace(
+        "  detail:\n    type: stack\n",
+        "  detail:\n    type: grid\n    columns: 9\n",
+    );
+    assert!(matches!(
+        compile_source(&root),
+        Err(BlueprintError::InvalidGridColumns { .. })
     ));
 }
