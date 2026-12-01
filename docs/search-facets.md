@@ -65,7 +65,7 @@ A facet path never starts with a [reverse hop](relationship-aware-search.md#reve
 which `relationship_filters` and attribute filters accept.
 Unlike table columns, filters and `relationship_filters`, a facet path cannot
 pass through a relationship to
-[several target blueprints](blueprints.md#several-target-blueprints): its
+[several target blueprints](blueprint-relationships.md#several-target-blueprints): its
 nodes, counts and hierarchy field come from one blueprint's records, and
 merging trees of several blueprints needs its own design. Hops after the first are read
 from the latest published revision of the previous hop's target. The last

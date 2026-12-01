@@ -42,6 +42,7 @@ use crate::{
 };
 use attricat_domain::permissions::Permission;
 const BLUEPRINT_AUTHORING_GUIDE: &str = include_str!("../../../docs/blueprints.md");
+const RELATIONSHIPS_GUIDE: &str = include_str!("../../../docs/blueprint-relationships.md");
 const VIEW_CONFIGURATION_GUIDE: &str = include_str!("../../../docs/views.md");
 const JSON_SCHEMA_GUIDE: &str = include_str!("../../../docs/json-schema-validation.md");
 const STATUS_CONTROL_GUIDE: &str = include_str!("../../../docs/status-control.md");
@@ -50,8 +51,9 @@ const WORKFLOWS_GUIDE: &str = include_str!("../../../docs/workflows.md");
 const MOVEMENTS_GUIDE: &str = include_str!("../../../docs/movements.md");
 /// Authoring documentation served one topic per call, so each result stays
 /// within the tool result bound as the documents grow.
-const AUTHORING_GUIDE_TOPICS: [(&str, &str); 7] = [
+const AUTHORING_GUIDE_TOPICS: [(&str, &str); 8] = [
     ("blueprints", BLUEPRINT_AUTHORING_GUIDE),
+    ("relationships", RELATIONSHIPS_GUIDE),
     ("views", VIEW_CONFIGURATION_GUIDE),
     ("json_schema", JSON_SCHEMA_GUIDE),
     ("status_control", STATUS_CONTROL_GUIDE),
@@ -493,7 +495,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
     vec![
         definition(
             "blueprint_authoring_guide",
-            "Get one topic of the authoring documentation. blueprints (the default) covers the YAML syntax, attributes, relationships, includes, unique_keys, file attributes and checks; views covers view configuration; json_schema covers value_schema validation; status_control covers status attributes, transitions and controlled records; rules and workflows cover rule and workflow definitions. Call it with blueprints before drafting a blueprint, and with another topic when the draft needs that feature.",
+            "Get one topic of the authoring documentation. blueprints (the default) covers the YAML syntax, attributes, relationship basics, includes, unique_keys, file attributes and checks; relationships covers relationships to several blueprints, hierarchies, target scopes and owned_records (such as an order's lines); views covers view configuration; json_schema covers value_schema validation; status_control covers status attributes, transitions and controlled records; rules and workflows cover rule and workflow definitions. Call it with blueprints before drafting a blueprint, and with another topic when the draft needs that feature.",
             json!({"type":"object","properties":{"topic":{"type":"string","enum":AUTHORING_GUIDE_TOPICS.map(|(topic, _)| topic)}},"additionalProperties":false}),
         ),
         definition(
@@ -4128,6 +4130,7 @@ mod tests {
             schema["properties"]["topic"]["enum"],
             json!([
                 "blueprints",
+                "relationships",
                 "views",
                 "json_schema",
                 "status_control",
@@ -4144,6 +4147,7 @@ mod tests {
                 "the {topic} guide is close to the tool result bound; split it into topics"
             );
         }
+        assert!(super::RELATIONSHIPS_GUIDE.contains("owned_records"));
         assert!(super::JSON_SCHEMA_GUIDE.contains("x-attricat-checks"));
         assert!(super::RULES_GUIDE.contains("enforcement:"));
         assert!(super::STATUS_CONTROL_GUIDE.contains("x-attricat-status"));
