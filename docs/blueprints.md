@@ -456,7 +456,9 @@ It requires `cardinality: one`, `context_editable: default`, the attribute in
 a record blueprint's `record_schema.required`, at most one per blueprint, and
 no movement managing the relationship. Several `target_blueprints` and a
 blueprint owning its own kind are allowed. A `from` selection carries it but
-cannot set it.
+cannot set it. Search treats owned records as part of their owner: a plain term
+and the Explorer's Contains filter find an order by what its lines link to
+(see [Owned records](relationship-aware-search.md#owned-records)).
 
 ### Target scope
 

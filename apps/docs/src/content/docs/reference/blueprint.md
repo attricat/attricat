@@ -315,6 +315,7 @@ With `owned_by_target: true`, an order line is part of the order its `order` lin
 - A unique key that includes the owning attribute, such as a line number per order, is kept on the copies, because it cannot conflict under a new order. Other unique keys are left out as for any duplicate; if one is required, the duplicate is refused.
 - A copy never posts a [movement](#balances-and-movements). If a line's copy would, because its status is copied as `posted`, or the order's copy would stay posted while its lines arrive unposted, the duplicate is refused. Reset the status with `duplicate.values` on the line or order blueprint to copy posted documents as drafts.
 - If you cannot view some of the lines, the duplicate is refused.
+- Search treats the lines as part of the order: searching orders for text also finds them by what their lines link to, and the Explorer's **Contains** filter picks those records. See [Plain terms](/guides/search-syntax/#plain-terms).
 - Adding or removing `owned_by_target` never blocks a migration. Deleting an order does not delete its lines.
 
 Relationships cannot have `value_schema` or `default_value`. Constrain them with `record_schema` instead.

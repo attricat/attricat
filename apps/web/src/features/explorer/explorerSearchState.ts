@@ -1,5 +1,9 @@
 import { recordQueryKeys } from '../records/queryKeys';
-import { explorerSortFields, sortDirections } from './constants';
+import {
+  containedRecordsField,
+  explorerSortFields,
+  sortDirections,
+} from './constants';
 import { isRelationshipPath } from './explorerTableColumns';
 import type {
   ExplorerRelationshipFacet,
@@ -61,6 +65,16 @@ export const relationshipFacetSources = (
         .filter(isRelationshipFilterAttribute)
         .find((attribute) => attribute.code === facet.field);
       if (hidden) return [hidden];
+      // Contains picks records of several blueprints; the filter bar names
+      // them once it has found them.
+      if (facet.field === containedRecordsField)
+        return [
+          {
+            cardinality: attributeCardinalities.many,
+            code: facet.field,
+            value_type: attributeValueTypes.relationship,
+          },
+        ];
       return facet.targetBlueprint
         ? [
             {

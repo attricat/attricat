@@ -134,10 +134,12 @@ selected**. The entry stores `match: "all"` (absent means any), which the
 search sends as the item's `match`, saved views and share links keep, and the
 filter pill shows as "all of …". Tree selections always match any node and its
 descendants. Saved searches that solution packs seed may name reverse-hop paths
-in `attributeFilters` and `relationshipFacets`, not in `sort`. The Explorer's filter field list also offers relationship paths
-that start with a reverse hop, such as "Order line → Item" on orders, and the
-linking blueprints' own fields; see
-[Reverse hops](relationship-aware-search.md#reverse-hops).
+in `attributeFilters` and `relationshipFacets`, not in `sort`. The Explorer's
+filter field list offers one **Contains** entry, the `@contains` field, when
+other blueprints' records are part of the explored ones: its picker switches
+between the blueprints the owned records link to, and a link or saved view
+keeps it as an entry without `targetBlueprint`; see
+[Owned records](relationship-aware-search.md#owned-records).
 
 ## API Contract
 

@@ -573,9 +573,9 @@ async fn reverse_hops_follow_precedence_and_limits(pool: PgPool) {
     assert_eq!(
         incoming["items"],
         json!([
-            {"blueprint": "rh_order_line", "fields": ["order"]},
-            {"blueprint": "rh_promo", "fields": ["order"]},
-            {"blueprint": "rh_transfer", "fields": ["from_order", "to_order"]},
+            {"blueprint": "rh_order_line", "fields": ["order"], "owned_by": null},
+            {"blueprint": "rh_promo", "fields": ["order"], "owned_by": null},
+            {"blueprint": "rh_transfer", "fields": ["from_order", "to_order"], "owned_by": null},
         ])
     );
     server.abort();

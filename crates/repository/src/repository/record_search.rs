@@ -139,12 +139,24 @@ pub(super) fn resolved_context(value: &str, attribute: &str, path: &str) -> Stri
 #[derive(Clone, Debug)]
 pub struct RecordRelationshipFilter {
     pub field: String,
+    /// The paths to the selected records; a record matches through any of
+    /// them. A named field has one;
+    /// [`CONTAINED_RECORDS_FIELD`](attricat_validation::saved_search::CONTAINED_RECORDS_FIELD) has one for
+    /// each relationship of each owned blueprint, and none when there are
+    /// none, so it matches nothing.
+    pub paths: Vec<RelationshipFilterPath>,
+    pub selected_target_ids: Vec<Uuid>,
+    pub match_mode: RelationshipMatch,
+}
+
+/// One relationship path a relationship filter reaches its selected records
+/// through.
+#[derive(Clone, Debug)]
+pub struct RelationshipFilterPath {
     /// Set when the path starts by reaching back to the records that link to
     /// the searched ones; `relationship_path` then continues from those.
     pub reverse: Option<ReverseHop>,
     pub relationship_path: Vec<String>,
-    pub selected_target_ids: Vec<Uuid>,
-    pub match_mode: RelationshipMatch,
 }
 
 /// The first step of a path that reaches back from the searched records to
@@ -421,11 +433,13 @@ macro_rules! bind_record_filters {
                     .bind(filter.reverse.as_ref().map(|hop| hop.field.as_str()));
             }
             for filter in &filters.relationship_filters {
-                query = query
-                    .bind(&filter.relationship_path)
-                    .bind(&filter.selected_target_ids)
-                    .bind(filter.reverse.as_ref().map(|hop| hop.blueprint_id))
-                    .bind(filter.reverse.as_ref().map(|hop| hop.field.as_str()));
+                query = query.bind(&filter.selected_target_ids);
+                for path in &filter.paths {
+                    query = query
+                        .bind(&path.relationship_path)
+                        .bind(path.reverse.as_ref().map(|hop| hop.blueprint_id))
+                        .bind(path.reverse.as_ref().map(|hop| hop.field.as_str()));
+                }
             }
             for term in &filters.text_terms {
                 let (listed, compared) = match &term.similar {
@@ -1167,10 +1181,24 @@ fn record_filters_clause(matching: RecordMatching<'_>, first_parameter: usize) -
         next += 3 + REVERSE_HOP_PARAMETERS;
     }
     for filter in &filters.relationship_filters {
-        let (tables, _) =
-            relationship_hop_tables(filter.relationship_path.len(), next, workspace, context);
-        let last_edge = format!("edge_{}", filter.relationship_path.len());
-        let selected = next + 1;
+        let selected = next;
+        next += 1;
+        // Each path's tables and parameters, in the order they are bound.
+        let paths: Vec<_> = filter
+            .paths
+            .iter()
+            .map(|path| {
+                let first = next;
+                next += 1 + REVERSE_HOP_PARAMETERS;
+                let (tables, _) = relationship_hop_tables(
+                    path.relationship_path.len(),
+                    first,
+                    workspace,
+                    context,
+                );
+                (path, first, tables)
+            })
+            .collect();
         // `all` tests each selected record on its own, so through a reverse
         // hop different linking records may cover different ones.
         let targets: Vec<String> = match filter.match_mode {
@@ -1182,27 +1210,37 @@ fn record_filters_clause(matching: RecordMatching<'_>, first_parameter: usize) -
         let condition = targets
             .iter()
             .map(|target| {
-                let reaches = exists_sql(
-                    &tables,
-                    &format!("{last_edge}.relationship_target_record_id {target}"),
-                    filter_plan,
-                );
-                match &filter.reverse {
-                    Some(hop) => reverse_hop_sql(
-                        hop,
-                        &reaches,
-                        workspace,
-                        next + 2,
-                        Some(context),
-                        filter_plan,
-                    ),
-                    None => reaches,
+                let reached = paths
+                    .iter()
+                    .map(|(path, first, tables)| {
+                        let last_edge = format!("edge_{}", path.relationship_path.len());
+                        let reaches = exists_sql(
+                            tables,
+                            &format!("{last_edge}.relationship_target_record_id {target}"),
+                            filter_plan,
+                        );
+                        match &path.reverse {
+                            Some(hop) => reverse_hop_sql(
+                                hop,
+                                &reaches,
+                                workspace,
+                                first + 1,
+                                Some(context),
+                                filter_plan,
+                            ),
+                            None => reaches,
+                        }
+                    })
+                    .collect::<Vec<_>>();
+                if reached.is_empty() {
+                    "FALSE".to_owned()
+                } else {
+                    format!("({})", reached.join(" OR "))
                 }
             })
             .collect::<Vec<_>>()
             .join(" AND ");
         conditions.push(format!("({condition})"));
-        next += 2 + REVERSE_HOP_PARAMETERS;
     }
     for term in &filters.text_terms {
         let plan = if matching.broad {
@@ -3682,6 +3720,10 @@ impl AttricatRepository {
         // Every plain term walks the same label paths; ask once per path
         // whether the reader reads all of its blueprints.
         let mut label_path_reads = HashMap::new();
+        // And the relationships of the records that are part of these, read
+        // once a plain term needs them.
+        let mut owned_selectors: Option<Vec<String>> = None;
+        let mut owned_reads = HashMap::new();
         for term in terms {
             let plan = self.compile_search_term(selected, &term).await?;
             if !matches!(plan, TermPlan::Reachable) {
@@ -3698,6 +3740,18 @@ impl AttricatRepository {
                 if plain {
                     text_terms.extend(
                         self.label_path_terms(selected, &term, &mut label_path_reads)
+                            .await?,
+                    );
+                    // And by what the records that are part of them link
+                    // to, such as the items on an order's lines.
+                    let selectors = match &owned_selectors {
+                        Some(selectors) => selectors,
+                        None => {
+                            owned_selectors.insert(self.owned_record_selectors(selected).await?)
+                        }
+                    };
+                    text_terms.extend(
+                        self.owned_record_terms(selected, &term, selectors, &mut owned_reads)
                             .await?,
                     );
                 }
@@ -3874,6 +3928,100 @@ impl AttricatRepository {
                     reverse: None,
                 }
             };
+            let similar = self.similar_search_values(&path_term, &plan).await?;
+            let mut resolved = resolved_text_term(selected.blueprint.id, &path_term, plan, similar);
+            resolved.or_previous = true;
+            terms.push(resolved);
+        }
+        Ok(terms)
+    }
+
+    /// The reverse-hop selectors a plain term also matches through: each
+    /// relationship of the blueprints whose records are part of the selected
+    /// ones (`owned_by_target`), such as `order_line.item` searching orders,
+    /// leaving out those back to the selected blueprint, the owning one among
+    /// them.
+    async fn owned_record_selectors(
+        &self,
+        selected: &BlueprintWithAttributes,
+    ) -> Result<Vec<String>, RepositoryError> {
+        let code = &selected.blueprint.code;
+        Ok(self
+            .owned_record_blueprints(code)
+            .await?
+            .iter()
+            .flat_map(|owned| {
+                super::reverse_hops::contained_relationships(owned, code).map(|attribute| {
+                    format!("{}{FIELD_PATH_SEPARATOR}{}", owned.code, attribute.code)
+                })
+            })
+            .collect())
+    }
+
+    /// The terms that let a plain term match free text on the records that
+    /// the records part of the selected ones link to, each an alternative to
+    /// the term before it: an order by the items on its lines. A selector
+    /// that no longer resolves as a reverse hop, such as one whose blueprint
+    /// is named like a relationship of the selected blueprint, adds nothing,
+    /// and so does one through blueprints the reader may not read every
+    /// record of, so search never reveals what a hidden record holds.
+    async fn owned_record_terms(
+        &self,
+        selected: &BlueprintWithAttributes,
+        term: &SearchTerm,
+        selectors: &[String],
+        reads: &mut HashMap<String, bool>,
+    ) -> Result<Vec<ResolvedTextTerm>, RepositoryError> {
+        let mut terms = Vec::new();
+        for selector in selectors {
+            if reads.get(selector) == Some(&false) {
+                continue;
+            }
+            let path_term = SearchTerm {
+                selector: Some(selector.clone()),
+                ..term.clone()
+            };
+            let plan = match self.compile_search_term(selected, &path_term).await {
+                Ok(
+                    plan @ TermPlan::Relationship {
+                        reverse: Some(_),
+                        attribute: None,
+                        ..
+                    },
+                ) => plan,
+                Ok(_)
+                | Err(
+                    RepositoryError::InvalidSearchQuery(_)
+                    | RepositoryError::RelationshipPathConflict(_)
+                    | RepositoryError::AmbiguousReverseRelationship { .. },
+                ) => {
+                    reads.insert(selector.clone(), false);
+                    continue;
+                }
+                Err(error) => return Err(error),
+            };
+            let TermPlan::Relationship {
+                target_blueprint_ids,
+                reverse: Some(hop),
+                ..
+            } = &plan
+            else {
+                unreachable!("matched a reverse relationship plan above");
+            };
+            let readable = match reads.get(selector) {
+                Some(readable) => *readable,
+                None => {
+                    let readable = hop.readable
+                        && self
+                            .actor_reads_blueprints(target_blueprint_ids.iter())
+                            .await?;
+                    reads.insert(selector.clone(), readable);
+                    readable
+                }
+            };
+            if !readable {
+                continue;
+            }
             let similar = self.similar_search_values(&path_term, &plan).await?;
             let mut resolved = resolved_text_term(selected.blueprint.id, &path_term, plan, similar);
             resolved.or_previous = true;

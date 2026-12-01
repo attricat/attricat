@@ -23,6 +23,10 @@ pub struct IncomingRelationshipBlueprint {
     pub blueprint: String,
     /// Its relationships to the target blueprint, by code.
     pub fields: Vec<String>,
+    /// The one of `fields` that is `owned_by_target`, when exactly one is:
+    /// the linking records are part of the target's, such as an order's
+    /// lines. A reverse hop follows it even beside other relationships.
+    pub owned_by: Option<String>,
 }
 
 /// The relationships of `attributes` that declare `target` among their
@@ -43,6 +47,42 @@ fn relationships_to<'a>(
         .map(|attribute| attribute.code.as_str())
 }
 
+/// The relationship of `attributes` through which their records are part of
+/// records of `target` (`owned_by_target`), when exactly one is.
+pub(crate) fn owning_relationship<'a>(
+    attributes: &'a [attricat_domain::model::Attribute],
+    target: &str,
+) -> Option<&'a str> {
+    let mut owning = attributes
+        .iter()
+        .filter(|attribute| attribute.owned_by_target)
+        .map(|attribute| attribute.code.as_str())
+        .filter(|code| relationships_to(attributes, target).any(|field| field == *code));
+    match (owning.next(), owning.next()) {
+        (Some(code), None) => Some(code),
+        _ => None,
+    }
+}
+
+/// The relationships of `owned`, a blueprint whose records are part of
+/// records of `target`, that lead to what those records contain: all but the
+/// ones back to `target`, the owning one among them.
+pub(crate) fn contained_relationships<'a>(
+    owned: &'a PathBlueprint,
+    target: &'a str,
+) -> impl Iterator<Item = &'a attricat_domain::model::Attribute> {
+    owned
+        .attributes
+        .iter()
+        .filter(|attribute| attribute.value_type == ValueType::Relationship)
+        .filter(move |attribute| {
+            !attribute
+                .declared_target_codes()
+                .iter()
+                .any(|code| code == target)
+        })
+}
+
 impl AttricatRepository {
     /// Resolves `name`, the first part of `path` on the blueprint
     /// `selected_code`, as a reverse hop: a published record blueprint, by
@@ -50,7 +90,8 @@ impl AttricatRepository {
     /// relationship to the searched blueprint. `None` when no blueprint has
     /// that code or name, or it has no such relationship, so the caller
     /// reports the part as unknown. Several relationships to the searched
-    /// blueprint make the hop ambiguous, and so does a name several
+    /// blueprint make the hop ambiguous, unless exactly one of them is
+    /// `owned_by_target`, which the hop then follows; so does a name several
     /// blueprints share.
     ///
     /// The hop is readable when the reader may read every record of the
@@ -98,12 +139,16 @@ impl AttricatRepository {
         let readable = self
             .actor_reads_blueprints(std::iter::once(&source.id))
             .await?;
-        let field = match relationships.as_slice() {
-            [] => return Ok(None),
-            [field] => field.clone(),
+        // Records that are part of the searched ones are reached through the
+        // relationship that makes them so.
+        let owning = owning_relationship(&source.attributes, selected_code);
+        let field = match (relationships.as_slice(), owning) {
+            ([], _) => return Ok(None),
+            ([field], _) => field.clone(),
+            (_, Some(owning)) => owning.to_owned(),
             // A reader who can't read the linking records learns nothing of
             // their relationships: the hop simply matches nothing for them.
-            [field, ..] if !readable => field.clone(),
+            ([field, ..], None) if !readable => field.clone(),
             _ => {
                 return Err(RepositoryError::AmbiguousReverseRelationship {
                     path: path.to_owned(),
@@ -147,11 +192,49 @@ impl AttricatRepository {
                 .collect();
             if !fields.is_empty() {
                 incoming.push(IncomingRelationshipBlueprint {
+                    owned_by: owning_relationship(&source.attributes, code).map(str::to_owned),
                     blueprint: source.code,
                     fields,
                 });
             }
         }
         Ok(incoming)
+    }
+
+    /// The published record blueprints whose records are part of records of
+    /// `code` through one `owned_by_target` relationship, such as an order's
+    /// lines, by code, as their latest published revisions. The blueprint
+    /// itself is left out.
+    pub(crate) async fn owned_record_blueprints(
+        &self,
+        code: &str,
+    ) -> Result<Vec<PathBlueprint>, RepositoryError> {
+        let candidates: Vec<String> = sqlx::query_scalar(
+            r#"SELECT latest.code
+               FROM (SELECT DISTINCT ON (id) id, version, code
+                     FROM blueprints
+                     WHERE workspace_id = $1 AND kind = 'record' AND status = 'published'
+                       AND deleted_at IS NULL
+                     ORDER BY id, version DESC) latest
+               WHERE latest.code <> $2
+                 AND EXISTS (SELECT 1 FROM attributes a
+                             WHERE a.workspace_id = $1 AND a.blueprint_id = latest.id
+                               AND a.blueprint_version = latest.version
+                               AND a.owned_by_target AND a.deleted_at IS NULL)
+               ORDER BY latest.code"#,
+        )
+        .bind(self.workspace_id.0)
+        .bind(code)
+        .fetch_all(&self.pool)
+        .await?;
+        let mut owned = Vec::new();
+        for candidate in candidates {
+            if let Some(source) = self.latest_published_path_blueprint(&candidate).await?
+                && owning_relationship(&source.attributes, code).is_some()
+            {
+                owned.push(source);
+            }
+        }
+        Ok(owned)
     }
 }

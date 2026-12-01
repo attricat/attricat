@@ -70,6 +70,7 @@ mod numeric_search;
 mod oidc_sign_in;
 mod operational_metrics;
 mod operator_workspaces;
+mod owned_record_search;
 mod owned_records;
 mod personal_api_tokens;
 mod presentation_asset_migrations;

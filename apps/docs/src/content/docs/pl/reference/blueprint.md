@@ -315,6 +315,7 @@ Z `owned_by_target: true` pozycja zamówienia jest częścią zamówienia, na kt
 - Klucz unikalny obejmujący atrybut `owned_by_target`, np. numer pozycji w zamówieniu, jest zachowywany w kopiach, bo przy nowym zamówieniu nie może kolidować. Pozostałe klucze unikalne są pomijane jak przy każdym duplikacie; jeśli któryś jest wymagany, duplikat zostaje odrzucony.
 - Kopia nigdy nie księguje [przesunięcia](#salda-i-przesunięcia). Jeśli kopia pozycji by je zaksięgowała, bo jej status zostałby skopiowany jako `posted`, albo kopia zamówienia pozostałaby zaksięgowana, a jego pozycje trafiłyby do niej niezaksięgowane, duplikat zostaje odrzucony. Aby kopiować zaksięgowane dokumenty jako robocze, ustaw status przez `duplicate.values` w schemacie pozycji lub zamówienia.
 - Jeśli nie masz dostępu do niektórych pozycji, duplikat zostaje odrzucony.
+- Wyszukiwanie traktuje pozycje jako część zamówienia: wyszukiwanie tekstu w zamówieniach znajduje je też przez to, na co wskazują ich pozycje, a filtr **Zawiera** w przeglądarce rekordów wybiera te rekordy. Zobacz [Zwykłe terminy](/pl/guides/search-syntax/#zwykłe-terminy).
 - Dodanie lub usunięcie `owned_by_target` nigdy nie blokuje migracji. Usunięcie zamówienia nie usuwa jego pozycji.
 
 Relacje nie mogą mieć `value_schema` ani `default_value`. Ograniczaj je zamiast tego przez `record_schema`.

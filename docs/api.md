@@ -193,7 +193,7 @@ password, cookie, CSRF, expiry, and revocation contract is documented in
 | `POST` | `/blueprints/{id}/sequences/{attribute_code}/advance` | Raise a counter with `{ "next_value", "period"? }` (`blueprints.publish`). `period` defaults to the current one (`""`, `2026`, `2026-10` or `2026-10-27` by the attribute's `reset`). Returns `{attribute_code, period, previous, next_value}` and records it in the audit event. A lower value fails with `409 generated_sequence_not_raised`; an equal one changes nothing. |
 | `GET` | `/blueprints/by-code/{code}` | Read the highest published revision by code. |
 | `GET` | `/blueprints/by-code/{code}/versions/{version}` | Read an exact revision by code. |
-| `GET` | `/blueprints/by-code/{code}/incoming-relationships` | List the published record blueprints whose relationships target `code`, as `{ items: [{ blueprint, fields }] }` sorted by code: the reverse hops a search of `code` can start with (one needs exactly one field). |
+| `GET` | `/blueprints/by-code/{code}/incoming-relationships` | List the published record blueprints whose relationships target `code`, as `{ items: [{ blueprint, fields }] }` sorted by code: the reverse hops a search of `code` can start with (one needs exactly one field, or the one named `owned_by`). `owned_by` is the field that is `owned_by_target`, when exactly one is, else `null`. |
 | `GET`, `POST` | `/contexts` | List or create contexts. |
 | `GET` | `/contexts/{code}` | Read a context. |
 | `PUT`, `DELETE` | `/contexts/id/{id}` | Update or delete a context. Deletion is rejected while the context has values, child contexts, or a pending or running interactive extension run. |
@@ -486,7 +486,10 @@ not capped.
 record) or `all` (one linking to every selected record, at most 100 of them,
 or `422 invalid_input`); anything else is `400 invalid_relationship_match`. Filter paths, like query selectors, may start
 with a reverse hop through a blueprint that links to the searched one; see
-[Reverse hops](relationship-aware-search.md#reverse-hops).
+[Reverse hops](relationship-aware-search.md#reverse-hops). The field
+`@contains` matches records with an owned record (an order's line) that links
+to a selected record through any of its relationships; see
+[Owned records](relationship-aware-search.md#owned-records).
 
 ### Scalar filters
 

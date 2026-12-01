@@ -561,6 +561,11 @@ export const incomingRelationshipBlueprintsSchema = z.object({
       blueprint: z.string(),
       /** Its relationships to the blueprint; a reverse hop needs exactly one. */
       fields: z.array(z.string()),
+      /**
+       * The one of `fields` through which its records are part of the
+       * blueprint's (`owned_by_target`), which a reverse hop follows.
+       */
+      owned_by: z.string().nullable(),
     }),
   ),
 });

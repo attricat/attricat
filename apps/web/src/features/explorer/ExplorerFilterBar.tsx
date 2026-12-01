@@ -32,10 +32,12 @@ import {
   type AttributeFilterRequest,
 } from './attributeFilterValues';
 import {
+  containedRecordsField,
   explorerVisibilityScope,
   maximumAttributeFilters,
   maximumSystemTagFilters,
 } from './constants';
+import { attributeCardinalities } from '../records/constants';
 import { ExplorerFilterChip } from './ExplorerFilterChip';
 import { RelationshipFacetChip } from './RelationshipFacetChip';
 import { SystemTagFilterPicker } from './SystemTagFilterPicker';
@@ -202,30 +204,39 @@ export const ExplorerFilterBar = ({
   }
   // Relationship facets list one blueprint's records, so only single-target
   // relationships lead to the relationships of their targets. Scalar fields
-  // through any relationship come from the table's path columns; those of
-  // records linking to these come with the reverse paths.
-  // A path filter from a link or saved view is named by its hops too, as
-  // when it was chosen.
+  // through any relationship come from the table's path columns. What the
+  // records that are part of these link to is picked under one Contains.
+  // A path or Contains filter from a link or saved view is named as when it
+  // was chosen.
   const hasPathFilter =
-    facets.some((facet) => isRelationshipPath(facet.sourceRelationship.code)) ||
-    filters.some((filter) => isRelationshipPath(filter.field));
+    facets.some(
+      ({ sourceRelationship: { code } }) =>
+        isRelationshipPath(code) || code === containedRecordsField,
+    ) || filters.some((filter) => isRelationshipPath(filter.field));
   const relationshipPaths = useRelationshipFilterPaths(
     blueprint,
     relationshipAttributes.filter(hasSingleFilterTarget),
     (open && editor.editingIndex === null) || hasPathFilter,
-    // The API reads these before a reverse hop through a same-named blueprint.
-    [
-      ...attributes
-        .filter(
-          (attribute) =>
-            attribute.value_type === attributeValueTypes.relationship,
-        )
-        .map((attribute) => attribute.code),
-      ...blueprints
-        .filter((item) => item.code === blueprint)
-        .map((item) => lexiconText(item.name)),
-    ],
   );
+  const blueprintName = (code: string) => {
+    const name = blueprints.find((item) => item.code === code)?.name;
+    return name === undefined ? code : lexiconText(name);
+  };
+
+  const { containedTargets } = relationshipPaths;
+  const contains: RelationshipFilterAttribute | undefined =
+    containedTargets.length > 0
+      ? {
+          cardinality: attributeCardinalities.many,
+          code: containedRecordsField,
+          name: t('explorer.containsRecord'),
+          target_blueprint_codes: containedTargets,
+          ...(containedTargets.length === 1 && {
+            target_blueprint_code: containedTargets[0],
+          }),
+          value_type: attributeValueTypes.relationship,
+        }
+      : undefined;
   const reusableFields = useQuery(reusableFilterFieldOptions(blueprint));
   // Attached reusable attributes are filtered by their qualified code.
   const reusableAttributes = (reusableFields.data ?? []).map((reusable) => ({
@@ -240,9 +251,6 @@ export const ExplorerFilterBar = ({
   const filterableAttributes: Attribute[] = [
     ...new Map(
       [
-        // Reverse fields come first, so nothing they share a code with is
-        // replaced by them.
-        ...relationshipPaths.fieldPaths,
         ...localAttributes,
         // Table path entries carry only a code, type and names; never let one
         // replace a local attribute's name and schema (status and assignee
@@ -263,6 +271,7 @@ export const ExplorerFilterBar = ({
           })),
         ...relationshipAttributes,
         ...relationshipPaths.relationshipPaths,
+        ...(contains ? [contains] : []),
       ].map((attribute) => [attribute.code, attribute]),
     ).values(),
   ];
@@ -270,11 +279,6 @@ export const ExplorerFilterBar = ({
   const directory = usePrincipalDirectory(
     attributes.some((attribute) => principalConfiguration(attribute)),
   );
-  const blueprintName = (code: string) => {
-    const name = blueprints.find((item) => item.code === code)?.name;
-    return name === undefined ? code : lexiconText(name);
-  };
-
   // A path through a relationship to several blueprints may reach a field
   // only some of them have; the picker names those.
   const partialFields = Object.fromEntries(
@@ -349,7 +353,13 @@ export const ExplorerFilterBar = ({
           />
         );
       })}
-      {withOpenFacet(facets, relationshipToOpen).map((facet) => {
+      {withOpenFacet(facets, relationshipToOpen).map((linked) => {
+        // A Contains filter from a link knows neither its name nor the
+        // blueprints it picks records of.
+        const facet =
+          contains && linked.sourceRelationship.code === contains.code
+            ? { ...linked, sourceRelationship: contains }
+            : linked;
         const { code } = facet.sourceRelationship;
         // An own-tree selection is a subtree of the blueprint's records, not
         // a value of the hierarchy field.

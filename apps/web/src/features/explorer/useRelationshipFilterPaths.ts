@@ -6,9 +6,7 @@ import {
 import { type Attribute, type BlueprintWithAttributes } from '../records/api';
 import { isHiddenByDefault } from '../records/attributeVisibility';
 import { attributeLabel } from '../records/recordDisplay';
-import { lexiconText } from '../lexicon/lexicon';
-import { attributeValueTypes } from '../records/valueTypes';
-import { isFilterableAttribute } from './attributeFilters';
+import { allowedTargetBlueprints } from '../records/relationshipTargets';
 import {
   explorerVisibilityScope,
   relationshipPathLabelSeparator,
@@ -30,8 +28,15 @@ type RelationshipPath = {
   passed: string[];
 };
 
-/** A blueprint linking to the searched one, with its relationships to it. */
-type LinkingBlueprint = { blueprint: string; fields: string[] };
+/**
+ * A blueprint linking to the searched one, with its relationships to it and
+ * the one through which its records are part of the searched ones.
+ */
+type LinkingBlueprint = {
+  blueprint: string;
+  fields: string[];
+  owned_by: string | null;
+};
 
 /**
  * Each path's target blueprint, in the paths' order. Several paths can share
@@ -84,69 +89,42 @@ const nestedRelationships = (
   });
 
 /**
- * The first hop of each reverse path: from the searched blueprint back to a
- * blueprint whose records link to it, such as from an order to its lines,
- * then one of that blueprint's relationships ("Order line → Item") or fields
- * ("Order line → Quantity"). A path through it starts with the blueprint's
- * code, which the API resolves as a reverse hop. A blueprint linking through
- * several relationships is left out, as a path couldn't say which it means,
- * and so is the relationship back to the searched blueprint. So is one whose
- * code is a name the API reads first, ignoring case: one of the searched
- * blueprint's relationships, or its own code or name (`reservedNames`).
+ * The blueprints whose records the records that are part of the searched
+ * ones link to, such as the items on an order's lines: through every
+ * relationship of each owned blueprint (`owned_by`) but those back to the
+ * searched blueprint, the owning one among them. A Contains filter picks
+ * their records, and the API follows the same relationships for it
+ * (`containedRecordsField`). Relationships hidden from the Explorer count
+ * too, as the API follows them; one to any blueprint names none to offer.
  */
-export const reverseHopPaths = (
+export const containedRecordTargets = (
   blueprintCode: string,
   linking: LinkingBlueprint[],
   sources: (BlueprintWithAttributes | undefined)[],
-  reservedNames: readonly string[] = [],
-) => {
-  const relationshipPaths: RelationshipPath[] = [];
-  const fieldPaths: Attribute[] = [];
-  const reserved = new Set(
-    [blueprintCode, ...reservedNames].map((name) => name.toLowerCase()),
-  );
-  linking.forEach(({ blueprint: code, fields }, index) => {
-    const source = sources[index];
-    if (fields.length !== 1 || !source || reserved.has(code.toLowerCase()))
-      return;
-    const sourceName = lexiconText(source.blueprint.name);
-    const passed = [blueprintCode, code];
-    const pathOf = (attribute: Attribute) => ({
-      code: `${code}${relationshipPathSeparator}${attribute.code}`,
-      name: `${sourceName}${relationshipPathLabelSeparator}${attributeLabel(attribute)}`,
-    });
-    const visible = source.attributes.filter(visibleInExplorer);
-    for (const attribute of visible
-      .filter(isRelationshipFilterAttribute)
-      .filter(hasSingleFilterTarget)
-      .filter((attribute) => !passed.includes(attribute.target_blueprint_code)))
-      relationshipPaths.push({
-        attribute: { ...attribute, ...pathOf(attribute) },
-        passed,
-      });
-    for (const attribute of visible.filter(
-      (attribute) =>
-        attribute.value_type !== attributeValueTypes.relationship &&
-        isFilterableAttribute(attribute),
-    ))
-      fieldPaths.push({ ...attribute, ...pathOf(attribute) });
-  });
-  return { relationshipPaths, fieldPaths };
-};
+) => [
+  ...new Set(
+    linking.flatMap(({ owned_by }, index) => {
+      const source = sources[index];
+      if (!owned_by || !source) return [];
+      return source.attributes
+        .filter(isRelationshipFilterAttribute)
+        .map(allowedTargetBlueprints)
+        .filter((targets) => !targets.includes(blueprintCode))
+        .flat();
+    }),
+  ),
+];
 
 /**
- * Discovers relationship paths up to three hops away: from the direct
- * relationships of the current blueprint, and back through the blueprints
- * whose records link to it (the reverse hop counts as one of the three).
- * Also returns the fields of those linking blueprints, which attribute
- * filters reach through the reverse hop.
+ * Discovers relationship paths up to three hops away from the direct
+ * relationships of the current blueprint, and the blueprints whose records
+ * the records that are part of the current blueprint's link to
+ * (`containedRecordTargets`).
  */
 export const useRelationshipFilterPaths = (
   blueprintCode: string,
   directRelationships: SingleTargetRelationshipFilterAttribute[],
   enabled: boolean,
-  /** Names the API resolves before a reverse hop; see `reverseHopPaths`. */
-  reservedNames: readonly string[] = [],
 ) => {
   const directPaths = directRelationships.map((attribute) => ({
     attribute,
@@ -164,48 +142,33 @@ export const useRelationshipFilterPaths = (
     ...incomingRelationshipBlueprintsOptions(blueprintCode),
     enabled,
   });
-  const linking = (incoming.data?.items ?? []).filter(
-    ({ fields }) => fields.length === 1,
+  const owned = (incoming.data?.items ?? []).filter(
+    ({ owned_by }) => owned_by !== null,
   );
-  const linkingBlueprints = useQueries({
-    queries: linking.map(({ blueprint }) => ({
+  const ownedBlueprints = useQueries({
+    queries: owned.map(({ blueprint }) => ({
       ...blueprintByCodeOptions(blueprint),
       enabled,
     })),
   });
-  const reverse = reverseHopPaths(
+  const containedTargets = containedRecordTargets(
     blueprintCode,
-    linking,
-    linkingBlueprints.map((result) => result.data),
-    reservedNames,
-  );
-  const reverseTargets = useTargetBlueprints(
-    reverse.relationshipPaths,
-    enabled,
-  );
-  const reverseNested = nestedRelationships(
-    reverseTargets,
-    reverse.relationshipPaths,
+    owned,
+    ownedBlueprints.map((result) => result.data),
   );
 
   const loading =
     enabled &&
     (incoming.isFetching ||
-      [
-        ...firstTargets,
-        ...secondTargets,
-        ...linkingBlueprints,
-        ...reverseTargets,
-      ].some((result) => result.isFetching));
+      [...firstTargets, ...secondTargets, ...ownedBlueprints].some(
+        (result) => result.isFetching,
+      ));
 
   return {
     loading,
-    relationshipPaths: [
-      ...secondRelationships,
-      ...thirdRelationships,
-      ...reverse.relationshipPaths,
-      ...reverseNested,
-    ].map(({ attribute }) => attribute),
-    fieldPaths: reverse.fieldPaths,
+    relationshipPaths: [...secondRelationships, ...thirdRelationships].map(
+      ({ attribute }) => attribute,
+    ),
+    containedTargets,
   };
 };

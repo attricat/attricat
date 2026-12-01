@@ -723,7 +723,7 @@ test('filters explorer results with a one-level relationship facet', async ({
   ).toBeHidden();
 });
 
-test('filters explorer results through the records linking to them', async ({
+test('finds explorer results by what the records that are part of them link to', async ({
   page,
 }) => {
   const itemCode = `reverse_item_${suffix()}`;
@@ -736,7 +736,7 @@ test('filters explorer results through the records linking to them', async ({
   );
   const widget = await createRecord(item, [scalar('title', 'Widget')]);
   const gadget = await createRecord(item, [scalar('title', 'Gadget')]);
-  // Orders hold no relationship to their lines.
+  // Orders hold no relationship to their lines, which are part of them.
   const order = await createRecordBlueprint(
     orderCode,
     'Reverse orders',
@@ -756,10 +756,13 @@ test('filters explorer results through the records linking to them', async ({
     value_type: relationship
     target_blueprint: '${orderCode}'
     cardinality: one
+    context_editable: default
+    owned_by_target: true
   - code: item
     value_type: relationship
     target_blueprint: '${itemCode}'
     cardinality: one`,
+    { recordSchema: '{"type":"object","required":["order"]}' },
   );
   const both = await createRecord(order, [scalar('title', 'Order both')]);
   const widgetOnly = await createRecord(order, [
@@ -780,14 +783,29 @@ test('filters explorer results through the records linking to them', async ({
       relationship('item', linked.id),
     ]);
 
+  // Free text finds orders by the items on their lines: "Order both" only
+  // through its gadget line.
+  await page.goto(`/?blueprint=${orderCode}&query=Gadget`);
+  await expect(page.getByText('2 results')).toBeVisible();
+  await expect(
+    page.getByRole('cell', { name: 'Order both', exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('cell', { name: 'Order widget', exact: true }),
+  ).toHaveCount(0);
+
   await page.goto(`/?blueprint=${orderCode}`);
   await page.getByRole('button', { name: 'Add filter' }).click();
   const fieldDialog = page.getByRole('dialog', { name: /^Add filter/ });
   await fieldDialog.getByRole('combobox', { name: 'Field' }).click();
+  // One Contains entry picks what the lines link to; the lines' own fields
+  // are not offered.
+  const contains = page.locator('[role="option"][data-value="@contains"]');
+  await expect(contains).toHaveText(/Contains$/);
   await expect(
-    page.locator(`[role="option"][data-value="${lineCode}.item"]`),
-  ).toHaveText(/Reverse lines → item/);
-  await page.locator(`[role="option"][data-value="${lineCode}.item"]`).click();
+    page.locator(`[role="option"][data-value^="${lineCode}."]`),
+  ).toHaveCount(0);
+  await contains.click();
   const relationshipDialog = page.getByRole('dialog', { name: /^Select / });
   await relationshipDialog.getByRole('checkbox', { name: 'Widget' }).check();
   await relationshipDialog.getByRole('checkbox', { name: 'Gadget' }).check();

@@ -325,9 +325,9 @@ pub use members::{WorkspaceInvitation, WorkspaceMember};
 pub use presentation_assets::{MAX_PRESENTATION_ASSET_PAGE_SIZE, PresentationAsset};
 pub use record_search::{
     RecordMatching, RecordRelationshipFilter, RecordSearchFilter, RecordSearchScope,
-    RecordSearchSort, RelationshipFacetHop, RelationshipTargetGroups, ResolvedRecordFilters,
-    ResolvedTextTerm, ResolvedTreeFacet, ReverseHop, SEARCH_FILTER_EQ_ANY, SearchContext,
-    decode_search_cursor,
+    RecordSearchSort, RelationshipFacetHop, RelationshipFilterPath, RelationshipTargetGroups,
+    ResolvedRecordFilters, ResolvedTextTerm, ResolvedTreeFacet, ReverseHop, SEARCH_FILTER_EQ_ANY,
+    SearchContext, decode_search_cursor,
 };
 pub use retention::RetentionDays;
 pub use retention_holds::FileRetentionHold;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Attribute, BlueprintWithAttributes } from '../records/api';
-import { reverseHopPaths } from './useRelationshipFilterPaths';
+import { containedRecordTargets } from './useRelationshipFilterPaths';
 
 const blueprint = (
   code: string,
@@ -20,8 +20,26 @@ const orderLine = blueprint('order_line', 'Order line', [
     target_blueprint_code: 'order',
   },
   {
+    code: 'replaces',
+    name: 'Replaces',
+    value_type: 'relationship',
+    target_blueprint_code: 'order',
+  },
+  {
     code: 'item',
     name: 'Item',
+    value_type: 'relationship',
+    target_blueprint_code: 'item',
+  },
+  {
+    code: 'warehouse',
+    name: 'Warehouse',
+    value_type: 'relationship',
+    target_blueprint_codes: ['warehouse', 'store'],
+  },
+  {
+    code: 'spare',
+    name: 'Spare',
     value_type: 'relationship',
     target_blueprint_code: 'item',
   },
@@ -29,68 +47,29 @@ const orderLine = blueprint('order_line', 'Order line', [
   { code: 'payload', value_type: 'json' },
 ]);
 
-describe('reverseHopPaths', () => {
-  it('reaches back through blueprints linking to the searched one', () => {
-    const { relationshipPaths, fieldPaths } = reverseHopPaths(
-      'order',
-      [{ blueprint: 'order_line', fields: ['order'] }],
-      [orderLine],
-    );
-    // The relationship back to orders is the hop itself, not a path.
-    expect(relationshipPaths).toEqual([
-      expect.objectContaining({
-        attribute: expect.objectContaining({
-          code: 'order_line.item',
-          name: 'Order line → Item',
-          target_blueprint_code: 'item',
-        }),
-        passed: ['order', 'order_line'],
-      }),
-    ]);
-    // Fields a filter can compare; JSON can't be filtered.
-    expect(fieldPaths).toEqual([
-      expect.objectContaining({
-        code: 'order_line.quantity',
-        name: 'Order line → Quantity',
-        value_type: 'integer',
-      }),
+const owned = { blueprint: 'order_line', fields: ['order'], owned_by: 'order' };
+
+describe('containedRecordTargets', () => {
+  it('lists what the records that are part of these link to, once each', () => {
+    // Not orders, through the owning relationship or another back to them.
+    expect(containedRecordTargets('order', [owned], [orderLine])).toEqual([
+      'item',
+      'warehouse',
+      'store',
     ]);
   });
 
-  it('leaves out blueprints linking through several relationships', () => {
-    const transfer = blueprint('transfer', 'Transfer', [
-      { code: 'name', value_type: 'string' },
-    ]);
+  it('leaves out blueprints whose records are not part of these', () => {
     expect(
-      reverseHopPaths(
+      containedRecordTargets(
         'order',
-        [{ blueprint: 'transfer', fields: ['from_order', 'to_order'] }],
-        [transfer],
+        [{ blueprint: 'order_line', fields: ['order'], owned_by: null }],
+        [orderLine],
       ),
-    ).toEqual({ relationshipPaths: [], fieldPaths: [] });
+    ).toEqual([]);
   });
 
-  it('leaves out blueprints named like what the API reads first', () => {
-    const linking = [{ blueprint: 'order_line', fields: ['order'] }];
-    // A relationship of the order, or the order's own name, would be
-    // followed forward instead.
-    for (const reserved of ['ORDER_LINE', 'order_line'])
-      expect(
-        reverseHopPaths('order', linking, [orderLine], [reserved]),
-      ).toEqual({ relationshipPaths: [], fieldPaths: [] });
-    expect(
-      reverseHopPaths('order', linking, [orderLine], ['customer'])
-        .relationshipPaths,
-    ).toHaveLength(1);
-  });
-
-  it('waits for a linking blueprint to load', () => {
-    expect(
-      reverseHopPaths(
-        'order',
-        [{ blueprint: 'order_line', fields: ['order'] }],
-        [undefined],
-      ),
-    ).toEqual({ relationshipPaths: [], fieldPaths: [] });
+  it('waits for an owned blueprint to load', () => {
+    expect(containedRecordTargets('order', [owned], [undefined])).toEqual([]);
   });
 });

@@ -28,8 +28,9 @@ the reader holds a workspace or blueprint-family read grant on every
 blueprint after the first hop (or has no actor). Otherwise a one-hop path
 matches the linked records the reader may read, at most
 `MAX_LABEL_PATH_MATCHES` (200), as an `@id` plan, and a longer one adds
-nothing, so search never reveals what the label hides. Other relationships are
-not traversed.
+nothing, so search never reveals what the label hides. A bare term also
+matches through [owned records](#owned-records), such as the items on an
+order's lines. Other relationships are not traversed.
 
 A relationship-qualified term, such as `color.name:red` or
 `family.product_type.name:graphics`, follows up to three named **active
@@ -151,7 +152,9 @@ usual; `order_line:term`, `order_line.quantity:>=5`, `order_line.item:term`
 (the linking records' `relationship:term`) and `order_line.item.@id:…` all
 work. A blueprint name several published blueprints share is ambiguous, as for
 the selected-blueprint alias. When the linking blueprint has several
-relationships to the selected one, the term is rejected with `400
+relationships to the selected one, the hop follows the one that is
+`owned_by_target` (see [Owned records](#owned-records)); without exactly one
+such relationship the term is rejected with `400
 ambiguous_reverse_relationship` naming them, since the path cannot say which to
 follow. The reverse hop counts against `MAX_RELATIONSHIP_HOPS`.
 
@@ -183,6 +186,36 @@ reported as ambiguous either, as the error would name its relationships; the
 hop just matches nothing. The records after the hop follow the rules of other
 qualified terms. Label paths never resolve as reverse hops, and one that would
 be an ambiguous hop is skipped like any other that no longer resolves.
+
+### Owned records
+
+A blueprint whose records are part of the selected blueprint's, through an
+[`owned_by_target`](blueprints.md#owned-records) relationship, such as order
+lines of orders, is searched as part of them in two ways:
+
+- A bare term also matches free text on the records the owned records link
+  to, as the qualified term `order_line.item:widget` would: one `or_previous`
+  term per relationship of each owned blueprint (`owned_record_terms` in
+  `record_search.rs`). The owned records' own values are not searched.
+- The `relationship_filters` field `@contains` (`CONTAINED_RECORDS_FIELD` in
+  `attricat_validation::saved_search`) matches records with an owned record
+  that links to a selected record through any of those relationships. It
+  resolves to one `RelationshipFilterPath` per relationship
+  (`contained_record_paths` in `search_scope.rs`), ORed for each selected
+  record, so with `match: all` each selected record may be reached through a
+  different line and relationship. Without owned blueprints it matches
+  nothing.
+
+Both leave out the relationships whose declared targets include the selected
+blueprint, the owning one among them (`contained_relationships` in
+`reverse_hops.rs`), so a line that replaces another order doesn't find that
+order. The owned blueprints are the latest published revisions of record
+blueprints other than the selected one with exactly one `owned_by_target`
+relationship to it (`owned_record_blueprints`); one owning its own kind is
+not searched this way. A reader matches through them only with a workspace or
+blueprint-family read grant on the owned blueprint, as for any reverse hop;
+the bare term also needs one on every blueprint the relationship targets, and
+otherwise adds nothing.
 
 ### Relationship filter match modes
 

@@ -1582,6 +1582,7 @@
     "cancelAttributeFilter": "Anuluj",
     "clearAttributeFilter": "Wyczyść wartość",
     "closeAttributeFilter": "Zamknij filtr",
+    "containsRecord": "Zawiera",
     "relationshipFilterChip": "{{field}}: {{values}}",
     "relationshipFilterValues": "{{first}} +{{rest}}",
     "relationshipFilterAllValues": "wszystkie z {{first}} +{{rest}}",

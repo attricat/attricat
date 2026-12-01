@@ -339,6 +339,11 @@ pub fn browse_hop(
 /// `spec.grade.code`.
 pub const FIELD_PATH_SEPARATOR: &str = ".";
 
+/// The relationship filter field that matches records by what the records
+/// that are part of them (`owned_by_target`) link to, through any of their
+/// relationships: orders containing an item on one of their lines.
+pub const CONTAINED_RECORDS_FIELD: &str = "@contains";
+
 /// Splits an Explorer field path into relationship hops and the leaf, and
 /// checks the hop limit. Every segment must be a valid code.
 pub fn field_path(path: &str) -> Result<Vec<&str>, String> {

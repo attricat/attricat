@@ -21,6 +21,8 @@ Nie ma operatorów `OR` i `NOT`, grupowania ani cudzysłowów, więc termin nie 
 
 Termin bez dwukropka przeszukuje własne atrybuty skalarne wybranego schematu. Pasuje w dowolnym miejscu wartości i nie rozróżnia wielkości liter. Liczby, daty i godziny pasują według zapisanej postaci, na przykład `2026-05`, więc `4` znajduje też 40 i 14. Aby znaleźć dokładną liczbę, podaj jej atrybut: zobacz [Liczby](#liczby). Nie podąża za relacjami, z wyjątkiem tych, które wskazuje etykieta schematu: gdy pozycja magazynowa ma etykietę z `product.name`, zwykły termin pasuje też do nazwy jej produktu, dla osób, które mogą odczytać ten produkt. Zobacz [`dropdown_option`](/pl/reference/blueprint/#dropdown_option).
 
+Zwykły termin zagląda też do rekordów, które są [częścią](/pl/reference/blueprint/#rekordy-składowe) przeszukiwanych. Gdy pozycje zamówienia są częścią zamówień, `widget` znajduje zamówienia z pozycją wskazującą rekord, który ma „widget” w dowolnej ze swoich wartości, np. towar lub magazyn. Własne wartości pozycji nie są przeszukiwane, podobnie jak ich relacje z powrotem do zamówień. Działa to tylko dla osób, które mogą odczytać każdą pozycję i każdy rekord schematów, na które wskazują pozycje.
+
 ```text
 linen
 ```
@@ -117,7 +119,7 @@ Lista jest częścią zapytania, więc zapisanie wyszukiwania jako [zapisanego w
 Zamówienie pasuje, gdy pasuje co najmniej jedna z jego pozycji. Usunięte pozycje i usunięte powiązania się nie liczą. Pierwszy człon wskazuje schemat pozycji kodem lub nazwą wyświetlaną, bez rozróżniania wielkości liter, a krok wstecz do niego liczy się jako jedna z trzech relacji, przez które może przejść ścieżka, więc `order_line.item.category.name:narzędzia` to najdłuższa taka ścieżka.
 
 - Pierwszeństwo mają własne relacje wybranego schematu i jego własna nazwa: pierwszy człon, który wskazuje jedną z nich, nigdy nie jest odczytywany jako inny schemat.
-- Schemat pozycji musi wskazywać wybrany schemat dokładnie jedną relacją. Jeśli ma ich kilka, na przykład `from_order` i `to_order` przesunięcia, termin jest odrzucany jako niejednoznaczny.
+- Schemat pozycji musi wskazywać wybrany schemat dokładnie jedną relacją albo kilkoma, z których dokładnie jedna czyni jego rekordy [częścią](/pl/reference/blueprint/#rekordy-składowe) wybranych; termin podąża wtedy za nią. W przeciwnym razie, na przykład przy `from_order` i `to_order` przesunięcia, termin jest odrzucany jako niejednoznaczny.
 - Rekordy wskazujące są przeszukiwane tylko dla osoby, która może czytać wszystkie rekordy ich schematu. Dla pozostałych termin przez nie niczego nie dopasowuje.
 
 Każdy termin jest sprawdzany osobno, więc `order_line.item.name:widget order_line.quantity:>=5` może dopasować zamówienie, w którym widget jest na jednej pozycji, a duża ilość na innej.

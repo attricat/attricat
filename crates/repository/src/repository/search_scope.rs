@@ -6,18 +6,19 @@ use attricat_validation::predicate::MAX_TAG_LENGTH;
 use std::collections::{HashMap, HashSet};
 
 use attricat_validation::saved_search::{
-    FIELD_PATH_SEPARATOR, FilterConditionError, MAX_RELATIONSHIP_HOPS, MAX_SELECTED_IDS,
-    SYSTEM_TAG_SORT_PREFIX, filter_condition_value, system_tag_sort,
+    CONTAINED_RECORDS_FIELD, FIELD_PATH_SEPARATOR, FilterConditionError, MAX_RELATIONSHIP_HOPS,
+    MAX_SELECTED_IDS, SYSTEM_TAG_SORT_PREFIX, filter_condition_value, system_tag_sort,
 };
 use thiserror::Error;
 use tracing::Instrument;
 use uuid::Uuid;
 
 use super::relationship_paths::{PathWalkError, ResolvedPath};
-use super::reverse_hops::ResolvedReverseHop;
+use super::reverse_hops::{ResolvedReverseHop, contained_relationships, owning_relationship};
 use super::{
     AttricatRepository, RecordMatching, RecordRelationshipFilter, RecordSearchFilter,
-    RecordSearchSort, RepositoryError, ResolvedRecordFilters, SEARCH_FILTER_EQ_ANY, SearchContext,
+    RecordSearchSort, RelationshipFilterPath, RepositoryError, ResolvedRecordFilters, ReverseHop,
+    SEARCH_FILTER_EQ_ANY, SearchContext,
 };
 use crate::model::{BlueprintWithAttributes, RelationshipFilter, SearchBlueprint, SearchFilter};
 use attricat_domain::model::Attribute;
@@ -556,6 +557,14 @@ impl AttricatRepository {
                 )));
             }
         }
+        if filter.field == CONTAINED_RECORDS_FIELD {
+            return Ok(RecordRelationshipFilter {
+                field: filter.field.clone(),
+                paths: self.contained_record_paths(blueprint).await?,
+                selected_target_ids,
+                match_mode,
+            });
+        }
         // The last hop matches the selected records directly, so it may link
         // to several blueprints or any; the hops before it continue in the
         // targets their declarations agree on.
@@ -638,11 +647,45 @@ impl AttricatRepository {
         };
         Ok(RecordRelationshipFilter {
             field: filter.field.clone(),
-            reverse: reverse.map(|resolved| resolved.hop),
-            relationship_path,
+            paths: vec![RelationshipFilterPath {
+                reverse: reverse.map(|resolved| resolved.hop),
+                relationship_path,
+            }],
             selected_target_ids,
             match_mode,
         })
+    }
+
+    /// The paths of a [`CONTAINED_RECORDS_FIELD`] filter on `blueprint`: from
+    /// each blueprint whose records are part of its records, back through the
+    /// owning relationship, then through each relationship that leads to what
+    /// they contain. Through blueprints the reader may not read every record
+    /// of, a path matches nothing, as reverse hops do.
+    async fn contained_record_paths(
+        &self,
+        blueprint: &BlueprintWithAttributes,
+    ) -> Result<Vec<RelationshipFilterPath>, RepositoryError> {
+        let code = &blueprint.blueprint.code;
+        let mut paths = Vec::new();
+        for owned in self.owned_record_blueprints(code).await? {
+            let Some(owning) = owning_relationship(&owned.attributes, code) else {
+                continue;
+            };
+            let hop = ReverseHop {
+                blueprint_id: owned.id,
+                field: owning.to_owned(),
+                readable: self
+                    .actor_reads_blueprints(std::iter::once(&owned.id))
+                    .await?,
+            };
+            paths.extend(contained_relationships(&owned, code).map(|attribute| {
+                RelationshipFilterPath {
+                    reverse: Some(hop.clone()),
+                    relationship_path: vec![attribute.code.clone()],
+                }
+            }));
+        }
+        Ok(paths)
     }
 
     /// Resolves a table sort against `blueprint`: a configured table column
