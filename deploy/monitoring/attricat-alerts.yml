@@ -191,7 +191,7 @@ groups:
           severity: page
         annotations:
           summary: "{{ $value }} operation runs of {{ $labels.extension }} failed for good"
-          description: See the extension's page under Manage → Extensions, fix the cause, then replay.
+          description: See the extension's page under Manage → Extensions, fix the cause, then replay. Runs whose outputs expired after 30 days cannot be replayed and are not counted.
 
       - alert: AttricatExtensionOperationStalled
         expr: max by (deployment, extension) (attricat_extension_operation_oldest_age_seconds{status="pending"}) > 300

@@ -54,7 +54,7 @@ Przydatne serie:
 | `attricat_file_worker_jobs_failed_total` | Wzrosty. |
 | `attricat_event_delivery_queue_depth{workspace_id,consumer,status}` | Rosnące `pending`, jakiekolwiek `dead_letter`. |
 | `attricat_event_deliveries_total{outcome}` | Wzrosty `dead_letter`. |
-| `attricat_extension_operation_runs{extension,status}`, `attricat_extension_operation_oldest_age_seconds{extension,status}` | Zablokowane operacje rozszerzeń, jakiekolwiek `dead_letter`. |
+| `attricat_extension_operation_runs{extension,status}`, `attricat_extension_operation_oldest_age_seconds{extension,status}` | Zablokowane operacje rozszerzeń, jakiekolwiek `dead_letter`. Martwe wiadomości są liczone tylko, dopóki można je ponowić, czyli przez 30 dni. |
 | `attricat_extension_invocations_total{extension,hook,outcome}` | Rosnący udział wywołań obsługi zdarzeń zakończonych `failed` lub `exhausted`. Wywołania `retrying` zostaną ponowione później. |
 | `attricat_extension_component_duration_seconds{extension,hook,outcome}`, `attricat_extension_component_fuel_consumed{extension,hook}`, `attricat_extension_component_memory_bytes{extension,hook}` | Czas, paliwo i szczytowa pamięć każdego wywołania kodu rozszerzenia, według `hook`: `event`, `command`, `form_assist`, `field_notes`, `export_preview`, `operation` lub `webhook_receive`. Wartości zbliżające się do limitów rozszerzenia. |
 | `attricat_extension_component_terminations_total{extension,hook,reason}` | Każdy wzrost. `fuel_exhausted`, `memory_limit` i `timeout` oznaczają, że rozszerzenie osiągnęło limit; `trap` oznacza awarię jego kodu. |
