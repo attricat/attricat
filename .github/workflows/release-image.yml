@@ -67,11 +67,34 @@ jobs:
       - name: Publish release tags
         run: |
           tags=("$VERSION")
+          # Whether VERSION is the newest stable release whose tag starts with
+          # the given prefix, so a re-run or late run of an older release never
+          # moves a channel tag back.
+          newest_in() {
+            local newest
+            newest="$(git ls-remote --tags --refs origin "refs/tags/v$1.*" \
+              | sed 's|.*refs/tags/v||' \
+              | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' \
+              | sort -V | tail -n 1)"
+            [[ "$newest" == "$VERSION" ]]
+          }
           # Pre-releases get only their exact tag. Before 1.0 a minor release may
           # break compatibility, so `0` would not be a meaningful channel.
           if [[ "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then
-            tags+=("${BASH_REMATCH[1]}.${BASH_REMATCH[2]}")
-            [[ "${BASH_REMATCH[1]}" != 0 ]] && tags+=("${BASH_REMATCH[1]}")
+            major="${BASH_REMATCH[1]}"
+            minor="${BASH_REMATCH[2]}"
+            if newest_in "$major.$minor"; then
+              tags+=("$major.$minor")
+            else
+              echo "A newer $major.$minor release exists; not moving $major.$minor"
+            fi
+            if [[ "$major" != 0 ]]; then
+              if newest_in "$major"; then
+                tags+=("$major")
+              else
+                echo "A newer $major release exists; not moving $major"
+              fi
+            fi
           fi
           for tag in "${tags[@]}"; do
             docker tag "$REPOSITORY:$GITHUB_SHA" "$REPOSITORY:$tag"
