@@ -499,6 +499,23 @@ published revision with `saved_search::filter_condition_value`, the check
 record search applies to its filters. It is stored in `attributes.picker_filter`
 and never enforced on save.
 
+Publication skips that check while the target has no published revision, and a
+solution pack may publish the owner first, so pack planning repeats it against
+the pack's compiled target (`solution_packs/blueprints.rs`,
+`validate_target_references`) and refuses the pack. It adds no publication
+order, so blueprints may filter each other's pickers. All three paths call
+`attricat_blueprint::picker_filter_problem` and `target_scope_problem`
+(`target_references.rs`), so they report a problem in the same words.
+
+Publishing a record blueprint revision never fails for the pickers that point
+at it. Instead the response lists `reference_warnings`
+(`ReferenceWarning`: `blueprint_id`, `blueprint_code`, `blueprint_name`,
+`attribute_code`, `setting` = `picker_filter` | `target_scope`, `message`): the
+latest published revision of every record blueprint, this one included, whose
+relationship to it has a picker filter or target scope that the new revision
+no longer fits (`movements.rs`, `target_reference_warnings`). The blueprint
+page shows them after publishing (`ReferenceWarningsAlert`).
+
 ## Label paths
 
 A `dropdown_option` field may be a relationship path (`product.name`). The

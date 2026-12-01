@@ -5547,3 +5547,83 @@ fn a_suffix_through_a_many_valued_relationship_is_a_pack_error() {
         "{error}"
     );
 }
+
+/// The pack's product and category, with `product` and `category` extra
+/// attribute lines appended to each.
+fn archive_with_attribute_lines(product: &str, category: &str) -> Vec<u8> {
+    let product = [PRODUCT_BLUEPRINT, product.as_bytes()].concat();
+    let category = [CATEGORY_BLUEPRINT, category.as_bytes()].concat();
+    let files = vec![
+        ("blueprints/product.yaml", product.as_slice()),
+        ("blueprints/category.yaml", category.as_slice()),
+    ];
+    let mut manifest = manifest_value();
+    manifest["resources"]["blueprints"][0]["sha256"] = json!(digest(&product));
+    manifest["resources"]["blueprints"][1]["sha256"] = json!(digest(&category));
+    archive(&manifest, &files)
+}
+
+#[test]
+fn picker_filters_and_target_scopes_are_checked_against_the_packs_targets() {
+    // Each side filters the other's picker: no publication order is needed.
+    ValidatedSolutionPack::from_tar_zst(&archive_with_attribute_lines(
+        r#"  - code: main_category
+    value_type: relationship
+    target_blueprint: blueprints/category
+    cardinality: one
+    picker_filter:
+      - {field: name, operator: contains, value: "a"}
+"#,
+        r#"  - code: featured_product
+    value_type: relationship
+    target_blueprint: blueprints/product
+    cardinality: one
+    picker_filter:
+      - {field: name, operator: contains, value: "a"}
+"#,
+    ))
+    .unwrap();
+
+    assert_invalid(
+        &archive_with_attribute_lines(
+            r#"  - code: main_category
+    value_type: relationship
+    target_blueprint: blueprints/category
+    cardinality: one
+    picker_filter:
+      - {field: nmae, operator: contains, value: "a"}
+"#,
+            "",
+        ),
+        "blueprint 'blueprints/product' relationship attribute 'main_category' has an invalid picker_filter: 'nmae' is not an attribute of 'category'",
+    );
+    assert_invalid(
+        &archive_with_attribute_lines(
+            r#"  - code: main_category
+    value_type: relationship
+    target_blueprint: blueprints/category
+    cardinality: one
+    picker_filter:
+      - {field: name, operator: gt, value: 1}
+"#,
+            "",
+        ),
+        "operator 'gt' does not apply to string attribute 'name'",
+    );
+    assert_invalid(
+        &archive_with_attribute_lines(
+            r#"  - code: main_category
+    value_type: relationship
+    target_blueprint: blueprints/category
+    cardinality: one
+  - code: similar_category
+    value_type: relationship
+    target_blueprint: blueprints/category
+    cardinality: one
+    target_scope: {attribute: name, equals: main_category}
+"#,
+            "",
+        ),
+        "has an invalid target_scope: 'name' is not a relationship of 'category' with cardinality: one",
+    );
+}

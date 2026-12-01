@@ -6,7 +6,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use attricat_blueprint::{
     BlueprintDefinition, BlueprintError, BlueprintKind, BrowseBy, CompiledBlueprint,
-    ResolvedInclude, ViewDefinition, ViewNode,
+    ResolvedInclude, TargetAttributeShape, ViewDefinition, ViewNode, picker_filter_problem,
+    picker_filter_target, target_scope_problem, target_scope_target,
 };
 use attricat_validation::relationship_path::{CodeMatch, WalkError, resolve_in, walk_path};
 use attricat_validation::saved_search::browse_hop;
@@ -81,6 +82,7 @@ pub(super) fn validate_content(
         compile_pack_blueprint(key, &prepared, &mut compiled)?;
     }
     validate_incoming_relationships(&compiled)?;
+    validate_target_references(&compiled)?;
     let table_path_dependencies = validate_table_paths(&compiled)?;
     let default_from_dependencies = validate_default_from_paths(&compiled)?;
     let blueprints = prepared
@@ -797,6 +799,79 @@ fn validate_default_from_paths(
         .collect::<HashMap<_, _>>();
     validate_acyclic(&graph, "blueprint default_from, dropdown_option or suffix")?;
     Ok(dependencies)
+}
+
+/// Checks every `picker_filter` and `target_scope` against its target as the
+/// pack declares it, as publication would against the published target. The
+/// owner may be published before its target, when publication skips the
+/// check, so the pack is refused here instead. Neither reference needs the
+/// target published first, so it adds no ordering and no cycle.
+fn validate_target_references(
+    blueprints: &HashMap<String, CompiledBlueprint>,
+) -> Result<(), SolutionPackError> {
+    let by_code = blueprints
+        .values()
+        .map(|blueprint| (blueprint.code.as_str(), blueprint))
+        .collect::<HashMap<_, _>>();
+    let shapes = |target: &CompiledBlueprint| {
+        target
+            .attributes
+            .iter()
+            .map(|attribute| {
+                (
+                    attribute.code.clone(),
+                    TargetAttributeShape::from(attribute),
+                )
+            })
+            .collect::<HashMap<_, _>>()
+    };
+    // Blueprints are a map; report the first invalid reference the same way
+    // each time.
+    let mut owners = blueprints.iter().collect::<Vec<_>>();
+    owners.sort_unstable_by_key(|(key, _)| key.as_str());
+    for (owner_key, owner) in owners {
+        for attribute in &owner.attributes {
+            let mut problems = Vec::new();
+            if !attribute.picker_filter.is_empty()
+                && let Some(target_code) = picker_filter_target(attribute)
+            {
+                let target = by_code.get(target_code).ok_or_else(|| {
+                    SolutionPackError::Invalid(format!(
+                        "blueprint '{owner_key}' attribute '{}' picker_filter target '{target_code}' is not declared by the pack",
+                        attribute.code
+                    ))
+                })?;
+                let shapes = shapes(target);
+                problems.extend(picker_filter_problem(
+                    &attribute.code,
+                    &attribute.picker_filter,
+                    target_code,
+                    |code| shapes.get(code).copied(),
+                ));
+            }
+            if let Some(scope) = &attribute.target_scope
+                && let Some(target_code) = target_scope_target(attribute)
+            {
+                let target = by_code.get(target_code).ok_or_else(|| {
+                    SolutionPackError::Invalid(format!(
+                        "blueprint '{owner_key}' attribute '{}' target_scope target '{target_code}' is not declared by the pack",
+                        attribute.code
+                    ))
+                })?;
+                let shapes = shapes(target);
+                problems.extend(target_scope_problem(
+                    &attribute.code,
+                    scope,
+                    target_code,
+                    |code| shapes.get(code).copied(),
+                ));
+            }
+            if let Some(problem) = problems.into_iter().next() {
+                return invalid(format!("blueprint '{owner_key}' {problem}"));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Walks a path whose every hop holds a single target from `owner` through

@@ -424,13 +424,36 @@ pub struct BlueprintWithAttributes {
 }
 
 /// A newly published blueprint revision with the enabled rules it no longer
-/// fits. Publishing is never refused for them; they skip the revision's
-/// records.
+/// fits, and the other blueprints' record pickers it no longer fits.
+/// Publishing is never refused for them; the rules skip the revision's
+/// records, and those pickers fail until their blueprints are fixed.
 #[derive(Clone, Debug, Serialize)]
 pub struct PublishedBlueprint {
     #[serde(flatten)]
     pub blueprint: BlueprintWithAttributes,
     pub rule_warnings: Vec<RuleWarning>,
+    pub reference_warnings: Vec<ReferenceWarning>,
+}
+
+/// The setting of a relationship that names attributes of its target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TargetReferenceSetting {
+    PickerFilter,
+    TargetScope,
+}
+
+/// A relationship of a published blueprint whose `picker_filter` or
+/// `target_scope` names what the newly published target revision no longer
+/// has, and why.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ReferenceWarning {
+    pub blueprint_id: Uuid,
+    pub blueprint_code: String,
+    pub blueprint_name: String,
+    pub attribute_code: String,
+    pub setting: TargetReferenceSetting,
+    pub message: String,
 }
 
 /// An enabled rule that does not apply to a blueprint revision, and why.

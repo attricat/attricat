@@ -473,3 +473,77 @@ async fn label_paths_and_picker_filters_are_checked(pool: PgPool) {
     .await;
     server.abort();
 }
+
+/// Publishes a new revision of a blueprint and returns the publish response.
+async fn publish_revision(
+    client: &Client,
+    base_url: &str,
+    blueprint: &Value,
+    definition: &str,
+) -> Value {
+    let id = blueprint["blueprint"]["id"].as_str().unwrap();
+    let draft: Value = client
+        .post(format!("{base_url}/blueprints/{id}/versions"))
+        .json(&json!({ "definition": definition }))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let version = draft["blueprint"]["version"].as_i64().unwrap();
+    client
+        .post(format!(
+            "{base_url}/blueprints/{id}/versions/{version}/publish"
+        ))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn publishing_a_target_warns_about_picker_filters_it_no_longer_fits(pool: PgPool) {
+    let (base_url, server) = start_server(pool).await;
+    let client = authenticated_client();
+    create_blueprint(&client, &base_url, PRODUCT).await;
+    let stock_item = create_blueprint(&client, &base_url, STOCK_ITEM).await;
+    let issue = create_blueprint(&client, &base_url, ISSUE).await;
+
+    let renamed = publish_revision(
+        &client,
+        &base_url,
+        &stock_item,
+        &STOCK_ITEM.replace("Stock item", "Stock line"),
+    )
+    .await;
+    assert_eq!(renamed["reference_warnings"], json!([]));
+
+    // Publication goes ahead; the issue's picker would fail, so it is named.
+    let without_quantity = publish_revision(
+        &client,
+        &base_url,
+        &stock_item,
+        &STOCK_ITEM.replace("  - code: quantity\n", "  - code: on_hand\n"),
+    )
+    .await;
+    assert_eq!(without_quantity["blueprint"]["version"], 3);
+    assert_eq!(
+        without_quantity["reference_warnings"],
+        json!([{
+            "blueprint_id": issue["blueprint"]["id"],
+            "blueprint_code": "lp_issue",
+            "blueprint_name": "Issue",
+            "attribute_code": "stock_item",
+            "setting": "picker_filter",
+            "message": "relationship attribute 'stock_item' has an invalid picker_filter: 'quantity' is not an attribute of 'lp_stock_item'",
+        }])
+    );
+    server.abort();
+}

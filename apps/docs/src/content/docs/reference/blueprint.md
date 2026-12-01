@@ -271,7 +271,7 @@ attributes:
 
 With `target_scope`, the record picker of `conversion` lists only the unit conversions whose `product` is the product selected on the same form. Until a product is selected, the picker lists every conversion.
 
-- The attribute must be a relationship with exactly one target blueprint. `equals` must be another relationship of this blueprint with `cardinality: one`, and `attribute` a relationship of the target blueprint with `cardinality: one`. Publication checks `attribute` when the target blueprint has a published revision.
+- The attribute must be a relationship with exactly one target blueprint. `equals` must be another relationship of this blueprint with `cardinality: one`, and `attribute` a relationship of the target blueprint with `cardinality: one`. Publication checks `attribute` when the target blueprint has a published revision, and a solution pack is checked against its own target when it is planned. Publishing a target revision that no longer fits goes ahead, and the response lists the relationship in `reference_warnings`.
 - The scope only filters the picker. To refuse a mismatching link on save, add a [record check](#record-checks) such as `{"type": "linked", "relationship_code": "conversion", "predicate": {"type": "compare", "attribute_code": "product", "op": "eq", "subject_attribute_code": "product"}}`.
 
 #### Picker filter
@@ -288,7 +288,7 @@ attributes:
 
 With `picker_filter`, the record picker of `stock_item` lists only stock items whose `quantity` is above zero. Each condition is written like a [record search filter](/reference/api/#search), and a target must meet all of them.
 
-- The relationship must have exactly one target blueprint. `field` is an attribute of that blueprint, and `operator` one that suits its type: `eq`, `contains` and `starts_with` for text; `eq`, `gt`, `gte`, `lt` and `lte` for numbers, dates and times; `eq` for booleans; and `is_set`, with `true` or `false`, for any of them and files. `value` must be of the field's type. Publication checks the fields, operators and values when the target blueprint has a published revision.
+- The relationship must have exactly one target blueprint. `field` is an attribute of that blueprint, and `operator` one that suits its type: `eq`, `contains` and `starts_with` for text; `eq`, `gt`, `gte`, `lt` and `lte` for numbers, dates and times; `eq` for booleans; and `is_set`, with `true` or `false`, for any of them and files. `value` must be of the field's type. Publication checks the fields, operators and values when the target blueprint has a published revision, and a solution pack is checked against its own target when it is planned. Publishing a target revision that no longer fits, for example one that removes `quantity`, goes ahead: the response lists the relationship in `reference_warnings`, and the picker fails until the filter is changed.
 - The picker applies the conditions together with a `target_scope` and whatever is typed in its search box. **Browse** opens the Explorer with the same conditions.
 - The filter only shapes what the picker offers. The server does not check saved links against it: imports, the API and records saved earlier can link to any target. Put rules that must hold in a [balance](#balances-and-movements)'s `min`, a [record check](#record-checks) or a `target_scope`.
 

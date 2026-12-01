@@ -594,7 +594,7 @@ impl AttricatRepository {
         .await?
         .into_domain()
         .ok_or(RepositoryError::NotFound("blueprint version"))?;
-        let rule_warnings = if blueprint.status == RevisionStatus::Draft {
+        let (rule_warnings, reference_warnings) = if blueprint.status == RevisionStatus::Draft {
             // Installed renderers and target revisions can change after a draft
             // is saved, so repeat resolution at the publication boundary.
             let compiled = crate::blueprint_resolver::compile_definition(
@@ -680,15 +680,18 @@ impl AttricatRepository {
             let rule_warnings = self
                 .warn_about_rules_not_fitting(&mut transaction, &blueprint)
                 .await?;
+            let reference_warnings = self
+                .target_reference_warnings(&mut transaction, &compiled)
+                .await?;
             self.commit_mutation_with_event(
                 transaction,
                 blueprint_event(self, BLUEPRINT_PUBLISHED_V1, &blueprint),
             )
             .await?;
-            rule_warnings
+            (rule_warnings, reference_warnings)
         } else {
             self.commit_mutation(transaction).await?;
-            Vec::new()
+            (Vec::new(), Vec::new())
         };
         Ok(PublishedBlueprint {
             blueprint: self
@@ -696,6 +699,7 @@ impl AttricatRepository {
                 .await?
                 .ok_or(RepositoryError::NotFound("blueprint version"))?,
             rule_warnings,
+            reference_warnings,
         })
     }
 

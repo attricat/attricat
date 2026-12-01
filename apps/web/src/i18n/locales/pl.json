@@ -1176,6 +1176,16 @@
     "blueprintKinds": {
       "record": "Rekord",
       "mixin": "Mixin"
+    },
+    "referenceWarnings": {
+      "title_one": "Rewizja {{version}} została opublikowana, ale nie pasuje już do wyboru rekordów tej relacji. Dostosuj relację, inaczej wybór rekordów przestanie działać:",
+      "title_few": "Rewizja {{version}} została opublikowana, ale nie pasuje już do wyboru rekordów tych relacji. Dostosuj relacje, inaczej wybór rekordów przestanie działać:",
+      "title_many": "Rewizja {{version}} została opublikowana, ale nie pasuje już do wyboru rekordów tych relacji. Dostosuj relacje, inaczej wybór rekordów przestanie działać:",
+      "title_other": "Rewizja {{version}} została opublikowana, ale nie pasuje już do wyboru rekordów tych relacji. Dostosuj relacje, inaczej wybór rekordów przestanie działać:",
+      "settings": {
+        "picker_filter": "jej filtr wyboru wskazuje atrybut, operator lub wartość, których ta rewizja nie ma albo nie przyjmuje",
+        "target_scope": "jej zakres celu wskazuje atrybut, który nie jest już relacją z jednym celem"
+      }
     }
   },
   "definitionEditor": {
