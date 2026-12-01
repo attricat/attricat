@@ -38,6 +38,8 @@ const MAX_QUARANTINE_DIAGNOSTIC_CODE_BYTES: usize = 128;
 const MAX_EXTENSION_SOURCE_BYTES: usize = 512;
 /// The only `version` of the workspace extension layout settings document.
 const WORKSPACE_EXTENSION_LAYOUT_VERSION: u64 = 1;
+/// Where the workspace extension layout is stored in `workspaces.settings`.
+pub(super) const EXTENSION_LAYOUT_SETTING: &str = "extension_layout";
 
 /// The layout used when a workspace has not configured one.
 pub(crate) fn empty_workspace_extension_layout() -> Value {
@@ -821,9 +823,10 @@ impl AttricatRepository {
         let load_layout = || async {
             Ok::<Value, RepositoryError>(
                 sqlx::query_scalar(
-                    "SELECT COALESCE(settings->'extension_layout', '{}'::jsonb) FROM workspaces WHERE id = $1",
+                    "SELECT COALESCE(settings->$2, '{}'::jsonb) FROM workspaces WHERE id = $1",
                 )
                 .bind(self.workspace_id())
+                .bind(EXTENSION_LAYOUT_SETTING)
                 .fetch_optional(&self.pool)
                 .await?
                 .unwrap_or_else(|| json!({})),
@@ -933,9 +936,10 @@ impl AttricatRepository {
 
     pub async fn workspace_extension_layout(&self) -> Result<Value, RepositoryError> {
         Ok(without_removed_outlets(sqlx::query_scalar(
-            "SELECT COALESCE(settings->'extension_layout', '{\"version\":1,\"outlets\":{}}'::jsonb) FROM workspaces WHERE id = $1",
+            "SELECT COALESCE(settings->$2, '{\"version\":1,\"outlets\":{}}'::jsonb) FROM workspaces WHERE id = $1",
         )
         .bind(self.workspace_id())
+        .bind(EXTENSION_LAYOUT_SETTING)
         .fetch_optional(&self.pool)
         .await?
         .unwrap_or_else(empty_workspace_extension_layout)))
@@ -968,7 +972,7 @@ impl AttricatRepository {
             .await?;
         let layout = without_removed_outlets(
             settings
-                .get("extension_layout")
+                .get(EXTENSION_LAYOUT_SETTING)
                 .cloned()
                 .unwrap_or_else(empty_workspace_extension_layout),
         );
@@ -983,9 +987,10 @@ impl AttricatRepository {
         layout: &Value,
     ) -> Result<(), RepositoryError> {
         validate_workspace_extension_layout(layout)?;
-        let updated = sqlx::query("UPDATE workspaces SET settings = jsonb_set(settings, '{extension_layout}', $1::jsonb, true), extensions_generation = extensions_generation + 1, updated_at = clock_timestamp() WHERE id = $2 AND deleted_at IS NULL AND jsonb_typeof(settings) = 'object'")
+        let updated = sqlx::query("UPDATE workspaces SET settings = jsonb_set(settings, ARRAY[$3], $1::jsonb, true), extensions_generation = extensions_generation + 1, updated_at = clock_timestamp() WHERE id = $2 AND deleted_at IS NULL AND jsonb_typeof(settings) = 'object'")
             .bind(layout)
             .bind(workspace_id)
+            .bind(EXTENSION_LAYOUT_SETTING)
             .execute(&mut **transaction)
             .await?;
         if updated.rows_affected() != 1 {

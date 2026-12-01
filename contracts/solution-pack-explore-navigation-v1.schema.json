@@ -8,6 +8,13 @@
   "properties": {
     "format_version": {"const": 1},
     "kind": {"const": "explore_navigation"},
+    "sections": {
+      "description": "Section labels in sidebar order. Each one must group at least one entry.",
+      "type": "array",
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/section"}
+    },
     "entries": {
       "type": "array",
       "minItems": 1,
@@ -32,9 +39,21 @@
               "pattern": "^[a-z][a-z0-9_-]*$",
               "not": {"pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}
             }
+          },
+          "section": {
+            "description": "One of the declared sections. Without one, the workspace decides the shortcut's grouping.",
+            "$ref": "#/$defs/section"
           }
         }
       }
+    }
+  },
+  "$defs": {
+    "section": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^\\S([\\s\\S]*\\S)?$"
     }
   }
 }

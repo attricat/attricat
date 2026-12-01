@@ -3,7 +3,9 @@ use crate::{solution_packs::archive_with_sample_data, support};
 use std::{collections::BTreeSet, time::Duration};
 
 use api::{
-    repository::{AttricatRepository, CATALOG_RESET_TABLES, CatalogResetHandling, TaskError},
+    repository::{
+        AttricatRepository, CATALOG_RESET_TABLES, CATALOG_SETTINGS, CatalogResetHandling, TaskError,
+    },
     task_queue::{TaskInsert, TaskKind},
 };
 use support::*;
@@ -113,6 +115,25 @@ async fn reset_wipes_the_catalog_and_the_same_pack_applies_again(pool: PgPool) {
             .unwrap(),
     )
     .await;
+    // Settings a pack applies sit beside workspace preferences; the reset
+    // removes only the former.
+    sqlx::query("UPDATE workspaces SET settings = settings || $2::jsonb WHERE id = $1")
+        .bind(bootstrap_workspace_id())
+        .bind(json!({
+            "agent": {"bulk_edits": "per_record", "bulk_edit_max_records": 50},
+            "explore_navigation": [{"blueprint_code": "demo_gone", "section": "Sales"}],
+            "explore_navigation_sections": ["Sales"],
+            "extension_layout": {"version": 1, "outlets": {}},
+        }))
+        .execute(&pool)
+        .await
+        .unwrap();
+    let settings_before: Value =
+        sqlx::query_scalar("SELECT settings FROM workspaces WHERE id = $1")
+            .bind(bootstrap_workspace_id())
+            .fetch_one(&pool)
+            .await
+            .unwrap();
     let editor = member_with_role(&pool, EDITOR_ROLE_ID).await;
     let viewer = member_with_role(&pool, VIEWER_ROLE_ID).await;
     let admin = member_with_role(&pool, ADMIN_ROLE_ID).await;
@@ -208,7 +229,13 @@ async fn reset_wipes_the_catalog_and_the_same_pack_applies_again(pool: PgPool) {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(settings, json!({}));
+    let mut expected_settings = settings_before.as_object().unwrap().clone();
+    for key in CATALOG_SETTINGS {
+        assert!(expected_settings.remove(*key).is_some(), "{key}");
+    }
+    assert!(expected_settings.contains_key("agent"));
+    assert!(expected_settings.contains_key("tag_colors"));
+    assert_eq!(settings, Value::Object(expected_settings));
     for (table, before) in kept_tables.iter().zip(kept_before) {
         assert_eq!(workspace_rows(&pool, table).await, before, "{table}");
     }

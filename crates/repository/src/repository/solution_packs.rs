@@ -1,4 +1,5 @@
 use attricat_domain::canonical_json::canonical_json_sha256;
+use attricat_domain::navigation::is_valid_section_label;
 use attricat_domain::states::{
     RevisionStatus, SolutionPackApplicationState, SolutionPackStepState,
 };
@@ -519,12 +520,12 @@ async fn workspace_planning_state(
     .await?;
     let settings_object = settings.as_object();
     let navigation_value = settings_object
-        .and_then(|settings| settings.get("explore_navigation"))
+        .and_then(|settings| settings.get(super::workspace_navigation::EXPLORE_NAVIGATION_SETTING))
         .cloned()
         .unwrap_or_else(|| serde_json::json!([]));
     let extension_layout = super::extensions::without_removed_outlets(
         settings_object
-            .and_then(|settings| settings.get("extension_layout"))
+            .and_then(|settings| settings.get(super::extensions::EXTENSION_LAYOUT_SETTING))
             .cloned()
             .unwrap_or_else(empty_workspace_extension_layout),
     );
@@ -539,6 +540,7 @@ async fn workspace_planning_state(
                 .map(|entry| PlanningExploreNavigationEntry {
                     blueprint_code: entry.blueprint_code,
                     visible_to_role_codes: entry.visible_to_role_codes,
+                    section: entry.section,
                 })
                 .collect(),
             true,
@@ -2646,6 +2648,9 @@ struct ExtensionLayoutPayloadEntry {
 #[serde(deny_unknown_fields)]
 struct ExploreNavigationPayload {
     entries: Vec<ExploreNavigationPayloadEntry>,
+    /// The sections the entries use, in the pack's sidebar order.
+    #[serde(default)]
+    sections: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -2655,6 +2660,14 @@ struct ExploreNavigationPayloadEntry {
     blueprint_key: String,
     blueprint_code: String,
     visible_to_role_codes: Vec<String>,
+    #[serde(default)]
+    section: Option<String>,
+}
+
+/// A pack's Explore navigation as its plan persisted it.
+struct PackExploreNavigation {
+    entries: Vec<ExploreNavigationEntry>,
+    sections: Vec<String>,
 }
 
 async fn invalidate_solution_pack_application(
@@ -3627,13 +3640,13 @@ impl AttricatRepository {
                         self.validate_explore_navigation_entries_in_transaction(
                             tx,
                             workspace_id,
-                            &payload,
+                            &payload.entries,
                         )
                         .await
                         .map_err(solution_pack_navigation_error)?;
                     }
-                    let all_exact = navigation_entries_all_exact(&current, &payload);
-                    let appendable = navigation_entries_appendable(&current, &payload);
+                    let all_exact = navigation_entries_all_exact(&current, &payload.entries);
+                    let appendable = navigation_entries_appendable(&current, &payload.entries);
                     let valid = if step.state == SolutionPackStepState::Completed
                         || step.action == PlanActionKind::Satisfied
                     {
@@ -4049,22 +4062,33 @@ impl AttricatRepository {
                 let current = self
                     .lock_explore_navigation_in_transaction(tx, workspace_id)
                     .await?;
-                self.validate_explore_navigation_entries_in_transaction(tx, workspace_id, &desired)
-                    .await
-                    .map_err(solution_pack_navigation_error)?;
-                let all_exact = navigation_entries_all_exact(&current, &desired);
+                self.validate_explore_navigation_entries_in_transaction(
+                    tx,
+                    workspace_id,
+                    &desired.entries,
+                )
+                .await
+                .map_err(solution_pack_navigation_error)?;
+                let all_exact = navigation_entries_all_exact(&current, &desired.entries);
                 let outcome = if step.action == PlanActionKind::Satisfied {
                     if !all_exact {
                         return Err(RepositoryError::SolutionPackPlanStale);
                     }
                     "satisfied"
-                } else if !navigation_entries_appendable(&current, &desired) {
+                } else if !navigation_entries_appendable(&current, &desired.entries) {
                     return Err(RepositoryError::SolutionPackPlanStale);
                 } else if all_exact {
                     "satisfied"
                 } else {
+                    self.declare_explore_navigation_sections_in_transaction(
+                        tx,
+                        workspace_id,
+                        &current,
+                        &desired.sections,
+                    )
+                    .await?;
                     let mut merged = current;
-                    for entry in &desired {
+                    for entry in &desired.entries {
                         if !merged
                             .iter()
                             .any(|current| current.blueprint_code == entry.blueprint_code)
@@ -4079,7 +4103,7 @@ impl AttricatRepository {
                 (
                     serde_json::json!({
                         "setting": "explore_navigation",
-                        "entry_count": desired.len(),
+                        "entry_count": desired.entries.len(),
                         "outcome": outcome,
                     }),
                     Vec::new(),
@@ -5298,7 +5322,7 @@ fn parse_lexicon_payload(payload: Value) -> Result<Vec<attricat_lexicon::Entry>,
 
 fn parse_explore_navigation_payload(
     value: Value,
-) -> Result<Vec<ExploreNavigationEntry>, RepositoryError> {
+) -> Result<PackExploreNavigation, RepositoryError> {
     let payload: ExploreNavigationPayload = serde_json::from_value(value).map_err(|_| {
         RepositoryError::InvalidSolutionPackPlan(
             "invalid persisted Explore navigation payload".into(),
@@ -5312,24 +5336,55 @@ fn parse_explore_navigation_payload(
             "persisted Explore navigation entry count is invalid".into(),
         ));
     }
-    Ok(payload
-        .entries
-        .into_iter()
-        .map(|entry| ExploreNavigationEntry {
-            blueprint_code: entry.blueprint_code,
-            visible_to_role_codes: entry.visible_to_role_codes,
-            section: None,
-        })
-        .collect())
+    let declared: std::collections::HashSet<&str> =
+        payload.sections.iter().map(String::as_str).collect();
+    if declared.len() != payload.sections.len()
+        || payload
+            .sections
+            .iter()
+            .any(|section| !is_valid_section_label(section))
+        || payload
+            .entries
+            .iter()
+            .filter_map(|entry| entry.section.as_deref())
+            .any(|section| !declared.contains(section))
+    {
+        return Err(RepositoryError::InvalidSolutionPackPlan(
+            "persisted Explore navigation sections are invalid".into(),
+        ));
+    }
+    Ok(PackExploreNavigation {
+        entries: payload
+            .entries
+            .into_iter()
+            .map(|entry| ExploreNavigationEntry {
+                blueprint_code: entry.blueprint_code,
+                visible_to_role_codes: entry.visible_to_role_codes,
+                section: entry.section,
+            })
+            .collect(),
+        sections: payload.sections,
+    })
 }
 
-/// What a pack's shortcut must match: the blueprint and its roles. Packs do
-/// not group shortcuts, so the section the workspace put one in is ignored.
-fn canonical_navigation_entry(entry: &ExploreNavigationEntry) -> ExploreNavigationEntry {
-    let mut entry = entry.clone();
-    entry.visible_to_role_codes.sort();
-    entry.section = None;
-    entry
+/// Whether the workspace's shortcut is the one a pack's shortcut asks for:
+/// the same blueprint and roles, and the pack's section if it names one. A
+/// pack shortcut without a section leaves its grouping to the workspace.
+fn navigation_entry_matches(
+    current: &ExploreNavigationEntry,
+    desired: &ExploreNavigationEntry,
+) -> bool {
+    let sorted_roles = |entry: &ExploreNavigationEntry| {
+        let mut roles = entry.visible_to_role_codes.clone();
+        roles.sort();
+        roles
+    };
+    current.blueprint_code == desired.blueprint_code
+        && sorted_roles(current) == sorted_roles(desired)
+        && desired
+            .section
+            .as_ref()
+            .is_none_or(|section| current.section.as_ref() == Some(section))
 }
 
 fn navigation_entries_all_exact(
@@ -5337,13 +5392,12 @@ fn navigation_entries_all_exact(
     desired: &[ExploreNavigationEntry],
 ) -> bool {
     desired.iter().all(|desired| {
-        let desired = canonical_navigation_entry(desired);
         let mut matches = current
             .iter()
             .filter(|current| current.blueprint_code == desired.blueprint_code);
         matches
             .next()
-            .is_some_and(|current| canonical_navigation_entry(current) == desired)
+            .is_some_and(|current| navigation_entry_matches(current, desired))
             && matches.next().is_none()
     })
 }
@@ -5358,10 +5412,7 @@ fn navigation_entries_appendable(
             .filter(|current| current.blueprint_code == desired.blueprint_code);
         match matches.next() {
             None => true,
-            Some(current) => {
-                canonical_navigation_entry(current) == canonical_navigation_entry(desired)
-                    && matches.next().is_none()
-            }
+            Some(current) => navigation_entry_matches(current, desired) && matches.next().is_none(),
         }
     })
 }
