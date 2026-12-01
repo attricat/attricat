@@ -76,6 +76,9 @@ fn open(
 pub(super) const REDACTED_SECRET: &str = "[redacted]";
 /// What is stored when a failure cannot be checked for secret values.
 pub(super) const UNCHECKED_DIAGNOSTIC: &str = "operation failure (diagnostics redacted)";
+/// The shortest start of a secret that is redacted when it ends the text, as
+/// it does when the runtime cut a message inside a secret value.
+const MIN_REDACTED_SECRET_FRAGMENT_BYTES: usize = 4;
 
 /// Replaces every value of the extension's secrets in `text`, as written and
 /// as escaped inside a JSON string. These are the only credentials a
@@ -90,7 +93,7 @@ pub(super) fn without_secrets(text: &str, secrets: &[String]) -> String {
     // A longer secret may contain a shorter one; replace it whole first.
     secrets.sort_by_key(|secret| std::cmp::Reverse(secret.len()));
     let mut text = text.to_owned();
-    for secret in secrets {
+    for &secret in &secrets {
         text = text.replace(secret, REDACTED_SECRET);
         let escaped = serde_json::to_string(secret).unwrap_or_default();
         let escaped = escaped.trim_matches('"');
@@ -98,7 +101,27 @@ pub(super) fn without_secrets(text: &str, secrets: &[String]) -> String {
             text = text.replace(escaped, REDACTED_SECRET);
         }
     }
+    // The runtime bounds component text before it reaches here, so a secret
+    // may survive only as a cut-off start at the very end.
+    for secret in secrets {
+        let escaped = serde_json::to_string(secret).unwrap_or_default();
+        for form in [secret, escaped.trim_matches('"')] {
+            if let Some(fragment) = trailing_fragment(&text, form) {
+                text.truncate(text.len() - fragment);
+                text.push_str(REDACTED_SECRET);
+            }
+        }
+    }
     text
+}
+
+/// The length of the longest proper start of `secret`, at least
+/// [`MIN_REDACTED_SECRET_FRAGMENT_BYTES`] long, that ends `text`.
+fn trailing_fragment(text: &str, secret: &str) -> Option<usize> {
+    (MIN_REDACTED_SECRET_FRAGMENT_BYTES..secret.len())
+        .rev()
+        .filter(|&length| secret.is_char_boundary(length))
+        .find(|&length| text.ends_with(&secret[..length]))
 }
 
 impl AttricatRepository {
@@ -205,7 +228,7 @@ impl AttricatRepository {
 
     /// `text` an extension wrote, without its secret values; only a fixed
     /// notice when its secrets cannot be read.
-    pub(super) async fn without_extension_secrets(&self, extension_id: &str, text: &str) -> String {
+    pub async fn without_extension_secrets(&self, extension_id: &str, text: &str) -> String {
         match self.extension_secret_values(extension_id).await {
             Ok(secrets) => without_secrets(text, &secrets),
             Err(error) => {
@@ -242,6 +265,21 @@ impl AttricatRepository {
 mod tests {
     use super::*;
     use crate::repository::use_extension_credential_key;
+
+    #[test]
+    fn secrets_are_redacted_whole_and_where_the_text_was_cut_inside_one() {
+        let secrets = vec!["sk_live_ABCDEFGHIJKLMNOP".to_owned(), String::new()];
+        assert_eq!(
+            without_secrets("key sk_live_ABCDEFGHIJKLMNOP refused", &secrets),
+            "key [redacted] refused"
+        );
+        assert_eq!(
+            without_secrets("upstream ?api_token=sk_live_ABCDEF", &secrets),
+            "upstream ?api_token=[redacted]"
+        );
+        // A start shorter than the minimum fragment is ordinary text.
+        assert_eq!(without_secrets("ask", &secrets), "ask");
+    }
 
     #[test]
     fn ciphertexts_are_bound_to_their_workspace_extension_and_name() {

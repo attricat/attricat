@@ -1031,7 +1031,7 @@ pub(super) async fn command(
     if !valid_locale(&locale) {
         return Err(ApiError::invalid_input("locale is invalid".into()));
     }
-    let response = state
+    let response = match state
         .extension_runtime
         .invoke_command(
             &installation,
@@ -1043,15 +1043,24 @@ pub(super) async fn command(
             command.max_response_bytes,
         )
         .await
-        .map_err(|error| match error {
-            ExtensionRuntimeError::CommandRejected(rejection) => {
-                ApiError::extension_command_rejected(&extension_id, &rejection)
-            }
-            error => {
-                tracing::warn!(extension = %extension_id, command = %command.id, %error, "extension command failed");
-                ApiError::service_unavailable("extension command failed")
-            }
-        })?;
+    {
+        Ok(response) => response,
+        Err(ExtensionRuntimeError::CommandRejected(mut rejection)) => {
+            // The reason reaches whoever ran the command, so it must not
+            // carry a secret the component read.
+            rejection.message = repository
+                .without_extension_secrets(&extension_id, &rejection.message)
+                .await;
+            return Err(ApiError::extension_command_rejected(
+                &extension_id,
+                &rejection,
+            ));
+        }
+        Err(error) => {
+            tracing::warn!(extension = %extension_id, command = %command.id, %error, "extension command failed");
+            return Err(ApiError::service_unavailable("extension command failed"));
+        }
+    };
     let response: Value = serde_json::from_str(&response)
         .map_err(|_| ApiError::service_unavailable("extension command returned invalid JSON"))?;
     validate_schema(&command.response_schema, &response)
@@ -1430,10 +1439,10 @@ pub(super) async fn dev_artifact(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// How a WebAssembly component begins: the magic number, then the version and
-/// layer that distinguish it from a core module.
 /// How many lifecycle records one page lists.
 const LIFECYCLE_PAGE_SIZE: usize = 50;
+/// How a WebAssembly component begins: the magic number, then the version and
+/// layer that distinguish it from a core module.
 const WASM_COMPONENT_PREAMBLE: [u8; 8] = *b"\0asm\x0d\0\x01\0";
 
 /// Replaces an installed release's server component with a development build,

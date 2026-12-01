@@ -115,8 +115,17 @@ impl AttricatRepository {
         let revoked = sqlx::query("UPDATE personal_api_tokens SET revoked_at = clock_timestamp() WHERE id = $1 AND user_id = $2 AND workspace_id = $3 AND revoked_at IS NULL").bind(token_id).bind(user_id).bind(workspace_id).execute(&mut *tx).await?.rows_affected() == 1;
         if revoked {
             // Delegated access ends with its source: every token this one
-            // issued, and the tokens those issued, are revoked with it.
-            sqlx::query("WITH RECURSIVE issued (id) AS (SELECT id FROM personal_api_tokens WHERE issuer_token_id = $1 UNION SELECT token.id FROM personal_api_tokens token JOIN issued ON token.issuer_token_id = issued.id) UPDATE personal_api_tokens SET revoked_at = clock_timestamp() WHERE id IN (SELECT id FROM issued) AND revoked_at IS NULL").bind(token_id).execute(&mut *tx).await?;
+            // issued, and the tokens those issued, are revoked with it. One
+            // statement sees only the tokens committed when it started, and
+            // issuance locks only its direct issuer, so repeat until a fresh
+            // snapshot finds no token left; the rows revoked so far stay
+            // locked, so a later issuance from them fails its recheck.
+            loop {
+                let revoked_descendants = sqlx::query("WITH RECURSIVE issued (id) AS (SELECT id FROM personal_api_tokens WHERE issuer_token_id = $1 UNION SELECT token.id FROM personal_api_tokens token JOIN issued ON token.issuer_token_id = issued.id) UPDATE personal_api_tokens SET revoked_at = clock_timestamp() WHERE id IN (SELECT id FROM issued) AND revoked_at IS NULL").bind(token_id).execute(&mut *tx).await?.rows_affected();
+                if revoked_descendants == 0 {
+                    break;
+                }
+            }
             self.commit_mutation(tx).await?;
         }
         Ok(revoked)
