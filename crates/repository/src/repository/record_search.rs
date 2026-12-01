@@ -4453,7 +4453,7 @@ const MAX_LABEL_PATH_MATCHES: i64 = 200;
 /// How many pages of [`MAX_LABEL_PATH_MATCHES`] candidates a plain term scans
 /// for records the reader may read, so one term stays a bounded number of
 /// queries however many records it matches.
-const MAX_LABEL_PATH_MATCH_PAGES: usize = 3;
+const MAX_LABEL_PATH_MATCH_PAGES: usize = 10;
 /// Path leaf that matches records by ID instead of by attribute value.
 const ID_SELECTOR: &str = "@id";
 /// Bounds one `@id` term; saved-view queries are length-limited as well.

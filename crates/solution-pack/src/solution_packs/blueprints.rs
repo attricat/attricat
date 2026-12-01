@@ -874,14 +874,21 @@ fn validate_target_references(
                     ))
                 })?;
                 let shapes = shapes(target);
-                if resolved(&shapes, &scope.attribute) {
-                    problems.extend(target_scope_problem(
-                        &attribute.code,
-                        scope,
-                        target_code,
-                        |code| shapes.get(code).copied().flatten(),
-                    ));
-                }
+                // An extension type is never a relationship, so it is known
+                // here not to be one the scope can name.
+                problems.extend(target_scope_problem(
+                    &attribute.code,
+                    scope,
+                    target_code,
+                    |code| {
+                        shapes.get(code).map(|shape| {
+                            shape.unwrap_or(TargetAttributeShape {
+                                value_type: ValueType::Json,
+                                cardinality: None,
+                            })
+                        })
+                    },
+                ));
             }
             if let Some(problem) = problems.into_iter().next() {
                 return invalid(format!("blueprint '{owner_key}' {problem}"));

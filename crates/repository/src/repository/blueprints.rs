@@ -528,13 +528,17 @@ impl AttricatRepository {
         version: i64,
     ) -> Result<Option<BlueprintWithAttributes>, RepositoryError> {
         validate_code(code)?;
-        if let Some(family) = self.revision_family(code, version).await?
-            && let Some(revision) = self
+        if let Some(family) = self.revision_family(code, version).await? {
+            if let Some(revision) = self
                 .cached_decorated_revision(&self.revision_key(family, version))
                 .await?
-        {
-            return Ok(Some(revision));
+            {
+                return Ok(Some(revision));
+            }
+            let blueprint = self.blueprint_revision_row(family, version).await?;
+            return self.with_attributes(blueprint).await;
         }
+        // A family not found may be cached from before it was created.
         let blueprint = sqlx::query_as::<_, Db<Blueprint>>(AssertSqlSafe(format!(
             r#"SELECT {BLUEPRINT_COLUMNS}
                FROM blueprints
@@ -556,13 +560,21 @@ impl AttricatRepository {
         version: i64,
     ) -> Result<Option<BlueprintWithAttributes>, RepositoryError> {
         validate_code(code)?;
-        if let Some(family) = self.revision_family(code, version).await?
-            && let Some(revision) = self
+        if let Some(family) = self.revision_family(code, version).await? {
+            // Only published revisions are cached.
+            if let Some(revision) = self
                 .cached_decorated_revision(&self.revision_key(family, version))
                 .await?
-        {
-            return Ok(Some(revision));
+            {
+                return Ok(Some(revision));
+            }
+            let blueprint = self
+                .blueprint_revision_row(family, version)
+                .await?
+                .filter(|blueprint| blueprint.status == RevisionStatus::Published);
+            return self.with_attributes(blueprint).await;
         }
+        // A family not found may be cached from before it was created.
         let blueprint = sqlx::query_as::<_, Db<Blueprint>>(
             AssertSqlSafe(format!(r#"SELECT {BLUEPRINT_COLUMNS}
                FROM blueprints

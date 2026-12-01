@@ -39,8 +39,8 @@ four policies:
 
 | Policy | Meaning | Used for |
 | --- | --- | --- |
-| `Immutable` | The value never changes for its key; only LRU eviction removes it. | Published blueprint revisions (`blueprint_revision`, `blueprint_revision_code`) and installed release manifests (`extension_manifest`). Drafts are never cached. |
-| `Generation` | The key embeds a workspace generation the request read, so a write makes a new key and old entries age out unused. | `context_tree`, `enabled_rules`, `blueprint_latest_id`, `blueprint_latest_code`, `client_contributions`, `extension_layout`, `export_destinations`, `explore_navigation`, `blueprint_table_paths`. |
+| `Immutable` | The value never changes for its key; only LRU eviction removes it. | Published blueprint revisions by family ID and version (`blueprint_revision`) and installed release manifests (`extension_manifest`). Drafts are never cached. |
+| `Generation` | The key embeds a workspace generation the request read, so a write makes a new key and old entries age out unused. | `context_tree`, `enabled_rules`, `blueprint_latest_id`, `blueprint_latest_code`, `blueprint_revision_family` (a code and version's family ID), `client_contributions`, `extension_layout`, `export_destinations`, `explore_navigation`, `blueprint_table_paths`. |
 | `LocalGeneration` | Like `Generation`, but never read from or written to Redis. For values that also depend on state every process bootstraps at startup without advancing a generation, which a deploy can change. | `workspace_permissions`. |
 | `Ttl { fresh, stale }` | Served for `fresh`; for a further `stale` one caller reloads while others get the stale value. Use it only where bounded staleness is acceptable. | `active_workspaces` (5 s fresh, 5 s stale), the background loops' workspace list, `tree_facet_counts` (the Explorer's tree counts). |
 

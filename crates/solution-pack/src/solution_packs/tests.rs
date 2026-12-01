@@ -5599,6 +5599,25 @@ fn picker_filters_and_target_scopes_are_checked_against_the_packs_targets() {
 "#,
     ))
     .unwrap();
+    // A scope must name a relationship, which an extension type never is.
+    assert_invalid(
+        &archive_with_attribute_lines(
+            r#"  - code: main_category
+    value_type: relationship
+    target_blueprint: blueprints/category
+    cardinality: one
+  - code: rated_category
+    value_type: relationship
+    target_blueprint: blueprints/category
+    cardinality: one
+    target_scope: {attribute: rating, equals: main_category}
+"#,
+            r#"  - code: rating
+    extension_type: 'acme:stars@^1'
+"#,
+        ),
+        "'rating' is not a relationship of 'category' with cardinality: one",
+    );
 
     assert_invalid(
         &archive_with_attribute_lines(

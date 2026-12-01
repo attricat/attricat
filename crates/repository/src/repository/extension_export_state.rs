@@ -793,14 +793,20 @@ impl AttricatRepository {
             bounded_json(error, MAX_EXPORT_ERROR_BYTES, "export error")?;
             // Anyone who may read the record sees its export error, so the
             // extension's secret values never reach it. The error is checked
-            // as the extension wrote it; redaction may lengthen it slightly.
+            // as the extension wrote it.
+            let unchecked = || json!({ RUN_DIAGNOSTIC_MESSAGE_FIELD: UNCHECKED_DIAGNOSTIC });
             *error = match self.extension_secret_values(extension_id).await {
                 Ok(secrets) => without_secrets_in_json(error, &secrets),
                 Err(error) => {
                     tracing::warn!(extension = %extension_id, %error, "export error kept without its content");
-                    json!({ RUN_DIAGNOSTIC_MESSAGE_FIELD: UNCHECKED_DIAGNOSTIC })
+                    unchecked()
                 }
             };
+            // A short secret's marker is longer than the secret; keep the
+            // stored error within the bound all the same.
+            if bounded_json(error, MAX_EXPORT_ERROR_BYTES, "export error").is_err() {
+                *error = unchecked();
+            }
         }
         if update.record_revision.is_some_and(|revision| revision < 0) {
             return Err(invalid("record revision must not be negative"));
