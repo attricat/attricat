@@ -351,6 +351,13 @@ Workspace settings (navigation, tag colors, extension layout, agent settings)
 return to empty. Role grants and pending invitations scoped to a blueprint,
 record or context are removed, since those ids never come back.
 
+The reset also advances the workspace's `catalog_epoch`, which pack planning
+folds into the IDs it generates (`deterministic_target_id`). Applying the same
+archive with the same prefix again therefore creates blueprints, contexts and
+other resources with new IDs, so nothing cached under a deleted ID, such as an
+immutable published blueprint revision, is served for them. A workspace that
+was never reset keeps the IDs it would have had without an epoch.
+
 Members, workspace-wide role grants, roles, teams, personal API tokens,
 single sign-on, installed extensions with their grants, secrets, connections,
 storage and schedules, workspace translations, presentation assets, files and

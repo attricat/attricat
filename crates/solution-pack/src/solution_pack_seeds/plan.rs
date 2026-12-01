@@ -12,8 +12,8 @@ use serde_json::Value;
 use super::SeedSavedSearch;
 use crate::solution_packs::{
     BlueprintPublication, MappingKind, Outcome, PlanActionKind, PlanResourceKind, PlannedAction,
-    PlannedMapping, SolutionPackError, ValidatedSolutionPack, deterministic_target_id,
-    physical_code, resource_code,
+    PlannedMapping, SolutionPackError, TargetIdScope, ValidatedSolutionPack,
+    deterministic_target_id, physical_code, resource_code,
 };
 
 /// Saved searches a pack installs are shared with the whole workspace.
@@ -105,7 +105,7 @@ pub(crate) fn plan_prerequisites(
     pack: &ValidatedSolutionPack,
     prefix: &str,
     publication: BlueprintPublication,
-    workspace_id: uuid::Uuid,
+    target_ids: TargetIdScope,
     seed: &SeedWorkspaceSnapshot,
 ) -> (
     Vec<PlannedMapping>,
@@ -141,13 +141,13 @@ pub(crate) fn plan_prerequisites(
                 }]),
             ),
             PrerequisiteResolution::Missing => (
-                deterministic_target_id(workspace_id, pack, prefix, publication, &prerequisite.key),
+                deterministic_target_id(target_ids, pack, prefix, publication, &prerequisite.key),
                 serde_json::json!({"pack_id": prerequisite.id, "available_versions": []}),
                 (PlanActionKind::Blocked, "prerequisite_missing"),
                 serde_json::json!([]),
             ),
             PrerequisiteResolution::Incompatible { versions } => (
-                deterministic_target_id(workspace_id, pack, prefix, publication, &prerequisite.key),
+                deterministic_target_id(target_ids, pack, prefix, publication, &prerequisite.key),
                 serde_json::json!({"pack_id": prerequisite.id, "available_versions": versions}),
                 (PlanActionKind::Blocked, "prerequisite_incompatible"),
                 serde_json::json!([]),
@@ -193,7 +193,7 @@ pub(crate) fn plan_contexts(
     pack: &ValidatedSolutionPack,
     prefix: &str,
     publication: BlueprintPublication,
-    workspace_id: uuid::Uuid,
+    target_ids: TargetIdScope,
     physical_codes: &BTreeSet<String>,
     blueprint_codes: &BTreeSet<String>,
     seed: &SeedWorkspaceSnapshot,
@@ -266,7 +266,7 @@ pub(crate) fn plan_contexts(
             let mapping = PlannedMapping {
                 resource_kind: PlanResourceKind::Context,
                 logical_key: key.to_owned(),
-                target_id: deterministic_target_id(workspace_id, pack, prefix, publication, key),
+                target_id: deterministic_target_id(target_ids, pack, prefix, publication, key),
                 target_code: code.clone(),
                 target_version: None,
                 mapping_kind: MappingKind::Create,
@@ -320,7 +320,7 @@ pub(crate) struct DependentPlanInput<'a> {
     pub pack: &'a ValidatedSolutionPack,
     pub prefix: &'a str,
     pub publication: BlueprintPublication,
-    pub workspace_id: uuid::Uuid,
+    pub target_ids: TargetIdScope,
     pub seed: &'a SeedWorkspaceSnapshot,
     pub blueprint_outcomes: &'a HashMap<String, Outcome>,
     pub blueprint_mappings: &'a BTreeMap<String, PlannedMapping>,
@@ -342,7 +342,7 @@ impl DependentPlanInput<'_> {
 
     fn target_id(&self, key: &str) -> uuid::Uuid {
         deterministic_target_id(
-            self.workspace_id,
+            self.target_ids,
             self.pack,
             self.prefix,
             self.publication,

@@ -476,13 +476,15 @@ async fn wipe(
     .rows_affected();
     summary.updated("workspace_invitations", invitations);
 
-    // Every generation-keyed cache of the workspace starts over.
+    // Every generation-keyed cache of the workspace starts over, and packs
+    // applied from now on generate IDs the deleted rows never had.
     sqlx::query(
         "UPDATE workspaces SET settings = '{}'::jsonb, \
              attricat_generation = attricat_generation + 1, \
              contexts_generation = contexts_generation + 1, \
              extensions_generation = extensions_generation + 1, \
              access_generation = access_generation + 1, \
+             catalog_epoch = catalog_epoch + 1, \
              updated_at = now() \
          WHERE id = $1",
     )

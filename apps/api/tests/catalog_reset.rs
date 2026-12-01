@@ -373,3 +373,64 @@ async fn catalog_reset_classifies_every_table(pool: PgPool) {
         "remove dropped tables from CATALOG_RESET_TABLES"
     );
 }
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_pack_applied_after_a_reset_is_not_served_from_before_it(pool: PgPool) {
+    let (base_url, server) = start_setup_server(pool.clone()).await;
+    let owner = authenticated_client();
+    let confirm = login_identifier(&pool).await;
+    let first_id = || async {
+        let (id,): (uuid::Uuid,) = sqlx::query_as(
+            "SELECT id FROM blueprints WHERE kind = 'record' AND deleted_at IS NULL ORDER BY code LIMIT 1",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        id
+    };
+    let revision = |id: uuid::Uuid| {
+        let owner = owner.clone();
+        let base_url = base_url.clone();
+        async move {
+            expect_success(
+                owner
+                    .get(format!("{base_url}/blueprints/{id}/versions/1"))
+                    .send()
+                    .await
+                    .unwrap(),
+            )
+            .await
+        }
+    };
+    apply_sample_pack(&owner, &base_url).await;
+    let before = first_id().await;
+    // Caches the published revision under its ID.
+    revision(before).await;
+    expect_status(
+        reset(&owner, &base_url, json!({"confirm": confirm})).await,
+        StatusCode::OK,
+    )
+    .await;
+    apply_sample_pack(&owner, &base_url).await;
+
+    // The re-applied blueprint has a new ID, so its revision is read afresh.
+    let after = first_id().await;
+    assert_ne!(after, before);
+    let served = revision(after).await;
+    let stored: Vec<(uuid::Uuid,)> =
+        sqlx::query_as("SELECT id FROM attributes WHERE blueprint_id = $1 ORDER BY position")
+            .bind(after)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        served["attributes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|attribute| attribute["id"].as_str().unwrap().parse().unwrap())
+            .collect::<Vec<uuid::Uuid>>(),
+        stored.into_iter().map(|(id,)| id).collect::<Vec<_>>()
+    );
+    server.abort();
+}

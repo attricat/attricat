@@ -607,6 +607,7 @@ fn validates_and_plans_extension_layout_item_level_merge() {
     };
     let workspace = |extension_layout| PlanningWorkspaceSnapshot {
         workspace_id: uuid::Uuid::nil(),
+        catalog_epoch: 0,
         physical_codes: BTreeSet::from(["default".to_owned()]),
         existing_blueprints: BTreeMap::new(),
         existing_presentation_assets: BTreeMap::new(),
@@ -664,6 +665,7 @@ fn validates_and_plans_extension_layout_item_level_merge() {
             BlueprintPublication::Draft,
             &PlanningWorkspaceSnapshot {
                 workspace_id: uuid::Uuid::nil(),
+                catalog_epoch: 0,
                 physical_codes: BTreeSet::from(["default".to_owned()]),
                 existing_blueprints: BTreeMap::new(),
                 existing_presentation_assets: BTreeMap::new(),
@@ -723,6 +725,7 @@ fn validates_and_plans_extension_layout_item_level_merge() {
         BlueprintPublication::Draft,
         &PlanningWorkspaceSnapshot {
             workspace_id: uuid::Uuid::nil(),
+            catalog_epoch: 0,
             physical_codes: BTreeSet::from(["default".to_owned()]),
             existing_blueprints: BTreeMap::new(),
             existing_presentation_assets: BTreeMap::new(),
@@ -856,6 +859,7 @@ views:
     };
     let workspace = PlanningWorkspaceSnapshot {
         workspace_id: uuid::Uuid::nil(),
+        catalog_epoch: 0,
         physical_codes: BTreeSet::from(["default".to_owned()]),
         existing_blueprints: BTreeMap::new(),
         existing_presentation_assets: BTreeMap::new(),
@@ -957,6 +961,7 @@ fn planner_appends_satisfies_and_conflicts_explore_navigation() {
     let pack = ValidatedSolutionPack::from_tar_zst(&archive_with_explore_navigation(true)).unwrap();
     let workspace = |navigation| PlanningWorkspaceSnapshot {
         workspace_id: uuid::Uuid::nil(),
+        catalog_epoch: 0,
         physical_codes: BTreeSet::from(["default".to_owned()]),
         existing_blueprints: BTreeMap::new(),
         existing_presentation_assets: BTreeMap::new(),
@@ -1029,6 +1034,7 @@ fn validates_lexicon_and_plans_an_idempotent_append() {
         BlueprintPublication::Publish,
         &PlanningWorkspaceSnapshot {
             workspace_id: uuid::Uuid::nil(),
+            catalog_epoch: 0,
             physical_codes: BTreeSet::from(["default".to_owned()]),
             existing_blueprints: BTreeMap::new(),
             existing_presentation_assets: BTreeMap::new(),
@@ -1097,6 +1103,7 @@ fn planner_blocks_required_navigation_and_skips_optional_unmet_navigation() {
             BlueprintPublication::Draft,
             &PlanningWorkspaceSnapshot {
                 workspace_id: uuid::Uuid::nil(),
+                catalog_epoch: 0,
                 physical_codes: BTreeSet::from(["default".to_owned()]),
                 existing_blueprints: BTreeMap::new(),
                 existing_presentation_assets: BTreeMap::new(),
@@ -1134,6 +1141,7 @@ fn planner_blocks_required_navigation_and_skips_optional_unmet_navigation() {
         BlueprintPublication::Publish,
         &PlanningWorkspaceSnapshot {
             workspace_id: uuid::Uuid::nil(),
+            catalog_epoch: 0,
             physical_codes: BTreeSet::from(["default".to_owned()]),
             existing_blueprints: BTreeMap::new(),
             existing_presentation_assets: BTreeMap::new(),
@@ -2384,6 +2392,7 @@ fn planner_rewrites_portable_references_and_orders_dependencies() {
         BlueprintPublication::Publish,
         &PlanningWorkspaceSnapshot {
             workspace_id: uuid::Uuid::nil(),
+            catalog_epoch: 0,
             physical_codes: BTreeSet::from(["default".to_owned()]),
             existing_blueprints: BTreeMap::new(),
             existing_presentation_assets: BTreeMap::new(),
@@ -2457,6 +2466,7 @@ fn planner_rewrites_relationship_target_lists() {
         BlueprintPublication::Publish,
         &PlanningWorkspaceSnapshot {
             workspace_id: uuid::Uuid::nil(),
+            catalog_epoch: 0,
             physical_codes: BTreeSet::from(["default".to_owned()]),
             existing_blueprints: BTreeMap::new(),
             existing_presentation_assets: BTreeMap::new(),
@@ -2520,6 +2530,7 @@ views:
         BlueprintPublication::Publish,
         &PlanningWorkspaceSnapshot {
             workspace_id: uuid::Uuid::nil(),
+            catalog_epoch: 0,
             physical_codes: BTreeSet::from(["default".to_owned()]),
             existing_blueprints: BTreeMap::new(),
             existing_presentation_assets: BTreeMap::new(),
@@ -2603,6 +2614,7 @@ attributes:
         BlueprintPublication::Draft,
         &PlanningWorkspaceSnapshot {
             workspace_id: uuid::Uuid::nil(),
+            catalog_epoch: 0,
             physical_codes: BTreeSet::from(["default".to_owned()]),
             existing_blueprints: BTreeMap::new(),
             existing_presentation_assets: BTreeMap::new(),
@@ -2637,6 +2649,7 @@ attributes:
         BlueprintPublication::Draft,
         &PlanningWorkspaceSnapshot {
             workspace_id: uuid::Uuid::nil(),
+            catalog_epoch: 0,
             physical_codes: BTreeSet::from(["default".to_owned(), "mapped_base".to_owned()]),
             existing_presentation_assets: BTreeMap::new(),
             existing_blueprints: BTreeMap::from([(
@@ -2682,6 +2695,7 @@ attributes:
         BlueprintPublication::Draft,
         &PlanningWorkspaceSnapshot {
             workspace_id: uuid::Uuid::nil(),
+            catalog_epoch: 0,
             physical_codes: BTreeSet::from(["mapped_base".to_owned()]),
             existing_presentation_assets: BTreeMap::new(),
             existing_blueprints: BTreeMap::from([(
@@ -2812,6 +2826,7 @@ attributes:
         BlueprintPublication::Draft,
         &PlanningWorkspaceSnapshot {
             workspace_id: uuid::Uuid::nil(),
+            catalog_epoch: 0,
             physical_codes: BTreeSet::from(["shared".to_owned()]),
             existing_presentation_assets: BTreeMap::new(),
             existing_blueprints: BTreeMap::from([(
@@ -2862,6 +2877,7 @@ fn planner_rejects_unsafe_prefixes_and_reports_collisions() {
         BlueprintPublication::Draft,
         &PlanningWorkspaceSnapshot {
             workspace_id: uuid::Uuid::nil(),
+            catalog_epoch: 0,
             physical_codes: BTreeSet::from(["default".to_owned(), "ecom_product".to_owned()]),
             existing_blueprints: BTreeMap::new(),
             existing_presentation_assets: BTreeMap::new(),
@@ -2897,6 +2913,7 @@ fn planner_blocks_required_resources_when_optional_dependencies_are_skipped() {
         BlueprintPublication::Draft,
         &PlanningWorkspaceSnapshot {
             workspace_id: uuid::Uuid::nil(),
+            catalog_epoch: 0,
             physical_codes: BTreeSet::from(["default".to_owned()]),
             existing_blueprints: BTreeMap::new(),
             existing_presentation_assets: BTreeMap::new(),
@@ -2939,6 +2956,7 @@ fn planner_blocks_required_resources_when_optional_dependencies_are_skipped() {
         BlueprintPublication::Draft,
         &PlanningWorkspaceSnapshot {
             workspace_id: uuid::Uuid::nil(),
+            catalog_epoch: 0,
             physical_codes: BTreeSet::new(),
             existing_blueprints: BTreeMap::new(),
             existing_presentation_assets: BTreeMap::new(),
@@ -2969,6 +2987,7 @@ fn planner_blocks_required_resources_when_optional_dependencies_are_skipped() {
         BlueprintPublication::Draft,
         &PlanningWorkspaceSnapshot {
             workspace_id: uuid::Uuid::nil(),
+            catalog_epoch: 0,
             physical_codes: BTreeSet::from(["ecom_product".to_owned()]),
             existing_presentation_assets: BTreeMap::new(),
             existing_blueprints: BTreeMap::from([(
@@ -3140,6 +3159,7 @@ attributes:
                 .unwrap_or_else(|error| panic!("{case}: {error}"));
         let empty_workspace = PlanningWorkspaceSnapshot {
             workspace_id: uuid::Uuid::nil(),
+            catalog_epoch: 0,
             physical_codes: BTreeSet::new(),
             existing_blueprints: BTreeMap::new(),
             existing_presentation_assets: BTreeMap::new(),
@@ -3177,6 +3197,7 @@ attributes:
             BlueprintPublication::Draft,
             &PlanningWorkspaceSnapshot {
                 workspace_id: uuid::Uuid::nil(),
+                catalog_epoch: 0,
                 physical_codes: BTreeSet::from(["deps_main".to_owned()]),
                 existing_presentation_assets: BTreeMap::new(),
                 existing_blueprints: BTreeMap::from([(
@@ -3362,6 +3383,7 @@ attributes:
     let pack = ValidatedSolutionPack::from_tar_zst(&archive(&manifest, &files)).unwrap();
     let workspace = PlanningWorkspaceSnapshot {
         workspace_id: uuid::Uuid::nil(),
+        catalog_epoch: 0,
         physical_codes: BTreeSet::from(["default".to_owned()]),
         existing_blueprints: BTreeMap::new(),
         existing_presentation_assets: BTreeMap::new(),
@@ -3460,6 +3482,7 @@ attributes:
     }
     let mut mapped_workspace = PlanningWorkspaceSnapshot {
         workspace_id: uuid::Uuid::nil(),
+        catalog_epoch: 0,
         physical_codes: BTreeSet::from([
             "existing_category".to_owned(),
             "existing_product".to_owned(),
@@ -3527,6 +3550,7 @@ fn planner_uses_workspace_wide_codes_and_deterministic_target_ids() {
         ValidatedSolutionPack::from_tar_zst(&archive(&manifest_value(), &valid_files())).unwrap();
     let workspace = PlanningWorkspaceSnapshot {
         workspace_id: uuid::Uuid::from_u128(1),
+        catalog_epoch: 0,
         physical_codes: BTreeSet::from(["default".to_owned(), "ecom_product".to_owned()]),
         existing_blueprints: BTreeMap::new(),
         existing_presentation_assets: BTreeMap::new(),
@@ -3921,6 +3945,7 @@ fn seed_manifest() -> (Value, Vec<(&'static str, &'static [u8])>) {
 fn seed_workspace(seed: SeedWorkspaceSnapshot) -> PlanningWorkspaceSnapshot {
     PlanningWorkspaceSnapshot {
         workspace_id: uuid::Uuid::nil(),
+        catalog_epoch: 0,
         physical_codes: BTreeSet::from(["default".to_owned()]),
         existing_blueprints: BTreeMap::new(),
         existing_presentation_assets: BTreeMap::new(),
@@ -5188,6 +5213,7 @@ fn planner_publishes_movement_targets_first_and_rewrites_them() {
         BlueprintPublication::Publish,
         &PlanningWorkspaceSnapshot {
             workspace_id: uuid::Uuid::nil(),
+            catalog_epoch: 0,
             physical_codes: BTreeSet::from(["default".to_owned()]),
             existing_blueprints: BTreeMap::new(),
             existing_presentation_assets: BTreeMap::new(),
@@ -5262,6 +5288,7 @@ fn default_from_pack(
 fn default_from_workspace() -> PlanningWorkspaceSnapshot {
     PlanningWorkspaceSnapshot {
         workspace_id: uuid::Uuid::nil(),
+        catalog_epoch: 0,
         physical_codes: BTreeSet::from(["default".to_owned()]),
         existing_blueprints: BTreeMap::new(),
         existing_presentation_assets: BTreeMap::new(),

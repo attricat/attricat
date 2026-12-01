@@ -496,6 +496,7 @@ struct WorkspacePlanningState {
     extension_layout_valid: bool,
     role_codes: std::collections::BTreeSet<String>,
     published_record_codes: std::collections::BTreeSet<String>,
+    catalog_epoch: i64,
 }
 
 async fn workspace_planning_state(
@@ -510,11 +511,12 @@ async fn workspace_planning_state(
     .await?
     .into_iter()
     .collect();
-    let settings: Value =
-        sqlx::query_scalar("SELECT settings FROM workspaces WHERE id = $1 AND deleted_at IS NULL")
-            .bind(workspace_id)
-            .fetch_one(&mut **tx)
-            .await?;
+    let (settings, catalog_epoch): (Value, i64) = sqlx::query_as(
+        "SELECT settings, catalog_epoch FROM workspaces WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(workspace_id)
+    .fetch_one(&mut **tx)
+    .await?;
     let settings_object = settings.as_object();
     let navigation_value = settings_object
         .and_then(|settings| settings.get("explore_navigation"))
@@ -567,6 +569,7 @@ async fn workspace_planning_state(
         extension_layout_valid,
         role_codes,
         published_record_codes,
+        catalog_epoch,
     })
 }
 
@@ -1471,6 +1474,7 @@ impl AttricatRepository {
             extension_layout_valid,
             role_codes,
             published_record_codes,
+            catalog_epoch,
         } = workspace_planning_state(&mut tx, workspace_id).await?;
         let mut existing_blueprints = std::collections::BTreeMap::new();
         for requested in requested_mappings {
@@ -1509,6 +1513,7 @@ impl AttricatRepository {
             publication,
             &PlanningWorkspaceSnapshot {
                 workspace_id,
+                catalog_epoch,
                 physical_codes,
                 existing_blueprints,
                 existing_presentation_assets,
