@@ -723,6 +723,96 @@ test('filters explorer results with a one-level relationship facet', async ({
   ).toBeHidden();
 });
 
+test('filters explorer results through the records linking to them', async ({
+  page,
+}) => {
+  const itemCode = `reverse_item_${suffix()}`;
+  const orderCode = `reverse_order_${suffix()}`;
+  const lineCode = `reverse_line_${suffix()}`;
+  const item = await createRecordBlueprint(
+    itemCode,
+    'Reverse items',
+    'attributes:\n  - code: title\n    value_type: string',
+  );
+  const widget = await createRecord(item, [scalar('title', 'Widget')]);
+  const gadget = await createRecord(item, [scalar('title', 'Gadget')]);
+  // Orders hold no relationship to their lines.
+  const order = await createRecordBlueprint(
+    orderCode,
+    'Reverse orders',
+    'attributes:\n  - code: title\n    value_type: string\n    tags: [searchable]',
+    {
+      views:
+        'views:\n  table:\n    type: table\n    columns:\n      - {field: title}',
+    },
+  );
+  const line = await createRecordBlueprint(
+    lineCode,
+    'Reverse lines',
+    `attributes:
+  - code: title
+    value_type: string
+  - code: order
+    value_type: relationship
+    target_blueprint: '${orderCode}'
+    cardinality: one
+  - code: item
+    value_type: relationship
+    target_blueprint: '${itemCode}'
+    cardinality: one`,
+  );
+  const both = await createRecord(order, [scalar('title', 'Order both')]);
+  const widgetOnly = await createRecord(order, [
+    scalar('title', 'Order widget'),
+  ]);
+  const gadgetOnly = await createRecord(order, [
+    scalar('title', 'Order gadget'),
+  ]);
+  for (const [target, linked] of [
+    [both, widget],
+    [both, gadget],
+    [widgetOnly, widget],
+    [gadgetOnly, gadget],
+  ] as const)
+    await createRecord(line, [
+      scalar('title', 'Line'),
+      relationship('order', target.id),
+      relationship('item', linked.id),
+    ]);
+
+  await page.goto(`/?blueprint=${orderCode}`);
+  await page.getByRole('button', { name: 'Add filter' }).click();
+  const fieldDialog = page.getByRole('dialog', { name: /^Add filter/ });
+  await fieldDialog.getByRole('combobox', { name: 'Field' }).click();
+  await expect(
+    page.locator(`[role="option"][data-value="${lineCode}.item"]`),
+  ).toHaveText(/Reverse lines → item/);
+  await page.locator(`[role="option"][data-value="${lineCode}.item"]`).click();
+  const relationshipDialog = page.getByRole('dialog', { name: /^Select / });
+  await relationshipDialog.getByRole('checkbox', { name: 'Widget' }).check();
+  await relationshipDialog.getByRole('checkbox', { name: 'Gadget' }).check();
+  // Any of the two: every order has a line with one of them.
+  await expect(page.getByText('3 results')).toBeVisible();
+
+  await relationshipDialog
+    .getByRole('button', { name: 'All selected' })
+    .click();
+  await relationshipDialog.getByRole('button', { name: 'Done' }).click();
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get('relationshipFacets'))
+    .toContain('"all"');
+  // All of the two, each on a line of its own.
+  await expect(page.getByText('1 result')).toBeVisible();
+  await expect(
+    page.getByRole('cell', { name: 'Order both', exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('cell', { name: 'Order widget', exact: true }),
+  ).toHaveCount(0);
+  // The filter pill says the selection must all match.
+  await expect(page.getByTitle(/: all of (Widget|Gadget) \+1$/)).toBeVisible();
+});
+
 test('intersects selections from multiple relationship facets', async ({
   page,
 }) => {

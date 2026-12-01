@@ -102,6 +102,26 @@ Termin może zawierać najwyżej 100 ID i nie obsługuje symboli wieloznacznych.
 
 Lista jest częścią zapytania, więc zapisanie wyszukiwania jako [zapisanego wyszukiwania](/pl/guides/explore/#zapisywanie-i-udostępnianie-wyszukiwań) zachowuje stały wybór rekordów.
 
+## Rekordy, które wskazują na wybrane
+
+Ścieżka może też zaczynać się od innego schematu, którego rekordy wskazują na wybrany schemat, nawet jeśli wybrany schemat nie ma relacji w drugą stronę. Załóżmy, że pozycje zamówienia mają relację `order` do zamówień i relację `item` do towarów. Przy wyszukiwaniu zamówień:
+
+| Postać | Przykład | Dopasowuje |
+| --- | --- | --- |
+| `blueprint:term` | `order_line:pilne` | Zamówienia z pozycją, która ma „pilne” w dowolnej własnej wartości. |
+| `blueprint.attribute:term` | `order_line.quantity:>=5` | Zamówienia z pozycją, której `quantity` wynosi co najmniej 5. |
+| `blueprint.relationship:term` | `order_line.item:widget` | Zamówienia z pozycją powiązaną z towarem, który ma „widget” w dowolnej wartości. |
+| `blueprint.rel.attribute:term` | `order_line.item.name:widget` | Zamówienia z pozycją, której towar ma „widget” w `name`. |
+| `blueprint.rel.@id:ids` | `order_line.item.@id:…4a1b` | Zamówienia z pozycją powiązaną z tym towarem. |
+
+Zamówienie pasuje, gdy pasuje co najmniej jedna z jego pozycji. Usunięte pozycje i usunięte powiązania się nie liczą. Pierwszy człon wskazuje schemat pozycji kodem lub nazwą wyświetlaną, bez rozróżniania wielkości liter, a krok wstecz do niego liczy się jako jedna z trzech relacji, przez które może przejść ścieżka, więc `order_line.item.category.name:narzędzia` to najdłuższa taka ścieżka.
+
+- Pierwszeństwo mają własne relacje wybranego schematu i jego własna nazwa: pierwszy człon, który wskazuje jedną z nich, nigdy nie jest odczytywany jako inny schemat.
+- Schemat pozycji musi wskazywać wybrany schemat dokładnie jedną relacją. Jeśli ma ich kilka, na przykład `from_order` i `to_order` przesunięcia, termin jest odrzucany jako niejednoznaczny.
+- Rekordy wskazujące są przeszukiwane tylko dla osoby, która może czytać wszystkie rekordy ich schematu. Dla pozostałych termin przez nie niczego nie dopasowuje.
+
+Każdy termin jest sprawdzany osobno, więc `order_line.item.name:widget order_line.quantity:>=5` może dopasować zamówienie, w którym widget jest na jednej pozycji, a duża ilość na innej.
+
 ## Wyszukiwanie globalne
 
 `*:term` przeszukuje wszystkie schematy, a następnie cofa się wzdłuż relacji, maksymalnie o trzy kroki, aby znaleźć rekordy wybranego schematu powiązane z dopasowaniem.

@@ -90,6 +90,7 @@ mod relationships;
 mod reservations;
 mod retention_sweep;
 mod reusable_attributes;
+mod reverse_hop_search;
 mod role_delegation_races;
 mod round_trip_baseline;
 mod rules;

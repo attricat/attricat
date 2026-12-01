@@ -7,7 +7,7 @@ use crate::model::ExportStatusFilter;
 use attricat_domain::constants::DEFAULT_CONTEXT_CODE;
 use attricat_domain::model::TableLink;
 use attricat_domain::permissions::Permission;
-use attricat_domain::states::{DataQualityFilter, RuleFindingState};
+use attricat_domain::states::{DataQualityFilter, RelationshipMatch, RuleFindingState};
 use attricat_validation::relationship_path::{CodeMatch, resolve_in};
 use attricat_validation::saved_search::{FIELD_PATH_SEPARATOR, MAX_RELATIONSHIP_HOPS};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -136,11 +136,36 @@ pub(super) fn resolved_context(value: &str, attribute: &str, path: &str) -> Stri
     )
 }
 
-#[derive(Clone, Debug, serde::Serialize)]
+#[derive(Clone, Debug)]
 pub struct RecordRelationshipFilter {
     pub field: String,
+    /// Set when the path starts by reaching back to the records that link to
+    /// the searched ones; `relationship_path` then continues from those.
+    pub reverse: Option<ReverseHop>,
     pub relationship_path: Vec<String>,
     pub selected_target_ids: Vec<Uuid>,
+    pub match_mode: RelationshipMatch,
+}
+
+/// The first step of a path that reaches back from the searched records to
+/// the records of another blueprint linking to them, such as from an order to
+/// its lines through each line's `order`. A filter or term starting with one
+/// tests the rest of its path and its condition on those records, and a
+/// searched record matches when at least one of them meets it.
+///
+/// The hop stays apart from the condition it leads to, so that several
+/// conditions can later be tested on the same linking record. A filter or
+/// term today is such a group holding one condition.
+#[derive(Clone, Debug)]
+pub struct ReverseHop {
+    /// The blueprint whose records link to the searched ones.
+    pub blueprint_id: Uuid,
+    /// Its relationship that targets the searched blueprint.
+    pub field: String,
+    /// Whether the reader may read every record of the blueprint. A hop they
+    /// may not read through matches nothing, so search never reveals what a
+    /// hidden linking record holds.
+    pub readable: bool,
 }
 
 /// One hop of a tree facet's source path: a relationship of the previous
@@ -301,6 +326,9 @@ pub struct ResolvedTextTerm {
     /// The term is another way to match the term before it, either of which
     /// suffices, such as a plain term matching through a label path.
     or_previous: bool,
+    /// Set when the path starts by reaching back to the records linking to
+    /// the searched ones; `fields` and `levels` then start from those.
+    reverse: Option<ReverseHop>,
 }
 
 /// How a typed term compares its leaf's column: each bound with its operator,
@@ -323,9 +351,14 @@ enum SimilarValues {
 }
 
 /// The parameters each text term binds: pattern, attribute, path codes, IDs,
-/// similar values, the compared similar term, two typed bounds, then the
-/// blueprints of each path level.
-const TEXT_TERM_PARAMETERS: usize = 8 + MAX_RELATIONSHIP_HOPS + 1;
+/// similar values, the compared similar term, two typed bounds, the
+/// blueprints of each path level, then its reverse hop's.
+const TEXT_TERM_PARAMETERS: usize = 8 + MAX_RELATIONSHIP_HOPS + 1 + REVERSE_HOP_PARAMETERS;
+
+/// The parameters a reverse hop binds: its blueprint and relationship code.
+/// Every filter and term binds them, with or without a hop, so each has a
+/// fixed number of parameters.
+const REVERSE_HOP_PARAMETERS: usize = 2;
 
 /// A tree facet's selection: records reaching a selected node or its descendants.
 #[derive(Clone, Debug)]
@@ -383,12 +416,16 @@ macro_rules! bind_record_filters {
                 query = query
                     .bind(&filter.relationship_path)
                     .bind(&filter.leaf_field)
-                    .bind(&filter.value);
+                    .bind(&filter.value)
+                    .bind(filter.reverse.as_ref().map(|hop| hop.blueprint_id))
+                    .bind(filter.reverse.as_ref().map(|hop| hop.field.as_str()));
             }
             for filter in &filters.relationship_filters {
                 query = query
                     .bind(&filter.relationship_path)
-                    .bind(&filter.selected_target_ids);
+                    .bind(&filter.selected_target_ids)
+                    .bind(filter.reverse.as_ref().map(|hop| hop.blueprint_id))
+                    .bind(filter.reverse.as_ref().map(|hop| hop.field.as_str()));
             }
             for term in &filters.text_terms {
                 let (listed, compared) = match &term.similar {
@@ -414,6 +451,9 @@ macro_rules! bind_record_filters {
                 for level in 0..=MAX_RELATIONSHIP_HOPS {
                     query = query.bind(term.levels.get(level).cloned().unwrap_or_default());
                 }
+                query = query
+                    .bind(term.reverse.as_ref().map(|hop| hop.blueprint_id))
+                    .bind(term.reverse.as_ref().map(|hop| hop.field.as_str()));
             }
             for facet in &filters.tree_facets {
                 query = query
@@ -445,9 +485,12 @@ pub struct RecordSearchScope<'a> {
     pub current_blueprint_version: i64,
 }
 
-#[derive(Clone, Debug, serde::Serialize)]
+#[derive(Clone, Debug)]
 pub struct RecordSearchFilter {
     pub field: String,
+    /// Set when the path starts by reaching back to the records that link to
+    /// the searched ones; `relationship_path` then continues from those.
+    pub reverse: Option<ReverseHop>,
     pub reusable: bool,
     pub relationship_path: Vec<String>,
     pub leaf_field: String,
@@ -753,6 +796,7 @@ struct TextTermParameters {
     compared_similar: usize,
     bounds: usize,
     levels: usize,
+    reverse: usize,
 }
 
 impl TextTermParameters {
@@ -766,6 +810,7 @@ impl TextTermParameters {
             compared_similar: parameter + 5,
             bounds: parameter + 6,
             levels: parameter + 8,
+            reverse: parameter + 8 + MAX_RELATIONSHIP_HOPS + 1,
         }
     }
 
@@ -859,7 +904,84 @@ fn text_term_sql(
         })
         .collect::<Vec<_>>()
         .join(" OR ");
-    format!("({branches})")
+    let condition = format!("({branches})");
+    match &term.reverse {
+        // The path from the linking records is walked in any context, as the
+        // rest of a term's path is.
+        Some(hop) => reverse_hop_sql(hop, &condition, workspace, parameters.reverse, None, plan),
+        None => condition,
+    }
+}
+
+/// `condition`, which tests the records a reverse hop reaches as `e`, turned
+/// into a test of the searched records `e`: one of the records linking to them
+/// through the hop meets it. Its parameters start at `parameter`, in
+/// [`REVERSE_HOP_PARAMETERS`] order. Edges resolve for the context path
+/// `context`, or in any context without one. Deleted linking records and
+/// inactive edges never count, and a hop the reader may not read through
+/// matches nothing.
+fn reverse_hop_sql(
+    hop: &ReverseHop,
+    condition: &str,
+    workspace: usize,
+    parameter: usize,
+    context: Option<usize>,
+    plan: FilterPlan,
+) -> String {
+    if !hop.readable {
+        return "FALSE".to_owned();
+    }
+    let (blueprint, field) = (parameter, parameter + 1);
+    let edge_context = context
+        .map(|context| {
+            format!(
+                " AND {}",
+                resolved_context(
+                    "reverse_edge",
+                    "reverse_relationship",
+                    &format!("${context}")
+                )
+            )
+        })
+        .unwrap_or_default();
+    let relationship = |source: &str| {
+        format!(
+            "reverse_relationship.id = reverse_edge.attribute_id \
+             AND reverse_relationship.blueprint_id = {source}.blueprint_id \
+             AND reverse_relationship.blueprint_version = {source}.blueprint_version \
+             AND reverse_relationship.workspace_id = ${workspace} \
+             AND reverse_relationship.deleted_at IS NULL \
+             AND reverse_relationship.value_type = 'relationship' \
+             AND reverse_relationship.code = ${field}"
+        )
+    };
+    // The linking record is `e` again inside, so the condition reads as it
+    // would on the searched blueprint.
+    match plan {
+        FilterPlan::FromValue => format!(
+            "e.id IN (SELECT reverse_edge.relationship_target_record_id FROM records e \
+             JOIN attribute_values reverse_edge ON reverse_edge.record_id = e.id \
+              AND reverse_edge.workspace_id = ${workspace} AND reverse_edge.active \
+              AND reverse_edge.relationship_target_record_id IS NOT NULL \
+             JOIN attributes reverse_relationship ON {}{edge_context} \
+             WHERE e.workspace_id = ${workspace} AND e.deleted_at IS NULL \
+               AND e.blueprint_id = ${blueprint}::uuid AND {condition})",
+            relationship("e")
+        ),
+        FilterPlan::PerRecord => format!(
+            "EXISTS (SELECT 1 FROM attribute_values reverse_edge \
+             JOIN records reverse_source ON reverse_source.id = reverse_edge.record_id \
+              AND reverse_source.workspace_id = ${workspace} \
+              AND reverse_source.deleted_at IS NULL \
+              AND reverse_source.blueprint_id = ${blueprint}::uuid \
+             JOIN attributes reverse_relationship ON {} \
+             WHERE reverse_edge.relationship_target_record_id = e.id \
+               AND reverse_edge.workspace_id = ${workspace} AND reverse_edge.active{edge_context} \
+               AND EXISTS (SELECT 1 FROM records e WHERE e.id = reverse_source.id AND {condition}) \
+             OFFSET 0)",
+            relationship("reverse_source")
+        ),
+    }
 }
 
 /// The condition limiting a text term to the attribute it names, if any.
@@ -1024,29 +1146,63 @@ fn record_filters_clause(matching: RecordMatching<'_>, first_parameter: usize) -
     let (workspace, context) = (first_parameter, first_parameter + 1);
     let mut next = first_parameter + 2;
     let mut conditions = Vec::new();
+    let filter_plan = if narrowed {
+        FilterPlan::PerRecord
+    } else {
+        FilterPlan::FromValue
+    };
     for filter in &filters.filters {
-        conditions.push(attribute_filter_sql(
-            filter, workspace, context, next, narrowed,
-        ));
-        next += 3;
+        let condition = attribute_filter_sql(filter, workspace, context, next, narrowed);
+        conditions.push(match &filter.reverse {
+            Some(hop) => reverse_hop_sql(
+                hop,
+                &condition,
+                workspace,
+                next + 3,
+                Some(context),
+                filter_plan,
+            ),
+            None => condition,
+        });
+        next += 3 + REVERSE_HOP_PARAMETERS;
     }
     for filter in &filters.relationship_filters {
         let (tables, _) =
             relationship_hop_tables(filter.relationship_path.len(), next, workspace, context);
         let last_edge = format!("edge_{}", filter.relationship_path.len());
-        conditions.push(exists_sql(
-            &tables,
-            &format!(
-                "{last_edge}.relationship_target_record_id = ANY(${}::uuid[])",
-                next + 1
-            ),
-            if narrowed {
-                FilterPlan::PerRecord
-            } else {
-                FilterPlan::FromValue
-            },
-        ));
-        next += 2;
+        let selected = next + 1;
+        // `all` tests each selected record on its own, so through a reverse
+        // hop different linking records may cover different ones.
+        let targets: Vec<String> = match filter.match_mode {
+            RelationshipMatch::Any => vec![format!("= ANY(${selected}::uuid[])")],
+            RelationshipMatch::All => (1..=filter.selected_target_ids.len())
+                .map(|index| format!("= (${selected}::uuid[])[{index}]"))
+                .collect(),
+        };
+        let condition = targets
+            .iter()
+            .map(|target| {
+                let reaches = exists_sql(
+                    &tables,
+                    &format!("{last_edge}.relationship_target_record_id {target}"),
+                    filter_plan,
+                );
+                match &filter.reverse {
+                    Some(hop) => reverse_hop_sql(
+                        hop,
+                        &reaches,
+                        workspace,
+                        next + 2,
+                        Some(context),
+                        filter_plan,
+                    ),
+                    None => reaches,
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" AND ");
+        conditions.push(format!("({condition})"));
+        next += 2 + REVERSE_HOP_PARAMETERS;
     }
     for term in &filters.text_terms {
         let plan = if matching.broad {
@@ -3651,7 +3807,9 @@ impl AttricatRepository {
                 ..term.clone()
             };
             let plan = match self.compile_search_term(selected, &path_term).await {
-                Ok(plan @ TermPlan::Relationship { .. }) => plan,
+                // A label path names relationships of the blueprint, never a
+                // reverse hop.
+                Ok(plan @ TermPlan::Relationship { reverse: None, .. }) => plan,
                 Ok(_)
                 | Err(
                     RepositoryError::InvalidSearchQuery(_)
@@ -3664,6 +3822,7 @@ impl AttricatRepository {
                 source_blueprint_ids,
                 target_blueprint_ids,
                 attribute,
+                reverse: None,
             } = plan
             else {
                 unreachable!("matched a relationship plan above");
@@ -3691,6 +3850,7 @@ impl AttricatRepository {
                     source_blueprint_ids,
                     target_blueprint_ids,
                     attribute,
+                    reverse: None,
                 }
             } else {
                 // Through blueprints the reader reads only in part, a path
@@ -3710,6 +3870,7 @@ impl AttricatRepository {
                     source_blueprint_ids,
                     target_blueprint_ids,
                     ids,
+                    reverse: None,
                 }
             };
             let similar = self.similar_search_values(&path_term, &plan).await?;
@@ -3723,7 +3884,7 @@ impl AttricatRepository {
     /// Whether the actor may read every record of each of `blueprints`:
     /// through a workspace or blueprint-family grant, and a token that
     /// allows reading. Without an actor, the caller authorized the read.
-    async fn actor_reads_blueprints(
+    pub(super) async fn actor_reads_blueprints(
         &self,
         blueprints: impl Iterator<Item = &Uuid>,
     ) -> Result<bool, RepositoryError> {
@@ -3846,13 +4007,15 @@ impl AttricatRepository {
                 }
                 path => path,
             };
+            let (reverse, source, path) = self.search_path_start(selected, selector, path).await?;
             let (fields, source_blueprint_ids, targets) =
-                self.search_relationship_path(selected, path).await?;
+                self.search_relationship_path(&source, path).await?;
             return Ok(TermPlan::Ids {
                 fields,
                 source_blueprint_ids,
                 target_blueprint_ids: targets.iter().map(|target| target.id).collect(),
                 ids,
+                reverse,
             });
         }
         if parts.len() == 1 && alias(parts[0]) {
@@ -3889,26 +4052,33 @@ impl AttricatRepository {
                     attribute.value_type,
                 )?)));
             }
-            if !selected.attributes.iter().any(|a| {
-                a.code.eq_ignore_ascii_case(parts[0]) && a.value_type == ValueType::Relationship
-            }) {
+            let (reverse, source, path) =
+                self.search_path_start(selected, selector, &parts).await?;
+            if reverse.is_none()
+                && !selected.attributes.iter().any(|a| {
+                    a.code.eq_ignore_ascii_case(parts[0]) && a.value_type == ValueType::Relationship
+                })
+            {
                 return Err(RepositoryError::InvalidSearchQuery(format!(
                     "unknown search selector '{}'",
                     parts[0]
                 )));
             }
             let (fields, source_blueprint_ids, targets) =
-                self.search_relationship_path(selected, &parts).await?;
+                self.search_relationship_path(&source, path).await?;
             return Ok(TermPlan::Relationship {
                 fields,
                 source_blueprint_ids,
                 target_blueprint_ids: targets.iter().map(|target| target.id).collect(),
                 attribute: None,
+                reverse,
             });
         }
-        let (fields, source_blueprint_ids, targets) = self
-            .search_relationship_path(selected, &parts[..parts.len() - 1])
+        let (reverse, source, path) = self
+            .search_path_start(selected, selector, &parts[..parts.len() - 1])
             .await?;
+        let (fields, source_blueprint_ids, targets) =
+            self.search_relationship_path(&source, path).await?;
         let leaf = parts[parts.len() - 1];
         let unknown_leaf = || {
             RepositoryError::InvalidSearchQuery(format!("unknown scalar search-path leaf '{leaf}'"))
@@ -3925,6 +4095,19 @@ impl AttricatRepository {
             CodeMatch::IgnoreCase,
         )
         .map_err(|error| RepositoryError::from_path_error(error, |_| unknown_leaf()))?;
+        // `order_line.item:widget` is `item:widget` on the linking records:
+        // free text on the records their relationship reaches.
+        if reverse.is_some() && path.is_empty() && segment.value_type == ValueType::Relationship {
+            let (fields, source_blueprint_ids, targets) =
+                self.search_relationship_path(&source, &[leaf]).await?;
+            return Ok(TermPlan::Relationship {
+                fields,
+                source_blueprint_ids,
+                target_blueprint_ids: targets.iter().map(|target| target.id).collect(),
+                attribute: None,
+                reverse,
+            });
+        }
         if !segment.value_type.is_scalar() {
             return Err(unknown_leaf());
         }
@@ -3943,36 +4126,67 @@ impl AttricatRepository {
                 .map(|target| target.id)
                 .collect(),
             attribute: Some(leaf),
+            reverse,
         })
     }
 
-    /// Walks named relationships from the selected blueprint, matching their
+    /// Where the hops of a selector `path` start: from the selected blueprint,
+    /// or, when the first part names neither one of its relationships nor the
+    /// blueprint itself but a blueprint linking to it, from that blueprint
+    /// through a reverse hop. Returns the hop, the blueprint the remaining
+    /// hops start from, and those hops.
+    async fn search_path_start<'p>(
+        &self,
+        selected: &BlueprintWithAttributes,
+        selector: &str,
+        path: &'p [&'p str],
+    ) -> Result<(Option<ReverseHop>, PathBlueprint, &'p [&'p str]), RepositoryError> {
+        let own = || PathBlueprint {
+            id: selected.blueprint.id,
+            code: selected.blueprint.code.clone(),
+            name: Some(selected.blueprint.name.clone()),
+            attributes: selected.attributes.as_slice().into(),
+        };
+        let Some((first, rest)) = path.split_first() else {
+            return Ok((None, own(), path));
+        };
+        let names_selected = first.eq_ignore_ascii_case(&selected.blueprint.code)
+            || first.eq_ignore_ascii_case(&selected.blueprint.name);
+        let names_relationship = selected.attributes.iter().any(|attribute| {
+            attribute.code.eq_ignore_ascii_case(first)
+                && attribute.value_type == ValueType::Relationship
+        });
+        if names_selected || names_relationship {
+            return Ok((None, own(), path));
+        }
+        match self
+            .resolve_reverse_hop(&selected.blueprint.code, selector, first)
+            .await?
+        {
+            Some(resolved) => Ok((Some(resolved.hop), resolved.source, rest)),
+            None => Ok((None, own(), path)),
+        }
+    }
+
+    /// Walks named relationships from `source`, the selected blueprint or the
+    /// blueprint a reverse hop reaches, matching their
     /// codes without regard to case, by the rule in
     /// [`attricat_validation::relationship_path`]. Returns the relationship
     /// codes, the blueprints each hop starts from, and the blueprints the path
     /// ends on.
     async fn search_relationship_path(
         &self,
-        selected: &BlueprintWithAttributes,
+        source: &PathBlueprint,
         path: &[&str],
     ) -> Result<(Vec<String>, Vec<Vec<Uuid>>, Vec<PathBlueprint>), RepositoryError> {
         if path.is_empty() {
-            return Ok((
-                Vec::new(),
-                Vec::new(),
-                vec![PathBlueprint {
-                    id: selected.blueprint.id,
-                    code: selected.blueprint.code.clone(),
-                    name: Some(selected.blueprint.name.clone()),
-                    attributes: selected.attributes.as_slice().into(),
-                }],
-            ));
+            return Ok((Vec::new(), Vec::new(), vec![source.clone()]));
         }
         let selector = path.join(FIELD_PATH_SEPARATOR);
         let walked = walk_hops(
             &selector,
             path,
-            (&selected.blueprint.code, &selected.attributes),
+            (source.code.as_str(), &*source.attributes),
             CodeMatch::IgnoreCase,
             self,
         )
@@ -3984,7 +4198,7 @@ impl AttricatRepository {
         })?;
         // Each hop starts from the source, then from the targets of the hop
         // before it.
-        let source_blueprint_ids = std::iter::once(vec![selected.blueprint.id])
+        let source_blueprint_ids = std::iter::once(vec![source.id])
             .chain(
                 walked.frontiers[..walked.frontiers.len() - 1]
                     .iter()
@@ -4434,6 +4648,9 @@ enum TermPlan {
         source_blueprint_ids: Vec<Vec<Uuid>>,
         target_blueprint_ids: Vec<Uuid>,
         attribute: Option<SearchLeaf>,
+        /// The path starts by reaching back to the records linking to the
+        /// selected ones, and `fields` continue from those.
+        reverse: Option<ReverseHop>,
     },
     /// `@id:a,b` or `relationship.@id:a,b`: records with one of the listed IDs,
     /// on the selected blueprint or reached through the relationship path.
@@ -4442,6 +4659,7 @@ enum TermPlan {
         source_blueprint_ids: Vec<Vec<Uuid>>,
         target_blueprint_ids: Vec<Uuid>,
         ids: Vec<Uuid>,
+        reverse: Option<ReverseHop>,
     },
 }
 /// Linked records one relationship cell of a table lists.
@@ -4561,32 +4779,40 @@ fn resolved_text_term(
     plan: TermPlan,
     similar: Option<SimilarValues>,
 ) -> ResolvedTextTerm {
-    let (fields, sources, targets, leaf, ids) = match plan {
-        TermPlan::Any | TermPlan::Reachable => (Vec::new(), Vec::new(), vec![selected], None, None),
-        TermPlan::SelectedAttribute(leaf) => (Vec::new(), Vec::new(), vec![selected], leaf, None),
+    let (fields, sources, targets, leaf, ids, reverse) = match plan {
+        TermPlan::Any | TermPlan::Reachable => {
+            (Vec::new(), Vec::new(), vec![selected], None, None, None)
+        }
+        TermPlan::SelectedAttribute(leaf) => {
+            (Vec::new(), Vec::new(), vec![selected], leaf, None, None)
+        }
         TermPlan::Relationship {
             fields,
             source_blueprint_ids,
             target_blueprint_ids,
             attribute,
+            reverse,
         } => (
             fields,
             source_blueprint_ids,
             target_blueprint_ids,
             attribute,
             None,
+            reverse,
         ),
         TermPlan::Ids {
             fields,
             source_blueprint_ids,
             target_blueprint_ids,
             ids,
+            reverse,
         } => (
             fields,
             source_blueprint_ids,
             target_blueprint_ids,
             None,
             Some(ids),
+            reverse,
         ),
     };
     let levels: Vec<Vec<Uuid>> = sources.into_iter().chain([targets]).collect();
@@ -4601,12 +4827,18 @@ fn resolved_text_term(
         similar: similar.filter(|_| typed.is_none()),
         typed,
         fields,
-        selected_levels: (0..levels.len())
-            .filter(|&level| levels[level].contains(&selected))
-            .collect(),
+        // Through a reverse hop the path starts on the linking records only.
+        selected_levels: if reverse.is_some() {
+            vec![0]
+        } else {
+            (0..levels.len())
+                .filter(|&level| levels[level].contains(&selected))
+                .collect()
+        },
         levels,
         ids,
         or_previous: false,
+        reverse,
     }
 }
 

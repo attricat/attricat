@@ -7,6 +7,7 @@ import {
   getBlueprintByCode,
   getCurrentBlueprint,
   getDefaultValues,
+  getIncomingRelationshipBlueprints,
   getRecordHierarchy,
   getRecordApprovals,
   getRecordForm,
@@ -148,6 +149,13 @@ export const blueprintByCodeOptions = (code: string, version?: number) =>
   queryOptions({
     queryKey: recordQueryKeys.blueprintByCode(code, version),
     queryFn: ({ signal }) => getBlueprintByCode(code, version, signal),
+  });
+
+/** The blueprints a search of `code` can reach back through. */
+export const incomingRelationshipBlueprintsOptions = (code: string) =>
+  queryOptions({
+    queryKey: recordQueryKeys.incomingRelationshipBlueprints(code),
+    queryFn: ({ signal }) => getIncomingRelationshipBlueprints(code, signal),
   });
 
 /** The blueprints records can be created from. */

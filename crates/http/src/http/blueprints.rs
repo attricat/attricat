@@ -201,6 +201,19 @@ pub(super) async fn get_blueprint_by_code(
         .map(Json)
         .ok_or_else(|| ApiError::not_found("blueprint"))
 }
+/// The published blueprints whose relationships target the blueprint `code`,
+/// which searches of it can reach back through (reverse hops).
+pub(super) async fn list_incoming_relationship_blueprints(
+    super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
+    ApiPath(code): ApiPath<String>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    repository
+        .get_blueprint_by_code(&code)
+        .await?
+        .ok_or_else(|| ApiError::not_found("blueprint"))?;
+    let items = repository.incoming_relationship_blueprints(&code).await?;
+    Ok(Json(serde_json::json!({ "items": items })))
+}
 pub(super) async fn get_blueprint_by_code_and_version(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath((code, version)): ApiPath<(String, i64)>,

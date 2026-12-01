@@ -124,6 +124,19 @@ export const relationshipPickerModes = {
   filter: 'filter',
 } as const;
 
+/**
+ * How a relationship filter with several selected records matches, as the
+ * API's `match`: a record linking to any of them, or to every one. Through a
+ * reverse hop, such as orders by the items on their lines, different linking
+ * records may cover different selected records.
+ */
+export const relationshipMatches = {
+  any: 'any',
+  all: 'all',
+} as const;
+export type RelationshipMatch =
+  (typeof relationshipMatches)[keyof typeof relationshipMatches];
+
 /** Which way a movement record changes the balance of its target. */
 export const movementDirections = {
   in: 'in',

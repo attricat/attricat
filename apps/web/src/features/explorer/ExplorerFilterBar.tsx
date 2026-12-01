@@ -201,11 +201,17 @@ export const ExplorerFilterBar = ({
   }
   // Relationship facets list one blueprint's records, so only single-target
   // relationships lead to the relationships of their targets. Scalar fields
-  // through any relationship come from the table's path columns.
+  // through any relationship come from the table's path columns; those of
+  // records linking to these come with the reverse paths.
+  // A path filter from a link or saved view is named by its hops too, as
+  // when it was chosen.
+  const hasPathFilter =
+    facets.some((facet) => isRelationshipPath(facet.sourceRelationship.code)) ||
+    filters.some((filter) => isRelationshipPath(filter.field));
   const relationshipPaths = useRelationshipFilterPaths(
     blueprint,
     relationshipAttributes.filter(hasSingleFilterTarget),
-    open && editor.editingIndex === null,
+    (open && editor.editingIndex === null) || hasPathFilter,
   );
   const reusableFields = useQuery(reusableFilterFieldOptions(blueprint));
   // Attached reusable attributes are filtered by their qualified code.
@@ -239,6 +245,8 @@ export const ExplorerFilterBar = ({
               name: relationshipPathLabel(path.code, path),
             }),
           })),
+        // Fields of the records linking to these, through a reverse hop.
+        ...relationshipPaths.fieldPaths,
         ...relationshipAttributes,
         ...relationshipPaths.relationshipPaths,
       ].map((attribute) => [attribute.code, attribute]),
@@ -334,9 +342,13 @@ export const ExplorerFilterBar = ({
         const targetNames = allowedTargetBlueprints(facet.sourceRelationship)
           .map(blueprintName)
           .join(', ');
-        const fieldLabel = facet.ownTree
-          ? targetNames
-          : attributeLabel(facet.sourceRelationship);
+        // A path from the URL carries no name; the discovered one has its hops'.
+        const named = facet.sourceRelationship.name
+          ? facet.sourceRelationship
+          : (relationshipPaths.relationshipPaths.find(
+              (path) => path.code === code,
+            ) ?? facet.sourceRelationship);
+        const fieldLabel = facet.ownTree ? targetNames : attributeLabel(named);
         return (
           <RelationshipFacetChip
             blueprintName={blueprintName}

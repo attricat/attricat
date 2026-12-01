@@ -1,6 +1,17 @@
-import { Box, Chip, Stack } from '@mui/material';
+import {
+  Box,
+  Chip,
+  Stack,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from '@mui/material';
 import { useId, useRef, useState } from 'react';
-import { relationshipPickerModes } from '../records/constants';
+import {
+  relationshipMatches,
+  relationshipPickerModes,
+  type RelationshipMatch,
+} from '../records/constants';
 import {
   RelationshipTargetSearchRow,
   TargetBlueprintSelect,
@@ -26,6 +37,10 @@ import { LoadingState } from '../../components/LoadingState';
 type Props = {
   /** Names a target blueprint in the switcher between several. */
   blueprintName?: (code: string) => string;
+  /** How several selected records match; shown with `onMatchChange`. */
+  match?: RelationshipMatch;
+  /** Offers the choice between any and all once several are selected. */
+  onMatchChange?: (match: RelationshipMatch) => void;
   onSelectedIdsChange: (ids: string[]) => void;
   selectedIds: string[];
   /** The blueprints whose records can be chosen; a switcher picks among several. */
@@ -34,6 +49,8 @@ type Props = {
 
 export const RelationshipTargetPicker = ({
   blueprintName = (code) => code,
+  match = relationshipMatches.any,
+  onMatchChange,
   onSelectedIdsChange,
   selectedIds,
   targetBlueprints,
@@ -43,6 +60,7 @@ export const RelationshipTargetPicker = ({
   const [targetBlueprint, setTargetBlueprint] = useState(targetBlueprints[0]);
   const pickerContentRoot = useRef<HTMLDivElement>(null);
   const optionName = useId();
+  const matchLabelId = useId();
   const addIds = (ids: readonly string[]) => {
     const added = ids.filter((id) => !selectedIds.includes(id));
     if (added.length > 0) onSelectedIdsChange([...selectedIds, ...added]);
@@ -100,6 +118,30 @@ export const RelationshipTargetPicker = ({
             />
           ))}
         </Box>
+      )}
+      {onMatchChange && selectedIds.length > 1 && (
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          <Typography color="textSecondary" id={matchLabelId} variant="body2">
+            {t('explorer.relationshipMatchLabel')}
+          </Typography>
+          <ToggleButtonGroup
+            aria-labelledby={matchLabelId}
+            exclusive
+            onChange={(_, next: RelationshipMatch | null) => {
+              // Choosing the selected button again keeps it.
+              if (next !== null) onMatchChange(next);
+            }}
+            size="small"
+            value={match}
+          >
+            <ToggleButton value={relationshipMatches.any}>
+              {t('explorer.relationshipMatchAny')}
+            </ToggleButton>
+            <ToggleButton value={relationshipMatches.all}>
+              {t('explorer.relationshipMatchAll')}
+            </ToggleButton>
+          </ToggleButtonGroup>
+        </Stack>
       )}
       <RelationshipTargetList
         isSingle={false}

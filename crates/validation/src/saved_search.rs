@@ -4,7 +4,7 @@
 use crate::predicate::MAX_TAG_LENGTH;
 use attricat_domain::attribute_options::Cardinality;
 use attricat_domain::constants::DEFAULT_CONTEXT_CODE;
-use attricat_domain::states::{DataQualityFilter, ExportStatus};
+use attricat_domain::states::{DataQualityFilter, ExportStatus, RelationshipMatch};
 use attricat_domain::value_type::ValueType;
 use serde_json::Value;
 
@@ -124,7 +124,12 @@ fn valid_relationship_facet(facet: &Value) -> bool {
             .all(|key| {
                 matches!(
                     key.as_str(),
-                    "field" | "selectedIds" | "targetBlueprint" | "hierarchyField" | "ownTree"
+                    "field"
+                        | "selectedIds"
+                        | "targetBlueprint"
+                        | "hierarchyField"
+                        | "ownTree"
+                        | "match"
                 )
             })
             && non_empty_str(facet.get("field")).is_some()
@@ -146,6 +151,12 @@ fn valid_relationship_facet(facet: &Value) -> bool {
             && facet
                 .get("ownTree")
                 .is_none_or(|own_tree| own_tree == &Value::Bool(true))
+            // How several selected records match; absent means `any`.
+            && facet.get("match").is_none_or(|mode| {
+                mode.as_str()
+                    .and_then(RelationshipMatch::parse)
+                    .is_some()
+            })
     })
 }
 
@@ -482,9 +493,19 @@ mod tests {
                 .is_err()
             );
         }
+        let all = json!({
+            "blueprint": "order",
+            "relationshipFacets": [
+                {"field": "order_line.item", "selectedIds": [id, uuid::Uuid::new_v4()], "targetBlueprint": "item", "match": "all"},
+            ],
+        });
+        validate_state(EXPLORER_SEARCH_KIND, &all).unwrap();
+        assert_eq!(normalize_state(&all), all);
         for facet in [
             json!({"field": "model.brand", "hierarchyField": ""}),
             json!({"field": "parent", "ownTree": false}),
+            json!({"field": "order_line.item", "match": "every"}),
+            json!({"field": "order_line.item", "match": true}),
         ] {
             assert!(
                 validate_state(

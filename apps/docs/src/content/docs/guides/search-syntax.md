@@ -102,6 +102,26 @@ A term lists at most 100 IDs, and wildcards are not allowed. IDs that do not exi
 
 Because the list is part of the query, saving the search as a [saved search](/guides/explore/#save-and-share-searches) keeps a fixed selection of records.
 
+## Records that link here
+
+A path can also start from another blueprint whose records link to the chosen one, even though the chosen blueprint holds no relationship back. Suppose order lines have an `order` relationship to orders and an `item` relationship to items. Searching orders:
+
+| Form | Example | Matches |
+| --- | --- | --- |
+| `blueprint:term` | `order_line:urgent` | Orders with a line that has "urgent" in any of its own values. |
+| `blueprint.attribute:term` | `order_line.quantity:>=5` | Orders with a line whose `quantity` is at least 5. |
+| `blueprint.relationship:term` | `order_line.item:widget` | Orders with a line linked to an item with "widget" in any value. |
+| `blueprint.rel.attribute:term` | `order_line.item.name:widget` | Orders with a line whose item's `name` contains "widget". |
+| `blueprint.rel.@id:ids` | `order_line.item.@id:…4a1b` | Orders with a line linked to that item. |
+
+An order matches when at least one of its lines matches. Deleted lines and links that were removed don't count. The first part names the linking blueprint by code or display name, without regard to case, and the step back to it counts as one of the three relationships a path may follow, so `order_line.item.category.name:tools` is the longest such path.
+
+- The chosen blueprint's own relationships and its own name come first: a first part that names one of them is never read as another blueprint.
+- The linking blueprint must link to the chosen one through exactly one relationship. If it has several, such as a transfer's `from_order` and `to_order`, the term is rejected as ambiguous.
+- Linking records are only searched for someone who may read every record of their blueprint. For anyone else, a term through them matches nothing.
+
+Each term is checked on its own, so `order_line.item.name:widget order_line.quantity:>=5` can match an order whose widget is on one line and whose large quantity is on another.
+
 ## Global search
 
 `*:term` searches every blueprint, then walks back along relationships, up to three steps, to find records of the chosen blueprint connected to a match.

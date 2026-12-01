@@ -39,6 +39,7 @@ macro_rules! error_codes {
 }
 
 error_codes! {
+    AmbiguousReverseRelationship = "ambiguous_reverse_relationship",
     AnnotationNamespaceAdoptionRequired = "annotation_namespace_adoption_required",
     AnnotationRevisionConflict = "annotation_revision_conflict",
     ApprovalAlreadyDecided = "approval_already_decided",
@@ -121,6 +122,7 @@ error_codes! {
     InvalidSearchSort = "invalid_search_sort",
     InvalidLoginIdentifier = "invalid_login_identifier",
     InvalidRange = "invalid_range",
+    InvalidRelationshipMatch = "invalid_relationship_match",
     InvalidRuleDefinition = "invalid_rule_definition",
     InvalidSystemMetadata = "invalid_system_metadata",
     InvalidSystemTags = "invalid_system_tags",
@@ -681,6 +683,26 @@ impl RepositoryError {
             Self::RelationshipPathConflict(error) => {
                 plain(Unprocessable, Code::RelationshipPathTypeConflict).with_details(json!(error))
             }
+            Self::AmbiguousReverseRelationship {
+                path,
+                blueprint,
+                target,
+                relationships,
+            } => plain(BadRequest, Code::AmbiguousReverseRelationship).with_details(json!({
+                "path": path,
+                "blueprint": blueprint,
+                "target": target,
+                "relationships": relationships,
+            })),
+            Self::InvalidRelationshipMatch {
+                field,
+                value,
+                allowed,
+            } => plain(BadRequest, Code::InvalidRelationshipMatch).with_details(json!({
+                "field": field,
+                "value": value,
+                "allowed": allowed,
+            })),
             Self::InvalidBlueprintDefinition(reason) => {
                 plain(Unprocessable, Code::InvalidBlueprintDefinition)
                     .with_details(json!({ "reason": reason }))

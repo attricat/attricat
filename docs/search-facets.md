@@ -61,6 +61,8 @@ A source may also be a relationship path of up to three hops, such as
 `model.brand` on a vehicle whose `model` targets `model` and whose model's
 `brand` targets `brand`. Every hop must be a relationship with a single target
 blueprint and `cardinality: one`, so each source reaches at most one node.
+A facet path never starts with a [reverse hop](relationship-aware-search.md#reverse-hops),
+which `relationship_filters` and attribute filters accept.
 Unlike table columns, filters and `relationship_filters`, a facet path cannot
 pass through a relationship to
 [several target blueprints](blueprints.md#several-target-blueprints): its
@@ -124,6 +126,17 @@ the counts were cached (0 for a new one). Counts for a search term are exact.
 Selection is an OR over the selected nodes and their descendants within a
 facet. Selections across different facets are combined with AND semantics.
 Selecting both a parent and child does not duplicate results.
+
+A plain relationship selection (no hierarchy field), sent as a
+`relationship_filters` item, can instead require every selected record: with
+more than one selected, the Explorer picker offers **Any selected** and **All
+selected**. The entry stores `match: "all"` (absent means any), which the
+search sends as the item's `match`, saved views and share links keep, and the
+filter pill shows as "all of …". Tree selections always match any node and its
+descendants. The Explorer's filter field list also offers relationship paths
+that start with a reverse hop, such as "Order line → Item" on orders, and the
+linking blueprints' own fields; see
+[Reverse hops](relationship-aware-search.md#reverse-hops).
 
 ## API Contract
 
