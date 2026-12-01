@@ -26,7 +26,10 @@ import type {
   RecordBatchCreate,
   ViewDefinition,
 } from './api';
-import { MAX_RECORD_BATCH_OPERATIONS } from './constants';
+import {
+  MAX_RECORD_BATCH_OPERATIONS,
+  recordBatchOperations,
+} from './constants';
 import { blueprintByCodeOptions } from './queryOptions';
 import { recordBatchErrorDetailsSchema } from './schemas';
 
@@ -179,7 +182,7 @@ export const useStagedIncoming = ({
           continue;
         }
         operations.push({
-          op: 'create',
+          op: recordBatchOperations.create,
           blueprint: {
             code: list.blueprint.blueprint.code,
             version: list.blueprint.blueprint.version,

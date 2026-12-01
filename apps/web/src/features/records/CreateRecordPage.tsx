@@ -22,7 +22,11 @@ import { invalidFileReferencesCode } from '../files/constants';
 import { useToast } from '../../components/useToast';
 import { blueprintByCodeOptions } from './queryOptions';
 import { contextListOptions } from '../contexts/queryOptions';
-import { RELATIONSHIP_ID_JOINER, relationshipPickerModes } from './constants';
+import {
+  RELATIONSHIP_ID_JOINER,
+  recordBatchOperations,
+  relationshipPickerModes,
+} from './constants';
 import { addPickerCreatedRecord } from '../explorer/relationshipPickerStorage';
 
 /** Whether a batch save failed on one of the related records, not the new one. */
@@ -154,7 +158,7 @@ export const CreateRecordPage = ({
         // created together, or none is.
         const result = await createRecords({
           operations: [
-            { op: 'create', record_id: recordId, ...input },
+            { op: recordBatchOperations.create, record_id: recordId, ...input },
             ...related,
           ],
         });

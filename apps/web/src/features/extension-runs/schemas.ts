@@ -70,10 +70,9 @@ const runResultSchema = z.object({
   outcome: z.enum(extensionRunResultOutcomes),
   message: z.string().optional(),
 });
-export type ExtensionRunResult = z.infer<typeof runResultSchema>;
 
 /** The well-formed entries of `progress.results`; others are ignored. */
-export const runResults = (progress: Record<string, unknown>) =>
+const runResults = (progress: Record<string, unknown>) =>
   Array.isArray(progress.results)
     ? progress.results.flatMap((item) => {
         const result = runResultSchema.safeParse(item);

@@ -117,6 +117,18 @@ describe('navigation draft', () => {
     expect(added.sections[2].key).toBe(added.key);
   });
 
+  it('keys sections apart from rows, even for a blueprint coded ungrouped', () => {
+    const sections = navigationDraftFromConfiguration({
+      explore_navigation: [
+        { blueprint_code: 'ungrouped', visible_to_role_codes: [] },
+      ],
+      sections: [],
+    });
+    expect(sections.map((section) => section.key)).not.toContain(
+      sections[0].rows[0].rowKey,
+    );
+  });
+
   it('reports missing and duplicate section names', () => {
     const sections = navigationDraftFromConfiguration(saved);
     const row = sections[0].rows[0];

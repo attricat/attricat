@@ -15,6 +15,7 @@ import {
   generatedSequenceResets,
   movementDirections,
   publicationStatuses,
+  recordBatchOperations,
   resultVersionScopeKinds,
   approvalEndReasons,
   approvalCauseKinds,
@@ -578,7 +579,7 @@ export const recordBatchCreateRequestSchema = z.object({
   operations: z
     .array(
       createRecordRequestSchema.extend({
-        op: z.literal('create'),
+        op: z.literal(recordBatchOperations.create),
         record_id: uuidSchema.optional(),
       }),
     )
@@ -586,7 +587,10 @@ export const recordBatchCreateRequestSchema = z.object({
 });
 export const recordBatchCreateResponseSchema = z.object({
   operations: z.array(
-    z.object({ op: z.literal('create'), record: recordSchema }),
+    z.object({
+      op: z.literal(recordBatchOperations.create),
+      record: recordSchema,
+    }),
   ),
 });
 /** What a failed batch adds to its operation's own `error.details`. */

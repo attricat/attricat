@@ -19,6 +19,11 @@ import {
   type ExplorerTableColumn,
 } from './explorerTableColumns';
 
+/** Separates the values of one cell. */
+const cellValueSeparator = ', ';
+/** Stands for the linked records the server left out. */
+const omittedRecordsMark = '…';
+
 /**
  * Search projections contain the related target's scalar but not its
  * attribute definition. Keep that rendering deliberately defensive: an absent
@@ -32,7 +37,9 @@ const RelatedPathValue = ({ value }: { value: unknown }) => {
   if (values.some((item) => typeof item === 'object' && item !== null))
     return <JsonInline noWrap value={value} />;
   return (
-    <Typography variant="body2">{values.map(String).join(', ')}</Typography>
+    <Typography variant="body2">
+      {values.map(String).join(cellValueSeparator)}
+    </Typography>
   );
 };
 
@@ -48,7 +55,7 @@ const RecordLinks = ({
     {links.map(({ id, label }, index) => (
       // Two links can name one record, so the position is part of the key.
       <Fragment key={`${index}:${id}`}>
-        {index > 0 && ', '}
+        {index > 0 && cellValueSeparator}
         <Link params={{ recordId: id }} to="/records/$recordId">
           {label}
         </Link>
@@ -114,13 +121,19 @@ const LinkedRecordsValue = ({
           id: item.id,
           label: item.display || item.id,
         }))}
-        suffix={value.truncated ? ', …' : undefined}
+        suffix={
+          value.truncated
+            ? `${cellValueSeparator}${omittedRecordsMark}`
+            : undefined
+        }
       />
     );
   const labels = value.items.map((item) => item.display || item.id);
   return (
     <Typography sx={{ minWidth: linkedRecordsColumnMinWidth }} variant="body2">
-      {[...labels, ...(value.truncated ? ['…'] : [])].join(', ')}
+      {[...labels, ...(value.truncated ? [omittedRecordsMark] : [])].join(
+        cellValueSeparator,
+      )}
     </Typography>
   );
 };

@@ -40,7 +40,7 @@ export const deliveryFailurePageSchema = z.object({
 });
 
 /** The server sections whose work can fail in the background. */
-export const manifestBackgroundWorkSchema = z.looseObject({
+const manifestBackgroundWorkSchema = z.looseObject({
   server: z
     .looseObject({
       event_handlers: z.array(z.unknown()).default([]),

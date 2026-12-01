@@ -16,8 +16,12 @@ export type NavigationDraftSection = {
   rows: NavigationRow[];
 };
 
-/** Keys the always-present group of shortcuts without a section. */
-export const ungroupedSectionKey = 'ungrouped';
+/**
+ * Keys the always-present group of shortcuts without a section. dnd-kit
+ * needs it apart from every row key, and saved rows are keyed by blueprint
+ * code, so it contains a character codes cannot.
+ */
+export const ungroupedSectionKey = 'ungrouped:';
 
 /** Why a section cannot be saved, if it cannot. */
 export const sectionProblems = {
