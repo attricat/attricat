@@ -23,10 +23,10 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 /// The `blueprints` columns a [`Blueprint`] row is read from.
-const BLUEPRINT_COLUMNS: &str = "id, code, name, kind, version, includes, views, record_schema, status, published_at, created_at, updated_at, deleted_at, definition, definition_hash, movements";
+const BLUEPRINT_COLUMNS: &str = "id, code, name, kind, version, includes, views, record_schema, status, published_at, created_at, updated_at, deleted_at, definition, definition_hash, movements, duplicate";
 
 /// The `attributes` columns an [`Attribute`] row is read from.
-pub(crate) const ATTRIBUTE_COLUMNS: &str = "id, blueprint_id, blueprint_version, code, name, value_type, value_schema, extension_type, default_value, default_from, file_policy, target_blueprint_code, target_blueprint_codes, cardinality, target_cardinality, hierarchy, tags, context_fallback, context_editable, readonly, lock_when_referenced, generated, balance, target_scope, picker_filter, position, created_at, updated_at, deleted_at";
+pub(crate) const ATTRIBUTE_COLUMNS: &str = "id, blueprint_id, blueprint_version, code, name, value_type, value_schema, extension_type, default_value, default_from, file_policy, target_blueprint_code, target_blueprint_codes, cardinality, target_cardinality, hierarchy, tags, context_fallback, context_editable, readonly, lock_when_referenced, owned_by_target, generated, balance, target_scope, picker_filter, position, created_at, updated_at, deleted_at";
 
 /// The ID and version of a blueprint's latest published revision, by code
 /// (`$1`) in a workspace (`$2`).
@@ -49,7 +49,7 @@ impl AttricatRepository {
         Ok(sqlx::query_as::<_, Db<Blueprint>>(
             r#"SELECT DISTINCT ON (id)
                      id, code, name, kind, version, views, includes, record_schema, status, published_at, created_at, updated_at,
-                    deleted_at, definition, definition_hash, movements
+                    deleted_at, definition, definition_hash, movements, duplicate
                FROM blueprints
                WHERE kind = 'record' AND deleted_at IS NULL
                  AND ($1 OR status = 'published')
@@ -67,7 +67,7 @@ impl AttricatRepository {
         Ok(sqlx::query_as::<_, Db<Blueprint>>(
             r#"SELECT DISTINCT ON (id)
                      id, code, name, kind, version, views, includes, record_schema, status, published_at, created_at, updated_at,
-                    deleted_at, definition, definition_hash, movements
+                    deleted_at, definition, definition_hash, movements, duplicate
                FROM blueprints
                WHERE deleted_at IS NULL AND workspace_id = $1
                ORDER BY id, version DESC"#,
@@ -326,9 +326,14 @@ impl AttricatRepository {
                 "could not serialize movements: {error}"
             ))
         })?;
+        validate_duplicate_values(&compiled)?;
+        let duplicate = compiled
+            .duplicate
+            .as_ref()
+            .map(|policy| serde_json::to_value(policy).expect("duplicate policy serializes"));
         let blueprint = sqlx::query_as::<_, Db<Blueprint>>(
-            AssertSqlSafe(format!(r#"INSERT INTO blueprints (id, workspace_id, code, name, kind, version, includes, views, record_schema, status, definition, definition_hash, unique_keys, movements)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'draft', $10, $11, $12, $13)
+            AssertSqlSafe(format!(r#"INSERT INTO blueprints (id, workspace_id, code, name, kind, version, includes, views, record_schema, status, definition, definition_hash, unique_keys, movements, duplicate)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'draft', $10, $11, $12, $13, $14)
                RETURNING {BLUEPRINT_COLUMNS}"#)),
         )
         .bind(blueprint_id)
@@ -344,6 +349,7 @@ impl AttricatRepository {
         .bind(compiled.raw_definition_hash)
         .bind(unique_keys)
         .bind(movements)
+        .bind(duplicate)
         .fetch_one(&mut **transaction)
         .await?
         .into_domain();
@@ -353,9 +359,9 @@ impl AttricatRepository {
             validate_attribute_default_value(&attribute)?;
             attributes.push(
                 sqlx::query_as::<_, Db<Attribute>>(
-                    r#"INSERT INTO attributes (id, workspace_id, blueprint_id, blueprint_version, code, name, value_type, value_schema, extension_type, default_value, default_from, file_policy, target_blueprint_code, cardinality, target_cardinality, tags, context_fallback, context_editable, readonly, position, target_blueprint_codes, hierarchy, generated, balance, target_scope, picker_filter, lock_when_referenced)
-                       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)
-                       RETURNING id, blueprint_id, blueprint_version, code, name, value_type, value_schema, extension_type, default_value, default_from, file_policy, target_blueprint_code, target_blueprint_codes, cardinality, target_cardinality, hierarchy, tags, context_fallback, context_editable, readonly, lock_when_referenced, generated, balance, target_scope, picker_filter, position, created_at, updated_at, deleted_at"#,
+                    r#"INSERT INTO attributes (id, workspace_id, blueprint_id, blueprint_version, code, name, value_type, value_schema, extension_type, default_value, default_from, file_policy, target_blueprint_code, cardinality, target_cardinality, tags, context_fallback, context_editable, readonly, position, target_blueprint_codes, hierarchy, generated, balance, target_scope, picker_filter, lock_when_referenced, owned_by_target)
+                       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28)
+                       RETURNING id, blueprint_id, blueprint_version, code, name, value_type, value_schema, extension_type, default_value, default_from, file_policy, target_blueprint_code, target_blueprint_codes, cardinality, target_cardinality, hierarchy, tags, context_fallback, context_editable, readonly, lock_when_referenced, owned_by_target, generated, balance, target_scope, picker_filter, position, created_at, updated_at, deleted_at"#,
                 )
                 .bind(Uuid::new_v4())
                 .bind(self.workspace_id.0)
@@ -388,6 +394,7 @@ impl AttricatRepository {
                 .bind(attribute.target_scope.map(|scope| serde_json::to_value(scope).expect("target scope serializes")))
                 .bind((!attribute.picker_filter.is_empty()).then(|| serde_json::to_value(&attribute.picker_filter).expect("picker filter serializes")))
                 .bind(attribute.lock_when_referenced)
+                .bind(attribute.owned_by_target)
                 .fetch_one(&mut **transaction)
                 .await?
                 .into_domain(),
@@ -1289,6 +1296,40 @@ impl AttricatRepository {
         }
         Ok(types)
     }
+}
+
+/// Each `duplicate.values` entry must be a valid value of its attribute, as
+/// a `default_value` must.
+fn validate_duplicate_values(
+    compiled: &attricat_blueprint::CompiledBlueprint,
+) -> Result<(), RepositoryError> {
+    let Some(policy) = &compiled.duplicate else {
+        return Ok(());
+    };
+    for (code, value) in &policy.values {
+        let Some(attribute) = compiled.attributes.iter().find(|a| a.code == *code) else {
+            continue;
+        };
+        let invalid = |reason: String| {
+            RepositoryError::InvalidBlueprintDefinition(format!(
+                "duplicate value for attribute '{code}' {reason}"
+            ))
+        };
+        let native = NativeValue::parse(attribute.value_type, value.clone())
+            .map_err(|_| invalid("does not match its value type".into()))?;
+        if let Some(schema) = &attribute.value_schema
+            && let Some(error) = validate_json_schema(schema, &native.json())
+                .map_err(RepositoryError::invalid_blueprint_definition)?
+                .into_iter()
+                .next()
+        {
+            return Err(invalid(format!(
+                "does not match its schema at '{}': {}",
+                error.instance_path, error.message
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn validate_attribute_default_value(

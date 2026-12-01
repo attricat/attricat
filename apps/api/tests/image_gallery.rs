@@ -14,6 +14,7 @@ async fn blueprint(client: &Client, base: &str, policy: &str) -> Value {
 code: gallery
 name: Gallery
 kind: record
+duplicate: {{}}
 views:
   dropdown_option:
     type: dropdown_option

@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use attricat_domain::attribute_options::Cardinality;
+use attricat_domain::attribute_options::{Cardinality, ContextEditable};
 use attricat_domain::value_type::ValueType;
 use sha2::{Digest, Sha256};
 
@@ -56,6 +56,8 @@ pub fn compile(
             context_editable,
             readonly,
             lock_when_referenced,
+            owned_by_target,
+            duplicate_value,
             generated,
             balance,
             target_scope,
@@ -85,6 +87,8 @@ pub fn compile(
                 local.context_editable,
                 local.readonly,
                 local.lock_when_referenced,
+                local.owned_by_target,
+                local.duplicate_value.clone(),
                 local.generated.clone(),
                 local.balance.clone(),
                 local.target_scope.clone(),
@@ -126,6 +130,8 @@ pub fn compile(
                     attribute.context_editable,
                     attribute.readonly,
                     attribute.lock_when_referenced || *lock_when_referenced,
+                    attribute.owned_by_target,
+                    attribute.duplicate_value.clone(),
                     None,
                     None,
                     attribute.target_scope.clone(),
@@ -152,6 +158,8 @@ pub fn compile(
             context_editable,
             readonly,
             lock_when_referenced,
+            owned_by_target,
+            duplicate_value,
             generated,
             balance,
             target_scope,
@@ -168,6 +176,9 @@ pub fn compile(
     validate_declarative_checks(&definition, &attributes)?;
     validate_unique_key_attributes(&definition.unique_keys, &attributes)?;
     validate_selected_hierarchies(&definition.code, &definition.kind, &attributes)?;
+    validate_owned_by_target(&definition, &attributes)?;
+    crate::duplicate::validate_duplicate_policy(&definition, &attributes)?;
+    validate_duplicate_values(&definition, &attributes)?;
     crate::movements::validate_target_scopes(&attributes)?;
     crate::picker_filter::validate_picker_filters(&attributes)?;
     crate::movements::validate_reserved_balances(&attributes)?;
@@ -205,6 +216,7 @@ pub fn compile(
         embedded_rules: definition.embedded_rules,
         unique_keys: definition.unique_keys,
         movements: definition.movements,
+        duplicate: definition.duplicate,
         attributes,
     })
 }
@@ -321,6 +333,111 @@ fn validate_unique_key_attributes(
                     ),
                 });
             }
+        }
+    }
+    Ok(())
+}
+
+/// An `owned_by_target` relationship names the one record a record is part
+/// of: a single link that only the default context holds, required on every
+/// record, and not one a movement manages. A blueprint is part of at most one
+/// kind of record through at most one attribute. Ownership cycles between
+/// blueprints are allowed and bounded when a duplicate copies them.
+fn validate_owned_by_target(
+    definition: &BlueprintDefinition,
+    attributes: &[EffectiveAttribute],
+) -> Result<(), BlueprintError> {
+    let mut owning = attributes
+        .iter()
+        .filter(|attribute| attribute.owned_by_target);
+    let Some(attribute) = owning.next() else {
+        return Ok(());
+    };
+    let invalid = |message: String| BlueprintError::InvalidOwnedByTarget {
+        code: attribute.code.clone(),
+        message,
+    };
+    if let Some(other) = owning.next() {
+        return Err(invalid(format!(
+            "only one attribute may be owned_by_target; '{}' is too",
+            other.code
+        )));
+    }
+    if attribute.value_type != ValueType::Relationship {
+        return Err(invalid(
+            "only relationship attributes can be owned_by_target".into(),
+        ));
+    }
+    if attribute.cardinality != Some(Cardinality::One) {
+        return Err(invalid(
+            "an owned_by_target relationship requires cardinality: one".into(),
+        ));
+    }
+    if attribute.context_editable != ContextEditable::Default {
+        return Err(invalid(
+            "an owned_by_target relationship requires context_editable: default".into(),
+        ));
+    }
+    if definition
+        .movements
+        .iter()
+        .any(|movement| movement.target.relationship == attribute.code && !movement.target.editable)
+    {
+        return Err(invalid(
+            "a relationship a movement manages cannot be owned_by_target".into(),
+        ));
+    }
+    if definition.kind == BlueprintKind::Record {
+        let required = definition
+            .record_schema
+            .as_ref()
+            .and_then(|schema| schema.get("required"))
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|required| {
+                required
+                    .iter()
+                    .any(|code| code.as_str() == Some(attribute.code.as_str()))
+            });
+        if !required {
+            return Err(invalid(
+                "an owned_by_target relationship must be listed in record_schema.required".into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// A `duplicate_value` gives every copy the same value, so it cannot be part
+/// of a unique key, and cannot replace a value a movement sets.
+fn validate_duplicate_values(
+    definition: &BlueprintDefinition,
+    attributes: &[EffectiveAttribute],
+) -> Result<(), BlueprintError> {
+    for attribute in attributes
+        .iter()
+        .filter(|attribute| attribute.duplicate_value.is_some())
+    {
+        let invalid = |message: &str| BlueprintError::InvalidDuplicateValue {
+            code: attribute.code.clone(),
+            message: message.into(),
+        };
+        if definition
+            .unique_keys
+            .iter()
+            .any(|key| key.attributes.contains(&attribute.code))
+        {
+            return Err(invalid(
+                "a unique key attribute cannot have a duplicate_value",
+            ));
+        }
+        if definition
+            .movements
+            .iter()
+            .any(|movement| movement.result.as_deref() == Some(attribute.code.as_str()))
+        {
+            return Err(invalid(
+                "a value a movement sets cannot have a duplicate_value",
+            ));
         }
     }
     Ok(())

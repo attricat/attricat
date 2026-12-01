@@ -20,7 +20,8 @@ type Props = {
   canAskAgent: boolean;
   /** Why agents cannot run; disables asking and says so in its tooltip. */
   agentsUnavailableReason?: string;
-  onDuplicate: () => void;
+  /** Absent when the record's blueprint does not allow duplicates. */
+  onDuplicate?: () => void;
   /** Reverses a movement record; given when the record can be reversed. */
   onReverse?: () => void;
   canDelete: boolean;

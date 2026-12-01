@@ -496,7 +496,7 @@ async fn agent_duplicates_comments_validates_and_reviews_attricat_health(pool: P
     let client = authenticated_client();
     let definition = |extra: &str| {
         format!(
-            "format_version: 1\ncode: noted_item\nname: Noted item\nkind: record\nviews:\n  dropdown_option:\n    type: dropdown_option\n    fields: [title]\nattributes:\n  - code: title\n    value_type: string\n{extra}"
+            "format_version: 1\ncode: noted_item\nname: Noted item\nkind: record\nduplicate: {{}}\nviews:\n  dropdown_option:\n    type: dropdown_option\n    fields: [title]\nattributes:\n  - code: title\n    value_type: string\n{extra}"
         )
     };
     let blueprint = create_blueprint(&client, &base_url, &definition("")).await;

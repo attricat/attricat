@@ -22,6 +22,7 @@ async fn upload_blueprint(client: &Client, base_url: &str) -> Value {
 code: file_upload_product
 name: File upload product
 kind: record
+duplicate: {}
 views:
   dropdown_option:
     type: dropdown_option
@@ -442,6 +443,7 @@ async fn migration_retains_files_on_compatible_file_attributes(pool: PgPool) {
 code: file_upload_product
 name: Renamed file upload product
 kind: record
+duplicate: {}
 views:
   dropdown_option:
     type: dropdown_option
@@ -946,7 +948,7 @@ async fn duplicating_an_record_is_atomic_with_its_file_links(pool: PgPool) {
         .await
         .unwrap();
 
-    let copy = repository.duplicate_record(record_id).await.unwrap();
+    let copy = repository.duplicate_record(record_id).await.unwrap().record;
     let references: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM attribute_file_references r JOIN attribute_values v ON v.id = r.attribute_value_id WHERE v.record_id = $1 AND r.file_id = $2",
     )

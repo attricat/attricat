@@ -1,17 +1,26 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { duplicateRecord, type AttricatRecord } from '../api';
+import {
+  duplicateRecord,
+  getDuplicatePreview,
+  type AttricatRecord,
+} from '../api';
 import { invalidateRecordSearches } from '../invalidateRecord';
+import { recordQueryKeys } from '../queryKeys';
+import type { OwnedRecordCount } from '../schemas';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { ApiRequestError } from '../../../api/request';
 import { DUPLICATE_NEEDS_UNIQUE_VALUES_ERROR_CODE } from '../constants';
 import { lexiconText } from '../../lexicon/lexicon';
+import { formatList } from '../../../i18n/listFormat';
 
 /**
- * Confirms copying a record, then reports the copy. A record whose copy
- * would lack a required unique value cannot be copied, so the dialog then
- * offers creating another record of its blueprint instead.
+ * Confirms copying a record, naming the records that are part of it
+ * (`owned_by_target`, such as an order's lines) which are copied with it,
+ * then reports the copy. A record whose copy would lack a required unique
+ * value cannot be copied, so the dialog then offers creating another record
+ * of its blueprint instead.
  */
 export const DuplicateRecordDialog = ({
   blueprint,
@@ -28,6 +37,10 @@ export const DuplicateRecordDialog = ({
   const { t } = useTranslation();
   const client = useQueryClient();
   const navigate = useNavigate();
+  const preview = useQuery({
+    queryKey: recordQueryKeys.duplicatePreview(recordId),
+    queryFn: ({ signal }) => getDuplicatePreview(recordId, signal),
+  });
   const duplication = useMutation({
     mutationFn: () => duplicateRecord(recordId),
     onSuccess: (copy) => {
@@ -66,6 +79,23 @@ export const DuplicateRecordDialog = ({
       title={t('records.duplicateRecord')}
     >
       {t('records.duplicateRecordConfirmation')}
+      <OwnedRecordsNotice owned={preview.data?.owned_records ?? []} />
     </ConfirmDialog>
   );
+};
+
+/** Names the owned records a duplicate copies too, with their counts. */
+const OwnedRecordsNotice = ({ owned }: { owned: OwnedRecordCount[] }) => {
+  const { t } = useTranslation();
+  if (owned.length === 0) return null;
+  const count = owned.reduce((total, records) => total + records.count, 0);
+  const records = formatList(
+    owned.map((records) =>
+      t('records.duplicateOwnedRecordCount', {
+        blueprint: lexiconText(records.blueprint_name),
+        number: records.count,
+      }),
+    ),
+  );
+  return <> {t('records.duplicateOwnedRecords', { count, records })}</>;
 };

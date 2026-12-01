@@ -99,6 +99,17 @@
       "maxItems": 4,
       "default": []
     },
+    "duplicate": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DuplicatePolicy"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Lets people duplicate the blueprint's records, and how copies are\nmade. Without it records cannot be duplicated; `duplicate: {}` makes\nplain copies. Record blueprints only."
+    },
     "attributes": {
       "type": "array",
       "items": {
@@ -1525,6 +1536,25 @@
       ],
       "description": "A status transition that applies a movement: of the record itself, or,\nwith `relationship`, of the record it links to, such as the production\norder of an order line."
     },
+    "DuplicatePolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "values": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Values a copy starts with instead of the source's, by attribute\ncode, such as `status: draft`. Each replaces the default-context\nvalue; the attribute's values in other contexts are not copied. They\napply to every copy of the blueprint's records, including copies made\nbecause the record is part of a duplicated record. Scalar attributes\nonly; not generated values, balances, values a movement sets or\nunique key attributes. A status value must be allowed on a new\nrecord."
+        },
+        "owned_depth": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "Levels of records that are part of the duplicated record\n(`owned_by_target`) a duplicate copies with it: 1 copies an order's\nlines, 2 also their components. 0, the default, copies none.",
+          "maximum": 4
+        }
+      },
+      "description": "How a record blueprint's records are copied by a duplicate."
+    },
     "RawAttributeDeclaration": {
       "type": "object",
       "additionalProperties": false,
@@ -1593,6 +1623,9 @@
         },
         "default_value": {
           "description": "Value stored in the default context when a record is created.\nNot supported for relationships and files."
+        },
+        "duplicate_value": {
+          "description": "Value a duplicate's copy starts with instead of the source's, in the\ndefault context, such as `draft` for a status; values in other\ncontexts are not copied. Scalars only; not with `generated`,\n`balance` or a unique key. Local attributes only."
         },
         "default_from": {
           "type": [
@@ -1796,6 +1829,14 @@
           "type": "boolean",
           "description": "Core refuses changes to the value once another record links to the\nrecord that holds it, on every surface. Values stay editable until\nthen.",
           "default": false
+        },
+        "owned_by_target": {
+          "type": "boolean",
+          "description": "A record of this blueprint is part of the record this relationship\nlinks to, such as an order line of its order: duplicating the target\ncopies it too. Requires `cardinality: one`, `context_editable:\ndefault` and the attribute in `record_schema.required`; at most one\nper blueprint. Local attributes only.",
+          "default": false,
+          "x-attricat-value-types": [
+            "relationship"
+          ]
         },
         "generated": {
           "anyOf": [

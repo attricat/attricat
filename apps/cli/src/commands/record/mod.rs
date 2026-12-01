@@ -302,9 +302,14 @@ pub(crate) enum RecordCommand {
         #[arg(long)]
         expected_updated_at: Option<String>,
     },
-    /// Copy a record, with its values, as a new draft record.
+    /// Copy a record, with its values, as a new record. Records that are
+    /// part of it (`owned_by_target`), such as an order's lines, are copied
+    /// too; `owned_records` counts them per blueprint.
     Duplicate {
         record_id: Uuid,
+        /// Only report what a duplicate would copy along with the record.
+        #[arg(long)]
+        preview: bool,
     },
     /// Display labels of several records; ones you cannot read are left out.
     Labels {
@@ -710,9 +715,13 @@ pub(crate) async fn record_command(api: &Api, command: RecordCommand) -> Result<
             ))
             .await
         }
-        RecordCommand::Duplicate { record_id } => {
-            api.post(&format!("/v1/records/{}/duplicate", segment(record_id)))
-                .await
+        RecordCommand::Duplicate { record_id, preview } => {
+            let path = format!("/v1/records/{}/duplicate", segment(record_id));
+            if preview {
+                api.get(&format!("{path}/preview")).await
+            } else {
+                api.post(&path).await
+            }
         }
         RecordCommand::Labels { record_ids } => {
             api.post_json("/v1/records/labels", json!({ "record_ids": record_ids }))

@@ -18,6 +18,7 @@ async fn required_image_blueprint(client: &Client, base_url: &str, code: &str) -
 code: '{code}'
 name: Required image
 kind: record
+duplicate: {{}}
 record_schema: '{{"required": ["image"]}}'
 views:
   dropdown_option:
@@ -844,6 +845,7 @@ async fn duplicating_leaves_out_read_only_values_the_schema_does_not_require(poo
 code: duplicate_readonly
 name: Read-only values
 kind: record
+duplicate: {}
 record_schema: '{"required": ["reference"]}'
 views:
   dropdown_option:

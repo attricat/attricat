@@ -63,7 +63,8 @@ export const RecordActionsMenu = ({
   /** Opens the agent panel; given when the caller may ask about the record. */
   onAskAgent?: () => void;
   onDelete: () => void;
-  onDuplicate: () => void;
+  /** Absent when the record's blueprint does not allow duplicates. */
+  onDuplicate?: () => void;
   /** Reverses a movement record; given when the record can be reversed. */
   onReverse?: () => void;
   /** Extension header actions, rendered as menu items. */
@@ -149,7 +150,7 @@ export const RecordActionsMenu = ({
           {t('records.copyRecordId')}
         </ActionMenuItem>
         {/* Duplicating creates a record, which needs a workspace grant. */}
-        {canCreate && (
+        {canCreate && onDuplicate && (
           <ActionMenuItem icon={CopyIcon} onClick={choose(onDuplicate)}>
             {t('records.duplicateRecord')}
           </ActionMenuItem>

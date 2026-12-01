@@ -46,6 +46,7 @@ Record blueprints use `kind: record`.
 | `unique_keys` | list of mappings | No | Business keys whose values must be unique. Record blueprints only. See [Unique keys](#unique-keys). |
 | `connector_jobs` | list of mappings | No | Scheduled or manual import and export jobs run by a connector extension. Record blueprints only. See [Connector jobs](#connector-jobs). |
 | `movements` | list of mappings | No | How creating a record changes a balance on another record, such as a goods issue lowering a stock level. Up to 4. Record blueprints only. See [Balances and movements](#balances-and-movements). |
+| `duplicate` | mapping | No | Lets people duplicate the blueprint's records, and how. Without it they cannot be duplicated; `duplicate: {}` makes plain copies. Record blueprints only. See [Duplicates](#duplicates). |
 | `extensions` | mapping | No | Free-form data for extensions, namespaced under `extensions.<extension-id>`. The core compiler ignores it; extensions read it from the stored definition. |
 
 ## Attributes
@@ -231,6 +232,7 @@ attributes:
 | `tree` | boolean | `false` | An acyclic hierarchy in which every record has at most one target (its parent). Implies `acyclic: true` and defaults `cardinality` to `"one"`; `cardinality: many` is rejected. |
 | `target_scope` | mapping | Unset | `{attribute, equals}`: the record picker offers only targets whose `attribute` links to the same record as this record's `equals`. See [Target scope](#target-scope). |
 | `picker_filter` | list of conditions | Unset | Up to 20 `{field, operator, value}` conditions, all of which a target must meet for the record picker to offer it, such as stock above zero. See [Picker filter](#picker-filter). |
+| `owned_by_target` | boolean | `false` | The record is part of the record it links to, such as an order line of its order: duplicating that record copies this one too. See [Owned records](#owned-records). |
 
 `cardinality: one` gives a single-select field whose options can be shared, such as a brand. Add `target_cardinality: one` only for an exclusive pairing, where each target can be claimed once. A write that breaks either limit returns `409 relationship_cardinality_conflict`.
 
@@ -292,6 +294,28 @@ With `picker_filter`, the record picker of `stock_item` lists only stock items w
 - The relationship must have exactly one target blueprint. `field` is an attribute of that blueprint, and `operator` one that suits its type: `eq`, `contains` and `starts_with` for text; `eq`, `gt`, `gte`, `lt` and `lte` for numbers, dates and times; `eq` for booleans; and `is_set`, with `true` or `false`, for any of them and files. `value` must be of the field's type. Publication checks the fields, operators and values when the target blueprint has a published revision, and a solution pack is checked against its own target when it is planned. Publishing a target revision that no longer fits, for example one that removes `quantity`, goes ahead: the response lists the relationship in `reference_warnings`, and the picker fails until the filter is changed.
 - The picker applies the conditions together with a `target_scope` and whatever is typed in its search box. **Browse** opens the Explorer with the same conditions.
 - The filter only shapes what the picker offers. The server does not check saved links against it: imports, the API and records saved earlier can link to any target. Put rules that must hold in a [balance](#balances-and-movements)'s `min`, a [record check](#record-checks) or a `target_scope`.
+
+#### Owned records
+
+```yaml
+record_schema: '{"type": "object", "required": ["order"]}'
+attributes:
+  - code: order
+    value_type: relationship
+    target_blueprint: order
+    cardinality: one
+    context_editable: default
+    owned_by_target: true
+```
+
+With `owned_by_target: true`, an order line is part of the order its `order` links to. When the order blueprint's [`duplicate.owned_depth`](#duplicates) is 1 or more, **Duplicate record** on the order copies its lines too, with the same rules as the order, and links each copy to the order's copy. With 2, records a line owns in turn, such as its components, are copied as well.
+
+- The attribute must have `cardinality: one` and `context_editable: default`, and a record blueprint must list it in `record_schema.required`. A blueprint has at most one owning attribute. It may allow several `target_blueprints`, such as an order or a quote, and a blueprint may own its own kind, such as nested components.
+- Only live records are copied. A record reached twice is copied once. A duplicate copies at most 500 owned records.
+- A unique key that includes the owning attribute, such as a line number per order, is kept on the copies, because it cannot conflict under a new order. Other unique keys are left out as for any duplicate; if one is required, the duplicate is refused.
+- A copy never posts a [movement](#balances-and-movements). If a line's copy would, because its status is copied as `posted`, or the order's copy would stay posted while its lines arrive unposted, the duplicate is refused. Reset the status with `duplicate.values` on the line or order blueprint to copy posted documents as drafts.
+- If you cannot view some of the lines, the duplicate is refused.
+- Adding or removing `owned_by_target` never blocks a migration. Deleting an order does not delete its lines.
 
 Relationships cannot have `value_schema` or `default_value`. Constrain them with `record_schema` instead.
 
@@ -638,6 +662,23 @@ views:
 | `views.table.extensions` | Explorer row, selection and toolbar actions, in the same form. Up to 32. |
 
 Only contributions that declare the view appear in it. A `detail` stack without `children` and a `table` without `columns` keep the default layout and columns. Entries for extensions that are not installed or enabled are kept and ignored. Saving checks an enabled form assist's watched and proposed fields against the blueprint; an assist enabled later whose fields do not fit never runs. A record form runs at most the first 8 form assists listed. Record blueprints only.
+
+## Duplicates
+
+```yaml
+duplicate:
+  values: {status: draft}
+  owned_depth: 2
+```
+
+Records can be duplicated only when their blueprint revision declares `duplicate`; otherwise **Duplicate record** is not offered and the API returns `422 duplicate_disabled`. `duplicate: {}` makes plain copies.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `values` | mapping | None | Values a copy starts with instead of the original's, by attribute code, such as a status reset to `draft`. Each replaces the default-context value; values in other contexts are not copied. Scalar attributes only; not generated values, balances, values a movement sets, or unique key attributes. A status value must be allowed on a new record. They also apply when the record is copied as part of another. |
+| `owned_depth` | integer, 0 to 4 | `0` | How many levels of [owned records](#owned-records) a duplicate copies with the record: 1 copies an order's lines, 2 also their components. Deeper records are not copied. |
+
+A record copied as part of another is copied even when its own blueprint declares no `duplicate`. Adding, changing, or removing `duplicate` never blocks a migration; existing records follow a new revision's setting once they are migrated to it.
 
 ## Publication
 

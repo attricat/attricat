@@ -7,6 +7,7 @@ format_version: 1
 code: uk_part
 name: Part
 kind: record
+duplicate: {}
 views:
   dropdown_option:
     type: dropdown_option
@@ -470,6 +471,7 @@ format_version: 1
 code: uk_listing
 name: Listing
 kind: record
+duplicate: {}
 views:
   dropdown_option:
     type: dropdown_option
@@ -585,6 +587,7 @@ format_version: 1
 code: uk_required
 name: Required key
 kind: record
+duplicate: {}
 record_schema: '{"type": "object", "required": ["code"]}'
 views:
   dropdown_option:

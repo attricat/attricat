@@ -45,6 +45,7 @@ format_version: 1
 code: sm_stock_item
 name: Stock item
 kind: record
+duplicate: {}
 views:
   dropdown_option:
     type: dropdown_option
@@ -122,6 +123,7 @@ format_version: 1
 code: sm_goods_receipt
 name: Goods receipt
 kind: record
+duplicate: {}
 views:
   dropdown_option:
     type: dropdown_option

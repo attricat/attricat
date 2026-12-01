@@ -9,6 +9,7 @@ format_version: 1
 code: gs_invoice
 name: Invoice
 kind: record
+duplicate: {}
 record_schema: '{"type":"object","required":["number","title"]}'
 views:
   dropdown_option:

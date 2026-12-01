@@ -157,6 +157,7 @@ domain_row!(Blueprint {
     definition,
     definition_hash,
     movements,
+    duplicate,
 });
 impl DomainRow for Attribute {
     fn from_pg_row(row: &PgRow) -> Result<Self, sqlx::Error> {
@@ -192,6 +193,7 @@ impl DomainRow for Attribute {
             context_editable: decode_code(row, "context_editable")?,
             readonly: row.try_get("readonly")?,
             lock_when_referenced: row.try_get("lock_when_referenced")?,
+            owned_by_target: row.try_get("owned_by_target")?,
             generated: row.try_get("generated")?,
             balance: row.try_get("balance")?,
             target_scope: row.try_get("target_scope")?,

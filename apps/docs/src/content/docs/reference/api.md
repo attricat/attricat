@@ -70,6 +70,11 @@ Public routes that need no credentials: `/health`, `/health/live`, `/health/read
 | `movement_immutable` | 409 | A value the record's movement read or set cannot change. Reverse the record instead. `details.attribute` names it. |
 | `movement_target_key_immutable` | 409 | The attribute is part of the unique key movements find this record by, such as a stock item's product, and cannot change. `details.attribute` names it. |
 | `referenced_value_locked` | 409 | The attribute declares [`lock_when_referenced`](/reference/blueprint/#common-keys) and another record links to this one, so its value cannot change. `details.attribute` names it. |
+| `duplicate_disabled` | 422 | The record's blueprint revision declares no [`duplicate`](/reference/blueprint/#duplicates), so its records cannot be duplicated. `details.blueprint_code` names it. |
+| `duplicate_needs_unique_values` | 422 | A copy of the record, or of a record that is part of it, would lack a unique value its record schema requires. `details` has `blueprint_code` and `attributes`. Create a new record instead. |
+| `duplicate_owned_records_forbidden` | 403 | You can't read some of the records the duplicate would copy as part of the record. `details.blueprint_codes` names their blueprints. Nothing is copied. |
+| `duplicate_owned_movements_applied` | 409 | A copy of a record that is part of the record would post a movement, or would arrive unposted under an order copy that stays posted. `details.blueprint_codes` names their blueprints. Nothing is copied. Reset the status with `duplicate.values`. |
+| `duplicate_owned_records_exceeded` | 422 | The record owns more records than one duplicate copies. `details` has `max_records` and `max_depth`. |
 | `movement_record_undeletable` | 409 | Movement records cannot be deleted. Reverse the record instead. |
 | `movement_already_reversed` | 409 | The record is already reversed. `details` has `record_id` and `reversed_by`. |
 | `movement_reversal_of_reversal` | 409 | The record reverses another record and cannot be reversed itself. `details.record_id` names it. |
@@ -164,7 +169,8 @@ Public routes that need no credentials: `/health`, `/health/live`, `/health/read
 | `POST` | `/v1/records/batch` | Create, update, and delete several records at once: all changes are saved, or none are. See [Batch changes](#batch-changes). |
 | `GET`, `PUT` | `/v1/records/{id}` | Read or update a record's form: values, relationships, removals, annotations. |
 | `GET`, `DELETE` | `/records/{id}` | Read or delete a record. |
-| `POST` | `/v1/records/{id}/duplicate` | Create a copy of a record with its values, relationships, and files. Unique-key values, generated values, balances and the values a movement sets are left out; a copied movement record applies its own movement. |
+| `POST` | `/v1/records/{id}/duplicate` | Create a copy of a record with its values, relationships, and files, when its blueprint declares [`duplicate`](/reference/blueprint/#duplicates); its `values` replace the original's. Unique-key values, generated values, balances and the values a movement sets are left out; a copied movement record applies its own movement. Records that are [part of it](/reference/blueprint/#owned-records) are copied too, `owned_depth` levels deep; `owned_records` counts them per blueprint (`blueprint_code`, `blueprint_name`, `count`). |
+| `GET` | `/v1/records/{id}/duplicate/preview` | `{"owned_records": [...]}`: the owned records you can read that a duplicate would copy too, in the same shape. Nothing is written. |
 | `POST` | `/v1/records/search` | Search. See below. |
 | `POST` | `/v1/records/labels` | Display labels for up to 100 record IDs: `{"record_ids": [...]}`. Returns only live records you can read; other IDs are left out. |
 | `POST` | `/v1/records/facets/relationship-tree/children` | One page of a relationship facet's children, with counts. |

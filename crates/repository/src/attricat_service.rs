@@ -176,7 +176,10 @@ impl<'a> AttricatMutationService<'a> {
             .await
     }
 
-    pub async fn duplicate_record(&self, record_id: Uuid) -> Result<Record, RepositoryError> {
+    pub async fn duplicate_record(
+        &self,
+        record_id: Uuid,
+    ) -> Result<crate::model::DuplicatedRecord, RepositoryError> {
         self.repository.duplicate_record(record_id).await
     }
 

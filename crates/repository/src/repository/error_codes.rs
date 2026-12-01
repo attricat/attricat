@@ -66,7 +66,11 @@ error_codes! {
     DefaultContextProtected = "default_context_protected",
     DisabledInDemo = "disabled_in_demo",
     ExtensionCommandRejected = "extension_command_rejected",
+    DuplicateDisabled = "duplicate_disabled",
     DuplicateNeedsUniqueValues = "duplicate_needs_unique_values",
+    DuplicateOwnedMovementsApplied = "duplicate_owned_movements_applied",
+    DuplicateOwnedRecordsExceeded = "duplicate_owned_records_exceeded",
+    DuplicateOwnedRecordsForbidden = "duplicate_owned_records_forbidden",
     // Not an error response: a job a retry could not resync, listed in its
     // `job_errors`.
     ExportJobResyncFailed = "export_job_resync_failed",
@@ -630,10 +634,32 @@ impl RepositoryError {
                 inner.details = Some(Value::Object(details));
                 inner
             }
-            Self::DuplicateNeedsUniqueValues { attributes } => {
-                plain(Unprocessable, Code::DuplicateNeedsUniqueValues)
-                    .with_details(json!({ "attributes": attributes }))
+            Self::DuplicateNeedsUniqueValues {
+                blueprint_code,
+                attributes,
+            } => plain(Unprocessable, Code::DuplicateNeedsUniqueValues).with_details(json!({
+                "blueprint_code": blueprint_code,
+                "attributes": attributes,
+            })),
+            Self::DuplicateDisabled { blueprint_code } => {
+                plain(Unprocessable, Code::DuplicateDisabled)
+                    .with_details(json!({ "blueprint_code": blueprint_code }))
             }
+            Self::DuplicateOwnedRecordsForbidden { blueprint_codes } => {
+                plain(Forbidden, Code::DuplicateOwnedRecordsForbidden)
+                    .with_details(json!({ "blueprint_codes": blueprint_codes }))
+            }
+            Self::DuplicateOwnedMovementsApplied { blueprint_codes } => {
+                plain(Conflict, Code::DuplicateOwnedMovementsApplied)
+                    .with_details(json!({ "blueprint_codes": blueprint_codes }))
+            }
+            Self::DuplicateOwnedRecordsExceeded {
+                max_records,
+                max_depth,
+            } => plain(Unprocessable, Code::DuplicateOwnedRecordsExceeded).with_details(json!({
+                "max_records": max_records,
+                "max_depth": max_depth,
+            })),
             Self::RecordIdTaken(record_id) => {
                 plain(Conflict, Code::RecordIdTaken).with_details(json!({ "record_id": record_id }))
             }

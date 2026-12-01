@@ -268,20 +268,87 @@ describe('RecordPreviewPage', () => {
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/' }));
   });
 
+  const duplicableRevision = (duplicate: object | null) => ({
+    blueprint: {
+      id: '22222222-2222-4222-8222-222222222222',
+      name: 'Product',
+      code: 'product',
+      version: 1,
+      views: {},
+      duplicate,
+    },
+    attributes: [],
+  });
+
+  it('offers no duplicate for a blueprint that does not allow it', async () => {
+    const api = await import('./api');
+    const user = userEvent.setup();
+    vi.mocked(listContexts).mockResolvedValue([
+      {
+        id: '33333333-3333-4333-8333-333333333333',
+        code: 'default',
+        data: {},
+        parent_id: null,
+      },
+    ]);
+    vi.mocked(api.getResolvedRecordPreview).mockResolvedValue({
+      record: {
+        id: '00000000-0000-4000-8000-000000000001',
+        blueprint_id: '22222222-2222-4222-8222-222222222222',
+        blueprint_version: 1,
+      },
+      values: {},
+      reusable_values: {},
+    } as never);
+    vi.mocked(api.getBlueprintRevision).mockResolvedValue(
+      duplicableRevision(null) as never,
+    );
+    vi.mocked(api.getCurrentBlueprint).mockResolvedValue({
+      blueprint: { version: 1 },
+    } as never);
+    const { currentSession } = await import('../auth/api');
+    vi.mocked(currentSession).mockResolvedValue({
+      capabilities: { records_write: true },
+    } as never);
+    renderPage();
+    await screen.findByText(/^See all: /);
+
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    const menu = screen.getByRole('menu');
+    await within(menu).findByRole('menuitem', { name: 'Copy record ID' });
+    expect(
+      within(menu).queryByRole('menuitem', { name: 'Duplicate record' }),
+    ).toBeNull();
+  });
+
   it('duplicates only after confirmation and opens the copy', async () => {
     const api = await import('./api');
     const user = userEvent.setup();
-    vi.mocked(listContexts).mockResolvedValue([]);
+    vi.mocked(listContexts).mockResolvedValue([
+      {
+        id: '33333333-3333-4333-8333-333333333333',
+        code: 'default',
+        data: {},
+        parent_id: null,
+      },
+    ]);
+    vi.mocked(api.getResolvedRecordPreview).mockResolvedValue({
+      record: {
+        id: '00000000-0000-4000-8000-000000000001',
+        blueprint_id: '22222222-2222-4222-8222-222222222222',
+        blueprint_version: 1,
+      },
+      values: {},
+      reusable_values: {},
+    } as never);
+    vi.mocked(api.getBlueprintRevision).mockResolvedValue(
+      duplicableRevision({}) as never,
+    );
     vi.mocked(api.duplicateRecord).mockResolvedValue({
       id: '99999999-9999-4999-8999-999999999999',
     } as never);
-    vi.mocked(api.getRecordForm).mockResolvedValue({
-      can_write: true,
-      record: { system_tags: [], system_metadata: {} },
-      blueprint: {
-        blueprint: { id: '22222222-2222-4222-8222-222222222222', version: 1 },
-        attributes: [],
-      },
+    vi.mocked(api.getCurrentBlueprint).mockResolvedValue({
+      blueprint: { version: 1 },
     } as never);
     navigate.mockClear();
     const { currentSession } = await import('../auth/api');

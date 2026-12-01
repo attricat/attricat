@@ -66,6 +66,12 @@ export const recordQueryKeys = {
       field,
       pageSize,
     ] as const,
+  /**
+   * What a duplicate of `recordId` would copy along with it. Under searches,
+   * so record changes that refresh results refresh it too.
+   */
+  duplicatePreview: (recordId: string) =>
+    [...recordQueryKeys.searches(), 'duplicate-preview', recordId] as const,
   /** Under searches, so record changes that refresh results refresh it too. */
   systemTagFacet: (input: SystemTagFacetRequest) =>
     [...recordQueryKeys.searches(), 'system-tag-facet', input] as const,

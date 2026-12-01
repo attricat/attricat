@@ -79,6 +79,8 @@ export const attributeSchema = z
     readonly: z.boolean().optional(),
     /** The server refuses changes once another record links to this one. */
     lock_when_referenced: z.boolean().optional(),
+    /** A duplicate of the record this relationship links to copies this one. */
+    owned_by_target: z.boolean().optional(),
     /** Numbered by the server on record creation; never written by clients. */
     generated: z
       .object({
@@ -183,6 +185,13 @@ export const blueprintSchema = z
     views: viewsSchema.default({}),
     record_schema: jsonSchemaSchema.nullish(),
     movements: z.array(movementSchema).optional(),
+    /** Its records can be duplicated only when it declares `duplicate`. */
+    duplicate: z
+      .object({
+        values: z.record(z.string(), z.unknown()).optional(),
+        owned_depth: z.number().int().nonnegative().optional(),
+      })
+      .nullish(),
   })
   .passthrough();
 export const blueprintWithAttributesSchema = z.object({
@@ -269,6 +278,19 @@ export const recordSchema = recordIdentitySchema
     system_metadata: jsonObjectSchema.optional(),
   })
   .passthrough();
+/** Records of one blueprint a duplicate copies along with their owner. */
+const ownedRecordCountSchema = z.object({
+  blueprint_code: z.string(),
+  blueprint_name: z.string(),
+  count: z.number().int().positive(),
+});
+/** What duplicating a record would copy along with it. */
+export const duplicatePreviewSchema = z.object({
+  owned_records: z.array(ownedRecordCountSchema),
+});
+export type OwnedRecordCount = z.infer<typeof ownedRecordCountSchema>;
+/** A duplicate's copy, and the owned records it copied with it. */
+export const duplicatedRecordSchema = recordSchema.and(duplicatePreviewSchema);
 export const recordItemSchema = z.object({
   id: uuidSchema,
   blueprint_version: z.number().int().positive(),

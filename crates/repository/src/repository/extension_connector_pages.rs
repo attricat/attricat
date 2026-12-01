@@ -644,6 +644,7 @@ mod tests {
             context_editable: ContextEditable::All,
             readonly: false,
             lock_when_referenced: false,
+            owned_by_target: false,
             generated: None,
             balance: None,
             target_scope: None,

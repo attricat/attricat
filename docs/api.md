@@ -217,7 +217,8 @@ password, cookie, CSRF, expiry, and revocation contract is documented in
 | `POST` | `/v1/records` | Create a record atomically with form values, optional staged `files`, and optional system annotations; see [Files on create](#files-on-create). |
 | `POST` | `/v1/records/batch` | Apply create, update, and delete operations to several records in one transaction; see [Record batches](#record-batches). |
 | `GET`, `PUT` | `/v1/records/{id}` | Read or update a record form atomically, including optional system annotations. |
-| `POST` | `/v1/records/{id}/duplicate` | Create a copy on the source's blueprint revision; see [Record duplication](#record-duplication). |
+| `POST` | `/v1/records/{id}/duplicate` | Create a copy on the source's blueprint revision, with the records it owns; see [Record duplication](#record-duplication). |
+| `GET` | `/v1/records/{id}/duplicate/preview` | Count the owned records a duplicate would copy along with the record; `422 duplicate_disabled` when the record cannot be duplicated. |
 | `POST` | `/v1/records/{id}/blueprint-migration/preview` | Assess migration to the highest published revision. An issue about a stored value carries that value's `context_id`. |
 | `POST` | `/v1/records/{id}/blueprint-migration` | Migrate a record to that revision. `discard_attributes` archives an attribute in every context; `remove_values` (`attribute_code`, `context_id`) archives it in one; `files` claims staged uploads as in [Files on create](#files-on-create), so a newly required file can be supplied. |
 | `GET`, `POST` | `/v1/records/{id}/publications` | List channel publication status or publish to `{ "context_id": "…" }`. |
@@ -282,7 +283,10 @@ readiness route to check beforehand.
 ### Record duplication
 
 `POST /v1/records/{id}/duplicate` returns `201` with a new record on the
-source's blueprint revision. It copies the source's local blueprint values
+source's blueprint revision. Only records whose revision declares
+[`duplicate`](blueprints.md#duplicates) can be duplicated; others fail with
+`422 duplicate_disabled` and `details.blueprint_code`. Adding or removing it
+in a later revision reaches existing records when they migrate. It copies the source's local blueprint values
 (scalars, relationship edges, and file references, in order) in every context,
 and its system tags and metadata except `attricat.sample` and claimed extension
 namespaces. Reusable attributes and publications are not copied. The copy, its
@@ -299,6 +303,11 @@ Values of [`readonly`](blueprints.md) attributes are left out too, as the
 web app lets no one set them on a new record, unless the `record_schema`
 requires them.
 
+`duplicate.values` replace the source's values: the copy gets each in the
+default context, and the attribute's values in other contexts are not copied.
+A status reset to `draft` this way is an initial status, so it is checked like
+any new record's.
+
 Values of the family's enforced `unique_keys` attributes are left out,
 because the copy could never share them with its source: the default-context
 value for a workspace-scoped key, and every context's values for a
@@ -306,6 +315,70 @@ context-scoped key. A record whose `record_schema` requires a key attribute
 therefore cannot be duplicated: the request fails with
 `422 duplicate_needs_unique_values`, naming those attributes, and nothing is
 created.
+
+#### Owned records
+
+Records that are part of the source through an
+[`owned_by_target`](blueprints.md#owned-records) relationship, such as an
+order's lines, are copied in the same transaction, level by level, as many
+levels deep as the source blueprint's `duplicate.owned_depth` (0, the default,
+copies none; at most `MAX_OWNED_RECORD_DEPTH`, 4). Deeper records are not
+copied. An owned record is copied as part of its owner even when its own
+blueprint declares no `duplicate`; when it does, its `values` apply to the
+copy. Only live records are copied, and only those whose own
+revision declares the relationship owning and links to the owner in the
+default context. Each copy follows the rules above and links to its owner's
+copy instead of the source's owner. A unique key that includes the owning
+relationship cannot conflict under a new owner, so its values are kept on the
+copies; other keys are left out as above. The copies of one level keep their
+source order. A record reached twice, through an ownership cycle, is copied
+once. Each copy gets its own audit entry and `record.created.v1`
+event, sharing the request's `correlation_id`; its facts include the owning
+relationship, which names the parent's copy. Relationships between owned
+records still point at the source records.
+
+The response is the copy with `owned_records`, the copied records per
+blueprint in the order first copied (empty when nothing is owned):
+
+```json
+{ "id": "…", "blueprint_id": "…", "owned_records": [
+  { "blueprint_code": "order_line", "blueprint_name": "Order line", "count": 12 }
+] }
+```
+
+`GET /v1/records/{id}/duplicate/preview` (`records.read` on the record)
+returns `{ "owned_records": [...] }` in the same shape without writing
+anything. It counts only records the caller can read and does not check
+whether the duplicate would succeed.
+
+The whole duplicate fails, and nothing is kept, when:
+
+- a record schema requires a unique key attribute an owned record's copy
+  would lack: `422 duplicate_needs_unique_values`, whose
+  `details.blueprint_code` names that blueprint;
+- the caller cannot read an owned record: `403
+  duplicate_owned_records_forbidden` with `details.blueprint_codes`. Creating
+  records needs a workspace-wide `records.write` grant, so the read check is
+  what keeps a caller from copying values they cannot see into a record they
+  can;
+- an owned record's copy would post a [movement](movements.md):
+  `409 duplicate_owned_movements_applied` with `details.blueprint_codes`.
+  Copies never post. A copy posts when its movement applies on create, or
+  when its status, copied or from `duplicate.values`, triggers one. Give the
+  line blueprint `duplicate.values`, such as `{status: draft}`, to copy
+  posted lines as drafts;
+- an owned record's movement was posted by its owner's status (a line
+  trigger, `apply_on` with `relationship`), and the owner's copy would keep
+  that status: the copy would look posted without the movement. Same error.
+  Give the owner's blueprint `duplicate.values` that reset the status, and the
+  lines post when the copy is posted;
+- there are more than `MAX_OWNED_RECORD_COPIES` (500) owned records:
+  `422 duplicate_owned_records_exceeded` with `details.max_records` and
+  `details.max_depth`.
+
+Statuses, rules and record checks apply to each copy as to any create, and a
+failure of one copy fails the whole duplicate. Finding owned records takes one
+query per level; each copy is then written by the ordinary create path.
 
 ### Record change and value-history pagination
 

@@ -913,3 +913,59 @@ async fn safe_batch_reports_and_refuses_narrowing_changes(pool: PgPool) {
         Err(api::repository::RepositoryError::BlueprintMigrationNotSafe)
     ));
 }
+
+/// `owned_by_target` and `duplicate` only change what a duplicate copies, so
+/// adding, changing or removing them never blocks migration.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn safe_batch_ignores_ownership_and_duplicate_changes(pool: PgPool) {
+    let repository = AttricatRepository::new(
+        pool.clone(),
+        uuid::Uuid::from_u128(0x00000000000040008000000000000002),
+    );
+    let order =
+        publish_blueprint(&repository, &relationship_target_definition("owned_order")).await;
+    let owned = "format_version: 1\ncode: owned_line\nname: Line\nkind: record\nrecord_schema: '{\"type\": \"object\", \"required\": [\"order\"]}'\nviews:\n  dropdown_option:\n    type: dropdown_option\n    fields: [note]\nattributes:\n  - code: order\n    value_type: relationship\n    target_blueprint: owned_order\n    cardinality: one\n    context_editable: default\n    owned_by_target: true\n  - code: note\n    value_type: string\n";
+    let unowned = owned.replace("    owned_by_target: true\n", "");
+    let duplicable = owned.replace(
+        "attributes:\n",
+        "duplicate:\n  values: {note: copy}\n  owned_depth: 2\nattributes:\n",
+    );
+    let retuned = duplicable.replace(
+        "values: {note: copy}\n  owned_depth: 2",
+        "values: {note: again}\n  owned_depth: 1",
+    );
+    let line = publish_blueprint(&repository, &unowned).await;
+    let target = repository
+        .create_record_with_values(order, 1, Vec::new(), Vec::new(), json!({}))
+        .await
+        .unwrap();
+    repository
+        .create_record_with_values(
+            line,
+            1,
+            vec![NewAttributeValue::Relationship {
+                attribute_id: None,
+                attribute_code: Some("order".to_owned()),
+                context_id: None,
+                target_record_id: target.id,
+            }],
+            Vec::new(),
+            json!({}),
+        )
+        .await
+        .unwrap();
+    for (version, definition) in [
+        (2, owned.to_owned()),
+        (3, duplicable),
+        (4, retuned),
+        (5, unowned),
+    ] {
+        publish_revision(&repository, line, version, definition).await;
+        let impact = repository
+            .safe_blueprint_migration_impact(line, version)
+            .await
+            .unwrap();
+        assert!(impact.blockers.is_empty(), "{:?}", impact.blockers);
+        assert_eq!(impact.eligible_records, 1);
+    }
+}

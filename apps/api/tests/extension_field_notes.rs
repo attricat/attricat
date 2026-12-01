@@ -13,6 +13,7 @@ format_version: 1
 code: noted_item
 name: Noted item
 kind: record
+duplicate: {}
 views:
   dropdown_option:
     type: dropdown_option

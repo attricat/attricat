@@ -358,10 +358,34 @@ pub enum RepositoryError {
     #[error("record {0} already exists")]
     RecordIdTaken(Uuid),
     #[error(
-        "a copy leaves out unique key values that the record schema requires: {}; create the record instead",
+        "a copy of a {blueprint_code} record leaves out unique key values that the record schema requires: {}; create the record instead",
         .attributes.join(", ")
     )]
-    DuplicateNeedsUniqueValues { attributes: Vec<String> },
+    DuplicateNeedsUniqueValues {
+        /// The blueprint of the record, or of an owned record, that cannot
+        /// be copied.
+        blueprint_code: String,
+        attributes: Vec<String>,
+    },
+    #[error("records of blueprint {blueprint_code} cannot be duplicated: it declares no duplicate")]
+    DuplicateDisabled { blueprint_code: String },
+    #[error(
+        "the duplicate would copy owned records the caller cannot read: {}",
+        .blueprint_codes.join(", ")
+    )]
+    DuplicateOwnedRecordsForbidden { blueprint_codes: Vec<String> },
+    #[error(
+        "copying these owned records would post their movements again, or leave them posted without one: {}",
+        .blueprint_codes.join(", ")
+    )]
+    DuplicateOwnedMovementsApplied { blueprint_codes: Vec<String> },
+    #[error(
+        "a duplicate copies at most {max_records} owned records, at most {max_depth} levels deep"
+    )]
+    DuplicateOwnedRecordsExceeded {
+        max_records: usize,
+        max_depth: usize,
+    },
     #[error("batch operation {index} failed; no changes were applied: {source}")]
     RecordBatchOperationFailed {
         index: usize,

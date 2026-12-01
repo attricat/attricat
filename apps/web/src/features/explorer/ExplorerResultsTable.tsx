@@ -441,7 +441,11 @@ export const ExplorerResultsTable = ({
             // A relationship picker tab only chooses records.
             canPublish={canPublish && !picking}
             canDelete={canDelete && !picking}
-            canDuplicate={canCreateRecords && !picking}
+            canDuplicate={
+              canCreateRecords &&
+              !picking &&
+              Boolean(blueprint.blueprint.duplicate)
+            }
             record={activeActionRecord}
             onClose={() => setActionMenu(null)}
             onDelete={() => setDeleteRecordId(activeActionRecord.id)}

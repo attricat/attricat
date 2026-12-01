@@ -435,6 +435,29 @@ attributes:
   publication with `409 relationship_hierarchy_violations` and
   `error.details = { attribute, cycles, multiple_parents }` (up to 20 each).
 
+### Owned records
+
+`owned_by_target: true` on a relationship makes a record part of the record
+it links to, such as an order line of its order, so a
+[duplicate](#duplicates) of the owner can copy it.
+
+```yaml
+record_schema: '{"type": "object", "required": ["order"]}'
+attributes:
+  - code: order
+    value_type: relationship
+    target_blueprint: order
+    cardinality: one
+    context_editable: default
+    owned_by_target: true
+```
+
+It requires `cardinality: one`, `context_editable: default`, the attribute in
+a record blueprint's `record_schema.required`, at most one per blueprint, and
+no movement managing the relationship. Several `target_blueprints` and a
+blueprint owning its own kind are allowed. A `from` selection carries it but
+cannot set it.
+
 ### Target scope
 
 `target_scope: {attribute, equals}` on a relationship with exactly one target
@@ -589,6 +612,24 @@ attributes:
   attribute, so "only the assignee may close" cannot be declared. The helper
   `attricat_validation::principal::principal_matches` exists but is not wired
   into either.
+
+## Duplicates
+
+Records can be [duplicated](api.md#record-duplication) only when their
+revision declares `duplicate`; `duplicate: {}` makes plain copies.
+
+```yaml
+duplicate:
+  values: {status: draft}
+  owned_depth: 2
+```
+
+`values` replace the source's default-context values on every copy of the
+blueprint's records: scalars only, not generated values, balances, values a
+movement sets or unique key attributes, and a status must be allowed on a new
+record. `owned_depth` (0 to 4, default 0) is how many levels of
+[owned records](#owned-records) a duplicate copies with the record: 1 copies
+an order's lines, 2 also their components. Neither setting blocks a migration.
 
 ## Unique Keys
 

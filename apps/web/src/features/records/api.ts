@@ -11,6 +11,8 @@ import {
   blueprintSchema,
   blueprintWithAttributesSchema,
   defaultValuesResponseSchema,
+  duplicatePreviewSchema,
+  duplicatedRecordSchema,
   incomingRelationshipBlueprintsSchema,
   recordLabelsResponseSchema,
   createRecordRequestSchema,
@@ -322,7 +324,15 @@ export const deleteRecord = (id: string) =>
   });
 
 export const duplicateRecord = (id: string) =>
-  request(`${recordPath(id)}/duplicate`, recordSchema, { method: 'POST' });
+  request(`${recordPath(id)}/duplicate`, duplicatedRecordSchema, {
+    method: 'POST',
+  });
+
+/** What duplicating the record would copy along with it. */
+export const getDuplicatePreview = (id: string, signal?: AbortSignal) =>
+  request(`${recordPath(id)}/duplicate/preview`, duplicatePreviewSchema, {
+    signal,
+  });
 
 export const updateRecord = (
   id: string,

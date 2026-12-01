@@ -448,7 +448,11 @@ export const RecordPreview = ({
                 canCreate={canCreateRecords}
                 canAskAgent={canAskAgent}
                 agentsUnavailableReason={agentsUnavailableReason}
-                onDuplicate={() => setDuplicateOpen(true)}
+                onDuplicate={
+                  blueprint.data?.blueprint.duplicate
+                    ? () => setDuplicateOpen(true)
+                    : undefined
+                }
                 onReverse={canReverse ? () => setReverseOpen(true) : undefined}
                 canDelete={canDeleteRecords && Boolean(resolved.data)}
                 onDelete={() => setDeleteOpen(true)}

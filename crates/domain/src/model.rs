@@ -36,6 +36,11 @@ pub struct Blueprint {
     /// `attricat_blueprint::MovementDefinition`. Empty for most blueprints.
     #[serde(default = "empty_json_array")]
     pub movements: Value,
+    /// The revision's `duplicate` policy; see
+    /// `attricat_blueprint::DuplicatePolicy`. `None`: its records cannot be
+    /// duplicated.
+    #[serde(default)]
+    pub duplicate: Option<Value>,
 }
 
 fn empty_json_array() -> Value {
@@ -81,6 +86,10 @@ pub struct Attribute {
     /// record that holds it.
     #[serde(default)]
     pub lock_when_referenced: bool,
+    /// The record is part of the record this relationship links to, so
+    /// duplicating that record copies this one too.
+    #[serde(default)]
+    pub owned_by_target: bool,
     /// How core numbers the attribute on record creation; see
     /// `attricat_blueprint::GeneratedValue`. Clients cannot write it.
     pub generated: Option<Value>,
@@ -218,6 +227,31 @@ pub struct RecordReusableAttribute {
     pub searchable: bool,
     pub facetable: bool,
     pub position: i64,
+}
+
+/// The records of one blueprint that a duplicate copies along with the
+/// record they are part of (`owned_by_target`), at any depth.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct OwnedRecordCount {
+    pub blueprint_code: String,
+    /// The blueprint's name; may contain lexicon references.
+    pub blueprint_name: String,
+    pub count: usize,
+}
+
+/// A duplicate's copy of a record, and what it copied with it.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DuplicatedRecord {
+    #[serde(flatten)]
+    pub record: Record,
+    /// Copied owned records per blueprint, in the order first copied.
+    pub owned_records: Vec<OwnedRecordCount>,
+}
+
+/// What duplicating a record would copy along with it.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DuplicatePreview {
+    pub owned_records: Vec<OwnedRecordCount>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]

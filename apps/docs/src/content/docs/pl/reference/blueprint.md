@@ -46,6 +46,7 @@ Schematy rekordów mają `kind: record`.
 | `unique_keys` | lista mapowań | Nie | Klucze biznesowe, których wartości muszą być unikalne. Tylko schematy rekordów. Zobacz [Klucze unikalne](#klucze-unikalne). |
 | `connector_jobs` | lista mapowań | Nie | Zaplanowane lub ręczne zadania importu i eksportu wykonywane przez rozszerzenie konektora. Tylko schematy rekordów. Zobacz [Zadania konektorów](#zadania-konektorów). |
 | `movements` | lista mapowań | Nie | Jak utworzenie rekordu zmienia saldo innego rekordu, np. wydanie towaru obniża stan magazynowy. Najwyżej 4. Tylko schematy rekordów. Zobacz [Salda i przesunięcia](#salda-i-przesunięcia). |
+| `duplicate` | mapowanie | Nie | Pozwala duplikować rekordy schematu i określa, jak. Bez niego rekordów nie można duplikować; `duplicate: {}` tworzy zwykłe kopie. Tylko schematy rekordów. Zobacz [Duplikaty](#duplikaty). |
 | `extensions` | mapowanie | Nie | Dowolne dane dla rozszerzeń, w przestrzeniach nazw `extensions.<extension-id>`. Kompilator rdzenia je ignoruje; rozszerzenia odczytują je z zapisanej definicji. |
 
 ## Atrybuty
@@ -231,6 +232,7 @@ attributes:
 | `tree` | wartość logiczna | `false` | Hierarchia acykliczna, w której każdy rekord ma co najwyżej jeden cel (rodzica). Oznacza `acyclic: true` i domyślnie ustawia `cardinality` na `"one"`; `cardinality: many` jest odrzucane. |
 | `target_scope` | mapowanie | Nieustawiony | `{attribute, equals}`: wybór rekordu pokazuje tylko cele, których `attribute` wskazuje ten sam rekord co `equals` tego rekordu. Zobacz [Zakres celu](#zakres-celu). |
 | `picker_filter` | lista warunków | Nieustawiony | Do 20 warunków `{field, operator, value}`, które cel musi spełnić wszystkie, aby wybór rekordu go pokazał, np. stan powyżej zera. Zobacz [Filtr wyboru](#filtr-wyboru). |
+| `owned_by_target` | wartość logiczna | `false` | Rekord jest częścią rekordu, na który wskazuje, np. pozycja zamówienia jest częścią zamówienia: duplikat tamtego rekordu kopiuje też ten. Zobacz [Rekordy składowe](#rekordy-składowe). |
 
 `cardinality: one` daje pole jednokrotnego wyboru, którego opcje mogą być współdzielone, np. marka. Dodaj `target_cardinality: one` tylko dla wyłącznego powiązania, w którym każdy cel może zostać zajęty raz. Zapis naruszający którykolwiek limit zwraca `409 relationship_cardinality_conflict`.
 
@@ -292,6 +294,28 @@ Z `picker_filter` wybór rekordu w polu `stock_item` pokazuje tylko pozycje maga
 - Relacja musi mieć dokładnie jeden schemat docelowy. `field` jest atrybutem tego schematu, a `operator` musi pasować do jego typu: `eq`, `contains` i `starts_with` dla tekstu; `eq`, `gt`, `gte`, `lt` i `lte` dla liczb, dat i godzin; `eq` dla wartości logicznych; `is_set` z `true` lub `false` dla każdego z nich i dla plików. `value` musi mieć typ pola. Publikacja sprawdza pola, operatory i wartości, gdy schemat docelowy ma opublikowaną wersję, a pakiet rozwiązań jest sprawdzany względem własnego celu podczas planowania. Publikacja rewizji celu, która już nie pasuje, np. usuwa `quantity`, przebiega normalnie: odpowiedź wymienia relację w `reference_warnings`, a wybór rekordów nie działa, dopóki filtr nie zostanie zmieniony.
 - Wybór stosuje warunki razem z `target_scope` i tym, co wpisano w jego polu wyszukiwania. **Przeglądaj** otwiera przeglądarkę rekordów z tymi samymi warunkami.
 - Filtr tylko kształtuje to, co pokazuje wybór. Serwer nie sprawdza według niego zapisanych powiązań: importy, API i wcześniej zapisane rekordy mogą wskazywać dowolny cel. Reguły, które muszą obowiązywać, umieść w `min` [salda](#salda-i-przesunięcia), w [kontroli rekordu](#kontrole-rekordów) albo w `target_scope`.
+
+#### Rekordy składowe
+
+```yaml
+record_schema: '{"type": "object", "required": ["order"]}'
+attributes:
+  - code: order
+    value_type: relationship
+    target_blueprint: order
+    cardinality: one
+    context_editable: default
+    owned_by_target: true
+```
+
+Z `owned_by_target: true` pozycja zamówienia jest częścią zamówienia, na które wskazuje jej `order`. Gdy [`duplicate.owned_depth`](#duplikaty) schematu zamówienia wynosi 1 lub więcej, **Duplikuj rekord** na zamówieniu kopiuje także jego pozycje, według tych samych zasad co zamówienie, i wiąże każdą kopię z kopią zamówienia. Przy wartości 2 kopiowane są też rekordy, których częścią jest pozycja, np. jej komponenty.
+
+- Atrybut musi mieć `cardinality: one` i `context_editable: default`, a schemat rekordu musi go wymieniać w `record_schema.required`. Schemat ma najwyżej jeden taki atrybut. Może on dopuszczać kilka `target_blueprints`, np. zamówienie lub ofertę, a schemat może być częścią rekordu tego samego schematu, np. zagnieżdżone komponenty.
+- Kopiowane są tylko istniejące (nieusunięte) rekordy. Rekord osiągnięty dwa razy jest kopiowany raz. Duplikat kopiuje najwyżej 500 rekordów składowych.
+- Klucz unikalny obejmujący atrybut `owned_by_target`, np. numer pozycji w zamówieniu, jest zachowywany w kopiach, bo przy nowym zamówieniu nie może kolidować. Pozostałe klucze unikalne są pomijane jak przy każdym duplikacie; jeśli któryś jest wymagany, duplikat zostaje odrzucony.
+- Kopia nigdy nie księguje [przesunięcia](#salda-i-przesunięcia). Jeśli kopia pozycji by je zaksięgowała, bo jej status zostałby skopiowany jako `posted`, albo kopia zamówienia pozostałaby zaksięgowana, a jego pozycje trafiłyby do niej niezaksięgowane, duplikat zostaje odrzucony. Aby kopiować zaksięgowane dokumenty jako robocze, ustaw status przez `duplicate.values` w schemacie pozycji lub zamówienia.
+- Jeśli nie masz dostępu do niektórych pozycji, duplikat zostaje odrzucony.
+- Dodanie lub usunięcie `owned_by_target` nigdy nie blokuje migracji. Usunięcie zamówienia nie usuwa jego pozycji.
 
 Relacje nie mogą mieć `value_schema` ani `default_value`. Ograniczaj je zamiast tego przez `record_schema`.
 
@@ -638,6 +662,23 @@ views:
 | `views.table.extensions` | Akcje wiersza, zaznaczenia i paska narzędzi Przeglądarki rekordów, w tej samej postaci. Najwyżej 32. |
 
 W widoku pojawiają się tylko kontrybucje, które deklarują ten widok. Stos `detail` bez `children` i `table` bez `columns` zachowują domyślny układ i kolumny. Wpisy dla rozszerzeń, które nie są zainstalowane lub włączone, są zachowywane i ignorowane. Zapis sprawdza obserwowane i proponowane pola włączonego asystenta formularza względem schematu; asystent włączony później, którego pola nie pasują, nigdy się nie uruchamia. Formularz rekordu uruchamia najwyżej 8 pierwszych wymienionych asystentów formularza. Tylko schematy rekordów.
+
+## Duplikaty
+
+```yaml
+duplicate:
+  values: {status: draft}
+  owned_depth: 2
+```
+
+Rekordy można duplikować tylko wtedy, gdy rewizja ich schematu deklaruje `duplicate`; w przeciwnym razie akcja **Duplikuj rekord** nie jest dostępna, a API zwraca `422 duplicate_disabled`. `duplicate: {}` tworzy zwykłe kopie.
+
+| Klucz | Typ | Domyślnie | Opis |
+| --- | --- | --- | --- |
+| `values` | mapowanie | Brak | Wartości, z którymi kopia startuje zamiast wartości oryginału, według kodu atrybutu, np. status ustawiony z powrotem na `draft`. Każda zastępuje wartość z kontekstu domyślnego; wartości z innych kontekstów nie są kopiowane. Tylko atrybuty skalarne; nie wartości generowane, salda, wartości ustawiane przez przesunięcie ani atrybuty kluczy unikalnych. Wartość statusu musi być dozwolona dla nowego rekordu. Obowiązują też, gdy rekord jest kopiowany jako część innego. |
+| `owned_depth` | liczba całkowita od 0 do 4 | `0` | Ile poziomów [rekordów składowych](#rekordy-składowe) duplikat kopiuje razem z rekordem: 1 kopiuje pozycje zamówienia, 2 także ich komponenty. Głębszych rekordów nie kopiuje. |
+
+Rekord kopiowany jako część innego jest kopiowany nawet wtedy, gdy jego własny schemat nie deklaruje `duplicate`. Dodanie, zmiana ani usunięcie `duplicate` nigdy nie blokuje migracji; istniejące rekordy stosują ustawienie nowej rewizji po migracji do niej.
 
 ## Publikacja
 

@@ -1280,6 +1280,10 @@ pub fn router(state: AppState) -> Router {
             "/v1/records/{record_id}/duplicate",
             post(records::duplicate_record),
         )
+        .route(
+            "/v1/records/{record_id}/duplicate/preview",
+            get(records::duplicate_record_preview),
+        )
         .route("/agent/smart-fill", post(records::smart_fill_record_form))
         .route(
             "/v1/records/{record_id}/incoming-relationships",

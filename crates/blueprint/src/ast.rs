@@ -20,6 +20,8 @@ pub struct BlueprintDefinition {
     pub embedded_rules: bool,
     pub unique_keys: Vec<UniqueKeyDefinition>,
     pub movements: Vec<crate::MovementDefinition>,
+    /// `None`: the blueprint's records cannot be duplicated.
+    pub duplicate: Option<crate::DuplicatePolicy>,
     pub attributes: Vec<AttributeDeclaration>,
 }
 
@@ -740,6 +742,11 @@ pub struct LocalAttributeDeclaration {
     pub readonly: bool,
     /// Values are locked once another record links to this one.
     pub lock_when_referenced: bool,
+    /// A record of this blueprint is part of the record this relationship
+    /// links to, which copies it when it is duplicated.
+    pub owned_by_target: bool,
+    /// The value a duplicate's copy starts with instead of the source's.
+    pub duplicate_value: Option<serde_json::Value>,
     pub generated: Option<crate::GeneratedValue>,
     pub balance: Option<crate::BalancePolicy>,
     pub target_scope: Option<crate::TargetScope>,
@@ -796,6 +803,12 @@ pub struct EffectiveAttribute {
     /// Core refuses changes to the value once another record links to the
     /// record that holds it, on every surface.
     pub lock_when_referenced: bool,
+    /// The record is part of the record this relationship links to: a
+    /// duplicate of the target copies it. Carried over by `from` selections.
+    pub owned_by_target: bool,
+    /// The value a duplicate's copy starts with, in the default context,
+    /// instead of the source's values. Carried over by `from` selections.
+    pub duplicate_value: Option<serde_json::Value>,
     /// Set only on the record blueprint that declares it: a `from` selection
     /// never generates.
     pub generated: Option<crate::GeneratedValue>,
@@ -825,6 +838,8 @@ pub struct CompiledBlueprint {
     pub embedded_rules: bool,
     pub unique_keys: Vec<UniqueKeyDefinition>,
     pub movements: Vec<crate::MovementDefinition>,
+    /// `None`: the blueprint's records cannot be duplicated.
+    pub duplicate: Option<crate::DuplicatePolicy>,
     pub attributes: Vec<EffectiveAttribute>,
 }
 

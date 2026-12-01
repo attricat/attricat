@@ -1,6 +1,7 @@
 mod ast;
 mod compiler;
 mod component_manifest;
+mod duplicate;
 mod error;
 mod generated;
 mod lexicon_text;
@@ -22,6 +23,7 @@ pub use ast::{
 };
 pub use compiler::{canonical_definition_hash, compile, raw_hash};
 pub use component_manifest::validate_table_renderer;
+pub use duplicate::{DuplicatePolicy, MAX_OWNED_DEPTH};
 pub use error::BlueprintError;
 pub use generated::{
     DEFAULT_GENERATED_START, DEFAULT_GENERATED_TIME_ZONE, GeneratedValue,

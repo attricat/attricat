@@ -46,7 +46,7 @@ test('closes the record panel on a click outside it', async ({ page }) => {
   const blueprint = await createRecordBlueprint(
     code,
     'Panel products',
-    'attributes:\n  - code: title\n    value_type: string',
+    'duplicate: {}\nattributes:\n  - code: title\n    value_type: string',
   );
   const first = await createRecord(blueprint, [scalar('title', 'First panel')]);
   const second = await createRecord(blueprint, [

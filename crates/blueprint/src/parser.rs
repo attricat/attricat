@@ -91,6 +91,10 @@ struct RawBlueprintDefinition {
     #[serde(default)]
     #[schemars(length(max = crate::MAX_MOVEMENTS))]
     movements: Vec<crate::MovementDefinition>,
+    /// Lets people duplicate the blueprint's records, and how copies are
+    /// made. Without it records cannot be duplicated; `duplicate: {}` makes
+    /// plain copies. Record blueprints only.
+    duplicate: Option<crate::DuplicatePolicy>,
     /// Attributes in display order. Each declares exactly one of `value_type`,
     /// `extension_type`, or `from`.
     #[schemars(length(min = 1))]
@@ -128,6 +132,11 @@ struct RawAttributeDeclaration {
     /// Value stored in the default context when a record is created.
     /// Not supported for relationships and files.
     default_value: Option<serde_json::Value>,
+    /// Value a duplicate's copy starts with instead of the source's, in the
+    /// default context, such as `draft` for a status; values in other
+    /// contexts are not copied. Scalars only; not with `generated`,
+    /// `balance` or a unique key. Local attributes only.
+    duplicate_value: Option<serde_json::Value>,
     /// A relationship path such as `item.sale_price_net`. When the path's
     /// first relationship gains a target and this attribute is empty and not
     /// written in the same request, the leaf's value is copied here, in the
@@ -236,6 +245,14 @@ struct RawAttributeDeclaration {
     /// then.
     #[serde(default)]
     lock_when_referenced: bool,
+    /// A record of this blueprint is part of the record this relationship
+    /// links to, such as an order line of its order: duplicating the target
+    /// copies it too. Requires `cardinality: one`, `context_editable:
+    /// default` and the attribute in `record_schema.required`; at most one
+    /// per blueprint. Local attributes only.
+    #[serde(default)]
+    #[schemars(extend("x-attricat-value-types" = ["relationship"]))]
+    owned_by_target: bool,
     /// Core assigns the value when a record is created, from a gapless
     /// counter per blueprint family and attribute. Clients cannot write it.
     /// Record blueprints only.
@@ -465,6 +482,24 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
                             code: attribute.code,
                         });
                     }
+                    if attribute.duplicate_value.is_some() {
+                        let message = if matches!(
+                            value_type,
+                            ValueType::Relationship | ValueType::File
+                        ) {
+                            Some("only scalar attributes can have a duplicate_value")
+                        } else if attribute.generated.is_some() || attribute.balance.is_some() {
+                            Some("generated values and balances cannot have a duplicate_value")
+                        } else {
+                            None
+                        };
+                        if let Some(message) = message {
+                            return Err(BlueprintError::InvalidDuplicateValue {
+                                code: attribute.code,
+                                message: message.into(),
+                            });
+                        }
+                    }
                     let has_file_policy = (attribute.cardinality.is_some()
                         && value_type != ValueType::Relationship)
                         || attribute.ordered.is_some()
@@ -574,6 +609,20 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
                             }
                         })?;
                     }
+                    // A copy starts with it as a new record starts with its
+                    // default, so the status graph must allow it initially.
+                    if let (Some(schema), Some(value)) = (&value_schema, &attribute.duplicate_value)
+                    {
+                        attricat_validation::status::validate_status_transition(
+                            schema,
+                            &serde_json::Value::Null,
+                            value,
+                        )
+                        .map_err(|message| BlueprintError::InvalidDuplicateValue {
+                            code: attribute.code.clone(),
+                            message,
+                        })?;
+                    }
                     let default_from = parse_default_from(
                         &attribute.code,
                         attribute.default_from.clone(),
@@ -671,6 +720,8 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
                         context_editable,
                         readonly,
                         lock_when_referenced: attribute.lock_when_referenced,
+                        owned_by_target: attribute.owned_by_target,
+                        duplicate_value: attribute.duplicate_value,
                         generated,
                         balance,
                         target_scope: attribute.target_scope,
@@ -749,6 +800,8 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
                         context_editable,
                         readonly: attribute.readonly,
                         lock_when_referenced: attribute.lock_when_referenced,
+                        owned_by_target: false,
+                        duplicate_value: None,
                         generated: None,
                         balance: None,
                         target_scope: None,
@@ -777,6 +830,7 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
         embedded_rules: raw.rules.is_some(),
         unique_keys: raw.unique_keys,
         movements: raw.movements,
+        duplicate: raw.duplicate,
         attributes,
     };
     crate::lexicon_text::validate_lexicon_references(&definition)?;
@@ -794,9 +848,12 @@ impl RawAttributeDeclaration {
     }
 
     /// Whether the declaration sets options only a local attribute may have:
-    /// a generated value, a balance or a target scope.
+    /// a generated value, a balance, a target scope, ownership or a
+    /// duplicate value.
     fn declares_local_only_options(&self) -> bool {
-        self.generated.is_some()
+        self.owned_by_target
+            || self.duplicate_value.is_some()
+            || self.generated.is_some()
             || self.balance.is_some()
             || self.target_scope.is_some()
             || !self.picker_filter.is_empty()

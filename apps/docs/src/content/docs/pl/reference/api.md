@@ -70,6 +70,11 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 | `movement_immutable` | 409 | Wartość odczytana lub ustawiona przez przesunięcie rekordu nie może się zmienić. Zamiast tego wycofaj rekord. `details.attribute` ją wskazuje. |
 | `movement_target_key_immutable` | 409 | Atrybut należy do klucza unikalnego, po którym przesunięcia odnajdują ten rekord, np. produkt pozycji magazynowej, i nie może się zmienić. `details.attribute` go wskazuje. |
 | `referenced_value_locked` | 409 | Atrybut deklaruje [`lock_when_referenced`](/pl/reference/blueprint/#klucze-wspólne), a inny rekord wskazuje na ten rekord, więc wartości nie można zmienić. `details.attribute` go wskazuje. |
+| `duplicate_disabled` | 422 | Rewizja schematu rekordu nie deklaruje [`duplicate`](/pl/reference/blueprint/#duplikaty), więc jego rekordów nie można duplikować. `details.blueprint_code` go wskazuje. |
+| `duplicate_needs_unique_values` | 422 | Kopia rekordu lub jednego z jego rekordów składowych nie miałaby wartości unikalnej wymaganej przez schemat rekordu. `details` zawiera `blueprint_code` i `attributes`. Utwórz zamiast tego nowy rekord. |
+| `duplicate_owned_records_forbidden` | 403 | Nie masz dostępu do niektórych rekordów składowych, które duplikat by skopiował. `details.blueprint_codes` wskazuje ich schematy. Nic nie jest kopiowane. |
+| `duplicate_owned_movements_applied` | 409 | Kopia rekordu składowego zaksięgowałaby przesunięcie albo trafiłaby niezaksięgowana do kopii zamówienia, która pozostaje zaksięgowana. `details.blueprint_codes` wskazuje ich schematy. Nic nie jest kopiowane. Ustaw status przez `duplicate.values`. |
+| `duplicate_owned_records_exceeded` | 422 | Rekord ma więcej rekordów składowych, niż kopiuje jeden duplikat. `details` zawiera `max_records` i `max_depth`. |
 | `movement_record_undeletable` | 409 | Rekordów przesunięć nie można usuwać. Zamiast tego wycofaj rekord. |
 | `movement_already_reversed` | 409 | Rekord jest już wycofany. `details` zawiera `record_id` i `reversed_by`. |
 | `movement_reversal_of_reversal` | 409 | Rekord wycofuje inny rekord i sam nie może zostać wycofany. `details.record_id` go wskazuje. |
@@ -164,7 +169,8 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 | `POST` | `/v1/records/batch` | Tworzy, aktualizuje i usuwa kilka rekordów naraz: zapisują się wszystkie zmiany albo żadna. Zobacz [Zmiany wsadowe](#zmiany-wsadowe). |
 | `GET`, `PUT` | `/v1/records/{id}` | Odczytuje lub aktualizuje formularz rekordu: wartości, relacje, usunięcia, adnotacje. |
 | `GET`, `DELETE` | `/records/{id}` | Odczytuje lub usuwa rekord. |
-| `POST` | `/v1/records/{id}/duplicate` | Tworzy kopię rekordu z jego wartościami, relacjami i plikami. Wartości kluczy unikalnych, wartości generowane, salda i wartości ustawiane przez przesunięcie nie są kopiowane; kopia rekordu przesunięcia stosuje własne przesunięcie. |
+| `POST` | `/v1/records/{id}/duplicate` | Tworzy kopię rekordu z jego wartościami, relacjami i plikami, gdy jego schemat deklaruje [`duplicate`](/pl/reference/blueprint/#duplikaty); jego `values` zastępują wartości oryginału. Wartości kluczy unikalnych, wartości generowane, salda i wartości ustawiane przez przesunięcie nie są kopiowane; kopia rekordu przesunięcia stosuje własne przesunięcie. Kopiowane są też [rekordy składowe](/pl/reference/blueprint/#rekordy-składowe), do głębokości `owned_depth`; `owned_records` podaje ich liczbę dla każdego schematu (`blueprint_code`, `blueprint_name`, `count`). |
+| `GET` | `/v1/records/{id}/duplicate/preview` | `{"owned_records": [...]}`: rekordy składowe, do których masz dostęp i które duplikat by skopiował, w tym samym kształcie. Niczego nie zapisuje. |
 | `POST` | `/v1/records/search` | Wyszukiwanie. Zobacz poniżej. |
 | `POST` | `/v1/records/labels` | Etykiety wyświetlane dla maksymalnie 100 identyfikatorów rekordów: `{"record_ids": [...]}`. Zwraca tylko istniejące rekordy, które możesz odczytać; pozostałe identyfikatory są pomijane. |
 | `POST` | `/v1/records/facets/relationship-tree/children` | Jedna strona elementów podrzędnych fasety relacji, z liczebnościami. |

@@ -99,7 +99,12 @@ movement sets (`movement_attribute_readonly`) on every value and relationship
 path. Deleting a movement record fails with `movement_record_undeletable`, and
 deleting a record with a non-zero balance with `balance_record_not_empty`;
 sample records are exempt. A duplicate leaves out every core-assigned value
-(`core_assigned_attribute_codes`) and applies its own movement.
+(`core_assigned_attribute_codes`) and applies its own movement. Records it
+copies because the duplicated record owns them never post movements: a
+duplicate fails with `409 duplicate_owned_movements_applied` when one of
+their copies would post, or would keep a line-triggered movement's posted
+owner status without the movement; `duplicate.values` can start copies at a
+status that posts nothing (see [Record duplication](api.md#owned-records)).
 
 Numbers cross the API as JSON (f64) numbers, while values, the arithmetic and
 error details are exact decimals; `error.details` carries decimal strings.

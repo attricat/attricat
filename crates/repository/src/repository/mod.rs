@@ -146,6 +146,8 @@ mod presentation_assets;
 mod record_batches;
 mod record_commands;
 mod record_comments;
+mod record_duplication;
+pub use record_duplication::{MAX_OWNED_RECORD_COPIES, MAX_OWNED_RECORD_DEPTH};
 mod record_migration;
 mod record_projection;
 mod record_publications;

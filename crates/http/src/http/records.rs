@@ -10,10 +10,11 @@ use crate::{
     attricat_service::AttricatMutationService,
     constants::DEFAULT_PAGE_SIZE,
     model::{
-        AppendAttributeValues, AttributeValue, CreateRecordFormRequest, IncomingRelationshipsPage,
-        IncomingRelationshipsRequest, MigrateRecordRequest, MovementLedgerPage,
-        PublicationContextRequest, Record, RecordBatchRequest, RecordBatchResponse,
-        RecordFormResponse, RelationshipMutation, UpdateRecordFormRequest,
+        AppendAttributeValues, AttributeValue, CreateRecordFormRequest, DuplicatePreview,
+        DuplicatedRecord, IncomingRelationshipsPage, IncomingRelationshipsRequest,
+        MigrateRecordRequest, MovementLedgerPage, PublicationContextRequest, Record,
+        RecordBatchRequest, RecordBatchResponse, RecordFormResponse, RelationshipMutation,
+        UpdateRecordFormRequest,
     },
     repository::decode_search_cursor,
 };
@@ -129,13 +130,23 @@ pub(super) async fn duplicate_record(
     principal: super::auth::AuthenticatedPrincipal,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
-) -> Result<(StatusCode, Json<Record>), ApiError> {
+) -> Result<(StatusCode, Json<DuplicatedRecord>), ApiError> {
     let repository = repository.with_authorization_actor(principal.actor());
     let record = AttricatMutationService::new(&repository)
         .duplicate_record(record_id)
         .await?;
     invalidate_data_health(&state, &repository);
     Ok((StatusCode::CREATED, Json(record)))
+}
+
+/// What duplicating the record would copy along with it.
+pub(super) async fn duplicate_record_preview(
+    principal: super::auth::AuthenticatedPrincipal,
+    super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
+    ApiPath(record_id): ApiPath<Uuid>,
+) -> Result<Json<DuplicatePreview>, ApiError> {
+    let repository = repository.with_authorization_actor(principal.actor());
+    Ok(Json(repository.duplicate_preview(record_id).await?))
 }
 
 pub(super) async fn get_record_form(

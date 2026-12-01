@@ -846,7 +846,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
         ),
         definition(
             "duplicate_record",
-            "Create a copy of a record on its blueprint revision, with its values, relationships, file references, system tags and metadata in every context. Unique-key values, reusable attributes and publications are not copied, so set new key values afterwards. This change requires approval.",
+            "Create a copy of a record on its blueprint revision, with its values, relationships, file references, system tags and metadata in every context. Only records whose blueprint declares duplicate can be copied (duplicate_disabled otherwise). Unique-key values, reusable attributes and publications are not copied, so set new key values afterwards; the blueprint's duplicate.values replace the source's, such as a status reset to draft. Records that are part of it through an owned_by_target relationship, such as an order's lines, are copied as deep as duplicate.owned_depth and linked to the copy; owned_records in the result counts them per blueprint. This change requires approval.",
             json!({"type":"object","required":["record_id"],"properties":{"record_id":{"type":"string","format":"uuid"}},"additionalProperties":false}),
         ),
         definition(
