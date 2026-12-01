@@ -105,6 +105,8 @@ duplicate fails with `409 duplicate_owned_movements_applied` when one of
 their copies would post, or would keep a line-triggered movement's posted
 owner status without the movement; `duplicate.values` can start copies at a
 status that posts nothing (see [Record duplication](api.md#owned-records)).
+Deleting an owner deletes its owned records first, so a line with an applied
+movement makes its order undeletable too (`409 movement_record_undeletable`).
 
 Numbers cross the API as JSON (f64) numbers, while values, the arithmetic and
 error details are exact decimals; `error.details` carries decimal strings.

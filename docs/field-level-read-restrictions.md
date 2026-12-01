@@ -24,7 +24,9 @@ filters by attribute.
 - A grant's scope is `workspace`, `blueprint_family`, `record` or
   `context_subtree`.
   - Record routes (`TargetKind::RecordId`) accept workspace,
-    blueprint-family and record grants.
+    blueprint-family and record grants. A record or blueprint-family grant on
+    an owner also covers its [owned records](blueprints.md#owned-records),
+    recursively.
   - Collection routes (`TargetKind::None`: search, facets, saved searches,
     `GET /records`) need a **workspace** grant. Narrower grants get `403`.
     The routes never filter rows.

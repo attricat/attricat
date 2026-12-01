@@ -177,6 +177,9 @@
     "oidc_provider_unavailable": "Nie udało się połączyć z dostawcą tożsamości. Spróbuj ponownie.",
     "oidc_request_expired": "To logowanie wygasło lub zostało rozpoczęte w innej przeglądarce. Zacznij od nowa.",
     "oidc_sign_in_failed": "Nie udało się zweryfikować odpowiedzi dostawcy tożsamości. Spróbuj ponownie.",
+    "owned_record_moved": "Atrybut {{attribute}} czyni ten rekord częścią innego rekordu i nie można go przenieść do innego.",
+    "owned_records_exceeded": "Ten rekord ma ponad {{max_records}} rekordów składowych, więcej niż można pokazać naraz.",
+    "owned_records_readonly": "Atrybut {{attribute}} wylicza rekordy składowe tego rekordu. Zmień te rekordy zamiast niego.",
     "password_missing_letter": "Hasło musi zawierać literę.",
     "password_missing_number": "Hasło musi zawierać cyfrę.",
     "password_missing_symbol": "Hasło musi zawierać symbol.",
@@ -877,7 +880,8 @@
       "time": "Godzina",
       "json": "JSON",
       "file": "Plik",
-      "relationship": "Relacja"
+      "relationship": "Relacja",
+      "owned_records": "Rekordy składowe"
     },
     "choiceUnknown": "Niedozwolona wartość: {{value}}",
     "fieldsNeedAttention_one": "{{count}} pole wymaga uwagi",
@@ -1582,7 +1586,7 @@
     "cancelAttributeFilter": "Anuluj",
     "clearAttributeFilter": "Wyczyść wartość",
     "closeAttributeFilter": "Zamknij filtr",
-    "containsRecord": "Zawiera",
+    "containsRecord": "{{field}} – zawiera",
     "relationshipFilterChip": "{{field}}: {{values}}",
     "relationshipFilterValues": "{{first}} +{{rest}}",
     "relationshipFilterAllValues": "wszystkie z {{first}} +{{rest}}",

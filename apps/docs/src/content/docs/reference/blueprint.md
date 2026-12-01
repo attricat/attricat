@@ -46,7 +46,7 @@ Record blueprints use `kind: record`.
 | `unique_keys` | list of mappings | No | Business keys whose values must be unique. Record blueprints only. See [Unique keys](#unique-keys). |
 | `connector_jobs` | list of mappings | No | Scheduled or manual import and export jobs run by a connector extension. Record blueprints only. See [Connector jobs](#connector-jobs). |
 | `movements` | list of mappings | No | How creating a record changes a balance on another record, such as a goods issue lowering a stock level. Up to 4. Record blueprints only. See [Balances and movements](#balances-and-movements). |
-| `duplicate` | mapping | No | Lets people duplicate the blueprint's records, and how. Without it they cannot be duplicated; `duplicate: {}` makes plain copies. Record blueprints only. See [Duplicates](#duplicates). |
+| `duplicate` | mapping | No | Lets people duplicate the blueprint's records, and how. Without it they cannot be duplicated; `duplicate: {}` copies records without changing any value. Record blueprints only. See [Duplicates](#duplicates). |
 | `extensions` | mapping | No | Free-form data for extensions, namespaced under `extensions.<extension-id>`. The core compiler ignores it; extensions read it from the stored definition. |
 
 ## Attributes
@@ -118,6 +118,7 @@ attributes:
 | `json` | Any JSON value | | Cannot be sorted or used in Explorer filters. Prefer typed attributes or relationships. |
 | `relationship` | Links to other records | | See [Relationship keys](#relationship-keys). |
 | `file` | Uploaded files | | See [File keys](#file-keys). |
+| `owned_records` | Nothing; lists the records that are part of this one | | Record blueprints only. See [Owned records](#owned-records). |
 
 ### Pattern hints
 
@@ -172,7 +173,7 @@ Each option:
 | `code` | code, up to 128 characters | Required. Must match exactly one `enum` value. |
 | `label` | string, 1 to 200 characters | Required. Can contain [lexicon references](/builders/translations/#status-and-choice-labels). |
 | `tone` | `default`, `success`, `warning`, `error`, or `info` | Color of the status chip. |
-| `lock` | `"all"`, or 1 to 500 attribute codes | Makes the listed attributes read-only while the record has this status. `"all"` covers every attribute, relationship, and file except the status itself. A reusable attribute is written `namespace:code`. A record with a locking status cannot be deleted. Owners and admins can always unlock it to another status. Requires `transitions`. |
+| `lock` | `"all"`, or 1 to 500 attribute codes | Makes the listed attributes read-only while the record has this status. `"all"` covers every attribute, relationship, and file except the status itself. A reusable attribute is written `namespace:code`. Covering an [`owned_records`](#owned-records) attribute also locks the records that are part of this one. A record with a locking status cannot be deleted. Owners and admins can always unlock it to another status. Requires `transitions`. |
 | `approval` | mapping with `covers` and `void_to` | Records an approval when the record enters this status. `covers` is `"all"` or 1 to 500 attribute codes; `void_to` is another option the record moves to when covered content changes. |
 | `retention_days` | integer, 1 to 36,600 | Places a retention hold on the locked attributes' files when the record enters this status. Requires `lock`. |
 
@@ -232,7 +233,6 @@ attributes:
 | `tree` | boolean | `false` | An acyclic hierarchy in which every record has at most one target (its parent). Implies `acyclic: true` and defaults `cardinality` to `"one"`; `cardinality: many` is rejected. |
 | `target_scope` | mapping | Unset | `{attribute, equals}`: the record picker offers only targets whose `attribute` links to the same record as this record's `equals`. See [Target scope](#target-scope). |
 | `picker_filter` | list of conditions | Unset | Up to 20 `{field, operator, value}` conditions, all of which a target must meet for the record picker to offer it, such as stock above zero. See [Picker filter](#picker-filter). |
-| `owned_by_target` | boolean | `false` | The record is part of the record it links to, such as an order line of its order: duplicating that record copies this one too. See [Owned records](#owned-records). |
 
 `cardinality: one` gives a single-select field whose options can be shared, such as a brand. Add `target_cardinality: one` only for an exclusive pairing, where each target can be claimed once. A write that breaks either limit returns `409 relationship_cardinality_conflict`.
 
@@ -295,9 +295,24 @@ With `picker_filter`, the record picker of `stock_item` lists only stock items w
 - The picker applies the conditions together with a `target_scope` and whatever is typed in its search box. **Browse** opens the Explorer with the same conditions.
 - The filter only shapes what the picker offers. The server does not check saved links against it: imports, the API and records saved earlier can link to any target. Put rules that must hold in a [balance](#balances-and-movements)'s `min`, a [record check](#record-checks) or a `target_scope`.
 
-#### Owned records
+Relationships cannot have `value_schema` or `default_value`. Constrain them with `record_schema` instead.
+
+### Owned records
+
+An `owned_records` attribute makes the records of another blueprint part of this one, such as an order's lines. Declare it on the owner and give the owned blueprint an ordinary relationship back:
 
 ```yaml
+# order
+attributes:
+  - code: lines
+    name: Lines
+    value_type: owned_records
+    blueprint: order_line
+    back_link: order
+```
+
+```yaml
+# order_line
 record_schema: '{"type": "object", "required": ["order"]}'
 attributes:
   - code: order
@@ -305,20 +320,31 @@ attributes:
     target_blueprint: order
     cardinality: one
     context_editable: default
-    owned_by_target: true
 ```
 
-With `owned_by_target: true`, an order line is part of the order its `order` links to. When the order blueprint's [`duplicate.owned_depth`](#duplicates) is 1 or more, **Duplicate record** on the order copies its lines too, with the same rules as the order, and links each copy to the order's copy. With 2, records a line owns in turn, such as its components, are copied as well.
+| Key | Type | Description |
+| --- | --- | --- |
+| `blueprint` | code | Required. The owned blueprint. |
+| `back_link` | code | Required. The owned blueprint's relationship back to this one. |
 
-- The attribute must have `cardinality: one` and `context_editable: default`, and a record blueprint must list it in `record_schema.required`. A blueprint has at most one owning attribute. It may allow several `target_blueprints`, such as an order or a quote, and a blueprint may own its own kind, such as nested components.
-- Only live records are copied. A record reached twice is copied once. A duplicate copies at most 500 owned records.
-- A unique key that includes the owning attribute, such as a line number per order, is kept on the copies, because it cannot conflict under a new order. Other unique keys are left out as for any duplicate; if one is required, the duplicate is refused.
-- A copy never posts a [movement](#balances-and-movements). If a line's copy would, because its status is copied as `posted`, or the order's copy would stay posted while its lines arrive unposted, the duplicate is refused. Reset the status with `duplicate.values` on the line or order blueprint to copy posted documents as drafts.
-- If you cannot view some of the lines, the duplicate is refused.
-- Search treats the lines as part of the order: searching orders for text also finds them by what their lines link to, and the Explorer's **Contains** filter picks those records. See [Plain terms](/guides/search-syntax/#plain-terms).
-- Adding or removing `owned_by_target` never blocks a migration. Deleting an order does not delete its lines.
+The attribute holds no value. It lists the live records of `blueprint` whose `back_link` links to the record: an order's `lines` are the order lines whose `order` is that order.
 
-Relationships cannot have `value_schema` or `default_value`. Constrain them with `record_schema` instead.
+- Only record blueprints declare it; not mixins or reusable attributes. It takes none of the value keys: `value_schema`, `default_value`, `default_from`, `cardinality`, `readonly`, `lock_when_referenced`, `generated`, `balance`, `target_scope` and `picker_filter` are rejected.
+- A blueprint cannot own records of its own blueprint, and owns a given blueprint through one attribute only. Its `record_schema`, [unique keys](#unique-keys) and [movements](#balances-and-movements) cannot refer to the attribute.
+- The back link must be a relationship of the owned blueprint that targets the owner, with `cardinality: one` and `context_editable: default`, listed in the owned blueprint's `record_schema.required` and not set by a movement. A blueprint's records can be part of one kind of record at most, so only one blueprint can own a given blueprint.
+- Publication checks the back link when the owned blueprint has a published revision. The owner may be published first; the check then happens when the owned blueprint is published. Publishing a revision of the owned blueprint that breaks a published owner's back link is refused with `422 invalid_blueprint_definition`. A solution pack is checked when it is planned, and must declare the owned blueprint itself.
+- Adding or removing an `owned_records` attribute never blocks a migration, since it holds no values.
+
+What owning changes:
+
+- **Writes.** A value written to the attribute returns `422 owned_records_readonly`, with `details.attribute`. Create, change and delete the lines themselves. Once created, a line cannot move to another order: changing its back link returns `409 owned_record_moved`, with `details.attribute`.
+- **Delete.** Deleting an order deletes its lines first, and their own owned records before them, deepest first. Each deleted record gets its own history entry and `record.deleted.v1` event. If one cannot be deleted, such as a line with an applied movement (`409 movement_record_undeletable`) or a locking status (`409 record_locked`), nothing is deleted.
+- **Locks.** A status [`lock`](#statuses) on the order that covers the attribute, with `lock: all` or by listing its code, locks the lines too: creating, changing or deleting one returns `409 record_locked`. This carries through owned records of owned records.
+- **Access.** A grant on a record, or on its blueprint family, also covers the records that are part of it, and theirs in turn: reading, changing and deleting them. Creating a line still needs a grant on the whole workspace, as for any new record. See [Scoped grants](/operate/workspaces/#scoped-grants).
+- **Duplicates.** Duplicating an order copies its lines; see [Duplicates](#duplicates).
+- **Record page.** In the `detail` view, a `field` block shows the attribute as an editable table of the lines, also on the create form; see [Order lines](#order-lines). Without a `detail` view, the table is shown by default. The attribute can only be placed in `detail`, without `editor` or `suffix`, and cannot be a `table` column, a label path, a `browse_by` field or a `suffix` path.
+- **API.** `GET /v1/records/{id}?include=owned_records` returns the record's form with its owned records nested; see [Records](/reference/api/#records).
+- **Search.** Searching orders for text also finds them by what their lines link to. The Explorer offers a **Lines contain** filter, and a query path can start with the attribute's code, such as `lines.item.name:widget`. See [Plain terms](/guides/search-syntax/#plain-terms) and [Records that link here](/guides/search-syntax/#records-that-link-here).
 
 ### File keys
 
@@ -593,9 +619,9 @@ Only a record blueprint can define it, and only under the name `explorer`. Witho
 | `section` | `children` | A grouped region. |
 | `tabs` | `tabs`: list of `{label, children}` | One tab per entry. |
 | `accordion` | `sections`: list of `{label, children}` | Collapsible sections. |
-| `field` | `field`; optional `editor`, `suffix` | One scalar or file attribute. In `detail`, `editor` names an extension's attribute editor by `extension_id`, `id`, `version` and `props`; see [Attribute editors](/extensions/manifest/#attribute-editors). On a `number` or `integer` attribute, `suffix` lists one to four paths, each a scalar attribute or up to three `cardinality: one` relationships and a scalar attribute, whose first value is shown after the number as its unit; see [Units after numbers](/builders/views/#units-after-numbers). |
+| `field` | `field`; optional `editor`, `suffix` | One scalar, file or [`owned_records`](#owned-records) attribute. An `owned_records` attribute is allowed only in `detail`, without `editor` or `suffix`, and shows as an editable table of its records; see [Order lines](#order-lines). In `detail`, `editor` names an extension's attribute editor by `extension_id`, `id`, `version` and `props`; see [Attribute editors](/extensions/manifest/#attribute-editors). On a `number` or `integer` attribute, `suffix` lists one to four paths, each a scalar attribute or up to three `cardinality: one` relationships and a scalar attribute, whose first value is shown after the number as its unit; see [Units after numbers](/builders/views/#units-after-numbers). |
 | `relationship_list` | `field` | One relationship attribute and its targets. |
-| `incoming_relationship_list` | `label`, `relationships`, `page_size`, `display`, `editable`, `columns` | A link that opens the Explorer in a new tab, filtered to records linking to this one; one link per relationship. `relationships` is a list of `{source_blueprint, field}`. `page_size` is capped by the server's `INCOMING_RELATIONSHIP_MAX_PAGE_SIZE`. With `display: table` (default `links`), the records of exactly one relationship are listed in a table on the page instead, up to `page_size` of them, with the source attributes `columns` names (every attribute but the link back when omitted). `editable: true` makes the table's cells editable and adds **Add** and **Delete** to it; see [Order lines](#order-lines). Allowed only in `detail`. |
+| `incoming_relationship_list` | `label`, `relationships`, `page_size`, `display`, `editable`, `columns` | A link that opens the Explorer in a new tab, filtered to records linking to this one; one link per relationship. `relationships` is a list of `{source_blueprint, field}`. `page_size` is capped by the server's `INCOMING_RELATIONSHIP_MAX_PAGE_SIZE`. With `display: table` (default `links`), the records of exactly one relationship are listed in a table on the page instead, up to `page_size` of them, with the source attributes `columns` names (every attribute but the link back when omitted). `editable: true` makes the table's cells editable and adds **Add** and **Delete** to it, as for an [`owned_records`](#owned-records) field; use it for links that are not ownership. Allowed only in `detail`. |
 | `heading` | `text` | Static heading. |
 | `text` | `text` | Static paragraph. |
 | `divider` | | Horizontal rule. |
@@ -669,15 +695,21 @@ Only contributions that declare the view appear in it. A `detail` stack without 
 ```yaml
 duplicate:
   values: {status: draft}
-  owned_depth: 2
 ```
 
-Records can be duplicated only when their blueprint revision declares `duplicate`; otherwise **Duplicate record** is not offered and the API returns `422 duplicate_disabled`. `duplicate: {}` makes plain copies.
+Records can be duplicated only when their blueprint revision declares `duplicate`; otherwise **Duplicate record** is not offered and the API returns `422 duplicate_disabled`. `duplicate: {}` copies records without changing any value.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `values` | mapping | None | Values a copy starts with instead of the original's, by attribute code, such as a status reset to `draft`. Each replaces the default-context value; values in other contexts are not copied. Scalar attributes only; not generated values, balances, values a movement sets, or unique key attributes. A status value must be allowed on a new record. They also apply when the record is copied as part of another. |
-| `owned_depth` | integer, 0 to 4 | `0` | How many levels of [owned records](#owned-records) a duplicate copies with the record: 1 copies an order's lines, 2 also their components. Deeper records are not copied. |
+
+A duplicate always copies the record's [owned records](#owned-records), such as an order's lines, and their owned records in turn, with the same rules as the record, and links each copy to its owner's copy:
+
+- It copies 4 levels deep at most; deeper records are not copied. More than 500 records returns `422 duplicate_owned_records_exceeded`.
+- Only live records are copied. A record reached twice is copied once.
+- A unique key that includes the back link, such as a line number per order, is kept on the copies, because it cannot conflict under a new order. Other unique keys are left out as for any duplicate; if one is required, the duplicate is refused.
+- A copy never posts a [movement](#balances-and-movements). If a line's copy would, because its status is copied as `posted`, or the order's copy would stay posted while its lines arrive unposted, the duplicate is refused. Reset the status with `duplicate.values` on the line or order blueprint to copy posted documents as drafts.
+- If you cannot read some of the lines, the duplicate is refused.
 
 A record copied as part of another is copied even when its own blueprint declares no `duplicate`. Adding, changing, or removing `duplicate` never blocks a migration; existing records follow a new revision's setting once they are migrated to it.
 
@@ -1011,21 +1043,24 @@ movements:
 - One transition applies the movements of at most 200 lines; more returns `422 movement_lines_exceeded`. If any line fails, the whole transition fails.
 - Once an order's lines of one blueprint have been applied, those lines are settled: adding one to the order, moving one to another order or deleting one returns `409 movement_lines_locked`, with the `order_id`. Lines of another blueprint settle when their own movements apply, so an approved order still takes output lines until its completion. The order's record form lists them in `settled_lines` as `{blueprint, relationship}`.
 
-To work on the lines from the order's page, list them in an editable table:
+To work on the lines from the order's page, make them [owned records](#owned-records) of the order and place the attribute in its `detail` view:
 
 ```yaml
-# production_order: views.detail
-- type: incoming_relationship_list
-  label: Materials
-  display: table
-  editable: true
-  columns: [item, quantity, conversion]
-  page_size: 50
-  relationships:
-    - {source_blueprint: production_order_line, field: production_order}
+# production_order
+attributes:
+  - code: materials
+    name: Materials
+    value_type: owned_records
+    blueprint: production_order_line
+    back_link: production_order
+views:
+  detail:
+    type: stack
+    children:
+      - {type: field, field: materials}
 ```
 
-The table's cells edit each line in place, and every changed cell saves when you leave it, as fields do on a record's page. Cells a line doesn't let you change show its value. **Add** opens a new row at the bottom of the table: fill in its cells and press Enter or its save button, and the line is created with the order already set while the row empties for the next one. Escape or its discard button closes it. Required values you didn't fill in are marked in their cells. **Open** shows a line's whole record beside the order, and **Delete** removes one. Once the lines are settled, the table only shows and opens them.
+The field shows the lines in a table with every line attribute except the back link as a column, 50 to a page. The table's cells edit each line in place, and every changed cell saves when you leave it, as fields do on a record's page. Cells a line doesn't let you change show its value. **Add** opens a new row at the bottom of the table: fill in its cells and press Enter or its save button, and the line is created with the order already set while the row empties for the next one. Escape or its discard button closes it. Required values you didn't fill in are marked in their cells. **Open** shows a line's whole record beside the order, and **Delete** removes one. Once the lines are settled, the table only shows and opens them.
 
 The table is on the create form too, so you can enter a new order and its lines and save them together. Add rows with **Add**, or press Enter in the last row to start the next one. When you create the order, its lines are created with it in one save: if a line has a problem, nothing is created and the line shows what to fix. Rows you leave empty are skipped. The lines are kept in the form's draft until you save. Values a line copies from the order with `default_from` are filled in when it is created. One save holds at most 50 records, the order included.
 
@@ -1149,6 +1184,7 @@ A few compile-time rules that are easy to miss:
 - `unique_keys` on a mixin, a key naming an unknown, `json`, file, or many-target relationship attribute, or a key listing an attribute twice is rejected.
 - `from` must be `alias.code` where `code` matches the attribute's own code.
 - A `dropdown_option` path that does not start with a relationship with `cardinality: one`, has more than three hops, passes through a relationship holding several values or does not end on a scalar attribute is rejected.
+- `owned_records` on a mixin, without `blueprint` or `back_link`, with any value key, owning its own blueprint, owning a blueprint another attribute already owns, or named by `record_schema`, a unique key or a movement is rejected. So is an `owned_records` attribute in a view other than `detail`, or in a block other than `field`.
 - `picker_filter` on an attribute other than a relationship with one target blueprint, or with a field, operator or value that does not suit the target's attribute, is rejected.
 - `balance` on a mixin, a `from` selection, a type other than `number` or `integer`, or together with `generated` or `default_value` is rejected.
 - A movement naming an unknown attribute, using an attribute in two roles, reading an attribute that is not `context_editable: default`, or declaring `reversal` without `result` is rejected, and so are movements sharing a target relationship that do not all set `target.editable`, or none. Publication rejects a movement whose target blueprint is not published or lacks the balance or key, and a factor that is not a number.

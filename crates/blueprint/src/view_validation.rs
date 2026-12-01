@@ -247,6 +247,12 @@ fn validate_view_nodes(
                     Some(attribute.value_type),
                 )?;
                 if let Some(editor) = editor {
+                    if attribute.value_type == ValueType::OwnedRecords {
+                        return Err(BlueprintError::OwnedRecordsOutsideDetail {
+                            view: view.to_owned(),
+                            field: field.clone(),
+                        });
+                    }
                     validate_field_editor(view, field, editor)?;
                 }
             }
@@ -659,6 +665,13 @@ fn validate_view_field<'a>(
     }
     if !relationship && attribute.value_type == ValueType::Relationship {
         return Err(BlueprintError::NonScalarViewField {
+            view: view.to_owned(),
+            field: field.to_owned(),
+        });
+    }
+    // The owned records are listed in a table on the record's page.
+    if attribute.value_type == ValueType::OwnedRecords && view != crate::DETAIL_VIEW {
+        return Err(BlueprintError::OwnedRecordsOutsideDetail {
             view: view.to_owned(),
             field: field.to_owned(),
         });

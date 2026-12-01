@@ -21,7 +21,7 @@ There is no `OR`, `NOT`, grouping, or quoting, so a term cannot contain a space.
 
 A term without a colon searches the chosen blueprint's own scalar attributes. It matches anywhere in a value and ignores case. Numbers, dates, and times match by their stored form, such as `2026-05`, so `4` also finds 40 and 14. To find an exact number, name its attribute: see [Numbers](#numbers). It does not follow relationships, except those the blueprint's label names: when a stock item is labelled with `product.name`, a plain term also matches its product's name, for readers who may read that product. See [`dropdown_option`](/reference/blueprint/#dropdown_option).
 
-A plain term also looks inside records that are [part of](/reference/blueprint/#owned-records) the ones you search. When order lines are part of their orders, `widget` finds the orders with a line that links to a record with "widget" in any of its values, such as an item or a warehouse. The lines' own values aren't searched, and neither are their links back to orders. This works only for someone who may read every line and every record of the blueprints the lines link to.
+A plain term also looks inside records that are [part of](/reference/blueprint/#owned-records) the ones you search. When order lines are part of their orders, `widget` finds the orders with a line that links to a record with "widget" in any of its values, such as an item or a warehouse. The lines' own values aren't searched, and neither are their links back to orders. Anyone who may read an order searches its lines; the records they link to are searched only for someone who may read every record of their blueprints.
 
 ```text
 linen
@@ -116,11 +116,21 @@ A path can also start from another blueprint whose records link to the chosen on
 | `blueprint.rel.attribute:term` | `order_line.item.name:widget` | Orders with a line whose item's `name` contains "widget". |
 | `blueprint.rel.@id:ids` | `order_line.item.@id:…4a1b` | Orders with a line linked to that item. |
 
-An order matches when at least one of its lines matches. Deleted lines and links that were removed don't count. The first part names the linking blueprint by code or display name, without regard to case, and the step back to it counts as one of the three relationships a path may follow, so `order_line.item.category.name:tools` is the longest such path.
+When orders [own](/reference/blueprint/#owned-records) their lines through an `owned_records` attribute such as `lines`, a path can start with that attribute's code instead:
+
+| Form | Example | Matches |
+| --- | --- | --- |
+| `attribute:term` | `lines:urgent` | Orders with a line that has "urgent" in any of its own values. |
+| `attribute.attribute:term` | `lines.quantity:>=5` | Orders with a line whose `quantity` is at least 5. |
+| `attribute.relationship:term` | `lines.item:widget` | Orders with a line linked to an item with "widget" in any value. |
+| `attribute.rel.attribute:term` | `lines.item.name:widget` | Orders with a line whose item's `name` contains "widget". |
+| `attribute.rel.@id:ids` | `lines.item.@id:…4a1b` | Orders with a line linked to that item. |
+
+An order matches when at least one of its lines matches. Deleted lines and links that were removed don't count. The first part names the linking blueprint by code or display name, or an `owned_records` attribute by code, without regard to case. The step to the lines counts as one of the three relationships a path may follow, so `order_line.item.category.name:tools` and `lines.item.category.name:tools` are the longest such paths.
 
 - The chosen blueprint's own relationships and its own name come first: a first part that names one of them is never read as another blueprint.
-- The linking blueprint must link to the chosen one through exactly one relationship, or through several of which exactly one makes its records [part of](/reference/blueprint/#owned-records) the chosen ones; the term then follows that one. Otherwise, such as a transfer's `from_order` and `to_order`, the term is rejected as ambiguous.
-- Linking records are only searched for someone who may read every record of their blueprint. For anyone else, a term through them matches nothing.
+- The linking blueprint must link to the chosen one through exactly one relationship, or through several of which one is the back link of the chosen blueprint's [`owned_records`](/reference/blueprint/#owned-records) attribute; the term then follows that one. Otherwise, such as a transfer's `from_order` and `to_order`, the term is rejected as ambiguous.
+- Linking records are only searched for someone who may read every record of their blueprint. For anyone else, a term through them matches nothing. Records that are part of the chosen ones are the exception: anyone who may read an order searches its lines. Relationships past the lines follow the usual rule.
 
 Each term is checked on its own, so `order_line.item.name:widget order_line.quantity:>=5` can match an order whose widget is on one line and whose large quantity is on another.
 

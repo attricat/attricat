@@ -143,6 +143,8 @@ If the title field is empty, the record ID is shown. The heading is removed from
 
 `page_size` is required, but the link does not use it.
 
+To list and edit records that are part of this one, such as an order's lines, place its [`owned_records`](/reference/blueprint/#owned-records) attribute in a `field` block instead. It shows as an editable table, also on the create form; see [Order lines](/reference/blueprint/#order-lines). With `display: table` and `editable: true`, an `incoming_relationship_list` gives the same table for links that are not ownership.
+
 ## Hierarchies
 
 `attricat.relationship_hierarchy` shows ancestor chains as breadcrumbs, resolved in the selected context.
@@ -212,7 +214,7 @@ views:
 
 A relationship-path column with a `suffix`, such as `item.weight`, must end on a number.
 
-An editable table of lines on another record's page, an `incoming_relationship_list` with `display: table`, takes its units from here too: each number column shows the unit this table view declares for the same field, in any column order, so declare units on the line blueprint's `views.table`, not on the list. The unit sits at the end of the cell's input while you edit, and when you change a line's unit conversion it follows the new conversion before the line is saved. A field this table view gives no `suffix` has no unit in those tables.
+An editable table of lines on another record's page, an `owned_records` field or an `incoming_relationship_list` with `display: table`, takes its units from here too: each number column shows the unit this table view declares for the same field, in any column order, so declare units on the line blueprint's `views.table`, not on the list. The unit sits at the end of the cell's input while you edit, and when you change a line's unit conversion it follows the new conversion before the line is saved. A field this table view gives no `suffix` has no unit in those tables.
 
 ### Image thumbnails
 

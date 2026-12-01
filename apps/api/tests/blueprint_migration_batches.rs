@@ -914,55 +914,38 @@ async fn safe_batch_reports_and_refuses_narrowing_changes(pool: PgPool) {
     ));
 }
 
-/// `owned_by_target` and `duplicate` only change what a duplicate copies, so
-/// adding, changing or removing them never blocks migration.
+/// `owned_records` attributes hold no values and `duplicate` only changes
+/// what a duplicate copies, so adding, changing or removing them never
+/// blocks migration of the owner's records.
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn safe_batch_ignores_ownership_and_duplicate_changes(pool: PgPool) {
     let repository = AttricatRepository::new(
         pool.clone(),
         uuid::Uuid::from_u128(0x00000000000040008000000000000002),
     );
-    let order =
-        publish_blueprint(&repository, &relationship_target_definition("owned_order")).await;
-    let owned = "format_version: 1\ncode: owned_line\nname: Line\nkind: record\nrecord_schema: '{\"type\": \"object\", \"required\": [\"order\"]}'\nviews:\n  dropdown_option:\n    type: dropdown_option\n    fields: [note]\nattributes:\n  - code: order\n    value_type: relationship\n    target_blueprint: owned_order\n    cardinality: one\n    context_editable: default\n    owned_by_target: true\n  - code: note\n    value_type: string\n";
-    let unowned = owned.replace("    owned_by_target: true\n", "");
+    let unowned = relationship_target_definition("owned_order");
+    let order = publish_blueprint(&repository, &unowned).await;
+    publish_blueprint(
+        &repository,
+        "format_version: 1\ncode: owned_line\nname: Line\nkind: record\nrecord_schema: '{\"type\": \"object\", \"required\": [\"order\"]}'\nviews:\n  dropdown_option:\n    type: dropdown_option\n    fields: [note]\nattributes:\n  - code: order\n    value_type: relationship\n    target_blueprint: owned_order\n    cardinality: one\n    context_editable: default\n  - code: note\n    value_type: string\n",
+    )
+    .await;
+    let owned = format!(
+        "{unowned}  - code: lines\n    value_type: owned_records\n    blueprint: owned_line\n    back_link: order\n"
+    );
     let duplicable = owned.replace(
         "attributes:\n",
-        "duplicate:\n  values: {note: copy}\n  owned_depth: 2\nattributes:\n",
+        "duplicate:\n  values: {name: copy}\nattributes:\n",
     );
-    let retuned = duplicable.replace(
-        "values: {note: copy}\n  owned_depth: 2",
-        "values: {note: again}\n  owned_depth: 1",
-    );
-    let line = publish_blueprint(&repository, &unowned).await;
-    let target = repository
+    let retuned = duplicable.replace("values: {name: copy}", "values: {name: again}");
+    repository
         .create_record_with_values(order, 1, Vec::new(), Vec::new(), json!({}))
         .await
         .unwrap();
-    repository
-        .create_record_with_values(
-            line,
-            1,
-            vec![NewAttributeValue::Relationship {
-                attribute_id: None,
-                attribute_code: Some("order".to_owned()),
-                context_id: None,
-                target_record_id: target.id,
-            }],
-            Vec::new(),
-            json!({}),
-        )
-        .await
-        .unwrap();
-    for (version, definition) in [
-        (2, owned.to_owned()),
-        (3, duplicable),
-        (4, retuned),
-        (5, unowned),
-    ] {
-        publish_revision(&repository, line, version, definition).await;
+    for (version, definition) in [(2, owned), (3, duplicable), (4, retuned), (5, unowned)] {
+        publish_revision(&repository, order, version, definition).await;
         let impact = repository
-            .safe_blueprint_migration_impact(line, version)
+            .safe_blueprint_migration_impact(order, version)
             .await
             .unwrap();
         assert!(impact.blockers.is_empty(), "{:?}", impact.blockers);

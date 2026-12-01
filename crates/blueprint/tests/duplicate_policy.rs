@@ -1,4 +1,4 @@
-use attricat_blueprint::{BlueprintError, MAX_OWNED_DEPTH, compile, parse};
+use attricat_blueprint::{BlueprintError, compile, parse};
 
 const STATUS: &str = r#"{"type":"string","enum":["draft","posted"],"x-attricat-status":{"version":1,"options":[{"code":"draft","label":"Draft"},{"code":"posted","label":"Posted"}],"transitions":[{"from":null,"to":"draft"},{"from":"draft","to":"posted"}]}}"#;
 
@@ -57,36 +57,24 @@ fn records_cannot_be_duplicated_without_a_policy() {
     let plain = compile_order("record", "duplicate: {}").unwrap();
     let policy = plain.duplicate.unwrap();
     assert!(policy.values.is_empty());
-    assert_eq!(policy.owned_depth, 0);
 }
 
 #[test]
-fn compiles_values_and_an_owned_depth() {
+fn compiles_values() {
     let compiled = compile_order(
         "record",
-        "duplicate:\n  values: {status: draft, title: Copy}\n  owned_depth: 2",
+        "duplicate:\n  values: {status: draft, title: Copy}",
     )
     .unwrap();
     let policy = compiled.duplicate.unwrap();
     assert_eq!(policy.values["status"], "draft");
     assert_eq!(policy.values["title"], "Copy");
-    assert_eq!(policy.owned_depth, 2);
 }
 
 #[test]
-fn bounds_the_owned_depth() {
-    assert!(
-        compile_order(
-            "record",
-            &format!("duplicate:\n  owned_depth: {MAX_OWNED_DEPTH}")
-        )
-        .is_ok()
-    );
-    let message = rejection(&format!(
-        "duplicate:\n  owned_depth: {}",
-        MAX_OWNED_DEPTH + 1
-    ));
-    assert!(message.contains("owned_depth"), "{message}");
+fn owned_depth_is_gone() {
+    // Owned records are always copied, so a depth is an unknown field.
+    assert!(compile_order("record", "duplicate:\n  owned_depth: 1").is_err());
 }
 
 #[test]

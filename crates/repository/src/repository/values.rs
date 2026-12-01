@@ -193,7 +193,7 @@ impl NativeValue {
                 Ok(Self::Time(time, time_zone.to_owned()))
             }
             ValueType::Json => Ok(Self::Json(value)),
-            ValueType::Relationship | ValueType::File => Err(invalid()),
+            ValueType::Relationship | ValueType::File | ValueType::OwnedRecords => Err(invalid()),
         }
     }
 
@@ -248,8 +248,8 @@ pub fn native_value_json(row: NativeValueRow) -> Result<Value, RepositoryError> 
             .filter(|(_, zone)| zone.parse::<Tz>().is_ok())
             .map(|(time, zone)| NativeValue::Time(time, zone)),
         ValueType::Json => row.value_json.map(NativeValue::Json),
-        ValueType::Relationship | ValueType::File => {
-            unreachable!("relationship and file values return before native decoding")
+        ValueType::Relationship | ValueType::File | ValueType::OwnedRecords => {
+            unreachable!("relationship and file values return before native decoding, and owned_records stores none")
         }
     }
     .ok_or(RepositoryError::InvalidStoredAttributeValue)?;

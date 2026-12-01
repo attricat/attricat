@@ -3,6 +3,9 @@ mod rule;
 
 use std::path::PathBuf;
 
+/// What `record get --include` adds: the records that are part of it.
+const OWNED_RECORDS_INCLUDE: &str = "owned_records";
+
 use clap::{Subcommand, ValueEnum};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -83,6 +86,11 @@ pub(crate) enum RecordCommand {
     },
     Get {
         record_id: Uuid,
+        /// `owned_records`: return the record's form with the records that
+        /// are part of it, such as an order's lines, nested as deep as they
+        /// go.
+        #[arg(long, value_parser = [OWNED_RECORDS_INCLUDE])]
+        include: Option<String>,
     },
     Delete {
         record_id: Uuid,
@@ -303,8 +311,8 @@ pub(crate) enum RecordCommand {
         expected_updated_at: Option<String>,
     },
     /// Copy a record, with its values, as a new record. Records that are
-    /// part of it (`owned_by_target`), such as an order's lines, are copied
-    /// too; `owned_records` counts them per blueprint.
+    /// part of it (its `owned_records`), such as an order's lines, are
+    /// copied too; `owned_records` counts them per blueprint.
     Duplicate {
         record_id: Uuid,
         /// Only report what a duplicate would copy along with the record.
@@ -445,9 +453,16 @@ pub(crate) async fn record_command(api: &Api, command: RecordCommand) -> Result<
             add_system_fields(&mut body, system_tags, system_metadata)?;
             api.post_json("/v1/records", body).await
         }
-        RecordCommand::Get { record_id } => {
-            api.get(&format!("/records/{}", segment(record_id))).await
-        }
+        RecordCommand::Get { record_id, include } => match include {
+            Some(include) => {
+                api.get(&format!(
+                    "/v1/records/{}?include={include}",
+                    segment(record_id)
+                ))
+                .await
+            }
+            None => api.get(&format!("/records/{}", segment(record_id))).await,
+        },
         RecordCommand::Delete { record_id } => {
             api.delete(&format!("/records/{}", segment(record_id)))
                 .await

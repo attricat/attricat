@@ -9,6 +9,7 @@ import { compactOutlinedActionButtonSx } from '../../components/CompactOutlinedA
 import type { Attribute, Blueprint } from '../records/api';
 import { isHiddenByDefault } from '../records/attributeVisibility';
 import { attributeLabel } from '../records/recordDisplay';
+import { isOwnedRecords } from '../views/ownedRecords';
 import { systemTagLabel } from '../records/systemTags';
 import { tagColorsOptions } from '../tag-colors/queryOptions';
 import {
@@ -32,7 +33,6 @@ import {
   type AttributeFilterRequest,
 } from './attributeFilterValues';
 import {
-  containedRecordsField,
   explorerVisibilityScope,
   maximumAttributeFilters,
   maximumSystemTagFilters,
@@ -208,35 +208,35 @@ export const ExplorerFilterBar = ({
   // records that are part of these link to is picked under one Contains.
   // A path or Contains filter from a link or saved view is named as when it
   // was chosen.
+  const ownedAttributes = attributes.filter(isOwnedRecords);
   const hasPathFilter =
     facets.some(
       ({ sourceRelationship: { code } }) =>
-        isRelationshipPath(code) || code === containedRecordsField,
+        isRelationshipPath(code) ||
+        ownedAttributes.some((attribute) => attribute.code === code),
     ) || filters.some((filter) => isRelationshipPath(filter.field));
   const relationshipPaths = useRelationshipFilterPaths(
     blueprint,
     relationshipAttributes.filter(hasSingleFilterTarget),
     (open && editor.editingIndex === null) || hasPathFilter,
+    ownedAttributes,
   );
   const blueprintName = (code: string) => {
     const name = blueprints.find((item) => item.code === code)?.name;
     return name === undefined ? code : lexiconText(name);
   };
 
-  const { containedTargets } = relationshipPaths;
-  const contains: RelationshipFilterAttribute | undefined =
-    containedTargets.length > 0
-      ? {
-          cardinality: attributeCardinalities.many,
-          code: containedRecordsField,
-          name: t('explorer.containsRecord'),
-          target_blueprint_codes: containedTargets,
-          ...(containedTargets.length === 1 && {
-            target_blueprint_code: containedTargets[0],
-          }),
-          value_type: attributeValueTypes.relationship,
-        }
-      : undefined;
+  // Each `owned_records` attribute picks what its records link to, such as
+  // "Lines contain" an item.
+  const containsFilters: RelationshipFilterAttribute[] =
+    relationshipPaths.ownedFilters.map(({ attribute, targets }) => ({
+      cardinality: attributeCardinalities.many,
+      code: attribute.code,
+      name: t('explorer.containsRecord', { field: attributeLabel(attribute) }),
+      target_blueprint_codes: targets,
+      ...(targets.length === 1 && { target_blueprint_code: targets[0] }),
+      value_type: attributeValueTypes.relationship,
+    }));
   const reusableFields = useQuery(reusableFilterFieldOptions(blueprint));
   // Attached reusable attributes are filtered by their qualified code.
   const reusableAttributes = (reusableFields.data ?? []).map((reusable) => ({
@@ -271,7 +271,7 @@ export const ExplorerFilterBar = ({
           })),
         ...relationshipAttributes,
         ...relationshipPaths.relationshipPaths,
-        ...(contains ? [contains] : []),
+        ...containsFilters,
       ].map((attribute) => [attribute.code, attribute]),
     ).values(),
   ];
@@ -356,10 +356,12 @@ export const ExplorerFilterBar = ({
       {withOpenFacet(facets, relationshipToOpen).map((linked) => {
         // A Contains filter from a link knows neither its name nor the
         // blueprints it picks records of.
-        const facet =
-          contains && linked.sourceRelationship.code === contains.code
-            ? { ...linked, sourceRelationship: contains }
-            : linked;
+        const contains = containsFilters.find(
+          (filter) => filter.code === linked.sourceRelationship.code,
+        );
+        const facet = contains
+          ? { ...linked, sourceRelationship: contains }
+          : linked;
         const { code } = facet.sourceRelationship;
         // An own-tree selection is a subtree of the blueprint's records, not
         // a value of the hierarchy field.

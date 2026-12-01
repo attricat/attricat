@@ -1,8 +1,9 @@
 //! Record duplication: a copy of a record and of the records that are part
-//! of it through an `owned_by_target` relationship, as deep as the record's
-//! blueprint `duplicate.owned_depth` asks, in one transaction. A blueprint
-//! without `duplicate` cannot have its records duplicated.
+//! of it through its `owned_records` attributes, owned records of those
+//! included, in one transaction. A blueprint without `duplicate` cannot have
+//! its records duplicated.
 
+use super::owned_records::{OwnedLevels, OwnedRecordRow};
 use super::record_commands::{ChosenIdRecordCreate, CreateFileValues};
 use super::structural_constraints::{UniqueKeyScope, enforced_unique_keys};
 use super::*;
@@ -13,32 +14,8 @@ use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
-/// Levels of owned records below the duplicated record that one duplicate
-/// may copy, such as an order's lines (1) and their components (2); a
-/// blueprint asks for fewer with `duplicate.owned_depth`.
-pub const MAX_OWNED_RECORD_DEPTH: usize = attricat_blueprint::MAX_OWNED_DEPTH as usize;
 /// Owned records one duplicate copies at most, over every level.
 pub const MAX_OWNED_RECORD_COPIES: usize = 500;
-
-/// A live record that is part of a record being copied.
-#[derive(sqlx::FromRow)]
-struct OwnedRecordRow {
-    id: Uuid,
-    blueprint_id: Uuid,
-    blueprint_version: i64,
-    blueprint_code: String,
-    blueprint_name: String,
-    system_tags: Vec<String>,
-    system_metadata: Value,
-    /// The record it is part of.
-    owner_id: Uuid,
-    /// Its `owned_by_target` relationship.
-    attribute_code: String,
-}
-
-/// The records a duplicate copies below the duplicated record, one level per
-/// entry: the records owned by the duplicated record first.
-type OwnedLevels = Vec<Vec<OwnedRecordRow>>;
 
 /// Which values of one blueprint revision's records a copy leaves out or
 /// replaces.
@@ -169,11 +146,11 @@ impl AttricatRepository {
                 None,
             )
             .await?;
-        let Some(owned_depth) = root_rules.policy.as_ref().map(|policy| policy.owned_depth) else {
+        if root_rules.policy.is_none() {
             return Err(RepositoryError::DuplicateDisabled {
                 blueprint_code: root_rules.blueprint_code,
             });
-        };
+        }
         root_rules.ensure_required_keys_copied()?;
         rules.insert(
             (source.blueprint_id, source.blueprint_version, None),
@@ -184,7 +161,6 @@ impl AttricatRepository {
                 &mut *self.pool.acquire().await?,
                 source.id,
                 default_context_id,
-                owned_depth as usize,
             )
             .await?;
         self.ensure_owned_records_readable(&levels).await?;
@@ -334,12 +310,7 @@ impl AttricatRepository {
         .fetch_all(&mut *transaction)
         .await?;
         let current = self
-            .owned_records(
-                &mut transaction,
-                source.id,
-                default_context_id,
-                owned_depth as usize,
-            )
+            .owned_records(&mut transaction, source.id, default_context_id)
             .await?;
         let mut current_ids = current
             .iter()
@@ -385,17 +356,16 @@ impl AttricatRepository {
                 None,
             )
             .await?;
-        let Some(owned_depth) = rules.policy.as_ref().map(|policy| policy.owned_depth) else {
+        if rules.policy.is_none() {
             return Err(RepositoryError::DuplicateDisabled {
                 blueprint_code: rules.blueprint_code,
             });
-        };
+        }
         let mut levels = self
             .owned_records(
                 &mut *self.pool.acquire().await?,
                 source.id,
                 default_context_id,
-                owned_depth as usize,
             )
             .await?;
         let ids = levels
@@ -413,76 +383,25 @@ impl AttricatRepository {
         })
     }
 
-    async fn default_context_id(&self) -> Result<Uuid, RepositoryError> {
-        sqlx::query_scalar(
-            "SELECT id FROM attribute_contexts WHERE workspace_id = $1 AND code = 'default'",
-        )
-        .bind(self.workspace_id.0)
-        .fetch_optional(&self.pool)
-        .await?
-        .ok_or(RepositoryError::InvalidContext)
-    }
-
-    /// The live records owned by `root_id`, `depth` levels deep, level by
-    /// level, with one query per level. A record is owned when its own
-    /// revision's `owned_by_target` relationship links to the owner in the
-    /// default context, the only context that holds it.
+    /// The live records owned by `root_id`, level by level, up to
+    /// [`MAX_OWNED_RECORD_COPIES`] of them.
     async fn owned_records(
         &self,
         connection: &mut sqlx::PgConnection,
         root_id: Uuid,
         default_context_id: Uuid,
-        depth: usize,
     ) -> Result<OwnedLevels, RepositoryError> {
-        let exceeded = || RepositoryError::DuplicateOwnedRecordsExceeded {
-            max_records: MAX_OWNED_RECORD_COPIES,
-            max_depth: MAX_OWNED_RECORD_DEPTH,
-        };
-        let mut levels: OwnedLevels = Vec::new();
-        let mut seen = vec![root_id];
-        let mut owners = vec![root_id];
-        while !owners.is_empty() && levels.len() < depth.min(MAX_OWNED_RECORD_DEPTH) {
-            let remaining = MAX_OWNED_RECORD_COPIES - (seen.len() - 1);
-            let rows = sqlx::query_as::<_, OwnedRecordRow>(
-                r#"SELECT r.id, r.blueprint_id, r.blueprint_version,
-                          b.code AS blueprint_code, b.name AS blueprint_name,
-                          r.system_tags, r.system_metadata,
-                          av.relationship_target_record_id AS owner_id,
-                          a.code AS attribute_code
-                   FROM attribute_values av
-                   JOIN attributes a ON a.id = av.attribute_id AND a.workspace_id = av.workspace_id
-                   JOIN records r ON r.id = av.record_id AND r.workspace_id = av.workspace_id
-                   JOIN blueprints b ON b.workspace_id = r.workspace_id
-                    AND b.id = r.blueprint_id AND b.version = r.blueprint_version
-                   WHERE av.workspace_id = $1
-                     AND av.relationship_target_record_id = ANY($2)
-                     AND av.context_id = $3
-                     AND av.active
-                     AND a.owned_by_target AND a.deleted_at IS NULL
-                     AND a.blueprint_id = r.blueprint_id AND a.blueprint_version = r.blueprint_version
-                     AND r.deleted_at IS NULL
-                     AND NOT (r.id = ANY($4))
-                   ORDER BY r.created_at, r.id
-                   LIMIT $5"#,
-            )
-            .bind(self.workspace_id.0)
-            .bind(&owners)
-            .bind(default_context_id)
-            .bind(&seen)
-            .bind(i64::try_from(remaining).expect("the copy limit fits i64") + 1)
-            .fetch_all(&mut *connection)
-            .await?;
-            if rows.is_empty() {
-                break;
-            }
-            if rows.len() > remaining {
-                return Err(exceeded());
-            }
-            owners = rows.iter().map(|row| row.id).collect();
-            seen.extend(&owners);
-            levels.push(rows);
-        }
-        Ok(levels)
+        self.owned_record_levels(
+            connection,
+            &[root_id],
+            default_context_id,
+            MAX_OWNED_RECORD_COPIES,
+            || RepositoryError::DuplicateOwnedRecordsExceeded {
+                max_records: MAX_OWNED_RECORD_COPIES,
+                max_depth: MAX_OWNED_RECORD_DEPTH,
+            },
+        )
+        .await
     }
 
     /// The caller must be able to read every record it copies, or the copy

@@ -5,9 +5,9 @@ use attricat_domain::value_type::ValueType;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use attricat_blueprint::{
-    BlueprintDefinition, BlueprintError, BlueprintKind, BrowseBy, CompiledBlueprint,
-    ResolvedInclude, TargetAttributeShape, ViewDefinition, ViewNode, picker_filter_problem,
-    picker_filter_target, target_scope_problem, target_scope_target,
+    BackLinkShape, BlueprintDefinition, BlueprintError, BlueprintKind, BrowseBy, CompiledBlueprint,
+    ResolvedInclude, TargetAttributeShape, ViewDefinition, ViewNode, back_link_problem,
+    picker_filter_problem, picker_filter_target, target_scope_problem, target_scope_target,
 };
 use attricat_validation::relationship_path::{CodeMatch, WalkError, resolve_in, walk_path};
 use attricat_validation::saved_search::browse_hop;
@@ -284,6 +284,14 @@ fn prepare_blueprint(
                     "relationship target",
                     blueprint_codes,
                     &mut dependencies,
+                )?;
+                rewrite_blueprint_reference(
+                    key,
+                    attribute,
+                    "blueprint",
+                    "owned records blueprint",
+                    blueprint_codes,
+                    Some(&mut dependencies),
                 )?;
             }
         }
@@ -801,8 +809,8 @@ fn validate_default_from_paths(
     Ok(dependencies)
 }
 
-/// Checks every `picker_filter` and `target_scope` against its target as the
-/// pack declares it, as publication would against the published target. The
+/// Checks every `owned_records` back link, `picker_filter` and
+/// `target_scope` against its target as the pack declares it, as publication would against the published target. The
 /// owner may be published before its target, when publication skips the
 /// check, so the pack is refused here instead. Neither reference needs the
 /// target published first, so it adds no ordering and no cycle.
@@ -838,6 +846,35 @@ fn validate_target_references(
     // each time.
     let mut owners = blueprints.iter().collect::<Vec<_>>();
     owners.sort_unstable_by_key(|(key, _)| key.as_str());
+    // Each blueprint's records are part of one kind of record at most.
+    let mut owned_by: HashMap<&str, &str> = HashMap::new();
+    for (owner_key, owner) in owners.iter().copied() {
+        for attribute in &owner.attributes {
+            let Some(owned) = &attribute.owned_records else {
+                continue;
+            };
+            let target = by_code.get(owned.blueprint.as_str()).ok_or_else(|| {
+                SolutionPackError::Invalid(format!(
+                    "blueprint '{owner_key}' attribute '{}' owned_records blueprint '{}' is not declared by the pack",
+                    attribute.code, owned.blueprint
+                ))
+            })?;
+            if let Some(problem) = back_link_problem(
+                &attribute.code,
+                owned,
+                &owner.code,
+                BackLinkShape::of(target, &owned.back_link).as_ref(),
+            ) {
+                return invalid(format!("blueprint '{owner_key}' {problem}"));
+            }
+            if let Some(other) = owned_by.insert(owned.blueprint.as_str(), owner.code.as_str()) {
+                return invalid(format!(
+                    "blueprint '{}' is owned by both '{other}' and '{}'; records are part of one kind of record at most",
+                    owned.blueprint, owner.code
+                ));
+            }
+        }
+    }
     for (owner_key, owner) in owners {
         for attribute in &owner.attributes {
             let mut problems = Vec::new();

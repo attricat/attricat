@@ -75,7 +75,7 @@ impl AttricatRepository {
 }
 
 /// Whether attribute `code` holds the same direct values in every context.
-fn same_values(before: &RecordValues, after: &RecordValues, code: &str) -> bool {
+pub(super) fn same_values(before: &RecordValues, after: &RecordValues, code: &str) -> bool {
     let inputs = |values: &RecordValues| {
         values
             .attributes

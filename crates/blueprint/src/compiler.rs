@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use attricat_domain::attribute_options::{Cardinality, ContextEditable};
+use attricat_domain::attribute_options::Cardinality;
 use attricat_domain::value_type::ValueType;
 use sha2::{Digest, Sha256};
 
@@ -56,7 +56,7 @@ pub fn compile(
             context_editable,
             readonly,
             lock_when_referenced,
-            owned_by_target,
+            owned_records,
             generated,
             balance,
             target_scope,
@@ -86,7 +86,7 @@ pub fn compile(
                 local.context_editable,
                 local.readonly,
                 local.lock_when_referenced,
-                local.owned_by_target,
+                local.owned_records.clone(),
                 local.generated.clone(),
                 local.balance.clone(),
                 local.target_scope.clone(),
@@ -128,7 +128,7 @@ pub fn compile(
                     attribute.context_editable,
                     attribute.readonly,
                     attribute.lock_when_referenced || *lock_when_referenced,
-                    attribute.owned_by_target,
+                    attribute.owned_records.clone(),
                     None,
                     None,
                     attribute.target_scope.clone(),
@@ -155,7 +155,7 @@ pub fn compile(
             context_editable,
             readonly,
             lock_when_referenced,
-            owned_by_target,
+            owned_records,
             generated,
             balance,
             target_scope,
@@ -172,7 +172,7 @@ pub fn compile(
     validate_declarative_checks(&definition, &attributes)?;
     validate_unique_key_attributes(&definition.unique_keys, &attributes)?;
     validate_selected_hierarchies(&definition.code, &definition.kind, &attributes)?;
-    validate_owned_by_target(&definition, &attributes)?;
+    validate_owned_records(&definition, &attributes)?;
     crate::duplicate::validate_duplicate_policy(&definition, &attributes)?;
     crate::movements::validate_target_scopes(&attributes)?;
     crate::picker_filter::validate_picker_filters(&attributes)?;
@@ -259,6 +259,7 @@ fn validate_declarative_checks(
     use attricat_validation::status::transition_edges;
     let types: HashMap<String, ValueType> = attributes
         .iter()
+        .filter(|attribute| attribute.value_type.holds_values())
         .map(|attribute| (attribute.code.clone(), attribute.value_type))
         .collect();
     if let Some(schema) = &definition.record_schema {
@@ -310,7 +311,7 @@ fn validate_unique_key_attributes(
                     message: format!("unknown attribute '{code}'"),
                 })?;
             let supported = match attribute.value_type {
-                ValueType::Json | ValueType::File => false,
+                ValueType::Json | ValueType::File | ValueType::OwnedRecords => false,
                 ValueType::Relationship => attribute.cardinality == Some(Cardinality::One),
                 ValueType::String
                 | ValueType::Number
@@ -333,70 +334,64 @@ fn validate_unique_key_attributes(
     Ok(())
 }
 
-/// An `owned_by_target` relationship names the one record a record is part
-/// of: a single link that only the default context holds, required on every
-/// record, and not one a movement manages. A blueprint is part of at most one
-/// kind of record through at most one attribute. Ownership cycles between
-/// blueprints are allowed and bounded when a duplicate copies them.
-fn validate_owned_by_target(
+/// An `owned_records` attribute names another blueprint, once per
+/// blueprint, and is not something the record schema, unique keys or
+/// movements can refer to, since it holds no value. Whether `back_link` fits
+/// is checked against the owned blueprint when the blueprint is saved.
+fn validate_owned_records(
     definition: &BlueprintDefinition,
     attributes: &[EffectiveAttribute],
 ) -> Result<(), BlueprintError> {
-    let mut owning = attributes
-        .iter()
-        .filter(|attribute| attribute.owned_by_target);
-    let Some(attribute) = owning.next() else {
-        return Ok(());
-    };
-    let invalid = |message: String| BlueprintError::InvalidOwnedByTarget {
-        code: attribute.code.clone(),
-        message,
-    };
-    if let Some(other) = owning.next() {
-        return Err(invalid(format!(
-            "only one attribute may be owned_by_target; '{}' is too",
-            other.code
-        )));
-    }
-    if attribute.value_type != ValueType::Relationship {
-        return Err(invalid(
-            "only relationship attributes can be owned_by_target".into(),
-        ));
-    }
-    if attribute.cardinality != Some(Cardinality::One) {
-        return Err(invalid(
-            "an owned_by_target relationship requires cardinality: one".into(),
-        ));
-    }
-    if attribute.context_editable != ContextEditable::Default {
-        return Err(invalid(
-            "an owned_by_target relationship requires context_editable: default".into(),
-        ));
-    }
-    if definition
-        .movements
-        .iter()
-        .any(|movement| movement.target.relationship == attribute.code && !movement.target.editable)
-    {
-        return Err(invalid(
-            "a relationship a movement manages cannot be owned_by_target".into(),
-        ));
-    }
-    if definition.kind == BlueprintKind::Record {
-        let required = definition
+    let mut owned_blueprints = HashSet::new();
+    let schema_names = |keyword: &str| {
+        definition
             .record_schema
             .as_ref()
-            .and_then(|schema| schema.get("required"))
-            .and_then(serde_json::Value::as_array)
-            .is_some_and(|required| {
-                required
+            .and_then(|schema| schema.get(keyword))
+            .map(|value| match value {
+                serde_json::Value::Array(codes) => codes
                     .iter()
-                    .any(|code| code.as_str() == Some(attribute.code.as_str()))
-            });
-        if !required {
+                    .filter_map(serde_json::Value::as_str)
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>(),
+                serde_json::Value::Object(properties) => properties.keys().cloned().collect(),
+                _ => Vec::new(),
+            })
+            .unwrap_or_default()
+    };
+    let named_by_schema: HashSet<String> = ["required", "properties", "dependentRequired"]
+        .into_iter()
+        .flat_map(schema_names)
+        .collect();
+    for attribute in attributes {
+        let Some(owned) = &attribute.owned_records else {
+            continue;
+        };
+        let invalid = |message: String| BlueprintError::InvalidOwnedRecords {
+            code: attribute.code.clone(),
+            message,
+        };
+        if owned.blueprint == definition.code {
             return Err(invalid(
-                "an owned_by_target relationship must be listed in record_schema.required".into(),
+                "a blueprint cannot own records of its own blueprint".into(),
             ));
+        }
+        if !owned_blueprints.insert(owned.blueprint.as_str()) {
+            return Err(invalid(format!(
+                "another attribute already owns records of '{}'",
+                owned.blueprint
+            )));
+        }
+        if named_by_schema.contains(&attribute.code) {
+            return Err(invalid(
+                "the record schema cannot refer to owned_records, which holds no value".into(),
+            ));
+        }
+        if definition.movements.iter().any(|movement| {
+            movement.target.relationship == attribute.code
+                || movement.result.as_deref() == Some(attribute.code.as_str())
+        }) {
+            return Err(invalid("a movement cannot use owned_records".into()));
         }
     }
     Ok(())

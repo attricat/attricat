@@ -21,7 +21,10 @@ import {
   type StagedRowProblem,
 } from '../views/stagedIncoming';
 import { viewNodes } from '../views/viewFieldComponents';
+import { ownedRecordsNode } from '../views/ownedRecords';
+import { isLayoutView } from '../views/layoutView';
 import type {
+  Attribute,
   BlueprintWithAttributes,
   RecordBatchCreate,
   ViewDefinition,
@@ -33,15 +36,39 @@ import {
 import { blueprintByCodeOptions } from './queryOptions';
 import { recordBatchErrorDetailsSchema } from './schemas';
 
-/** The view's incoming tables that records can be entered in. */
-export const stagedIncomingNodes = (view?: ViewDefinition) =>
-  viewNodes(view).filter(
-    (node): node is IncomingRelationshipListNode =>
-      node.type === viewBlockTypes.incomingRelationshipList &&
+/**
+ * The tables of the view that records can be entered in: its editable
+ * incoming tables and the tables of its `owned_records` fields, every one of
+ * them when the blueprint lays out no detail view.
+ */
+export const stagedIncomingNodes = (
+  view: ViewDefinition | undefined,
+  attributes: readonly Attribute[] = [],
+): IncomingRelationshipListNode[] => {
+  const byCode = new Map(
+    attributes.map((attribute) => [attribute.code, attribute]),
+  );
+  const owned = (code: string) => {
+    const attribute = byCode.get(code);
+    return attribute && ownedRecordsNode(attribute);
+  };
+  if (!isLayoutView(view))
+    return attributes
+      .map(ownedRecordsNode)
+      .filter((node): node is IncomingRelationshipListNode => Boolean(node));
+  return viewNodes(view).flatMap((node): IncomingRelationshipListNode[] => {
+    if (node.type === viewBlockTypes.field) {
+      const table = owned(node.field);
+      return table ? [table] : [];
+    }
+    return node.type === viewBlockTypes.incomingRelationshipList &&
       node.display === incomingDisplays.table &&
       Boolean(node.editable) &&
-      node.relationships.length > 0,
-  );
+      node.relationships.length > 0
+      ? [node]
+      : [];
+  });
+};
 
 const noRows: readonly StagedIncomingRow[] = [];
 const noProblems: Readonly<Record<string, StagedRowProblem>> = {};
@@ -88,7 +115,10 @@ export const useStagedIncoming = ({
   // The staged rows' keys in the order of the last save's creates, after the
   // new record's own.
   const [submittedKeys, setSubmittedKeys] = useState<readonly string[]>([]);
-  const nodes = stagedIncomingNodes(blueprint?.blueprint.views.detail);
+  const nodes = stagedIncomingNodes(
+    blueprint?.blueprint.views.detail,
+    blueprint?.attributes,
+  );
   const sources = useQueries({
     queries: nodes.map((node) =>
       blueprintByCodeOptions(node.relationships[0].source_blueprint),

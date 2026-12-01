@@ -1,10 +1,7 @@
 import { recordQueryKeys } from '../records/queryKeys';
-import {
-  containedRecordsField,
-  explorerSortFields,
-  sortDirections,
-} from './constants';
+import { explorerSortFields, sortDirections } from './constants';
 import { isRelationshipPath } from './explorerTableColumns';
+import { isOwnedRecords } from '../views/ownedRecords';
 import type {
   ExplorerRelationshipFacet,
   RelationshipFacetUpdate,
@@ -65,9 +62,14 @@ export const relationshipFacetSources = (
         .filter(isRelationshipFilterAttribute)
         .find((attribute) => attribute.code === facet.field);
       if (hidden) return [hidden];
-      // Contains picks records of several blueprints; the filter bar names
-      // them once it has found them.
-      if (facet.field === containedRecordsField)
+      // An `owned_records` filter picks records of several blueprints; the
+      // filter bar names them once it has found them.
+      if (
+        attributes.some(
+          (attribute) =>
+            attribute.code === facet.field && isOwnedRecords(attribute),
+        )
+      )
         return [
           {
             cardinality: attributeCardinalities.many,

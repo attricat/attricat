@@ -17,13 +17,13 @@ pub use ast::{
     ConnectorJobTrigger, DETAIL_VIEW, EXTENSION_VIEWS, EditorReference, EffectiveAttribute,
     FilePolicy, IncludeRef, IncomingDisplay, IncomingRelationship, KNOWN_VIEW_NAMES,
     LocalAttributeDeclaration, MAX_GRID_COLUMNS, MAX_SUFFIX_PATHS, MAX_UNIQUE_KEY_ATTRIBUTES,
-    MAX_VIEW_EXTENSION_ID_BYTES, MAX_VIEW_EXTENSIONS, PublicationPolicy, ResolvedInclude,
-    TABLE_VIEW, TableColumn, UNIQUE_KEY_SCOPES, UniqueKeyDefinition, ViewDefinition, ViewNode,
-    ViewSection, ViewTab, view_extension_key,
+    MAX_VIEW_EXTENSION_ID_BYTES, MAX_VIEW_EXTENSIONS, OwnedRecords, PublicationPolicy,
+    ResolvedInclude, TABLE_VIEW, TableColumn, UNIQUE_KEY_SCOPES, UniqueKeyDefinition,
+    ViewDefinition, ViewNode, ViewSection, ViewTab, view_extension_key,
 };
 pub use compiler::{canonical_definition_hash, compile, raw_hash};
 pub use component_manifest::validate_table_renderer;
-pub use duplicate::{DuplicatePolicy, MAX_OWNED_DEPTH};
+pub use duplicate::DuplicatePolicy;
 pub use error::BlueprintError;
 pub use generated::{
     DEFAULT_GENERATED_START, DEFAULT_GENERATED_TIME_ZONE, GeneratedValue,
@@ -37,6 +37,6 @@ pub use movements::{
 pub use parser::{ONE_TO_ONE_CARDINALITY, definition_json_schema, parse};
 pub use picker_filter::PickerFilter;
 pub use target_references::{
-    TargetAttributeShape, picker_filter_problem, picker_filter_target, target_scope_problem,
-    target_scope_target,
+    BackLinkShape, TargetAttributeShape, back_link_problem, picker_filter_problem,
+    picker_filter_target, target_scope_problem, target_scope_target,
 };

@@ -9,6 +9,8 @@ export const attributeValueTypes = {
   json: 'json',
   file: 'file',
   relationship: 'relationship',
+  /** The records that are part of a record, such as an order's lines. */
+  ownedRecords: 'owned_records',
 } as const;
 
 /** Whether a value type holds numbers: `number` or `integer`. */

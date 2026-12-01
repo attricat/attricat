@@ -84,6 +84,10 @@ Powiązania z innymi schematami są odrzucane, okno wyboru rekordu pozwala wskaz
 
 Kolumny tabeli, filtry, sortowanie i [składnia wyszukiwania](/pl/guides/search-syntax/) mogą przejść przez tę relację do atrybutów jej schematów docelowych, na przykład `subject.name`. Atrybuty wspólne dla kilku schematów, zadeklarowane raz w mixinie, działają w takiej ścieżce jak jeden atrybut. Atrybut, który ma tylko część schematów, ma wartość tylko w rekordach powiązanych z tymi schematami. Zobacz [Tabela Przeglądarki rekordów](/pl/builders/views/#tabela-przeglądarki-rekordów).
 
+### Rekordy, które są częścią innego
+
+Niektóre rekordy istnieją tylko w ramach innego, np. pozycje zamówienia albo materiały zlecenia produkcyjnego. Daj schematowi pozycji wymaganą relację `cardinality: one` do zamówienia i zadeklaruj w zamówieniu atrybut [`owned_records`](/pl/reference/blueprint/#rekordy-składowe), który go wskazuje. Pozycje są wtedy pokazywane jako edytowalna tabela na stronie zamówienia, kopiowane przy duplikowaniu zamówienia, usuwane razem z nim, podlegają blokadom jego statusu i przydziałom dostępu, a zamówienie można wyszukać przez to, na co wskazują. Zwykła relacja zwrotna do zamówienia nie daje żadnej z tych rzeczy; używaj jej dla powiązań między rekordami, które istnieją samodzielnie.
+
 ### Klucze biznesowe
 
 Numery części, dokumentów czy inwentarzowe identyfikują rekord dla ludzi i innych systemów. Zadeklaruj je jako [klucze unikalne](/pl/builders/validation/#klucze-unikalne); łącz atrybuty, gdy identyfikator jest unikalny tylko w obrębie czegoś innego, np. oznaczenie wersji w obrębie dokumentu albo numer części w obrębie producenta.

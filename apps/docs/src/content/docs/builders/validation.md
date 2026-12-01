@@ -183,6 +183,8 @@ Requirements always refer to the person saving. They cannot refer to a [user or 
 
 A record cannot be deleted while any of its contexts has a locking status, whichever form the lock takes.
 
+A lock that covers an [`owned_records`](/reference/blueprint/#owned-records) attribute, through `"all"` or by naming it, also freezes the records that are part of this one, such as a released order's lines: they cannot be created, changed or deleted.
+
 Locks are enforced on the server for every write path: the record page, API, CLI, workflows, extensions, agents, value-history restores, file uploads and reorders, and migrations. A rejected write returns `409 record_locked`. The record page shows locked fields as read-only with the reason.
 
 A status that declares a lock needs an explicit `transitions` list, so leaving it is always a named, restricted transition. To correct a released record, make the correction transition first, and then edit. A correction must change only the status. Unlocking is recorded in the audit log as `record.unlock`.

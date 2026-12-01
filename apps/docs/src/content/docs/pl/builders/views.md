@@ -143,6 +143,8 @@ Jeśli pole tytułu jest puste, wyświetlany jest identyfikator rekordu. Nagłó
 
 `page_size` jest wymagane, ale łącze go nie używa.
 
+Aby pokazać i edytować rekordy, które są częścią bieżącego, np. pozycje zamówienia, umieść zamiast tego jego atrybut [`owned_records`](/pl/reference/blueprint/#rekordy-składowe) w bloku `field`. Jest on pokazywany jako edytowalna tabela, także w formularzu tworzenia; zobacz [Pozycje zlecenia](/pl/reference/blueprint/#pozycje-zlecenia). `incoming_relationship_list` z `display: table` i `editable: true` daje taką samą tabelę dla powiązań, które nie są rekordami składowymi.
+
 ## Hierarchie
 
 `attricat.relationship_hierarchy` pokazuje łańcuchy przodków jako ścieżkę nawigacyjną, rozstrzygniętą w wybranym kontekście.
@@ -212,7 +214,7 @@ views:
 
 Kolumna ścieżki przez relacje z `suffix`, na przykład `item.weight`, musi kończyć się liczbą.
 
-Stąd jednostki bierze też edytowalna tabela pozycji na stronie innego rekordu, czyli `incoming_relationship_list` z `display: table`: każda kolumna liczbowa pokazuje jednostkę, którą ten widok tabeli deklaruje dla tego samego pola, niezależnie od kolejności kolumn. Deklaruj więc jednostki w `views.table` blueprintu pozycji, a nie na liście. Podczas edycji jednostka jest na końcu pola w komórce, a gdy zmienisz przelicznik jednostek pozycji, pokazuje jednostkę nowego przelicznika jeszcze przed zapisem. Pole, któremu ten widok tabeli nie nadaje `suffix`, nie ma jednostki w takich tabelach.
+Stąd jednostki bierze też edytowalna tabela pozycji na stronie innego rekordu, czyli pole `owned_records` albo `incoming_relationship_list` z `display: table`: każda kolumna liczbowa pokazuje jednostkę, którą ten widok tabeli deklaruje dla tego samego pola, niezależnie od kolejności kolumn. Deklaruj więc jednostki w `views.table` blueprintu pozycji, a nie na liście. Podczas edycji jednostka jest na końcu pola w komórce, a gdy zmienisz przelicznik jednostek pozycji, pokazuje jednostkę nowego przelicznika jeszcze przed zapisem. Pole, któremu ten widok tabeli nie nadaje `suffix`, nie ma jednostki w takich tabelach.
 
 ### Miniatury obrazów
 

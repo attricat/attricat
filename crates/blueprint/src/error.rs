@@ -86,8 +86,12 @@ pub enum BlueprintError {
     InvalidRelationshipHierarchy { code: String, message: String },
     #[error("duplicate is invalid: {0}")]
     InvalidDuplicatePolicy(String),
-    #[error("relationship attribute '{code}' has an invalid owned_by_target: {message}")]
-    InvalidOwnedByTarget { code: String, message: String },
+    #[error("owned_records attribute '{code}' is invalid: {message}")]
+    InvalidOwnedRecords { code: String, message: String },
+    #[error(
+        "view '{view}' places owned_records field '{field}', which only a detail field without an editor shows"
+    )]
+    OwnedRecordsOutsideDetail { view: String, field: String },
     #[error("unique key '{key}' is invalid: {message}")]
     InvalidUniqueKey { key: String, message: String },
     #[error("{field} is not valid JSON Schema: {message}")]

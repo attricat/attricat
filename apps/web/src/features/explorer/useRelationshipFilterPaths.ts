@@ -1,8 +1,4 @@
-import {
-  useQueries,
-  useQuery,
-  type UseQueryResult,
-} from '@tanstack/react-query';
+import { useQueries, type UseQueryResult } from '@tanstack/react-query';
 import { type Attribute, type BlueprintWithAttributes } from '../records/api';
 import { isHiddenByDefault } from '../records/attributeVisibility';
 import { attributeLabel } from '../records/recordDisplay';
@@ -17,25 +13,13 @@ import {
   type SingleTargetRelationshipFilterAttribute,
   hasSingleFilterTarget,
 } from './relationshipFilterTypes';
-import {
-  blueprintByCodeOptions,
-  incomingRelationshipBlueprintsOptions,
-} from '../records/queryOptions';
+import { blueprintByCodeOptions } from '../records/queryOptions';
+import { isOwnedRecords } from '../views/ownedRecords';
 
 /** A relationship path and the blueprints it has passed, its start included. */
 type RelationshipPath = {
   attribute: SingleTargetRelationshipFilterAttribute;
   passed: string[];
-};
-
-/**
- * A blueprint linking to the searched one, with its relationships to it and
- * the one through which its records are part of the searched ones.
- */
-type LinkingBlueprint = {
-  blueprint: string;
-  fields: string[];
-  owned_by: string | null;
 };
 
 /**
@@ -89,42 +73,41 @@ const nestedRelationships = (
   });
 
 /**
- * The blueprints whose records the records that are part of the searched
- * ones link to, such as the items on an order's lines: through every
- * relationship of each owned blueprint (`owned_by`) but those back to the
- * searched blueprint, the owning one among them. A Contains filter picks
- * their records, and the API follows the same relationships for it
- * (`containedRecordsField`). Relationships hidden from the Explorer count
- * too, as the API follows them; one to any blueprint names none to offer.
+ * The blueprints whose records an `owned_records` attribute's records link
+ * to, such as the items on an order's lines: through every relationship of
+ * the owned blueprint but those back to the searched blueprint, the back
+ * link among them. A filter on the attribute picks their records, and the
+ * API follows the same relationships for it. Relationships hidden from the
+ * Explorer count too, as the API follows them; one to any blueprint names
+ * none to offer.
  */
 export const containedRecordTargets = (
   blueprintCode: string,
-  linking: LinkingBlueprint[],
-  sources: (BlueprintWithAttributes | undefined)[],
+  source: BlueprintWithAttributes | undefined,
 ) => [
   ...new Set(
-    linking.flatMap(({ owned_by }, index) => {
-      const source = sources[index];
-      if (!owned_by || !source) return [];
-      return source.attributes
-        .filter(isRelationshipFilterAttribute)
-        .map(allowedTargetBlueprints)
-        .filter((targets) => !targets.includes(blueprintCode))
-        .flat();
-    }),
+    (source?.attributes ?? [])
+      .filter(isRelationshipFilterAttribute)
+      .map(allowedTargetBlueprints)
+      .filter((targets) => !targets.includes(blueprintCode))
+      .flat(),
   ),
 ];
 
+/** An `owned_records` attribute and the blueprints its filter can pick. */
+export type OwnedRecordsFilter = { attribute: Attribute; targets: string[] };
+
 /**
  * Discovers relationship paths up to three hops away from the direct
- * relationships of the current blueprint, and the blueprints whose records
- * the records that are part of the current blueprint's link to
+ * relationships of the current blueprint, and for each of its
+ * `owned_records` attributes the blueprints its records link to
  * (`containedRecordTargets`).
  */
 export const useRelationshipFilterPaths = (
   blueprintCode: string,
   directRelationships: SingleTargetRelationshipFilterAttribute[],
   enabled: boolean,
+  ownedAttributes: readonly Attribute[] = [],
 ) => {
   const directPaths = directRelationships.map((attribute) => ({
     attribute,
@@ -138,37 +121,36 @@ export const useRelationshipFilterPaths = (
     secondRelationships,
   );
 
-  const incoming = useQuery({
-    ...incomingRelationshipBlueprintsOptions(blueprintCode),
-    enabled,
-  });
-  const owned = (incoming.data?.items ?? []).filter(
-    ({ owned_by }) => owned_by !== null,
+  const owned = ownedAttributes.filter(
+    (attribute) => isOwnedRecords(attribute) && attribute.owned_blueprint_code,
   );
   const ownedBlueprints = useQueries({
-    queries: owned.map(({ blueprint }) => ({
-      ...blueprintByCodeOptions(blueprint),
+    queries: owned.map((attribute) => ({
+      ...blueprintByCodeOptions(attribute.owned_blueprint_code ?? ''),
       enabled,
     })),
   });
-  const containedTargets = containedRecordTargets(
-    blueprintCode,
-    owned,
-    ownedBlueprints.map((result) => result.data),
-  );
+  const ownedFilters: OwnedRecordsFilter[] = owned
+    .map((attribute, index) => ({
+      attribute,
+      targets: containedRecordTargets(
+        blueprintCode,
+        ownedBlueprints[index]?.data,
+      ),
+    }))
+    .filter(({ targets }) => targets.length > 0);
 
   const loading =
     enabled &&
-    (incoming.isFetching ||
-      [...firstTargets, ...secondTargets, ...ownedBlueprints].some(
-        (result) => result.isFetching,
-      ));
+    [...firstTargets, ...secondTargets, ...ownedBlueprints].some(
+      (result) => result.isFetching,
+    );
 
   return {
     loading,
     relationshipPaths: [...secondRelationships, ...thirdRelationships].map(
       ({ attribute }) => attribute,
     ),
-    containedTargets,
+    ownedFilters,
   };
 };

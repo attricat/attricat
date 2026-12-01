@@ -1,6 +1,8 @@
-//! Plain search terms through owned records: orders found by what their
-//! lines (`owned_by_target`) link to, and reverse hops that follow the owning
-//! relationship beside other relationships to the searched blueprint.
+//! Search through owned records: orders found by what their lines (the
+//! order's `lines` attribute, `value_type: owned_records`) link to, through
+//! plain terms, `lines.…` paths and `lines` relationship filters, and reverse
+//! hops that follow the `back_link` beside other relationships to the
+//! searched blueprint.
 
 use crate::support;
 
@@ -34,6 +36,10 @@ views:
 attributes:
   - code: number
     value_type: string
+  - code: lines
+    value_type: owned_records
+    blueprint: os_line
+    back_link: order
 "#;
 
 /// Part of its order, and linked to another order it replaces, so a hop
@@ -54,7 +60,6 @@ attributes:
     target_blueprint: os_order
     cardinality: one
     context_editable: default
-    owned_by_target: true
   - code: replaces_order
     value_type: relationship
     target_blueprint: os_order
@@ -267,11 +272,67 @@ async fn plain_terms_match_what_owned_records_link_to(pool: PgPool) {
         ids(&[&catalog.third])
     );
 
-    // Contains: a line links to the record through any of its relationships.
+    // The same paths start at the owned_records attribute.
+    assert_eq!(
+        order_ids(&client, &base_url, query("lines.item.name:widget")).await,
+        ids(&[&catalog.first])
+    );
+    assert_eq!(
+        order_ids(&client, &base_url, query("lines.tool.name:widget")).await,
+        ids(&[&catalog.third])
+    );
+    assert_eq!(
+        order_ids(&client, &base_url, query("lines.quantity:>=5")).await,
+        ids(&[&catalog.first])
+    );
+    assert_eq!(
+        order_ids(&client, &base_url, query("LINES.item:gadget")).await,
+        ids(&[&catalog.second, &catalog.third])
+    );
+    // A line's relationship back to an order is not something it contains.
+    assert_eq!(
+        order_ids(&client, &base_url, query("lines.replaces_order.number:O-1")).await,
+        ids(&[&catalog.third])
+    );
+    assert_eq!(
+        order_ids(
+            &client,
+            &base_url,
+            json!({"filters": [{"field": "lines.quantity", "operator": "gte", "value": 5}]}),
+        )
+        .await,
+        ids(&[&catalog.first])
+    );
+    assert_eq!(
+        order_ids(
+            &client,
+            &base_url,
+            json!({"filters": [{"field": "lines.item.name", "operator": "eq", "value": "Gadget"}]}),
+        )
+        .await,
+        ids(&[&catalog.second, &catalog.third])
+    );
+    assert_eq!(
+        order_ids(
+            &client,
+            &base_url,
+            json!({
+                "relationship_filters": [{
+                    "field": "lines.tool",
+                    "selected_target_ids": [catalog.widget["id"]],
+                }],
+            }),
+        )
+        .await,
+        ids(&[&catalog.third])
+    );
+
+    // The owned_records attribute as a relationship filter: a line links to
+    // the record through any of its relationships.
     let contains = |selected: Vec<&Value>, mode: &str| {
         json!({
             "relationship_filters": [{
-                "field": "@contains",
+                "field": "lines",
                 "selected_target_ids": selected.iter().map(|record| record["id"].clone()).collect::<Vec<_>>(),
                 "match": mode,
             }],
@@ -300,23 +361,39 @@ async fn plain_terms_match_what_owned_records_link_to(pool: PgPool) {
         .await,
         ids(&[&catalog.third])
     );
-    // Nothing is part of items, so nothing contains anything.
-    let response = expect_success(
-        client
-            .post(format!("{base_url}/v1/records/search"))
-            .json(&json!({
-                "blueprint": {"code": "os_item"},
-                "relationship_filters": [{
-                    "field": "@contains",
-                    "selected_target_ids": [catalog.gadget["id"]],
-                }],
-            }))
-            .send()
-            .await
-            .unwrap(),
-    )
-    .await;
-    assert_eq!(response["items"], json!([]));
+    // A line's relationship back to an order is not something it contains.
+    assert_eq!(
+        order_ids(&client, &base_url, contains(vec![&catalog.first], "any")).await,
+        Vec::<String>::new()
+    );
+    // Items have no owned_records attribute, so `lines` names nothing there.
+    let response = client
+        .post(format!("{base_url}/v1/records/search"))
+        .json(&json!({
+            "blueprint": {"code": "os_item"},
+            "relationship_filters": [{
+                "field": "lines",
+                "selected_target_ids": [catalog.gadget["id"]],
+            }],
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert!(response.status().is_client_error(), "{}", response.status());
+    // The removed `@contains` field is unknown.
+    let response = client
+        .post(format!("{base_url}/v1/records/search"))
+        .json(&json!({
+            "blueprint": {"code": "os_order"},
+            "relationship_filters": [{
+                "field": "@contains",
+                "selected_target_ids": [catalog.gadget["id"]],
+            }],
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert!(response.status().is_client_error(), "{}", response.status());
     assert_eq!(
         order_ids(
             &client,
@@ -349,82 +426,100 @@ async fn plain_terms_match_what_owned_records_link_to(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
-async fn owned_record_terms_never_reveal_unreadable_records(pool: PgPool) {
+async fn owned_record_terms_follow_the_owner_and_never_reveal_unreadable_records(pool: PgPool) {
     let (base_url, server) = start_server(pool.clone()).await;
     let owner = authenticated_client();
     let catalog = catalog(&owner, &base_url).await;
 
-    // A reader of orders and items, but not of lines.
-    let (reader_id, membership) = add_workspace_user(&pool).await;
-    for code in ["os_order", "os_item"] {
-        grant_role(
-            &pool,
-            membership,
-            VIEWER_ROLE_ID,
-            GrantScope::BlueprintFamily(catalog.blueprint_id(code)),
+    let scoped_for = |user_id: Uuid| {
+        AttricatRepository::new(pool.clone(), bootstrap_workspace_id()).with_authorization_actor(
+            AuthorizationActor {
+                user_id,
+                token_id: None,
+            },
         )
-        .await;
-    }
-    let scoped = AttricatRepository::new(pool.clone(), bootstrap_workspace_id())
-        .with_authorization_actor(AuthorizationActor {
-            user_id: reader_id,
-            token_id: None,
-        });
-    let found = |query: &'static str, filters: Vec<RelationshipFilter>| {
-        let scoped = scoped.clone();
-        async move {
-            let blueprint = SearchBlueprint {
-                code: "os_order".into(),
-                version: None,
-            };
-            let scope = scoped
-                .resolve_search_scope(SearchScopeRequest {
-                    blueprint: &blueprint,
-                    query: Some(query),
-                    filters: &[],
-                    relationship_filters: &filters,
-                    context_code: "default",
-                    actor: reader_id,
-                })
-                .await
-                .unwrap();
-            let mut ids: Vec<String> = scoped
-                .matching_record_ids(scope.current.blueprint.id, None, scope.matching(), 25)
-                .await
-                .unwrap()
-                .into_iter()
-                .map(|id| id.to_string())
-                .collect();
-            ids.sort();
-            ids
-        }
     };
+    async fn found(
+        scoped: &AttricatRepository,
+        actor: Uuid,
+        query: &str,
+        filters: Vec<RelationshipFilter>,
+    ) -> Vec<String> {
+        let blueprint = SearchBlueprint {
+            code: "os_order".into(),
+            version: None,
+        };
+        let scope = scoped
+            .resolve_search_scope(SearchScopeRequest {
+                blueprint: &blueprint,
+                query: Some(query),
+                filters: &[],
+                relationship_filters: &filters,
+                context_code: "default",
+                actor,
+            })
+            .await
+            .unwrap();
+        let mut ids: Vec<String> = scoped
+            .matching_record_ids(scope.current.blueprint.id, None, scope.matching(), 25)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|id| id.to_string())
+            .collect();
+        ids.sort();
+        ids
+    }
     let contains_widget = || {
         vec![RelationshipFilter {
-            field: "@contains".into(),
+            field: "lines".into(),
             selected_target_ids: vec![record_uuid(&catalog.widget)],
             match_mode: None,
         }]
     };
-    assert!(found("widget", Vec::new()).await.is_empty());
-    assert!(found("", contains_widget()).await.is_empty());
-    assert_eq!(found("O-1", Vec::new()).await, ids(&[&catalog.first]));
 
-    // With the lines readable, their items lead to the orders.
+    // A reader of orders, but not of items: the lines are readable as part
+    // of the orders, but what they link to is not.
+    let (reader_id, membership) = add_workspace_user(&pool).await;
     grant_role(
         &pool,
         membership,
         VIEWER_ROLE_ID,
-        GrantScope::BlueprintFamily(catalog.blueprint_id("os_line")),
+        GrantScope::BlueprintFamily(catalog.blueprint_id("os_order")),
+    )
+    .await;
+    let scoped = scoped_for(reader_id);
+    assert!(
+        found(&scoped, reader_id, "widget", Vec::new())
+            .await
+            .is_empty()
+    );
+    assert_eq!(
+        found(&scoped, reader_id, "O-1", Vec::new()).await,
+        ids(&[&catalog.first])
+    );
+
+    // With items readable, the lines lead to them without a grant of their
+    // own: they follow their orders.
+    grant_role(
+        &pool,
+        membership,
+        VIEWER_ROLE_ID,
+        GrantScope::BlueprintFamily(catalog.blueprint_id("os_item")),
     )
     .await;
     assert_eq!(
-        found("widget", Vec::new()).await,
+        found(&scoped, reader_id, "widget", Vec::new()).await,
         ids(&[&catalog.first, &catalog.third])
     );
     assert_eq!(
-        found("", contains_widget()).await,
+        found(&scoped, reader_id, "", contains_widget()).await,
         ids(&[&catalog.first, &catalog.third])
     );
+    assert_eq!(
+        found(&scoped, reader_id, "lines.quantity:>=5", Vec::new()).await,
+        ids(&[&catalog.first])
+    );
+
     server.abort();
 }

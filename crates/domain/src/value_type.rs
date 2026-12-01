@@ -17,6 +17,10 @@ crate::code_enum! {
         /// File metadata is stored in attribute_file_references, not a native
         /// attribute_values value column.
         File => "file",
+        /// The records that are part of this one, such as an order's lines:
+        /// records of another blueprint whose relationship links back here.
+        /// Read from those links; it holds no value of its own.
+        OwnedRecords => "owned_records",
     }
 }
 
@@ -39,8 +43,14 @@ impl ValueType {
             | Self::Date
             | Self::Datetime
             | Self::Time => true,
-            Self::Json | Self::Relationship | Self::File => false,
+            Self::Json | Self::Relationship | Self::File | Self::OwnedRecords => false,
         }
+    }
+
+    /// Whether records hold values of this type that clients write: every
+    /// type but `owned_records`, which is read from the owned records' links.
+    pub const fn holds_values(self) -> bool {
+        !matches!(self, Self::OwnedRecords)
     }
 
     /// `number` or `integer`: the types a view may show with a unit `suffix`.

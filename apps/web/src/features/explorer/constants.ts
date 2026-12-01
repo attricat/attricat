@@ -31,12 +31,6 @@ export const explorerVisibilityScope = 'explorer';
 
 // Relationship paths such as `brand.country` join attribute codes with a dot.
 export const relationshipPathSeparator = '.';
-/**
- * The relationship filter field that finds records by what the records that
- * are part of them link to, such as orders by the items on their lines
- * (`CONTAINED_RECORDS_FIELD` in the API).
- */
-export const containedRecordsField = '@contains';
 /** Joins the hop labels of a relationship path, as in "Model → Brand". */
 export const relationshipPathLabelSeparator = ' → ';
 /** Most relationship hops a Browse rail path follows. */

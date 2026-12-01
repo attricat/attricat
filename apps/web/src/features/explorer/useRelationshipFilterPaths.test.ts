@@ -47,29 +47,17 @@ const orderLine = blueprint('order_line', 'Order line', [
   { code: 'payload', value_type: 'json' },
 ]);
 
-const owned = { blueprint: 'order_line', fields: ['order'], owned_by: 'order' };
-
 describe('containedRecordTargets', () => {
-  it('lists what the records that are part of these link to, once each', () => {
-    // Not orders, through the owning relationship or another back to them.
-    expect(containedRecordTargets('order', [owned], [orderLine])).toEqual([
+  it('lists what the owned records link to, once each', () => {
+    // Not orders, through the back link or another relationship to them.
+    expect(containedRecordTargets('order', orderLine)).toEqual([
       'item',
       'warehouse',
       'store',
     ]);
   });
 
-  it('leaves out blueprints whose records are not part of these', () => {
-    expect(
-      containedRecordTargets(
-        'order',
-        [{ blueprint: 'order_line', fields: ['order'], owned_by: null }],
-        [orderLine],
-      ),
-    ).toEqual([]);
-  });
-
-  it('waits for an owned blueprint to load', () => {
-    expect(containedRecordTargets('order', [owned], [undefined])).toEqual([]);
+  it('waits for the owned blueprint to load', () => {
+    expect(containedRecordTargets('order', undefined)).toEqual([]);
   });
 });

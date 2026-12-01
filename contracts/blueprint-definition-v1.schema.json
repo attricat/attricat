@@ -1544,16 +1544,9 @@
           "type": "object",
           "additionalProperties": true,
           "description": "Values a copy starts with instead of the source's, by attribute\ncode, such as `status: draft`. Each replaces the default-context\nvalue; the attribute's values in other contexts are not copied. They\napply to every copy of the blueprint's records, including copies made\nbecause the record is part of a duplicated record. Scalar attributes\nonly; not generated values, balances, values a movement sets or\nunique key attributes. A status value must be allowed on a new\nrecord."
-        },
-        "owned_depth": {
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0,
-          "description": "Levels of records that are part of the duplicated record\n(`owned_by_target`) a duplicate copies with it: 1 copies an order's\nlines, 2 also their components. 0, the default, copies none.",
-          "maximum": 4
         }
       },
-      "description": "How a record blueprint's records are copied by a duplicate."
+      "description": "How a record blueprint's records are copied by a duplicate. Its\n`owned_records` attributes are always copied with it."
     },
     "RawAttributeDeclaration": {
       "type": "object",
@@ -1597,7 +1590,8 @@
             "time",
             "json",
             "relationship",
-            "file"
+            "file",
+            "owned_records"
           ]
         },
         "extension_type": {
@@ -1827,12 +1821,27 @@
           "description": "Core refuses changes to the value once another record links to the\nrecord that holds it, on every surface. Values stay editable until\nthen.",
           "default": false
         },
-        "owned_by_target": {
-          "type": "boolean",
-          "description": "A record of this blueprint is part of the record this relationship\nlinks to, such as an order line of its order: duplicating the target\ncopies it too. Requires `cardinality: one`, `context_editable:\ndefault` and the attribute in `record_schema.required`; at most one\nper blueprint. Local attributes only.",
-          "default": false,
+        "blueprint": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The blueprint whose records are part of this record, such as order\nlines of an order. Required on `owned_records` attributes, which\nrecord blueprints alone declare.",
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "x-attricat-reference": "blueprint",
           "x-attricat-value-types": [
-            "relationship"
+            "owned_records"
+          ]
+        },
+        "back_link": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The relationship of `blueprint` that links each owned record to this\none: `cardinality: one`, `context_editable: default` and required by\nits record schema. Required on `owned_records` attributes.",
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "x-attricat-value-types": [
+            "owned_records"
           ]
         },
         "generated": {

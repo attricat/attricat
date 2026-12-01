@@ -3,10 +3,13 @@
 //! warnings a target's new revision raises all apply these, so they agree on
 //! what a valid reference is and say so in the same words.
 
-use attricat_domain::{attribute_options::Cardinality, value_type::ValueType};
+use attricat_domain::{
+    attribute_options::{Cardinality, ContextEditable},
+    value_type::ValueType,
+};
 use attricat_validation::saved_search::{FilterConditionError, filter_condition_value};
 
-use crate::{EffectiveAttribute, PickerFilter, TargetScope};
+use crate::{CompiledBlueprint, EffectiveAttribute, OwnedRecords, PickerFilter, TargetScope};
 
 /// What a check needs to know of one attribute of the target blueprint.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -87,6 +90,99 @@ pub fn target_scope_problem(
             scope.attribute
         )
     })
+}
+
+/// What an `owned_records` attribute needs to know of its `back_link` on
+/// the owned blueprint.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BackLinkShape {
+    pub value_type: ValueType,
+    pub cardinality: Option<Cardinality>,
+    pub context_editable: ContextEditable,
+    /// The blueprints it declares as targets; empty for any blueprint.
+    pub target_codes: Vec<String>,
+    /// Listed in the owned blueprint's `record_schema.required`.
+    pub required: bool,
+    /// Set by one of the owned blueprint's movements, not by clients.
+    pub movement_managed: bool,
+}
+
+impl BackLinkShape {
+    /// The shape of attribute `code` of a compiled revision, if it has one.
+    pub fn of(blueprint: &CompiledBlueprint, code: &str) -> Option<Self> {
+        let attribute = blueprint
+            .attributes
+            .iter()
+            .find(|attribute| attribute.code == code)?;
+        Some(Self {
+            value_type: attribute.value_type,
+            cardinality: attribute.cardinality,
+            context_editable: attribute.context_editable,
+            target_codes: match &attribute.target_blueprint {
+                Some(target) => vec![target.clone()],
+                None => attribute.target_blueprints.clone(),
+            },
+            required: blueprint
+                .record_schema
+                .as_ref()
+                .and_then(|schema| schema.get("required"))
+                .and_then(serde_json::Value::as_array)
+                .is_some_and(|required| required.iter().any(|value| value.as_str() == Some(code))),
+            movement_managed: blueprint
+                .movements
+                .iter()
+                .any(|movement| movement.target.relationship == code && !movement.target.editable),
+        })
+    }
+}
+
+/// Why `back_link`, the shape of the owned blueprint's attribute that
+/// `owned` names, cannot make its records part of records of `owner_code`:
+/// it must be a single-target relationship to the owner that only the
+/// default context holds, required on every record, and not set by a
+/// movement, so each owned record has exactly one owner.
+pub fn back_link_problem(
+    attribute_code: &str,
+    owned: &OwnedRecords,
+    owner_code: &str,
+    back_link: Option<&BackLinkShape>,
+) -> Option<String> {
+    let problem = match back_link {
+        None => format!(
+            "'{}' is not an attribute of '{}'",
+            owned.back_link, owned.blueprint
+        ),
+        Some(shape) if shape.value_type != ValueType::Relationship => {
+            format!(
+                "'{}' of '{}' is not a relationship",
+                owned.back_link, owned.blueprint
+            )
+        }
+        Some(shape) if !shape.target_codes.iter().any(|code| code == owner_code) => format!(
+            "relationship '{}' of '{}' must target '{owner_code}'",
+            owned.back_link, owned.blueprint
+        ),
+        Some(shape) if shape.cardinality != Some(Cardinality::One) => format!(
+            "relationship '{}' of '{}' must have cardinality: one",
+            owned.back_link, owned.blueprint
+        ),
+        Some(shape) if shape.context_editable != ContextEditable::Default => format!(
+            "relationship '{}' of '{}' must have context_editable: default",
+            owned.back_link, owned.blueprint
+        ),
+        Some(shape) if !shape.required => format!(
+            "relationship '{}' must be listed in the record_schema.required of '{}'",
+            owned.back_link, owned.blueprint
+        ),
+        Some(shape) if shape.movement_managed => format!(
+            "relationship '{}' of '{}' is set by a movement",
+            owned.back_link, owned.blueprint
+        ),
+        Some(_) => return None,
+    };
+    Some(format!(
+        "owned_records attribute '{attribute_code}' has an invalid back_link: {problem}"
+    ))
 }
 
 #[cfg(test)]

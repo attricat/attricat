@@ -46,7 +46,7 @@ Schematy rekordów mają `kind: record`.
 | `unique_keys` | lista mapowań | Nie | Klucze biznesowe, których wartości muszą być unikalne. Tylko schematy rekordów. Zobacz [Klucze unikalne](#klucze-unikalne). |
 | `connector_jobs` | lista mapowań | Nie | Zaplanowane lub ręczne zadania importu i eksportu wykonywane przez rozszerzenie konektora. Tylko schematy rekordów. Zobacz [Zadania konektorów](#zadania-konektorów). |
 | `movements` | lista mapowań | Nie | Jak utworzenie rekordu zmienia saldo innego rekordu, np. wydanie towaru obniża stan magazynowy. Najwyżej 4. Tylko schematy rekordów. Zobacz [Salda i przesunięcia](#salda-i-przesunięcia). |
-| `duplicate` | mapowanie | Nie | Pozwala duplikować rekordy schematu i określa, jak. Bez niego rekordów nie można duplikować; `duplicate: {}` tworzy zwykłe kopie. Tylko schematy rekordów. Zobacz [Duplikaty](#duplikaty). |
+| `duplicate` | mapowanie | Nie | Pozwala duplikować rekordy schematu i określa, jak. Bez niego rekordów nie można duplikować; `duplicate: {}` kopiuje rekordy bez zmiany żadnej wartości. Tylko schematy rekordów. Zobacz [Duplikaty](#duplikaty). |
 | `extensions` | mapowanie | Nie | Dowolne dane dla rozszerzeń, w przestrzeniach nazw `extensions.<extension-id>`. Kompilator rdzenia je ignoruje; rozszerzenia odczytują je z zapisanej definicji. |
 
 ## Atrybuty
@@ -118,6 +118,7 @@ attributes:
 | `json` | Dowolna wartość JSON | | Nie można według niej sortować ani używać jej w filtrach przeglądarki rekordów. Preferuj atrybuty typowane lub relacje. |
 | `relationship` | Powiązania z innymi rekordami | | Zobacz [Klucze relacji](#klucze-relacji). |
 | `file` | Przesłane pliki | | Zobacz [Klucze plików](#klucze-plików). |
+| `owned_records` | Nic; wymienia rekordy, które są częścią tego rekordu | | Tylko schematy rekordów. Zobacz [Rekordy składowe](#rekordy-składowe). |
 
 ### Wskazówki wzorca
 
@@ -172,7 +173,7 @@ Każda opcja:
 | `code` | kod, do 128 znaków | Wymagany. Musi odpowiadać dokładnie jednej wartości z `enum`. |
 | `label` | ciąg znaków, od 1 do 200 znaków | Wymagany. Może zawierać [odwołania do leksykonu](/pl/builders/translations/#etykiety-statusów-i-list-wyboru). |
 | `tone` | `default`, `success`, `warning`, `error` lub `info` | Kolor znacznika statusu. |
-| `lock` | `"all"` lub od 1 do 500 kodów atrybutów | Sprawia, że wymienione atrybuty są tylko do odczytu, dopóki rekord ma ten status. `"all"` obejmuje wszystkie atrybuty, relacje i pliki oprócz samego statusu. Atrybut wielokrotnego użytku zapisuje się jako `namespace:code`. Rekordu ze statusem z blokadą nie można usunąć. Właściciele i administratorzy zawsze mogą go odblokować, zmieniając status. Wymaga `transitions`. |
+| `lock` | `"all"` lub od 1 do 500 kodów atrybutów | Sprawia, że wymienione atrybuty są tylko do odczytu, dopóki rekord ma ten status. `"all"` obejmuje wszystkie atrybuty, relacje i pliki oprócz samego statusu. Atrybut wielokrotnego użytku zapisuje się jako `namespace:code`. Objęcie atrybutu [`owned_records`](#rekordy-składowe) blokuje też rekordy, które są częścią tego rekordu. Rekordu ze statusem z blokadą nie można usunąć. Właściciele i administratorzy zawsze mogą go odblokować, zmieniając status. Wymaga `transitions`. |
 | `approval` | mapowanie z `covers` i `void_to` | Rejestruje zatwierdzenie, gdy rekord przechodzi do tego statusu. `covers` to `"all"` lub od 1 do 500 kodów atrybutów; `void_to` to inna opcja, do której rekord przechodzi, gdy objęta treść się zmieni. |
 | `retention_days` | liczba całkowita od 1 do 36 600 | Zakłada blokadę retencji na pliki zablokowanych atrybutów, gdy rekord przechodzi do tego statusu. Wymaga `lock`. |
 
@@ -232,7 +233,6 @@ attributes:
 | `tree` | wartość logiczna | `false` | Hierarchia acykliczna, w której każdy rekord ma co najwyżej jeden cel (rodzica). Oznacza `acyclic: true` i domyślnie ustawia `cardinality` na `"one"`; `cardinality: many` jest odrzucane. |
 | `target_scope` | mapowanie | Nieustawiony | `{attribute, equals}`: wybór rekordu pokazuje tylko cele, których `attribute` wskazuje ten sam rekord co `equals` tego rekordu. Zobacz [Zakres celu](#zakres-celu). |
 | `picker_filter` | lista warunków | Nieustawiony | Do 20 warunków `{field, operator, value}`, które cel musi spełnić wszystkie, aby wybór rekordu go pokazał, np. stan powyżej zera. Zobacz [Filtr wyboru](#filtr-wyboru). |
-| `owned_by_target` | wartość logiczna | `false` | Rekord jest częścią rekordu, na który wskazuje, np. pozycja zamówienia jest częścią zamówienia: duplikat tamtego rekordu kopiuje też ten. Zobacz [Rekordy składowe](#rekordy-składowe). |
 
 `cardinality: one` daje pole jednokrotnego wyboru, którego opcje mogą być współdzielone, np. marka. Dodaj `target_cardinality: one` tylko dla wyłącznego powiązania, w którym każdy cel może zostać zajęty raz. Zapis naruszający którykolwiek limit zwraca `409 relationship_cardinality_conflict`.
 
@@ -295,9 +295,24 @@ Z `picker_filter` wybór rekordu w polu `stock_item` pokazuje tylko pozycje maga
 - Wybór stosuje warunki razem z `target_scope` i tym, co wpisano w jego polu wyszukiwania. **Przeglądaj** otwiera przeglądarkę rekordów z tymi samymi warunkami.
 - Filtr tylko kształtuje to, co pokazuje wybór. Serwer nie sprawdza według niego zapisanych powiązań: importy, API i wcześniej zapisane rekordy mogą wskazywać dowolny cel. Reguły, które muszą obowiązywać, umieść w `min` [salda](#salda-i-przesunięcia), w [kontroli rekordu](#kontrole-rekordów) albo w `target_scope`.
 
-#### Rekordy składowe
+Relacje nie mogą mieć `value_schema` ani `default_value`. Ograniczaj je zamiast tego przez `record_schema`.
+
+### Rekordy składowe
+
+Atrybut `owned_records` sprawia, że rekordy innego schematu są częścią tego rekordu, np. pozycje zamówienia. Zadeklaruj go w schemacie właściciela, a schematowi składowemu daj zwykłą relację zwrotną:
 
 ```yaml
+# order
+attributes:
+  - code: lines
+    name: Lines
+    value_type: owned_records
+    blueprint: order_line
+    back_link: order
+```
+
+```yaml
+# order_line
 record_schema: '{"type": "object", "required": ["order"]}'
 attributes:
   - code: order
@@ -305,20 +320,31 @@ attributes:
     target_blueprint: order
     cardinality: one
     context_editable: default
-    owned_by_target: true
 ```
 
-Z `owned_by_target: true` pozycja zamówienia jest częścią zamówienia, na które wskazuje jej `order`. Gdy [`duplicate.owned_depth`](#duplikaty) schematu zamówienia wynosi 1 lub więcej, **Duplikuj rekord** na zamówieniu kopiuje także jego pozycje, według tych samych zasad co zamówienie, i wiąże każdą kopię z kopią zamówienia. Przy wartości 2 kopiowane są też rekordy, których częścią jest pozycja, np. jej komponenty.
+| Klucz | Typ | Opis |
+| --- | --- | --- |
+| `blueprint` | kod | Wymagany. Schemat rekordów składowych. |
+| `back_link` | kod | Wymagany. Relacja schematu składowego wskazująca z powrotem ten schemat. |
 
-- Atrybut musi mieć `cardinality: one` i `context_editable: default`, a schemat rekordu musi go wymieniać w `record_schema.required`. Schemat ma najwyżej jeden taki atrybut. Może on dopuszczać kilka `target_blueprints`, np. zamówienie lub ofertę, a schemat może być częścią rekordu tego samego schematu, np. zagnieżdżone komponenty.
-- Kopiowane są tylko istniejące (nieusunięte) rekordy. Rekord osiągnięty dwa razy jest kopiowany raz. Duplikat kopiuje najwyżej 500 rekordów składowych.
-- Klucz unikalny obejmujący atrybut `owned_by_target`, np. numer pozycji w zamówieniu, jest zachowywany w kopiach, bo przy nowym zamówieniu nie może kolidować. Pozostałe klucze unikalne są pomijane jak przy każdym duplikacie; jeśli któryś jest wymagany, duplikat zostaje odrzucony.
-- Kopia nigdy nie księguje [przesunięcia](#salda-i-przesunięcia). Jeśli kopia pozycji by je zaksięgowała, bo jej status zostałby skopiowany jako `posted`, albo kopia zamówienia pozostałaby zaksięgowana, a jego pozycje trafiłyby do niej niezaksięgowane, duplikat zostaje odrzucony. Aby kopiować zaksięgowane dokumenty jako robocze, ustaw status przez `duplicate.values` w schemacie pozycji lub zamówienia.
-- Jeśli nie masz dostępu do niektórych pozycji, duplikat zostaje odrzucony.
-- Wyszukiwanie traktuje pozycje jako część zamówienia: wyszukiwanie tekstu w zamówieniach znajduje je też przez to, na co wskazują ich pozycje, a filtr **Zawiera** w przeglądarce rekordów wybiera te rekordy. Zobacz [Zwykłe terminy](/pl/guides/search-syntax/#zwykłe-terminy).
-- Dodanie lub usunięcie `owned_by_target` nigdy nie blokuje migracji. Usunięcie zamówienia nie usuwa jego pozycji.
+Atrybut nie przechowuje wartości. Wymienia istniejące rekordy schematu `blueprint`, których `back_link` wskazuje ten rekord: `lines` zamówienia to pozycje zamówienia, których `order` jest tym zamówieniem.
 
-Relacje nie mogą mieć `value_schema` ani `default_value`. Ograniczaj je zamiast tego przez `record_schema`.
+- Deklarują go tylko schematy rekordów, nie mixiny ani atrybuty wielokrotnego użytku. Nie przyjmuje żadnego klucza wartości: `value_schema`, `default_value`, `default_from`, `cardinality`, `readonly`, `lock_when_referenced`, `generated`, `balance`, `target_scope` i `picker_filter` są odrzucane.
+- Rekordy własnego schematu nie mogą być rekordami składowymi, a rekordy danego schematu mogą być składowymi tylko przez jeden atrybut. Jego `record_schema`, [klucze unikalne](#klucze-unikalne) i [przesunięcia](#salda-i-przesunięcia) nie mogą odwoływać się do tego atrybutu.
+- Relacja zwrotna musi być relacją schematu składowego, która wskazuje właściciela, ma `cardinality: one` i `context_editable: default`, jest wymieniona w `record_schema.required` schematu składowego i nie jest ustawiana przez przesunięcie. Rekordy schematu mogą być częścią najwyżej jednego rodzaju rekordów, więc dany schemat może mieć tylko jednego właściciela.
+- Publikacja sprawdza relację zwrotną, gdy schemat składowy ma opublikowaną rewizję. Właściciela można opublikować wcześniej; sprawdzenie odbywa się wtedy przy publikacji schematu składowego. Publikacja rewizji schematu składowego, która psuje relację zwrotną opublikowanego właściciela, jest odrzucana z `422 invalid_blueprint_definition`. Pakiet rozwiązań jest sprawdzany przy planowaniu i musi sam deklarować schemat składowy.
+- Dodanie lub usunięcie atrybutu `owned_records` nigdy nie blokuje migracji, bo nie przechowuje on wartości.
+
+Co zmienia to, że rekordy są składowe:
+
+- **Zapisy.** Zapis wartości do atrybutu zwraca `422 owned_records_readonly` z `details.attribute`. Twórz, zmieniaj i usuwaj same pozycje. Utworzonej pozycji nie można przenieść do innego zamówienia: zmiana jej relacji zwrotnej zwraca `409 owned_record_moved` z `details.attribute`.
+- **Usuwanie.** Usunięcie zamówienia najpierw usuwa jego pozycje, a przed nimi ich własne rekordy składowe, od najgłębszych. Każdy usunięty rekord dostaje własny wpis w historii i zdarzenie `record.deleted.v1`. Jeśli któregoś nie można usunąć, np. pozycji z zaksięgowanym przesunięciem (`409 movement_record_undeletable`) albo ze statusem z blokadą (`409 record_locked`), nic nie zostaje usunięte.
+- **Blokady.** [`lock`](#statusy) statusu zamówienia, który obejmuje ten atrybut, przez `lock: all` albo wymieniając jego kod, blokuje też pozycje: utworzenie, zmiana lub usunięcie pozycji zwraca `409 record_locked`. Dotyczy to też rekordów składowych rekordów składowych.
+- **Dostęp.** Przydział na rekordzie lub na jego rodzinie schematów obejmuje też rekordy, które są jego częścią, i kolejno ich rekordy składowe: odczyt, zmianę i usuwanie. Utworzenie pozycji nadal wymaga przydziału w całym obszarze roboczym, jak każdy nowy rekord. Zobacz [Przydziały z zakresem](/pl/operate/workspaces/#przydziały-z-zakresem).
+- **Duplikaty.** Duplikat zamówienia kopiuje jego pozycje; zobacz [Duplikaty](#duplikaty).
+- **Strona rekordu.** W widoku `detail` blok `field` pokazuje atrybut jako edytowalną tabelę pozycji, także w formularzu tworzenia; zobacz [Pozycje zlecenia](#pozycje-zlecenia). Bez widoku `detail` tabela jest pokazywana domyślnie. Atrybut można umieścić tylko w `detail`, bez `editor` i `suffix`, i nie może być kolumną `table`, ścieżką etykiety, polem `browse_by` ani ścieżką `suffix`.
+- **API.** `GET /v1/records/{id}?include=owned_records` zwraca formularz rekordu z zagnieżdżonymi rekordami składowymi; zobacz [Rekordy](/pl/reference/api/#rekordy).
+- **Wyszukiwanie.** Wyszukiwanie tekstu w zamówieniach znajduje je też przez to, na co wskazują ich pozycje. Przeglądarka rekordów ma filtr **Pozycje – zawiera**, a ścieżka w zapytaniu może zaczynać się od kodu atrybutu, np. `lines.item.name:widget`. Zobacz [Zwykłe terminy](/pl/guides/search-syntax/#zwykłe-terminy) i [Rekordy, które wskazują na wybrane](/pl/guides/search-syntax/#rekordy-które-wskazują-na-wybrane).
 
 ### Klucze plików
 
@@ -593,9 +619,9 @@ Może go zdefiniować tylko schemat rekordów i tylko pod nazwą `explorer`. Bez
 | `section` | `children` | Zgrupowany obszar. |
 | `tabs` | `tabs`: lista `{label, children}` | Jedna karta na wpis. |
 | `accordion` | `sections`: lista `{label, children}` | Zwijane sekcje. |
-| `field` | `field`; opcjonalnie `editor`, `suffix` | Jeden atrybut skalarny lub plikowy. W `detail` klucz `editor` wskazuje edytor atrybutu z rozszerzenia przez `extension_id`, `id`, `version` i `props`; zobacz [Edytory atrybutów](/pl/extensions/manifest/#edytory-atrybutów). Przy atrybucie `number` lub `integer` klucz `suffix` wymienia od jednej do czterech ścieżek, każdą jako atrybut skalarny albo do trzech relacji z `cardinality: one` i atrybut skalarny, których pierwsza wartość jest pokazywana po liczbie jako jej jednostka; zobacz [Jednostki po liczbach](/pl/builders/views/#jednostki-po-liczbach). |
+| `field` | `field`; opcjonalnie `editor`, `suffix` | Jeden atrybut skalarny, plikowy lub [`owned_records`](#rekordy-składowe). Atrybut `owned_records` jest dozwolony tylko w `detail`, bez `editor` i `suffix`, i jest pokazywany jako edytowalna tabela jego rekordów; zobacz [Pozycje zlecenia](#pozycje-zlecenia). W `detail` klucz `editor` wskazuje edytor atrybutu z rozszerzenia przez `extension_id`, `id`, `version` i `props`; zobacz [Edytory atrybutów](/pl/extensions/manifest/#edytory-atrybutów). Przy atrybucie `number` lub `integer` klucz `suffix` wymienia od jednej do czterech ścieżek, każdą jako atrybut skalarny albo do trzech relacji z `cardinality: one` i atrybut skalarny, których pierwsza wartość jest pokazywana po liczbie jako jej jednostka; zobacz [Jednostki po liczbach](/pl/builders/views/#jednostki-po-liczbach). |
 | `relationship_list` | `field` | Jeden atrybut relacji i jego cele. |
-| `incoming_relationship_list` | `label`, `relationships`, `page_size`, `display`, `editable`, `columns` | Link otwierający Przeglądarkę rekordów w nowej karcie, przefiltrowaną do rekordów wskazujących na ten rekord; osobny link dla każdej relacji. `relationships` to lista `{source_blueprint, field}`. `page_size` jest ograniczane przez `INCOMING_RELATIONSHIP_MAX_PAGE_SIZE` serwera. Z `display: table` (domyślnie `links`) rekordy dokładnie jednej relacji są zamiast tego wyświetlane w tabeli na stronie, najwyżej `page_size`, z atrybutami źródła wskazanymi w `columns` (bez niego ze wszystkimi poza relacją zwrotną). `editable: true` pozwala edytować komórki tabeli i dodaje do niej **Dodaj** oraz **Usuń**; zobacz [Pozycje zlecenia](#pozycje-zlecenia). Dozwolone tylko w `detail`. |
+| `incoming_relationship_list` | `label`, `relationships`, `page_size`, `display`, `editable`, `columns` | Link otwierający Przeglądarkę rekordów w nowej karcie, przefiltrowaną do rekordów wskazujących na ten rekord; osobny link dla każdej relacji. `relationships` to lista `{source_blueprint, field}`. `page_size` jest ograniczane przez `INCOMING_RELATIONSHIP_MAX_PAGE_SIZE` serwera. Z `display: table` (domyślnie `links`) rekordy dokładnie jednej relacji są zamiast tego wyświetlane w tabeli na stronie, najwyżej `page_size`, z atrybutami źródła wskazanymi w `columns` (bez niego ze wszystkimi poza relacją zwrotną). `editable: true` pozwala edytować komórki tabeli i dodaje do niej **Dodaj** oraz **Usuń**, jak przy polu [`owned_records`](#rekordy-składowe); służy do powiązań, które nie są rekordami składowymi. Dozwolone tylko w `detail`. |
 | `heading` | `text` | Statyczny nagłówek. |
 | `text` | `text` | Statyczny akapit. |
 | `divider` | | Linia pozioma. |
@@ -669,15 +695,21 @@ W widoku pojawiają się tylko kontrybucje, które deklarują ten widok. Stos `d
 ```yaml
 duplicate:
   values: {status: draft}
-  owned_depth: 2
 ```
 
-Rekordy można duplikować tylko wtedy, gdy rewizja ich schematu deklaruje `duplicate`; w przeciwnym razie akcja **Duplikuj rekord** nie jest dostępna, a API zwraca `422 duplicate_disabled`. `duplicate: {}` tworzy zwykłe kopie.
+Rekordy można duplikować tylko wtedy, gdy rewizja ich schematu deklaruje `duplicate`; w przeciwnym razie akcja **Duplikuj rekord** nie jest dostępna, a API zwraca `422 duplicate_disabled`. `duplicate: {}` kopiuje rekordy bez zmiany żadnej wartości.
 
 | Klucz | Typ | Domyślnie | Opis |
 | --- | --- | --- | --- |
 | `values` | mapowanie | Brak | Wartości, z którymi kopia startuje zamiast wartości oryginału, według kodu atrybutu, np. status ustawiony z powrotem na `draft`. Każda zastępuje wartość z kontekstu domyślnego; wartości z innych kontekstów nie są kopiowane. Tylko atrybuty skalarne; nie wartości generowane, salda, wartości ustawiane przez przesunięcie ani atrybuty kluczy unikalnych. Wartość statusu musi być dozwolona dla nowego rekordu. Obowiązują też, gdy rekord jest kopiowany jako część innego. |
-| `owned_depth` | liczba całkowita od 0 do 4 | `0` | Ile poziomów [rekordów składowych](#rekordy-składowe) duplikat kopiuje razem z rekordem: 1 kopiuje pozycje zamówienia, 2 także ich komponenty. Głębszych rekordów nie kopiuje. |
+
+Duplikat zawsze kopiuje [rekordy składowe](#rekordy-składowe) rekordu, np. pozycje zamówienia, a także kolejno ich rekordy składowe, według tych samych zasad co rekord, i wiąże każdą kopię z kopią jej właściciela:
+
+- Kopiuje najwyżej 4 poziomy; głębszych rekordów nie kopiuje. Więcej niż 500 rekordów zwraca `422 duplicate_owned_records_exceeded`.
+- Kopiowane są tylko istniejące (nieusunięte) rekordy. Rekord osiągnięty dwa razy jest kopiowany raz.
+- Klucz unikalny obejmujący relację zwrotną, np. numer pozycji w zamówieniu, jest zachowywany w kopiach, bo przy nowym zamówieniu nie może kolidować. Pozostałe klucze unikalne są pomijane jak przy każdym duplikacie; jeśli któryś jest wymagany, duplikat zostaje odrzucony.
+- Kopia nigdy nie księguje [przesunięcia](#salda-i-przesunięcia). Jeśli kopia pozycji by je zaksięgowała, bo jej status zostałby skopiowany jako `posted`, albo kopia zamówienia pozostałaby zaksięgowana, a jego pozycje trafiłyby do niej niezaksięgowane, duplikat zostaje odrzucony. Aby kopiować zaksięgowane dokumenty jako robocze, ustaw status przez `duplicate.values` w schemacie pozycji lub zamówienia.
+- Jeśli nie masz dostępu do niektórych pozycji, duplikat zostaje odrzucony.
 
 Rekord kopiowany jako część innego jest kopiowany nawet wtedy, gdy jego własny schemat nie deklaruje `duplicate`. Dodanie, zmiana ani usunięcie `duplicate` nigdy nie blokuje migracji; istniejące rekordy stosują ustawienie nowej rewizji po migracji do niej.
 
@@ -1011,21 +1043,24 @@ movements:
 - Jedna zmiana statusu księguje przesunięcia najwyżej 200 pozycji; więcej zwraca `422 movement_lines_exceeded`. Jeśli którakolwiek pozycja się nie powiedzie, cała zmiana statusu się nie udaje.
 - Gdy pozycje zlecenia jednego schematu są zaksięgowane, nie można już dodać takiej pozycji do zlecenia, przenieść jej do innego ani jej usunąć: `409 movement_lines_locked` z `order_id`. Pozycje innego schematu są zamykane, gdy zaksięgują się ich własne przesunięcia, więc zatwierdzone zlecenie nadal przyjmuje pozycje wyrobów aż do zakończenia. Formularz rekordu zlecenia podaje je w `settled_lines` jako `{blueprint, relationship}`.
 
-Aby pracować na pozycjach ze strony zlecenia, pokaż je w edytowalnej tabeli:
+Aby pracować na pozycjach ze strony zlecenia, uczyń je [rekordami składowymi](#rekordy-składowe) zlecenia i umieść atrybut w jego widoku `detail`:
 
 ```yaml
-# production_order: views.detail
-- type: incoming_relationship_list
-  label: Materials
-  display: table
-  editable: true
-  columns: [item, quantity, conversion]
-  page_size: 50
-  relationships:
-    - {source_blueprint: production_order_line, field: production_order}
+# production_order
+attributes:
+  - code: materials
+    name: Materials
+    value_type: owned_records
+    blueprint: production_order_line
+    back_link: production_order
+views:
+  detail:
+    type: stack
+    children:
+      - {type: field, field: materials}
 ```
 
-Komórki tabeli edytują każdą pozycję na miejscu, a zmieniona komórka zapisuje się po jej opuszczeniu, tak jak pola na stronie rekordu. Komórki, których pozycja nie pozwala zmienić, pokazują jej wartość. **Dodaj** otwiera nowy wiersz na dole tabeli: wypełnij jego komórki i naciśnij Enter lub jego przycisk zapisu, a pozycja zostanie utworzona z już ustawionym zleceniem, a wiersz opróżni się na kolejną. Escape lub przycisk odrzucenia go zamyka. Niewypełnione wymagane wartości są oznaczane w komórkach. **Otwórz** pokazuje cały rekord pozycji obok zlecenia, a **Usuń** ją usuwa. Gdy pozycje są zaksięgowane, tabela pozwala je tylko wyświetlać i otwierać.
+Pole pokazuje pozycje w tabeli, w której każdy atrybut pozycji poza relacją zwrotną jest kolumną, po 50 na stronę. Komórki tabeli edytują każdą pozycję na miejscu, a zmieniona komórka zapisuje się po jej opuszczeniu, tak jak pola na stronie rekordu. Komórki, których pozycja nie pozwala zmienić, pokazują jej wartość. **Dodaj** otwiera nowy wiersz na dole tabeli: wypełnij jego komórki i naciśnij Enter lub jego przycisk zapisu, a pozycja zostanie utworzona z już ustawionym zleceniem, a wiersz opróżni się na kolejną. Escape lub przycisk odrzucenia go zamyka. Niewypełnione wymagane wartości są oznaczane w komórkach. **Otwórz** pokazuje cały rekord pozycji obok zlecenia, a **Usuń** ją usuwa. Gdy pozycje są zaksięgowane, tabela pozwala je tylko wyświetlać i otwierać.
 
 Tabela jest też w formularzu tworzenia, więc nowe zlecenie i jego pozycje możesz wprowadzić i zapisać razem. Wiersze dodasz przyciskiem **Dodaj** albo naciskając Enter w ostatnim wierszu. Gdy utworzysz zlecenie, jego pozycje powstaną razem z nim w jednym zapisie: jeśli któraś pozycja ma błąd, nic nie zostanie utworzone, a pozycja pokaże, co poprawić. Puste wiersze są pomijane. Pozycje są przechowywane w szkicu formularza do czasu zapisania. Wartości, które pozycja kopiuje ze zlecenia przez `default_from`, są uzupełniane przy jej tworzeniu. Jeden zapis obejmuje najwyżej 50 rekordów, łącznie ze zleceniem.
 
@@ -1149,6 +1184,7 @@ Kilka reguł kompilacji, które łatwo przeoczyć:
 - `unique_keys` w mixinie, klucz wskazujący nieznany atrybut, atrybut `json`, plikowy lub relację z wieloma celami, a także klucz wymieniający atrybut dwa razy są odrzucane.
 - `from` musi mieć postać `alias.code`, gdzie `code` odpowiada kodowi samego atrybutu.
 - Ścieżka w `dropdown_option`, która nie zaczyna się od relacji z `cardinality: one`, ma więcej niż trzy przejścia, przechodzi przez relację z wieloma wartościami albo nie kończy się na atrybucie skalarnym, jest odrzucana.
+- `owned_records` w mixinie, bez `blueprint` lub `back_link`, z dowolnym kluczem wartości, wskazujący własny schemat albo schemat, który wskazuje już inny atrybut, albo wskazany przez `record_schema`, klucz unikalny lub przesunięcie jest odrzucany. Tak samo atrybut `owned_records` w widoku innym niż `detail` lub w bloku innym niż `field`.
 - `picker_filter` na atrybucie innym niż relacja z jednym schematem docelowym albo z polem, operatorem lub wartością niepasującą do atrybutu celu jest odrzucany.
 - `balance` w mixinie, w atrybucie wybranym przez `from`, w typie innym niż `number` lub `integer` albo razem z `generated` lub `default_value` jest odrzucane.
 - Przesunięcie wskazujące nieznany atrybut, używające atrybutu w dwóch rolach, odczytujące atrybut bez `context_editable: default` albo deklarujące `reversal` bez `result` jest odrzucane, podobnie jak przesunięcia dzielące relację celu, z których nie wszystkie albo nie żadne ustawiają `target.editable`. Publikacja odrzuca przesunięcie, którego schemat docelowy nie jest opublikowany albo nie ma salda lub klucza, oraz przelicznik, który nie jest liczbą.

@@ -21,7 +21,7 @@ Nie ma operatorów `OR` i `NOT`, grupowania ani cudzysłowów, więc termin nie 
 
 Termin bez dwukropka przeszukuje własne atrybuty skalarne wybranego schematu. Pasuje w dowolnym miejscu wartości i nie rozróżnia wielkości liter. Liczby, daty i godziny pasują według zapisanej postaci, na przykład `2026-05`, więc `4` znajduje też 40 i 14. Aby znaleźć dokładną liczbę, podaj jej atrybut: zobacz [Liczby](#liczby). Nie podąża za relacjami, z wyjątkiem tych, które wskazuje etykieta schematu: gdy pozycja magazynowa ma etykietę z `product.name`, zwykły termin pasuje też do nazwy jej produktu, dla osób, które mogą odczytać ten produkt. Zobacz [`dropdown_option`](/pl/reference/blueprint/#dropdown_option).
 
-Zwykły termin zagląda też do rekordów, które są [częścią](/pl/reference/blueprint/#rekordy-składowe) przeszukiwanych. Gdy pozycje zamówienia są częścią zamówień, `widget` znajduje zamówienia z pozycją wskazującą rekord, który ma „widget” w dowolnej ze swoich wartości, np. towar lub magazyn. Własne wartości pozycji nie są przeszukiwane, podobnie jak ich relacje z powrotem do zamówień. Działa to tylko dla osób, które mogą odczytać każdą pozycję i każdy rekord schematów, na które wskazują pozycje.
+Zwykły termin zagląda też do rekordów, które są [częścią](/pl/reference/blueprint/#rekordy-składowe) przeszukiwanych. Gdy pozycje zamówienia są częścią zamówień, `widget` znajduje zamówienia z pozycją wskazującą rekord, który ma „widget” w dowolnej ze swoich wartości, np. towar lub magazyn. Własne wartości pozycji nie są przeszukiwane, podobnie jak ich relacje z powrotem do zamówień. Każdy, kto może odczytać zamówienie, przeszukuje jego pozycje; rekordy, na które wskazują pozycje, są przeszukiwane tylko dla osób, które mogą odczytać każdy rekord ich schematów.
 
 ```text
 linen
@@ -116,11 +116,21 @@ Lista jest częścią zapytania, więc zapisanie wyszukiwania jako [zapisanego w
 | `blueprint.rel.attribute:term` | `order_line.item.name:widget` | Zamówienia z pozycją, której towar ma „widget” w `name`. |
 | `blueprint.rel.@id:ids` | `order_line.item.@id:…4a1b` | Zamówienia z pozycją powiązaną z tym towarem. |
 
-Zamówienie pasuje, gdy pasuje co najmniej jedna z jego pozycji. Usunięte pozycje i usunięte powiązania się nie liczą. Pierwszy człon wskazuje schemat pozycji kodem lub nazwą wyświetlaną, bez rozróżniania wielkości liter, a krok wstecz do niego liczy się jako jedna z trzech relacji, przez które może przejść ścieżka, więc `order_line.item.category.name:narzędzia` to najdłuższa taka ścieżka.
+Gdy pozycje są [rekordami składowymi](/pl/reference/blueprint/#rekordy-składowe) zamówień przez atrybut `owned_records`, np. `lines`, ścieżka może zamiast tego zaczynać się od kodu tego atrybutu:
+
+| Postać | Przykład | Dopasowuje |
+| --- | --- | --- |
+| `attribute:term` | `lines:pilne` | Zamówienia z pozycją, która ma „pilne” w dowolnej własnej wartości. |
+| `attribute.attribute:term` | `lines.quantity:>=5` | Zamówienia z pozycją, której `quantity` wynosi co najmniej 5. |
+| `attribute.relationship:term` | `lines.item:widget` | Zamówienia z pozycją powiązaną z towarem, który ma „widget” w dowolnej wartości. |
+| `attribute.rel.attribute:term` | `lines.item.name:widget` | Zamówienia z pozycją, której towar ma „widget” w `name`. |
+| `attribute.rel.@id:ids` | `lines.item.@id:…4a1b` | Zamówienia z pozycją powiązaną z tym towarem. |
+
+Zamówienie pasuje, gdy pasuje co najmniej jedna z jego pozycji. Usunięte pozycje i usunięte powiązania się nie liczą. Pierwszy człon wskazuje schemat pozycji kodem lub nazwą wyświetlaną albo atrybut `owned_records` kodem, bez rozróżniania wielkości liter. Krok do pozycji liczy się jako jedna z trzech relacji, przez które może przejść ścieżka, więc `order_line.item.category.name:narzędzia` i `lines.item.category.name:narzędzia` to najdłuższe takie ścieżki.
 
 - Pierwszeństwo mają własne relacje wybranego schematu i jego własna nazwa: pierwszy człon, który wskazuje jedną z nich, nigdy nie jest odczytywany jako inny schemat.
-- Schemat pozycji musi wskazywać wybrany schemat dokładnie jedną relacją albo kilkoma, z których dokładnie jedna czyni jego rekordy [częścią](/pl/reference/blueprint/#rekordy-składowe) wybranych; termin podąża wtedy za nią. W przeciwnym razie, na przykład przy `from_order` i `to_order` przesunięcia, termin jest odrzucany jako niejednoznaczny.
-- Rekordy wskazujące są przeszukiwane tylko dla osoby, która może czytać wszystkie rekordy ich schematu. Dla pozostałych termin przez nie niczego nie dopasowuje.
+- Schemat pozycji musi wskazywać wybrany schemat dokładnie jedną relacją albo kilkoma, z których jedna jest relacją zwrotną atrybutu [`owned_records`](/pl/reference/blueprint/#rekordy-składowe) wybranego schematu; termin podąża wtedy za nią. W przeciwnym razie, na przykład przy `from_order` i `to_order` przesunięcia, termin jest odrzucany jako niejednoznaczny.
+- Rekordy wskazujące są przeszukiwane tylko dla osoby, która może czytać wszystkie rekordy ich schematu. Dla pozostałych termin przez nie niczego nie dopasowuje. Wyjątkiem są rekordy składowe wybranych: każdy, kto może odczytać zamówienie, przeszukuje jego pozycje. Relacje dalej niż pozycje podlegają zwykłej zasadzie.
 
 Każdy termin jest sprawdzany osobno, więc `order_line.item.name:widget order_line.quantity:>=5` może dopasować zamówienie, w którym widget jest na jednej pozycji, a duża ilość na innej.
 
