@@ -1101,7 +1101,9 @@ impl RecordBatchOperation {
                         .iter()
                         .any(|value| matches!(value, NewAttributeValue::Relationship { .. }))
             }
-            Self::Delete { .. } => false,
+            // Deleting a record deletes the records that are part of it,
+            // which takes the relationship lock before the record rows.
+            Self::Delete { .. } => true,
         }
     }
 }

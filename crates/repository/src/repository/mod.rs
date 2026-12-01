@@ -401,6 +401,11 @@ pub struct AttricatRepository<S = WorkspaceScope> {
     /// Record mutations staged by the write in progress, counted once its
     /// transaction commits. Set by [`Self::tracking_record_mutations`].
     staged_record_mutations: Option<Arc<RecordMutationTally>>,
+    /// A duplicate is creating copies of a record and the records that are
+    /// part of it together, so the owner copy's status does not lock the
+    /// owned copies being created under it. Set by
+    /// [`Self::copying_owned_records`].
+    copying_owned_records: bool,
 }
 
 /// A user, and optionally the personal API token, that initiated an
@@ -576,6 +581,7 @@ impl AttricatRepository {
             cache: QueryCache::default(),
             generations: None,
             staged_record_mutations: None,
+            copying_owned_records: false,
         }
     }
 
@@ -1103,6 +1109,14 @@ impl AttricatRepository {
     pub(crate) fn tracking_record_mutations(&self) -> Self {
         let mut repository = self.clone();
         repository.staged_record_mutations = Some(Arc::default());
+        repository
+    }
+
+    /// This repository, creating a duplicate's copies: records created under
+    /// a copied owner are not refused by the owner copy's locking status.
+    pub(crate) fn copying_owned_records(&self) -> Self {
+        let mut repository = self.clone();
+        repository.copying_owned_records = true;
         repository
     }
 

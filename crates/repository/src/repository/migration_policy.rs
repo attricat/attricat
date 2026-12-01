@@ -201,8 +201,11 @@ pub(super) fn relationship_contract_widens(source: &Attribute, target: &Attribut
     ) && relationship_cardinality_widens(source, target)
 }
 
+/// Whether every blueprint `source` allows is still allowed by `target`. An
+/// empty list allows any record blueprint, so it widens only to another empty
+/// list.
 pub(super) fn relationship_targets_widen(source: &[String], target: &[String]) -> bool {
-    source.iter().all(|code| target.contains(code))
+    target.is_empty() || (!source.is_empty() && source.iter().all(|code| target.contains(code)))
 }
 
 pub(super) fn relationship_cardinality_widens(source: &Attribute, target: &Attribute) -> bool {
@@ -706,5 +709,9 @@ mod tests {
             &["a".to_owned(), "b".to_owned()],
             &["a".to_owned()]
         ));
+        // An empty list allows any record blueprint.
+        assert!(relationship_targets_widen(&[], &[]));
+        assert!(relationship_targets_widen(&["a".to_owned()], &[]));
+        assert!(!relationship_targets_widen(&[], &["a".to_owned()]));
     }
 }
