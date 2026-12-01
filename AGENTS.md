@@ -144,7 +144,7 @@ data, widening, narrowing, or incompatible; keep the batch gate, the
 per-record migration preview, and value carry-over consistent with that
 classification; and test it. Widening and changes that do not affect stored
 data must not block automatic migration. See
-[Migration policy for blueprint features](docs/blueprints.md#migration-policy-for-blueprint-features).
+[Blueprint migration policy](docs/backend-architecture.md#blueprint-migration-policy).
 
 ## Database policy
 

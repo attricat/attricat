@@ -131,6 +131,51 @@ errors by it, so a code is part of the API contract:
 - Give a failure the web UI can trigger its own code. `invalid_input` is for
   malformed requests the UI already prevents.
 
+## Blueprint migration policy
+
+Every blueprint authoring option has a migration policy: what happens to
+existing records when a new revision adds, removes, or changes it. Decide and
+implement that policy as part of the feature, not afterwards. The policy is
+enforced in three places, which must agree:
+
+- the batch gate, `safe_automatic_migration` in
+  `crates/repository/src/repository/blueprint_migration_batches.rs`, which
+  decides whether a revision may be migrated automatically at all;
+- the per-record preview, `preview_record_migration_against` in
+  `crates/repository/src/repository/record_migration.rs`, which reports the
+  issues that leave one record at `needs_input`; and
+- value carry-over, `migration_contract_compatible` and
+  `migration_value_compatible` in the same file, which decide whether a stored
+  value moves to the target attribute.
+
+Classify each change of a new option as one of:
+
+- **No effect on stored data.** Options that only change presentation,
+  reads, or later writes (labels, views, read fallbacks, write locks) never
+  block migration. Do not add them to the gate.
+- **Widening.** The target accepts everything the source accepted, such as a
+  new relationship target, `one` → `many`, a larger limit, or a removed
+  requirement. Widening never blocks migration, and stored values carry over
+  unchanged.
+- **Narrowing.** The target may reject values the source accepted. Report it
+  per record with a named issue kind so only affected records need input;
+  block the whole batch only for constraints that span records and cannot be
+  checked one record at a time.
+- **Incompatible.** The stored representation changes (for example a value type
+  change that rewrites values). Block automatic migration.
+
+The comparisons live in `crates/repository/src/repository/migration_policy.rs`.
+Each blocker has a `BlueprintMigrationBlockerKind`, which
+`GET /api/blueprints/{id}/versions/{version}/safe-migration-impact` returns in
+`blockers`. The server is the only judge: the web app shows its blockers and
+does not compare revisions itself, so a new blocker kind needs only a
+translation in both locales. A schema change the comparison does not
+recognise as widening counts as narrowing.
+
+Add tests for both the widening path and the narrowing path in
+`apps/api/tests/blueprint_migration_batches.rs` or
+`apps/api/tests/record_migrations.rs`.
+
 ## Compile-time measurement
 
 Run the isolated benchmark without disturbing ordinary build artifacts:

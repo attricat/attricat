@@ -4,7 +4,7 @@
 //! revision accepts, never blocks migration and carries stored values over
 //! unchanged. A narrowing change may reject stored values, so the batch gate
 //! refuses it and the per-record preview reports it. See
-//! `docs/blueprints.md#migration-policy-for-blueprint-features`.
+//! `docs/backend-architecture.md#blueprint-migration-policy`.
 
 use crate::model::{
     Attribute, BlueprintMigrationBlocker, BlueprintMigrationBlockerKind, BlueprintWithAttributes,

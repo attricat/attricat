@@ -929,9 +929,10 @@ required before an enforcing rule is enabled.
 
 When every earlier published revision of a record blueprint can migrate to the
 current one without input (see
-[Migration policy for blueprint features](#migration-policy-for-blueprint-features)),
-**Migrate compatible records** starts a background migration batch. The batch examines every active record pinned to
-an older version of that blueprint, not only records on the immediately
+[Blueprint migration policy](backend-architecture.md#blueprint-migration-policy)),
+**Migrate compatible records** starts a background migration batch. The batch
+examines every active record pinned to an older version of that blueprint, not
+only records on the immediately
 preceding version. Each record is migrated when its individual preview is
 `ready`; incompatible records remain available for review. Open the blueprint
 in **Manage → Blueprints** and select the **Migrations** tab to inspect every
@@ -957,51 +958,6 @@ Batch statuses are:
 
 `completed` describes the batch lifecycle. Individual records that could not be
 migrated remain recorded in `record_blueprint_migrations` for separate review.
-
-### Migration policy for blueprint features
-
-Every blueprint authoring option has a migration policy: what happens to
-existing records when a new revision adds, removes, or changes it. Decide and
-implement that policy as part of the feature, not afterwards. The policy is
-enforced in three places, which must agree:
-
-- the batch gate, `safe_automatic_migration` in
-  `crates/repository/src/repository/blueprint_migration_batches.rs`, which
-  decides whether a revision may be migrated automatically at all;
-- the per-record preview, `preview_record_migration_against` in
-  `crates/repository/src/repository/record_migration.rs`, which reports the
-  issues that leave one record at `needs_input`; and
-- value carry-over, `migration_contract_compatible` and
-  `migration_value_compatible` in the same file, which decide whether a stored
-  value moves to the target attribute.
-
-Classify each change of a new option as one of:
-
-- **No effect on stored data.** Options that only change presentation,
-  reads, or later writes (labels, views, read fallbacks, write locks) never
-  block migration. Do not add them to the gate.
-- **Widening.** The target accepts everything the source accepted, such as a
-  new relationship target, `one` → `many`, a larger limit, or a removed
-  requirement. Widening never blocks migration, and stored values carry over
-  unchanged.
-- **Narrowing.** The target may reject values the source accepted. Report it
-  per record with a named issue kind so only affected records need input;
-  block the whole batch only for constraints that span records and cannot be
-  checked one record at a time.
-- **Incompatible.** The stored representation changes (for example a value type
-  change that rewrites values). Block automatic migration.
-
-The comparisons live in `crates/repository/src/repository/migration_policy.rs`.
-Each blocker has a `BlueprintMigrationBlockerKind`, which
-`GET /api/blueprints/{id}/versions/{version}/safe-migration-impact` returns in
-`blockers`. The server is the only judge: the web app shows its blockers and
-does not compare revisions itself, so a new blocker kind needs only a
-translation in both locales. A schema change the comparison does not
-recognise as widening counts as narrowing.
-
-Add tests for both the widening path and the narrowing path in
-`apps/api/tests/blueprint_migration_batches.rs` or
-`apps/api/tests/record_migrations.rs`.
 
 ## Validation
 
