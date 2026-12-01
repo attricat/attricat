@@ -36,7 +36,7 @@ one-liner or a `|` block with the JSON indented under the key.
 
 Every attribute declares exactly one of `value_type` or `from`. Supported value
 types are `string`, `number`, `integer`, `boolean`, `date`, `datetime`, `time`,
-`relationship`, `file`, and [`owned_records`](#owned-records). Annotations on a `string` attribute's
+`relationship`, `file`, and [`owned_records`](blueprint-relationships.md#owned-records). Annotations on a `string` attribute's
 `value_schema` add [statuses](#status-attributes) and
 [user or team assignments](#user-or-team-assignments).
 
@@ -336,172 +336,12 @@ source limit. Set both cardinalities to `"one"` only for exclusive pairing; see
 [Tags, labels, and classifications](classifications.md) for the recommended
 model for controlled classifications.
 
-### Several target blueprints
+### More relationship options
 
-`target_blueprints` lists every blueprint a relationship may target. It cannot
-be combined with `target_blueprint`; a one-item list is the single-target form.
-
-```yaml
-attributes:
-  - code: subject
-    value_type: relationship
-    target_blueprints: [product, product_revision, material, part]
-```
-
-A write linking a record of any other blueprint returns
-`422 relationship_target_type_mismatch`. Compiled attributes expose the complete
-allowed set as `target_blueprint_codes` (empty means any blueprint);
-`target_blueprint_code` is set only when exactly one target is allowed.
-
-A relationship path may pass through a multi-target relationship, such as
-`item.unit` or `item.supplier.name` where `item` links to a product or a
-material. Table columns and their sorting, Explorer filters,
-`relationship_filters`, saved searches (including solution-pack seeds), agent
-search filters and the search syntax resolve it the same way
-(`attricat_validation::relationship_path`):
-
-1. The segment after the hop is looked up in the latest published revision of
-   **every** allowed target.
-2. The path is valid when at least one target declares the segment, and every
-   target that declares it agrees on its `value_type`. For a relationship the
-   path continues through, they must also agree on its set of targets, which
-   are where the next segment is looked up. Otherwise the request or definition
-   is rejected with `422 relationship_path_type_conflict`, whose `details`
-   name the blueprints of each kind.
-3. A record linked to a target that lacks the segment shows no value and does
-   not match, as for a historical revision whose path no longer resolves.
-
-Shared parameters declared once in a mixin have the same code and value type
-on every target, so a path through them always resolves. Table metadata lists
-a path's `declared_on` blueprints when only some targets declare its leaf, and
-Explorer's field picker names them. The usual limits still apply: at most
-three hops, a scalar leaf for columns, and `cardinality: one` on every hop for
-sorting. An unrestricted relationship (no targets) cannot be continued
-through, since no published revision describes what lies beyond it. A
-relationship filter (`relationship_filters`, and a picker's `target_scope`) may
-end in a multi-target or unrestricted relationship, since its last hop only
-matches the selected records. Path walks (`REACHED_SQL`) follow links to any of
-a relationship's allowed targets.
-
-Relationship facets with a `hierarchy_field`, tree-facet paths
-(`source_relationship_field`) and `browse_by` still need a single target on
-every hop a path continues through: a tree's nodes and the browse rail come
-from one blueprint's records, so continuing through several blueprints needs a
-separate design. Explorer's relationship-facet paths follow the same rule. The record relationship picker searches one allowed blueprint at a time with a
-**Target blueprint** selector, offering every record blueprint when the
-relationship names no target, and an `incoming_relationship_list` on any
-allowed target can list the field. A migration preview reports
-`relationship_target_changed` when the allowed set differs between revisions.
-
-### Hierarchies
-
-`acyclic: true` rejects relationship writes that would close a cycle through
-the attribute. `tree: true` is an acyclic hierarchy where every record has at
-most one target (its parent): it implies `acyclic` and defaults `cardinality`
-to `"one"` (`"many"` is rejected). Both require `context_editable: default`,
-because cycle checks follow direct default-context edges, and the targets must
-include the blueprint itself (any target set is allowed for mixins; a consuming
-record blueprint must then be among the selected attribute's targets).
-
-```yaml
-attributes:
-  - code: parent
-    value_type: relationship
-    target_blueprint: location
-    tree: true
-    context_editable: default
-```
-
-- A write closing a cycle returns `409 relationship_cycle` with
-  `error.details = { attribute, path }`. `path` lists record IDs from the
-  written record along the cycle back to it, for example `[c, a, b, c]`; a
-  self-link is `[a, a]`.
-- In a tree, a second target returns `409 relationship_cardinality_conflict`,
-  also for records pinned to a revision that allowed several.
-- The check walks edges of every revision of the blueprint family's field
-  (matched by code), resolved in each context whose value the edge becomes.
-  It runs while the edge is inserted, under the workspace relationship lock
-  every relationship writer holds, so concurrent writes cannot jointly create
-  a cycle.
-- Removing an edge is not checked. For a record pinned to an older revision
-  that allowed non-default edges, removing its last edge in a context exposes
-  the inherited edge there, which can close a cycle. Publishing a revision
-  that changes the hierarchy, and moving a context to another parent, recheck
-  all edges and report such cycles.
-- The latest published revision decides whether a field is a hierarchy, for
-  every record in the family.
-- Publishing a revision that adds or changes `acyclic`/`tree` checks existing
-  edges first. Cycles, or tree records with more than one target, fail
-  publication with `409 relationship_hierarchy_violations` and
-  `error.details = { attribute, cycles, multiple_parents }` (up to 20 each).
-
-### Owned records
-
-An `owned_records` attribute lists the records of `blueprint` whose
-`back_link` links to the record, such as an order's lines, as part of it.
-
-```yaml
-# order
-attributes:
-  - code: lines
-    value_type: owned_records
-    blueprint: order_line
-    back_link: order
-```
-
-- Record blueprints only, without value keys; not its own blueprint, one
-  attribute per owned blueprint, unnamed by record schemas, unique keys and
-  movements. In `detail`, a plain `field` block shows it as an editable table
-  with the owned blueprint's `views.table` columns.
-- The back link targets the owner, is required, single (`cardinality: one`)
-  and `context_editable: default`, and no movement sets it. Publication and
-  pack planning check this; a blueprint has one owner at most.
-- The attribute can't be written (`422 owned_records_readonly`) and an owned
-  record can't move (`409 owned_record_moved`). Deleting the owner deletes
-  them first; a `lock` covering the attribute locks them; a grant on the
-  owner covers them. A [duplicate](#duplicates) copies them and search finds
-  the owner by them (`lines.item:widget`), at most 4 levels deep.
-
-### Target scope
-
-`target_scope: {attribute, equals}` on a relationship with exactly one target
-blueprint filters its record picker: it offers only targets whose `attribute`
-links to the record this record's `equals` links to, such as the unit
-conversions of the selected product. `equals` must be another relationship
-of the blueprint with `cardinality: one`; publication checks that `attribute`
-is a single-target relationship of the target blueprint's latest published
-revision (`repository/movements.rs`). The check itself is
-`attricat_blueprint::target_scope_problem` (`target_references.rs`), which
-solution-pack planning also applies against the pack's own target, and which
-warns when a target's new revision no longer fits (see
-[Picker filter](views.md#picker-filter)). The scope is stored on the attribute
-row (`attributes.target_scope`) and is only a picker filter: the web form sends
-it as a `relationshipFilters` entry. Guard saved values with a `linked` record
-check.
-
-Picker filters, label paths and unit suffixes are described in the view
-configuration guide.
-
-File attributes declare their cardinality and upload policy. `many` values are
-ordered by default; set `ordered: false` when callers must not rely on their
-order. File policy fields are valid only with `value_type: file`.
-
-```yaml
-attributes:
-  - code: product_images
-    value_type: file
-    cardinality: many
-    allowed_mime_groups: [image]
-    allowed_extensions: [jpg, png, webp]
-    max_bytes: 10485760
-    purposes: [product_image]
-    image_only: true
-```
-
-`cardinality` is `one` by default. The compiler rejects a file value schema or
-relationship target, duplicate/empty policy entries, invalid purpose codes,
-zero size limits, and ordered single-file declarations. The persisted policy is
-part of the pinned blueprint revision.
+Relationships to several blueprints, hierarchies, target scopes and owned
+records (`owned_records`, such as an order's lines) are described in
+[Relationship authoring](blueprint-relationships.md), the agent's
+`relationships` topic.
 
 ### Status attributes
 
@@ -773,7 +613,7 @@ records under `extensions`; see [Extension placement](views.md#extension-placeme
 field, a local relationship, a renderer-compatible direct file field, or a
 scalar field through at most three relationship hops. Column paths
 must be unique; each relationship and the scalar leaf must exist. A hop may
-link to [several target blueprints](#several-target-blueprints): the leaf must
+link to [several target blueprints](blueprint-relationships.md#several-target-blueprints): the leaf must
 exist on at least one of them, with one value type on all that declare it.
 A relationship column is listed in `table_path_attributes` with
 `sortable: false`; search fills its `table_values` entry with one

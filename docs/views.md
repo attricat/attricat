@@ -159,7 +159,7 @@ paths are displayable but are not sortable, and columns that resolve to
 non-scalar values are rejected.
 
 A column path may pass through a relationship to
-[several target blueprints](blueprints.md#several-target-blueprints), such as
+[several target blueprints](blueprint-relationships.md#several-target-blueprints), such as
 `item.unit` on a stock record whose `item` is a product or a material. Its
 leaf must exist on at least one target and have one value type on every target
 that declares it; otherwise saving the blueprint fails with
@@ -282,7 +282,7 @@ server refuses the changes anyway (`movement_lines_locked`, `movement_immutable`
 The compiler requires exactly one relationship for a table, and `editable`
 and `columns` only with it.
 
-A `field` block on an [`owned_records`](blueprints.md#owned-records)
+A `field` block on an [`owned_records`](blueprint-relationships.md#owned-records)
 attribute, allowed only in `detail` and without `editor` or `suffix`, renders
 the same editable table: `ownedRecordsNode` (`views/ownedRecords.ts`) turns
 the attribute into an `incoming_relationship_list` with `display: table`,

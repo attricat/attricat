@@ -48,7 +48,7 @@ Permissions come from role grants on active workspace memberships:
   permission during bootstrap.
 
 A record or blueprint-family grant on a record also covers the records that are
-part of it through an [`owned_records`](blueprints.md#owned-records) attribute,
+part of it through an [`owned_records`](blueprint-relationships.md#owned-records) attribute,
 recursively, for every record route (read, write, delete); `owner_chain_cte`
 in `repository/owned_records.rs` walks the owners for `RECORD_GRANTED_SQL` and
 `is_granted_on`. Creating records still needs a workspace grant.
@@ -199,12 +199,12 @@ password, cookie, CSRF, expiry, and revocation contract is documented in
 | `POST` | `/blueprints/{id}/sequences/{attribute_code}/advance` | Raise a counter with `{ "next_value", "period"? }` (`blueprints.publish`). `period` defaults to the current one (`""`, `2026`, `2026-10` or `2026-10-27` by the attribute's `reset`). Returns `{attribute_code, period, previous, next_value}` and records it in the audit event. A lower value fails with `409 generated_sequence_not_raised`; an equal one changes nothing. |
 | `GET` | `/blueprints/by-code/{code}` | Read the highest published revision by code. |
 | `GET` | `/blueprints/by-code/{code}/versions/{version}` | Read an exact revision by code. |
-| `GET` | `/blueprints/by-code/{code}/incoming-relationships` | List the published record blueprints whose relationships target `code`, as `{ items: [{ blueprint, fields }] }` sorted by code: the reverse hops a search of `code` can start with (one needs exactly one field, or the one named `owned_by`). `owned_by` is the field an [`owned_records`](blueprints.md#owned-records) attribute of `code` names as its `back_link`, else `null`. |
+| `GET` | `/blueprints/by-code/{code}/incoming-relationships` | List the published record blueprints whose relationships target `code`, as `{ items: [{ blueprint, fields }] }` sorted by code: the reverse hops a search of `code` can start with (one needs exactly one field, or the one named `owned_by`). `owned_by` is the field an [`owned_records`](blueprint-relationships.md#owned-records) attribute of `code` names as its `back_link`, else `null`. |
 | `GET`, `POST` | `/contexts` | List or create contexts. |
 | `GET` | `/contexts/{code}` | Read a context. |
 | `PUT`, `DELETE` | `/contexts/id/{id}` | Update or delete a context. Deletion is rejected while the context has values, child contexts, or a pending or running interactive extension run. |
 | `GET` | `/records` | Browse relationship targets. |
-| `GET`, `DELETE` | `/records/{id}` | Read or soft-delete a record. Deleting soft-deletes its [owned records](blueprints.md#owned-records) first, deepest first, in the same transaction; one that cannot be deleted aborts the whole delete. |
+| `GET`, `DELETE` | `/records/{id}` | Read or soft-delete a record. Deleting soft-deletes its [owned records](blueprint-relationships.md#owned-records) first, deepest first, in the same transaction; one that cannot be deleted aborts the whole delete. |
 | `GET` | `/records/{id}/preview` | Read direct contextual preview values. |
 | `POST` | `/v1/records/{id}/incoming-relationships` | Browse active incoming relationship edges. |
 | `GET` | `/records/{id}/hierarchy` | Read the configured relationship hierarchy for a record. |
@@ -334,7 +334,7 @@ naming the missing attributes, and nothing is created.
 #### Owned records
 
 Records that are part of the source through one of its revision's
-[`owned_records`](blueprints.md#owned-records) attributes, such as an order's
+[`owned_records`](blueprint-relationships.md#owned-records) attributes, such as an order's
 lines, are always copied in the same transaction, level by level, down to
 `MAX_OWNED_RECORD_DEPTH` (4) levels. Deeper records are not copied. An owned
 record is copied as part of its owner even when its own blueprint declares no

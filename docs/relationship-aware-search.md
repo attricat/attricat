@@ -193,7 +193,7 @@ be an ambiguous hop is skipped like any other that no longer resolves.
 
 ### Owned records
 
-The records of an [`owned_records`](blueprints.md#owned-records) attribute of
+The records of an [`owned_records`](blueprint-relationships.md#owned-records) attribute of
 the selected blueprint, such as an order's `lines`, are searched as part of
 it in three ways:
 

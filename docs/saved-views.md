@@ -45,7 +45,7 @@ and the state is validated and normalized by the same code as an ordinary
 write. Field paths must resolve through the pack's blueprints, following at
 most three relationship hops like Explorer. A sort or attribute filter may pass
 through a relationship to several pack blueprints, resolved by the
-[rule for several target blueprints](blueprints.md#several-target-blueprints),
+[rule for several target blueprints](blueprint-relationships.md#several-target-blueprints),
 and a pack whose targets declare a segment differently is rejected. A
 relationship facet's or `browseBy` path's hops still need a single target, and
 its target blueprint must be one of the relationship's targets. Packs cannot seed a pinned
