@@ -12,8 +12,7 @@ import {
 } from '../files/queuedFileUploads';
 import { ApiRequestError } from '../../api/request';
 import { createRecord, createRecords, type RecordBatchCreate } from './api';
-import { recordBatchErrorDetailsSchema } from './schemas';
-import { useStagedIncoming } from './useStagedIncoming';
+import { failedRelatedOperation, useStagedIncoming } from './useStagedIncoming';
 import { StagedIncomingContext } from '../views/stagedIncoming';
 import { RecordForm, type RecordFormHandle } from './components/RecordForm';
 import { RecordPage } from './components/RecordPage';
@@ -27,11 +26,8 @@ import { RELATIONSHIP_ID_JOINER, relationshipPickerModes } from './constants';
 import { addPickerCreatedRecord } from '../explorer/relationshipPickerStorage';
 
 /** Whether a batch save failed on one of the related records, not the new one. */
-const relatedFailure = (error: unknown) => {
-  if (!(error instanceof ApiRequestError)) return false;
-  const details = recordBatchErrorDetailsSchema.safeParse(error.details);
-  return details.success && details.data.operation_index > 0;
-};
+const relatedFailure = (error: unknown) =>
+  failedRelatedOperation(error) !== undefined;
 
 export const CreateRecordPage = ({
   search,

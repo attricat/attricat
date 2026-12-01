@@ -1,6 +1,6 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { e2eApiUrl } from './ports.ts';
-import { e2eLoginIdentifier } from './workspace-identity.ts';
+import { e2eLoginIdentifier } from './workspaceIdentity.ts';
 
 // The suite's API runs with one configuration, so the single-workspace and
 // default-language cases replace the client config this server publishes.

@@ -17,12 +17,11 @@ import { CircleArrowUpIcon, PackagePlusIcon } from 'lucide-react';
 import { PageContainer } from '../../components/PageContainer';
 import { PageHeader } from '../../components/PageHeader';
 import { useCan } from '../auth/useCan';
+import { installExtension } from './managementApi';
 import {
-  installExtension,
-  installedExtensions,
-  registryDetails,
-} from './managementApi';
-import { extensionManagementQueryKeys } from './managementQueryKeys';
+  installedExtensionsOptions,
+  registryDetailsOptions,
+} from './queryOptions';
 import {
   installedExtensionName,
   invalidateExtensions,
@@ -51,19 +50,13 @@ export const MarketplaceExtensionPage = ({
 }) => {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const details = useQuery({
-    queryKey: extensionManagementQueryKeys.registry(owner, repository),
-    queryFn: () => registryDetails(owner, repository),
-  });
+  const details = useQuery(registryDetailsOptions(owner, repository));
   const install = useMutation({
     mutationFn: installExtension,
     onSuccess: () => invalidateExtensions(client),
   });
   const canManage = useCan(capabilities.extensionsManage);
-  const installed = useQuery({
-    queryKey: extensionManagementQueryKeys.installed(),
-    queryFn: installedExtensions,
-  });
+  const installed = useQuery(installedExtensionsOptions());
   // Installing it again would fail: an installed extension is upgraded.
   const installation = installed.data?.find(
     (candidate) =>

@@ -2985,7 +2985,6 @@
     "failedRecords": "Failed records",
     "failedRecordsMore_one": "And {{count}} more failed record.",
     "failedRecordsMore_other": "And {{count}} more failed records.",
-    "failureDetails": "Details: {{details}}",
     "recordCount_one": "{{count}} record",
     "wholeBlueprint": "Whole blueprint",
     "recordCount_other": "{{count}} records",

@@ -114,6 +114,17 @@ export const withRowKeysBySection = (
   }));
 };
 
+/** A copy of `items` with the items at `index` and `target` exchanged. */
+export const swapped = <T>(
+  items: readonly T[],
+  index: number,
+  target: number,
+) => {
+  const next = [...items];
+  [next[index], next[target]] = [next[target], next[index]];
+  return next;
+};
+
 /**
  * Moves a row one place up (`-1`) or down (`1`). From a section's first or
  * last row it moves into the neighbouring section, to its end when moving up
@@ -133,8 +144,7 @@ export const moveRow = (
   const index = rows.findIndex((row) => row.rowKey === rowKey);
   const target = index + direction;
   if (target >= 0 && target < rows.length) {
-    const next = [...rows];
-    [next[index], next[target]] = [next[target], next[index]];
+    const next = swapped(rows, index, target);
     return sections.map((section, at) =>
       at === from ? { ...section, rows: next } : section,
     );

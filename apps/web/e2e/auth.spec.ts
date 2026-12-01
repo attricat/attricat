@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { e2eMailpitUrl } from './ports.ts';
-import { e2eLoginIdentifier } from './workspace-identity.ts';
+import { e2eLoginIdentifier } from './workspaceIdentity.ts';
 
 test('signs in and signs out through browser cookies', async ({ page }) => {
   await page.context().clearCookies();

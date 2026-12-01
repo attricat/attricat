@@ -1,14 +1,14 @@
 /** Shortcuts grouped as the sidebar shows them. */
 export type ExploreNavigationGroups<T> = {
-  /** Shortcuts without a section, listed first under "Shortcuts". */
+  /** Shortcuts without a section, listed after the sections under "Shortcuts". */
   ungrouped: T[];
   /** Named sections in the order of their first shortcut. */
   sections: { name: string; items: T[] }[];
 };
 
 /**
- * Groups shortcuts by `section`: those without one first, then each section
- * where its first shortcut appears, keeping the saved order within each.
+ * Groups shortcuts by `section`: each section where its first shortcut
+ * appears, and those without one apart, keeping the saved order within each.
  */
 export const groupExploreNavigation = <T extends { section?: string }>(
   items: readonly T[],

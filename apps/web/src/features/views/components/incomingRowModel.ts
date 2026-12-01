@@ -1,5 +1,6 @@
 import type { Attribute, BlueprintWithAttributes } from '../../records/api';
 import { movementTargetFilledCodes } from '../../records/movements';
+import { defaultFromDependents } from '../../records/formSuggestions';
 import {
   entryValidationMessages,
   formRecordSchema,
@@ -60,8 +61,8 @@ export const incomingRowModel = ({
   const filledByTarget = (values: Record<string, string>) =>
     movementTargetFilledCodes(blueprint.blueprint.movements, values);
   // Copied by `default_from` from the page's record when the link is set.
-  const linkDefaults = attributes.flatMap((attribute) =>
-    attribute.default_from?.split('.')[0] === field ? [attribute.code] : [],
+  const linkDefaults = defaultFromDependents(attributes, field).map(
+    (attribute) => attribute.code,
   );
   /**
    * Checks the cells and the link, as the record form checks its fields.

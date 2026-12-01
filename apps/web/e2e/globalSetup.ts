@@ -23,7 +23,7 @@ import {
   e2eWebPort,
   e2eWebUrl,
 } from './ports.ts';
-import { e2eLoginIdentifier } from './workspace-identity.ts';
+import { e2eLoginIdentifier } from './workspaceIdentity.ts';
 
 const workspaceRoot = new URL('../../..', import.meta.url).pathname;
 const bootstrapOwnerId = '00000000-0000-4000-8000-000000000201';

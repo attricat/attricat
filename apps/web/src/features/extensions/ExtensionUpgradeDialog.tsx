@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { LoadingState } from '../../components/LoadingState';
 import { invalidateExtensions, releaseTagVersion } from './extensionPageUtils';
-import { registryDetails, upgradeExtension } from './managementApi';
-import { extensionManagementQueryKeys } from './managementQueryKeys';
+import { upgradeExtension } from './managementApi';
+import { registryDetailsOptions } from './queryOptions';
 
 /** A registry upgrade the person has asked for and has yet to confirm. */
 export type PendingExtensionUpgrade = {
@@ -35,8 +35,7 @@ export const ExtensionUpgradeDialog = ({
   const repository = upgrade?.repository ?? '';
   // The update list names only a version; the upgrade needs its GitHub release.
   const details = useQuery({
-    queryKey: extensionManagementQueryKeys.registry(owner, repository),
-    queryFn: () => registryDetails(owner, repository),
+    ...registryDetailsOptions(owner, repository),
     enabled: upgrade !== null,
   });
   const release = details.data?.releases.find(

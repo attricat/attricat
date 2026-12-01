@@ -8,24 +8,31 @@ import { PageTitle, type PageTitleVariant } from './PageTitle';
 type PageHeaderTitleProps =
   { icon: LucideIcon; title: ReactNode } | { icon?: never; title?: never };
 
+/** The grid areas a header's parts are placed in. */
+const headerArea = { head: 'head', menu: 'menu', actions: 'actions' } as const;
+type HeaderArea = (typeof headerArea)[keyof typeof headerArea];
+
+/** The heading takes the free width; the menu and actions fit their content. */
+const headerColumns = (row: readonly HeaderArea[]) =>
+  row
+    .map((area) => (area === headerArea.head ? 'minmax(0, 1fr)' : 'auto'))
+    .join(' ');
+
 /** Where each header part sits: the menu shares the title's row on a phone and
  * joins the actions beside the heading from `sm` up. */
 const headerAreas = (hasMenu: boolean, hasActions: boolean) => {
-  const wide = ['head', hasMenu && 'menu', hasActions && 'actions'].filter(
-    (area): area is string => Boolean(area),
-  );
-  const narrowTop = hasMenu ? ['head', 'menu'] : ['head'];
+  const wide: HeaderArea[] = [
+    headerArea.head,
+    ...(hasMenu ? [headerArea.menu] : []),
+    ...(hasActions ? [headerArea.actions] : []),
+  ];
+  const narrowTop: HeaderArea[] = hasMenu
+    ? [headerArea.head, headerArea.menu]
+    : [headerArea.head];
   const narrow = [narrowTop];
-  if (hasActions) narrow.push(narrowTop.map(() => 'actions'));
+  if (hasActions) narrow.push(narrowTop.map(() => headerArea.actions));
   return {
-    columns: {
-      xs: narrowTop
-        .map((area) => (area === 'head' ? 'minmax(0, 1fr)' : 'auto'))
-        .join(' '),
-      sm: wide
-        .map((area) => (area === 'head' ? 'minmax(0, 1fr)' : 'auto'))
-        .join(' '),
-    },
+    columns: { xs: headerColumns(narrowTop), sm: headerColumns(wide) },
     areas: {
       xs: narrow.map((row) => `"${row.join(' ')}"`).join(' '),
       sm: `"${wide.join(' ')}"`,
@@ -63,7 +70,7 @@ export const PageHeader = ({
         rowGap: 1.5,
       }}
     >
-      <Box sx={{ gridArea: 'head' }}>
+      <Box sx={{ gridArea: headerArea.head }}>
         {eyebrow && (
           <Typography color="primary" variant="overline">
             {eyebrow}
@@ -80,13 +87,16 @@ export const PageHeader = ({
       </Box>
       {menu && (
         <Box
-          sx={{ alignSelf: { xs: 'start', sm: 'center' }, gridArea: 'menu' }}
+          sx={{
+            alignSelf: { xs: 'start', sm: 'center' },
+            gridArea: headerArea.menu,
+          }}
         >
           {menu}
         </Box>
       )}
       {actions && (
-        <Box sx={{ alignSelf: { sm: 'center' }, gridArea: 'actions' }}>
+        <Box sx={{ alignSelf: { sm: 'center' }, gridArea: headerArea.actions }}>
           {actions}
         </Box>
       )}

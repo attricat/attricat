@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { createMember } from './helpers.ts';
 import { e2eMailpitUrl } from './ports.ts';
-import { e2eLoginIdentifier } from './workspace-identity.ts';
+import { e2eLoginIdentifier } from './workspaceIdentity.ts';
 
 // A member of its own, so the shared owner and fixture sessions survive.
 

@@ -15,12 +15,8 @@ import {
   releaseTagVersion,
   sourceReleaseTag,
 } from './extensionPageUtils';
-import {
-  registryDetails,
-  type DiscoveredRelease,
-  type ExtensionInstallation,
-} from './managementApi';
-import { extensionManagementQueryKeys } from './managementQueryKeys';
+import type { DiscoveredRelease, ExtensionInstallation } from './managementApi';
+import { registryDetailsOptions } from './queryOptions';
 import { useExtensionUpdateList } from './useExtensionUpdates';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { Timestamp } from '../../time/Timestamp';
@@ -62,8 +58,7 @@ export const ExtensionUpgradeSection = ({
   const repository = marketplace?.repository ?? '';
   const installedTag = sourceReleaseTag(installation.source);
   const upgrades = useQuery({
-    queryKey: extensionManagementQueryKeys.registry(owner, repository),
-    queryFn: () => registryDetails(owner, repository),
+    ...registryDetailsOptions(owner, repository),
     enabled: marketplace !== undefined,
   });
   // Only the update list knows which versions this host can run: the

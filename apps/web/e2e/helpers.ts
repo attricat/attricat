@@ -7,7 +7,7 @@ import {
 import { parse, stringify } from 'yaml';
 import { httpStatus } from '../src/api/httpStatus.ts';
 import { e2eApiUrl, e2eMailpitUrl } from './ports.ts';
-import { e2eLoginIdentifier } from './workspace-identity.ts';
+import { e2eLoginIdentifier } from './workspaceIdentity.ts';
 
 const fixtureEmail = 'fixture@example.test';
 const fixturePassword = 'e2e-only-fixture-password';

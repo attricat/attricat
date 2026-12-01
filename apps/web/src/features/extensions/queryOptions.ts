@@ -1,5 +1,9 @@
 import { queryOptions } from '@tanstack/react-query';
-import { extensionSecrets } from './managementApi';
+import {
+  extensionSecrets,
+  installedExtensions,
+  registryDetails,
+} from './managementApi';
 import { extensionManagementQueryKeys } from './managementQueryKeys';
 
 /** The secrets one installed extension declares and has set, without values. */
@@ -7,4 +11,18 @@ export const extensionSecretsOptions = (extensionId: string) =>
   queryOptions({
     queryKey: extensionManagementQueryKeys.secrets(extensionId),
     queryFn: () => extensionSecrets(extensionId),
+  });
+
+/** The extensions installed in the workspace. */
+export const installedExtensionsOptions = () =>
+  queryOptions({
+    queryKey: extensionManagementQueryKeys.installed(),
+    queryFn: installedExtensions,
+  });
+
+/** A registry extension's details and its reviewed releases. */
+export const registryDetailsOptions = (owner: string, repository: string) =>
+  queryOptions({
+    queryKey: extensionManagementQueryKeys.registry(owner, repository),
+    queryFn: () => registryDetails(owner, repository),
   });

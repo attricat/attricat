@@ -43,6 +43,18 @@ export const stagedIncomingNodes = (view?: ViewDefinition) =>
 const noRows: readonly StagedIncomingRow[] = [];
 const noProblems: Readonly<Record<string, StagedRowProblem>> = {};
 
+/**
+ * The batch operation a failed save names when it is one of the related
+ * records' creates, after the new record's own; `undefined` otherwise.
+ */
+export const failedRelatedOperation = (error: unknown) => {
+  if (!(error instanceof ApiRequestError)) return undefined;
+  const details = recordBatchErrorDetailsSchema.safeParse(error.details);
+  return details.success && details.data.operation_index > 0
+    ? details.data.operation_index
+    : undefined;
+};
+
 const hasProblem = (problem: StagedRowProblem) =>
   Object.keys(problem.fieldErrors).length > 0 || Boolean(problem.formError);
 
@@ -81,13 +93,11 @@ export const useStagedIncoming = ({
   });
   // A failed save names the batch operation; after the new record's own,
   // they are the staged rows in the order they were sent.
-  const failedRowKey = (() => {
-    if (!(error instanceof ApiRequestError)) return undefined;
-    const details = recordBatchErrorDetailsSchema.safeParse(error.details);
-    if (!details.success || details.data.operation_index === 0)
-      return undefined;
-    return submittedKeys[details.data.operation_index - 1];
-  })();
+  const failedOperation = failedRelatedOperation(error);
+  const failedRowKey =
+    failedOperation === undefined
+      ? undefined
+      : submittedKeys[failedOperation - 1];
   const lists = new Map<string, StagedIncomingList>();
   nodes.forEach((node, index) => {
     const source = sources[index].data;

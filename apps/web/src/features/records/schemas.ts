@@ -31,10 +31,7 @@ export const uuidSchema = z.uuid();
  * field shows its first listed path's value.
  */
 const suffixValuesSchema = z.record(z.string(), z.unknown()).default({});
-/**
- * Values `default_from` would copy for a chosen relationship target, and the
- * values of the suffix paths that start with the relationship.
- */
+/** A relationship target whose `default_from` and suffix values to read. */
 export type DefaultValuesRequest = {
   blueprintId: string;
   blueprintVersion: number;
@@ -43,6 +40,10 @@ export type DefaultValuesRequest = {
   relationship: string;
   targetRecordId: string;
 };
+/**
+ * Values `default_from` would copy for a chosen relationship target, and the
+ * values of the suffix paths that start with the relationship.
+ */
 export const defaultValuesResponseSchema = z.object({
   values: z.array(z.object({ attribute_code: z.string(), value: z.json() })),
   suffix_values: suffixValuesSchema,

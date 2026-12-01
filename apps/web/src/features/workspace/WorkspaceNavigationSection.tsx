@@ -15,6 +15,7 @@ import {
   Tooltip,
   Typography,
   MenuItem,
+  type Theme,
 } from '@mui/material';
 import {
   memo,
@@ -61,6 +62,7 @@ import {
   sectionProblemsByKey,
   sectionProblems,
   splitDraftSections,
+  swapped,
   ungroupedSectionKey,
   withRowKeysBySection,
   type NavigationDraftSection,
@@ -140,7 +142,7 @@ const DragHandle = ({
 const draggingSx = (dragging: boolean) => ({
   boxShadow: dragging ? 3 : undefined,
   // Shadows barely show on dark paper, so outline the lifted item too.
-  outline: (theme: { palette: { divider: string } }) =>
+  outline: (theme: Theme) =>
     dragging ? `1px solid ${theme.palette.divider}` : 'none',
   zIndex: dragging ? 1 : undefined,
 });
@@ -426,12 +428,6 @@ const NamedSection = ({
   );
 };
 
-const swapped = <T,>(items: readonly T[], index: number, target: number) => {
-  const next = [...items];
-  [next[index], next[target]] = [next[target], next[index]];
-  return next;
-};
-
 export const WorkspaceNavigationSection = ({
   canManage,
 }: {
@@ -635,10 +631,16 @@ export const WorkspaceNavigationSection = ({
         onDragOver={(event) => {
           // Shortcuts move between sections as they are dragged.
           if (event.operation.source?.type !== dragTypes.shortcut) return;
-          const current = rowKeysBySection(sections);
-          const moved = move(current, event);
-          if (moved !== current)
-            setDraft(withRowKeysBySection(sections, moved));
+          // Several moves can arrive before a render, so each builds on the
+          // last; a move that changes nothing leaves the draft untouched.
+          setDraft((draftBefore) => {
+            const arranged = draftBefore ?? savedSections;
+            const current = rowKeysBySection(arranged);
+            const moved = move(current, event);
+            return moved === current
+              ? draftBefore
+              : withRowKeysBySection(arranged, moved);
+          });
         }}
         onDragEnd={(event) => {
           const before = beforeDrag.current;

@@ -8,7 +8,8 @@ import { viewBlockTypes, type ViewDefinition, type ViewNode } from './schemas';
  */
 export type SuffixValues = Readonly<Record<string, unknown>>;
 
-const isShown = (value: unknown) =>
+/** Whether a value is shown, rather than missing; a unit follows only these. */
+export const isShown = (value: unknown) =>
   value !== null && value !== undefined && value !== '';
 
 /**

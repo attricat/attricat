@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { lexiconText } from '../lexicon/lexicon';
 import { fieldListViewSchema, viewBlockTypes } from '../views/schemas';
+import { relationshipPathSeparator } from '../explorer/constants';
 
 const previewSchema = z.record(z.string(), z.record(z.string(), z.unknown()));
 const defaultViewFieldSeparator = ' · ';
@@ -51,9 +52,6 @@ export const contextDisplayLabel = (
   contextCodes.map((code) => display?.[code]).find(Boolean) ||
   displayLabel(display, recordId);
 
-/** Separates the hops of a label path such as `product.name`. */
-const labelPathSeparator = '.';
-
 /**
  * Whether a blueprint's `dropdown_option` names a value of a linked record,
  * such as `product.name`, which only the server's label can show.
@@ -64,7 +62,9 @@ export const dropdownOptionHasPaths = (views: Record<string, unknown>) => {
   );
   return (
     definition.success &&
-    definition.data.fields.some((field) => field.includes(labelPathSeparator))
+    definition.data.fields.some((field) =>
+      field.includes(relationshipPathSeparator),
+    )
   );
 };
 

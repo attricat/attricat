@@ -160,7 +160,10 @@ export const StatusLockNotice = ({
                     flexWrap: 'wrap',
                   }}
                 >
-                  <Box component="p" sx={{ fontWeight: 500, m: 0 }}>
+                  <Box
+                    component="p"
+                    sx={{ fontWeight: 'fontWeightMedium', m: 0 }}
+                  >
                     {summary}
                   </Box>
                   {/* One toggle opens every lock's explanation. */}

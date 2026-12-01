@@ -84,7 +84,6 @@ export const extensionExportStatusSchema = z.object({
   counts: z.array(exportStatusCountSchema),
   mappings: z.array(exportMappingSchema),
   next: z.uuid().nullable(),
-  handler_failures: z.array(handlerFailureSchema),
 });
 
 export const extensionConnectionSchema = z.object({

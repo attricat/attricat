@@ -24,7 +24,7 @@ import { FieldErrorBoundary } from './boundaries/FieldErrorBoundary';
 import { resolveValueRenderer } from './registry';
 import { AttributeValue } from './values/AttributeValue';
 import { ValueWithSuffix } from './values/ValueWithSuffix';
-import { ValueSuffixContext } from '../suffixes';
+import { isShown, ValueSuffixContext } from '../suffixes';
 
 /** Room between a field and the edge of the tint that marks its findings. */
 const fieldFindingTintInset = 1.5;
@@ -86,11 +86,7 @@ export const ValueField = ({
     ) : (
       rendered
     );
-  const showsSuffix =
-    suffix !== undefined &&
-    resolved?.value !== null &&
-    resolved?.value !== undefined &&
-    resolved.value !== '';
+  const showsSuffix = suffix !== undefined && isShown(resolved?.value);
   // Beside editors a read-only field keeps its label above, as they do.
   const sideLabels = renderEditor === undefined;
   const diagnostics = useFieldDiagnostics();

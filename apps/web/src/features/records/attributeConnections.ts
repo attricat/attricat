@@ -3,6 +3,7 @@ import { parseStrictYaml } from '../../components/yamlSyntax';
 import type { Rule } from '../rules/schemas';
 import type { Attribute } from './api';
 import { attributeLabel } from './recordDisplay';
+import { relationshipPathSeparator } from '../explorer/constants';
 import {
   statusConfiguration,
   statusCovers,
@@ -279,7 +280,7 @@ const definitionConnections = (definition: string): AttributeConnection[] => {
     ? [
         ...new Set(
           strings(views.dropdown_option.fields).map(
-            (field) => field.split('.')[0],
+            (field) => field.split(relationshipPathSeparator)[0],
           ),
         ),
       ]

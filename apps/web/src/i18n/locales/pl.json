@@ -3119,7 +3119,6 @@
     "failedRecordsMore_few": "I jeszcze {{count}} nieudane rekordy.",
     "failedRecordsMore_many": "I jeszcze {{count}} nieudanych rekordów.",
     "failedRecordsMore_other": "I jeszcze {{count}} nieudanych rekordów.",
-    "failureDetails": "Szczegóły: {{details}}",
     "recordCount_one": "{{count}} rekord",
     "recordCount_few": "{{count}} rekordy",
     "recordCount_many": "{{count}} rekordów",

@@ -8,7 +8,7 @@ import { resolveValueRenderer } from '../views/components/registry';
 import { AttributeValue } from '../views/components/values/AttributeValue';
 import { TableImageValue } from '../views/components/values/TableImageValue';
 import { ValueWithSuffix } from '../views/components/values/ValueWithSuffix';
-import { suffixText } from '../views/suffixes';
+import { isShown, suffixText } from '../views/suffixes';
 import { EmptyValue } from '../../components/EmptyValue';
 import { attributeCardinalities } from '../records/constants';
 import { attributeValueTypes } from '../records/valueTypes';
@@ -148,10 +148,9 @@ export const ConfiguredColumnCell = ({
   const directFiles =
     !relatedPath && attribute.value_type === attributeValueTypes.file;
   const link = column.link ?? false;
-  const suffix =
-    primaryValue === null || primaryValue === undefined || primaryValue === ''
-      ? undefined
-      : suffixText(column.suffix, record.suffix_values);
+  const suffix = isShown(primaryValue)
+    ? suffixText(column.suffix, record.suffix_values)
+    : undefined;
   const value = relatedPath ? (
     link ? (
       <LinkedPathValue

@@ -32,6 +32,7 @@ import { useRecordFieldSaves } from '../../records/useRecordFieldSaves';
 import { useSuffixValues } from '../../records/useSuffixValues';
 import {
   columnSuffixPaths,
+  isShown,
   suffixText,
   ValueSuffixContext,
   type ColumnSuffixes,
@@ -164,7 +165,7 @@ export const IncomingEditableRow = ({
         <AttributeValue attribute={column} recordId={rowId} value={value} />
       );
       // A unit follows only a value that is shown.
-      return suffix === undefined || value === '' ? (
+      return suffix === undefined || !isShown(value) ? (
         shown
       ) : (
         <ValueWithSuffix suffix={suffix}>{shown}</ValueWithSuffix>

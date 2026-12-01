@@ -8,8 +8,7 @@ import {
   installedExtensionName,
   marketplaceRepository,
 } from './extensionPageUtils';
-import { installedExtensions } from './managementApi';
-import { extensionManagementQueryKeys } from './managementQueryKeys';
+import { installedExtensionsOptions } from './queryOptions';
 import { capabilities } from '../auth/capabilities';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { EmptyState } from '../../components/EmptyState';
@@ -29,8 +28,7 @@ export const ExtensionsInstalledPage = () => {
   const canRead = useCan(capabilities.extensionsRead);
   const canManage = useCan(capabilities.extensionsManage);
   const installed = useQuery({
-    queryKey: extensionManagementQueryKeys.installed(),
-    queryFn: installedExtensions,
+    ...installedExtensionsOptions(),
     enabled: canRead,
   });
   const updates = useExtensionUpdates();

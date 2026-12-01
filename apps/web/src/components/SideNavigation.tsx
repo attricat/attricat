@@ -291,7 +291,7 @@ export const MobileSideNavigation = ({
               <ArrowLeftIcon />
             </IconButton>
             <Typography sx={{ ml: 1 }} variant="h6">
-              {section === 'explore' && workspaceName
+              {section === compactNavigationPanels.explore && workspaceName
                 ? workspaceName
                 : t(mobileSectionTitleKeys[section])}
             </Typography>
