@@ -1,18 +1,14 @@
-import {
-  blueprintMigrationBatchesOptions,
-  blueprintRevisionOptions,
-} from './queryOptions';
+import { blueprintMigrationBatchesOptions } from './queryOptions';
 import { useQuery } from '@tanstack/react-query';
 import { getSafeBlueprintMigrationImpact } from './api';
 import { revisionStatuses } from '../../api/revisionStatus';
 import { hasActiveMigrationForVersion } from './migrationBatches';
 import { blueprintQueryKeys } from './queryKeys';
-import { isSafeAutomaticMigration } from './safeMigration';
 import type { Blueprint } from './schemas';
 
 /**
- * Loads migration batches and decides whether records can be migrated
- * automatically from the previous published revision to the latest one.
+ * Loads migration batches and the server's verdict on whether records can be
+ * migrated automatically from earlier published revisions to the latest one.
  */
 export const useSafeBlueprintMigration = (
   blueprintId: string,
@@ -36,24 +32,19 @@ export const useSafeBlueprintMigration = (
     ...blueprintMigrationBatchesOptions(blueprintId),
     enabled,
   });
-  const source = useQuery(blueprintRevisionOptions(blueprintId, sourceVersion));
-  const target = useQuery(blueprintRevisionOptions(blueprintId, targetVersion));
-  const compatible =
-    targetVersion !== undefined &&
-    source.data !== undefined &&
-    target.data !== undefined &&
-    isSafeAutomaticMigration(source.data, target.data);
   const impact = useQuery({
     queryKey: blueprintQueryKeys.safeMigrationImpact(
       blueprintId,
       targetVersion ?? 0,
     ),
     queryFn: () => getSafeBlueprintMigrationImpact(blueprintId, targetVersion!),
-    enabled: compatible,
+    enabled:
+      enabled && targetVersion !== undefined && sourceVersion !== undefined,
   });
 
   return {
-    canStart: compatible && impact.data !== undefined,
+    blockers: impact.data?.blockers ?? [],
+    canStart: impact.data !== undefined && impact.data.blockers.length === 0,
     currentVersionMigrationActive: hasActiveMigrationForVersion(
       migrationBatches.data,
       targetVersion,
@@ -62,7 +53,6 @@ export const useSafeBlueprintMigration = (
     migrationBatches,
     sourceVersion,
     targetVersion,
-    wasEvaluated:
-      targetVersion !== undefined && source.isSuccess && target.isSuccess,
+    wasEvaluated: impact.isSuccess,
   };
 };

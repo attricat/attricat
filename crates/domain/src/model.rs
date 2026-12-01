@@ -1220,6 +1220,39 @@ pub struct StartBlueprintMigrationBatchRequest {
     pub removal_disposition: Option<String>,
 }
 
+crate::code_enum! {
+    /// A revision change that keeps records from following a blueprint to
+    /// that revision automatically. Widening changes and changes that do not
+    /// affect stored data never block.
+    pub enum BlueprintMigrationBlockerKind (UnknownBlueprintMigrationBlockerKind: "blueprint migration blocker") {
+        /// The record schema adds a requirement existing records may not meet.
+        RecordSchemaNarrowed => "record_schema_narrowed",
+        /// Stored values would need rewriting in another type.
+        ValueTypeChanged => "value_type_changed",
+        /// The value schema may reject stored values.
+        ValueSchemaNarrowed => "value_schema_narrowed",
+        /// The file policy may reject stored files.
+        FilePolicyNarrowed => "file_policy_narrowed",
+        /// A relationship no longer allows a target blueprint it allowed.
+        RelationshipTargetsNarrowed => "relationship_targets_narrowed",
+        /// Fewer targets or files are allowed per record.
+        CardinalityNarrowed => "cardinality_narrowed",
+        /// Fewer sources are allowed per relationship target.
+        TargetCardinalityNarrowed => "target_cardinality_narrowed",
+        /// Values stored in other contexts are no longer editable there.
+        ContextEditableNarrowed => "context_editable_narrowed",
+        /// The attribute gains or changes a generator.
+        GeneratedChanged => "generated_changed",
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub struct BlueprintMigrationBlocker {
+    pub kind: BlueprintMigrationBlockerKind,
+    /// The changed attribute; absent for a record schema change.
+    pub attribute_code: Option<String>,
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct BlueprintMigrationImpact {
     pub eligible_records: i64,
@@ -1227,6 +1260,8 @@ pub struct BlueprintMigrationImpact {
     pub records_with_removed_values: i64,
     pub removed_values: i64,
     pub requires_removal_disposition: bool,
+    /// Why records cannot migrate automatically; empty when they can.
+    pub blockers: Vec<BlueprintMigrationBlocker>,
 }
 
 #[derive(Clone, Debug, Serialize)]

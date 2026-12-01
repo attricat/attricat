@@ -136,6 +136,7 @@ mod label_paths;
 mod leadership;
 mod lexicon;
 mod members;
+mod migration_policy;
 mod movements;
 pub use movements::MAX_MOVEMENT_LEDGER_PAGE;
 mod notifications;

@@ -4,7 +4,7 @@ import {
 } from './queryOptions';
 import { revisionStatuses } from '../../api/revisionStatus';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Box, Tab, Tabs } from '@mui/material';
+import { Box, Tab, Tabs } from '@mui/material';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -30,6 +30,7 @@ import {
   type BlueprintDetailTabName,
 } from './constants';
 import { MigrationBatchStatus } from './MigrationBatchStatus';
+import { MigrationBlockersAlert } from './MigrationBlockersAlert';
 import { PublishBlueprintDialog } from './PublishBlueprintDialog';
 import { PublishBlueprintRecordsDialog } from './PublishBlueprintRecordsDialog';
 import { RevisionHistory } from './RevisionHistory';
@@ -154,9 +155,7 @@ export const BlueprintDetailPage = ({
             </>
           )}
           {migration.wasEvaluated && !migration.canStart && (
-            <Alert severity="info" sx={{ mt: 2 }}>
-              {t('blueprints.automaticMigrationUnavailable')}
-            </Alert>
+            <MigrationBlockersAlert blockers={migration.blockers} />
           )}
           <Box component="aside" sx={{ mt: 3 }}>
             <ExtensionOutlet

@@ -2,7 +2,10 @@ use api::{
     blueprint_migration_worker::{
         BlueprintMigrationBatchConfig, BlueprintMigrationBatchTaskHandler,
     },
-    model::{CreateBlueprint, NewAttributeValue},
+    model::{
+        BlueprintMigrationBlocker, BlueprintMigrationBlockerKind, CreateBlueprint,
+        NewAttributeValue,
+    },
     repository::AttricatRepository,
     task_worker::TaskHandler,
 };
@@ -694,4 +697,219 @@ async fn a_retry_finishes_a_policy_covered_record_left_at_needs_input(pool: PgPo
             .unwrap(),
         2
     );
+}
+
+const WIDENING_SOURCE: &str = r#"
+format_version: 1
+code: widening_source
+name: Widening source
+kind: record
+record_schema: '{"type": "object", "required": ["title"]}'
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [title]
+attributes:
+  - code: title
+    value_type: string
+    value_schema: '{"type": "string", "maxLength": 5}'
+  - code: link
+    value_type: relationship
+    target_blueprint: widening_target_a
+    cardinality: one
+    target_cardinality: one
+"#;
+
+/// Publishes `definition` as a new revision of `blueprint_id`.
+async fn publish_revision(
+    repository: &AttricatRepository,
+    blueprint_id: uuid::Uuid,
+    version: i64,
+    definition: String,
+) {
+    repository
+        .create_blueprint_revision(blueprint_id, CreateBlueprint { definition })
+        .await
+        .unwrap();
+    repository
+        .publish_blueprint_revision(blueprint_id, version)
+        .await
+        .unwrap();
+}
+
+async fn publish_blueprint(repository: &AttricatRepository, definition: &str) -> uuid::Uuid {
+    let blueprint = repository
+        .create_blueprint(CreateBlueprint {
+            definition: definition.to_owned(),
+        })
+        .await
+        .unwrap();
+    repository
+        .publish_blueprint_revision(blueprint.blueprint.id, 1)
+        .await
+        .unwrap();
+    blueprint.blueprint.id
+}
+
+fn relationship_target_definition(code: &str) -> String {
+    format!(
+        "format_version: 1\ncode: {code}\nname: {code}\nkind: record\nviews:\n  dropdown_option:\n    type: dropdown_option\n    fields: [name]\nattributes:\n  - code: name\n    value_type: string\n"
+    )
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn safe_batch_follows_widening_and_write_policy_changes(pool: PgPool) {
+    let repository = AttricatRepository::new(
+        pool.clone(),
+        uuid::Uuid::from_u128(0x00000000000040008000000000000002),
+    );
+    let target_a = publish_blueprint(
+        &repository,
+        &relationship_target_definition("widening_target_a"),
+    )
+    .await;
+    publish_blueprint(
+        &repository,
+        &relationship_target_definition("widening_target_b"),
+    )
+    .await;
+    let linked = repository
+        .create_record_with_values(target_a, 1, Vec::new(), Vec::new(), json!({}))
+        .await
+        .unwrap();
+    let source = publish_blueprint(&repository, WIDENING_SOURCE).await;
+    let record = repository
+        .create_record_with_values(
+            source,
+            1,
+            vec![
+                NewAttributeValue::Scalar {
+                    attribute_id: None,
+                    attribute_code: Some("title".to_owned()),
+                    context_id: None,
+                    value: json!("Bolt"),
+                },
+                NewAttributeValue::Relationship {
+                    attribute_id: None,
+                    attribute_code: Some("link".to_owned()),
+                    context_id: None,
+                    target_record_id: linked.id,
+                },
+            ],
+            Vec::new(),
+            json!({}),
+        )
+        .await
+        .unwrap();
+    let value_ids = || {
+        sqlx::query_scalar::<_, uuid::Uuid>(
+            "SELECT id FROM attribute_values WHERE record_id = $1 ORDER BY id",
+        )
+        .bind(record.id)
+        .fetch_all(&pool)
+    };
+    let before = value_ids().await.unwrap();
+    // Write policies change, limits and relationship targets widen, and a
+    // new optional attribute gets a record-schema property.
+    let widened = WIDENING_SOURCE
+        .replace(
+            r#"{"type": "object", "required": ["title"]}"#,
+            r#"{"type": "object", "required": ["title"], "properties": {"notes": {"maxLength": 100}}}"#,
+        )
+        .replace(r#""maxLength": 5"#, r#""maxLength": 10"#)
+        .replace(
+            "    value_schema:",
+            "    readonly: true\n    lock_when_referenced: true\n    value_schema:",
+        )
+        .replace(
+            "    target_blueprint: widening_target_a\n    cardinality: one\n    target_cardinality: one\n",
+            "    target_blueprints: [widening_target_a, widening_target_b]\n    cardinality: many\n    target_cardinality: many\n  - code: notes\n    value_type: string\n",
+        );
+    publish_revision(&repository, source, 2, widened).await;
+
+    let impact = repository
+        .safe_blueprint_migration_impact(source, 2)
+        .await
+        .unwrap();
+    assert!(impact.blockers.is_empty(), "{:?}", impact.blockers);
+    assert_eq!(impact.eligible_records, 1);
+    repository
+        .start_safe_blueprint_migration_batch(source, 2)
+        .await
+        .unwrap();
+    let task = repository
+        .claim_task("worker", std::time::Duration::from_secs(30))
+        .await
+        .unwrap()
+        .expect("batch creation enqueues its task");
+    BlueprintMigrationBatchTaskHandler::with_config(
+        repository.clone(),
+        BlueprintMigrationBatchConfig {
+            page_size: 10,
+            concurrency: 1,
+        },
+    )
+    .handle(task)
+    .await
+    .unwrap();
+
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT blueprint_version FROM records WHERE id = $1")
+            .bind(record.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        2
+    );
+    assert_eq!(
+        value_ids().await.unwrap(),
+        before,
+        "widened values carry over as the same rows"
+    );
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn safe_batch_reports_and_refuses_narrowing_changes(pool: PgPool) {
+    let repository = AttricatRepository::new(
+        pool.clone(),
+        uuid::Uuid::from_u128(0x00000000000040008000000000000002),
+    );
+    publish_blueprint(
+        &repository,
+        &relationship_target_definition("widening_target_a"),
+    )
+    .await;
+    let source = publish_blueprint(&repository, WIDENING_SOURCE).await;
+    let narrowed = WIDENING_SOURCE
+        .replace(
+            r#""required": ["title"]"#,
+            r#""required": ["title", "notes"]"#,
+        )
+        .replace(r#""maxLength": 5"#, r#""maxLength": 3"#)
+        + "  - code: notes\n    value_type: string\n";
+    publish_revision(&repository, source, 2, narrowed).await;
+
+    let impact = repository
+        .safe_blueprint_migration_impact(source, 2)
+        .await
+        .unwrap();
+    assert_eq!(
+        impact.blockers,
+        vec![
+            BlueprintMigrationBlocker {
+                kind: BlueprintMigrationBlockerKind::RecordSchemaNarrowed,
+                attribute_code: None,
+            },
+            BlueprintMigrationBlocker {
+                kind: BlueprintMigrationBlockerKind::ValueSchemaNarrowed,
+                attribute_code: Some("title".to_owned()),
+            },
+        ]
+    );
+    assert!(matches!(
+        repository
+            .start_safe_blueprint_migration_batch(source, 2)
+            .await,
+        Err(api::repository::RepositoryError::BlueprintMigrationNotSafe)
+    ));
 }

@@ -121,12 +121,38 @@ export type BlueprintMigrationBatchStatus = z.infer<
   typeof blueprintMigrationBatchStatusSchema
 >;
 
+/**
+ * Why the server refuses to migrate records to a revision automatically.
+ * The server is the only judge; the client shows its verdict.
+ */
+export const blueprintMigrationBlockerKinds = {
+  recordSchemaNarrowed: 'record_schema_narrowed',
+  valueTypeChanged: 'value_type_changed',
+  valueSchemaNarrowed: 'value_schema_narrowed',
+  filePolicyNarrowed: 'file_policy_narrowed',
+  relationshipTargetsNarrowed: 'relationship_targets_narrowed',
+  cardinalityNarrowed: 'cardinality_narrowed',
+  targetCardinalityNarrowed: 'target_cardinality_narrowed',
+  contextEditableNarrowed: 'context_editable_narrowed',
+  generatedChanged: 'generated_changed',
+} as const;
+
+export const blueprintMigrationBlockerSchema = z.object({
+  kind: z.enum(Object.values(blueprintMigrationBlockerKinds)),
+  attribute_code: z.string().nullable(),
+});
+
+export type BlueprintMigrationBlocker = z.infer<
+  typeof blueprintMigrationBlockerSchema
+>;
+
 export const blueprintMigrationImpactSchema = z.object({
   eligible_records: z.number().int().nonnegative(),
   removed_attribute_codes: z.array(z.string()),
   records_with_removed_values: z.number().int().nonnegative(),
   removed_values: z.number().int().nonnegative(),
   requires_removal_disposition: z.boolean(),
+  blockers: z.array(blueprintMigrationBlockerSchema),
 });
 
 export type BlueprintMigrationImpact = z.infer<

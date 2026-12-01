@@ -1,3 +1,4 @@
+use super::migration_policy::{MigrationCompatibility, migration_compatibility};
 use super::*;
 use crate::persistence_rows::{Db, IntoDomain};
 use crate::{
@@ -12,7 +13,7 @@ use attricat_domain::states::RevisionStatus;
 use chrono::{DateTime, Utc};
 use futures_util::{StreamExt, stream};
 use serde_json::json;
-use std::collections::HashMap;
+use std::collections::BTreeSet;
 use uuid::Uuid;
 
 #[derive(sqlx::FromRow)]
@@ -111,27 +112,19 @@ impl AttricatRepository {
         {
             return Ok(existing.into_domain());
         }
-        let target = self
-            .get_current_blueprint(blueprint_id)
-            .await?
-            .ok_or(RepositoryError::NotFound("blueprint"))?;
-        if target.blueprint.version != target_version || target.blueprint.kind != "record" {
+        let compatibility = self
+            .revision_migration_compatibility(blueprint_id, target_version)
+            .await?;
+        if !compatibility.blockers.is_empty() {
             return Err(RepositoryError::BlueprintMigrationNotSafe);
         }
-        let removed_attribute_codes = self
-            .safe_removed_attribute_codes(blueprint_id, target_version, &target)
-            .await?;
         let impact = self
-            .safe_blueprint_migration_impact_for(
-                blueprint_id,
-                target_version,
-                &removed_attribute_codes,
-            )
+            .safe_blueprint_migration_impact_for(blueprint_id, target_version, &compatibility)
             .await?;
         let removal_policy = match (impact.requires_removal_disposition, removal_disposition) {
             (true, Some("archive")) => serde_json::to_value(BlueprintMigrationRemovalPolicy {
                 disposition: "archive".to_owned(),
-                attribute_codes: removed_attribute_codes,
+                attribute_codes: compatibility.removed_attribute_codes,
             })
             .expect("removal policy serializes"),
             (true, _) => return Err(RepositoryError::BlueprintMigrationNotSafe),
@@ -169,11 +162,30 @@ impl AttricatRepository {
         Ok(batch.into_domain())
     }
 
+    /// What migrating records to `target_version` would do. A revision that
+    /// cannot be migrated to automatically reports why in `blockers`, so
+    /// clients show the server's verdict instead of comparing revisions.
     pub async fn safe_blueprint_migration_impact(
         &self,
         blueprint_id: Uuid,
         target_version: i64,
     ) -> Result<BlueprintMigrationImpact, RepositoryError> {
+        let compatibility = self
+            .revision_migration_compatibility(blueprint_id, target_version)
+            .await?;
+        self.safe_blueprint_migration_impact_for(blueprint_id, target_version, &compatibility)
+            .await
+    }
+
+    /// Compares the current published revision with every earlier published
+    /// one. Draft revisions cannot have records, so the nearest published
+    /// ancestor and all earlier published revisions are the possible
+    /// sources; their removals and blockers are aggregated.
+    async fn revision_migration_compatibility(
+        &self,
+        blueprint_id: Uuid,
+        target_version: i64,
+    ) -> Result<MigrationCompatibility, RepositoryError> {
         let target = self
             .get_current_blueprint(blueprint_id)
             .await?
@@ -181,54 +193,40 @@ impl AttricatRepository {
         if target.blueprint.version != target_version || target.blueprint.kind != "record" {
             return Err(RepositoryError::BlueprintMigrationNotSafe);
         }
-        let removed_attribute_codes = self
-            .safe_removed_attribute_codes(blueprint_id, target_version, &target)
-            .await?;
-        self.safe_blueprint_migration_impact_for(
-            blueprint_id,
-            target_version,
-            &removed_attribute_codes,
-        )
-        .await
-    }
-
-    async fn safe_removed_attribute_codes(
-        &self,
-        blueprint_id: Uuid,
-        target_version: i64,
-        target: &crate::model::BlueprintWithAttributes,
-    ) -> Result<Vec<String>, RepositoryError> {
         let revisions = self.list_blueprint_revisions(blueprint_id).await?;
-        if !revisions.iter().any(|revision| {
-            revision.version < target_version && revision.status == RevisionStatus::Published
-        }) {
+        let sources: Vec<_> = revisions
+            .iter()
+            .filter(|revision| {
+                revision.version < target_version && revision.status == RevisionStatus::Published
+            })
+            .collect();
+        if sources.is_empty() {
             return Err(RepositoryError::BlueprintMigrationNotSafe);
         }
-        // Draft revisions cannot have records, so use the nearest published
-        // ancestor and every earlier published revision as migration sources.
-        // Aggregate removal requirements across all possible sources.
-        let mut removed = std::collections::BTreeSet::new();
-        for revision in revisions.iter().filter(|revision| {
-            revision.version < target_version && revision.status == RevisionStatus::Published
-        }) {
+        let mut removed = BTreeSet::new();
+        let mut blockers = BTreeSet::new();
+        for revision in sources {
             let source = self
                 .get_blueprint_revision(blueprint_id, revision.version)
                 .await?
                 .ok_or(RepositoryError::NotFound("blueprint version"))?;
-            removed.extend(
-                safe_automatic_migration(&source, target)
-                    .ok_or(RepositoryError::BlueprintMigrationNotSafe)?,
-            );
+            let compatibility = migration_compatibility(&source, &target);
+            removed.extend(compatibility.removed_attribute_codes);
+            blockers.extend(compatibility.blockers);
         }
-        Ok(removed.into_iter().collect())
+        Ok(MigrationCompatibility {
+            removed_attribute_codes: removed.into_iter().collect(),
+            blockers: blockers.into_iter().collect(),
+        })
     }
 
     async fn safe_blueprint_migration_impact_for(
         &self,
         blueprint_id: Uuid,
         target_version: i64,
-        removed_attribute_codes: &[String],
+        compatibility: &MigrationCompatibility,
     ) -> Result<BlueprintMigrationImpact, RepositoryError> {
+        let removed_attribute_codes = &compatibility.removed_attribute_codes;
         let workspace_id = self.workspace_id.0;
         let eligible_records = sqlx::query_scalar::<_, i64>(
             "SELECT count(*) FROM records WHERE workspace_id = $1 AND blueprint_id = $2 AND blueprint_version < $3 AND deleted_at IS NULL",
@@ -257,6 +255,7 @@ impl AttricatRepository {
             records_with_removed_values,
             removed_values,
             requires_removal_disposition: removed_values > 0,
+            blockers: compatibility.blockers.clone(),
         })
     }
 
@@ -601,43 +600,6 @@ fn removal_policy_covers_preview(
                     .as_ref()
                     .is_some_and(|code| policy.attribute_codes.contains(code))
         })
-}
-
-fn safe_automatic_migration(
-    source: &crate::model::BlueprintWithAttributes,
-    target: &crate::model::BlueprintWithAttributes,
-) -> Option<Vec<String>> {
-    if source.blueprint.record_schema != target.blueprint.record_schema {
-        return None;
-    }
-    let target_attributes: HashMap<_, _> = target
-        .attributes
-        .iter()
-        .map(|attribute| (attribute.code.as_str(), attribute))
-        .collect();
-    let mut removed = Vec::new();
-    for source_attribute in &source.attributes {
-        let Some(target_attribute) = target_attributes.get(source_attribute.code.as_str()) else {
-            removed.push(source_attribute.code.clone());
-            continue;
-        };
-        if source_attribute.value_type != target_attribute.value_type
-            || source_attribute.value_schema != target_attribute.value_schema
-            || source_attribute.default_value != target_attribute.default_value
-            || source_attribute.file_policy != target_attribute.file_policy
-            || source_attribute.target_blueprint_codes != target_attribute.target_blueprint_codes
-            || source_attribute.cardinality != target_attribute.cardinality
-            || source_attribute.target_cardinality != target_attribute.target_cardinality
-            || source_attribute.context_fallback != target_attribute.context_fallback
-            || source_attribute.context_editable != target_attribute.context_editable
-            || source_attribute.readonly != target_attribute.readonly
-            || source_attribute.lock_when_referenced != target_attribute.lock_when_referenced
-            || source_attribute.generated != target_attribute.generated
-        {
-            return None;
-        }
-    }
-    Some(removed)
 }
 
 #[cfg(test)]

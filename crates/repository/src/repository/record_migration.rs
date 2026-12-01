@@ -1,3 +1,7 @@
+use super::migration_policy::{
+    file_contract_widens, relationship_cardinality_widens, relationship_contract_widens,
+    relationship_targets_widen,
+};
 use super::record_commands::Revalidation;
 use super::write_context::WriteContext;
 use super::*;
@@ -207,7 +211,10 @@ impl AttricatRepository {
                 }
                 Some(target)
                     if source.value_type == ValueType::Relationship
-                        && target.target_blueprint_codes != source.target_blueprint_codes =>
+                        && !relationship_targets_widen(
+                            &source.target_blueprint_codes,
+                            &target.target_blueprint_codes,
+                        ) =>
                 {
                     issues.push(MigrationIssue {
                         attribute_code: Some(source.code.clone()),
@@ -219,8 +226,7 @@ impl AttricatRepository {
                 }
                 Some(target)
                     if source.value_type == ValueType::Relationship
-                        && (target.cardinality != source.cardinality
-                            || target.target_cardinality != source.target_cardinality) =>
+                        && !relationship_cardinality_widens(source, target) =>
                 {
                     issues.push(MigrationIssue {
                         attribute_code: Some(source.code.clone()),
@@ -232,8 +238,7 @@ impl AttricatRepository {
                 }
                 Some(target)
                     if source.value_type == ValueType::File
-                        && (target.file_policy != source.file_policy
-                            || target.cardinality != source.cardinality) =>
+                        && !file_contract_widens(source, target) =>
                 {
                     issues.push(MigrationIssue {
                         attribute_code: Some(source.code.clone()),
@@ -1124,14 +1129,8 @@ fn migration_contract_compatible(
         return false;
     }
     match source.value_type {
-        ValueType::Relationship => {
-            target.target_blueprint_codes == source.target_blueprint_codes
-                && target.cardinality == source.cardinality
-                && target.target_cardinality == source.target_cardinality
-        }
-        ValueType::File => {
-            target.file_policy == source.file_policy && target.cardinality == source.cardinality
-        }
+        ValueType::Relationship => relationship_contract_widens(source, target),
+        ValueType::File => file_contract_widens(source, target),
         _ => true,
     }
 }

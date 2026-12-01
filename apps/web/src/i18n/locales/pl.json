@@ -1107,6 +1107,18 @@
       "superseded": "Zastąpiona"
     },
     "automaticMigrationUnavailable": "Automatyczna migracja nie jest dostępna dla tej wersji. Istniejące rekordy nadal można migrować pojedynczo do sprawdzenia.",
+    "migrationBlockerOnAttribute": "{{attribute}}: {{reason}}",
+    "migrationBlockers": {
+      "record_schema_narrowed": "Schemat rekordu dodaje wymaganie, którego istniejące rekordy mogą nie spełniać.",
+      "value_type_changed": "Zmienił się typ wartości.",
+      "value_schema_narrowed": "Reguły wartości są surowsze, więc zapisane wartości mogą ich nie spełniać.",
+      "file_policy_narrowed": "Dozwolonych plików jest mniej, więc zapisane pliki mogą nie pasować.",
+      "relationship_targets_narrowed": "Pole nie łączy już ze wszystkimi schematami, z którymi łączyło.",
+      "cardinality_narrowed": "Rekord może mieć mniej połączonych rekordów lub plików.",
+      "target_cardinality_narrowed": "Mniej rekordów może łączyć z tym samym rekordem.",
+      "context_editable_narrowed": "Pole jest teraz edytowane tylko w kontekście domyślnym.",
+      "generated_changed": "Pole generuje teraz wartości inaczej."
+    },
     "latestVersion": "Najnowsza: w{{version}}",
     "updated": "Zaktualizowano",
     "notPublished": "Nie opublikowano",

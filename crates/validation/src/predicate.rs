@@ -12,7 +12,7 @@ use serde_json::{Map, Value, json};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// Record-schema keyword holding the blueprint's declarative checks.
-pub(crate) const CHECKS_KEY: &str = "x-attricat-checks";
+pub const CHECKS_KEY: &str = "x-attricat-checks";
 pub const MAX_RECORD_CHECKS: usize = 32;
 pub const MAX_TRANSITION_CONDITIONS: usize = 16;
 pub(crate) const MAX_DEPTH: usize = 4;

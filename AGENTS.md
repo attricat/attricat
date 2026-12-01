@@ -134,6 +134,18 @@ The server extension ABI evolves additively. `crates/extension-runtime/wit-host/
 
 See [Host ABI versions and evolution](docs/extensions.md#host-abi-versions-and-evolution).
 
+## Blueprint migration policy
+
+When adding or changing a blueprint authoring option (attribute options,
+`record_schema`, views, relationships, files, generated values, or anything
+else a revision can change), plan what happens to existing records in the
+same change. Classify each way the option can change as no effect on stored
+data, widening, narrowing, or incompatible; keep the batch gate, the
+per-record migration preview, and value carry-over consistent with that
+classification; and test it. Widening and changes that do not affect stored
+data must not block automatic migration. See
+[Migration policy for blueprint features](docs/blueprints.md#migration-policy-for-blueprint-features).
+
 ## Database policy
 
 SQL migrations are declarative only. They may define tables, columns, indexes,
