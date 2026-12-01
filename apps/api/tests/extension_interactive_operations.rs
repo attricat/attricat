@@ -1398,7 +1398,11 @@ async fn extension_annotation_namespaces_are_patched_and_protected_on_every_writ
     assert_eq!(unrelated.status(), StatusCode::OK);
 
     // A duplicate does not inherit facts about the source record.
-    let copy = repository.duplicate_record(first).await.unwrap().record;
+    let copy = repository
+        .duplicate_record(first, Vec::new())
+        .await
+        .unwrap()
+        .record;
     assert!(copy.system_tags.contains(&"editor".to_owned()));
     assert!(!copy.system_tags.iter().any(|tag| tag.starts_with("acme.")));
     assert!(copy.system_metadata.get("acme.docs").is_none());

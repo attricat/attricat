@@ -380,6 +380,10 @@ pub enum RepositoryError {
     #[error("records of blueprint {blueprint_code} cannot be duplicated: it declares no duplicate")]
     DuplicateDisabled { blueprint_code: String },
     #[error(
+        "a duplicate takes values only for the unique key attributes its copy leaves out, not for {attribute_code}"
+    )]
+    DuplicateValueNotAccepted { attribute_code: String },
+    #[error(
         "the duplicate would copy owned records the caller cannot read: {}",
         .blueprint_codes.join(", ")
     )]

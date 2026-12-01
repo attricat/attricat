@@ -211,6 +211,7 @@ acli record create --blueprint <code> [--version <n>] [--values values.yaml] [--
 acli record get | form | delete | duplicate | export-status <record-id>
 acli record get <record-id> --include owned_records
 acli record duplicate <record-id> --preview
+acli record duplicate <record-id> --values '[{"kind": "scalar", "attribute_code": "sku", "context_id": null, "value": "SKU-2"}]'
 acli record labels --record-id <id> [--record-id <id> ...]
 acli record update <record-id> [--values f.yaml] [--relationships f.yaml] [--remove-values f.yaml] [--context-id <id>] [--system-tags <json>] [--system-metadata <json>] [--expected-updated-at <t>]
 acli record batch --operations <json-or-file>

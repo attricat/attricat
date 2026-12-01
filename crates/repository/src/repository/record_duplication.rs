@@ -7,7 +7,9 @@ use super::owned_records::{OwnedLevels, OwnedRecordRow};
 use super::record_commands::{ChosenIdRecordCreate, CreateFileValues};
 use super::structural_constraints::{UniqueKeyScope, enforced_unique_keys};
 use super::*;
-use crate::model::{DuplicatePreview, DuplicatedRecord, NewFileAttributeValue, OwnedRecordCount};
+use crate::model::{
+    DuplicatePreview, DuplicatedRecord, NewAttributeValue, NewFileAttributeValue, OwnedRecordCount,
+};
 use attricat_blueprint::{DuplicatePolicy, MovementDefinition};
 use attricat_validation::system_tags::is_core_system_tag;
 use std::collections::BTreeMap;
@@ -66,21 +68,41 @@ impl CopyRules {
                 })
     }
 
-    /// A copy without a value the record schema requires could never be
-    /// saved, so the duplicate names those attributes instead.
-    fn ensure_required_keys_copied(&self) -> Result<(), RepositoryError> {
+    /// Whether a duplicate may supply the attribute's default-context value:
+    /// the copy leaves that value out because of a unique key, and core does
+    /// not assign it.
+    fn takes_value(&self, attribute_code: &str) -> bool {
+        self.key_scopes.contains_key(attribute_code) && !self.core_assigned.contains(attribute_code)
+    }
+
+    /// Unique key attributes the record schema requires whose values the
+    /// copy leaves out, in code order.
+    fn required_values(&self) -> Vec<String> {
         let mut attributes = self
             .required
             .iter()
-            .filter(|code| {
-                self.key_scopes.contains_key(*code) && !self.core_assigned.contains(*code)
-            })
+            .filter(|code| self.takes_value(code))
             .cloned()
+            .collect::<Vec<_>>();
+        attributes.sort_unstable();
+        attributes
+    }
+
+    /// A copy without a value the record schema requires could never be
+    /// saved, so the duplicate names those attributes instead, unless the
+    /// caller `supplied` them.
+    fn ensure_required_keys_copied(
+        &self,
+        supplied: &HashSet<String>,
+    ) -> Result<(), RepositoryError> {
+        let attributes = self
+            .required_values()
+            .into_iter()
+            .filter(|code| !supplied.contains(code))
             .collect::<Vec<_>>();
         if attributes.is_empty() {
             return Ok(());
         }
-        attributes.sort_unstable();
         Err(RepositoryError::DuplicateNeedsUniqueValues {
             blueprint_code: self.blueprint_code.clone(),
             attributes,
@@ -97,8 +119,8 @@ struct PlannedCopy {
     files: Vec<NewFileAttributeValue>,
     system_tags: Vec<String>,
     system_metadata: Value,
-    /// For an owned record: its `owned_by_target` attribute and the source
-    /// record it is part of, whose copy it links to instead.
+    /// For an owned record: its back link and the source record it is part
+    /// of, whose copy it links to instead.
     owner: Option<(String, Uuid)>,
 }
 
@@ -106,15 +128,19 @@ impl AttricatRepository {
     /// Copies a record's blueprint values, relationships and file references
     /// into a new record, with the rules of [`CopyRules`], when its blueprint
     /// declares `duplicate`. Its `values` replace the source's on the copy.
-    /// Live records that are part of it through an `owned_by_target`
-    /// relationship are copied in the same transaction, `owned_depth` levels
-    /// deep, each with its own blueprint's rules and values and linked to the
+    /// Live records that are part of it through its `owned_records`
+    /// attributes are copied in the same transaction, nested ones too, each with its own blueprint's rules and values and linked to the
     /// copy of its owner. The copies of one level keep their source order. A
     /// unique key that includes the owning relationship cannot conflict
     /// under a new owner, so an owned record keeps its values.
     ///
+    /// `values` give the copy, in the default context, values of unique key
+    /// attributes it leaves out, such as a new SKU; values of other
+    /// attributes are refused. They go through the create's validation like
+    /// any other value.
+    ///
     /// The duplicate fails as a whole when a record schema requires a unique
-    /// value the copy would lack, when the caller cannot read an owned
+    /// value the copy would lack and `values` does not supply it, when the caller cannot read an owned
     /// record, when there are more owned records than
     /// [`MAX_OWNED_RECORD_COPIES`], or when an owned record's copy would post
     /// a movement or look posted without one (see
@@ -123,6 +149,7 @@ impl AttricatRepository {
     pub async fn duplicate_record(
         &self,
         record_id: Uuid,
+        values: Vec<NewAttributeValue>,
     ) -> Result<DuplicatedRecord, RepositoryError> {
         let source = self
             .get_record(record_id)
@@ -151,7 +178,22 @@ impl AttricatRepository {
                 blueprint_code: root_rules.blueprint_code,
             });
         }
-        root_rules.ensure_required_keys_copied()?;
+        let supplied = self
+            .supplied_values(
+                source.blueprint_id,
+                source.blueprint_version,
+                &root_rules,
+                values,
+            )
+            .await?;
+        let supplied_codes = supplied
+            .iter()
+            .filter_map(|value| match value {
+                NewAttributeValue::Scalar { attribute_code, .. }
+                | NewAttributeValue::Relationship { attribute_code, .. } => attribute_code.clone(),
+            })
+            .collect::<HashSet<_>>();
+        root_rules.ensure_required_keys_copied(&supplied_codes)?;
         rules.insert(
             (source.blueprint_id, source.blueprint_version, None),
             root_rules,
@@ -179,14 +221,14 @@ impl AttricatRepository {
                         Some(&row.attribute_code),
                     )
                     .await?;
-                owned_rules.ensure_required_keys_copied()?;
+                owned_rules.ensure_required_keys_copied(&HashSet::new())?;
                 entry.insert(owned_rules);
             }
         }
 
         self.ensure_line_movements_repeatable(&source, &levels, &rules)
             .await?;
-        let root = self
+        let mut root = self
             .planned_copy(
                 source.id,
                 source.blueprint_id,
@@ -197,6 +239,7 @@ impl AttricatRepository {
                 &rules[&(source.blueprint_id, source.blueprint_version, None)],
             )
             .await?;
+        root.values.extend(supplied);
         let mut planned_levels = Vec::with_capacity(levels.len());
         for level in &levels {
             let mut planned = Vec::with_capacity(level.len());
@@ -361,6 +404,7 @@ impl AttricatRepository {
                 blueprint_code: rules.blueprint_code,
             });
         }
+        let required_values = rules.required_values();
         let mut levels = self
             .owned_records(
                 &mut *self.pool.acquire().await?,
@@ -380,7 +424,88 @@ impl AttricatRepository {
         }
         Ok(DuplicatePreview {
             owned_records: owned_record_counts(&levels),
+            required_values,
         })
+    }
+
+    /// The caller's `values` for the copy, each named by its attribute code
+    /// in the default context. Only values of attributes the copy leaves out
+    /// because of a unique key are taken (see [`CopyRules::takes_value`]).
+    async fn supplied_values(
+        &self,
+        blueprint_id: Uuid,
+        blueprint_version: i64,
+        rules: &CopyRules,
+        values: Vec<NewAttributeValue>,
+    ) -> Result<Vec<NewAttributeValue>, RepositoryError> {
+        if values.is_empty() {
+            return Ok(values);
+        }
+        let attributes: Vec<(Uuid, String)> = sqlx::query_as(
+            "SELECT id, code FROM attributes WHERE workspace_id = $1 AND blueprint_id = $2 AND blueprint_version = $3 AND deleted_at IS NULL",
+        )
+        .bind(self.workspace_id.0)
+        .bind(blueprint_id)
+        .bind(blueprint_version)
+        .fetch_all(&self.pool)
+        .await?;
+        let code_of = |attribute_id: Option<Uuid>, attribute_code: Option<String>| {
+            attributes
+                .iter()
+                .find(|(id, code)| match (&attribute_code, attribute_id) {
+                    (Some(wanted), _) => code == wanted,
+                    (None, Some(wanted)) => *id == wanted,
+                    (None, None) => false,
+                })
+                .map(|(_, code)| code.clone())
+                .ok_or(RepositoryError::AttributeNotApplicable)
+        };
+        let checked = |code: String, context_id: Option<Uuid>| {
+            if context_id.is_some_and(|id| id != rules.default_context_id) {
+                return Err(RepositoryError::DefaultContextOnly);
+            }
+            if !rules.takes_value(&code) {
+                return Err(RepositoryError::DuplicateValueNotAccepted {
+                    attribute_code: code,
+                });
+            }
+            Ok(code)
+        };
+        values
+            .into_iter()
+            .map(|value| {
+                Ok(match value {
+                    NewAttributeValue::Scalar {
+                        attribute_id,
+                        attribute_code,
+                        context_id,
+                        value,
+                    } => NewAttributeValue::Scalar {
+                        attribute_id: None,
+                        attribute_code: Some(checked(
+                            code_of(attribute_id, attribute_code)?,
+                            context_id,
+                        )?),
+                        context_id: None,
+                        value,
+                    },
+                    NewAttributeValue::Relationship {
+                        attribute_id,
+                        attribute_code,
+                        context_id,
+                        target_record_id,
+                    } => NewAttributeValue::Relationship {
+                        attribute_id: None,
+                        attribute_code: Some(checked(
+                            code_of(attribute_id, attribute_code)?,
+                            context_id,
+                        )?),
+                        context_id: None,
+                        target_record_id,
+                    },
+                })
+            })
+            .collect()
     }
 
     /// The live records owned by `root_id`, level by level, up to
@@ -522,8 +647,8 @@ impl AttricatRepository {
     }
 
     /// The [`CopyRules`] of a revision's records. An owned record's copy
-    /// links to a new owner, so keys that include its `owned_by_target`
-    /// relationship (`owning_attribute`) cannot conflict and are not applied.
+    /// links to a new owner, so keys that include its back link
+    /// (`owning_attribute`) cannot conflict and are not applied.
     async fn copy_rules(
         &self,
         blueprint_id: Uuid,
@@ -702,7 +827,7 @@ impl AttricatRepository {
 
 impl PlannedCopy {
     /// The create of this copy as `record_id`. An owned record's copy links
-    /// its `owned_by_target` relationship to `owner_copy` instead of the
+    /// its back link to `owner_copy` instead of the
     /// source's owner.
     fn into_create(self, record_id: Uuid, owner_copy: Option<Uuid>) -> ChosenIdRecordCreate {
         let mut values = self.values;

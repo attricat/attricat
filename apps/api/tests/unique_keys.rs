@@ -628,6 +628,125 @@ attributes:
     server.abort();
 }
 
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn duplicating_takes_the_required_key_values_its_copy_leaves_out(pool: PgPool) {
+    let (base_url, server) = start_server(pool).await;
+    let client = authenticated_client();
+    create_blueprint(
+        &client,
+        &base_url,
+        r#"
+format_version: 1
+code: uk_supplied
+name: Supplied key
+kind: record
+duplicate: {}
+record_schema: '{"type": "object", "required": ["code", "title"]}'
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [code]
+unique_keys:
+  - code: code
+    attributes: [code]
+attributes:
+  - code: code
+    value_type: string
+  - code: title
+    value_type: string
+"#,
+    )
+    .await;
+    let source: Value = create_record_with(
+        &client,
+        &base_url,
+        "uk_supplied",
+        json!([scalar("code", json!("a")), scalar("title", json!("A"))]),
+    )
+    .await;
+    let path = format!(
+        "{base_url}/v1/records/{}/duplicate",
+        source["id"].as_str().unwrap()
+    );
+    let duplicate = |values: Value| client.post(&path).json(&json!({ "values": values })).send();
+    let error_code = |response: reqwest::Response| async move {
+        let status = response.status();
+        let body: Value = response.json().await.unwrap();
+        (
+            status,
+            body["error"]["code"].clone(),
+            body["error"]["details"].clone(),
+        )
+    };
+
+    // The preview names the values a duplicate must be given; `title` is
+    // required too but is copied.
+    let preview: Value = client
+        .get(format!("{path}/preview"))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(preview["required_values"], json!(["code"]));
+
+    // Only the attributes the copy leaves out, and only in the default
+    // context, are taken.
+    let (status, code, details) = error_code(
+        duplicate(json!([scalar("title", json!("B"))]))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(code, "duplicate_value_not_accepted");
+    assert_eq!(details["attribute_code"], "title");
+    let polish = create_context(&client, &base_url, "uk-supplied-pl", DEFAULT_CONTEXT).await;
+    let (status, code, _) = error_code(
+        duplicate(json!([{
+            "kind": "scalar", "attribute_code": "code",
+            "context_id": polish["id"], "value": "b",
+        }]))
+        .await
+        .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(code, "default_context_only");
+    let (status, code, _) = error_code(
+        duplicate(json!([scalar("missing", json!("b"))]))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(code, "attribute_not_applicable");
+
+    // A supplied value is checked like any new record's.
+    let (status, code, _) = error_code(
+        duplicate(json!([scalar("code", json!(" A "))]))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(code, "unique_key_conflict");
+
+    let response = duplicate(json!([scalar("code", json!("b"))]))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let copy: Value = response.json().await.unwrap();
+    let mut copied = current_values(&client, &base_url, &copy).await;
+    copied.sort_by_key(|value| value.to_string());
+    assert_eq!(copied, vec![json!("A"), json!("b")]);
+
+    server.abort();
+}
+
 const DEFAULT_CONTEXT: &str = "00000000-0000-4000-8000-000000000001";
 
 async fn create_context(client: &Client, base_url: &str, code: &str, parent: &str) -> Value {

@@ -179,8 +179,9 @@ impl<'a> AttricatMutationService<'a> {
     pub async fn duplicate_record(
         &self,
         record_id: Uuid,
+        values: Vec<crate::model::NewAttributeValue>,
     ) -> Result<crate::model::DuplicatedRecord, RepositoryError> {
-        self.repository.duplicate_record(record_id).await
+        self.repository.duplicate_record(record_id, values).await
     }
 
     pub async fn patch_record_annotations(

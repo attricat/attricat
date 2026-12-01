@@ -11,10 +11,10 @@ use crate::{
     constants::DEFAULT_PAGE_SIZE,
     model::{
         AppendAttributeValues, AttributeValue, CreateRecordFormRequest, DuplicatePreview,
-        DuplicatedRecord, IncomingRelationshipsPage, IncomingRelationshipsRequest,
-        MigrateRecordRequest, MovementLedgerPage, PublicationContextRequest, Record,
-        RecordBatchRequest, RecordBatchResponse, RecordFormResponse, RelationshipMutation,
-        UpdateRecordFormRequest,
+        DuplicateRecordRequest, DuplicatedRecord, IncomingRelationshipsPage,
+        IncomingRelationshipsRequest, MigrateRecordRequest, MovementLedgerPage,
+        PublicationContextRequest, Record, RecordBatchRequest, RecordBatchResponse,
+        RecordFormResponse, RelationshipMutation, UpdateRecordFormRequest,
     },
     repository::decode_search_cursor,
 };
@@ -130,10 +130,12 @@ pub(super) async fn duplicate_record(
     principal: super::auth::AuthenticatedPrincipal,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
+    input: Option<ApiJson<DuplicateRecordRequest>>,
 ) -> Result<(StatusCode, Json<DuplicatedRecord>), ApiError> {
     let repository = repository.with_authorization_actor(principal.actor());
+    let values = input.map(|ApiJson(input)| input.values).unwrap_or_default();
     let record = AttricatMutationService::new(&repository)
-        .duplicate_record(record_id)
+        .duplicate_record(record_id, values)
         .await?;
     invalidate_data_health(&state, &repository);
     Ok((StatusCode::CREATED, Json(record)))

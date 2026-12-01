@@ -291,10 +291,17 @@ const ownedRecordCountSchema = z.object({
 /** What duplicating a record would copy along with it. */
 export const duplicatePreviewSchema = z.object({
   owned_records: z.array(ownedRecordCountSchema),
+  /**
+   * Required unique key attributes the copy leaves out, which the duplicate
+   * must be given.
+   */
+  required_values: z.array(z.string()).default([]),
 });
 export type OwnedRecordCount = z.infer<typeof ownedRecordCountSchema>;
 /** A duplicate's copy, and the owned records it copied with it. */
-export const duplicatedRecordSchema = recordSchema.and(duplicatePreviewSchema);
+export const duplicatedRecordSchema = recordSchema.and(
+  z.object({ owned_records: z.array(ownedRecordCountSchema) }),
+);
 export const recordItemSchema = z.object({
   id: uuidSchema,
   blueprint_version: z.number().int().positive(),

@@ -256,6 +256,21 @@ pub struct DuplicatedRecord {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct DuplicatePreview {
     pub owned_records: Vec<OwnedRecordCount>,
+    /// Codes of the unique key attributes the record schema requires that
+    /// the copy leaves out, in code order: a duplicate must supply them in
+    /// its `values`.
+    pub required_values: Vec<String>,
+}
+
+/// Values a duplicate gives its copy in place of the unique key values it
+/// leaves out, such as a new SKU.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DuplicateRecordRequest {
+    /// Default-context values of the record's unique key attributes, shaped
+    /// as in a create.
+    #[serde(default)]
+    pub values: Vec<NewAttributeValue>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]

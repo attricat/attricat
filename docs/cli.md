@@ -102,7 +102,7 @@ acli context delete <context-id>
 acli record create --blueprint product [--values values.yaml] [--files <json-or-file>] [--version <version>] [--context-id <context-id>] [--system-tags <json>] [--system-metadata <json>]
 acli record get|delete|form|duplicate|export-status <record-id>
 acli record get <record-id> --include owned_records   # the form with its owned records nested
-acli record duplicate <record-id> [--preview]
+acli record duplicate <record-id> [--preview | --values <json-or-file>]
 acli record labels --record-id <record-id> [--record-id <record-id> ...]
 acli record batch --operations <json-or-file>
 acli record list --blueprint <code> --related-from <record-id> --relationship <attribute-code> [--limit <limit>] [--cursor <cursor>]

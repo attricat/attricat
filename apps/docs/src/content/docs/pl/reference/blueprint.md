@@ -711,6 +711,8 @@ Duplikat zawsze kopiuje [rekordy składowe](#rekordy-składowe) rekordu, np. poz
 - Kopia nigdy nie księguje [przesunięcia](#salda-i-przesunięcia). Jeśli kopia pozycji by je zaksięgowała, bo jej status zostałby skopiowany jako `posted`, albo kopia zamówienia pozostałaby zaksięgowana, a jego pozycje trafiłyby do niej niezaksięgowane, duplikat zostaje odrzucony. Aby kopiować zaksięgowane dokumenty jako robocze, ustaw status przez `duplicate.values` w schemacie pozycji lub zamówienia.
 - Jeśli nie masz dostępu do niektórych pozycji, duplikat zostaje odrzucony.
 
+Kopia nie dostaje wartości [kluczy unikalnych](#klucze-unikalne) schematu, ponieważ nie może ich współdzielić z oryginałem. Gdy `record_schema` wymaga atrybutu klucza, **Duplikuj rekord** prosi o nową wartość, a API przyjmuje ją w `values` duplikatu; jest sprawdzana jak wartość każdego nowego rekordu. Rekordy kopiowane jako część innego nie są pytane o wartości: dodaj do ich klucza relację wskazującą rekord nadrzędny, inaczej nie da się ich skopiować.
+
 Rekord kopiowany jako część innego jest kopiowany nawet wtedy, gdy jego własny schemat nie deklaruje `duplicate`. Dodanie, zmiana ani usunięcie `duplicate` nigdy nie blokuje migracji; istniejące rekordy stosują ustawienie nowej rewizji po migracji do niej.
 
 ## Publikacja

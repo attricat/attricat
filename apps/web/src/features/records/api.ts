@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { request, requestNoContent, jsonRequest } from '../../api/request';
 import type { DataQualityFilter } from '../rules/constants';
-import type { DefaultValuesRequest } from './schemas';
+import type { DefaultValuesRequest, NewAttributeValue } from './schemas';
 import {
   RECORD_CHANGES_PAGE_SIZE,
   RECORD_SEARCH_PAGE_SIZE,
@@ -323,10 +323,19 @@ export const deleteRecord = (id: string) =>
     method: 'DELETE',
   });
 
-export const duplicateRecord = (id: string) =>
-  request(`${recordPath(id)}/duplicate`, duplicatedRecordSchema, {
-    method: 'POST',
-  });
+/**
+ * Copies the record; `values` give the copy the unique key values it leaves
+ * out, in the default context.
+ */
+export const duplicateRecord = (
+  id: string,
+  values: readonly NewAttributeValue[] = [],
+) =>
+  request(
+    `${recordPath(id)}/duplicate`,
+    duplicatedRecordSchema,
+    jsonRequest('POST', { values }),
+  );
 
 /** What duplicating the record would copy along with it. */
 export const getDuplicatePreview = (id: string, signal?: AbortSignal) =>

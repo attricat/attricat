@@ -948,7 +948,11 @@ async fn duplicating_an_record_is_atomic_with_its_file_links(pool: PgPool) {
         .await
         .unwrap();
 
-    let copy = repository.duplicate_record(record_id).await.unwrap().record;
+    let copy = repository
+        .duplicate_record(record_id, Vec::new())
+        .await
+        .unwrap()
+        .record;
     let references: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM attribute_file_references r JOIN attribute_values v ON v.id = r.attribute_value_id WHERE v.record_id = $1 AND r.file_id = $2",
     )
@@ -976,7 +980,12 @@ async fn duplicating_an_record_is_atomic_with_its_file_links(pool: PgPool) {
         .unwrap()
     };
     let before = records().await;
-    assert!(repository.duplicate_record(record_id).await.is_err());
+    assert!(
+        repository
+            .duplicate_record(record_id, Vec::new())
+            .await
+            .is_err()
+    );
     assert_eq!(records().await, before);
     server.abort();
 }
