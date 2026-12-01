@@ -57,6 +57,7 @@ pub(crate) enum BlueprintCommand {
         version: i64,
     },
     /// Show how a version's safe migration would affect existing records.
+    /// A non-empty `blockers` list means `safe-migration-batch` is refused.
     MigrationImpact {
         blueprint_id: Uuid,
         version: i64,

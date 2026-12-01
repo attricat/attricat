@@ -33,6 +33,15 @@ const ANNOTATION_KEYWORDS: &[&str] = &[
 /// Keywords that act together: removing one alone can change what another
 /// means, so the group must stay unchanged.
 const CONDITIONAL_KEYWORDS: &[&str] = &["if", "then", "else"];
+/// Keywords that constrain the properties `properties` and
+/// `patternProperties` do not describe, so dropping a described property
+/// moves it under them.
+const ADDITIONAL_PROPERTIES_KEYWORDS: &[&str] = &["additionalProperties", "unevaluatedProperties"];
+/// Keywords that describe properties by name or pattern.
+const DESCRIBED_PROPERTIES_KEYWORDS: &[&str] = &["properties", "patternProperties"];
+/// Array keywords that act together; any change to one of them counts as
+/// narrowing while another is present.
+const POSITIONAL_ITEMS_KEYWORDS: &[&str] = &["prefixItems", "additionalItems", "unevaluatedItems"];
 /// Bounds a target widens by lowering.
 const LOWER_BOUND_KEYWORDS: &[&str] = &[
     "minimum",
@@ -82,6 +91,11 @@ pub(super) fn migration_compatibility(
         .iter()
         .map(|attribute| attribute.code.as_str())
         .collect();
+    let kept: HashSet<_> = target_attributes
+        .keys()
+        .copied()
+        .filter(|code| existing.contains(code))
+        .collect();
     let generated: HashSet<_> = target
         .attributes
         .iter()
@@ -91,7 +105,7 @@ pub(super) fn migration_compatibility(
     if !record_schema_widens(
         source.blueprint.record_schema.as_ref(),
         target.blueprint.record_schema.as_ref(),
-        &existing,
+        &kept,
         &generated,
     ) {
         compatibility.blockers.push(BlueprintMigrationBlocker {
@@ -118,9 +132,12 @@ pub(super) fn migration_compatibility(
 }
 
 /// Why records cannot carry a kept attribute's values over automatically.
-/// Options that only affect presentation, reads or later writes
-/// (`readonly`, `lock_when_referenced`, `context_fallback`, `default_value`,
-/// labels and tags) are not compared.
+/// Options that only affect presentation, reads or later writes are not
+/// compared: `readonly`, `lock_when_referenced`, `context_fallback`,
+/// `default_value` and `default_from` (applied when a value is written),
+/// `target_scope` and `picker_filter` (checked when a link is chosen;
+/// publishing warns about relationships they no longer fit), labels and
+/// tags.
 fn attribute_blockers(
     source: &Attribute,
     target: &Attribute,
@@ -154,6 +171,18 @@ fn attribute_blockers(
     // Removing a generator keeps the numbers already assigned.
     if target.generated.is_some() && source.generated != target.generated {
         blockers.push(Kind::GeneratedChanged);
+    }
+    // Stored links may not form the tree a new hierarchy requires.
+    if target.hierarchy.is_some() && source.hierarchy != target.hierarchy {
+        blockers.push(Kind::HierarchyChanged);
+    }
+    // A balance is derived from movements under its own policy.
+    if target.balance.is_some() && source.balance != target.balance {
+        blockers.push(Kind::BalanceChanged);
+    }
+    // Stored values follow the extension type's own format.
+    if target.extension_type.is_some() && source.extension_type != target.extension_type {
+        blockers.push(Kind::ExtensionTypeChanged);
     }
     blockers
 }
@@ -225,13 +254,15 @@ fn file_policy_widens(source: Option<&Value>, target: Option<&Value>) -> bool {
 }
 
 /// Whether the target record schema accepts every record the source schema
-/// accepted. Attributes the source lacks hold no values yet, so constraints
-/// on them alone never block, and a generated attribute is numbered as each
-/// record migrates, so requiring it never needs input.
+/// accepted, once migrated. Only `kept` attributes (in both revisions) hold
+/// values after migration: new attributes have none yet and removed ones are
+/// archived, so property constraints on them alone never block. A generated
+/// attribute is numbered as each record migrates, so requiring it never
+/// needs input.
 fn record_schema_widens(
     source: Option<&Value>,
     target: Option<&Value>,
-    existing: &HashSet<&str>,
+    kept: &HashSet<&str>,
     generated: &HashSet<&str>,
 ) -> bool {
     let Some(target) = target else {
@@ -247,25 +278,27 @@ fn record_schema_widens(
     if let Some(Value::Array(required)) = target.get_mut(REQUIRED_KEYWORD) {
         required.retain(|name| name.as_str().is_none_or(|name| !generated.contains(name)));
     }
-    if let Some(Value::Object(properties)) = target.get_mut(PROPERTIES_KEYWORD) {
-        properties.retain(|name, _| existing.contains(name.as_str()));
+    for schema in [&mut source, &mut target] {
+        if let Some(Value::Object(properties)) = schema.get_mut(PROPERTIES_KEYWORD) {
+            properties.retain(|name, _| kept.contains(name.as_str()));
+        }
     }
     let dependent_required = dependent_required_widens(
         source.remove(DEPENDENT_REQUIRED_KEYWORD),
         target.remove(DEPENDENT_REQUIRED_KEYWORD),
-        existing,
+        kept,
         generated,
     );
     let checks = list_widens(source.remove(CHECKS_KEY), target.remove(CHECKS_KEY));
     dependent_required && checks && subschema_widens(&Value::Object(source), &Value::Object(target))
 }
 
-/// Every dependency the target adds for an existing attribute was already
+/// Every dependency the target adds for a kept attribute was already
 /// required, or is generated.
 fn dependent_required_widens(
     source: Option<Value>,
     target: Option<Value>,
-    existing: &HashSet<&str>,
+    kept: &HashSet<&str>,
     generated: &HashSet<&str>,
 ) -> bool {
     let Some(target) = target else {
@@ -276,7 +309,7 @@ fn dependent_required_widens(
         return source == target;
     };
     target.iter().all(|(attribute, dependencies)| {
-        if !existing.contains(attribute.as_str()) {
+        if !kept.contains(attribute.as_str()) {
             return true;
         }
         let Value::Array(dependencies) = dependencies else {
@@ -341,6 +374,8 @@ fn subschema_widens(source: &Value, target: &Value) -> bool {
     if CONDITIONAL_KEYWORDS
         .iter()
         .any(|keyword| source.get(*keyword) != target.get(*keyword))
+        || !described_properties_kept(source, target)
+        || !positional_items_unchanged(source, target)
     {
         return false;
     }
@@ -373,6 +408,44 @@ fn subschema_widens(source: &Value, target: &Value) -> bool {
             _ => false,
         }
     })
+}
+
+/// While the target constrains additional properties, every property the
+/// source described stays described, with a schema that widens it; otherwise a
+/// dropped description would put stored properties under the stricter
+/// additional-properties schema.
+fn described_properties_kept(source: &Map<String, Value>, target: &Map<String, Value>) -> bool {
+    // Only the target's own keywords constrain what it no longer describes.
+    let constrained = ADDITIONAL_PROPERTIES_KEYWORDS
+        .iter()
+        .any(|keyword| target.contains_key(*keyword));
+    !constrained
+        || DESCRIBED_PROPERTIES_KEYWORDS.iter().all(|keyword| {
+            match (source.get(*keyword), target.get(*keyword)) {
+                (None, _) => true,
+                (Some(Value::Object(source)), Some(Value::Object(target))) => {
+                    source.iter().all(|(name, source)| {
+                        target
+                            .get(name)
+                            .is_some_and(|target| subschema_widens(source, target))
+                    })
+                }
+                (source, target) => source == target,
+            }
+        })
+}
+
+/// While positional array keywords are present, `items` and all of them stay
+/// as they are.
+fn positional_items_unchanged(source: &Map<String, Value>, target: &Map<String, Value>) -> bool {
+    let positional = POSITIONAL_ITEMS_KEYWORDS
+        .iter()
+        .any(|keyword| source.contains_key(*keyword) || target.contains_key(*keyword));
+    !positional
+        || POSITIONAL_ITEMS_KEYWORDS
+            .iter()
+            .chain([&ITEMS_KEYWORD])
+            .all(|keyword| source.get(*keyword) == target.get(*keyword))
 }
 
 fn number_at_most(lower: &Value, upper: &Value) -> bool {
@@ -471,6 +544,59 @@ mod tests {
         assert!(!widens(
             json!({"if": {"const": 1}, "then": {"maximum": 1}}),
             json!({"then": {"maximum": 1}})
+        ));
+    }
+
+    #[test]
+    fn dropping_a_described_property_under_additional_properties_narrows() {
+        let source = json!({
+            "type": "object",
+            "properties": {"a": {"type": "string"}},
+            "additionalProperties": false
+        });
+        assert!(!widens(
+            source.clone(),
+            json!({"type": "object", "additionalProperties": false})
+        ));
+        assert!(!widens(
+            source.clone(),
+            json!({"type": "object", "properties": {"a": {"type": "string", "maxLength": 1}}, "additionalProperties": false})
+        ));
+        assert!(widens(
+            source.clone(),
+            json!({"type": "object", "properties": {"a": {"type": "string"}, "b": true}, "additionalProperties": false})
+        ));
+        assert!(widens(source, json!({"type": "object"})));
+        assert!(!widens(
+            json!({"prefixItems": [{"type": "string"}], "items": false}),
+            json!({"items": false})
+        ));
+    }
+
+    #[test]
+    fn record_schema_ignores_properties_of_removed_and_new_attributes() {
+        let kept = HashSet::from(["title"]);
+        let generated = HashSet::new();
+        let source = json!({
+            "properties": {"title": {"maxLength": 5}, "legacy": {}},
+            "additionalProperties": false
+        });
+        let target = json!({
+            "properties": {"title": {"maxLength": 5}, "notes": {"maxLength": 9}},
+            "additionalProperties": false
+        });
+        assert!(record_schema_widens(
+            Some(&source),
+            Some(&target),
+            &kept,
+            &generated
+        ));
+        let dropped = json!({"properties": {}, "additionalProperties": false});
+        assert!(!record_schema_widens(
+            Some(&source),
+            Some(&dropped),
+            &kept,
+            &generated
         ));
     }
 

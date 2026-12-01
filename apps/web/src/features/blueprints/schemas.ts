@@ -123,7 +123,8 @@ export type BlueprintMigrationBatchStatus = z.infer<
 
 /**
  * Why the server refuses to migrate records to a revision automatically.
- * The server is the only judge; the client shows its verdict.
+ * The server is the only judge; the client shows its verdict, so it accepts
+ * kinds it has no translation for yet.
  */
 export const blueprintMigrationBlockerKinds = {
   recordSchemaNarrowed: 'record_schema_narrowed',
@@ -135,10 +136,13 @@ export const blueprintMigrationBlockerKinds = {
   targetCardinalityNarrowed: 'target_cardinality_narrowed',
   contextEditableNarrowed: 'context_editable_narrowed',
   generatedChanged: 'generated_changed',
+  hierarchyChanged: 'hierarchy_changed',
+  balanceChanged: 'balance_changed',
+  extensionTypeChanged: 'extension_type_changed',
 } as const;
 
 export const blueprintMigrationBlockerSchema = z.object({
-  kind: z.enum(Object.values(blueprintMigrationBlockerKinds)),
+  kind: z.string(),
   attribute_code: z.string().nullable(),
 });
 

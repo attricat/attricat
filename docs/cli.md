@@ -610,7 +610,8 @@ acli record migrate-bulk --blueprint seed_product --from-version 1
 ```
 
 `blueprint safe-migration-batch` starts a batch that migrates the blueprint's
-records to a version. When `blueprint migration-impact` reports
+records to a version. It is refused while `blueprint migration-impact` lists
+`blockers`, the revision changes records cannot follow automatically. When `blueprint migration-impact` reports
 `requires_removal_disposition`, the version removes attributes that still hold
 values; pass `--archive-removed-values` to archive them, or the batch is
 refused.

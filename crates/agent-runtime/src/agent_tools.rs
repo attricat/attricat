@@ -658,7 +658,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
         ),
         definition(
             "preview_blueprint_migration_impact",
-            "Assess migrating every record of a blueprint to a published target revision without changing anything: how many records are eligible for a safe batch migration, which attributes the target removes, and how many records and values would lose data. Use it after publish_blueprint or before advising a bulk upgrade; a user starts the batch from the blueprint page.",
+            "Assess migrating every record of a blueprint to a published target revision without changing anything: how many records are pinned to older revisions, which attributes the target removes, how many records and values would lose data, and blockers: the revision changes that prevent a batch migration. A non-empty blockers list means no batch can start; records can then only be upgraded one at a time with preview_record_migration and migrate_record. Use it after publish_blueprint or before advising a bulk upgrade; a user starts the batch from the blueprint page.",
             json!({"type":"object","required":["blueprint_id","version"],"properties":{"blueprint_id":{"type":"string","format":"uuid"},"version":{"type":"integer","minimum":1}},"additionalProperties":false}),
         ),
         definition(

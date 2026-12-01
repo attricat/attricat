@@ -1243,6 +1243,14 @@ crate::code_enum! {
         ContextEditableNarrowed => "context_editable_narrowed",
         /// The attribute gains or changes a generator.
         GeneratedChanged => "generated_changed",
+        /// The attribute gains or changes a hierarchy stored links may not
+        /// satisfy.
+        HierarchyChanged => "hierarchy_changed",
+        /// The attribute gains or changes the balance it derives.
+        BalanceChanged => "balance_changed",
+        /// The attribute gains or changes the extension type that formats
+        /// its values.
+        ExtensionTypeChanged => "extension_type_changed",
     }
 }
 

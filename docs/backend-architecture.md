@@ -138,9 +138,11 @@ existing records when a new revision adds, removes, or changes it. Decide and
 implement that policy as part of the feature, not afterwards. The policy is
 enforced in three places, which must agree:
 
-- the batch gate, `safe_automatic_migration` in
-  `crates/repository/src/repository/blueprint_migration_batches.rs`, which
-  decides whether a revision may be migrated automatically at all;
+- the batch gate, `migration_compatibility` in
+  `crates/repository/src/repository/migration_policy.rs` (called for every
+  earlier published revision by `revision_migration_compatibility` in
+  `blueprint_migration_batches.rs`), which decides whether a revision may be
+  migrated automatically at all;
 - the per-record preview, `preview_record_migration_against` in
   `crates/repository/src/repository/record_migration.rs`, which reports the
   issues that leave one record at `needs_input`; and
@@ -157,10 +159,11 @@ Classify each change of a new option as one of:
   new relationship target, `one` → `many`, a larger limit, or a removed
   requirement. Widening never blocks migration, and stored values carry over
   unchanged.
-- **Narrowing.** The target may reject values the source accepted. Report it
-  per record with a named issue kind so only affected records need input;
-  block the whole batch only for constraints that span records and cannot be
-  checked one record at a time.
+- **Narrowing.** The target may reject values the source accepted. Add a
+  `BlueprintMigrationBlockerKind` so the gate refuses the batch, and report it
+  per record with a named issue kind so records migrated one at a time say
+  what needs input. The gate does not yet check stored data, so every
+  narrowing blocks the batch even when no record violates it.
 - **Incompatible.** The stored representation changes (for example a value type
   change that rewrites values). Block automatic migration.
 
@@ -168,7 +171,8 @@ The comparisons live in `crates/repository/src/repository/migration_policy.rs`.
 Each blocker has a `BlueprintMigrationBlockerKind`, which
 `GET /api/blueprints/{id}/versions/{version}/safe-migration-impact` returns in
 `blockers`. The server is the only judge: the web app shows its blockers and
-does not compare revisions itself, so a new blocker kind needs only a
+does not compare revisions itself. It accepts any blocker kind and shows a
+generic reason for one it cannot translate, so a new kind needs only a
 translation in both locales. A schema change the comparison does not
 recognise as widening counts as narrowing.
 

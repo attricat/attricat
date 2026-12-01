@@ -191,7 +191,7 @@ acli reusable-attribute group delete <group-id>
 acli reusable-attribute group apply <record-id> <group-id>
 ```
 
-`safe-migration-batch` refuses a version that removes attributes still holding values; when `migration-impact` reports `requires_removal_disposition`, add `--archive-removed-values` to archive those values. `reusable-attribute filter-fields` lists the reusable attributes the Explorer offers as filters on a blueprint's records.
+`safe-migration-batch` refuses a version while `migration-impact` lists `blockers`, the revision changes records cannot follow automatically. It also refuses a version that removes attributes still holding values; when `migration-impact` reports `requires_removal_disposition`, add `--archive-removed-values` to archive those values. `reusable-attribute filter-fields` lists the reusable attributes the Explorer offers as filters on a blueprint's records.
 
 ### Contexts
 

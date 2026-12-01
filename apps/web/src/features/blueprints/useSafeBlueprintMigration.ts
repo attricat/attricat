@@ -53,6 +53,7 @@ export const useSafeBlueprintMigration = (
     migrationBatches,
     sourceVersion,
     targetVersion,
-    wasEvaluated: impact.isSuccess,
+    // A failed impact request still explains why the action is unavailable.
+    wasEvaluated: impact.isSuccess || impact.isError,
   };
 };

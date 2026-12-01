@@ -1050,8 +1050,9 @@
     },
     "automaticMigrationUnavailable": "Automatic migration is unavailable for this revision. Existing records can still be migrated individually for review.",
     "migrationBlockerOnAttribute": "{{attribute}}: {{reason}}",
+    "migrationBlockerUnknown": "The new revision changes it in a way existing records cannot follow automatically.",
     "migrationBlockers": {
-      "record_schema_narrowed": "The record schema adds a requirement existing records may not meet.",
+      "record_schema_narrowed": "The record schema is stricter, so existing records may not fit.",
       "value_type_changed": "The value type changed.",
       "value_schema_narrowed": "The value rules are stricter, so stored values may not fit.",
       "file_policy_narrowed": "Fewer files are allowed, so stored files may not fit.",
@@ -1059,7 +1060,10 @@
       "cardinality_narrowed": "Fewer linked records or files are allowed per record.",
       "target_cardinality_narrowed": "Fewer records may link to the same record.",
       "context_editable_narrowed": "It is now edited only in the default context.",
-      "generated_changed": "It now generates its values differently."
+      "generated_changed": "It now generates its values differently.",
+      "hierarchy_changed": "It now requires links to form a hierarchy existing links may not follow.",
+      "balance_changed": "It now derives its balance differently.",
+      "extension_type_changed": "Its extension type changed."
     },
     "latestVersion": "Latest: v{{version}}",
     "updated": "Updated",

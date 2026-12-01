@@ -191,7 +191,7 @@ acli reusable-attribute group delete <group-id>
 acli reusable-attribute group apply <record-id> <group-id>
 ```
 
-`safe-migration-batch` odrzuca wersję, która usuwa atrybuty nadal mające wartości; gdy `migration-impact` zwraca `requires_removal_disposition`, dodaj `--archive-removed-values`, aby zarchiwizować te wartości. `reusable-attribute filter-fields` wypisuje atrybuty wielokrotnego użytku, które Przeglądarka oferuje jako filtry dla rekordów schematu.
+`safe-migration-batch` odrzuca wersję, dopóki `migration-impact` wymienia `blockers`, czyli zmiany w wersji, za którymi rekordy nie mogą podążyć automatycznie. Odrzuca też wersję, która usuwa atrybuty nadal mające wartości; gdy `migration-impact` zwraca `requires_removal_disposition`, dodaj `--archive-removed-values`, aby zarchiwizować te wartości. `reusable-attribute filter-fields` wypisuje atrybuty wielokrotnego użytku, które Przeglądarka oferuje jako filtry dla rekordów schematu.
 
 ### Konteksty
 

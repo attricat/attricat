@@ -23,9 +23,22 @@ describe('MigrationBlockersAlert', () => {
     );
     expect(
       screen.getByText(
-        'The record schema adds a requirement existing records may not meet.',
+        'The record schema is stricter, so existing records may not fit.',
       ),
     ).toBeTruthy();
     expect(screen.getByText('price: The value type changed.')).toBeTruthy();
+  });
+
+  it('gives a generic reason for a kind it cannot translate', () => {
+    render(
+      <MigrationBlockersAlert
+        blockers={[{ kind: 'future_kind', attribute_code: 'sku' }]}
+      />,
+    );
+    expect(
+      screen.getByText(
+        'sku: The new revision changes it in a way existing records cannot follow automatically.',
+      ),
+    ).toBeTruthy();
   });
 });

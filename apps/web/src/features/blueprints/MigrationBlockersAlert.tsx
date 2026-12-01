@@ -9,6 +9,10 @@ export const MigrationBlockersAlert = ({
   blockers: readonly BlueprintMigrationBlocker[];
 }) => {
   const { t } = useTranslation();
+  const reason = (kind: string) =>
+    t(`blueprints.migrationBlockers.${kind}`, {
+      defaultValue: t('blueprints.migrationBlockerUnknown'),
+    });
   return (
     <Alert severity="info" sx={{ mt: 2 }}>
       {t('blueprints.automaticMigrationUnavailable')}
@@ -17,10 +21,10 @@ export const MigrationBlockersAlert = ({
           {blockers.map((blocker) => (
             <li key={`${blocker.kind}:${blocker.attribute_code ?? ''}`}>
               {blocker.attribute_code === null
-                ? t(`blueprints.migrationBlockers.${blocker.kind}`)
+                ? reason(blocker.kind)
                 : t('blueprints.migrationBlockerOnAttribute', {
                     attribute: blocker.attribute_code,
-                    reason: t(`blueprints.migrationBlockers.${blocker.kind}`),
+                    reason: reason(blocker.kind),
                   })}
             </li>
           ))}
