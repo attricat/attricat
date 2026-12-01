@@ -980,7 +980,18 @@
       "needsAttention": "Needs attention"
     },
     "chooseInExplorer": "Browse",
-    "stagedRowsNeedAttention": "Some items need attention."
+    "stagedRowsNeedAttention": "Some items need attention.",
+    "quickCreate": {
+      "title": "New {{blueprint}}",
+      "newOf": "New {{blueprint}}",
+      "createNamed": "Create “{{query}}”",
+      "createNamedEllipsis": "Create “{{query}}”…",
+      "browse": "Browse…",
+      "openFullForm": "Open full form",
+      "showFewerFields": "Show fewer fields",
+      "useExisting": "Use existing",
+      "alreadyExists": "A {{blueprint}} record with this value already exists."
+    }
   },
   "exports": {
     "title": "Exports",

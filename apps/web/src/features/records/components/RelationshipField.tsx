@@ -50,6 +50,12 @@ import {
   type RelationshipPickerSelectMany,
 } from './useRecentlyPreviewedRecords';
 import { RelationshipSelectionPills } from './RelationshipSelectionPills';
+import { RelationshipAutocomplete } from './RelationshipAutocomplete';
+import {
+  QuickCreateRecordDrawer,
+  type QuickCreateRequest,
+} from './QuickCreateRecordDrawer';
+import { useCanQuickCreate } from './quickCreateContext';
 import { useRelationshipSelectionLabels } from './useRelationshipSelectionLabels';
 import { smallIconSize } from '../../../components/iconSizes';
 import { FieldHint } from '../../../components/FieldHint';
@@ -194,6 +200,106 @@ export const RelationshipField = ({
     setOpenings((count) => count + 1);
     setOpen(true);
   };
+  const targetValueFilters = relationshipPickerFilters(attribute);
+  // Creating a target in place, from the picker or the autocomplete.
+  const canQuickCreate = useCanQuickCreate() && !disabled;
+  const [createRequest, setCreateRequest] = useState<QuickCreateRequest | null>(
+    null,
+  );
+  const requestCreate = (blueprint: string, query: string) =>
+    setCreateRequest({ blueprint, query, targetFilters, targetValueFilters });
+  const quickCreateDrawer = canQuickCreate && (
+    <QuickCreateRecordDrawer
+      onClose={() => setCreateRequest(null)}
+      onCreated={(id) => {
+        setCreateRequest(null);
+        if (isSingle) {
+          onChange(id);
+          setOpen(false);
+        } else if (selectorOpen) {
+          // The picker keeps its other choices and adds the new record.
+          previewSelectRef.current?.(id);
+        } else onChange([...selectedIds, id].join(RELATIONSHIP_ID_JOINER));
+      }}
+      request={createRequest}
+    />
+  );
+  const pickerDialog = (
+    <RelationshipPickerDialog
+      allowedTargets={allowedTargets}
+      anyBlueprint={anyBlueprint}
+      initialIds={selectedIds}
+      isSingle={isSingle}
+      key={openings}
+      onApply={(ids) => {
+        if (!disabled) onChange(ids.join(RELATIONSHIP_ID_JOINER));
+        setOpen(false);
+      }}
+      onClose={() => setOpen(false)}
+      onCreate={canQuickCreate ? requestCreate : undefined}
+      open={selectorOpen}
+      previewSelectRef={previewSelectRef}
+      previewSelectManyRef={previewSelectManyRef}
+      recentPreviews={recentPreviews}
+      selectionLabels={selectionLabels}
+      targetFilters={targetFilters}
+      targetValueFilters={targetValueFilters}
+    />
+  );
+  // One record of one blueprint is picked by typing; other relationships
+  // keep the pills and the picker.
+  const autocompleteTarget =
+    isSingle && restrictedTargets.length === 1
+      ? restrictedTargets[0]
+      : undefined;
+  if (autocompleteTarget)
+    return (
+      <>
+        <RelationshipAutocomplete
+          browseLabel={selectorLabel}
+          compact={compact}
+          disabled={disabled}
+          error={error}
+          helperText={helperText}
+          label={attributeLabel(attribute)}
+          onBrowse={openSelector}
+          onChange={(id) => {
+            if (!disabled) onChange(id);
+          }}
+          onCreate={
+            canQuickCreate
+              ? (query) => requestCreate(autocompleteTarget, query)
+              : undefined
+          }
+          previewAction={
+            preview && (
+              <RelatedRecordPreviewToggle
+                label={previewLabel}
+                preview={preview}
+              />
+            )
+          }
+          previewDetails={
+            preview && (
+              <RelatedRecordPreviewDetails
+                label={previewLabel}
+                preview={preview}
+              />
+            )
+          }
+          required={required}
+          selectedLabel={
+            selectedIds[0] ? selectionLabels.get(selectedIds[0]) : undefined
+          }
+          targetBlueprint={autocompleteTarget}
+          targetFilters={targetFilters}
+          targetValueFilters={targetValueFilters}
+          value={selectedIds[0] ?? ''}
+        />
+        {pickerDialog}
+        {quickCreateDrawer}
+      </>
+    );
 
   return (
     <>
@@ -289,25 +395,8 @@ export const RelationshipField = ({
           inputLabel: { shrink: true },
         }}
       />
-      <RelationshipPickerDialog
-        allowedTargets={allowedTargets}
-        anyBlueprint={anyBlueprint}
-        initialIds={selectedIds}
-        isSingle={isSingle}
-        key={openings}
-        onApply={(ids) => {
-          if (!disabled) onChange(ids.join(RELATIONSHIP_ID_JOINER));
-          setOpen(false);
-        }}
-        onClose={() => setOpen(false)}
-        open={selectorOpen}
-        previewSelectRef={previewSelectRef}
-        previewSelectManyRef={previewSelectManyRef}
-        recentPreviews={recentPreviews}
-        selectionLabels={selectionLabels}
-        targetFilters={targetFilters}
-        targetValueFilters={relationshipPickerFilters(attribute)}
-      />
+      {pickerDialog}
+      {quickCreateDrawer}
     </>
   );
 };

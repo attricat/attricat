@@ -184,6 +184,8 @@ type RecordFormProps = {
   onChangeBlueprint?: () => void;
   /** Offers a second submit that keeps the form open for the next record. */
   addAnotherLabel?: string;
+  /** Extra buttons placed before Cancel in the action bar. */
+  extraActions?: ReactNode;
   /** Asks before an in-app navigation drops entered values; needs a router. */
   guardUnsavedChanges?: boolean;
   /**
@@ -233,6 +235,7 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
       onCancel,
       onChangeBlueprint,
       addAnotherLabel,
+      extraActions,
       guardUnsavedChanges = false,
       relatedDraft,
       onSubmit,
@@ -924,6 +927,7 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
               {t('records.fieldsChanged', { count: changedCodes.size })}
             </Typography>
           )}
+          {extraActions}
           <Button disabled={busy} onClick={onCancel}>
             {t('common.cancel')}
           </Button>

@@ -1,4 +1,5 @@
 import { Button, MenuItem, Stack, TextField } from '@mui/material';
+import { PlusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IconLabel } from '../../../components/IconLabel';
 import { SearchField } from '../../../components/SearchField';
@@ -44,11 +45,17 @@ export const TargetBlueprintSelect = ({
  * selection back to this window.
  */
 export const RelationshipTargetSearchRow = ({
+  createLabel,
   explorerHref,
+  onCreate,
   onQueryChange,
   query,
 }: {
+  /** Names the blueprint a new record is created of. */
+  createLabel?: string;
   explorerHref: string | undefined;
+  /** Creates a target in place; absent when the person may not. */
+  onCreate?: () => void;
   onQueryChange: (query: string) => void;
   query: string;
 }) => {
@@ -73,6 +80,16 @@ export const RelationshipTargetSearchRow = ({
           variant="outlined"
         >
           {t('records.chooseInExplorer')}
+        </Button>
+      )}
+      {onCreate && (
+        <Button
+          onClick={onCreate}
+          startIcon={<PlusIcon />}
+          sx={{ alignSelf: 'stretch', flexShrink: 0, whiteSpace: 'nowrap' }}
+          variant="outlined"
+        >
+          {createLabel}
         </Button>
       )}
     </Stack>
