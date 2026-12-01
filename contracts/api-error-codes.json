@@ -1,6 +1,7 @@
 {
   "codes": [
     "account_change_refused",
+    "ambiguous_reverse_relationship",
     "annotation_namespace_adoption_required",
     "annotation_revision_conflict",
     "approval_already_decided",
@@ -65,6 +66,7 @@
     "invalid_input",
     "invalid_login_identifier",
     "invalid_range",
+    "invalid_relationship_match",
     "invalid_rule_definition",
     "invalid_search_cursor",
     "invalid_search_sort",

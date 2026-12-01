@@ -24,6 +24,7 @@ import {
   transitionChannels,
   transitionOperations,
   valueOrigins,
+  relationshipMatches,
 } from './constants';
 
 export const uuidSchema = z.uuid();
@@ -488,6 +489,10 @@ export const searchRecordsRequestSchema = z.object({
       z.object({
         field: z.string().min(1),
         selected_target_ids: z.array(uuidSchema).min(1),
+        /** Omitted for `any`. */
+        match: z
+          .enum([relationshipMatches.any, relationshipMatches.all])
+          .optional(),
       }),
     )
     .optional(),
@@ -526,6 +531,16 @@ export const searchRecordsRequestSchema = z.object({
     size: z.number().int().positive(),
     cursor: z.string().nullable(),
   }),
+});
+/** The blueprints whose relationships target a blueprint: its reverse hops. */
+export const incomingRelationshipBlueprintsSchema = z.object({
+  items: z.array(
+    z.object({
+      blueprint: z.string(),
+      /** Its relationships to the blueprint; a reverse hop needs exactly one. */
+      fields: z.array(z.string()),
+    }),
+  ),
 });
 export const relationshipTreeFacetChildrenRequestSchema = z.object({
   blueprint: blueprintSelectorSchema,

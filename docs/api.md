@@ -193,6 +193,7 @@ password, cookie, CSRF, expiry, and revocation contract is documented in
 | `POST` | `/blueprints/{id}/sequences/{attribute_code}/advance` | Raise a counter with `{ "next_value", "period"? }` (`blueprints.publish`). `period` defaults to the current one (`""`, `2026`, `2026-10` or `2026-10-27` by the attribute's `reset`). Returns `{attribute_code, period, previous, next_value}` and records it in the audit event. A lower value fails with `409 generated_sequence_not_raised`; an equal one changes nothing. |
 | `GET` | `/blueprints/by-code/{code}` | Read the highest published revision by code. |
 | `GET` | `/blueprints/by-code/{code}/versions/{version}` | Read an exact revision by code. |
+| `GET` | `/blueprints/by-code/{code}/incoming-relationships` | List the published record blueprints whose relationships target `code`, as `{ items: [{ blueprint, fields }] }` sorted by code: the reverse hops a search of `code` can start with (one needs exactly one field). |
 | `GET`, `POST` | `/contexts` | List or create contexts. |
 | `GET` | `/contexts/{code}` | Read a context. |
 | `PUT`, `DELETE` | `/contexts/id/{id}` | Update or delete a context. Deletion is rejected while the context has values, child contexts, or a pending or running interactive extension run. |
@@ -399,6 +400,13 @@ can create records or serve as migration targets. See [Blueprint Publication](da
 contract. Optional first-page totals are capped at 500 and set
 `total_count_capped = true` when more results exist; keyset result pagination is
 not capped.
+
+`relationship_filters` items are `{ field, selected_target_ids, match? }`.
+`match` is `any` (the default: a record linking to at least one selected
+record) or `all` (one linking to every selected record, at most 100 of them,
+or `422 invalid_input`); anything else is `400 invalid_relationship_match`. Filter paths, like query selectors, may start
+with a reverse hop through a blueprint that links to the searched one; see
+[Reverse hops](relationship-aware-search.md#reverse-hops).
 
 ### Scalar filters
 
@@ -867,6 +875,8 @@ results report the same `code`, `message` and `details`.
 | `422` | `extension_command_rejected` | `extension_id`, `rejection_code` and `reason`: a 1.3 extension command refused the request; `reason` is the extension's own message for the person |
 | `422` | `duplicate_needs_unique_values` | `attributes`: the required unique-key attribute codes a copy would leave out |
 | `422` | `invalid_blueprint_definition`, `invalid_rule_definition`, `invalid_workflow_definition` | `reason`: what is wrong with the definition, without the code's own prefix |
+| `400` | `ambiguous_reverse_relationship` | `path`, `blueprint`, `target`, and `relationships`: a query selector or filter path reaches back through `blueprint`, which links to the searched blueprint `target` through each of `relationships` |
+| `400` | `invalid_relationship_match` | `field`, `value`, and `allowed`: a relationship filter's `match` is not one of `allowed` |
 | `422` | `relationship_path_type_conflict` | `path`, `segment`, and `conflicts`: groups of `{ value_type, blueprints }`, or for a relationship the path continues through `{ targets, blueprints }`; the target blueprints a path passes through declare `segment` differently |
 | `422` | `relationship_target_type_mismatch` | none; the target's blueprint is not in the attribute's `target_blueprint_codes` |
 | `428` | `status_precondition_required` | none; resend with `expected_updated_at` |

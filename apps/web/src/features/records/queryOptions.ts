@@ -7,6 +7,7 @@ import {
   getBlueprintByCode,
   getCurrentBlueprint,
   getDefaultValues,
+  getIncomingRelationshipBlueprints,
   getRecordHierarchy,
   getRecordApprovals,
   getRecordForm,
@@ -34,6 +35,10 @@ const publicationStaleTimeMs = 60_000;
 // side panel's data started with the record, is not fetched again when the
 // component showing it mounts; edits invalidate it.
 export const readAheadStaleTimeMs = 10_000;
+
+// Which blueprints link to another changes only when one is published, so
+// the Explorer filters don't ask again on every mount or window focus.
+const incomingRelationshipsStaleTimeMs = 5 * 60_000;
 
 /**
  * A record's display labels by context, built from its blueprint's
@@ -148,6 +153,14 @@ export const blueprintByCodeOptions = (code: string, version?: number) =>
   queryOptions({
     queryKey: recordQueryKeys.blueprintByCode(code, version),
     queryFn: ({ signal }) => getBlueprintByCode(code, version, signal),
+  });
+
+/** The blueprints a search of `code` can reach back through. */
+export const incomingRelationshipBlueprintsOptions = (code: string) =>
+  queryOptions({
+    queryKey: recordQueryKeys.incomingRelationshipBlueprints(code),
+    queryFn: ({ signal }) => getIncomingRelationshipBlueprints(code, signal),
+    staleTime: incomingRelationshipsStaleTimeMs,
   });
 
 /** The blueprints records can be created from. */

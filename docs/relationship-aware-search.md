@@ -62,6 +62,8 @@ candidate set, so they cannot disagree about which source records match.
 | `product.sku:123*` | Explicit selected-blueprint form of the preceding query; `product` may be its code or user-specified name. |
 | `@id:ID-1,ID-2` | Selected-blueprint records whose ID is one of the comma-separated UUIDs (`product.@id:…` is equivalent). |
 | `color.@id:ID-1,ID-2` | Selected-blueprint records linked through `color` to one of the listed records. |
+| `order_line.item.name:widget` | Searching orders: orders with an order line (a blueprint whose `order` relationship targets orders) whose item's `name` matches. See [Reverse hops](#reverse-hops). |
+| `order_line.item.@id:ID-1` | Orders with a line linked to item `ID-1`. |
 
 Selectors are validated against the selected blueprint revision before the
 query executes:
@@ -70,7 +72,8 @@ query executes:
   name (for example `Produkt:czerwony`) scopes free-text matching to that
   blueprint's own scalar values. This selected-blueprint alias takes precedence
   over a same-named relationship field.
-- Otherwise, `relationship` must name a relationship on the selected blueprint.
+- Otherwise, `relationship` must name a relationship on the selected blueprint,
+  or the first part is a [reverse hop](#reverse-hops).
 - `relationship.attribute` must name an attribute on that relationship's target
   blueprint.
 - `attribute` is selected-blueprint shorthand.
@@ -130,6 +133,69 @@ and range forms. That needs a rule for a day against a timestamp's time zone
 and would change today's partial-date matching (`2026-05`), so it is not part
 of the number change.
 
+### Reverse hops
+
+A path's first part may also name another blueprint whose records link to the
+selected one, although the selected blueprint holds no relationship to them:
+searching orders, `order_line.item.name:widget` reaches each order's lines (the
+`order_line` records whose `order` targets it), then their items. Resolution
+takes the first part as a reverse hop only when it is neither a relationship of
+the selected blueprint nor the selected blueprint's own code or name, so
+existing selectors keep their meaning (filters compare relationship codes
+ignoring case here too, so a miscased relationship is reported rather than
+read as a hop). It is then a published record blueprint, by code or else by the
+user-specified name of its latest published revision, ignoring case, with a relationship
+declaring the selected blueprint among its targets (a relationship to any
+blueprint does not count). The rest of the path resolves from that blueprint as
+usual; `order_line:term`, `order_line.quantity:>=5`, `order_line.item:term`
+(the linking records' `relationship:term`) and `order_line.item.@id:…` all
+work. A blueprint name several published blueprints share is ambiguous, as for
+the selected-blueprint alias. When the linking blueprint has several
+relationships to the selected one, the term is rejected with `400
+ambiguous_reverse_relationship` naming them, since the path cannot say which to
+follow. The reverse hop counts against `MAX_RELATIONSHIP_HOPS`.
+
+A selected record matches when at least one linking record meets the rest of
+the term; deleted linking records and inactive edges never count. In the
+resolved plan the hop is a `ReverseHop`, kept apart from the condition it leads
+to (`ResolvedTextTerm.reverse`, `RecordSearchFilter.reverse`,
+`RecordRelationshipFilter.reverse`), and the statement wraps that condition in
+one existence test on the linking records (`reverse_hop_sql` in
+`record_search.rs`). Each term and filter is such a group holding one
+condition, so two terms through the same hop may be met by different linking
+records. A later version can attach several conditions to one hop, such as a
+line with item A and quantity of at least 5, without changing what today's
+terms mean. Query terms follow the hop's edges in any context, as their other
+hops do; filters resolve it for the search context.
+
+`filters` and `relationship_filters` paths take the same reverse hop
+(`filter_reverse_hop` in `search_scope.rs`), so the Explorer can offer paths
+such as "Order line → Item". It lists the linking blueprints through
+`GET /blueprints/by-code/{code}/incoming-relationships`.
+
+Read authority follows the rule label paths use: a reader matches through a
+reverse hop only with a workspace or blueprint-family read grant on the linking
+blueprint (and a token that allows reading), or without an actor. Otherwise the
+hop compiles to `FALSE`, so search never reveals a linking record the reader
+cannot read, even one they may read on its own through a record grant. For
+such a reader a blueprint linking through several relationships is not
+reported as ambiguous either, as the error would name its relationships; the
+hop just matches nothing. The records after the hop follow the rules of other
+qualified terms. Label paths never resolve as reverse hops, and one that would
+be an ambiguous hop is skipped like any other that no longer resolves.
+
+### Relationship filter match modes
+
+A `relationship_filters` item with several `selected_target_ids` matches a
+record linking to any of them by default (`match: any`, one `= ANY(...)` test).
+`match: all` compiles one existence test per selected ID, ANDed, so a record
+must reach every one; through a reverse hop each ID may be reached by a
+different linking record. `all` therefore takes at most `MAX_SELECTED_IDS`
+(100) distinct IDs, as saved searches do, and the Explorer offers it only up to
+that many. The mode is `RelationshipMatch` in `attricat_domain::states`; an
+unknown one is `400 invalid_relationship_match`. Agent saved-search tools carry
+a facet's `match` through.
+
 Explicit selectors may contain up to three relationship hops followed by a
 scalar leaf, such as `category.parent.name:summer`. Deeper selectors, implicit
 relationship traversal, boolean operators other than implicit `AND`, and ranking
@@ -176,5 +242,10 @@ and `blueprint.attribute:term` forms), wildcard matching, numeric equality,
 comparisons, and ranges on number and integer leaves (directly, through one
 hop, and through a multi-target hop), exact boolean leaves, string leaves'
 unchanged substring matching, invalid or ambiguous
-syntax/selectors, AND intersections, pagination, and facet counts/filtering. Frontend coverage should verify URL parsing/submission and forwarding structured
+syntax/selectors, AND intersections, pagination, and facet counts/filtering.
+`reverse_hop_search.rs` covers reverse hops in selectors, `@id` terms and
+filters, their precedence, the ambiguous-relationship error, the hop limit,
+`any` and `all` relationship filters (including `all` met by different linking
+records), read authority on linking records, and deleted linking records and
+inactive edges. Frontend coverage should verify URL parsing/submission and forwarding structured
 query text.

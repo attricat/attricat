@@ -809,6 +809,10 @@ pub struct RelationshipFilter {
     pub field: String,
     #[serde(default)]
     pub selected_target_ids: Vec<Uuid>,
+    /// A [`crate::states::RelationshipMatch`] code; `any` when omitted. Kept
+    /// as text so an unknown mode is reported with its own error code.
+    #[serde(default, rename = "match")]
+    pub match_mode: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

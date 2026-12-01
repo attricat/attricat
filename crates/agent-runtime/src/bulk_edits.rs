@@ -152,7 +152,7 @@ pub async fn resolve(
             let selection = json!({"filter": {
                 "blueprint": {"code": filter.blueprint.code, "version": filter.blueprint.version},
                 "attribute_filters": filter.attribute_filters.iter().map(|filter| json!({"field": filter.field, "operator": filter.operator, "value": filter.value})).collect::<Vec<_>>(),
-                "relationship_filters": filter.relationship_filters.iter().map(|filter| json!({"field": filter.field, "selected_target_ids": filter.selected_target_ids})).collect::<Vec<_>>(),
+                "relationship_filters": filter.relationship_filters.iter().map(|filter| json!({"field": filter.field, "selected_target_ids": filter.selected_target_ids, "match": filter.match_mode})).collect::<Vec<_>>(),
                 "context_code": filter.context_code,
             }});
             let ids = select_filter(repository, actor, workspace, &filter, max_records).await?;

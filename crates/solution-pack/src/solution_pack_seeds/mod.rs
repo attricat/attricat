@@ -780,7 +780,8 @@ fn validate_saved_search(
         .and_then(|sort| sort["field"].as_str())
         .filter(|field| !saved_search::is_system_sort_field(field))
     {
-        walk_explorer_field(target, field, &by_code, &mut referenced_blueprints)
+        // A sort follows the blueprint's own relationships only.
+        walk_forward_field(target, field, &by_code, &mut referenced_blueprints)
             .map_err(|reason| invalid_state(&reason))?;
     }
     for filter in state
@@ -915,6 +916,71 @@ fn walk_explorer_field<'a>(
     by_code: &HashMap<&str, &'a SolutionPackBlueprint>,
     referenced: &mut BTreeSet<String>,
 ) -> Result<ValueType, String> {
+    saved_search::field_path(path)?;
+    match reverse_hop(start, path, by_code, referenced)? {
+        Some((source, rest)) => walk_forward_field(source, rest, by_code, referenced),
+        None => walk_forward_field(start, path, by_code, referenced),
+    }
+}
+
+/// The pack blueprint the first segment of `path` reaches back through, and
+/// the rest of the path, as search resolves a reverse hop: `order_line` in
+/// `order_line.item` on orders. Only a segment naming neither a relationship
+/// of `start` nor `start` itself, and a blueprint linking to `start` through
+/// exactly one relationship, is one.
+fn reverse_hop<'a, 'p>(
+    start: &SolutionPackBlueprint,
+    path: &'p str,
+    by_code: &HashMap<&str, &'a SolutionPackBlueprint>,
+    referenced: &mut BTreeSet<String>,
+) -> Result<Option<(&'a SolutionPackBlueprint, &'p str)>, String> {
+    let Some((first, rest)) = path.split_once('.') else {
+        return Ok(None);
+    };
+    let names_relationship = start.effective_attributes().iter().any(|attribute| {
+        attribute.code.eq_ignore_ascii_case(first)
+            && attribute.value_type == ValueType::Relationship
+    });
+    if names_relationship || first.eq_ignore_ascii_case(start.code()) {
+        return Ok(None);
+    }
+    let Some(source) = by_code.get(first).copied() else {
+        return Ok(None);
+    };
+    let links = source
+        .effective_attributes()
+        .iter()
+        .filter(|attribute| {
+            attribute.value_type == ValueType::Relationship
+                && match &attribute.target_blueprint {
+                    Some(target) => target == start.code(),
+                    None => attribute
+                        .target_blueprints
+                        .iter()
+                        .any(|target| target == start.code()),
+                }
+        })
+        .count();
+    match links {
+        0 => Ok(None),
+        1 => {
+            referenced.insert(source.key().to_owned());
+            Ok(Some((source, rest)))
+        }
+        _ => Err(format!(
+            "field '{path}' is ambiguous: '{first}' links to '{}' through several relationships",
+            start.code()
+        )),
+    }
+}
+
+/// [`walk_explorer_field`] along relationships `start` holds.
+fn walk_forward_field<'a>(
+    start: &'a SolutionPackBlueprint,
+    path: &str,
+    by_code: &HashMap<&str, &'a SolutionPackBlueprint>,
+    referenced: &mut BTreeSet<String>,
+) -> Result<ValueType, String> {
     let segments = saved_search::field_path(path)?;
     if segments.len() == 1 {
         return walk_attribute_path(start, path, by_code, referenced)
@@ -952,7 +1018,8 @@ fn validate_relationship_path<'a>(
             saved_search::MAX_RELATIONSHIP_HOPS
         ));
     }
-    let attribute = walk_attribute_path(start, path, by_code, referenced)?;
+    let (from, rest) = reverse_hop(start, path, by_code, referenced)?.unwrap_or((start, path));
+    let attribute = walk_attribute_path(from, rest, by_code, referenced)?;
     if attribute.value_type == ValueType::Relationship {
         Ok(attribute)
     } else {

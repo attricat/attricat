@@ -144,6 +144,76 @@ describe('relationship facet requests', () => {
   });
 });
 
+describe('relationship match mode', () => {
+  const lineItem = 'order_line.item';
+  it('sends all only for several selected records', () => {
+    const facets = [
+      {
+        field: lineItem,
+        selectedIds: [brandId, shoesId],
+        targetBlueprint: 'item',
+        match: 'all' as const,
+      },
+    ];
+    const parsed = parseExplorerSearch({
+      blueprint: 'order',
+      relationshipFacets: facets,
+    });
+    expect(parsed.relationshipFacets).toEqual(facets);
+    expect(relationshipFiltersFromSearch(parsed)).toEqual([
+      {
+        field: lineItem,
+        selected_target_ids: [brandId, shoesId],
+        match: 'all',
+      },
+    ]);
+    // `any` is the API's default, so it isn't sent.
+    expect(
+      relationshipFiltersFromSearch({
+        blueprint: 'order',
+        relationshipFacets: [{ ...facets[0], match: 'any' }],
+      }),
+    ).toEqual([{ field: lineItem, selected_target_ids: [brandId, shoesId] }]);
+  });
+
+  it('drops an unknown mode from the URL', () => {
+    expect(
+      parseExplorerSearch({
+        blueprint: 'order',
+        relationshipFacets: [
+          { field: lineItem, selectedIds: [brandId], match: 'every' },
+        ],
+      }).relationshipFacets,
+    ).toBeUndefined();
+  });
+
+  it('keeps the mode only while several records are selected', () => {
+    const all = updateRelationshipFacets(
+      [{ field: lineItem, selectedIds: [brandId, shoesId] }],
+      lineItem,
+      { match: 'all' },
+    );
+    expect(all).toEqual([
+      { field: lineItem, selectedIds: [brandId, shoesId], match: 'all' },
+    ]);
+    expect(
+      updateRelationshipFacets(all, lineItem, { selectedIds: [brandId] }),
+    ).toEqual([{ field: lineItem, selectedIds: [brandId] }]);
+    expect(updateRelationshipFacets(all, lineItem, { match: 'any' })).toEqual([
+      { field: lineItem, selectedIds: [brandId, shoesId] },
+    ]);
+    // Past the records `all` may require, the facet is back on any.
+    const many = Array.from(
+      { length: 101 },
+      (_, index) =>
+        `123e4567-e89b-12d3-a456-${String(index).padStart(12, '0')}`,
+    );
+    expect(
+      updateRelationshipFacets(all, lineItem, { selectedIds: many }),
+    ).toEqual([{ field: lineItem, selectedIds: many }]);
+  });
+});
+
 describe('export status filter', () => {
   it('round-trips through the URL and becomes the request field', () => {
     const parsed = parseExplorerSearch({

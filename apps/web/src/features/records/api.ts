@@ -2,11 +2,16 @@ import { z } from 'zod';
 import { request, requestNoContent, jsonRequest } from '../../api/request';
 import type { DataQualityFilter } from '../rules/constants';
 import type { DefaultValuesRequest } from './schemas';
-import { RECORD_CHANGES_PAGE_SIZE, RECORD_SEARCH_PAGE_SIZE } from './constants';
+import {
+  RECORD_CHANGES_PAGE_SIZE,
+  RECORD_SEARCH_PAGE_SIZE,
+  type RelationshipMatch,
+} from './constants';
 import {
   blueprintSchema,
   blueprintWithAttributesSchema,
   defaultValuesResponseSchema,
+  incomingRelationshipBlueprintsSchema,
   recordLabelsResponseSchema,
   createRecordRequestSchema,
   recordHierarchySchema,
@@ -96,6 +101,7 @@ type SearchRecordsOptions = {
   relationshipFilters?: {
     field: string;
     selected_target_ids: string[];
+    match?: RelationshipMatch;
   }[];
   /** Relationship selections that also match descendants of each target. */
   relationshipTreeFacets?: {
@@ -270,6 +276,16 @@ export const getBlueprintByCode = (
   const path = `/api/blueprints/by-code/${encodeURIComponent(input.code)}${input.version === undefined ? '' : `/versions/${input.version}`}`;
   return request(path, blueprintWithAttributesSchema, { signal });
 };
+/** The blueprints whose relationships target the blueprint `code`. */
+export const getIncomingRelationshipBlueprints = (
+  code: string,
+  signal?: AbortSignal,
+) =>
+  request(
+    `/api/blueprints/by-code/${encodeURIComponent(code)}/incoming-relationships`,
+    incomingRelationshipBlueprintsSchema,
+    { signal },
+  );
 export const getBlueprintRevision = (id: string, version: number) =>
   request(
     `/api/blueprints/${uuidSegment(id)}/versions/${versionSegment(version)}`,

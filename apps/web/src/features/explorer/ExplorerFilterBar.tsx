@@ -50,6 +50,7 @@ import { useRelationshipFilterPaths } from './useRelationshipFilterPaths';
 import { smallIconSize } from '../../components/iconSizes';
 import { useTimeZone } from '../../time/useInstantFormat';
 import { lexiconText } from '../lexicon/lexicon';
+import { attributeValueTypes } from '../records/valueTypes';
 import {
   ExportStatusFilterControl,
   type ExportStatusFilterValue,
@@ -201,11 +202,29 @@ export const ExplorerFilterBar = ({
   }
   // Relationship facets list one blueprint's records, so only single-target
   // relationships lead to the relationships of their targets. Scalar fields
-  // through any relationship come from the table's path columns.
+  // through any relationship come from the table's path columns; those of
+  // records linking to these come with the reverse paths.
+  // A path filter from a link or saved view is named by its hops too, as
+  // when it was chosen.
+  const hasPathFilter =
+    facets.some((facet) => isRelationshipPath(facet.sourceRelationship.code)) ||
+    filters.some((filter) => isRelationshipPath(filter.field));
   const relationshipPaths = useRelationshipFilterPaths(
     blueprint,
     relationshipAttributes.filter(hasSingleFilterTarget),
-    open && editor.editingIndex === null,
+    (open && editor.editingIndex === null) || hasPathFilter,
+    // The API reads these before a reverse hop through a same-named blueprint.
+    [
+      ...attributes
+        .filter(
+          (attribute) =>
+            attribute.value_type === attributeValueTypes.relationship,
+        )
+        .map((attribute) => attribute.code),
+      ...blueprints
+        .filter((item) => item.code === blueprint)
+        .map((item) => lexiconText(item.name)),
+    ],
   );
   const reusableFields = useQuery(reusableFilterFieldOptions(blueprint));
   // Attached reusable attributes are filtered by their qualified code.
@@ -221,6 +240,9 @@ export const ExplorerFilterBar = ({
   const filterableAttributes: Attribute[] = [
     ...new Map(
       [
+        // Reverse fields come first, so nothing they share a code with is
+        // replaced by them.
+        ...relationshipPaths.fieldPaths,
         ...localAttributes,
         // Table path entries carry only a code, type and names; never let one
         // replace a local attribute's name and schema (status and assignee
@@ -334,9 +356,13 @@ export const ExplorerFilterBar = ({
         const targetNames = allowedTargetBlueprints(facet.sourceRelationship)
           .map(blueprintName)
           .join(', ');
-        const fieldLabel = facet.ownTree
-          ? targetNames
-          : attributeLabel(facet.sourceRelationship);
+        // A path from the URL carries no name; the discovered one has its hops'.
+        const named = facet.sourceRelationship.name
+          ? facet.sourceRelationship
+          : (relationshipPaths.relationshipPaths.find(
+              (path) => path.code === code,
+            ) ?? facet.sourceRelationship);
+        const fieldLabel = facet.ownTree ? targetNames : attributeLabel(named);
         return (
           <RelationshipFacetChip
             blueprintName={blueprintName}

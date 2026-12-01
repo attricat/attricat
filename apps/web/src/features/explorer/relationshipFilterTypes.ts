@@ -1,4 +1,5 @@
 import type { Attribute } from '../records/api';
+import type { RelationshipMatch } from '../records/constants';
 import { allowedTargetBlueprints } from '../records/relationshipTargets';
 import { attributeValueTypes } from '../records/valueTypes';
 
@@ -27,6 +28,10 @@ export const hasSingleFilterTarget = (
   typeof attribute.target_blueprint_code === 'string' &&
   (attribute.target_blueprint_codes?.length ?? 1) <= 1;
 export type ExplorerRelationshipFacet = {
+  /** Selections also match descendants through this field of the target. */
+  hierarchyField?: string;
+  /** How several selected records match; absent means any of them. */
+  match?: RelationshipMatch;
   /** Selects the browsed blueprint's own records and their descendants. */
   ownTree?: true;
   selectedIds: string[];
@@ -35,6 +40,7 @@ export type ExplorerRelationshipFacet = {
 
 export type RelationshipFacetUpdate = {
   hierarchyField?: string;
+  match?: RelationshipMatch;
   ownTree?: true;
   selectedIds?: string[];
   targetBlueprint?: string;

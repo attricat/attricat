@@ -151,6 +151,20 @@ struct SavedSearchRelationshipFacet {
     field: String,
     #[serde(rename = "selectedIds")]
     selected_ids: Vec<Uuid>,
+    /// A [`attricat_domain::states::RelationshipMatch`] code; any when absent.
+    #[serde(default, rename = "match")]
+    match_mode: Option<String>,
+}
+
+impl SavedSearchRelationshipFacet {
+    /// The facet as saved search state stores it.
+    fn state(&self) -> Value {
+        let mut facet = json!({"field": self.field, "selectedIds": self.selected_ids});
+        if let Some(mode) = &self.match_mode {
+            facet["match"] = json!(mode);
+        }
+        facet
+    }
 }
 
 fn valid_saved_filter(filter: &crate::model::SearchFilter) -> bool {
@@ -257,7 +271,7 @@ fn relationship_targets_parameters() -> Value {
 }
 
 fn relationship_filter_parameters() -> Value {
-    json!({"type":"array","maxItems":MAX_SEARCH_FILTERS,"items":{"type":"object","required":["field","selected_target_ids"],"properties":{"field":{"type":"string"},"selected_target_ids":{"type":"array","minItems":1,"maxItems":MAX_SELECTED_IDS,"items":{"type":"string","format":"uuid"}}},"additionalProperties":false}})
+    json!({"type":"array","maxItems":MAX_SEARCH_FILTERS,"items":{"type":"object","required":["field","selected_target_ids"],"properties":{"field":{"type":"string"},"selected_target_ids":{"type":"array","minItems":1,"maxItems":MAX_SELECTED_IDS,"items":{"type":"string","format":"uuid"}},"match":{"type":"string","enum":attricat_domain::states::RelationshipMatch::codes(),"description":"any (default): records linked to at least one selected ID; all: records linked to every selected ID."}},"additionalProperties":false}})
 }
 
 /// How `update_record_annotations` changes a record. A patch changes only
@@ -664,7 +678,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
         ),
         definition(
             "search_records",
-            "Search records of a blueprint by scalar values, attribute filters, relationship filters, and system tags. filters use {field, operator, value} with a scalar or file leaf, including is_set presence checks such as records without an attached file (see the filters parameter for operators per attribute type); relationship_filters use {field, selected_target_ids} with a relationship path and target record UUIDs. All filters combine with AND. Filters, sorting and table values read the context_code context (default: default), falling back through its parent contexts per attribute; free text matches values in every context. Query terms are whitespace-separated AND terms. Bare free text searches scalar values on the selected blueprint only. Use *:value for global relationship-aware discovery through up to three incoming edges. Use attribute:value for a selected-blueprint attribute; use relationship:value or an explicit path with up to three relationship hops and a scalar leaf; and use blueprint:value or blueprint.attribute:value for the selected blueprint (code or name). Use @id:uuid1,uuid2 for selected-blueprint record IDs or relationship.@id:uuid1,uuid2 for records linked to those IDs (at most 100 IDs per term). A trailing * means prefix matching. A term on a number or integer leaf compares by value: width_mm:4 matches exactly 4 (not 40), width_mm:>4, >=, < and <= compare, and width_mm:40..60 is an inclusive range; decimals take a point or comma, integer leaves take whole numbers, and wildcards are rejected. A boolean leaf takes true or false. Bare and *: terms still match numbers as text. Omit blueprint.version to include every published revision; set outdated to true to return only records that are not on the latest published revision. Use sort with a configured scalar table-column field, blueprint_version, or publication_status and asc or desc direction; ascending blueprint_version puts older schemas first, ascending publication_status puts unpublished records first and requires sort.context_code for an enabled channel. Relationship table columns use paths of up to three hops. A relationship-path sort without blueprint.version is accepted only when the complete matching result uses one source version. Without sort, results are paginated in ascending creation order.",
+            "Search records of a blueprint by scalar values, attribute filters, relationship filters, and system tags. filters use {field, operator, value} with a scalar or file leaf, including is_set presence checks such as records without an attached file (see the filters parameter for operators per attribute type); relationship_filters use {field, selected_target_ids, match?} with a relationship path and target record UUIDs; match all requires a link to every selected ID instead of any. All filters combine with AND. Filters, sorting and table values read the context_code context (default: default), falling back through its parent contexts per attribute; free text matches values in every context. Query terms are whitespace-separated AND terms. Bare free text searches scalar values on the selected blueprint only. Use *:value for global relationship-aware discovery through up to three incoming edges. Use attribute:value for a selected-blueprint attribute; use relationship:value or an explicit path with up to three relationship hops and a scalar leaf; and use blueprint:value or blueprint.attribute:value for the selected blueprint (code or name). Use @id:uuid1,uuid2 for selected-blueprint record IDs or relationship.@id:uuid1,uuid2 for records linked to those IDs (at most 100 IDs per term). A path (in query, filters or relationship_filters) may start with another blueprint whose records link to this one, a reverse hop: searching orders, order_line.item.name:widget finds orders with a line whose item matches; it counts as one of the three hops. A trailing * means prefix matching. A term on a number or integer leaf compares by value: width_mm:4 matches exactly 4 (not 40), width_mm:>4, >=, < and <= compare, and width_mm:40..60 is an inclusive range; decimals take a point or comma, integer leaves take whole numbers, and wildcards are rejected. A boolean leaf takes true or false. Bare and *: terms still match numbers as text. Omit blueprint.version to include every published revision; set outdated to true to return only records that are not on the latest published revision. Use sort with a configured scalar table-column field, blueprint_version, or publication_status and asc or desc direction; ascending blueprint_version puts older schemas first, ascending publication_status puts unpublished records first and requires sort.context_code for an enabled channel. Relationship table columns use paths of up to three hops. A relationship-path sort without blueprint.version is accepted only when the complete matching result uses one source version. Without sort, results are paginated in ascending creation order.",
             json!({"type":"object","required":["blueprint"],"properties":{"blueprint":{"type":"object","required":["code"],"properties":{"code":{"type":"string"},"version":{"type":"integer","minimum":1}},"additionalProperties":false},"query":{"type":"string"},"filters":attribute_filter_parameters(),"relationship_filters":relationship_filter_parameters(),"system_tags":{"type":"array","maxItems":MAX_SYSTEM_TAG_FILTERS,"items":{"type":"string"}},"outdated":{"type":"boolean"},"context_code":{"type":"string"},"sort":{"type":"object","required":["field","direction"],"properties":{"field":{"type":"string"},"direction":{"type":"string","enum":["asc","desc"]},"context_code":{"type":"string"}},"additionalProperties":false},"page":{"type":"object","properties":{"size":{"type":"integer","minimum":1,"maximum":DEFAULT_RECORD_PAGE_SIZE},"cursor":{"type":"string"}},"additionalProperties":false}},"additionalProperties":false}),
         ),
         definition(
@@ -873,12 +887,12 @@ pub fn definitions() -> Vec<ToolDefinition> {
         definition(
             "create_saved_search",
             "Save a named Explorer search for the initiating user. Find the blueprint code with list_blueprints first. attributeFilters use {field, operator, value}; relationshipFacets use {field, selectedIds} of target record UUIDs. The search is private unless visibility is workspace. This change requires approval. Return the saved search link to the user.",
-            json!({"type":"object","required":["name","blueprint"],"properties":{"name":{"type":"string"},"description":{"type":"string"},"visibility":{"type":"string","enum":SAVED_SEARCH_VISIBILITIES},"blueprint":{"type":"string"},"version":{"type":"integer","minimum":1},"all_versions":{"type":"boolean"},"query":{"type":"string"},"attributeFilters":attribute_filter_parameters(),"relationshipFacets":{"type":"array","maxItems":MAX_SEARCH_FILTERS,"items":{"type":"object","required":["field","selectedIds"],"properties":{"field":{"type":"string"},"selectedIds":{"type":"array","minItems":1,"maxItems":MAX_SELECTED_IDS,"items":{"type":"string","format":"uuid"}}},"additionalProperties":false}}},"additionalProperties":false}),
+            json!({"type":"object","required":["name","blueprint"],"properties":{"name":{"type":"string"},"description":{"type":"string"},"visibility":{"type":"string","enum":SAVED_SEARCH_VISIBILITIES},"blueprint":{"type":"string"},"version":{"type":"integer","minimum":1},"all_versions":{"type":"boolean"},"query":{"type":"string"},"attributeFilters":attribute_filter_parameters(),"relationshipFacets":{"type":"array","maxItems":MAX_SEARCH_FILTERS,"items":{"type":"object","required":["field","selectedIds"],"properties":{"field":{"type":"string"},"selectedIds":{"type":"array","minItems":1,"maxItems":MAX_SELECTED_IDS,"items":{"type":"string","format":"uuid"}},"match":{"type":"string","enum":attricat_domain::states::RelationshipMatch::codes(),"description":"any (default) or all: records linked to every selected ID."}},"additionalProperties":false}}},"additionalProperties":false}),
         ),
         definition(
             "update_saved_search",
             "Update an existing saved Explorer search owned by the initiating user, preserving every omitted field. Get its ID with list_saved_searches and inspect it with get_saved_search first. Provide only changed fields; empty attributeFilters or relationshipFacets arrays clear those filters. This change requires approval. Return the existing saved search link.",
-            json!({"type":"object","required":["saved_view_id"],"properties":{"saved_view_id":{"type":"string","format":"uuid"},"name":{"type":"string"},"description":{"type":"string"},"visibility":{"type":"string","enum":SAVED_SEARCH_VISIBILITIES},"blueprint":{"type":"string"},"version":{"type":"integer","minimum":1},"all_versions":{"type":"boolean"},"query":{"type":"string"},"attributeFilters":attribute_filter_parameters(),"relationshipFacets":{"type":"array","maxItems":MAX_SEARCH_FILTERS,"items":{"type":"object","required":["field","selectedIds"],"properties":{"field":{"type":"string"},"selectedIds":{"type":"array","minItems":1,"maxItems":MAX_SELECTED_IDS,"items":{"type":"string","format":"uuid"}}},"additionalProperties":false}}},"additionalProperties":false}),
+            json!({"type":"object","required":["saved_view_id"],"properties":{"saved_view_id":{"type":"string","format":"uuid"},"name":{"type":"string"},"description":{"type":"string"},"visibility":{"type":"string","enum":SAVED_SEARCH_VISIBILITIES},"blueprint":{"type":"string"},"version":{"type":"integer","minimum":1},"all_versions":{"type":"boolean"},"query":{"type":"string"},"attributeFilters":attribute_filter_parameters(),"relationshipFacets":{"type":"array","maxItems":MAX_SEARCH_FILTERS,"items":{"type":"object","required":["field","selectedIds"],"properties":{"field":{"type":"string"},"selectedIds":{"type":"array","minItems":1,"maxItems":MAX_SELECTED_IDS,"items":{"type":"string","format":"uuid"}},"match":{"type":"string","enum":attricat_domain::states::RelationshipMatch::codes(),"description":"any (default) or all: records linked to every selected ID."}},"additionalProperties":false}}},"additionalProperties":false}),
         ),
         definition(
             "update_record_annotations",
@@ -2847,6 +2861,7 @@ pub async fn execute_mutation(
                     &crate::model::RelationshipFilter {
                         field: facet.field.clone(),
                         selected_target_ids: facet.selected_ids.clone(),
+                        match_mode: facet.match_mode.clone(),
                     },
                 )
                 .await?;
@@ -2874,7 +2889,7 @@ pub async fn execute_mutation(
                     input
                         .relationship_facets
                         .iter()
-                        .map(|facet| json!({"field":facet.field,"selectedIds":facet.selected_ids}))
+                        .map(SavedSearchRelationshipFacet::state)
                         .collect::<Vec<_>>()
                 );
             }
@@ -2992,7 +3007,12 @@ pub async fn execute_mutation(
                 if facets.is_empty() {
                     state.as_object_mut().unwrap().remove("relationshipFacets");
                 } else {
-                    state["relationshipFacets"] = json!(facets.iter().map(|facet| json!({"field":facet.field,"selectedIds":facet.selected_ids})).collect::<Vec<_>>());
+                    state["relationshipFacets"] = json!(
+                        facets
+                            .iter()
+                            .map(SavedSearchRelationshipFacet::state)
+                            .collect::<Vec<_>>()
+                    );
                 }
             }
             let Some(current) = repository.get_blueprint_by_code(&blueprint).await? else {
@@ -3021,6 +3041,7 @@ pub async fn execute_mutation(
                         &crate::model::RelationshipFilter {
                             field: facet.field.clone(),
                             selected_target_ids: facet.selected_ids.clone(),
+                            match_mode: facet.match_mode.clone(),
                         },
                     )
                     .await?;

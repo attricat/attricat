@@ -392,6 +392,26 @@ pub enum RepositoryError {
     /// of its segments with different value types or targets.
     #[error("{0}")]
     RelationshipPathConflict(attricat_validation::relationship_path::PathConflict),
+    /// A search or filter path reaches back from the searched blueprint
+    /// through `blueprint`, which has several relationships to it, so the
+    /// path does not say which one to follow.
+    #[error(
+        "'{path}' is ambiguous: blueprint '{blueprint}' links to '{target}' through several relationships ({})",
+        relationships.join(", ")
+    )]
+    AmbiguousReverseRelationship {
+        path: String,
+        blueprint: String,
+        target: String,
+        relationships: Vec<String>,
+    },
+    /// A relationship filter's `match` is not one of the supported modes.
+    #[error("relationship_filters.match must be one of {}; got '{value}'", allowed.join(", "))]
+    InvalidRelationshipMatch {
+        field: String,
+        value: String,
+        allowed: Vec<&'static str>,
+    },
     #[error("{0}")]
     InvalidSolutionPackPlan(String),
     #[error("solution-pack asset storage is unavailable")]

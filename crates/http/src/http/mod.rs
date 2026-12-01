@@ -1227,6 +1227,10 @@ pub fn router(state: AppState) -> Router {
             get(blueprints::get_blueprint_by_code_and_version),
         )
         .route(
+            "/blueprints/by-code/{code}/incoming-relationships",
+            get(blueprints::list_incoming_relationship_blueprints),
+        )
+        .route(
             "/contexts",
             get(contexts::list_contexts).post(contexts::create_context),
         )

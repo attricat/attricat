@@ -43,6 +43,8 @@ export const recordQueryKeys = {
   blueprintByCode: (code: string | undefined, version: number | undefined) =>
     [...recordQueryKeys.blueprintsByCode(), code, version] as const,
   currentBlueprint: (id: string) => ['current-blueprint', id] as const,
+  incomingRelationshipBlueprints: (code: string) =>
+    ['incoming-relationship-blueprints', code] as const,
   relationshipTreeFacetChildren: (
     input: Omit<RelationshipTreeFacetChildrenRequest, 'cursor'>,
   ) => ['relationship-tree-facet-children', input] as const,

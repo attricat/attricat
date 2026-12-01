@@ -14,6 +14,7 @@ vi.mock('../records/api', () => ({
 }));
 
 const sampleId = '123e4567-e89b-12d3-a456-426614174001';
+const otherId = '123e4567-e89b-12d3-a456-426614174002';
 
 describe('RelationshipTargetPicker', () => {
   it('marks sample targets and toggles the chosen ones', async () => {
@@ -43,6 +44,42 @@ describe('RelationshipTargetPicker', () => {
     expect(await screen.findByText('Sample')).toBeTruthy();
     await userEvent.click(screen.getByRole('checkbox', { checked: true }));
     expect(onSelectedIdsChange).toHaveBeenCalledWith([]);
+  });
+
+  it('offers any or all once several records are selected', async () => {
+    vi.mocked(searchRecords).mockResolvedValue({
+      blueprint: { blueprint: { views: {} } },
+      items: [],
+      next_cursor: null,
+    } as never);
+    const onMatchChange = vi.fn();
+    const picker = (selectedIds: string[]) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <RelationshipTargetPicker
+          match="any"
+          onMatchChange={onMatchChange}
+          onSelectedIdsChange={vi.fn()}
+          selectedIds={selectedIds}
+          targetBlueprints={['item']}
+        />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(picker([sampleId]));
+    // One record matches the same either way.
+    expect(screen.queryByRole('group', { name: 'Match' })).toBeNull();
+
+    rerender(picker([sampleId, otherId]));
+    const group = screen.getByRole('group', { name: 'Match' });
+    expect(
+      screen.getByRole('button', { name: 'Any selected', pressed: true }),
+    ).toBeTruthy();
+    expect(group).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'All selected' }));
+    expect(onMatchChange).toHaveBeenCalledWith('all');
+    // Choosing the current mode again keeps it.
+    onMatchChange.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: 'Any selected' }));
+    expect(onMatchChange).not.toHaveBeenCalled();
   });
 
   it('switches between the target blueprints of a relationship', async () => {

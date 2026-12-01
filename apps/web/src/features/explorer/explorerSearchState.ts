@@ -9,12 +9,19 @@ import type {
 import { isRelationshipFilterAttribute } from './relationshipFilterTypes';
 import type { ExplorerSearch, ExplorerSort } from './search';
 import type { Attribute } from '../records/api';
-import { attributeCardinalities } from '../records/constants';
+import {
+  attributeCardinalities,
+  maximumAllMatchSelections,
+  relationshipMatches,
+  type RelationshipMatch,
+} from '../records/constants';
 import { attributeValueTypes } from '../records/valueTypes';
 
 export type RelationshipFilter = {
   field: string;
   selected_target_ids: string[];
+  /** Omitted for `any`, the API's default. */
+  match?: RelationshipMatch;
 };
 
 /**
@@ -78,6 +85,10 @@ export const selectedRelationshipFacets = (
         (facet) => facet.field === sourceRelationship.code,
       );
       return {
+        ...(facet?.hierarchyField
+          ? { hierarchyField: facet.hierarchyField }
+          : {}),
+        ...(facet?.match ? { match: facet.match } : {}),
         ...(facet?.ownTree ? { ownTree: true as const } : {}),
         selectedIds: facet?.selectedIds ?? [],
         sourceRelationship,
@@ -91,7 +102,17 @@ export const relationshipFiltersFromSearch = (
 ): RelationshipFilter[] =>
   (search.relationshipFacets ?? []).flatMap((facet) =>
     facet.selectedIds?.length && !facet.hierarchyField
-      ? [{ field: facet.field, selected_target_ids: facet.selectedIds }]
+      ? [
+          {
+            field: facet.field,
+            selected_target_ids: facet.selectedIds,
+            // `all` only means something with several selected records.
+            ...(facet.match === relationshipMatches.all &&
+            facet.selectedIds.length > 1
+              ? { match: relationshipMatches.all }
+              : {}),
+          },
+        ]
       : [],
   );
 
@@ -144,6 +165,16 @@ export const updateRelationshipFacets = (
     ...current.find((facet) => facet.field === field),
     ...updates,
   };
+  // A match mode chooses among several selected records; with fewer, or
+  // when set back to the default, it is dropped from the URL. Past the
+  // records `all` may require, the picker shows it back on any.
+  const selected = nextFacet.selectedIds?.length ?? 0;
+  if (
+    selected < 2 ||
+    selected > maximumAllMatchSelections ||
+    nextFacet.match === relationshipMatches.any
+  )
+    delete nextFacet.match;
   const relationshipFacets =
     updates.selectedIds?.length === 0 ? remaining : [...remaining, nextFacet];
   return relationshipFacets.length ? relationshipFacets : undefined;

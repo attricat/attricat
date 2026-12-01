@@ -156,6 +156,7 @@ pub(crate) mod relationship_paths;
 mod retention;
 mod retention_holds;
 mod reusable_attributes;
+mod reverse_hops;
 mod roles;
 mod rules;
 mod saved_views;
@@ -322,10 +323,12 @@ pub use presentation_assets::{MAX_PRESENTATION_ASSET_PAGE_SIZE, PresentationAsse
 pub use record_search::{
     RecordMatching, RecordRelationshipFilter, RecordSearchFilter, RecordSearchScope,
     RecordSearchSort, RelationshipFacetHop, RelationshipTargetGroups, ResolvedRecordFilters,
-    ResolvedTextTerm, ResolvedTreeFacet, SEARCH_FILTER_EQ_ANY, SearchContext, decode_search_cursor,
+    ResolvedTextTerm, ResolvedTreeFacet, ReverseHop, SEARCH_FILTER_EQ_ANY, SearchContext,
+    decode_search_cursor,
 };
 pub use retention::RetentionDays;
 pub use retention_holds::FileRetentionHold;
+pub use reverse_hops::IncomingRelationshipBlueprint;
 pub use roles::{PermissionInfo, WorkspaceGrantTarget, WorkspaceRole};
 pub use rules::{ClaimedRuleRun, RuleCandidateResult};
 pub use search_page::{

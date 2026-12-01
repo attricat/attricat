@@ -132,6 +132,20 @@ crate::code_enum! {
 }
 
 crate::code_enum! {
+    /// How a relationship filter with several selected records matches a
+    /// record.
+    #[derive(Default)]
+    pub enum RelationshipMatch (UnknownRelationshipMatch: "relationship match") {
+        /// The record links to at least one of the selected records.
+        #[default]
+        Any => "any",
+        /// The record links to every selected record. Through a reverse hop,
+        /// different linking records may cover different selected records.
+        All => "all",
+    }
+}
+
+crate::code_enum! {
     /// Whether a workspace membership grants access. Only active memberships
     /// are authorized.
     pub enum MembershipState (UnknownMembershipState: "membership state") {
@@ -431,6 +445,11 @@ mod tests {
             DataQualityFilter::ALL,
             DataQualityFilter::as_str,
             DataQualityFilter::parse,
+        );
+        crate::codes::assert_codes_round_trip(
+            RelationshipMatch::ALL,
+            RelationshipMatch::as_str,
+            RelationshipMatch::parse,
         );
         crate::codes::assert_codes_round_trip(
             MembershipState::ALL,

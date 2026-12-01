@@ -698,6 +698,7 @@ async fn absence_is_scoped_and_paginated_and_requires_no_reachable_value(pool: P
     for value in ["true", "false"] {
         let filter = api::repository::RecordSearchFilter {
             field: "amount".into(),
+            reverse: None,
             reusable: false,
             relationship_path: vec![],
             leaf_field: "amount".into(),

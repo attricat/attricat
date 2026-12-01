@@ -3,7 +3,10 @@ import { z } from 'zod';
 import { exportStatuses } from '../extension-exports/constants';
 import { dataQualityFilters } from '../rules/constants';
 import { recordSearchFilterSchema } from '../records/schemas';
-import { relationshipPickerModes } from '../records/constants';
+import {
+  relationshipMatches,
+  relationshipPickerModes,
+} from '../records/constants';
 import {
   maximumAttributeFilters,
   maximumSystemTagFilters,
@@ -26,6 +29,8 @@ const relationshipFacetSearchSchema = z.object({
    * matches the selected records and their descendants.
    */
   ownTree: z.literal(true).optional(),
+  /** How several selected records match; absent means any of them. */
+  match: z.enum([relationshipMatches.any, relationshipMatches.all]).optional(),
 });
 
 /** The relationship field the browse rail lists, or `false` when it is hidden. */

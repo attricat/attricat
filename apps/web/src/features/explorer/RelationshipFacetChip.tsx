@@ -9,6 +9,10 @@ import type {
 } from './relationshipFilterTypes';
 import { allowedTargetBlueprints } from '../records/relationshipTargets';
 import { RelationshipTargetPicker } from './RelationshipTargetPicker';
+import {
+  relationshipMatches,
+  type RelationshipMatch,
+} from '../records/constants';
 
 type Props = {
   blueprintName?: (code: string) => string;
@@ -44,6 +48,9 @@ export const RelationshipFacetChip = ({
   const targetBlueprints = allowedTargetBlueprints(facet.sourceRelationship);
   const selectionLabels = useRelationshipSelectionLabels(facet.selectedIds);
   const [firstId] = facet.selectedIds;
+  // A tree selection matches descendants, which a match mode doesn't apply to.
+  const matchable = !facet.hierarchyField && !facet.ownTree;
+  const matchesAll = matchable && facet.match === relationshipMatches.all;
   const chipLabel =
     firstId === undefined
       ? undefined
@@ -51,10 +58,15 @@ export const RelationshipFacetChip = ({
           field: fieldLabel,
           values:
             facet.selectedIds.length > 1
-              ? t('explorer.relationshipFilterValues', {
-                  rest: facet.selectedIds.length - 1,
-                  first: selectionLabels.get(firstId) ?? firstId,
-                })
+              ? t(
+                  matchesAll
+                    ? 'explorer.relationshipFilterAllValues'
+                    : 'explorer.relationshipFilterValues',
+                  {
+                    rest: facet.selectedIds.length - 1,
+                    first: selectionLabels.get(firstId) ?? firstId,
+                  },
+                )
               : (selectionLabels.get(firstId) ?? firstId),
         });
   return (
@@ -89,6 +101,11 @@ export const RelationshipFacetChip = ({
           }
           selectedIds={facet.selectedIds}
           targetBlueprints={targetBlueprints}
+          {...(matchable && {
+            match: facet.match ?? relationshipMatches.any,
+            onMatchChange: (match: RelationshipMatch) =>
+              onUpdate(code, { match }),
+          })}
         />
       </RelationshipSelectorDialog>
     </>
