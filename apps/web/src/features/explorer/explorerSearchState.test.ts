@@ -202,6 +202,15 @@ describe('relationship match mode', () => {
     expect(updateRelationshipFacets(all, lineItem, { match: 'any' })).toEqual([
       { field: lineItem, selectedIds: [brandId, shoesId] },
     ]);
+    // Past the records `all` may require, the facet is back on any.
+    const many = Array.from(
+      { length: 101 },
+      (_, index) =>
+        `123e4567-e89b-12d3-a456-${String(index).padStart(12, '0')}`,
+    );
+    expect(
+      updateRelationshipFacets(all, lineItem, { selectedIds: many }),
+    ).toEqual([{ field: lineItem, selectedIds: many }]);
   });
 });
 

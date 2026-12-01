@@ -70,6 +70,20 @@ describe('reverseHopPaths', () => {
     ).toEqual({ relationshipPaths: [], fieldPaths: [] });
   });
 
+  it('leaves out blueprints named like what the API reads first', () => {
+    const linking = [{ blueprint: 'order_line', fields: ['order'] }];
+    // A relationship of the order, or the order's own name, would be
+    // followed forward instead.
+    for (const reserved of ['ORDER_LINE', 'order_line'])
+      expect(
+        reverseHopPaths('order', linking, [orderLine], [reserved]),
+      ).toEqual({ relationshipPaths: [], fieldPaths: [] });
+    expect(
+      reverseHopPaths('order', linking, [orderLine], ['customer'])
+        .relationshipPaths,
+    ).toHaveLength(1);
+  });
+
   it('waits for a linking blueprint to load', () => {
     expect(
       reverseHopPaths(

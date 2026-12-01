@@ -62,12 +62,16 @@ impl AttricatRepository {
         path: &str,
         name: &str,
     ) -> Result<Option<ResolvedReverseHop>, RepositoryError> {
+        // Each blueprint by its latest published revision, so an old name
+        // neither finds it nor makes another ambiguous.
         let candidates: Vec<(String, bool)> = sqlx::query_as(
-            r#"SELECT DISTINCT code, lower(code) = lower($2)
-               FROM blueprints
-               WHERE workspace_id = $1 AND kind = 'record' AND status = 'published'
-                 AND deleted_at IS NULL
-                 AND (lower(code) = lower($2) OR lower(name) = lower($2))"#,
+            r#"SELECT code, lower(code) = lower($2)
+               FROM (SELECT DISTINCT ON (id) code, name
+                     FROM blueprints
+                     WHERE workspace_id = $1 AND kind = 'record' AND status = 'published'
+                       AND deleted_at IS NULL
+                     ORDER BY id, version DESC) latest
+               WHERE lower(code) = lower($2) OR lower(name) = lower($2)"#,
         )
         .bind(self.workspace_id.0)
         .bind(name)
@@ -91,9 +95,15 @@ impl AttricatRepository {
         let relationships: Vec<String> = relationships_to(&source.attributes, selected_code)
             .map(str::to_owned)
             .collect();
+        let readable = self
+            .actor_reads_blueprints(std::iter::once(&source.id))
+            .await?;
         let field = match relationships.as_slice() {
             [] => return Ok(None),
             [field] => field.clone(),
+            // A reader who can't read the linking records learns nothing of
+            // their relationships: the hop simply matches nothing for them.
+            [field, ..] if !readable => field.clone(),
             _ => {
                 return Err(RepositoryError::AmbiguousReverseRelationship {
                     path: path.to_owned(),
@@ -103,9 +113,6 @@ impl AttricatRepository {
                 });
             }
         };
-        let readable = self
-            .actor_reads_blueprints(std::iter::once(&source.id))
-            .await?;
         let hop = ReverseHop {
             blueprint_id: source.id,
             field,

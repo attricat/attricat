@@ -403,8 +403,8 @@ not capped.
 
 `relationship_filters` items are `{ field, selected_target_ids, match? }`.
 `match` is `any` (the default: a record linking to at least one selected
-record) or `all` (one linking to every selected record); anything else is
-`400 invalid_relationship_match`. Filter paths, like query selectors, may start
+record) or `all` (one linking to every selected record, at most 100 of them,
+or `422 invalid_input`); anything else is `400 invalid_relationship_match`. Filter paths, like query selectors, may start
 with a reverse hop through a blueprint that links to the searched one; see
 [Reverse hops](relationship-aware-search.md#reverse-hops).
 

@@ -136,6 +136,11 @@ export const relationshipMatches = {
 } as const;
 export type RelationshipMatch =
   (typeof relationshipMatches)[keyof typeof relationshipMatches];
+/**
+ * Most selected records an `all` relationship filter may require, as the
+ * API's `MAX_SELECTED_IDS`: each becomes its own test.
+ */
+export const maximumAllMatchSelections = 100;
 
 /** Which way a movement record changes the balance of its target. */
 export const movementDirections = {

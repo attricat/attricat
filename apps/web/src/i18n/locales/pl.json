@@ -1561,6 +1561,7 @@
     "relationshipMatchLabel": "Dopasowanie",
     "relationshipMatchAny": "Dowolny z wybranych",
     "relationshipMatchAll": "Wszystkie wybrane",
+    "relationshipMatchAllLimit": "Opcja „Wszystkie wybrane” działa dla najwyżej {{count}} rekordów.",
     "removeRelationshipFilter": "Usuń filtr relacji {{filter}}",
     "removeAttributeFilter": "Usuń filtr atrybutu {{filter}}",
     "attribute": "Atrybut",

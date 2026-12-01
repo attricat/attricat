@@ -1493,6 +1493,7 @@
     "relationshipMatchLabel": "Match",
     "relationshipMatchAny": "Any selected",
     "relationshipMatchAll": "All selected",
+    "relationshipMatchAllLimit": "“All selected” works with up to {{count}} records.",
     "removeRelationshipFilter": "Remove relationship filter {{filter}}",
     "removeAttributeFilter": "Remove attribute filter {{filter}}",
     "attribute": "Attribute",

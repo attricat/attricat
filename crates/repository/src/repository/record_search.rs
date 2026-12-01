@@ -3813,7 +3813,8 @@ impl AttricatRepository {
                 Ok(_)
                 | Err(
                     RepositoryError::InvalidSearchQuery(_)
-                    | RepositoryError::RelationshipPathConflict(_),
+                    | RepositoryError::RelationshipPathConflict(_)
+                    | RepositoryError::AmbiguousReverseRelationship { .. },
                 ) => continue,
                 Err(error) => return Err(error),
             };

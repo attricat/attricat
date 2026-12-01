@@ -11,6 +11,7 @@ import type { ExplorerSearch, ExplorerSort } from './search';
 import type { Attribute } from '../records/api';
 import {
   attributeCardinalities,
+  maximumAllMatchSelections,
   relationshipMatches,
   type RelationshipMatch,
 } from '../records/constants';
@@ -165,9 +166,12 @@ export const updateRelationshipFacets = (
     ...updates,
   };
   // A match mode chooses among several selected records; with fewer, or
-  // when set back to the default, it is dropped from the URL.
+  // when set back to the default, it is dropped from the URL. Past the
+  // records `all` may require, the picker shows it back on any.
+  const selected = nextFacet.selectedIds?.length ?? 0;
   if (
-    (nextFacet.selectedIds?.length ?? 0) < 2 ||
+    selected < 2 ||
+    selected > maximumAllMatchSelections ||
     nextFacet.match === relationshipMatches.any
   )
     delete nextFacet.match;

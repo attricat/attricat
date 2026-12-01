@@ -90,18 +90,25 @@ const nestedRelationships = (
  * ("Order line → Quantity"). A path through it starts with the blueprint's
  * code, which the API resolves as a reverse hop. A blueprint linking through
  * several relationships is left out, as a path couldn't say which it means,
- * and so is the relationship back to the searched blueprint.
+ * and so is the relationship back to the searched blueprint. So is one whose
+ * code is a name the API reads first, ignoring case: one of the searched
+ * blueprint's relationships, or its own code or name (`reservedNames`).
  */
 export const reverseHopPaths = (
   blueprintCode: string,
   linking: LinkingBlueprint[],
   sources: (BlueprintWithAttributes | undefined)[],
+  reservedNames: readonly string[] = [],
 ) => {
   const relationshipPaths: RelationshipPath[] = [];
   const fieldPaths: Attribute[] = [];
+  const reserved = new Set(
+    [blueprintCode, ...reservedNames].map((name) => name.toLowerCase()),
+  );
   linking.forEach(({ blueprint: code, fields }, index) => {
     const source = sources[index];
-    if (fields.length !== 1 || !source) return;
+    if (fields.length !== 1 || !source || reserved.has(code.toLowerCase()))
+      return;
     const sourceName = lexiconText(source.blueprint.name);
     const passed = [blueprintCode, code];
     const pathOf = (attribute: Attribute) => ({
@@ -138,6 +145,8 @@ export const useRelationshipFilterPaths = (
   blueprintCode: string,
   directRelationships: SingleTargetRelationshipFilterAttribute[],
   enabled: boolean,
+  /** Names the API resolves before a reverse hop; see `reverseHopPaths`. */
+  reservedNames: readonly string[] = [],
 ) => {
   const directPaths = directRelationships.map((attribute) => ({
     attribute,
@@ -168,6 +177,7 @@ export const useRelationshipFilterPaths = (
     blueprintCode,
     linking,
     linkingBlueprints.map((result) => result.data),
+    reservedNames,
   );
   const reverseTargets = useTargetBlueprints(
     reverse.relationshipPaths,

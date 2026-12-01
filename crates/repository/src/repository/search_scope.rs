@@ -6,8 +6,8 @@ use attricat_validation::predicate::MAX_TAG_LENGTH;
 use std::collections::{HashMap, HashSet};
 
 use attricat_validation::saved_search::{
-    FIELD_PATH_SEPARATOR, FilterConditionError, MAX_RELATIONSHIP_HOPS, SYSTEM_TAG_SORT_PREFIX,
-    filter_condition_value, system_tag_sort,
+    FIELD_PATH_SEPARATOR, FilterConditionError, MAX_RELATIONSHIP_HOPS, MAX_SELECTED_IDS,
+    SYSTEM_TAG_SORT_PREFIX, filter_condition_value, system_tag_sort,
 };
 use thiserror::Error;
 use tracing::Instrument;
@@ -299,8 +299,11 @@ impl AttricatRepository {
         let [first, _, ..] = parts else {
             return Ok(None);
         };
+        // Ignoring case, as the blueprint names are matched, so a miscased
+        // relationship is reported rather than read as a reverse hop.
         let names_relationship = blueprint.attributes.iter().any(|attribute| {
-            attribute.code == *first && attribute.value_type == ValueType::Relationship
+            attribute.code.eq_ignore_ascii_case(first)
+                && attribute.value_type == ValueType::Relationship
         });
         let names_blueprint = first.eq_ignore_ascii_case(&blueprint.blueprint.code)
             || first.eq_ignore_ascii_case(&blueprint.blueprint.name);
@@ -310,6 +313,26 @@ impl AttricatRepository {
         Ok(self
             .resolve_reverse_hop(&blueprint.blueprint.code, field, first)
             .await?)
+    }
+
+    /// The searchable reusable attribute `leaf` attached to records of the
+    /// latest revision of the blueprint `code`.
+    async fn linking_reusable_attribute(
+        &self,
+        code: &str,
+        leaf: &str,
+    ) -> Result<Option<crate::model::ReusableAttribute>, SearchScopeError> {
+        let Some(blueprint) = self.get_blueprint_by_code(code).await? else {
+            return Ok(None);
+        };
+        Ok(self
+            .attached_reusable_attribute_for_blueprint(
+                blueprint.blueprint.id,
+                blueprint.blueprint.version,
+                leaf,
+            )
+            .await?
+            .filter(|attribute| attribute.searchable))
     }
 
     /// Resolves an attribute filter's field path, operator and value against
@@ -330,52 +353,18 @@ impl AttricatRepository {
         let reverse = self
             .filter_reverse_hop(blueprint, &filter.field, &parts)
             .await?;
-        let (relationship_path, attribute_code, value_type, reusable, value_schema) =
-            if let Some(ResolvedReverseHop { source, .. }) = &reverse {
-                // The rest of the path starts from the linking blueprint.
-                let rest = &parts[1..];
-                if let [leaf] = rest {
-                    let attribute = source
-                        .attributes
-                        .iter()
-                        .find(|attribute| attribute.code == *leaf)
-                        .ok_or_else(|| SearchScopeError::Invalid {
-                            message: format!(
-                                "filters.field leaf '{leaf}' is not an attribute of '{}'",
-                                source.code
-                            ),
-                            blueprint: None,
-                        })?;
-                    (
-                        Vec::new(),
-                        attribute.code.clone(),
-                        attribute.value_type,
-                        false,
-                        attribute.value_schema.clone(),
-                    )
-                } else {
-                    let resolved = self
-                        .resolve_scope_path_from(
-                            (&source.code, &source.attributes),
-                            &filter.field,
-                            rest,
-                            "filters.field",
-                            PathUse::Filter,
-                        )
-                        .await?;
-                    (
-                        resolved.hops.relationships,
-                        resolved.leaf.code,
-                        resolved.leaf.value_type,
-                        false,
-                        resolved.leaf.value_schema,
-                    )
-                }
-            } else if parts.len() == 1 {
-                match blueprint
+        let (relationship_path, attribute_code, value_type, reusable, value_schema) = if let Some(
+            ResolvedReverseHop { source, .. },
+        ) =
+            &reverse
+        {
+            // The rest of the path starts from the linking blueprint.
+            let rest = &parts[1..];
+            if let [leaf] = rest {
+                match source
                     .attributes
                     .iter()
-                    .find(|attribute| attribute.code == leaf)
+                    .find(|attribute| attribute.code == *leaf)
                 {
                     Some(attribute) => (
                         Vec::new(),
@@ -384,23 +373,19 @@ impl AttricatRepository {
                         false,
                         attribute.value_schema.clone(),
                     ),
+                    // A searchable reusable attribute attached to the
+                    // linking blueprint's records.
                     None => {
                         let attribute = self
-                            .attached_reusable_attribute_for_blueprint(
-                                blueprint.blueprint.id,
-                                blueprint.blueprint.version,
-                                leaf,
-                            )
-                            .await?
-                            .filter(|attribute| attribute.searchable)
-                            .ok_or_else(|| {
-                                invalid_in(
-                                    format!(
-                                        "filters.field leaf '{leaf}' is not a searchable attribute"
+                                .linking_reusable_attribute(&source.code, leaf)
+                                .await?
+                                .ok_or_else(|| SearchScopeError::Invalid {
+                                    message: format!(
+                                        "filters.field leaf '{leaf}' is not a searchable attribute of '{}'",
+                                        source.code
                                     ),
-                                    blueprint,
-                                )
-                            })?;
+                                    blueprint: None,
+                                })?;
                         (
                             Vec::new(),
                             format!("{}:{}", attribute.namespace, attribute.code),
@@ -412,10 +397,10 @@ impl AttricatRepository {
                 }
             } else {
                 let resolved = self
-                    .resolve_scope_path(
-                        blueprint,
+                    .resolve_scope_path_from(
+                        (&source.code, &source.attributes),
                         &filter.field,
-                        &parts,
+                        rest,
                         "filters.field",
                         PathUse::Filter,
                     )
@@ -427,7 +412,64 @@ impl AttricatRepository {
                     false,
                     resolved.leaf.value_schema,
                 )
-            };
+            }
+        } else if parts.len() == 1 {
+            match blueprint
+                .attributes
+                .iter()
+                .find(|attribute| attribute.code == leaf)
+            {
+                Some(attribute) => (
+                    Vec::new(),
+                    attribute.code.clone(),
+                    attribute.value_type,
+                    false,
+                    attribute.value_schema.clone(),
+                ),
+                None => {
+                    let attribute = self
+                        .attached_reusable_attribute_for_blueprint(
+                            blueprint.blueprint.id,
+                            blueprint.blueprint.version,
+                            leaf,
+                        )
+                        .await?
+                        .filter(|attribute| attribute.searchable)
+                        .ok_or_else(|| {
+                            invalid_in(
+                                format!(
+                                    "filters.field leaf '{leaf}' is not a searchable attribute"
+                                ),
+                                blueprint,
+                            )
+                        })?;
+                    (
+                        Vec::new(),
+                        format!("{}:{}", attribute.namespace, attribute.code),
+                        attribute.value_type,
+                        true,
+                        attribute.value_schema,
+                    )
+                }
+            }
+        } else {
+            let resolved = self
+                .resolve_scope_path(
+                    blueprint,
+                    &filter.field,
+                    &parts,
+                    "filters.field",
+                    PathUse::Filter,
+                )
+                .await?;
+            (
+                resolved.hops.relationships,
+                resolved.leaf.code,
+                resolved.leaf.value_type,
+                false,
+                resolved.leaf.value_schema,
+            )
+        };
         // "Assigned to me" matches the actor and each of the actor's teams.
         if let Some(value) = self
             .current_user_filter_value(
@@ -502,6 +544,18 @@ impl AttricatRepository {
                 }
             })?,
         };
+        let mut selected_target_ids = filter.selected_target_ids.clone();
+        // `all` tests each selected record on its own, so it is bounded as
+        // saved searches bound their selections.
+        if match_mode == RelationshipMatch::All {
+            selected_target_ids.sort_unstable();
+            selected_target_ids.dedup();
+            if selected_target_ids.len() > MAX_SELECTED_IDS {
+                return Err(invalid(format!(
+                    "relationship_filters.selected_target_ids may list at most {MAX_SELECTED_IDS} records with match all"
+                )));
+            }
+        }
         // The last hop matches the selected records directly, so it may link
         // to several blueprints or any; the hops before it continue in the
         // targets their declarations agree on.
@@ -586,7 +640,7 @@ impl AttricatRepository {
             field: filter.field.clone(),
             reverse: reverse.map(|resolved| resolved.hop),
             relationship_path,
-            selected_target_ids: filter.selected_target_ids.clone(),
+            selected_target_ids,
             match_mode,
         })
     }

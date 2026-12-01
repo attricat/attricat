@@ -506,6 +506,64 @@ async fn reverse_hops_follow_precedence_and_limits(pool: PgPool) {
     assert_eq!(error["error"]["details"]["value"], "every");
     assert_eq!(error["error"]["details"]["allowed"], json!(["any", "all"]));
 
+    // `all` tests each selected record on its own, so it is bounded.
+    let many: Vec<String> = (0..101).map(|_| Uuid::new_v4().to_string()).collect();
+    expect_error(
+        search(json!({"relationship_filters": [{"field": "rh_order_line.item", "selected_target_ids": many, "match": "all"}]})).await,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "invalid_input",
+    )
+    .await;
+    // A miscased relationship of the order is reported, not read as a
+    // reverse hop through the promo blueprint of that code.
+    expect_error(
+        search(json!({"filters": [{"field": "RH_PROMO.name", "operator": "eq", "value": "x"}]}))
+            .await,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "invalid_input",
+    )
+    .await;
+    // A blueprint is found by its current name only.
+    let promo = catalog
+        .blueprints
+        .iter()
+        .find(|blueprint| blueprint["blueprint"]["code"] == "rh_promo")
+        .unwrap();
+    let revision = expect_success(
+        client
+            .post(format!(
+                "{base_url}/blueprints/{}/versions",
+                promo["blueprint"]["id"].as_str().unwrap()
+            ))
+            .json(&json!({"definition": PROMO.replace("name: Promo", "name: Deal")}))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    expect_success(
+        client
+            .post(format!(
+                "{base_url}/blueprints/{}/versions/{}/publish",
+                revision["blueprint"]["id"].as_str().unwrap(),
+                revision["blueprint"]["version"]
+            ))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(
+        order_ids(&client, &base_url, json!({"query": "deal.name:gizmo"})).await,
+        ids(&[&catalog.first])
+    );
+    expect_error(
+        search(json!({"query": "promo.name:gizmo"})).await,
+        StatusCode::BAD_REQUEST,
+        "invalid_input",
+    )
+    .await;
+
     // The Explorer finds reverse hops through the linking blueprints.
     let incoming = get_json(
         &client,
@@ -694,6 +752,13 @@ async fn reverse_hops_never_reveal_unreadable_linking_records(pool: PgPool) {
         .is_empty()
     );
     assert!(found(String::new(), widget_filter()).await.is_empty());
+    // An unreadable blueprint linking through several relationships matches
+    // nothing rather than naming them in an ambiguity error.
+    assert!(
+        found("rh_transfer.name:x".into(), Vec::new())
+            .await
+            .is_empty()
+    );
     // The orders themselves are still found.
     assert_eq!(
         found("number:O-1".into(), Vec::new()).await,

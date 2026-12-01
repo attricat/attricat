@@ -50,6 +50,7 @@ import { useRelationshipFilterPaths } from './useRelationshipFilterPaths';
 import { smallIconSize } from '../../components/iconSizes';
 import { useTimeZone } from '../../time/useInstantFormat';
 import { lexiconText } from '../lexicon/lexicon';
+import { attributeValueTypes } from '../records/valueTypes';
 import {
   ExportStatusFilterControl,
   type ExportStatusFilterValue,
@@ -212,6 +213,18 @@ export const ExplorerFilterBar = ({
     blueprint,
     relationshipAttributes.filter(hasSingleFilterTarget),
     (open && editor.editingIndex === null) || hasPathFilter,
+    // The API reads these before a reverse hop through a same-named blueprint.
+    [
+      ...attributes
+        .filter(
+          (attribute) =>
+            attribute.value_type === attributeValueTypes.relationship,
+        )
+        .map((attribute) => attribute.code),
+      ...blueprints
+        .filter((item) => item.code === blueprint)
+        .map((item) => lexiconText(item.name)),
+    ],
   );
   const reusableFields = useQuery(reusableFilterFieldOptions(blueprint));
   // Attached reusable attributes are filtered by their qualified code.
@@ -227,6 +240,9 @@ export const ExplorerFilterBar = ({
   const filterableAttributes: Attribute[] = [
     ...new Map(
       [
+        // Reverse fields come first, so nothing they share a code with is
+        // replaced by them.
+        ...relationshipPaths.fieldPaths,
         ...localAttributes,
         // Table path entries carry only a code, type and names; never let one
         // replace a local attribute's name and schema (status and assignee
@@ -245,8 +261,6 @@ export const ExplorerFilterBar = ({
               name: relationshipPathLabel(path.code, path),
             }),
           })),
-        // Fields of the records linking to these, through a reverse hop.
-        ...relationshipPaths.fieldPaths,
         ...relationshipAttributes,
         ...relationshipPaths.relationshipPaths,
       ].map((attribute) => [attribute.code, attribute]),

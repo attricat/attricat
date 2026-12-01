@@ -4249,6 +4249,17 @@ fn invalid_seed_resources_are_rejected_offline() {
             "unknown attribute 'missing'",
         ),
         (
+            // A sort follows the blueprint's own relationships, never back
+            // through the records linking to it.
+            "saved_searches",
+            "saved-searches/unnamed.json",
+            String::from_utf8(UNNAMED_SEARCH.to_vec())
+                .unwrap()
+                .replace("\"field\":\"categories.name\"", "\"field\":\"category.name\"")
+                .into_bytes(),
+            "'category'",
+        ),
+        (
             "rules",
             "rules/name-required.yaml",
             rule_with_predicate(
@@ -5098,6 +5109,57 @@ fn saved_search_state_is_validated_with_physical_codes_while_planning() {
     );
     assert!(search.normalized_payload.is_none());
     assert!(!long.ready);
+}
+
+#[test]
+fn saved_search_filters_may_reach_back_through_linking_blueprints() {
+    // Categories link to products through `products`, so on products
+    // `category.name` reaches back through the categories listing them.
+    let state = |filter: &str| {
+        let mut search: Value = serde_json::from_slice(UNNAMED_SEARCH).unwrap();
+        search["state"]["attributeFilters"] =
+            json!([{"field": filter, "operator": "eq", "value": "Shoes"}]);
+        search["state"]["relationshipFacets"] =
+            json!([{"field": "category.products", "targetBlueprint": "blueprints/product"}]);
+        serde_json::to_vec(&search).unwrap()
+    };
+    let plan_with = |bytes: Vec<u8>| {
+        let path = "saved-searches/unnamed.json";
+        let (mut manifest, files) = seed_manifest();
+        manifest["resources"]["saved_searches"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|resource| resource["path"] == path)
+            .unwrap()["sha256"] = json!(digest(&bytes));
+        let files = files
+            .into_iter()
+            .map(|(candidate, content)| {
+                if candidate == path {
+                    (candidate, bytes.as_slice())
+                } else {
+                    (candidate, content)
+                }
+            })
+            .collect::<Vec<_>>();
+        let pack = ValidatedSolutionPack::from_tar_zst(&archive(&manifest, &files))
+            .map_err(|error| format!("{error:?}"))?;
+        let plan = build_solution_pack_plan(
+            &pack,
+            "ecom",
+            BlueprintPublication::Publish,
+            &seed_workspace(SeedWorkspaceSnapshot::default()),
+        )
+        .unwrap();
+        Ok::<_, String>(action(&plan, "saved-searches/unnamed").action)
+    };
+    assert_eq!(
+        plan_with(state("category.name")),
+        Ok(PlanActionKind::Create)
+    );
+    // The blueprint's own relationship still comes first.
+    let refused = plan_with(state("categories.missing")).unwrap_err();
+    assert!(refused.contains("unknown attribute 'missing'"), "{refused}");
 }
 
 const INVENTORY_ISSUE: &[u8] = br#"

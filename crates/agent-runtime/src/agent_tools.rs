@@ -151,6 +151,20 @@ struct SavedSearchRelationshipFacet {
     field: String,
     #[serde(rename = "selectedIds")]
     selected_ids: Vec<Uuid>,
+    /// A [`attricat_domain::states::RelationshipMatch`] code; any when absent.
+    #[serde(default, rename = "match")]
+    match_mode: Option<String>,
+}
+
+impl SavedSearchRelationshipFacet {
+    /// The facet as saved search state stores it.
+    fn state(&self) -> Value {
+        let mut facet = json!({"field": self.field, "selectedIds": self.selected_ids});
+        if let Some(mode) = &self.match_mode {
+            facet["match"] = json!(mode);
+        }
+        facet
+    }
 }
 
 fn valid_saved_filter(filter: &crate::model::SearchFilter) -> bool {
@@ -873,12 +887,12 @@ pub fn definitions() -> Vec<ToolDefinition> {
         definition(
             "create_saved_search",
             "Save a named Explorer search for the initiating user. Find the blueprint code with list_blueprints first. attributeFilters use {field, operator, value}; relationshipFacets use {field, selectedIds} of target record UUIDs. The search is private unless visibility is workspace. This change requires approval. Return the saved search link to the user.",
-            json!({"type":"object","required":["name","blueprint"],"properties":{"name":{"type":"string"},"description":{"type":"string"},"visibility":{"type":"string","enum":SAVED_SEARCH_VISIBILITIES},"blueprint":{"type":"string"},"version":{"type":"integer","minimum":1},"all_versions":{"type":"boolean"},"query":{"type":"string"},"attributeFilters":attribute_filter_parameters(),"relationshipFacets":{"type":"array","maxItems":MAX_SEARCH_FILTERS,"items":{"type":"object","required":["field","selectedIds"],"properties":{"field":{"type":"string"},"selectedIds":{"type":"array","minItems":1,"maxItems":MAX_SELECTED_IDS,"items":{"type":"string","format":"uuid"}}},"additionalProperties":false}}},"additionalProperties":false}),
+            json!({"type":"object","required":["name","blueprint"],"properties":{"name":{"type":"string"},"description":{"type":"string"},"visibility":{"type":"string","enum":SAVED_SEARCH_VISIBILITIES},"blueprint":{"type":"string"},"version":{"type":"integer","minimum":1},"all_versions":{"type":"boolean"},"query":{"type":"string"},"attributeFilters":attribute_filter_parameters(),"relationshipFacets":{"type":"array","maxItems":MAX_SEARCH_FILTERS,"items":{"type":"object","required":["field","selectedIds"],"properties":{"field":{"type":"string"},"selectedIds":{"type":"array","minItems":1,"maxItems":MAX_SELECTED_IDS,"items":{"type":"string","format":"uuid"}},"match":{"type":"string","enum":attricat_domain::states::RelationshipMatch::codes(),"description":"any (default) or all: records linked to every selected ID."}},"additionalProperties":false}}},"additionalProperties":false}),
         ),
         definition(
             "update_saved_search",
             "Update an existing saved Explorer search owned by the initiating user, preserving every omitted field. Get its ID with list_saved_searches and inspect it with get_saved_search first. Provide only changed fields; empty attributeFilters or relationshipFacets arrays clear those filters. This change requires approval. Return the existing saved search link.",
-            json!({"type":"object","required":["saved_view_id"],"properties":{"saved_view_id":{"type":"string","format":"uuid"},"name":{"type":"string"},"description":{"type":"string"},"visibility":{"type":"string","enum":SAVED_SEARCH_VISIBILITIES},"blueprint":{"type":"string"},"version":{"type":"integer","minimum":1},"all_versions":{"type":"boolean"},"query":{"type":"string"},"attributeFilters":attribute_filter_parameters(),"relationshipFacets":{"type":"array","maxItems":MAX_SEARCH_FILTERS,"items":{"type":"object","required":["field","selectedIds"],"properties":{"field":{"type":"string"},"selectedIds":{"type":"array","minItems":1,"maxItems":MAX_SELECTED_IDS,"items":{"type":"string","format":"uuid"}}},"additionalProperties":false}}},"additionalProperties":false}),
+            json!({"type":"object","required":["saved_view_id"],"properties":{"saved_view_id":{"type":"string","format":"uuid"},"name":{"type":"string"},"description":{"type":"string"},"visibility":{"type":"string","enum":SAVED_SEARCH_VISIBILITIES},"blueprint":{"type":"string"},"version":{"type":"integer","minimum":1},"all_versions":{"type":"boolean"},"query":{"type":"string"},"attributeFilters":attribute_filter_parameters(),"relationshipFacets":{"type":"array","maxItems":MAX_SEARCH_FILTERS,"items":{"type":"object","required":["field","selectedIds"],"properties":{"field":{"type":"string"},"selectedIds":{"type":"array","minItems":1,"maxItems":MAX_SELECTED_IDS,"items":{"type":"string","format":"uuid"}},"match":{"type":"string","enum":attricat_domain::states::RelationshipMatch::codes(),"description":"any (default) or all: records linked to every selected ID."}},"additionalProperties":false}}},"additionalProperties":false}),
         ),
         definition(
             "update_record_annotations",
@@ -2847,7 +2861,7 @@ pub async fn execute_mutation(
                     &crate::model::RelationshipFilter {
                         field: facet.field.clone(),
                         selected_target_ids: facet.selected_ids.clone(),
-                        match_mode: None,
+                        match_mode: facet.match_mode.clone(),
                     },
                 )
                 .await?;
@@ -2875,7 +2889,7 @@ pub async fn execute_mutation(
                     input
                         .relationship_facets
                         .iter()
-                        .map(|facet| json!({"field":facet.field,"selectedIds":facet.selected_ids}))
+                        .map(SavedSearchRelationshipFacet::state)
                         .collect::<Vec<_>>()
                 );
             }
@@ -2993,7 +3007,12 @@ pub async fn execute_mutation(
                 if facets.is_empty() {
                     state.as_object_mut().unwrap().remove("relationshipFacets");
                 } else {
-                    state["relationshipFacets"] = json!(facets.iter().map(|facet| json!({"field":facet.field,"selectedIds":facet.selected_ids})).collect::<Vec<_>>());
+                    state["relationshipFacets"] = json!(
+                        facets
+                            .iter()
+                            .map(SavedSearchRelationshipFacet::state)
+                            .collect::<Vec<_>>()
+                    );
                 }
             }
             let Some(current) = repository.get_blueprint_by_code(&blueprint).await? else {
@@ -3022,7 +3041,7 @@ pub async fn execute_mutation(
                         &crate::model::RelationshipFilter {
                             field: facet.field.clone(),
                             selected_target_ids: facet.selected_ids.clone(),
-                            match_mode: None,
+                            match_mode: facet.match_mode.clone(),
                         },
                     )
                     .await?;

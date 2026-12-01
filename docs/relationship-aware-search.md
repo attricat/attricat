@@ -141,8 +141,10 @@ searching orders, `order_line.item.name:widget` reaches each order's lines (the
 `order_line` records whose `order` targets it), then their items. Resolution
 takes the first part as a reverse hop only when it is neither a relationship of
 the selected blueprint nor the selected blueprint's own code or name, so
-existing selectors keep their meaning. It is then a published record blueprint,
-by code or else by user-specified name, ignoring case, with a relationship
+existing selectors keep their meaning (filters compare relationship codes
+ignoring case here too, so a miscased relationship is reported rather than
+read as a hop). It is then a published record blueprint, by code or else by the
+user-specified name of its latest published revision, ignoring case, with a relationship
 declaring the selected blueprint among its targets (a relationship to any
 blueprint does not count). The rest of the path resolves from that blueprint as
 usual; `order_line:term`, `order_line.quantity:>=5`, `order_line.item:term`
@@ -175,8 +177,12 @@ Read authority follows the rule label paths use: a reader matches through a
 reverse hop only with a workspace or blueprint-family read grant on the linking
 blueprint (and a token that allows reading), or without an actor. Otherwise the
 hop compiles to `FALSE`, so search never reveals a linking record the reader
-cannot read, even one they may read on its own through a record grant. The
-records after the hop follow the rules of other qualified terms.
+cannot read, even one they may read on its own through a record grant. For
+such a reader a blueprint linking through several relationships is not
+reported as ambiguous either, as the error would name its relationships; the
+hop just matches nothing. The records after the hop follow the rules of other
+qualified terms. Label paths never resolve as reverse hops, and one that would
+be an ambiguous hop is skipped like any other that no longer resolves.
 
 ### Relationship filter match modes
 
@@ -184,8 +190,11 @@ A `relationship_filters` item with several `selected_target_ids` matches a
 record linking to any of them by default (`match: any`, one `= ANY(...)` test).
 `match: all` compiles one existence test per selected ID, ANDed, so a record
 must reach every one; through a reverse hop each ID may be reached by a
-different linking record. The mode is `RelationshipMatch` in
-`attricat_domain::states`; an unknown one is `400 invalid_relationship_match`.
+different linking record. `all` therefore takes at most `MAX_SELECTED_IDS`
+(100) distinct IDs, as saved searches do, and the Explorer offers it only up to
+that many. The mode is `RelationshipMatch` in `attricat_domain::states`; an
+unknown one is `400 invalid_relationship_match`. Agent saved-search tools carry
+a facet's `match` through.
 
 Explicit selectors may contain up to three relationship hops followed by a
 scalar leaf, such as `category.parent.name:summer`. Deeper selectors, implicit

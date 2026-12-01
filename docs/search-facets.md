@@ -133,7 +133,8 @@ more than one selected, the Explorer picker offers **Any selected** and **All
 selected**. The entry stores `match: "all"` (absent means any), which the
 search sends as the item's `match`, saved views and share links keep, and the
 filter pill shows as "all of …". Tree selections always match any node and its
-descendants. The Explorer's filter field list also offers relationship paths
+descendants. Saved searches that solution packs seed may name reverse-hop paths
+in `attributeFilters` and `relationshipFacets`, not in `sort`. The Explorer's filter field list also offers relationship paths
 that start with a reverse hop, such as "Order line → Item" on orders, and the
 linking blueprints' own fields; see
 [Reverse hops](relationship-aware-search.md#reverse-hops).

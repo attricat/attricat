@@ -8,6 +8,7 @@ import {
 } from '@mui/material';
 import { useId, useRef, useState } from 'react';
 import {
+  maximumAllMatchSelections,
   relationshipMatches,
   relationshipPickerModes,
   type RelationshipMatch,
@@ -137,10 +138,20 @@ export const RelationshipTargetPicker = ({
             <ToggleButton value={relationshipMatches.any}>
               {t('explorer.relationshipMatchAny')}
             </ToggleButton>
-            <ToggleButton value={relationshipMatches.all}>
+            <ToggleButton
+              disabled={selectedIds.length > maximumAllMatchSelections}
+              value={relationshipMatches.all}
+            >
               {t('explorer.relationshipMatchAll')}
             </ToggleButton>
           </ToggleButtonGroup>
+          {selectedIds.length > maximumAllMatchSelections && (
+            <Typography color="textSecondary" variant="body2">
+              {t('explorer.relationshipMatchAllLimit', {
+                count: maximumAllMatchSelections,
+              })}
+            </Typography>
+          )}
         </Stack>
       )}
       <RelationshipTargetList
