@@ -970,3 +970,134 @@ async fn a_record_write_grant_on_an_order_writes_and_deletes_its_lines(pool: PgP
 
     server.abort();
 }
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_draft_owner_revision_owns_nothing_yet(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    // Orders start without `lines`, so lines are plain records.
+    let unowned = order_blueprint()
+        .replace(
+            "\n  - code: lines\n    value_type: owned_records\n    blueprint: ors_line\n    back_link: order",
+            "",
+        )
+        .replace(r#""lock":["lines"]"#, r#""lock":"all""#);
+    let order_blueprint_value = create_blueprint(&client, &base_url, &unowned).await;
+    create_blueprint(&client, &base_url, &line_definition()).await;
+    let first = new_order(&client, &base_url, "First").await;
+    let second = new_order(&client, &base_url, "Second").await;
+    let line = new_line(&client, &base_url, &first, "line").await;
+    let move_to = |target: &Value| {
+        let target = target["id"].clone();
+        let client = client.clone();
+        let base_url = base_url.clone();
+        let line = line.clone();
+        async move {
+            let form = get_json(&client, format!("{base_url}/v1/records/{}", id(&line))).await;
+            client
+                .put(format!("{base_url}/v1/records/{}", id(&line)))
+                .json(&json!({
+                    "expected_updated_at": form["record"]["updated_at"],
+                    "relationships": [{"attribute_code": "order", "target_record_ids": [target]}],
+                }))
+                .send()
+                .await
+                .unwrap()
+        }
+    };
+
+    // A saved, unpublished draft that adds `lines` owns nothing yet.
+    let revision = expect_success(
+        client
+            .post(format!(
+                "{base_url}/blueprints/{}/versions",
+                blueprint_id(&order_blueprint_value)
+            ))
+            .json(&json!({ "definition": order_blueprint() }))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    expect_success(move_to(&second).await).await;
+
+    // Once published, the line stays with its order.
+    expect_success(
+        publish_version(
+            &client,
+            &base_url,
+            &order_blueprint_value,
+            revision["blueprint"]["version"].as_i64().unwrap(),
+        )
+        .await,
+    )
+    .await;
+    expect_error(
+        move_to(&first).await,
+        StatusCode::CONFLICT,
+        "owned_record_moved",
+    )
+    .await;
+
+    server.abort();
+}
+
+/// A status graph in which a new order may start closed, so a duplicate
+/// copies the order's closed status along with its lines.
+const CLOSABLE_STATUS: &str = r#"{"type":"string","enum":["draft","closed"],"x-attricat-status":{"version":1,"options":[{"code":"draft","label":"Draft"},{"code":"closed","label":"Closed","lock":"all"}],"transitions":[{"from":null,"to":"draft"},{"from":null,"to":"closed"},{"from":"draft","to":"closed"},{"from":"closed","to":"draft"}]}}"#;
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn duplicating_a_locked_order_copies_its_lines(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let order = format!(
+        "{}\nduplicate: {{}}",
+        order_blueprint().replace(STATUS, CLOSABLE_STATUS)
+    );
+    create_blueprint(&client, &base_url, &order).await;
+    create_blueprint(&client, &base_url, &line_definition()).await;
+    create_blueprint(&client, &base_url, COMPONENT).await;
+    let source = new_order(&client, &base_url, "Closed").await;
+    new_line(&client, &base_url, &source, "first").await;
+    new_line(&client, &base_url, &source, "second").await;
+    set_status(&client, &base_url, &source, "closed").await;
+
+    let copy = expect_status(
+        client
+            .post(format!("{base_url}/v1/records/{}/duplicate", id(&source)))
+            .send()
+            .await
+            .unwrap(),
+        StatusCode::CREATED,
+    )
+    .await;
+    let tree = get_json(
+        &client,
+        format!(
+            "{base_url}/v1/records/{}?include=owned_records",
+            copy["id"].as_str().unwrap()
+        ),
+    )
+    .await;
+    assert_eq!(
+        tree["owned_records"]["lines"].as_array().unwrap().len(),
+        2,
+        "{tree}"
+    );
+    // The copy is closed, so its lines are locked like the source's.
+    let copied_line = tree["owned_records"]["lines"][0]["record"].clone();
+    expect_error(
+        put(
+            &client,
+            &base_url,
+            &copied_line,
+            json!([scalar("note", "changed")]),
+        )
+        .await,
+        StatusCode::CONFLICT,
+        "record_locked",
+    )
+    .await;
+
+    server.abort();
+}

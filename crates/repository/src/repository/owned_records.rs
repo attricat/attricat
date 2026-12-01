@@ -75,11 +75,14 @@ const OWNED_BY_SQL: &str = r#"SELECT r.id, r.blueprint_id, r.blueprint_version,
 /// o.blueprint_id, oa.code)` per owner, with the owner's attribute that owns
 /// `c`, through `c`'s relationship that an
 /// `owned_records` attribute of the owner's revision names as its
-/// `back_link` for `c`'s blueprint. `$2` is the workspace.
+/// `back_link` for `c`'s blueprint, in the default context, as
+/// [`OWNED_BY_SQL`] follows it. `$2` is the workspace.
 pub(super) const OWNER_OF_SQL: &str = r#"SELECT o.id, o.blueprint_id, oa.code AS attribute
    FROM blueprints cb
    JOIN attribute_values av ON av.workspace_id = c.workspace_id
     AND av.record_id = c.id AND av.active AND av.relationship_target_record_id IS NOT NULL
+   JOIN attribute_contexts ctx ON ctx.id = av.context_id AND ctx.workspace_id = c.workspace_id
+    AND ctx.code = 'default'
    JOIN attributes a ON a.id = av.attribute_id AND a.workspace_id = c.workspace_id
     AND a.blueprint_id = c.blueprint_id AND a.blueprint_version = c.blueprint_version
     AND a.deleted_at IS NULL
@@ -255,9 +258,12 @@ impl AttricatRepository {
         record: &Record,
     ) -> Result<(), RepositoryError> {
         // The relationships that make records of this blueprint part of
-        // another, in any owner's revision.
+        // another, in any published owner revision: a draft owns nothing yet.
         let back_links: Vec<String> = sqlx::query_scalar(
             r#"SELECT DISTINCT oa.back_link FROM attributes oa
+               JOIN blueprints ob ON ob.workspace_id = oa.workspace_id
+                AND ob.id = oa.blueprint_id AND ob.version = oa.blueprint_version
+                AND ob.status = $4 AND ob.deleted_at IS NULL
                JOIN blueprints b ON b.workspace_id = oa.workspace_id AND b.code = oa.owned_blueprint_code
                WHERE oa.workspace_id = $1 AND oa.value_type = 'owned_records' AND oa.deleted_at IS NULL
                  AND b.id = $2 AND b.version = $3"#,
@@ -265,6 +271,7 @@ impl AttricatRepository {
         .bind(self.workspace_id.0)
         .bind(record.blueprint_id)
         .bind(record.blueprint_version)
+        .bind(attricat_domain::states::RevisionStatus::Published.as_str())
         .fetch_all(&mut **transaction)
         .await?;
         let back_links: Vec<String> = back_links
@@ -302,6 +309,10 @@ impl AttricatRepository {
                     attribute: attribute.clone(),
                 });
             }
+        }
+        // A duplicate creates the owned copies with their owner's copy.
+        if write.new_record && self.copying_owned_records {
+            return Ok(());
         }
         self.ensure_owners_unlocked(transaction, record.id).await
     }

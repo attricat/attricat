@@ -825,6 +825,28 @@ impl AttricatRepository {
         record_id: Uuid,
         expected_updated_at: Option<DateTime<Utc>>,
     ) -> Result<(Vec<AuditEventChange>, NewDomainEvent), RepositoryError> {
+        // A record whose revision can own records takes the relationship
+        // lock before listing them, as every link write does before writing,
+        // so no record can become part of it between the listing and its
+        // delete.
+        let owns_records: bool = sqlx::query_scalar(
+            r#"SELECT EXISTS (SELECT 1 FROM records r
+                 JOIN attributes a ON a.workspace_id = r.workspace_id
+                  AND a.blueprint_id = r.blueprint_id AND a.blueprint_version = r.blueprint_version
+                  AND a.value_type = 'owned_records' AND a.deleted_at IS NULL
+                 WHERE r.workspace_id = $1 AND r.id = $2)"#,
+        )
+        .bind(self.workspace_id.0)
+        .bind(record_id)
+        .fetch_one(&mut **transaction)
+        .await?;
+        if !owns_records {
+            return self
+                .delete_one_record_in_transaction(transaction, record_id, expected_updated_at)
+                .await;
+        }
+        self.lock_relationship_cardinality_writes(transaction)
+            .await?;
         let default_context_id = self.default_context_id().await?;
         let levels = self
             .owned_record_levels(

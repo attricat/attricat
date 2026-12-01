@@ -269,7 +269,7 @@ impl AttricatRepository {
         // together, so a failed copy cannot leave a partial duplicate
         // behind. The create links the files before it validates the copy,
         // so a record schema that requires a file attribute is satisfied.
-        let repository = self.tracking_record_mutations();
+        let repository = self.tracking_record_mutations().copying_owned_records();
         let mut transaction = self.pool.begin().await?;
         let (record, changes, event) = repository
             .create_record_in_transaction(&mut transaction, root.into_create(Uuid::new_v4(), None))

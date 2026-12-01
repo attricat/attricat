@@ -23,6 +23,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
             generations: None,
             // A tally belongs to one write in one workspace.
             staged_record_mutations: None,
+            copying_owned_records: false,
         }
     }
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import '../../../i18n';
@@ -69,6 +69,26 @@ describe('DuplicateRecordDialog', () => {
     ).toBeTruthy();
   });
 
+  it('cannot be confirmed until the preview says which values to ask for', async () => {
+    let resolve: (preview: {
+      owned_records: never[];
+      required_values: string[];
+    }) => void = () => {};
+    vi.mocked(getDuplicatePreview).mockReturnValue(
+      new Promise((done) => {
+        resolve = done;
+      }),
+    );
+    vi.mocked(getRecordForm).mockResolvedValue(recordForm);
+    renderDialog();
+
+    const confirm = screen.getByRole('button', { name: 'Duplicate record' });
+    expect((confirm as HTMLButtonElement).disabled).toBe(true);
+    resolve({ owned_records: [], required_values: ['code'] });
+    expect(await screen.findByLabelText(/Code/)).toBeTruthy();
+    expect(duplicateRecord).not.toHaveBeenCalled();
+  });
+
   it('says nothing more for a record that owns no records', async () => {
     vi.mocked(getDuplicatePreview).mockResolvedValue({
       owned_records: [],
@@ -131,7 +151,11 @@ describe('DuplicateRecordDialog', () => {
     const user = userEvent.setup();
     renderDialog(onClose);
 
-    await user.click(screen.getByRole('button', { name: 'Duplicate record' }));
+    const confirm = screen.getByRole('button', { name: 'Duplicate record' });
+    await waitFor(() =>
+      expect((confirm as HTMLButtonElement).disabled).toBe(false),
+    );
+    await user.click(confirm);
     await user.click(
       await screen.findByRole('button', { name: 'Create another Equipment' }),
     );
