@@ -78,9 +78,11 @@ Przydział roli obowiązuje w jednym zakresie:
 | Zakres | Obejmuje |
 | --- | --- |
 | **Cały obszar roboczy** | Wszystko. |
-| **Rodzina schematów** | Jeden schemat i jego rekordy we wszystkich wersjach. |
-| **Rekord** | Jeden rekord. |
+| **Rodzina schematów** | Jeden schemat i jego rekordy we wszystkich wersjach wraz z ich rekordami składowymi. |
+| **Rekord** | Jeden rekord wraz z jego [rekordami składowymi](/pl/reference/blueprint/#rekordy-składowe). |
 | **Poddrzewo kontekstu** | Ustawienia jednego kontekstu i kontekstów poniżej niego, ale nie jego kontekstu nadrzędnego ani kontekstów równorzędnych. Nie obejmuje rekordów ani ich wartości. |
+
+Przydział w rodzinie schematów lub w rekordzie obejmuje też odczyt, zmianę i usuwanie rekordów składowych tych rekordów, np. pozycji zamówienia, i kolejno ich rekordów składowych. Tworzenie rekordów, także pozycji, wymaga przydziału w całym obszarze roboczym.
 
 Przydziały sumują się. Osoba z rolą `viewer` w obszarze roboczym i `editor` w poddrzewie kontekstu `PL` może odczytywać wszystko, a także edytować lub usuwać kontekst `PL` i jego konteksty podrzędne oraz robić z nich kanały publikacji. Tworzenie kontekstów wymaga przydziału w całym obszarze roboczym. Przydział w poddrzewie kontekstu nie pozwala odczytywać ani edytować wartości rekordów w tych kontekstach: dostęp do rekordów wynika z przydziałów w obszarze roboczym, rodzinie schematów i rekordzie.
 

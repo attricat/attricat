@@ -79,8 +79,13 @@ export const attributeSchema = z
     readonly: z.boolean().optional(),
     /** The server refuses changes once another record links to this one. */
     lock_when_referenced: z.boolean().optional(),
-    /** A duplicate of the record this relationship links to copies this one. */
-    owned_by_target: z.boolean().optional(),
+    /**
+     * For an `owned_records` attribute: the blueprint whose records are part
+     * of the record, such as order lines of an order.
+     */
+    owned_blueprint_code: z.string().nullish(),
+    /** For an `owned_records` attribute: the owned blueprint's link back. */
+    back_link: z.string().nullish(),
     /** Numbered by the server on record creation; never written by clients. */
     generated: z
       .object({
@@ -189,7 +194,6 @@ export const blueprintSchema = z
     duplicate: z
       .object({
         values: z.record(z.string(), z.unknown()).optional(),
-        owned_depth: z.number().int().nonnegative().optional(),
       })
       .nullish(),
   })
@@ -563,7 +567,8 @@ export const incomingRelationshipBlueprintsSchema = z.object({
       fields: z.array(z.string()),
       /**
        * The one of `fields` through which its records are part of the
-       * blueprint's (`owned_by_target`), which a reverse hop follows.
+       * blueprint's (an `owned_records` attribute's `back_link`), which a
+       * reverse hop follows.
        */
       owned_by: z.string().nullable(),
     }),

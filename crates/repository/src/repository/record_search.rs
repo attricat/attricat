@@ -1,4 +1,4 @@
-use super::authorization::{GrantCodes, RECORD_GRANTED_SQL};
+use super::authorization::{GrantCodes, RECORD_DIRECTLY_GRANTED_SQL, RECORD_GRANTED_SQL};
 use super::relationship_paths::{PathBlueprint, WalkedHops, walk_hops};
 use super::search_page::{BROAD_SEARCH_SAMPLE_MATCHES, SEARCH_MATCH_SAMPLE};
 use super::*;
@@ -140,10 +140,9 @@ pub(super) fn resolved_context(value: &str, attribute: &str, path: &str) -> Stri
 pub struct RecordRelationshipFilter {
     pub field: String,
     /// The paths to the selected records; a record matches through any of
-    /// them. A named field has one;
-    /// [`CONTAINED_RECORDS_FIELD`](attricat_validation::saved_search::CONTAINED_RECORDS_FIELD) has one for
-    /// each relationship of each owned blueprint, and none when there are
-    /// none, so it matches nothing.
+    /// them. A relationship path has one; an `owned_records` attribute has
+    /// one for each relationship of its owned blueprint, and none when there
+    /// are none, so it matches nothing.
     pub paths: Vec<RelationshipFilterPath>,
     pub selected_target_ids: Vec<Uuid>,
     pub match_mode: RelationshipMatch,
@@ -3575,7 +3574,25 @@ impl AttricatRepository {
             3 => 10,
             _ => unreachable!("the grant set has three parameters"),
         });
-        let granted = RECORD_GRANTED_SQL.replace("$2", "$9");
+        // The owner chain runs once per target and, under
+        // [`HASH_JOINS_ONLY`], scans the workspace's records each time, so it
+        // is left out unless a target blueprint's records can be owned.
+        let targets_owned: bool = sqlx::query_scalar(
+            r#"SELECT EXISTS (SELECT 1 FROM attributes oa
+                 JOIN blueprints b ON b.workspace_id = oa.workspace_id AND b.code = oa.owned_blueprint_code
+                 WHERE oa.workspace_id = $1 AND oa.value_type = 'owned_records' AND oa.deleted_at IS NULL
+                   AND b.id = ANY($2))"#,
+        )
+        .bind(self.workspace_id.0)
+        .bind(target_blueprint_ids)
+        .fetch_one(&self.pool)
+        .await?;
+        let granted = if targets_owned {
+            RECORD_GRANTED_SQL.as_str()
+        } else {
+            RECORD_DIRECTLY_GRANTED_SQL
+        }
+        .replace("$2", "$9");
         let (records, matching_sql) = matching_records(matching.ids.is_some(), 11);
         let filters_sql = record_filters_clause(matching, 12);
         let edges = resolved_edges_sql(
@@ -3936,23 +3953,23 @@ impl AttricatRepository {
         Ok(terms)
     }
 
-    /// The reverse-hop selectors a plain term also matches through: each
-    /// relationship of the blueprints whose records are part of the selected
-    /// ones (`owned_by_target`), such as `order_line.item` searching orders,
-    /// leaving out those back to the selected blueprint, the owning one among
-    /// them.
+    /// The selectors a plain term also matches through: each relationship of
+    /// the records that are part of the selected ones, through the
+    /// `owned_records` attribute that owns them, such as `lines.item`
+    /// searching orders, leaving out those back to the selected blueprint,
+    /// the `back_link` among them.
     async fn owned_record_selectors(
         &self,
         selected: &BlueprintWithAttributes,
     ) -> Result<Vec<String>, RepositoryError> {
         let code = &selected.blueprint.code;
         Ok(self
-            .owned_record_blueprints(code)
+            .owned_links(code)
             .await?
             .iter()
-            .flat_map(|owned| {
-                super::reverse_hops::contained_relationships(owned, code).map(|attribute| {
-                    format!("{}{FIELD_PATH_SEPARATOR}{}", owned.code, attribute.code)
+            .flat_map(|link| {
+                super::reverse_hops::contained_relationships(&link.source, code).map(|attribute| {
+                    format!("{}{FIELD_PATH_SEPARATOR}{}", link.attribute, attribute.code)
                 })
             })
             .collect())

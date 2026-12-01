@@ -78,9 +78,11 @@ A role grant applies at one scope:
 | Scope | Applies to |
 | --- | --- |
 | **Entire workspace** | Everything. |
-| **Blueprint family** | One blueprint and its records, across all revisions. |
-| **Record** | One record. |
+| **Blueprint family** | One blueprint and its records, across all revisions, with the records that are part of them. |
+| **Record** | One record, with the records that are [part of it](/reference/blueprint/#owned-records). |
 | **Context subtree** | The context settings of one context and the contexts below it, but not its parent or siblings. It does not cover records or their values. |
+
+A blueprint family or record grant also covers reading, changing and deleting the records that are part of those records, such as an order's lines, and theirs in turn. Creating records, lines included, needs a workspace grant.
 
 Grants add up. A person with `viewer` on the workspace and `editor` on the `PL` context subtree can read everything, and can edit or delete the `PL` context and its children and make them publication channels. Creating contexts needs a workspace grant. A context subtree grant does not let anyone read or edit record values in those contexts: access to records comes from workspace, blueprint family, and record grants.
 

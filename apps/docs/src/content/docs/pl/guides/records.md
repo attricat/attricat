@@ -11,7 +11,7 @@ Strona rekordu ma jeden rząd kart pod paskiem narzędzi. Karta **Dane**, wybran
 
 W Przeglądarce wybierz **Utwórz rekord** (lub **Utwórz: *Schemat***, gdy wybrany jest schemat). Wypełnij formularz i zapisz. Nowe rekordy zawsze korzystają z bieżącej opublikowanej wersji schematu.
 
-Jeśli schemat pokazuje powiązane rekordy w edytowalnej tabeli, na przykład pozycje zlecenia, tę tabelę możesz wypełnić już w formularzu tworzenia; wiersze zostaną utworzone razem z rekordem w tym samym zapisie. Zobacz [Pozycje zlecenia](/pl/reference/blueprint/#pozycje-zlecenia).
+Jeśli schemat pokazuje powiązane rekordy w edytowalnej tabeli, na przykład [składowe](/pl/reference/blueprint/#rekordy-składowe) pozycje zlecenia, tę tabelę możesz wypełnić już w formularzu tworzenia; wiersze zostaną utworzone razem z rekordem w tym samym zapisie. Zobacz [Pozycje zlecenia](/pl/reference/blueprint/#pozycje-zlecenia).
 
 Formularz tworzenia przechowuje niezapisane wartości, także te wiersze, na czas trwania karty przeglądarki. Jeśli przeładujesz stronę lub do niej wrócisz, Attricat zaproponuje **Przywróć szkic** lub **Odrzuć szkic**. Szkic jest usuwany po zapisaniu. Szkice nigdy nie zawierają haseł ani plików.
 
@@ -19,7 +19,7 @@ Wartości wpisane podczas tworzenia rekordu są zapisywane w kontekście domyśl
 
 **Duplikuj rekord**, w menu **Akcje** rekordu lub w menu wiersza w Przeglądarce, jest dostępne, gdy schemat rekordu [pozwala na duplikaty](/pl/reference/blueprint/#duplikaty). Prosi o potwierdzenie, a następnie tworzy kopię z wartościami, relacjami i plikami rekordu i otwiera kopię. Ta opcja jest dostępna tylko wtedy, gdy Twoja rola przyznaje `records.write` w całym obszarze roboczym, ponieważ tworzy ona nowy rekord; przyznanie ograniczone do niektórych rekordów nie wystarczy. Wartości [kluczy unikalnych](/pl/reference/blueprint/#klucze-unikalne) schematu nie są kopiowane, ponieważ kopia nie może ich współdzielić z oryginałem: dla klucza unikalnego w całym obszarze roboczym pomijana jest wartość z kontekstu domyślnego, a dla klucza unikalnego w kontekście – wartości ze wszystkich kontekstów. Uzupełnij je w kopii. Jeśli atrybut klucza jest wymagany, kopii nie można utworzyć: okno dialogowe informuje o tym i proponuje zamiast tego **Utwórz kolejny rekord: *Schemat***.
 
-Schemat może określić wartości, z którymi startuje kopia, np. status ustawiony z powrotem na roboczy. Gdy kopiuje [rekordy składowe](/pl/reference/blueprint/#rekordy-składowe), np. pozycje zamówienia, okno dialogowe podaje, ile z nich zostanie skopiowanych, a kopia dostaje własne kopie tych rekordów. Duplikat zostaje odrzucony i nic nie jest kopiowane, jeśli któraś kopia zaksięgowałaby przesunięcie albo nie masz dostępu do niektórych z nich.
+Schemat może określić wartości, z którymi startuje kopia, np. status ustawiony z powrotem na roboczy. [Rekordy składowe](/pl/reference/blueprint/#rekordy-składowe), np. pozycje zamówienia, są zawsze kopiowane razem z rekordem: okno dialogowe podaje, ile z nich zostanie skopiowanych, a kopia dostaje własne kopie tych rekordów. Duplikat zostaje odrzucony i nic nie jest kopiowane, jeśli któraś kopia zaksięgowałaby przesunięcie albo nie masz dostępu do niektórych z nich.
 
 ## Edycja wartości
 
@@ -171,7 +171,7 @@ Rekord może mieć dowolnie wiele rozmów. Karta **Agenci** wyświetla je od naj
 
 ## Usuwanie rekordu
 
-**Usuń rekord** jest dostępne z uprawnieniem `records.delete` w menu **Akcje** rekordu lub w menu wiersza w Przeglądarce i wymaga potwierdzenia. Usunięty rekord znika z wyszukiwania, podglądów i okien wyboru relacji. Jego historia zostaje zachowana. Nie można usunąć rekordu w zablokowanym statusie, rekordu przesunięcia ani rekordu, który nadal ma saldo; zobacz [Stany magazynowe i inne salda](#stany-magazynowe-i-inne-salda).
+**Usuń rekord** jest dostępne z uprawnieniem `records.delete` w menu **Akcje** rekordu lub w menu wiersza w Przeglądarce i wymaga potwierdzenia. Usunięty rekord znika z wyszukiwania, podglądów i okien wyboru relacji. Jego historia zostaje zachowana. Nie można usunąć rekordu w zablokowanym statusie, rekordu przesunięcia ani rekordu, który nadal ma saldo; zobacz [Stany magazynowe i inne salda](#stany-magazynowe-i-inne-salda). Usunięcie rekordu usuwa też jego [rekordy składowe](/pl/reference/blueprint/#rekordy-składowe), np. pozycje zamówienia. Jeśli któregoś z nich nie można usunąć, nic nie zostaje usunięte.
 
 ## Z wiersza poleceń
 

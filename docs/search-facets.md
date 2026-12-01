@@ -135,10 +135,11 @@ search sends as the item's `match`, saved views and share links keep, and the
 filter pill shows as "all of …". Tree selections always match any node and its
 descendants. Saved searches that solution packs seed may name reverse-hop paths
 in `attributeFilters` and `relationshipFacets`, not in `sort`. The Explorer's
-filter field list offers one **Contains** entry, the `@contains` field, when
-other blueprints' records are part of the explored ones: its picker switches
-between the blueprints the owned records link to, and a link or saved view
-keeps it as an entry without `targetBlueprint`; see
+filter field list offers one entry per `owned_records` attribute of the
+explored blueprint, labelled "<Attribute> contain" ("<Atrybut> – zawiera"),
+whose field is the attribute code: its picker switches between the blueprints
+the owned records link to, and a link or saved view keeps it as an entry
+without `targetBlueprint`; see
 [Owned records](relationship-aware-search.md#owned-records).
 
 ## API Contract

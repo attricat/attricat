@@ -309,7 +309,7 @@ impl Category {
             ValueType::String => Self::Text,
             ValueType::Boolean => Self::Boolean,
             ValueType::File => Self::File,
-            ValueType::Time | ValueType::Json => Self::Other,
+            ValueType::Time | ValueType::Json | ValueType::OwnedRecords => Self::Other,
         }
     }
 

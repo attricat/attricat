@@ -282,7 +282,20 @@ server refuses the changes anyway (`movement_lines_locked`, `movement_immutable`
 The compiler requires exactly one relationship for a table, and `editable`
 and `columns` only with it.
 
-On the create form an editable table takes rows before the record exists
+A `field` block on an [`owned_records`](blueprints.md#owned-records)
+attribute, allowed only in `detail` and without `editor` or `suffix`, renders
+the same editable table: `ownedRecordsNode` (`views/ownedRecords.ts`) turns
+the attribute into an `incoming_relationship_list` with `display: table`,
+`editable: true`, `OWNED_RECORDS_PAGE_SIZE` (50) rows, the attribute's label,
+and the owned blueprint's `back_link` as its one relationship, marked
+`ownedRecords` so `incomingTableColumns` takes the columns from the owned
+blueprint's `views.table`: its local columns in order, without relationship
+paths or the back link, or every attribute but the back link when it lists
+none. Without a layout `detail` view each
+`owned_records` attribute shows this way by default. Editable incoming tables
+remain for links that are not ownership.
+
+On the create form an editable table, an `owned_records` one included (`stagedIncomingNodes`), takes rows before the record exists
 (`StagedIncomingTable`). `CreateRecordPage` provides `StagedIncomingContext`
 from `useStagedIncoming`: it chooses the new record's ID up front, keeps the
 rows (also in the form's session draft, as `related`), and builds each

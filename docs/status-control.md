@@ -257,6 +257,12 @@ catalog batches, file uploads, links and reorders, history restoration,
 reusable attribute attachment and migration (against the source definition). Record deletion is refused while any
 context is locked. A violation returns `409 record_locked`.
 
+A lock on an owner that covers an [`owned_records`](blueprints.md#owned-records)
+attribute (`all` or its code) also refuses creating, changing and deleting the
+records it owns, through every owner up the chain, with `409 record_locked`.
+Deleting an owner deletes its owned records first, so a locked owned record
+also blocks deleting its owner.
+
 Locks are evaluated from the starting status, so moving into a locked status may
 carry final edits, while leaving one must be a pure status change. An effective
 change away from a locking status is recorded with `unlocked = true` and audited

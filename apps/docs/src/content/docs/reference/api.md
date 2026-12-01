@@ -70,6 +70,9 @@ Public routes that need no credentials: `/health`, `/health/live`, `/health/read
 | `movement_immutable` | 409 | A value the record's movement read or set cannot change. Reverse the record instead. `details.attribute` names it. |
 | `movement_target_key_immutable` | 409 | The attribute is part of the unique key movements find this record by, such as a stock item's product, and cannot change. `details.attribute` names it. |
 | `referenced_value_locked` | 409 | The attribute declares [`lock_when_referenced`](/reference/blueprint/#common-keys) and another record links to this one, so its value cannot change. `details.attribute` names it. |
+| `owned_records_readonly` | 422 | The request tries to write an [`owned_records`](/reference/blueprint/#owned-records) attribute, which lists the records that are part of this one and holds no value. `details.attribute` names it. Change those records instead. |
+| `owned_record_moved` | 409 | The record is part of another record and its back link cannot change to a different one. `details.attribute` names the back link. |
+| `owned_records_exceeded` | 422 | The record has more owned records than `include=owned_records` returns. `details.max_records` is the limit. |
 | `duplicate_disabled` | 422 | The record's blueprint revision declares no [`duplicate`](/reference/blueprint/#duplicates), so its records cannot be duplicated. `details.blueprint_code` names it. |
 | `duplicate_needs_unique_values` | 422 | A copy of the record, or of a record that is part of it, would lack a unique value its record schema requires. `details` has `blueprint_code` and `attributes`. Create a new record instead. |
 | `duplicate_owned_records_forbidden` | 403 | You can't read some of the records the duplicate would copy as part of the record. `details.blueprint_codes` names their blueprints. Nothing is copied. |
@@ -167,9 +170,9 @@ Public routes that need no credentials: `/health`, `/health/live`, `/health/read
 | --- | --- | --- |
 | `POST` | `/v1/records` | Create a record with values, optional uploaded `files`, and optional `system_tags` and `system_metadata`. See [Files on a new record](#files-on-a-new-record). |
 | `POST` | `/v1/records/batch` | Create, update, and delete several records at once: all changes are saved, or none are. See [Batch changes](#batch-changes). |
-| `GET`, `PUT` | `/v1/records/{id}` | Read or update a record's form: values, relationships, removals, annotations. |
-| `GET`, `DELETE` | `/records/{id}` | Read or delete a record. |
-| `POST` | `/v1/records/{id}/duplicate` | Create a copy of a record with its values, relationships, and files, when its blueprint declares [`duplicate`](/reference/blueprint/#duplicates); its `values` replace the original's. Unique-key values, generated values, balances and the values a movement sets are left out; a copied movement record applies its own movement. Records that are [part of it](/reference/blueprint/#owned-records) are copied too, `owned_depth` levels deep; `owned_records` counts them per blueprint (`blueprint_code`, `blueprint_name`, `count`). |
+| `GET`, `PUT` | `/v1/records/{id}` | Read or update a record's form: values, relationships, removals, annotations. See [Owned records in a record read](#owned-records-in-a-record-read) for `?include=owned_records`. |
+| `GET`, `DELETE` | `/records/{id}` | Read or delete a record. Deleting a record deletes its [owned records](/reference/blueprint/#owned-records) too, or nothing when one of them can't be deleted. |
+| `POST` | `/v1/records/{id}/duplicate` | Create a copy of a record with its values, relationships, and files, when its blueprint declares [`duplicate`](/reference/blueprint/#duplicates); its `values` replace the original's. Unique-key values, generated values, balances and the values a movement sets are left out; a copied movement record applies its own movement. Records that are [part of it](/reference/blueprint/#owned-records) are copied too, up to 4 levels deep; `owned_records` counts them per blueprint (`blueprint_code`, `blueprint_name`, `count`). |
 | `GET` | `/v1/records/{id}/duplicate/preview` | `{"owned_records": [...]}`: the owned records you can read that a duplicate would copy too, in the same shape. Nothing is written. |
 | `POST` | `/v1/records/search` | Search. See below. |
 | `POST` | `/v1/records/labels` | Display labels for up to 100 record IDs: `{"record_ids": [...]}`. Returns only live records you can read; other IDs are left out. |
@@ -200,6 +203,18 @@ Public routes that need no credentials: `/health`, `/health/live`, `/health/read
 | `GET` | `/v1/records/{id}/comments/count` | `{"count"}`. |
 | `PATCH` | `/v1/records/{id}/comments/{comment_id}` | Edit your own comment: `{"body", "revision"}`, with the `revision` you read. Returns `204`, or `409` `comment_conflict` if the comment changed since. |
 | `DELETE` | `/v1/records/{id}/comments/{comment_id}?revision=<n>` | Delete your own comment, with the `revision` you read. Returns `204`, or `409` `comment_conflict` if the comment changed since. |
+
+#### Owned records in a record read
+
+`GET /v1/records/{id}?include=owned_records` adds `owned_records` to the record's form: an object keyed by the code of each [`owned_records`](/reference/blueprint/#owned-records) attribute, each a list of `{record, owned_records}` in creation order. A record's own `owned_records` nests what it owns in the same way, up to 4 levels deep, and is left out when it owns nothing.
+
+```json
+{ "owned_records": { "lines": [
+  { "record": { "id": "…", "blueprint_id": "…" } }
+] } }
+```
+
+Only records you can read are listed. More than 2,000 owned records returns `422 owned_records_exceeded`, and any other `include` value `422 invalid_input`. Without `include`, the response has no `owned_records`.
 
 ### Batch changes
 
@@ -272,7 +287,7 @@ POST /api/v1/records/search
 - `export_status` keeps records with that export status at one extension's connection, or its default destination when `connection` is omitted. `status` is `pending`, `synced`, `rejected`, `retrying`, `uncertain`, or `withdrawn`. It combines with the other filters like any of them, with no limit on how many records have the status.
 - `data_quality` keeps records by their unresolved rule findings: `open` (at least one open finding), `acknowledged` (unresolved findings, all acknowledged), or `clean` (none). It requires `rules.read`; without it the request returns `403 data_quality_filter_forbidden`.
 - Filter operators are `eq`, `contains`, `starts_with`, `gt`, `gte`, `lt`, `lte`, and `is_set`, whose `value` is `true` or `false`. `field` can be a relationship path of up to three hops.
-- `relationship_filters` (`[{"field", "selected_target_ids"}]`) keeps records that reach the selected targets through `field`, a relationship path of up to three hops.
+- `relationship_filters` (`[{"field", "selected_target_ids"}]`) keeps records that reach the selected targets through `field`, a relationship path of up to three hops. `field` can also be the code of an [`owned_records`](/reference/blueprint/#owned-records) attribute, such as `lines`: a record then matches when one of its owned records links to a selected record through any relationship except the one back to the owner. With `"match": "all"`, each selected record may be on a different owned record.
 - A filter, sort or `relationship_filters` path may pass through a relationship to several blueprints. The segment after it is looked up on every target. At least one must declare it, and all that do must agree on its value type and, for a relationship the path continues through, on its targets. Otherwise the request returns `422 relationship_path_type_conflict`. Records linked to a blueprint without the segment have no value there. Blueprint responses list a table column's path in `table_path_attributes`, with `declared_on` naming the blueprints that have its last attribute when not all of them do.
 - `outdated: true` keeps records pinned to an older published blueprint revision.
 - `page.size` defaults to 20 and can be at most `RECORD_MAX_PAGE_SIZE` (100 by default).

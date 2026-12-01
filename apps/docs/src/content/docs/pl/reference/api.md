@@ -70,6 +70,9 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 | `movement_immutable` | 409 | Wartość odczytana lub ustawiona przez przesunięcie rekordu nie może się zmienić. Zamiast tego wycofaj rekord. `details.attribute` ją wskazuje. |
 | `movement_target_key_immutable` | 409 | Atrybut należy do klucza unikalnego, po którym przesunięcia odnajdują ten rekord, np. produkt pozycji magazynowej, i nie może się zmienić. `details.attribute` go wskazuje. |
 | `referenced_value_locked` | 409 | Atrybut deklaruje [`lock_when_referenced`](/pl/reference/blueprint/#klucze-wspólne), a inny rekord wskazuje na ten rekord, więc wartości nie można zmienić. `details.attribute` go wskazuje. |
+| `owned_records_readonly` | 422 | Żądanie próbuje zapisać atrybut [`owned_records`](/pl/reference/blueprint/#rekordy-składowe), który wymienia rekordy składowe tego rekordu i nie przechowuje wartości. `details.attribute` go wskazuje. Zmień zamiast tego te rekordy. |
+| `owned_record_moved` | 409 | Rekord jest częścią innego rekordu i jego relacji zwrotnej nie można zmienić na inny rekord. `details.attribute` wskazuje relację zwrotną. |
+| `owned_records_exceeded` | 422 | Rekord ma więcej rekordów składowych, niż zwraca `include=owned_records`. `details.max_records` podaje limit. |
 | `duplicate_disabled` | 422 | Rewizja schematu rekordu nie deklaruje [`duplicate`](/pl/reference/blueprint/#duplikaty), więc jego rekordów nie można duplikować. `details.blueprint_code` go wskazuje. |
 | `duplicate_needs_unique_values` | 422 | Kopia rekordu lub jednego z jego rekordów składowych nie miałaby wartości unikalnej wymaganej przez schemat rekordu. `details` zawiera `blueprint_code` i `attributes`. Utwórz zamiast tego nowy rekord. |
 | `duplicate_owned_records_forbidden` | 403 | Nie masz dostępu do niektórych rekordów składowych, które duplikat by skopiował. `details.blueprint_codes` wskazuje ich schematy. Nic nie jest kopiowane. |
@@ -167,9 +170,9 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 | --- | --- | --- |
 | `POST` | `/v1/records` | Tworzy rekord z wartościami, opcjonalnymi przesłanymi plikami (`files`) oraz opcjonalnymi `system_tags` i `system_metadata`. Zobacz [Pliki nowego rekordu](#pliki-nowego-rekordu). |
 | `POST` | `/v1/records/batch` | Tworzy, aktualizuje i usuwa kilka rekordów naraz: zapisują się wszystkie zmiany albo żadna. Zobacz [Zmiany wsadowe](#zmiany-wsadowe). |
-| `GET`, `PUT` | `/v1/records/{id}` | Odczytuje lub aktualizuje formularz rekordu: wartości, relacje, usunięcia, adnotacje. |
-| `GET`, `DELETE` | `/records/{id}` | Odczytuje lub usuwa rekord. |
-| `POST` | `/v1/records/{id}/duplicate` | Tworzy kopię rekordu z jego wartościami, relacjami i plikami, gdy jego schemat deklaruje [`duplicate`](/pl/reference/blueprint/#duplikaty); jego `values` zastępują wartości oryginału. Wartości kluczy unikalnych, wartości generowane, salda i wartości ustawiane przez przesunięcie nie są kopiowane; kopia rekordu przesunięcia stosuje własne przesunięcie. Kopiowane są też [rekordy składowe](/pl/reference/blueprint/#rekordy-składowe), do głębokości `owned_depth`; `owned_records` podaje ich liczbę dla każdego schematu (`blueprint_code`, `blueprint_name`, `count`). |
+| `GET`, `PUT` | `/v1/records/{id}` | Odczytuje lub aktualizuje formularz rekordu: wartości, relacje, usunięcia, adnotacje. `?include=owned_records` opisuje sekcja [Rekordy składowe w odczycie rekordu](#rekordy-składowe-w-odczycie-rekordu). |
+| `GET`, `DELETE` | `/records/{id}` | Odczytuje lub usuwa rekord. Usunięcie rekordu usuwa też jego [rekordy składowe](/pl/reference/blueprint/#rekordy-składowe), a gdy któregoś z nich nie można usunąć, nic nie zostaje usunięte. |
+| `POST` | `/v1/records/{id}/duplicate` | Tworzy kopię rekordu z jego wartościami, relacjami i plikami, gdy jego schemat deklaruje [`duplicate`](/pl/reference/blueprint/#duplikaty); jego `values` zastępują wartości oryginału. Wartości kluczy unikalnych, wartości generowane, salda i wartości ustawiane przez przesunięcie nie są kopiowane; kopia rekordu przesunięcia stosuje własne przesunięcie. Kopiowane są też [rekordy składowe](/pl/reference/blueprint/#rekordy-składowe), najwyżej 4 poziomy; `owned_records` podaje ich liczbę dla każdego schematu (`blueprint_code`, `blueprint_name`, `count`). |
 | `GET` | `/v1/records/{id}/duplicate/preview` | `{"owned_records": [...]}`: rekordy składowe, do których masz dostęp i które duplikat by skopiował, w tym samym kształcie. Niczego nie zapisuje. |
 | `POST` | `/v1/records/search` | Wyszukiwanie. Zobacz poniżej. |
 | `POST` | `/v1/records/labels` | Etykiety wyświetlane dla maksymalnie 100 identyfikatorów rekordów: `{"record_ids": [...]}`. Zwraca tylko istniejące rekordy, które możesz odczytać; pozostałe identyfikatory są pomijane. |
@@ -200,6 +203,18 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 | `GET` | `/v1/records/{id}/comments/count` | `{"count"}`. |
 | `PATCH` | `/v1/records/{id}/comments/{comment_id}` | Edytuje własny komentarz: `{"body", "revision"}` z odczytaną wartością `revision`. Zwraca `204` albo `409` `comment_conflict`, jeśli komentarz od tego czasu się zmienił. |
 | `DELETE` | `/v1/records/{id}/comments/{comment_id}?revision=<n>` | Usuwa własny komentarz z odczytaną wartością `revision`. Zwraca `204` albo `409` `comment_conflict`, jeśli komentarz od tego czasu się zmienił. |
+
+#### Rekordy składowe w odczycie rekordu
+
+`GET /v1/records/{id}?include=owned_records` dodaje do formularza rekordu `owned_records`: obiekt, którego kluczami są kody atrybutów [`owned_records`](/pl/reference/blueprint/#rekordy-składowe), a wartościami listy `{record, owned_records}` w kolejności utworzenia. Własne `owned_records` rekordu zagnieżdża w ten sam sposób jego rekordy składowe, najwyżej 4 poziomy, i jest pomijane, gdy rekord nie ma rekordów składowych.
+
+```json
+{ "owned_records": { "lines": [
+  { "record": { "id": "…", "blueprint_id": "…" } }
+] } }
+```
+
+Wymieniane są tylko rekordy, które możesz odczytać. Ponad 2000 rekordów składowych zwraca `422 owned_records_exceeded`, a każda inna wartość `include` – `422 invalid_input`. Bez `include` odpowiedź nie zawiera `owned_records`.
 
 ### Zmiany wsadowe
 
@@ -272,7 +287,7 @@ POST /api/v1/records/search
 - `export_status` zostawia rekordy z danym stanem eksportu w połączeniu jednego rozszerzenia albo w jego domyślnym miejscu docelowym, gdy pominięto `connection`. `status` to `pending`, `synced`, `rejected`, `retrying`, `uncertain` lub `withdrawn`. Łączy się z pozostałymi filtrami jak każdy z nich i nie ma limitu liczby rekordów w danym stanie.
 - `data_quality` zostawia rekordy według ich nierozwiązanych ustaleń reguł: `open` (co najmniej jedno otwarte ustalenie), `acknowledged` (nierozwiązane ustalenia, wszystkie potwierdzone) lub `clean` (brak). Wymaga `rules.read`; bez niego żądanie zwraca `403 data_quality_filter_forbidden`.
 - Operatory filtrów to `eq`, `contains`, `starts_with`, `gt`, `gte`, `lt`, `lte` i `is_set`, którego `value` to `true` lub `false`. `field` może być ścieżką relacji o maksymalnie trzech krokach.
-- `relationship_filters` (`[{"field", "selected_target_ids"}]`) zachowuje rekordy, które przez `field`, ścieżkę relacji o maksymalnie trzech krokach, docierają do wybranych celów.
+- `relationship_filters` (`[{"field", "selected_target_ids"}]`) zachowuje rekordy, które przez `field`, ścieżkę relacji o maksymalnie trzech krokach, docierają do wybranych celów. `field` może też być kodem atrybutu [`owned_records`](/pl/reference/blueprint/#rekordy-składowe), np. `lines`: rekord pasuje wtedy, gdy jeden z jego rekordów składowych wskazuje wybrany rekord dowolną relacją poza relacją zwrotną do właściciela. Z `"match": "all"` każdy wybrany rekord może być na innym rekordzie składowym.
 - Ścieżka filtra, sortowania lub `relationship_filters` może przechodzić przez relację do kilku schematów. Następny segment jest wyszukiwany w każdym z nich. Co najmniej jeden musi go deklarować, a wszystkie, które go deklarują, muszą się zgadzać co do typu wartości, a dla relacji, przez którą ścieżka idzie dalej, także co do schematów docelowych. W przeciwnym razie żądanie zwraca `422 relationship_path_type_conflict`. Rekordy powiązane ze schematem bez tego segmentu nie mają w nim wartości. Odpowiedzi ze schematem podają ścieżkę kolumny tabeli w `table_path_attributes`, a `declared_on` wymienia schematy, które mają jej ostatni atrybut, gdy nie mają go wszystkie.
 - `outdated: true` zachowuje rekordy przypięte do starszej opublikowanej rewizji schematu.
 - `page.size` domyślnie wynosi 20 i może mieć najwyżej `RECORD_MAX_PAGE_SIZE` (domyślnie 100).

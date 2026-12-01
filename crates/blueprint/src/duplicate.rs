@@ -8,11 +8,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{BlueprintDefinition, BlueprintError, BlueprintKind, EffectiveAttribute};
 
-/// Levels of `owned_by_target` records below the duplicated record that a
-/// blueprint's `owned_depth` may ask for.
-pub const MAX_OWNED_DEPTH: u32 = 4;
-
-/// How a record blueprint's records are copied by a duplicate.
+/// How a record blueprint's records are copied by a duplicate. Its
+/// `owned_records` attributes are always copied with it.
 #[derive(Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct DuplicatePolicy {
@@ -26,16 +23,6 @@ pub struct DuplicatePolicy {
     /// record.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub values: BTreeMap<String, serde_json::Value>,
-    /// Levels of records that are part of the duplicated record
-    /// (`owned_by_target`) a duplicate copies with it: 1 copies an order's
-    /// lines, 2 also their components. 0, the default, copies none.
-    #[serde(default, skip_serializing_if = "is_zero")]
-    #[schemars(range(max = MAX_OWNED_DEPTH))]
-    pub owned_depth: u32,
-}
-
-fn is_zero(depth: &u32) -> bool {
-    *depth == 0
 }
 
 /// Checks `duplicate` against the effective attributes. The value's type and
@@ -51,16 +38,13 @@ pub(crate) fn validate_duplicate_policy(
     if definition.kind != BlueprintKind::Record {
         return invalid("only record blueprints can declare duplicate".into());
     }
-    if policy.owned_depth > MAX_OWNED_DEPTH {
-        return invalid(format!("owned_depth must be at most {MAX_OWNED_DEPTH}"));
-    }
     for (code, value) in &policy.values {
         let Some(attribute) = attributes.iter().find(|attribute| attribute.code == *code) else {
             return invalid(format!("values names unknown attribute '{code}'"));
         };
         let reason = if matches!(
             attribute.value_type,
-            ValueType::Relationship | ValueType::File
+            ValueType::Relationship | ValueType::File | ValueType::OwnedRecords
         ) {
             Some("is not a scalar attribute")
         } else if attribute.generated.is_some() || attribute.balance.is_some() {

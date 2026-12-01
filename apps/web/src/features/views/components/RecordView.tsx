@@ -41,6 +41,7 @@ import { isLayoutView } from '../layoutView';
 import { suffixText, type SuffixValues } from '../suffixes';
 import { incomingDisplays } from '../schemas';
 import { StagedIncomingContext } from '../stagedIncoming';
+import { ownedRecordsNode } from '../ownedRecords';
 
 // Loaded on demand, like the saved record's table: it reaches the record
 // editors, which use the view registry.
@@ -235,6 +236,9 @@ export const RecordView = ({
       node.type === viewBlockTypes.relationshipList
     ) {
       const attribute = byCode.get(node.field);
+      // The records that are part of this one show as their table.
+      const owned = attribute && ownedRecordsNode(attribute);
+      if (owned) return renderNode(owned, key);
       return attribute ? (
         <ValueField
           attribute={attribute}

@@ -133,7 +133,7 @@ describe('definitionCompletions', () => {
       key.suggestions.find((suggestion) => suggestion.label === 'value_type')
         ?.insertText,
     ).toBe(
-      'value_type: ${1|string,number,integer,boolean,date,datetime,time,json,relationship,file|}',
+      'value_type: ${1|string,number,integer,boolean,date,datetime,time,json,relationship,file,owned_records|}',
     );
     const value = await complete("kind: '|'");
     expect(value.labels).toEqual(['record', 'mixin']);

@@ -36,7 +36,7 @@ one-liner or a `|` block with the JSON indented under the key.
 
 Every attribute declares exactly one of `value_type` or `from`. Supported value
 types are `string`, `number`, `integer`, `boolean`, `date`, `datetime`, `time`,
-`relationship`, and `file`. Annotations on a `string` attribute's
+`relationship`, `file`, and [`owned_records`](#owned-records). Annotations on a `string` attribute's
 `value_schema` add [statuses](#status-attributes) and
 [user or team assignments](#user-or-team-assignments).
 
@@ -437,11 +437,20 @@ attributes:
 
 ### Owned records
 
-`owned_by_target: true` on a relationship makes a record part of the record
-it links to, such as an order line of its order, so a
-[duplicate](#duplicates) of the owner can copy it.
+An `owned_records` attribute on a record blueprint makes the records of another
+blueprint part of its records, such as an order's lines. It holds no value
+(`ValueType::holds_values` is false): it lists the live records of
+`blueprint` whose `back_link` relationship links to the record. The owned
+blueprint keeps an ordinary relationship.
 
 ```yaml
+# order
+attributes:
+  - code: lines
+    value_type: owned_records
+    blueprint: order_line
+    back_link: order
+# order_line
 record_schema: '{"type": "object", "required": ["order"]}'
 attributes:
   - code: order
@@ -449,16 +458,56 @@ attributes:
     target_blueprint: order
     cardinality: one
     context_editable: default
-    owned_by_target: true
 ```
 
-It requires `cardinality: one`, `context_editable: default`, the attribute in
-a record blueprint's `record_schema.required`, at most one per blueprint, and
-no movement managing the relationship. Several `target_blueprints` and a
-blueprint owning its own kind are allowed. A `from` selection carries it but
-cannot set it. Search treats owned records as part of their owner: a plain term
-and the Explorer's Contains filter find an order by what its lines link to
-(see [Owned records](relationship-aware-search.md#owned-records)).
+Compile-time rules (`parse_owned_records` in `parser.rs`,
+`validate_owned_records` in `compiler.rs`, `BlueprintError::InvalidOwnedRecords`):
+record blueprints only, not mixins or reusable attributes; both `blueprint`
+and `back_link` are required; none of `value_schema`, `default_value`,
+`default_from`, `cardinality`, `readonly`, `lock_when_referenced`,
+`generated`, `balance`, `target_scope`, `picker_filter`; not its own
+blueprint; one attribute per owned blueprint; not named by `record_schema`,
+unique keys or movements. The attribute may appear only in the `detail` view,
+as a `field` block without `editor` or `suffix`
+(`BlueprintError::OwnedRecordsOutsideDetail`), and never as a table column,
+label path, `browse_by` or `suffix` path.
+
+Publication (`validate_owned_records` in `repository/movements.rs`) checks the
+back link against the owned blueprint's latest published revision: a
+relationship targeting the owner, `cardinality: one`, `context_editable:
+default`, in `record_schema.required`, not set by a movement. A blueprint's
+records are part of one kind of record at most, so a second published owner of
+the same blueprint is refused. An unpublished owned blueprint is checked when
+it is published, and publishing an owned-blueprint revision that breaks a
+published owner's back link fails with `422 invalid_blueprint_definition`.
+Solution packs check the same at planning; the owned blueprint must be in the
+pack. The pair is stored as `attributes.owned_blueprint_code` and
+`attributes.back_link`.
+
+Runtime behaviour (`repository/owned_records.rs`):
+
+- Writing the attribute fails with `422 owned_records_readonly`; changing an
+  owned record's back link to another owner fails with
+  `409 owned_record_moved` (both with `details.attribute`).
+- Deleting a record deletes its owned records first, deepest first, each with
+  its own audit entry and `record.deleted.v1` event; one that cannot be
+  deleted (`409 movement_record_undeletable`, `409 record_locked`, …) aborts
+  the whole delete.
+- A status `lock` on the owner covering the attribute (`all` or its code)
+  locks the owned records: creating, changing or deleting one fails with
+  `409 record_locked`, through nested owners too.
+- A record or blueprint-family grant on an owner covers its owned records,
+  recursively (`owner_chain_cte`, used by `RECORD_GRANTED_SQL` and
+  `is_granted_on`). Creating records still needs a workspace grant.
+- A [duplicate](#duplicates) copies all owned records, nested ones too.
+- `GET /v1/records/{id}?include=owned_records` returns them nested; see
+  [Owned records in a record read](api.md#owned-records-in-a-record-read).
+- Search treats owned records as part of their owner: a plain term, a
+  relationship filter on the attribute and query paths starting with its code
+  find an order by its lines (see
+  [Owned records](relationship-aware-search.md#owned-records)).
+
+Owner chains are walked at most `MAX_OWNED_RECORD_DEPTH` (4) levels.
 
 ### Target scope
 
@@ -542,7 +591,8 @@ attributes:
   references) are required. Optional: `tone` (`default`, `success`,
   `warning`, `error`, `info`); `lock` (`"all"` or 1–500 attribute codes,
   `namespace:code` for reusable attributes) makes covered content read-only in
-  that status and blocks record deletion, and requires `transitions`;
+  that status and blocks record deletion, also locks the owned records when
+  it covers an `owned_records` attribute, and requires `transitions`;
   `approval` `{covers, void_to}` records an approval bound to a digest of the
   covered content and moves to `void_to` (another option) when it changes;
   `retention_days` (1–36,600, requires `lock`) holds the locked attributes'
@@ -618,20 +668,19 @@ attributes:
 ## Duplicates
 
 Records can be [duplicated](api.md#record-duplication) only when their
-revision declares `duplicate`; `duplicate: {}` makes plain copies.
+revision declares `duplicate`; `duplicate: {}` copies without changing values.
 
 ```yaml
 duplicate:
   values: {status: draft}
-  owned_depth: 2
 ```
 
 `values` replace the source's default-context values on every copy of the
 blueprint's records: scalars only, not generated values, balances, values a
 movement sets or unique key attributes, and a status must be allowed on a new
-record. `owned_depth` (0 to 4, default 0) is how many levels of
-[owned records](#owned-records) a duplicate copies with the record: 1 copies
-an order's lines, 2 also their components. Neither setting blocks a migration.
+record, including records copied as part of another. A duplicate always
+copies the record's [owned records](#owned-records), nested ones too, up to
+`MAX_OWNED_RECORD_DEPTH` (4) levels. The setting never blocks a migration.
 
 ## Unique Keys
 
@@ -826,7 +875,9 @@ Table views also support direct file fields with a compatible renderer and
 scalar leaves reached through relationship paths, as shown above.
 
 `incoming_relationship_list` lists the records that reference the current
-record; see [Incoming relationships](views.md#incoming-relationships).
+record; see [Incoming relationships](views.md#incoming-relationships). A
+`field` block on an `owned_records` attribute (`detail` only) renders the
+owned records as the same editable table.
 
 See [View Configuration](views.md) for the complete block grammar, heading
 configuration, and component contracts. See

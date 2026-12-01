@@ -86,10 +86,14 @@ pub struct Attribute {
     /// record that holds it.
     #[serde(default)]
     pub lock_when_referenced: bool,
-    /// The record is part of the record this relationship links to, so
-    /// duplicating that record copies this one too.
-    #[serde(default)]
-    pub owned_by_target: bool,
+    /// For an `owned_records` attribute, the blueprint whose records are
+    /// part of this one, such as the order line blueprint of an order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owned_blueprint_code: Option<String>,
+    /// For an `owned_records` attribute, the relationship of
+    /// `owned_blueprint_code` that links each owned record to this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub back_link: Option<String>,
     /// How core numbers the attribute on record creation; see
     /// `attricat_blueprint::GeneratedValue`. Clients cannot write it.
     pub generated: Option<Value>,
@@ -230,7 +234,7 @@ pub struct RecordReusableAttribute {
 }
 
 /// The records of one blueprint that a duplicate copies along with the
-/// record they are part of (`owned_by_target`), at any depth.
+/// record they are part of (its `owned_records`), at any depth.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct OwnedRecordCount {
     pub blueprint_code: String,
@@ -1177,7 +1181,25 @@ pub struct RecordFormResponse {
     /// attributes no longer change. Read only when the blueprint declares
     /// such an attribute.
     pub referenced: bool,
+    /// The records that are part of this one, by `owned_records` attribute
+    /// code, nested as deep as they go. Read only when asked for with
+    /// `include=owned_records`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owned_records: Option<BTreeMap<String, Vec<OwnedRecord>>>,
 }
+
+/// A record that is part of another, with the records that are part of it.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct OwnedRecord {
+    pub record: Record,
+    /// By `owned_records` attribute code; empty when it owns none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub owned_records: BTreeMap<String, Vec<OwnedRecord>>,
+}
+
+/// What a record read may include: `owned_records`, the records that are
+/// part of it.
+pub const OWNED_RECORDS_INCLUDE: &str = "owned_records";
 
 /// Lines of one blueprint, linking through `relationship`, that are settled.
 #[derive(Clone, Debug, Serialize, PartialEq, Eq, PartialOrd, Ord)]

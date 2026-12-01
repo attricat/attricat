@@ -17,7 +17,7 @@ import { formatList } from '../../../i18n/listFormat';
 
 /**
  * Confirms copying a record, naming the records that are part of it
- * (`owned_by_target`, such as an order's lines) which are copied with it,
+ * (its `owned_records`, such as an order's lines) which are copied with it,
  * then reports the copy. A record whose copy would lack a required unique
  * value cannot be copied, so the dialog then offers creating another record
  * of its blueprint instead.

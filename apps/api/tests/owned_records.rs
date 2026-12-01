@@ -1,25 +1,41 @@
-//! `duplicate` and `owned_by_target`: duplicating a record copies the
-//! records that are part of it, such as an order's lines and their
-//! components, as deep as its blueprint's `owned_depth` asks.
+//! `duplicate` and `owned_records`: duplicating a record copies the
+//! records that are part of it through its `owned_records` attributes, such
+//! as an order's lines and their components, down to
+//! [`MAX_OWNED_RECORD_DEPTH`] levels.
 use crate::support;
 
 use api::repository::MAX_OWNED_RECORD_DEPTH;
 use support::*;
 
-/// Orders copy their lines and the lines' components.
-const ORDER: &str = r#"format_version: 1
+/// An order that owns the records of each `(attribute, blueprint,
+/// back_link)`, and copies them with itself.
+fn order(owned: &[(&str, &str, &str)]) -> String {
+    let mut source = String::from(
+        r#"format_version: 1
 code: own_order
 name: Order
 kind: record
-duplicate:
-  owned_depth: 2
+duplicate: {}
 views:
   dropdown_option:
     type: dropdown_option
     fields: [title]
 attributes:
   - code: title
-    value_type: string"#;
+    value_type: string"#,
+    );
+    for (attribute, blueprint, back_link) in owned {
+        source.push_str(&format!(
+            "\n  - code: {attribute}\n    value_type: owned_records\n    blueprint: {blueprint}\n    back_link: {back_link}"
+        ));
+    }
+    source
+}
+
+/// Orders own their lines, which own their components.
+fn order_with_lines() -> String {
+    order(&[("lines", "own_line", "order")])
+}
 
 /// Lines number per order: the `position` key includes the owner, so a copy
 /// keeps it, while `reference` is unique across lines and is left out.
@@ -44,7 +60,10 @@ attributes:
     target_blueprint: own_order
     cardinality: one
     context_editable: default
-    owned_by_target: true
+  - code: components
+    value_type: owned_records
+    blueprint: own_component
+    back_link: line
   - code: position
     value_type: integer
   - code: reference
@@ -70,7 +89,6 @@ attributes:
     target_blueprint: own_line
     cardinality: one
     context_editable: default
-    owned_by_target: true
   - code: part
     value_type: string"#;
 
@@ -93,7 +111,6 @@ attributes:
     target_blueprint: own_order
     cardinality: one
     context_editable: default
-    owned_by_target: true
   - code: sku
     value_type: string"#;
 
@@ -147,7 +164,6 @@ attributes:
     target_blueprint: own_order
     cardinality: one
     context_editable: default
-    owned_by_target: true
   - code: item
     value_type: string
     context_editable: default
@@ -169,15 +185,13 @@ const STATUS: &str = r#"{"type":"string","enum":["draft","posted"],"x-attricat-s
 
 /// A goods document whose lines post stock when the document is posted,
 /// with `duplicate` settings for its copies.
-fn document(code: &str, duplicate_values: &str) -> String {
+fn document(code: &str, duplicate: &str, line: &str) -> String {
     format!(
         r#"format_version: 1
 code: {code}
 name: Document
 kind: record
-duplicate:
-  owned_depth: 1
-{duplicate_values}
+{duplicate}
 views:
   dropdown_option:
     type: dropdown_option
@@ -188,7 +202,11 @@ attributes:
   - code: status
     value_type: string
     default_value: draft
-    value_schema: '{STATUS}'"#
+    value_schema: '{STATUS}'
+  - code: lines
+    value_type: owned_records
+    blueprint: {line}
+    back_link: document"#
     )
 }
 
@@ -222,7 +240,6 @@ attributes:
     target_blueprint: {document}
     cardinality: one
     context_editable: default
-    owned_by_target: true
   - code: item
     value_type: string
     context_editable: default
@@ -236,12 +253,23 @@ attributes:
     )
 }
 
-/// Parts of an order or of another part, nested to any depth.
-const PART: &str = r#"format_version: 1
-code: own_part
-name: Part
+/// Part `level` of an assembly: part of `parent` (the order, or the part
+/// one level up), and owning the parts one level down unless it is the last.
+fn part(level: usize, parent: &str, last: bool) -> String {
+    let parts = if last {
+        String::new()
+    } else {
+        format!(
+            "\n  - code: parts\n    value_type: owned_records\n    blueprint: own_part_{}\n    back_link: parent",
+            level + 1
+        )
+    };
+    format!(
+        r#"format_version: 1
+code: own_part_{level}
+name: Part {level}
 kind: record
-record_schema: '{"type":"object","required":["parent"]}'
+record_schema: '{{"type":"object","required":["parent"]}}'
 views:
   dropdown_option:
     type: dropdown_option
@@ -249,12 +277,13 @@ views:
 attributes:
   - code: parent
     value_type: relationship
-    target_blueprints: [own_order, own_part]
+    target_blueprint: {parent}
     cardinality: one
     context_editable: default
-    owned_by_target: true
   - code: name
-    value_type: string"#;
+    value_type: string{parts}"#
+    )
+}
 
 fn id(record: &Value) -> Uuid {
     record_uuid(record)
@@ -348,15 +377,17 @@ async fn line(client: &Client, base_url: &str, order: &Value, position: i64, not
 async fn duplicating_an_order_copies_its_lines_and_their_components(pool: PgPool) {
     let (base_url, server) = start_server(pool.clone()).await;
     let client = authenticated_client();
-    create_blueprint(&client, &base_url, ORDER).await;
-    let line_blueprint = create_blueprint(&client, &base_url, LINE).await;
-    let order_attribute = line_blueprint["attributes"]
+    let order_blueprint = create_blueprint(&client, &base_url, &order_with_lines()).await;
+    let lines_attribute = order_blueprint["attributes"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|attribute| attribute["code"] == "order")
+        .find(|attribute| attribute["code"] == "lines")
         .unwrap();
-    assert_eq!(order_attribute["owned_by_target"], true);
+    assert_eq!(lines_attribute["value_type"], "owned_records");
+    assert_eq!(lines_attribute["owned_blueprint_code"], "own_line");
+    assert_eq!(lines_attribute["back_link"], "order");
+    create_blueprint(&client, &base_url, LINE).await;
     create_blueprint(&client, &base_url, COMPONENT).await;
     let context: Value = expect_success(
         client
@@ -540,7 +571,12 @@ async fn an_owned_record_without_its_required_unique_value_refuses_the_whole_dup
 ) {
     let (base_url, server) = start_server(pool.clone()).await;
     let client = authenticated_client();
-    create_blueprint(&client, &base_url, ORDER).await;
+    create_blueprint(
+        &client,
+        &base_url,
+        &order(&[("lines", "own_keyed_line", "order")]),
+    )
+    .await;
     create_blueprint(&client, &base_url, KEYED_LINE).await;
     let order = create_record_with(
         &client,
@@ -602,7 +638,15 @@ async fn applications(pool: &PgPool) -> i64 {
 async fn owned_records_are_copied_only_when_their_copies_post_nothing(pool: PgPool) {
     let (base_url, server) = start_server(pool.clone()).await;
     let client = authenticated_client();
-    create_blueprint(&client, &base_url, ORDER).await;
+    create_blueprint(
+        &client,
+        &base_url,
+        &order(&[
+            ("lines", "own_receipt_line", "order"),
+            ("draft_lines", "own_draft_receipt_line", "order"),
+        ]),
+    )
+    .await;
     create_blueprint(&client, &base_url, STOCK_ITEM).await;
     // Copies of these lines keep their status; copies of the draft lines
     // start as drafts.
@@ -698,11 +742,20 @@ async fn lines_posted_by_their_document_copy_only_into_an_unposted_document(pool
     let (base_url, server) = start_server(pool.clone()).await;
     let client = authenticated_client();
     create_blueprint(&client, &base_url, STOCK_ITEM).await;
-    create_blueprint(&client, &base_url, &document("own_document", "")).await;
     create_blueprint(
         &client,
         &base_url,
-        &document("own_draft_document", "  values: {status: draft}"),
+        &document("own_document", "duplicate: {}", "own_document_line"),
+    )
+    .await;
+    create_blueprint(
+        &client,
+        &base_url,
+        &document(
+            "own_draft_document",
+            "duplicate:\n  values: {status: draft}",
+            "own_draft_document_line",
+        ),
     )
     .await;
     create_blueprint(
@@ -810,7 +863,6 @@ attributes:
     target_blueprint: own_order
     cardinality: one
     context_editable: default
-    owned_by_target: true
   - code: document
     value_type: relationship
     target_blueprint: own_document
@@ -831,9 +883,19 @@ attributes:
 async fn lines_posted_through_another_record_are_not_copied_onto_it(pool: PgPool) {
     let (base_url, server) = start_server(pool.clone()).await;
     let client = authenticated_client();
-    create_blueprint(&client, &base_url, ORDER).await;
+    create_blueprint(
+        &client,
+        &base_url,
+        &order(&[("lines", "own_order_receipt_line", "order")]),
+    )
+    .await;
     create_blueprint(&client, &base_url, STOCK_ITEM).await;
-    create_blueprint(&client, &base_url, &document("own_document", "")).await;
+    create_blueprint(
+        &client,
+        &base_url,
+        &document("own_document", "duplicate: {}", "own_document_line"),
+    )
+    .await;
     create_blueprint(&client, &base_url, ORDER_RECEIPT_LINE).await;
     let order = create_record_with(
         &client,
@@ -881,10 +943,10 @@ async fn lines_posted_through_another_record_are_not_copied_onto_it(pool: PgPool
 }
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
-async fn a_caller_who_cannot_read_owned_records_copies_nothing(pool: PgPool) {
+async fn a_reader_of_the_order_reads_and_copies_its_lines(pool: PgPool) {
     let (base_url, server) = start_server(pool.clone()).await;
     let client = authenticated_client();
-    let order_blueprint = create_blueprint(&client, &base_url, ORDER).await;
+    let order_blueprint = create_blueprint(&client, &base_url, &order_with_lines()).await;
     let line_blueprint = create_blueprint(&client, &base_url, LINE).await;
     let order = create_record_with(
         &client,
@@ -894,12 +956,6 @@ async fn a_caller_who_cannot_read_owned_records_copies_nothing(pool: PgPool) {
     )
     .await;
     line(&client, &base_url, &order, 1, "secret").await;
-
-    // May create records anywhere, but read only orders.
-    let writer = create_role(&pool, "own_writer", &["records.write"]).await;
-    let reader = create_role(&pool, "own_reader", &["records.read"]).await;
-    let (user, membership) = add_workspace_user(&pool).await;
-    grant_role(&pool, membership, writer, GrantScope::Workspace).await;
     let family = |blueprint: &Value| -> Uuid {
         blueprint["blueprint"]["id"]
             .as_str()
@@ -907,38 +963,13 @@ async fn a_caller_who_cannot_read_owned_records_copies_nothing(pool: PgPool) {
             .parse()
             .unwrap()
     };
-    grant_role(
-        &pool,
-        membership,
-        reader,
-        GrantScope::BlueprintFamily(family(&order_blueprint)),
-    )
-    .await;
-    let restricted = client_for(user);
 
-    // The preview counts only what the caller can read.
-    let preview = get_json(
-        &restricted,
-        format!("{base_url}/v1/records/{}/duplicate/preview", id(&order)),
-    )
-    .await;
-    assert_eq!(preview["owned_records"], json!([]), "{preview}");
-    let orders = record_count(&pool, "own_order").await;
-    let body = expect_error(
-        duplicate(&restricted, &base_url, &order).await,
-        StatusCode::FORBIDDEN,
-        "duplicate_owned_records_forbidden",
-    )
-    .await;
-    assert_eq!(
-        body["error"]["details"]["blueprint_codes"],
-        json!(["own_line"])
-    );
-    assert_eq!(record_count(&pool, "own_order").await, orders);
-    assert_eq!(record_count(&pool, "own_line").await, 1);
+    // May create records anywhere, but read only orders.
+    let writer = create_role(&pool, "own_writer", &["records.write"]).await;
+    let reader = create_role(&pool, "own_reader", &["records.read"]).await;
 
-    // Reading the lines but not the order is not enough either: the copy
-    // would show the order's values.
+    // Reading the lines but not the order is not enough: the copy would
+    // show the order's values.
     let (line_reader, line_membership) = add_workspace_user(&pool).await;
     grant_role(&pool, line_membership, writer, GrantScope::Workspace).await;
     grant_role(
@@ -948,6 +979,7 @@ async fn a_caller_who_cannot_read_owned_records_copies_nothing(pool: PgPool) {
         GrantScope::BlueprintFamily(family(&line_blueprint)),
     )
     .await;
+    let orders = record_count(&pool, "own_order").await;
     expect_error(
         duplicate(&client_for(line_reader), &base_url, &order).await,
         StatusCode::FORBIDDEN,
@@ -956,34 +988,58 @@ async fn a_caller_who_cannot_read_owned_records_copies_nothing(pool: PgPool) {
     .await;
     assert_eq!(record_count(&pool, "own_order").await, orders);
 
-    // Reading the lines too is enough.
+    // The lines are part of the order, so its readers read them too.
+    let (user, membership) = add_workspace_user(&pool).await;
+    grant_role(&pool, membership, writer, GrantScope::Workspace).await;
     grant_role(
         &pool,
         membership,
         reader,
-        GrantScope::BlueprintFamily(family(&line_blueprint)),
+        GrantScope::BlueprintFamily(family(&order_blueprint)),
     )
     .await;
+    let restricted = client_for(user);
+    let preview = get_json(
+        &restricted,
+        format!("{base_url}/v1/records/{}/duplicate/preview", id(&order)),
+    )
+    .await;
+    assert_eq!(
+        preview["owned_records"],
+        json!([{"blueprint_code": "own_line", "blueprint_name": "Order line", "count": 1}]),
+        "{preview}"
+    );
     let copy = expect_status(
         duplicate(&restricted, &base_url, &order).await,
         StatusCode::CREATED,
     )
     .await;
     assert_eq!(copy["owned_records"][0]["count"], 1);
+    assert_eq!(record_count(&pool, "own_line").await, 2);
 
     server.abort();
 }
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
-async fn nested_ownership_is_copied_as_deep_as_the_blueprint_asks(pool: PgPool) {
+async fn nested_owned_records_are_copied_down_to_the_depth_limit(pool: PgPool) {
     let (base_url, server) = start_server(pool.clone()).await;
     let client = authenticated_client();
-    let deepest = ORDER.replace(
-        "owned_depth: 2",
-        &format!("owned_depth: {MAX_OWNED_RECORD_DEPTH}"),
-    );
-    create_blueprint(&client, &base_url, &deepest).await;
-    create_blueprint(&client, &base_url, PART).await;
+    create_blueprint(
+        &client,
+        &base_url,
+        &order(&[("parts", "own_part_1", "parent")]),
+    )
+    .await;
+    // One level deeper than Core follows.
+    let levels = MAX_OWNED_RECORD_DEPTH + 1;
+    for level in 1..=levels {
+        let parent = if level == 1 {
+            "own_order".to_owned()
+        } else {
+            format!("own_part_{}", level - 1)
+        };
+        create_blueprint(&client, &base_url, &part(level, &parent, level == levels)).await;
+    }
     let order = create_record_with(
         &client,
         &base_url,
@@ -991,13 +1047,12 @@ async fn nested_ownership_is_copied_as_deep_as_the_blueprint_asks(pool: PgPool) 
         json!([scalar("title", "Assembly")]),
     )
     .await;
-    // One level deeper than any blueprint may copy.
     let mut parent = order.clone();
-    for level in 1..=MAX_OWNED_RECORD_DEPTH + 1 {
+    for level in 1..=levels {
         parent = create_record_with(
             &client,
             &base_url,
-            "own_part",
+            &format!("own_part_{level}"),
             json!([
                 relationship("parent", &parent),
                 scalar("name", format!("level {level}"))
@@ -1010,21 +1065,29 @@ async fn nested_ownership_is_copied_as_deep_as_the_blueprint_asks(pool: PgPool) 
         StatusCode::CREATED,
     )
     .await;
-    assert_eq!(
-        copy["owned_records"],
-        json!([{"blueprint_code": "own_part", "blueprint_name": "Part", "count": MAX_OWNED_RECORD_DEPTH}])
-    );
+    let expected: Vec<Value> = (1..=MAX_OWNED_RECORD_DEPTH)
+        .map(|level| {
+            json!({
+                "blueprint_code": format!("own_part_{level}"),
+                "blueprint_name": format!("Part {level}"),
+                "count": 1,
+            })
+        })
+        .collect();
+    assert_eq!(copy["owned_records"], json!(expected));
     let mut owner = id(&copy);
-    for _ in 0..MAX_OWNED_RECORD_DEPTH {
-        let parts = owned_by(&pool, "own_part", "parent", owner).await;
-        assert_eq!(parts.len(), 1);
+    for level in 1..=MAX_OWNED_RECORD_DEPTH {
+        let parts = owned_by(&pool, &format!("own_part_{level}"), "parent", owner).await;
+        assert_eq!(parts.len(), 1, "level {level}");
         owner = parts[0];
     }
+    // The deepest level is past the limit and stays with the source only.
     assert!(
-        owned_by(&pool, "own_part", "parent", owner)
+        owned_by(&pool, &format!("own_part_{levels}"), "parent", owner)
             .await
             .is_empty()
     );
+    assert_eq!(record_count(&pool, &format!("own_part_{levels}")).await, 1);
 
     // A part's blueprint declares no duplicate, so a part cannot be copied
     // on its own, though it is copied as part of its order.
@@ -1034,7 +1097,10 @@ async fn nested_ownership_is_copied_as_deep_as_the_blueprint_asks(pool: PgPool) 
         "duplicate_disabled",
     )
     .await;
-    assert_eq!(body["error"]["details"]["blueprint_code"], "own_part");
+    assert_eq!(
+        body["error"]["details"]["blueprint_code"],
+        format!("own_part_{levels}")
+    );
     let preview = expect_error(
         client
             .get(format!(
@@ -1048,7 +1114,10 @@ async fn nested_ownership_is_copied_as_deep_as_the_blueprint_asks(pool: PgPool) 
         "duplicate_disabled",
     )
     .await;
-    assert_eq!(preview["error"]["details"]["blueprint_code"], "own_part");
+    assert_eq!(
+        preview["error"]["details"]["blueprint_code"],
+        format!("own_part_{levels}")
+    );
 
     server.abort();
 }

@@ -47,6 +47,12 @@ Permissions come from role grants on active workspace memberships:
   `solution_packs.manage`. The fixed owner and administrator roles receive this
   permission during bootstrap.
 
+A record or blueprint-family grant on a record also covers the records that are
+part of it through an [`owned_records`](blueprints.md#owned-records) attribute,
+recursively, for every record route (read, write, delete); `owner_chain_cte`
+in `repository/owned_records.rs` walks the owners for `RECORD_GRANTED_SQL` and
+`is_granted_on`. Creating records still needs a workspace grant.
+
 A context-subtree grant applies to its root and descendants, never its ancestors
 or siblings. Browser requests use the workspace stored in the verified session.
 A client workspace header cannot select a different workspace.
@@ -193,12 +199,12 @@ password, cookie, CSRF, expiry, and revocation contract is documented in
 | `POST` | `/blueprints/{id}/sequences/{attribute_code}/advance` | Raise a counter with `{ "next_value", "period"? }` (`blueprints.publish`). `period` defaults to the current one (`""`, `2026`, `2026-10` or `2026-10-27` by the attribute's `reset`). Returns `{attribute_code, period, previous, next_value}` and records it in the audit event. A lower value fails with `409 generated_sequence_not_raised`; an equal one changes nothing. |
 | `GET` | `/blueprints/by-code/{code}` | Read the highest published revision by code. |
 | `GET` | `/blueprints/by-code/{code}/versions/{version}` | Read an exact revision by code. |
-| `GET` | `/blueprints/by-code/{code}/incoming-relationships` | List the published record blueprints whose relationships target `code`, as `{ items: [{ blueprint, fields }] }` sorted by code: the reverse hops a search of `code` can start with (one needs exactly one field, or the one named `owned_by`). `owned_by` is the field that is `owned_by_target`, when exactly one is, else `null`. |
+| `GET` | `/blueprints/by-code/{code}/incoming-relationships` | List the published record blueprints whose relationships target `code`, as `{ items: [{ blueprint, fields }] }` sorted by code: the reverse hops a search of `code` can start with (one needs exactly one field, or the one named `owned_by`). `owned_by` is the field an [`owned_records`](blueprints.md#owned-records) attribute of `code` names as its `back_link`, else `null`. |
 | `GET`, `POST` | `/contexts` | List or create contexts. |
 | `GET` | `/contexts/{code}` | Read a context. |
 | `PUT`, `DELETE` | `/contexts/id/{id}` | Update or delete a context. Deletion is rejected while the context has values, child contexts, or a pending or running interactive extension run. |
 | `GET` | `/records` | Browse relationship targets. |
-| `GET`, `DELETE` | `/records/{id}` | Read or soft-delete a record. |
+| `GET`, `DELETE` | `/records/{id}` | Read or soft-delete a record. Deleting soft-deletes its [owned records](blueprints.md#owned-records) first, deepest first, in the same transaction; one that cannot be deleted aborts the whole delete. |
 | `GET` | `/records/{id}/preview` | Read direct contextual preview values. |
 | `POST` | `/v1/records/{id}/incoming-relationships` | Browse active incoming relationship edges. |
 | `GET` | `/records/{id}/hierarchy` | Read the configured relationship hierarchy for a record. |
@@ -216,7 +222,7 @@ password, cookie, CSRF, expiry, and revocation contract is documented in
 | `POST` | `/v1/records/labels` | Display labels for `{"record_ids": [...]}` (1–100 IDs): `{"items": [{"id", "blueprint_code", "display"}]}`, with `display` per context code. Only live records the caller may read are returned; other IDs are omitted. |
 | `POST` | `/v1/records` | Create a record atomically with form values, optional staged `files`, and optional system annotations; see [Files on create](#files-on-create). |
 | `POST` | `/v1/records/batch` | Apply create, update, and delete operations to several records in one transaction; see [Record batches](#record-batches). |
-| `GET`, `PUT` | `/v1/records/{id}` | Read or update a record form atomically, including optional system annotations. |
+| `GET`, `PUT` | `/v1/records/{id}` | Read or update a record form atomically, including optional system annotations. `GET ?include=owned_records` adds the owned records; see [Owned records in a record read](#owned-records-in-a-record-read). |
 | `POST` | `/v1/records/{id}/duplicate` | Create a copy on the source's blueprint revision, with the records it owns; see [Record duplication](#record-duplication). |
 | `GET` | `/v1/records/{id}/duplicate/preview` | Count the owned records a duplicate would copy along with the record; `422 duplicate_disabled` when the record cannot be duplicated. |
 | `POST` | `/v1/records/{id}/blueprint-migration/preview` | Assess migration to the highest published revision. An issue about a stored value carries that value's `context_id`. |
@@ -318,23 +324,20 @@ created.
 
 #### Owned records
 
-Records that are part of the source through an
-[`owned_by_target`](blueprints.md#owned-records) relationship, such as an
-order's lines, are copied in the same transaction, level by level, as many
-levels deep as the source blueprint's `duplicate.owned_depth` (0, the default,
-copies none; at most `MAX_OWNED_RECORD_DEPTH`, 4). Deeper records are not
-copied. An owned record is copied as part of its owner even when its own
-blueprint declares no `duplicate`; when it does, its `values` apply to the
-copy. Only live records are copied, and only those whose own
-revision declares the relationship owning and links to the owner in the
-default context. Each copy follows the rules above and links to its owner's
-copy instead of the source's owner. A unique key that includes the owning
-relationship cannot conflict under a new owner, so its values are kept on the
-copies; other keys are left out as above. The copies of one level keep their
-source order. A record reached twice, through an ownership cycle, is copied
-once. Each copy gets its own audit entry and `record.created.v1`
-event, sharing the request's `correlation_id`; its facts include the owning
-relationship, which names the parent's copy. Relationships between owned
+Records that are part of the source through one of its revision's
+[`owned_records`](blueprints.md#owned-records) attributes, such as an order's
+lines, are always copied in the same transaction, level by level, down to
+`MAX_OWNED_RECORD_DEPTH` (4) levels. Deeper records are not copied. An owned
+record is copied as part of its owner even when its own blueprint declares no
+`duplicate`; when it does, its `values` apply to the copy. Only live records
+are copied: those of the attribute's `blueprint` whose `back_link` links to
+the owner in the default context (`owned_record_levels`). Each copy follows
+the rules above and links to its owner's copy instead of the source's owner. A
+unique key that includes the back link cannot conflict under a new owner, so
+its values are kept on the copies; other keys are left out as above. The copies of one level keep their
+source order. A record reached twice is copied once. Each copy gets its own audit entry and
+`record.created.v1` event, sharing the request's `correlation_id`; its facts
+include the back link, which names the parent's copy. Relationships between owned
 records still point at the source records.
 
 The response is the copy with `owned_records`, the copied records per
@@ -386,6 +389,29 @@ The whole duplicate fails, and nothing is kept, when:
 Statuses, rules and record checks apply to each copy as to any create, and a
 failure of one copy fails the whole duplicate. Finding owned records takes one
 query per level; each copy is then written by the ordinary create path.
+
+### Owned records in a record read
+
+`GET /v1/records/{id}?include=owned_records` adds `owned_records` to the
+record form: an object keyed by `owned_records` attribute code, each a list in
+creation order of `{ record, owned_records? }`, nested the same way down to
+`MAX_OWNED_RECORD_DEPTH` levels (`owned_record_tree`). Only records the caller
+may read are listed, and an unreadable record's subtree is left out with it.
+More than `MAX_INCLUDED_OWNED_RECORDS` (2000) over all levels fails with
+`422 owned_records_exceeded` and `details.max_records`; any other `include`
+value is `422 invalid_input`. Without `include` the form has no
+`owned_records`. `acli record get <id> --include owned_records` calls this
+route; without `--include` it reads `GET /records/{id}` as before.
+
+Writes that touch ownership:
+
+- writing an `owned_records` attribute: `422 owned_records_readonly` with
+  `details.attribute`;
+- changing an owned record's back link to another owner:
+  `409 owned_record_moved` with `details.attribute`;
+- creating, changing or deleting an owned record while an owner's status
+  `lock` covers the owning attribute: `409 record_locked`, through every
+  owner up the chain.
 
 ### Record change and value-history pagination
 
@@ -486,9 +512,10 @@ not capped.
 record) or `all` (one linking to every selected record, at most 100 of them,
 or `422 invalid_input`); anything else is `400 invalid_relationship_match`. Filter paths, like query selectors, may start
 with a reverse hop through a blueprint that links to the searched one; see
-[Reverse hops](relationship-aware-search.md#reverse-hops). The field
-`@contains` matches records with an owned record (an order's line) that links
-to a selected record through any of its relationships; see
+[Reverse hops](relationship-aware-search.md#reverse-hops). A field that is
+an `owned_records` attribute code, such as `lines`, matches records with an
+owned record that links to a selected record through any of the owned
+blueprint's relationships except those back to the owner; see
 [Owned records](relationship-aware-search.md#owned-records).
 
 ### Scalar filters
@@ -767,7 +794,7 @@ Blueprint migrations and history restores do not apply it.
 "target_record_id"}` answers `{"values": [{"attribute_code", "value"}]}`, the
 values a save linking that target would copy, read with the caller's
 permissions. The record form and a new row of an editable incoming
-relationship table (such as an invoice's line items) use it. The row asks for
+relationship or `owned_records` table (such as an invoice's line items) use it. The row asks for
 the defaults of its link to the page's record as soon as it opens. Choosing a
 target in the form fills each empty field that
 defaults from it, or one still holding the previous default, and says which

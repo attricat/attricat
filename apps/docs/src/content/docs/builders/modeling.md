@@ -82,6 +82,10 @@ Links to other blueprints are rejected, the record picker lets editors choose wh
 
 Table columns, filters, sorting and the [search syntax](/guides/search-syntax/) can follow the relationship into attributes of its targets, such as `subject.name`. Attributes that several targets share, declared once in a mixin, act as one attribute in such a path. An attribute that only some targets have has a value only on records linked to those targets. See [Explorer table](/builders/views/#explorer-table).
 
+### Records that are part of another
+
+Some records only exist inside another, such as an order's lines or a production order's materials. Give the line blueprint a required `cardinality: one` relationship to the order, and declare an [`owned_records`](/reference/blueprint/#owned-records) attribute on the order that names it. The lines then show as an editable table on the order's page, are copied when the order is duplicated, are deleted with it, follow its status locks and its access grants, and make the order searchable by what they link to. A plain relationship back to the order does none of this; use it for links between records that live on their own.
+
 ### Business keys
 
 Part numbers, document numbers, and accession numbers identify a record to people and other systems. Declare them as [unique keys](/builders/validation/#unique-keys); combine attributes when the identifier is only unique within something else, such as a revision label within its document or a part number within its manufacturer.

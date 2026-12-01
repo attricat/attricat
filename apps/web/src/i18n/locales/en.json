@@ -175,6 +175,9 @@
     "oidc_provider_unavailable": "The identity provider could not be reached. Try again.",
     "oidc_request_expired": "This sign-in expired or was started in another browser. Start again.",
     "oidc_sign_in_failed": "The identity provider's response could not be verified. Try again.",
+    "owned_record_moved": "{{attribute}} makes this record part of another record and can't be moved to a different one.",
+    "owned_records_exceeded": "This record has more than {{max_records}} records that are part of it, more than can be shown at once.",
+    "owned_records_readonly": "{{attribute}} lists the records that are part of this one. Change those records instead.",
     "password_missing_letter": "The password must include a letter.",
     "password_missing_number": "The password must include a number.",
     "password_missing_symbol": "The password must include a symbol.",
@@ -843,7 +846,8 @@
       "time": "Time",
       "json": "JSON",
       "file": "File",
-      "relationship": "Relationship"
+      "relationship": "Relationship",
+      "owned_records": "Owned records"
     },
     "choiceUnknown": "Not an allowed value: {{value}}",
     "fieldsNeedAttention_one": "{{count}} field needs attention",
@@ -1512,7 +1516,7 @@
     "cancelAttributeFilter": "Cancel",
     "clearAttributeFilter": "Clear value",
     "closeAttributeFilter": "Close filter",
-    "containsRecord": "Contains",
+    "containsRecord": "{{field}} contain",
     "relationshipFilterChip": "{{field}}: {{values}}",
     "relationshipFilterValues": "{{first}} +{{rest}}",
     "relationshipFilterAllValues": "all of {{first}} +{{rest}}",

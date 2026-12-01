@@ -85,6 +85,9 @@ error_codes! {
     Forbidden = "forbidden",
     GeneratedAttributeReadonly = "generated_attribute_readonly",
     BalanceAttributeReadonly = "balance_attribute_readonly",
+    OwnedRecordsReadonly = "owned_records_readonly",
+    OwnedRecordMoved = "owned_record_moved",
+    OwnedRecordsExceeded = "owned_records_exceeded",
     MovementAttributeReadonly = "movement_attribute_readonly",
     BalanceBelowMinimum = "balance_below_minimum",
     MovementTargetMissing = "movement_target_missing",
@@ -466,6 +469,16 @@ impl RepositoryError {
             }
             Self::BalanceAttributeReadonly { attribute } => {
                 about_attribute(Unprocessable, Code::BalanceAttributeReadonly, attribute)
+            }
+            Self::OwnedRecordsReadonly { attribute } => {
+                about_attribute(Unprocessable, Code::OwnedRecordsReadonly, attribute)
+            }
+            Self::OwnedRecordMoved { attribute } => {
+                about_attribute(Conflict, Code::OwnedRecordMoved, attribute)
+            }
+            Self::OwnedRecordsExceeded { max_records } => {
+                plain(Unprocessable, Code::OwnedRecordsExceeded)
+                    .with_details(json!({ "max_records": max_records }))
             }
             Self::MovementAttributeReadonly { attribute } => {
                 about_attribute(Unprocessable, Code::MovementAttributeReadonly, attribute)

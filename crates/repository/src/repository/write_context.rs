@@ -93,7 +93,7 @@ impl WriteAttribute {
 
     /// Rejects a value write that does not come from core: generated
     /// values, balances and the values a movement sets are system-owned on
-    /// every surface.
+    /// every surface, and `owned_records` holds no value at all.
     pub(super) fn ensure_client_writable(&self) -> Result<(), RepositoryError> {
         let attribute = self.code.clone();
         if self.generated.is_some() {
@@ -101,6 +101,9 @@ impl WriteAttribute {
         }
         if self.balance.is_some() {
             return Err(RepositoryError::BalanceAttributeReadonly { attribute });
+        }
+        if !self.value_type.holds_values() {
+            return Err(RepositoryError::OwnedRecordsReadonly { attribute });
         }
         if self.movement_managed {
             return Err(RepositoryError::MovementAttributeReadonly { attribute });

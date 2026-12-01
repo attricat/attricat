@@ -209,6 +209,7 @@ acli context delete <context-id>
 ```sh
 acli record create --blueprint <code> [--version <n>] [--values values.yaml] [--files <json-or-file>] [--context-id <id>] [--system-tags <json>] [--system-metadata <json>]
 acli record get | form | delete | duplicate | export-status <record-id>
+acli record get <record-id> --include owned_records
 acli record duplicate <record-id> --preview
 acli record labels --record-id <id> [--record-id <id> ...]
 acli record update <record-id> [--values f.yaml] [--relationships f.yaml] [--remove-values f.yaml] [--context-id <id>] [--system-tags <json>] [--system-metadata <json>] [--expected-updated-at <t>]
@@ -245,6 +246,8 @@ acli value current <record-id>
 acli value append <record-id> --file values.yaml [--context-id <id>] [--expected-updated-at <t>]
 acli value replace-relationships | remove-relationships <record-id> --file relationships.yaml [--context-id <id>]
 ```
+
+`record get --include owned_records` returns the record's form with its [owned records](/reference/blueprint/#owned-records) nested, as [`?include=owned_records`](/reference/api/#owned-records-in-a-record-read) does; without `--include` it returns the plain record. `record delete` also deletes the record's owned records.
 
 `record batch` takes a JSON array of create, update, and delete operations, inline or in a file, and saves them all or none. See [Batch changes](/reference/api/#batch-changes) for the operation format.
 

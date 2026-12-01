@@ -39,9 +39,10 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use attricat_blueprint::{
-    BalancePolicy, BlueprintKind, CompiledBlueprint, EffectiveAttribute, MovementDefinition,
-    MovementTrigger, PickerFilter, TargetAttributeShape, TargetScope, picker_filter_problem,
-    picker_filter_target, target_scope_problem, target_scope_target,
+    BackLinkShape, BalancePolicy, BlueprintKind, CompiledBlueprint, EffectiveAttribute,
+    MovementDefinition, MovementTrigger, PickerFilter, TargetAttributeShape, TargetScope,
+    back_link_problem, picker_filter_problem, picker_filter_target, target_scope_problem,
+    target_scope_target,
 };
 use attricat_domain::attribute_options::{Cardinality, MovementDirection};
 use attricat_domain::states::RevisionStatus;
@@ -182,7 +183,161 @@ impl AttricatRepository {
             self.validate_target_scope(transaction, attribute).await?;
             self.validate_picker_filter(transaction, attribute).await?;
         }
+        self.validate_owned_records(transaction, compiled).await?;
         Ok(())
+    }
+
+    /// Checks a revision's `owned_records` against the blueprints they own,
+    /// and the revision against the published blueprints that own its
+    /// records: each back link must fit (see [`back_link_problem`]) and a
+    /// blueprint's records are part of one kind of record at most. An owned
+    /// blueprint not yet published is checked when it is.
+    async fn validate_owned_records(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        compiled: &CompiledBlueprint,
+    ) -> Result<(), RepositoryError> {
+        let invalid = |problem: String| Err(RepositoryError::InvalidBlueprintDefinition(problem));
+        for attribute in &compiled.attributes {
+            let Some(owned) = &attribute.owned_records else {
+                continue;
+            };
+            if let Some(shape) = self
+                .published_back_link(transaction, &owned.blueprint, &owned.back_link)
+                .await?
+                && let Some(problem) =
+                    back_link_problem(&attribute.code, owned, &compiled.code, shape.as_ref())
+            {
+                return invalid(problem);
+            }
+            let others: Vec<String> = sqlx::query_scalar(
+                r#"SELECT latest.code FROM (
+                       SELECT DISTINCT ON (id) id, version, code FROM blueprints
+                       WHERE workspace_id = $1 AND kind = $3 AND status = $4 AND deleted_at IS NULL
+                       ORDER BY id, version DESC) latest
+                   JOIN attributes a ON a.workspace_id = $1 AND a.blueprint_id = latest.id
+                    AND a.blueprint_version = latest.version AND a.deleted_at IS NULL
+                   WHERE a.owned_blueprint_code = $2 AND latest.code <> $5
+                   ORDER BY latest.code"#,
+            )
+            .bind(self.workspace_id.0)
+            .bind(&owned.blueprint)
+            .bind(BlueprintKind::Record.as_str())
+            .bind(RevisionStatus::Published.as_str())
+            .bind(&compiled.code)
+            .fetch_all(&mut **transaction)
+            .await?;
+            if let Some(other) = others.first() {
+                return invalid(format!(
+                    "owned_records attribute '{}' owns records of '{}', which '{other}' already owns; records are part of one kind of record at most",
+                    attribute.code, owned.blueprint
+                ));
+            }
+        }
+        // The published owners of this blueprint's records.
+        let owners: Vec<(String, String, String)> = sqlx::query_as(
+            r#"SELECT latest.code, a.code, a.back_link FROM (
+                   SELECT DISTINCT ON (id) id, version, code FROM blueprints
+                   WHERE workspace_id = $1 AND kind = $3 AND status = $4 AND deleted_at IS NULL
+                   ORDER BY id, version DESC) latest
+               JOIN attributes a ON a.workspace_id = $1 AND a.blueprint_id = latest.id
+                AND a.blueprint_version = latest.version AND a.deleted_at IS NULL
+               WHERE a.owned_blueprint_code = $2 AND a.back_link IS NOT NULL
+                 AND latest.code <> $2
+               ORDER BY latest.code"#,
+        )
+        .bind(self.workspace_id.0)
+        .bind(&compiled.code)
+        .bind(BlueprintKind::Record.as_str())
+        .bind(RevisionStatus::Published.as_str())
+        .fetch_all(&mut **transaction)
+        .await?;
+        for (owner_code, attribute_code, back_link) in owners {
+            let owned = attricat_blueprint::OwnedRecords {
+                blueprint: compiled.code.clone(),
+                back_link,
+            };
+            if let Some(problem) = back_link_problem(
+                &attribute_code,
+                &owned,
+                &owner_code,
+                BackLinkShape::of(compiled, &owned.back_link).as_ref(),
+            ) {
+                return invalid(format!("blueprint '{owner_code}' {problem}"));
+            }
+        }
+        Ok(())
+    }
+
+    /// The shape of attribute `back_link` of the latest published revision
+    /// of the blueprint `code`: `None` when it has none, `Some(None)` when
+    /// the revision lacks the attribute.
+    async fn published_back_link(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        code: &str,
+        back_link: &str,
+    ) -> Result<Option<Option<BackLinkShape>>, RepositoryError> {
+        #[derive(sqlx::FromRow)]
+        struct Row {
+            record_schema: Option<Value>,
+            movements: Value,
+            value_type: Option<String>,
+            cardinality: Option<String>,
+            context_editable: Option<String>,
+            target_blueprint_code: Option<String>,
+            target_blueprint_codes: Option<Vec<String>>,
+        }
+        let row: Option<Row> = sqlx::query_as(
+            r#"SELECT b.record_schema, b.movements, a.value_type, a.cardinality, a.context_editable,
+                      a.target_blueprint_code, a.target_blueprint_codes
+               FROM (SELECT id, version, record_schema, movements FROM blueprints
+                     WHERE workspace_id = $1 AND code = $2 AND status = $4 AND deleted_at IS NULL
+                     ORDER BY version DESC LIMIT 1) b
+               LEFT JOIN attributes a ON a.workspace_id = $1 AND a.blueprint_id = b.id
+                AND a.blueprint_version = b.version AND a.code = $3 AND a.deleted_at IS NULL"#,
+        )
+        .bind(self.workspace_id.0)
+        .bind(code)
+        .bind(back_link)
+        .bind(RevisionStatus::Published.as_str())
+        .fetch_optional(&mut **transaction)
+        .await?;
+        let Some(row) = row else {
+            return Ok(None);
+        };
+        let Some(value_type) = row.value_type.as_deref().and_then(ValueType::parse) else {
+            return Ok(Some(None));
+        };
+        let movements: Vec<MovementDefinition> =
+            serde_json::from_value(row.movements).unwrap_or_default();
+        let mut target_codes = row.target_blueprint_codes.unwrap_or_default();
+        if let Some(target) = row.target_blueprint_code
+            && target_codes.is_empty()
+        {
+            target_codes.push(target);
+        }
+        Ok(Some(Some(BackLinkShape {
+            value_type,
+            cardinality: row.cardinality.as_deref().and_then(Cardinality::parse),
+            context_editable: row
+                .context_editable
+                .as_deref()
+                .and_then(attricat_domain::attribute_options::ContextEditable::parse)
+                .unwrap_or(attricat_domain::attribute_options::ContextEditable::All),
+            target_codes,
+            required: row
+                .record_schema
+                .as_ref()
+                .and_then(|schema| schema.get("required"))
+                .and_then(Value::as_array)
+                .is_some_and(|required| {
+                    required.iter().any(|code| code.as_str() == Some(back_link))
+                }),
+            movement_managed: movements.iter().any(|movement| {
+                movement.target.relationship == back_link && !movement.target.editable
+            }),
+        })))
     }
 
     /// The relationships of published record blueprints, this one included,

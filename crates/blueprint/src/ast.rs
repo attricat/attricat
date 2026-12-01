@@ -711,6 +711,17 @@ impl FilePolicy {
     }
 }
 
+/// What an `owned_records` attribute holds: the records of `blueprint`
+/// whose `back_link` relationship links to the record, such as the lines
+/// whose `order` links to an order. They are part of the record: a
+/// duplicate copies them, deleting the record deletes them, a status that
+/// locks every attribute locks them, and a grant on the record covers them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct OwnedRecords {
+    pub blueprint: String,
+    pub back_link: String,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct LocalAttributeDeclaration {
     pub code: String,
@@ -742,9 +753,9 @@ pub struct LocalAttributeDeclaration {
     pub readonly: bool,
     /// Values are locked once another record links to this one.
     pub lock_when_referenced: bool,
-    /// A record of this blueprint is part of the record this relationship
-    /// links to, which copies it when it is duplicated.
-    pub owned_by_target: bool,
+    /// For an `owned_records` attribute: the blueprint whose records are
+    /// part of this one and the relationship that links them back.
+    pub owned_records: Option<OwnedRecords>,
     pub generated: Option<crate::GeneratedValue>,
     pub balance: Option<crate::BalancePolicy>,
     pub target_scope: Option<crate::TargetScope>,
@@ -801,9 +812,9 @@ pub struct EffectiveAttribute {
     /// Core refuses changes to the value once another record links to the
     /// record that holds it, on every surface.
     pub lock_when_referenced: bool,
-    /// The record is part of the record this relationship links to: a
-    /// duplicate of the target copies it. Carried over by `from` selections.
-    pub owned_by_target: bool,
+    /// For an `owned_records` attribute: the blueprint whose records are
+    /// part of this one and the relationship that links them back.
+    pub owned_records: Option<OwnedRecords>,
     /// Set only on the record blueprint that declares it: a `from` selection
     /// never generates.
     pub generated: Option<crate::GeneratedValue>,

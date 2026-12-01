@@ -1489,7 +1489,7 @@ fn validates_native_value(value_type: ValueType, value: &Value) -> bool {
                     .is_some_and(|value| value.parse::<chrono_tz::Tz>().is_ok())
         }),
         ValueType::Json => true,
-        ValueType::File | ValueType::Relationship => false,
+        ValueType::File | ValueType::Relationship | ValueType::OwnedRecords => false,
     }
 }
 

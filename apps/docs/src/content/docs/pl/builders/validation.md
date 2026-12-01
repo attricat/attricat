@@ -183,6 +183,8 @@ Wymagania zawsze dotyczą osoby zapisującej zmianę. Nie mogą odwoływać się
 
 Rekordu nie można usunąć, dopóki którykolwiek z jego kontekstów ma status z blokadą, niezależnie od jej postaci.
 
+Blokada obejmująca atrybut [`owned_records`](/pl/reference/blueprint/#rekordy-składowe), przez `"all"` albo przez wymienienie go, zamraża też rekordy składowe tego rekordu, np. pozycje wydanego zamówienia: nie można ich tworzyć, zmieniać ani usuwać.
+
 Blokady są egzekwowane na serwerze dla każdej drogi zapisu: strony rekordu, API, CLI, przepływów pracy, rozszerzeń, agentów, przywracania z historii wartości, przesyłania plików i zmiany ich kolejności oraz migracji. Odrzucony zapis zwraca `409 record_locked`. Strona rekordu pokazuje zablokowane pola jako tylko do odczytu wraz z powodem.
 
 Status, który deklaruje blokadę, wymaga jawnej listy `transitions`, więc wyjście z niego jest zawsze nazwanym, ograniczonym przejściem. Aby poprawić wydany rekord, najpierw wykonaj przejście korygujące, a dopiero potem edytuj. Korekta może zmienić wyłącznie status. Odblokowanie jest zapisywane w dzienniku audytu jako `record.unlock`.

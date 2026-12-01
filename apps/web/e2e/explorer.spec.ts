@@ -736,11 +736,19 @@ test('finds explorer results by what the records that are part of them link to',
   );
   const widget = await createRecord(item, [scalar('title', 'Widget')]);
   const gadget = await createRecord(item, [scalar('title', 'Gadget')]);
-  // Orders hold no relationship to their lines, which are part of them.
+  // Orders own their lines, which link back to them.
   const order = await createRecordBlueprint(
     orderCode,
     'Reverse orders',
-    'attributes:\n  - code: title\n    value_type: string\n    tags: [searchable]',
+    `attributes:
+  - code: title
+    value_type: string
+    tags: [searchable]
+  - code: lines
+    name: Lines
+    value_type: owned_records
+    blueprint: '${lineCode}'
+    back_link: order`,
     {
       views:
         'views:\n  table:\n    type: table\n    columns:\n      - {field: title}',
@@ -757,7 +765,6 @@ test('finds explorer results by what the records that are part of them link to',
     target_blueprint: '${orderCode}'
     cardinality: one
     context_editable: default
-    owned_by_target: true
   - code: item
     value_type: relationship
     target_blueprint: '${itemCode}'
@@ -798,10 +805,10 @@ test('finds explorer results by what the records that are part of them link to',
   await page.getByRole('button', { name: 'Add filter' }).click();
   const fieldDialog = page.getByRole('dialog', { name: /^Add filter/ });
   await fieldDialog.getByRole('combobox', { name: 'Field' }).click();
-  // One Contains entry picks what the lines link to; the lines' own fields
-  // are not offered.
-  const contains = page.locator('[role="option"][data-value="@contains"]');
-  await expect(contains).toHaveText(/Contains$/);
+  // The lines' entry picks what they link to; the lines' own fields are not
+  // offered.
+  const contains = page.locator('[role="option"][data-value="lines"]');
+  await expect(contains).toHaveText(/Lines contain$/);
   await expect(
     page.locator(`[role="option"][data-value^="${lineCode}."]`),
   ).toHaveCount(0);

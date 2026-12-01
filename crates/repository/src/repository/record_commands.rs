@@ -813,7 +813,41 @@ impl AttricatRepository {
     /// Caller-transaction seam for record deletion with an optional
     /// optimistic-concurrency precondition; see
     /// [`Self::create_record_in_transaction`] for the shared contract.
+    ///
+    /// The records that are part of the record (its `owned_records`) are
+    /// deleted first, the deepest first, each with its own audit entry and
+    /// `record.deleted` event staged in the transaction. One that cannot be
+    /// deleted, such as a line with an applied movement, fails the whole
+    /// delete with its own error.
     pub(super) async fn delete_record_in_transaction(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        record_id: Uuid,
+        expected_updated_at: Option<DateTime<Utc>>,
+    ) -> Result<(Vec<AuditEventChange>, NewDomainEvent), RepositoryError> {
+        let default_context_id = self.default_context_id().await?;
+        let levels = self
+            .owned_record_levels(
+                transaction,
+                &[record_id],
+                default_context_id,
+                usize::MAX,
+                || unreachable!("deleting owned records has no record limit"),
+            )
+            .await?;
+        for row in levels.iter().rev().flatten() {
+            let (changes, event) = self
+                .delete_one_record_in_transaction(transaction, row.id, None)
+                .await?;
+            self.stage_record_mutation(transaction, changes, event)
+                .await?;
+        }
+        self.delete_one_record_in_transaction(transaction, record_id, expected_updated_at)
+            .await
+    }
+
+    /// Deletes one record, without the records that are part of it.
+    async fn delete_one_record_in_transaction(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
         record_id: Uuid,
@@ -833,6 +867,7 @@ impl AttricatRepository {
             return Err(RepositoryError::StaleRecord);
         }
         self.ensure_record_deletable(transaction, &record).await?;
+        self.ensure_owners_unlocked(transaction, record_id).await?;
         self.ensure_movement_deletable(transaction, &record).await?;
         // Withdraw live publications through the shared helper so consumers
         // receive `record.unpublished`, then drop the record's rows.
@@ -1730,6 +1765,10 @@ impl AttricatRepository {
             }
             Revalidation::Structural => Vec::new(),
         };
+        if mode == Revalidation::Write {
+            self.ensure_owned_record_writable(transaction, write, record)
+                .await?;
+        }
         let assigned = self
             .validate_principal_values(transaction, record, write, mode)
             .await?;

@@ -149,12 +149,31 @@ pub(super) async fn duplicate_record_preview(
     Ok(Json(repository.duplicate_preview(record_id).await?))
 }
 
+/// What a record read includes besides the record itself.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct RecordFormQuery {
+    /// `owned_records`: the records that are part of it.
+    include: Option<String>,
+}
+
 pub(super) async fn get_record_form(
     principal: super::auth::AuthenticatedPrincipal,
     super::auth::ActiveWorkspace(workspace_id): super::auth::ActiveWorkspace,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
+    ApiQuery(query): ApiQuery<RecordFormQuery>,
 ) -> Result<Json<RecordFormResponse>, ApiError> {
+    let include_owned = match query.include.as_deref() {
+        None => false,
+        Some(attricat_domain::model::OWNED_RECORDS_INCLUDE) => true,
+        Some(other) => {
+            return Err(ApiError::invalid_input(format!(
+                "include must be {}, not '{other}'",
+                attricat_domain::model::OWNED_RECORDS_INCLUDE
+            )));
+        }
+    };
     let (record, values) = AttricatReadService::new(&repository)
         .record_with_values(record_id)
         .await?;
@@ -198,6 +217,12 @@ pub(super) async fn get_record_form(
     } else {
         false
     };
+    let owned_records = if include_owned {
+        let repository = repository.with_authorization_actor(principal.actor());
+        Some(repository.owned_record_tree(record_id).await?)
+    } else {
+        None
+    };
     Ok(Json(RecordFormResponse {
         can_write,
         context: record
@@ -215,6 +240,7 @@ pub(super) async fn get_record_form(
         applied_movements,
         settled_lines,
         referenced,
+        owned_records,
     }))
 }
 pub(super) async fn update_record_form(

@@ -84,6 +84,11 @@ export type ViewNode =
       editable?: boolean;
       columns?: string[];
       component?: ComponentReference | null;
+      /**
+       * Set by the web app for an `owned_records` field's table, whose columns
+       * come from the owned blueprint's table view; never sent by the API.
+       */
+      ownedRecords?: boolean;
     };
 export type ViewDefinition =
   | {

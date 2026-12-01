@@ -14,7 +14,7 @@ use crate::{
     AttributeDeclaration, BlueprintDefinition, BlueprintError, BlueprintKind,
     CONNECTOR_JOB_DIRECTIONS, CONNECTOR_TRIGGER_EVENTS, ConnectorJobDefinition, FilePolicy,
     IncludeRef, KNOWN_VIEW_NAMES, LocalAttributeDeclaration, MAX_UNIQUE_KEY_ATTRIBUTES,
-    PublicationPolicy, UNIQUE_KEY_SCOPES, UniqueKeyDefinition, ViewDefinition,
+    OwnedRecords, PublicationPolicy, UNIQUE_KEY_SCOPES, UniqueKeyDefinition, ViewDefinition,
 };
 use crate::{GeneratedValue, MAX_GENERATED_FORMAT_CHARS, MAX_GENERATED_NUMBER};
 
@@ -240,14 +240,25 @@ struct RawAttributeDeclaration {
     /// then.
     #[serde(default)]
     lock_when_referenced: bool,
-    /// A record of this blueprint is part of the record this relationship
-    /// links to, such as an order line of its order: duplicating the target
-    /// copies it too. Requires `cardinality: one`, `context_editable:
-    /// default` and the attribute in `record_schema.required`; at most one
-    /// per blueprint. Local attributes only.
-    #[serde(default)]
-    #[schemars(extend("x-attricat-value-types" = ["relationship"]))]
-    owned_by_target: bool,
+    /// The blueprint whose records are part of this record, such as order
+    /// lines of an order. Required on `owned_records` attributes, which
+    /// record blueprints alone declare.
+    #[schemars(
+        regex(pattern = CODE_PATTERN),
+        extend(
+            "x-attricat-reference" = "blueprint",
+            "x-attricat-value-types" = ["owned_records"]
+        )
+    )]
+    blueprint: Option<String>,
+    /// The relationship of `blueprint` that links each owned record to this
+    /// one: `cardinality: one`, `context_editable: default` and required by
+    /// its record schema. Required on `owned_records` attributes.
+    #[schemars(
+        regex(pattern = CODE_PATTERN),
+        extend("x-attricat-value-types" = ["owned_records"])
+    )]
+    back_link: Option<String>,
     /// Core assigns the value when a record is created, from a gapless
     /// counter per blueprint family and attribute. Clients cannot write it.
     /// Record blueprints only.
@@ -457,6 +468,7 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
                     {
                         return Err(BlueprintError::InvalidAttributeDeclaration(attribute.code));
                     }
+                    let owned_records = parse_owned_records(&attribute, value_type, &raw.kind)?;
                     let (target_blueprint, target_blueprints) =
                         parse_relationship_targets(&attribute)?;
                     let hierarchy = parse_relationship_hierarchy(
@@ -657,7 +669,10 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
                     // Generated values and balances exist only in the default
                     // context and only core writes them, so the UI shows them
                     // read-only.
-                    let (context_editable, readonly) = if generated.is_some() || balance.is_some() {
+                    let (context_editable, readonly) = if generated.is_some()
+                        || balance.is_some()
+                        || owned_records.is_some()
+                    {
                         (ContextEditable::Default, true)
                     } else {
                         (context_editable, attribute.readonly)
@@ -683,7 +698,7 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
                         context_editable,
                         readonly,
                         lock_when_referenced: attribute.lock_when_referenced,
-                        owned_by_target: attribute.owned_by_target,
+                        owned_records,
                         generated,
                         balance,
                         target_scope: attribute.target_scope,
@@ -762,7 +777,7 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
                         context_editable,
                         readonly: attribute.readonly,
                         lock_when_referenced: attribute.lock_when_referenced,
-                        owned_by_target: false,
+                        owned_records: None,
                         generated: None,
                         balance: None,
                         target_scope: None,
@@ -809,15 +824,66 @@ impl RawAttributeDeclaration {
     }
 
     /// Whether the declaration sets options only a local attribute may have:
-    /// a generated value, a balance, a target scope or ownership.
+    /// a generated value, a balance, a target scope or owned records.
     fn declares_local_only_options(&self) -> bool {
-        self.owned_by_target
+        self.blueprint.is_some()
+            || self.back_link.is_some()
             || self.generated.is_some()
             || self.balance.is_some()
             || self.target_scope.is_some()
             || !self.picker_filter.is_empty()
             || self.default_from.is_some()
     }
+}
+
+/// Reads `blueprint` and `back_link`, which only an `owned_records`
+/// attribute of a record blueprint declares and which it must. Such an
+/// attribute holds no value, so it takes none of the options that shape or
+/// guard one; the compiler checks the rest once the blueprint is known.
+fn parse_owned_records(
+    attribute: &RawAttributeDeclaration,
+    value_type: ValueType,
+    kind: &BlueprintKind,
+) -> Result<Option<OwnedRecords>, BlueprintError> {
+    let invalid = |message: &str| BlueprintError::InvalidOwnedRecords {
+        code: attribute.code.clone(),
+        message: message.to_owned(),
+    };
+    if value_type != ValueType::OwnedRecords {
+        if attribute.blueprint.is_some() || attribute.back_link.is_some() {
+            return Err(invalid(
+                "only owned_records attributes declare blueprint and back_link",
+            ));
+        }
+        return Ok(None);
+    }
+    if *kind != BlueprintKind::Record {
+        return Err(invalid("only record blueprints declare owned_records"));
+    }
+    let (Some(blueprint), Some(back_link)) = (&attribute.blueprint, &attribute.back_link) else {
+        return Err(invalid("owned_records requires blueprint and back_link"));
+    };
+    validate_code(blueprint, "attribute blueprint")?;
+    validate_code(back_link, "attribute back_link")?;
+    if attribute.value_schema.is_some()
+        || attribute.default_value.is_some()
+        || attribute.default_from.is_some()
+        || attribute.cardinality.is_some()
+        || attribute.readonly
+        || attribute.lock_when_referenced
+        || attribute.generated.is_some()
+        || attribute.balance.is_some()
+        || attribute.target_scope.is_some()
+        || !attribute.picker_filter.is_empty()
+    {
+        return Err(invalid(
+            "owned_records holds no value, so it takes no value_schema, default, cardinality, readonly, lock, generated value, balance or picker options",
+        ));
+    }
+    Ok(Some(OwnedRecords {
+        blueprint: blueprint.clone(),
+        back_link: back_link.clone(),
+    }))
 }
 
 /// What a `default_from` cannot be combined with.

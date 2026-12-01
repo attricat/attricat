@@ -11,7 +11,7 @@ The record page has one row of tabs under its toolbar. The **Data** tab, selecte
 
 In the Explorer, choose **Create record** (or **Create *Blueprint*** when a blueprint is selected). Fill in the form and save. New records always use the blueprint's current published revision.
 
-If the blueprint lists related records in an editable table, such as an order's lines, you can fill that table on the create form too; the rows are created with the record in the same save. See [Order lines](/reference/blueprint/#order-lines).
+If the blueprint lists related records in an editable table, such as an order's [owned](/reference/blueprint/#owned-records) lines, you can fill that table on the create form too; the rows are created with the record in the same save. See [Order lines](/reference/blueprint/#order-lines).
 
 The create form keeps your unsaved values, including those rows, for the browser tab. If you reload or come back, Attricat offers **Restore draft** or **Discard draft**. A draft is cleared once you save. Drafts never contain passwords or files.
 
@@ -19,7 +19,7 @@ Values you enter when creating a record are stored in the default context. Attri
 
 **Duplicate record**, in a record's **Actions** menu or the Explorer row menu, is offered when the record's blueprint [allows duplicates](/reference/blueprint/#duplicates). It asks for confirmation, then creates a copy with its values, relationships, and files and opens the copy. It is offered only when your role grants `records.write` for the whole workspace, because it creates a new record; a grant limited to some records is not enough. Values of the blueprint's [unique keys](/reference/blueprint/#unique-keys) are left out, because the copy cannot share them with the original: for a key unique in the whole workspace, the default-context value; for a key unique per context, the values in every context. Fill them in on the copy. If a key attribute is required, the copy cannot be made: the dialog says so and offers **Create another *Blueprint*** instead.
 
-The blueprint can set values the copy starts with, such as a status back to draft. When it copies records that are [part of it](/reference/blueprint/#owned-records), such as an order's lines, the dialog says how many are copied with it, and the copy gets its own copies of them. The duplicate is refused, and nothing is copied, if a copy would post a movement or you can't view some of them.
+The blueprint can set values the copy starts with, such as a status back to draft. Records that are [part of the original](/reference/blueprint/#owned-records), such as an order's lines, are always copied too: the dialog says how many, and the copy gets its own copies of them. The duplicate is refused, and nothing is copied, if a copy would post a movement or you can't view some of them.
 
 ## Edit values
 
@@ -171,7 +171,7 @@ A record can have any number of conversations. The **Agents** tab lists them, ne
 
 ## Delete a record
 
-**Delete record** is available with the `records.delete` permission, from the record's **Actions** menu or the Explorer row menu, and asks for confirmation. A deleted record disappears from search, previews, and relationship pickers. Its history is kept. A record in a locked status cannot be deleted, and neither can a movement record or a record that still holds a balance; see [Stock levels and other balances](#stock-levels-and-other-balances).
+**Delete record** is available with the `records.delete` permission, from the record's **Actions** menu or the Explorer row menu, and asks for confirmation. A deleted record disappears from search, previews, and relationship pickers. Its history is kept. A record in a locked status cannot be deleted, and neither can a movement record or a record that still holds a balance; see [Stock levels and other balances](#stock-levels-and-other-balances). Deleting a record also deletes the records that are [part of it](/reference/blueprint/#owned-records), such as an order's lines. If one of them can't be deleted, nothing is deleted.
 
 ## From the command line
 

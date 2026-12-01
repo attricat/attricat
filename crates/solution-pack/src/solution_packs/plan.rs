@@ -1724,6 +1724,7 @@ pub(super) fn normalized_blueprint_payload(
         for attribute in attributes {
             if let Some(attribute) = attribute.as_object_mut() {
                 normalize_reference(attribute, "target_blueprint", mappings);
+                normalize_reference(attribute, "blueprint", mappings);
                 if let Some(targets) = attribute
                     .get_mut("target_blueprints")
                     .and_then(Value::as_array_mut)

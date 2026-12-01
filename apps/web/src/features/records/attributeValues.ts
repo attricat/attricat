@@ -72,7 +72,8 @@ export const typedScalarValueForField = (
       : fieldValue.trim();
   if (
     attribute.value_type === attributeValueTypes.relationship ||
-    attribute.value_type === attributeValueTypes.file
+    attribute.value_type === attributeValueTypes.file ||
+    attribute.value_type === attributeValueTypes.ownedRecords
   )
     return undefined;
   const schema = scalarValueSchemas[attribute.value_type];

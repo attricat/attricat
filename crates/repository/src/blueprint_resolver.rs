@@ -728,7 +728,14 @@ fn draft_path_blueprint(compiled: &CompiledBlueprint) -> PathBlueprint {
                 context_editable: attribute.context_editable,
                 readonly: attribute.readonly,
                 lock_when_referenced: attribute.lock_when_referenced,
-                owned_by_target: attribute.owned_by_target,
+                owned_blueprint_code: attribute
+                    .owned_records
+                    .as_ref()
+                    .map(|owned| owned.blueprint.clone()),
+                back_link: attribute
+                    .owned_records
+                    .as_ref()
+                    .map(|owned| owned.back_link.clone()),
                 generated: None,
                 balance: None,
                 target_scope: None,

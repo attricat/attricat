@@ -260,8 +260,9 @@ impl<S: RepositoryScope> AttricatRepository<S> {
             return Ok(HashSet::new());
         }
         let sql = format!(
-            "WITH {} SELECT requested.id FROM unnest($4::uuid[]) AS requested(id) LEFT JOIN records e ON e.id = requested.id AND e.workspace_id = $2 WHERE {RECORD_GRANTED_SQL}",
-            GrantCodes::Permission(permission).grant_set_sql()
+            "WITH {} SELECT requested.id FROM unnest($4::uuid[]) AS requested(id) LEFT JOIN records e ON e.id = requested.id AND e.workspace_id = $2 WHERE {}",
+            GrantCodes::Permission(permission).grant_set_sql(),
+            *RECORD_GRANTED_SQL
         );
         let rows: Vec<Uuid> = sqlx::query_scalar(AssertSqlSafe(sql.as_str()))
             .bind(user_id)
@@ -387,9 +388,10 @@ impl<S: RepositoryScope> AttricatRepository<S> {
     }
 
     /// Whether the user holds a matching grant whose scope covers the
-    /// target: the workspace, a blueprint family, a record (directly or
-    /// through its blueprint family) or a context subtree (through the
-    /// context's ancestors).
+    /// target: the workspace, a blueprint family, a record (directly,
+    /// through its blueprint family, or through a record that owns it or
+    /// that record's family) or a context subtree (through the context's
+    /// ancestors).
     pub(crate) async fn is_granted_on(
         connection: &mut sqlx::PgConnection,
         user_id: Uuid,
@@ -401,8 +403,9 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         // Resolve grant scope in the application-owned repository query. A
         // non-workspace grant can only authorize the requested tenant target.
         let sql = format!(
-            "WITH RECURSIVE {}, target AS (SELECT 'blueprint'::text kind, id FROM blueprints WHERE workspace_id = $2 AND (id = $4 OR code = $5) UNION ALL SELECT 'record', id FROM records WHERE workspace_id = $2 AND id = $4 UNION ALL SELECT 'context', id FROM attribute_contexts WHERE workspace_id = $2 AND (id = $4 OR code = $5)), ancestors AS (SELECT c.id, c.parent_id FROM attribute_contexts c JOIN target t ON t.kind = 'context' AND t.id = c.id UNION ALL SELECT p.id, p.parent_id FROM attribute_contexts p JOIN ancestors a ON a.parent_id = p.id WHERE p.workspace_id = $2) SELECT EXISTS (SELECT 1 FROM grants g WHERE (g.scope_type = 'workspace' AND g.scope_target_id = $2) OR (($4 IS NOT NULL OR $5 IS NOT NULL) AND ((g.scope_type = 'blueprint_family' AND EXISTS (SELECT 1 FROM target WHERE kind = 'blueprint' AND id = g.scope_target_id)) OR (g.scope_type = 'record' AND EXISTS (SELECT 1 FROM target WHERE kind = 'record' AND id = g.scope_target_id)) OR (g.scope_type = 'blueprint_family' AND EXISTS (SELECT 1 FROM records e JOIN target t ON t.kind = 'record' AND t.id = e.id WHERE e.workspace_id = $2 AND e.blueprint_id = g.scope_target_id)) OR (g.scope_type = 'context_subtree' AND EXISTS (SELECT 1 FROM ancestors WHERE id = g.scope_target_id)) OR ($5 = '__context_list__' AND g.scope_type = 'context_subtree'))))",
-            codes.grant_set_sql()
+            "WITH RECURSIVE {}, {}, target AS (SELECT 'blueprint'::text kind, id FROM blueprints WHERE workspace_id = $2 AND (id = $4 OR code = $5) UNION ALL SELECT 'record', id FROM records WHERE workspace_id = $2 AND id = $4 UNION ALL SELECT 'record', id FROM owners UNION ALL SELECT 'context', id FROM attribute_contexts WHERE workspace_id = $2 AND (id = $4 OR code = $5)), ancestors AS (SELECT c.id, c.parent_id FROM attribute_contexts c JOIN target t ON t.kind = 'context' AND t.id = c.id UNION ALL SELECT p.id, p.parent_id FROM attribute_contexts p JOIN ancestors a ON a.parent_id = p.id WHERE p.workspace_id = $2) SELECT EXISTS (SELECT 1 FROM grants g WHERE (g.scope_type = 'workspace' AND g.scope_target_id = $2) OR (($4 IS NOT NULL OR $5 IS NOT NULL) AND ((g.scope_type = 'blueprint_family' AND EXISTS (SELECT 1 FROM target WHERE kind = 'blueprint' AND id = g.scope_target_id)) OR (g.scope_type = 'record' AND EXISTS (SELECT 1 FROM target WHERE kind = 'record' AND id = g.scope_target_id)) OR (g.scope_type = 'blueprint_family' AND EXISTS (SELECT 1 FROM records e JOIN target t ON t.kind = 'record' AND t.id = e.id WHERE e.workspace_id = $2 AND e.blueprint_id = g.scope_target_id)) OR (g.scope_type = 'context_subtree' AND EXISTS (SELECT 1 FROM ancestors WHERE id = g.scope_target_id)) OR ($5 = '__context_list__' AND g.scope_type = 'context_subtree'))))",
+            codes.grant_set_sql(),
+            super::owned_records::owner_chain_cte("$4")
         );
         Ok(sqlx::query_scalar(AssertSqlSafe(sql.as_str()))
             .bind(user_id)
@@ -423,9 +426,22 @@ pub enum AuthorizationTargetKind {
     Context,
 }
 
+/// Whether the `grants` CTE covers record `e` in workspace `$2` directly, by
+/// its blueprint family or across the workspace, leaving out grants on the
+/// records that own it: enough for records no blueprint owns.
+pub(super) const RECORD_DIRECTLY_GRANTED_SQL: &str = "EXISTS (SELECT 1 FROM grants g WHERE (g.scope_type = 'workspace' AND g.scope_target_id = $2) OR (e.id IS NOT NULL AND ((g.scope_type = 'record' AND g.scope_target_id = e.id) OR (g.scope_type = 'blueprint_family' AND g.scope_target_id = e.blueprint_id))))";
+
 /// Whether the `grants` CTE covers record `e` in workspace `$2`, directly, by
-/// its blueprint family or across the workspace.
-pub(super) const RECORD_GRANTED_SQL: &str = "EXISTS (SELECT 1 FROM grants g WHERE (g.scope_type = 'workspace' AND g.scope_target_id = $2) OR (e.id IS NOT NULL AND ((g.scope_type = 'record' AND g.scope_target_id = e.id) OR (g.scope_type = 'blueprint_family' AND g.scope_target_id = e.blueprint_id))))";
+/// its blueprint family or across the workspace, or as an owned record
+/// through a record that owns it (see [`super::owned_records`]).
+pub(super) static RECORD_GRANTED_SQL: std::sync::LazyLock<String> = std::sync::LazyLock::new(
+    || {
+        format!(
+            "({RECORD_DIRECTLY_GRANTED_SQL} OR (e.id IS NOT NULL AND EXISTS (WITH RECURSIVE {} SELECT 1 FROM owners JOIN grants g ON (g.scope_type = 'record' AND g.scope_target_id = owners.id) OR (g.scope_type = 'blueprint_family' AND g.scope_target_id = owners.blueprint_id))))",
+            super::owned_records::owner_chain_cte("e.id")
+        )
+    },
+);
 
 /// Which of a user's live grants count: those whose role carries a
 /// permission, or those of any of the named roles.

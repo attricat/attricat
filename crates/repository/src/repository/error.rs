@@ -184,6 +184,16 @@ pub enum RepositoryError {
     GeneratedAttributeReadonly { attribute: String },
     #[error("attribute '{attribute}' is a balance that only movement records change")]
     BalanceAttributeReadonly { attribute: String },
+    #[error(
+        "attribute '{attribute}' lists the records that are part of this one and cannot be written; write those records instead"
+    )]
+    OwnedRecordsReadonly { attribute: String },
+    #[error(
+        "relationship '{attribute}' makes the record part of the record it links to and cannot move it to another"
+    )]
+    OwnedRecordMoved { attribute: String },
+    #[error("the record owns more than {max_records} records, more than one read includes")]
+    OwnedRecordsExceeded { max_records: usize },
     #[error("attribute '{attribute}' is set by the record's movement and cannot be written")]
     MovementAttributeReadonly { attribute: String },
     #[error(
