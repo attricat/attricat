@@ -236,6 +236,9 @@ pub(super) async fn search_record_previews(
             Permission::RulesRead.as_str(),
         ));
     }
+    // Label-path matching of plain terms and the page's table cells both see
+    // only the related records the caller may read.
+    let repository = repository.with_authorization_actor(principal.actor());
     let candidate_started = Instant::now();
     let mut scope = repository
         .resolve_search_scope(SearchScopeRequest {
@@ -284,9 +287,7 @@ pub(super) async fn search_record_previews(
                 .push(selection);
         }
     }
-    // The page's table cells show only the related records the caller may read.
     let mut response = repository
-        .with_authorization_actor(principal.actor())
         .search_page(
             &scope,
             SearchPageRequest {

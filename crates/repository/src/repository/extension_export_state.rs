@@ -19,7 +19,11 @@ use sqlx::AssertSqlSafe;
 use sqlx::{FromRow, Postgres, Transaction};
 use uuid::Uuid;
 
-use super::{AttricatRepository, ErrorCode, RepositoryError};
+use super::{
+    AttricatRepository, ErrorCode, RepositoryError,
+    extension_operations::RUN_DIAGNOSTIC_MESSAGE_FIELD,
+    extension_secrets::{UNCHECKED_DIAGNOSTIC, without_secrets_in_json},
+};
 
 /// Whose lease a mapping commit honours.
 enum Lease<'a> {
@@ -761,7 +765,7 @@ impl AttricatRepository {
         connection: Option<&str>,
         record_id: Uuid,
         lease: Lease<'_>,
-        update: ExportMappingUpdate,
+        mut update: ExportMappingUpdate,
     ) -> Result<(ExportMapping, ExportMapping), RepositoryError> {
         check_connection(connection)?;
         let status =
@@ -782,7 +786,16 @@ impl AttricatRepository {
         {
             return Err(invalid("content hash must be 1-128 bytes"));
         }
-        if let Some(error) = &update.error {
+        if let Some(error) = &mut update.error {
+            // Anyone who may read the record sees its export error, so the
+            // extension's secret values never reach it.
+            *error = match self.extension_secret_values(extension_id).await {
+                Ok(secrets) => without_secrets_in_json(error, &secrets),
+                Err(error) => {
+                    tracing::warn!(extension = %extension_id, %error, "export error kept without its content");
+                    json!({ RUN_DIAGNOSTIC_MESSAGE_FIELD: UNCHECKED_DIAGNOSTIC })
+                }
+            };
             if !error.is_object() {
                 return Err(invalid("export error must be an object"));
             }

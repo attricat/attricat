@@ -10,6 +10,11 @@ use crate::{activity_metrics::RateLimiterKind, constants::LOGIN_ATTEMPTS_PER_WIN
 
 use super::{AttricatRepository, RepositoryError, oidc_sign_in::NewOidcSession};
 
+/// The `NotFound` subject of a password change whose proven credential was
+/// changed by another request first, unlike a membership or workspace that
+/// is gone.
+pub const STALE_PASSWORD_CREDENTIAL: &str = "active credential";
+
 /// Sign-on starts per client in a window. A whole office can share one address,
 /// so this only stops a flood from pushing out other people's sign-ins.
 const OIDC_START_ATTEMPTS_PER_WINDOW: i32 = 300;
@@ -298,7 +303,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             .await?
             .rows_affected();
         if user_updated != 1 || credential_updated != 1 {
-            return Err(RepositoryError::NotFound("active credential"));
+            return Err(RepositoryError::NotFound(STALE_PASSWORD_CREDENTIAL));
         }
         sqlx::query("UPDATE browser_sessions SET revoked_at = clock_timestamp() WHERE user_id = $1 AND revoked_at IS NULL")
             .bind(credential.user_id)

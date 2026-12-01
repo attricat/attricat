@@ -368,7 +368,21 @@ async fn wipe(
     .execute(&mut **tx)
     .await?
     .rows_affected();
-    summary.updated("extension_operation_object_cleanup", queued);
+    // So do staged solution-pack assets no presentation asset claimed: the
+    // reconciliation that would delete them finds them through plan rows the
+    // reset removes.
+    let queued_assets = sqlx::query(
+        "INSERT INTO extension_operation_object_cleanup (object_key, workspace_id) \
+         SELECT o.object_key, o.workspace_id FROM solution_pack_plan_asset_objects o \
+         WHERE o.workspace_id = $1 AND o.state IN ('uploading', 'staged', 'cleanup_pending') \
+           AND NOT EXISTS (SELECT 1 FROM presentation_assets a WHERE a.workspace_id = o.workspace_id AND a.object_key = o.object_key) \
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(workspace_id)
+    .execute(&mut **tx)
+    .await?
+    .rows_affected();
+    summary.updated("extension_operation_object_cleanup", queued + queued_assets);
 
     let deliveries = sqlx::query(
         "DELETE FROM event_deliveries d WHERE d.event_id IN (SELECT id FROM domain_events WHERE workspace_id = $1) \
