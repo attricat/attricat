@@ -10,6 +10,7 @@ import { SessionErrorState } from './SessionErrorStates';
 import { authQueryKeys } from '../features/auth/queryKeys';
 
 let pathname = '/attricat';
+let search: Record<string, unknown> = {};
 let isDesktop = true;
 
 const {
@@ -31,7 +32,7 @@ vi.mock('@tanstack/react-router', () => ({
   Outlet: () => null,
   useNavigate: () => navigateMock,
   useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
-    select({ location: { pathname } }),
+    select({ location: { pathname, search } }),
 }));
 
 vi.mock('@mui/material', async (importOriginal) => ({
@@ -156,6 +157,18 @@ describe('AppLayout navigation', () => {
     expect(drawerPaper).not.toBeNull();
     expect(window.getComputedStyle(drawerPaper as Element).width).toBe('264px');
     isDesktop = true;
+  });
+
+  it('leaves out the navigation in a tab a relationship picker opened', async () => {
+    currentSessionMock.mockResolvedValue(session);
+    search = { relationshipPicker: '323e4567-e89b-12d3-a456-426614174000' };
+    try {
+      renderAppLayout();
+      expect(await screen.findByRole('main')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+    } finally {
+      search = {};
+    }
   });
 
   it('expands the desktop drawer when the Explore panel opens', async () => {

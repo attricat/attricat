@@ -67,7 +67,9 @@ that open these tabs need `rel="opener"`, and `window.open` must not pass
 The picker parameters are route-only (`explorerRouteSearchSchema`) and never
 reach saved views. In picker mode the Explorer starts and stays in selection
 mode (one record for `one`), hides selection and row actions, and shows
-`RelationshipPickerSelectionBar`. The server still validates every
+`RelationshipPickerSelectionBar`. `AppLayout` leaves out the side navigation
+whenever the URL carries `relationshipPicker`, so every page of a picker tab
+stays a picker. The server still validates every
 relationship write.
 
 The picker tab's selection is kept in its session storage, keyed by the token
