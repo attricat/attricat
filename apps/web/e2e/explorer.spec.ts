@@ -1198,8 +1198,12 @@ test('leaves unlisted blueprints out of browsing and the create form, but not ou
   ).toBeVisible();
 
   // The blueprint list hides them until the person asks for every one.
-  await page.getByLabel('Select a Blueprint').click();
-  await expect(page.getByRole('option', { name: lineOption })).toHaveCount(0);
+  // Typing narrows the list, and the typed text stays when it grows.
+  const blueprintPicker = page.getByRole('combobox', {
+    name: 'Select a blueprint',
+  });
+  await blueprintPicker.fill(`order_lines_${id}`);
+  await expect(page.getByRole('option')).toHaveCount(1);
   await page.getByRole('option', { name: /^Show all blueprints/ }).click();
   await page.getByRole('option', { name: lineOption }).click();
   await expect(

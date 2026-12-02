@@ -16,7 +16,6 @@ import {
 import {
   useEffect,
   useId,
-  useRef,
   useState,
   type ReactNode,
   type RefObject,
@@ -30,17 +29,15 @@ import type { AttributeContext } from '../contexts/api';
 import { defaultContextCode } from '../contexts/constants';
 import { contextLabel } from '../contexts/defaultContext';
 import type { Blueprint, BlueprintWithAttributes } from '../records/api';
-import { isExplorerListed } from '../records/explorerListing';
 import {
-  blueprintSelectWidth,
   pendingVersionPlaceholder,
   searchScopePopoverWidth,
   searchSyntaxPopoverMaxWidth,
   versionScopes,
 } from './constants';
+import { ExplorerBlueprintPicker } from './ExplorerBlueprintPicker';
 import { ExplorerQueryInput } from './ExplorerQueryInput';
 import type { ExplorerSearch } from './search';
-import { lexiconText } from '../lexicon/lexicon';
 import { LabeledIconButton } from '../../components/LabeledIconButton';
 
 type SearchFormValues = {
@@ -89,12 +86,6 @@ type Props = {
 
 const inlineActionSx = { alignSelf: 'center', display: 'flex' } as const;
 
-/**
- * The blueprint menu item that reveals unlisted blueprints. Blueprint codes
- * never contain a colon, so it cannot name one.
- */
-const showAllBlueprintsValue = ':show-all-blueprints';
-
 export const ExplorerSearchForm = ({
   blueprints,
   blueprintSchema,
@@ -115,24 +106,6 @@ export const ExplorerSearchForm = ({
   queryInputRef,
 }: Props) => {
   const { t } = useTranslation();
-  // Blueprints with views.explorer.listed: false stay out of the list until
-  // the person asks for every blueprint; the menu stays open meanwhile.
-  const [showAllBlueprints, setShowAllBlueprints] = useState(false);
-  const [blueprintMenuOpen, setBlueprintMenuOpen] = useState(false);
-  const keepBlueprintMenuOpen = useRef(false);
-  const listedBlueprints = blueprints.filter(isExplorerListed);
-  const blueprintOptionLabel = (
-    blueprint: Blueprint | undefined,
-    code: string,
-  ) =>
-    blueprint
-      ? t('explorer.blueprintOption', {
-          code: blueprint.code,
-          name: lexiconText(blueprint.name),
-        })
-      : code;
-  const shownBlueprints = showAllBlueprints ? blueprints : listedBlueprints;
-  const unlistedCount = blueprints.length - listedBlueprints.length;
   const documentationUrl = useDocumentationUrl();
   const theme = useTheme();
   // Wide layouts keep the actions beside the search input; narrow layouts
@@ -268,67 +241,14 @@ export const ExplorerSearchForm = ({
         {!lockedBlueprint && (
           <form.Field name="blueprint">
             {(field) => (
-              <TextField
-                label={t('explorer.selectBlueprint')}
-                onChange={(event) => {
-                  if (event.target.value === showAllBlueprintsValue) {
-                    keepBlueprintMenuOpen.current = true;
-                    setShowAllBlueprints(true);
-                    return;
-                  }
-                  field.handleChange(event.target.value);
-                  onBlueprintChange?.(event.target.value);
+              <ExplorerBlueprintPicker
+                blueprints={blueprints}
+                onChange={(blueprint) => {
+                  field.handleChange(blueprint);
+                  onBlueprintChange?.(blueprint);
                 }}
-                select
-                slotProps={{
-                  inputLabel: { shrink: true },
-                  select: {
-                    displayEmpty: true,
-                    open: blueprintMenuOpen,
-                    onOpen: () => setBlueprintMenuOpen(true),
-                    onClose: () => {
-                      if (keepBlueprintMenuOpen.current) {
-                        keepBlueprintMenuOpen.current = false;
-                        return;
-                      }
-                      setBlueprintMenuOpen(false);
-                    },
-                  },
-                }}
-                sx={{ flexShrink: 0, width: blueprintSelectWidth }}
                 value={field.state.value}
-              >
-                <MenuItem value="">{t('explorer.allBlueprints')}</MenuItem>
-                {/* Keeps a saved or linked blueprint selectable while the
-                    list loads, after it was unpublished, or when it is not
-                    listed. */}
-                {field.state.value &&
-                  !shownBlueprints.some(
-                    (blueprint) => blueprint.code === field.state.value,
-                  ) && (
-                    <MenuItem value={field.state.value}>
-                      {blueprintOptionLabel(
-                        blueprints.find(
-                          (blueprint) => blueprint.code === field.state.value,
-                        ),
-                        field.state.value,
-                      )}
-                    </MenuItem>
-                  )}
-                {shownBlueprints.map((blueprint) => (
-                  <MenuItem key={blueprint.code} value={blueprint.code}>
-                    {blueprintOptionLabel(blueprint, blueprint.code)}
-                  </MenuItem>
-                ))}
-                {!showAllBlueprints && unlistedCount > 0 && (
-                  <MenuItem
-                    sx={{ color: 'text.secondary' }}
-                    value={showAllBlueprintsValue}
-                  >
-                    {t('explorer.showAllBlueprints', { count: unlistedCount })}
-                  </MenuItem>
-                )}
-              </TextField>
+              />
             )}
           </form.Field>
         )}

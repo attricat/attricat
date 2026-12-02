@@ -25,10 +25,10 @@ const blueprint = (
   views: listed === undefined ? {} : { explorer: { type: 'explorer', listed } },
 });
 
-const renderSelect = (value: string) =>
+const renderSelect = (value: string, onChange = vi.fn()) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <RecordBlueprintSelect onChange={vi.fn()} value={value} />
+      <RecordBlueprintSelect onChange={onChange} value={value} />
     </QueryClientProvider>,
   );
 
@@ -46,7 +46,7 @@ describe('RecordBlueprintSelect', () => {
       (await screen.findAllByRole('option')).map(
         (option) => option.textContent,
       ),
-    ).toEqual(['Select a blueprint', 'Order (order)', 'Product (product)']);
+    ).toEqual(['Order (order)', 'Product (product)']);
   });
 
   it('keeps an unlisted blueprint that is already chosen', async () => {
@@ -56,7 +56,25 @@ describe('RecordBlueprintSelect', () => {
     ]);
     renderSelect('order_line');
     expect(
-      (await screen.findByText('Order line (order_line)')).textContent,
-    ).toBe('Order line (order_line)');
+      await screen.findByDisplayValue('Order line (order_line)'),
+    ).toBeTruthy();
+  });
+
+  it('narrows the blueprints by name or code', async () => {
+    vi.mocked(listRecordBlueprints).mockResolvedValue([
+      blueprint('order', 'Order'),
+      blueprint('maker', 'Brand'),
+    ]);
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    renderSelect('', onChange);
+    const input = await screen.findByRole('combobox', { name: 'Blueprint' });
+    await user.click(input);
+    await screen.findByRole('option', { name: 'Order (order)' });
+    await user.type(input, 'bran');
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+    await user.clear(input);
+    await user.type(input, 'MAKER{Enter}');
+    expect(onChange).toHaveBeenLastCalledWith('maker');
   });
 });

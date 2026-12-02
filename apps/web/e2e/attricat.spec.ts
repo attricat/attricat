@@ -233,12 +233,12 @@ test('restores the last selected blueprint and prioritizes the URL', async ({
   await page.goto(`/?blueprint=${urlCode}`);
 
   const blueprintSelect = page.getByLabel('Select a Blueprint').first();
-  await expect(blueprintSelect).toContainText(urlCode);
+  await expect(blueprintSelect).toHaveValue(new RegExp(urlCode));
 
   await page.goto('/');
-  await expect(blueprintSelect).toContainText(urlCode);
+  await expect(blueprintSelect).toHaveValue(new RegExp(urlCode));
   await page.reload();
-  await expect(blueprintSelect).toContainText(urlCode);
+  await expect(blueprintSelect).toHaveValue(new RegExp(urlCode));
 });
 
 test('creates a record from a blueprint', async ({ page }) => {

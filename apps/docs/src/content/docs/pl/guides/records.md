@@ -9,7 +9,7 @@ Strona rekordu ma jeden rząd kart pod paskiem narzędzi. Karta **Dane**, wybran
 
 ## Tworzenie rekordu
 
-W Przeglądarce wybierz **Utwórz rekord** (lub **Utwórz: *Schemat***, gdy wybrany jest schemat). Wypełnij formularz i zapisz. Nowe rekordy zawsze korzystają z bieżącej opublikowanej wersji schematu.
+W Przeglądarce wybierz **Utwórz rekord** (lub **Utwórz: *Schemat***, gdy wybrany jest schemat). Jeśli najpierw trzeba wybrać schemat, wpisz fragment jego nazwy lub kodu, aby zawęzić listę. Wypełnij formularz i zapisz. Nowe rekordy zawsze korzystają z bieżącej opublikowanej wersji schematu.
 
 Jeśli schemat pokazuje powiązane rekordy w edytowalnej tabeli, na przykład [składowe](/pl/reference/blueprint/#rekordy-składowe) pozycje zlecenia, tę tabelę możesz wypełnić już w formularzu tworzenia; wiersze zostaną utworzone razem z rekordem w tym samym zapisie. Zobacz [Pozycje zlecenia](/pl/reference/blueprint/#pozycje-zlecenia).
 
