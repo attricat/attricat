@@ -32,7 +32,6 @@ mod lifecycle;
 mod operations;
 mod storage;
 
-
 const ARTIFACT_BYTES: &[u8] = b"server bytes";
 const SYNC_BLUEPRINT: &str = r#"
 format_version: 1

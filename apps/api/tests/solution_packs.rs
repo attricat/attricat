@@ -22,7 +22,6 @@ mod planning;
 mod sample_data;
 mod workspace_settings;
 
-
 const SAMPLE: &[u8] = br#"{"format_version":1,"kind":"solution_pack_sample_data","classification":"synthetic","records":[{"key":"sample-records/navy-shirt","blueprint":"blueprints/product","facts":[{"attribute":"blueprints/product/attributes/name","value":"Sample Navy Shirt"}],"relationships":[]}]}"#;
 const PRODUCT_BLUEPRINT: &[u8] = br#"
 format_version: 1
