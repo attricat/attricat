@@ -37,6 +37,7 @@ import type { RecordSearchFilter } from '../schemas';
 import type { RelationshipTargetFilter } from './relationshipScope';
 import { useRecentlyPreviewedRecords } from './useRecentlyPreviewedRecords';
 import { useRelationshipTargetSearch } from './useRelationshipTargetSearch';
+import { mayCreate, useCreatableBlueprints } from '../creatable';
 
 const optionKinds = {
   record: 'record',
@@ -143,6 +144,9 @@ export const RelationshipAutocomplete = ({
     chosenScope && targets.includes(chosenScope) ? chosenScope : targets[0];
   const searched = scoped ? (scope ? [scope] : []) : targets;
   const several = searched.length > 1;
+  // Blueprints nobody fills in, such as a stock level, are not created here.
+  const creatable = useCreatableBlueprints(searched, Boolean(onCreate));
+  const createIn = searched.filter((code) => mayCreate(creatable, code));
   // While closed a single input shows the selection's label, not a search.
   const query = useDebouncedValue(
     open ? typed : '',
@@ -205,7 +209,7 @@ export const RelationshipAutocomplete = ({
   const text = typed.trim();
   const offered: Option[] = [
     ...matches.map((match): Option => ({ kind: optionKinds.record, ...match })),
-    ...(onCreate && text
+    ...(onCreate && text && createIn.length > 0
       ? [{ kind: optionKinds.create, query: text } satisfies Option]
       : []),
     ...(searched.length > 0
@@ -241,10 +245,14 @@ export const RelationshipAutocomplete = ({
     if (action.kind === optionKinds.create) onCreate?.(blueprint, action.query);
     else browse(blueprint);
   };
+  // The blueprints an action can be for; one is chosen at once.
+  const choicesFor = (action: ActionOption) =>
+    action.kind === optionKinds.create ? createIn : searched;
   const choose = (action: ActionOption) => {
-    if (several && anchor.current)
+    const choices = choicesFor(action);
+    if (choices.length > 1 && anchor.current)
       setPending({ action, anchor: anchor.current });
-    else if (searched[0]) run(action, searched[0]);
+    else if (choices[0]) run(action, choices[0]);
   };
   const chipSx = {
     maxWidth: '100%',
@@ -479,7 +487,7 @@ export const RelationshipAutocomplete = ({
           },
         }}
       >
-        {searched.map((blueprint) => (
+        {(pending ? choicesFor(pending.action) : []).map((blueprint) => (
           <MenuItem
             key={blueprint}
             onClick={() => {

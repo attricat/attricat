@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { RouterButton } from '../../components/RouterLink';
 import { capabilities } from '../auth/capabilities';
 import { useCan } from '../auth/useCan';
+import { mayCreate, useCreatableBlueprints } from '../records/creatable';
 import { useRelationshipPickerSession } from './relationshipPickerSession';
 import {
   pickerCreateValues,
@@ -34,7 +35,8 @@ const createSearch = (
 
 /**
  * Opens the create form for the Explorer's blueprint, for people who may
- * write records; renders nothing for others.
+ * write records; renders nothing for others, or for a blueprint with
+ * nothing to fill in.
  */
 export const CreateRecordButton = ({
   blueprint,
@@ -56,7 +58,13 @@ export const CreateRecordButton = ({
   const { t } = useTranslation();
   const canCreate = useCan(capabilities.recordsWrite);
   const picker = useRelationshipPickerSession();
-  if (!canCreate) return null;
+  // A blueprint nobody fills in, such as a stock level, has no create form.
+  const creatable = useCreatableBlueprints(
+    blueprint ? [blueprint] : [],
+    canCreate,
+  );
+  if (!canCreate || (blueprint && !mayCreate(creatable, blueprint)))
+    return null;
   return (
     <RouterButton
       search={createSearch(blueprint, locked, picker, relationshipFacets)}

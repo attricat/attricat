@@ -30,6 +30,12 @@ vi.mock('./ExplorerActionsMenu', () => ({
   }) => <a href={`/manage/blueprints/${blueprint.id}`}>{blueprint.name}</a>,
 }));
 
+// Which blueprints offer a create form is tested with the button.
+vi.mock('../records/creatable', () => ({
+  mayCreate: () => true,
+  useCreatableBlueprints: () => new Map(),
+}));
+
 vi.mock('../blueprints/BlueprintMigrationBadge', () => ({
   BlueprintMigrationBadge: () => null,
 }));

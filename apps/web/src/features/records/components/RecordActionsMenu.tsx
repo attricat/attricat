@@ -31,6 +31,7 @@ import { publicationReadinessText } from '../checkViolations';
 import type { RecordPublications } from './useRecordPublications';
 import { ActionMenuCloseContext } from '../../extensions/actions';
 import { useActionMenuAnchor } from '../../extensions/useActionMenuAnchor';
+import { mayCreate, useCreatableBlueprints } from '../creatable';
 
 /**
  * The record's Actions menu: history, asking an agent, its blueprint, copying, creating,
@@ -78,6 +79,12 @@ export const RecordActionsMenu = ({
   const menuId = useId();
   const { anchor, close, open } = useActionMenuAnchor();
   const copyText = useCopyToClipboard();
+  // A blueprint with nothing to fill in, such as a stock level, has no
+  // create form to open.
+  const creatable = useCreatableBlueprints(
+    blueprint ? [blueprint.code] : [],
+    canCreate,
+  );
   const choose = (action: () => void) => () => {
     close();
     action();
@@ -165,7 +172,7 @@ export const RecordActionsMenu = ({
             {t('records.reverseRecord')}
           </ActionMenuItem>
         )}
-        {canCreate && blueprint && (
+        {canCreate && blueprint && mayCreate(creatable, blueprint.code) && (
           <RouterMenuItem
             onClick={close}
             search={{ blueprint: blueprint.code }}

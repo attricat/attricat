@@ -18,6 +18,7 @@ import {
   incomingDisplays,
   type IncomingRelationshipListNode,
 } from '../schemas';
+import { mayCreate, useCreatableBlueprints } from '../../records/creatable';
 
 // Loaded on demand: the table reaches the record editors, which use the view
 // registry this display is registered in.
@@ -61,6 +62,11 @@ const IncomingRelationshipLinks = ({
     ...blueprintCatalogueOptions(),
     enabled: several || canCreate,
   });
+  // A source with nothing to fill in, such as a stock level, has no form.
+  const creatable = useCreatableBlueprints(
+    node.relationships.map((relationship) => relationship.source_blueprint),
+    canCreate,
+  );
   const blueprintName = (code: string) => {
     const blueprint = blueprints.data?.find(
       (candidate) => candidate.code === code,
@@ -91,10 +97,11 @@ const IncomingRelationshipLinks = ({
         blueprints.data &&
         node.relationships
           // A source blueprint the reader cannot see offers no form.
-          .filter((relationship) =>
-            blueprints.data.some(
-              (candidate) => candidate.code === relationship.source_blueprint,
-            ),
+          .filter(
+            (relationship) =>
+              blueprints.data.some(
+                (candidate) => candidate.code === relationship.source_blueprint,
+              ) && mayCreate(creatable, relationship.source_blueprint),
           )
           .map((relationship) => (
             <RouterButton
