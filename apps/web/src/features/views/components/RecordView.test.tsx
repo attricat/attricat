@@ -56,6 +56,24 @@ describe('RecordView', () => {
 
     expect(screen.getByText('Lines: read-only')).toBeTruthy();
   });
+
+  it('leaves lists of linking records out of a record not saved yet', () => {
+    const { container } = render(
+      <RecordView
+        attributes={[]}
+        values={{}}
+        view={
+          {
+            ...(view as object),
+            display: 'list',
+            editable: false,
+          } as unknown as ViewDefinition
+        }
+      />,
+    );
+
+    expect(container.textContent).toBe('');
+  });
 });
 
 describe('RecordView suffixes', () => {

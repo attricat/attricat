@@ -2528,7 +2528,6 @@
     "urlOpenNewTab": "{{url}} (otwiera się w nowej karcie)",
     "callPhone": "Zadzwoń pod {{number}}",
     "emailTo": "Napisz do {{address}}",
-    "availableOnPreviews": "Widoczne w podglądach rekordów: {{label}}.",
     "notSet": "Nie ustawiono",
     "yes": "Tak",
     "no": "Nie",

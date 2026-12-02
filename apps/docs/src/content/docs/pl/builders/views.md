@@ -145,7 +145,7 @@ Jeśli pole tytułu jest puste, wyświetlany jest identyfikator rekordu. Nagłó
 
 `page_size` jest wymagane, ale łącze go nie używa.
 
-Aby pokazać i edytować rekordy, które są częścią bieżącego, np. pozycje zamówienia, umieść zamiast tego jego atrybut [`owned_records`](/pl/reference/blueprint/#rekordy-składowe) w bloku `field`. Jest on pokazywany jako edytowalna tabela, także w formularzu tworzenia; zobacz [Pozycje zlecenia](/pl/reference/blueprint/#pozycje-zlecenia). `incoming_relationship_list` z `display: table` i `editable: true` daje taką samą tabelę dla powiązań, które nie są rekordami składowymi.
+Aby pokazać i edytować rekordy, które są częścią bieżącego, np. pozycje zamówienia, umieść zamiast tego jego atrybut [`owned_records`](/pl/reference/blueprint/#rekordy-składowe) w bloku `field`. Jest on pokazywany jako edytowalna tabela, także w formularzu tworzenia; zobacz [Pozycje zlecenia](/pl/reference/blueprint/#pozycje-zlecenia). `incoming_relationship_list` z `display: table` i `editable: true` daje taką samą tabelę dla powiązań, które nie są rekordami składowymi. Pozostałe listy powiązań przychodzących są pomijane w formularzu tworzenia, bo przed zapisaniem rekordu nic go jeszcze nie wskazuje.
 
 ## Szybkie tworzenie
 

@@ -145,7 +145,7 @@ If the title field is empty, the record ID is shown. The heading is removed from
 
 `page_size` is required, but the link does not use it.
 
-To list and edit records that are part of this one, such as an order's lines, place its [`owned_records`](/reference/blueprint/#owned-records) attribute in a `field` block instead. It shows as an editable table, also on the create form; see [Order lines](/reference/blueprint/#order-lines). With `display: table` and `editable: true`, an `incoming_relationship_list` gives the same table for links that are not ownership.
+To list and edit records that are part of this one, such as an order's lines, place its [`owned_records`](/reference/blueprint/#owned-records) attribute in a `field` block instead. It shows as an editable table, also on the create form; see [Order lines](/reference/blueprint/#order-lines). With `display: table` and `editable: true`, an `incoming_relationship_list` gives the same table for links that are not ownership. Other incoming lists are left out of the create form, since nothing links to a record before it is saved.
 
 ## Quick create
 

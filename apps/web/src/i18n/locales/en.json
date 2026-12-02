@@ -2424,7 +2424,6 @@
     "urlOpenNewTab": "{{url}} (opens in a new tab)",
     "callPhone": "Call {{number}}",
     "emailTo": "Email {{address}}",
-    "availableOnPreviews": "Shown on record previews: {{label}}.",
     "notSet": "Not set",
     "yes": "Yes",
     "no": "No",

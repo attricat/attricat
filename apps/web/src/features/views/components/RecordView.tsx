@@ -209,14 +209,9 @@ export const RecordView = ({
             <StagedIncomingTable node={node} />
           </Suspense>
         );
-      if (!recordId)
-        return (
-          <Typography color="textSecondary" key={key}>
-            {t('views.availableOnPreviews', {
-              label: lexiconText(node.label),
-            })}
-          </Typography>
-        );
+      // Nothing links to a record before it is saved, so a create form
+      // leaves the list out.
+      if (!recordId) return null;
       const Renderer =
         resolveIncomingRelationshipRenderer(node.component) ??
         IncomingRelationshipListDisplay;
