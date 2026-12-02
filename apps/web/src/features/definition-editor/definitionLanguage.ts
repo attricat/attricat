@@ -24,10 +24,8 @@ import {
   type DefinitionSuggestion,
   type SuggestionKind,
 } from './definitionCompletions';
-import {
-  definitionDiagnostics,
-  type DefinitionFix,
-} from './definitionDiagnostics';
+import { definitionDiagnostics } from './definitionDiagnostics';
+import type { DefinitionFix } from './definitionFixes';
 import { definitionHover } from './definitionHover';
 import { declaredNameAt, nameUsages, renameProblem } from './definitionNames';
 import type { DefinitionReferences } from './definitionReferences';
