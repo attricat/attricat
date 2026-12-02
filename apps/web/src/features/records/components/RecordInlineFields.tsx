@@ -6,10 +6,10 @@ import {
   changeableInlineAttributes,
   commitsImmediately,
 } from '../inlineFields';
-import { Box, Button, Stack } from '@mui/material';
+import { Box, Stack } from '@mui/material';
 import { useEffect, useImperativeHandle, useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RotateCcwIcon } from 'lucide-react';
+import { RetryButton } from '../../../components/RetryButton';
 import { checkViolationError } from '../../../api/checkViolations';
 import { ApiErrorAlert } from '../../../components/ApiErrorAlert';
 import { useViolationText } from '../../../components/useViolationText';
@@ -425,18 +425,7 @@ export const RecordInlineFields = ({
       )}
       {generalError && (
         <ApiErrorAlert
-          action={
-            unsaved && (
-              <Button
-                color="inherit"
-                onClick={saves.retry}
-                size="small"
-                startIcon={<RotateCcwIcon />}
-              >
-                {t('errors.retry')}
-              </Button>
-            )
-          }
+          action={unsaved && <RetryButton onRetry={saves.retry} />}
           error={generalError}
           violations={placedViolations?.unplaced}
           sx={{ mb: 2 }}

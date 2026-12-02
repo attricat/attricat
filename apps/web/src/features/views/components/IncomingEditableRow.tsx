@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { Box, Button, TableCell, TableRow } from '@mui/material';
-import { RotateCcwIcon } from 'lucide-react';
+import { Box, TableCell, TableRow } from '@mui/material';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RetryButton } from '../../../components/RetryButton';
 import { ApiErrorAlert } from '../../../components/ApiErrorAlert';
 import type { Attribute } from '../../records/api';
 import { CompactFieldsContext } from '../../records/components/compactFields';
@@ -240,18 +240,7 @@ export const IncomingEditableRow = ({
         <TableRow>
           <TableCell colSpan={colSpan}>
             <ApiErrorAlert
-              action={
-                !saves.saving && (
-                  <Button
-                    color="inherit"
-                    onClick={saves.retry}
-                    size="small"
-                    startIcon={<RotateCcwIcon />}
-                  >
-                    {t('errors.retry')}
-                  </Button>
-                )
-              }
+              action={!saves.saving && <RetryButton onRetry={saves.retry} />}
               error={saves.error}
             />
           </TableCell>

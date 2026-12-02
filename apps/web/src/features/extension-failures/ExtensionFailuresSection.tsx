@@ -12,6 +12,7 @@ import {
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { CircleAlertIcon, CircleXIcon, RotateCwIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { ExtensionIdCell } from '../extensions/ExtensionIdCell';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { EmptyState } from '../../components/EmptyState';
 import { LoadingState } from '../../components/LoadingState';
@@ -90,14 +91,7 @@ const RunFailuresTable = ({
             {failures.map((failure) => (
               <TableRow key={failure.id}>
                 {showExtension && (
-                  <TableCell>
-                    <RouterLink
-                      params={{ extensionId: failure.extension_id }}
-                      to="/manage/extensions/$extensionId"
-                    >
-                      {failure.extension_id}
-                    </RouterLink>
-                  </TableCell>
+                  <ExtensionIdCell extensionId={failure.extension_id} />
                 )}
                 <TableCell>
                   {canOpenRuns ? (

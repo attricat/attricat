@@ -1,5 +1,4 @@
-import { Alert, Box, Button, Collapse } from '@mui/material';
-import { RotateCcwIcon } from 'lucide-react';
+import { Alert, Box, Collapse } from '@mui/material';
 import { useTheme } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -15,6 +14,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RetryButton } from '../../../components/RetryButton';
 import type { ExtensionContribution } from '../api';
 import {
   defaultExtensionFrameHeight,
@@ -232,19 +232,14 @@ export const NativeUi = ({
     return (
       <Alert
         action={
-          <Button
-            color="inherit"
-            onClick={() => {
+          <RetryButton
+            onRetry={() => {
               forgetFailedNativeHost(contribution);
               reported.current = undefined;
               setRenderFailed(false);
               setRestarts((count) => count + 1);
             }}
-            size="small"
-            startIcon={<RotateCcwIcon />}
-          >
-            {t('errors.retry')}
-          </Button>
+          />
         }
         role="status"
         severity="warning"
