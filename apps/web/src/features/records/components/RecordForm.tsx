@@ -2,18 +2,7 @@ import { VIEW_EDIT_LAYOUT_SPACING } from '../../views/constants';
 import { movementManagedCodes, movementTargetFilledCodes } from '../movements';
 import { RelationshipScopeContext } from './relationshipScope';
 import { useForm, useStore } from '@tanstack/react-form';
-import {
-  Alert,
-  Box,
-  Button,
-  Link,
-  Paper,
-  Skeleton,
-  Stack,
-  Typography,
-} from '@mui/material';
-import { PencilIcon } from 'lucide-react';
-import { lexiconText } from '../../lexicon/lexicon';
+import { Box, Paper, Stack } from '@mui/material';
 import type {
   Attribute,
   BlueprintWithAttributes,
@@ -24,17 +13,12 @@ import type {
 } from '../api';
 import { attributeLabel } from '../recordDisplay';
 import {
-  formRecordSchema,
-  recordFormValidationMessages,
   missingRequiredAttributes,
   relationshipTargetsForForm,
   serializeAttributeValues,
-  validateRecordForm,
   valuesForForm,
   firstInFieldOrder,
   recordFormStatus,
-  recordFormStatusKinds,
-  type RecordFormStatusKind,
 } from '../recordForm';
 import {
   recordFormLayout,
@@ -65,25 +49,19 @@ import { useTranslation } from 'react-i18next';
 import { attributeValueTypes } from '../valueTypes';
 import { RecordBlueprintSelect } from './RecordBlueprintSelect';
 import {
-  savedStatusState,
-  statusConfiguration,
-  statusTransitionDenial,
-} from '../status';
-import { useStatusTransitionDenialText } from '../useStatusTransitionDenialText';
+  RecordFormActions,
+  RecordFormBlueprintChoice,
+  RecordFormErrors,
+  RecordFormStatusLink,
+} from './RecordFormSections';
 import { useServerFieldErrors } from './useServerFieldErrors';
-import { ApiErrorAlert } from '../../../components/ApiErrorAlert';
-import { RouterLink } from '../../../components/RouterLink';
-import { conflictingRecordId } from '../uniqueKeyConflict';
+import { useRecordFormValidation } from './useRecordFormValidation';
 import { RecordFormAttributeEditor } from './RecordFormAttributeEditor';
 import { NewRecordAttributeEditor } from '../../extensions/native/NewRecordAttributeEditor';
 import { settleNativeHosts } from '../../extensions/native/nativeRuntime';
 import { useQueuedFileUploadsContext } from '../../files/queuedFileUploads';
 import { useInitialFocus } from '../../../components/initialFocus';
-import { FormActionBar } from '../../../components/FormActionBar';
-import {
-  FormErrorSummary,
-  type FormErrorSummaryItem,
-} from '../../../components/FormErrorSummary';
+import { type FormErrorSummaryItem } from '../../../components/FormErrorSummary';
 import { UnsavedChangesGuard } from '../../drafts/UnsavedChangesGuard';
 import {
   FieldRevealContext,
@@ -93,7 +71,7 @@ import {
 import { FieldDiagnosticsContext } from '../fieldDiagnostics';
 import { useBlueprintFieldDiagnostics } from '../useBlueprintFieldDiagnostics';
 import { migrationReviewSelector } from '../constants';
-import { fieldSkeletons } from '../constants';
+import { recordFormPadding } from '../constants';
 import { DiscardChangesDialog } from '../../drafts/DiscardChangesDialog';
 import { useRecordFormSuggestions } from './useFormSuggestions';
 import { useSuffixValues } from '../useSuffixValues';
@@ -104,10 +82,6 @@ export type RecordFormHandle = {
   clearDraft: () => void;
 };
 
-/** Padding of the form's surface, which the action bar spans. */
-const formPadding = 3;
-const submitShortcut = 'Control+Enter Meta+Enter';
-
 // Creating and migrating a record have no saved status edges, parent
 // contexts or resolved values to show.
 const noStatusParentContextIds: readonly string[] = [];
@@ -115,19 +89,6 @@ const noStatusTransitions: readonly [] = [];
 const noResolvedValues = {};
 const noAttributes: readonly Attribute[] = [];
 const noPendingConfirmations: readonly FormErrorSummaryItem[] = [];
-
-// Errors stand out once a save was attempted; what is merely left to do stays
-// neutral.
-const statusColors = {
-  [recordFormStatusKinds.errors]: 'error',
-  [recordFormStatusKinds.required]: 'text.secondary',
-  [recordFormStatusKinds.confirm]: 'text.secondary',
-} as const satisfies Record<RecordFormStatusKind, string>;
-const statusLabelKeys = {
-  [recordFormStatusKinds.errors]: 'records.fieldsNeedAttention',
-  [recordFormStatusKinds.required]: 'records.requiredFieldsLeft',
-  [recordFormStatusKinds.confirm]: 'records.changesToConfirm',
-} as const satisfies Record<RecordFormStatusKind, string>;
 
 /**
  * A field the user changed carries an `action.changed` bar at its leading
@@ -240,7 +201,6 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
     ref,
   ) => {
     const { t } = useTranslation();
-    const denialText = useStatusTransitionDenialText();
     // A versioned editing session keeps values and its concurrency token from
     // the same snapshot. Refetches must not silently rebase unsaved edits.
     const [baseline] = useState({
@@ -356,63 +316,20 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
       errorFocusPending.current = false;
       focusErrors();
     });
+    const validateRecordFields = useRecordFormValidation({
+      blueprint,
+      contextId,
+      defaultContextId,
+      editableAttributes,
+      fieldEditors,
+      fileCounts,
+      isNewRecord: expectedUpdatedAt === undefined,
+      requiredCodes,
+      savedValues,
+    });
     const validateFields = (fields: Record<string, string>) => {
-      if (!blueprint) return { fieldErrors: {} };
-      // The server fills these from the target the user picked.
-      const filled = movementTargetFilledCodes(
-        blueprint.blueprint.movements,
-        fields,
-      );
-      const validation = validateRecordForm(
-        editableAttributes,
-        fields,
-        // Schema-required fields read as required rather than as a schema
-        // failure once they are cleared.
-        [...requiredCodes].filter((code) => !filled.has(code)),
-        contextId === defaultContextId
-          ? formRecordSchema(
-              blueprint.blueprint.record_schema,
-              blueprint.attributes,
-              filled,
-            )
-          : undefined,
-        {
-          ...recordFormValidationMessages(),
-          // A migration fills what the target schema requires; a new record
-          // only needs a value.
-          ...(expectedUpdatedAt === undefined && {
-            required: t('records.valueRequired'),
-          }),
-          uneditableRequired: (attributeCode) =>
-            t('records.uneditableRequiredValue', {
-              attribute: attributeLabel(
-                blueprint.attributes.find(
-                  (attribute) => attribute.code === attributeCode,
-                ) ?? { code: attributeCode },
-              ),
-            }),
-        },
-        fieldEditors,
-        fileCounts,
-      );
-      for (const attribute of editableAttributes) {
-        const config = statusConfiguration(attribute);
-        if (!config) continue;
-        const saved = savedStatusState(
-          attribute,
-          savedValues,
-          contextId,
-          noStatusParentContextIds,
-        );
-        const denial = statusTransitionDenial(config, {
-          attributeCode: attribute.code,
-          baseline: saved.current,
-          inherited: saved.inherited,
-          selected: fields[attribute.code] ?? '',
-          transitions: noStatusTransitions,
-        });
-        if (denial) validation.fieldErrors[attribute.code] = denialText(denial);
-      }
+      const validation = validateRecordFields(fields);
+      if (!blueprint) return validation;
       setFieldErrors(validation.fieldErrors);
       setFormError(validation.formError);
       return validation;
@@ -658,23 +575,8 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
             ),
             submitAttempted,
           });
-    const statusTarget = formStatus && {
-      color: statusColors[formStatus.kind],
-      label: t(statusLabelKeys[formStatus.kind], { count: formStatus.count }),
-      target: () => {
-        if (formStatus.target) revealField(formStatus.target);
-      },
-    };
-    const status = statusTarget && (
-      <Link
-        color={statusTarget.color}
-        component="button"
-        onClick={statusTarget.target}
-        type="button"
-        variant="body2"
-      >
-        {statusTarget.label}
-      </Link>
+    const status = formStatus && (
+      <RecordFormStatusLink onReveal={revealField} status={formStatus} />
     );
 
     return (
@@ -694,7 +596,7 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
           event.preventDefault();
           void submit(false);
         }}
-        sx={{ mt: 4, p: formPadding }}
+        sx={{ mt: 4, p: recordFormPadding }}
       >
         <DiscardChangesDialog
           // Changing removes the button that opened it; focus moves to the
@@ -731,81 +633,41 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
           />
         )}
         <Stack spacing={VIEW_EDIT_LAYOUT_SPACING}>
-          {(error ||
-            formError ||
-            (submitAttempted && errorItems.length > 0)) && (
-            <Stack
-              ref={errorsRef}
-              spacing={2}
-              sx={{ outline: 'none' }}
-              tabIndex={-1}
-            >
-              {submitAttempted && errorItems.length > 0 && (
-                <FormErrorSummary
-                  errors={errorItems}
-                  onSelect={revealField}
-                  title={t('records.fieldsNeedAttention', {
-                    count: errorItems.length,
-                  })}
-                />
-              )}
-              {error && (
-                <ApiErrorAlert error={error} violations={unplacedViolations} />
-              )}
-              {conflictingRecordId(error) && (
-                // A new tab keeps this form and its values.
-                <RouterLink
-                  params={{ recordId: conflictingRecordId(error) ?? '' }}
-                  rel="noopener"
-                  target="_blank"
-                  to="/records/$recordId"
-                >
-                  {t('records.openConflictingRecord')}
-                </RouterLink>
-              )}
-              {formError && <Alert severity="error">{formError}</Alert>}
-            </Stack>
-          )}
+          <RecordFormErrors
+            error={error}
+            errorItems={errorItems}
+            formError={formError}
+            onSelect={revealField}
+            ref={errorsRef}
+            submitAttempted={submitAttempted}
+            violations={unplacedViolations}
+          />
           {children}
-          {!blueprint && !lockedBlueprint && (
-            <form.Field name="blueprintCode">
-              {(field) => (
-                <RecordBlueprintSelect
-                  onChange={field.handleChange}
-                  value={field.state.value}
-                />
-              )}
-            </form.Field>
-          )}
-          {blueprint && onChangeBlueprint && !lockedBlueprint && (
-            <Box sx={{ alignItems: 'center', display: 'flex', gap: 1 }}>
-              <Typography>
-                {t('records.blueprintChosen', {
-                  blueprint: lexiconText(blueprint.blueprint.name),
-                })}
-              </Typography>
-              <Button
-                disabled={busy}
-                onClick={() =>
-                  formChanged || hasQueuedFiles
-                    ? setConfirmingBlueprintChange(true)
-                    : onChangeBlueprint()
-                }
-                size="small"
-                startIcon={<PencilIcon />}
-              >
-                {t('records.changeBlueprint')}
-              </Button>
-            </Box>
-          )}
-          {!blueprint && isLoadingBlueprint && (
-            // Holds the form's place while its fields load.
-            <Stack aria-busy spacing={VIEW_EDIT_LAYOUT_SPACING}>
-              {fieldSkeletons.map((key) => (
-                <Skeleton height={40} key={key} variant="rounded" />
-              ))}
-            </Stack>
-          )}
+          <RecordFormBlueprintChoice
+            blueprint={blueprint}
+            busy={busy}
+            isLoading={isLoadingBlueprint}
+            onChange={
+              onChangeBlueprint && !lockedBlueprint
+                ? () =>
+                    formChanged || hasQueuedFiles
+                      ? setConfirmingBlueprintChange(true)
+                      : onChangeBlueprint()
+                : undefined
+            }
+            picker={
+              !lockedBlueprint && (
+                <form.Field name="blueprintCode">
+                  {(field) => (
+                    <RecordBlueprintSelect
+                      onChange={field.handleChange}
+                      value={field.state.value}
+                    />
+                  )}
+                </form.Field>
+              )
+            }
+          />
           {blueprint && (
             <form.Field name="fields">
               {(field) => {
@@ -916,42 +778,18 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
             </form.Field>
           )}
         </Stack>
-        <FormActionBar inset={formPadding} status={status}>
-          {changedCodes.size > 0 && (
-            <Typography
-              color="textSecondary"
-              sx={{ alignSelf: 'center' }}
-              variant="body2"
-            >
-              {t('records.fieldsChanged', { count: changedCodes.size })}
-            </Typography>
-          )}
-          {extraActions}
-          <Button disabled={busy} onClick={onCancel}>
-            {t('common.cancel')}
-          </Button>
-          {blueprint && addAnotherLabel && (
-            <Button
-              disabled={busy}
-              onClick={() => void submit(true)}
-              variant="outlined"
-            >
-              {addAnotherLabel}
-            </Button>
-          )}
-          <Button
-            aria-keyshortcuts={submitShortcut}
-            disabled={busy}
-            type="submit"
-            variant="contained"
-          >
-            {isLoadingBlueprint
-              ? t('records.loadingBlueprint')
-              : isSubmitting
-                ? t('records.saving')
-                : submitLabel}
-          </Button>
-        </FormActionBar>
+        <RecordFormActions
+          addAnotherLabel={blueprint ? addAnotherLabel : undefined}
+          busy={busy}
+          changedCount={changedCodes.size}
+          extraActions={extraActions}
+          isLoadingBlueprint={isLoadingBlueprint}
+          isSubmitting={isSubmitting}
+          onAddAnother={() => void submit(true)}
+          onCancel={onCancel}
+          status={status}
+          submitLabel={submitLabel}
+        />
       </Paper>
     );
   },

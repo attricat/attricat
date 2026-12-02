@@ -301,3 +301,6 @@ export type ConflictResolution =
 
 /** Stable keys for the placeholder rows shown while a form's fields load. */
 export const fieldSkeletons = ['first', 'second', 'third'];
+
+/** Padding of the record form's surface, which its action bar spans. */
+export const recordFormPadding = 3;
