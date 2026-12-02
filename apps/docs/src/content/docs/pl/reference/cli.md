@@ -7,7 +7,7 @@ description: Klient wiersza poleceń acli, jego konfiguracja, uwierzytelnianie, 
 
 ## Instalacja
 
-Każde [wydanie](https://github.com/attricat/attricat/releases) publikuje pliki binarne `acli` dla systemów Linux i macOS w tej samej wersji co serwer. Zainstaluj najnowsze wydanie:
+Każde [wydanie](https://github.com/attricat/attricat/releases) publikuje pliki binarne `acli` dla systemu Linux (x86_64 i arm64) oraz macOS na procesorach Apple silicon w tej samej wersji co serwer. Zainstaluj najnowsze wydanie:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/attricat/attricat/releases/latest/download/acli-installer.sh | sh

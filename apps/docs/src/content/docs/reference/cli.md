@@ -7,7 +7,7 @@ description: The acli command-line client, its configuration, authentication, in
 
 ## Install
 
-Each [release](https://github.com/attricat/attricat/releases) publishes `acli` binaries for Linux and macOS with the same version as the server. Install the latest release:
+Each [release](https://github.com/attricat/attricat/releases) publishes `acli` binaries for Linux (x86_64 and arm64) and macOS on Apple silicon with the same version as the server. Install the latest release:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/attricat/attricat/releases/latest/download/acli-installer.sh | sh
