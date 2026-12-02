@@ -32,6 +32,8 @@ export const FormActionBar = ({
       flexWrap: 'wrap',
       gap: 2,
       mb: -inset,
+      // Leaves the form's own padding between its last field and the bar.
+      mt: inset,
       mx: -inset,
       position: 'sticky',
       px: inset,
