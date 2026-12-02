@@ -1,4 +1,4 @@
-import { EmptyState } from '../../components/EmptyState';
+import { EmptyTableRow } from '../../components/EmptyState';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   FormControlLabel,
@@ -172,14 +172,11 @@ export const ExportsPage = () => {
                 );
               })}
               {!contexts.data.length && (
-                <TableRow>
-                  <TableCell colSpan={EXPORT_TABLE_COLUMN_COUNT}>
-                    <EmptyState
-                      icon={ContextIcon}
-                      title={t('exports.noContexts')}
-                    />
-                  </TableCell>
-                </TableRow>
+                <EmptyTableRow
+                  colSpan={EXPORT_TABLE_COLUMN_COUNT}
+                  icon={ContextIcon}
+                  title={t('exports.noContexts')}
+                />
               )}
             </TableBody>
           </Table>

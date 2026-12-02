@@ -1,4 +1,4 @@
-import { Box, Typography } from '@mui/material';
+import { Box, TableCell, TableRow, Typography } from '@mui/material';
 import type { LucideIcon } from 'lucide-react';
 import type { ElementType, ReactNode } from 'react';
 
@@ -39,4 +39,16 @@ export const EmptyState = ({
     )}
     {action && <Box sx={{ mt: 3 }}>{action}</Box>}
   </Box>
+);
+
+/** An empty state across every column of a table's body. */
+export const EmptyTableRow = ({
+  colSpan,
+  ...props
+}: Props & { colSpan: number }) => (
+  <TableRow>
+    <TableCell colSpan={colSpan}>
+      <EmptyState {...props} />
+    </TableCell>
+  </TableRow>
 );

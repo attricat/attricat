@@ -1,6 +1,6 @@
 import { ActionsHeaderCell } from '../../components/ActionsHeaderCell';
 import { WorkflowIcon } from '../../components/systemIcons';
-import { EmptyState } from '../../components/EmptyState';
+import { EmptyTableRow } from '../../components/EmptyState';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Box,
@@ -85,14 +85,11 @@ export const WorkflowRunTable = ({
               </TableRow>
             ))}
             {runs.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={runTableEmptyColSpan}>
-                  <EmptyState
-                    icon={WorkflowIcon}
-                    title={t('workflows.noRuns')}
-                  />
-                </TableCell>
-              </TableRow>
+              <EmptyTableRow
+                colSpan={runTableEmptyColSpan}
+                icon={WorkflowIcon}
+                title={t('workflows.noRuns')}
+              />
             )}
           </TableBody>
         </Table>
