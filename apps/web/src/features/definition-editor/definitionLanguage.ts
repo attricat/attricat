@@ -18,23 +18,13 @@ import {
   serverDiagnosticsOwner,
   type DefinitionKind,
 } from './constants';
-import {
-  definitionCompletions,
-  suggestionKinds,
-  type DefinitionSuggestion,
-  type SuggestionKind,
-} from './definitionCompletions';
+import { definitionCompletions } from './definitionCompletions';
 import { definitionDiagnostics } from './definitionDiagnostics';
 import type { DefinitionFix } from './definitionFixes';
 import { definitionHover } from './definitionHover';
 import { declaredNameAt, nameUsages, renameProblem } from './definitionNames';
 import type { DefinitionReferences } from './definitionReferences';
-import {
-  definitionSymbolKinds,
-  definitionSymbols,
-  type DefinitionSymbol,
-  type DefinitionSymbolKind,
-} from './definitionSymbols';
+import { definitionSymbols } from './definitionSymbols';
 import {
   referenceAt,
   referenceDeclaration,
@@ -45,6 +35,11 @@ import {
 } from './definitionReferenceTargets';
 import type { TextRange } from '../../components/yamlOutline';
 import { unselectedIncludeAttributes } from './unselectedIncludeAttributes';
+import {
+  toRange,
+  toCompletionItem,
+  toDocumentSymbol,
+} from './definitionMonacoItems';
 
 export type DefinitionModelConfig = {
   kind: DefinitionKind;
@@ -65,10 +60,14 @@ const modelConfigs = new WeakMap<
   editor.ITextModel,
   { current: DefinitionModelConfig }
 >();
+
 const registeredInstances = new WeakSet<Monaco>();
+
 type LocatedFix = { fix: DefinitionFix; marker: editor.IMarkerData };
+
 /** Quick fixes for each model's current client-side markers. */
 const modelFixes = new WeakMap<editor.ITextModel, LocatedFix[]>();
+
 /** Quick fixes for the markers that depend on workspace lookups. */
 const modelReferenceFixes = new WeakMap<editor.ITextModel, LocatedFix[]>();
 
@@ -82,97 +81,6 @@ const sameMarker = (left: editor.IMarkerData, right: editor.IMarkerData) =>
   left.endColumn === right.endColumn;
 
 const triggerCharacters = ['"', "'", '.', '[', ' ', ',', '{'];
-const triggerSuggestCommand = 'editor.action.triggerSuggest';
-
-const completionKind = (
-  monaco: Monaco,
-  kind: SuggestionKind,
-): languages.CompletionItemKind => {
-  const kinds = monaco.languages.CompletionItemKind;
-  switch (kind) {
-    case suggestionKinds.property:
-      return kinds.Property;
-    case suggestionKinds.reference:
-      return kinds.Reference;
-    case suggestionKinds.section:
-      return kinds.Module;
-    case suggestionKinds.variant:
-      return kinds.Struct;
-    case suggestionKinds.value:
-      return kinds.EnumMember;
-  }
-};
-
-const toRange = (
-  monaco: Monaco,
-  model: editor.ITextModel,
-  range: TextRange,
-) => {
-  const start = model.getPositionAt(range.start);
-  const end = model.getPositionAt(range.end);
-  return new monaco.Range(
-    start.lineNumber,
-    start.column,
-    end.lineNumber,
-    end.column,
-  );
-};
-
-const toCompletionItem = (
-  monaco: Monaco,
-  model: editor.ITextModel,
-  suggestion: DefinitionSuggestion,
-): languages.CompletionItem => ({
-  command: suggestion.triggerSuggest
-    ? { id: triggerSuggestCommand, title: '' }
-    : undefined,
-  detail: suggestion.detail,
-  documentation: suggestion.documentation
-    ? { value: suggestion.documentation }
-    : undefined,
-  filterText: suggestion.filterText,
-  insertText: suggestion.insertText,
-  insertTextRules: suggestion.snippet
-    ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet
-    : undefined,
-  kind: completionKind(monaco, suggestion.kind),
-  label: suggestion.label,
-  range: toRange(monaco, model, suggestion.range),
-  sortText: suggestion.sortText,
-});
-
-const symbolKind = (
-  monaco: Monaco,
-  kind: DefinitionSymbolKind,
-): languages.SymbolKind => {
-  const kinds = monaco.languages.SymbolKind;
-  switch (kind) {
-    case definitionSymbolKinds.array:
-      return kinds.Array;
-    case definitionSymbolKinds.item:
-      return kinds.Struct;
-    case definitionSymbolKinds.object:
-      return kinds.Module;
-    case definitionSymbolKinds.property:
-      return kinds.Property;
-  }
-};
-
-const toDocumentSymbol = (
-  monaco: Monaco,
-  model: editor.ITextModel,
-  symbol: DefinitionSymbol,
-): languages.DocumentSymbol => ({
-  children: symbol.children.map((child) =>
-    toDocumentSymbol(monaco, model, child),
-  ),
-  detail: symbol.detail ?? '',
-  kind: symbolKind(monaco, symbol.kind),
-  name: symbol.name,
-  range: toRange(monaco, model, symbol.range),
-  selectionRange: toRange(monaco, model, symbol.selectionRange),
-  tags: [],
-});
 
 const registerProviders = (monaco: Monaco) => {
   if (registeredInstances.has(monaco)) return;
