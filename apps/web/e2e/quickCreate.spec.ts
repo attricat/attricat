@@ -125,19 +125,21 @@ test('offers the existing record when a unique value is taken', async ({
   await page.goto(`/records/new?blueprint=${orderCode}`);
   await textField(page, 'title').fill('Second order');
 
-  // From the picker of a list: nothing matches, so create one.
-  await page.getByRole('button', { name: 'Choose watchers' }).click();
-  const picker = page.getByRole('dialog', { name: /^Select / });
-  await picker.getByRole('textbox', { name: 'Search options' }).fill('G. H.');
-  await picker.getByRole('button', { name: 'Create “G. H.”' }).click();
+  // In a field of several records: nothing matches, so create one.
+  const watchers = page.getByRole('combobox', { name: 'watchers' });
+  await watchers.fill('G. H.');
+  await page.getByRole('option', { name: 'Create “G. H.”…' }).click();
   const drawer = drawerFor(page, contactName);
   await textField(drawer, 'email').fill('grace@example.com');
   await drawer.getByRole('button', { name: 'Create record' }).click();
 
   await drawer.getByRole('button', { name: 'Use the existing record' }).click();
   await expect(drawer).toHaveCount(0);
-  await expect(picker.getByText('Grace Hopper')).toBeVisible();
-  await picker.getByRole('button', { name: 'Apply' }).click();
+  await expect(
+    page
+      .getByRole('group', { name: 'watchers', exact: true })
+      .getByText('Grace Hopper'),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Create record' }).click();
   await expect(page).toHaveURL(/\/records\/[0-9a-f-]{36}$/);
   expect(await linked(page.url().split('/').pop()!, 'watchers')).toEqual([

@@ -51,16 +51,19 @@ light and dark modes.
 
 ## Cross-tab relationship picking
 
-The relationship picker (`RelationshipPickerDialog`) opens other tabs that
-choose records for it: a record preview (`/records/{id}?relationshipPicker=`)
-and the Explorer in picker mode (`/?blueprint=&locked=true&relationshipPicker=&relationshipPickerMode=one|many`).
-Each opening of a field shares one random token. The other tab posts
+A relationship field (`RelationshipAutocomplete`) opens the Explorer in
+picker mode (`/?blueprint=&locked=true&relationshipPicker=&relationshipPickerMode=one|many`)
+from **Advanced selection…**; the Explorer's own relationship filter picker
+also opens record previews (`/records/{id}?relationshipPicker=`). Each field
+or picker has one random token. The other tab posts
 `attricat.relationship-picker.select` (one `recordId`) or
 `attricat.relationship-picker.select-many` (`recordIds`, at most
 `MAX_RELATIONSHIP_PICKER_SELECTION`, and their `labels`) to `window.opener`
 and closes; `useRecentlyPreviewedRecords` accepts only same-origin messages
-with the field's token and UUID IDs, and the dialog adds them to its draft,
-which the user still applies. Links that open these tabs need `rel="opener"`.
+with the field's token and UUID IDs. A field takes them as its value, adding
+to a field of several records; the filter picker adds them to its draft. Links
+that open these tabs need `rel="opener"`, and `window.open` must not pass
+`noopener`.
 The picker parameters are route-only (`explorerRouteSearchSchema`) and never
 reach saved views. In picker mode the Explorer starts and stays in selection
 mode (one record for `one`), hides selection and row actions, and shows

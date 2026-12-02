@@ -297,6 +297,21 @@ export const quantityField = (page: Page) =>
 export const fieldByLabel = (scope: Page | Locator, label: string) =>
   scope.getByLabel(label).and(scope.locator('input, textarea'));
 
+/** The search box of a relationship field. */
+export const relationshipBox = (scope: Page | Locator, field: string) =>
+  scope.getByRole('combobox', { name: field, exact: true });
+
+/** Picks a record in a relationship field by typing part of its label. */
+export const pickRelated = async (
+  scope: Page | Locator,
+  field: string,
+  option: string,
+) => {
+  const box = relationshipBox(scope, field);
+  await box.fill(option);
+  await box.page().getByRole('option', { name: option, exact: true }).click();
+};
+
 export const replaceDefinition = async (page: Page, value: string) => {
   const editor = page.locator('.monaco-editor').first();
   await expect(editor.locator('.view-lines')).toContainText('code');

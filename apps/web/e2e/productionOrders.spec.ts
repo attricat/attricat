@@ -9,6 +9,7 @@ import {
   relationship,
   scalar,
   suffix,
+  pickRelated,
 } from './helpers';
 
 const orderStatus = JSON.stringify({
@@ -383,10 +384,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       name: `New Material lines ${run}`,
     });
     const addLine = async (quantity: string) => {
-      await newRow.getByRole('button', { name: 'Choose material' }).click();
-      const picker = page.getByRole('dialog', { name: /^Select / });
-      await picker.getByRole('radio', { name: 'Steel' }).check();
-      await picker.getByRole('button', { name: 'Apply' }).click();
+      await pickRelated(newRow, 'material', 'Steel');
       // The chosen material's unit shows before the line is saved.
       await expect(newRow.getByText('kg', { exact: true })).toBeVisible();
       await newRow.getByLabel('quantity', { exact: true }).fill(quantity);

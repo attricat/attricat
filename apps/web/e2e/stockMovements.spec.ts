@@ -9,6 +9,8 @@ import {
   relationship,
   scalar,
   suffix,
+  pickRelated,
+  relationshipBox,
 } from './helpers';
 
 /** The stock level of the stock item a receipt or issue changed. */
@@ -147,12 +149,8 @@ const newRecord = async (page: Page, name: string, code: string) => {
 };
 
 /** Picks one record in a single-target relationship field. */
-const pick = async (page: Page, field: string, option: string) => {
-  await page.getByRole('button', { name: `Choose ${field}` }).click();
-  const dialog = page.getByRole('dialog', { name: /^Select / });
-  await dialog.getByRole('radio', { name: option }).check();
-  await dialog.getByRole('button', { name: 'Apply' }).click();
-};
+const pick = (page: Page, field: string, option: string) =>
+  pickRelated(page, field, option);
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`receives, issues and reverses stock in ${colorScheme} mode`, async ({
@@ -167,16 +165,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await fieldByLabel(page, 'title').fill('PZ/1');
     await pick(page, 'product', 'Bolt');
     await quantityField(page).fill('2');
-    await page.getByRole('button', { name: 'Choose conversion' }).click();
-    const conversions = page.getByRole('dialog', { name: /^Select / });
+    await relationshipBox(page, 'conversion').click();
+    await expect(page.getByRole('option', { name: 'Box of 12' })).toBeVisible();
     await expect(
-      conversions.getByRole('radio', { name: 'Box of 12' }),
-    ).toBeVisible();
-    await expect(
-      conversions.getByRole('radio', { name: 'Crate of nuts' }),
+      page.getByRole('option', { name: 'Crate of nuts' }),
     ).toHaveCount(0);
-    await conversions.getByRole('radio', { name: 'Box of 12' }).check();
-    await conversions.getByRole('button', { name: 'Apply' }).click();
+    await page.getByRole('option', { name: 'Box of 12' }).click();
     await page.getByRole('button', { name: 'Create record' }).click();
     await expect(page).toHaveURL(/\/records\/[0-9a-f-]{36}$/);
     const receiptId = page.url().split('/').at(-1)!;

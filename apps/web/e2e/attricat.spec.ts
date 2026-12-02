@@ -9,6 +9,7 @@ import {
   scalar,
   signInAsMember,
   suffix,
+  pickRelated,
 } from './helpers';
 
 test('searches a record and opens its preview', async ({ page }) => {
@@ -481,11 +482,9 @@ test('edits scalar values and replaces a typed relationship', async ({
   const title = fieldByLabel(page, 'title');
   await title.fill('After edit');
   await commitField(page, record.id, title, 'Enter');
-  // A relationship choice saves as soon as it is applied.
+  // A relationship choice saves as soon as it is made.
   const relationshipSaved = recordSave(page, record.id);
-  await page.getByRole('button', { name: 'Choose categories' }).click();
-  await page.getByRole('checkbox', { name: 'Sale' }).check();
-  await page.getByRole('button', { name: 'Apply' }).click();
+  await pickRelated(page, 'categories', 'Sale');
   expect((await relationshipSaved).ok()).toBe(true);
 
   await page.reload();

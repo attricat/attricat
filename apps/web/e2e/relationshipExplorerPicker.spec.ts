@@ -4,6 +4,7 @@ import {
   createRecordBlueprint,
   fieldByLabel,
   relationship,
+  relationshipBox,
   request,
   scalar,
   suffix,
@@ -21,20 +22,22 @@ const linked = async (recordId: string, code: string) =>
 const barName = 'Choose records for a relationship';
 
 /**
- * Opens the Explorer from a relationship picker and returns its tab. The
- * picker stays open behind it, waiting for the selection.
+ * Opens the Explorer from a relationship field's Advanced selection and
+ * returns its tab, and the field, which takes the tab's selection.
  */
 const openExplorerPicker = async (page: Page, field: string) => {
-  await page.getByRole('button', { name: `Choose ${field}` }).click();
-  const dialog = page.getByRole('dialog', { name: /^Select / });
+  await relationshipBox(page, field).click();
   const [explorer] = await Promise.all([
     page.context().waitForEvent('page'),
-    dialog.getByRole('link', { name: 'Browse' }).click(),
+    page.getByRole('option', { name: 'Advanced selection…' }).click(),
   ]);
   await expect(
     explorer.getByRole('complementary', { name: barName }),
   ).toBeVisible();
-  return { dialog, explorer };
+  return {
+    field: page.getByRole('group', { name: field, exact: true }),
+    explorer,
+  };
 };
 
 const selectRow = (explorer: Page, label: string) =>
@@ -72,7 +75,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.goto(`/records/${record.id}`);
 
     // Many targets: search and select in the Explorer, then use them.
-    const { dialog, explorer } = await openExplorerPicker(page, 'categories');
+    const { field, explorer } = await openExplorerPicker(page, 'categories');
     await explorer.emulateMedia({ colorScheme });
     // Searching keeps the tab choosing for the picker.
     await explorer.getByLabel('Query').fill('S');
@@ -88,15 +91,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
       explorer.waitForEvent('close'),
       explorer.getByRole('button', { name: 'Use 2 selected records' }).click(),
     ]);
-    await expect(dialog.getByRole('checkbox', { name: 'Sale' })).toBeChecked();
-    await expect(
-      dialog.getByRole('checkbox', { name: 'Summer' }),
-    ).toBeChecked();
-    await expect(
-      dialog.getByRole('checkbox', { name: 'Winter' }),
-    ).not.toBeChecked();
-    // The selection is a draft until it is applied.
-    await dialog.getByRole('button', { name: 'Apply' }).click();
+    // The field takes the selection and saves it.
+    await expect(field.getByText('Sale', { exact: true })).toBeVisible();
+    await expect(field.getByText('Summer', { exact: true })).toBeVisible();
+    await expect(field.getByText('Winter', { exact: true })).toHaveCount(0);
     await expect
       .poll(() => linked(record.id, 'categories'))
       .toEqual([ids.Sale, ids.Summer].sort());
@@ -116,10 +114,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         .getByRole('button', { name: 'Use 1 selected record' })
         .click(),
     ]);
-    await expect(
-      single.dialog.getByRole('radio', { name: 'Winter' }),
-    ).toBeChecked();
-    await single.dialog.getByRole('button', { name: 'Apply' }).click();
+    await expect(relationshipBox(page, 'featured')).toHaveValue('Winter');
     await expect
       .poll(() => linked(record.id, 'featured'))
       .toEqual([ids.Winter]);
@@ -210,7 +205,7 @@ test('creates relationship targets from the Explorer tab', async ({ page }) => {
   const record = await createRecord(product, [scalar('title', 'Shirt')]);
   await page.goto(`/records/${record.id}`);
 
-  const { dialog, explorer } = await openExplorerPicker(page, 'categories');
+  const { field, explorer } = await openExplorerPicker(page, 'categories');
   await selectRow(explorer, 'Sale');
   await explorer
     .getByRole('link', { name: `Create New categories ${run}` })
@@ -236,8 +231,7 @@ test('creates relationship targets from the Explorer tab', async ({ page }) => {
     explorer.getByRole('button', { name: 'Use 3 selected records' }).click(),
   ]);
   for (const title of ['Sale', 'Autumn', 'Spring'])
-    await expect(dialog.getByRole('checkbox', { name: title })).toBeChecked();
-  await dialog.getByRole('button', { name: 'Apply' }).click();
+    await expect(field.getByText(title, { exact: true })).toBeVisible();
   await expect
     .poll(async () => (await linked(record.id, 'categories')).length)
     .toBe(3);
@@ -292,7 +286,7 @@ test('a record created for a scoped relationship starts in its scope', async ({
   ]);
   await page.goto(`/records/${record.id}`);
 
-  const { dialog, explorer } = await openExplorerPicker(page, 'option');
+  const { explorer } = await openExplorerPicker(page, 'option');
   await selectRow(explorer, 'Hammer');
   await explorer
     .getByRole('link', { name: `Create Scope options ${run}` })
@@ -302,13 +296,12 @@ test('a record created for a scoped relationship starts in its scope', async ({
   await fieldByLabel(explorer, 'title').fill('Saw');
   await explorer.getByRole('button', { name: 'Create record' }).click();
 
-  // A single-target picker replaces its earlier choice with the new record.
+  // A single-target field replaces its earlier choice with the new record.
   await Promise.all([
     explorer.waitForEvent('close'),
     explorer.getByRole('button', { name: 'Use 1 selected record' }).click(),
   ]);
-  await expect(dialog.getByRole('radio', { name: 'Saw' })).toBeChecked();
-  await dialog.getByRole('button', { name: 'Apply' }).click();
+  await expect(relationshipBox(page, 'option')).toHaveValue('Saw');
   await expect
     .poll(async () => (await linked(record.id, 'option')).length)
     .toBe(1);
