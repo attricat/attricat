@@ -8,14 +8,17 @@ import {
   type TextFieldProps,
 } from '@mui/material';
 import {
-  useId,
-  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
   type SyntheticEvent,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  SuggestionKeyboardHint,
+  SuggestionListbox,
+} from '../../components/SuggestionListbox';
+import { useSuggestionListbox } from '../../components/useSuggestionListbox';
 import { UserAvatar } from '../../components/UserAvatar';
 import { userAvatarSizes } from '../../components/userAvatars';
 import {
@@ -51,11 +54,8 @@ export const MentionTextField = ({
   ...props
 }: Props) => {
   const { t } = useTranslation();
-  const listboxId = useId();
-  const optionId = (index: number) => `${listboxId}-option-${index}`;
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
   const [cursor, setCursor] = useState(value.length);
   const [focused, setFocused] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -77,12 +77,9 @@ export const MentionTextField = ({
   const activeIndex = active < suggestions.length ? active : 0;
 
   const placeCursor = useCursorPlacement(inputRef);
-  useLayoutEffect(() => {
-    if (!open) return;
-    listRef.current
-      ?.querySelector(`#${CSS.escape(optionId(activeIndex))}`)
-      ?.scrollIntoView({ block: 'nearest' });
-  });
+  const { listboxId, listRef, optionId } = useSuggestionListbox(
+    open ? activeIndex : -1,
+  );
 
   const trackCursor = (
     event: SyntheticEvent<HTMLInputElement | HTMLTextAreaElement>,
@@ -178,19 +175,11 @@ export const MentionTextField = ({
           onMouseDown={(event) => event.preventDefault()}
           sx={{ mt: 1, overflow: 'hidden' }}
         >
-          <Box
-            aria-label={t('comments.mentionSuggestions')}
-            component="ul"
+          <SuggestionListbox
             id={listboxId}
-            ref={listRef}
-            role="listbox"
-            sx={{
-              listStyle: 'none',
-              m: 0,
-              maxHeight: mentionSuggestionListMaxHeight,
-              overflowY: 'auto',
-              p: 1,
-            }}
+            label={t('comments.mentionSuggestions')}
+            listRef={listRef}
+            maxHeight={mentionSuggestionListMaxHeight}
           >
             {suggestions.map((user, index) => (
               <Stack
@@ -239,21 +228,10 @@ export const MentionTextField = ({
                 </Box>
               </Stack>
             ))}
-          </Box>
-          <Typography
-            color="textSecondary"
-            component="div"
-            sx={{
-              borderColor: 'divider',
-              borderTop: 1,
-              display: { xs: 'none', sm: 'block' },
-              px: 3,
-              py: 1.5,
-            }}
-            variant="caption"
-          >
+          </SuggestionListbox>
+          <SuggestionKeyboardHint>
             {t('comments.mentionKeyboardHint')}
-          </Typography>
+          </SuggestionKeyboardHint>
         </Paper>
       </Popper>
     </>
