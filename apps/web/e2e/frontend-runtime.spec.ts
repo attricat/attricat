@@ -7,6 +7,7 @@ const session = {
   email: 'frontend@example.test',
   time_zone: null,
   login_identifier: 'frontend.local',
+  workspace_name: 'Frontend test workspace',
   capabilities: {
     audit_read: false,
     blueprints_write: true,
@@ -41,6 +42,13 @@ const mockApi = (page: Page, baseURL: string, externalScripts: string[] = []) =>
     return route.continue();
   });
 
+/**
+ * The modifier of Monaco's shortcuts. The tests emulate Desktop Chrome, whose
+ * Windows user agent makes Monaco bind Ctrl even on a macOS host, where
+ * Playwright's `ControlOrMeta` would press ⌘.
+ */
+const editorModifier = 'Control';
+
 test('loads Monaco and its worker without external network access', async ({
   page,
   baseURL,
@@ -59,14 +67,14 @@ test('loads Monaco and its worker without external network access', async ({
   const input = editor.getByRole('textbox', { name: 'Editor content' });
   await input.focus();
   await expect(input).toBeFocused();
-  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press(`${editorModifier}+a`);
   await page.keyboard.insertText(
     'format_version: 1\ncode: offline\nname: Offline\nkind: record\n',
   );
   expect(errors).toEqual([]);
   await expect(editor).toContainText('offline');
   // Editor suggestions exercise the locally configured language features.
-  await page.keyboard.press('Control+Space');
+  await page.keyboard.press(`${editorModifier}+Space`);
   await expect.poll(() => workers.length).toBeGreaterThan(0);
   expect(
     workers.every((url) => new URL(url).origin === new URL(baseURL!).origin),
@@ -119,7 +127,7 @@ test('follows the dark theme and edits YAML with language features', async ({
 
   const input = editor.getByRole('textbox', { name: 'Editor content' });
   await input.focus();
-  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press(`${editorModifier}+a`);
   await page.keyboard.insertText(
     'format_version: 1\ncode: offline\nnme: Offline\nkind: record  # inline note\ntags: [a]\n',
   );
@@ -135,18 +143,18 @@ test('follows the dark theme and edits YAML with language features', async ({
   await expect.poll(() => tokenClass(/^a$/)).toBe(await tokenClass(/^record$/));
 
   // Ctrl+/ toggles a # line comment.
-  await page.keyboard.press('ControlOrMeta+Home');
-  await page.keyboard.press('ControlOrMeta+/');
+  await page.keyboard.press(`${editorModifier}+Home`);
+  await page.keyboard.press(`${editorModifier}+/`);
   await expect(editor.locator('.view-line').first()).toContainText(
     '# format_version',
   );
-  await page.keyboard.press('ControlOrMeta+/');
+  await page.keyboard.press(`${editorModifier}+/`);
 
   // The misspelled key offers its fix.
   await expect(editor.locator('.squiggly-error').first()).toBeVisible();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Control+.');
+  await page.keyboard.press(`${editorModifier}+.`);
   await expect(page.getByText('Change to “name”')).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(editor).toContainText('name: Offline');
