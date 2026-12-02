@@ -256,6 +256,9 @@ describe('RelationshipField with one target', () => {
     expect(href.searchParams.get('relationshipPickerMode')).toBe('one');
     sendFromTab(token, { [laterId]: 'Later option' });
     expect(onChange).toHaveBeenLastCalledWith(laterId);
+    expect(useToastStore.getState().toasts.at(-1)?.message).toBe(
+      'Selected “Later option”',
+    );
   });
 
   it('says so when the browser blocks the Explorer tab', async () => {
@@ -345,6 +348,10 @@ describe('RelationshipField with several targets', () => {
     expect(href.searchParams.get('relationshipPickerMode')).toBe('many');
     sendFromTab(token, { [firstId]: 'Kim Lee', [laterId]: 'Later option' });
     expect(onChange).toHaveBeenLastCalledWith(`${firstId}, ${laterId}`);
+    // Only the record the field did not have yet counts as added.
+    expect(useToastStore.getState().toasts.at(-1)?.message).toBe(
+      'Added 1 record',
+    );
   });
 });
 

@@ -157,6 +157,7 @@ export const RelationshipAutocomplete = ({
   );
   const learn = (entries: Iterable<readonly [string, string]>) =>
     setLearnt((current) => new Map([...current, ...entries]));
+  const labelOf = (id: string) => learnt.get(id) ?? labels.get(id) ?? id;
   const { pickerToken } = useRecentlyPreviewedRecords(
     undefined,
     // Records chosen in an Explorer tab this field opened.
@@ -166,10 +167,36 @@ export const RelationshipAutocomplete = ({
       void queryClient.invalidateQueries({
         queryKey: recordQueryKeys.relationshipTargetMatchesAll(),
       });
-      onChange(multiple ? [...new Set([...value, ...ids])] : ids.slice(0, 1));
+      if (!multiple) {
+        const [id] = ids;
+        if (id === undefined) return;
+        onChange([id]);
+        show({
+          message: t('records.explorerSelectionChosen', {
+            record: returnedLabels[id] ?? labelOf(id),
+          }),
+          severity: 'success',
+        });
+        return;
+      }
+      const added = ids.filter((id) => !value.includes(id));
+      onChange([...new Set([...value, ...ids])]);
+      // Says what the Explorer tab changed, now that this tab is back.
+      show(
+        added.length > 0
+          ? {
+              message: t('records.explorerSelectionAdded', {
+                count: added.length,
+              }),
+              severity: 'success',
+            }
+          : {
+              message: t('records.explorerSelectionUnchanged'),
+              severity: 'info',
+            },
+      );
     },
   );
-  const labelOf = (id: string) => learnt.get(id) ?? labels.get(id) ?? id;
   const selected: RecordOption[] = value.map((id) => ({
     kind: optionKinds.record,
     id,

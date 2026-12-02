@@ -1030,6 +1030,12 @@
     },
     "chooseInExplorer": "Przeglądaj",
     "explorerTabBlocked": "Przeglądarka zablokowała nową kartę. Zezwól tej witrynie na otwieranie wyskakujących okien i spróbuj ponownie.",
+    "explorerSelectionChosen": "Wybrano „{{record}}”",
+    "explorerSelectionAdded_one": "Dodano {{count}} rekord",
+    "explorerSelectionAdded_few": "Dodano {{count}} rekordy",
+    "explorerSelectionAdded_many": "Dodano {{count}} rekordów",
+    "explorerSelectionAdded_other": "Dodano {{count}} rekordu",
+    "explorerSelectionUnchanged": "Wybrane rekordy były już w polu.",
     "stagedRowsNeedAttention": "Niektóre pozycje wymagają poprawy.",
     "quickCreate": {
       "title": "Nowy rekord: {{blueprint}}",

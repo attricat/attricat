@@ -972,6 +972,10 @@
     },
     "chooseInExplorer": "Browse",
     "explorerTabBlocked": "The browser blocked the new tab. Allow pop-ups for this site and try again.",
+    "explorerSelectionChosen": "Selected “{{record}}”",
+    "explorerSelectionAdded_one": "Added {{count}} record",
+    "explorerSelectionAdded_other": "Added {{count}} records",
+    "explorerSelectionUnchanged": "The chosen records were already in the field.",
     "stagedRowsNeedAttention": "Some items need attention.",
     "quickCreate": {
       "title": "New {{blueprint}}",
