@@ -985,7 +985,6 @@
       "newOf": "New {{blueprint}}",
       "createNamedEllipsis": "Create “{{query}}”…",
       "browse": "Advanced selection…",
-      "otherBlueprint": "Other blueprint…",
       "openFullForm": "Open full form",
       "showFewerFields": "Show fewer fields",
       "useExisting": "Use the existing record",
