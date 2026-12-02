@@ -16,7 +16,6 @@ import type { RecordSearchFilter } from '../schemas';
 import { conflictingRecordId } from '../uniqueKeyConflict';
 import { RecordCreateForm } from './RecordCreateForm';
 import type { RelationshipTargetFilter } from './relationshipScope';
-import { QuickCreateAllowedContext } from './quickCreateContext';
 
 /** Width of the drawer with the quick form, and with the full form. */
 const QUICK_DRAWER_WIDTH = 520;
@@ -65,8 +64,6 @@ export const QuickCreateRecordDrawer = ({
           role: 'dialog',
         },
       }}
-      // Opens over the relationship picker dialog that asked for it.
-      sx={{ zIndex: (theme) => theme.zIndex.modal + 1 }}
     >
       {request && (
         // React events bubble through the portal to the form that opened
@@ -155,48 +152,45 @@ const QuickCreateBody = ({
           </Alert>
         )}
         {prepared && blueprint.data && (
-          // Fields inside offer to pick existing records only.
-          <QuickCreateAllowedContext value={false}>
-            <RecordCreateForm
-              blueprint={blueprint.data}
-              blueprintCode={request.blueprint}
-              extraActions={
-                prepared.layout && (
-                  <Button onClick={() => setFull((current) => !current)}>
-                    {full
-                      ? t('records.quickCreate.showFewerFields')
-                      : t('records.quickCreate.openFullForm')}
-                  </Button>
-                )
-              }
-              initialValues={prepared.values}
-              layout={showsFull ? undefined : prepared.layout}
-              lockedBlueprint
-              onCancel={onClose}
-              onCreateError={(error) =>
-                setConflictId(conflictingRecordId(error))
-              }
-              onCreated={(record) => {
-                show({
-                  message: t('records.recordCreatedForPicker'),
-                  severity: 'success',
-                });
-                onCreated(record.id);
-              }}
-            >
-              {conflictId && (
-                // Below the form's own notice, which links to that record.
-                <Button
-                  onClick={() => onCreated(conflictId)}
-                  size="small"
-                  sx={{ alignSelf: 'flex-start' }}
-                  variant="outlined"
-                >
-                  {t('records.quickCreate.useExisting')}
+          // Fields inside may create their own targets in a further drawer,
+          // which opens over this one.
+          <RecordCreateForm
+            blueprint={blueprint.data}
+            blueprintCode={request.blueprint}
+            extraActions={
+              prepared.layout && (
+                <Button onClick={() => setFull((current) => !current)}>
+                  {full
+                    ? t('records.quickCreate.showFewerFields')
+                    : t('records.quickCreate.openFullForm')}
                 </Button>
-              )}
-            </RecordCreateForm>
-          </QuickCreateAllowedContext>
+              )
+            }
+            initialValues={prepared.values}
+            layout={showsFull ? undefined : prepared.layout}
+            lockedBlueprint
+            onCancel={onClose}
+            onCreateError={(error) => setConflictId(conflictingRecordId(error))}
+            onCreated={(record) => {
+              show({
+                message: t('records.recordCreatedForPicker'),
+                severity: 'success',
+              });
+              onCreated(record.id);
+            }}
+          >
+            {conflictId && (
+              // Below the form's own notice, which links to that record.
+              <Button
+                onClick={() => onCreated(conflictId)}
+                size="small"
+                sx={{ alignSelf: 'flex-start' }}
+                variant="outlined"
+              >
+                {t('records.quickCreate.useExisting')}
+              </Button>
+            )}
+          </RecordCreateForm>
         )}
       </Box>
     </Stack>

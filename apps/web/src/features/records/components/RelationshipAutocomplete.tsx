@@ -22,7 +22,10 @@ import {
   smallChipIconSize,
   smallIconSize,
 } from '../../../components/iconSizes';
-import { RelationshipPickerIcon } from '../../../components/systemIcons';
+import {
+  BlueprintIcon,
+  RelationshipPickerIcon,
+} from '../../../components/systemIcons';
 import { useDebouncedValue } from '../../../components/useDebouncedValue';
 import { useToast } from '../../../components/useToast';
 import {
@@ -44,6 +47,7 @@ const optionKinds = {
   create: 'create',
   browse: 'browse',
   scope: 'scope',
+  otherScope: 'otherScope',
 } as const;
 
 type RecordOption = {
@@ -58,7 +62,9 @@ type ActionOption =
   | { kind: typeof optionKinds.browse };
 /** A blueprint to search, the first of the two steps over many targets. */
 type ScopeOption = { kind: typeof optionKinds.scope; blueprint: string };
-type Option = RecordOption | ActionOption | ScopeOption;
+/** Goes back from a blueprint's records to the blueprints. */
+type OtherScopeOption = { kind: typeof optionKinds.otherScope };
+type Option = RecordOption | ActionOption | ScopeOption | OtherScopeOption;
 
 const isRecordOption = (option: Option): option is RecordOption =>
   option.kind === optionKinds.record;
@@ -68,6 +74,8 @@ const isScopeOption = (option: Option): option is ScopeOption =>
 
 /** Groups the create and browse options apart from any blueprint's records. */
 const actionGroup = '';
+/** The narrowest the list of options gets, below a narrow field. */
+const optionsListMinWidth = 400;
 
 /**
  * Picks the records a relationship links to by typing part of their label.
@@ -77,8 +85,8 @@ const actionGroup = '';
  * relationship to a few blueprints searches each of them, and its actions
  * ask which blueprint they are for. One to more works in two steps in the
  * same list: it first offers the blueprints, then searches the chosen one,
- * shown as a chip in the open input that goes back to the blueprints when
- * removed, as Backspace in the empty input does.
+ * under its name, with an option to go back to the blueprints, as Backspace
+ * in the empty input does.
  */
 export const RelationshipAutocomplete = ({
   blueprintName,
@@ -241,10 +249,13 @@ export const RelationshipAutocomplete = ({
         ...(searched.length > 0
           ? [{ kind: optionKinds.browse } satisfies Option]
           : []),
+        ...(scoped ? [{ kind: optionKinds.otherScope } satisfies Option] : []),
       ];
   const optionText = (option: Option) => {
     if (isRecordOption(option)) return option.label;
     if (isScopeOption(option)) return blueprintName(option.blueprint);
+    if (option.kind === optionKinds.otherScope)
+      return t('records.quickCreate.otherBlueprint');
     if (option.kind === optionKinds.create)
       return t('records.quickCreate.createNamedEllipsis', {
         query: option.query,
@@ -279,10 +290,10 @@ export const RelationshipAutocomplete = ({
     setScope(blueprint);
     setTyped('');
   };
-  const choose = (action: ActionOption | ScopeOption) => {
-    if (isScopeOption(action)) {
+  const choose = (action: Exclude<Option, RecordOption>) => {
+    if (isScopeOption(action) || action.kind === optionKinds.otherScope) {
       keepOpen.current = true;
-      chooseScope(action.blueprint);
+      chooseScope(isScopeOption(action) ? action.blueprint : undefined);
       return;
     }
     const choices = choicesFor(action);
@@ -354,7 +365,7 @@ export const RelationshipAutocomplete = ({
       groupBy={
         choosingScope
           ? () => t('records.quickCreate.whichBlueprint')
-          : several
+          : several || scoped
             ? (option) =>
                 isRecordOption(option) && option.blueprint
                   ? blueprintName(option.blueprint)
@@ -426,6 +437,13 @@ export const RelationshipAutocomplete = ({
       onOpen={() => setOpen(true)}
       open={open}
       options={offered}
+      slotProps={{
+        // Labels stay readable below a narrow field, such as a table cell.
+        popper: {
+          placement: 'bottom-start',
+          sx: { minWidth: `min(${optionsListMinWidth}px, 100vw)` },
+        },
+      }}
       renderGroup={(params) => (
         <li key={params.key}>
           {params.group === actionGroup ? (
@@ -451,28 +469,6 @@ export const RelationshipAutocomplete = ({
             ...params.slotProps,
             input: {
               ...params.slotProps.input,
-              // While closed the input shows only what is selected.
-              startAdornment:
-                scope && open ? (
-                  <>
-                    <Chip
-                      aria-label={t('records.relationshipScopeChip', {
-                        blueprint: blueprintName(scope),
-                      })}
-                      disabled={disabled}
-                      label={blueprintName(scope)}
-                      onDelete={() => chooseScope(undefined)}
-                      // Keeps the input focused, and its list open, on removal.
-                      onMouseDown={(event) => event.preventDefault()}
-                      size="small"
-                      sx={{ maxWidth: '50%' }}
-                      variant="outlined"
-                    />
-                    {params.slotProps.input.startAdornment}
-                  </>
-                ) : (
-                  params.slotProps.input.startAdornment
-                ),
               endAdornment: (
                 <>
                   {isFetching && open && (
@@ -501,6 +497,8 @@ export const RelationshipAutocomplete = ({
             <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
               {option.kind === optionKinds.create ? (
                 <PlusIcon size={smallIconSize} />
+              ) : option.kind === optionKinds.otherScope ? (
+                <BlueprintIcon size={smallIconSize} />
               ) : (
                 <RelationshipPickerIcon size={smallIconSize} />
               )}
