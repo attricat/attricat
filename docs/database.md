@@ -493,8 +493,9 @@ assertions in tests.
 
 The web client accesses catalog data only through feature API modules. Within
 the record feature, `api.ts` owns HTTP request and response contracts,
-`attributeValues.ts` owns typed scalar field formatting and parsing, and
-`recordForm.ts` coordinates scalar values with relationship target sets.
+`attributeValues.ts` owns typed scalar field formatting and parsing,
+`relationshipFormValues.ts` owns relationship target sets, and `recordForm.ts`
+reads, validates and serializes a form's values.
 Components render those feature helpers rather than constructing catalog
 payloads or interpreting EAV values directly.
 

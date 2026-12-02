@@ -4,10 +4,8 @@ import { lexiconText } from '../../lexicon/lexicon';
 import type { Attribute } from '../api';
 import { attributeCardinalities, RELATIONSHIP_ID_JOINER } from '../constants';
 import { recordBlueprintsOptions } from '../queryOptions';
-import {
-  allowedTargetBlueprints,
-  relationshipIdsForField,
-} from '../recordForm';
+import { allowedTargetBlueprints } from '../recordForm';
+import { relationshipIdsForField } from '../relationshipFormValues';
 import { useRelatedRecordPreview } from '../linkedRecord';
 import { attributeLabel } from '../recordDisplay';
 import {

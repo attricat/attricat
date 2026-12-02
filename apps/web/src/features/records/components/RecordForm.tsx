@@ -2,7 +2,7 @@ import { VIEW_EDIT_LAYOUT_SPACING } from '../../views/constants';
 import { movementManagedCodes, movementTargetFilledCodes } from '../movements';
 import { RelationshipScopeContext } from './relationshipScope';
 import { useForm, useStore } from '@tanstack/react-form';
-import { Box, Paper, Stack } from '@mui/material';
+import { Paper, Stack } from '@mui/material';
 import type {
   Attribute,
   BlueprintWithAttributes,
@@ -14,12 +14,11 @@ import type {
 import { attributeLabel } from '../recordDisplay';
 import {
   missingRequiredAttributes,
-  relationshipTargetsForForm,
   serializeAttributeValues,
   valuesForForm,
-  firstInFieldOrder,
-  recordFormStatus,
 } from '../recordForm';
+import { relationshipTargetsForForm } from '../relationshipFormValues';
+import { firstInFieldOrder, recordFormStatus } from '../recordFormStatus';
 import {
   recordFormLayout,
   enterableOnCreate,
@@ -56,8 +55,10 @@ import {
 } from './RecordFormSections';
 import { useServerFieldErrors } from './useServerFieldErrors';
 import { useRecordFormValidation } from './useRecordFormValidation';
+import { ChangeBlueprintDialog } from './ChangeBlueprintDialog';
 import { RecordFormAttributeEditor } from './RecordFormAttributeEditor';
-import { NewRecordAttributeEditor } from '../../extensions/native/NewRecordAttributeEditor';
+import { RecordFormField } from './RecordFormField';
+import { useFormErrorsFocus } from './useFormErrorsFocus';
 import { settleNativeHosts } from '../../extensions/native/nativeRuntime';
 import { useQueuedFileUploadsContext } from '../../files/queuedFileUploads';
 import { useInitialFocus } from '../../../components/initialFocus';
@@ -72,7 +73,6 @@ import { FieldDiagnosticsContext } from '../fieldDiagnostics';
 import { useBlueprintFieldDiagnostics } from '../useBlueprintFieldDiagnostics';
 import { migrationReviewSelector } from '../constants';
 import { recordFormPadding } from '../constants';
-import { DiscardChangesDialog } from '../../drafts/DiscardChangesDialog';
 import { useRecordFormSuggestions } from './useFormSuggestions';
 import { useSuffixValues } from '../useSuffixValues';
 import { layoutSuffixPaths } from '../../views/suffixes';
@@ -89,25 +89,6 @@ const noStatusTransitions: readonly [] = [];
 const noResolvedValues = {};
 const noAttributes: readonly Attribute[] = [];
 const noPendingConfirmations: readonly FormErrorSummaryItem[] = [];
-
-/**
- * A field the user changed carries an `action.changed` bar at its leading
- * edge, outside the control; the action bar counts them, so color is never
- * the only sign.
- */
-const changedFieldSx = {
-  position: 'relative',
-  '&[data-changed]::before': {
-    bgcolor: 'action.changed',
-    borderRadius: 0.5,
-    bottom: 6,
-    content: '""',
-    left: -12,
-    position: 'absolute',
-    top: 6,
-    width: 3,
-  },
-} as const;
 
 type RecordFormProps = {
   expectedUpdatedAt?: string;
@@ -300,22 +281,7 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
       definition: blueprint?.blueprint.definition,
       revision: blueprint?.blueprint,
     });
-    const errorsRef = useRef<HTMLDivElement>(null);
-    // Set when the errors should take focus once they first render.
-    const errorFocusPending = useRef(false);
-    const focusErrors = () => {
-      if (!errorsRef.current) {
-        errorFocusPending.current = true;
-        return;
-      }
-      errorsRef.current.focus({ preventScroll: true });
-      errorsRef.current.scrollIntoView?.({ block: 'nearest' });
-    };
-    useEffect(() => {
-      if (!errorFocusPending.current || !errorsRef.current) return;
-      errorFocusPending.current = false;
-      focusErrors();
-    });
+    const { errorsRef, focusErrors } = useFormErrorsFocus();
     const validateRecordFields = useRecordFormValidation({
       blueprint,
       contextId,
@@ -341,7 +307,6 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
     const [submitAttempted, setSubmitAttempted] = useState(false);
     const [confirmingBlueprintChange, setConfirmingBlueprintChange] =
       useState(false);
-    const changeConfirmed = useRef(false);
     const form = useForm({
       defaultValues: {
         blueprintCode: blueprint?.blueprint.code ?? '',
@@ -598,27 +563,14 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
         }}
         sx={{ mt: 4, p: recordFormPadding }}
       >
-        <DiscardChangesDialog
-          // Changing removes the button that opened it; focus moves to the
-          // blueprint picker instead.
-          disableRestoreFocus
-          description={t('records.changeBlueprintDescription')}
-          discardLabel={t('records.changeBlueprintConfirm')}
+        <ChangeBlueprintDialog
+          onChange={() => onChangeBlueprint?.()}
           onDiscard={() => {
-            changeConfirmed.current = true;
             setConfirmingBlueprintChange(false);
             draft.clear();
           }}
-          // The page is hidden from assistive technology until the dialog has
-          // closed, so the picker can only take focus then.
-          onExited={() => {
-            if (!changeConfirmed.current) return;
-            changeConfirmed.current = false;
-            onChangeBlueprint?.();
-          }}
           onKeep={() => setConfirmingBlueprintChange(false)}
           open={confirmingBlueprintChange}
-          title={t('records.changeBlueprintTitle')}
         />
         <DraftRestoreDialog
           draft={draft.pending}
@@ -693,46 +645,38 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
                   component?: ComponentReference | null,
                   editorReference?: EditorReference | null,
                 ) => {
-                  const defaultControl = (
-                    <RecordFormAttributeEditor
-                      {...editorContext}
-                      attribute={attribute}
-                      component={
-                        resolveEditComponent(component) ??
-                        fieldComponents.get(attribute.code)
-                      }
-                      required={requiredNow.has(attribute.code)}
-                      onChange={handleFieldChange(attribute)}
-                      value={field.state.value[attribute.code] ?? ''}
-                    />
-                  );
+                  const required = requiredNow.has(attribute.code);
+                  const value = field.state.value[attribute.code] ?? '';
+                  const onChange = handleFieldChange(attribute);
                   return (
-                    // Marks where the field is, to focus it from an error, and
-                    // that the user changed it.
-                    <Box
-                      data-changed={
-                        changedCodes.has(attribute.code) || undefined
+                    <RecordFormField
+                      attribute={attribute}
+                      changed={changedCodes.has(attribute.code)}
+                      contextId={contextId}
+                      editor={
+                        lockedAttributes[attribute.code] === undefined
+                          ? editorReference
+                          : undefined
                       }
-                      data-field-code={attribute.code}
-                      sx={changedFieldSx}
-                    >
-                      {editorReference &&
-                      lockedAttributes[attribute.code] === undefined ? (
-                        <NewRecordAttributeEditor
+                      error={allFieldErrors[attribute.code]}
+                      fallback={
+                        <RecordFormAttributeEditor
+                          {...editorContext}
                           attribute={attribute}
-                          contextId={contextId}
-                          error={allFieldErrors[attribute.code]}
-                          fallback={defaultControl}
-                          onChange={handleFieldChange(attribute)}
-                          readOnly={busy}
-                          reference={editorReference}
-                          required={requiredNow.has(attribute.code)}
-                          value={field.state.value[attribute.code] ?? ''}
+                          component={
+                            resolveEditComponent(component) ??
+                            fieldComponents.get(attribute.code)
+                          }
+                          required={required}
+                          onChange={onChange}
+                          value={value}
                         />
-                      ) : (
-                        defaultControl
-                      )}
-                    </Box>
+                      }
+                      onChange={onChange}
+                      readOnly={busy}
+                      required={required}
+                      value={value}
+                    />
                   );
                 };
                 // A new record's form leaves out fields nothing can be

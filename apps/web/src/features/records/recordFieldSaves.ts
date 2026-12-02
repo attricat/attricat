@@ -1,10 +1,7 @@
 import { ApiRequestError } from '../../api/request';
 import type { Attribute, updateRecord } from './api';
-import {
-  relationshipTargetsForForm,
-  serializeAttributeValues,
-  type FieldEditRules,
-} from './recordForm';
+import { serializeAttributeValues, type FieldEditRules } from './recordForm';
+import { relationshipTargetsForForm } from './relationshipFormValues';
 import { RECORD_SCHEMA_MISMATCH_ERROR_CODE } from './constants';
 import { attributeValueTypes } from './valueTypes';
 import { schemaMismatchDetailsSchema } from './schemas';

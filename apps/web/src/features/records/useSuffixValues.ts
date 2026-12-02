@@ -2,7 +2,7 @@ import { useQueries } from '@tanstack/react-query';
 import { relationshipPathSeparator } from '../explorer/constants';
 import type { SuffixValues } from '../views/suffixes';
 import { defaultValuesOptions } from './queryOptions';
-import { relationshipIdsForField } from './recordForm';
+import { relationshipIdsForField } from './relationshipFormValues';
 
 type Fields = Readonly<Record<string, string>>;
 

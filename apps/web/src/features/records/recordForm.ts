@@ -1,11 +1,9 @@
-import { z } from 'zod';
 import i18n from '../../i18n';
 import type {
   Attribute,
   JsonSchema,
   NewAttributeValue,
   FormAttributeValue,
-  RelationshipTargets,
 } from './api';
 import {
   scalarValueForField,
@@ -17,8 +15,12 @@ import {
   jsonSchemaValidationErrors,
 } from './jsonSchema';
 import { attributeValueKinds, attributeValueTypes } from './valueTypes';
-import { RELATIONSHIP_ID_JOINER, RELATIONSHIP_ID_SEPARATOR } from './constants';
+import { RELATIONSHIP_ID_JOINER } from './constants';
 import { attributeLabel } from './recordDisplay';
+import {
+  relationshipIdsForField,
+  relationshipIdsAreValid,
+} from './relationshipFormValues';
 
 const ajvRequiredKeyword = 'required';
 
@@ -332,115 +334,3 @@ const attributeCodeForSchemaError = (error: {
 // Kept apart from the form code, so the Explorer can use it without loading
 // form validation.
 export { allowedTargetBlueprints } from './relationshipTargets';
-
-export const relationshipIdsForField = (value: string): string[] =>
-  value
-    .split(RELATIONSHIP_ID_SEPARATOR)
-    .map((targetRecordId) => targetRecordId.trim())
-    .filter(Boolean);
-
-const relationshipIdsAreValid = (ids: string[]): boolean =>
-  z.array(z.uuid()).safeParse(ids).success;
-
-/** The value writes that link to a form's relationship targets in `contextId`. */
-export const relationshipValueInputs = (
-  relationships: readonly Pick<
-    RelationshipTargets,
-    'attribute_code' | 'target_record_ids'
-  >[],
-  contextId: string | null,
-) =>
-  relationships.flatMap((relationship) =>
-    relationship.target_record_ids.map((target_record_id) => ({
-      kind: attributeValueKinds.relationship,
-      attribute_code: relationship.attribute_code,
-      context_id: contextId,
-      target_record_id,
-    })),
-  );
-
-export const relationshipTargetsForForm = (
-  attributes: readonly Attribute[],
-  fields: Record<string, string>,
-  contextId: string | null = null,
-): RelationshipTargets[] => {
-  return attributes
-    .filter(
-      (attribute) => attribute.value_type === attributeValueTypes.relationship,
-    )
-    .flatMap((attribute) => {
-      const targetRecordIds = relationshipIdsForField(
-        fields[attribute.code] ?? '',
-      );
-      const result = z.array(z.uuid()).safeParse(targetRecordIds);
-      return result.success
-        ? [
-            {
-              attribute_code: attribute.code,
-              context_id: contextId,
-              target_record_ids: result.data,
-            },
-          ]
-        : [];
-    });
-};
-
-/** The first of `codes` in the order the form shows its fields. */
-export const firstInFieldOrder = (
-  fieldOrder: readonly string[],
-  codes: Iterable<string>,
-) => {
-  const wanted = new Set(codes);
-  return fieldOrder.find((code) => wanted.has(code));
-};
-
-/** What the action bar reports as still blocking a save, most urgent first. */
-export const recordFormStatusKinds = {
-  errors: 'errors',
-  required: 'required',
-  confirm: 'confirm',
-} as const;
-export type RecordFormStatusKind =
-  (typeof recordFormStatusKinds)[keyof typeof recordFormStatusKinds];
-
-/**
- * The action bar's status: errors once a save was attempted, then required
- * fields left, then changes to confirm. `target` is the field or confirmation
- * to go to.
- */
-export const recordFormStatus = ({
-  errorIds,
-  fieldOrder,
-  missingRequiredCodes,
-  pendingConfirmationIds,
-  submitAttempted,
-}: {
-  /** Confirmations and field errors, in the order the summary lists them. */
-  errorIds: readonly string[];
-  fieldOrder: readonly string[];
-  missingRequiredCodes: readonly string[];
-  pendingConfirmationIds: readonly string[];
-  submitAttempted: boolean;
-}):
-  | { kind: RecordFormStatusKind; count: number; target: string | undefined }
-  | undefined => {
-  if (submitAttempted && errorIds.length > 0)
-    return {
-      kind: recordFormStatusKinds.errors,
-      count: errorIds.length,
-      target: errorIds[0],
-    };
-  if (missingRequiredCodes.length > 0)
-    return {
-      kind: recordFormStatusKinds.required,
-      count: missingRequiredCodes.length,
-      target: firstInFieldOrder(fieldOrder, missingRequiredCodes),
-    };
-  if (pendingConfirmationIds.length > 0)
-    return {
-      kind: recordFormStatusKinds.confirm,
-      count: pendingConfirmationIds.length,
-      target: pendingConfirmationIds[0],
-    };
-  return undefined;
-};

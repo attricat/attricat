@@ -4,11 +4,13 @@ import { defaultFromDependents } from '../../records/formSuggestions';
 import {
   entryValidationMessages,
   formRecordSchema,
-  relationshipTargetsForForm,
-  relationshipValueInputs,
   serializeAttributeValues,
   validateRecordForm,
 } from '../../records/recordForm';
+import {
+  relationshipTargetsForForm,
+  relationshipValueInputs,
+} from '../../records/relationshipFormValues';
 import {
   editableFormAttributes,
   recordSchemaRequiredAttributes,

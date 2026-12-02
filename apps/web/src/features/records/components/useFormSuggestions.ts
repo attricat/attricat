@@ -22,7 +22,7 @@ import {
   type FormSuggestions,
   type SuggestionSource,
 } from '../formSuggestions';
-import { relationshipIdsForField } from '../recordForm';
+import { relationshipIdsForField } from '../relationshipFormValues';
 import { useRecordLabels } from '../useRecordLabels';
 
 type Fields = Readonly<Record<string, string>>;

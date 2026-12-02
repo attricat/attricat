@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { relationshipIdsForField } from './recordForm';
+import { relationshipIdsForField } from './relationshipFormValues';
 import type { movementSchema } from './schemas';
 
 /**
