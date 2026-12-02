@@ -153,10 +153,15 @@ macro_rules! pinned_note {
 
 // Declared after the macros above so the child modules can use them.
 mod authorization;
+mod automation;
+mod catalog;
 mod change_summary;
 mod definitions;
 mod mutation;
+mod notifications;
 mod read;
+mod records;
+mod search;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
