@@ -9,7 +9,7 @@ The record page has one row of tabs under its toolbar. The **Data** tab, selecte
 
 ## Create a record
 
-In the Explorer, choose **Create record** (or **Create *Blueprint*** when a blueprint is selected). Fill in the form and save. New records always use the blueprint's current published revision.
+In the Explorer, choose **Create record** (or **Create *Blueprint*** when a blueprint is selected). If you are asked for a blueprint first, type part of its name or code to narrow the list. Fill in the form and save. New records always use the blueprint's current published revision.
 
 If the blueprint lists related records in an editable table, such as an order's [owned](/reference/blueprint/#owned-records) lines, you can fill that table on the create form too; the rows are created with the record in the same save. See [Order lines](/reference/blueprint/#order-lines).
 

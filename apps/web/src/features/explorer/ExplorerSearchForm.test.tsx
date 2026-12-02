@@ -132,8 +132,89 @@ describe('ExplorerSearchForm version scope', () => {
       />,
     );
     expect(
-      screen.getByRole('combobox', { name: /select a blueprint/i }).textContent,
+      screen.getByRole<HTMLInputElement>('combobox', {
+        name: /select a blueprint/i,
+      }).value,
     ).toBe('Order line (order_line)');
+  });
+
+  it('narrows the blueprints by name or code and keeps the text when showing all', async () => {
+    const onBlueprintChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <ExplorerSearchForm
+        blueprints={[
+          revisions[0],
+          { ...revisions[0], code: 'maker', name: 'Brand' },
+          {
+            ...revisions[0],
+            code: 'order_line',
+            name: 'Order line',
+            views: { explorer: { type: 'explorer', listed: false } },
+          },
+        ]}
+        currentVersion={3}
+        onBlueprintChange={onBlueprintChange}
+        onSubmit={vi.fn()}
+        revisions={revisions}
+        search={{ blueprint: 'product' }}
+      />,
+    );
+    const input = screen.getByRole<HTMLInputElement>('combobox', {
+      name: /select a blueprint/i,
+    });
+    const optionLabels = () =>
+      screen.getAllByRole('option').map((option) => option.textContent);
+    const showAll = 'Show all blueprints (1 more)';
+
+    await user.click(input);
+    expect(optionLabels()).toEqual([
+      'All blueprints',
+      'Product (product)',
+      'Brand (maker)',
+      showAll,
+    ]);
+    await user.clear(input);
+    await user.type(input, 'bran');
+    expect(optionLabels()).toEqual(['Brand (maker)', showAll]);
+    await user.clear(input);
+    await user.type(input, 'MAKER');
+    expect(optionLabels()).toEqual(['Brand (maker)', showAll]);
+
+    await user.clear(input);
+    await user.type(input, 'line');
+    expect(optionLabels()).toEqual([showAll]);
+    await user.keyboard('{Enter}');
+    expect(input.value).toBe('line');
+    expect(optionLabels()).toEqual(['Order line (order_line)']);
+    expect(onBlueprintChange).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('option', { name: /Order line/ }));
+    expect(onBlueprintChange).toHaveBeenCalledExactlyOnceWith('order_line');
+    expect(input.value).toBe('Order line (order_line)');
+  });
+
+  it('restores the chosen blueprint when the typed text is abandoned', async () => {
+    const onBlueprintChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <ExplorerSearchForm
+        blueprints={revisions.slice(0, 1)}
+        currentVersion={3}
+        onBlueprintChange={onBlueprintChange}
+        onSubmit={vi.fn()}
+        revisions={revisions}
+        search={{ blueprint: 'product' }}
+      />,
+    );
+    const input = screen.getByRole<HTMLInputElement>('combobox', {
+      name: /select a blueprint/i,
+    });
+    await user.clear(input);
+    await user.type(input, 'nothing');
+    expect(screen.getByText('No matching blueprints')).toBeTruthy();
+    await user.tab();
+    expect(input.value).toBe('Product (product)');
+    expect(onBlueprintChange).not.toHaveBeenCalled();
   });
 
   it('offers a context choice only beside the default context', async () => {
