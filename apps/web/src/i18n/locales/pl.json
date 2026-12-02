@@ -1035,13 +1035,12 @@
       "title": "Nowy rekord: {{blueprint}}",
       "newOf": "Utwórz: {{blueprint}}",
       "createNamedEllipsis": "Utwórz „{{query}}”…",
-      "createNamedIn": "Utwórz „{{query}}” w: {{blueprint}}…",
       "browse": "Wybór zaawansowany…",
-      "browseIn": "Wybór zaawansowany: {{blueprint}}…",
       "openFullForm": "Pokaż pełny formularz",
       "showFewerFields": "Pokaż mniej pól",
       "useExisting": "Użyj istniejącego rekordu",
-      "new": "Utwórz"
+      "new": "Utwórz",
+      "whichBlueprint": "Który schemat?"
     }
   },
   "exports": {

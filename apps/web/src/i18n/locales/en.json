@@ -977,13 +977,12 @@
       "title": "New {{blueprint}}",
       "newOf": "New {{blueprint}}",
       "createNamedEllipsis": "Create “{{query}}”…",
-      "createNamedIn": "Create “{{query}}” in {{blueprint}}…",
       "browse": "Advanced selection…",
-      "browseIn": "Advanced selection: {{blueprint}}…",
       "openFullForm": "Open full form",
       "showFewerFields": "Show fewer fields",
       "useExisting": "Use the existing record",
-      "new": "New"
+      "new": "New",
+      "whichBlueprint": "Which blueprint?"
     }
   },
   "exports": {
