@@ -1,6 +1,6 @@
-import { Alert, AlertTitle, Button } from '@mui/material';
+import { Alert, AlertTitle } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { RotateCcwIcon } from 'lucide-react';
+import { RetryButton } from './RetryButton';
 import { errorMessage } from '../api/errors';
 import { isRefusedRequest } from '../api/queryRetries';
 
@@ -23,17 +23,7 @@ export const QueryErrorNotice = ({
   return (
     <Alert
       action={
-        !refused && (
-          <Button
-            color="inherit"
-            disabled={isRetrying}
-            onClick={onRetry}
-            size="small"
-            startIcon={<RotateCcwIcon />}
-          >
-            {isRetrying ? t('common.loading') : t('errors.retry')}
-          </Button>
-        )
+        !refused && <RetryButton isRetrying={isRetrying} onRetry={onRetry} />
       }
       severity="error"
     >

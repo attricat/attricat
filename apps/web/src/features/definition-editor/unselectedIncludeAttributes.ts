@@ -12,7 +12,7 @@ import {
   versionKey,
   type DefinitionKind,
 } from './constants';
-import type { DefinitionFix } from './definitionDiagnostics';
+import type { DefinitionFix } from './definitionFixes';
 import type { DefinitionReferences } from './definitionReferences';
 import { lineEnd, lineStart } from './textLines';
 

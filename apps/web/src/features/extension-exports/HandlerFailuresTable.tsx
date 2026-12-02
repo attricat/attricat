@@ -8,8 +8,8 @@ import {
   Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { ExtensionIdCell } from '../extensions/ExtensionIdCell';
 import { Timestamp } from '../../time/Timestamp';
-import { RouterLink } from '../../components/RouterLink';
 import { formatPushError } from './pushErrors';
 import type { HandlerFailure } from './schemas';
 
@@ -49,14 +49,7 @@ export const HandlerFailuresTable = ({
                 key={`${failure.event_id}:${failure.extension_id}:${failure.handler_id}`}
               >
                 {showExtension && (
-                  <TableCell>
-                    <RouterLink
-                      params={{ extensionId: failure.extension_id }}
-                      to="/manage/extensions/$extensionId"
-                    >
-                      {failure.extension_id}
-                    </RouterLink>
-                  </TableCell>
+                  <ExtensionIdCell extensionId={failure.extension_id} />
                 )}
                 <TableCell>
                   {failure.event_type} · {failure.handler_id}
