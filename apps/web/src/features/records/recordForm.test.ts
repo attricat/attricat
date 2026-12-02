@@ -2,13 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   formRecordSchema,
   missingRequiredAttributes,
-  relationshipTargetsForForm,
   serializeAttributeValues,
   validateRecordForm,
   valuesForForm,
-  recordFormStatus,
-  recordFormStatusKinds,
 } from './recordForm';
+import { relationshipTargetsForForm } from './relationshipFormValues';
+import { recordFormStatus, recordFormStatusKinds } from './recordFormStatus';
 import type { Attribute } from './api';
 import { urlEditComponent } from '../views/controls/definitions';
 

@@ -29,7 +29,7 @@ import {
 import { StagedIncomingContext } from '../../views/stagedIncoming';
 import { RecordForm, type RecordFormHandle } from './RecordForm';
 import { invalidateRecordSearches } from '../invalidateRecord';
-import { relationshipValueInputs } from '../recordForm';
+import { relationshipValueInputs } from '../relationshipFormValues';
 import { invalidFileReferencesCode } from '../../files/constants';
 import { useToast } from '../../../components/useToast';
 import { blueprintByCodeOptions } from '../queryOptions';

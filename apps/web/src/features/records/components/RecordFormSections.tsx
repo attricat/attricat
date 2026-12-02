@@ -25,7 +25,7 @@ import {
   recordFormStatusKinds,
   type RecordFormStatusKind,
   type recordFormStatus,
-} from '../recordForm';
+} from '../recordFormStatus';
 import { conflictingRecordId } from '../uniqueKeyConflict';
 
 const submitShortcut = 'Control+Enter Meta+Enter';

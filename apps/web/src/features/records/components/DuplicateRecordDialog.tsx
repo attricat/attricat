@@ -13,10 +13,10 @@ import {
 import { recordFormOptions } from '../queryOptions';
 import {
   entryValidationMessages,
-  relationshipIdsForField,
   serializeAttributeValues,
   validateRecordForm,
 } from '../recordForm';
+import { relationshipIdsForField } from '../relationshipFormValues';
 import { attributeValueKinds, attributeValueTypes } from '../valueTypes';
 import { RecordAttributeEditor } from './RecordAttributeEditor';
 import { invalidateRecordSearches } from '../invalidateRecord';

@@ -1,7 +1,7 @@
 import { createContext } from 'react';
 import type { Attribute } from '../api';
 import type { RecordSearchFilter } from '../schemas';
-import { relationshipIdsForField } from '../recordForm';
+import { relationshipIdsForField } from '../relationshipFormValues';
 
 /** A record search filter on a relationship field. */
 export type RelationshipTargetFilter = {
