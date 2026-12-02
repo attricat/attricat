@@ -45,8 +45,16 @@ describe('explorer column preferences', () => {
 
   it('returns the table order when no preferences are stored', () => {
     expect(getExplorerColumnPreferences(blueprintId, columns)).toEqual({
-      hidden: [],
+      hidden: ['schema'],
       order: columns,
+    });
+  });
+
+  it('hides the publication and schema columns until a viewer chooses them', () => {
+    const withPublication = ['id', 'display', 'publication', 'schema', 'name'];
+    expect(getExplorerColumnPreferences(blueprintId, withPublication)).toEqual({
+      hidden: ['publication', 'schema'],
+      order: withPublication,
     });
   });
 
@@ -76,7 +84,7 @@ describe('explorer column preferences', () => {
   it('hides the system tags column until a viewer chooses it', () => {
     const withTags = [...columns, 'systemTags'];
     expect(getExplorerColumnPreferences(blueprintId, withTags)).toEqual({
-      hidden: ['systemTags'],
+      hidden: ['schema', 'systemTags'],
       order: withTags,
     });
 
@@ -103,7 +111,7 @@ describe('explorer column preferences', () => {
     clearExplorerColumnPreferences(blueprintId);
 
     expect(getExplorerColumnPreferences(blueprintId, columns)).toEqual({
-      hidden: [],
+      hidden: ['schema'],
       order: columns,
     });
   });

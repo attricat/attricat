@@ -67,6 +67,27 @@ export const useExplorerSearchActions = (
     },
     setDataQuality: (dataQuality: DataQualityFilter | undefined) =>
       go({ ...search, dataQuality }),
+    /**
+     * Out-of-date records belong to older revisions, so the filter widens a
+     * search of the current revision to every version.
+     */
+    setOutdated: (outdated: boolean) =>
+      go(
+        outdated
+          ? {
+              ...search,
+              outdated: true,
+              ...(search.version === undefined ||
+              search.version === currentVersion
+                ? {
+                    version: undefined,
+                    allVersions: true,
+                    ...withoutRelationshipPathScope(search),
+                  }
+                : {}),
+            }
+          : { ...search, outdated: undefined },
+      ),
     addAttributeFilter: (filter: AttributeFilter) =>
       go({
         ...search,

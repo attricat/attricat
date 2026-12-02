@@ -247,6 +247,7 @@ export const explorerResultsQueryKey = (
     exportStatus: search.exportStatus,
     systemTags: search.systemTags,
     dataQuality: dataQualityRequest(search, canReadRules),
+    outdated: Boolean(search.outdated),
   });
 
 /** The search request's export status filter. */
@@ -279,5 +280,12 @@ export const submittedExplorerSearch = (
     ...value,
     ...(scopeChanged ? withoutRelationshipPathScope(search) : {}),
   };
+  // No record of the current revision is out of date, so narrowing the scope
+  // to it ends the out-of-date filter rather than showing nothing.
+  if (
+    !nextSearch.allVersions &&
+    (nextSearch.version ?? currentVersion) === currentVersion
+  )
+    nextSearch.outdated = undefined;
   return { keepsBlueprint, nextSearch, scopeChanged };
 };

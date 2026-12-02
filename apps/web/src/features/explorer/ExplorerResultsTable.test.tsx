@@ -9,6 +9,10 @@ import { ToastProvider } from '../../components/ToastProvider';
 import type { BlueprintWithAttributes, RecordItem } from '../records/api';
 import { extensionQueryKeys } from '../extensions/queryKeys';
 import { ExplorerResultsTable } from './ExplorerResultsTable';
+import {
+  clearExplorerColumnPreferences,
+  setExplorerColumnPreferences,
+} from './columnPreferences';
 import { useExplorerSelection } from './useExplorerSelection';
 
 const navigate = vi.fn();
@@ -146,6 +150,14 @@ const TableWithSelection = ({
     <ExplorerResultsTable key={tableKey} {...props} selection={selection} />
   );
 };
+
+const showPublicationAndSchema = () =>
+  setExplorerColumnPreferences(blueprint.blueprint.id, {
+    hidden: [],
+    order: ['id', 'display', 'publication', 'schema'],
+  });
+
+beforeEach(() => clearExplorerColumnPreferences(blueprint.blueprint.id));
 
 const renderTable = (
   items = [item, secondItem],
@@ -290,8 +302,15 @@ describe('ExplorerResultsTable', () => {
     });
   });
 
+  it('hides the publication and schema columns by default', () => {
+    renderTable([item]);
+    expect(screen.queryByRole('button', { name: /Publication/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Schema/ })).toBeNull();
+  });
+
   it('sorts publication status for the selected channel', async () => {
     const onSortChange = vi.fn();
+    showPublicationAndSchema();
     renderTable([item], false, onSortChange);
     await userEvent
       .setup()
@@ -306,6 +325,7 @@ describe('ExplorerResultsTable', () => {
 
   it('offers a sortable schema header even without configured table columns', async () => {
     const onSortChange = vi.fn();
+    showPublicationAndSchema();
     renderTable([item], false, onSortChange, {
       field: 'blueprint_version',
       direction: 'asc',

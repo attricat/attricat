@@ -150,6 +150,7 @@ export const useExplorerData = (search: ExplorerSearch) => {
         exportStatus: exportStatusRequest(search),
         systemTags: search.systemTags,
         dataQuality: dataQualityRequest(search, canReadRules),
+        outdated: Boolean(search.outdated),
       }),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.next_cursor,

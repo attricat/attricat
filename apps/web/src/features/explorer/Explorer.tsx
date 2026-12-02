@@ -236,6 +236,8 @@ export const Explorer = ({ search: urlSearch, savedView }: Props) => {
               onSystemTagsChange={actions.setSystemTags}
               dataQuality={search.dataQuality}
               onDataQualityChange={actions.setDataQuality}
+              outdated={Boolean(search.outdated)}
+              onOutdatedChange={actions.setOutdated}
               pathAttributes={selectedBlueprint.data?.table_path_attributes}
               relationshipAttributes={relationshipFields}
             />

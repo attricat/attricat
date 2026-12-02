@@ -91,6 +91,8 @@ type Props = {
   onSystemTagsChange?: (tags: string[]) => void;
   dataQuality?: DataQualityFilter;
   onDataQualityChange?: (value: DataQualityFilter | undefined) => void;
+  outdated?: boolean;
+  onOutdatedChange?: (outdated: boolean) => void;
 };
 
 /** Chip keys of system tags, apart from attribute and relationship fields. */
@@ -139,6 +141,8 @@ export const ExplorerFilterBar = ({
   onSystemTagsChange,
   dataQuality,
   onDataQualityChange,
+  outdated = false,
+  onOutdatedChange,
 }: Props) => {
   const { t } = useTranslation();
   const tagColors = useQuery({
@@ -448,10 +452,12 @@ export const ExplorerFilterBar = ({
           onChange={onExportStatusChange}
         />
       )}
-      {onDataQualityChange && (
+      {onDataQualityChange && onOutdatedChange && (
         <DataQualityFilterControl
           value={dataQuality}
           onChange={onDataQualityChange}
+          outdated={outdated}
+          onOutdatedChange={onOutdatedChange}
         />
       )}
       {maximumReached && (

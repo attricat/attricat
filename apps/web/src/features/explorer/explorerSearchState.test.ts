@@ -55,6 +55,20 @@ describe('submittedExplorerSearch', () => {
       ).scopeChanged,
     ).toBe(true);
   });
+
+  it('ends the outdated filter when the scope narrows to the current revision', () => {
+    const outdated: ExplorerSearch = {
+      blueprint: 'product',
+      allVersions: true,
+      outdated: true,
+    };
+    const submit = (value: ExplorerSearch) =>
+      submittedExplorerSearch(outdated, value, 3).nextSearch.outdated;
+    expect(submit({ blueprint: 'product', allVersions: true })).toBe(true);
+    expect(submit({ blueprint: 'product', version: 2 })).toBe(true);
+    expect(submit({ blueprint: 'product' })).toBeUndefined();
+    expect(submit({ blueprint: 'product', version: 3 })).toBeUndefined();
+  });
 });
 
 describe('relationship facet requests', () => {

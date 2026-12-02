@@ -98,6 +98,7 @@ export const ExplorerResults = ({
     search.exportStatus,
     search.systemTags,
     search.dataQuality,
+    search.outdated,
   ]);
   const [shownSearch, setShownSearch] = useState(searchKey);
   if (shownSearch !== searchKey && !results.isPlaceholderData)

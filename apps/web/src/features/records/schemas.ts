@@ -570,6 +570,7 @@ export const searchRecordsRequestSchema = z.object({
     })
     .optional(),
   data_quality: z.enum(dataQualityFilters).optional(),
+  outdated: z.boolean().optional(),
   context_code: z.string().min(1).optional(),
   include_total: z.boolean().optional(),
   include_blueprint: z.boolean().optional(),

@@ -125,6 +125,8 @@ type SearchRecordsOptions = {
   systemTags?: string[];
   /** Only records with these unresolved findings; needs `rules.read`. */
   dataQuality?: DataQualityFilter;
+  /** Only records pinned to an older blueprint revision. */
+  outdated?: boolean;
 };
 
 const searchRecordsInit = (
@@ -144,6 +146,7 @@ const searchRecordsInit = (
     exportStatus,
     systemTags = [],
     dataQuality,
+    outdated = false,
   }: SearchRecordsOptions,
   include: { include_blueprint?: boolean; include_previews?: boolean } = {},
 ): RequestInit => {
@@ -163,6 +166,7 @@ const searchRecordsInit = (
     ...(exportStatus ? { export_status: exportStatus } : {}),
     ...(systemTags.length ? { system_tags: systemTags } : {}),
     ...(dataQuality ? { data_quality: dataQuality } : {}),
+    ...(outdated ? { outdated: true } : {}),
     sort,
     ...(contextCode === undefined ? {} : { context_code: contextCode }),
     ...(includeTotal ? { include_total: true } : {}),

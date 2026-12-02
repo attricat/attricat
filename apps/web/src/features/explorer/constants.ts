@@ -83,6 +83,8 @@ export const builtInConfigurableColumnIds: string[] = [
 
 /** Built-in columns a viewer shows only after choosing them. */
 export const defaultHiddenColumnIds: readonly string[] = [
+  explorerColumnIds.publication,
+  explorerColumnIds.schema,
   explorerColumnIds.systemTags,
 ];
 

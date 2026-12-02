@@ -87,6 +87,8 @@ export const explorerSearchSchema = z.object({
     .optional()
     .catch(undefined),
   dataQuality: z.enum(dataQualityFilters).optional().catch(undefined),
+  /** Only records pinned to an older blueprint revision than the current one. */
+  outdated: z.literal(true).optional().catch(undefined),
 });
 
 export type AttributeFilter = z.infer<typeof attributeFilterSearchSchema>;

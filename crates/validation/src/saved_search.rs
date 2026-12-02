@@ -35,6 +35,7 @@ pub(crate) const STATE_KEYS: &[&str] = &[
     "exportStatus",
     "systemTags",
     "dataQuality",
+    "outdated",
 ];
 pub const FILTER_OPERATOR_IS_SET: &str = "is_set";
 pub const FILTER_OPERATORS: &[&str] = &[
@@ -237,7 +238,7 @@ pub fn validate_state(kind: &str, state: &Value) -> Result<(), String> {
         || object
             .get("version")
             .is_some_and(|version| version.as_u64().is_none_or(|version| version == 0))
-        || ["allVersions", "locked"]
+        || ["allVersions", "locked", "outdated"]
             .iter()
             .any(|key| object.get(*key).is_some_and(|value| !value.is_boolean()))
         || ["query", "context"].iter().any(|key| {
@@ -263,7 +264,7 @@ pub fn normalize_state(state: &Value) -> Value {
             *value = value.trim().to_owned();
         }
     }
-    for key in ["allVersions", "locked"] {
+    for key in ["allVersions", "locked", "outdated"] {
         if object.get(key) == Some(&Value::Bool(false)) {
             object.remove(key);
         }
@@ -417,6 +418,20 @@ mod tests {
         }
         for invalid in [json!("broken"), json!(true), json!(["open"])] {
             assert!(validate_state(EXPLORER_SEARCH_KIND, &filtered(invalid)).is_err());
+        }
+    }
+
+    #[test]
+    fn outdated_flag_is_saved_and_checked() {
+        let flagged =
+            |value| json!({"blueprint": "product", "allVersions": true, "outdated": value});
+        validate_state(EXPLORER_SEARCH_KIND, &flagged(json!(true))).unwrap();
+        assert_eq!(
+            normalize_state(&flagged(json!(false))),
+            json!({"blueprint": "product", "allVersions": true})
+        );
+        for invalid in [json!("yes"), json!(1)] {
+            assert!(validate_state(EXPLORER_SEARCH_KIND, &flagged(invalid)).is_err());
         }
     }
 

@@ -1749,6 +1749,7 @@
       "acknowledged": "Tylko potwierdzone problemy",
       "clean": "Bez problemów"
     },
+    "dataQualityOutdated": "Nieaktualny schemat",
     "removeDataQualityFilter": "Usuń filtr {{filter}}",
     "relationshipPicker": {
       "title": "Wybór rekordów do relacji",

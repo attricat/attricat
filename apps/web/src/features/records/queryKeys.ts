@@ -26,6 +26,7 @@ type RecordSearchKeyOptions = {
   exportStatus?: { extension: string; connection?: string; status: string };
   systemTags?: string[];
   dataQuality?: DataQualityFilter;
+  outdated?: boolean;
 };
 
 export const recordQueryKeys = {
@@ -179,6 +180,7 @@ export const recordQueryKeys = {
     exportStatus,
     systemTags,
     dataQuality,
+    outdated = false,
   }: RecordSearchKeyOptions) =>
     [
       ...recordQueryKeys.searches(),
@@ -195,6 +197,7 @@ export const recordQueryKeys = {
         exportStatus,
         systemTags,
         dataQuality,
+        outdated,
       },
     ] as const,
 } as const;

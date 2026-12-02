@@ -1667,6 +1667,7 @@
       "acknowledged": "Only acknowledged findings",
       "clean": "No findings"
     },
+    "dataQualityOutdated": "Outdated schema",
     "removeDataQualityFilter": "Remove filter {{filter}}",
     "relationshipPicker": {
       "title": "Choose records for a relationship",
