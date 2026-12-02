@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { pageTitle } from '../app/pageTitle';
 import { logout } from '../features/auth/api';
 import { DiscardChangesDialog } from '../features/drafts/DiscardChangesDialog';
+import { relationshipPickerSearchParameter } from '../features/records/components/useRecentlyPreviewedRecords';
 import { hasUnsavedChangesGuard } from '../features/drafts/UnsavedChangesGuard';
 import { authQueryKeys } from '../features/auth/queryKeys';
 import { ExtensionRunWatcher } from '../features/extension-runs/ExtensionRunWatcher';
@@ -49,6 +50,16 @@ export const AppLayout = () => {
   const { t } = useTranslation();
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
+  });
+  // A tab a relationship picker opened only chooses records for it, so it
+  // leaves out the app's navigation.
+  const pickerTab = useRouterState({
+    select: (state) =>
+      Boolean(
+        (state.location.search as Record<string, unknown>)[
+          relationshipPickerSearchParameter
+        ],
+      ),
   });
   // While the route being opened loads, the router keeps rendering the page
   // being left, so signing in would show the sign-in form inside the app.
@@ -174,7 +185,7 @@ export const AppLayout = () => {
             <SignOutErrorState onRetry={() => void signOut()} />
           </Box>
         )}
-        {isDesktop ? (
+        {pickerTab ? null : isDesktop ? (
           <DesktopNavigation onSignOut={signOut} pathname={pathname} />
         ) : (
           <MobileNavigation onSignOut={signOut} pathname={pathname} />
@@ -187,7 +198,7 @@ export const AppLayout = () => {
           tabIndex={-1}
         >
           {/* Offsets content below the fixed mobile app bar at every toolbar height. */}
-          {!isDesktop && <Toolbar aria-hidden />}
+          {!isDesktop && !pickerTab && <Toolbar aria-hidden />}
           <Outlet />
         </Box>
       </Box>

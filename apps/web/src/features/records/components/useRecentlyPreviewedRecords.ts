@@ -5,7 +5,8 @@ import { MAX_RELATIONSHIP_PICKER_SELECTION } from '../constants';
 
 const previewHighlightDuration = 5_000;
 
-const relationshipPickerSearchParameter = 'relationshipPicker';
+/** The search parameter that marks a tab a relationship picker opened. */
+export const relationshipPickerSearchParameter = 'relationshipPicker';
 export const relationshipPickerMessageType =
   'attricat.relationship-picker.select';
 /** Records chosen in an Explorer tab the picker opened. */

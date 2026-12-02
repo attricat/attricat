@@ -133,7 +133,7 @@ Menu **Akcje** działa na zaznaczeniu:
 - **Utwórz zapisane wyszukiwanie** zapisuje wyszukiwanie obejmujące dokładnie te rekordy.
 - Zainstalowane rozszerzenia mogą dodać własne działania zbiorcze.
 
-**Wybór zaawansowany…** w polu relacji otwiera Przeglądarkę w nowej karcie, aby wybrać cele; zobacz [Relacje](/pl/guides/records/#relacje). Ta karta zaczyna w trybie zaznaczania dla schematu docelowego, a pasek nad tabelą przekazuje zaznaczone rekordy przyciskiem **Dodaj zaznaczone rekordy**, a **Utwórz** dodaje do zaznaczenia nowy rekord. Zapisywanie zaznaczenia jako wyszukiwania, wysyłanie go do agenta i inne akcje na zaznaczeniu nie są tam dostępne.
+**Wybór zaawansowany…** w polu relacji otwiera Przeglądarkę w nowej karcie, aby wybrać cele; zobacz [Relacje](/pl/guides/records/#relacje). Ta karta zaczyna w trybie zaznaczania dla schematu docelowego, a pasek nad tabelą przekazuje zaznaczone rekordy przyciskiem **Dodaj zaznaczone rekordy**, a **Utwórz** dodaje do zaznaczenia nowy rekord. Zapisywanie zaznaczenia jako wyszukiwania, wysyłanie go do agenta i inne akcje na zaznaczeniu nie są tam dostępne, a karta, także otwarty z niej formularz rekordu, nie pokazuje bocznej nawigacji aplikacji.
 
 ## Akcje i wykonania rozszerzeń
 
