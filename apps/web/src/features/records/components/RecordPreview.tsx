@@ -1,9 +1,8 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Box, CircularProgress, Typography } from '@mui/material';
 import {
   lazy,
   Suspense,
-  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -27,7 +26,6 @@ import { ExtensionActionMenuItems } from '../../extensions/ExtensionActions';
 import { ExtensionUi } from '../../extensions/ExtensionUi';
 import { hostIconComponent } from '../../extensions/hostIcons';
 import {
-  isExtensionRecordTabKey,
   recordTabContributions,
   recordTabKey,
   type RecordTabContext,
@@ -42,7 +40,6 @@ import {
   type RecordPreviewTabKey,
 } from '../constants';
 import { attributeValueTypes } from '../valueTypes';
-import { commentsSectionId } from '../../record-comments/constants';
 import { RecordCommentsLink } from '../../record-comments/RecordCommentsLink';
 import { useRecordCommentCount } from '../../record-comments/useRecordCommentCount';
 import { RelatedRecordPreviewContext } from '../linkedRecord';
@@ -73,10 +70,10 @@ import { RecordPreviewContent } from './RecordPreviewContent';
 import {
   FieldRevealContext,
   RevealFieldContext,
-  useFieldReveal,
 } from '../../views/fieldReveal';
-import { refreshRecordTab } from '../refreshRecordTab';
 import { RecordPreviewTabs } from './RecordPreviewTabs';
+import { useFindingFieldReveal } from './useFindingFieldReveal';
+import { useRecordPreviewTabs } from './useRecordPreviewTabs';
 import { RecordPreviewToolbar } from './RecordPreviewToolbar';
 import { RecordControlsPanel } from './RecordControlsPanel';
 import { useHasRecordControls } from '../useHasRecordControls';
@@ -167,57 +164,21 @@ export const RecordPreview = ({
     null,
   );
   const inlineFieldsRef = useRef<RecordInlineFieldsHandle>(null);
-  // Leads to a field from its save status, a connected field's diagnostics
-  // or a data quality finding about it.
-  const fieldsRef = useRef<HTMLDivElement>(null);
-  const { request: revealRequest, reveal: revealFieldInForm } =
-    useFieldReveal(fieldsRef);
-  // A link to the comments opens their tab.
-  const [tab, setTab] = useState<RecordPreviewTabKey>(() =>
-    showComments && window.location.hash === `#${commentsSectionId}`
-      ? recordPreviewTabs.comments
-      : (requestedTab ?? recordPreviewTabs.data),
-  );
-  // A new request, such as an extension leading to its tab, opens that tab.
-  const [shownRequest, setShownRequest] = useState(requestedTab);
-  if (requestedTab !== shownRequest) {
-    setShownRequest(requestedTab);
-    setTab(requestedTab ?? recordPreviewTabs.data);
-  }
-  // Extension tabs mount their frame once first opened, then stay mounted
-  // like every other tab.
-  const [openedExtensionTabs, setOpenedExtensionTabs] = useState<
-    ReadonlySet<RecordPreviewTabKey>
-  >(() => new Set());
-  if (isExtensionRecordTabKey(tab) && !openedExtensionTabs.has(tab))
-    setOpenedExtensionTabs(new Set(openedExtensionTabs).add(tab));
-  // Fields live in the Data tab, whichever tab leads to one.
-  const revealField = useCallback(
-    (code: string) => {
-      setTab(recordPreviewTabs.data);
-      revealFieldInForm(code);
-    },
-    [revealFieldInForm],
-  );
-  // Revealing a field, which can happen while rendering, opens Data without
-  // going through openTab, so the address catches up here.
-  useEffect(() => {
-    if (
-      tab === recordPreviewTabs.data &&
-      requestedTab !== undefined &&
-      requestedTab !== recordPreviewTabs.data
-    )
-      onTabChange?.(tab);
-  }, [onTabChange, requestedTab, tab]);
-  const tabPanelRef = useRef<HTMLDivElement>(null);
-  // Counts requests to bring the selected tab into view once it renders.
-  const [tabReveal, setTabReveal] = useState(0);
-  useEffect(() => {
-    if (tabReveal === 0) return;
-    const panel = tabPanelRef.current;
-    panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    panel?.focus({ preventScroll: true });
-  }, [tabReveal]);
+  const {
+    fieldsRef,
+    openTab,
+    openedExtensionTabs,
+    revealField,
+    revealRequest,
+    showTab,
+    tab,
+    tabPanelRef,
+  } = useRecordPreviewTabs({
+    onTabChange,
+    recordId,
+    requestedTab,
+    showComments,
+  });
   const { contextId, contexts, defaultContextId, setSelectedContext } =
     useRecordContextSelection(initialContextId);
   const selectContext = (id: string) => {
@@ -268,51 +229,13 @@ export const RecordPreview = ({
   useEffect(() => {
     if (showComments) void loadRecordCommentsPanel();
   }, [showComments]);
-  // A finding about other contexts opens the first of them, then its field
-  // once the record's values there have loaded.
-  const changeContextRef = useRef<(contextId: string) => void>(null);
-  const [pendingReveal, setPendingReveal] = useState<{
-    code: string;
-    contextId: string;
-    /** The context left; the switch can wait there for unsaved changes. */
-    fromContextId: string | null;
-  }>();
-  const revealFindingField = (
-    code: string,
-    contextCodes: readonly string[],
-  ) => {
-    const shown = contexts.data?.find((context) => context.id === contextId);
-    const target = contexts.data?.find((context) =>
-      contextCodes.includes(context.code),
-    );
-    if (!target || !shown || contextCodes.includes(shown.code)) {
-      revealField(code);
-      return;
-    }
-    // Rejected changes stay pending and would be lost with the old context.
-    (changeContextRef.current ?? selectContext)(target.id);
-    setPendingReveal({ code, contextId: target.id, fromContextId: contextId });
-  };
-  // The reveal is dropped when another context is chosen first or its values
-  // cannot be loaded.
-  if (
-    pendingReveal !== undefined &&
-    (![pendingReveal.contextId, pendingReveal.fromContextId].includes(
-      contextId,
-    ) ||
-      (pendingReveal.contextId === contextId &&
-        resolved.isError &&
-        !resolved.isFetching))
-  )
-    setPendingReveal(undefined);
-  else if (
-    pendingReveal?.contextId === contextId &&
-    resolved.isSuccess &&
-    !resolved.isFetching
-  ) {
-    setPendingReveal(undefined);
-    revealField(pendingReveal.code);
-  }
+  const { changeContextRef, revealFindingField } = useFindingFieldReveal({
+    contextId,
+    contexts: contexts.data,
+    resolved,
+    revealField,
+    selectContext,
+  });
   const resolvedRecord = resolved.data?.record;
   const extensionScope = resolvedRecord && {
     blueprintId: resolvedRecord.blueprint_id,
@@ -407,17 +330,6 @@ export const RecordPreview = ({
   const openAgent = (conversationId: string | null) => {
     setAgentConversationId(conversationId);
     setAgentPanelOpen(true);
-  };
-  const client = useQueryClient();
-  // Opening a tab reloads what it shows.
-  const openTab = (key: RecordPreviewTabKey) => {
-    setTab(key);
-    onTabChange?.(key);
-    void refreshRecordTab(client, recordId, key);
-  };
-  const showTab = (key: RecordPreviewTabKey) => {
-    openTab(key);
-    setTabReveal((count) => count + 1);
   };
   const loaded = resolved.data && blueprint.data;
 
