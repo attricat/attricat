@@ -643,8 +643,10 @@ impl AttricatRepository {
                         .await
                         .map_err(solution_pack_navigation_error)?;
                     }
-                    let all_exact = navigation_entries_all_exact(&current, &payload.entries);
-                    let appendable = navigation_entries_appendable(&current, &payload.entries);
+                    let all_exact =
+                        placements_all_exact(navigation_placements(&current, &payload.entries));
+                    let appendable =
+                        placements_appendable(navigation_placements(&current, &payload.entries));
                     let valid = if step.state == SolutionPackStepState::Completed
                         || step.action == PlanActionKind::Satisfied
                     {
@@ -680,8 +682,10 @@ impl AttricatRepository {
                         .lock_workspace_extension_layout_in_transaction(tx, workspace_id)
                         .await
                         .map_err(solution_pack_layout_error)?;
-                    let all_exact = extension_layout_entries_all_exact(&current, &payload);
-                    let appendable = extension_layout_entries_appendable(&current, &payload);
+                    let all_exact =
+                        placements_all_exact(extension_layout_placements(&current, &payload));
+                    let appendable =
+                        placements_appendable(extension_layout_placements(&current, &payload));
                     let valid = if step.state == SolutionPackStepState::Completed
                         || step.action == PlanActionKind::Satisfied
                     {

@@ -635,13 +635,15 @@ impl AttricatRepository {
                 )
                 .await
                 .map_err(solution_pack_navigation_error)?;
-                let all_exact = navigation_entries_all_exact(&current, &desired.entries);
+                let all_exact =
+                    placements_all_exact(navigation_placements(&current, &desired.entries));
                 let outcome = if step.action == PlanActionKind::Satisfied {
                     if !all_exact {
                         return Err(RepositoryError::SolutionPackPlanStale);
                     }
                     "satisfied"
-                } else if !navigation_entries_appendable(&current, &desired.entries) {
+                } else if !placements_appendable(navigation_placements(&current, &desired.entries))
+                {
                     return Err(RepositoryError::SolutionPackPlanStale);
                 } else if all_exact {
                     "satisfied"
@@ -719,13 +721,14 @@ impl AttricatRepository {
                     .await
                     .map_err(solution_pack_layout_error)?;
                 let before_sha256 = json_sha256(&current)?;
-                let all_exact = extension_layout_entries_all_exact(&current, &desired);
+                let all_exact =
+                    placements_all_exact(extension_layout_placements(&current, &desired));
                 let (outcome, merged) = if step.action == PlanActionKind::Satisfied {
                     if !all_exact {
                         return Err(RepositoryError::SolutionPackPlanStale);
                     }
                     ("satisfied", current)
-                } else if !extension_layout_entries_appendable(&current, &desired) {
+                } else if !placements_appendable(extension_layout_placements(&current, &desired)) {
                     return Err(RepositoryError::SolutionPackPlanStale);
                 } else if all_exact {
                     ("satisfied", current)

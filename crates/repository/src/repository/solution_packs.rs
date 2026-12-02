@@ -818,8 +818,12 @@ mod tests {
             visible_to_role_codes: vec!["owner".into(), "editor".into()],
             ..entry(None)
         }];
-        assert!(navigation_entries_all_exact(&current, &desired));
-        assert!(navigation_entries_appendable(&current, &desired));
+        assert!(placements_all_exact(navigation_placements(
+            &current, &desired
+        )));
+        assert!(placements_appendable(navigation_placements(
+            &current, &desired
+        )));
     }
 
     #[test]

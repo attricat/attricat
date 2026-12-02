@@ -49,35 +49,17 @@ pub(super) fn extension_layout_snapshots(
         .collect()
 }
 
-pub(super) fn extension_layout_entries_all_exact(
-    current: &Value,
-    desired: &[ExtensionLayoutPayloadEntry],
-) -> bool {
-    desired.iter().all(|entry| {
+pub(super) fn extension_layout_placements<'a>(
+    current: &'a Value,
+    desired: &'a [ExtensionLayoutPayloadEntry],
+) -> impl Iterator<Item = ExtensionLayoutPlacement> + 'a {
+    desired.iter().map(move |entry| {
         classify_extension_layout_placement(
             current,
             &entry.contribution,
             &entry.outlet,
             entry.hidden,
             entry.promoted,
-        ) == ExtensionLayoutPlacement::Exact
-    })
-}
-
-pub(super) fn extension_layout_entries_appendable(
-    current: &Value,
-    desired: &[ExtensionLayoutPayloadEntry],
-) -> bool {
-    desired.iter().all(|entry| {
-        matches!(
-            classify_extension_layout_placement(
-                current,
-                &entry.contribution,
-                &entry.outlet,
-                entry.hidden,
-                entry.promoted,
-            ),
-            ExtensionLayoutPlacement::Exact | ExtensionLayoutPlacement::Absent
         )
     })
 }
@@ -230,34 +212,41 @@ pub(super) fn navigation_entry_matches(
             .is_none_or(|section| current.section.as_ref() == Some(section))
 }
 
-pub(super) fn navigation_entries_all_exact(
-    current: &[ExploreNavigationEntry],
-    desired: &[ExploreNavigationEntry],
-) -> bool {
-    desired.iter().all(|desired| {
-        let mut matches = current
-            .iter()
-            .filter(|current| current.blueprint_code == desired.blueprint_code);
-        matches
-            .next()
-            .is_some_and(|current| navigation_entry_matches(current, desired))
-            && matches.next().is_none()
-    })
-}
-
-pub(super) fn navigation_entries_appendable(
-    current: &[ExploreNavigationEntry],
-    desired: &[ExploreNavigationEntry],
-) -> bool {
-    desired.iter().all(|desired| {
+/// Classifies each desired Explore navigation entry against the current
+/// entries: absent when no entry has its blueprint, exact when the single entry
+/// for that blueprint matches, and a conflict otherwise.
+pub(super) fn navigation_placements<'a>(
+    current: &'a [ExploreNavigationEntry],
+    desired: &'a [ExploreNavigationEntry],
+) -> impl Iterator<Item = ExtensionLayoutPlacement> + 'a {
+    desired.iter().map(move |desired| {
         let mut matches = current
             .iter()
             .filter(|current| current.blueprint_code == desired.blueprint_code);
         match matches.next() {
-            None => true,
-            Some(current) => navigation_entry_matches(current, desired) && matches.next().is_none(),
+            None => ExtensionLayoutPlacement::Absent,
+            Some(current)
+                if navigation_entry_matches(current, desired) && matches.next().is_none() =>
+            {
+                ExtensionLayoutPlacement::Exact
+            }
+            Some(_) => ExtensionLayoutPlacement::Conflict,
         }
     })
+}
+
+/// Whether every desired entry is already in place.
+pub(super) fn placements_all_exact(
+    mut placements: impl Iterator<Item = ExtensionLayoutPlacement>,
+) -> bool {
+    placements.all(|placement| placement == ExtensionLayoutPlacement::Exact)
+}
+
+/// Whether the desired entries can be added without overwriting a conflicting one.
+pub(super) fn placements_appendable(
+    mut placements: impl Iterator<Item = ExtensionLayoutPlacement>,
+) -> bool {
+    placements.all(|placement| placement != ExtensionLayoutPlacement::Conflict)
 }
 
 pub(super) fn solution_pack_navigation_error(error: RepositoryError) -> RepositoryError {
