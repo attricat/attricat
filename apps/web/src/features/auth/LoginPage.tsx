@@ -13,6 +13,7 @@ import { Navigate, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
+import { AppLoading } from '../../components/LoadingState';
 import { useExclusiveMutation } from '../../components/useExclusiveMutation';
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import { AuthFormShell, AuthFormTitle, authFormWidth } from './AuthFormShell';
@@ -62,7 +63,7 @@ const defaultSampleRole = (samples: SampleLogins) =>
 export const WorkspaceLoginPage = () => {
   const { samples, pending } = useSampleLogins();
   const single = useSignInWorkspace();
-  if (pending || single.pending) return null;
+  if (pending || single.pending) return <AppLoading />;
   // Single-workspace deployments, demos included, start at the password step.
   if (single.identifier)
     return (
@@ -133,7 +134,7 @@ const WorkspaceLoginForm = ({
 export const PasswordLoginPage = ({ identifier }: { identifier: string }) => {
   const { samples, pending } = useSampleLogins();
   const single = useSignInWorkspace();
-  if (pending || single.pending) return null;
+  if (pending || single.pending) return <AppLoading />;
   return (
     <PasswordLoginForm
       identifier={identifier}

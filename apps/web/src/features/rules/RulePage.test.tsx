@@ -178,10 +178,9 @@ describe('RulePage', () => {
         "Revision 2: an attribute the rule names is missing (unknown attribute 'title')",
       ),
     ).toBeTruthy();
-    expect(screen.getByRole('textbox', { name: 'Definition' })).toHaveProperty(
-      'value',
-      rule.definition,
-    );
+    expect(
+      await screen.findByRole('textbox', { name: 'Definition' }),
+    ).toHaveProperty('value', rule.definition);
     expect(
       screen.getByRole('link', { name: 'Edit' }).getAttribute('href'),
     ).toBe(`/manage/rules/${ruleId}/edit`);

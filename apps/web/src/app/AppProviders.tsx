@@ -9,6 +9,7 @@ import { plPL, type Localization } from '@mui/material/locale';
 import { RouterProvider } from '@tanstack/react-router';
 import { LucideProvider } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo } from 'react';
+import { NavigationProgress } from '../components/NavigationProgress';
 import { ToastProvider } from '../components/ToastProvider';
 import { inspectorEnabled } from '../features/inspector/enabled';
 import { router } from './router';
@@ -53,6 +54,7 @@ export const AppProviders = () => {
       <CssBaseline />
       <LucideProvider size={lucideIconSize}>
         <ToastProvider>
+          <NavigationProgress router={router} />
           <RouterProvider router={router} />
           {inspectorEnabled && (
             <Suspense fallback={null}>

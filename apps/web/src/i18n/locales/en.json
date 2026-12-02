@@ -47,6 +47,8 @@
     "attricat": "Attricat",
     "skipToContent": "Skip to main content",
     "loading": "Loading",
+    "loadingPage": "Loading page",
+    "loadingAttricat": "Loading Attricat…",
     "findings": "Findings",
     "runs": "Runs"
   },
@@ -2461,6 +2463,7 @@
     }
   },
   "common": {
+    "loadingEditor": "Loading editor…",
     "actions": "Actions",
     "versionNumber": "v{{version}}",
     "opensInNewTab": "Opens in a new tab",

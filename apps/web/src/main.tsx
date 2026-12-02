@@ -76,6 +76,10 @@ void Promise.all([i18nReady, loadClientConfig()]).then(async ([, config]) => {
         }),
       )
       .catch(() => undefined);
+  // The first page's code and data load before React replaces the boot
+  // screen in index.html: until then the router has nothing to render, so the
+  // page would stay blank while its chunk downloads.
+  await router.load().catch(console.error);
   createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <AppProviders />

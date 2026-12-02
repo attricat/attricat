@@ -6,7 +6,10 @@ import {
   type SxProps,
   type Theme,
 } from '@mui/material';
-import type { ReactNode } from 'react';
+import { BoxesIcon } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import motionTokens from '../../design/tokens/motion.json';
 
 /** Says what is loading; screen readers announce it politely. */
 export const LoadingState = ({
@@ -42,3 +45,69 @@ export const LoadingSpinner = ({
     <CircularProgress aria-label={label} enableTrackSlot size={size} />
   </Box>
 );
+
+// The boot screen in index.html, which this takes over from, uses the same
+// timings: it fades in late so fast loads do not flash it, then pulses.
+const appLoadingFadeDelayMs = 300;
+const appLoadingFadeMs = motionTokens.duration.gesture;
+const appLoadingPulseMs = 1600;
+const appLoadingPulseOpacity = 0.45;
+// The boot screen draws the icon at 36px inside a 48px box.
+const appLoadingIconSize = 36;
+const appLoadingIconBoxSize = 48;
+const appLoadingFadeAnimation = 'app-loading-in';
+const appLoadingPulseAnimation = 'app-loading-pulse';
+const appLoadingEasing = `cubic-bezier(${motionTokens.easing.standard.join(', ')})`;
+
+/**
+ * Fills the window while the app starts or the session loads. It looks like
+ * the boot screen in index.html and continues its animations from the page's
+ * start, so replacing that screen does not show as a change.
+ */
+export const AppLoading = () => {
+  const { t } = useTranslation();
+  // Both animations run on the page's timeline, as the boot screen's did.
+  const [elapsedMs] = useState(() => performance.now());
+  return (
+    <Box
+      aria-live="polite"
+      role="status"
+      sx={{
+        [`@keyframes ${appLoadingFadeAnimation}`]: { to: { opacity: 1 } },
+        [`@keyframes ${appLoadingPulseAnimation}`]: {
+          '50%': { opacity: appLoadingPulseOpacity },
+        },
+        alignItems: 'center',
+        animation: `${appLoadingFadeAnimation} ${appLoadingFadeMs}ms ${appLoadingEasing} ${appLoadingFadeDelayMs - elapsedMs}ms forwards`,
+        bgcolor: 'background.default',
+        color: 'text.secondary',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 3,
+        height: '100dvh',
+        justifyContent: 'center',
+        opacity: 0,
+        '& svg': {
+          animation: `${appLoadingPulseAnimation} ${appLoadingPulseMs}ms ease-in-out ${-(elapsedMs % appLoadingPulseMs)}ms infinite`,
+          color: 'primary.main',
+        },
+        '@media (prefers-reduced-motion: reduce)': {
+          '&, & svg': { animation: 'none', opacity: 1 },
+        },
+      }}
+    >
+      <Box
+        sx={{
+          alignItems: 'center',
+          display: 'flex',
+          height: appLoadingIconBoxSize,
+          justifyContent: 'center',
+          width: appLoadingIconBoxSize,
+        }}
+      >
+        <BoxesIcon aria-hidden size={appLoadingIconSize} />
+      </Box>
+      <Typography variant="body2">{t('app.loadingAttricat')}</Typography>
+    </Box>
+  );
+};

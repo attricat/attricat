@@ -94,6 +94,10 @@ const renderWithSession = () => {
 const definitionBox = () =>
   screen.getByRole('textbox', { hidden: true, name: 'Definition' });
 
+/** Waits for the editor, which loads on first use. */
+const editorLoaded = () =>
+  screen.findByRole('textbox', { hidden: true, name: 'Definition' });
+
 const editDefinition = (value: string) =>
   fireEvent.change(definitionBox(), {
     target: { value },
@@ -121,6 +125,7 @@ describe('BlueprintEditorPage', () => {
       name: 'Restore unsaved draft?',
     });
     expect(screen.queryByRole('dialog', { name: /example/i })).toBeNull();
+    await editorLoaded();
     expect(definitionBox()).not.toHaveProperty('value', 'code = "draft"');
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Restore draft' }),
@@ -138,6 +143,7 @@ describe('BlueprintEditorPage', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Discard draft' }),
     );
+    await editorLoaded();
     expect(sessionStorage.getItem(draftKey)).toBeNull();
     expect(definitionBox()).not.toHaveProperty('value', 'code = "draft"');
   });

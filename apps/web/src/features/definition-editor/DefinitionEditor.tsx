@@ -2,7 +2,8 @@ import type { Monaco } from '@monaco-editor/react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { editor } from 'monaco-editor';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { YamlEditor, type YamlEditorProps } from '../../components/YamlEditor';
+import { LazyYamlEditor } from '../../components/LazyYamlEditor';
+import type { YamlEditorProps } from '../../components/YamlEditor';
 import { diagnosticsDelayMs, type DefinitionKind } from './constants';
 import {
   attachDefinitionModel,
@@ -72,7 +73,7 @@ export const DefinitionEditor = ({
   }, [kind, mounted, value]);
 
   return (
-    <YamlEditor
+    <LazyYamlEditor
       {...props}
       onMount={(mountedEditor, monaco) => {
         const model = mountedEditor.getModel();

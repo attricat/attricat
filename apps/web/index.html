@@ -24,11 +24,13 @@
   </head>
   <body>
     <!-- Shown until React renders into #root and replaces it, so a slow
-         connection shows the app starting instead of a blank page. Colors are
-         the design tokens' text.secondary and brand.primary per mode; the
-         mode follows the saved preference (src/app/colorMode.ts) or the
-         system's. The text cannot wait for i18n, so it follows the browser
-         language. It fades in late so fast loads do not flash it. -->
+         connection shows the app starting instead of a blank page. AppLoading
+         (src/components/LoadingState.tsx) takes over with the same look and
+         timings. Colors are the design tokens' text.secondary and
+         brand.primary per mode, and the text uses the body role; the mode
+         follows the saved preference (src/app/colorMode.ts) or the system's.
+         The text cannot wait for i18n, so it follows the browser language. It
+         fades in late so fast loads do not flash it. -->
     <style>
       .boot {
         --boot-text: #425466;
@@ -43,7 +45,7 @@
         background: #f6f9fc;
         color: var(--boot-text);
         font:
-          500 14px/1.5 Inter,
+          400 14px/1.55 Inter,
           system-ui,
           sans-serif;
         opacity: 0;

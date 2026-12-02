@@ -90,6 +90,8 @@ const renderPage = async () => {
   );
   fireEvent.click(await screen.findByRole('button', { name: 'Dismiss' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  // The editor loads on first use.
+  await screen.findByRole('textbox', { name: 'Definition' });
 };
 
 beforeEach(() => {

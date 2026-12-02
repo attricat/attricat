@@ -6,13 +6,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Box,
-  CircularProgress,
-  Toolbar,
-  useMediaQuery,
-  useTheme,
-} from '@mui/material';
+import { Box, Toolbar, useMediaQuery, useTheme } from '@mui/material';
 import { Fragment, useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { pageTitle } from '../app/pageTitle';
@@ -28,6 +22,7 @@ import { NativeWarmup } from '../features/extensions/native/NativeWarmup';
 import { useWorkspaceLexicon } from '../features/lexicon/lexicon';
 import { useSessionCacheBoundary } from '../features/auth/useSessionCacheBoundary';
 import { DesktopNavigation } from './DesktopNavigation';
+import { AppLoading } from './LoadingState';
 import { MobileNavigation } from './MobileNavigation';
 import { navigationRoutes, publicRoutes } from './navigation';
 import { SessionErrorState, SignOutErrorState } from './SessionErrorStates';
@@ -129,19 +124,7 @@ export const AppLayout = () => {
     (session.isSuccess && !sessionBoundary.ready) ||
     (session.data && leavingLogin)
   )
-    return (
-      <Box
-        aria-label={t('app.loading')}
-        sx={{
-          alignItems: 'center',
-          display: 'flex',
-          height: '100dvh',
-          justifyContent: 'center',
-        }}
-      >
-        <CircularProgress aria-label={t('common.loading')} enableTrackSlot />
-      </Box>
-    );
+    return <AppLoading />;
   if (isLoginRoute)
     return session.data ? (
       <Navigate replace to={navigationRoutes.explore} />

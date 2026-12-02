@@ -49,6 +49,8 @@
     "attricat": "Attricat",
     "skipToContent": "Przejdź do głównej treści",
     "loading": "Ładowanie",
+    "loadingPage": "Wczytywanie strony",
+    "loadingAttricat": "Wczytywanie Attricat…",
     "findings": "Ustalenia",
     "runs": "Wykonania"
   },
@@ -2567,6 +2569,7 @@
     }
   },
   "common": {
+    "loadingEditor": "Wczytywanie edytora…",
     "actions": "Akcje",
     "versionNumber": "v{{version}}",
     "opensInNewTab": "Otwiera się w nowej karcie",
