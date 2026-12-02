@@ -30,6 +30,7 @@ import { userAvatarSizes } from '../../components/userAvatars';
 import { invalidateAuthorization } from '../auth/invalidateAuthorization';
 import { principalQueryKeys } from '../principals/queryKeys';
 import { useTranslation } from 'react-i18next';
+import { RoleSelectField } from './InvitationFormFields';
 import {
   listGrantTargets,
   grantInputFromForm,
@@ -409,19 +410,11 @@ export const WorkspaceMembersSection = ({
             </form.Field>
             <form.Field name="role_id">
               {(field) => (
-                <TextField
-                  required
-                  label={t('workspace.role')}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                  select
+                <RoleSelectField
+                  onChange={field.handleChange}
+                  roles={roles.data}
                   value={field.state.value}
-                >
-                  {(roles.data ?? []).map((role) => (
-                    <MenuItem key={role.id} value={role.id}>
-                      {role.code}
-                    </MenuItem>
-                  ))}
-                </TextField>
+                />
               )}
             </form.Field>
             <form.Subscribe selector={(state) => state.values}>

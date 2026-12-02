@@ -25,9 +25,9 @@ import {
   nativeHostFor,
   NativeExtensionHost,
   startNativeHosts,
-  type NativeIsolation,
   type NativeMountInit,
 } from './nativeRuntime';
+import type { NativeIsolation } from './nativeIsolation';
 import { NativeTree } from './NativeTree';
 import { nativeSandboxDocument } from './sandboxDocument';
 import contract from '../../../../../../contracts/ui-kit-v1.schema.json';

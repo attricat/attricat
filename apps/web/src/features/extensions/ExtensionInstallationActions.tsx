@@ -1,8 +1,8 @@
-import { Button, Menu, MenuItem } from '@mui/material';
-import { useId, useRef, useState } from 'react';
+import { Button, MenuItem } from '@mui/material';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActionsMenu } from '../../components/ActionsMenu';
 import {
-  EllipsisIcon,
   PowerIcon,
   PowerOffIcon,
   ShieldAlertIcon,
@@ -57,7 +57,6 @@ export const ExtensionInstallationActions = ({
   onRemove,
 }: ExtensionInstallationActionsProps) => {
   const { t } = useTranslation();
-  const menuId = useId();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const archiveInput = useRef<HTMLInputElement>(null);
   const close = () => setAnchor(null);
@@ -67,76 +66,59 @@ export const ExtensionInstallationActions = ({
     action();
   };
   return (
-    <>
-      <Button
-        aria-controls={anchor ? menuId : undefined}
-        aria-expanded={Boolean(anchor)}
-        aria-haspopup="menu"
-        color="inherit"
-        onClick={(event) => setAnchor(event.currentTarget)}
-        size="small"
-        startIcon={<EllipsisIcon />}
-      >
-        {t('extensions.actions')}
-      </Button>
-      <Menu
-        anchorEl={anchor}
-        anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
-        id={menuId}
-        onClose={close}
-        open={Boolean(anchor)}
-        transformOrigin={{ horizontal: 'right', vertical: 'top' }}
-      >
-        {enabled && (
-          <ActionMenuItem
-            disabled={busy}
-            icon={PowerOffIcon}
-            onClick={run(() => onLifecycleAction('disable'))}
-          >
-            {t('extensions.disable')}
-          </ActionMenuItem>
-        )}
-        {/* The menu stays open while the file picker is, so the input is
-            still mounted when the person chooses an archive. Clicking the
-            input from the item, not a label, opens it from the keyboard too. */}
-        <MenuItem disabled={busy} onClick={() => archiveInput.current?.click()}>
-          <ActionMenuItemContent icon={UploadIcon}>
-            {t('extensions.upgradeFromArchive')}
-          </ActionMenuItemContent>
-          <input
-            // Its click would reach the item and click it again.
-            onClick={(event) => event.stopPropagation()}
-            ref={archiveInput}
-            accept={extensionArchiveAccept}
-            hidden
-            onChange={(event) => {
-              const archive = event.target.files?.[0];
-              event.target.value = '';
-              close();
-              if (archive) onArchiveChosen(archive);
-            }}
-            type="file"
-          />
-        </MenuItem>
-        <ActionMenuItem
-          disabled={
-            busy || installation.state === installationStates.quarantined
-          }
-          icon={ShieldAlertIcon}
-          onClick={run(() => onLifecycleAction('quarantine'))}
-          tone="reversal"
-        >
-          {t('extensions.quarantine')}
-        </ActionMenuItem>
+    <ActionsMenu
+      anchor={anchor}
+      label={t('extensions.actions')}
+      onClose={close}
+      onOpen={(event) => setAnchor(event.currentTarget)}
+    >
+      {enabled && (
         <ActionMenuItem
           disabled={busy}
-          icon={Trash2Icon}
-          onClick={run(onRemove)}
-          tone="destructive"
+          icon={PowerOffIcon}
+          onClick={run(() => onLifecycleAction('disable'))}
         >
-          {t('extensions.remove')}
+          {t('extensions.disable')}
         </ActionMenuItem>
-      </Menu>
-    </>
+      )}
+      {/* The menu stays open while the file picker is, so the input is
+            still mounted when the person chooses an archive. Clicking the
+            input from the item, not a label, opens it from the keyboard too. */}
+      <MenuItem disabled={busy} onClick={() => archiveInput.current?.click()}>
+        <ActionMenuItemContent icon={UploadIcon}>
+          {t('extensions.upgradeFromArchive')}
+        </ActionMenuItemContent>
+        <input
+          // Its click would reach the item and click it again.
+          onClick={(event) => event.stopPropagation()}
+          ref={archiveInput}
+          accept={extensionArchiveAccept}
+          hidden
+          onChange={(event) => {
+            const archive = event.target.files?.[0];
+            event.target.value = '';
+            close();
+            if (archive) onArchiveChosen(archive);
+          }}
+          type="file"
+        />
+      </MenuItem>
+      <ActionMenuItem
+        disabled={busy || installation.state === installationStates.quarantined}
+        icon={ShieldAlertIcon}
+        onClick={run(() => onLifecycleAction('quarantine'))}
+        tone="reversal"
+      >
+        {t('extensions.quarantine')}
+      </ActionMenuItem>
+      <ActionMenuItem
+        disabled={busy}
+        icon={Trash2Icon}
+        onClick={run(onRemove)}
+        tone="destructive"
+      >
+        {t('extensions.remove')}
+      </ActionMenuItem>
+    </ActionsMenu>
   );
 };

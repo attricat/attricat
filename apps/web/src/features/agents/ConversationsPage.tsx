@@ -20,9 +20,9 @@ import {
   RouterButton,
   RouterListItemButton,
 } from '../../components/RouterLink';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
+import { ConversationUpdatedAt } from './ConversationUpdatedAt';
 import { PlusIcon, SearchIcon } from 'lucide-react';
-import { Timestamp } from '../../time/Timestamp';
 import {
   agentRoutes,
   conversationScopes,
@@ -156,18 +156,7 @@ export const ConversationsPage = ({
                     conversation.title || t('agents.untitledConversation')
                   }
                   secondary={
-                    <Trans
-                      components={{
-                        timestamp: (
-                          <Timestamp
-                            focusable={false}
-                            value={conversation.updated_at}
-                          />
-                        ),
-                      }}
-                      i18nKey="agents.updatedAt"
-                      t={t}
-                    />
+                    <ConversationUpdatedAt value={conversation.updated_at} />
                   }
                 />
               </RouterListItemButton>

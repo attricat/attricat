@@ -176,6 +176,18 @@ export const ExtensionRunDetailPage = ({ runId }: { runId: string }) => {
   const accessLost =
     run.error instanceof ApiRequestError &&
     run.error.status === httpStatus.forbidden;
+  const cancelButton = (
+    <Box>
+      <Button
+        color="error"
+        disabled={cancel.isPending}
+        onClick={() => cancel.mutate()}
+        variant="outlined"
+      >
+        {t('extensionRuns.cancel')}
+      </Button>
+    </Box>
+  );
   return (
     <Stack spacing={4}>
       <Box>
@@ -200,18 +212,7 @@ export const ExtensionRunDetailPage = ({ runId }: { runId: string }) => {
             )}
           </Alert>
           <ApiErrorAlert error={cancel.error} />
-          {!cancel.isSuccess && (
-            <Box>
-              <Button
-                color="error"
-                disabled={cancel.isPending}
-                onClick={() => cancel.mutate()}
-                variant="outlined"
-              >
-                {t('extensionRuns.cancel')}
-              </Button>
-            </Box>
-          )}
+          {!cancel.isSuccess && cancelButton}
         </Card>
       )}
       <QueryErrorNotice
@@ -247,18 +248,7 @@ export const ExtensionRunDetailPage = ({ runId }: { runId: string }) => {
             <Outputs run={run.data} />
           </Box>
           <ApiErrorAlert error={cancel.error} />
-          {run.data.can_cancel && (
-            <Box>
-              <Button
-                color="error"
-                disabled={cancel.isPending}
-                onClick={() => cancel.mutate()}
-                variant="outlined"
-              >
-                {t('extensionRuns.cancel')}
-              </Button>
-            </Box>
-          )}
+          {run.data.can_cancel && cancelButton}
         </Card>
       )}
     </Stack>

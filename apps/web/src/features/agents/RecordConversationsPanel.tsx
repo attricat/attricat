@@ -10,7 +10,8 @@ import {
   Tooltip,
 } from '@mui/material';
 import { ExternalLinkIcon, PlusIcon } from 'lucide-react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
+import { ConversationUpdatedAt } from './ConversationUpdatedAt';
 import { agentRoutes } from './constants';
 import { contextLabel } from '../contexts/defaultContext';
 import { conversationSearchOptions } from './queryOptions';
@@ -20,7 +21,6 @@ import { AgentIcon } from '../../components/systemIcons';
 import { NextPageButton } from '../../components/LoadMoreButton';
 import { QueryErrorNotice } from '../../components/QueryErrorNotice';
 import { RouterIconButton } from '../../components/RouterLink';
-import { Timestamp } from '../../time/Timestamp';
 import { PrincipalText } from '../principals/PrincipalValue';
 import { principalKinds } from '../principals/constants';
 import { principalReference } from '../principals/principal';
@@ -121,17 +121,8 @@ export const RecordConversationsPanel = ({
                             {' · '}
                           </>
                         )}
-                        <Trans
-                          components={{
-                            timestamp: (
-                              <Timestamp
-                                focusable={false}
-                                value={conversation.updated_at}
-                              />
-                            ),
-                          }}
-                          i18nKey="agents.updatedAt"
-                          t={t}
+                        <ConversationUpdatedAt
+                          value={conversation.updated_at}
                         />
                         {contextCode && (
                           <Chip

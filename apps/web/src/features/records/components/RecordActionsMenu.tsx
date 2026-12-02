@@ -1,7 +1,6 @@
 import {
   CircleArrowUpIcon,
   CopyIcon,
-  EllipsisIcon,
   GlobeIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -10,9 +9,10 @@ import {
   Trash2Icon,
   Undo2Icon,
 } from 'lucide-react';
-import { Button, Divider, Menu } from '@mui/material';
-import { useId, type ReactNode } from 'react';
+import { Divider } from '@mui/material';
+import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActionsMenu } from '../../../components/ActionsMenu';
 import { RouterMenuItem } from '../../../components/RouterLink';
 import { useCopyToClipboard } from '../../../components/useCopyToClipboard';
 import {
@@ -76,7 +76,6 @@ export const RecordActionsMenu = ({
   schemaOutdated?: boolean;
 }) => {
   const { t } = useTranslation();
-  const menuId = useId();
   const { anchor, close, open } = useActionMenuAnchor();
   const copyText = useCopyToClipboard();
   // A blueprint with nothing to fill in, such as a stock level, has no
@@ -95,167 +94,152 @@ export const RecordActionsMenu = ({
     publications?.readiness && publicationReadinessText(publications.readiness);
   const notReadyChannels = publications?.notReadyChannels ?? [];
   return (
-    <>
-      <Button
-        aria-controls={anchor ? menuId : undefined}
-        aria-expanded={Boolean(anchor)}
-        aria-haspopup="menu"
-        color="inherit"
-        onClick={open}
-        size="small"
-        startIcon={<EllipsisIcon />}
+    <ActionsMenu
+      anchor={anchor}
+      // Extension actions load with the page, so their item is ready when
+      // the menu opens.
+      keepMounted
+      label={t('records.recordActions')}
+      onClose={close}
+      onOpen={open}
+    >
+      <RouterMenuItem
+        onClick={close}
+        params={{ recordId }}
+        to="/records/$recordId/changes"
       >
-        {t('records.recordActions')}
-      </Button>
-      <Menu
-        anchorEl={anchor}
-        anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
-        id={menuId}
-        // Extension actions load with the page, so their item is ready when
-        // the menu opens.
-        keepMounted
-        onClose={close}
-        open={Boolean(anchor)}
-        transformOrigin={{ horizontal: 'right', vertical: 'top' }}
+        <ActionMenuItemContent icon={AuditLogIcon}>
+          {t('records.changes')}
+        </ActionMenuItemContent>
+      </RouterMenuItem>
+      {onAskAgent && (
+        <ActionMenuItem
+          disabled={Boolean(agentsUnavailableReason)}
+          icon={AgentIcon}
+          onClick={choose(onAskAgent)}
+          secondary={agentsUnavailableReason}
+        >
+          {t('records.askAboutRecord')}
+        </ActionMenuItem>
+      )}
+      {blueprint && (
+        <RouterMenuItem
+          onClick={close}
+          params={{ blueprintId: blueprint.id }}
+          to="/manage/blueprints/$blueprintId"
+        >
+          <ActionMenuItemContent icon={BlueprintIcon}>
+            {t('records.openBlueprint', {
+              name: lexiconText(blueprint.name),
+            })}
+          </ActionMenuItemContent>
+        </RouterMenuItem>
+      )}
+      <ActionMenuItem
+        icon={RecordIdIcon}
+        onClick={choose(() => void copyText(recordId))}
       >
+        {t('records.copyRecordId')}
+      </ActionMenuItem>
+      {/* Duplicating creates a record, which needs a workspace grant. */}
+      {canCreate && onDuplicate && (
+        <ActionMenuItem icon={CopyIcon} onClick={choose(onDuplicate)}>
+          {t('records.duplicateRecord')}
+        </ActionMenuItem>
+      )}
+      {/* A reversal is a new record that moves the amount back. */}
+      {canCreate && onReverse && (
+        <ActionMenuItem
+          icon={RotateCcwIcon}
+          onClick={choose(onReverse)}
+          tone="reversal"
+        >
+          {t('records.reverseRecord')}
+        </ActionMenuItem>
+      )}
+      {canCreate && blueprint && mayCreate(creatable, blueprint.code) && (
+        <RouterMenuItem
+          onClick={close}
+          search={{ blueprint: blueprint.code }}
+          to="/records/new"
+        >
+          <ActionMenuItemContent icon={PlusIcon}>
+            {t('records.createAnother', {
+              blueprint: lexiconText(blueprint.name),
+            })}
+          </ActionMenuItemContent>
+        </RouterMenuItem>
+      )}
+      {canWrite && schemaOutdated && (
         <RouterMenuItem
           onClick={close}
           params={{ recordId }}
-          to="/records/$recordId/changes"
+          to="/records/$recordId/migrate"
         >
-          <ActionMenuItemContent icon={AuditLogIcon}>
-            {t('records.changes')}
+          <ActionMenuItemContent icon={CircleArrowUpIcon}>
+            {t('records.upgradeBlueprint')}
           </ActionMenuItemContent>
         </RouterMenuItem>
-        {onAskAgent && (
-          <ActionMenuItem
-            disabled={Boolean(agentsUnavailableReason)}
-            icon={AgentIcon}
-            onClick={choose(onAskAgent)}
-            secondary={agentsUnavailableReason}
-          >
-            {t('records.askAboutRecord')}
-          </ActionMenuItem>
-        )}
-        {blueprint && (
-          <RouterMenuItem
-            onClick={close}
-            params={{ blueprintId: blueprint.id }}
-            to="/manage/blueprints/$blueprintId"
-          >
-            <ActionMenuItemContent icon={BlueprintIcon}>
-              {t('records.openBlueprint', {
-                name: lexiconText(blueprint.name),
-              })}
-            </ActionMenuItemContent>
-          </RouterMenuItem>
-        )}
+      )}
+      <ActionMenuCloseContext value={close}>
+        {extensionActions}
+      </ActionMenuCloseContext>
+      {publications && <Divider />}
+      {publications && publication && (
         <ActionMenuItem
-          icon={RecordIdIcon}
-          onClick={choose(() => void copyText(recordId))}
+          disabled={publications.isPending || notReady}
+          icon={
+            publication.status === publicationStatuses.notPublished
+              ? SendIcon
+              : RefreshCwIcon
+          }
+          onClick={choose(publications.publish)}
+          secondary={notReady ? readinessText : undefined}
         >
-          {t('records.copyRecordId')}
+          {publication.status === publicationStatuses.notPublished
+            ? t('records.publish')
+            : t('records.republish')}
         </ActionMenuItem>
-        {/* Duplicating creates a record, which needs a workspace grant. */}
-        {canCreate && onDuplicate && (
-          <ActionMenuItem icon={CopyIcon} onClick={choose(onDuplicate)}>
-            {t('records.duplicateRecord')}
-          </ActionMenuItem>
-        )}
-        {/* A reversal is a new record that moves the amount back. */}
-        {canCreate && onReverse && (
+      )}
+      {publications && (
+        <ActionMenuItem
+          disabled={publications.isPending || notReadyChannels.length > 0}
+          icon={GlobeIcon}
+          onClick={choose(publications.publishAll)}
+          secondary={
+            notReadyChannels.length > 0
+              ? t('records.publication.channelsNotReady', {
+                  channels: notReadyChannels
+                    .map((channel) => channel.context_code)
+                    .join(', '),
+                })
+              : undefined
+          }
+        >
+          {t('records.publishAllChannels')}
+        </ActionMenuItem>
+      )}
+      {publications &&
+        publication?.status === publicationStatuses.published && (
           <ActionMenuItem
-            icon={RotateCcwIcon}
-            onClick={choose(onReverse)}
+            disabled={publications.isPending}
+            icon={Undo2Icon}
+            onClick={choose(publications.unpublish)}
             tone="reversal"
           >
-            {t('records.reverseRecord')}
+            {t('records.unpublish')}
           </ActionMenuItem>
         )}
-        {canCreate && blueprint && mayCreate(creatable, blueprint.code) && (
-          <RouterMenuItem
-            onClick={close}
-            search={{ blueprint: blueprint.code }}
-            to="/records/new"
-          >
-            <ActionMenuItemContent icon={PlusIcon}>
-              {t('records.createAnother', {
-                blueprint: lexiconText(blueprint.name),
-              })}
-            </ActionMenuItemContent>
-          </RouterMenuItem>
-        )}
-        {canWrite && schemaOutdated && (
-          <RouterMenuItem
-            onClick={close}
-            params={{ recordId }}
-            to="/records/$recordId/migrate"
-          >
-            <ActionMenuItemContent icon={CircleArrowUpIcon}>
-              {t('records.upgradeBlueprint')}
-            </ActionMenuItemContent>
-          </RouterMenuItem>
-        )}
-        <ActionMenuCloseContext value={close}>
-          {extensionActions}
-        </ActionMenuCloseContext>
-        {publications && <Divider />}
-        {publications && publication && (
-          <ActionMenuItem
-            disabled={publications.isPending || notReady}
-            icon={
-              publication.status === publicationStatuses.notPublished
-                ? SendIcon
-                : RefreshCwIcon
-            }
-            onClick={choose(publications.publish)}
-            secondary={notReady ? readinessText : undefined}
-          >
-            {publication.status === publicationStatuses.notPublished
-              ? t('records.publish')
-              : t('records.republish')}
-          </ActionMenuItem>
-        )}
-        {publications && (
-          <ActionMenuItem
-            disabled={publications.isPending || notReadyChannels.length > 0}
-            icon={GlobeIcon}
-            onClick={choose(publications.publishAll)}
-            secondary={
-              notReadyChannels.length > 0
-                ? t('records.publication.channelsNotReady', {
-                    channels: notReadyChannels
-                      .map((channel) => channel.context_code)
-                      .join(', '),
-                  })
-                : undefined
-            }
-          >
-            {t('records.publishAllChannels')}
-          </ActionMenuItem>
-        )}
-        {publications &&
-          publication?.status === publicationStatuses.published && (
-            <ActionMenuItem
-              disabled={publications.isPending}
-              icon={Undo2Icon}
-              onClick={choose(publications.unpublish)}
-              tone="reversal"
-            >
-              {t('records.unpublish')}
-            </ActionMenuItem>
-          )}
-        {canDelete && <Divider />}
-        {canDelete && (
-          <ActionMenuItem
-            icon={Trash2Icon}
-            onClick={choose(onDelete)}
-            tone="destructive"
-          >
-            {t('records.deleteRecord')}
-          </ActionMenuItem>
-        )}
-      </Menu>
-    </>
+      {canDelete && <Divider />}
+      {canDelete && (
+        <ActionMenuItem
+          icon={Trash2Icon}
+          onClick={choose(onDelete)}
+          tone="destructive"
+        >
+          {t('records.deleteRecord')}
+        </ActionMenuItem>
+      )}
+    </ActionsMenu>
   );
 };
