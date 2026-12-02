@@ -88,6 +88,22 @@ export const recordQueryKeys = {
       filters ?? [],
       valueFilters ?? [],
     ] as const,
+  /** Every relationship combobox search. */
+  relationshipTargetMatchesAll: () => ['relationship-target-matches'] as const,
+  /** The first page of a combobox's search of one target blueprint. */
+  relationshipTargetMatches: (
+    blueprint: string,
+    query: string,
+    filters?: readonly RelationshipTargetFilter[],
+    valueFilters?: readonly RecordSearchFilter[],
+  ) =>
+    [
+      ...recordQueryKeys.relationshipTargetMatchesAll(),
+      blueprint,
+      query,
+      filters ?? [],
+      valueFilters ?? [],
+    ] as const,
   forms: () => ['record-form'] as const,
   form: (recordId: string) => [...recordQueryKeys.forms(), recordId] as const,
   allLabels: () => ['record-labels'] as const,

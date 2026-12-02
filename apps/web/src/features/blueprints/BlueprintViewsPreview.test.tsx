@@ -223,8 +223,6 @@ views:
   });
 
   it('previews the views with an existing record and its links', async () => {
-    // The picker scrolls to the top when records arrive; jsdom cannot scroll.
-    Element.prototype.scrollTo = vi.fn();
     vi.mocked(getBlueprintByCode).mockResolvedValue(carBlueprint);
     vi.mocked(searchRecords).mockResolvedValue(carPage);
     vi.mocked(getRecordLabels).mockResolvedValue({
@@ -319,17 +317,14 @@ views:
       </QueryClientProvider>,
     );
 
-    const choose = await screen.findByRole('button', {
-      name: 'Preview with a record…',
+    const choose = await screen.findByRole('combobox', {
+      name: 'Preview with a record',
     });
     await waitFor(() =>
-      expect((choose as HTMLButtonElement).disabled).toBe(false),
+      expect((choose as HTMLInputElement).disabled).toBe(false),
     );
     await user.click(choose);
-    const dialog = await screen.findByRole('dialog');
-    await user.click(await within(dialog).findByText('Golf'));
-    const apply = within(dialog).queryByRole('button', { name: 'Apply' });
-    if (apply) await user.click(apply);
+    await user.click(await screen.findByRole('option', { name: 'Golf' }));
 
     // The sandbox starts from the record, and its links show as they are.
     await waitFor(() =>
@@ -338,7 +333,7 @@ views:
           .value,
       ).toBe('Golf'),
     );
-    expect(screen.getByText('Showing Golf')).toBeTruthy();
+    expect((choose as HTMLInputElement).value).toBe('Golf');
     expect(screen.getByText('Main dealer')).toBeTruthy();
     expect(getResolvedRecordPreview).toHaveBeenCalledWith(
       golfId,
@@ -351,9 +346,10 @@ views:
 
     // Clearing the record returns to an empty sandbox.
     await user.click(
-      within(
-        screen.getByText('Showing Golf').closest('.MuiChip-root')!,
-      ).getByTestId('CancelIcon'),
+      within(choose.closest('.MuiAutocomplete-root') as HTMLElement).getByRole(
+        'button',
+        { name: 'Clear', hidden: true },
+      ),
     );
     expect(
       (screen.getByRole('textbox', { name: 'Model' }) as HTMLInputElement)

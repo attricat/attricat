@@ -42,6 +42,11 @@ export const attributeFilterOperators = {
 } as const;
 /** Pause after typing before a relationship autocomplete searches. */
 export const RELATIONSHIP_AUTOCOMPLETE_DEBOUNCE_MS = 250;
+/**
+ * The most target blueprints a relationship combobox searches at once;
+ * beyond it, the person picks the blueprint to search.
+ */
+export const MAX_RELATIONSHIP_SEARCH_BLUEPRINTS = 4;
 /** Most record IDs one label lookup may name; the API enforces the same. */
 export const RECORD_LABEL_BATCH_SIZE = 100;
 export const RECORD_CHANGES_PAGE_SIZE = 25;

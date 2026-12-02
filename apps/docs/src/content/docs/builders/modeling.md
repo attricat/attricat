@@ -78,7 +78,7 @@ attributes:
     target_blueprints: [product, product_revision, material, part]
 ```
 
-Links to other blueprints are rejected, the record picker lets editors choose which of the listed blueprints to search, and each listed blueprint can show the links with an `incoming_relationship_list`. Prefer one relationship per meaning over one unrestricted relationship.
+Links to other blueprints are rejected, a relationship field searches the listed blueprints, and each listed blueprint can show the links with an `incoming_relationship_list`. Prefer one relationship per meaning over one unrestricted relationship.
 
 Table columns, filters, sorting and the [search syntax](/guides/search-syntax/) can follow the relationship into attributes of its targets, such as `subject.name`. Attributes that several targets share, declared once in a mixin, act as one attribute in such a path. An attribute that only some targets have has a value only on records linked to those targets. See [Explorer table](/builders/views/#explorer-table).
 

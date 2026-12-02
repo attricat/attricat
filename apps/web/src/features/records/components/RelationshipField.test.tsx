@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest';
 import '../../../i18n';
+import { useToastStore } from '../../../components/toastStore';
 import {
   getRecordLabels,
   listRecordBlueprints,
@@ -20,10 +21,8 @@ import {
 } from '../api';
 import { RelationshipField } from './RelationshipField';
 import { RelationshipScopeContext } from './relationshipScope';
-import {
-  relationshipPickerMessageType,
-  relationshipPickerManyMessageType,
-} from './useRecentlyPreviewedRecords';
+import type { QuickCreateRequest } from './QuickCreateRecordDrawer';
+import { relationshipPickerManyMessageType } from './useRecentlyPreviewedRecords';
 
 vi.mock('../api', () => ({
   getRecordLabels: vi.fn(),
@@ -31,15 +30,41 @@ vi.mock('../api', () => ({
   searchRecords: vi.fn(),
 }));
 
+const access = vi.hoisted(() => ({ write: true }));
+vi.mock('../../auth/useCan', () => ({ useCan: () => access.write }));
+
+const createdId = '123e4567-e89b-12d3-a456-426614174009';
+// The drawer is tested on its own; here it shows what it was asked for and
+// can report a created record.
+vi.mock('./QuickCreateRecordDrawer', () => ({
+  QuickCreateRecordDrawer: ({
+    request,
+    onCreated,
+  }: {
+    request: QuickCreateRequest | null;
+    onCreated: (id: string) => void;
+  }) =>
+    request && (
+      <div aria-label="Quick create" role="dialog">
+        <span>{`${request.blueprint}:${request.query ?? ''}`}</span>
+        <button onClick={() => onCreated(createdId)} type="button">
+          Finish
+        </button>
+      </div>
+    ),
+}));
+
 const blueprintId = '123e4567-e89b-12d3-a456-426614174000';
 const firstId = '123e4567-e89b-12d3-a456-426614174001';
 const laterId = '123e4567-e89b-12d3-a456-426614174002';
 const unlabelledId = '123e4567-e89b-12d3-a456-426614174003';
-const attribute = {
+const many: Attribute = {
   code: 'related_products',
-  value_type: 'relationship' as const,
+  name: 'Related products',
+  value_type: 'relationship',
   target_blueprint_code: 'product',
 };
+const one: Attribute = { ...many, cardinality: 'one' };
 
 const recordBlueprint = (code: string, name: string) => ({
   code,
@@ -70,17 +95,10 @@ const mockLabels = (labels: Record<string, string>) =>
 
 const page = (
   items: { id: string; label: string; isSample?: boolean }[],
-  nextCursor: string | null,
+  blueprint = 'product',
 ): RecordSearchResponse => ({
   blueprint: {
-    blueprint: {
-      code: 'product',
-      id: blueprintId,
-      name: 'Product',
-      status: 'published',
-      version: 1,
-      views: {},
-    },
+    blueprint: recordBlueprint(blueprint, blueprint),
     attributes: [],
     table_path_attributes: [],
   },
@@ -96,7 +114,7 @@ const page = (
     table_links: {},
     suffix_values: {},
   })),
-  next_cursor: nextCursor,
+  next_cursor: null,
   total_count: null,
   total_count_capped: false,
   result_version_scope: { kind: 'single', version: 1 },
@@ -105,159 +123,248 @@ const page = (
 });
 
 const renderField = (
-  onChange = vi.fn(),
-  field: Attribute = attribute,
+  attribute: Attribute,
   value = '',
-  disabled = false,
+  {
+    disabled = false,
+    scope,
+  }: { disabled?: boolean; scope?: Record<string, string> } = {},
 ) => {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  const onChange = vi.fn();
+  const field = (
+    <RelationshipField
+      attribute={attribute}
+      disabled={disabled}
+      onChange={onChange}
+      value={value}
+    />
+  );
   render(
-    <QueryClientProvider client={queryClient}>
-      <RelationshipField
-        attribute={field}
-        disabled={disabled}
-        onChange={onChange}
-        value={value}
-      />
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      {scope ? (
+        <RelationshipScopeContext value={scope}>
+          {field}
+        </RelationshipScopeContext>
+      ) : (
+        field
+      )}
     </QueryClientProvider>,
   );
   return onChange;
 };
 
-const openSelector = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(
-    await screen.findByRole('button', { name: 'Choose related products' }),
-  );
-  return screen.findByRole('dialog', { name: /^Select product/i });
+const combobox = () =>
+  screen.getByRole('combobox', { name: 'Related products' });
+
+type WindowOpen = MockInstance<typeof window.open>;
+
+/** The Explorer tab the field opened last, and its picker token. */
+const openedTab = (open: WindowOpen) => {
+  const [url, target] = open.mock.lastCall!;
+  const href = new URL(String(url), window.location.origin);
+  return {
+    href,
+    target,
+    token: href.searchParams.get('relationshipPicker')!,
+  };
 };
 
-describe('RelationshipField', () => {
-  it('chooses records in an Explorer tab and adds them to the draft', async () => {
-    // The picker scrolls to the top when records arrive; jsdom cannot scroll.
-    Element.prototype.scrollTo = vi.fn();
-    vi.mocked(searchRecords).mockResolvedValue(
-      page([{ id: firstId, label: 'First option' }], null),
+const sendFromTab = (token: string, labels: Record<string, string>) =>
+  act(() => {
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: {
+          type: relationshipPickerManyMessageType,
+          token,
+          recordIds: Object.keys(labels),
+          labels,
+        },
+        origin: window.location.origin,
+      }),
     );
-    mockLabels({});
-    const onChange = renderField(vi.fn(), attribute, firstId);
+  });
+
+const chooseAdvanced = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(combobox());
+  await user.click(
+    await screen.findByRole('option', { name: 'Advanced selection…' }),
+  );
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.restoreAllMocks();
+  access.write = true;
+  mockLabels({});
+  vi.mocked(searchRecords).mockResolvedValue(
+    page([{ id: firstId, label: 'Kim Lee' }]),
+  );
+});
+
+describe('RelationshipField with one target', () => {
+  it('searches as the person types and selects the chosen record', async () => {
+    const onChange = renderField(one);
     const user = userEvent.setup();
-    const dialog = await openSelector(user);
-    const link = within(dialog).getByRole('link', {
-      name: 'Browse',
-    });
-    expect(link.getAttribute('rel')).toBe('opener');
-    expect(link.getAttribute('target')).toBe('_blank');
-    const href = new URL(link.getAttribute('href')!, window.location.origin);
+    await user.type(combobox(), 'kim');
+    await waitFor(() =>
+      expect(searchRecords).toHaveBeenLastCalledWith(
+        expect.objectContaining({ blueprint: 'product', query: 'kim' }),
+      ),
+    );
+    await user.click(await screen.findByRole('option', { name: 'Kim Lee' }));
+    expect(onChange).toHaveBeenLastCalledWith(firstId);
+  });
+
+  it('creates a record from what was typed and selects it', async () => {
+    const onChange = renderField(one);
+    const user = userEvent.setup();
+    await user.type(combobox(), 'Ada');
+    await user.click(
+      await screen.findByRole('option', { name: 'Create “Ada”…' }),
+    );
+    const drawer = screen.getByRole('dialog', { name: 'Quick create' });
+    expect(within(drawer).getByText('product:Ada')).toBeTruthy();
+    await user.click(within(drawer).getByRole('button', { name: 'Finish' }));
+    expect(onChange).toHaveBeenLastCalledWith(createdId);
+  });
+
+  it('offers no create to people who may not write records', async () => {
+    access.write = false;
+    renderField(one);
+    const user = userEvent.setup();
+    await user.type(combobox(), 'Ada');
+    expect(
+      await screen.findByRole('option', { name: 'Advanced selection…' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'Create “Ada”…' })).toBeNull();
+  });
+
+  it('chooses one record in an Explorer tab', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
+    const onChange = renderField(one);
+    const user = userEvent.setup();
+    await chooseAdvanced(user);
+    const { href, target, token } = openedTab(open);
+    expect(target).toBe('_blank');
     expect(href.pathname).toBe('/');
     expect(href.searchParams.get('blueprint')).toBe('product');
     expect(href.searchParams.get('locked')).toBe('true');
-    expect(href.searchParams.get('relationshipPickerMode')).toBe('many');
-    const token = href.searchParams.get('relationshipPicker');
-    await waitFor(() => expect(searchRecords).toHaveBeenCalled());
-    const searchesBefore = vi.mocked(searchRecords).mock.calls.length;
+    expect(href.searchParams.get('relationshipPickerMode')).toBe('one');
+    sendFromTab(token, { [laterId]: 'Later option' });
+    expect(onChange).toHaveBeenLastCalledWith(laterId);
+  });
 
-    act(() => {
-      window.dispatchEvent(
-        new MessageEvent('message', {
-          data: {
-            type: relationshipPickerManyMessageType,
-            token,
-            recordIds: [firstId, laterId],
-            labels: { [firstId]: 'First option', [laterId]: 'Later option' },
-          },
-          origin: window.location.origin,
-        }),
-      );
-    });
-    // The record already selected is kept once; the new one is named at once.
-    expect(await within(dialog).findByText('Later option')).toBeTruthy();
-    // Records created in the Explorer tab are not loaded yet: options reload.
-    await waitFor(() =>
-      expect(vi.mocked(searchRecords).mock.calls.length).toBeGreaterThan(
-        searchesBefore,
-      ),
+  it('says so when the browser blocks the Explorer tab', async () => {
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    renderField(one);
+    await chooseAdvanced(userEvent.setup());
+    expect(useToastStore.getState().toasts.at(-1)?.message).toMatch(
+      /blocked the new tab/,
     );
-    await user.click(within(dialog).getByRole('button', { name: 'Apply' }));
+  });
+
+  it('marks sample records among the options', async () => {
+    vi.mocked(searchRecords).mockResolvedValue(
+      page([{ id: firstId, label: 'First product', isSample: true }]),
+    );
+    renderField(one);
+    const user = userEvent.setup();
+    await user.click(combobox());
+    const option = await screen.findByRole('option', {
+      name: /First product/,
+    });
+    expect(within(option).getByText('Sample')).toBeTruthy();
+  });
+});
+
+describe('RelationshipField with several targets', () => {
+  it('labels the selected records in one lookup and removes them from their chips', async () => {
+    mockLabels({ [firstId]: 'Oak chair', [laterId]: 'Walnut veneer' });
+    const onChange = renderField(
+      many,
+      [firstId, laterId, unlabelledId].join(', '),
+    );
+    const user = userEvent.setup();
+    expect(await screen.findByText('Oak chair')).toBeTruthy();
+    expect(screen.getByText('Walnut veneer')).toBeTruthy();
+    expect(screen.getByText(unlabelledId)).toBeTruthy();
+    expect(getRecordLabels).toHaveBeenCalledTimes(1);
+
+    const chip = screen.getByText('Oak chair').closest('.MuiChip-root')!;
+    await user.click(chip.querySelector('.MuiChip-deleteIcon')!);
+    expect(onChange).toHaveBeenLastCalledWith(
+      [laterId, unlabelledId].join(', '),
+    );
+  });
+
+  it('keeps the chips when the field is disabled', async () => {
+    const onChange = renderField(many, firstId, { disabled: true });
+    const chip = (await screen.findByText(firstId)).closest('.MuiChip-root')!;
+    expect(chip.querySelector('.MuiChip-deleteIcon')).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('adds a searched record and leaves the chosen ones out of the options', async () => {
+    vi.mocked(searchRecords).mockResolvedValue(
+      page([
+        { id: firstId, label: 'Kim Lee' },
+        { id: laterId, label: 'Ada Lovelace' },
+      ]),
+    );
+    const onChange = renderField(many, firstId);
+    const user = userEvent.setup();
+    await user.type(combobox(), 'a');
+    expect(
+      await screen.findByRole('option', { name: 'Ada Lovelace' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'Kim Lee' })).toBeNull();
+    await user.click(screen.getByRole('option', { name: 'Ada Lovelace' }));
     expect(onChange).toHaveBeenLastCalledWith(`${firstId}, ${laterId}`);
   });
 
-  it('offers only the targets a target scope allows', async () => {
-    vi.mocked(searchRecords).mockResolvedValue(
-      page([{ id: firstId, label: 'Box of 12' }], null),
-    );
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    render(
-      <QueryClientProvider client={queryClient}>
-        <RelationshipScopeContext value={{ product: laterId }}>
-          <RelationshipField
-            attribute={{
-              ...attribute,
-              cardinality: 'one',
-              target_scope: { attribute: 'product', equals: 'product' },
-            }}
-            onChange={vi.fn()}
-            value=""
-          />
-        </RelationshipScopeContext>
-      </QueryClientProvider>,
-    );
+  it('adds a record created from what was typed', async () => {
+    const onChange = renderField(many, firstId);
     const user = userEvent.setup();
+    await user.type(combobox(), 'Ada');
     await user.click(
-      await screen.findByRole('button', { name: 'Choose related products' }),
+      await screen.findByRole('option', { name: 'Create “Ada”…' }),
     );
-    await waitFor(() =>
-      expect(searchRecords).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          blueprint: 'product',
-          relationshipFilters: [
-            { field: 'product', selected_target_ids: [laterId] },
-          ],
-        }),
-      ),
-    );
+    await user.click(screen.getByRole('button', { name: 'Finish' }));
+    expect(onChange).toHaveBeenLastCalledWith(`${firstId}, ${createdId}`);
   });
 
-  it('offers only targets that meet the picker filter, with scope and search', async () => {
-    Element.prototype.scrollTo = vi.fn();
-    vi.mocked(searchRecords).mockResolvedValue(
-      page([{ id: firstId, label: 'STK-1 · Bolt' }], null),
-    );
-    mockLabels({});
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    render(
-      <QueryClientProvider client={queryClient}>
-        <RelationshipScopeContext value={{ product: laterId }}>
-          <RelationshipField
-            attribute={{
-              ...attribute,
-              cardinality: 'one',
-              target_scope: { attribute: 'product', equals: 'product' },
-              picker_filter: [
-                { field: 'quantity', operator: 'gt', value: 0 },
-                { field: 'active', operator: 'eq', value: true },
-              ],
-            }}
-            onChange={vi.fn()}
-            value=""
-          />
-        </RelationshipScopeContext>
-      </QueryClientProvider>,
+  it('adds the records chosen in an Explorer tab, each once', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
+    const onChange = renderField(many, firstId);
+    await chooseAdvanced(userEvent.setup());
+    const { href, token } = openedTab(open);
+    expect(href.searchParams.get('relationshipPickerMode')).toBe('many');
+    sendFromTab(token, { [firstId]: 'Kim Lee', [laterId]: 'Later option' });
+    expect(onChange).toHaveBeenLastCalledWith(`${firstId}, ${laterId}`);
+  });
+});
+
+describe('RelationshipField conditions', () => {
+  it('searches and browses only targets the scope and picker filter allow', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
+    renderField(
+      {
+        ...one,
+        target_scope: { attribute: 'product', equals: 'product' },
+        picker_filter: [
+          { field: 'quantity', operator: 'gt', value: 0 },
+          { field: 'active', operator: 'eq', value: true },
+        ],
+      },
+      '',
+      { scope: { product: laterId } },
     );
     const user = userEvent.setup();
-    await user.click(
-      await screen.findByRole('button', { name: 'Choose related products' }),
-    );
-    const dialog = await screen.findByRole('dialog');
-    await user.type(
-      within(dialog).getByRole('textbox', { name: 'Search options' }),
-      'bolt',
-    );
+    await user.type(combobox(), 'bolt');
     // Every condition applies together with the scope and the typed search.
     await waitFor(() =>
       expect(searchRecords).toHaveBeenLastCalledWith(
@@ -275,8 +382,10 @@ describe('RelationshipField', () => {
       ),
     );
     // Browsing in the Explorer keeps the same conditions.
-    const link = within(dialog).getByRole('link', { name: 'Browse' });
-    const href = new URL(link.getAttribute('href')!, window.location.origin);
+    await user.click(
+      await screen.findByRole('option', { name: 'Advanced selection…' }),
+    );
+    const { href } = openedTab(open);
     expect(JSON.parse(href.searchParams.get('attributeFilters')!)).toEqual([
       { field: 'quantity', operator: 'gt', value: 0 },
       { field: 'active', operator: 'eq', value: true },
@@ -285,358 +394,92 @@ describe('RelationshipField', () => {
   });
 
   it('searches without conditions when the relationship sets none', async () => {
-    vi.mocked(searchRecords).mockResolvedValue(page([], null));
-    mockLabels({});
-    renderField(vi.fn(), { ...attribute, picker_filter: [] });
+    renderField({ ...many, picker_filter: [] });
     const user = userEvent.setup();
-    await openSelector(user);
+    await user.click(combobox());
     await waitFor(() =>
       expect(searchRecords).toHaveBeenLastCalledWith(
         expect.objectContaining({ filters: undefined }),
       ),
     );
   });
+});
 
-  it('labels selected records of different blueprints in one lookup', async () => {
-    mockLabels({ [firstId]: 'Oak chair', [laterId]: 'Walnut veneer' });
-
-    const onChange = renderField(
-      vi.fn(),
-      attribute,
-      [firstId, laterId, unlabelledId].join(', '),
-    );
-    const user = userEvent.setup();
-
-    expect(await screen.findByText('Oak chair')).toBeTruthy();
-    expect(screen.getByText('Walnut veneer')).toBeTruthy();
-    expect(screen.getByText(unlabelledId)).toBeTruthy();
-    expect(getRecordLabels).toHaveBeenCalledTimes(1);
-
-    const firstPill = screen.getByRole('button', { name: 'Oak chair' });
-    await user.click(firstPill.querySelector('.MuiChip-deleteIcon')!);
-    expect(onChange).toHaveBeenLastCalledWith(
-      [laterId, unlabelledId].join(', '),
-    );
-  });
-
-  it('does not allow selected relationships to be removed when disabled', async () => {
-    mockLabels({});
-    const onChange = renderField(vi.fn(), attribute, firstId, true);
-
-    const pill = await screen.findByText(firstId);
-    expect(pill.parentElement?.querySelector('.MuiChip-deleteIcon')).toBeNull();
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
-  it('keeps multi-selection draft changes in a closeable modal until applied', async () => {
-    vi.mocked(searchRecords).mockImplementation(({ query, cursor }) =>
-      Promise.resolve(
-        cursor === 'second-page'
-          ? page([{ id: laterId, label: 'Later product' }], null)
-          : page(
-              [{ id: firstId, label: `${query || 'First'} product` }],
-              'second-page',
-            ),
-      ),
-    );
-    const onChange = renderField();
-    const user = userEvent.setup();
-
-    await openSelector(user);
-    const search = screen.getByRole('textbox', { name: 'Search options' });
-    await user.type(search, 'later');
-    await screen.findByRole('checkbox', { name: 'later product' });
-    const preview = screen.getByRole('link', {
-      name: 'Preview later product in a new tab',
-    });
-    expect(preview.getAttribute('target')).toBe('_blank');
-    expect(preview.getAttribute('href')).toMatch(
-      new RegExp(`^/records/${firstId}\\?relationshipPicker=`),
-    );
-    fireEvent.click(preview);
-    expect(preview.className).toContain('MuiIconButton-colorSecondary');
-
-    await user.click(screen.getByRole('button', { name: 'Load more' }));
-    const later = await screen.findByRole('checkbox', {
-      name: 'Later product',
-    });
-    await user.click(later);
-    expect((later as HTMLInputElement).checked).toBe(true);
-
-    expect(onChange).not.toHaveBeenCalled();
-    expect(
-      screen
-        .getByText('Selected')
-        .compareDocumentPosition(
-          screen.getByRole('group', { name: 'Options' }),
-        ) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Apply' }));
-
-    expect(onChange).toHaveBeenLastCalledWith(laterId);
-    expect(searchRecords).toHaveBeenCalledWith({
-      blueprint: 'product',
-      cursor: 'second-page',
-      query: 'later',
-      signal: expect.any(AbortSignal),
-    });
-  });
-
-  it('searches one allowed target blueprint at a time', async () => {
+describe('RelationshipField with several target blueprints', () => {
+  it('searches each allowed blueprint and groups the options by blueprint', async () => {
     vi.mocked(listRecordBlueprints).mockResolvedValue([
       recordBlueprint('product', 'Product'),
       recordBlueprint('material', 'Material'),
-      recordBlueprint('supplier', 'Supplier'),
     ]);
-    vi.mocked(searchRecords).mockResolvedValue(
-      page([{ id: firstId, label: 'First option' }], null),
+    vi.mocked(searchRecords).mockImplementation(({ blueprint }) =>
+      Promise.resolve(
+        blueprint === 'product'
+          ? page([{ id: firstId, label: 'Oak chair' }], 'product')
+          : page([{ id: laterId, label: 'Walnut veneer' }], 'material'),
+      ),
     );
-    renderField(vi.fn(), {
-      ...attribute,
+    renderField({
+      ...many,
       target_blueprint_code: null,
       target_blueprint_codes: ['product', 'material'],
     });
     const user = userEvent.setup();
-
-    await user.click(
-      await screen.findByRole('button', { name: 'Choose related products' }),
-    );
-    const dialog = await screen.findByRole('dialog', {
-      name: /^Select Product, Material/,
-    });
-    await waitFor(() =>
-      expect(searchRecords).toHaveBeenLastCalledWith(
-        expect.objectContaining({ blueprint: 'product' }),
-      ),
-    );
-    await user.click(
-      within(dialog).getByRole('combobox', { name: 'Target blueprint' }),
-    );
-    await user.click(await screen.findByRole('option', { name: 'Material' }));
-    await waitFor(() =>
-      expect(searchRecords).toHaveBeenLastCalledWith(
-        expect.objectContaining({ blueprint: 'material' }),
-      ),
-    );
-    expect(screen.queryByRole('option', { name: 'Supplier' })).toBeNull();
-  });
-
-  it('searches every record blueprint when the relationship names no target', async () => {
-    vi.mocked(listRecordBlueprints).mockResolvedValue([
-      recordBlueprint('product', 'Product'),
-      recordBlueprint('material', 'Material'),
-    ]);
-    vi.mocked(searchRecords).mockResolvedValue(
-      page([{ id: firstId, label: 'First option' }], null),
-    );
-    renderField(vi.fn(), {
-      ...attribute,
-      target_blueprint_code: null,
-      target_blueprint_codes: [],
-    });
-    const user = userEvent.setup();
-
-    expect(screen.queryByRole('textbox')).toBeNull();
-    const selector = await screen.findByRole('button', {
-      name: 'Choose related products',
-    });
-    await waitFor(() =>
-      expect((selector as HTMLButtonElement).disabled).toBe(false),
-    );
-    await user.click(selector);
-    const dialog = await screen.findByRole('dialog', {
-      name: /^Select records/,
-    });
-    await waitFor(() =>
-      expect(searchRecords).toHaveBeenLastCalledWith(
-        expect.objectContaining({ blueprint: 'product' }),
-      ),
-    );
-    await user.click(
-      within(dialog).getByRole('combobox', { name: 'Target blueprint' }),
-    );
-    expect(await screen.findByRole('option', { name: 'Product' })).toBeTruthy();
-    await user.click(screen.getByRole('option', { name: 'Material' }));
-    await waitFor(() =>
-      expect(searchRecords).toHaveBeenLastCalledWith(
-        expect.objectContaining({ blueprint: 'material' }),
-      ),
-    );
-  });
-
-  it('names no blueprint when one record of any blueprint is picked', async () => {
-    vi.mocked(listRecordBlueprints).mockResolvedValue([
-      recordBlueprint('product', 'Product'),
-    ]);
-    vi.mocked(searchRecords).mockResolvedValue(page([], null));
-    renderField(vi.fn(), {
-      ...attribute,
-      cardinality: 'one',
-      target_blueprint_code: null,
-      target_blueprint_codes: [],
-    });
-    const user = userEvent.setup();
-
-    const selector = await screen.findByRole('button', {
-      name: 'Choose related products',
-    });
-    await waitFor(() =>
-      expect((selector as HTMLButtonElement).disabled).toBe(false),
-    );
-    await user.click(selector);
+    await user.type(combobox(), 'o');
+    const listbox = await screen.findByRole('listbox');
+    expect(await within(listbox).findByText('Walnut veneer')).toBeTruthy();
+    expect(within(listbox).getByText('Oak chair')).toBeTruthy();
+    expect(within(listbox).getByText('Product')).toBeTruthy();
+    expect(within(listbox).getByText('Material')).toBeTruthy();
     expect(
-      await screen.findByRole('dialog', { name: /^Select one record/ }),
+      screen.getByRole('option', { name: 'Create “o” in Material…' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('option', { name: 'Advanced selection: Product…' }),
     ).toBeTruthy();
   });
 
-  it('disables the selector until some record blueprint can be targeted', async () => {
+  it('has the person pick the blueprint to search when there are many', async () => {
+    const codes = ['product', 'material', 'supplier', 'warehouse', 'invoice'];
+    vi.mocked(listRecordBlueprints).mockResolvedValue(
+      codes.map((code) => recordBlueprint(code, code.toUpperCase())),
+    );
+    vi.mocked(searchRecords).mockResolvedValue(page([]));
+    renderField({
+      ...many,
+      target_blueprint_code: null,
+      target_blueprint_codes: [],
+    });
+    const user = userEvent.setup();
+    const select = await screen.findByRole('combobox', {
+      name: 'Target blueprint',
+    });
+    await waitFor(() => expect(combobox()).toHaveProperty('disabled', false));
+    await user.click(combobox());
+    await waitFor(() =>
+      expect(searchRecords).toHaveBeenLastCalledWith(
+        expect.objectContaining({ blueprint: 'product' }),
+      ),
+    );
+    expect(searchRecords).toHaveBeenCalledTimes(1);
+    await user.keyboard('{Escape}');
+    await user.click(select);
+    await user.click(await screen.findByRole('option', { name: 'SUPPLIER' }));
+    await user.click(combobox());
+    await waitFor(() =>
+      expect(searchRecords).toHaveBeenLastCalledWith(
+        expect.objectContaining({ blueprint: 'supplier' }),
+      ),
+    );
+  });
+
+  it('is disabled until some record blueprint can be targeted', async () => {
     vi.mocked(listRecordBlueprints).mockResolvedValue([]);
-    renderField(vi.fn(), {
-      ...attribute,
+    renderField({
+      ...many,
       target_blueprint_code: null,
       target_blueprint_codes: [],
     });
-
-    const selector = await screen.findByRole('button', {
-      name: 'Choose related products',
-    });
-    expect((selector as HTMLButtonElement).disabled).toBe(true);
     await waitFor(() => expect(listRecordBlueprints).toHaveBeenCalled());
-    expect((selector as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it('keeps previews from an earlier opening of the picker', async () => {
-    // jsdom does not scroll; selecting scrolls the picker to the top.
-    Element.prototype.scrollTo = vi.fn();
-    vi.mocked(searchRecords).mockResolvedValue(
-      page([{ id: firstId, label: 'First product' }], null),
-    );
-    renderField();
-    const user = userEvent.setup();
-
-    await openSelector(user);
-    const preview = await screen.findByRole('link', {
-      name: 'Preview First product in a new tab',
-    });
-    const href = preview.getAttribute('href') ?? '';
-    fireEvent.click(preview);
-    await user.click(
-      screen.getByRole('button', { name: 'Close relationship selector' }),
-    );
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-
-    const dialog = await openSelector(user);
-    const reopened = await within(dialog).findByRole('link', {
-      name: 'Preview First product in a new tab',
-    });
-    expect(reopened.getAttribute('href')).toBe(href);
-    expect(reopened.className).toContain('MuiIconButton-colorSecondary');
-    window.dispatchEvent(
-      new MessageEvent('message', {
-        data: {
-          recordId: firstId,
-          token: new URL(href, location.href).searchParams.get(
-            'relationshipPicker',
-          ),
-          type: relationshipPickerMessageType,
-        },
-        origin: window.location.origin,
-      }),
-    );
-    await waitFor(() =>
-      expect(
-        within(dialog).getByRole('checkbox', { name: 'First product' }),
-      ).toHaveProperty('checked', true),
-    );
-  });
-
-  it('names the blueprint whose records could not be loaded', async () => {
-    vi.mocked(listRecordBlueprints).mockResolvedValue([
-      recordBlueprint('product', 'Catalog product'),
-    ]);
-    vi.mocked(searchRecords).mockRejectedValue(new Error('offline'));
-    renderField();
-    const user = userEvent.setup();
-
-    await user.click(
-      await screen.findByRole('button', { name: 'Choose related products' }),
-    );
-    await screen.findByRole('dialog', { name: /^Select Catalog product/ });
-
-    expect(
-      await screen.findByText('Could not load Catalog product records.'),
-    ).toBeTruthy();
-  });
-
-  it('labels sample relationship options', async () => {
-    vi.mocked(searchRecords).mockResolvedValue(
-      page([{ id: firstId, label: 'First product', isSample: true }], null),
-    );
-    renderField();
-    const user = userEvent.setup();
-
-    await openSelector(user);
-    expect(await screen.findByText('Sample')).toBeTruthy();
-  });
-
-  it('discards draft changes when the modal is closed', async () => {
-    vi.mocked(searchRecords).mockResolvedValue(
-      page([{ id: firstId, label: 'First product' }], null),
-    );
-    const onChange = renderField();
-    const user = userEvent.setup();
-
-    await openSelector(user);
-    await user.click(
-      await screen.findByRole('checkbox', { name: 'First product' }),
-    );
-    await user.click(
-      screen.getByRole('button', { name: 'Close relationship selector' }),
-    );
-
-    expect(onChange).not.toHaveBeenCalled();
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  });
-
-  it('allows only one draft selection for one-to-one relationships', async () => {
-    vi.mocked(searchRecords).mockResolvedValue(
-      page(
-        [
-          { id: firstId, label: 'First product' },
-          { id: laterId, label: 'Later product' },
-        ],
-        null,
-      ),
-    );
-    const onChange = renderField(vi.fn(), {
-      ...attribute,
-      cardinality: 'one',
-      target_cardinality: 'many',
-    });
-    const user = userEvent.setup();
-
-    await user.click(
-      await screen.findByRole('button', { name: 'Choose related products' }),
-    );
-    await screen.findByRole('dialog', { name: /^Select one product/i });
-    expect(screen.queryByRole('checkbox')).toBeNull();
-    await user.click(
-      await screen.findByRole('radio', { name: 'First product' }),
-    );
-    await user.click(screen.getByRole('radio', { name: 'Later product' }));
-    expect(
-      (screen.getByRole('radio', { name: 'First product' }) as HTMLInputElement)
-        .checked,
-    ).toBe(false);
-
-    const selectedSection = screen.getByText('Selected').parentElement!;
-    expect(
-      within(selectedSection).getByRole('button', { name: 'Later product' }),
-    ).toBeTruthy();
-    expect(
-      within(selectedSection).queryByRole('button', { name: 'First product' }),
-    ).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Apply' }));
-    expect(onChange).toHaveBeenLastCalledWith(laterId);
+    expect(combobox()).toHaveProperty('disabled', true);
   });
 });

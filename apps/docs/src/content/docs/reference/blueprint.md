@@ -236,7 +236,7 @@ attributes:
 
 `cardinality: one` gives a single-select field whose options can be shared, such as a brand. Add `target_cardinality: one` only for an exclusive pairing, where each target can be claimed once. A write that breaks either limit returns `409 relationship_cardinality_conflict`.
 
-A write that links a record of a blueprint not allowed by `target_blueprint` or `target_blueprints` returns `422 relationship_target_type_mismatch`. The record picker in the web app offers only the allowed blueprints; when there are several, the picker has a **Target blueprint** selector. An `incoming_relationship_list` on any of the allowed target blueprints can list the field.
+A write that links a record of a blueprint not allowed by `target_blueprint` or `target_blueprints` returns `422 relationship_target_type_mismatch`. A relationship field in the web app searches only the allowed blueprints; when there are more than four, it has a **Target blueprint** selector to choose the one to search. An `incoming_relationship_list` on any of the allowed target blueprints can list the field.
 
 #### Hierarchies
 
@@ -292,7 +292,7 @@ attributes:
 With `picker_filter`, the record picker of `stock_item` lists only stock items whose `quantity` is above zero. Each condition is written like a [record search filter](/reference/api/#search), and a target must meet all of them.
 
 - The relationship must have exactly one target blueprint. `field` is an attribute of that blueprint, and `operator` one that suits its type: `eq`, `contains` and `starts_with` for text; `eq`, `gt`, `gte`, `lt` and `lte` for numbers, dates and times; `eq` for booleans; and `is_set`, with `true` or `false`, for any of them and files. `value` must be of the field's type. Publication checks the fields, operators and values when the target blueprint has a published revision, and a solution pack is checked against its own target when it is planned. Publishing a target revision that no longer fits, for example one that removes `quantity`, goes ahead: the response lists the relationship in `reference_warnings`, and the picker fails until the filter is changed.
-- The picker applies the conditions together with a `target_scope` and whatever is typed in its search box. **Browse** opens the Explorer with the same conditions.
+- The picker applies the conditions together with a `target_scope` and whatever is typed in its search box. **Advanced selection…** opens the Explorer with the same conditions.
 - The filter only shapes what the picker offers. The server does not check saved links against it: imports, the API and records saved earlier can link to any target. Put rules that must hold in a [balance](#balances-and-movements)'s `min`, a [record check](#record-checks) or a `target_scope`.
 
 Relationships cannot have `value_schema` or `default_value`. Constrain them with `record_schema` instead.
