@@ -21,4 +21,23 @@ describe('Monaco theme', () => {
           ).toBeGreaterThanOrEqual(minimumTextContrast);
     },
   );
+
+  it.each(['light', 'dark'] as const)(
+    'keeps the selected %s suggestion readable',
+    (mode) => {
+      const editor = monacoThemeColors(mode);
+      for (const color of [
+        'editorSuggestWidget.selectedForeground',
+        'editorSuggestWidget.selectedIconForeground',
+        'editorSuggestWidget.focusHighlightForeground',
+      ] as const)
+        expect(
+          getContrastRatio(
+            editor[color],
+            editor['editorSuggestWidget.selectedBackground'],
+          ),
+          color,
+        ).toBeGreaterThanOrEqual(minimumTextContrast);
+    },
+  );
 });

@@ -48,6 +48,11 @@ export const monacoThemeColors = (mode: DesignMode) => {
     'editorSuggestWidget.background': c.background.elevated,
     'editorSuggestWidget.border': c.border.default,
     'editorSuggestWidget.selectedBackground': c.action.selected,
+    // Monaco's own colors here are for a dark selection.
+    'editorSuggestWidget.selectedForeground': c.text.primary,
+    'editorSuggestWidget.selectedIconForeground': c.text.primary,
+    // The letters that match what was typed are bold, so they need no color.
+    'editorSuggestWidget.focusHighlightForeground': c.text.primary,
     'editorHoverWidget.background': c.background.elevated,
     'editorHoverWidget.border': c.border.default,
     focusBorder: c.action.focus,
