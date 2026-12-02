@@ -1004,6 +1004,13 @@ attributes:
   await page.getByRole('option', { name: 'Version 1' }).click();
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`blueprint=${code}.*version=1`));
+  // The Schema column is hidden until a viewer chooses it.
+  await page.getByRole('button', { name: 'Columns', exact: true }).click();
+  const columns = page.getByRole('dialog', { name: 'Columns' });
+  await columns
+    .getByRole('checkbox', { name: 'Show Schema column', exact: true })
+    .check();
+  await columns.getByRole('button', { name: 'Done' }).click();
   await expect(
     page.getByRole('cell', { name: 'v1 · Outdated', exact: true }),
   ).toBeVisible();
