@@ -5,8 +5,9 @@ use attricat_validation::saved_search::{MAX_RELATIONSHIP_HOPS, browse_hop};
 
 use crate::{
     BlueprintError, BlueprintKind, BrowseBy, ComponentReference, EditorReference,
-    EffectiveAttribute, MAX_GRID_COLUMNS, MAX_SUFFIX_PATHS, MAX_VIEW_EXTENSIONS, TABLE_VIEW,
-    TableColumn, ViewDefinition, ViewNode, component_manifest::validate_component,
+    EffectiveAttribute, LINKED_CREATE_VIEW, LinkedCreateAction, MAX_GRID_COLUMNS,
+    MAX_LINKED_CREATE_ACTIONS, MAX_SUFFIX_PATHS, MAX_VIEW_EXTENSIONS, QUICK_CREATE_VIEW,
+    TABLE_VIEW, TableColumn, ViewDefinition, ViewNode, component_manifest::validate_component,
     parser::validate_code, view_extension_key,
 };
 
@@ -49,6 +50,12 @@ pub(crate) fn validate_view(
                 }
                 validate_view_field(view, field, attributes, false)?;
             }
+        }
+        ViewDefinition::QuickCreate { fields } => {
+            validate_quick_create(view, fields, attributes, blueprint_kind)?;
+        }
+        ViewDefinition::LinkedCreate { actions } => {
+            validate_linked_create(view, actions, blueprint_kind)?;
         }
         ViewDefinition::Table {
             columns,
@@ -123,6 +130,79 @@ pub(crate) fn validate_view(
             for section in sections {
                 validate_view_nodes(view, &section.children, attributes, blueprint_code)?;
             }
+        }
+    }
+    Ok(())
+}
+
+/// `views.quick_create` lists distinct attributes of the record blueprint
+/// that people set in a form: scalar, file or relationship attributes, not
+/// relationship paths, nor readonly (including movement-managed), generated,
+/// balance or `owned_records` attributes.
+fn validate_quick_create(
+    view: &str,
+    fields: &[String],
+    attributes: &[EffectiveAttribute],
+    blueprint_kind: &BlueprintKind,
+) -> Result<(), BlueprintError> {
+    if view != QUICK_CREATE_VIEW || *blueprint_kind != BlueprintKind::Record {
+        return Err(BlueprintError::InvalidQuickCreateView);
+    }
+    if fields.is_empty() {
+        return Err(BlueprintError::EmptyQuickCreateFields);
+    }
+    let mut unique_fields = HashSet::new();
+    for field in fields {
+        if field.trim().is_empty() || !unique_fields.insert(field) {
+            return Err(BlueprintError::DuplicateQuickCreateField(field.clone()));
+        }
+        let attribute = attributes
+            .iter()
+            .find(|attribute| attribute.code == *field)
+            .ok_or_else(|| BlueprintError::UnknownViewField {
+                view: view.to_owned(),
+                field: field.clone(),
+            })?;
+        if attribute.readonly
+            || attribute.generated.is_some()
+            || attribute.balance.is_some()
+            || attribute.value_type == ValueType::OwnedRecords
+        {
+            return Err(BlueprintError::NonWritableQuickCreateField(field.clone()));
+        }
+    }
+    Ok(())
+}
+
+/// `views.linked_create` declares one to [`MAX_LINKED_CREATE_ACTIONS`]
+/// distinct actions. Whether each source blueprint has the relationship and
+/// it targets this blueprint is checked across blueprints, like an
+/// `incoming_relationship_list` selector.
+fn validate_linked_create(
+    view: &str,
+    actions: &[LinkedCreateAction],
+    blueprint_kind: &BlueprintKind,
+) -> Result<(), BlueprintError> {
+    if view != LINKED_CREATE_VIEW || *blueprint_kind != BlueprintKind::Record {
+        return Err(BlueprintError::InvalidLinkedCreateView);
+    }
+    if actions.is_empty() {
+        return Err(BlueprintError::EmptyLinkedCreateActions);
+    }
+    if actions.len() > MAX_LINKED_CREATE_ACTIONS {
+        return Err(BlueprintError::TooManyLinkedCreateActions {
+            max: MAX_LINKED_CREATE_ACTIONS,
+        });
+    }
+    let mut unique_actions = HashSet::new();
+    for action in actions {
+        validate_code(&action.source_blueprint, "source_blueprint")?;
+        validate_code(&action.field, "field")?;
+        if !unique_actions.insert((&action.source_blueprint, &action.field)) {
+            return Err(BlueprintError::DuplicateLinkedCreateAction {
+                source_blueprint: action.source_blueprint.clone(),
+                field: action.field.clone(),
+            });
         }
     }
     Ok(())

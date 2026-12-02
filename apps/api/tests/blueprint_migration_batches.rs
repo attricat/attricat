@@ -952,3 +952,39 @@ async fn safe_batch_ignores_ownership_and_duplicate_changes(pool: PgPool) {
         assert_eq!(impact.eligible_records, 1);
     }
 }
+
+/// `quick_create` and `linked_create` are views: adding, changing or
+/// removing them never affects stored values, so it never blocks migration.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn safe_batch_ignores_quick_create_and_linked_create_changes(pool: PgPool) {
+    let repository = AttricatRepository::new(
+        pool.clone(),
+        uuid::Uuid::from_u128(0x00000000000040008000000000000002),
+    );
+    let plain =
+        relationship_target_definition("view_company") + "  - code: city\n    value_type: string\n";
+    let company = publish_blueprint(&repository, &plain).await;
+    publish_blueprint(
+        &repository,
+        "format_version: 1\ncode: view_contact\nname: Contact\nkind: record\nviews:\n  dropdown_option:\n    type: dropdown_option\n    fields: [name]\nattributes:\n  - code: name\n    value_type: string\n  - code: company\n    value_type: relationship\n    target_blueprint: view_company\n    cardinality: one\n",
+    )
+    .await;
+    let with_views = plain.replace(
+        "attributes:\n",
+        "  quick_create:\n    type: quick_create\n    fields: [name]\n  linked_create:\n    type: linked_create\n    actions:\n      - {source_blueprint: view_contact, field: company}\nattributes:\n",
+    );
+    let changed = with_views.replace("fields: [name]", "fields: [city, name]");
+    repository
+        .create_record_with_values(company, 1, Vec::new(), Vec::new(), json!({}))
+        .await
+        .unwrap();
+    for (version, definition) in [(2, with_views), (3, changed), (4, plain)] {
+        publish_revision(&repository, company, version, definition).await;
+        let impact = repository
+            .safe_blueprint_migration_impact(company, version)
+            .await
+            .unwrap();
+        assert!(impact.blockers.is_empty(), "{:?}", impact.blockers);
+        assert_eq!(impact.eligible_records, 1);
+    }
+}

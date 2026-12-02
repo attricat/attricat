@@ -16,6 +16,8 @@ Views are optional. Without them, the web app shows attributes in declaration or
 | `detail` | The record page, its preview, and the create form. Fields are shown and edited in this layout. |
 | `table` | The Explorer's result columns. |
 | `explorer` | Explorer defaults, such as the field the **Browse by** panel lists. |
+| `quick_create` | The fields of the quick-create form. See [Quick create](#quick-create). |
+| `linked_create` | **New …** actions on the record page that create a linked record. See [Creating linked records](#creating-linked-records). |
 
 There is no separate edit view: records are edited in place on the detail layout. A blueprint that defines `views.edit` is rejected.
 
@@ -144,6 +146,34 @@ If the title field is empty, the record ID is shown. The heading is removed from
 `page_size` is required, but the link does not use it.
 
 To list and edit records that are part of this one, such as an order's lines, place its [`owned_records`](/reference/blueprint/#owned-records) attribute in a `field` block instead. It shows as an editable table, also on the create form; see [Order lines](/reference/blueprint/#order-lines). With `display: table` and `editable: true`, an `incoming_relationship_list` gives the same table for links that are not ownership.
+
+## Quick create
+
+The quick-create form asks only for what a new record needs. `quick_create` lists its fields in order:
+
+```yaml
+views:
+  quick_create:
+    type: quick_create
+    fields: [name, email, company]
+```
+
+List attributes people set, relationships included. The form always adds the attributes the `record_schema` requires, so you cannot leave one out by mistake. Without the view, the form shows the required attributes, then the `dropdown_option` label's own fields, then the full detail layout. If a value duplicates a [unique key](/reference/blueprint/#unique-keys), saving says so and offers the existing record instead. See [`quick_create`](/reference/blueprint/#quick_create) for the rules.
+
+## Creating linked records
+
+`linked_create` adds actions to the record page that create a record already linked to the current one, such as a new contact from a company's page:
+
+```yaml
+# on the company blueprint
+views:
+  linked_create:
+    type: linked_create
+    actions:
+      - {source_blueprint: contact, field: company}
+```
+
+The action is labelled **New** with the contact blueprint's name, and its form opens with `company` set to the company. `field` must be a relationship of the source blueprint that targets this one. See [`linked_create`](/reference/blueprint/#linked_create).
 
 ## Hierarchies
 

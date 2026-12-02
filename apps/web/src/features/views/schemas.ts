@@ -18,6 +18,14 @@ export const viewBlockTypes = {
   incomingRelationshipList: 'incoming_relationship_list',
   table: 'table',
   explorer: 'explorer',
+  quickCreate: 'quick_create',
+  linkedCreate: 'linked_create',
+} as const;
+
+/** Named views with platform meaning that this app reads by name. */
+export const namedViews = {
+  quickCreate: 'quick_create',
+  linkedCreate: 'linked_create',
 } as const;
 
 /** How an `incoming_relationship_list` shows the records linking to a record. */
@@ -113,6 +121,8 @@ export type ViewDefinition =
       component?: ComponentReference | null;
     }
   | { type: 'explorer'; browse_by?: string | false | null; listed?: boolean }
+  | QuickCreateView
+  | LinkedCreateView
   | Exclude<
       ViewNode,
       {
@@ -125,6 +135,16 @@ export type ViewDefinition =
           | 'incoming_relationship_list';
       }
     >;
+
+/** The fields a record's quick-create form shows (`views.quick_create`). */
+export type QuickCreateView = { type: 'quick_create'; fields: string[] };
+/** A source record that links to this one through its relationship `field`. */
+export type LinkedCreateAction = { source_blueprint: string; field: string };
+/** "New {source}" actions on a record's page (`views.linked_create`). */
+export type LinkedCreateView = {
+  type: 'linked_create';
+  actions: LinkedCreateAction[];
+};
 
 /** A view's list of the records linking to the record, as links or a table. */
 export type IncomingRelationshipListNode = Extract<
@@ -262,6 +282,16 @@ const viewDefinitionSchema: z.ZodType<ViewDefinition> = z.lazy(() =>
       type: z.literal(viewBlockTypes.explorer),
       browse_by: z.union([z.string(), z.literal(false)]).nullish(),
       listed: z.boolean().optional(),
+    }),
+    z.object({
+      type: z.literal(viewBlockTypes.quickCreate),
+      fields: z.array(z.string()),
+    }),
+    z.object({
+      type: z.literal(viewBlockTypes.linkedCreate),
+      actions: z.array(
+        z.object({ source_blueprint: z.string(), field: z.string() }),
+      ),
     }),
     ...containerBlockSchemas(),
   ]),

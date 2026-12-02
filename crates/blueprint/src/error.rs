@@ -56,6 +56,27 @@ pub enum BlueprintError {
     EmptyPageTitleFields,
     #[error("views.page_title contains duplicate field '{0}'")]
     DuplicatePageTitleField(String),
+    #[error("quick_create views must be named views.quick_create on a record blueprint")]
+    InvalidQuickCreateView,
+    #[error("views.quick_create must define at least one field")]
+    EmptyQuickCreateFields,
+    #[error("views.quick_create contains duplicate field '{0}'")]
+    DuplicateQuickCreateField(String),
+    #[error(
+        "views.quick_create field '{0}' must be an attribute people set: not readonly, generated, a balance, or owned_records"
+    )]
+    NonWritableQuickCreateField(String),
+    #[error("linked_create views must be named views.linked_create on a record blueprint")]
+    InvalidLinkedCreateView,
+    #[error("views.linked_create must define at least one action")]
+    EmptyLinkedCreateActions,
+    #[error("views.linked_create may define at most {max} actions")]
+    TooManyLinkedCreateActions { max: usize },
+    #[error("views.linked_create contains duplicate action '{source_blueprint}.{field}'")]
+    DuplicateLinkedCreateAction {
+        source_blueprint: String,
+        field: String,
+    },
     #[error("attribute '{0}' has an invalid tag")]
     InvalidAttributeTag(String),
     #[error("attribute '{code}' has unsupported value type '{value_type}'")]

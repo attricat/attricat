@@ -1038,7 +1038,18 @@
       "needsAttention": "Wymaga uwagi"
     },
     "chooseInExplorer": "Przeglądaj",
-    "stagedRowsNeedAttention": "Niektóre pozycje wymagają poprawy."
+    "stagedRowsNeedAttention": "Niektóre pozycje wymagają poprawy.",
+    "quickCreate": {
+      "title": "Nowy rekord: {{blueprint}}",
+      "newOf": "Utwórz: {{blueprint}}",
+      "createNamed": "Utwórz „{{query}}”",
+      "createNamedEllipsis": "Utwórz „{{query}}”…",
+      "browse": "Wybierz…",
+      "openFullForm": "Pokaż pełny formularz",
+      "showFewerFields": "Pokaż mniej pól",
+      "useExisting": "Użyj istniejącego rekordu",
+      "new": "Utwórz"
+    }
   },
   "exports": {
     "title": "Eksporty",

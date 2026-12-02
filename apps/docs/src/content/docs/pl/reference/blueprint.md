@@ -514,6 +514,8 @@ Wybrany atrybut zachowuje wszystkie ustawienia z mixinu. Aby uwzględnić zmiany
 | `edit` | Przestarzały i ignorowany przez aplikację internetową. Nadal akceptowany, a komponenty edycji w nim nadal są walidowane. | Blok układu |
 | `table` | Kolumny przeglądarki rekordów. | `table` |
 | `explorer` | Ustawienia domyślne przeglądarki rekordów, np. atrybut wyświetlany w panelu **Przeglądaj według**. | `explorer` |
+| `quick_create` | Pola formularza szybkiego tworzenia. Opcjonalny w schematach rekordów. | `quick_create` |
+| `linked_create` | Akcje **Utwórz: …** na stronie rekordu, które tworzą powiązane rekordy. Opcjonalny w schematach rekordów. | `linked_create` |
 
 Gdy brakuje `detail` lub `table`, aplikacja webowa wyświetla atrybuty w kolejności deklaracji.
 
@@ -565,6 +567,49 @@ views:
 | `separator` | ciąg znaków | `" · "` | Tekst wstawiany między pola. |
 
 Może go zdefiniować tylko schemat rekordów i tylko pod nazwą `page_title`. Tytuł korzysta z wartości widocznych w wybranym kontekście. Bez tego widoku lub gdy wszystkie jego pola są puste, strona rekordu używa etykiety `dropdown_option`, a następnie skróconego identyfikatora rekordu.
+
+### `quick_create`
+
+```yaml
+views:
+  quick_create:
+    type: quick_create
+    fields: [name, email, company]
+```
+
+| Klucz | Typ | Domyślnie | Opis |
+| --- | --- | --- | --- |
+| `fields` | tablica kodów atrybutów | Wymagany | Jeden lub więcej unikalnych atrybutów tego schematu w kolejności, w jakiej pokazuje je formularz szybkiego tworzenia. |
+
+- Może go zdefiniować tylko schemat rekordów i tylko pod nazwą `quick_create`.
+- Polem może być atrybut skalarny, plikowy lub relacja tego schematu; dozwolone są relacje zarówno z `cardinality: one`, jak i `many`. Ścieżki relacji, np. `company.name`, są odrzucane, podobnie jak atrybuty tylko do odczytu, `generated`, `balance` i `owned_records`, których użytkownicy nie ustawiają.
+- Formularz zawsze dodaje atrybuty wymagane przez `record_schema`, których widok nie wymienia, więc tak utworzony rekord jest poprawny.
+- Bez tego widoku formularz pokazuje wymagane atrybuty; jeśli ich nie ma, lokalne pola etykiety `dropdown_option`; a jeśli i tych brak, pełny układ `detail`.
+- Wartość, która powtarza [klucz unikalny](#klucze-unikalne), jest zgłaszana przy zapisie, z możliwością użycia istniejącego rekordu.
+- Dodanie, zmiana ani usunięcie widoku nigdy nie blokuje migracji rekordów.
+
+### `linked_create`
+
+```yaml
+# w schemacie firmy
+views:
+  linked_create:
+    type: linked_create
+    actions:
+      - {source_blueprint: contact, field: company}
+      - {source_blueprint: deal, field: company}
+```
+
+| Klucz | Typ | Domyślnie | Opis |
+| --- | --- | --- | --- |
+| `actions` | tablica mapowań | Wymagany | Od 1 do 8 akcji, każda z niepowtarzalną parą `source_blueprint` i `field`. |
+| `actions[].source_blueprint` | kod | Wymagany | Schemat rekordu tworzonego przez akcję. |
+| `actions[].field` | kod | Wymagany | Relacja schematu źródłowego, która wiąże nowy rekord z bieżącym. Jej cele muszą obejmować ten schemat. |
+
+- Może go zdefiniować tylko schemat rekordów i tylko pod nazwą `linked_create`.
+- Każda akcja pojawia się na stronie rekordu jako **Utwórz:** z nazwą schematu źródłowego. Jej formularz otwiera się z `field` ustawionym już na bieżący rekord.
+- Pakiet rozwiązań jest sprawdzany podczas planowania: `source_blueprint` musi być schematem z pakietu, a `field` jego relacją wskazującą ten schemat, tak jak w `relationships` listy `incoming_relationship_list`. Zapis przez API nie sprawdza drugiego schematu.
+- Dodanie, zmiana ani usunięcie widoku nigdy nie blokuje migracji rekordów.
 
 ### `table`
 

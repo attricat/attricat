@@ -40,6 +40,8 @@ export const attributeFilterOperators = {
   lte: 'lte',
   isSet: 'is_set',
 } as const;
+/** Pause after typing before a relationship autocomplete searches. */
+export const RELATIONSHIP_AUTOCOMPLETE_DEBOUNCE_MS = 250;
 /** Most record IDs one label lookup may name; the API enforces the same. */
 export const RECORD_LABEL_BATCH_SIZE = 100;
 export const RECORD_CHANGES_PAGE_SIZE = 25;

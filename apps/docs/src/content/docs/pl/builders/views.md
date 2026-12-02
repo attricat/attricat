@@ -16,6 +16,8 @@ Widoki są opcjonalne. Bez nich aplikacja internetowa pokazuje atrybuty w kolejn
 | `detail` | Strona rekordu, jej podgląd i formularz tworzenia. W tym układzie pola są zarówno wyświetlane, jak i edytowane. |
 | `table` | Kolumny wyników w **Przeglądarce rekordów**. |
 | `explorer` | Ustawienia domyślne **Przeglądarki rekordów**, np. atrybut wyświetlany w panelu **Przeglądaj według**. |
+| `quick_create` | Pola formularza szybkiego tworzenia. Zobacz [Szybkie tworzenie](#szybkie-tworzenie). |
+| `linked_create` | Akcje **Nowy …** na stronie rekordu, które tworzą powiązany rekord. Zobacz [Tworzenie powiązanych rekordów](#tworzenie-powiązanych-rekordów). |
 
 Nie ma osobnego widoku edycji: rekordy edytuje się na miejscu w układzie szczegółów. Schemat, który definiuje `views.edit`, zostaje odrzucony.
 
@@ -144,6 +146,34 @@ Jeśli pole tytułu jest puste, wyświetlany jest identyfikator rekordu. Nagłó
 `page_size` jest wymagane, ale łącze go nie używa.
 
 Aby pokazać i edytować rekordy, które są częścią bieżącego, np. pozycje zamówienia, umieść zamiast tego jego atrybut [`owned_records`](/pl/reference/blueprint/#rekordy-składowe) w bloku `field`. Jest on pokazywany jako edytowalna tabela, także w formularzu tworzenia; zobacz [Pozycje zlecenia](/pl/reference/blueprint/#pozycje-zlecenia). `incoming_relationship_list` z `display: table` i `editable: true` daje taką samą tabelę dla powiązań, które nie są rekordami składowymi.
+
+## Szybkie tworzenie
+
+Formularz szybkiego tworzenia pyta tylko o to, czego potrzebuje nowy rekord. `quick_create` wymienia jego pola w kolejności:
+
+```yaml
+views:
+  quick_create:
+    type: quick_create
+    fields: [name, email, company]
+```
+
+Wymień atrybuty, które ustawiają użytkownicy, także relacje. Formularz zawsze dodaje atrybuty wymagane przez `record_schema`, więc żadnego nie pominiesz przez pomyłkę. Bez tego widoku formularz pokazuje wymagane atrybuty, potem własne pola etykiety `dropdown_option`, a na końcu pełny układ szczegółów. Jeśli wartość [klucza unikalnego](/pl/reference/blueprint/#klucze-unikalne) ma już inny rekord, zapis to zgłasza i proponuje użycie tamtego rekordu. Reguły opisuje [`quick_create`](/pl/reference/blueprint/#quick_create).
+
+## Tworzenie powiązanych rekordów
+
+`linked_create` dodaje do strony rekordu akcje, które tworzą rekord od razu powiązany z bieżącym, np. nowy kontakt ze strony firmy:
+
+```yaml
+# w schemacie firmy
+views:
+  linked_create:
+    type: linked_create
+    actions:
+      - {source_blueprint: contact, field: company}
+```
+
+Akcja ma etykietę **Utwórz:** z nazwą schematu kontaktu, a jej formularz otwiera się z `company` ustawionym na tę firmę. `field` musi być relacją schematu źródłowego wskazującą ten schemat. Zobacz [`linked_create`](/pl/reference/blueprint/#linked_create).
 
 ## Hierarchie
 

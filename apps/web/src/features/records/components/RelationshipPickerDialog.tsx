@@ -2,7 +2,9 @@ import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import type { RelationshipTargetFilter } from './relationshipScope';
 import type { RecordSearchFilter } from '../schemas';
 import { useTranslation } from 'react-i18next';
-import { Stack, Typography } from '@mui/material';
+import { Button, Stack, Typography } from '@mui/material';
+import { PlusIcon } from 'lucide-react';
+import { useRecordLabels } from '../useRecordLabels';
 import { useQuery } from '@tanstack/react-query';
 import { EmptyState } from '../../../components/EmptyState';
 import { LoadMoreButton } from '../../../components/LoadMoreButton';
@@ -43,6 +45,7 @@ export const RelationshipPickerDialog = ({
   isSingle,
   onApply,
   onClose,
+  onCreate,
   open,
   previewSelectRef,
   previewSelectManyRef,
@@ -59,6 +62,12 @@ export const RelationshipPickerDialog = ({
   isSingle: boolean;
   onApply: (ids: string[]) => void;
   onClose: () => void;
+  /**
+   * Creates a record of `blueprint` in place, starting from the typed
+   * `query`; absent when the field may not offer it. The field hands the new
+   * record back through `previewSelectRef`.
+   */
+  onCreate?: (blueprint: string, query: string) => void;
   open: boolean;
   /** Where the picker takes a record selected from its preview tab. */
   previewSelectRef: RefObject<((id: string) => void) | null>;
@@ -139,8 +148,25 @@ export const RelationshipPickerDialog = ({
     )?.name;
     return name ? lexiconText(name) : code;
   };
+  // Records created in place are not among the loaded options yet.
+  const draftLabels = useRecordLabels(
+    draftIds.filter(
+      (id) =>
+        knownLabels[id] === undefined &&
+        !labelById.has(id) &&
+        !selectionLabels.has(id),
+    ),
+  );
   const labelForId = (id: string) =>
-    knownLabels[id] ?? labelById.get(id) ?? selectionLabels.get(id) ?? id;
+    knownLabels[id] ??
+    labelById.get(id) ??
+    selectionLabels.get(id) ??
+    draftLabels.get(id) ??
+    id;
+  const createTarget =
+    onCreate && targetBlueprint
+      ? () => onCreate(targetBlueprint, query)
+      : undefined;
   const selectTarget = (id: string, label: string) => {
     setKnownLabels((current) => ({ ...current, [id]: label }));
     setDraftIds((current) =>
@@ -186,7 +212,14 @@ export const RelationshipPickerDialog = ({
           value={targetBlueprint}
         />
         <RelationshipTargetSearchRow
+          createLabel={
+            targetBlueprint &&
+            t('records.quickCreate.newOf', {
+              blueprint: blueprintName(targetBlueprint),
+            })
+          }
           explorerHref={explorerHref}
+          onCreate={createTarget}
           onQueryChange={setQuery}
           query={query}
         />
@@ -221,6 +254,20 @@ export const RelationshipPickerDialog = ({
           </RelationshipTargetList>
           {!targets.isPending && !targets.isError && options.length === 0 && (
             <EmptyState
+              action={
+                createTarget &&
+                query.trim() && (
+                  <Button
+                    onClick={createTarget}
+                    startIcon={<PlusIcon />}
+                    variant="contained"
+                  >
+                    {t('records.quickCreate.createNamed', {
+                      query: query.trim(),
+                    })}
+                  </Button>
+                )
+              }
               icon={RecordIcon}
               title={t('records.noRelationshipOptions')}
             />

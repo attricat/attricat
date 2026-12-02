@@ -91,6 +91,8 @@ pub fn lexicon_texts(definition: &BlueprintDefinition) -> Vec<LexiconText<'_>> {
             ViewDefinition::Table { .. }
             | ViewDefinition::DropdownOption { .. }
             | ViewDefinition::PageTitle { .. }
+            | ViewDefinition::QuickCreate { .. }
+            | ViewDefinition::LinkedCreate { .. }
             | ViewDefinition::Explorer { .. } => {}
         }
     }

@@ -126,6 +126,12 @@ pub const TABLE_VIEW: &str = "table";
 /// Views whose `extensions` list places contributions: `detail` (the record
 /// page and form) and `table` (the Explorer).
 pub const EXTENSION_VIEWS: &[&str] = &[DETAIL_VIEW, TABLE_VIEW];
+/// The view that lists the fields of the quick-create form.
+pub const QUICK_CREATE_VIEW: &str = "quick_create";
+/// The view that declares actions creating linked records from a record page.
+pub const LINKED_CREATE_VIEW: &str = "linked_create";
+/// The most actions one `linked_create` view may declare.
+pub const MAX_LINKED_CREATE_ACTIONS: usize = 8;
 /// View names with platform meaning, offered to editors as suggestions.
 pub const KNOWN_VIEW_NAMES: &[&str] = &[
     "dropdown_option",
@@ -133,6 +139,8 @@ pub const KNOWN_VIEW_NAMES: &[&str] = &[
     "detail",
     "table",
     "explorer",
+    QUICK_CREATE_VIEW,
+    LINKED_CREATE_VIEW,
 ];
 
 pub const CONNECTOR_JOB_DIRECTIONS: &[&str] = &["import", "export"];
@@ -216,9 +224,24 @@ pub struct IncomingRelationship {
     pub field: String,
 }
 
+/// An action of a `linked_create` view: create a record of
+/// `source_blueprint` whose relationship `field` links to the current record.
+#[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct LinkedCreateAction {
+    /// Blueprint of the record the action creates.
+    #[schemars(extend("x-attricat-reference" = "blueprint"))]
+    pub source_blueprint: String,
+    /// Relationship attribute on the source blueprint that the new record
+    /// links to the current record with. It must target this blueprint.
+    pub field: String,
+}
+
 /// A named view. `dropdown_option` labels relationship choices, `page_title`
 /// names the record page, `table` configures Explorer columns, `explorer`
-/// sets Explorer defaults, and layout roots arrange `detail` and `edit`.
+/// sets Explorer defaults, `quick_create` lists the quick-create form's
+/// fields, `linked_create` offers creating linked records from the record
+/// page, and layout roots arrange `detail` and `edit`.
 #[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ViewDefinition {
@@ -241,6 +264,24 @@ pub enum ViewDefinition {
         /// Text between title fields. Defaults to ` · `.
         #[serde(default = "default_display_separator")]
         separator: String,
+    },
+    /// Fields of the quick-create form, in order. The form also shows the
+    /// `record_schema`'s required attributes this list leaves out.
+    QuickCreate {
+        /// Attributes of this blueprint that people set, including
+        /// relationships; not readonly, generated, balance or
+        /// `owned_records` attributes.
+        #[schemars(extend("x-attricat-reference" = "attribute"))]
+        fields: Vec<String>,
+    },
+    /// Actions on the record page that create a record of another
+    /// blueprint linked to this record.
+    LinkedCreate {
+        /// The actions, in display order: one to
+        /// [`MAX_LINKED_CREATE_ACTIONS`] distinct source blueprint and
+        /// field pairs.
+        #[schemars(length(min = 1, max = MAX_LINKED_CREATE_ACTIONS))]
+        actions: Vec<LinkedCreateAction>,
     },
     /// Explorer table columns.
     Table {
@@ -370,7 +411,11 @@ impl ViewDefinition {
             | Self::Section { extensions, .. }
             | Self::Tabs { extensions, .. }
             | Self::Accordion { extensions, .. } => extensions,
-            Self::DropdownOption { .. } | Self::PageTitle { .. } | Self::Explorer { .. } => &[],
+            Self::DropdownOption { .. }
+            | Self::PageTitle { .. }
+            | Self::QuickCreate { .. }
+            | Self::LinkedCreate { .. }
+            | Self::Explorer { .. } => &[],
         }
     }
 
@@ -403,6 +448,8 @@ impl ViewDefinition {
             Self::Table { columns: None, .. }
             | Self::DropdownOption { .. }
             | Self::PageTitle { .. }
+            | Self::QuickCreate { .. }
+            | Self::LinkedCreate { .. }
             | Self::Explorer { .. } => {}
         }
         found

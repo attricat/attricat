@@ -44,14 +44,16 @@
       "additionalProperties": {
         "$ref": "#/$defs/ViewDefinition"
       },
-      "description": "Named views: `dropdown_option`, `page_title`, `table`, `detail`, and `explorer`.\nThe `detail` layout also drives editing.",
+      "description": "Named views: `dropdown_option`, `page_title`, `table`, `detail`, `explorer`,\n`quick_create`, and `linked_create`.\nThe `detail` layout also drives editing.",
       "default": {},
       "x-attricat-key-suggestions": [
         "dropdown_option",
         "page_title",
         "detail",
         "table",
-        "explorer"
+        "explorer",
+        "quick_create",
+        "linked_create"
       ]
     },
     "record_schema": {
@@ -230,6 +232,53 @@
             "fields"
           ],
           "description": "Title of the record page and its browser tab."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "quick_create"
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Attributes of this blueprint that people set, including\nrelationships; not readonly, generated, balance or\n`owned_records` attributes.",
+              "x-attricat-reference": "attribute"
+            }
+          },
+          "required": [
+            "type",
+            "fields"
+          ],
+          "description": "Fields of the quick-create form, in order. The form also shows the\n`record_schema`'s required attributes this list leaves out."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "linked_create"
+            },
+            "actions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/LinkedCreateAction"
+              },
+              "description": "The actions, in display order: one to\n[`MAX_LINKED_CREATE_ACTIONS`] distinct source blueprint and\nfield pairs.",
+              "minItems": 1,
+              "maxItems": 8
+            }
+          },
+          "required": [
+            "type",
+            "actions"
+          ],
+          "description": "Actions on the record page that create a record of another\nblueprint linked to this record."
         },
         {
           "type": "object",
@@ -536,7 +585,27 @@
           "description": "Blocks split into collapsible sections."
         }
       ],
-      "description": "A named view. `dropdown_option` labels relationship choices, `page_title`\nnames the record page, `table` configures Explorer columns, `explorer`\nsets Explorer defaults, and layout roots arrange `detail` and `edit`."
+      "description": "A named view. `dropdown_option` labels relationship choices, `page_title`\nnames the record page, `table` configures Explorer columns, `explorer`\nsets Explorer defaults, `quick_create` lists the quick-create form's\nfields, `linked_create` offers creating linked records from the record\npage, and layout roots arrange `detail` and `edit`."
+    },
+    "LinkedCreateAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source_blueprint": {
+          "type": "string",
+          "description": "Blueprint of the record the action creates.",
+          "x-attricat-reference": "blueprint"
+        },
+        "field": {
+          "type": "string",
+          "description": "Relationship attribute on the source blueprint that the new record\nlinks to the current record with. It must target this blueprint."
+        }
+      },
+      "required": [
+        "source_blueprint",
+        "field"
+      ],
+      "description": "An action of a `linked_create` view: create a record of\n`source_blueprint` whose relationship `field` links to the current record."
     },
     "TableColumn": {
       "type": "object",
