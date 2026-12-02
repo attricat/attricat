@@ -68,8 +68,10 @@ const isScopeOption = (option: Option): option is ScopeOption =>
 
 /** Groups the create and browse options apart from any blueprint's records. */
 const actionGroup = '';
-/** The narrowest the list of options gets, below a narrow field. */
+/** The narrowest the list of options gets below a narrow field, on a phone
+ * and on a desktop. */
 const optionsListMinWidth = 400;
+const desktopOptionsListMinWidth = 560;
 
 /**
  * Picks the records a relationship links to by typing part of their label.
@@ -440,7 +442,12 @@ export const RelationshipAutocomplete = ({
         // Labels stay readable below a narrow field, such as a table cell.
         popper: {
           placement: 'bottom-start',
-          sx: { minWidth: `min(${optionsListMinWidth}px, 100vw)` },
+          sx: {
+            minWidth: {
+              xs: `min(${optionsListMinWidth}px, 100vw)`,
+              md: desktopOptionsListMinWidth,
+            },
+          },
         },
       }}
       renderGroup={(params) => (
