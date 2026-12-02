@@ -7,62 +7,43 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { compactOutlinedActionButtonSx } from '../../components/CompactOutlinedActionButton';
 import type { Attribute, Blueprint } from '../records/api';
-import { isHiddenByDefault } from '../records/attributeVisibility';
 import { attributeLabel } from '../records/recordDisplay';
-import { isOwnedRecords } from '../views/ownedRecords';
 import { systemTagLabel } from '../records/systemTags';
 import { tagColorsOptions } from '../tag-colors/queryOptions';
-import {
-  attachedReusableCode,
-  attributeForReusable,
-} from '../reusable-attributes/attributeForReusable';
-import { reusableFilterFieldOptions } from '../reusable-attributes/queryOptions';
 import { tagColorOf } from '../tag-colors/tagColors';
 import { AttributeFilterDialog } from './AttributeFilterDialog';
 import { principalConfiguration } from '../principals/principal';
 import { usePrincipalDirectory } from '../principals/usePrincipalDirectory';
-import {
-  attributeFilterKey,
-  attributeFilterLabel,
-  isFilterableAttribute,
-} from './attributeFilters';
+import { attributeFilterKey, attributeFilterLabel } from './attributeFilters';
 import {
   attributeFilterInputValue,
   emptyAttributeFilterDraft,
   type AttributeFilterDraft,
   type AttributeFilterRequest,
 } from './attributeFilterValues';
-import {
-  explorerVisibilityScope,
-  maximumAttributeFilters,
-  maximumSystemTagFilters,
-} from './constants';
-import { attributeCardinalities } from '../records/constants';
+import { maximumAttributeFilters, maximumSystemTagFilters } from './constants';
 import { ExplorerFilterChip } from './ExplorerFilterChip';
 import { RelationshipFacetChip } from './RelationshipFacetChip';
 import { SystemTagFilterPicker } from './SystemTagFilterPicker';
 import {
-  hasSingleFilterTarget,
   type ExplorerRelationshipFacet,
   type RelationshipFacetUpdate,
   type RelationshipFilterAttribute,
 } from './relationshipFilterTypes';
 import type { AttributeFilter } from './search';
-import { useRelationshipFilterPaths } from './useRelationshipFilterPaths';
+import {
+  useExplorerFilterFields,
+  type ExplorerPathAttribute,
+} from './useExplorerFilterFields';
 import { smallIconSize } from '../../components/iconSizes';
 import { useTimeZone } from '../../time/useInstantFormat';
 import { lexiconText } from '../lexicon/lexicon';
-import { attributeValueTypes } from '../records/valueTypes';
 import {
   ExportStatusFilterControl,
   type ExportStatusFilterValue,
 } from '../extension-exports/ExportStatusFilterControl';
 import { DataQualityFilterControl } from '../rules/DataQualityFilterControl';
 import type { DataQualityFilter } from '../rules/constants';
-import {
-  isRelationshipPath,
-  relationshipPathLabel,
-} from './explorerTableColumns';
 
 type Props = {
   filters: AttributeFilter[];
@@ -73,13 +54,7 @@ type Props = {
   /** Receives focus when the last chip is removed and nothing can be added. */
   emptyFocusTarget?: RefObject<HTMLElement | null>;
   facets?: ExplorerRelationshipFacet[];
-  pathAttributes?: {
-    code: string;
-    value_type: Attribute['value_type'];
-    declared_on?: string[];
-    name?: string;
-    blueprint_name?: string;
-  }[];
+  pathAttributes?: ExplorerPathAttribute[];
   relationshipAttributes?: RelationshipFilterAttribute[];
   onAdd: (filter: AttributeFilter) => void;
   onRemove: (index: number) => void;
@@ -206,79 +181,21 @@ export const ExplorerFilterBar = ({
       setOpen(true);
     }
   }
-  // Relationship facets list one blueprint's records, so only single-target
-  // relationships lead to the relationships of their targets. Scalar fields
-  // through any relationship come from the table's path columns. What the
-  // records that are part of these link to is picked under one Contains.
-  // A path or Contains filter from a link or saved view is named as when it
-  // was chosen.
-  const ownedAttributes = attributes.filter(isOwnedRecords);
-  const hasPathFilter =
-    facets.some(
-      ({ sourceRelationship: { code } }) =>
-        isRelationshipPath(code) ||
-        ownedAttributes.some((attribute) => attribute.code === code),
-    ) || filters.some((filter) => isRelationshipPath(filter.field));
-  const relationshipPaths = useRelationshipFilterPaths(
-    blueprint,
-    relationshipAttributes.filter(hasSingleFilterTarget),
-    (open && editor.editingIndex === null) || hasPathFilter,
-    ownedAttributes,
-  );
+  const { containsFilters, filterableAttributes, relationshipPaths } =
+    useExplorerFilterFields({
+      attributes,
+      blueprint,
+      choosingField: open && editor.editingIndex === null,
+      facets,
+      filters,
+      pathAttributes,
+      relationshipAttributes,
+    });
   const blueprintName = (code: string) => {
     const name = blueprints.find((item) => item.code === code)?.name;
     return name === undefined ? code : lexiconText(name);
   };
 
-  // Each `owned_records` attribute picks what its records link to, such as
-  // "Lines contain" an item.
-  const containsFilters: RelationshipFilterAttribute[] =
-    relationshipPaths.ownedFilters.map(({ attribute, targets }) => ({
-      cardinality: attributeCardinalities.many,
-      code: attribute.code,
-      name: t('explorer.containsRecord', { field: attributeLabel(attribute) }),
-      target_blueprint_codes: targets,
-      ...(targets.length === 1 && { target_blueprint_code: targets[0] }),
-      value_type: attributeValueTypes.relationship,
-    }));
-  const reusableFields = useQuery(reusableFilterFieldOptions(blueprint));
-  // Attached reusable attributes are filtered by their qualified code.
-  const reusableAttributes = (reusableFields.data ?? []).map((reusable) => ({
-    ...attributeForReusable(reusable),
-    code: attachedReusableCode(reusable),
-  }));
-  const localAttributes = [...attributes, ...reusableAttributes].filter(
-    (attribute) =>
-      isFilterableAttribute(attribute) &&
-      !isHiddenByDefault(attribute, explorerVisibilityScope),
-  );
-  const filterableAttributes: Attribute[] = [
-    ...new Map(
-      [
-        ...localAttributes,
-        // Table path entries carry only a code, type and names; never let one
-        // replace a local attribute's name and schema (status and assignee
-        // pickers). A relationship path is named like its column.
-        ...pathAttributes
-          .filter(
-            (path) =>
-              !localAttributes.some(
-                (attribute) => attribute.code === path.code,
-              ),
-          )
-          .map((path) => ({
-            code: path.code,
-            value_type: path.value_type,
-            ...(isRelationshipPath(path.code) && {
-              name: relationshipPathLabel(path.code, path),
-            }),
-          })),
-        ...relationshipAttributes,
-        ...relationshipPaths.relationshipPaths,
-        ...containsFilters,
-      ].map((attribute) => [attribute.code, attribute]),
-    ).values(),
-  ];
   const maximumReached = filters.length >= maximumAttributeFilters;
   const directory = usePrincipalDirectory(
     attributes.some((attribute) => principalConfiguration(attribute)),
