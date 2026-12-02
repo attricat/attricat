@@ -1,6 +1,4 @@
-import { useExtensionRuntime } from '../extensions/useExtensionRuntime';
 import { useNavigate } from '@tanstack/react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { getCoreRowModel, useLegacyTable } from '@tanstack/react-table/legacy';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Paper } from '@mui/material';
@@ -9,7 +7,6 @@ import {
   Suspense,
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -25,43 +22,29 @@ import {
   resultRowOverscan,
 } from './constants';
 import { ExplorerSortContext } from './explorerSortContext';
-import { prefetchRecordPanel } from './prefetchRecordPanel';
 import { RecordActionsMenu } from './RecordActionsMenu';
 import { useRelationshipPickerSession } from './relationshipPickerSession';
 import {
   ExplorerBulkExtensionActions,
   ExplorerExtensionActions,
 } from './ExplorerExtensionActions';
-import {
-  arrangeExplorerColumns,
-  buildExplorerColumnDefinitions,
-} from './ExplorerResultColumns';
 import { ExplorerResultsToolbar } from './ExplorerResultsToolbar';
 import type { ActionMenuPosition, OpenRecordPanel } from './ExplorerTableCells';
-import {
-  buildExplorerTableColumns,
-  configurableColumnIds,
-  explorerColumnLabel,
-  explorerColumnValueType,
-} from './explorerTableColumns';
 import type { AttributeFilterDraft } from './attributeFilterValues';
 import type { ExplorerSort } from './search';
 import { SendSelectedToAgentDialog } from './SendSelectedToAgentDialog';
 import { useRecordPublicationActions } from './useRecordPublicationActions';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
-import { useExplorerColumnPreferences } from './useExplorerColumnPreferences';
 import type { ExplorerSelection } from './useExplorerSelection';
+import { useExplorerPaletteSurfaces } from './useExplorerPaletteSurfaces';
+import { useExplorerResultColumns } from './useExplorerResultColumns';
 import { VirtualizedExplorerTable } from './VirtualizedExplorerTable';
-import { useTimeZone } from '../../time/useInstantFormat';
 import { lexiconText } from '../lexicon/lexicon';
 import { EmptyState } from '../../components/EmptyState';
 import { RecordIcon } from '../../components/systemIcons';
 import { useCan, useCanOn } from '../auth/useCan';
-import { useLatestCallback } from '../../components/useLatestCallback';
 import { capabilities, accessTargetKinds } from '../auth/capabilities';
 import { ExplorerFieldNotesProvider } from '../extensions/ExplorerFieldNotes';
-import { extensionOutlets } from '../extensions/constants';
-import { usePaletteSurface } from '../extensions/actionPaletteStore';
 
 // The column dialog carries drag-and-drop; load it when first opened so it
 // stays out of the Explorer's startup bundle.
@@ -147,7 +130,6 @@ export const ExplorerResultsTable = ({
   const { t } = useTranslation();
   const picking = useRelationshipPickerSession() !== null;
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const [deleteRecordId, setDeleteRecordId] = useState<string | null>(null);
   const [duplicateRecordId, setDuplicateRecordId] = useState<string | null>(
     null,
@@ -227,94 +209,26 @@ export const ExplorerResultsTable = ({
     publicationContextId,
     canPublish ? activeActionRecord?.id : undefined,
   );
-  const tableColumns = useMemo(
-    () => buildExplorerTableColumns(blueprint, relationshipSortAvailable),
-    [blueprint, relationshipSortAvailable],
-  );
-  const columnIds = configurableColumnIds(tableColumns);
-  const columnPreferences = useExplorerColumnPreferences(
-    blueprint.blueprint.id,
-    columnIds,
-  );
-  const timeZone = useTimeZone();
-  const runtime = useExtensionRuntime();
-  // Rows render only when their own data changes, so the column definitions
-  // and every callback they close over keep their identity across renders.
-  const sortChange = useLatestCallback(onSortChange);
-  const filterCell = useLatestCallback((draft: AttributeFilterDraft) =>
-    onFilterCell?.(draft),
-  );
-  const openPanel = useLatestCallback<Parameters<OpenRecordPanel>, void>(
-    (recordId, opener) => onOpenPanel?.(recordId, opener),
-  );
-  const prefetchPanel = useLatestCallback((record: RecordItem) =>
-    prefetchRecordPanel(queryClient, record, blueprint, publicationContextId),
-  );
   const openActions = useCallback(
     (recordId: string, position: ActionMenuPosition) =>
       setActionMenu({ recordId, position }),
     [],
   );
-  const hasPanel = Boolean(onOpenPanel);
-  const hasCellFilter = Boolean(onFilterCell);
-  const filterSystemTag = useLatestCallback((tag: string) =>
-    onFilterSystemTag?.(tag),
-  );
-  const hasTagFilter = Boolean(onFilterSystemTag);
-  const columnDefinitions = useMemo(
-    () =>
-      buildExplorerColumnDefinitions({
-        blueprint,
-        tableColumns,
-        contextCodes,
-        publicationContextCode,
-        publicationContextId,
-        publicationSortAvailable,
-        runtime: runtime.data,
-        onSortChange: sortChange,
-        onFilterCell: hasCellFilter ? filterCell : undefined,
-        onFilterSystemTag: hasTagFilter ? filterSystemTag : undefined,
-        onOpenActions: openActions,
-        onOpenPanel: hasPanel ? openPanel : undefined,
-        onPrefetchPanel: hasPanel ? prefetchPanel : undefined,
-        t,
-        timeZone,
-      }),
-    [
+  const { columnPreferences, columns, preferenceColumns } =
+    useExplorerResultColumns({
       blueprint,
       contextCodes,
-      filterCell,
-      filterSystemTag,
-      hasCellFilter,
-      hasTagFilter,
-      hasPanel,
-      openActions,
-      openPanel,
-      prefetchPanel,
+      onFilterCell,
+      onFilterSystemTag,
+      onOpenActions: openActions,
+      onOpenPanel,
+      onSortChange,
       publicationContextCode,
       publicationContextId,
       publicationSortAvailable,
-      runtime.data,
-      sortChange,
-      t,
-      tableColumns,
-      timeZone,
-    ],
-  );
-  const columns = useMemo(
-    () =>
-      arrangeExplorerColumns(
-        columnDefinitions,
-        columnPreferences.preferences,
-        selection.selectionMode,
-      ),
-    [columnDefinitions, columnPreferences.preferences, selection.selectionMode],
-  );
-  const preferenceColumns = columnIds.map((id) => ({
-    id,
-    label: explorerColumnLabel(t, id, tableColumns, publicationContextCode),
-    valueType: explorerColumnValueType(blueprint, id),
-  }));
+      relationshipSortAvailable,
+      selectionMode: selection.selectionMode,
+    });
   const table = useLegacyTable({
     data: items,
     columns,
@@ -327,48 +241,12 @@ export const ExplorerResultsTable = ({
 
   // Field notes are asked for the loaded rows, in display order.
   const itemIds = items.map((item) => item.id);
-  // The palette offers the toolbar's actions, and the selection's while one
-  // exists in the shown revision.
-  const explorerScope = {
-    blueprintId: blueprint.blueprint.id,
-    blueprintVersion: blueprint.blueprint.version,
-  };
-  const selectedInRevision =
-    selection.selectedItems.length > 0 &&
-    selection.selectedItems.every(
-      (item) => item.blueprint_version === blueprint.blueprint.version,
-    );
-  usePaletteSurface(
-    'explorer-toolbar',
-    showExplorerActions
-      ? {
-          outlet: extensionOutlets.explorerAction,
-          runtimeScope: explorerScope,
-          target: {
-            ...explorerScope,
-            blueprintCode: blueprint.blueprint.code,
-            contextId: publicationContextId ?? null,
-            recordIds: [],
-          },
-        }
-      : undefined,
-  );
-  usePaletteSurface(
-    'explorer-selection',
-    showExplorerActions && selectedInRevision
-      ? {
-          outlet: extensionOutlets.explorerBulkAction,
-          runtimeScope: explorerScope,
-          target: {
-            ...explorerScope,
-            blueprintCode: blueprint.blueprint.code,
-            contextId: publicationContextId ?? null,
-            recordIds: selection.selectedItems.map((item) => item.id),
-            recordTags: selection.selectedItems.map((item) => item.system_tags),
-          },
-        }
-      : undefined,
-  );
+  useExplorerPaletteSurfaces({
+    blueprint: blueprint.blueprint,
+    contextId: publicationContextId,
+    enabled: showExplorerActions,
+    selectedItems: selection.selectedItems,
+  });
   return (
     <ExplorerFieldNotesProvider
       blueprintCode={blueprint.blueprint.code}
@@ -433,7 +311,7 @@ export const ExplorerResultsTable = ({
             isFetching={isFetching}
             isFetchingNextPage={isFetchingNextPage}
             onLoadMore={onLoadMore}
-            highlightPanelRecord={hasPanel}
+            highlightPanelRecord={Boolean(onOpenPanel)}
             fitRows={fitRows}
           />
         </ExplorerSortContext>
