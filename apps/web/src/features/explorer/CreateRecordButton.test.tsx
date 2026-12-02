@@ -118,4 +118,22 @@ describe('CreateRecordButton', () => {
       ).toBeNull(),
     );
   });
+
+  it('renders nothing for records created with their owner', async () => {
+    // Such as a document's lines, added in the document's lines table.
+    vi.mocked(getBlueprintByCode).mockResolvedValue({
+      ...blueprint([{ code: 'title', name: 'Title', value_type: 'string' }]),
+      owner: {
+        blueprint: 'receipt',
+        attribute: 'lines',
+        back_link: 'document',
+      },
+    });
+    renderButton();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Create Product' }),
+      ).toBeNull(),
+    );
+  });
 });

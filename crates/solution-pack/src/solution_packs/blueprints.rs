@@ -6,8 +6,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use attricat_blueprint::{
     BackLinkShape, BlueprintDefinition, BlueprintError, BlueprintKind, BrowseBy, CompiledBlueprint,
-    ResolvedInclude, TargetAttributeShape, ViewDefinition, ViewNode, back_link_problem,
-    picker_filter_problem, picker_filter_target, target_scope_problem, target_scope_target,
+    LinkedCreateAction, MovementDefinition, ResolvedInclude, TargetAttributeShape, ViewDefinition,
+    ViewNode, back_link_problem, picker_filter_problem, picker_filter_target, target_scope_problem,
+    target_scope_target,
 };
 use attricat_validation::relationship_path::{CodeMatch, WalkError, resolve_in, walk_path};
 use attricat_validation::saved_search::browse_hop;
@@ -1051,6 +1052,7 @@ fn validate_incoming_relationships_in_view(
                     &action.field,
                     blueprints,
                 )?;
+                validate_linked_create_field(owner_key, action, blueprints)?;
             }
             Ok(())
         }
@@ -1113,6 +1115,48 @@ fn validate_incoming_relationships_in_nodes(
             | ViewNode::Field { .. }
             | ViewNode::RelationshipList { .. } => {}
         }
+    }
+    Ok(())
+}
+
+/// A `linked_create` action opens the source blueprint's create form with
+/// `field` set, so the form must take it: not a movement-managed target nor
+/// another read-only attribute, unless the record schema requires it and a
+/// new record's form therefore asks for it. Runs after
+/// [`validate_source_blueprint_selector`] has found the source and field.
+fn validate_linked_create_field(
+    owner_key: &str,
+    action: &LinkedCreateAction,
+    blueprints: &HashMap<&str, (&str, &CompiledBlueprint)>,
+) -> Result<(), SolutionPackError> {
+    let Some((source_key, source)) = blueprints.get(action.source_blueprint.as_str()) else {
+        return Ok(());
+    };
+    let field = action.field.as_str();
+    if source
+        .movements
+        .iter()
+        .flat_map(MovementDefinition::managed_attributes)
+        .any(|managed| managed == field)
+    {
+        return invalid(format!(
+            "blueprint '{owner_key}' linked create action source '{source_key}' field '{field}' is set by a movement and cannot be given on create"
+        ));
+    }
+    let readonly = source
+        .attributes
+        .iter()
+        .any(|attribute| attribute.code == field && attribute.readonly);
+    let required = source
+        .record_schema
+        .as_ref()
+        .and_then(|schema| schema.get("required"))
+        .and_then(Value::as_array)
+        .is_some_and(|required| required.iter().any(|code| code.as_str() == Some(field)));
+    if readonly && !required {
+        return invalid(format!(
+            "blueprint '{owner_key}' linked create action source '{source_key}' field '{field}' is read-only and cannot be given on create"
+        ));
     }
     Ok(())
 }

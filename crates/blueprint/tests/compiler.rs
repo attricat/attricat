@@ -699,6 +699,22 @@ attributes:
     .unwrap();
     assert!(links["children"][0].get("display").is_none());
     assert!(links["children"][0].get("editable").is_none());
+    assert!(links["children"][0].get("create").is_none());
+    assert!(
+        links["children"][0]["relationships"][0]
+            .get("create")
+            .is_none()
+    );
+
+    // Links may leave out their New buttons, for the list or a relationship.
+    let no_create = source.replace("page_size: 10", "page_size: 10\n        create: false");
+    let compiled = compile(parse(&no_create).unwrap(), &[], &no_create).unwrap();
+    let detail = serde_json::to_value(&compiled.views["detail"]).unwrap();
+    assert_eq!(detail["children"][0]["create"], false);
+    let one_no_create = source.replace("field: categories}", "field: categories, create: false}");
+    let compiled = compile(parse(&one_no_create).unwrap(), &[], &one_no_create).unwrap();
+    let detail = serde_json::to_value(&compiled.views["detail"]).unwrap();
+    assert_eq!(detail["children"][0]["relationships"][0]["create"], false);
     for (invalid, expected) in [
         (
             table.replace(
@@ -708,6 +724,11 @@ attributes:
             "exactly one relationship",
         ),
         (source.replace("page_size: 10", "page_size: 10\n        editable: true"), "need display: table"),
+        (table.replace("display: table", "display: table\n        create: false"), "create needs display: links"),
+        (
+            table.replace("field: categories}", "field: categories, create: false}"),
+            "create needs display: links",
+        ),
     ] {
         let error = compile(parse(&invalid).unwrap(), &[], &invalid).unwrap_err();
         assert!(error.to_string().contains(expected), "{error}");

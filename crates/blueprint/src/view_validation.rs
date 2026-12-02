@@ -366,6 +366,7 @@ fn validate_view_nodes(
                 display,
                 editable,
                 columns,
+                create,
                 component,
             } => {
                 if view != "detail" {
@@ -402,6 +403,17 @@ fn validate_view_nodes(
                     return Err(BlueprintError::InvalidIncomingRelationshipTable {
                         view: view.to_owned(),
                         message: "editable and columns need display: table".to_owned(),
+                    });
+                }
+                if (!*create
+                    || relationships
+                        .iter()
+                        .any(|relationship| !relationship.create))
+                    && *display == crate::ast::IncomingDisplay::Table
+                {
+                    return Err(BlueprintError::InvalidIncomingRelationshipTable {
+                        view: view.to_owned(),
+                        message: "create needs display: links".to_owned(),
                     });
                 }
                 for column in columns {

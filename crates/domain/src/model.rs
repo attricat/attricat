@@ -478,6 +478,23 @@ pub struct BlueprintWithAttributes {
     pub attributes: Vec<Attribute>,
     #[serde(default)]
     pub table_path_attributes: Vec<TablePathAttribute>,
+    /// The published blueprint whose records this blueprint's records are
+    /// part of, such as the document of a document line. Such records are
+    /// created with their owner, not on their own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<BlueprintOwner>,
+}
+
+/// An `owned_records` attribute of another published blueprint that owns a
+/// blueprint's records.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlueprintOwner {
+    /// The owner blueprint's code.
+    pub blueprint: String,
+    /// Its `owned_records` attribute.
+    pub attribute: String,
+    /// The owned blueprint's relationship back to the owner.
+    pub back_link: String,
 }
 
 /// A newly published blueprint revision with the enabled rules it no longer

@@ -222,6 +222,11 @@ pub struct IncomingRelationship {
     pub source_blueprint: String,
     /// Relationship attribute on the source blueprint.
     pub field: String,
+    /// With `display: links`, `false` leaves out this relationship's New
+    /// button.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    #[schemars(default = "default_true")]
+    pub create: bool,
 }
 
 /// An action of a `linked_create` view: create a record of
@@ -668,10 +673,26 @@ pub enum ViewNode {
         /// to this record when empty.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         columns: Vec<String>,
+        /// With `display: links`, people who can write records get a New
+        /// button per relationship that creates a record linking here.
+        /// `false` leaves them out, such as for records created as part of
+        /// another record.
+        #[serde(default = "default_true", skip_serializing_if = "is_true")]
+        #[schemars(default = "default_true")]
+        create: bool,
         /// Registered component that renders this block.
         #[serde(default)]
         component: Option<ComponentReference>,
     },
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde passes a reference
+fn is_true(value: &bool) -> bool {
+    *value
 }
 
 /// How an `incoming_relationship_list` shows the records linking to a record.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Attribute, BlueprintWithAttributes } from './api';
-import { offersCreate } from './creatable';
+import { offersCreate, offersLinkedCreate } from './creatable';
 
 const blueprint = (
   attributes: Attribute[],
@@ -80,5 +80,91 @@ describe('offersCreate', () => {
         }),
       ),
     ).toBe(true);
+  });
+});
+
+describe('offersLinkedCreate', () => {
+  const link: Attribute = {
+    code: 'stock_item',
+    name: 'Stock item',
+    value_type: 'relationship',
+  };
+  const title: Attribute = {
+    code: 'title',
+    name: 'Title',
+    value_type: 'string',
+  };
+
+  it('offers a form that starts out linking through an enterable relationship', () => {
+    expect(offersLinkedCreate(blueprint([title, link]), 'stock_item')).toBe(
+      true,
+    );
+  });
+
+  it('offers no form of its own for records that are part of another', () => {
+    const line = blueprint([title, link, { ...link, code: 'document' }]);
+    const owned = {
+      ...line,
+      owner: {
+        blueprint: 'receipt',
+        attribute: 'lines',
+        back_link: 'document',
+      },
+    };
+    expect(offersCreate(owned)).toBe(false);
+    // Neither from a record it links to, nor from its owner, whose lines
+    // table adds them.
+    expect(offersLinkedCreate(owned, 'stock_item')).toBe(false);
+    expect(offersLinkedCreate(owned, 'document')).toBe(false);
+  });
+
+  it('offers none when a movement sets the relationship', () => {
+    const issue = blueprint([title, link], {
+      movements: [
+        {
+          code: 'stock',
+          direction: 'out',
+          quantity: 'quantity',
+          target: {
+            relationship: 'stock_item',
+            blueprint: 'stock_level',
+            balance: 'quantity',
+            key: 'product',
+            values: { product: 'product' },
+            create_missing: false,
+            editable: false,
+          },
+        },
+      ],
+    });
+    expect(offersCreate(issue)).toBe(true);
+    expect(offersLinkedCreate(issue, 'stock_item')).toBe(false);
+    // A target people pick themselves can start out set.
+    const picked = blueprint([title, link], {
+      movements: issue.blueprint.movements?.map((movement) => ({
+        ...movement,
+        target: { ...movement.target, editable: true },
+      })),
+    });
+    expect(offersLinkedCreate(picked, 'stock_item')).toBe(true);
+  });
+
+  it('offers none for a read-only relationship, unless the record schema requires it', () => {
+    const readonlyLink = { ...link, readonly: true };
+    expect(
+      offersLinkedCreate(blueprint([title, readonlyLink]), 'stock_item'),
+    ).toBe(false);
+    expect(
+      offersLinkedCreate(
+        blueprint([title, readonlyLink], {
+          record_schema: { type: 'object', required: ['stock_item'] },
+        }),
+        'stock_item',
+      ),
+    ).toBe(true);
+  });
+
+  it('offers none for a relationship the blueprint does not have', () => {
+    expect(offersLinkedCreate(blueprint([title, link]), 'missing')).toBe(false);
   });
 });

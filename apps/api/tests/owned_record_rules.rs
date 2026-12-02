@@ -1042,6 +1042,29 @@ async fn a_draft_owner_revision_owns_nothing_yet(pool: PgPool) {
     server.abort();
 }
 
+/// A blueprint whose records are part of another's says which, so clients
+/// create them with their owner rather than on their own.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn an_owned_blueprint_names_its_owner(pool: PgPool) {
+    let (base_url, server) = start_server(pool).await;
+    let client = authenticated_client();
+    catalog(&client, &base_url).await;
+    let by_code = |code: &str| get_json(&client, format!("{base_url}/blueprints/by-code/{code}"));
+
+    let line = by_code("ors_line").await;
+    assert_eq!(
+        line["owner"],
+        json!({"blueprint": "ors_order", "attribute": "lines", "back_link": "order"})
+    );
+    let component = by_code("ors_component").await;
+    assert_eq!(component["owner"]["blueprint"], "ors_line");
+    assert_eq!(component["owner"]["back_link"], "line");
+    // An order is part of nothing.
+    assert!(by_code("ors_order").await.get("owner").is_none());
+
+    server.abort();
+}
+
 /// A status graph in which a new order may start closed, so a duplicate
 /// copies the order's closed status along with its lines.
 const CLOSABLE_STATUS: &str = r#"{"type":"string","enum":["draft","closed"],"x-attricat-status":{"version":1,"options":[{"code":"draft","label":"Draft"},{"code":"closed","label":"Closed","lock":"all"}],"transitions":[{"from":null,"to":"draft"},{"from":null,"to":"closed"},{"from":"draft","to":"closed"},{"from":"closed","to":"draft"}]}}"#;

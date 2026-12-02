@@ -2442,6 +2442,70 @@ fn validates_linked_create_actions_across_blueprints() {
     );
 }
 
+/// A `linked_create` action sets its field on the create form, so the
+/// field must be one a new record takes.
+#[test]
+fn rejects_linked_create_actions_whose_field_cannot_be_given_on_create() {
+    let readonly = PRODUCT_BLUEPRINT.replace_ascii(
+        b"    target_blueprint: blueprints/category\n",
+        b"    target_blueprint: blueprints/category\n    readonly: true\n",
+    );
+    let category =
+        category_with_linked_create("{source_blueprint: blueprints/product, field: categories}");
+    assert_blueprints_error(
+        &readonly,
+        &category,
+        "linked create action source 'blueprints/product' field 'categories' is read-only",
+    );
+
+    // The record schema requires it, so a new record's form asks for it.
+    let required = readonly.replace_ascii(
+        b"attributes:\n",
+        b"record_schema: '{\"type\":\"object\",\"required\":[\"categories\"]}'\nattributes:\n",
+    );
+    let files = vec![
+        ("blueprints/product.yaml", required.as_slice()),
+        ("blueprints/category.yaml", category.as_slice()),
+    ];
+    let mut manifest = manifest_value();
+    manifest["resources"]["blueprints"][0]["sha256"] = json!(digest(&required));
+    manifest["resources"]["blueprints"][1]["sha256"] = json!(digest(&category));
+    ValidatedSolutionPack::from_tar_zst(&archive(&manifest, &files)).unwrap();
+
+    // A movement sets the issue's stock item.
+    let stock = INVENTORY_STOCK.replace_ascii(
+        b"unique_keys:\n",
+        b"  linked_create:\n    type: linked_create\n    actions:\n      - {source_blueprint: blueprints/a_issue, field: stock_item}\nunique_keys:\n",
+    );
+    let mut manifest = manifest_value();
+    let blueprints = manifest["resources"]["blueprints"].as_array_mut().unwrap();
+    blueprints.push(resource(
+        "blueprints/a_issue",
+        "blueprints/a_issue.yaml",
+        INVENTORY_ISSUE,
+    ));
+    blueprints.push(resource(
+        "blueprints/y_conversion",
+        "blueprints/y_conversion.yaml",
+        INVENTORY_CONVERSION,
+    ));
+    blueprints.push(resource(
+        "blueprints/z_stock",
+        "blueprints/z_stock.yaml",
+        &stock,
+    ));
+    let mut files = valid_files();
+    files.extend([
+        ("blueprints/a_issue.yaml", INVENTORY_ISSUE),
+        ("blueprints/y_conversion.yaml", INVENTORY_CONVERSION),
+        ("blueprints/z_stock.yaml", stock.as_slice()),
+    ]);
+    assert_invalid(
+        &archive(&manifest, &files),
+        "linked create action source 'blueprints/a_issue' field 'stock_item' is set by a movement",
+    );
+}
+
 #[test]
 fn planner_rewrites_linked_create_source_blueprints() {
     let category =

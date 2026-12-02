@@ -86,11 +86,18 @@ export type ViewNode =
   | {
       type: 'incoming_relationship_list';
       label: string;
-      relationships: { source_blueprint: string; field: string }[];
+      relationships: {
+        source_blueprint: string;
+        field: string;
+        /** `false` leaves out this relationship's New button. */
+        create?: boolean;
+      }[];
       page_size: number;
       display?: (typeof incomingDisplays)[keyof typeof incomingDisplays];
       editable?: boolean;
       columns?: string[];
+      /** With links, `false` leaves out every New button. */
+      create?: boolean;
       component?: ComponentReference | null;
       /**
        * Set by the web app for an `owned_records` field's table, whose columns
@@ -235,7 +242,11 @@ const viewNodeSchema: z.ZodType<ViewNode> = z.lazy(() =>
       type: z.literal(viewBlockTypes.incomingRelationshipList),
       label: z.string(),
       relationships: z.array(
-        z.object({ source_blueprint: z.string(), field: z.string() }),
+        z.object({
+          source_blueprint: z.string(),
+          field: z.string(),
+          create: z.boolean().optional(),
+        }),
       ),
       page_size: z.number().int().positive(),
       display: z
@@ -243,6 +254,7 @@ const viewNodeSchema: z.ZodType<ViewNode> = z.lazy(() =>
         .optional(),
       editable: z.boolean().optional(),
       columns: z.array(z.string()).optional(),
+      create: z.boolean().optional(),
       component: componentReferenceSchema.nullish(),
     }),
   ]),

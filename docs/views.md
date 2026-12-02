@@ -245,6 +245,29 @@ source record matched by multiple selectors appears once. Selecting an item
 opens that source record. A field with several `target_blueprints` can be
 listed on every allowed target blueprint.
 
+With the default `display: links`, people who can write records also get a
+**New {source blueprint}** button per selector, whose create form opens with
+`field` set to the current record (`IncomingRelationshipLinks`). The web app
+offers it only when `offersLinkedCreate` (`records/creatable.ts`) allows the
+pair, the same rule [Linked create](#linked-create) actions follow:
+
+- the source blueprint has a create form at all (`offersCreate`): something
+  to fill in, and no `owner`. The blueprint API reports `owner`
+  (`{blueprint, attribute, back_link}`) for a blueprint that a published
+  [`owned_records`](blueprint-relationships.md#owned-records) attribute owns;
+  such records, such as a document's lines, are added in their owner's lines
+  table, never on their own, so this holds for every `field`, the back link
+  included;
+- the form takes `field` (`enterableOnCreate`): it is not a movement's
+  managed target nor otherwise read-only, unless the record schema requires
+  it.
+
+`create: false` on the block leaves out every New button, and on a selector
+(`{source_blueprint: …, field: …, create: false}`) that selector's, for the
+remaining cases. The compiler allows it only with `display: links`. Like the
+other view options it is presentation only and never blocks automatic record
+migration.
+
 `display: table` lists one relationship's records on the page instead, such
 as an order's lines; `columns` names the source attributes it shows (every
 attribute but the link back when empty) and `editable: true` lets people who
@@ -384,8 +407,13 @@ set to the current record. The compiler requires one to
 Like an `incoming_relationship_list` selector, solution-pack planning checks
 that `source_blueprint` is a pack blueprint and `field` one of its
 relationships whose targets include this blueprint, and rewrites the pack key
-to the installed code. Saving a blueprint through the API does not check the
-other blueprint, so an action can name one that is not published yet.
+to the installed code. Planning also refuses an action whose `field` the
+create form cannot take: a movement's managed target, or another read-only
+attribute the record schema does not require. Saving a blueprint through the
+API does not check the other blueprint, so an action can name one that is not
+published yet; the web app then leaves out actions that `offersLinkedCreate`
+refuses, as for [incoming relationship lists](#incoming-relationships),
+including those whose source blueprint has an `owner`.
 
 Both views are presentation only: adding, changing or removing them never
 blocks automatic record migration.

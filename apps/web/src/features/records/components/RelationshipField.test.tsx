@@ -13,6 +13,7 @@ import {
 import '../../../i18n';
 import { useToastStore } from '../../../components/toastStore';
 import {
+  getBlueprintByCode,
   getRecordLabels,
   listRecordBlueprints,
   searchRecords,
@@ -25,6 +26,7 @@ import type { QuickCreateRequest } from './QuickCreateRecordDrawer';
 import { relationshipPickerManyMessageType } from './useRecentlyPreviewedRecords';
 
 vi.mock('../api', () => ({
+  getBlueprintByCode: vi.fn(),
   getRecordLabels: vi.fn(),
   listRecordBlueprints: vi.fn(),
   searchRecords: vi.fn(),
@@ -240,6 +242,29 @@ describe('RelationshipField with one target', () => {
     expect(
       await screen.findByRole('option', { name: 'Advanced selection…' }),
     ).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'Create “Ada”…' })).toBeNull();
+  });
+
+  it('offers no create for records created with their owner', async () => {
+    // Such as a document's lines: they are added on their document.
+    vi.mocked(getBlueprintByCode).mockResolvedValue({
+      blueprint: recordBlueprint('product', 'Product'),
+      attributes: [{ code: 'title', name: 'Title', value_type: 'string' }],
+      table_path_attributes: [],
+      owner: {
+        blueprint: 'receipt',
+        attribute: 'lines',
+        back_link: 'document',
+      },
+    });
+    renderField(one);
+    const user = userEvent.setup();
+    await user.type(combobox(), 'Ada');
+    await waitFor(() => expect(getBlueprintByCode).toHaveBeenCalled());
+    expect(
+      await screen.findByRole('option', { name: 'Advanced selection…' }),
+    ).toBeTruthy();
+    await act(() => vi.mocked(getBlueprintByCode).mock.results[0]?.value);
     expect(screen.queryByRole('option', { name: 'Create “Ada”…' })).toBeNull();
   });
 
