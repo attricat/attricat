@@ -107,6 +107,39 @@ export const RecordView = ({
       type: viewBlockTypes.field,
       field: attribute.code,
     }));
+  // Whether a block shows anything: a layout whose fields are all left out,
+  // such as those a new record cannot fill yet, would be an empty frame.
+  // Headings, text and dividers only decorate what is around them.
+  const rendersContent = (node: ViewNode): boolean => {
+    if (node.component && !resolveViewComponent(node.component)) return true;
+    if (skipComponentId && node.component?.id === skipComponentId) return false;
+    switch (node.type) {
+      case viewBlockTypes.heading:
+      case viewBlockTypes.text:
+      case viewBlockTypes.divider:
+        return false;
+      case viewBlockTypes.stack:
+      case viewBlockTypes.section:
+      case viewBlockTypes.grid:
+        return node.children.some(rendersContent);
+      case viewBlockTypes.tabs:
+        return node.tabs.some((tab) => tab.children.some(rendersContent));
+      case viewBlockTypes.accordion:
+        return node.sections.some((section) =>
+          section.children.some(rendersContent),
+        );
+      case viewBlockTypes.incomingRelationshipList:
+        return Boolean(
+          recordId ||
+          (staged && node.display === incomingDisplays.table && node.editable),
+        );
+      case viewBlockTypes.field:
+      case viewBlockTypes.relationshipList:
+        return byCode.has(node.field);
+      default:
+        return true;
+    }
+  };
   const renderNodes = (nodes: ViewNode[]): ReactNode => (
     <Stack spacing={spacing}>
       {nodes.map((node, index) => renderNode(node, `${node.type}-${index}`))}
@@ -121,6 +154,15 @@ export const RecordView = ({
       );
     }
     if (skipComponentId && node.component?.id === skipComponentId) return null;
+    if (
+      (node.type === viewBlockTypes.stack ||
+        node.type === viewBlockTypes.section ||
+        node.type === viewBlockTypes.grid ||
+        node.type === viewBlockTypes.tabs ||
+        node.type === viewBlockTypes.accordion) &&
+      !rendersContent(node)
+    )
+      return null;
     if (node.type === viewBlockTypes.heading)
       return (
         <Typography component="h2" key={key} variant="h5">
@@ -168,23 +210,25 @@ export const RecordView = ({
                 : VIEW_TAB_PANEL_SPACING
             }
             render={renderNodes}
-            tabs={node.tabs}
+            tabs={node.tabs.filter((tab) => tab.children.some(rendersContent))}
           />
         </Box>
       );
     if (node.type === viewBlockTypes.accordion)
       return (
         <Box key={key}>
-          {node.sections.map((section) => (
-            <ViewAccordionSection
-              invalidFields={invalidFields}
-              key={section.label}
-              label={section.label}
-              nodes={section.children}
-            >
-              {renderNodes(section.children)}
-            </ViewAccordionSection>
-          ))}
+          {node.sections
+            .filter((section) => section.children.some(rendersContent))
+            .map((section) => (
+              <ViewAccordionSection
+                invalidFields={invalidFields}
+                key={section.label}
+                label={section.label}
+                nodes={section.children}
+              >
+                {renderNodes(section.children)}
+              </ViewAccordionSection>
+            ))}
         </Box>
       );
     if (node.type === viewBlockTypes.stack)

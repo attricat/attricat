@@ -76,6 +76,48 @@ describe('RecordView', () => {
   });
 });
 
+describe('RecordView layouts', () => {
+  it('leaves out an accordion section and a grid with nothing to show', () => {
+    render(
+      <RecordView
+        attributes={[{ code: 'title', name: 'Title', value_type: 'string' }]}
+        values={{}}
+        view={
+          {
+            type: 'stack',
+            children: [
+              { type: 'field', field: 'title' },
+              {
+                type: 'accordion',
+                sections: [
+                  {
+                    label: 'Invoice',
+                    // Fields this form leaves out, such as read-only ones.
+                    children: [
+                      {
+                        type: 'grid',
+                        columns: 2,
+                        children: [{ type: 'field', field: 'invoice_number' }],
+                      },
+                    ],
+                  },
+                  {
+                    label: 'Notes',
+                    children: [{ type: 'field', field: 'title' }],
+                  },
+                ],
+              },
+            ],
+          } as unknown as ViewDefinition
+        }
+      />,
+    );
+
+    expect(screen.queryByText('Invoice')).toBeNull();
+    expect(screen.getByText('Notes')).toBeTruthy();
+  });
+});
+
 describe('RecordView suffixes', () => {
   it("shows each field's first suffix path with a value", () => {
     render(
