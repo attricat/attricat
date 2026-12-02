@@ -31,7 +31,7 @@ import { pickFile } from './pickFile';
 import { contributionKinds, type ActionOutlet } from './constants';
 import { contributionTitle } from './contributionTitle';
 import { refreshRecord } from './refreshRecord';
-import { downloadArtifact } from './useExtensionFrame';
+import { downloadArtifact } from './hostBrokerDependencies';
 import { useExtensionRuntime } from './useExtensionRuntime';
 
 /** Reloads host views of the records an action applied to, and result lists. */
