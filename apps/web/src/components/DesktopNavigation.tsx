@@ -5,7 +5,7 @@ import {
   saveNavigationPanelCollapsed,
   savedNavigationPanelCollapsed,
 } from './navigationPanelPreference';
-import { CompactSideNavigation } from './SideNavigation';
+import { CompactSideNavigation } from './CompactSideNavigation';
 import {
   compactNavigationWidth,
   managementSidebarWidth,

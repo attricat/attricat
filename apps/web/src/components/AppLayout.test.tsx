@@ -56,7 +56,7 @@ vi.mock('../features/extension-runs/ExtensionRunWatcher', () => ({
   ExtensionRunWatcher: () => null,
 }));
 
-vi.mock('./SideNavigation', () => {
+const { Navigation } = vi.hoisted(() => {
   const Navigation = ({
     onExploreOpenChange,
     onSignOut,
@@ -69,11 +69,14 @@ vi.mock('./SideNavigation', () => {
       <button onClick={onSignOut}>Sign out</button>
     </>
   );
-  return {
-    CompactSideNavigation: Navigation,
-    MobileSideNavigation: Navigation,
-  };
+  return { Navigation };
 });
+vi.mock('./CompactSideNavigation', () => ({
+  CompactSideNavigation: Navigation,
+}));
+vi.mock('./MobileSideNavigation', () => ({
+  MobileSideNavigation: Navigation,
+}));
 
 const session = {
   email: 'user@example.test',
