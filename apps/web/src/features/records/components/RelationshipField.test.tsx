@@ -430,12 +430,33 @@ describe('RelationshipField with several target blueprints', () => {
     expect(within(listbox).getByText('Oak chair')).toBeTruthy();
     expect(within(listbox).getByText('Product')).toBeTruthy();
     expect(within(listbox).getByText('Material')).toBeTruthy();
-    expect(
-      screen.getByRole('option', { name: 'Create “o” in Material…' }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('option', { name: 'Advanced selection: Product…' }),
-    ).toBeTruthy();
+    // One create and one Advanced selection, which ask for the blueprint.
+    await user.click(screen.getByRole('option', { name: 'Create “o”…' }));
+    const which = screen.getByRole('menu', { name: 'Which blueprint?' });
+    await user.click(within(which).getByRole('menuitem', { name: 'Material' }));
+    expect(screen.getByText('material:o')).toBeTruthy();
+  });
+
+  it('asks which blueprint to browse in an Explorer tab', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
+    vi.mocked(listRecordBlueprints).mockResolvedValue([
+      recordBlueprint('product', 'Product'),
+      recordBlueprint('material', 'Material'),
+    ]);
+    renderField({
+      ...many,
+      target_blueprint_code: null,
+      target_blueprint_codes: ['product', 'material'],
+    });
+    await chooseAdvanced(userEvent.setup());
+    expect(open).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(screen.getByRole('menu', { name: 'Which blueprint?' })).getByRole(
+        'menuitem',
+        { name: 'Material' },
+      ),
+    );
+    expect(openedTab(open).href.searchParams.get('blueprint')).toBe('material');
   });
 
   it('has the person pick the blueprint to search when there are many', async () => {

@@ -6,13 +6,14 @@ import {
   CircularProgress,
   Divider,
   ListSubheader,
+  Menu,
   MenuItem,
   Stack,
   TextField,
   Typography,
 } from '@mui/material';
 import { PlusIcon } from 'lucide-react';
-import { useState, type MouseEvent, type ReactNode } from 'react';
+import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FieldHint } from '../../../components/FieldHint';
 import { NewTabIcon } from '../../../components/NewTabIcon';
@@ -50,10 +51,10 @@ type RecordOption = {
   blueprint?: string;
   isSample?: boolean;
 };
-type Option =
-  | RecordOption
-  | { kind: typeof optionKinds.create; blueprint: string; query: string }
-  | { kind: typeof optionKinds.browse; blueprint: string };
+type ActionOption =
+  | { kind: typeof optionKinds.create; query: string }
+  | { kind: typeof optionKinds.browse };
+type Option = RecordOption | ActionOption;
 
 const isRecordOption = (option: Option): option is RecordOption =>
   option.kind === optionKinds.record;
@@ -68,8 +69,9 @@ const scopeSelectMinWidth = 160;
  * Several targets show as chips, which remove them. After the matches come
  * options to create a record from what was typed, when the person may, and
  * to choose in an Explorer tab, which sends its selection back here. A
- * relationship to a few blueprints searches each of them; one to more has
- * the person pick the blueprint to search.
+ * relationship to a few blueprints searches each of them, and its actions
+ * ask which blueprint they are for; one to more has the person pick the
+ * blueprint to search.
  */
 export const RelationshipAutocomplete = ({
   blueprintName,
@@ -130,6 +132,12 @@ export const RelationshipAutocomplete = ({
     () => new Map(),
   );
   const [chosenScope, setScope] = useState<string>();
+  // An action waiting for the person to say which blueprint it is for.
+  const [pending, setPending] = useState<{
+    action: ActionOption;
+    anchor: HTMLElement;
+  } | null>(null);
+  const anchor = useRef<HTMLDivElement>(null);
   const scoped = targets.length > MAX_RELATIONSHIP_SEARCH_BLUEPRINTS;
   const scope =
     chosenScope && targets.includes(chosenScope) ? chosenScope : targets[0];
@@ -171,32 +179,19 @@ export const RelationshipAutocomplete = ({
   const offered: Option[] = [
     ...matches.map((match): Option => ({ kind: optionKinds.record, ...match })),
     ...(onCreate && text
-      ? searched.map((blueprint): Option => ({
-          kind: optionKinds.create,
-          blueprint,
-          query: text,
-        }))
+      ? [{ kind: optionKinds.create, query: text } satisfies Option]
       : []),
-    ...searched.map((blueprint): Option => ({
-      kind: optionKinds.browse,
-      blueprint,
-    })),
+    ...(searched.length > 0
+      ? [{ kind: optionKinds.browse } satisfies Option]
+      : []),
   ];
   const optionText = (option: Option) => {
     if (isRecordOption(option)) return option.label;
-    const blueprint = blueprintName(option.blueprint);
     if (option.kind === optionKinds.create)
-      return several
-        ? t('records.quickCreate.createNamedIn', {
-            query: option.query,
-            blueprint,
-          })
-        : t('records.quickCreate.createNamedEllipsis', {
-            query: option.query,
-          });
-    return several
-      ? t('records.quickCreate.browseIn', { blueprint })
-      : t('records.quickCreate.browse');
+      return t('records.quickCreate.createNamedEllipsis', {
+        query: option.query,
+      });
+    return t('records.quickCreate.browse');
   };
   const browse = (blueprint: string) => {
     // The tab sends its selection back to this window, so it keeps the opener.
@@ -215,10 +210,14 @@ export const RelationshipAutocomplete = ({
     if (!tab)
       show({ message: t('records.explorerTabBlocked'), severity: 'warning' });
   };
-  const choose = (option: Option) => {
-    if (option.kind === optionKinds.create)
-      onCreate?.(option.blueprint, option.query);
-    else if (option.kind === optionKinds.browse) browse(option.blueprint);
+  const run = (action: ActionOption, blueprint: string) => {
+    if (action.kind === optionKinds.create) onCreate?.(blueprint, action.query);
+    else browse(blueprint);
+  };
+  const choose = (action: ActionOption) => {
+    if (several && anchor.current)
+      setPending({ action, anchor: anchor.current });
+    else if (searched[0]) run(action, searched[0]);
   };
   const chipSx = {
     maxWidth: '100%',
@@ -268,14 +267,13 @@ export const RelationshipAutocomplete = ({
   const autocomplete = (
     <Autocomplete<Option, boolean, false, false>
       disabled={disabled}
+      ref={anchor}
       // The server searches; every offered option is a match.
       filterOptions={(all) => all}
       filterSelectedOptions={multiple}
       fullWidth
       getOptionKey={(option) =>
-        isRecordOption(option)
-          ? option.id
-          : `${option.kind}:${option.blueprint}`
+        isRecordOption(option) ? option.id : option.kind
       }
       getOptionLabel={optionText}
       groupBy={
@@ -439,6 +437,33 @@ export const RelationshipAutocomplete = ({
         autocomplete
       )}
       {previewDetails}
+      <Menu
+        anchorEl={pending?.anchor}
+        onClose={() => setPending(null)}
+        open={Boolean(pending)}
+        slotProps={{
+          list: {
+            'aria-label': t('records.quickCreate.whichBlueprint'),
+            subheader: (
+              <ListSubheader component="div">
+                {t('records.quickCreate.whichBlueprint')}
+              </ListSubheader>
+            ),
+          },
+        }}
+      >
+        {searched.map((blueprint) => (
+          <MenuItem
+            key={blueprint}
+            onClick={() => {
+              if (pending) run(pending.action, blueprint);
+              setPending(null);
+            }}
+          >
+            {blueprintName(blueprint)}
+          </MenuItem>
+        ))}
+      </Menu>
     </Stack>
   );
 };
