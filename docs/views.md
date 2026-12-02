@@ -212,8 +212,8 @@ When editable, a relationship field opens the record picker for its allowed targ
 blueprints. With up to four, it searches all of them and groups the matches by
 blueprint. With more, or when the attribute names no target and so allows any
 record blueprint, the same list first offers the blueprints and then searches
-the chosen one under its name; clearing the selection, or Backspace in the
-empty input, goes back to the blueprints. Selected records are labelled with their own blueprint's
+the chosen one under its name; closing the list without a pick, clearing the
+selection, or Backspace in the empty input goes back to the blueprints. Selected records are labelled with their own blueprint's
 `dropdown_option` view in the Default context, falling back to the record ID
 when there is no label or the editor cannot read the record. An
 `incoming_relationship_list` may name such a field on any of its allowed target

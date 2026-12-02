@@ -79,8 +79,8 @@ const optionsListMinWidth = 400;
  * relationship to a few blueprints searches each of them, and its actions
  * ask which blueprint they are for. One to more works in two steps in the
  * same list: it first offers the blueprints, then searches the chosen one,
- * under its name. Clearing the selection, or Backspace in the empty input,
- * goes back to the blueprints.
+ * under its name. Closing the list without a pick, clearing the selection,
+ * or Backspace in the empty input goes back to the blueprints.
  */
 export const RelationshipAutocomplete = ({
   blueprintName,
@@ -141,7 +141,7 @@ export const RelationshipAutocomplete = ({
     () => new Map(),
   );
   // The blueprint searched when there are too many to search at once; kept
-  // between openings while the field has a selection.
+  // after a pick while the field has a selection.
   const [chosenScope, setScope] = useState<string>();
   // Clearing the selection, by the person or the form, clears the blueprint.
   const [hadSelection, setHadSelection] = useState(value.length > 0);
@@ -400,7 +400,7 @@ export const RelationshipAutocomplete = ({
           onChange([next.id]);
         } else choose(next);
       }}
-      onClose={() => {
+      onClose={(_event, reason) => {
         if (keepOpen.current) {
           keepOpen.current = false;
           return;
@@ -408,6 +408,8 @@ export const RelationshipAutocomplete = ({
         setOpen(false);
         // The next opening searches afresh.
         setTyped('');
+        // Closing without picking anything goes back to the blueprints.
+        if (reason !== 'selectOption') setScope(undefined);
       }}
       onKeyDown={(event) => {
         // Backspace in the empty input goes back to the blueprints, once a
