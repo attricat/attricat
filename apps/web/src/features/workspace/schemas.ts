@@ -128,3 +128,4 @@ export const agentSettingsSchema = z.object({
   bulk_edit_max_records: z.number().int().min(1).max(maxBulkEditMaxRecords),
 });
 export type AgentSettings = z.infer<typeof agentSettingsSchema>;
+export type WorkspaceMember = z.infer<typeof memberSchema>;

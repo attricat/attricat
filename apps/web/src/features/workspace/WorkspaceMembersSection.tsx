@@ -1,38 +1,24 @@
 import { personName } from '../../components/personName';
 import { useForm } from '@tanstack/react-form';
-import {
-  useMutation,
-  useQueries,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { capabilities } from '../auth/capabilities';
 import { useCan } from '../auth/useCan';
 import {
   Alert,
-  Box,
   Button,
-  Chip,
   List,
-  ListItem,
-  ListItemAvatar,
-  ListItemText,
   MenuItem,
   Paper,
   Stack,
   TextField,
   Typography,
 } from '@mui/material';
-import { UserAvatar } from '../../components/UserAvatar';
-import { UserProfileLink } from '../../components/UserProfileLink';
-import { userAvatarSizes } from '../../components/userAvatars';
 import { invalidateAuthorization } from '../auth/invalidateAuthorization';
 import { principalQueryKeys } from '../principals/queryKeys';
 import { useTranslation } from 'react-i18next';
 import { RoleSelectField } from './InvitationFormFields';
 import {
-  listGrantTargets,
   grantInputFromForm,
   grantMemberRole,
   listMembers,
@@ -42,14 +28,14 @@ import {
   unlinkMemberIdentity,
 } from './api';
 import { activeMemberState, ownerRoleCode, scopeTypes } from './constants';
-import { useRecordLabels } from '../records/useRecordLabels';
 import { workspaceQueryKeys } from './queryKeys';
 import { ScopeFields } from './ScopeFields';
+import { useMemberGrantLabel } from './useMemberGrantLabel';
+import { WorkspaceMemberItem } from './WorkspaceMemberItem';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useExclusiveMutation } from '../../components/useExclusiveMutation';
 import { assignableRolesOptions } from './queryOptions';
-import { Trash2Icon, ArrowRightLeftIcon, UnlinkIcon } from 'lucide-react';
 
 export const WorkspaceMembersSection = ({
   canManage,
@@ -123,55 +109,7 @@ export const WorkspaceMembersSection = ({
       await refresh();
     },
   });
-  // One role can be granted on several scopes, so a grant names what it covers.
-  const narrowScopes = [
-    ...new Set(
-      (members.data ?? [])
-        .flatMap((member) => member.grants)
-        .map((grant) => grant.scope_type)
-        // Every record of the workspace is a target; those are looked up by id.
-        .filter(
-          (scope) =>
-            scope !== scopeTypes.workspace && scope !== scopeTypes.record,
-        ),
-    ),
-  ];
-  const recordLabels = useRecordLabels(
-    (members.data ?? [])
-      .flatMap((member) => member.grants)
-      .filter((grant) => grant.scope_type === scopeTypes.record)
-      .map((grant) => grant.scope_target_id),
-  );
-  const grantTargets = useQueries({
-    queries: narrowScopes.map((scope) => ({
-      queryKey: workspaceQueryKeys.grantTargets(scope),
-      queryFn: () => listGrantTargets(scope),
-    })),
-  });
-  const targetLabels = new Map(
-    grantTargets
-      .flatMap((targets) => targets.data ?? [])
-      .map((target) => [target.id, target.label]),
-  );
-  const scopeLabels: Record<string, string> = {
-    [scopeTypes.blueprintFamily]: t('workspace.blueprintFamily'),
-    [scopeTypes.contextSubtree]: t('workspace.contextSubtree'),
-  };
-  const grantLabel = (grant: {
-    role_code: string;
-    scope_type: ScopeType;
-    scope_target_id: string;
-  }) =>
-    grant.scope_type === scopeTypes.workspace
-      ? grant.role_code
-      : t('workspace.grantWithTarget', {
-          role: grant.role_code,
-          target:
-            targetLabels.get(grant.scope_target_id) ??
-            recordLabels.get(grant.scope_target_id) ??
-            scopeLabels[grant.scope_type] ??
-            grant.scope_target_id,
-        });
+  const grantLabel = useMemberGrantLabel(members.data ?? []);
   // Unlinking ends the member's single sign-on sessions here at once.
   const canManageSignIn = useCan(capabilities.workspaceManage);
   const [unlinkTarget, setUnlinkTarget] = useState<{
@@ -221,114 +159,41 @@ export const WorkspaceMembersSection = ({
       <Paper>
         <List>
           {members.data?.map((member) => (
-            <ListItem divider key={member.id}>
-              <ListItemAvatar>
-                <UserAvatar
-                  avatarFileId={member.avatar_file_id}
-                  name={personName(member.display_name, member.email)}
-                  size={userAvatarSizes.list}
-                />
-              </ListItemAvatar>
-              <ListItemText
-                primary={
-                  <UserProfileLink userId={member.user_id}>
-                    {personName(member.display_name, member.email)}
-                  </UserProfileLink>
-                }
-                // The roles below need a block, not a paragraph.
-                slotProps={{ secondary: { component: 'div' } }}
-                secondary={
-                  <>
-                    {t('workspace.memberSummary', {
-                      email: member.email,
-                      state: t(`workspace.memberStates.${member.state}`),
-                    })}
-                    {member.grants.length > 0 && (
-                      <Box
-                        aria-label={t('workspace.memberRoles')}
-                        role="list"
-                        sx={{
-                          display: 'flex',
-                          flexWrap: 'wrap',
-                          gap: 1,
-                          mt: 1,
-                        }}
-                      >
-                        {member.grants.map((grant) => {
-                          const role = grantLabel(grant);
-                          // Only an owner can change an owner's access.
-                          const revocable =
-                            canGrantRoles &&
-                            (isOwner || grant.role_code !== ownerRoleCode);
-                          const confirmRevoke = () => {
-                            revoke.reset();
-                            setRevokeTarget({
-                              memberId: member.id,
-                              grantId: grant.id,
-                              name: personName(
-                                member.display_name,
-                                member.email,
-                              ),
-                              role,
-                            });
-                          };
-                          return (
-                            <Box key={grant.id} role="listitem">
-                              <Chip
-                                label={role}
-                                {...(revocable && {
-                                  'aria-label': t('workspace.revoke', {
-                                    role,
-                                  }),
-                                  deleteIcon: <Trash2Icon />,
-                                  disabled: revoke.isPending,
-                                  onClick: confirmRevoke,
-                                  onDelete: confirmRevoke,
-                                })}
-                              />
-                            </Box>
-                          );
-                        })}
-                      </Box>
-                    )}
-                  </>
-                }
-              />
-              <Stack direction="row" sx={{ gap: 1 }}>
-                {canManageSignIn && member.identity_linked && (
-                  <Button
-                    disabled={unlink.isPending}
-                    onClick={() => {
-                      unlink.reset();
-                      setUnlinkTarget({
-                        id: member.id,
-                        name: personName(member.display_name, member.email),
-                      });
-                    }}
-                    startIcon={<UnlinkIcon />}
-                  >
-                    {t('workspace.unlinkIdentity')}
-                  </Button>
-                )}
-                {isOwner &&
-                  member.user_id !== currentUserId &&
-                  member.state === activeMemberState && (
-                    <Button
-                      disabled={transfer.isPending}
-                      onClick={() => {
-                        transfer.reset();
-                        setTransferTarget({
-                          id: member.id,
-                          name: personName(member.display_name, member.email),
-                        });
-                      }}
-                      startIcon={<ArrowRightLeftIcon />}
-                    >
-                      {t('workspace.transferOwnership')}
-                    </Button>
-                  )}
-              </Stack>
-            </ListItem>
+            <WorkspaceMemberItem
+              canGrantRoles={canGrantRoles}
+              canManageSignIn={canManageSignIn}
+              currentUserId={currentUserId}
+              grantLabel={grantLabel}
+              isOwner={isOwner}
+              key={member.id}
+              member={member}
+              onRevoke={(grantId, role) => {
+                revoke.reset();
+                setRevokeTarget({
+                  memberId: member.id,
+                  grantId,
+                  name: personName(member.display_name, member.email),
+                  role,
+                });
+              }}
+              onTransfer={() => {
+                transfer.reset();
+                setTransferTarget({
+                  id: member.id,
+                  name: personName(member.display_name, member.email),
+                });
+              }}
+              onUnlink={() => {
+                unlink.reset();
+                setUnlinkTarget({
+                  id: member.id,
+                  name: personName(member.display_name, member.email),
+                });
+              }}
+              revoking={revoke.isPending}
+              transferring={transfer.isPending}
+              unlinking={unlink.isPending}
+            />
           ))}
         </List>
       </Paper>
