@@ -22,10 +22,7 @@ import {
   smallChipIconSize,
   smallIconSize,
 } from '../../../components/iconSizes';
-import {
-  BlueprintIcon,
-  RelationshipPickerIcon,
-} from '../../../components/systemIcons';
+import { RelationshipPickerIcon } from '../../../components/systemIcons';
 import { useDebouncedValue } from '../../../components/useDebouncedValue';
 import { useToast } from '../../../components/useToast';
 import {
@@ -47,7 +44,6 @@ const optionKinds = {
   create: 'create',
   browse: 'browse',
   scope: 'scope',
-  otherScope: 'otherScope',
 } as const;
 
 type RecordOption = {
@@ -62,9 +58,7 @@ type ActionOption =
   | { kind: typeof optionKinds.browse };
 /** A blueprint to search, the first of the two steps over many targets. */
 type ScopeOption = { kind: typeof optionKinds.scope; blueprint: string };
-/** Goes back from a blueprint's records to the blueprints. */
-type OtherScopeOption = { kind: typeof optionKinds.otherScope };
-type Option = RecordOption | ActionOption | ScopeOption | OtherScopeOption;
+type Option = RecordOption | ActionOption | ScopeOption;
 
 const isRecordOption = (option: Option): option is RecordOption =>
   option.kind === optionKinds.record;
@@ -85,8 +79,8 @@ const optionsListMinWidth = 400;
  * relationship to a few blueprints searches each of them, and its actions
  * ask which blueprint they are for. One to more works in two steps in the
  * same list: it first offers the blueprints, then searches the chosen one,
- * under its name, with an option to go back to the blueprints, as Backspace
- * in the empty input does.
+ * under its name. Clearing the selection, or Backspace in the empty input,
+ * goes back to the blueprints.
  */
 export const RelationshipAutocomplete = ({
   blueprintName,
@@ -147,8 +141,14 @@ export const RelationshipAutocomplete = ({
     () => new Map(),
   );
   // The blueprint searched when there are too many to search at once; kept
-  // between openings, so a table's rows can add several of its records.
+  // between openings while the field has a selection.
   const [chosenScope, setScope] = useState<string>();
+  // Clearing the selection, by the person or the form, clears the blueprint.
+  const [hadSelection, setHadSelection] = useState(value.length > 0);
+  if (hadSelection !== value.length > 0) {
+    setHadSelection(value.length > 0);
+    if (value.length === 0) setScope(undefined);
+  }
   // Choosing a blueprint moves to its records instead of closing the list.
   const keepOpen = useRef(false);
   // An action waiting for the person to say which blueprint it is for.
@@ -249,13 +249,10 @@ export const RelationshipAutocomplete = ({
         ...(searched.length > 0
           ? [{ kind: optionKinds.browse } satisfies Option]
           : []),
-        ...(scoped ? [{ kind: optionKinds.otherScope } satisfies Option] : []),
       ];
   const optionText = (option: Option) => {
     if (isRecordOption(option)) return option.label;
     if (isScopeOption(option)) return blueprintName(option.blueprint);
-    if (option.kind === optionKinds.otherScope)
-      return t('records.quickCreate.otherBlueprint');
     if (option.kind === optionKinds.create)
       return t('records.quickCreate.createNamedEllipsis', {
         query: option.query,
@@ -291,9 +288,9 @@ export const RelationshipAutocomplete = ({
     setTyped('');
   };
   const choose = (action: Exclude<Option, RecordOption>) => {
-    if (isScopeOption(action) || action.kind === optionKinds.otherScope) {
+    if (isScopeOption(action)) {
       keepOpen.current = true;
-      chooseScope(isScopeOption(action) ? action.blueprint : undefined);
+      chooseScope(action.blueprint);
       return;
     }
     const choices = choicesFor(action);
@@ -497,8 +494,6 @@ export const RelationshipAutocomplete = ({
             <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
               {option.kind === optionKinds.create ? (
                 <PlusIcon size={smallIconSize} />
-              ) : option.kind === optionKinds.otherScope ? (
-                <BlueprintIcon size={smallIconSize} />
               ) : (
                 <RelationshipPickerIcon size={smallIconSize} />
               )}

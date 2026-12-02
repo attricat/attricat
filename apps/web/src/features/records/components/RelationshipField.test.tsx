@@ -10,6 +10,7 @@ import {
   vi,
   type MockInstance,
 } from 'vitest';
+import { useState } from 'react';
 import '../../../i18n';
 import { useToastStore } from '../../../components/toastStore';
 import {
@@ -509,12 +510,14 @@ describe('RelationshipField with several target blueprints', () => {
     ).toBe(true);
   });
 
-  it('keeps the chosen blueprint until Backspace or Other blueprint goes back', async () => {
+  it('keeps the chosen blueprint until Backspace goes back', async () => {
     const codes = ['product', 'material', 'supplier', 'warehouse', 'invoice'];
     vi.mocked(listRecordBlueprints).mockResolvedValue(
       codes.map((code) => recordBlueprint(code, code.toUpperCase())),
     );
-    vi.mocked(searchRecords).mockResolvedValue(page([]));
+    vi.mocked(searchRecords).mockResolvedValue(
+      page([{ id: firstId, label: 'Felt' }], 'material'),
+    );
     renderField({
       ...one,
       target_blueprint_code: null,
@@ -527,19 +530,57 @@ describe('RelationshipField with several target blueprints', () => {
     // Opened again, it searches the same blueprint.
     await user.keyboard('{Escape}');
     await user.click(combobox());
-    await screen.findByRole('option', { name: 'Other blueprint…' });
+    expect(await screen.findByRole('option', { name: 'Felt' })).toBeTruthy();
     expect(searchRecords).toHaveBeenLastCalledWith(
       expect.objectContaining({ blueprint: 'material' }),
     );
     await user.keyboard('{Backspace}');
-    await user.click(await screen.findByRole('option', { name: 'WAREHOUSE' }));
-    await user.click(
-      await screen.findByRole('option', { name: 'Other blueprint…' }),
-    );
     expect(await screen.findByRole('option', { name: 'INVOICE' })).toBeTruthy();
-    expect(
-      screen.queryByRole('option', { name: 'Other blueprint…' }),
-    ).toBeNull();
+    expect(screen.queryByRole('option', { name: 'Felt' })).toBeNull();
+  });
+
+  it('forgets the chosen blueprint when the selection is cleared', async () => {
+    const codes = ['product', 'material', 'supplier', 'warehouse', 'invoice'];
+    vi.mocked(listRecordBlueprints).mockResolvedValue(
+      codes.map((code) => recordBlueprint(code, code.toUpperCase())),
+    );
+    vi.mocked(searchRecords).mockResolvedValue(
+      page([{ id: firstId, label: 'Acme' }], 'supplier'),
+    );
+    mockLabels({ [firstId]: 'Acme' });
+    const attribute = {
+      ...one,
+      target_blueprint_code: null,
+      target_blueprint_codes: codes,
+    };
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const Field = () => {
+      const [value, setValue] = useState('');
+      return (
+        <RelationshipField
+          attribute={attribute}
+          onChange={setValue}
+          value={value}
+        />
+      );
+    };
+    render(
+      <QueryClientProvider client={client}>
+        <Field />
+      </QueryClientProvider>,
+    );
+    const user = userEvent.setup();
+    await waitFor(() => expect(combobox()).toHaveProperty('disabled', false));
+    await user.click(combobox());
+    await user.click(await screen.findByRole('option', { name: 'SUPPLIER' }));
+    await user.click(await screen.findByRole('option', { name: 'Acme' }));
+    await waitFor(() => expect(combobox()).toHaveProperty('value', 'Acme'));
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    await user.click(combobox());
+    expect(await screen.findByRole('option', { name: 'INVOICE' })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'Acme' })).toBeNull();
   });
 
   it('is disabled until some record blueprint can be targeted', async () => {
