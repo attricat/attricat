@@ -12,7 +12,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { PlusIcon } from 'lucide-react';
+import { ChevronRightIcon, PlusIcon } from 'lucide-react';
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FieldHint } from '../../../components/FieldHint';
@@ -484,7 +484,21 @@ export const RelationshipAutocomplete = ({
       renderOption={({ key, ...props }, option) => (
         <Box component="li" key={key} {...props}>
           {isScopeOption(option) ? (
-            optionText(option)
+            // The chevron says choosing it leads on to that blueprint's records.
+            <Stack
+              direction="row"
+              sx={{ alignItems: 'center', gap: 1, width: '100%' }}
+            >
+              <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
+                {optionText(option)}
+              </Box>
+              <Box
+                component="span"
+                sx={{ color: 'text.secondary', display: 'flex' }}
+              >
+                <ChevronRightIcon aria-hidden size={smallIconSize} />
+              </Box>
+            </Stack>
           ) : isRecordOption(option) ? (
             <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
               {option.label}
