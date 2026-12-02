@@ -18,7 +18,8 @@ import '../i18n';
 import { currentSession } from '../features/auth/api';
 import { getUnreadCount } from '../features/notifications/api';
 import { listSidebarExploreNavigation } from '../features/workspace/api';
-import { CompactSideNavigation, MobileSideNavigation } from './SideNavigation';
+import { CompactSideNavigation } from './CompactSideNavigation';
+import { MobileSideNavigation } from './MobileSideNavigation';
 
 let currentPathname = '/';
 

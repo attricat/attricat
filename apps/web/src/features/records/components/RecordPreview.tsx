@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Box, CircularProgress, Typography } from '@mui/material';
+import { Box, CircularProgress } from '@mui/material';
 import {
   lazy,
   Suspense,
@@ -21,17 +21,7 @@ import {
 } from '../../../components/systemIcons';
 import { QueryErrorNotice } from '../../../components/QueryErrorNotice';
 import { ApiErrorAlert } from '../../../components/ApiErrorAlert';
-import { BlueprintLink } from '../../blueprints/BlueprintLink';
 import { ExtensionActionMenuItems } from '../../extensions/ExtensionActions';
-import { ExtensionUi } from '../../extensions/ExtensionUi';
-import { hostIconComponent } from '../../extensions/hostIcons';
-import {
-  recordTabContributions,
-  recordTabKey,
-  type RecordTabContext,
-} from '../../extensions/recordTabs';
-import { useContributionTitle } from '../../extensions/contributionTitle';
-import { useExtensionRuntime } from '../../extensions/useExtensionRuntime';
 import { useCan, useCanOn } from '../../auth/useCan';
 import { type AttricatRecord, type Attribute } from '../api';
 import {
@@ -64,31 +54,26 @@ import { RecordAgentDrawer } from './RecordAgentDrawer';
 import { RecordConversationsPanel } from '../../agents/RecordConversationsPanel';
 import { useAgentsUnavailableReason } from '../../agents/useAgentsUnavailableReason';
 import { RecordBlueprintHeaderActions } from './RecordBlueprintHeaderActions';
-import { RecordHeading } from './RecordHeading';
 import type { RecordInlineFieldsHandle } from './RecordInlineFields';
 import { RecordPreviewContent } from './RecordPreviewContent';
 import {
   FieldRevealContext,
   RevealFieldContext,
 } from '../../views/fieldReveal';
+import { RecordPreviewHeading } from './RecordPreviewHeading';
 import { RecordPreviewTabs } from './RecordPreviewTabs';
+import { useRecordExtensionTabs } from './useRecordExtensionTabs';
 import { useFindingFieldReveal } from './useFindingFieldReveal';
 import { useRecordPreviewTabs } from './useRecordPreviewTabs';
 import { RecordPreviewToolbar } from './RecordPreviewToolbar';
 import { RecordControlsPanel } from './RecordControlsPanel';
 import { useHasRecordControls } from '../useHasRecordControls';
 import { RecordSystemAnnotationsPanel } from './RecordSystemAnnotationsPanel';
-import { visibleSystemTags } from '../systemTags';
-import { SystemTagChips } from './SystemTagChips';
 import { RelationshipPickerActionBar } from './RelationshipPickerActionBar';
 import { useRecordPublications } from './useRecordPublications';
 import { capabilities, accessTargetKinds } from '../../auth/capabilities';
 import { currentBlueprintOptions } from '../queryOptions';
-import {
-  extensionOutlets,
-  outletCapacities,
-  supportedOutletContextVersion,
-} from '../../extensions/constants';
+import { extensionOutlets } from '../../extensions/constants';
 import { usePaletteSurface } from '../../extensions/actionPaletteStore';
 import { LoadingSpinner } from '../../../components/LoadingState';
 
@@ -237,43 +222,13 @@ export const RecordPreview = ({
     selectContext,
   });
   const resolvedRecord = resolved.data?.record;
-  const extensionScope = resolvedRecord && {
-    blueprintId: resolvedRecord.blueprint_id,
-    blueprintVersion: resolvedRecord.blueprint_version,
-  };
-  const extensionRuntime = useExtensionRuntime(extensionScope);
-  const extensionTabContext: RecordTabContext | undefined = resolvedRecord && {
-    context_version: supportedOutletContextVersion,
-    record_id: recordId,
-    context_id: selectedContextId,
-    blueprint_id: resolvedRecord.blueprint_id,
-    blueprint_version: resolvedRecord.blueprint_version,
-  };
-  const contributionTitle = useContributionTitle();
-  // Tabs extensions add after the built-in ones; those beyond the bar's
-  // capacity wait in its More menu.
-  const extensionTabs = extensionTabContext
-    ? recordTabContributions(
-        extensionRuntime.data,
-        blueprint.data?.blueprint.code,
-      ).map((contribution, index) => {
-        const key = recordTabKey(contribution.extension_id, contribution.id);
-        return {
-          key,
-          icon: hostIconComponent(contribution.icon),
-          label: contributionTitle(contribution),
-          overflow: index >= outletCapacities.recordTabs,
-          content: openedExtensionTabs.has(key) && (
-            <ExtensionUi
-              contribution={contribution}
-              context={extensionTabContext}
-              // A new release is a new frame or Worker mount.
-              key={contribution.release_id}
-            />
-          ),
-        };
-      })
-    : [];
+  const extensionTabs = useRecordExtensionTabs({
+    blueprintCode: blueprint.data?.blueprint.code,
+    contextId: selectedContextId,
+    openedTabs: openedExtensionTabs,
+    record: resolvedRecord,
+    recordId,
+  });
   const headerTarget = blueprint.data
     ? {
         blueprintId: blueprint.data.blueprint.id,
@@ -413,39 +368,14 @@ export const RecordPreview = ({
                 />
               )}
               {resolved.data && blueprint.data && (
-                <Box>
-                  {/* Names the kind of record; a full page names it in its
-                    header's eyebrow instead. */}
-                  {compact && (
-                    <Typography
-                      color="primary"
-                      component="p"
-                      variant="overline"
-                    >
-                      <BlueprintLink
-                        blueprint={blueprint.data.blueprint}
-                        style={{ textDecoration: 'none' }}
-                      />
-                    </Typography>
-                  )}
-                  <RecordHeading
-                    attributes={blueprint.data.attributes}
-                    compact={compact}
-                    contextId={selectedContextId}
-                    recordId={recordId}
-                    values={resolved.data.values}
-                    view={blueprint.data.blueprint.views.detail}
-                  />
-                  {visibleSystemTags(systemTags).length > 0 && (
-                    <Box
-                      aria-label={t('records.systemAnnotations.tags')}
-                      role="group"
-                      sx={{ mt: 1 }}
-                    >
-                      <SystemTagChips tags={systemTags} />
-                    </Box>
-                  )}
-                </Box>
+                <RecordPreviewHeading
+                  blueprint={blueprint.data}
+                  compact={compact}
+                  contextId={selectedContextId}
+                  recordId={recordId}
+                  systemTags={systemTags}
+                  values={resolved.data.values}
+                />
               )}
               <ApiErrorAlert error={actionError} sx={{ mt: 3 }} />
               {contexts.isPending && (

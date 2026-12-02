@@ -46,3 +46,12 @@ export const navigationHeaderSx = {
 
 export const isWithinRoute = (pathname: string, route: string) =>
   pathname === route || pathname.startsWith(`${route}/`);
+
+/** Lays out the desktop rail and the mobile drawer. */
+export const navigationSx = {
+  ...navigationItemHoverSx,
+  display: 'flex',
+  flexDirection: 'column',
+  height: '100%',
+  position: 'relative',
+} as const;

@@ -25,21 +25,13 @@ import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { LoadMoreButton } from '../../components/LoadMoreButton';
 import type { Blueprint } from '../blueprints/api';
 import type { AttributeContext } from '../contexts/api';
-import { blueprintKinds } from '../blueprints/constants';
-import { contextLabel } from '../contexts/defaultContext';
 import type { Finding, FindingsSearch, Rule } from './api';
 import { RecordIdLink } from '../../components/RecordIdLink';
 import { RuleRevisionCell } from './RuleCells';
 import type { RulesById } from './rulesById';
 import { useFindingMessages } from './useFindingMessages';
-import { RuleListFilter } from './RuleListFilter';
-import { blueprintFilterOptions, ruleFilterOptions } from './ruleFilterOptions';
-import {
-  findingStates,
-  findingSeverities,
-  findingStateFilters,
-  findingsTableColumnCount,
-} from './constants';
+import { FindingsFilters } from './FindingsFilters';
+import { findingStates, findingsTableColumnCount } from './constants';
 import { plainListSx } from '../../components/plainList';
 
 export const FindingsSection = ({
@@ -102,15 +94,8 @@ export const FindingsSection = ({
   // Narrow screens stack each finding instead of squeezing a table.
   const narrow = useMediaQuery(theme.breakpoints.down('sm'));
   const messageOf = useFindingMessages(findings ?? [], rulesById);
-  const any = t('rules.filters.any');
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [confirmAll, setConfirmAll] = useState(false);
-  // Selection is of the findings listed now.
-  const setFilter =
-    (key: keyof FindingsSearch) => (value: string | undefined) => {
-      setSelected(new Set());
-      onFiltersChange({ ...filters, [key]: value });
-    };
   const selectable = (findings ?? []).filter(
     (finding) => finding.state === findingStates.open,
   );
@@ -177,64 +162,17 @@ export const FindingsSection = ({
         </Box>
       )}
       <Paper component="section" sx={{ mt: 3 }}>
-        <Stack
-          aria-label={t('rules.filters.label')}
-          component="search"
-          direction="row"
-          spacing={2}
-          useFlexGap
-          sx={{ flexWrap: 'wrap', p: 2 }}
-        >
-          <RuleListFilter
-            label={t('rules.columns.state')}
-            onChange={setFilter('state')}
-            options={Object.values(findingStateFilters).map((state) => ({
-              value: state,
-              label: t(`rules.filters.states.${state}`),
-            }))}
-            value={filters.state ?? findingStateFilters.unresolved}
-          />
-          <RuleListFilter
-            anyLabel={any}
-            label={t('rules.columns.severity')}
-            onChange={setFilter('severity')}
-            options={[...Object.values(findingSeverities)]
-              .reverse()
-              .map((severity) => ({
-                value: severity,
-                label: t(`rules.severities.${severity}`),
-              }))}
-            value={filters.severity}
-          />
-          <RuleListFilter
-            anyLabel={any}
-            label={t('rules.columns.rule')}
-            onChange={setFilter('rule')}
-            options={ruleFilterOptions(rules)}
-            value={filters.rule}
-          />
-          <RuleListFilter
-            anyLabel={any}
-            label={t('rules.filters.blueprint')}
-            onChange={setFilter('blueprint')}
-            options={blueprintFilterOptions(
-              blueprints.filter(
-                (blueprint) => blueprint.kind === blueprintKinds.record,
-              ),
-            )}
-            value={filters.blueprint}
-          />
-          <RuleListFilter
-            anyLabel={any}
-            label={t('rules.filters.context')}
-            onChange={setFilter('context')}
-            options={contexts.map((context) => ({
-              value: context.id,
-              label: contextLabel(t, context.code),
-            }))}
-            value={filters.context}
-          />
-        </Stack>
+        <FindingsFilters
+          blueprints={blueprints}
+          contexts={contexts}
+          filters={filters}
+          onChange={(next) => {
+            // Selection is of the findings listed now.
+            setSelected(new Set());
+            onFiltersChange(next);
+          }}
+          rules={rules}
+        />
         <Stack
           direction="row"
           spacing={1}

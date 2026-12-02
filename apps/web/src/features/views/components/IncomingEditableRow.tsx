@@ -10,7 +10,7 @@ import { FieldSaveStatus } from '../../records/components/FieldSaveStatus';
 import { InlineFieldEditor } from '../../records/components/InlineFieldEditor';
 import { RecordFormAttributeEditor } from '../../records/components/RecordFormAttributeEditor';
 import { RelationshipScopeContext } from '../../records/components/relationshipScope';
-import { SaveConflictAlert } from '../../records/components/SaveConflictAlert';
+import { RecordSaveConflict } from '../../records/components/RecordSaveConflict';
 import {
   changeableInlineAttributes,
   commitsImmediately,
@@ -223,16 +223,12 @@ export const IncomingEditableRow = ({
       {saves.conflict && (
         <TableRow>
           <TableCell colSpan={colSpan}>
-            <SaveConflictAlert
-              attributes={changeable.filter(
-                (attribute) => attribute.code in saves.pending,
-              )}
-              disabled={conflictChoice.isPending}
+            <RecordSaveConflict
+              attributes={changeable}
+              choice={conflictChoice}
               latest={latestFields}
-              onResolve={(resolution) => conflictChoice.mutate(resolution)}
-              pending={saves.pending}
+              saves={saves}
             />
-            <ApiErrorAlert error={conflictChoice.error} />
           </TableCell>
         </TableRow>
       )}

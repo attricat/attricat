@@ -58,7 +58,7 @@ import { ReusableAttributeAttachControl } from './ReusableAttributeAttachControl
 import { UnsavedFieldChangesGuard } from './UnsavedFieldChangesGuard';
 import { useLatestCallback } from '../../../components/useLatestCallback';
 import { InlineSaveStatus } from './InlineSaveStatus';
-import { SaveConflictAlert } from './SaveConflictAlert';
+import { RecordSaveConflict } from './RecordSaveConflict';
 import { resolveAttributeEditor } from '../../extensions/native/attributeEditors';
 import { ExtensionAttributeEditor } from '../../extensions/native/ExtensionAttributeEditor';
 import { nativeHostKey } from '../../extensions/native/nativeRuntime';
@@ -410,18 +410,13 @@ export const RecordInlineFields = ({
     <>
       {(unsaved || hasHeldDrafts) && <UnsavedFieldChangesGuard />}
       {saves.conflict && (
-        <SaveConflictAlert
-          attributes={changeable.filter(
-            (attribute) => attribute.code in saves.pending,
-          )}
-          disabled={conflictChoice.isPending}
+        <RecordSaveConflict
+          attributes={changeable}
+          choice={conflictChoice}
+          errorSx={{ mb: 2 }}
           latest={latestFields}
-          onResolve={(resolution) => conflictChoice.mutate(resolution)}
-          pending={saves.pending}
+          saves={saves}
         />
-      )}
-      {saves.conflict && (
-        <ApiErrorAlert error={conflictChoice.error} sx={{ mb: 2 }} />
       )}
       {generalError && (
         <ApiErrorAlert

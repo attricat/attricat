@@ -3,7 +3,7 @@ import { MenuIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BrandIcon } from './BrandIcon';
-import { MobileSideNavigation } from './SideNavigation';
+import { MobileSideNavigation } from './MobileSideNavigation';
 import { expandedNavigationWidth } from './sideNavigationLayout';
 
 export const MobileNavigation = ({
