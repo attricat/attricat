@@ -19,12 +19,7 @@ import {
 } from '../../records/api';
 import { CompactFieldsContext } from '../../records/components/compactFields';
 import { RelationshipScopeContext } from '../../records/components/relationshipScope';
-import {
-  useDefaultFromSuggestions,
-  useFormAssistSuggestions,
-  useFormSuggestions,
-  useSuggestionNotes,
-} from '../../records/components/useFormSuggestions';
+import { useRecordFormSuggestions } from '../../records/components/useFormSuggestions';
 import { attributeValueTypes } from '../../records/valueTypes';
 import { invalidateRecordSearches } from '../../records/invalidateRecord';
 import { rowActionsCellSx } from './cellEditorSx';
@@ -92,31 +87,20 @@ export const NewIncomingRow = ({
   // values and runs its form assists, as the record form does. The link to
   // the page's record is set from the start, so defaults from it show at once.
   const getFields = () => ({ ...latestFields.current, [field]: recordId });
-  const suggestions = useFormSuggestions({
-    getFields,
-    // The link is not a cell; the row adds it on save.
-    setFields: (next) =>
-      setFields(
-        Object.fromEntries(
-          Object.entries(next).filter(([code]) => code !== field),
+  const { suggestions, suggestDefaults, assistFieldChanged, suggestionNotes } =
+    useRecordFormSuggestions({
+      blueprint,
+      contextId,
+      enabled: true,
+      getFields,
+      // The link is not a cell; the row adds it on save.
+      setFields: (next) =>
+        setFields(
+          Object.fromEntries(
+            Object.entries(next).filter(([code]) => code !== field),
+          ),
         ),
-      ),
-  });
-  const suggestDefaults = useDefaultFromSuggestions({
-    blueprint,
-    contextId,
-    enabled: true,
-    getFields,
-    offer: suggestions.offer,
-  });
-  const assistFieldChanged = useFormAssistSuggestions({
-    blueprint,
-    contextId,
-    enabled: true,
-    getFields,
-    suggestions,
-  });
-  const suggestionNotes = useSuggestionNotes(suggestions.suggestions);
+    });
   useEffect(() => {
     if (link) {
       suggestDefaults(link, recordId);

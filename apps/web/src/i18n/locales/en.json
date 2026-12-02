@@ -2454,7 +2454,6 @@
       "saveNew": "Save new {{name}}",
       "discardNew": "Discard new {{name}}",
       "settled": "These lines were posted with the record's status, so they can't be added, changed or removed.",
-      "actions": "Actions",
       "empty": "Nothing here yet.",
       "more": "Showing {{shown}} of {{total}}.",
       "stagedHint": "Created together with this record.",

@@ -2560,7 +2560,6 @@
       "saveNew": "Zapisz nowy wiersz: {{name}}",
       "discardNew": "Odrzuć nowy wiersz: {{name}}",
       "settled": "Te pozycje zostały zaksięgowane wraz ze statusem rekordu, więc nie można ich dodawać, zmieniać ani usuwać.",
-      "actions": "Akcje",
       "empty": "Nic tu jeszcze nie ma.",
       "more": "Wyświetlono {{shown}} z {{total}}.",
       "stagedHint": "Zostaną utworzone razem z tym rekordem.",

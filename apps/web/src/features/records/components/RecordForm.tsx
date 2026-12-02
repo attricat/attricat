@@ -95,12 +95,7 @@ import { useBlueprintFieldDiagnostics } from '../useBlueprintFieldDiagnostics';
 import { migrationReviewSelector } from '../constants';
 import { fieldSkeletons } from '../constants';
 import { DiscardChangesDialog } from '../../drafts/DiscardChangesDialog';
-import {
-  useDefaultFromSuggestions,
-  useFormAssistSuggestions,
-  useFormSuggestions,
-  useSuggestionNotes,
-} from './useFormSuggestions';
+import { useRecordFormSuggestions } from './useFormSuggestions';
 import { useSuffixValues } from '../useSuffixValues';
 import { layoutSuffixPaths } from '../../views/suffixes';
 
@@ -487,30 +482,23 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
 
     const fields = useStore(form.store, (state) => state.values.fields);
     const getFields = () => form.state.values.fields;
-    const suggestions = useFormSuggestions({
+    const {
+      suggestions,
+      suggestDefaults,
+      assistFieldChanged,
+      suggestionNotes,
+    } = useRecordFormSuggestions({
+      blueprint,
+      contextId,
+      // A migration moves saved values; only a new record takes defaults
+      // and assists.
+      enabled: expectedUpdatedAt === undefined,
       getFields,
       setFields: (nextFields) => {
         validateFields(nextFields);
         form.setFieldValue('fields', nextFields);
       },
     });
-    // A migration moves saved values; only a new record takes defaults.
-    const suggestDefaults = useDefaultFromSuggestions({
-      blueprint,
-      contextId,
-      enabled: expectedUpdatedAt === undefined,
-      getFields,
-      offer: suggestions.offer,
-    });
-    // Extension assists apply after the defaults and may replace them.
-    const assistFieldChanged = useFormAssistSuggestions({
-      blueprint,
-      contextId,
-      enabled: expectedUpdatedAt === undefined,
-      getFields,
-      suggestions,
-    });
-    const suggestionNotes = useSuggestionNotes(suggestions.suggestions);
     // Units of number fields, read from the relationships chosen so far.
     const suffixValues = useSuffixValues({
       blueprint: blueprint?.blueprint,
