@@ -510,7 +510,6 @@ describe('RecordForm', () => {
   });
 
   it.each([
-    { readonly: true },
     { context_editable: 'default' as const },
     { extension_type: { available: false } },
   ])('disables restricted email attributes: %j', async (overrides) => {
@@ -523,6 +522,26 @@ describe('RecordForm', () => {
     fireEvent.change(input, { target: { value: 'changed@example.test' } });
     expect(input).toHaveProperty('value', '');
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it.each([{ readonly: true }, { readonly: true, generated: true }])(
+    "leaves a field nothing can be entered in out of a new record's form: %j",
+    (overrides) => {
+      renderForm({
+        blueprint: emailBlueprint(overrides as Partial<Attribute>),
+      });
+      expect(screen.queryByRole('textbox', { name: 'contact' })).toBeNull();
+    },
+  );
+
+  it('keeps a read-only field that already holds a value, disabled', () => {
+    renderForm({
+      blueprint: emailBlueprint({ readonly: true }),
+      initialValues: { contact: 'given@example.test' },
+    });
+    const input = screen.getByRole('textbox', { name: 'contact' });
+    expect(input).toHaveProperty('disabled', true);
+    expect(input).toHaveProperty('value', 'given@example.test');
   });
 
   it('restores an email draft only on request and validates it', async () => {
@@ -623,7 +642,7 @@ describe('RecordForm', () => {
     },
   );
 
-  it.each([{ readonly: true }, { context_editable: 'default' as const }])(
+  it.each([{ context_editable: 'default' as const }])(
     'does not mutate restricted colors: %j',
     async (overrides) => {
       const { onSubmit } = renderForm({

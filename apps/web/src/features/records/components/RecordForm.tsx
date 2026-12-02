@@ -38,6 +38,7 @@ import {
 } from '../recordForm';
 import {
   recordFormLayout,
+  enterableOnCreate,
   withFillableReadonlyAttributes,
 } from '../recordFormAttributes';
 import {
@@ -884,6 +885,16 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
                     </Box>
                   );
                 };
+                // A new record's form leaves out fields nothing can be
+                // entered in yet, such as a number generated on save.
+                const shown = (attributes: readonly Attribute[]) =>
+                  expectedUpdatedAt === undefined
+                    ? enterableOnCreate(
+                        attributes,
+                        field.state.value,
+                        editorContext.movementManaged,
+                      )
+                    : attributes;
                 return (
                   // A relationship with a target scope filters its picker
                   // by another field of this form.
@@ -892,7 +903,7 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
                       <RevealFieldContext value={revealField}>
                         <FieldRevealContext value={revealRequest}>
                           <EditableRecordLayout
-                            attributes={blueprint.attributes}
+                            attributes={shown(blueprint.attributes)}
                             fallbackVisibilityScope={
                               showAllAttributes
                                 ? undefined
@@ -900,9 +911,9 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
                                   ? 'detail'
                                   : 'form'
                             }
-                            headingAttributes={headingFields}
+                            headingAttributes={shown(headingFields)}
                             invalidFields={new Set(Object.keys(allFieldErrors))}
-                            otherAttributes={otherAttributes}
+                            otherAttributes={shown(otherAttributes)}
                             renderEditor={renderEditor}
                             suffixValues={suffixValues}
                             values={noResolvedValues}

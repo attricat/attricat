@@ -103,6 +103,27 @@ export const withFillableReadonlyAttributes = (
   };
 };
 
+/**
+ * The attributes a new record's form shows: it leaves out those nothing can
+ * be entered in and that hold no value yet, such as a number the server
+ * generates on save, a balance, or a value a movement sets. A value given
+ * in advance, such as a default, keeps its field.
+ */
+export const enterableOnCreate = (
+  attributes: readonly Attribute[],
+  values: Readonly<Record<string, string>>,
+  movementManaged: ReadonlySet<string>,
+) =>
+  attributes.filter(
+    (attribute) =>
+      !(
+        attribute.readonly === true ||
+        attribute.generated ||
+        attribute.balance ||
+        movementManaged.has(attribute.code)
+      ) || (values[attribute.code] ?? '') !== '',
+  );
+
 /** Views that do not place fields and render the default layout instead. */
 const usesDefaultLayout = (view: ViewDefinition | undefined) =>
   !isLayoutView(view);
