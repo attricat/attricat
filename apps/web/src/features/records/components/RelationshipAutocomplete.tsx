@@ -43,6 +43,7 @@ const optionKinds = {
   record: 'record',
   create: 'create',
   browse: 'browse',
+  scope: 'scope',
 } as const;
 
 type RecordOption = {
@@ -55,15 +56,18 @@ type RecordOption = {
 type ActionOption =
   | { kind: typeof optionKinds.create; query: string }
   | { kind: typeof optionKinds.browse };
-type Option = RecordOption | ActionOption;
+/** A blueprint to search, the first of the two steps over many targets. */
+type ScopeOption = { kind: typeof optionKinds.scope; blueprint: string };
+type Option = RecordOption | ActionOption | ScopeOption;
 
 const isRecordOption = (option: Option): option is RecordOption =>
   option.kind === optionKinds.record;
 
+const isScopeOption = (option: Option): option is ScopeOption =>
+  option.kind === optionKinds.scope;
+
 /** Groups the create and browse options apart from any blueprint's records. */
 const actionGroup = '';
-/** Keeps a blueprint's name readable in the select beside the search. */
-const scopeSelectMinWidth = 160;
 
 /**
  * Picks the records a relationship links to by typing part of their label.
@@ -71,8 +75,10 @@ const scopeSelectMinWidth = 160;
  * options to create a record from what was typed, when the person may, and
  * to choose in an Explorer tab, which sends its selection back here. A
  * relationship to a few blueprints searches each of them, and its actions
- * ask which blueprint they are for; one to more has the person pick the
- * blueprint to search.
+ * ask which blueprint they are for. One to more works in two steps in the
+ * same list: it first offers the blueprints, then searches the chosen one,
+ * shown as a chip in the open input that goes back to the blueprints when
+ * removed, as Backspace in the empty input does.
  */
 export const RelationshipAutocomplete = ({
   blueprintName,
@@ -132,7 +138,11 @@ export const RelationshipAutocomplete = ({
   const [learnt, setLearnt] = useState<ReadonlyMap<string, string>>(
     () => new Map(),
   );
+  // The blueprint searched when there are too many to search at once; kept
+  // between openings, so a table's rows can add several of its records.
   const [chosenScope, setScope] = useState<string>();
+  // Choosing a blueprint moves to its records instead of closing the list.
+  const keepOpen = useRef(false);
   // An action waiting for the person to say which blueprint it is for.
   const [pending, setPending] = useState<{
     action: ActionOption;
@@ -141,7 +151,11 @@ export const RelationshipAutocomplete = ({
   const anchor = useRef<HTMLDivElement>(null);
   const scoped = targets.length > MAX_RELATIONSHIP_SEARCH_BLUEPRINTS;
   const scope =
-    chosenScope && targets.includes(chosenScope) ? chosenScope : targets[0];
+    scoped && chosenScope && targets.includes(chosenScope)
+      ? chosenScope
+      : undefined;
+  // The first step lists the blueprints and searches none of them.
+  const choosingScope = scoped && !scope;
   const searched = scoped ? (scope ? [scope] : []) : targets;
   const several = searched.length > 1;
   // Blueprints nobody fills in, such as a stock level, are not created here.
@@ -207,17 +221,30 @@ export const RelationshipAutocomplete = ({
     label: labelOf(id),
   }));
   const text = typed.trim();
-  const offered: Option[] = [
-    ...matches.map((match): Option => ({ kind: optionKinds.record, ...match })),
-    ...(onCreate && text && createIn.length > 0
-      ? [{ kind: optionKinds.create, query: text } satisfies Option]
-      : []),
-    ...(searched.length > 0
-      ? [{ kind: optionKinds.browse } satisfies Option]
-      : []),
-  ];
+  const scopeOptions = targets
+    .filter((code) =>
+      blueprintName(code)
+        .toLocaleLowerCase()
+        .includes(text.toLocaleLowerCase()),
+    )
+    .map((blueprint): Option => ({ kind: optionKinds.scope, blueprint }));
+  const offered: Option[] = choosingScope
+    ? scopeOptions
+    : [
+        ...matches.map((match): Option => ({
+          kind: optionKinds.record,
+          ...match,
+        })),
+        ...(onCreate && text && createIn.length > 0
+          ? [{ kind: optionKinds.create, query: text } satisfies Option]
+          : []),
+        ...(searched.length > 0
+          ? [{ kind: optionKinds.browse } satisfies Option]
+          : []),
+      ];
   const optionText = (option: Option) => {
     if (isRecordOption(option)) return option.label;
+    if (isScopeOption(option)) return blueprintName(option.blueprint);
     if (option.kind === optionKinds.create)
       return t('records.quickCreate.createNamedEllipsis', {
         query: option.query,
@@ -248,7 +275,16 @@ export const RelationshipAutocomplete = ({
   // The blueprints an action can be for; one is chosen at once.
   const choicesFor = (action: ActionOption) =>
     action.kind === optionKinds.create ? createIn : searched;
-  const choose = (action: ActionOption) => {
+  const chooseScope = (blueprint: string | undefined) => {
+    setScope(blueprint);
+    setTyped('');
+  };
+  const choose = (action: ActionOption | ScopeOption) => {
+    if (isScopeOption(action)) {
+      keepOpen.current = true;
+      chooseScope(action.blueprint);
+      return;
+    }
     const choices = choicesFor(action);
     if (choices.length > 1 && anchor.current)
       setPending({ action, anchor: anchor.current });
@@ -308,16 +344,22 @@ export const RelationshipAutocomplete = ({
       filterSelectedOptions={multiple}
       fullWidth
       getOptionKey={(option) =>
-        isRecordOption(option) ? option.id : option.kind
+        isRecordOption(option)
+          ? option.id
+          : isScopeOption(option)
+            ? `${option.kind}:${option.blueprint}`
+            : option.kind
       }
       getOptionLabel={optionText}
       groupBy={
-        several
-          ? (option) =>
-              isRecordOption(option) && option.blueprint
-                ? blueprintName(option.blueprint)
-                : actionGroup
-          : undefined
+        choosingScope
+          ? () => t('records.quickCreate.whichBlueprint')
+          : several
+            ? (option) =>
+                isRecordOption(option) && option.blueprint
+                  ? blueprintName(option.blueprint)
+                  : actionGroup
+            : undefined
       }
       inputValue={open || multiple ? typed : (selected[0]?.label ?? '')}
       isOptionEqualToValue={(option, current) =>
@@ -329,7 +371,11 @@ export const RelationshipAutocomplete = ({
       loading={isFetching}
       loadingText={t('records.loadingOptions')}
       multiple={multiple}
-      noOptionsText={t('records.noRelationshipOptions')}
+      noOptionsText={
+        choosingScope
+          ? t('records.noRelationshipBlueprints')
+          : t('records.noRelationshipOptions')
+      }
       onChange={(_event, next, _reason, details) => {
         if (Array.isArray(next)) {
           // Choosing an action runs it and keeps the selection.
@@ -347,9 +393,30 @@ export const RelationshipAutocomplete = ({
         } else choose(next);
       }}
       onClose={() => {
+        if (keepOpen.current) {
+          keepOpen.current = false;
+          return;
+        }
         setOpen(false);
         // The next opening searches afresh.
         setTyped('');
+      }}
+      onKeyDown={(event) => {
+        // Backspace in the empty input goes back to the blueprints, once a
+        // multiple field's chips, which it removes first, are gone.
+        if (
+          event.key === 'Backspace' &&
+          scope &&
+          open &&
+          typed === '' &&
+          (!multiple || value.length === 0)
+        ) {
+          event.preventDefault();
+          (
+            event as typeof event & { defaultMuiPrevented: boolean }
+          ).defaultMuiPrevented = true;
+          chooseScope(undefined);
+        }
       }}
       onInputChange={(_event, next, reason) => {
         // Selecting an option writes its label; only typing searches.
@@ -384,6 +451,28 @@ export const RelationshipAutocomplete = ({
             ...params.slotProps,
             input: {
               ...params.slotProps.input,
+              // While closed the input shows only what is selected.
+              startAdornment:
+                scope && open ? (
+                  <>
+                    <Chip
+                      aria-label={t('records.relationshipScopeChip', {
+                        blueprint: blueprintName(scope),
+                      })}
+                      disabled={disabled}
+                      label={blueprintName(scope)}
+                      onDelete={() => chooseScope(undefined)}
+                      // Keeps the input focused, and its list open, on removal.
+                      onMouseDown={(event) => event.preventDefault()}
+                      size="small"
+                      sx={{ maxWidth: '50%' }}
+                      variant="outlined"
+                    />
+                    {params.slotProps.input.startAdornment}
+                  </>
+                ) : (
+                  params.slotProps.input.startAdornment
+                ),
               endAdornment: (
                 <>
                   {isFetching && open && (
@@ -399,7 +488,9 @@ export const RelationshipAutocomplete = ({
       )}
       renderOption={({ key, ...props }, option) => (
         <Box component="li" key={key} {...props}>
-          {isRecordOption(option) ? (
+          {isScopeOption(option) ? (
+            optionText(option)
+          ) : isRecordOption(option) ? (
             <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
               {option.label}
               {option.isSample && (
@@ -449,28 +540,7 @@ export const RelationshipAutocomplete = ({
   return (
     // The input, its preview and the blueprint choice read as one field.
     <Stack aria-label={label} role="group" sx={{ minWidth: 0 }}>
-      {scoped ? (
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
-          <TextField
-            disabled={disabled}
-            label={t('records.relationshipTargetBlueprint')}
-            onChange={(event) => setScope(event.target.value)}
-            select
-            size={compact ? 'small' : undefined}
-            sx={{ flexShrink: 0, minWidth: scopeSelectMinWidth }}
-            value={scope ?? ''}
-          >
-            {targets.map((code) => (
-              <MenuItem key={code} value={code}>
-                {blueprintName(code)}
-              </MenuItem>
-            ))}
-          </TextField>
-          {autocomplete}
-        </Stack>
-      ) : (
-        autocomplete
-      )}
+      {autocomplete}
       {previewDetails}
       <Menu
         anchorEl={pending?.anchor}

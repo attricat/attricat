@@ -236,7 +236,7 @@ attributes:
 
 `cardinality: one` daje pole jednokrotnego wyboru, którego opcje mogą być współdzielone, np. marka. Dodaj `target_cardinality: one` tylko dla wyłącznego powiązania, w którym każdy cel może zostać zajęty raz. Zapis naruszający którykolwiek limit zwraca `409 relationship_cardinality_conflict`.
 
-Zapis wiążący rekord schematu niedozwolonego przez `target_blueprint` lub `target_blueprints` zwraca `422 relationship_target_type_mismatch`. Pole relacji w aplikacji webowej przeszukuje tylko dozwolone schematy; gdy jest ich więcej niż cztery, ma pole **Schemat celu** do wyboru przeszukiwanego schematu. Blok `incoming_relationship_list` w każdym z dozwolonych schematów docelowych może wyświetlać to pole.
+Zapis wiążący rekord schematu niedozwolonego przez `target_blueprint` lub `target_blueprints` zwraca `422 relationship_target_type_mismatch`. Pole relacji w aplikacji webowej przeszukuje tylko dozwolone schematy; gdy jest ich więcej niż cztery, najpierw je wymienia, a potem przeszukuje wybrany. Blok `incoming_relationship_list` w każdym z dozwolonych schematów docelowych może wyświetlać to pole.
 
 #### Hierarchie
 

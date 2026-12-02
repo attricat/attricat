@@ -720,6 +720,8 @@
     "selectedRelationships": "Wybrane",
     "relationshipOptions": "Opcje",
     "noRelationshipOptions": "Brak pasujących rekordów",
+    "noRelationshipBlueprints": "Brak pasujących schematów",
+    "relationshipScopeChip": "Wyszukiwanie w schemacie {{blueprint}}; usuń, aby wybrać inny schemat",
     "closeRelationshipSelector": "Zamknij wybór relacji",
     "selectThisRecordAndClose": "Wybierz ten rekord i zamknij",
     "relationshipPickerAction": "Akcja wyboru relacji",

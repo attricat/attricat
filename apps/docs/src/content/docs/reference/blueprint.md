@@ -236,7 +236,7 @@ attributes:
 
 `cardinality: one` gives a single-select field whose options can be shared, such as a brand. Add `target_cardinality: one` only for an exclusive pairing, where each target can be claimed once. A write that breaks either limit returns `409 relationship_cardinality_conflict`.
 
-A write that links a record of a blueprint not allowed by `target_blueprint` or `target_blueprints` returns `422 relationship_target_type_mismatch`. A relationship field in the web app searches only the allowed blueprints; when there are more than four, it has a **Target blueprint** selector to choose the one to search. An `incoming_relationship_list` on any of the allowed target blueprints can list the field.
+A write that links a record of a blueprint not allowed by `target_blueprint` or `target_blueprints` returns `422 relationship_target_type_mismatch`. A relationship field in the web app searches only the allowed blueprints; when there are more than four, it first lists them and then searches the one chosen. An `incoming_relationship_list` on any of the allowed target blueprints can list the field.
 
 #### Hierarchies
 
