@@ -9,7 +9,7 @@ use crate::domain_events::{
     BlueprintRevisionV1, EventSource, EventSourceKind, NewDomainEvent,
 };
 use crate::extensions::ContributionView;
-use crate::model::{PublishedBlueprint, TablePathAttribute};
+use crate::model::{BlueprintOwner, PublishedBlueprint, TablePathAttribute};
 use crate::persistence_rows::{Db, IntoDomain};
 use attricat_blueprint::{AttributeDeclaration, GeneratedValue, parse};
 use attricat_cache::{CacheKey, Policy};
@@ -413,6 +413,7 @@ impl AttricatRepository {
             blueprint,
             attributes,
             table_path_attributes: Vec::new(),
+            owner: None,
         })
     }
 
@@ -925,6 +926,70 @@ impl AttricatRepository {
         Ok((*paths).clone())
     }
 
+    /// The published blueprint whose `owned_records` attribute owns the
+    /// records of `blueprint`. It follows other blueprints' publications,
+    /// so a published revision's owner is cached for the request's catalog
+    /// generation.
+    async fn blueprint_owner(
+        &self,
+        blueprint: &Blueprint,
+    ) -> Result<Option<BlueprintOwner>, RepositoryError> {
+        if blueprint.kind != attricat_blueprint::BlueprintKind::Record.as_str() {
+            return Ok(None);
+        }
+        let Some(generations) = self.generations() else {
+            return self.resolve_blueprint_owner(&blueprint.code).await;
+        };
+        let key = CacheKey::new(
+            "blueprint_owner",
+            &[
+                &self.workspace_id.0,
+                &blueprint.code,
+                &generations.attricat_generation,
+            ],
+        );
+        let owner = self
+            .cache
+            .fetch(key, &[], Policy::Generation, || {
+                self.resolve_blueprint_owner(&blueprint.code)
+            })
+            .await?;
+        Ok((*owner).clone())
+    }
+
+    async fn resolve_blueprint_owner(
+        &self,
+        code: &str,
+    ) -> Result<Option<BlueprintOwner>, RepositoryError> {
+        // Publication lets one blueprint own another's records at most; the
+        // first by code keeps the answer stable should that ever not hold.
+        let owner: Option<(String, String, String)> = sqlx::query_as(
+            r#"SELECT latest.code, a.code, a.back_link FROM (
+                   SELECT DISTINCT ON (id) id, version, code FROM blueprints
+                   WHERE workspace_id = $1 AND kind = $3 AND status = $4 AND deleted_at IS NULL
+                   ORDER BY id, version DESC) latest
+               JOIN attributes a ON a.workspace_id = $1 AND a.blueprint_id = latest.id
+                AND a.blueprint_version = latest.version AND a.deleted_at IS NULL
+               WHERE a.owned_blueprint_code = $2 AND a.back_link IS NOT NULL
+                 AND latest.code <> $2
+               ORDER BY latest.code, a.code
+               LIMIT 1"#,
+        )
+        .bind(self.workspace_id.0)
+        .bind(code)
+        .bind(attricat_blueprint::BlueprintKind::Record.as_str())
+        .bind(RevisionStatus::Published.as_str())
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(
+            owner.map(|(blueprint, attribute, back_link)| BlueprintOwner {
+                blueprint,
+                attribute,
+                back_link,
+            }),
+        )
+    }
+
     async fn resolve_table_path_attributes(
         &self,
         blueprint: &Blueprint,
@@ -1251,10 +1316,12 @@ impl AttricatRepository {
             }
         }
         let table_path_attributes = self.table_path_attributes(&blueprint, &attributes).await?;
+        let owner = self.blueprint_owner(&blueprint).await?;
         Ok(BlueprintWithAttributes {
             blueprint,
             attributes,
             table_path_attributes,
+            owner,
         })
     }
 }

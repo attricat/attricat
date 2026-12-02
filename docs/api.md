@@ -669,7 +669,9 @@ blueprints, `declared_on` lists the blueprints that declare its leaf when not
 all of them do; records linked to the others have no value there. A path
 also carries its leaf's `name`, and `blueprint_name` when a single blueprint
 declares the leaf, which the Explorer shows as the default heading
-"Blueprint: field".
+"Blueprint: field". A blueprint that a published `owned_records` attribute
+owns also has `owner: {blueprint, attribute, back_link}`; see
+[Owned records](blueprint-relationships.md#owned-records).
 
 ## Lexicon
 

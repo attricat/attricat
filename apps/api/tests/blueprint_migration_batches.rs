@@ -953,8 +953,9 @@ async fn safe_batch_ignores_ownership_and_duplicate_changes(pool: PgPool) {
     }
 }
 
-/// `quick_create` and `linked_create` are views: adding, changing or
-/// removing them never affects stored values, so it never blocks migration.
+/// `quick_create`, `linked_create` and an incoming list's `create` are
+/// views: adding, changing or removing them never affects stored values, so
+/// it never blocks migration.
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn safe_batch_ignores_quick_create_and_linked_create_changes(pool: PgPool) {
     let repository = AttricatRepository::new(
@@ -974,11 +975,22 @@ async fn safe_batch_ignores_quick_create_and_linked_create_changes(pool: PgPool)
         "  quick_create:\n    type: quick_create\n    fields: [name]\n  linked_create:\n    type: linked_create\n    actions:\n      - {source_blueprint: view_contact, field: company}\nattributes:\n",
     );
     let changed = with_views.replace("fields: [name]", "fields: [city, name]");
+    let with_list = plain.replace(
+        "attributes:\n",
+        "  detail:\n    type: stack\n    children:\n      - type: incoming_relationship_list\n        label: Contacts\n        page_size: 10\n        relationships:\n          - {source_blueprint: view_contact, field: company}\nattributes:\n",
+    );
+    let without_create = with_list.replace("page_size: 10", "page_size: 10\n        create: false");
     repository
         .create_record_with_values(company, 1, Vec::new(), Vec::new(), json!({}))
         .await
         .unwrap();
-    for (version, definition) in [(2, with_views), (3, changed), (4, plain)] {
+    for (version, definition) in [
+        (2, with_views),
+        (3, changed),
+        (4, with_list),
+        (5, without_create),
+        (6, plain),
+    ] {
         publish_revision(&repository, company, version, definition).await;
         let impact = repository
             .safe_blueprint_migration_impact(company, version)

@@ -154,6 +154,14 @@ attributes:
 - A [duplicate](blueprints.md#duplicates) always copies them, and search
   finds the owner by them: `lines.item:widget`, `lines.quantity:>=5`, or a
   relationship filter on `lines`. Nesting is followed at most 4 levels.
+- Blueprint responses of the owned blueprint carry `owner`
+  (`{blueprint, attribute, back_link}`), read from the latest published
+  revisions and cached per catalog generation
+  (`AttricatRepository::blueprint_owner`). The web app's `offersCreate`
+  refuses such a blueprint, so owned records are only added in their owner's
+  table: no Explorer **Create**, create-page blueprint choice, relationship
+  create-in-place, **New …** action or **Create another**. The API still
+  accepts a record created on its own with its back link set.
 
 ## Target scope
 

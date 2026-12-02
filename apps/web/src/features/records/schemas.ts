@@ -219,6 +219,20 @@ export const blueprintWithAttributesSchema = z.object({
       }),
     )
     .default([]),
+  /**
+   * The published blueprint whose records this one's are part of, such as
+   * the document of a document line: they are created on their owner's
+   * form, never on their own.
+   */
+  owner: z
+    .object({
+      blueprint: z.string(),
+      /** The owner's `owned_records` attribute. */
+      attribute: z.string(),
+      /** This blueprint's relationship back to the owner. */
+      back_link: z.string(),
+    })
+    .optional(),
 });
 const scalarValueSchema = z.json();
 /** The attribute and context a value is set in; no context means the default. */

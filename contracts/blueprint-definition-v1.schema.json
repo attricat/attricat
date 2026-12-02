@@ -1098,6 +1098,10 @@
               },
               "description": "With `display: table`, the source blueprint's attributes the\ntable shows, in order. Every attribute but the relationship back\nto this record when empty."
             },
+            "create": {
+              "type": "boolean",
+              "description": "With `display: links`, people who can write records get a New\nbutton per relationship that creates a record linking here.\n`false` leaves them out, such as for records created as part of\nanother record."
+            },
             "component": {
               "anyOf": [
                 {
@@ -1209,6 +1213,10 @@
         "field": {
           "type": "string",
           "description": "Relationship attribute on the source blueprint."
+        },
+        "create": {
+          "type": "boolean",
+          "description": "With `display: links`, `false` leaves out this relationship's New\nbutton."
         }
       },
       "required": [

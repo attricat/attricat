@@ -18,7 +18,7 @@ import {
   incomingDisplays,
   type IncomingRelationshipListNode,
 } from '../schemas';
-import { mayCreate, useCreatableBlueprints } from '../../records/creatable';
+import { useLinkedCreatable } from '../../records/creatable';
 
 // Loaded on demand: the table reaches the record editors, which use the view
 // registry this display is registered in.
@@ -31,8 +31,9 @@ const IncomingRelationshipTable = lazy(() =>
 /**
  * Opens the records linking to this one in the Explorer. The Explorer searches
  * one blueprint at a time, so each relationship gets its own link, and a New
- * button that creates a record already linking here. With `display: table`
- * they are listed on the page instead.
+ * button that creates a record already linking here, unless the view says
+ * `create: false` or such a record cannot be created that way. With
+ * `display: table` they are listed on the page instead.
  */
 export const IncomingRelationshipListDisplay = (props: {
   recordId: string;
@@ -56,17 +57,24 @@ const IncomingRelationshipLinks = ({
   const { t } = useTranslation();
   const several = node.relationships.length > 1;
   const canCreate = useCan(capabilities.recordsWrite);
+  const offered =
+    node.create === false
+      ? []
+      : node.relationships.filter(
+          (relationship) => relationship.create !== false,
+        );
+  const offersNew = canCreate && offered.length > 0;
   // Several links need the source blueprint's name to tell them apart, and
   // New buttons name what they create.
   const blueprints = useQuery({
     ...blueprintCatalogueOptions(),
-    enabled: several || canCreate,
+    enabled: several || offersNew,
   });
-  // A source with nothing to fill in, such as a stock level, has no form.
-  const creatable = useCreatableBlueprints(
-    node.relationships.map((relationship) => relationship.source_blueprint),
-    canCreate,
-  );
+  // A source with nothing to fill in, such as a stock level, has no form;
+  // a source created with its owner, such as a document line, has none of
+  // its own; and one whose relationship here is set by a movement or
+  // read-only cannot start out linking here.
+  const linkedCreatable = useLinkedCreatable(offered, offersNew);
   const blueprintName = (code: string) => {
     const blueprint = blueprints.data?.find(
       (candidate) => candidate.code === code,
@@ -93,15 +101,15 @@ const IncomingRelationshipLinks = ({
             : node.label}
         </RouterButton>
       ))}
-      {canCreate &&
+      {offersNew &&
         blueprints.data &&
-        node.relationships
+        offered
           // A source blueprint the reader cannot see offers no form.
           .filter(
             (relationship) =>
               blueprints.data.some(
                 (candidate) => candidate.code === relationship.source_blueprint,
-              ) && mayCreate(creatable, relationship.source_blueprint),
+              ) && linkedCreatable(relationship),
           )
           .map((relationship) => (
             <RouterButton

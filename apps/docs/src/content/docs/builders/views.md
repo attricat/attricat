@@ -145,6 +145,24 @@ If the title field is empty, the record ID is shown. The heading is removed from
 
 `page_size` is required, but the link does not use it.
 
+People who can create records also get **New** with the source blueprint's name next to each link. Its form opens with `field` already set to the current record. The button is left out when such a record can't start out linked here:
+
+- the source blueprint has nothing to fill in, such as a stock level that receipts create;
+- its records are [part of another record](/reference/blueprint/#owned-records), such as a receipt's lines, which are added in the receipt's lines table;
+- `field` is set by a [movement](/reference/blueprint/#balances-and-movements), such as a receipt line's stock item, or is otherwise read-only.
+
+To leave out the rest, add `create: false` to the list, or to one of its `relationships`:
+
+```yaml
+- type: incoming_relationship_list
+  label: Movements
+  page_size: 10
+  create: false
+  relationships:
+    - {source_blueprint: receipt_line, field: stock_item}
+    - {source_blueprint: stock_note, field: stock_item, create: true}
+```
+
 To list and edit records that are part of this one, such as an order's lines, place its [`owned_records`](/reference/blueprint/#owned-records) attribute in a `field` block instead. It shows as an editable table, also on the create form; see [Order lines](/reference/blueprint/#order-lines). With `display: table` and `editable: true`, an `incoming_relationship_list` gives the same table for links that are not ownership. Other incoming lists are left out of the create form, since nothing links to a record before it is saved.
 
 ## Quick create
@@ -173,7 +191,7 @@ views:
       - {source_blueprint: contact, field: company}
 ```
 
-The action is labelled **New** with the contact blueprint's name, and its form opens with `company` set to the company. `field` must be a relationship of the source blueprint that targets this one. See [`linked_create`](/reference/blueprint/#linked_create).
+The action is labelled **New** with the contact blueprint's name, and its form opens with `company` set to the company. `field` must be a relationship of the source blueprint that targets this one, and one a new record's form takes: not set by a movement or otherwise read-only. An action for records that are part of another record, such as an order's lines, is not shown, since they are added on their owner. See [`linked_create`](/reference/blueprint/#linked_create).
 
 ## Hierarchies
 
