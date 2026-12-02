@@ -55,9 +55,10 @@ Relationship facets with a `hierarchy_field`, tree-facet paths
 (`source_relationship_field`) and `browse_by` still need a single target on
 every hop a path continues through: a tree's nodes and the browse rail come
 from one blueprint's records, so continuing through several blueprints needs a
-separate design. Explorer's relationship-facet paths follow the same rule. The record relationship picker searches one allowed blueprint at a time with a
-**Target blueprint** selector, offering every record blueprint when the
-relationship names no target, and an `incoming_relationship_list` on any
+separate design. Explorer's relationship-facet paths follow the same rule. The record relationship picker searches up to four allowed blueprints at once;
+with more, or every record blueprint when the relationship names no target, it
+first offers the blueprints in the same list and then searches the chosen one,
+and an `incoming_relationship_list` on any
 allowed target can list the field. A migration preview reports
 `relationship_target_changed` when the allowed set differs between revisions.
 

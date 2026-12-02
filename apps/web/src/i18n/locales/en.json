@@ -692,6 +692,8 @@
     "selectedRelationships": "Selected",
     "relationshipOptions": "Options",
     "noRelationshipOptions": "No matching records",
+    "noRelationshipBlueprints": "No matching blueprints",
+    "relationshipScopeChip": "Searching {{blueprint}}; remove to choose another blueprint",
     "closeRelationshipSelector": "Close relationship selector",
     "selectThisRecordAndClose": "Select this record and close",
     "relationshipPickerAction": "Relationship picker action",

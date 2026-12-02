@@ -209,10 +209,11 @@ list `suffix` paths for a unit shown after the value; see
 [Unit suffixes](#unit-suffixes).
 
 When editable, a relationship field opens the record picker for its allowed target
-blueprints. When the attribute lists several `target_blueprints`, or names no
-target and so allows any blueprint, the picker shows a **Target blueprint**
-selector and searches one of them at a time; an unrestricted field offers every
-record blueprint. Selected records are labelled with their own blueprint's
+blueprints. With up to four, it searches all of them and groups the matches by
+blueprint. With more, or when the attribute names no target and so allows any
+record blueprint, the same list first offers the blueprints and then searches
+the chosen one, shown as a chip in the input; removing the chip, or Backspace in
+the empty input, goes back to the blueprints. Selected records are labelled with their own blueprint's
 `dropdown_option` view in the Default context, falling back to the record ID
 when there is no label or the editor cannot read the record. An
 `incoming_relationship_list` may name such a field on any of its allowed target
