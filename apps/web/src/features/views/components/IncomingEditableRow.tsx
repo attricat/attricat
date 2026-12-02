@@ -1,11 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Box, Button, TableCell, TableRow } from '@mui/material';
 import { RotateCcwIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiErrorAlert } from '../../../components/ApiErrorAlert';
 import type { Attribute } from '../../records/api';
-import type { ConflictResolution } from '../../records/constants';
 import { CompactFieldsContext } from '../../records/components/compactFields';
 import { FieldSaveStatus } from '../../records/components/FieldSaveStatus';
 import { InlineFieldEditor } from '../../records/components/InlineFieldEditor';
@@ -17,18 +16,17 @@ import {
   commitsImmediately,
 } from '../../records/inlineFields';
 import { movementManagedCodes } from '../../records/movements';
-import {
-  entryValidationMessages,
-  validateRecordForm,
-  valuesForForm,
-} from '../../records/recordForm';
+import { validateInlineField, valuesForForm } from '../../records/recordForm';
 import { recordSchemaRequiredAttributes } from '../../records/recordFormAttributes';
 import {
   recordFormOptions,
   resolvedRecordPreviewOptions,
 } from '../../records/queryOptions';
 import { attributeLabel } from '../../records/recordDisplay';
-import { useRecordFieldSaves } from '../../records/useRecordFieldSaves';
+import {
+  useConflictChoice,
+  useRecordFieldSaves,
+} from '../../records/useRecordFieldSaves';
 import { useSuffixValues } from '../../records/useSuffixValues';
 import {
   columnSuffixPaths,
@@ -79,7 +77,6 @@ export const IncomingEditableRow = ({
   suffixValues: SuffixValues;
 }) => {
   const { t } = useTranslation();
-  const client = useQueryClient();
   const preview = useQuery(resolvedRecordPreviewOptions(rowId, contextId));
   const form = useQuery({ ...recordFormOptions(rowId), enabled: editable });
   const attributes = form.data
@@ -135,23 +132,11 @@ export const IncomingEditableRow = ({
         ]),
       )
     : {};
-  const conflictChoice = useMutation({
-    meta: { toast: false },
-    mutationFn: async (resolution: ConflictResolution) => {
-      const latest = await client.fetchQuery({
-        ...recordFormOptions(rowId),
-        staleTime: 0,
-      });
-      saves.resolveConflict(resolution, {
-        savedFields: valuesForForm(
-          [...latest.blueprint.attributes, ...latest.reusable_attributes],
-          [...latest.values, ...latest.reusable_values],
-          contextId,
-        ),
-        updatedAt: latest.record.updated_at,
-      });
-    },
-  });
+  const conflictChoice = useConflictChoice(
+    rowId,
+    contextId,
+    saves.resolveConflict,
+  );
   const colSpan = columns.length + 1;
 
   const renderCell = (column: Attribute) => {
@@ -181,14 +166,7 @@ export const IncomingEditableRow = ({
           onCommit={(value) => saves.commit(attribute.code, value)}
           onRevert={() => saves.revert(attribute.code)}
           validate={(value) =>
-            validateRecordForm(
-              [attribute],
-              { [attribute.code]: value },
-              requiredAttributes,
-              undefined,
-              entryValidationMessages(),
-              rules ? new Map([[attribute.code, rules]]) : undefined,
-            ).fieldErrors[attribute.code]
+            validateInlineField(attribute, value, requiredAttributes, rules)
           }
           value={saves.fields[attribute.code] ?? ''}
         >

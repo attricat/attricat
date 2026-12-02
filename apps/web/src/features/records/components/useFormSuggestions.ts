@@ -347,3 +347,41 @@ export const useSuggestionNotes = (
     [labels, suggestions, t],
   );
 };
+
+/**
+ * What a form for a new record suggests: `default_from` values first, then
+ * extension form assists, which may replace them, with the notes explaining
+ * each suggestion.
+ */
+export const useRecordFormSuggestions = ({
+  blueprint,
+  contextId,
+  enabled,
+  getFields,
+  setFields,
+}: {
+  blueprint: BlueprintWithAttributes | undefined;
+  contextId: string | null;
+  /** Whether defaults and assists apply; a migration takes neither. */
+  enabled: boolean;
+  getFields: () => Fields;
+  setFields: (fields: Record<string, string>) => void;
+}) => {
+  const suggestions = useFormSuggestions({ getFields, setFields });
+  const suggestDefaults = useDefaultFromSuggestions({
+    blueprint,
+    contextId,
+    enabled,
+    getFields,
+    offer: suggestions.offer,
+  });
+  const assistFieldChanged = useFormAssistSuggestions({
+    blueprint,
+    contextId,
+    enabled,
+    getFields,
+    suggestions,
+  });
+  const suggestionNotes = useSuggestionNotes(suggestions.suggestions);
+  return { suggestions, suggestDefaults, assistFieldChanged, suggestionNotes };
+};

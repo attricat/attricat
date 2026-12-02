@@ -222,3 +222,12 @@ export const sectionProblemsByKey = (
   }
   return problems;
 };
+
+/** What dnd-kit drags: a shortcut, or a whole named section. */
+export const dragTypes = { shortcut: 'shortcut', section: 'section' } as const;
+
+/**
+ * A named section's sortable ID. Its key already names the zone its
+ * shortcuts drop into, and dnd-kit needs every ID to be unique.
+ */
+export const sortableSectionId = (key: string) => `sortable-section:${key}`;

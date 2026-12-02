@@ -15,8 +15,6 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { notifyRunStarted } from '../../extension-runs/runNotifications';
-import { useActionDialogStore } from '../actionDialogStore';
 import type { ExtensionContribution } from '../api';
 import {
   defaultExtensionFrameHeight,
@@ -26,7 +24,7 @@ import {
 import { useContributionTitle } from '../contributionTitle';
 import type { BrokerDependencies } from '../extensionBroker';
 import { ExtensionFrameLoading } from '../ExtensionFrameLoading';
-import { downloadArtifact } from '../useExtensionFrame';
+import { hostBrokerDependencies } from '../hostBrokerDependencies';
 import { useExtensionRuntime } from '../useExtensionRuntime';
 import {
   nativeMountStates,
@@ -145,20 +143,13 @@ export const NativeUi = ({
   const initRef = useRef(init);
   const dependencies = useMemo<BrokerDependencies>(
     () => ({
-      contribution,
-      initialContext: init.context,
+      ...hostBrokerDependencies({
+        contribution,
+        initialContext: init.context,
+        navigate,
+        queryClient,
+      }),
       currentContext: () => initRef.current.context,
-      navigateToRecord: (recordId, tab) =>
-        navigate({
-          to: '/records/$recordId',
-          params: { recordId },
-          search: { tab },
-        }),
-      queryClient,
-      closeActionDialog: useActionDialogStore.getState().close,
-      onRunStarted: (runId, recordIds) =>
-        notifyRunStarted(runId, navigate, recordIds),
-      downloadArtifact,
     }),
     // The initial context scopes blueprint reads for the mount's lifetime.
     // eslint-disable-next-line react-hooks/exhaustive-deps

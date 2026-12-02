@@ -14,7 +14,7 @@ import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ReusableAttributeGroup } from './schemas';
 import { GROUPS_TABLE_COLUMN_COUNT } from './constants';
-import { EmptyState } from '../../components/EmptyState';
+import { EmptyTableRow } from '../../components/EmptyState';
 import { ReusableAttributeIcon } from '../../components/systemIcons';
 
 export const ReusableAttributeGroupsTable = ({
@@ -88,14 +88,11 @@ export const ReusableAttributeGroupsTable = ({
             </TableRow>
           ))}
           {!groups.length && (
-            <TableRow>
-              <TableCell colSpan={GROUPS_TABLE_COLUMN_COUNT}>
-                <EmptyState
-                  icon={ReusableAttributeIcon}
-                  title={t('reusableAttributes.groupsEmpty')}
-                />
-              </TableCell>
-            </TableRow>
+            <EmptyTableRow
+              colSpan={GROUPS_TABLE_COLUMN_COUNT}
+              icon={ReusableAttributeIcon}
+              title={t('reusableAttributes.groupsEmpty')}
+            />
           )}
         </TableBody>
       </Table>

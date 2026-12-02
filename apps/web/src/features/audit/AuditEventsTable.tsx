@@ -16,7 +16,7 @@ import { AuditActor } from './AuditActor';
 import { auditActor, auditTarget } from './auditFormat';
 import { AuditExecutorType } from './AuditExecutorType';
 import { auditOutcomeSuccess, auditTableColumnCount } from './constants';
-import { EmptyState } from '../../components/EmptyState';
+import { EmptyTableRow } from '../../components/EmptyState';
 import { AuditLogIcon } from '../../components/systemIcons';
 
 export const AuditEventsTable = ({
@@ -89,11 +89,11 @@ export const AuditEventsTable = ({
             </TableRow>
           ))}
           {!isLoading && events?.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={auditTableColumnCount}>
-                <EmptyState icon={AuditLogIcon} title={t('audit.noMatches')} />
-              </TableCell>
-            </TableRow>
+            <EmptyTableRow
+              colSpan={auditTableColumnCount}
+              icon={AuditLogIcon}
+              title={t('audit.noMatches')}
+            />
           )}
         </TableBody>
       </Table>

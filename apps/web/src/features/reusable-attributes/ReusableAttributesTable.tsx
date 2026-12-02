@@ -19,7 +19,7 @@ import type { ReusableAttribute } from './api';
 import { ATTRIBUTES_TABLE_COLUMN_COUNT } from './constants';
 import { lexiconText } from '../lexicon/lexicon';
 import { ValueTypeLabel } from '../records/components/ValueTypeLabel';
-import { EmptyState } from '../../components/EmptyState';
+import { EmptyTableRow } from '../../components/EmptyState';
 import { ReusableAttributeIcon } from '../../components/systemIcons';
 
 export const ReusableAttributesTable = ({
@@ -98,14 +98,11 @@ export const ReusableAttributesTable = ({
               </TableRow>
             ))}
             {!attributes.length && (
-              <TableRow>
-                <TableCell colSpan={ATTRIBUTES_TABLE_COLUMN_COUNT}>
-                  <EmptyState
-                    icon={ReusableAttributeIcon}
-                    title={t('reusableAttributes.empty')}
-                  />
-                </TableCell>
-              </TableRow>
+              <EmptyTableRow
+                colSpan={ATTRIBUTES_TABLE_COLUMN_COUNT}
+                icon={ReusableAttributeIcon}
+                title={t('reusableAttributes.empty')}
+              />
             )}
           </TableBody>
         </Table>

@@ -1,23 +1,25 @@
 import type { ComponentType } from 'react';
+import { type AdapterProps } from './adapterSupport';
 import {
-  BadgeAdapter,
   ButtonAdapter,
   CheckboxAdapter,
+  IconButtonAdapter,
+  NumberFieldAdapter,
+  SelectAdapter,
+  SwitchAdapter,
+  TextFieldAdapter,
+} from './inputAdapters';
+import {
+  BadgeAdapter,
   DividerAdapter,
   EmptyStateAdapter,
   GridAdapter,
   HeadingAdapter,
-  IconButtonAdapter,
   LinkAdapter,
-  NumberFieldAdapter,
-  SelectAdapter,
   StackAdapter,
-  SwitchAdapter,
-  TableAdapter,
   TextAdapter,
-  TextFieldAdapter,
-  type AdapterProps,
-} from './adapters';
+} from './layoutAdapters';
+import { TableAdapter } from './tableAdapter';
 import type { UiKitElementName } from './generated/uiKit';
 
 /** The host's drawing of every UI kit element. */

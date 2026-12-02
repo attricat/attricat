@@ -1,23 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Alert,
-  Box,
-  Button,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Typography,
-} from '@mui/material';
-import { PanelRightOpenIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { Alert, Box, Typography } from '@mui/material';
+import { PanelRightOpenIcon, Trash2Icon } from 'lucide-react';
 import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiErrorAlert } from '../../../components/ApiErrorAlert';
 import { LabeledIconButton } from '../../../components/LabeledIconButton';
 import { compactIconSize } from '../../../components/iconSizes';
-import { visuallyHiddenSx } from '../../../components/VisuallyHidden';
 import { findDefaultContextId } from '../../contexts/defaultContext';
 import { contextListOptions } from '../../contexts/queryOptions';
 import { ExplorerRecordPanel } from '../../explorer/ExplorerRecordPanel';
@@ -27,11 +15,11 @@ import { DeleteRecordDialog } from '../../records/components/DeleteRecordDialog'
 import { invalidateRecordSearches } from '../../records/invalidateRecord';
 import { recordFormOptions } from '../../records/queryOptions';
 import { recordQueryKeys } from '../../records/queryKeys';
-import { attributeLabel } from '../../records/recordDisplay';
 import type { IncomingRelationshipListNode } from '../schemas';
 import { IncomingEditableRow } from './IncomingEditableRow';
 import { RecordWritesContext } from '../recordWrites';
 import { NewIncomingRow } from './NewIncomingRow';
+import { AddIncomingRowButton, IncomingRowsTable } from './IncomingRowsTable';
 import { incomingTableColumns } from './incomingTableColumns';
 import { tableColumnSuffixes } from '../suffixes';
 
@@ -146,74 +134,49 @@ export const IncomingRelationshipTable = ({
       )}
       {rows.error && <ApiErrorAlert error={rows.error} />}
       {blueprint && (
-        <TableContainer
-          sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}
+        <IncomingRowsTable
+          columns={columns}
+          empty={items.length === 0 && !adding}
+          label={label}
         >
-          <Table aria-label={label} size="small">
-            <TableHead>
-              <TableRow>
-                {columns.map((attribute) => (
-                  <TableCell key={attribute.code}>
-                    {attributeLabel(attribute)}
-                  </TableCell>
-                ))}
-                <TableCell align="right">
-                  <Box component="span" sx={visuallyHiddenSx}>
-                    {t('views.incomingTable.actions')}
-                  </Box>
-                </TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {items.map((item) => (
-                <IncomingEditableRow
-                  actions={
-                    <RowActions
-                      editable={editable}
-                      // A record without a label is named by its blueprint.
-                      label={
-                        item.display.default ||
-                        Object.values(item.display).find(Boolean) ||
-                        name
-                      }
-                      onDelete={() => setDeleting(item.id)}
-                      onOpen={() => setOpened(item.id)}
-                    />
-                  }
-                  columns={columns}
-                  contextId={defaultContextId}
+          {items.map((item) => (
+            <IncomingEditableRow
+              actions={
+                <RowActions
                   editable={editable}
-                  key={item.id}
-                  rowId={item.id}
-                  suffixBlueprint={blueprint.blueprint}
-                  suffixes={suffixes}
-                  suffixValues={item.suffix_values}
+                  // A record without a label is named by its blueprint.
+                  label={
+                    item.display.default ||
+                    Object.values(item.display).find(Boolean) ||
+                    name
+                  }
+                  onDelete={() => setDeleting(item.id)}
+                  onOpen={() => setOpened(item.id)}
                 />
-              ))}
-              {adding && editable && (
-                <NewIncomingRow
-                  blueprint={blueprint}
-                  columns={columns}
-                  contextId={defaultContextId}
-                  field={relationship.field}
-                  name={name}
-                  onClose={() => setAdding(false)}
-                  recordId={recordId}
-                  suffixes={suffixes}
-                />
-              )}
-              {items.length === 0 && !adding && (
-                <TableRow>
-                  <TableCell colSpan={columns.length + 1}>
-                    <Typography color="textSecondary" variant="body2">
-                      {t('views.incomingTable.empty')}
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
+              }
+              columns={columns}
+              contextId={defaultContextId}
+              editable={editable}
+              key={item.id}
+              rowId={item.id}
+              suffixBlueprint={blueprint.blueprint}
+              suffixes={suffixes}
+              suffixValues={item.suffix_values}
+            />
+          ))}
+          {adding && editable && (
+            <NewIncomingRow
+              blueprint={blueprint}
+              columns={columns}
+              contextId={defaultContextId}
+              field={relationship.field}
+              name={name}
+              onClose={() => setAdding(false)}
+              recordId={recordId}
+              suffixes={suffixes}
+            />
+          )}
+        </IncomingRowsTable>
       )}
       {total > items.length && (
         <Typography color="textSecondary" sx={{ mt: 1 }} variant="body2">
@@ -222,15 +185,7 @@ export const IncomingRelationshipTable = ({
       )}
       {/* Below the rows, where the new one appears. */}
       {editable && blueprint && (
-        <Button
-          onClick={() => setAdding(true)}
-          size="small"
-          startIcon={<PlusIcon size={compactIconSize} />}
-          sx={{ mt: 1 }}
-          variant="outlined"
-        >
-          {t('views.incomingTable.add', { name })}
-        </Button>
+        <AddIncomingRowButton name={name} onClick={() => setAdding(true)} />
       )}
       {opened && (
         <ExplorerRecordPanel

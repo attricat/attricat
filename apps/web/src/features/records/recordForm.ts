@@ -193,6 +193,25 @@ export const formRecordSchema = (
   };
 };
 
+/**
+ * The error of one field checked on its own, as an inline editor checks a
+ * value before saving it.
+ */
+export const validateInlineField = (
+  attribute: Attribute,
+  value: string,
+  requiredAttributes: readonly string[],
+  rules?: FieldEditRules,
+): string | undefined =>
+  validateRecordForm(
+    [attribute],
+    { [attribute.code]: value },
+    requiredAttributes,
+    undefined,
+    entryValidationMessages(),
+    rules ? new Map([[attribute.code, rules]]) : undefined,
+  ).fieldErrors[attribute.code];
+
 export const validateRecordForm = (
   attributes: readonly Attribute[],
   fields: Record<string, string>,

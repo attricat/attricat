@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { NumberFieldAdapter, StackAdapter, TextFieldAdapter } from './adapters';
+import { NumberFieldAdapter, TextFieldAdapter } from './inputAdapters';
+import { StackAdapter } from './layoutAdapters';
 import {
   NativeFieldLabelContext,
   type NativeFieldLabel,

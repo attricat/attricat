@@ -1,17 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-  Alert,
-  Box,
-  Button,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Typography,
-} from '@mui/material';
-import { PlusIcon, Trash2Icon } from 'lucide-react';
+import { Alert, Box, TableCell, TableRow, Typography } from '@mui/material';
+import { Trash2Icon } from 'lucide-react';
 import {
   useContext,
   useLayoutEffect,
@@ -23,20 +12,13 @@ import { useTranslation } from 'react-i18next';
 import { ApiErrorAlert } from '../../../components/ApiErrorAlert';
 import { LabeledIconButton } from '../../../components/LabeledIconButton';
 import { compactIconSize } from '../../../components/iconSizes';
-import { visuallyHiddenSx } from '../../../components/VisuallyHidden';
 import { lexiconText } from '../../lexicon/lexicon';
 import { CompactFieldsContext } from '../../records/components/compactFields';
 import { RelationshipScopeContext } from '../../records/components/relationshipScope';
-import {
-  useDefaultFromSuggestions,
-  useFormAssistSuggestions,
-  useFormSuggestions,
-  useSuggestionNotes,
-} from '../../records/components/useFormSuggestions';
+import { useRecordFormSuggestions } from '../../records/components/useFormSuggestions';
 import { useServerFieldErrors } from '../../records/components/useServerFieldErrors';
 import { MAX_RECORD_BATCH_OPERATIONS } from '../../records/constants';
 import { blueprintByCodeOptions } from '../../records/queryOptions';
-import { attributeLabel } from '../../records/recordDisplay';
 import { useSuffixValues } from '../../records/useSuffixValues';
 import { attributeValueTypes } from '../../records/valueTypes';
 import type { IncomingRelationshipListNode } from '../schemas';
@@ -55,6 +37,7 @@ import {
 } from '../suffixes';
 import { rowActionsCellSx } from './cellEditorSx';
 import { IncomingRowCells } from './IncomingRowCells';
+import { AddIncomingRowButton, IncomingRowsTable } from './IncomingRowsTable';
 
 /** One staged record's cells, kept in the new record's form state. */
 const StagedRow = ({
@@ -97,22 +80,14 @@ const StagedRow = ({
   // The record being created does not exist yet, so nothing reads from the
   // link: defaults copied from it are applied by the server on save.
   const getFields = () => ({ ...latestFields.current });
-  const suggestions = useFormSuggestions({ getFields, setFields });
-  const suggestDefaults = useDefaultFromSuggestions({
-    blueprint,
-    contextId,
-    enabled: true,
-    getFields,
-    offer: suggestions.offer,
-  });
-  const assistFieldChanged = useFormAssistSuggestions({
-    blueprint,
-    contextId,
-    enabled: true,
-    getFields,
-    suggestions,
-  });
-  const suggestionNotes = useSuggestionNotes(suggestions.suggestions);
+  const { suggestions, suggestDefaults, assistFieldChanged, suggestionNotes } =
+    useRecordFormSuggestions({
+      blueprint,
+      contextId,
+      enabled: true,
+      getFields,
+      setFields,
+    });
   const suffixValues = useSuffixValues({
     blueprint: blueprint.blueprint,
     paths: columnSuffixPaths(suffixes),
@@ -263,67 +238,37 @@ export const StagedIncomingTable = ({
       )}
       {source.error && <ApiErrorAlert error={source.error} />}
       {list && (
-        <TableContainer
-          sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}
+        <IncomingRowsTable
+          columns={list.columns}
+          empty={rows.length === 0}
+          label={label}
         >
-          <Table aria-label={label} size="small">
-            <TableHead>
-              <TableRow>
-                {list.columns.map((attribute) => (
-                  <TableCell key={attribute.code}>
-                    {attributeLabel(attribute)}
-                  </TableCell>
-                ))}
-                <TableCell align="right">
-                  <Box component="span" sx={visuallyHiddenSx}>
-                    {t('views.incomingTable.actions')}
-                  </Box>
-                </TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map((row, index) => (
-                <StagedRow
-                  focusOnMount={row.key === focusKey}
-                  key={row.key}
-                  list={list}
-                  listKey={listKey}
-                  name={name}
-                  number={index + 1}
-                  // Enter in the last row starts the next one.
-                  onEnter={() => {
-                    if (index === rows.length - 1) addRow();
-                  }}
-                  row={row}
-                  staged={staged}
-                  suffixes={suffixes}
-                />
-              ))}
-              {rows.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={list.columns.length + 1}>
-                    <Typography color="textSecondary" variant="body2">
-                      {t('views.incomingTable.empty')}
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
+          {rows.map((row, index) => (
+            <StagedRow
+              focusOnMount={row.key === focusKey}
+              key={row.key}
+              list={list}
+              listKey={listKey}
+              name={name}
+              number={index + 1}
+              // Enter in the last row starts the next one.
+              onEnter={() => {
+                if (index === rows.length - 1) addRow();
+              }}
+              row={row}
+              staged={staged}
+              suffixes={suffixes}
+            />
+          ))}
+        </IncomingRowsTable>
       )}
       {/* Below the rows, where the new one appears. */}
       {list && (
-        <Button
+        <AddIncomingRowButton
           disabled={staged.disabled || staged.full}
+          name={name}
           onClick={addRow}
-          size="small"
-          startIcon={<PlusIcon size={compactIconSize} />}
-          sx={{ mt: 1 }}
-          variant="outlined"
-        >
-          {t('views.incomingTable.add', { name })}
-        </Button>
+        />
       )}
     </Box>
   );

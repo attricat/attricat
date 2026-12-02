@@ -2,8 +2,7 @@ import { useTheme } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
-import { notifyRunStarted } from '../extension-runs/runNotifications';
-import { useActionDialogStore } from './actionDialogStore';
+import { hostBrokerDependencies } from './hostBrokerDependencies';
 import {
   getExtensionArtifact,
   reportExtensionFrameFailure,
@@ -25,7 +24,6 @@ import {
   recordRun,
 } from './diagnostics/extensionDiagnosticsStore';
 import { contributionKey } from './outletContributions';
-import { downloadUrl } from '../../components/downloadUrl';
 
 type FrameContext = Record<string, unknown>;
 
@@ -49,9 +47,6 @@ type UseExtensionFrameOptions = {
   onFailure?: () => void;
   onReady?: () => void;
 };
-
-/** Downloads through a host-owned link; the frame never receives the URL. */
-export const downloadArtifact = (url: string) => downloadUrl(url);
 
 const clampFrameHeight = (height: number) =>
   Math.min(Math.max(0, height), maximumExtensionFrameHeight);
@@ -206,20 +201,13 @@ export const useExtensionFrame = ({
             const result = await brokerRequest(
               { method: data.method, payload: data.payload },
               {
-                contribution,
-                initialContext: frameContext,
+                ...hostBrokerDependencies({
+                  contribution,
+                  initialContext: frameContext,
+                  navigate,
+                  queryClient,
+                }),
                 currentContext: readContext,
-                navigateToRecord: (recordId, tab) =>
-                  navigate({
-                    to: '/records/$recordId',
-                    params: { recordId },
-                    search: { tab },
-                  }),
-                queryClient,
-                closeActionDialog: useActionDialogStore.getState().close,
-                onRunStarted: (runId, recordIds) =>
-                  notifyRunStarted(runId, navigate, recordIds),
-                downloadArtifact,
               },
             );
             postBrokerResponse(hostPort, data.id, { ok: true, data: result });

@@ -1,5 +1,4 @@
 import {
-  Box,
   CircularProgress,
   FormHelperText,
   InputAdornment,
@@ -12,7 +11,6 @@ import {
 import { CircleQuestionMarkIcon } from 'lucide-react';
 import {
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -22,6 +20,11 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import {
+  SuggestionKeyboardHint,
+  SuggestionListbox,
+} from '../../components/SuggestionListbox';
+import { useSuggestionListbox } from '../../components/useSuggestionListbox';
 import { compactIconSize, smallIconSize } from '../../components/iconSizes';
 import type { Blueprint, BlueprintWithAttributes } from '../records/api';
 import { isNumericValueType } from '../records/valueTypes';
@@ -72,12 +75,9 @@ export const ExplorerQueryInput = ({
   queryInputRef,
 }: Props) => {
   const { t } = useTranslation();
-  const listboxId = useId();
   const errorId = useId();
-  const optionId = (index: number) => `${listboxId}-option-${index}`;
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
   const [cursor, setCursor] = useState(value.length);
   const [open, setOpen] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -115,12 +115,7 @@ export const ExplorerQueryInput = ({
   const activeIndex = active < suggestions.length ? active : -1;
 
   const placeCursor = useCursorPlacement(inputRef);
-  useLayoutEffect(() => {
-    if (activeIndex < 0) return;
-    listRef.current
-      ?.querySelector(`#${CSS.escape(optionId(activeIndex))}`)
-      ?.scrollIntoView({ block: 'nearest' });
-  });
+  const { listboxId, listRef, optionId } = useSuggestionListbox(activeIndex);
 
   const trackCursor = (
     event: SyntheticEvent<HTMLInputElement | HTMLTextAreaElement>,
@@ -323,19 +318,11 @@ export const ExplorerQueryInput = ({
             </Typography>
           )}
           {suggestions.length > 0 && (
-            <Box
-              aria-label={t('explorer.querySuggestions.label')}
-              component="ul"
+            <SuggestionListbox
               id={listboxId}
-              ref={listRef}
-              role="listbox"
-              sx={{
-                listStyle: 'none',
-                m: 0,
-                maxHeight: querySuggestionListMaxHeight,
-                overflowY: 'auto',
-                p: 1,
-              }}
+              label={t('explorer.querySuggestions.label')}
+              listRef={listRef}
+              maxHeight={querySuggestionListMaxHeight}
             >
               {suggestions.map((suggestion, index) => {
                 return (
@@ -351,23 +338,12 @@ export const ExplorerQueryInput = ({
                   />
                 );
               })}
-            </Box>
+            </SuggestionListbox>
           )}
           {suggestions.length > 0 && (
-            <Typography
-              color="textSecondary"
-              component="div"
-              sx={{
-                borderColor: 'divider',
-                borderTop: 1,
-                display: { xs: 'none', sm: 'block' },
-                px: 3,
-                py: 1.5,
-              }}
-              variant="caption"
-            >
+            <SuggestionKeyboardHint>
               {t('explorer.querySuggestions.keyboardHint')}
-            </Typography>
+            </SuggestionKeyboardHint>
           )}
         </Paper>
       </Popper>
