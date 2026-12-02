@@ -8,6 +8,7 @@ import type {
   BlueprintWithAttributes,
   FormAttributeValue,
 } from './api';
+import { attributeValueTypes } from './valueTypes';
 
 /** Attribute codes listed in a record schema's top-level `required`. */
 export const recordSchemaRequiredAttributes = (schema: unknown): string[] =>
@@ -50,7 +51,8 @@ export const withFillableReadonlyAttributes = (
  * The attributes a new record's form shows: it leaves out those nothing can
  * be entered in and that hold no value yet, such as a number the server
  * generates on save, a balance, or a value a movement sets. A value given
- * in advance, such as a default, keeps its field.
+ * in advance, such as a default, keeps its field, and so do owned records,
+ * whose rows are entered with the new record.
  */
 export const enterableOnCreate = (
   attributes: readonly Attribute[],
@@ -59,10 +61,14 @@ export const enterableOnCreate = (
 ) =>
   attributes.filter(
     (attribute) =>
+      // Owned records, such as an order's lines, are read-only as a value
+      // but entered on the create form as their table.
+      attribute.value_type === attributeValueTypes.ownedRecords ||
       !(
         attribute.readonly === true ||
         attribute.generated ||
         attribute.balance ||
         movementManaged.has(attribute.code)
-      ) || (values[attribute.code] ?? '') !== '',
+      ) ||
+      (values[attribute.code] ?? '') !== '',
   );

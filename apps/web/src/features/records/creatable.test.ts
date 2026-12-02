@@ -56,6 +56,22 @@ describe('offersCreate', () => {
     ).toBe(false);
   });
 
+  it("counts owned records, entered as the new record's lines, as fillable", () => {
+    expect(
+      offersCreate(
+        blueprint([
+          { ...readonly('number'), generated: { format: 'PZ/{n}' } },
+          {
+            code: 'lines',
+            name: 'Lines',
+            value_type: 'owned_records',
+            readonly: true,
+          },
+        ] as Attribute[]),
+      ),
+    ).toBe(true);
+  });
+
   it('counts a read-only field the record schema requires as fillable', () => {
     expect(
       offersCreate(
