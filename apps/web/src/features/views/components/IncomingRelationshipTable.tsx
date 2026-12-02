@@ -3,7 +3,6 @@ import {
   Alert,
   Box,
   Button,
-  Stack,
   Table,
   TableBody,
   TableCell,
@@ -137,24 +136,9 @@ export const IncomingRelationshipTable = ({
 
   return (
     <Box component="section" aria-label={label}>
-      <Stack
-        direction="row"
-        sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 1 }}
-      >
-        <Typography component="h3" variant="subtitle1">
-          {label}
-        </Typography>
-        {editable && blueprint && (
-          <Button
-            onClick={() => setAdding(true)}
-            size="small"
-            startIcon={<PlusIcon size={compactIconSize} />}
-            variant="outlined"
-          >
-            {t('views.incomingTable.add', { name })}
-          </Button>
-        )}
-      </Stack>
+      <Typography component="h3" sx={{ mb: 1 }} variant="subtitle1">
+        {label}
+      </Typography>
       {node.editable && settled && (
         <Alert severity="info" sx={{ mb: 1 }}>
           {t('views.incomingTable.settled')}
@@ -235,6 +219,18 @@ export const IncomingRelationshipTable = ({
         <Typography color="textSecondary" sx={{ mt: 1 }} variant="body2">
           {t('views.incomingTable.more', { shown: items.length, total })}
         </Typography>
+      )}
+      {/* Below the rows, where the new one appears. */}
+      {editable && blueprint && (
+        <Button
+          onClick={() => setAdding(true)}
+          size="small"
+          startIcon={<PlusIcon size={compactIconSize} />}
+          sx={{ mt: 1 }}
+          variant="outlined"
+        >
+          {t('views.incomingTable.add', { name })}
+        </Button>
       )}
       {opened && (
         <ExplorerRecordPanel

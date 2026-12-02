@@ -3,7 +3,6 @@ import {
   Alert,
   Box,
   Button,
-  Stack,
   Table,
   TableBody,
   TableCell,
@@ -247,30 +246,14 @@ export const StagedIncomingTable = ({
 
   return (
     <Box component="section" aria-label={label}>
-      <Stack
-        direction="row"
-        sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 1 }}
-      >
-        <Box>
-          <Typography component="h3" variant="subtitle1">
-            {label}
-          </Typography>
-          <Typography color="textSecondary" variant="body2">
-            {t('views.incomingTable.stagedHint')}
-          </Typography>
-        </Box>
-        {list && (
-          <Button
-            disabled={staged.disabled || staged.full}
-            onClick={addRow}
-            size="small"
-            startIcon={<PlusIcon size={compactIconSize} />}
-            variant="outlined"
-          >
-            {t('views.incomingTable.add', { name })}
-          </Button>
-        )}
-      </Stack>
+      <Box sx={{ mb: 1 }}>
+        <Typography component="h3" variant="subtitle1">
+          {label}
+        </Typography>
+        <Typography color="textSecondary" variant="body2">
+          {t('views.incomingTable.stagedHint')}
+        </Typography>
+      </Box>
       {staged.full && (
         <Alert severity="info" sx={{ mb: 1 }}>
           {t('views.incomingTable.stagedFull', {
@@ -328,6 +311,19 @@ export const StagedIncomingTable = ({
             </TableBody>
           </Table>
         </TableContainer>
+      )}
+      {/* Below the rows, where the new one appears. */}
+      {list && (
+        <Button
+          disabled={staged.disabled || staged.full}
+          onClick={addRow}
+          size="small"
+          startIcon={<PlusIcon size={compactIconSize} />}
+          sx={{ mt: 1 }}
+          variant="outlined"
+        >
+          {t('views.incomingTable.add', { name })}
+        </Button>
       )}
     </Box>
   );
