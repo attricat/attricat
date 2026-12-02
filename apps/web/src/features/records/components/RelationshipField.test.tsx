@@ -510,7 +510,7 @@ describe('RelationshipField with several target blueprints', () => {
     ).toBe(true);
   });
 
-  it('keeps the chosen blueprint until Backspace goes back', async () => {
+  it('goes back to the blueprints on Backspace in the empty input', async () => {
     const codes = ['product', 'material', 'supplier', 'warehouse', 'invoice'];
     vi.mocked(listRecordBlueprints).mockResolvedValue(
       codes.map((code) => recordBlueprint(code, code.toUpperCase())),
@@ -527,14 +527,35 @@ describe('RelationshipField with several target blueprints', () => {
     await waitFor(() => expect(combobox()).toHaveProperty('disabled', false));
     await user.click(combobox());
     await user.click(await screen.findByRole('option', { name: 'MATERIAL' }));
-    // Opened again, it searches the same blueprint.
-    await user.keyboard('{Escape}');
-    await user.click(combobox());
     expect(await screen.findByRole('option', { name: 'Felt' })).toBeTruthy();
     expect(searchRecords).toHaveBeenLastCalledWith(
       expect.objectContaining({ blueprint: 'material' }),
     );
     await user.keyboard('{Backspace}');
+    expect(await screen.findByRole('option', { name: 'INVOICE' })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'Felt' })).toBeNull();
+  });
+
+  it('forgets the chosen blueprint when the list closes without a pick', async () => {
+    const codes = ['product', 'material', 'supplier', 'warehouse', 'invoice'];
+    vi.mocked(listRecordBlueprints).mockResolvedValue(
+      codes.map((code) => recordBlueprint(code, code.toUpperCase())),
+    );
+    vi.mocked(searchRecords).mockResolvedValue(
+      page([{ id: firstId, label: 'Felt' }], 'material'),
+    );
+    renderField({
+      ...one,
+      target_blueprint_code: null,
+      target_blueprint_codes: codes,
+    });
+    const user = userEvent.setup();
+    await waitFor(() => expect(combobox()).toHaveProperty('disabled', false));
+    await user.click(combobox());
+    await user.click(await screen.findByRole('option', { name: 'MATERIAL' }));
+    expect(await screen.findByRole('option', { name: 'Felt' })).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await user.click(combobox());
     expect(await screen.findByRole('option', { name: 'INVOICE' })).toBeTruthy();
     expect(screen.queryByRole('option', { name: 'Felt' })).toBeNull();
   });
