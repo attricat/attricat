@@ -492,10 +492,9 @@ describe('RelationshipField with several target blueprints', () => {
       within(screen.getByRole('listbox')).getAllByRole('option'),
     ).toHaveLength(1);
     await user.click(screen.getByRole('option', { name: 'SUPPLIER' }));
+    // The records come under their blueprint's name.
     expect(
-      screen.getByRole('button', {
-        name: 'Searching SUPPLIER; remove to choose another blueprint',
-      }),
+      await within(screen.getByRole('listbox')).findByText('SUPPLIER'),
     ).toBeTruthy();
     expect(combobox()).toHaveProperty('value', '');
     await user.click(await screen.findByRole('option', { name: 'Acme' }));
@@ -510,7 +509,7 @@ describe('RelationshipField with several target blueprints', () => {
     ).toBe(true);
   });
 
-  it('keeps the chosen blueprint until Backspace or its chip goes back', async () => {
+  it('keeps the chosen blueprint until Backspace or Other blueprint goes back', async () => {
     const codes = ['product', 'material', 'supplier', 'warehouse', 'invoice'];
     vi.mocked(listRecordBlueprints).mockResolvedValue(
       codes.map((code) => recordBlueprint(code, code.toUpperCase())),
@@ -525,25 +524,22 @@ describe('RelationshipField with several target blueprints', () => {
     await waitFor(() => expect(combobox()).toHaveProperty('disabled', false));
     await user.click(combobox());
     await user.click(await screen.findByRole('option', { name: 'MATERIAL' }));
-    const chip = {
-      name: 'Searching MATERIAL; remove to choose another blueprint',
-    };
-    // Closed, the input shows no chip; opened again, it searches the same.
+    // Opened again, it searches the same blueprint.
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('button', chip)).toBeNull();
     await user.click(combobox());
-    expect(screen.getByRole('button', chip)).toBeTruthy();
+    await screen.findByRole('option', { name: 'Other blueprint…' });
+    expect(searchRecords).toHaveBeenLastCalledWith(
+      expect.objectContaining({ blueprint: 'material' }),
+    );
     await user.keyboard('{Backspace}');
-    expect(screen.queryByRole('button', chip)).toBeNull();
-    expect(
-      await screen.findByRole('option', { name: 'WAREHOUSE' }),
-    ).toBeTruthy();
-    await user.click(screen.getByRole('option', { name: 'WAREHOUSE' }));
-    const warehouse = screen.getByRole('button', {
-      name: 'Searching WAREHOUSE; remove to choose another blueprint',
-    });
-    await user.click(within(warehouse).getByTestId('CancelIcon'));
+    await user.click(await screen.findByRole('option', { name: 'WAREHOUSE' }));
+    await user.click(
+      await screen.findByRole('option', { name: 'Other blueprint…' }),
+    );
     expect(await screen.findByRole('option', { name: 'INVOICE' })).toBeTruthy();
+    expect(
+      screen.queryByRole('option', { name: 'Other blueprint…' }),
+    ).toBeNull();
   });
 
   it('is disabled until some record blueprint can be targeted', async () => {
