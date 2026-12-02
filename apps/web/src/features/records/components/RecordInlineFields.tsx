@@ -1,4 +1,3 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { MovementAppliedNotice } from './MovementAppliedNotice';
 import { ReferencedLockNotice } from './ReferencedLockNotice';
 import { RelationshipScopeContext } from './relationshipScope';
@@ -39,11 +38,7 @@ import {
   type StatusTransitionAccess,
 } from '../api';
 import { violationFieldErrors } from '../checkViolations';
-import {
-  entryValidationMessages,
-  validateRecordForm,
-  valuesForForm,
-} from '../recordForm';
+import { validateInlineField, valuesForForm } from '../recordForm';
 import {
   recordSchemaRequiredAttributes,
   headingEditableAttributes,
@@ -51,9 +46,8 @@ import {
   unplacedEditableAttributes,
 } from '../recordFormAttributes';
 import { schemaMismatchField } from '../recordFieldSaves';
-import { recordFormOptions } from '../queryOptions';
 import { savedStatusLocks } from '../status';
-import { useRecordFieldSaves } from '../useRecordFieldSaves';
+import { useConflictChoice, useRecordFieldSaves } from '../useRecordFieldSaves';
 import { useSuffixValues } from '../useSuffixValues';
 import { layoutSuffixPaths, type SuffixValues } from '../../views/suffixes';
 import { RecordFormAttributeEditor } from './RecordFormAttributeEditor';
@@ -65,7 +59,6 @@ import { UnsavedFieldChangesGuard } from './UnsavedFieldChangesGuard';
 import { useLatestCallback } from '../../../components/useLatestCallback';
 import { InlineSaveStatus } from './InlineSaveStatus';
 import { SaveConflictAlert } from './SaveConflictAlert';
-import type { ConflictResolution } from '../constants';
 import { resolveAttributeEditor } from '../../extensions/native/attributeEditors';
 import { ExtensionAttributeEditor } from '../../extensions/native/ExtensionAttributeEditor';
 import { nativeHostKey } from '../../extensions/native/nativeRuntime';
@@ -127,7 +120,6 @@ export const RecordInlineFields = ({
   refreshing = false,
 }: Props & { ref?: Ref<RecordInlineFieldsHandle> }) => {
   const { t } = useTranslation();
-  const client = useQueryClient();
   const extensionRuntime = useExtensionRuntime();
   const violationText = useViolationText();
   const allAttributes = [...attributes, ...form.reusable_attributes];
@@ -252,24 +244,11 @@ export const RecordInlineFields = ({
       ? saves.error
       : undefined;
 
-  const resolveConflict = async (resolution: ConflictResolution) => {
-    const latest = await client.fetchQuery({
-      ...recordFormOptions(recordId),
-      staleTime: 0,
-    });
-    saves.resolveConflict(resolution, {
-      savedFields: valuesForForm(
-        [...latest.blueprint.attributes, ...latest.reusable_attributes],
-        [...latest.values, ...latest.reusable_values],
-        contextId,
-      ),
-      updatedAt: latest.record.updated_at,
-    });
-  };
-  const conflictChoice = useMutation({
-    meta: { toast: false },
-    mutationFn: resolveConflict,
-  });
+  const conflictChoice = useConflictChoice(
+    recordId,
+    contextId,
+    saves.resolveConflict,
+  );
 
   const renderEditor = (
     attribute: Attribute,
@@ -331,14 +310,7 @@ export const RecordInlineFields = ({
           ))
         }
         validate={(value) =>
-          validateRecordForm(
-            [attribute],
-            { [attribute.code]: value },
-            requiredAttributes,
-            undefined,
-            entryValidationMessages(),
-            rules ? new Map([[attribute.code, rules]]) : undefined,
-          ).fieldErrors[attribute.code]
+          validateInlineField(attribute, value, requiredAttributes, rules)
         }
         value={saves.fields[attribute.code] ?? ''}
       >

@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '../../api/errors';
@@ -6,7 +6,8 @@ import { ApiRequestError } from '../../api/request';
 import { useToast } from '../../components/useToast';
 import { updateRecord, type Attribute } from './api';
 import { RECENT_SAVE_DURATION_MS, STALE_RECORD_ERROR_CODE } from './constants';
-import type { FieldEditRules } from './recordForm';
+import { valuesForForm, type FieldEditRules } from './recordForm';
+import { recordFormOptions } from './queryOptions';
 import { fieldSaveRequest } from './recordFieldSaves';
 import { invalidateRecord } from './invalidateRecord';
 import { useLatestCallback } from '../../components/useLatestCallback';
@@ -335,4 +336,33 @@ export const useRecordFieldSaves = ({
       void flush();
     },
   };
+};
+
+/**
+ * Continues after another editor's change to `recordId`: reads the record's
+ * latest saved values in `contextId` and resolves the conflict with them.
+ */
+export const useConflictChoice = (
+  recordId: string,
+  contextId: string | null,
+  resolveConflict: ReturnType<typeof useRecordFieldSaves>['resolveConflict'],
+) => {
+  const client = useQueryClient();
+  return useMutation({
+    meta: { toast: false },
+    mutationFn: async (resolution: ConflictResolution) => {
+      const latest = await client.fetchQuery({
+        ...recordFormOptions(recordId),
+        staleTime: 0,
+      });
+      resolveConflict(resolution, {
+        savedFields: valuesForForm(
+          [...latest.blueprint.attributes, ...latest.reusable_attributes],
+          [...latest.values, ...latest.reusable_values],
+          contextId,
+        ),
+        updatedAt: latest.record.updated_at,
+      });
+    },
+  });
 };
