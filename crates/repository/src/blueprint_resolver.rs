@@ -544,27 +544,15 @@ async fn validate_default_from_paths(
                 attribute.code
             ))
         };
-        let parts: Vec<_> = path.split('.').collect();
-        let resolved = walk_relationship_path(
+        let leaf = single_valued_leaf(
+            &mut *transaction,
+            workspace_id,
+            compiled,
+            &mut loaded,
             path,
-            &parts,
-            (&compiled.code, &compiled.attributes),
-            OnceLoader {
-                inner: TransactionPathLoader {
-                    transaction: &mut *transaction,
-                    workspace_id,
-                },
-                loaded: &mut loaded,
-            },
+            &invalid,
         )
-        .await
-        .map_err(|error| error.into_repository(|error| invalid(error.to_string())))?;
-        if !resolved.hops.single_valued {
-            return Err(invalid(
-                "must follow relationships with cardinality: one".into(),
-            ));
-        }
-        let leaf = resolved.leaf.value_type;
+        .await?;
         if !leaf.copies_into(attribute.value_type) {
             return Err(invalid(format!(
                 "ends on a {leaf} attribute, which cannot fill a {} attribute",
@@ -602,28 +590,17 @@ async fn validate_dropdown_option_paths(
                 "views.dropdown_option field '{path}' {message}"
             ))
         };
-        let parts: Vec<_> = path.split('.').collect();
-        let resolved = walk_relationship_path(
+        let leaf = single_valued_leaf(
+            &mut *transaction,
+            workspace_id,
+            compiled,
+            &mut loaded,
             path,
-            &parts,
-            (&compiled.code, &compiled.attributes),
-            OnceLoader {
-                inner: TransactionPathLoader {
-                    transaction: &mut *transaction,
-                    workspace_id,
-                },
-                loaded: &mut loaded,
-            },
+            &invalid,
         )
-        .await
-        .map_err(|error| error.into_repository(|error| invalid(error.to_string())))?;
-        if !resolved.hops.single_valued {
-            return Err(invalid(
-                "must follow relationships with cardinality: one".into(),
-            ));
-        }
+        .await?;
         if matches!(
-            resolved.leaf.value_type,
+            leaf,
             ValueType::Relationship | ValueType::File | ValueType::Json
         ) {
             return Err(invalid("must end on a scalar attribute".into()));
@@ -666,32 +643,54 @@ async fn validate_suffix_paths(
                     "views.{view} field '{field}' suffix '{path}' {message}"
                 ))
             };
-            let parts: Vec<_> = path.split('.').collect();
-            let resolved = walk_relationship_path(
+            let leaf = single_valued_leaf(
+                &mut *transaction,
+                workspace_id,
+                compiled,
+                &mut loaded,
                 path,
-                &parts,
-                (&compiled.code, &compiled.attributes),
-                OnceLoader {
-                    inner: TransactionPathLoader {
-                        transaction: &mut *transaction,
-                        workspace_id,
-                    },
-                    loaded: &mut loaded,
-                },
+                &invalid,
             )
-            .await
-            .map_err(|error| error.into_repository(|error| invalid(error.to_string())))?;
-            if !resolved.hops.single_valued {
-                return Err(invalid(
-                    "must follow relationships with cardinality: one".into(),
-                ));
-            }
-            if !resolved.leaf.value_type.is_scalar() {
+            .await?;
+            if !leaf.is_scalar() {
                 return Err(invalid("must end on a scalar attribute".into()));
             }
         }
     }
     Ok(())
+}
+
+/// The value type `path` ends on. Every hop must hold a single target; `invalid`
+/// words what is wrong with the path.
+async fn single_valued_leaf(
+    transaction: &mut Transaction<'_, Postgres>,
+    workspace_id: Uuid,
+    compiled: &CompiledBlueprint,
+    loaded: &mut LoadedBlueprints,
+    path: &str,
+    invalid: &(impl Fn(String) -> RepositoryError + Sync),
+) -> Result<ValueType, RepositoryError> {
+    let parts: Vec<_> = path.split('.').collect();
+    let resolved = walk_relationship_path(
+        path,
+        &parts,
+        (&compiled.code, &compiled.attributes),
+        OnceLoader {
+            inner: TransactionPathLoader {
+                transaction,
+                workspace_id,
+            },
+            loaded,
+        },
+    )
+    .await
+    .map_err(|error| error.into_repository(|error| invalid(error.to_string())))?;
+    if !resolved.hops.single_valued {
+        return Err(invalid(
+            "must follow relationships with cardinality: one".into(),
+        ));
+    }
+    Ok(resolved.leaf.value_type)
 }
 
 /// The blueprint being saved as a path walk sees it: only the fields a walk

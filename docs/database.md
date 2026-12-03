@@ -367,7 +367,7 @@ PostgreSQL, and original object keys are not returned by the API.
 `attribute_file_references` binds a file to its file attribute, record, and
 context in display order. A live file stays alive while any of these still
 references it (the `FILE_UNREFERENCED` predicate in
-`crates/repository/src/repository/files.rs` is the single definition, and a new
+`crates/repository/src/repository/files/reclaim.rs` is the single definition, and a new
 kind of reference must be added there):
 
 - an attribute file reference (`attribute_file_references`);

@@ -417,6 +417,107 @@ describe('RecordInlineFields', () => {
     expect(screen.getByText('L-1')).toBeTruthy();
   });
 
+  it.each<{
+    by: string;
+    lock: (unlocked: RecordFormResponse) => RecordFormResponse;
+  }>([
+    {
+      by: 'a record linking here',
+      lock: (unlocked) => ({ ...unlocked, referenced: true }),
+    },
+    {
+      by: 'a status',
+      lock: (unlocked) => ({
+        ...unlocked,
+        values: [
+          ...unlocked.values,
+          {
+            kind: 'scalar',
+            attribute_code: 'state',
+            context_id: contextId,
+            value: 'released',
+          },
+        ],
+      }),
+    },
+    {
+      by: 'an applied movement',
+      lock: (unlocked) => ({ ...unlocked, applied_movements: ['stock'] }),
+    },
+  ])(
+    'keeps a field the layout leaves out, as a value, when locked by $by',
+    ({ lock }) => {
+      const lockable: Attribute[] = [
+        ...attributes,
+        { code: 'amount', value_type: 'string', lock_when_referenced: true },
+        {
+          code: 'state',
+          value_type: 'string',
+          // Not editable itself, so only the amount is under Other attributes.
+          readonly: true,
+          value_schema: {
+            type: 'string',
+            enum: ['released'],
+            'x-attricat-status': {
+              version: 1,
+              options: [
+                { code: 'released', label: 'Released', lock: ['amount'] },
+              ],
+            },
+          },
+        },
+      ];
+      const base = form(true);
+      const unlocked: RecordFormResponse = {
+        ...base,
+        applied_movements: [],
+        blueprint: {
+          ...base.blueprint,
+          blueprint: {
+            ...base.blueprint.blueprint,
+            movements: [
+              {
+                code: 'stock',
+                direction: 'out',
+                quantity: 'amount',
+                target: {
+                  relationship: 'stock_item',
+                  blueprint: 'stock_item',
+                  balance: 'quantity',
+                  key: 'product',
+                  values: {},
+                  create_missing: false,
+                },
+              },
+            ],
+          },
+        },
+      };
+      const fields = (shown: RecordFormResponse) => (
+        <QueryClientProvider client={new QueryClient()}>
+          <RecordInlineFields
+            attributes={lockable}
+            contextId={contextId}
+            defaultContextId={contextId}
+            recordId={recordId}
+            form={shown}
+            resolvedValues={{ ...resolved, amount: { value: 'Twelve' } }}
+            reusableResolvedValues={{}}
+            statusParentContextIds={[]}
+            view={view}
+          />
+        </QueryClientProvider>
+      );
+      const { rerender } = render(fields(unlocked));
+      expect(screen.getByRole('textbox', { name: 'amount' })).toBeTruthy();
+
+      rerender(fields(lock(unlocked)));
+      expect(screen.queryByRole('textbox', { name: 'amount' })).toBeNull();
+      expect(screen.getByText('Other attributes')).toBeTruthy();
+      expect(screen.getByText('Twelve')).toBeTruthy();
+    },
+  );
+
   it('saves applied Smart Fill suggestions together', async () => {
     const { ref } = renderFields();
     ref.current!.applySmartFillValues({

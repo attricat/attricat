@@ -34,7 +34,8 @@ export const referenceLockedCodes = (
 /**
  * The attributes the user may change in place: writable here, not locked by
  * a saved status or by records linking to this one, and not read by a
- * movement that already applied.
+ * movement that already applied. `editable` also has the locked ones, which
+ * stay on the page as values.
  */
 export const changeableInlineAttributes = (
   form: RecordFormResponse,
@@ -71,5 +72,5 @@ export const changeableInlineAttributes = (
       !movementInputs.has(attribute.code) &&
       !referenceLocked.has(attribute.code),
   );
-  return { changeable, locks, movementInputs, referenceLocked };
+  return { changeable, editable, locks, movementInputs, referenceLocked };
 };

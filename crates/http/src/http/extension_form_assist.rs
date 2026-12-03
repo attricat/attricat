@@ -24,14 +24,14 @@ use super::{
     AppState,
     auth::{ActiveWorkspace, AuthenticatedPrincipal, ScopedRepository},
     error::ApiError,
+    extension_questions::{Question, context_or_default},
     extractors::{ApiJson, ApiQuery},
 };
 use crate::{
-    constants::DEFAULT_CONTEXT_CODE,
-    extension_runtime::MAX_CONCURRENT_WORKSPACE_INVOCATIONS,
+    extension_runtime::{ExtensionHook, MAX_CONCURRENT_WORKSPACE_INVOCATIONS},
     extensions::{
         ContributionView, FormAssistDeclaration, MAX_FORM_ASSIST_FIELDS, UiContribution,
-        UiContributionKind, UiOutlet, validate_schema,
+        UiContributionKind, UiOutlet,
     },
     repository::{AttricatRepository, ExtensionRuntimeInstallation, accepted_attribute_value},
 };
@@ -345,16 +345,7 @@ pub(super) async fn run(
     {
         return Err(ApiError::not_found("record"));
     }
-    let context_id = match input.context_id {
-        Some(context_id) => context_id,
-        None => repository
-            .list_contexts()
-            .await?
-            .into_iter()
-            .find(|context| context.code == DEFAULT_CONTEXT_CODE)
-            .map(|context| context.id)
-            .ok_or_else(|| ApiError::not_found("default context"))?,
-    };
+    let context_id = context_or_default(&repository, input.context_id).await?;
 
     // Targets the caller can't read are left out, with their blueprints.
     let mut targets: Vec<Uuid> = input.relationships.values().flatten().copied().collect();
@@ -447,8 +438,7 @@ pub(super) async fn run(
     }))
 }
 
-/// Calls the assist's command and checks its answer against the command's
-/// own response schema and the shared contract.
+/// Asks the assist's command, from a future that outlives the request's borrows.
 async fn ask(
     state: AppState,
     repository: AttricatRepository,
@@ -456,46 +446,13 @@ async fn ask(
     command_id: String,
     request: Value,
 ) -> Result<Answer, String> {
-    let command = installation
-        .manifest
-        .server
-        .as_ref()
-        .and_then(|server| {
-            server
-                .commands
-                .iter()
-                .find(|command| command.id == command_id)
-        })
-        .ok_or("the form assist command is not declared")?;
-    validate_schema(&command.request_schema, &request).map_err(|error| error.to_string())?;
-    let request = request.to_string();
-    if request.len() > command.max_request_bytes as usize {
-        return Err("the request exceeds the command's byte limit".into());
+    Question {
+        name: "form assist",
+        hook: ExtensionHook::FormAssist,
+        contract: &CONTRACT,
     }
-    let response = state
-        .extension_runtime
-        .invoke_command(
-            &installation,
-            repository,
-            crate::extension_runtime::ExtensionHook::FormAssist,
-            &command.handler,
-            &request,
-            "",
-            command.max_response_bytes,
-        )
-        .await
-        .map_err(|error| error.to_string())?;
-    let answer: Value =
-        serde_json::from_str(&response).map_err(|_| "the answer is not JSON".to_owned())?;
-    validate_schema(&command.response_schema, &answer).map_err(|error| error.to_string())?;
-    let violations = attricat_validation::validate_json_schema(&CONTRACT, &answer)?;
-    if let Some(violation) = violations.first() {
-        return Err(format!(
-            "the answer breaks the form assist contract at '{}': {}",
-            violation.instance_path, violation.message
-        ));
-    }
-    serde_json::from_value(answer).map_err(|error| error.to_string())
+    .ask(&state, repository, &installation, &command_id, &request, "")
+    .await
 }
 
 /// The proposals the form may apply: for the assist's declared, unedited

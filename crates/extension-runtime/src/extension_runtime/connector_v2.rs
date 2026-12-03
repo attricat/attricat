@@ -144,6 +144,14 @@ impl OperationState {
         {
             return Err("annotation targets a record outside the run's selection".into());
         }
+        self.apply_batch(batch).await
+    }
+
+    /// Applies a batch as the extension, with every capability it needs active.
+    pub(super) async fn apply_batch(
+        &mut self,
+        batch: ExtensionAttricatBatch,
+    ) -> Result<String, String> {
         let mut host = HostState::new(self.installation.clone(), self.repository.clone(), 0);
         host.require_all_active(batch_capabilities(&batch)).await?;
         let repository = host

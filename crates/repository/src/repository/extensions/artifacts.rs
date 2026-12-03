@@ -3,20 +3,24 @@
 use super::*;
 
 impl AttricatRepository {
-    /// The installed release of an extension and its native artifact's ID,
-    /// for a development build to replace.
-    pub async fn extension_native_artifact(
-        &self,
-        extension_id: &str,
-    ) -> Result<(Uuid, String), RepositoryError> {
-        let release_id: Uuid = sqlx::query_scalar(
+    async fn installed_release_id(&self, extension_id: &str) -> Result<Uuid, RepositoryError> {
+        sqlx::query_scalar(
             "SELECT installed_release_id FROM extension_installations WHERE workspace_id = $1 AND extension_id = $2",
         )
         .bind(self.workspace_id())
         .bind(extension_id)
         .fetch_optional(&self.pool)
         .await?
-        .ok_or(RepositoryError::NotFound("extension installation"))?;
+        .ok_or(RepositoryError::NotFound("extension installation"))
+    }
+
+    /// The installed release of an extension and its native artifact's ID,
+    /// for a development build to replace.
+    pub async fn extension_native_artifact(
+        &self,
+        extension_id: &str,
+    ) -> Result<(Uuid, String), RepositoryError> {
+        let release_id = self.installed_release_id(extension_id).await?;
         let manifest = self.cached_release_manifest(release_id).await?;
         let artifact = manifest.native_artifact().ok_or_else(|| {
             RepositoryError::InvalidExtension(
@@ -31,14 +35,7 @@ impl AttricatRepository {
         &self,
         extension_id: &str,
     ) -> Result<Uuid, RepositoryError> {
-        let release_id: Uuid = sqlx::query_scalar(
-            "SELECT installed_release_id FROM extension_installations WHERE workspace_id = $1 AND extension_id = $2",
-        )
-        .bind(self.workspace_id())
-        .bind(extension_id)
-        .fetch_optional(&self.pool)
-        .await?
-        .ok_or(RepositoryError::NotFound("extension installation"))?;
+        let release_id = self.installed_release_id(extension_id).await?;
         let manifest = self.cached_release_manifest(release_id).await?;
         if !manifest
             .artifacts

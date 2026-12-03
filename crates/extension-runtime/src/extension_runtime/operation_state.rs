@@ -319,16 +319,7 @@ impl OperationState {
         if let Some((blueprint_id, ..)) = scope {
             return self.scoped_annotation_batch(blueprint_id, batch).await;
         }
-        let mut host = HostState::new(self.installation.clone(), self.repository.clone(), 0);
-        host.require_all_active(batch_capabilities(&batch)).await?;
-        let repository = host
-            .repository
-            .for_extension(&host.installation.extension_id);
-        let outcomes = AttricatMutationService::new(&repository)
-            .execute_extension_attricat_batch(batch)
-            .await
-            .map_err(|error| error.to_string())?;
-        bounded_serialize(&outcomes)
+        self.apply_batch(batch).await
     }
 }
 

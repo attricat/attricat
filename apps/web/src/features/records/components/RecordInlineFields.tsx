@@ -107,7 +107,7 @@ export const RecordInlineFields = ({
   const { t } = useTranslation();
   const allAttributes = [...attributes, ...form.reusable_attributes];
   const existingValues = [...form.values, ...form.reusable_values];
-  const { changeable, locks, movementInputs, referenceLocked } =
+  const { changeable, editable, locks, movementInputs, referenceLocked } =
     changeableInlineAttributes(form, allAttributes, {
       contextId,
       defaultContextId,
@@ -222,9 +222,10 @@ export const RecordInlineFields = ({
     singleColumn,
     suffixValues,
   };
-  const blueprintChangeable = changeable.filter((attribute) =>
-    attributes.some((placed) => placed.code === attribute.code),
-  );
+  const ofBlueprint = (items: readonly Attribute[]) =>
+    items.filter((item) =>
+      attributes.some((attribute) => attribute.code === item.code),
+    );
 
   return (
     <>
@@ -294,11 +295,13 @@ export const RecordInlineFields = ({
               attributes={attributes}
               fallbackVisibilityScope="detail"
               headingAttributes={headingEditableAttributes(
-                blueprintChangeable,
+                ofBlueprint(changeable),
                 view,
               )}
+              // A lock turns a field the view leaves out into a value; it
+              // does not take it off the page.
               otherAttributes={unplacedEditableAttributes(
-                blueprintChangeable,
+                ofBlueprint(editable),
                 view,
               )}
               values={resolvedValues}

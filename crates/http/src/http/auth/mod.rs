@@ -412,7 +412,7 @@ mod route_tests {
 
     /// Every `(route, method)` the API router registers, read from its source.
     fn registered_routes() -> Vec<(String, Method)> {
-        let source = include_str!("../mod.rs");
+        let source = concat!(include_str!("../mod.rs"), include_str!("../routes.rs"));
         let mut routes = Vec::new();
         for call in source.split(".route(").skip(1) {
             let Some(rest) = call.trim_start().strip_prefix('"') else {

@@ -49,19 +49,8 @@ struct EventDeliveryRow {
     consumer_id: Uuid,
     event_id: Uuid,
     attempts: i32,
-    id: Uuid,
-    sequence: i64,
-    workspace_id: Uuid,
-    occurred_at: DateTime<Utc>,
-    event_type: String,
-    aggregate_kind: String,
-    aggregate_id: Uuid,
-    correlation_id: Uuid,
-    causation_id: Option<Uuid>,
-    source_kind: String,
-    source_name: String,
-    metadata: serde_json::Value,
-    payload: serde_json::Value,
+    #[sqlx(flatten)]
+    event: Db<DomainEvent>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -75,40 +64,15 @@ struct EventTaskSeed {
 #[derive(sqlx::FromRow)]
 struct TaskEventDeliveryRow {
     delivery_id: Uuid,
-    id: Uuid,
-    sequence: i64,
-    workspace_id: Uuid,
-    occurred_at: DateTime<Utc>,
-    event_type: String,
-    aggregate_kind: String,
-    aggregate_id: Uuid,
-    correlation_id: Uuid,
-    causation_id: Option<Uuid>,
-    source_kind: String,
-    source_name: String,
-    metadata: serde_json::Value,
-    payload: serde_json::Value,
+    #[sqlx(flatten)]
+    event: Db<DomainEvent>,
 }
 
 impl From<TaskEventDeliveryRow> for TaskEventDelivery {
     fn from(row: TaskEventDeliveryRow) -> Self {
         Self {
             delivery_id: row.delivery_id,
-            event: DomainEvent {
-                id: row.id,
-                sequence: row.sequence,
-                workspace_id: row.workspace_id,
-                occurred_at: row.occurred_at,
-                event_type: row.event_type,
-                aggregate_kind: row.aggregate_kind,
-                aggregate_id: row.aggregate_id,
-                correlation_id: row.correlation_id,
-                causation_id: row.causation_id,
-                source_kind: row.source_kind,
-                source_name: row.source_name,
-                metadata: row.metadata,
-                payload: row.payload,
-            },
+            event: row.event.into_domain(),
         }
     }
 }
@@ -120,21 +84,7 @@ impl From<EventDeliveryRow> for EventDelivery {
             event_id: row.event_id,
             attempts: row.attempts,
             lease_owner: String::new(),
-            event: DomainEvent {
-                id: row.id,
-                sequence: row.sequence,
-                workspace_id: row.workspace_id,
-                occurred_at: row.occurred_at,
-                event_type: row.event_type,
-                aggregate_kind: row.aggregate_kind,
-                aggregate_id: row.aggregate_id,
-                correlation_id: row.correlation_id,
-                causation_id: row.causation_id,
-                source_kind: row.source_kind,
-                source_name: row.source_name,
-                metadata: row.metadata,
-                payload: row.payload,
-            },
+            event: row.event.into_domain(),
         }
     }
 }

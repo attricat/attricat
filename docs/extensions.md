@@ -19,7 +19,7 @@ downgrades any of these contracts.
 | Host ABI (WIT) and released snapshots | `crates/extension-runtime/wit-host/`, `crates/extension-runtime/wit-released/` |
 | Wasmtime host, `api.call` dispatch, event and operation invocation | `crates/extension-runtime/src/extension_runtime.rs`, `crates/extension-runtime/src/extension_runtime/` |
 | Persistence (installations, storage, operations, mappings, connections, annotations) | `crates/repository/src/repository/extension_*.rs`, `crates/repository/src/repository/extensions.rs` |
-| HTTP management and broker routes | `crates/http/src/http/extensions.rs`, `extension_exports.rs`, `extension_runs.rs`, `extension_registries.rs` |
+| HTTP management and broker routes | `crates/http/src/http/extensions.rs`, `crates/http/src/http/extensions/`, `extension_exports.rs`, `extension_runs.rs`, `extension_registries.rs` |
 | Web host: frames, broker, outlets, management pages | `apps/web/src/features/extensions/` (frame bootstrap in `frameDocument.ts`, broker in `extensionBroker.ts`) |
 | Native UI: sandbox frame, Worker hosts, receiver, UI kit adapters, attribute editors, gallery | `apps/web/src/features/extensions/native/` |
 | UI kit definition and generator (contract, host validators, reference pages) | `scripts/ui-kit/`, `contracts/ui-kit-v1.schema.json`, `contracts/ui-kit-released/` |
