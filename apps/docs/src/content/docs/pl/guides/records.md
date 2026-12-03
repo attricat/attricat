@@ -34,7 +34,7 @@ Każde pole zapisuje się osobno:
 
 Każde zapisane pole to osobna zmiana z własnym wpisem w historii i dzienniku audytu. Jeśli rekord jest opublikowany, pierwsze zapisane pole cofa jego publikacje, chyba że Twoja rola je zachowuje; zobacz [Publikowanie](/pl/guides/publishing/#co-cofa-publikację).
 
-Pola wyświetlane w nagłówku strony są dostępne do edycji na samej górze. Edytowalne pola, których układ nie pokazuje, znajdują się w sekcji **Pozostałe atrybuty**.
+Pola wyświetlane w nagłówku strony są dostępne do edycji na samej górze. Edytowalne pola, których układ nie pokazuje, znajdują się w sekcji **Pozostałe atrybuty** i pozostają tam jako wartości, gdy są zablokowane.
 
 Każde pole informuje, skąd pochodzi jego wartość:
 

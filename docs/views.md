@@ -44,7 +44,8 @@ permission, render as values. Editable fields placed in the
 because the heading only displays values. Editable attributes the layout does
 not place render after it under **Other attributes**, and reusable attributes
 under **Additional attributes**, so a required attribute is never out of
-reach. The create and migration forms (`RecordForm`) use the same order:
+reach. An unplaced attribute locked by a status, a referencing record or an
+applied movement stays under **Other attributes** as a value. The create and migration forms (`RecordForm`) use the same order:
 heading fields, the layout, then **Other attributes**.
 
 ## Extension placement

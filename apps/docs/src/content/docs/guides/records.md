@@ -34,7 +34,7 @@ Each field saves on its own:
 
 Every saved field is a separate change, with its own entry in the history and audit log. If the record is published, the first saved field withdraws its publications, unless your role keeps them; see [Publishing](/guides/publishing/#what-withdraws-a-publication).
 
-Fields shown in the page heading are offered for editing at the top. Editable fields the layout does not show appear under **Other attributes**.
+Fields shown in the page heading are offered for editing at the top. Editable fields the layout does not show appear under **Other attributes**, and stay there as values while they are locked.
 
 Each field tells you where its value comes from:
 
