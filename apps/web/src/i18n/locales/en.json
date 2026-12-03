@@ -261,6 +261,13 @@
   },
   "dashboard": {
     "title": "Dashboard",
+    "greeting": {
+      "morning": "Good morning",
+      "afternoon": "Good afternoon",
+      "evening": "Good evening"
+    },
+    "welcome": "{{greeting}}. Good to see you.",
+    "welcomeNamed": "{{greeting}}, <profile>{{name}}</profile>. Good to see you.",
     "ungrouped": "Not in a section",
     "shortcutsDescription": "Shortcuts to the records you work with.",
     "loading": "Loading shortcuts…",

@@ -44,6 +44,56 @@ const signInWith = (capabilities: Record<string, boolean>) =>
 describe('DashboardPage', () => {
   beforeEach(() => signInWith({}));
 
+  it('greets the member by a link to their profile under the workspace name', async () => {
+    vi.useFakeTimers({
+      now: new Date('2026-12-03T09:00:00Z'),
+      toFake: ['Date'],
+    });
+    vi.mocked(currentSession).mockResolvedValue({
+      capabilities: {},
+      display_name: 'Ada',
+      time_zone: 'UTC',
+      workspace_name: 'Acme',
+    } as never);
+    vi.mocked(listSidebarExploreNavigation).mockResolvedValue([]);
+    renderPage();
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Dashboard' }),
+    ).toBeTruthy();
+    const profile = await screen.findByRole('link', { name: 'Ada' });
+    expect(screen.getByText('Acme')).toBeTruthy();
+    expect(profile.getAttribute('href')).toBe('/profile');
+    expect(profile.parentElement?.textContent).toBe(
+      'Good morning, Ada. Good to see you.',
+    );
+    vi.useRealTimers();
+  });
+
+  it('greets a member without a display name by email', async () => {
+    vi.useFakeTimers({
+      now: new Date('2026-12-03T20:00:00Z'),
+      toFake: ['Date'],
+    });
+    vi.mocked(currentSession).mockResolvedValue({
+      capabilities: {},
+      display_name: null,
+      email: 'ada@example.test',
+      time_zone: 'UTC',
+      workspace_name: 'Acme',
+    } as never);
+    vi.mocked(listSidebarExploreNavigation).mockResolvedValue([]);
+    renderPage();
+
+    const profile = await screen.findByRole('link', {
+      name: 'ada@example.test',
+    });
+    expect(profile.parentElement?.textContent).toBe(
+      'Good evening, ada@example.test. Good to see you.',
+    );
+    vi.useRealTimers();
+  });
+
   it('shows a card for each section, then the ungrouped shortcuts', async () => {
     vi.mocked(listSidebarExploreNavigation).mockResolvedValue([
       { blueprint_code: 'notes', blueprint_name: 'Notes' },

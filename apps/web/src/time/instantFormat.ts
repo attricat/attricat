@@ -269,6 +269,10 @@ const zonedWallClockIso = (date: Date, timeZone: string) =>
     date.getTime() + zoneOffsetMilliseconds(date.getTime(), timeZone),
   ).toISOString();
 
+/** The hour (0–23) the clock in `timeZone` shows at `date`. */
+export const zonedHour = (date: Date, timeZone: string) =>
+  new Date(zonedWallClockIso(date, timeZone)).getUTCHours();
+
 /** The `datetime-local` input value showing `value` in `timeZone`. */
 export const isoToZonedDateTime = (value: InstantValue, timeZone: string) => {
   const date = parseInstant(value);

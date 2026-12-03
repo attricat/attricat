@@ -263,6 +263,13 @@
   },
   "dashboard": {
     "title": "Pulpit",
+    "greeting": {
+      "morning": "Dzień dobry",
+      "afternoon": "Dzień dobry",
+      "evening": "Dobry wieczór"
+    },
+    "welcome": "{{greeting}}. Miło Cię widzieć.",
+    "welcomeNamed": "{{greeting}}, <profile>{{name}}</profile>. Miło Cię widzieć.",
     "ungrouped": "Poza sekcjami",
     "shortcutsDescription": "Skróty do rekordów, z którymi pracujesz.",
     "loading": "Wczytywanie skrótów…",
