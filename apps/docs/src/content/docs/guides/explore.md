@@ -11,7 +11,7 @@ Pick a blueprint from the selector, where typing part of a name or code narrows 
 
 ### Dashboard
 
-Select the Attricat logo at the top of the navigation to open the **Dashboard**. It shows the same shortcuts as cards, one for each section, with the shortcuts outside any section last, under **Shortcuts**. Select a shortcut to open its blueprint in the Record explorer. You see only the shortcuts available to your roles.
+Select the Attricat logo at the top of the navigation to open the **Dashboard**. Its **Shortcuts** area shows the same shortcuts as cards, one for each section, with the shortcuts outside any section last, under **Not in a section**. Select a shortcut to open its blueprint in the Record explorer. You see only the shortcuts available to your roles. Type in **Filter shortcuts** to narrow the cards by blueprint or section name; a matching section keeps all its shortcuts.
 
 Choose **All blueprints** to see one section per blueprint with its first five matching records. A search query applies to every blueprint, and blueprints with no matches, or whose fields the query does not fit, are left out. Select **Show all** or a column header to open that blueprint. The Explorer remembers the last blueprint you opened in the browser tab until you choose **All blueprints** again.
 

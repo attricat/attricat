@@ -261,8 +261,11 @@
   },
   "dashboard": {
     "title": "Dashboard",
-    "description": "Shortcuts to the records you work with.",
+    "ungrouped": "Not in a section",
+    "shortcutsDescription": "Shortcuts to the records you work with.",
     "loading": "Loading shortcuts…",
+    "filter": "Filter shortcuts",
+    "noMatches": "No shortcuts match this filter.",
     "emptyTitle": "No shortcuts yet",
     "emptyDescription": "Shortcuts your workspace administrators set up for you appear here.",
     "emptyManagerDescription": "Pin blueprints and group them into sections to open their records from here.",

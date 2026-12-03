@@ -6,7 +6,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n';
 import { currentSession } from '../auth/api';
@@ -52,15 +52,47 @@ describe('DashboardPage', () => {
     ]);
     renderPage();
 
+    expect(
+      await screen.findByRole('region', { name: 'Shortcuts' }),
+    ).toBeTruthy();
     const sales = await screen.findByRole('region', { name: 'Sales' });
     expect(
       screen
-        .getAllByRole('heading', { level: 2 })
+        .getAllByRole('heading', { level: 3 })
         .map((heading) => heading.textContent),
-    ).toEqual(['Sales', 'Stock', 'Shortcuts']);
+    ).toEqual(['Sales', 'Stock', 'Not in a section']);
     expect(
       within(sales).getByRole('link', { name: 'Orders' }).getAttribute('href'),
     ).toBe('/?blueprint=orders&locked=true');
+  });
+
+  it('filters by blueprint or section name', async () => {
+    vi.mocked(listSidebarExploreNavigation).mockResolvedValue([
+      { blueprint_code: 'notes', blueprint_name: 'Notes' },
+      { blueprint_code: 'orders', blueprint_name: 'Orders', section: 'Sales' },
+      { blueprint_code: 'leads', blueprint_name: 'Leads', section: 'Sales' },
+    ]);
+    renderPage();
+    const filter = await screen.findByRole('searchbox', {
+      name: 'Filter shortcuts',
+    });
+    const shown = () =>
+      screen.queryAllByRole('link').map((link) => link.textContent);
+
+    fireEvent.change(filter, { target: { value: ' ORD ' } });
+    expect(shown()).toEqual(['Orders']);
+    expect(
+      screen.queryByRole('region', { name: 'Not in a section' }),
+    ).toBeNull();
+    fireEvent.change(filter, { target: { value: 'sales' } });
+    expect(shown()).toEqual(['Orders', 'Leads']);
+    fireEvent.change(filter, { target: { value: 'nothing' } });
+    expect(shown()).toEqual([]);
+    expect(screen.getByRole('status').textContent).toBe(
+      'No shortcuts match this filter.',
+    );
+    fireEvent.change(filter, { target: { value: '' } });
+    expect(shown()).toEqual(['Orders', 'Leads', 'Notes']);
   });
 
   it('offers setting up shortcuts only to those who may', async () => {

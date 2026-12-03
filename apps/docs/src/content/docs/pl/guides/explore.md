@@ -11,7 +11,7 @@ Wybierz schemat z selektora, w którym wpisanie fragmentu nazwy lub kodu zawęż
 
 ### Pulpit
 
-Wybierz logo Attricat na górze nawigacji, aby otworzyć **Pulpit**. Wyświetla on te same skróty w postaci kart, po jednej dla każdej sekcji; skróty spoza sekcji są na końcu, na karcie **Skróty**. Wybierz skrót, aby otworzyć jego schemat w przeglądarce rekordów. Widzisz tylko skróty dostępne dla Twoich ról.
+Wybierz logo Attricat na górze nawigacji, aby otworzyć **Pulpit**. Obszar **Skróty** wyświetla na nim te same skróty w postaci kart, po jednej dla każdej sekcji; skróty spoza sekcji są na końcu, na karcie **Poza sekcjami**. Wybierz skrót, aby otworzyć jego schemat w przeglądarce rekordów. Widzisz tylko skróty dostępne dla Twoich ról. Wpisz tekst w polu **Filtruj skróty**, aby zawęzić karty według nazwy schematu lub sekcji; pasująca sekcja zachowuje wszystkie swoje skróty.
 
 Wybierz **Wszystkie schematy**, aby zobaczyć osobną sekcję dla każdego schematu z pierwszymi pięcioma pasującymi rekordami. Zapytanie wyszukiwania dotyczy wszystkich schematów, a schematy bez dopasowań lub takie, do których pól zapytanie nie pasuje, są pomijane. Wybierz **Pokaż wszystkie** lub nagłówek kolumny, aby otworzyć dany schemat. Przeglądarka zapamiętuje w karcie przeglądarki ostatnio otwarty schemat, dopóki ponownie nie wybierzesz **Wszystkie schematy**.
 

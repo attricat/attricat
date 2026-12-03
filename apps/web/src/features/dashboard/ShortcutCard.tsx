@@ -5,8 +5,8 @@ import { RouterListItemButton } from '../../components/RouterLink';
 import { lexiconText } from '../lexicon/lexicon';
 import type { ExploreNavigationItem } from '../workspace/schemas';
 
-/** One section's shortcuts, each opening its blueprint in the Explorer. */
-export const DashboardSectionCard = ({
+/** One navigation section's shortcuts, each opening its blueprint in the Explorer. */
+export const ShortcutCard = ({
   shortcuts,
   title,
 }: {
@@ -15,9 +15,9 @@ export const DashboardSectionCard = ({
 }) => {
   const titleId = useId();
   return (
-    <Paper aria-labelledby={titleId} component="section">
+    <Paper aria-labelledby={titleId} component="section" variant="outlined">
       <Typography
-        component="h2"
+        component="h3"
         id={titleId}
         sx={{ overflowWrap: 'anywhere', pt: 4, px: 5 }}
         variant="h6"
