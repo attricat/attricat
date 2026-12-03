@@ -53,7 +53,7 @@ views:
       scalar('contact', 'Name+tag@Example.com'),
     ]);
     // The record page edits the value in place; the table displays it.
-    await page.goto(`/?blueprint=${code}`);
+    await page.goto(`/explore?blueprint=${code}`);
     await expect(
       page.getByRole('link', { name: 'Name+tag@Example.com' }),
     ).toHaveAttribute('href', 'mailto:Name%2Btag@Example.com');
@@ -77,7 +77,7 @@ views:
     await expect(input).not.toHaveAttribute('aria-invalid', 'true');
     await page.reload();
     await expect(input).toHaveValue('Other+tag@Example.com');
-    await page.goto(`/?blueprint=${code}`);
+    await page.goto(`/explore?blueprint=${code}`);
     await expect(
       page.getByRole('link', { name: 'Other+tag@Example.com' }),
     ).toBeVisible();
@@ -86,7 +86,7 @@ views:
     await commitField(page, record.id, input, 'Enter');
     await page.reload();
     await expect(input).toHaveValue('');
-    await page.goto(`/?blueprint=${code}`);
+    await page.goto(`/explore?blueprint=${code}`);
     await expect(
       page.getByRole('link', { name: 'Contact', exact: true }),
     ).toBeVisible();

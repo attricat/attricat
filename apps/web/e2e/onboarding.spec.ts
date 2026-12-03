@@ -10,7 +10,7 @@ test('guides an administrator from onboarding to the explorer', async ({
     route.fulfill({ json: [] }),
   );
   // Signing in leads to the dashboard, so both start pages guide.
-  for (const path of ['/dashboard', '/']) {
+  for (const path of ['/explore', '/']) {
     await page.goto(path);
     await expect(
       page.getByRole('heading', { name: 'Welcome to Attricat' }),
@@ -35,7 +35,7 @@ test('guides an administrator from onboarding to the explorer', async ({
     `Onboarding ${id}`,
     'attributes:\n  - code: title\n    value_type: string',
   );
-  await page.goto('/');
+  await page.goto('/explore');
 
   await expect(
     page.getByRole('combobox', { name: /select a blueprint/i }),

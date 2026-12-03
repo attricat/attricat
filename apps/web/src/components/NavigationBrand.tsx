@@ -21,6 +21,7 @@ export const NavigationBrand = ({
   const { t } = useTranslation();
   const brand = (
     <RouterLink
+      activeOptions={{ exact: true }}
       aria-label={t('navigation.attricatDashboard')}
       data-navigation-icon-trigger
       onClick={onClick}

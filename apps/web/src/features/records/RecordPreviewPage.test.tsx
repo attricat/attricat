@@ -265,7 +265,9 @@ describe('RecordPreviewPage', () => {
         '00000000-0000-4000-8000-000000000001',
       ),
     );
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/' }));
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith({ to: '/explore' }),
+    );
   });
 
   const duplicableRevision = (duplicate: object | null) => ({

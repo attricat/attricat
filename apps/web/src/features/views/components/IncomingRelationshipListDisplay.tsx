@@ -1,3 +1,4 @@
+import { navigationRoutes } from '../../../components/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Stack } from '@mui/material';
 import { lazy, Suspense } from 'react';
@@ -89,7 +90,7 @@ const IncomingRelationshipLinks = ({
           key={`${relationship.source_blueprint}.${relationship.field}`}
           search={incomingRelationshipSearch(recordId, relationship)}
           startIcon={<NewTabIcon />}
-          to="/"
+          to={navigationRoutes.explore}
           variant="outlined"
           {...relatedRecordLinkProps}
         >

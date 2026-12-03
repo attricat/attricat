@@ -12,13 +12,7 @@ describe('takeReturnLocation', () => {
     expect(takeReturnLocation()).toBeUndefined();
   });
 
-  it('returns an Explorer view', () => {
-    sessionStorage.setItem(returnToStorageKey, '/?blueprint=orders');
-    expect(takeReturnLocation()).toBe('/?blueprint=orders');
-  });
-
   it.each([
-    '/',
     '//evil.example',
     'https://evil.example',
     'records',

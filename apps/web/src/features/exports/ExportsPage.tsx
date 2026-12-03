@@ -1,3 +1,4 @@
+import { navigationRoutes } from '../../components/navigation';
 import { EmptyTableRow } from '../../components/EmptyState';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -164,7 +165,10 @@ export const ExportsPage = () => {
                       />
                     </TableCell>
                     <TableCell>
-                      <RouterButton search={{ context: context.code }} to="/">
+                      <RouterButton
+                        search={{ context: context.code }}
+                        to={navigationRoutes.explore}
+                      >
                         {t('exports.openInExplore')}
                       </RouterButton>
                     </TableCell>

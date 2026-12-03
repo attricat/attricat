@@ -63,7 +63,7 @@ describe('DashboardPage', () => {
     ).toEqual(['Sales', 'Stock', 'Not in a section']);
     expect(
       within(sales).getByRole('link', { name: 'Orders' }).getAttribute('href'),
-    ).toBe('/?blueprint=orders&locked=true');
+    ).toBe('/explore?blueprint=orders&locked=true');
   });
 
   it('filters by blueprint or section name', async () => {

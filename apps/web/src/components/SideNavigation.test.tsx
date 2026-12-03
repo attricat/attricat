@@ -21,7 +21,7 @@ import { listSidebarExploreNavigation } from '../features/workspace/api';
 import { CompactSideNavigation } from './CompactSideNavigation';
 import { MobileSideNavigation } from './MobileSideNavigation';
 
-let currentPathname = '/';
+let currentPathname = '/explore';
 
 vi.mock('@tanstack/react-router', async () => {
   const { createElement, forwardRef } = await import('react');
@@ -149,7 +149,7 @@ const renderNavigation = (
 };
 
 beforeEach(() => {
-  currentPathname = '/';
+  currentPathname = '/explore';
   vi.mocked(currentSession).mockResolvedValue(null);
   vi.mocked(listSidebarExploreNavigation).mockResolvedValue([
     { blueprint_code: 'products', blueprint_name: 'Products' },
@@ -256,13 +256,13 @@ describe('SideNavigation', () => {
     });
 
     const logo = screen.getByRole('link', { name: 'Attricat dashboard' });
-    expect(logo.getAttribute('href')).toBe('/dashboard');
+    expect(logo.getAttribute('href')).toBe('/');
     fireEvent.click(logo);
     expect(onExploreOpenChange).toHaveBeenCalledWith(false);
   });
 
   it('closes the mobile drawer when the logo opens the dashboard', () => {
-    currentPathname = '/dashboard';
+    currentPathname = '/';
     const onNavigate = renderNavigation();
 
     fireEvent.click(screen.getByRole('link', { name: 'Attricat dashboard' }));
@@ -373,7 +373,7 @@ describe('SideNavigation', () => {
     const productsLink = await screen.findByRole('link', { name: 'Products' });
 
     expect(productsLink.getAttribute('href')).toBe(
-      '/?blueprint=products&locked=true',
+      '/explore?blueprint=products&locked=true',
     );
     expect(productsLink.className).toContain('Mui-selected');
     expect(productsLink.querySelector('a')).toBeNull();

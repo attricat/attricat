@@ -143,7 +143,7 @@ test('creates a workspace user and completes onboarding', async ({
   await onboardingPage
     .getByRole('button', { name: 'Set password and join workspace' })
     .click();
-  await expect(onboardingPage).toHaveURL(/\/dashboard$/);
+  await expect(onboardingPage).toHaveURL(/\/$/);
   await expect(
     onboardingPage.getByRole('link', { name: 'Record explorer' }),
   ).toBeVisible();
@@ -235,7 +235,7 @@ test('groups shortcuts into collapsible sections by dragging', async ({
         sections: [section],
       });
 
-    await page.goto('/');
+    await page.goto('/explore');
     const explorer = page.getByRole('navigation', {
       name: /record explorer/i,
     });
@@ -256,7 +256,7 @@ test('groups shortcuts into collapsible sections by dragging', async ({
 
     // The logo opens the dashboard, with a card for each section.
     await page.getByRole('link', { name: 'Attricat dashboard' }).click();
-    await expect(page).toHaveURL('/dashboard');
+    await expect(page).toHaveURL('/');
     const dashboard = page.getByRole('main');
     await expect(
       dashboard
@@ -271,7 +271,9 @@ test('groups shortcuts into collapsible sections by dragging', async ({
       .getByRole('region', { name: section })
       .getByRole('link', { name: invoices })
       .click();
-    await expect(page).toHaveURL(`/?blueprint=invoices_${id}&locked=true`);
+    await expect(page).toHaveURL(
+      `/explore?blueprint=invoices_${id}&locked=true`,
+    );
   } finally {
     await setNavigation([]);
   }

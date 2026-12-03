@@ -92,7 +92,7 @@ views:
     await expect(
       page.getByRole('button', { name: 'Copy #aBcDeF', exact: true }),
     ).toBeVisible();
-    await page.goto(`/?blueprint=${code}`);
+    await page.goto(`/explore?blueprint=${code}`);
     const displayedColor = page.getByText('#aBcDeF', { exact: true });
     await expect(displayedColor).toBeVisible();
     await expect(
@@ -120,7 +120,7 @@ views:
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
       '#ffffff',
     );
-    await page.goto(`/?blueprint=${code}`);
+    await page.goto(`/explore?blueprint=${code}`);
     await expect(page.getByText('#ffffff', { exact: true })).toBeVisible();
     await page.goto(recordUrl);
     const saves: string[] = [];
@@ -152,7 +152,7 @@ views:
       .getByText('—', { exact: true })
       .hover();
     await expect(page.getByRole('tooltip', { name: 'Not set' })).toBeVisible();
-    await page.goto(`/?blueprint=${code}`);
+    await page.goto(`/explore?blueprint=${code}`);
     await expect(
       page.getByRole('link', { name: 'Color sample', exact: true }),
     ).toBeVisible();

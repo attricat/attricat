@@ -1,3 +1,4 @@
+import { navigationRoutes } from '../../components/navigation';
 import { defaultStringifySearch } from '@tanstack/react-router';
 import type { relationshipPickerModes } from './constants';
 import type { RelationshipTargetFilter } from './components/relationshipScope';
@@ -23,7 +24,7 @@ export const relationshipPickerExplorerHref = ({
   targetValueFilters?: readonly RecordSearchFilter[];
   token: string;
 }) =>
-  `/${defaultStringifySearch({
+  `${navigationRoutes.explore}${defaultStringifySearch({
     blueprint,
     locked: true,
     ...(targetFilters?.length

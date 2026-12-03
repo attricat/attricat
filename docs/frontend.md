@@ -52,7 +52,7 @@ light and dark modes.
 ## Cross-tab relationship picking
 
 A relationship field (`RelationshipAutocomplete`) opens the Explorer in
-picker mode (`/?blueprint=&locked=true&relationshipPicker=&relationshipPickerMode=one|many`)
+picker mode (`/explore?blueprint=&locked=true&relationshipPicker=&relationshipPickerMode=one|many`)
 from **Advanced selection…**; the Explorer's own relationship filter picker
 also opens record previews (`/records/{id}?relationshipPicker=`). Each field
 or picker has one random token. The other tab posts

@@ -1,3 +1,4 @@
+import { navigationRoutes } from '../../components/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -60,7 +61,7 @@ export const RecordPreviewPage = ({
           replace: true,
         })
       }
-      onDeleted={() => navigate({ to: '/' })}
+      onDeleted={() => navigate({ to: navigationRoutes.explore })}
       onDuplicated={(copy) =>
         void navigate({
           params: { recordId: copy.id },

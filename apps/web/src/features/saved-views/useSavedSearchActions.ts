@@ -1,3 +1,4 @@
+import { navigationRoutes } from '../../components/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -33,7 +34,7 @@ export const useSavedSearchActions = ({
   userId?: string;
 }) => {
   const { t } = useTranslation();
-  const navigate = useNavigate({ from: '/' });
+  const navigate = useNavigate({ from: navigationRoutes.explore });
   const client = useQueryClient();
   const { show } = useToast();
   const [saveOpen, setSaveOpen] = useState(false);
@@ -83,7 +84,10 @@ export const useSavedSearchActions = ({
         search,
       );
       await client.invalidateQueries({ queryKey: savedViewQueryKeys.all() });
-      void navigate({ to: '/', search: { savedView: original.id } });
+      void navigate({
+        to: navigationRoutes.explore,
+        search: { savedView: original.id },
+      });
     });
   };
   const canDelete = (view: SavedView) =>
@@ -96,7 +100,7 @@ export const useSavedSearchActions = ({
       // it while it is still open and replace the Explorer with a 404.
       if (id === search.sourceView)
         await navigate({
-          to: '/',
+          to: navigationRoutes.explore,
           search: { ...search, sourceView: undefined },
         });
       client.removeQueries({ queryKey: savedViewQueryKeys.detail(id, false) });
@@ -129,13 +133,13 @@ export const useSavedSearchActions = ({
     setSaveOpen(true);
   };
   const openView = (id: string) =>
-    navigate({ to: '/', search: { savedView: id } });
+    navigate({ to: navigationRoutes.explore, search: { savedView: id } });
   const discard = () =>
     search.sourceView ? openView(search.sourceView) : Promise.resolve();
   // Leaves the saved search intact and returns to a fresh search of its blueprint.
   const clear = () =>
     navigate({
-      to: '/',
+      to: navigationRoutes.explore,
       search: { blueprint: search.blueprint, locked: search.locked },
     });
 

@@ -1,3 +1,4 @@
+import { navigationRoutes } from '../../components/navigation';
 import { viewBlockTypes } from '../views/schemas';
 import { Box, useMediaQuery, useTheme } from '@mui/material';
 import { useNavigate } from '@tanstack/react-router';
@@ -49,7 +50,7 @@ export const Explorer = ({ search: urlSearch, savedView }: Props) => {
   const queryInputRef = useRef<HTMLInputElement>(null);
   const theme = useTheme();
   const isWideDesktop = useMediaQuery(theme.breakpoints.up('lg'));
-  const navigate = useNavigate({ from: '/' });
+  const navigate = useNavigate({ from: navigationRoutes.explore });
   const panelOpenerRef = useRef<HTMLElement | null>(null);
   const readPanelRecordId = usePanelRecordReader();
   // Choosing "All blueprints" on a URL that names none leaves the URL as it
@@ -141,7 +142,7 @@ export const Explorer = ({ search: urlSearch, savedView }: Props) => {
       (canSearch && results.isPending && !searchBlockedOnContext));
   const showInPanel = (record: string | undefined) =>
     void navigate({
-      to: '/',
+      to: navigationRoutes.explore,
       search: (previous) => ({ ...previous, record }),
       replace: true,
       // The panel floats over the results; keep the reader's place in them.

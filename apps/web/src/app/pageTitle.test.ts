@@ -6,7 +6,7 @@ import { pageTitle } from './pageTitle';
 
 describe('pageTitle', () => {
   it('distinguishes routes and resources across browser tabs', () => {
-    expect(pageTitle('/', i18n.t)).toBe('Record explorer · Attricat');
+    expect(pageTitle('/explore', i18n.t)).toBe('Record explorer · Attricat');
     expect(pageTitle('/manage/workflows', i18n.t)).toBe('Workflows · Attricat');
     expect(pageTitle('/manage/workflows/new', i18n.t)).toBe(
       'New workflow · Attricat',
@@ -23,7 +23,7 @@ describe('pageTitle', () => {
     expect(pageTitle('/manage/workspace/tag-colors', i18n.t)).toBe(
       'Tag colors · Workspace management · Attricat',
     );
-    expect(pageTitle('/dashboard', i18n.t)).toBe('Dashboard · Attricat');
+    expect(pageTitle('/', i18n.t)).toBe('Dashboard · Attricat');
     expect(pageTitle('/inbox', i18n.t)).toBe('Inbox · Attricat');
     expect(pageTitle('/manage/lexicon', i18n.t)).toBe(
       `${i18n.t('navigation.lexicon')} · Attricat`,

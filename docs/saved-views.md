@@ -6,10 +6,10 @@ search endpoint and checks current blueprint permissions and validation.
 
 ## Links and access
 
-- `/?savedView=<uuid>` opens a named search. **Private** views are readable by
+- `/explore?savedView=<uuid>` opens a named search. **Private** views are readable by
   their owner; **Workspace** views are readable by authorized workspace members.
   Only the owner can update or delete a named view.
-- `/?viewState=<uuid>` opens an unnamed snapshot created by **Share search** when
+- `/explore?viewState=<uuid>` opens an unnamed snapshot created by **Share search** when
   inline URL state is too large. Anyone with the ID *and* workspace access and
   `records.read` can open it; treat it as shareable, not private. Snapshots are
   not listed.

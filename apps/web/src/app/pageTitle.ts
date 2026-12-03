@@ -121,7 +121,7 @@ const sectionTitle = (t: TFunction, [section, ...rest]: Segments) => {
   const [group] = rest;
   switch (section) {
     case undefined:
-      return t('navigation.recordExplorer');
+      return t('dashboard.title');
     case 'login':
       return t('auth.signIn');
     case 'password-reset':
@@ -140,8 +140,8 @@ const sectionTitle = (t: TFunction, [section, ...rest]: Segments) => {
         : t('profile.tokenList');
     case 'agents':
       return agentsTitle(t, rest);
-    case 'dashboard':
-      return t('dashboard.title');
+    case 'explore':
+      return t('navigation.recordExplorer');
     case 'inbox':
       return t('navigation.inbox');
     case 'records':

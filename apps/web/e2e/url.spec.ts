@@ -48,7 +48,7 @@ views:
       scalar('website', 'javascript:alert(1)'),
     ]);
     // The record page edits the value in place; the table displays it.
-    await page.goto(`/?blueprint=${code}`);
+    await page.goto(`/explore?blueprint=${code}`);
     await expect(
       page.getByText('javascript:alert(1)', { exact: true }),
     ).toBeVisible();
@@ -72,7 +72,7 @@ views:
     await commitField(page, record.id, input, 'Enter');
     await page.reload();
     await expect(input).toHaveValue('https://example.com/a?query=1#section');
-    await page.goto(`/?blueprint=${code}`);
+    await page.goto(`/explore?blueprint=${code}`);
     const link = page.getByRole('link', { name: /https:\/\/example.com\/a/ });
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
@@ -86,7 +86,7 @@ views:
     await commitField(page, record.id, input);
     await page.reload();
     await expect(input).toHaveValue('');
-    await page.goto(`/?blueprint=${code}`);
+    await page.goto(`/explore?blueprint=${code}`);
     await expect(
       page.getByRole('link', { name: /https:\/\/example.com\/a/ }),
     ).toHaveCount(0);

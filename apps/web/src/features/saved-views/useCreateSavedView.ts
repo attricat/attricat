@@ -1,3 +1,4 @@
+import { navigationRoutes } from '../../components/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { ExplorerSearch } from '../explorer/search';
@@ -10,7 +11,7 @@ import type { SaveSearchValues } from './SaveSearchDialog';
  * such as to close the dialog that asked for it.
  */
 export const useCreateSavedView = (onCreated: () => void) => {
-  const navigate = useNavigate({ from: '/' });
+  const navigate = useNavigate({ from: navigationRoutes.explore });
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -29,7 +30,10 @@ export const useCreateSavedView = (onCreated: () => void) => {
     onSuccess: (view) => {
       void client.invalidateQueries({ queryKey: savedViewQueryKeys.all() });
       onCreated();
-      void navigate({ to: '/', search: { savedView: view.id } });
+      void navigate({
+        to: navigationRoutes.explore,
+        search: { savedView: view.id },
+      });
     },
   });
 };

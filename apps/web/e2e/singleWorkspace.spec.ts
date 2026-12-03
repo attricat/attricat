@@ -55,10 +55,10 @@ test('the workspace with a configured identifier has its default context', async
 test('the app names the workspace over the logo and in the Explorer', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/explore');
   await page.getByRole('link', { name: 'Attricat dashboard' }).hover();
   await expect(page.getByRole('tooltip')).toHaveText('Default workspace');
-  // The Explorer pane is open on the home route.
+  // The Explorer pane is open on the Explorer route.
   await expect(
     page
       .getByRole('navigation', { name: 'Record explorer' })

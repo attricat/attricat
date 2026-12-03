@@ -68,7 +68,7 @@ views:
     await expect(input).toHaveValue(number);
     await page.reload();
     await expect(input).toHaveValue(number);
-    await page.goto(`/?blueprint=${code}`);
+    await page.goto(`/explore?blueprint=${code}`);
     await expect(
       page.getByRole('link', { name: `Call ${number}` }),
     ).toHaveAttribute('href', 'tel:+12025550123;ext=0042');
@@ -78,7 +78,7 @@ views:
     await commitField(page, recordId, input, 'Enter');
     await page.reload();
     await expect(input).toHaveValue('020 7946 0958');
-    await page.goto(`/?blueprint=${code}`);
+    await page.goto(`/explore?blueprint=${code}`);
     await expect(
       page.getByText('020 7946 0958', { exact: true }),
     ).toBeVisible();
@@ -88,7 +88,7 @@ views:
     await commitField(page, recordId, input);
     await page.reload();
     await expect(input).toHaveValue('');
-    await page.goto(`/?blueprint=${code}`);
+    await page.goto(`/explore?blueprint=${code}`);
     await expect(page.getByText('020 7946 0958', { exact: true })).toHaveCount(
       0,
     );

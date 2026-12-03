@@ -205,7 +205,7 @@ predicate:
   const complete = rows.filter({ hasText: 'Complete product' }).filter({
     hasNotText: 'Incomplete',
   });
-  await page.goto(`/?blueprint=${code}`);
+  await page.goto(`/explore?blueprint=${code}`);
   const filters = page.getByRole('group', { name: 'Filters' });
   await filters.getByRole('button', { name: 'Data quality' }).click();
   await page.getByRole('menuitem', { name: 'Open findings' }).click();

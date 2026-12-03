@@ -15,7 +15,7 @@ test('navigates from the desktop rail and management panel', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/');
+  await page.goto('/explore');
   await expect(
     page.getByRole('navigation', { name: /record explorer/i }),
   ).toBeVisible();
@@ -40,7 +40,7 @@ test('navigates from the desktop rail and management panel', async ({
   await expect(page.getByRole('heading', { name: 'Blueprints' })).toBeVisible();
 
   await page.setViewportSize({ width: 1000, height: 800 });
-  await page.goto('/');
+  await page.goto('/explore');
   const tabletBlueprintSelector = page.getByRole('combobox', {
     name: /select a blueprint/i,
   });
@@ -52,7 +52,7 @@ test('opens mobile navigation and closes it after navigation', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/explore');
   // The blueprint choice sits in the Explorer page, not the navigation.
   const blueprintSelector = page.getByRole('combobox', {
     name: /select a blueprint/i,

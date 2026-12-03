@@ -1,3 +1,4 @@
+import { navigationRoutes } from '../../components/navigation';
 import { Box, Chip, Link, Stack, Typography } from '@mui/material';
 import ReactMarkdown from 'react-markdown';
 import { bulkEditToolName } from './bulkEdits';
@@ -46,7 +47,10 @@ const ToolCall = ({ call }: { call: unknown }) => {
 };
 
 const recordPreviewPath = new RegExp(`^/records/${uuidPattern}$`, 'i');
-const savedSearchPath = new RegExp(`^/\\?savedView=${uuidPattern}$`, 'i');
+const savedSearchPath = new RegExp(
+  `^${navigationRoutes.explore}\\?savedView=${uuidPattern}$`,
+  'i',
+);
 const isAttricatLink = (url: string) =>
   recordPreviewPath.test(url) || savedSearchPath.test(url);
 

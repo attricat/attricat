@@ -22,7 +22,7 @@ test('searches a record and opens its preview', async ({ page }) => {
   );
   const record = await createRecord(blueprint, [scalar('title', title)]);
 
-  await page.goto('/');
+  await page.goto('/explore');
   await page.getByLabel('Select a Blueprint').click();
   await page.getByRole('option', { name: `Search products (${code})` }).click();
   await page.getByLabel('Query').fill('red');
@@ -54,7 +54,7 @@ test('closes the record panel on a click outside it', async ({ page }) => {
     scalar('title', 'Second panel'),
   ]);
 
-  await page.goto(`/?blueprint=${code}`);
+  await page.goto(`/explore?blueprint=${code}`);
   await page.getByRole('link', { name: 'First panel' }).click();
   await expect(page).toHaveURL(new RegExp(`record=${first.id}`));
   // Another result switches the panel instead of closing it.
@@ -103,7 +103,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       relationship('brand', acme.id),
     ]);
 
-    await page.goto(`/?blueprint=${code}`);
+    await page.goto(`/explore?blueprint=${code}`);
     await page.getByRole('link', { name: 'Hammer' }).click();
     const panel = page.getByRole('complementary', {
       name: 'Panel items record',
@@ -165,7 +165,7 @@ test('opens the full page when the record in the panel is clicked again', async 
     scalar('title', 'Clicked twice'),
   ]);
 
-  await page.goto(`/?blueprint=${code}`);
+  await page.goto(`/explore?blueprint=${code}`);
   const result = page.getByRole('link', { name: 'Clicked twice' });
   await result.click();
   await expect(page).toHaveURL(new RegExp(`record=${record.id}`));
@@ -202,7 +202,7 @@ test('keeps the record panel open while choosing from a select in it', async ({
     scalar('status', 'draft'),
   ]);
 
-  await page.goto(`/?blueprint=${code}`);
+  await page.goto(`/explore?blueprint=${code}`);
   await page.getByRole('link', { name: 'Selectable' }).click();
   const panel = page.getByRole('complementary', {
     name: 'Panel select products record',
@@ -226,16 +226,16 @@ test('restores the last selected blueprint and prioritizes the URL', async ({
   await createRecordBlueprint(storedCode, 'Stored products', attributes);
   await createRecordBlueprint(urlCode, 'URL products', attributes);
 
-  await page.goto('/');
+  await page.goto('/explore');
   await page.evaluate((code) => {
     sessionStorage.setItem('attricat.explorer.last-blueprint', code);
   }, storedCode);
-  await page.goto(`/?blueprint=${urlCode}`);
+  await page.goto(`/explore?blueprint=${urlCode}`);
 
   const blueprintSelect = page.getByLabel('Select a Blueprint').first();
   await expect(blueprintSelect).toHaveValue(new RegExp(urlCode));
 
-  await page.goto('/');
+  await page.goto('/explore');
   await expect(blueprintSelect).toHaveValue(new RegExp(urlCode));
   await page.reload();
   await expect(blueprintSelect).toHaveValue(new RegExp(urlCode));

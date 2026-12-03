@@ -1,3 +1,4 @@
+import { navigationRoutes } from '../../components/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { capabilities } from '../auth/capabilities';
@@ -34,13 +35,13 @@ export const useExplorerSearchActions = (
     relationshipFilters: RelationshipFilter[];
   },
 ) => {
-  const navigate = useNavigate({ from: '/' });
+  const navigate = useNavigate({ from: navigationRoutes.explore });
   const queryClient = useQueryClient();
   const canReadRules = useCan(capabilities.rulesRead);
   // The record side panel stays open while the search changes.
   const go = (nextSearch: ExplorerSearch) =>
     void navigate({
-      to: '/',
+      to: navigationRoutes.explore,
       search: ({ record }) => ({ ...nextSearch, record }),
     });
 

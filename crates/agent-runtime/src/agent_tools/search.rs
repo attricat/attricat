@@ -457,7 +457,7 @@ pub(super) async fn create_saved_search(
         )
         .await?;
     Ok(
-        json!({"id": view.id, "name": view.name, "url": format!("/?savedView={}", view.id), "visibility": view.visibility}),
+        json!({"id": view.id, "name": view.name, "url": format!("/explore?savedView={}", view.id), "visibility": view.visibility}),
     )
 }
 
@@ -619,6 +619,6 @@ pub(super) async fn update_saved_search(
         .await?
         .ok_or(RepositoryError::NotFound("saved search"))?;
     Ok(
-        json!({"id":view.id,"name":view.name,"url":format!("/?savedView={}",view.id),"visibility":view.visibility,"state":view.state}),
+        json!({"id":view.id,"name":view.name,"url":format!("/explore?savedView={}",view.id),"visibility":view.visibility,"state":view.state}),
     )
 }

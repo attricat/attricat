@@ -166,6 +166,9 @@ fn with_web_url(body: String, key: &str) -> Result<String, CliError> {
     Ok(output.to_string())
 }
 
+/// Where the web app serves the Explorer.
+const EXPLORER_PATH: &str = "/explore";
+
 /// The Explorer link for `id` under the web app at `web`. The web app is
 /// served from its origin's root, so a path, query or fragment would be
 /// silently dropped; reject it instead.
@@ -177,6 +180,7 @@ pub(crate) fn explorer_link(web: &str, key: &str, id: &str) -> Result<Url, CliEr
             "ATTRICAT_WEB_URL must be the web app's origin, such as https://attricat.example.com, not {web}"
         )));
     }
+    url.set_path(EXPLORER_PATH);
     url.set_query(Some(&format!("{key}={id}")));
     Ok(url)
 }

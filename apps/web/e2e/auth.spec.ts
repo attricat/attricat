@@ -15,7 +15,7 @@ test('signs in and signs out through browser cookies', async ({ page }) => {
   await page.getByLabel('Email').fill('fixture@example.test');
   await page.getByLabel('Password').fill('e2e-only-fixture-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign out' }).click();
@@ -142,5 +142,5 @@ test('resets a password using a Mailpit-delivered one-time link', async ({
   await page.getByLabel('Email').fill('reset@example.test');
   await page.getByLabel('Password').fill('new-e2e-reset-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/$/);
 });

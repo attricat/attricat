@@ -43,7 +43,7 @@ test('shows explorer empty states and configured table fields', async ({
     scalar('stock', 12),
   ]);
 
-  await page.goto('/');
+  await page.goto('/explore');
   await expect(
     page
       .getByRole('region', { name: 'Explorer products' })
@@ -101,7 +101,7 @@ test('reorders Explorer columns by dragging their handles', async ({
     scalar('title', 'Column product'),
     scalar('stock', 3),
   ]);
-  await page.goto(`/?blueprint=${code}`);
+  await page.goto(`/explore?blueprint=${code}`);
   const headers = async () =>
     (await page.getByRole('columnheader').allInnerTexts()).map((text) =>
       text.trim(),
@@ -157,7 +157,7 @@ test('saves an Explorer search and restores it through a short URL', async ({
     'Saved products',
     'attributes:\n  - code: title\n    value_type: string\n    tags: [searchable]',
   );
-  await page.goto(`/?blueprint=${code}&query=example`);
+  await page.goto(`/explore?blueprint=${code}&query=example`);
   await page.getByRole('button', { name: 'Saved searches' }).click();
   const savedSearches = page.getByRole('dialog', { name: 'Saved searches' });
   await expect(
@@ -244,7 +244,7 @@ test('prepares an equality filter from a hovered table cell', async ({
     scalar('title', 'Blue laptop'),
     scalar('color', 'blue'),
   ]);
-  await page.goto(`/?blueprint=${code}`);
+  await page.goto(`/explore?blueprint=${code}`);
   await expect(page.getByText('2 results')).toBeVisible();
   const filterButton = page.getByRole('button', {
     name: 'Filter by color = red…',
@@ -309,7 +309,7 @@ test('applies and removes an attribute filter on mobile', async ({ page }) => {
     scalar('stock', 2),
   ]);
 
-  await page.goto(`/?blueprint=${code}`);
+  await page.goto(`/explore?blueprint=${code}`);
   await expect(page.getByText('2 results')).toBeVisible();
   await expect(
     page.getByRole('combobox', { name: /select a blueprint/i }),
@@ -417,7 +417,7 @@ test('filters explorer results with a relationship hierarchy facet', async ({
     relationship('category', other.id),
   ]);
 
-  await page.goto(`/?blueprint=${productCode}`);
+  await page.goto(`/explore?blueprint=${productCode}`);
   await expect(page.getByText('2 results')).toBeVisible();
   await addRelationshipFilter(page, 'category', 'Shoes');
 
@@ -489,7 +489,7 @@ test('browses explorer results through a category tree rail', async ({
     relationship('categories', accessories.id),
   ]);
 
-  await page.goto(`/?blueprint=${productCode}`);
+  await page.goto(`/explore?blueprint=${productCode}`);
   const rail = page.getByRole('complementary', {
     name: 'Browse by categories',
   });
@@ -525,7 +525,7 @@ test('browses explorer results through a category tree rail', async ({
   // Hiding the rail is remembered for the blueprint.
   await rail.getByRole('button', { name: 'Hide browse panel' }).click();
   await expect(rail).toBeHidden();
-  await page.goto(`/?blueprint=${productCode}`);
+  await page.goto(`/explore?blueprint=${productCode}`);
   await expect(page.getByText('2 results')).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Show browse panel' }),
@@ -535,7 +535,7 @@ test('browses explorer results through a category tree rail', async ({
 
   // The category blueprint browses its own tree: a node matches itself and
   // everything below it.
-  await page.goto(`/?blueprint=${categoryCode}`);
+  await page.goto(`/explore?blueprint=${categoryCode}`);
   const ownRail = page.getByRole('complementary', {
     name: 'Browse by Rail categories',
   });
@@ -563,7 +563,7 @@ test('browses explorer results through a category tree rail', async ({
     target_blueprint: '${categoryCode}'`,
     { views: 'views:\n  explorer:\n    type: explorer\n    browse_by: false' },
   );
-  await page.goto(`/?blueprint=${closedCode}`);
+  await page.goto(`/explore?blueprint=${closedCode}`);
   await expect(
     page.getByRole('button', { name: 'Show browse panel' }),
   ).toBeVisible();
@@ -617,7 +617,7 @@ test('opens the browse rail to a selection past the first page', async ({
     child.id > highest.id ? child : highest,
   ).title;
 
-  await page.goto(`/?blueprint=${categoryCode}`);
+  await page.goto(`/explore?blueprint=${categoryCode}`);
   const rail = page.getByRole('complementary', {
     name: 'Browse by Paged rail categories',
   });
@@ -668,7 +668,7 @@ test("opens the browse rail on the blueprint's browse_by field", async ({
   ]);
 
   // A flat target opens only because the blueprint names it.
-  await page.goto(`/?blueprint=${productCode}`);
+  await page.goto(`/explore?blueprint=${productCode}`);
   const rail = page.getByRole('complementary', { name: 'Browse by brand' });
   await expect(rail.getByRole('button', { name: /^Acme/ })).toBeVisible();
 });
@@ -708,7 +708,7 @@ test('filters explorer results with a one-level relationship facet', async ({
     relationship('color', blue.id),
   ]);
 
-  await page.goto(`/?blueprint=${productCode}`);
+  await page.goto(`/explore?blueprint=${productCode}`);
   await addRelationshipFilter(page, 'color', 'Red');
 
   await expect
@@ -792,7 +792,7 @@ test('finds explorer results by what the records that are part of them link to',
 
   // Free text finds orders by the items on their lines: "Order both" only
   // through its gadget line.
-  await page.goto(`/?blueprint=${orderCode}&query=Gadget`);
+  await page.goto(`/explore?blueprint=${orderCode}&query=Gadget`);
   await expect(page.getByText('2 results')).toBeVisible();
   await expect(
     page.getByRole('cell', { name: 'Order both', exact: true }).first(),
@@ -801,7 +801,7 @@ test('finds explorer results by what the records that are part of them link to',
     page.getByRole('cell', { name: 'Order widget', exact: true }),
   ).toHaveCount(0);
 
-  await page.goto(`/?blueprint=${orderCode}`);
+  await page.goto(`/explore?blueprint=${orderCode}`);
   await page.getByRole('button', { name: 'Add filter' }).click();
   const fieldDialog = page.getByRole('dialog', { name: /^Add filter/ });
   await fieldDialog.getByRole('combobox', { name: 'Field' }).click();
@@ -888,7 +888,7 @@ test('intersects selections from multiple relationship facets', async ({
     relationship('size', large.id),
   ]);
 
-  await page.goto(`/?blueprint=${productCode}`);
+  await page.goto(`/explore?blueprint=${productCode}`);
   await addRelationshipFilter(page, 'color', 'Red');
   await addRelationshipFilter(page, 'size', 'Large');
 
@@ -930,7 +930,7 @@ test('loads additional explorer search pages', async ({ page }) => {
     await new Promise((resolve) => setTimeout(resolve, 300));
     await route.continue();
   });
-  await page.goto(`/?blueprint=${code}&query=Pagination`);
+  await page.goto(`/explore?blueprint=${code}&query=Pagination`);
 
   await expect(page.getByText('52 results', { exact: true })).toBeVisible();
   const resultsContainer = page.locator('.MuiTableContainer-root');
@@ -977,7 +977,7 @@ attributes:
   );
   await publishRevision(second);
 
-  await page.goto(`/?blueprint=${code}`);
+  await page.goto(`/explore?blueprint=${code}`);
   await expect(
     page.getByText(
       'Showing current-version records. 1 older-version record is hidden.',
@@ -1074,7 +1074,7 @@ test('shows, sorts and filters a path through a relationship to several blueprin
     ]);
   }
 
-  await page.goto(`/?blueprint=${code}`);
+  await page.goto(`/explore?blueprint=${code}`);
   await expect(page.getByText('2 results')).toBeVisible();
   const row = (title: string) =>
     page.getByRole('row').filter({ hasText: `${title} product` });
@@ -1146,7 +1146,7 @@ test('opens related records from linked relationship and path columns', async ({
     relationship('category', boots.id),
   ]);
 
-  await page.goto(`/?blueprint=${code}`);
+  await page.goto(`/explore?blueprint=${code}`);
   await expect(page.getByText('2 results')).toBeVisible();
   const row = page.getByRole('row').filter({ hasText: 'Sneaker' });
   // The relationship label and the path value both link to the category.
@@ -1182,7 +1182,7 @@ test('leaves unlisted blueprints out of browsing and the create form, but not ou
   const lineOption = `Order lines ${id} (order_lines_${id})`;
 
   // Browsing the overview shows the order but not its lines.
-  await page.goto('/');
+  await page.goto('/explore');
   await expect(
     page.getByRole('region', { name: `Orders ${id}` }),
   ).toBeVisible();

@@ -37,7 +37,7 @@ fn explorer_links_need_the_web_apps_origin() {
     for web in ["https://app.example.test", "https://app.example.test/"] {
         assert_eq!(
             explorer_link(web, "view", "v1").unwrap().as_str(),
-            "https://app.example.test/?view=v1"
+            "https://app.example.test/explore?view=v1"
         );
     }
     for web in [

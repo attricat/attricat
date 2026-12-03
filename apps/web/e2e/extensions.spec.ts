@@ -190,7 +190,7 @@ extensions:
   // built-in cell would show a bare number. A cold Worker start can miss the
   // first render, so reload to retry.
   await expect(async () => {
-    await page.goto(`/?blueprint=${code}`);
+    await page.goto(`/explore?blueprint=${code}`);
     await expect(page.getByRole('cell', { name: /100\.00\s*EUR/ })).toBeVisible(
       { timeout: 10_000 },
     );

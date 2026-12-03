@@ -49,12 +49,16 @@ describe('ConversationMessageContent', () => {
         content={{
           tool_call_id: 'call-2',
           name: 'create_saved_search',
-          result: { id, name: 'Spring products', url: `/?savedView=${id}` },
+          result: {
+            id,
+            name: 'Spring products',
+            url: `/explore?savedView=${id}`,
+          },
         }}
         messageRole="tool"
       />,
     );
-    expect(markup).toContain(`href="/?savedView=${id}"`);
+    expect(markup).toContain(`href="/explore?savedView=${id}"`);
     expect(markup).toContain('Spring products');
     expect(markup).toContain('target="_blank"');
   });

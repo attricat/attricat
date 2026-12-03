@@ -124,7 +124,7 @@ const renderDisplay = (
 
 const explorerSearch = (link: HTMLElement) => {
   const url = new URL(link.getAttribute('href') ?? '', 'http://localhost');
-  expect(url.pathname).toBe('/');
+  expect(url.pathname).toBe('/explore');
   return parseExplorerRouteSearch(defaultParseSearch(url.search));
 };
 

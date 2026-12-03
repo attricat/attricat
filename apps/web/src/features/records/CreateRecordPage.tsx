@@ -1,3 +1,4 @@
+import { navigationRoutes } from '../../components/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@mui/material';
 import { useMemo } from 'react';
@@ -53,7 +54,7 @@ export const CreateRecordPage = ({
       return;
     }
     void navigate({
-      to: '/',
+      to: navigationRoutes.explore,
       search: {
         blueprint: blueprintCode,
         locked: true,
@@ -87,7 +88,7 @@ export const CreateRecordPage = ({
             ? returnToPicker()
             : canGoBack
               ? router.history.back()
-              : void navigate({ to: '/' })
+              : void navigate({ to: navigationRoutes.explore })
         }
         onCreated={(record, { addAnother }) => {
           if (pickerToken) {

@@ -1,3 +1,4 @@
+import { navigationRoutes } from '../../../components/navigation';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { lexiconText } from '../../lexicon/lexicon';
@@ -19,7 +20,7 @@ export const RecordPageEyebrow = ({ blueprint, label }: Props) => {
     <Link
       search={{ blueprint: blueprint.code, version: blueprint.version }}
       style={{ textDecoration: 'none' }}
-      to="/"
+      to={navigationRoutes.explore}
     >
       {t('records.seeAllOfBlueprint', {
         blueprint: lexiconText(blueprint.name),

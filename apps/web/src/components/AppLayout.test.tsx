@@ -197,7 +197,7 @@ describe('AppLayout navigation', () => {
       removeItem: (key: string) => stored.delete(key),
       setItem: (key: string, value: string) => stored.set(key, value),
     });
-    pathname = '/';
+    pathname = '/explore';
     currentSessionMock.mockResolvedValue(session);
     const { unmount } = renderAppLayout();
     const user = userEvent.setup();
@@ -251,9 +251,7 @@ describe('AppLayout sign out', () => {
     currentSessionMock.mockResolvedValue(session);
     renderAppLayout();
 
-    expect((await screen.findByTestId('navigate')).dataset.to).toBe(
-      '/dashboard',
-    );
+    expect((await screen.findByTestId('navigate')).dataset.to).toBe('/');
     pathname = '/attricat';
   });
 

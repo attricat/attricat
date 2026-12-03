@@ -276,7 +276,7 @@ describe('RelationshipField with one target', () => {
     await chooseAdvanced(user);
     const { href, target, token } = openedTab(open);
     expect(target).toBe('_blank');
-    expect(href.pathname).toBe('/');
+    expect(href.pathname).toBe('/explore');
     expect(href.searchParams.get('blueprint')).toBe('product');
     expect(href.searchParams.get('locked')).toBe('true');
     expect(href.searchParams.get('relationshipPickerMode')).toBe('one');

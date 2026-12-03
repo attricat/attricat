@@ -1,3 +1,4 @@
+import { navigationRoutes } from '../../components/navigation';
 import { revisionStatuses } from '../../api/revisionStatus';
 import {
   keepPreviousData,
@@ -50,7 +51,7 @@ const publishedRevisions = (revisions: Blueprint[]) =>
  * the URL consistent with server-side constraints.
  */
 export const useExplorerData = (search: ExplorerSearch) => {
-  const navigate = useNavigate({ from: '/' });
+  const navigate = useNavigate({ from: navigationRoutes.explore });
   const blueprints = useQuery(recordBlueprintsOptions());
   const currentBlueprint = blueprints.data?.find(
     (blueprint) => blueprint.code === search.blueprint,
@@ -86,7 +87,7 @@ export const useExplorerData = (search: ExplorerSearch) => {
     ) {
       // Corrections keep the record panel open, like other search changes.
       void navigate({
-        to: '/',
+        to: navigationRoutes.explore,
         search: ({ record }) => ({
           ...search,
           version: undefined,
@@ -172,7 +173,7 @@ export const useExplorerData = (search: ExplorerSearch) => {
           isRelationshipPath(search.sort.field)))
     ) {
       void navigate({
-        to: '/',
+        to: navigationRoutes.explore,
         search: ({ record }) => ({ ...search, sort: undefined, record }),
         replace: true,
       });
