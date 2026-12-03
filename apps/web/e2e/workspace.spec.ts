@@ -266,7 +266,9 @@ test('groups shortcuts into collapsible sections by dragging', async ({
     await dashboard
       .getByRole('searchbox', { name: 'Filter shortcuts' })
       .fill(invoices);
-    await expect(dashboard.getByRole('link')).toHaveText([invoices]);
+    await expect(
+      dashboard.getByRole('region', { name: 'Shortcuts' }).getByRole('link'),
+    ).toHaveText([invoices]);
     await dashboard
       .getByRole('region', { name: section })
       .getByRole('link', { name: invoices })
