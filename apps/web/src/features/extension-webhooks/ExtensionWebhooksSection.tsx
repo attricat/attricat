@@ -51,6 +51,11 @@ import type {
 import { WebhookEndpointDialog } from './WebhookEndpointDialog';
 import { WebhookUrlDialog } from './WebhookUrlDialog';
 
+/** What waits for the person to confirm it. */
+const endpointConfirmations = { delete: 'delete', rotate: 'rotate' } as const;
+type EndpointConfirmation =
+  (typeof endpointConfirmations)[keyof typeof endpointConfirmations];
+
 const replyStatusChips = {
   success: { color: 'success', icon: CircleCheckIcon },
   refused: { color: 'warning', icon: CircleAlertIcon },
@@ -93,7 +98,7 @@ const EndpointRow = ({
     endpoint.endpoint,
   );
   const busy = useIsMutating({ mutationKey }) > 0;
-  const [confirming, setConfirming] = useState<'rotate' | 'delete' | null>(
+  const [confirming, setConfirming] = useState<EndpointConfirmation | null>(
     null,
   );
   const rotate = useMutation({
@@ -154,7 +159,7 @@ const EndpointRow = ({
               disabled={busy}
               size="small"
               startIcon={<RotateCwIcon />}
-              onClick={() => setConfirming('rotate')}
+              onClick={() => setConfirming(endpointConfirmations.rotate)}
             >
               {t('extensionWebhooks.rotateUrl')}
             </Button>
@@ -163,7 +168,7 @@ const EndpointRow = ({
               disabled={busy}
               size="small"
               startIcon={<Trash2Icon />}
-              onClick={() => setConfirming('delete')}
+              onClick={() => setConfirming(endpointConfirmations.delete)}
             >
               {t('extensionWebhooks.delete')}
             </Button>
@@ -174,7 +179,7 @@ const EndpointRow = ({
             isPending={rotate.isPending}
             onClose={close}
             onConfirm={() => rotate.mutate()}
-            open={confirming === 'rotate'}
+            open={confirming === endpointConfirmations.rotate}
             title={t('extensionWebhooks.rotateTitle', {
               name: endpoint.endpoint,
             })}
@@ -188,7 +193,7 @@ const EndpointRow = ({
             isPending={remove.isPending}
             onClose={close}
             onConfirm={() => remove.mutate()}
-            open={confirming === 'delete'}
+            open={confirming === endpointConfirmations.delete}
             title={t('extensionWebhooks.deleteTitle', {
               name: endpoint.endpoint,
             })}

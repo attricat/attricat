@@ -1,12 +1,11 @@
 import { z } from 'zod';
 import i18n from 'i18next';
 import {
-  ApiRequestError,
+  nullWhenNotFound,
   request,
   requestNoContent,
   jsonRequest,
 } from '../../api/request';
-import { httpStatus } from '../../api/httpStatus';
 import { uuidSegment } from '../../api/pathSegments';
 import { scopeTypes } from './constants';
 import {
@@ -180,21 +179,10 @@ export const updateAgentSettings = (settings: AgentSettings) =>
     jsonRequest('PUT', agentSettingsSchema.parse(settings)),
   );
 /** The workspace's identity provider, or `null` without one. */
-export const getIdentityProvider = async () => {
-  try {
-    return await request(
-      '/api/workspace/identity-provider',
-      identityProviderSchema,
-    );
-  } catch (error) {
-    if (
-      error instanceof ApiRequestError &&
-      error.status === httpStatus.notFound
-    )
-      return null;
-    throw error;
-  }
-};
+export const getIdentityProvider = () =>
+  nullWhenNotFound(
+    request('/api/workspace/identity-provider', identityProviderSchema),
+  );
 export const putIdentityProvider = (input: {
   issuer: string;
   client_id: string;

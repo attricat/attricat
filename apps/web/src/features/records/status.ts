@@ -97,13 +97,19 @@ export const statusTransitionAllowed = (
   return after !== null;
 };
 
+export const statusDenialKinds = {
+  access: 'access',
+  undeclared: 'undeclared',
+} as const;
+
 /**
  * Why a status selection is refused. `undeclared` edges are not in the
  * transition graph; `access` edges are declared but the server refuses them
  * to the caller (permission, role, separation of duties or conditions).
  */
 export type StatusTransitionDenial =
-  { kind: 'undeclared' } | { kind: 'access'; access: StatusTransitionAccess };
+  | { kind: typeof statusDenialKinds.undeclared }
+  | { kind: typeof statusDenialKinds.access; access: StatusTransitionAccess };
 
 /**
  * Why moving the saved `baseline` status to `selected` is refused, or
@@ -129,7 +135,7 @@ export const statusTransitionDenial = (
 ): StatusTransitionDenial | undefined => {
   const target = selected || inherited;
   if (!statusTransitionAllowed(config, baseline, target))
-    return { kind: 'undeclared' };
+    return { kind: statusDenialKinds.undeclared };
   if (target === baseline) return undefined;
   const access = transitions.find(
     (edge) =>
@@ -137,7 +143,7 @@ export const statusTransitionDenial = (
       edge.to === target &&
       !edge.allowed,
   );
-  return access && { kind: 'access', access };
+  return access && { kind: statusDenialKinds.access, access };
 };
 
 export const statusParentContexts = (

@@ -24,7 +24,7 @@ import {
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { useExclusiveMutation } from '../../components/useExclusiveMutation';
 import { roleListOptions } from './queryOptions';
-import { roleCodePattern } from './constants';
+import { roleCodePattern, roleDialogActions } from './constants';
 import { PermissionCheckboxes } from './PermissionCheckboxes';
 
 export const WorkspaceRolesSection = ({
@@ -77,14 +77,22 @@ export const WorkspaceRolesSection = ({
                 !role.is_system && (
                   <Stack direction="row">
                     <Button
-                      onClick={() => setDialogAction({ role, type: 'rename' })}
+                      onClick={() =>
+                        setDialogAction({
+                          role,
+                          type: roleDialogActions.rename,
+                        })
+                      }
                       startIcon={<PencilIcon />}
                     >
                       {t('workspace.renameRole')}
                     </Button>
                     <Button
                       onClick={() =>
-                        setDialogAction({ role, type: 'duplicate' })
+                        setDialogAction({
+                          role,
+                          type: roleDialogActions.duplicate,
+                        })
                       }
                       startIcon={<CopyIcon />}
                     >
@@ -92,7 +100,12 @@ export const WorkspaceRolesSection = ({
                     </Button>
                     <Button
                       color="error"
-                      onClick={() => setDialogAction({ role, type: 'retire' })}
+                      onClick={() =>
+                        setDialogAction({
+                          role,
+                          type: roleDialogActions.retire,
+                        })
+                      }
                       startIcon={<ArchiveIcon />}
                     >
                       {t('workspace.retireRole')}

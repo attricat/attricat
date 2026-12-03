@@ -37,3 +37,10 @@ export const passwordSignInPolicies = {
   all: 'all',
   owners: 'owners',
 } as const;
+
+/** What the role dialog does to a custom role. */
+export const roleDialogActions = {
+  duplicate: 'duplicate',
+  rename: 'rename',
+  retire: 'retire',
+} as const;

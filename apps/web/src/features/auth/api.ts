@@ -1,5 +1,6 @@
 import {
   ApiRequestError,
+  nullWhenNotFound,
   request,
   requestNoContent,
   requestUpload,
@@ -89,18 +90,8 @@ export const startIdentityLink = () =>
   );
 
 /** The caller's link to the workspace's provider, or `null` without one. */
-export const getIdentityLinkStatus = async () => {
-  try {
-    return await request('/api/auth/oidc/link', identityLinkStatusSchema);
-  } catch (error) {
-    if (
-      error instanceof ApiRequestError &&
-      error.status === httpStatus.notFound
-    )
-      return null;
-    throw error;
-  }
-};
+export const getIdentityLinkStatus = () =>
+  nullWhenNotFound(request('/api/auth/oidc/link', identityLinkStatusSchema));
 
 export const requestPasswordReset = async (email: string) => {
   return requestNoContent(

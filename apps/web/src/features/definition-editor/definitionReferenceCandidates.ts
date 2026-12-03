@@ -1,6 +1,6 @@
 import i18n from '../../i18n';
+import { includeAliases } from './includeAliases';
 import {
-  aliasKey,
   attributePathSeparator,
   attributesKey,
   codeKey,
@@ -129,19 +129,12 @@ const pathTargetAttributes = async (
 };
 
 const includes = (outline: YamlOutline) =>
-  outline.entries.flatMap(({ path, value }) => {
-    if (
-      path.length !== 3 ||
-      path[0] !== includesKey ||
-      path[2] !== aliasKey ||
-      typeof value !== 'string'
-    )
-      return [];
-    const code = outline.valueAt([includesKey, path[1], codeKey]);
-    const version = outline.valueAt([includesKey, path[1], versionKey]);
+  includeAliases(outline).flatMap(({ alias, index }) => {
+    const code = outline.valueAt([includesKey, index, codeKey]);
+    const version = outline.valueAt([includesKey, index, versionKey]);
     return [
       {
-        alias: value,
+        alias,
         code: typeof code === 'string' ? code : undefined,
         version: typeof version === 'number' ? version : undefined,
       },

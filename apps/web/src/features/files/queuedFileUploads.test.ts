@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiRequestError } from '../../api/request';
+import { httpStatus } from '../../api/httpStatus';
 import { uploadStagedFiles } from './api';
+import { invalidFileReferencesCode } from './constants';
 import { useQueuedFileUploads } from './queuedFileUploads';
 import type { PendingFile } from './usePendingFileUploads';
 
@@ -173,6 +176,54 @@ describe('useQueuedFileUploads', () => {
     await act(async () => {
       finish();
       await done;
+    });
+  });
+
+  describe('saveWithQueued', () => {
+    const start = () => {
+      const { result } = renderHook(() => useQueuedFileUploads('product:1'));
+      act(() => result.current.queue.update('photos', () => [queued('a.png')]));
+      const save = (save: () => Promise<string>) =>
+        result.current.saveWithQueued({
+          blueprintId,
+          contextId: null,
+          failureMessage: ({ count, files }) => `${count}: ${files}`,
+          files: result.current.queue.pending,
+          save,
+        });
+      const stagedFileId = () =>
+        result.current.queue.pending.photos[0].stagedFileId;
+      return { save, stagedFileId };
+    };
+
+    it('saves nothing when a file fails to upload', async () => {
+      vi.mocked(uploadStagedFiles).mockRejectedValue(new Error('Too large'));
+      const { save } = start();
+      const request = vi.fn();
+      await act(() =>
+        expect(save(request)).rejects.toThrow('1: a.png (Too large)'),
+      );
+      expect(request).not.toHaveBeenCalled();
+    });
+
+    it('forgets staged files only when they can no longer be claimed', async () => {
+      vi.mocked(uploadStagedFiles).mockResolvedValue(stagedResult('staged'));
+      const { save, stagedFileId } = start();
+      await act(() =>
+        expect(
+          save(() => Promise.reject(new Error('offline'))),
+        ).rejects.toThrow('offline'),
+      );
+      expect(stagedFileId()).toBe('staged');
+      const expired = new ApiRequestError(
+        httpStatus.unprocessableEntity,
+        'expired',
+        invalidFileReferencesCode,
+      );
+      await act(() =>
+        expect(save(() => Promise.reject(expired))).rejects.toBe(expired),
+      );
+      expect(stagedFileId()).toBeUndefined();
     });
   });
 });

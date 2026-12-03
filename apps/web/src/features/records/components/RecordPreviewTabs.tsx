@@ -18,7 +18,7 @@ import {
 } from '../../../components/iconSizes';
 import { recordPreviewMoreTab, type RecordPreviewTabKey } from '../constants';
 
-type RecordPreviewTab = {
+export type RecordPreviewTab = {
   key: RecordPreviewTabKey;
   /** The system icon of the section's concept. */
   icon: LucideIcon;

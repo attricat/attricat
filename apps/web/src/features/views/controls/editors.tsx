@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { attributeLabel } from '../../records/recordDisplay';
 import {
   statusCodeLabel,
+  statusDenialKinds,
   statusOptionLabel,
   statusTransitionDenial,
   type StatusConfiguration,
@@ -368,12 +369,12 @@ export const StatusEditor = ({
             disabled={Boolean(denied)}
             // Dim only the option, so the reason it is blocked stays legible.
             sx={
-              denied?.kind === 'access'
+              denied?.kind === statusDenialKinds.access
                 ? { '&.Mui-disabled': { opacity: 1 } }
                 : undefined
             }
           >
-            {denied?.kind === 'access' ? (
+            {denied?.kind === statusDenialKinds.access ? (
               <ListItemText
                 primary={statusOptionLabel(option)}
                 secondary={denialText(denied)}

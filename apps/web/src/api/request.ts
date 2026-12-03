@@ -74,6 +74,22 @@ const parseResponse = <T>(schema: z.ZodType<T>, body: unknown): T => {
   return result.data;
 };
 
+/** What a request answers, or `null` when the resource does not exist. */
+export const nullWhenNotFound = async <T>(
+  pending: Promise<T>,
+): Promise<T | null> => {
+  try {
+    return await pending;
+  } catch (error) {
+    if (
+      error instanceof ApiRequestError &&
+      error.status === httpStatus.notFound
+    )
+      return null;
+    throw error;
+  }
+};
+
 export const request = async <T>(
   path: string,
   schema: z.ZodType<T>,

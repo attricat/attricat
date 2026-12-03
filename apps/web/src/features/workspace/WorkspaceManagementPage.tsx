@@ -32,69 +32,73 @@ import { RouterTab } from '../../components/RouterLink';
 import { capabilities as capabilityCodes } from '../auth/capabilities';
 import type { Capability } from '../auth/useCan';
 
+const workspaceSections = {
+  members: 'members',
+  teams: 'teams',
+  roles: 'roles',
+  invitations: 'invitations',
+  navigation: 'navigation',
+  tagColors: 'tag-colors',
+  agent: 'agent',
+  signIn: 'sign-in',
+} as const;
+
 type WorkspaceManagementSection =
-  | 'members'
-  | 'teams'
-  | 'roles'
-  | 'invitations'
-  | 'navigation'
-  | 'tag-colors'
-  | 'agent'
-  | 'sign-in';
+  (typeof workspaceSections)[keyof typeof workspaceSections];
 
 const sections = [
   {
     labelKey: 'workspace.members',
-    section: 'members',
+    section: workspaceSections.members,
     icon: MemberIcon,
     to: '/manage/workspace/members',
     capability: capabilityCodes.membersManage,
   },
   {
     labelKey: 'workspace.teams',
-    section: 'teams',
+    section: workspaceSections.teams,
     icon: TeamIcon,
     to: '/manage/workspace/teams',
     capability: capabilityCodes.membersManage,
   },
   {
     labelKey: 'workspace.roles',
-    section: 'roles',
+    section: workspaceSections.roles,
     icon: RoleIcon,
     to: '/manage/workspace/roles',
     capability: capabilityCodes.rolesManage,
   },
   {
     labelKey: 'workspace.invitations',
-    section: 'invitations',
+    section: workspaceSections.invitations,
     icon: InvitationIcon,
     to: '/manage/workspace/invitations',
     capability: capabilityCodes.membersManage,
   },
   {
     labelKey: 'workspace.navigation',
-    section: 'navigation',
+    section: workspaceSections.navigation,
     icon: SidebarNavigationIcon,
     to: '/manage/workspace/navigation',
     capability: capabilityCodes.workspaceNavigationManage,
   },
   {
     labelKey: 'workspace.tagColors',
-    section: 'tag-colors',
+    section: workspaceSections.tagColors,
     icon: TagColorIcon,
     to: '/manage/workspace/tag-colors',
     capability: capabilityCodes.tagColorsManage,
   },
   {
     labelKey: 'workspace.agent',
-    section: 'agent',
+    section: workspaceSections.agent,
     icon: AgentIcon,
     to: '/manage/workspace/agent',
     capability: capabilityCodes.agentsManage,
   },
   {
     labelKey: 'workspace.signIn',
-    section: 'sign-in',
+    section: workspaceSections.signIn,
     icon: SingleSignOnIcon,
     to: '/manage/workspace/sign-in',
     capability: capabilityCodes.workspaceManage,
@@ -163,7 +167,7 @@ export const WorkspaceManagementPage = ({
           otherwise flash their refusal. */}
       {!session.isPending && (
         <Box {...tabId.panel(Math.max(activeTab, 0))}>
-          {section === 'members' && (
+          {section === workspaceSections.members && (
             <WorkspaceMembersSection
               canManage={can(capabilityCodes.membersManage)}
               canGrantRoles={can(capabilityCodes.rolesGrant)}
@@ -171,37 +175,37 @@ export const WorkspaceManagementPage = ({
               workspaceId={session.data?.workspace_id}
             />
           )}
-          {section === 'teams' && (
+          {section === workspaceSections.teams && (
             <WorkspaceTeamsSection
               canManage={can(capabilityCodes.membersManage)}
             />
           )}
-          {section === 'roles' && (
+          {section === workspaceSections.roles && (
             <WorkspaceRolesSection
               canManage={can(capabilityCodes.rolesManage)}
             />
           )}
-          {section === 'navigation' && (
+          {section === workspaceSections.navigation && (
             <WorkspaceNavigationSection
               canManage={can(capabilityCodes.workspaceNavigationManage)}
             />
           )}
-          {section === 'tag-colors' && (
+          {section === workspaceSections.tagColors && (
             <WorkspaceTagColorsSection
               canManage={can(capabilityCodes.tagColorsManage)}
             />
           )}
-          {section === 'agent' && (
+          {section === workspaceSections.agent && (
             <WorkspaceAgentSection
               canManage={can(capabilityCodes.agentsManage)}
             />
           )}
-          {section === 'sign-in' && (
+          {section === workspaceSections.signIn && (
             <WorkspaceSignInSection
               canManage={can(capabilityCodes.workspaceManage)}
             />
           )}
-          {section === 'invitations' && (
+          {section === workspaceSections.invitations && (
             <WorkspaceInvitationsSection
               canManage={can(capabilityCodes.membersManage)}
               workspaceId={session.data?.workspace_id}

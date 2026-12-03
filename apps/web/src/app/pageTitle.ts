@@ -4,6 +4,8 @@ import { shortId } from '../components/shortId';
 const titleSeparator = ' · ';
 /** The URL segment of a page that creates a resource rather than showing one. */
 const newResourceSegment = 'new';
+/** The URL segment of a page that starts a new revision of a resource. */
+const revisionsSegment = 'revisions';
 
 const joinTitle = (...parts: string[]) => parts.join(titleSeparator);
 
@@ -31,7 +33,7 @@ const recordsTitle = (t: TFunction, [recordId, subpage]: Segments) => {
 const blueprintsTitle = (t: TFunction, [blueprintId, subpage]: Segments) => {
   if (blueprintId === newResourceSegment) return t('blueprints.newBlueprint');
   if (!blueprintId) return t('navigation.blueprints');
-  return subpage === 'revisions'
+  return subpage === revisionsSegment
     ? t('blueprints.newBlueprintRevision')
     : joinTitle(t('navigation.blueprints'), shortId(blueprintId));
 };
@@ -39,7 +41,7 @@ const blueprintsTitle = (t: TFunction, [blueprintId, subpage]: Segments) => {
 const workflowsTitle = (t: TFunction, [workflowId, subpage]: Segments) => {
   if (workflowId === newResourceSegment) return t('workflows.newWorkflow');
   if (!workflowId) return t('navigation.workflows');
-  return subpage === 'revisions'
+  return subpage === revisionsSegment
     ? t('workflows.newRevision')
     : joinTitle(t('navigation.workflows'), shortId(workflowId));
 };

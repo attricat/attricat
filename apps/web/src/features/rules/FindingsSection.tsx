@@ -20,7 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { ActionsHeaderCell } from '../../components/ActionsHeaderCell';
 import { LoadingState } from '../../components/LoadingState';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { QueryErrorNotice } from '../../components/QueryErrorNotice';
+import { RulesSectionError } from './RulesSectionError';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { LoadMoreButton } from '../../components/LoadMoreButton';
 import type { Blueprint } from '../blueprints/api';
@@ -156,11 +156,7 @@ export const FindingsSection = ({
     );
   return (
     <>
-      {error && (
-        <Box sx={{ mt: 3 }}>
-          <QueryErrorNotice error={error} onRetry={onRetry} />
-        </Box>
-      )}
+      <RulesSectionError error={error} onRetry={onRetry} />
       <Paper component="section" sx={{ mt: 3 }}>
         <FindingsFilters
           blueprints={blueprints}

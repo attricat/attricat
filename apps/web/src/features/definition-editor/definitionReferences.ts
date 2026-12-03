@@ -89,6 +89,13 @@ const orEmpty = async <T>(lookup: () => Promise<T[]>) => {
   }
 };
 
+const fetchExtensionRuntime = (queryClient: QueryClient) =>
+  queryClient.fetchQuery({
+    queryKey: extensionQueryKeys.runtime(),
+    queryFn: () => getExtensionRuntime(),
+    staleTime: referenceStaleTimeMs,
+  });
+
 export const createDefinitionReferences = (
   queryClient: QueryClient,
 ): DefinitionReferences => ({
@@ -127,13 +134,7 @@ export const createDefinitionReferences = (
     ),
   attributeEditors: () =>
     orEmpty(async () =>
-      (
-        await queryClient.fetchQuery({
-          queryKey: extensionQueryKeys.runtime(),
-          queryFn: () => getExtensionRuntime(),
-          staleTime: referenceStaleTimeMs,
-        })
-      ).flatMap((contribution) =>
+      (await fetchExtensionRuntime(queryClient)).flatMap((contribution) =>
         contribution.kind === contributionKinds.editor && contribution.editor
           ? [
               {
@@ -150,13 +151,7 @@ export const createDefinitionReferences = (
     ),
   viewExtensions: () =>
     orEmpty(async () =>
-      (
-        await queryClient.fetchQuery({
-          queryKey: extensionQueryKeys.runtime(),
-          queryFn: () => getExtensionRuntime(),
-          staleTime: referenceStaleTimeMs,
-        })
-      ).flatMap((contribution) =>
+      (await fetchExtensionRuntime(queryClient)).flatMap((contribution) =>
         contribution.outlet && contribution.outlet in viewPlacedOutlets
           ? [
               {

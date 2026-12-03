@@ -14,7 +14,6 @@ import {
   useQueuedFileUploads,
   type QueuedFiles,
 } from '../../files/queuedFileUploads';
-import { ApiRequestError } from '../../../api/request';
 import {
   createRecord,
   createRecords,
@@ -30,7 +29,6 @@ import { StagedIncomingContext } from '../../views/stagedIncoming';
 import { RecordForm, type RecordFormHandle } from './RecordForm';
 import { invalidateRecordSearches } from '../invalidateRecord';
 import { relationshipValueInputs } from '../relationshipFormValues';
-import { invalidFileReferencesCode } from '../../files/constants';
 import { useToast } from '../../../components/useToast';
 import { blueprintByCodeOptions } from '../queryOptions';
 import { contextListOptions } from '../../contexts/queryOptions';
@@ -155,61 +153,43 @@ export const RecordCreateForm = forwardRef<
         // Files upload first, so a record whose schema requires a file is
         // created with it. If any fails, nothing is created and the queue
         // keeps each file to retry or remove.
-        const staged = await queuedFiles.stageQueued(
+        return queuedFiles.saveWithQueued({
+          blueprintId: resolved.blueprint.id,
+          contextId: defaultContextId,
+          failureMessage: (failed) =>
+            t('files.uploadBeforeCreateFailed', failed),
           files,
-          resolved.blueprint.id,
-          defaultContextId,
-        );
-        if (staged.failed.length > 0)
-          throw new Error(
-            t('files.uploadBeforeCreateFailed', {
-              count: staged.failed.length,
-              files: staged.failed
-                .map(({ filename, message }) =>
-                  message ? `${filename} (${message})` : filename,
-                )
-                .join(', '),
-            }),
-          );
-        const input = {
-          blueprint: {
-            code: resolved.blueprint.code,
-            version: resolved.blueprint.version,
-          },
-          values: [
-            ...values.map((value) => ({
-              ...value,
-              context_id: defaultContextId,
-            })),
-            ...relationshipValueInputs(relationships, defaultContextId),
-          ],
-          files: staged.staged,
-        };
-        try {
-          if (related.length === 0) return await createRecord(input);
-          // One transaction: the record and the records linking to it are
-          // created together, or none is.
-          const result = await createRecords({
-            operations: [
-              {
-                op: recordBatchOperations.create,
-                record_id: recordId,
-                ...input,
+          save: async (staged) => {
+            const input = {
+              blueprint: {
+                code: resolved.blueprint.code,
+                version: resolved.blueprint.version,
               },
-              ...related,
-            ],
-          });
-          return result.operations[0].record;
-        } catch (error) {
-          // Staged files that can no longer be claimed, such as after their
-          // upload expired, upload again on the next attempt.
-          if (
-            error instanceof ApiRequestError &&
-            error.code === invalidFileReferencesCode
-          )
-            queuedFiles.forgetStaged();
-          throw error;
-        }
+              values: [
+                ...values.map((value) => ({
+                  ...value,
+                  context_id: defaultContextId,
+                })),
+                ...relationshipValueInputs(relationships, defaultContextId),
+              ],
+              files: staged,
+            };
+            if (related.length === 0) return createRecord(input);
+            // One transaction: the record and the records linking to it are
+            // created together, or none is.
+            const result = await createRecords({
+              operations: [
+                {
+                  op: recordBatchOperations.create,
+                  record_id: recordId,
+                  ...input,
+                },
+                ...related,
+              ],
+            });
+            return result.operations[0].record;
+          },
+        });
       },
       onError: (error) => {
         onCreateError?.(error);

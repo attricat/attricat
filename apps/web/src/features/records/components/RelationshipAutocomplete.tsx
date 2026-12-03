@@ -2,27 +2,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   Autocomplete,
   Box,
-  Chip,
   CircularProgress,
   Divider,
   ListSubheader,
-  Menu,
-  MenuItem,
   Stack,
   TextField,
-  Typography,
 } from '@mui/material';
-import { ChevronRightIcon, PlusIcon } from 'lucide-react';
-import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FieldHint } from '../../../components/FieldHint';
-import { NewTabIcon } from '../../../components/NewTabIcon';
-import { RouterChip } from '../../../components/RouterLink';
-import {
-  smallChipIconSize,
-  smallIconSize,
-} from '../../../components/iconSizes';
-import { RelationshipPickerIcon } from '../../../components/systemIcons';
+import { smallIconSize } from '../../../components/iconSizes';
 import { useDebouncedValue } from '../../../components/useDebouncedValue';
 import { useToast } from '../../../components/useToast';
 import {
@@ -30,41 +19,27 @@ import {
   RELATIONSHIP_AUTOCOMPLETE_DEBOUNCE_MS,
   relationshipPickerModes,
 } from '../constants';
-import { linkedRecordChipSx, relatedRecordLinkProps } from '../linkedRecord';
 import { recordQueryKeys } from '../queryKeys';
 import { relationshipPickerExplorerHref } from '../relationshipPickerHref';
 import type { RecordSearchFilter } from '../schemas';
+import { RelationshipAutocompleteChip } from './RelationshipAutocompleteChip';
+import { RelationshipAutocompleteOption } from './RelationshipAutocompleteOption';
+import {
+  isRecordOption,
+  isScopeOption,
+  optionKinds,
+  recordAndActionOptions,
+  relationshipOptionKey,
+  scopeOptions,
+  type ActionOption,
+  type RecordOption,
+  type RelationshipOption,
+} from './relationshipAutocompleteOptions';
+import { RelationshipBlueprintMenu } from './RelationshipBlueprintMenu';
 import type { RelationshipTargetFilter } from './relationshipScope';
 import { useRecentlyPreviewedRecords } from './useRecentlyPreviewedRecords';
 import { useRelationshipTargetSearch } from './useRelationshipTargetSearch';
 import { mayCreate, useCreatableBlueprints } from '../creatable';
-
-const optionKinds = {
-  record: 'record',
-  create: 'create',
-  browse: 'browse',
-  scope: 'scope',
-} as const;
-
-type RecordOption = {
-  kind: typeof optionKinds.record;
-  id: string;
-  label: string;
-  blueprint?: string;
-  isSample?: boolean;
-};
-type ActionOption =
-  | { kind: typeof optionKinds.create; query: string }
-  | { kind: typeof optionKinds.browse };
-/** A blueprint to search, the first of the two steps over many targets. */
-type ScopeOption = { kind: typeof optionKinds.scope; blueprint: string };
-type Option = RecordOption | ActionOption | ScopeOption;
-
-const isRecordOption = (option: Option): option is RecordOption =>
-  option.kind === optionKinds.record;
-
-const isScopeOption = (option: Option): option is ScopeOption =>
-  option.kind === optionKinds.scope;
 
 /** Groups the create and browse options apart from any blueprint's records. */
 const actionGroup = '';
@@ -231,28 +206,15 @@ export const RelationshipAutocomplete = ({
     label: labelOf(id),
   }));
   const text = typed.trim();
-  const scopeOptions = targets
-    .filter((code) =>
-      blueprintName(code)
-        .toLocaleLowerCase()
-        .includes(text.toLocaleLowerCase()),
-    )
-    .map((blueprint): Option => ({ kind: optionKinds.scope, blueprint }));
-  const offered: Option[] = choosingScope
-    ? scopeOptions
-    : [
-        ...matches.map((match): Option => ({
-          kind: optionKinds.record,
-          ...match,
-        })),
-        ...(onCreate && text && createIn.length > 0
-          ? [{ kind: optionKinds.create, query: text } satisfies Option]
-          : []),
-        ...(searched.length > 0
-          ? [{ kind: optionKinds.browse } satisfies Option]
-          : []),
-      ];
-  const optionText = (option: Option) => {
+  const offered: RelationshipOption[] = choosingScope
+    ? scopeOptions(targets, blueprintName, text)
+    : recordAndActionOptions({
+        canBrowse: searched.length > 0,
+        canCreate: Boolean(onCreate) && createIn.length > 0,
+        matches,
+        text,
+      });
+  const optionText = (option: RelationshipOption) => {
     if (isRecordOption(option)) return option.label;
     if (isScopeOption(option)) return blueprintName(option.blueprint);
     if (option.kind === optionKinds.create)
@@ -289,7 +251,7 @@ export const RelationshipAutocomplete = ({
     setScope(blueprint);
     setTyped('');
   };
-  const choose = (action: Exclude<Option, RecordOption>) => {
+  const choose = (action: Exclude<RelationshipOption, RecordOption>) => {
     if (isScopeOption(action)) {
       keepOpen.current = true;
       chooseScope(action.blueprint);
@@ -300,45 +262,6 @@ export const RelationshipAutocomplete = ({
       setPending({ action, anchor: anchor.current });
     else if (choices[0]) run(action, choices[0]);
   };
-  const chipSx = {
-    maxWidth: '100%',
-    minWidth: compact ? 0 : undefined,
-    // A table cell keeps its chips small.
-    ...(!compact && linkedRecordChipSx),
-  };
-  const chip = (option: RecordOption, itemProps: object, key: number) => {
-    const onDelete = disabled
-      ? undefined
-      : (event: MouseEvent) => {
-          // The delete icon of a linked chip sits inside the link.
-          event.preventDefault();
-          onChange(value.filter((id) => id !== option.id));
-        };
-    return linkToRecords ? (
-      <RouterChip
-        {...itemProps}
-        clickable
-        icon={<NewTabIcon size={smallChipIconSize} />}
-        key={key}
-        label={option.label}
-        onDelete={onDelete}
-        params={{ recordId: option.id }}
-        size="small"
-        sx={chipSx}
-        to="/records/$recordId"
-        {...relatedRecordLinkProps}
-      />
-    ) : (
-      <Chip
-        {...itemProps}
-        key={key}
-        label={option.label}
-        onDelete={onDelete}
-        size="small"
-        sx={chipSx}
-      />
-    );
-  };
   const groupList = (children: ReactNode) => (
     <Box component="ul" sx={{ p: 0 }}>
       {children}
@@ -346,20 +269,14 @@ export const RelationshipAutocomplete = ({
   );
 
   const autocomplete = (
-    <Autocomplete<Option, boolean, false, false>
+    <Autocomplete<RelationshipOption, boolean, false, false>
       disabled={disabled}
       ref={anchor}
       // The server searches; every offered option is a match.
       filterOptions={(all) => all}
       filterSelectedOptions={multiple}
       fullWidth
-      getOptionKey={(option) =>
-        isRecordOption(option)
-          ? option.id
-          : isScopeOption(option)
-            ? `${option.kind}:${option.blueprint}`
-            : option.kind
-      }
+      getOptionKey={relationshipOptionKey}
       getOptionLabel={optionText}
       groupBy={
         choosingScope
@@ -490,54 +407,16 @@ export const RelationshipAutocomplete = ({
       )}
       renderOption={({ key, ...props }, option) => (
         <Box component="li" key={key} {...props}>
-          {isScopeOption(option) ? (
-            // The chevron says choosing it leads on to that blueprint's records.
-            <Stack
-              direction="row"
-              sx={{ alignItems: 'center', gap: 1, width: '100%' }}
-            >
-              <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
-                {optionText(option)}
-              </Box>
-              <Box
-                component="span"
-                sx={{ color: 'text.secondary', display: 'flex' }}
-              >
-                <ChevronRightIcon aria-hidden size={smallIconSize} />
-              </Box>
-            </Stack>
-          ) : isRecordOption(option) ? (
-            <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
-              {option.label}
-              {option.isSample && (
-                <Chip color="info" label={t('records.sample')} size="small" />
-              )}
-            </Stack>
-          ) : (
-            <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
-              {option.kind === optionKinds.create ? (
-                <PlusIcon size={smallIconSize} />
-              ) : (
-                <RelationshipPickerIcon size={smallIconSize} />
-              )}
-              <Typography
-                color={
-                  option.kind === optionKinds.create
-                    ? 'primary'
-                    : 'textSecondary'
-                }
-                variant="body2"
-              >
-                {optionText(option)}
-              </Typography>
-            </Stack>
-          )}
+          <RelationshipAutocompleteOption
+            option={option}
+            text={optionText(option)}
+          />
         </Box>
       )}
       renderValue={
         multiple
           ? (current, getItemProps) =>
-              (current as Option[]).map((option, index) => {
+              (current as RelationshipOption[]).map((option, index) => {
                 if (!isRecordOption(option)) return null;
                 // The chip's own onDelete replaces the one these props carry.
                 const { key, ...itemProps } = (
@@ -545,7 +424,21 @@ export const RelationshipAutocomplete = ({
                     key: number;
                   }
                 )({ index });
-                return chip(option, itemProps, key);
+                return (
+                  <RelationshipAutocompleteChip
+                    compact={compact}
+                    itemProps={itemProps}
+                    key={key}
+                    label={option.label}
+                    linkToRecord={linkToRecords}
+                    onRemove={
+                      disabled
+                        ? undefined
+                        : () => onChange(value.filter((id) => id !== option.id))
+                    }
+                    recordId={option.id}
+                  />
+                );
               })
           : undefined
       }
@@ -558,33 +451,16 @@ export const RelationshipAutocomplete = ({
     <Stack aria-label={label} role="group" sx={{ minWidth: 0 }}>
       {autocomplete}
       {previewDetails}
-      <Menu
-        anchorEl={pending?.anchor}
-        onClose={() => setPending(null)}
-        open={Boolean(pending)}
-        slotProps={{
-          list: {
-            'aria-label': t('records.quickCreate.whichBlueprint'),
-            subheader: (
-              <ListSubheader component="div">
-                {t('records.quickCreate.whichBlueprint')}
-              </ListSubheader>
-            ),
-          },
+      <RelationshipBlueprintMenu
+        anchor={pending?.anchor}
+        blueprintName={blueprintName}
+        blueprints={pending ? choicesFor(pending.action) : []}
+        onChoose={(blueprint) => {
+          if (pending) run(pending.action, blueprint);
+          setPending(null);
         }}
-      >
-        {(pending ? choicesFor(pending.action) : []).map((blueprint) => (
-          <MenuItem
-            key={blueprint}
-            onClick={() => {
-              if (pending) run(pending.action, blueprint);
-              setPending(null);
-            }}
-          >
-            {blueprintName(blueprint)}
-          </MenuItem>
-        ))}
-      </Menu>
+        onClose={() => setPending(null)}
+      />
     </Stack>
   );
 };

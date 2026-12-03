@@ -35,8 +35,6 @@ import { useRecordLabels } from './useRecordLabels';
 import { attributeValueKinds } from './valueTypes';
 import { blueprintByCodeOptions } from './queryOptions';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
-import { ApiRequestError } from '../../api/request';
-import { invalidFileReferencesCode } from '../files/constants';
 import {
   QueuedFileUploadsContext,
   useQueuedFileUploads,
@@ -205,42 +203,25 @@ export const MigrateRecordPage = ({ recordId }: { recordId: string }) => {
       removeValues: { attribute_code: string; context_id: string | null }[];
     }) => {
       if (!preview.data) throw new Error(t('records.loadMigrationFirst'));
-      const staged = await queuedFiles.stageQueued(
-        queuedFiles.queue.pending,
-        preview.data.target.blueprint.id,
-        defaultContextId,
-      );
-      if (staged.failed.length > 0)
-        throw new Error(
-          t('files.uploadBeforeUpgradeFailed', {
-            count: staged.failed.length,
-            files: staged.failed
-              .map(({ filename, message }) =>
-                message ? `${filename} (${message})` : filename,
-              )
-              .join(', '),
+      const { migration_id, target } = preview.data;
+      return queuedFiles.saveWithQueued({
+        blueprintId: target.blueprint.id,
+        contextId: defaultContextId,
+        failureMessage: (failed) =>
+          t('files.uploadBeforeUpgradeFailed', failed),
+        files: queuedFiles.queue.pending,
+        save: (files) =>
+          migrateRecord(recordId, {
+            expected_updated_at,
+            migration_id,
+            expected_target_version: target.blueprint.version,
+            values,
+            relationships,
+            discard_attributes: discardAttributes,
+            remove_values: removeValues,
+            files,
           }),
-        );
-      try {
-        return await migrateRecord(recordId, {
-          expected_updated_at,
-          migration_id: preview.data.migration_id,
-          expected_target_version: preview.data.target.blueprint.version,
-          values,
-          relationships,
-          discard_attributes: discardAttributes,
-          remove_values: removeValues,
-          files: staged.staged,
-        });
-      } catch (error) {
-        // Files that can no longer be claimed upload again on the next attempt.
-        if (
-          error instanceof ApiRequestError &&
-          error.code === invalidFileReferencesCode
-        )
-          queuedFiles.forgetStaged();
-        throw error;
-      }
+      });
     },
     onSuccess: async (record) => {
       // Leave first: a completed migration has no preview (409), and the

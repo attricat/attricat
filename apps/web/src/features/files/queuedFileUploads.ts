@@ -7,7 +7,9 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { NewFileAttributeValue } from '../records/api';
+import { ApiRequestError } from '../../api/request';
 import { uploadStagedFiles } from './api';
+import { invalidFileReferencesCode } from './constants';
 import type { PendingFile } from './usePendingFileUploads';
 import { errorMessage } from '../../api/errors';
 
@@ -126,7 +128,50 @@ export const useQueuedFileUploads = (scope: string | undefined) => {
         ]),
       ),
     }));
+  /**
+   * Uploads the queued files, then saves the record claiming them. When any
+   * upload fails nothing is saved, and the error says what `failureMessage`
+   * makes of the failed files; the queue keeps each to retry or remove.
+   */
+  const saveWithQueued = async <T>({
+    blueprintId,
+    contextId,
+    failureMessage,
+    files,
+    save,
+  }: {
+    blueprintId: string;
+    contextId: string | null;
+    failureMessage: (failed: { count: number; files: string }) => string;
+    files: QueuedFiles;
+    save: (staged: NewFileAttributeValue[]) => Promise<T>;
+  }): Promise<T> => {
+    const { failed, staged } = await stageQueued(files, blueprintId, contextId);
+    if (failed.length > 0)
+      throw new Error(
+        failureMessage({
+          count: failed.length,
+          files: failed
+            .map(({ filename, message }) =>
+              message ? `${filename} (${message})` : filename,
+            )
+            .join(', '),
+        }),
+      );
+    try {
+      return await save(staged);
+    } catch (error) {
+      // Staged files that can no longer be claimed, such as after their
+      // upload expired, upload again on the next attempt.
+      if (
+        error instanceof ApiRequestError &&
+        error.code === invalidFileReferencesCode
+      )
+        forgetStaged();
+      throw error;
+    }
+  };
   /** Empties the queue, such as after its files were created with a record. */
   const clear = () => setState({ scope, pending: {} });
-  return { queue, stageQueued, forgetStaged, clear };
+  return { queue, stageQueued, saveWithQueued, forgetStaged, clear };
 };

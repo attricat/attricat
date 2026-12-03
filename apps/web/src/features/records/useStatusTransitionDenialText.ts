@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { violationsText } from './checkViolations';
 import { statusTransitionDenialCodes } from './constants';
-import type { StatusTransitionDenial } from './status';
+import { statusDenialKinds, type StatusTransitionDenial } from './status';
 
 /**
  * Explains a refused status transition. The form error and the status
@@ -10,7 +10,7 @@ import type { StatusTransitionDenial } from './status';
 export const useStatusTransitionDenialText = () => {
   const { t } = useTranslation();
   return (denial: StatusTransitionDenial) => {
-    if (denial.kind === 'undeclared')
+    if (denial.kind === statusDenialKinds.undeclared)
       return t('records.statusTransitionDenied');
     switch (denial.access.denial_code) {
       case statusTransitionDenialCodes.conditionsUnmet:

@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { MenuItem, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import type { z } from 'zod';
-import { roleCodePattern } from './constants';
+import { roleCodePattern, roleDialogActions } from './constants';
 import {
   duplicateRole,
   retireRole,
@@ -14,10 +14,10 @@ import { FormDialog } from '../../components/FormDialog';
 import type { permissionSchema } from './schemas';
 import { PermissionCheckboxes } from './PermissionCheckboxes';
 
-export type RoleDialogAction =
-  | { role: WorkspaceRole; type: 'rename' }
-  | { role: WorkspaceRole; type: 'duplicate' }
-  | { role: WorkspaceRole; type: 'retire' };
+export type RoleDialogAction = {
+  role: WorkspaceRole;
+  type: (typeof roleDialogActions)[keyof typeof roleDialogActions];
+};
 
 export const WorkspaceRoleActionDialog = ({
   action,
@@ -35,21 +35,21 @@ export const WorkspaceRoleActionDialog = ({
   roles?: readonly WorkspaceRole[];
 }) => {
   const { t } = useTranslation();
-  const isRetiring = action.type === 'retire';
+  const isRetiring = action.type === roleDialogActions.retire;
   const mutation = useMutation({
     mutationFn: async (value: {
       code: string;
       permissions: string[];
       replacementRoleId: string;
     }) => {
-      if (action.type === 'rename') {
+      if (action.type === roleDialogActions.rename) {
         await updateRole(action.role.id, {
           code: value.code,
           permissions: value.permissions,
         });
         return;
       }
-      if (action.type === 'duplicate') {
+      if (action.type === roleDialogActions.duplicate) {
         await duplicateRole(action.role.id, value.code);
         return;
       }
@@ -59,7 +59,7 @@ export const WorkspaceRoleActionDialog = ({
   });
   const form = useForm({
     defaultValues: {
-      code: action.type === 'rename' ? action.role.code : '',
+      code: action.type === roleDialogActions.rename ? action.role.code : '',
       permissions: [...action.role.permissions],
       replacementRoleId: '',
     },
@@ -68,9 +68,9 @@ export const WorkspaceRoleActionDialog = ({
   const codeError = (value: string) =>
     roleCodePattern.test(value) ? undefined : t('workspace.roleCodeInvalid');
   const title =
-    action.type === 'rename'
+    action.type === roleDialogActions.rename
       ? t('workspace.renameRole')
-      : action.type === 'duplicate'
+      : action.type === roleDialogActions.duplicate
         ? t('workspace.duplicateRole')
         : t('workspace.retireRole');
 
@@ -142,7 +142,7 @@ export const WorkspaceRoleActionDialog = ({
               helperText={field.state.meta.errors[0]}
               required
               label={t(
-                action.type === 'rename'
+                action.type === roleDialogActions.rename
                   ? 'workspace.roleCode'
                   : 'workspace.newRoleCode',
               )}
@@ -154,7 +154,7 @@ export const WorkspaceRoleActionDialog = ({
           )}
         </form.Field>
       )}
-      {action.type === 'rename' && (
+      {action.type === roleDialogActions.rename && (
         <form.Field name="permissions">
           {(field) => (
             <PermissionCheckboxes

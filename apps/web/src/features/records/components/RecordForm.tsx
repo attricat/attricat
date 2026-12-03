@@ -1,35 +1,35 @@
 import { VIEW_EDIT_LAYOUT_SPACING } from '../../views/constants';
 import { movementManagedCodes, movementTargetFilledCodes } from '../movements';
-import { RelationshipScopeContext } from './relationshipScope';
 import { useForm, useStore } from '@tanstack/react-form';
 import { Paper, Stack } from '@mui/material';
 import type {
   Attribute,
   BlueprintWithAttributes,
-  ComponentReference,
-  EditorReference,
   FormAttributeValue,
   ViewDefinition,
 } from '../api';
-import { attributeLabel } from '../recordDisplay';
 import {
   missingRequiredAttributes,
   serializeAttributeValues,
   valuesForForm,
 } from '../recordForm';
 import { relationshipTargetsForForm } from '../relationshipFormValues';
+import {
+  changedFieldCodes,
+  clearedFieldCodes,
+  fieldErrorItems,
+  hasQueuedFiles,
+  visibleFieldErrors,
+} from '../recordFormChanges';
 import { firstInFieldOrder, recordFormStatus } from '../recordFormStatus';
 import {
   recordFormLayout,
-  enterableOnCreate,
   withFillableReadonlyAttributes,
 } from '../recordFormAttributes';
 import {
   viewFieldEditComponents,
   viewFieldEditors,
 } from '../../views/viewFieldComponents';
-import { resolveEditComponent } from '../../views/components/registry';
-import { EditableRecordLayout } from '../../views/components/EditableRecordLayout';
 import { DraftRestoreDialog } from '../../drafts/DraftRestoreDialog';
 import { useRecordFormDraft, type RecordFormDraft } from './useRecordFormDraft';
 import type { StagedIncomingDraft } from '../../views/stagedIncoming';
@@ -56,23 +56,16 @@ import {
 import { useServerFieldErrors } from './useServerFieldErrors';
 import { useRecordFormValidation } from './useRecordFormValidation';
 import { ChangeBlueprintDialog } from './ChangeBlueprintDialog';
-import { RecordFormAttributeEditor } from './RecordFormAttributeEditor';
-import { RecordFormField } from './RecordFormField';
+import { RecordFormFields } from './RecordFormFields';
+import { useFieldReveal } from '../../views/fieldReveal';
 import { useFormErrorsFocus } from './useFormErrorsFocus';
 import { settleNativeHosts } from '../../extensions/native/nativeRuntime';
 import { useQueuedFileUploadsContext } from '../../files/queuedFileUploads';
 import { useInitialFocus } from '../../../components/initialFocus';
 import { type FormErrorSummaryItem } from '../../../components/FormErrorSummary';
 import { UnsavedChangesGuard } from '../../drafts/UnsavedChangesGuard';
-import {
-  FieldRevealContext,
-  RevealFieldContext,
-  useFieldReveal,
-} from '../../views/fieldReveal';
-import { FieldDiagnosticsContext } from '../fieldDiagnostics';
 import { useBlueprintFieldDiagnostics } from '../useBlueprintFieldDiagnostics';
-import { migrationReviewSelector } from '../constants';
-import { recordFormPadding } from '../constants';
+import { migrationReviewSelector, recordFormPadding } from '../constants';
 import { useRecordFormSuggestions } from './useFormSuggestions';
 import { useSuffixValues } from '../useSuffixValues';
 import { layoutSuffixPaths } from '../../views/suffixes';
@@ -349,15 +342,11 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
             value.fields,
             contextId,
           ),
-          clearedAttributes: submittedAttributes
-            .filter(
-              ({ code, value_type: valueType }) =>
-                valueType !== attributeValueTypes.relationship &&
-                valueType !== attributeValueTypes.file &&
-                initialFields[code]?.trim() &&
-                !value.fields[code]?.trim(),
-            )
-            .map(({ code }) => code),
+          clearedAttributes: clearedFieldCodes(
+            submittedAttributes,
+            initialFields,
+            value.fields,
+          ),
         });
       },
     });
@@ -448,29 +437,16 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
       requiredNow,
       fileCounts,
     );
-    const shownFieldErrors = Object.fromEntries(
-      Object.entries(fieldErrors).filter(
-        ([code]) => submitAttempted || touchedCodes.has(code),
-      ),
-    );
-    const allFieldErrors = Object.fromEntries(
-      Object.entries({ ...serverFieldErrors, ...shownFieldErrors }).filter(
-        // Queuing a file fills a required file field without a field change.
-        ([code]) => !((fileCounts?.[code] ?? 0) > 0),
-      ),
-    );
-    const attributesByCode = new Map(
-      editableAttributes.map((attribute) => [attribute.code, attribute]),
-    );
+    const allFieldErrors = visibleFieldErrors({
+      fieldErrors,
+      fileCounts,
+      serverFieldErrors,
+      submitAttempted,
+      touchedCodes,
+    });
     const errorItems = [
       ...pendingConfirmations,
-      ...fieldOrder.flatMap((code) => {
-        const message = allFieldErrors[code];
-        const attribute = attributesByCode.get(code);
-        return message && attribute
-          ? [{ id: code, label: attributeLabel(attribute), message }]
-          : [];
-      }),
+      ...fieldErrorItems(editableAttributes, fieldOrder, allFieldErrors),
     ];
     // A save the server rejected goes to its first misplaced field, or to the
     // errors above the form. An error present on mount, such as a failed
@@ -487,19 +463,12 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
       else focusErrors();
     });
 
-    const hasQueuedFiles = Object.values(fileCounts ?? {}).some(
-      (count) => count > 0,
-    );
-    // Fields whose value differs from the one the form started with.
-    const changedCodes = new Set(
-      editableAttributes
-        .filter((attribute) =>
-          attribute.value_type === attributeValueTypes.file
-            ? (fileCounts?.[attribute.code] ?? 0) > 0
-            : (fields[attribute.code] ?? '') !==
-              (initialFields[attribute.code] ?? ''),
-        )
-        .map((attribute) => attribute.code),
+    const filesQueued = hasQueuedFiles(fileCounts);
+    const changedCodes = changedFieldCodes(
+      editableAttributes,
+      initialFields,
+      fields,
+      fileCounts,
     );
     const editorContext = {
       statusParentContextIds: noStatusParentContextIds,
@@ -577,7 +546,7 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
           onDiscard={draft.discard}
           onRestore={restoreDraft}
         />
-        {guardUnsavedChanges && !busy && (formChanged || hasQueuedFiles) && (
+        {guardUnsavedChanges && !busy && (formChanged || filesQueued) && (
           <UnsavedChangesGuard
             description={t('records.unsavedFormDescription')}
             onDiscard={draft.clear}
@@ -602,7 +571,7 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
             onChange={
               onChangeBlueprint && !lockedBlueprint
                 ? () =>
-                    formChanged || hasQueuedFiles
+                    formChanged || filesQueued
                       ? setConfirmingBlueprintChange(true)
                       : onChangeBlueprint()
                 : undefined
@@ -623,100 +592,42 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
           {blueprint && (
             <form.Field name="fields">
               {(field) => {
-                const handleFieldChange =
-                  (attribute: Attribute) => (nextValue: string) => {
-                    const nextFields = {
-                      ...field.state.value,
-                      [attribute.code]: nextValue,
-                    };
-                    markEdited(attribute.code);
-                    markTouched([attribute.code]);
-                    validateFields(nextFields);
-                    field.handleChange(nextFields);
-                    if (
-                      attribute.value_type === attributeValueTypes.relationship
-                    )
-                      suggestDefaults(attribute, nextValue);
-                    else suggestions.markEdited(attribute.code);
-                    assistFieldChanged(attribute.code);
-                  };
-                const renderEditor = (
+                const handleFieldChange = (
                   attribute: Attribute,
-                  component?: ComponentReference | null,
-                  editorReference?: EditorReference | null,
+                  nextValue: string,
                 ) => {
-                  const required = requiredNow.has(attribute.code);
-                  const value = field.state.value[attribute.code] ?? '';
-                  const onChange = handleFieldChange(attribute);
-                  return (
-                    <RecordFormField
-                      attribute={attribute}
-                      changed={changedCodes.has(attribute.code)}
-                      contextId={contextId}
-                      editor={
-                        lockedAttributes[attribute.code] === undefined
-                          ? editorReference
-                          : undefined
-                      }
-                      error={allFieldErrors[attribute.code]}
-                      fallback={
-                        <RecordFormAttributeEditor
-                          {...editorContext}
-                          attribute={attribute}
-                          component={
-                            resolveEditComponent(component) ??
-                            fieldComponents.get(attribute.code)
-                          }
-                          required={required}
-                          onChange={onChange}
-                          value={value}
-                        />
-                      }
-                      onChange={onChange}
-                      readOnly={busy}
-                      required={required}
-                      value={value}
-                    />
-                  );
+                  const nextFields = {
+                    ...field.state.value,
+                    [attribute.code]: nextValue,
+                  };
+                  markEdited(attribute.code);
+                  markTouched([attribute.code]);
+                  validateFields(nextFields);
+                  field.handleChange(nextFields);
+                  if (attribute.value_type === attributeValueTypes.relationship)
+                    suggestDefaults(attribute, nextValue);
+                  else suggestions.markEdited(attribute.code);
+                  assistFieldChanged(attribute.code);
                 };
-                // A new record's form leaves out fields nothing can be
-                // entered in yet, such as a number generated on save.
-                const shown = (attributes: readonly Attribute[]) =>
-                  expectedUpdatedAt === undefined
-                    ? enterableOnCreate(
-                        attributes,
-                        field.state.value,
-                        editorContext.movementManaged,
-                      )
-                    : attributes;
                 return (
-                  // A relationship with a target scope filters its picker
-                  // by another field of this form.
-                  <RelationshipScopeContext value={field.state.value}>
-                    <FieldDiagnosticsContext value={diagnostics}>
-                      <RevealFieldContext value={revealField}>
-                        <FieldRevealContext value={revealRequest}>
-                          <EditableRecordLayout
-                            attributes={shown(blueprint.attributes)}
-                            fallbackVisibilityScope={
-                              showAllAttributes
-                                ? undefined
-                                : detailView
-                                  ? 'detail'
-                                  : 'form'
-                            }
-                            headingAttributes={shown(headingFields)}
-                            invalidFields={new Set(Object.keys(allFieldErrors))}
-                            otherAttributes={shown(otherAttributes)}
-                            renderEditor={renderEditor}
-                            suffixValues={suffixValues}
-                            values={noResolvedValues}
-                            view={shownView}
-                          />
-                        </FieldRevealContext>
-                      </RevealFieldContext>
-                    </FieldDiagnosticsContext>
-                  </RelationshipScopeContext>
+                  <RecordFormFields
+                    blueprint={blueprint}
+                    changedCodes={changedCodes}
+                    diagnostics={diagnostics}
+                    editorContext={editorContext}
+                    fieldComponents={fieldComponents}
+                    headingAttributes={headingFields}
+                    isNewRecord={expectedUpdatedAt === undefined}
+                    onFieldChange={handleFieldChange}
+                    onReveal={revealField}
+                    otherAttributes={otherAttributes}
+                    requiredCodes={requiredNow}
+                    revealRequest={revealRequest}
+                    showAllAttributes={showAllAttributes}
+                    suffixValues={suffixValues}
+                    values={field.state.value}
+                    view={shownView}
+                  />
                 );
               }}
             </form.Field>

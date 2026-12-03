@@ -63,10 +63,11 @@ describe('WorkflowEditorPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Save draft' }));
     expect(createWorkflow).toHaveBeenCalledTimes(1);
     expect(
+      // The editor loads lazily, so it can appear after the form.
       (
-        screen.getByRole('textbox', {
+        (await screen.findByRole('textbox', {
           name: 'Workflow YAML definition',
-        }) as HTMLTextAreaElement
+        })) as HTMLTextAreaElement
       ).readOnly,
     ).toBe(true);
     expect(

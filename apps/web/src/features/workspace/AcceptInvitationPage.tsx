@@ -13,6 +13,10 @@ import { RouterButton } from '../../components/RouterLink';
 import { getInvitationOptions, login } from '../auth/api';
 import { sessionOptions } from '../auth/queryOptions';
 import { authQueryKeys } from '../auth/queryKeys';
+import {
+  SignInEmailField,
+  SignInPasswordField,
+} from '../auth/CredentialFields';
 import { SingleSignOnButton } from '../auth/SingleSignOnButton';
 import { acceptInvitation } from './api';
 
@@ -54,22 +58,16 @@ const PasswordInvitationForm = ({
       </Typography>
       <form.Field name="email">
         {(field) => (
-          <TextField
-            autoComplete="username"
-            label={t('auth.email')}
-            onChange={(event) => field.handleChange(event.target.value)}
-            type="email"
+          <SignInEmailField
+            onChange={field.handleChange}
             value={field.state.value}
           />
         )}
       </form.Field>
       <form.Field name="password">
         {(field) => (
-          <TextField
-            autoComplete="current-password"
-            label={t('auth.password')}
-            onChange={(event) => field.handleChange(event.target.value)}
-            type="password"
+          <SignInPasswordField
+            onChange={field.handleChange}
             value={field.state.value}
           />
         )}

@@ -65,6 +65,14 @@ export const recordPreviewTabs = {
 export type RecordPreviewTabKey =
   | (typeof recordPreviewTabs)[keyof typeof recordPreviewTabs]
   | ExtensionRecordTabKey;
+/** The dialogs a record's actions open, one at a time. */
+export const recordPreviewDialogs = {
+  delete: 'delete',
+  duplicate: 'duplicate',
+  reverse: 'reverse',
+} as const;
+export type RecordPreviewDialog =
+  (typeof recordPreviewDialogs)[keyof typeof recordPreviewDialogs];
 /** The tab bar's menu of tabs that do not fit; never a selectable tab. */
 export const recordPreviewMoreTab = 'more';
 

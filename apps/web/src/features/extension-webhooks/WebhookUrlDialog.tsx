@@ -1,24 +1,9 @@
-import {
-  Alert,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material';
-import { CopyIcon } from 'lucide-react';
+import { Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { useCopyToClipboard } from '../../components/useCopyToClipboard';
+import { IssuedSecretDialog } from '../../components/IssuedSecretDialog';
 import type { IssuedWebhookEndpoint } from './schemas';
 
-/**
- * Shows the URL just issued for an endpoint. No later response carries it,
- * so only the Close button dismisses this; a stray click or Escape would
- * lose it.
- */
+/** Shows the URL just issued for an endpoint. No later response carries it. */
 export const WebhookUrlDialog = ({
   issued,
   onClose,
@@ -27,47 +12,30 @@ export const WebhookUrlDialog = ({
   onClose: () => void;
 }) => {
   const { t } = useTranslation();
-  const copyText = useCopyToClipboard();
-  const value = issued.url ?? issued.path;
   return (
-    <Dialog fullWidth maxWidth="sm" open>
-      <DialogTitle>
-        {t('extensionWebhooks.urlTitle', { name: issued.endpoint })}
-      </DialogTitle>
-      <DialogContent>
-        <Stack spacing={2}>
-          <Alert severity="warning">{t('extensionWebhooks.urlWarning')}</Alert>
-          <TextField
-            label={
-              issued.url
-                ? t('extensionWebhooks.url')
-                : t('extensionWebhooks.path')
-            }
-            slotProps={{ input: { readOnly: true } }}
-            value={value}
-          />
-          {!issued.url && (
-            <Typography color="textSecondary" variant="body2">
-              {t('extensionWebhooks.pathExplanation')}
-            </Typography>
-          )}
-          <Typography color="textSecondary" variant="body2">
-            {t('extensionWebhooks.urlInstructions')}
-          </Typography>
-          <Button
-            onClick={() => void copyText(value)}
-            startIcon={<CopyIcon />}
-            variant="contained"
-          >
-            {issued.url
-              ? t('extensionWebhooks.copyUrl')
-              : t('extensionWebhooks.copyPath')}
-          </Button>
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>{t('common.close')}</Button>
-      </DialogActions>
-    </Dialog>
+    <IssuedSecretDialog
+      copyLabel={
+        issued.url
+          ? t('extensionWebhooks.copyUrl')
+          : t('extensionWebhooks.copyPath')
+      }
+      label={
+        issued.url ? t('extensionWebhooks.url') : t('extensionWebhooks.path')
+      }
+      maxWidth="sm"
+      onClose={onClose}
+      title={t('extensionWebhooks.urlTitle', { name: issued.endpoint })}
+      value={issued.url ?? issued.path}
+      warning={t('extensionWebhooks.urlWarning')}
+    >
+      {!issued.url && (
+        <Typography color="textSecondary" variant="body2">
+          {t('extensionWebhooks.pathExplanation')}
+        </Typography>
+      )}
+      <Typography color="textSecondary" variant="body2">
+        {t('extensionWebhooks.urlInstructions')}
+      </Typography>
+    </IssuedSecretDialog>
   );
 };

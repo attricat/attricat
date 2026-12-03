@@ -11,7 +11,7 @@ import {
 } from '@mui/material';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { QueryErrorNotice } from '../../components/QueryErrorNotice';
+import { RulesSectionError } from './RulesSectionError';
 import { EmptyState } from '../../components/EmptyState';
 import { LoadingState } from '../../components/LoadingState';
 import { Timestamp } from '../../time/Timestamp';
@@ -75,11 +75,7 @@ export const RunsSection = ({
   const lastRun = lastRunTime(runs ?? []);
   return (
     <>
-      {error && (
-        <Box sx={{ mt: 3 }}>
-          <QueryErrorNotice error={error} onRetry={onRetry} />
-        </Box>
-      )}
+      <RulesSectionError error={error} onRetry={onRetry} />
       <Paper component="section" sx={{ mt: 3 }}>
         <Box sx={{ p: 2 }}>
           <Stack

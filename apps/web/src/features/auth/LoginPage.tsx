@@ -26,6 +26,7 @@ import {
 } from './api';
 import { authQueryKeys } from './queryKeys';
 import { takeReturnLocation } from './returnLocation';
+import { SignInEmailField, SignInPasswordField } from './CredentialFields';
 import { SingleSignOnButton } from './SingleSignOnButton';
 import { RouterButton } from '../../components/RouterLink';
 import { useClientConfig } from '../../app/clientConfig';
@@ -264,24 +265,18 @@ const PasswordLoginForm = ({
           )}
           <form.Field name="email">
             {(field) => (
-              <TextField
-                autoComplete="username"
+              <SignInEmailField
                 disabled={submitting}
-                label={t('auth.email')}
-                onChange={(event) => field.handleChange(event.target.value)}
-                type="email"
+                onChange={field.handleChange}
                 value={field.state.value}
               />
             )}
           </form.Field>
           <form.Field name="password">
             {(field) => (
-              <TextField
-                autoComplete="current-password"
+              <SignInPasswordField
                 disabled={submitting}
-                label={t('auth.password')}
-                onChange={(event) => field.handleChange(event.target.value)}
-                type="password"
+                onChange={field.handleChange}
                 value={field.state.value}
               />
             )}

@@ -1,24 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { Box, CircularProgress } from '@mui/material';
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { Box } from '@mui/material';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  AgentIcon,
-  CommentIcon,
-  ExportIcon,
-  RecordControlIcon,
-  RecordIcon,
-  RuleIcon,
-  SystemTagIcon,
-} from '../../../components/systemIcons';
+import { RecordIcon } from '../../../components/systemIcons';
 import { QueryErrorNotice } from '../../../components/QueryErrorNotice';
 import { ApiErrorAlert } from '../../../components/ApiErrorAlert';
 import { ExtensionActionMenuItems } from '../../extensions/ExtensionActions';
@@ -26,12 +10,13 @@ import { useCan, useCanOn } from '../../auth/useCan';
 import { type AttricatRecord, type Attribute } from '../api';
 import {
   attributeCardinalities,
+  recordPreviewDialogs,
   recordPreviewTabs,
+  type RecordPreviewDialog,
   type RecordPreviewTabKey,
 } from '../constants';
 import { attributeValueTypes } from '../valueTypes';
 import { RecordCommentsLink } from '../../record-comments/RecordCommentsLink';
-import { useRecordCommentCount } from '../../record-comments/useRecordCommentCount';
 import { RelatedRecordPreviewContext } from '../linkedRecord';
 import { pageTitleLabel } from '../pageTitle';
 import { useRecordReadAhead } from '../useRecordReadAhead';
@@ -42,19 +27,14 @@ import {
 import { statusParentContexts } from '../status';
 import { useRecordContextSelection } from '../useRecordContexts';
 import { useRecordPreviewData } from '../useRecordPreviewData';
-import { RecordFindingsPanel } from '../../rules/RecordFindingsPanel';
 import { DataQualityFindingsChip } from './DataQualityFindingsChip';
 import { RecordExportStatusChip } from '../../extension-exports/RecordExportStatusChip';
-import { RecordExportStatusPanel } from '../../extension-exports/RecordExportStatusPanel';
-import { DeleteRecordDialog } from './DeleteRecordDialog';
-import { DuplicateRecordDialog } from './DuplicateRecordDialog';
-import { ReverseRecordDialog } from './ReverseRecordDialog';
 import { reversalRelationship } from '../movements';
 import { RecordAgentDrawer } from './RecordAgentDrawer';
-import { RecordConversationsPanel } from '../../agents/RecordConversationsPanel';
 import { useAgentsUnavailableReason } from '../../agents/useAgentsUnavailableReason';
 import { RecordBlueprintHeaderActions } from './RecordBlueprintHeaderActions';
 import type { RecordInlineFieldsHandle } from './RecordInlineFields';
+import { RecordPreviewDialogs } from './RecordPreviewDialogs';
 import { RecordPreviewContent } from './RecordPreviewContent';
 import {
   FieldRevealContext,
@@ -63,12 +43,10 @@ import {
 import { RecordPreviewHeading } from './RecordPreviewHeading';
 import { RecordPreviewTabs } from './RecordPreviewTabs';
 import { useRecordExtensionTabs } from './useRecordExtensionTabs';
+import { useRecordSideTabs } from './useRecordSideTabs';
 import { useFindingFieldReveal } from './useFindingFieldReveal';
 import { useRecordPreviewTabs } from './useRecordPreviewTabs';
 import { RecordPreviewToolbar } from './RecordPreviewToolbar';
-import { RecordControlsPanel } from './RecordControlsPanel';
-import { useHasRecordControls } from '../useHasRecordControls';
-import { RecordSystemAnnotationsPanel } from './RecordSystemAnnotationsPanel';
 import { RelationshipPickerActionBar } from './RelationshipPickerActionBar';
 import { useRecordPublications } from './useRecordPublications';
 import { capabilities, accessTargetKinds } from '../../auth/capabilities';
@@ -76,14 +54,6 @@ import { currentBlueprintOptions } from '../queryOptions';
 import { extensionOutlets } from '../../extensions/constants';
 import { usePaletteSurface } from '../../extensions/actionPaletteStore';
 import { LoadingSpinner } from '../../../components/LoadingState';
-
-const loadRecordCommentsPanel = () =>
-  import('../../record-comments/RecordCommentsPanel');
-const RecordCommentsPanel = lazy(() =>
-  loadRecordCommentsPanel().then((module) => ({
-    default: module.RecordCommentsPanel,
-  })),
-);
 
 export type RecordPreviewFrame = {
   /** The record's blueprint revision, once loaded. */
@@ -140,9 +110,7 @@ export const RecordPreview = ({
   renderFrame,
 }: Props) => {
   const { t } = useTranslation();
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [duplicateOpen, setDuplicateOpen] = useState(false);
-  const [reverseOpen, setReverseOpen] = useState(false);
+  const [dialog, setDialog] = useState<RecordPreviewDialog>();
   const [agentPanelOpen, setAgentPanelOpen] = useState(false);
   // The conversation in the agent panel, or `null` to start a new one.
   const [agentConversationId, setAgentConversationId] = useState<string | null>(
@@ -183,9 +151,7 @@ export const RecordPreview = ({
   );
   const canCreateRecords = useCan(capabilities.recordsWrite);
   const canAskAgent = useCan(capabilities.agentsRun);
-  const commentCount = useRecordCommentCount(recordId, showComments);
   const agentsUnavailableReason = useAgentsUnavailableReason();
-  const hasRecordControls = useHasRecordControls(recordId);
   const publications = useRecordPublications(recordId, contextId, canPublish);
   const { blueprint, recordForm, resolved, statusTransitions } =
     useRecordPreviewData(recordId, contextId);
@@ -210,10 +176,6 @@ export const RecordPreview = ({
       blueprint.data?.attributes ?? recordForm.data?.blueprint.attributes,
     ),
   );
-  // The comments chunk downloads while the record loads.
-  useEffect(() => {
-    if (showComments) void loadRecordCommentsPanel();
-  }, [showComments]);
   const { changeContextRef, revealFindingField } = useFindingFieldReveal({
     contextId,
     contexts: contexts.data,
@@ -275,17 +237,22 @@ export const RecordPreview = ({
         resolvedRecord.blueprint_version
       : undefined;
   const actionError = publications.error;
-  const contextCodes = useMemo(
-    () =>
-      new Map(
-        (contexts.data ?? []).map((context) => [context.id, context.code]),
-      ),
-    [contexts.data],
-  );
   const openAgent = (conversationId: string | null) => {
     setAgentConversationId(conversationId);
     setAgentPanelOpen(true);
   };
+  const sideTabs = useRecordSideTabs({
+    attributes: blueprint.data?.attributes,
+    canAskAgent,
+    contexts: contexts.data,
+    onOpenAgent: openAgent,
+    onRevealField: revealFindingField,
+    record: resolvedRecord,
+    recordId,
+    showComments,
+    systemMetadata: recordForm.data?.record.system_metadata,
+    systemTags,
+  });
   const loaded = resolved.data && blueprint.data;
 
   return (
@@ -317,12 +284,16 @@ export const RecordPreview = ({
                 agentsUnavailableReason={agentsUnavailableReason}
                 onDuplicate={
                   blueprint.data?.blueprint.duplicate
-                    ? () => setDuplicateOpen(true)
+                    ? () => setDialog(recordPreviewDialogs.duplicate)
                     : undefined
                 }
-                onReverse={canReverse ? () => setReverseOpen(true) : undefined}
+                onReverse={
+                  canReverse
+                    ? () => setDialog(recordPreviewDialogs.reverse)
+                    : undefined
+                }
                 canDelete={canDeleteRecords && Boolean(resolved.data)}
-                onDelete={() => setDeleteOpen(true)}
+                onDelete={() => setDialog(recordPreviewDialogs.delete)}
                 canPublish={canPublish}
                 publications={publications}
                 extensionActions={
@@ -450,100 +421,7 @@ export const RecordPreview = ({
                           </Box>
                         ),
                     },
-                    ...(showComments
-                      ? [
-                          {
-                            key: recordPreviewTabs.comments,
-                            icon: CommentIcon,
-                            label: t('comments.title'),
-                            count: commentCount.data,
-                            countLoading: commentCount.isLoading,
-                            content: (
-                              <Suspense
-                                fallback={
-                                  <CircularProgress
-                                    aria-label={t('comments.loading')}
-                                  />
-                                }
-                              >
-                                <RecordCommentsPanel
-                                  key={recordId}
-                                  recordId={recordId}
-                                />
-                              </Suspense>
-                            ),
-                          },
-                        ]
-                      : []),
-                    {
-                      key: recordPreviewTabs.dataQuality,
-                      icon: RuleIcon,
-                      label: t('rules.recordFindings.title'),
-                      content: (
-                        <RecordFindingsPanel
-                          attributes={blueprint.data?.attributes}
-                          blueprintId={resolvedRecord.blueprint_id}
-                          blueprintVersion={resolvedRecord.blueprint_version}
-                          contextCodes={contexts.data?.map(
-                            (context) => context.code,
-                          )}
-                          onRevealField={revealFindingField}
-                          recordId={recordId}
-                        />
-                      ),
-                    },
-                    ...(canAskAgent
-                      ? [
-                          {
-                            key: recordPreviewTabs.conversations,
-                            icon: AgentIcon,
-                            label: t('records.agentConversations.title'),
-                            content: (
-                              <RecordConversationsPanel
-                                key={recordId}
-                                contextCodes={contextCodes}
-                                onOpen={openAgent}
-                                onStart={() => openAgent(null)}
-                                recordId={recordId}
-                              />
-                            ),
-                          },
-                        ]
-                      : []),
-                    ...(hasRecordControls
-                      ? [
-                          {
-                            key: recordPreviewTabs.recordControl,
-                            icon: RecordControlIcon,
-                            label: t('records.recordControls.title'),
-                            content: (
-                              <RecordControlsPanel
-                                attributes={blueprint.data?.attributes ?? []}
-                                recordId={recordId}
-                              />
-                            ),
-                          },
-                        ]
-                      : []),
-                    {
-                      key: recordPreviewTabs.systemAnnotations,
-                      icon: SystemTagIcon,
-                      label: t('records.systemAnnotations.title'),
-                      content: (
-                        <RecordSystemAnnotationsPanel
-                          metadata={
-                            recordForm.data?.record.system_metadata ?? {}
-                          }
-                          tags={systemTags}
-                        />
-                      ),
-                    },
-                    {
-                      key: recordPreviewTabs.exports,
-                      icon: ExportIcon,
-                      label: t('extensionExports.recordTab'),
-                      content: <RecordExportStatusPanel recordId={recordId} />,
-                    },
+                    ...sideTabs,
                     ...extensionTabs,
                   ]}
                   value={tab}
@@ -553,40 +431,16 @@ export const RecordPreview = ({
           </RevealFieldContext>
         ),
       })}
-      {duplicateOpen && (
-        <DuplicateRecordDialog
-          blueprint={canCreateRecords ? blueprint.data?.blueprint : undefined}
-          recordId={recordId}
-          onClose={() => setDuplicateOpen(false)}
-          onDuplicated={(copy) => {
-            setDuplicateOpen(false);
-            onDuplicated(copy);
-          }}
-        />
-      )}
-      {reverseOpen && blueprint.data && reversalAttribute && (
-        <ReverseRecordDialog
-          blueprintCode={blueprint.data.blueprint.code}
-          recordId={recordId}
-          reversalAttribute={reversalAttribute}
-          onClose={() => setReverseOpen(false)}
-          onReversed={(reversal) => {
-            setReverseOpen(false);
-            // Opens the new record, as a duplicate does.
-            onDuplicated(reversal);
-          }}
-        />
-      )}
-      {deleteOpen && (
-        <DeleteRecordDialog
-          recordId={recordId}
-          onClose={() => setDeleteOpen(false)}
-          onDeleted={() => {
-            setDeleteOpen(false);
-            return onDeleted();
-          }}
-        />
-      )}
+      <RecordPreviewDialogs
+        blueprint={blueprint.data?.blueprint}
+        canCreate={canCreateRecords}
+        dialog={dialog}
+        onClose={() => setDialog(undefined)}
+        onDeleted={onDeleted}
+        onDuplicated={onDuplicated}
+        recordId={recordId}
+        reversalAttribute={reversalAttribute}
+      />
       <RecordAgentDrawer
         key={`${recordId}:${selectedContextId ?? ''}`}
         recordId={recordId}

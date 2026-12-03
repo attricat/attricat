@@ -2,7 +2,6 @@ import i18n from '../../i18n';
 import type { TextRange, YamlOutline } from '../../components/yamlOutline';
 import { yamlValue } from '../../components/yamlSyntax';
 import {
-  aliasKey,
   attributePathSeparator,
   attributesKey,
   codeKey,
@@ -14,6 +13,7 @@ import {
 } from './constants';
 import type { DefinitionFix } from './definitionFixes';
 import type { DefinitionReferences } from './definitionReferences';
+import { includeAliases } from './includeAliases';
 import { lineEnd, lineStart } from './textLines';
 
 export type IncludeHint = {
@@ -30,25 +30,16 @@ type Include = {
 };
 
 const pinnedIncludes = (outline: YamlOutline): Include[] =>
-  outline.entries.flatMap(({ path, value }) => {
-    if (
-      path.length !== 3 ||
-      path[0] !== includesKey ||
-      path[2] !== aliasKey ||
-      typeof value !== 'string'
-    )
-      return [];
-    const code = outline.valueAt([includesKey, path[1], codeKey]);
-    const version = outline.entryAt([includesKey, path[1], versionKey]);
+  includeAliases(outline).flatMap(({ alias, index }) => {
+    const code = outline.valueAt([includesKey, index, codeKey]);
+    const version = outline.entryAt([includesKey, index, versionKey]);
     if (
       typeof code !== 'string' ||
       typeof version?.value !== 'number' ||
       !version.valueRange
     )
       return [];
-    return [
-      { alias: value, code, range: version.valueRange, version: version.value },
-    ];
+    return [{ alias, code, range: version.valueRange, version: version.value }];
   });
 
 /**
