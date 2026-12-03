@@ -13,12 +13,7 @@ use std::{
 };
 
 use attricat_domain::permissions::Permission;
-use axum::{
-    Json,
-    extract::State,
-    http::{HeaderMap, HeaderValue, header},
-    response::Response,
-};
+use axum::{Json, extract::State, http::HeaderMap, response::Response};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::task::JoinSet;
@@ -27,14 +22,14 @@ use uuid::Uuid;
 use super::{
     AppState,
     auth::{ActiveWorkspace, AuthenticatedPrincipal, ScopedRepository},
-    conditional,
     error::ApiError,
+    extension_questions::{Question, context_or_default},
     extractors::{ApiJson, ApiPath},
 };
 use crate::{
-    constants::DEFAULT_CONTEXT_CODE,
     extension_installer::installed_artifact_key,
-    extensions::{FieldNotesSource, UiContributionKind, UiOutlet, validate_schema},
+    extension_runtime::ExtensionHook,
+    extensions::{FieldNotesSource, UiContributionKind, UiOutlet},
     repository::{AttricatRepository, ExtensionRuntimeInstallation},
 };
 
@@ -293,16 +288,7 @@ pub(super) async fn post(
         }));
     }
 
-    let context_id = match input.context_id {
-        Some(context_id) => context_id,
-        None => repository
-            .list_contexts()
-            .await?
-            .into_iter()
-            .find(|context| context.code == DEFAULT_CONTEXT_CODE)
-            .map(|context| context.id)
-            .ok_or_else(|| ApiError::not_found("default context"))?,
-    };
+    let context_id = context_or_default(&repository, input.context_id).await?;
     let workspace_id = repository.workspace_id();
     let cache_key = |installation: &ExtensionRuntimeInstallation, record_id: Uuid| -> CacheKey {
         (
@@ -543,8 +529,7 @@ async fn ask_and_remember(
     Ok(answered)
 }
 
-/// Calls the provider's declared command and checks its answer against the
-/// command's own response schema and the shared contract.
+/// Asks the provider's declared command.
 async fn ask(
     state: AppState,
     repository: AttricatRepository,
@@ -559,52 +544,24 @@ async fn ask(
     else {
         return Err("no server field notes source".into());
     };
-    let command = installation
-        .manifest
-        .server
-        .as_ref()
-        .and_then(|server| {
-            server
-                .commands
-                .iter()
-                .find(|command| command.id == *command_id)
-        })
-        .ok_or("the field notes command is not declared")?;
-    validate_schema(&command.request_schema, &request).map_err(|error| error.to_string())?;
     let locale = request
         .get(LOCALE_FIELD)
         .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_owned();
-    let locale = locale.as_str();
-    let request = request.to_string();
-    if request.len() > command.max_request_bytes as usize {
-        return Err("the request exceeds the command's byte limit".into());
+        .unwrap_or_default();
+    Question {
+        name: "field notes",
+        hook: ExtensionHook::FieldNotes,
+        contract: &CONTRACT,
     }
-    let response = state
-        .extension_runtime
-        .invoke_command(
-            &installation,
-            repository,
-            crate::extension_runtime::ExtensionHook::FieldNotes,
-            &command.handler,
-            &request,
-            locale,
-            command.max_response_bytes,
-        )
-        .await
-        .map_err(|error| error.to_string())?;
-    let answer: Value =
-        serde_json::from_str(&response).map_err(|_| "the answer is not JSON".to_owned())?;
-    validate_schema(&command.response_schema, &answer).map_err(|error| error.to_string())?;
-    let violations = attricat_validation::validate_json_schema(&CONTRACT, &answer)?;
-    if let Some(violation) = violations.first() {
-        return Err(format!(
-            "the answer breaks the field notes contract at '{}': {}",
-            violation.instance_path, violation.message
-        ));
-    }
-    serde_json::from_value(answer).map_err(|error| error.to_string())
+    .ask(
+        &state,
+        repository,
+        &installation,
+        command_id,
+        &request,
+        locale,
+    )
+    .await
 }
 
 /// Keeps notes for the record's own attributes and files, states of the
@@ -684,38 +641,15 @@ pub(super) async fn client_source(
     else {
         return Err(ApiError::not_found("field notes source"));
     };
-    let etag = conditional::entity_tag(&format!(
-        "{}/field-notes/{artifact}",
-        installation.installed_release_id
-    ))
-    .ok_or_else(|| ApiError::internal("field notes source tag is invalid"))?;
-    if conditional::not_modified(&request_headers, &etag) {
-        return Ok(conditional::not_modified_response(
-            etag,
-            conditional::REVALIDATE,
-        ));
-    }
-    let body = super::extensions::stored_object_body(
+    super::extensions::client_module_response(
         &state,
+        &request_headers,
+        &format!(
+            "{}/field-notes/{artifact}",
+            installation.installed_release_id
+        ),
+        "field notes source tag is invalid",
         &installed_artifact_key(installation.installed_release_id, artifact),
-        "extension artifact storage is unavailable",
-        "extension artifact could not be loaded",
     )
-    .await?;
-    let mut response = Response::new(body);
-    let headers = response.headers_mut();
-    headers.insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("text/javascript; charset=utf-8"),
-    );
-    headers.insert(header::ETAG, etag);
-    headers.insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static(conditional::REVALIDATE),
-    );
-    headers.insert(
-        header::X_CONTENT_TYPE_OPTIONS,
-        HeaderValue::from_static("nosniff"),
-    );
-    Ok(response)
+    .await
 }

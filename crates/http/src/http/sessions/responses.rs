@@ -119,8 +119,13 @@ pub(super) async fn session_response(
     lifetime_hours: i64,
 ) -> Result<Response, ApiError> {
     let mut response = Json(
-        session_response_payload_with_identifier(state, user_id, workspace_id, login_identifier)
-            .await?,
+        session_response_payload_with_identifier(
+            state,
+            user_id,
+            workspace_id,
+            std::future::ready(Ok(login_identifier)),
+        )
+        .await?,
     )
     .into_response();
     append_session_cookies(&mut response, session, csrf, secure, lifetime_hours);
@@ -153,6 +158,21 @@ pub(super) async fn session_response_payload(
     user_id: Uuid,
     workspace_id: Uuid,
 ) -> Result<SessionResponse, ApiError> {
+    let login_identifier = async {
+        Ok(state
+            .repository
+            .workspace_login_identifier(workspace_id)
+            .await?)
+    };
+    session_response_payload_with_identifier(state, user_id, workspace_id, login_identifier).await
+}
+
+async fn session_response_payload_with_identifier(
+    state: &AppState,
+    user_id: Uuid,
+    workspace_id: Uuid,
+    login_identifier: impl Future<Output = Result<String, ApiError>>,
+) -> Result<SessionResponse, ApiError> {
     // These reads are independent; run them concurrently.
     let (
         login_identifier,
@@ -162,43 +182,8 @@ pub(super) async fn session_response_payload(
         avatar,
         capabilities,
     ) = tokio::try_join!(
-        async {
-            Ok::<_, ApiError>(
-                state
-                    .repository
-                    .workspace_login_identifier(workspace_id)
-                    .await?,
-            )
-        },
-        async { Ok(state.repository.workspace_name(workspace_id).await?) },
-        password_change_available(state, user_id, workspace_id),
-        async { Ok(state.repository.user_account(user_id).await?) },
-        async { Ok(state.repository.own_avatar(user_id, workspace_id).await?) },
-        session_capabilities(state, user_id, workspace_id),
-    )?;
-    Ok(SessionResponse {
-        user_id,
-        display_name: account.display_name,
-        email: account.email,
-        time_zone: account.time_zone,
-        avatar,
-        workspace_id,
         login_identifier,
-        workspace_name,
-        password_change_available,
-        capabilities,
-        agents_configured: state.agent_provider.is_some(),
-    })
-}
-
-async fn session_response_payload_with_identifier(
-    state: &AppState,
-    user_id: Uuid,
-    workspace_id: Uuid,
-    login_identifier: String,
-) -> Result<SessionResponse, ApiError> {
-    let (workspace_name, password_change_available, account, avatar, capabilities) = tokio::try_join!(
-        async { Ok::<_, ApiError>(state.repository.workspace_name(workspace_id).await?) },
+        async { Ok(state.repository.workspace_name(workspace_id).await?) },
         password_change_available(state, user_id, workspace_id),
         async { Ok(state.repository.user_account(user_id).await?) },
         async { Ok(state.repository.own_avatar(user_id, workspace_id).await?) },

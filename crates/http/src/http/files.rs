@@ -143,14 +143,14 @@ pub(super) async fn upload(
             .await;
         cleanup(&staged).await;
         let result = result?;
-        metrics::counter!("attricat_file_uploads_total", "outcome" => "success").increment(1);
+        count_upload("success");
         invalidate_data_health(&state, &repository);
         Ok((StatusCode::CREATED, Json(result)))
     }
     .instrument(span)
     .await;
     if result.is_err() {
-        metrics::counter!("attricat_file_uploads_total", "outcome" => "rejected").increment(1);
+        count_upload("rejected");
     }
     result
 }
@@ -188,14 +188,14 @@ pub(super) async fn upload_staged(
             .await;
         cleanup(&staged).await;
         let result = result?;
-        metrics::counter!("attricat_file_uploads_total", "outcome" => "success").increment(1);
+        count_upload("success");
         invalidate_data_health(&state, &repository);
         Ok((StatusCode::CREATED, Json(result)))
     }
     .instrument(span)
     .await;
     if result.is_err() {
-        metrics::counter!("attricat_file_uploads_total", "outcome" => "rejected").increment(1);
+        count_upload("rejected");
     }
     result
 }
@@ -255,7 +255,7 @@ pub(super) async fn upload_conversation(
         .await;
     cleanup(&staged).await;
     let files = result?;
-    metrics::counter!("attricat_file_uploads_total", "outcome" => "success").increment(1);
+    count_upload("success");
     invalidate_data_health(&state, &repository);
     Ok((
         StatusCode::CREATED,
@@ -303,7 +303,7 @@ pub(super) async fn upload_extension_input(
         .await;
     cleanup(&staged).await;
     let uploaded = uploaded?;
-    metrics::counter!("attricat_file_uploads_total", "outcome" => "success").increment(1);
+    count_upload("success");
     Ok((
         StatusCode::CREATED,
         Json(serde_json::json!({ "file": uploaded })),
@@ -537,7 +537,7 @@ pub(super) async fn upload_avatar(
         .await;
     match result {
         Ok(avatar) => {
-            metrics::counter!("attricat_file_uploads_total", "outcome" => "success").increment(1);
+            count_upload("success");
             invalidate_data_health(&state, &repository);
             Ok((StatusCode::CREATED, Json(avatar)))
         }
@@ -907,6 +907,9 @@ fn declared_mime_matches(declared: Option<&str>, detected: &str) -> bool {
 }
 fn allowed_by_policy(policy: &FilePolicy, mime: &str, filename: &str, size: u64) -> bool {
     policy.allows(mime, filename, size)
+}
+fn count_upload(outcome: &'static str) {
+    metrics::counter!("attricat_file_uploads_total", "outcome" => outcome).increment(1);
 }
 async fn cleanup(files: &[StagedFile]) {
     for file in files {

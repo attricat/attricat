@@ -595,34 +595,10 @@ impl HostState {
         }
         let timeout = Duration::from_millis(rule.timeout_ms);
         let addresses = resolve_public_destination(host, port, timeout).await?;
-        let mut headers = reqwest::header::HeaderMap::new();
-        for (name, value) in input.headers.unwrap_or_default() {
-            let header_name = reqwest::header::HeaderName::from_bytes(name.as_bytes())
-                .map_err(|_| "invalid request header")?;
-            if RESERVED_REQUEST_HEADERS.contains(&header_name.as_str())
-                || value.len() > MAX_REQUEST_HEADER_VALUE_BYTES
-            {
-                return Err("unsafe request header".into());
-            }
-            headers.insert(
-                header_name,
-                reqwest::header::HeaderValue::from_str(&value)
-                    .map_err(|_| "invalid request header")?,
-            );
-        }
-        if let Some(key) = &input.idempotency_key {
-            if key.is_empty()
-                || key.len() > MAX_IDEMPOTENCY_KEY_BYTES
-                || headers.contains_key("idempotency-key")
-            {
-                return Err("invalid idempotency key".into());
-            }
-            headers.insert(
-                "idempotency-key",
-                reqwest::header::HeaderValue::from_str(key)
-                    .map_err(|_| "invalid idempotency key")?,
-            );
-        }
+        let mut headers = network_v2::request_headers(
+            input.headers.unwrap_or_default(),
+            input.idempotency_key.as_deref(),
+        )?;
         for item in input.secret_headers.unwrap_or_default() {
             valid_secret_name(&item.secret)?;
             let name = reqwest::header::HeaderName::from_bytes(item.header.as_bytes())

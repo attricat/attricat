@@ -387,13 +387,90 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
         }
     }
 
+    validate_connector_jobs(&raw.connector_jobs, &raw.kind)?;
+
+    let mut codes = HashSet::new();
+    let mut attributes = Vec::with_capacity(raw.attributes.len());
+    for attribute in raw.attributes {
+        validate_code(&attribute.code, "attribute code")?;
+        if !codes.insert(attribute.code.clone()) {
+            return Err(BlueprintError::DuplicateAttributeCode(attribute.code));
+        }
+        if let Some(name) = &attribute.name {
+            validate_non_empty(name, "attribute name")?;
+        }
+        if let Some(description) = &attribute.description {
+            validate_description(description, "attribute description")?;
+        }
+
+        attributes.push(
+            match (
+                attribute.value_type.clone(),
+                attribute.extension_type.clone(),
+                attribute.from.clone(),
+            ) {
+                (Some(value_type), None, None) => {
+                    parse_local_attribute(attribute, value_type, &raw.code, &raw.kind)?
+                }
+                (None, None, Some(source))
+                    if !attribute.declares_relationship_targets()
+                        && !attribute.declares_local_only_options()
+                        && attribute.name.is_none()
+                        && attribute.description.is_none() =>
+                {
+                    let (include_alias, attribute_code) =
+                        parse_selection(&attribute.code, &source)?;
+                    AttributeDeclaration::Selection {
+                        code: attribute.code,
+                        include_alias,
+                        attribute_code,
+                        lock_when_referenced: attribute.lock_when_referenced,
+                    }
+                }
+                (None, Some(extension_type), None) => {
+                    parse_extension_attribute(attribute, extension_type)?
+                }
+                _ => return Err(BlueprintError::InvalidAttributeDeclaration(attribute.code)),
+            },
+        );
+    }
+
+    validate_unique_keys(&raw.unique_keys, &raw.kind, &codes)?;
+    crate::movements::validate_movement_declarations(&raw.movements, &raw.kind, &codes)?;
+
+    let definition = BlueprintDefinition {
+        format_version: raw.format_version,
+        code: raw.code,
+        name: raw.name,
+        description: raw.description,
+        kind: raw.kind,
+        includes: raw.includes,
+        views: raw.views,
+        record_schema,
+        publication: raw.publication,
+        connector_jobs: raw.connector_jobs,
+        embedded_rules: raw.rules.is_some(),
+        unique_keys: raw.unique_keys,
+        movements: raw.movements,
+        duplicate: raw.duplicate,
+        attributes,
+    };
+    crate::lexicon_text::validate_lexicon_references(&definition)?;
+    Ok(definition)
+}
+
+/// Checks the connector jobs a record blueprint defines.
+fn validate_connector_jobs(
+    jobs: &[ConnectorJobDefinition],
+    kind: &BlueprintKind,
+) -> Result<(), BlueprintError> {
     let mut job_codes = HashSet::new();
-    if !raw.connector_jobs.is_empty() && raw.kind != BlueprintKind::Record {
+    if !jobs.is_empty() && *kind != BlueprintKind::Record {
         return Err(BlueprintError::InvalidConnectorJob(
             "only record blueprints can define connector jobs".into(),
         ));
     }
-    for job in &raw.connector_jobs {
+    for job in jobs {
         validate_code(&job.code, "connector job code")?;
         if !job_codes.insert(&job.code) {
             return Err(BlueprintError::InvalidConnectorJob(format!(
@@ -435,383 +512,326 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
             )));
         }
     }
+    Ok(())
+}
 
-    let mut codes = HashSet::new();
-    let mut attributes = Vec::with_capacity(raw.attributes.len());
-    for attribute in raw.attributes {
-        validate_code(&attribute.code, "attribute code")?;
-        if !codes.insert(attribute.code.clone()) {
-            return Err(BlueprintError::DuplicateAttributeCode(attribute.code));
-        }
-        if let Some(name) = &attribute.name {
-            validate_non_empty(name, "attribute name")?;
-        }
-        if let Some(description) = &attribute.description {
-            validate_description(description, "attribute description")?;
-        }
-
-        attributes.push(
-            match (
-                attribute.value_type.clone(),
-                attribute.extension_type.clone(),
-                attribute.from.clone(),
-            ) {
-                (Some(value_type), None, None) => {
-                    validate_non_empty(&value_type, "attribute value_type")?;
-                    let Some(value_type) = ValueType::parse(&value_type) else {
-                        return Err(BlueprintError::UnsupportedValueType {
-                            code: attribute.code,
-                            value_type,
-                        });
-                    };
-                    if attribute.declares_relationship_targets()
-                        && value_type != ValueType::Relationship
-                    {
-                        return Err(BlueprintError::InvalidAttributeDeclaration(attribute.code));
-                    }
-                    let owned_records = parse_owned_records(&attribute, value_type, &raw.kind)?;
-                    let (target_blueprint, target_blueprints) =
-                        parse_relationship_targets(&attribute)?;
-                    let hierarchy = parse_relationship_hierarchy(
-                        &attribute,
-                        &raw.code,
-                        &raw.kind,
-                        &target_blueprints,
-                    )?;
-                    if value_type == ValueType::Relationship && attribute.value_schema.is_some() {
-                        return Err(BlueprintError::RelationshipValueSchema {
-                            code: attribute.code,
-                        });
-                    }
-                    if attribute.default_value.is_some()
-                        && matches!(value_type, ValueType::Relationship | ValueType::File)
-                    {
-                        return Err(BlueprintError::DefaultValueOnNonScalarAttribute {
-                            code: attribute.code,
-                        });
-                    }
-                    let has_file_policy = (attribute.cardinality.is_some()
-                        && value_type != ValueType::Relationship)
-                        || attribute.ordered.is_some()
-                        || !attribute.allowed_mime_groups.is_empty()
-                        || !attribute.allowed_extensions.is_empty()
-                        || attribute.max_bytes.is_some()
-                        || !attribute.purposes.is_empty()
-                        || attribute.image_only.is_some();
-                    if value_type != ValueType::File && has_file_policy {
-                        return Err(BlueprintError::InvalidAttributeDeclaration(attribute.code));
-                    }
-                    let (cardinality, target_cardinality) = if value_type == ValueType::Relationship {
-                        let (cardinality, target_cardinality) = if attribute.cardinality.as_deref()
-                            == Some(ONE_TO_ONE_CARDINALITY)
-                        {
-                            if attribute.target_cardinality.is_some() {
-                                return Err(BlueprintError::InvalidRelationshipCardinality(
-                                    attribute.code,
-                                ));
-                            }
-                            (Cardinality::One, Cardinality::One)
-                        } else {
-                            let declared = |code: Option<&str>, default| {
-                                code.map_or(Some(default), Cardinality::parse)
-                            };
-                            // A tree gives every record at most one parent.
-                            let default = if hierarchy.as_deref() == Some("tree") {
-                                Cardinality::One
-                            } else {
-                                Cardinality::Many
-                            };
-                            match (
-                                declared(attribute.cardinality.as_deref(), default),
-                                declared(attribute.target_cardinality.as_deref(), Cardinality::Many),
-                            ) {
-                                (Some(cardinality), Some(target_cardinality)) => {
-                                    (cardinality, target_cardinality)
-                                }
-                                _ => {
-                                    return Err(BlueprintError::InvalidRelationshipCardinality(
-                                        attribute.code,
-                                    ));
-                                }
-                            }
-                        };
-                        if hierarchy.as_deref() == Some("tree") && cardinality != Cardinality::One {
-                            return Err(BlueprintError::InvalidRelationshipHierarchy {
-                                code: attribute.code,
-                                message: "a tree allows at most one target per record; use cardinality: one".into(),
-                            });
-                        }
-                        (Some(cardinality), Some(target_cardinality))
-                    } else {
-                        if attribute.target_cardinality.is_some() {
-                            return Err(BlueprintError::InvalidAttributeDeclaration(
-                                attribute.code,
-                            ));
-                        }
-                        (None, None)
-                    };
-                    if value_type == ValueType::File
-                        && (attribute.value_schema.is_some()
-                            || attribute.target_blueprint.is_some())
-                    {
-                        return Err(BlueprintError::InvalidAttributeDeclaration(attribute.code));
-                    }
-                    let file_policy = if value_type == ValueType::File {
-                        Some(parse_file_policy(&attribute, &attribute.code)?)
-                    } else {
-                        None
-                    };
-                    let value_schema = parse_json_schema(
-                        attribute.value_schema,
-                        &format!("attribute '{}'.value_schema", attribute.code),
-                    )?;
-                    if value_schema.as_ref().is_some_and(|schema| {
-                        schema.get(attricat_validation::status::STATUS_KEY).is_some()
-                    }) && value_type != ValueType::String
-                    {
-                        return Err(BlueprintError::InvalidJsonSchema {
-                            field: format!("attribute '{}'.value_schema", attribute.code),
-                            message: "status is only supported on string attributes".into(),
-                        });
-                    }
-                    if value_schema.as_ref().is_some_and(|schema| {
-                        schema
-                            .get(attricat_validation::principal::PRINCIPAL_KEY)
-                            .is_some()
-                    }) && (value_type != ValueType::String || attribute.default_value.is_some())
-                    {
-                        return Err(BlueprintError::InvalidJsonSchema {
-                            field: format!("attribute '{}'.value_schema", attribute.code),
-                            message: "user or team assignment requires a string attribute without a default_value".into(),
-                        });
-                    }
-                    if let (Some(schema), Some(default)) = (&value_schema, &attribute.default_value)
-                    {
-                        attricat_validation::status::validate_status_transition(
-                            schema,
-                            &serde_json::Value::Null,
-                            default,
-                        )
-                        .map_err(|message| {
-                            BlueprintError::InvalidJsonSchema {
-                                field: format!("attribute '{}'.default_value", attribute.code),
-                                message,
-                            }
-                        })?;
-                    }
-                    let default_from = parse_default_from(
-                        &attribute.code,
-                        attribute.default_from.clone(),
-                        DefaultFromConflicts {
-                            value_type,
-                            kind: &raw.kind,
-                            default_value: attribute.default_value.is_some(),
-                            generated: attribute.generated.is_some(),
-                            balance: attribute.balance.is_some(),
-                            status_or_assignment: value_schema
-                                .as_ref()
-                                .is_some_and(is_status_or_assignment),
-                        },
-                    )?;
-                    let Some(context_fallback) = ContextFallback::parse(&attribute.context_fallback)
-                    else {
-                        return Err(BlueprintError::InvalidContextFallback {
-                            code: attribute.code,
-                            context_fallback: attribute.context_fallback,
-                        });
-                    };
-                    let Some(context_editable) = ContextEditable::parse(&attribute.context_editable)
-                    else {
-                        return Err(BlueprintError::InvalidContextEditable {
-                            code: attribute.code,
-                            context_editable: attribute.context_editable,
-                        });
-                    };
-                    let mut tags = HashSet::new();
-                    for tag in &attribute.tags {
-                        if tag.trim().is_empty() || !tags.insert(tag.as_str()) {
-                            return Err(BlueprintError::InvalidAttributeTag(attribute.code));
-                        }
-                    }
-                    if !attribute.picker_filter.is_empty() && value_type != ValueType::Relationship {
-                        return Err(BlueprintError::InvalidPickerFilter {
-                            code: attribute.code,
-                            message: "only relationship attributes can filter their picker".into(),
-                        });
-                    }
-                    if attribute.target_scope.is_some() && value_type != ValueType::Relationship {
-                        return Err(BlueprintError::InvalidTargetScope {
-                            code: attribute.code,
-                            message: "only relationship attributes can be scoped".into(),
-                        });
-                    }
-                    if attribute.generated.is_some() && attribute.balance.is_some() {
-                        return Err(BlueprintError::InvalidBalanceAttribute {
-                            code: attribute.code,
-                            message: "a balance cannot also be generated".into(),
-                        });
-                    }
-                    let balance = parse_balance(
-                        &attribute.code,
-                        attribute.balance,
-                        value_type,
-                        &raw.kind,
-                        attribute.default_value.is_some(),
-                        value_schema.as_ref(),
-                    )?;
-                    let generated = parse_generated(
-                        &attribute.code,
-                        attribute.generated,
-                        value_type,
-                        &raw.kind,
-                        attribute.default_value.is_some(),
-                        value_schema.as_ref(),
-                    )?;
-                    // Generated values and balances exist only in the default
-                    // context and only core writes them, so the UI shows them
-                    // read-only.
-                    let (context_editable, readonly) = if generated.is_some()
-                        || balance.is_some()
-                        || owned_records.is_some()
-                    {
-                        (ContextEditable::Default, true)
-                    } else {
-                        (context_editable, attribute.readonly)
-                    };
-                    AttributeDeclaration::Local(Box::new(LocalAttributeDeclaration {
-                        code: attribute.code,
-                        name: attribute.name,
-                        description: attribute.description,
-                        value_type,
-                        value_schema,
-                        extension_type: None,
-                        extension_configuration: None,
-                        default_value: attribute.default_value,
-                        default_from,
-                        file_policy,
-                        target_blueprint,
-                        target_blueprints,
-                        cardinality,
-                        target_cardinality,
-                        hierarchy,
-                        tags: attribute.tags,
-                        context_fallback,
-                        context_editable,
-                        readonly,
-                        lock_when_referenced: attribute.lock_when_referenced,
-                        owned_records,
-                        generated,
-                        balance,
-                        target_scope: attribute.target_scope,
-                        picker_filter: attribute.picker_filter,
-                    }))
-                }
-                (None, None, Some(source))
-                    if !attribute.declares_relationship_targets()
-                        && !attribute.declares_local_only_options()
-                        && attribute.name.is_none()
-                        && attribute.description.is_none() =>
-                {
-                    let (include_alias, attribute_code) =
-                        parse_selection(&attribute.code, &source)?;
-                    AttributeDeclaration::Selection {
-                        code: attribute.code,
-                        include_alias,
-                        attribute_code,
-                        lock_when_referenced: attribute.lock_when_referenced,
-                    }
-                }
-                (None, Some(extension_type), None) => {
-                    if extension_type.trim().is_empty()
-                        || attribute.declares_local_only_options()
-                        || attribute.value_schema.is_some()
-                        || attribute.declares_relationship_targets()
-                        || attribute.cardinality.is_some()
-                        || attribute.target_cardinality.is_some()
-                        || attribute.ordered.is_some()
-                        || !attribute.allowed_mime_groups.is_empty()
-                        || !attribute.allowed_extensions.is_empty()
-                        || attribute.max_bytes.is_some()
-                        || !attribute.purposes.is_empty()
-                        || attribute.image_only.is_some()
-                    {
-                        return Err(BlueprintError::InvalidAttributeDeclaration(attribute.code));
-                    }
-                    let Some(context_fallback) = ContextFallback::parse(&attribute.context_fallback)
-                    else {
-                        return Err(BlueprintError::InvalidContextFallback {
-                            code: attribute.code,
-                            context_fallback: attribute.context_fallback,
-                        });
-                    };
-                    let Some(context_editable) = ContextEditable::parse(&attribute.context_editable)
-                    else {
-                        return Err(BlueprintError::InvalidContextEditable {
-                            code: attribute.code,
-                            context_editable: attribute.context_editable,
-                        });
-                    };
-                    let extension_configuration = parse_json_value(
-                        attribute.extension_configuration,
-                        &format!("attribute '{}'.extension_configuration", attribute.code),
-                    )?;
-                    AttributeDeclaration::Local(Box::new(LocalAttributeDeclaration {
-                        code: attribute.code,
-                        name: attribute.name,
-                        description: attribute.description,
-                        // Resolved before persistence; this keeps the pure compiler
-                        // useful without giving extensions storage control.
-                        value_type: ValueType::String,
-                        value_schema: None,
-                        extension_type: Some(extension_type),
-                        extension_configuration,
-                        default_value: attribute.default_value,
-                        default_from: None,
-                        file_policy: None,
-                        target_blueprint: None,
-                        target_blueprints: Vec::new(),
-                        cardinality: None,
-                        target_cardinality: None,
-                        hierarchy: None,
-                        tags: attribute.tags,
-                        context_fallback,
-                        context_editable,
-                        readonly: attribute.readonly,
-                        lock_when_referenced: attribute.lock_when_referenced,
-                        owned_records: None,
-                        generated: None,
-                        balance: None,
-                        target_scope: None,
-                        picker_filter: Vec::new(),
-                    }))
-                }
-                _ => return Err(BlueprintError::InvalidAttributeDeclaration(attribute.code)),
-            },
-        );
-    }
-
-    validate_unique_keys(&raw.unique_keys, &raw.kind, &codes)?;
-    crate::movements::validate_movement_declarations(&raw.movements, &raw.kind, &codes)?;
-
-    let definition = BlueprintDefinition {
-        format_version: raw.format_version,
-        code: raw.code,
-        name: raw.name,
-        description: raw.description,
-        kind: raw.kind,
-        includes: raw.includes,
-        views: raw.views,
-        record_schema,
-        publication: raw.publication,
-        connector_jobs: raw.connector_jobs,
-        embedded_rules: raw.rules.is_some(),
-        unique_keys: raw.unique_keys,
-        movements: raw.movements,
-        duplicate: raw.duplicate,
-        attributes,
+/// Parses an attribute that declares its own `value_type`.
+fn parse_local_attribute(
+    attribute: RawAttributeDeclaration,
+    value_type: String,
+    blueprint_code: &str,
+    blueprint_kind: &BlueprintKind,
+) -> Result<AttributeDeclaration, BlueprintError> {
+    validate_non_empty(&value_type, "attribute value_type")?;
+    let Some(value_type) = ValueType::parse(&value_type) else {
+        return Err(BlueprintError::UnsupportedValueType {
+            code: attribute.code,
+            value_type,
+        });
     };
-    crate::lexicon_text::validate_lexicon_references(&definition)?;
-    Ok(definition)
+    if attribute.declares_relationship_targets() && value_type != ValueType::Relationship {
+        return Err(BlueprintError::InvalidAttributeDeclaration(attribute.code));
+    }
+    let owned_records = parse_owned_records(&attribute, value_type, blueprint_kind)?;
+    let (target_blueprint, target_blueprints) = parse_relationship_targets(&attribute)?;
+    let hierarchy = parse_relationship_hierarchy(
+        &attribute,
+        blueprint_code,
+        blueprint_kind,
+        &target_blueprints,
+    )?;
+    if value_type == ValueType::Relationship && attribute.value_schema.is_some() {
+        return Err(BlueprintError::RelationshipValueSchema {
+            code: attribute.code,
+        });
+    }
+    if attribute.default_value.is_some()
+        && matches!(value_type, ValueType::Relationship | ValueType::File)
+    {
+        return Err(BlueprintError::DefaultValueOnNonScalarAttribute {
+            code: attribute.code,
+        });
+    }
+    let has_file_policy = (attribute.cardinality.is_some()
+        && value_type != ValueType::Relationship)
+        || attribute.ordered.is_some()
+        || !attribute.allowed_mime_groups.is_empty()
+        || !attribute.allowed_extensions.is_empty()
+        || attribute.max_bytes.is_some()
+        || !attribute.purposes.is_empty()
+        || attribute.image_only.is_some();
+    if value_type != ValueType::File && has_file_policy {
+        return Err(BlueprintError::InvalidAttributeDeclaration(attribute.code));
+    }
+    let (cardinality, target_cardinality) = if value_type == ValueType::Relationship {
+        let (cardinality, target_cardinality) = if attribute.cardinality.as_deref()
+            == Some(ONE_TO_ONE_CARDINALITY)
+        {
+            if attribute.target_cardinality.is_some() {
+                return Err(BlueprintError::InvalidRelationshipCardinality(
+                    attribute.code,
+                ));
+            }
+            (Cardinality::One, Cardinality::One)
+        } else {
+            let declared =
+                |code: Option<&str>, default| code.map_or(Some(default), Cardinality::parse);
+            // A tree gives every record at most one parent.
+            let default = if hierarchy.as_deref() == Some("tree") {
+                Cardinality::One
+            } else {
+                Cardinality::Many
+            };
+            match (
+                declared(attribute.cardinality.as_deref(), default),
+                declared(attribute.target_cardinality.as_deref(), Cardinality::Many),
+            ) {
+                (Some(cardinality), Some(target_cardinality)) => (cardinality, target_cardinality),
+                _ => {
+                    return Err(BlueprintError::InvalidRelationshipCardinality(
+                        attribute.code,
+                    ));
+                }
+            }
+        };
+        if hierarchy.as_deref() == Some("tree") && cardinality != Cardinality::One {
+            return Err(BlueprintError::InvalidRelationshipHierarchy {
+                code: attribute.code,
+                message: "a tree allows at most one target per record; use cardinality: one".into(),
+            });
+        }
+        (Some(cardinality), Some(target_cardinality))
+    } else {
+        if attribute.target_cardinality.is_some() {
+            return Err(BlueprintError::InvalidAttributeDeclaration(attribute.code));
+        }
+        (None, None)
+    };
+    if value_type == ValueType::File
+        && (attribute.value_schema.is_some() || attribute.target_blueprint.is_some())
+    {
+        return Err(BlueprintError::InvalidAttributeDeclaration(attribute.code));
+    }
+    let file_policy = if value_type == ValueType::File {
+        Some(parse_file_policy(&attribute, &attribute.code)?)
+    } else {
+        None
+    };
+    let value_schema = parse_json_schema(
+        attribute.value_schema,
+        &format!("attribute '{}'.value_schema", attribute.code),
+    )?;
+    if value_schema.as_ref().is_some_and(|schema| {
+        schema
+            .get(attricat_validation::status::STATUS_KEY)
+            .is_some()
+    }) && value_type != ValueType::String
+    {
+        return Err(BlueprintError::InvalidJsonSchema {
+            field: format!("attribute '{}'.value_schema", attribute.code),
+            message: "status is only supported on string attributes".into(),
+        });
+    }
+    if value_schema.as_ref().is_some_and(|schema| {
+        schema
+            .get(attricat_validation::principal::PRINCIPAL_KEY)
+            .is_some()
+    }) && (value_type != ValueType::String || attribute.default_value.is_some())
+    {
+        return Err(BlueprintError::InvalidJsonSchema {
+            field: format!("attribute '{}'.value_schema", attribute.code),
+            message: "user or team assignment requires a string attribute without a default_value"
+                .into(),
+        });
+    }
+    if let (Some(schema), Some(default)) = (&value_schema, &attribute.default_value) {
+        attricat_validation::status::validate_status_transition(
+            schema,
+            &serde_json::Value::Null,
+            default,
+        )
+        .map_err(|message| BlueprintError::InvalidJsonSchema {
+            field: format!("attribute '{}'.default_value", attribute.code),
+            message,
+        })?;
+    }
+    let default_from = parse_default_from(
+        &attribute.code,
+        attribute.default_from.clone(),
+        DefaultFromConflicts {
+            value_type,
+            kind: blueprint_kind,
+            default_value: attribute.default_value.is_some(),
+            generated: attribute.generated.is_some(),
+            balance: attribute.balance.is_some(),
+            status_or_assignment: value_schema.as_ref().is_some_and(is_status_or_assignment),
+        },
+    )?;
+    let (context_fallback, context_editable) = parse_context_options(
+        &attribute.code,
+        &attribute.context_fallback,
+        &attribute.context_editable,
+    )?;
+    let mut tags = HashSet::new();
+    for tag in &attribute.tags {
+        if tag.trim().is_empty() || !tags.insert(tag.as_str()) {
+            return Err(BlueprintError::InvalidAttributeTag(attribute.code));
+        }
+    }
+    if !attribute.picker_filter.is_empty() && value_type != ValueType::Relationship {
+        return Err(BlueprintError::InvalidPickerFilter {
+            code: attribute.code,
+            message: "only relationship attributes can filter their picker".into(),
+        });
+    }
+    if attribute.target_scope.is_some() && value_type != ValueType::Relationship {
+        return Err(BlueprintError::InvalidTargetScope {
+            code: attribute.code,
+            message: "only relationship attributes can be scoped".into(),
+        });
+    }
+    if attribute.generated.is_some() && attribute.balance.is_some() {
+        return Err(BlueprintError::InvalidBalanceAttribute {
+            code: attribute.code,
+            message: "a balance cannot also be generated".into(),
+        });
+    }
+    let balance = parse_balance(
+        &attribute.code,
+        attribute.balance,
+        value_type,
+        blueprint_kind,
+        attribute.default_value.is_some(),
+        value_schema.as_ref(),
+    )?;
+    let generated = parse_generated(
+        &attribute.code,
+        attribute.generated,
+        value_type,
+        blueprint_kind,
+        attribute.default_value.is_some(),
+        value_schema.as_ref(),
+    )?;
+    // Generated values and balances exist only in the default
+    // context and only core writes them, so the UI shows them
+    // read-only.
+    let (context_editable, readonly) =
+        if generated.is_some() || balance.is_some() || owned_records.is_some() {
+            (ContextEditable::Default, true)
+        } else {
+            (context_editable, attribute.readonly)
+        };
+    Ok(AttributeDeclaration::Local(Box::new(
+        LocalAttributeDeclaration {
+            code: attribute.code,
+            name: attribute.name,
+            description: attribute.description,
+            value_type,
+            value_schema,
+            extension_type: None,
+            extension_configuration: None,
+            default_value: attribute.default_value,
+            default_from,
+            file_policy,
+            target_blueprint,
+            target_blueprints,
+            cardinality,
+            target_cardinality,
+            hierarchy,
+            tags: attribute.tags,
+            context_fallback,
+            context_editable,
+            readonly,
+            lock_when_referenced: attribute.lock_when_referenced,
+            owned_records,
+            generated,
+            balance,
+            target_scope: attribute.target_scope,
+            picker_filter: attribute.picker_filter,
+        },
+    )))
+}
+
+/// Parses an attribute whose value type an extension supplies.
+fn parse_extension_attribute(
+    attribute: RawAttributeDeclaration,
+    extension_type: String,
+) -> Result<AttributeDeclaration, BlueprintError> {
+    if extension_type.trim().is_empty()
+        || attribute.declares_local_only_options()
+        || attribute.value_schema.is_some()
+        || attribute.declares_relationship_targets()
+        || attribute.cardinality.is_some()
+        || attribute.target_cardinality.is_some()
+        || attribute.ordered.is_some()
+        || !attribute.allowed_mime_groups.is_empty()
+        || !attribute.allowed_extensions.is_empty()
+        || attribute.max_bytes.is_some()
+        || !attribute.purposes.is_empty()
+        || attribute.image_only.is_some()
+    {
+        return Err(BlueprintError::InvalidAttributeDeclaration(attribute.code));
+    }
+    let (context_fallback, context_editable) = parse_context_options(
+        &attribute.code,
+        &attribute.context_fallback,
+        &attribute.context_editable,
+    )?;
+    let extension_configuration = parse_json_value(
+        attribute.extension_configuration,
+        &format!("attribute '{}'.extension_configuration", attribute.code),
+    )?;
+    Ok(AttributeDeclaration::Local(Box::new(
+        LocalAttributeDeclaration {
+            code: attribute.code,
+            name: attribute.name,
+            description: attribute.description,
+            // Resolved before persistence; this keeps the pure compiler
+            // useful without giving extensions storage control.
+            value_type: ValueType::String,
+            value_schema: None,
+            extension_type: Some(extension_type),
+            extension_configuration,
+            default_value: attribute.default_value,
+            default_from: None,
+            file_policy: None,
+            target_blueprint: None,
+            target_blueprints: Vec::new(),
+            cardinality: None,
+            target_cardinality: None,
+            hierarchy: None,
+            tags: attribute.tags,
+            context_fallback,
+            context_editable,
+            readonly: attribute.readonly,
+            lock_when_referenced: attribute.lock_when_referenced,
+            owned_records: None,
+            generated: None,
+            balance: None,
+            target_scope: None,
+            picker_filter: Vec::new(),
+        },
+    )))
+}
+
+fn parse_context_options(
+    code: &str,
+    context_fallback: &str,
+    context_editable: &str,
+) -> Result<(ContextFallback, ContextEditable), BlueprintError> {
+    let fallback = ContextFallback::parse(context_fallback).ok_or_else(|| {
+        BlueprintError::InvalidContextFallback {
+            code: code.to_owned(),
+            context_fallback: context_fallback.to_owned(),
+        }
+    })?;
+    let editable = ContextEditable::parse(context_editable).ok_or_else(|| {
+        BlueprintError::InvalidContextEditable {
+            code: code.to_owned(),
+            context_editable: context_editable.to_owned(),
+        }
+    })?;
+    Ok((fallback, editable))
 }
 
 impl RawAttributeDeclaration {

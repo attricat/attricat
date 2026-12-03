@@ -280,6 +280,23 @@ fn form_attribute_values(
         .collect()
 }
 
+fn current_attribute_value(row: CurrentNativeValueRow) -> Result<AttributeValue, RepositoryError> {
+    Ok(AttributeValue {
+        id: row.id,
+        record_id: row.record_id,
+        attribute_id: row.attribute_id,
+        value: if row.relationship_target_record_id.is_some() {
+            Value::Null
+        } else {
+            native_value_json(row.native)?
+        },
+        relationship_target_record_id: row.relationship_target_record_id,
+        active: row.active,
+        context_id: row.context_id,
+        created_at: row.created_at,
+    })
+}
+
 fn history_attribute_value(
     row: HistoryNativeValueRow,
 ) -> Result<AttributeValueHistory, RepositoryError> {
@@ -334,10 +351,25 @@ impl AttricatRepository {
         .bind(self.workspace_id.0)
         .fetch_all(&self.pool)
         .await?;
+        self.file_attribute_values(rows).await
+    }
+
+    /// One value per attribute and context, with its files in order.
+    async fn file_attribute_values(
+        &self,
+        rows: Vec<FileFormValueRow>,
+    ) -> Result<Vec<FormAttributeValue>, RepositoryError> {
+        let file_ids: Vec<Uuid> = rows.iter().filter_map(|row| row.file_id).collect();
+        let files = self.files_metadata(&file_ids).await?;
         let mut values: Vec<FormAttributeValue> = Vec::new();
         for row in rows {
             let metadata = match row.file_id {
-                Some(id) => vec![self.file_metadata(id).await?],
+                Some(id) => vec![
+                    files
+                        .get(&id)
+                        .cloned()
+                        .ok_or(RepositoryError::NotFound("file"))?,
+                ],
                 None => vec![],
             };
             match values.last_mut() {
@@ -388,26 +420,7 @@ impl AttricatRepository {
         .bind(record_id)
         .fetch_all(&self.pool)
         .await?;
-        for row in file_rows {
-            let metadata = match row.file_id {
-                Some(id) => vec![self.file_metadata(id).await?],
-                None => vec![],
-            };
-            match values.last_mut() {
-                Some(FormAttributeValue::File {
-                    attribute_code,
-                    context_id,
-                    files,
-                }) if *attribute_code == row.attribute_code && *context_id == row.context_id => {
-                    files.extend(metadata)
-                }
-                _ => values.push(FormAttributeValue::File {
-                    attribute_code: row.attribute_code,
-                    context_id: row.context_id,
-                    files: metadata,
-                }),
-            }
-        }
+        values.extend(self.file_attribute_values(file_rows).await?);
         Ok(values)
     }
 
@@ -434,24 +447,7 @@ impl AttricatRepository {
         .bind(blueprint_version)
         .fetch_all(&mut **transaction)
         .await?;
-        rows.into_iter()
-            .map(|row| {
-                Ok(AttributeValue {
-                    id: row.id,
-                    record_id: row.record_id,
-                    attribute_id: row.attribute_id,
-                    value: if row.relationship_target_record_id.is_some() {
-                        Value::Null
-                    } else {
-                        native_value_json(row.native)?
-                    },
-                    relationship_target_record_id: row.relationship_target_record_id,
-                    active: row.active,
-                    context_id: row.context_id,
-                    created_at: row.created_at,
-                })
-            })
-            .collect()
+        rows.into_iter().map(current_attribute_value).collect()
     }
 
     pub(super) async fn list_attributes_in_transaction(
@@ -493,24 +489,7 @@ impl AttricatRepository {
         .bind(self.workspace_id.0)
         .fetch_all(&self.pool)
         .await?;
-        rows.into_iter()
-            .map(|row| {
-                Ok(AttributeValue {
-                    id: row.id,
-                    record_id: row.record_id,
-                    attribute_id: row.attribute_id,
-                    value: if row.relationship_target_record_id.is_some() {
-                        Value::Null
-                    } else {
-                        native_value_json(row.native)?
-                    },
-                    relationship_target_record_id: row.relationship_target_record_id,
-                    active: row.active,
-                    context_id: row.context_id,
-                    created_at: row.created_at,
-                })
-            })
-            .collect()
+        rows.into_iter().map(current_attribute_value).collect()
     }
 
     /// Values at the page cursor's database-clock high-water mark. Historical
@@ -556,24 +535,7 @@ impl AttricatRepository {
         .bind(snapshot_at)
         .fetch_all(&self.pool)
         .await?;
-        rows.into_iter()
-            .map(|row| {
-                Ok(AttributeValue {
-                    id: row.id,
-                    record_id: row.record_id,
-                    attribute_id: row.attribute_id,
-                    value: if row.relationship_target_record_id.is_some() {
-                        Value::Null
-                    } else {
-                        native_value_json(row.native)?
-                    },
-                    relationship_target_record_id: row.relationship_target_record_id,
-                    active: row.active,
-                    context_id: row.context_id,
-                    created_at: row.created_at,
-                })
-            })
-            .collect()
+        rows.into_iter().map(current_attribute_value).collect()
     }
 
     pub async fn value_history(

@@ -3,10 +3,10 @@ use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
 use super::auth::AuthenticatedPrincipal;
+use super::timing::REQUEST_ID_HEADER;
 use crate::repository::AuditContext;
 use attricat_domain::permissions::Permission;
 
-const REQUEST_ID_HEADER: &str = "x-request-id";
 const CORRELATION_ID_HEADER: &str = "x-correlation-id";
 
 /// Creates server-derived metadata that repository transactions persist before

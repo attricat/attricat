@@ -291,6 +291,41 @@ fn substitute_secret_body(
     }
 }
 
+/// The headers an extension supplied, with its idempotency key. The host
+/// controls the reserved ones.
+pub(super) fn request_headers(
+    supplied: impl IntoIterator<Item = (String, String)>,
+    idempotency_key: Option<&str>,
+) -> Result<reqwest::header::HeaderMap, String> {
+    let mut headers = reqwest::header::HeaderMap::new();
+    for (name, value) in supplied {
+        let header_name = reqwest::header::HeaderName::from_bytes(name.as_bytes())
+            .map_err(|_| "invalid request header")?;
+        if RESERVED_REQUEST_HEADERS.contains(&header_name.as_str())
+            || value.len() > MAX_REQUEST_HEADER_VALUE_BYTES
+        {
+            return Err("unsafe request header".into());
+        }
+        headers.insert(
+            header_name,
+            reqwest::header::HeaderValue::from_str(&value).map_err(|_| "invalid request header")?,
+        );
+    }
+    if let Some(key) = idempotency_key {
+        if key.is_empty()
+            || key.len() > MAX_IDEMPOTENCY_KEY_BYTES
+            || headers.contains_key("idempotency-key")
+        {
+            return Err("invalid idempotency key".into());
+        }
+        headers.insert(
+            "idempotency-key",
+            reqwest::header::HeaderValue::from_str(key).map_err(|_| "invalid idempotency key")?,
+        );
+    }
+    Ok(headers)
+}
+
 impl HostState {
     /// Executes one brokered HTTPS request (v2). See the module docs.
     pub(super) async fn network_request_v2(&self, request: &str) -> Result<String, String> {
@@ -357,34 +392,7 @@ impl HostState {
         if body.len() as u64 > rule.max_request_bytes {
             return Err("request body exceeds host permission limit".into());
         }
-        let mut headers = reqwest::header::HeaderMap::new();
-        for (name, value) in input.headers {
-            let header_name = reqwest::header::HeaderName::from_bytes(name.as_bytes())
-                .map_err(|_| "invalid request header")?;
-            if RESERVED_REQUEST_HEADERS.contains(&header_name.as_str())
-                || value.len() > MAX_REQUEST_HEADER_VALUE_BYTES
-            {
-                return Err("unsafe request header".into());
-            }
-            headers.insert(
-                header_name,
-                reqwest::header::HeaderValue::from_str(&value)
-                    .map_err(|_| "invalid request header")?,
-            );
-        }
-        if let Some(key) = &input.idempotency_key {
-            if key.is_empty()
-                || key.len() > MAX_IDEMPOTENCY_KEY_BYTES
-                || headers.contains_key("idempotency-key")
-            {
-                return Err("invalid idempotency key".into());
-            }
-            headers.insert(
-                "idempotency-key",
-                reqwest::header::HeaderValue::from_str(key)
-                    .map_err(|_| "invalid idempotency key")?,
-            );
-        }
+        let mut headers = request_headers(input.headers, input.idempotency_key.as_deref())?;
         for item in &input.secret_headers {
             let name = reqwest::header::HeaderName::from_bytes(item.header.as_bytes())
                 .map_err(|_| "invalid secret header")?;
