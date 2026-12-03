@@ -9,11 +9,13 @@ test('guides an administrator from onboarding to the explorer', async ({
   await page.route('**/api/blueprints/catalogue', (route) =>
     route.fulfill({ json: [] }),
   );
-  await page.goto('/');
-
-  await expect(
-    page.getByRole('heading', { name: 'Welcome to Attricat' }),
-  ).toBeVisible();
+  // Signing in leads to the dashboard, so both start pages guide.
+  for (const path of ['/dashboard', '/']) {
+    await page.goto(path);
+    await expect(
+      page.getByRole('heading', { name: 'Welcome to Attricat' }),
+    ).toBeVisible();
+  }
   await expect(
     page.getByRole('link', { name: 'Read the documentation' }),
   ).toHaveAttribute('href', 'https://docs.attricat.com/');

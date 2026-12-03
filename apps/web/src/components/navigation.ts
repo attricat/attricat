@@ -54,6 +54,9 @@ export const navigationRoutes = {
   workspace: '/manage/workspace',
 } as const;
 
+/** Where signing in leads unless a page was being opened. */
+export const startRoute = navigationRoutes.dashboard;
+
 // Routes rendered outside the authenticated application shell.
 export const publicRoutes = {
   invitationAccept: '/invitations/accept',

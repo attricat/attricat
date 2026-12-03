@@ -365,7 +365,7 @@ export default async () => {
     await page.getByLabel('Email').fill(bootstrapOwnerEmail);
     await page.getByLabel('Password').fill(bootstrapOwnerPassword);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.waitForURL(`${e2eWebUrl}/`);
+    await page.waitForURL(`${e2eWebUrl}/dashboard`);
     await provisionUser(context, fixtureEmail, fixturePassword);
     await provisionUser(context, resetEmail, resetPassword);
     await context.storageState({ path: storageStatePath });

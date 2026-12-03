@@ -1,3 +1,4 @@
+import { startRoute } from '../../components/navigation';
 import { Alert, Button } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -34,7 +35,7 @@ export const SingleSignOnCompletePage = ({ error }: { error?: string }) => {
     void (async () => {
       queryClient.clear();
       await queryClient.fetchQuery(sessionOptions());
-      await navigate({ replace: true, to: takeReturnLocation() ?? '/' });
+      await navigate({ replace: true, to: takeReturnLocation() ?? startRoute });
     })()
       .catch((failure: unknown) =>
         setLoadError(

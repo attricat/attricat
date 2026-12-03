@@ -3,7 +3,7 @@ title: Przeglądanie rekordów
 description: Znajduj rekordy za pomocą wyszukiwania, filtrów, faset relacji i sortowania, a następnie zapisuj i udostępniaj wyniki.
 ---
 
-**Przeglądarka rekordów** to strona główna Attricat. Wyświetla rekordy jednego schematu naraz albo podgląd wszystkich schematów i pozwala zawęzić je zapytaniem wyszukiwania, filtrami atrybutów i fasetami relacji.
+**Przeglądarka rekordów** wyświetla rekordy jednego schematu naraz albo podgląd wszystkich schematów i pozwala zawęzić je zapytaniem wyszukiwania, filtrami atrybutów i fasetami relacji.
 
 ## Wybierz, co chcesz przeglądać
 
@@ -11,7 +11,7 @@ Wybierz schemat z selektora, w którym wpisanie fragmentu nazwy lub kodu zawęż
 
 ### Pulpit
 
-Wybierz logo Attricat na górze nawigacji, aby otworzyć **Pulpit**. Obszar **Skróty** wyświetla na nim te same skróty w postaci kart, po jednej dla każdej sekcji; skróty spoza sekcji są na końcu, na karcie **Poza sekcjami**. Wybierz skrót, aby otworzyć jego schemat w przeglądarce rekordów. Widzisz tylko skróty dostępne dla Twoich ról. Wpisz tekst w polu **Filtruj skróty**, aby zawęzić karty według nazwy schematu lub sekcji; pasująca sekcja zachowuje wszystkie swoje skróty.
+**Pulpit** otwiera się po zalogowaniu, chyba że otwierano inną stronę, na przykład tę, na której wygasła sesja. Wybierz logo Attricat na górze nawigacji, aby do niego wrócić. Obszar **Skróty** wyświetla na nim te same skróty w postaci kart, po jednej dla każdej sekcji; skróty spoza sekcji są na końcu, na karcie **Poza sekcjami**. Wybierz skrót, aby otworzyć jego schemat w przeglądarce rekordów. Widzisz tylko skróty dostępne dla Twoich ról. Wpisz tekst w polu **Filtruj skróty**, aby zawęzić karty według nazwy schematu lub sekcji; pasująca sekcja zachowuje wszystkie swoje skróty.
 
 Wybierz **Wszystkie schematy**, aby zobaczyć osobną sekcję dla każdego schematu z pierwszymi pięcioma pasującymi rekordami. Zapytanie wyszukiwania dotyczy wszystkich schematów, a schematy bez dopasowań lub takie, do których pól zapytanie nie pasuje, są pomijane. Wybierz **Pokaż wszystkie** lub nagłówek kolumny, aby otworzyć dany schemat. Przeglądarka zapamiętuje w karcie przeglądarki ostatnio otwarty schemat, dopóki ponownie nie wybierzesz **Wszystkie schematy**.
 

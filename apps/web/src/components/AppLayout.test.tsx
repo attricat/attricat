@@ -251,7 +251,9 @@ describe('AppLayout sign out', () => {
     currentSessionMock.mockResolvedValue(session);
     renderAppLayout();
 
-    expect((await screen.findByTestId('navigate')).dataset.to).toBe('/');
+    expect((await screen.findByTestId('navigate')).dataset.to).toBe(
+      '/dashboard',
+    );
     pathname = '/attricat';
   });
 

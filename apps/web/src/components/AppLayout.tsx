@@ -24,7 +24,7 @@ import { useSessionCacheBoundary } from '../features/auth/useSessionCacheBoundar
 import { DesktopNavigation } from './DesktopNavigation';
 import { AppLoading } from './LoadingState';
 import { MobileNavigation } from './MobileNavigation';
-import { navigationRoutes, publicRoutes } from './navigation';
+import { publicRoutes, startRoute } from './navigation';
 import { SessionErrorState, SignOutErrorState } from './SessionErrorStates';
 import { isWithinRoute } from './sideNavigationLayout';
 import { sessionOptions } from '../features/auth/queryOptions';
@@ -126,11 +126,7 @@ export const AppLayout = () => {
   )
     return <AppLoading />;
   if (isLoginRoute)
-    return session.data ? (
-      <Navigate replace to={navigationRoutes.explore} />
-    ) : (
-      <Outlet />
-    );
+    return session.data ? <Navigate replace to={startRoute} /> : <Outlet />;
   // A failed refetch keeps the cached session, and with it any unsaved input;
   // being signed out is a successful `null`, not an error.
   if (session.isError && !session.data)

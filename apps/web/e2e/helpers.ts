@@ -340,7 +340,7 @@ export const signInAsMember = async (browser: Browser, roleCode: string) => {
   await page.getByLabel('Email').fill(member.email);
   await page.getByLabel('Password').fill(member.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/dashboard$/);
   return page;
 };
 

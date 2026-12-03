@@ -1,3 +1,4 @@
+import { startRoute } from '../../components/navigation';
 import { Alert, Button, Stack, TextField, Typography } from '@mui/material';
 import { useForm } from '@tanstack/react-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -32,7 +33,7 @@ const PasswordInvitationForm = ({
       login(identifier, email, password, secret),
     onSuccess: async (session) => {
       queryClient.setQueryData(authQueryKeys.session(), session);
-      await navigate({ replace: true, to: '/' });
+      await navigate({ replace: true, to: startRoute });
     },
   });
   const form = useForm({

@@ -1,3 +1,4 @@
+import { startRoute } from '../../components/navigation';
 import { Button, Divider, TextField } from '@mui/material';
 import { useForm } from '@tanstack/react-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -56,7 +57,7 @@ export const PasswordSetupPage = ({
       // Completing onboarding signs the user in, but this page already cached
       // the signed-out session, which would send them to sign in again.
       await queryClient.refetchQueries({ queryKey: authQueryKeys.session() });
-      await navigate({ to: '/' });
+      await navigate({ to: startRoute });
     },
   });
   const form = useForm({

@@ -143,7 +143,7 @@ test('creates a workspace user and completes onboarding', async ({
   await onboardingPage
     .getByRole('button', { name: 'Set password and join workspace' })
     .click();
-  await expect(onboardingPage).toHaveURL(/\/$/);
+  await expect(onboardingPage).toHaveURL(/\/dashboard$/);
   await expect(
     onboardingPage.getByRole('link', { name: 'Record explorer' }),
   ).toBeVisible();

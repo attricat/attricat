@@ -37,11 +37,10 @@ export const ShortcutsSection = () => {
     <SectionPaper aria-labelledby={titleId}>
       <Box
         sx={{
-          alignItems: { sm: 'center' },
+          alignItems: 'flex-start',
           display: 'flex',
-          flexDirection: { xs: 'column', sm: 'row' },
+          flexDirection: 'column',
           gap: 4,
-          justifyContent: 'space-between',
           mb: 4,
         }}
       >
@@ -58,7 +57,6 @@ export const ShortcutsSection = () => {
             label={t('dashboard.filter')}
             onChange={(event) => setFilter(event.target.value)}
             sx={{
-              flexShrink: 0,
               width: { xs: '100%', sm: shortcutFilterWidth },
             }}
             type="search"

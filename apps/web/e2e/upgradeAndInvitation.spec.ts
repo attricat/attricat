@@ -231,7 +231,7 @@ test('a removed member accepts an invitation with their password', async ({
   await invited
     .getByRole('button', { name: 'Sign in with a password to accept' })
     .click();
-  await expect(invited).toHaveURL(/\/$/);
+  await expect(invited).toHaveURL(/\/dashboard$/);
   await expect(
     invited.getByRole('link', { name: 'Record explorer' }),
   ).toBeVisible();

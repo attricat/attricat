@@ -1,3 +1,4 @@
+import { startRoute } from '../../components/navigation';
 import {
   Alert,
   Button,
@@ -184,7 +185,7 @@ const PasswordLoginForm = ({
       const session = await login(identifier, email, password);
       queryClient.clear();
       queryClient.setQueryData(authQueryKeys.session(), session);
-      await navigate({ replace: true, to: takeReturnLocation() ?? '/' });
+      await navigate({ replace: true, to: takeReturnLocation() ?? startRoute });
     },
   });
   const submitting = signIn.isPending;
