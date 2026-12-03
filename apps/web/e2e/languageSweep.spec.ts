@@ -32,6 +32,7 @@ const untranslated = new Set(
 
 const staticPages = [
   '/',
+  '/dashboard',
   '/inbox',
   '/agents',
   '/profile',

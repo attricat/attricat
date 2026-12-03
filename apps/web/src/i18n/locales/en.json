@@ -259,7 +259,17 @@
     "keepEditing": "Keep editing",
     "discardAndLeave": "Discard and leave"
   },
+  "dashboard": {
+    "title": "Dashboard",
+    "description": "Shortcuts to the records you work with.",
+    "loading": "Loading shortcuts…",
+    "emptyTitle": "No shortcuts yet",
+    "emptyDescription": "Shortcuts your workspace administrators set up for you appear here.",
+    "emptyManagerDescription": "Pin blueprints and group them into sections to open their records from here.",
+    "configure": "Set up shortcuts"
+  },
   "navigation": {
+    "attricatDashboard": "Attricat dashboard",
     "main": "Main navigation",
     "open": "Open navigation",
     "collapsePanel": "Collapse navigation panel",

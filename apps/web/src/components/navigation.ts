@@ -36,6 +36,7 @@ export const navigationRoutes = {
   auditLog: '/manage/audit-log',
   blueprints: '/manage/blueprints',
   contexts: '/manage/contexts',
+  dashboard: '/dashboard',
   dataHealth: '/manage/data-health',
   backgroundProcessing: '/manage/background-processing',
   explore: '/',

@@ -1,26 +1,35 @@
 import type { BrandVariant } from './brandIconSizes';
 import { useTranslation } from 'react-i18next';
-import { Box, Tooltip } from '@mui/material';
+import { Tooltip } from '@mui/material';
+import { navigationRoutes } from './navigation';
 import { NavigationBrandIcon } from './NavigationBrandIcon';
+import { RouterLink } from './RouterLink';
 
-/** The logo at the top of a navigation, described by the workspace. */
+/**
+ * The logo at the top of a navigation, described by the workspace. It opens
+ * the dashboard.
+ */
 export const NavigationBrand = ({
+  onClick,
   variant,
   workspaceName,
 }: {
+  onClick?: () => void;
   variant: BrandVariant;
   workspaceName?: string;
 }) => {
   const { t } = useTranslation();
   const brand = (
-    <Box
-      aria-label={t('app.attricat')}
+    <RouterLink
+      aria-label={t('navigation.attricatDashboard')}
       data-navigation-icon-trigger
-      role="img"
-      sx={{ alignItems: 'center', display: 'flex', gap: 1.5 }}
+      onClick={onClick}
+      sx={{ alignItems: 'center', display: 'flex' }}
+      to={navigationRoutes.dashboard}
+      underline="none"
     >
       <NavigationBrandIcon variant={variant} />
-    </Box>
+    </RouterLink>
   );
   // The logo keeps its own name; the workspace describes it.
   return workspaceName ? (

@@ -100,6 +100,7 @@ export type GrantInput = z.infer<typeof grantInputSchema>;
 export type ExploreNavigationConfiguration = z.infer<
   typeof exploreNavigationConfigurationSchema
 >;
+export type ExploreNavigationItem = z.infer<typeof exploreNavigationItemSchema>;
 export type ExploreNavigationEntry = z.infer<
   typeof exploreNavigationEntrySchema
 >;

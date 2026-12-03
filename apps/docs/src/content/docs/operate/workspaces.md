@@ -98,7 +98,7 @@ Invitation and onboarding emails need [SMTP configured](/reference/configuration
 
 ## Navigation
 
-**Navigation** controls the blueprint shortcuts in the Explorer sidebar. Pin published record blueprints and, optionally, limit each shortcut to certain roles so people see the parts of the catalog they work on.
+**Navigation** controls the blueprint shortcuts in the Explorer sidebar and on the [dashboard](/guides/explore/#dashboard). Pin published record blueprints and, optionally, limit each shortcut to certain roles so people see the parts of the catalog they work on.
 
 To group shortcuts, choose **Add section**, name it, and drag shortcuts into it by their handles. Drag shortcuts or whole sections to reorder them, or use their up and down arrows; at a section's edge, a shortcut's arrows move it into the neighbouring section. **Add shortcut** asks which blueprint the shortcut opens. Shortcuts outside any section are listed after the sections, under **Shortcuts**, both here and in the sidebar. **Remove section** keeps its shortcuts and moves them back there. An empty section is saved and keeps its place, but the sidebar shows it only once it has a shortcut you can see.
 

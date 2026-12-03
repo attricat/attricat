@@ -4,8 +4,7 @@ import { useDocumentationUrl } from '../app/documentation';
 import { useCan } from '../features/auth/useCan';
 import { sessionOptions } from '../features/auth/queryOptions';
 import { capabilities } from '../features/auth/capabilities';
-import { listSidebarExploreNavigation } from '../features/workspace/api';
-import { workspaceQueryKeys } from '../features/workspace/queryKeys';
+import { sidebarExploreNavigationOptions } from '../features/workspace/queryOptions';
 import {
   getVisibleManagementNavigationItems,
   getVisiblePrimaryNavigationItems,
@@ -27,10 +26,7 @@ export const useSideNavigation = () => {
     structuralSharing: true,
   });
   const session = useQuery(sessionOptions());
-  const pinnedExplore = useQuery({
-    queryKey: workspaceQueryKeys.sidebarExploreNavigation(),
-    queryFn: listSidebarExploreNavigation,
-  });
+  const pinnedExplore = useQuery(sidebarExploreNavigationOptions());
   const canBrowseExtensions = useCan(capabilities.extensionsRead);
   const exploreActive = pathname === navigationRoutes.explore;
   return {

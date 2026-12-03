@@ -77,7 +77,11 @@ export const CompactSideNavigation = ({
       }}
     >
       <Box sx={{ ...navigationHeaderSx, justifyContent: 'center' }}>
-        <NavigationBrand variant="mark" workspaceName={workspaceName} />
+        <NavigationBrand
+          onClick={panels.closeAll}
+          variant="mark"
+          workspaceName={workspaceName}
+        />
       </Box>
       <Divider />
       <List

@@ -253,6 +253,19 @@ test('groups shortcuts into collapsible sections by dragging', async ({
     await expect(
       explorer.getByRole('button', { name: section }),
     ).toHaveAttribute('aria-expanded', 'true');
+
+    // The logo opens the dashboard, with a card for each section.
+    await page.getByRole('link', { name: 'Attricat dashboard' }).click();
+    await expect(page).toHaveURL('/dashboard');
+    const dashboard = page.getByRole('main');
+    await expect(
+      dashboard.getByRole('region', { name: 'Shortcuts' }).getByRole('link'),
+    ).toHaveText([orders]);
+    await dashboard
+      .getByRole('region', { name: section })
+      .getByRole('link', { name: invoices })
+      .click();
+    await expect(page).toHaveURL(`/?blueprint=invoices_${id}&locked=true`);
   } finally {
     await setNavigation([]);
   }

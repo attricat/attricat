@@ -140,6 +140,8 @@ const sectionTitle = (t: TFunction, [section, ...rest]: Segments) => {
         : t('profile.tokenList');
     case 'agents':
       return agentsTitle(t, rest);
+    case 'dashboard':
+      return t('dashboard.title');
     case 'inbox':
       return t('navigation.inbox');
     case 'records':

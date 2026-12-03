@@ -261,7 +261,17 @@
     "keepEditing": "Kontynuuj edycję",
     "discardAndLeave": "Odrzuć i wyjdź"
   },
+  "dashboard": {
+    "title": "Pulpit",
+    "description": "Skróty do rekordów, z którymi pracujesz.",
+    "loading": "Wczytywanie skrótów…",
+    "emptyTitle": "Nie ma jeszcze skrótów",
+    "emptyDescription": "Tutaj pojawią się skróty przygotowane dla Ciebie przez administratorów obszaru roboczego.",
+    "emptyManagerDescription": "Przypnij schematy i pogrupuj je w sekcje, aby otwierać stąd ich rekordy.",
+    "configure": "Skonfiguruj skróty"
+  },
   "navigation": {
+    "attricatDashboard": "Pulpit Attricat",
     "main": "Nawigacja główna",
     "open": "Otwórz nawigację",
     "collapsePanel": "Zwiń panel nawigacji",

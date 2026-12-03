@@ -23,6 +23,7 @@ describe('pageTitle', () => {
     expect(pageTitle('/manage/workspace/tag-colors', i18n.t)).toBe(
       'Tag colors · Workspace management · Attricat',
     );
+    expect(pageTitle('/dashboard', i18n.t)).toBe('Dashboard · Attricat');
     expect(pageTitle('/inbox', i18n.t)).toBe('Inbox · Attricat');
     expect(pageTitle('/manage/lexicon', i18n.t)).toBe(
       `${i18n.t('navigation.lexicon')} · Attricat`,

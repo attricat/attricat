@@ -9,6 +9,10 @@ description: Znajduj rekordy za pomocą wyszukiwania, filtrów, faset relacji i 
 
 Wybierz schemat z selektora, w którym wpisanie fragmentu nazwy lub kodu zawęża listę, lub ze skrótu na pasku bocznym. Administratorzy obszaru roboczego decydują, które schematy pojawiają się jako skróty na pasku bocznym, i mogą grupować je w sekcje. Sekcje są początkowo zwinięte; wybierz nazwę sekcji, aby ją rozwinąć, co zwija sekcję rozwiniętą wcześniej. Przeglądarka zapamiętuje ostatnio rozwiniętą sekcję.
 
+### Pulpit
+
+Wybierz logo Attricat na górze nawigacji, aby otworzyć **Pulpit**. Wyświetla on te same skróty w postaci kart, po jednej dla każdej sekcji; skróty spoza sekcji są na końcu, na karcie **Skróty**. Wybierz skrót, aby otworzyć jego schemat w przeglądarce rekordów. Widzisz tylko skróty dostępne dla Twoich ról.
+
 Wybierz **Wszystkie schematy**, aby zobaczyć osobną sekcję dla każdego schematu z pierwszymi pięcioma pasującymi rekordami. Zapytanie wyszukiwania dotyczy wszystkich schematów, a schematy bez dopasowań lub takie, do których pól zapytanie nie pasuje, są pomijane. Wybierz **Pokaż wszystkie** lub nagłówek kolumny, aby otworzyć dany schemat. Przeglądarka zapamiętuje w karcie przeglądarki ostatnio otwarty schemat, dopóki ponownie nie wybierzesz **Wszystkie schematy**.
 
 Schematy, których rekordy należą do innego rekordu, na przykład pozycje zamówienia, mogą zostać ukryte na liście i w przeglądzie przez osobę tworzącą schemat. Wybierz **Pokaż wszystkie schematy** na końcu listy, aby zobaczyć także je; zapytanie wyszukiwania w widoku **Wszystkie schematy** je obejmuje.

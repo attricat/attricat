@@ -239,13 +239,34 @@ describe('SideNavigation', () => {
       screen.getByRole('navigation', { name: /record explorer/i }),
     ).toBeTruthy();
     expect(screen.getByRole('link', { name: /record explorer/i })).toBeTruthy();
-    const logo = screen.getByRole('img', { name: 'Attricat' });
-    expect(logo.getAttribute('aria-label')).toBe('Attricat');
+    const logo = screen.getByRole('link', { name: 'Attricat dashboard' });
     fireEvent.mouseOver(logo);
     expect(await screen.findByRole('tooltip')).toHaveProperty(
       'textContent',
       'Acme catalog',
     );
+  });
+
+  it('opens the dashboard from the logo and closes the open pane', () => {
+    const onExploreOpenChange = vi.fn();
+    renderNavigation(vi.fn(), {
+      compact: true,
+      exploreOpen: true,
+      onExploreOpenChange,
+    });
+
+    const logo = screen.getByRole('link', { name: 'Attricat dashboard' });
+    expect(logo.getAttribute('href')).toBe('/dashboard');
+    fireEvent.click(logo);
+    expect(onExploreOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('closes the mobile drawer when the logo opens the dashboard', () => {
+    currentPathname = '/dashboard';
+    const onNavigate = renderNavigation();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Attricat dashboard' }));
+    expect(onNavigate).toHaveBeenCalledOnce();
   });
 
   it('names the mobile Explorer section after the workspace', async () => {

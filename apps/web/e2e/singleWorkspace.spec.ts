@@ -56,7 +56,7 @@ test('the app names the workspace over the logo and in the Explorer', async ({
   page,
 }) => {
   await page.goto('/');
-  await page.getByRole('img', { name: 'Attricat' }).hover();
+  await page.getByRole('link', { name: 'Attricat dashboard' }).hover();
   await expect(page.getByRole('tooltip')).toHaveText('Default workspace');
   // The Explorer pane is open on the home route.
   await expect(

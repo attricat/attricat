@@ -11,7 +11,7 @@ import {
 import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { listSidebarExploreNavigation } from '../features/workspace/api';
+import type { ExploreNavigationItem } from '../features/workspace/schemas';
 import { groupExploreNavigation } from '../features/workspace/exploreNavigationSections';
 import { navigationRoutes } from './navigation';
 import { NavigationIcon } from './NavigationIcon';
@@ -21,21 +21,17 @@ import { lexiconText } from '../features/lexicon/lexicon';
 import { compactIconSize } from './iconSizes';
 import { useExpandedExploreSection } from './useExpandedExploreSection';
 
-type ExploreShortcut = Awaited<
-  ReturnType<typeof listSidebarExploreNavigation>
->[number];
-
 type ExploreNavigationLinksProps = {
   allRecordsSelected: boolean;
   onNavigate?: () => void;
   selectedBlueprintCode?: string;
-  shortcuts: readonly ExploreShortcut[] | undefined;
+  shortcuts: readonly ExploreNavigationItem[] | undefined;
 };
 
 type ShortcutLinksProps = Pick<
   ExploreNavigationLinksProps,
   'onNavigate' | 'selectedBlueprintCode'
-> & { shortcuts: readonly ExploreShortcut[] };
+> & { shortcuts: readonly ExploreNavigationItem[] };
 
 /**
  * Shortcuts carry no icon: every one would show the same. They are indented

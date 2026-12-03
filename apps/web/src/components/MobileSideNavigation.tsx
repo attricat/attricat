@@ -68,7 +68,11 @@ export const MobileSideNavigation = ({
     >
       <Box sx={{ ...navigationHeaderSx, px: primary ? 3 : 1 }}>
         {primary ? (
-          <NavigationBrand variant="wordmark" workspaceName={workspaceName} />
+          <NavigationBrand
+            onClick={onNavigate}
+            variant="wordmark"
+            workspaceName={workspaceName}
+          />
         ) : (
           <>
             <IconButton
