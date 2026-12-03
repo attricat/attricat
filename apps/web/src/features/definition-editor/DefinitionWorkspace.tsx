@@ -1,10 +1,7 @@
-import type { Monaco } from '@monaco-editor/react';
 import {
   Alert,
   Box,
   Button,
-  Chip,
-  CircularProgress,
   IconButton,
   Paper,
   Stack,
@@ -23,11 +20,8 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  definitionEditorHeight,
-  revealHighlightMs,
-  type DefinitionKind,
-} from './constants';
+import { definitionEditorHeight, type DefinitionKind } from './constants';
+import { DefinitionCheckChip } from './DefinitionCheckChip';
 import { DefinitionEditor } from './DefinitionEditor';
 import type { ReferenceAttribute } from './definitionReferences';
 import { locateDefinitionError } from './definitionErrorLocation';
@@ -37,18 +31,20 @@ import { useDefinitionLayout } from './definitionLayout';
 import { DefinitionOutlineButton } from './DefinitionOutlineButton';
 import { DefinitionProblemsButton } from './DefinitionProblemsButton';
 import { DefinitionSplitHandle } from './DefinitionSplitHandle';
-import type { DefinitionTarget } from './definitionNavigation';
 import {
   DefinitionCursorContext,
   DefinitionRevealContext,
   type RevealDefinition,
 } from './definitionReveal';
+import {
+  revealDefinitionTarget,
+  revealSelectionSource,
+  type MountedEditor,
+} from './revealDefinitionTarget';
 import { updateServerDiagnostic } from './definitionLanguage';
 import { snippetEdit, type DefinitionSnippet } from './definitionSnippets';
 import { checkStatuses, type DefinitionCheck } from './useDefinitionCheck';
-import { captionIconSize, compactIconSize } from '../../components/iconSizes';
-
-type Mounted = { editor: editor.IStandaloneCodeEditor; monaco: Monaco };
+import { compactIconSize } from '../../components/iconSizes';
 
 const lineOf = (text: string, offset: number) =>
   text.slice(0, offset).split('\n').length;
@@ -56,87 +52,6 @@ const lineOf = (text: string, offset: number) =>
 const firstLineEnd = (text: string) => {
   const end = text.indexOf('\n');
   return end < 0 ? text.length : end;
-};
-
-/** Names the cursor moves made by revealing a target for the preview. */
-const revealSelectionSource = 'definitionReveal';
-
-/** Monaco's class for briefly highlighting a range it navigated to. */
-const rangeHighlightClass = 'rangeHighlight';
-
-/**
- * Selects `focus` in the editor, scrolls it into view, and highlights the
- * block around it for a moment so the eye finds it.
- */
-const revealDefinitionTarget = (
-  { editor, monaco }: Mounted,
-  { block, focus }: DefinitionTarget,
-) => {
-  const model = editor.getModel();
-  if (!model) return;
-  const toRange = ({ end, start }: { end: number; start: number }) =>
-    monaco.Range.fromPositions(
-      model.getPositionAt(start),
-      model.getPositionAt(end),
-    );
-  const selection = toRange(focus);
-  // Below the large breakpoint the preview sits under the editor.
-  editor.getDomNode()?.scrollIntoView({ block: 'nearest' });
-  editor.setSelection(selection, revealSelectionSource);
-  editor.revealRangeInCenterIfOutsideViewport(selection);
-  editor.focus();
-  const highlight = editor.createDecorationsCollection([
-    {
-      options: { className: rangeHighlightClass, isWholeLine: true },
-      range: toRange(block),
-    },
-  ]);
-  window.setTimeout(() => highlight.clear(), revealHighlightMs);
-};
-
-const CheckStatusChip = ({
-  check,
-  errorLine,
-  onShowError,
-}: {
-  check: DefinitionCheck<unknown>;
-  errorLine?: number;
-  onShowError: () => void;
-}) => {
-  const { t } = useTranslation();
-  switch (check.status) {
-    case checkStatuses.idle:
-      return null;
-    case checkStatuses.checking:
-      return (
-        <Chip
-          icon={<CircularProgress aria-hidden size={captionIconSize} />}
-          label={t('definitionEditor.check.checking')}
-          variant="outlined"
-        />
-      );
-    case checkStatuses.valid:
-      return (
-        <Chip
-          color="success"
-          label={t('definitionEditor.check.valid')}
-          variant="outlined"
-        />
-      );
-    case checkStatuses.invalid:
-      return (
-        <Chip
-          color="error"
-          label={
-            errorLine === undefined
-              ? t('definitionEditor.check.invalid')
-              : t('definitionEditor.check.invalidAtLine', { line: errorLine })
-          }
-          onClick={errorLine === undefined ? undefined : onShowError}
-          variant="outlined"
-        />
-      );
-  }
 };
 
 /**
@@ -174,7 +89,7 @@ export const DefinitionWorkspace = ({
 }) => {
   const { t } = useTranslation();
   const previewHeadingId = useId();
-  const [mounted, setMounted] = useState<Mounted>();
+  const [mounted, setMounted] = useState<MountedEditor>();
   const [cursor, setCursor] = useState<number>();
   const layout = useDefinitionLayout();
   // Monaco keeps commands registered on mount, so they read the latest
@@ -296,7 +211,7 @@ export const DefinitionWorkspace = ({
             )}
           </IconButton>
         </Tooltip>
-        <CheckStatusChip
+        <DefinitionCheckChip
           check={check}
           errorLine={errorLine}
           onShowError={showError}

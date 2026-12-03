@@ -2,30 +2,21 @@ import { MovementAppliedNotice } from './MovementAppliedNotice';
 import { ReferencedLockNotice } from './ReferencedLockNotice';
 import { RelationshipScopeContext } from './relationshipScope';
 import { movementManagedCodes } from '../movements';
-import {
-  changeableInlineAttributes,
-  commitsImmediately,
-} from '../inlineFields';
-import { Box, Stack } from '@mui/material';
-import { useEffect, useImperativeHandle, useState, type Ref } from 'react';
+import { changeableInlineAttributes } from '../inlineFields';
+import { Box } from '@mui/material';
+import { useEffect, useImperativeHandle, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RetryButton } from '../../../components/RetryButton';
-import { checkViolationError } from '../../../api/checkViolations';
 import { ApiErrorAlert } from '../../../components/ApiErrorAlert';
-import { useViolationText } from '../../../components/useViolationText';
 import { useBeforeUnloadWarning } from '../../drafts/useBeforeUnloadWarning';
 import {
   EditableRecordLayout,
   EditableRecordSection,
 } from '../../views/components/EditableRecordLayout';
 import { attributeLabel } from '../recordDisplay';
-import { FieldSaveStatus } from './FieldSaveStatus';
 import { RecordView } from '../../views/components/RecordView';
 import type { ResolvedValue } from '../../views/components/ValueField';
-import {
-  resolveEditComponent,
-  resolveViewComponent,
-} from '../../views/components/registry';
+import { resolveEditComponent } from '../../views/components/registry';
 import {
   viewFieldEditComponents,
   viewFieldEditors,
@@ -37,32 +28,26 @@ import {
   type RecordFormResponse,
   type StatusTransitionAccess,
 } from '../api';
-import { violationFieldErrors } from '../checkViolations';
-import { validateInlineField, valuesForForm } from '../recordForm';
+import { valuesForForm } from '../recordForm';
 import {
   recordSchemaRequiredAttributes,
   headingEditableAttributes,
   smartFillFormFields,
   unplacedEditableAttributes,
 } from '../recordFormAttributes';
-import { schemaMismatchField } from '../recordFieldSaves';
 import { savedStatusLocks } from '../status';
 import { useConflictChoice, useRecordFieldSaves } from '../useRecordFieldSaves';
 import { useSuffixValues } from '../useSuffixValues';
 import { layoutSuffixPaths, type SuffixValues } from '../../views/suffixes';
-import { RecordFormAttributeEditor } from './RecordFormAttributeEditor';
 import { StatusLockNotice } from './StatusLockNotice';
-import { FieldValueAtRest } from './FieldValueAtRest';
-import { InlineFieldEditor } from './InlineFieldEditor';
 import { ReusableAttributeAttachControl } from './ReusableAttributeAttachControl';
 import { UnsavedFieldChangesGuard } from './UnsavedFieldChangesGuard';
 import { useLatestCallback } from '../../../components/useLatestCallback';
+import { RecordInlineField } from './RecordInlineField';
+import { useHeldDrafts } from '../useHeldDrafts';
+import { useInlineSaveErrors } from '../useInlineSaveErrors';
 import { InlineSaveStatus } from './InlineSaveStatus';
 import { RecordSaveConflict } from './RecordSaveConflict';
-import { resolveAttributeEditor } from '../../extensions/native/attributeEditors';
-import { ExtensionAttributeEditor } from '../../extensions/native/ExtensionAttributeEditor';
-import { nativeHostKey } from '../../extensions/native/nativeRuntime';
-import { useExtensionRuntime } from '../../extensions/useExtensionRuntime';
 
 type Props = {
   recordId: string;
@@ -120,8 +105,6 @@ export const RecordInlineFields = ({
   refreshing = false,
 }: Props & { ref?: Ref<RecordInlineFieldsHandle> }) => {
   const { t } = useTranslation();
-  const extensionRuntime = useExtensionRuntime();
-  const violationText = useViolationText();
   const allAttributes = [...attributes, ...form.reusable_attributes];
   const existingValues = [...form.values, ...form.reusable_values];
   const { changeable, locks, movementInputs, referenceLocked } =
@@ -141,22 +124,7 @@ export const RecordInlineFields = ({
       ? recordSchemaRequiredAttributes(form.blueprint.blueprint.record_schema)
       : [];
   const latestFields = valuesForForm(allAttributes, existingValues, contextId);
-  // Values that failed validation and stay with their field, by attribute.
-  const [allHeldDrafts, setHeldDrafts] = useState<
-    Readonly<Record<string, string>>
-  >({});
-  // A field that stops being editable, say locked by a status, can't show one.
-  const heldDraftCodes = Object.keys(allHeldDrafts).filter((code) =>
-    changeableCodes.includes(code),
-  );
-  const hasHeldDrafts = heldDraftCodes.length > 0;
-  const reportHeldDrafts = useLatestCallback((held: boolean) =>
-    onHeldDraftsChange?.(held),
-  );
-  useEffect(() => {
-    reportHeldDrafts(hasHeldDrafts);
-    return () => reportHeldDrafts(false);
-  }, [hasHeldDrafts, reportHeldDrafts]);
+  const heldDrafts = useHeldDrafts(changeableCodes, onHeldDraftsChange);
   const saves = useRecordFieldSaves({
     recordId,
     contextId,
@@ -189,16 +157,12 @@ export const RecordInlineFields = ({
       const fields = smartFillFormFields(changeable, values);
       if (Object.keys(fields).length === 0) return;
       // A field hidden in another view tab can't replace its own held value.
-      setHeldDrafts((held) =>
-        Object.fromEntries(
-          Object.entries(held).filter(([code]) => !(code in fields)),
-        ),
-      );
+      heldDrafts.forget(Object.keys(fields));
       saves.commitMany(fields);
     },
   }));
   // Leaving would drop changes that are not saved yet.
-  useBeforeUnloadWarning(hasPending || saves.saving || hasHeldDrafts);
+  useBeforeUnloadWarning(hasPending || saves.saving || heldDrafts.hasDrafts);
   // Changes dropped with these fields, for example on opening another
   // record, no longer wait to be saved.
   const reportPending = useLatestCallback((pending: boolean) =>
@@ -206,44 +170,10 @@ export const RecordInlineFields = ({
   );
   useEffect(() => () => reportPending(false), [reportPending]);
 
-  const violations = checkViolationError(saves.error);
-  const placedViolations = violations
-    ? violationFieldErrors(
-        violations.violations,
-        changeableCodes,
-        violationText,
-      )
-    : undefined;
-  const schemaField = schemaMismatchField(saves.error, changeableCodes);
-  const serverErrors: Record<string, string> = {
-    ...placedViolations?.fieldErrors,
-    ...(schemaField && {
-      [schemaField.code]: {
-        missing: t('records.valueRequired'),
-        forbidden: t('records.valueNotAllowed'),
-        invalid: t('records.schemaValidationFailed'),
-      }[schemaField.reason],
-    }),
-  };
-  // A change only reads as not saved once a save failed; marking fields
-  // while a save is in flight would shift the layout under the pointer.
-  const fieldErrors = saves.error
-    ? Object.fromEntries(
-        Object.keys(saves.pending).map((code) => [
-          code,
-          serverErrors[code] ?? t('records.changeNotSaved'),
-        ]),
-      )
-    : {};
-  // Errors no field can show, and violations of fields not on the page.
-  const generalError =
-    saves.error &&
-    !saves.conflict &&
-    (Object.keys(serverErrors).length === 0 ||
-      (placedViolations?.unplaced.length ?? 0) > 0)
-      ? saves.error
-      : undefined;
-
+  const { fieldErrors, generalError, unplacedViolations } = useInlineSaveErrors(
+    saves,
+    changeableCodes,
+  );
   const conflictChoice = useConflictChoice(
     recordId,
     contextId,
@@ -256,148 +186,38 @@ export const RecordInlineFields = ({
     editorReference?: EditorReference | null,
   ) => {
     if (!changeableCodes.includes(attribute.code)) return null;
-    const required = requiredAttributes.includes(attribute.code);
-    const editComponent =
-      resolveEditComponent(component) ?? editComponents.get(attribute.code);
-    const extensionEditor = resolveAttributeEditor(
-      extensionRuntime.data,
-      editorReference,
-      attribute,
-    );
-    const rules = fieldRules.get(attribute.code);
-    const display = resolveViewComponent(component);
-    const KeptDisplay = display?.showsWhileEditing
-      ? display.valueRenderer
-      : undefined;
-    // A field whose save failed keeps its editor open to show the error.
-    const AtRestDisplay =
-      resolveViewComponent(editComponent)?.editsOnRequest &&
-      fieldErrors[attribute.code] === undefined
-        ? display?.valueRenderer
-        : undefined;
-    const editor = (
-      <InlineFieldEditor
-        // View tabs reuse positions, and a draft must not move to another field.
-        key={attribute.code}
-        heldDraft={allHeldDrafts[attribute.code]}
-        immediate={commitsImmediately(attribute, editComponent)}
-        onCommit={(value) => saves.commit(attribute.code, value)}
-        onHeldDraftChange={(draft) =>
-          setHeldDrafts((held) => {
-            const next = { ...held };
-            if (draft === undefined) delete next[attribute.code];
-            else next[attribute.code] = draft;
-            return next;
-          })
+    return (
+      <RecordInlineField
+        attribute={attribute}
+        component={component}
+        contextId={contextId}
+        defaultContextId={defaultContextId}
+        editComponent={
+          resolveEditComponent(component) ?? editComponents.get(attribute.code)
         }
-        onRevert={() => saves.revert(attribute.code)}
-        renderAtRest={
-          AtRestDisplay &&
-          (({ value, onEdit }) => (
-            <FieldValueAtRest
-              attribute={attribute}
-              onEdit={onEdit}
-              required={required}
-            >
-              <AtRestDisplay
-                attribute={attribute}
-                component={component}
-                contextId={contextId ?? undefined}
-                recordId={recordId}
-                value={value}
-              />
-            </FieldValueAtRest>
-          ))
-        }
-        validate={(value) =>
-          validateInlineField(attribute, value, requiredAttributes, rules)
-        }
-        value={saves.fields[attribute.code] ?? ''}
-      >
-        {({ value, error, onChange, onCommit }) => {
-          const defaultControl = (
-            <RecordFormAttributeEditor
-              attribute={attribute}
-              component={editComponent}
-              contextId={contextId}
-              defaultContextId={defaultContextId}
-              recordId={recordId}
-              existingValues={existingValues}
-              fieldErrors={error ? { [attribute.code]: error } : fieldErrors}
-              lockedAttributes={locks}
-              movementManaged={movementManaged}
-              onChange={onChange}
-              onRecordUpdated={saves.noteRecordUpdated}
-              required={required}
-              resolvedValues={resolvedValues}
-              statusParentContextIds={statusParentContextIds}
-              statusTransitions={statusTransitions}
-              value={value}
-            />
-          );
-          // An extension's editor replaces the default control only while
-          // it is enabled, granted and healthy.
-          return extensionEditor && editorReference ? (
-            <ExtensionAttributeEditor
-              attribute={attribute}
-              contextId={contextId}
-              contribution={extensionEditor}
-              error={error ?? fieldErrors[attribute.code]}
-              fallback={defaultControl}
-              key={nativeHostKey(extensionEditor)}
-              onChange={onChange}
-              onCommit={onCommit}
-              recordId={recordId}
-              reference={editorReference}
-              required={required}
-              value={value}
-            />
-          ) : (
-            defaultControl
-          );
-        }}
-      </InlineFieldEditor>
-    );
-    const status = (
-      <FieldSaveStatus
-        onHold={saves.holdLastSave}
-        onUndo={saves.undoLastSave}
-        state={saves.fieldState(attribute.code)}
+        editorReference={editorReference}
+        existingValues={existingValues}
+        fieldErrors={fieldErrors}
+        heldDraft={heldDrafts.drafts[attribute.code]}
+        lockedAttributes={locks}
+        movementManaged={movementManaged}
+        onHeldDraftChange={(draft) => heldDrafts.hold(attribute.code, draft)}
+        recordId={recordId}
+        requiredAttributes={requiredAttributes}
+        resolvedValues={resolvedValues}
+        rules={fieldRules.get(attribute.code)}
+        saves={saves}
+        statusParentContextIds={statusParentContextIds}
+        statusTransitions={statusTransitions}
         undoFields={undoFields}
       />
-    );
-    return KeptDisplay ? (
-      // Leaves room for the editor's label, which rises above its outline.
-      <Stack spacing={4} useFlexGap>
-        {/* Sits closer to the field above than the layout's gap so it
-            reads as part of its own editor. */}
-        <Box sx={{ mt: -4 }}>
-          <KeptDisplay
-            attribute={attribute}
-            component={component}
-            contextId={contextId ?? undefined}
-            recordId={recordId}
-            value={resolvedValues[attribute.code]?.value}
-          />
-        </Box>
-        {/* Marks where the field is, to lead to it from the status. */}
-        <Box data-field-code={attribute.code} sx={{ position: 'relative' }}>
-          {editor}
-          {status}
-        </Box>
-      </Stack>
-    ) : (
-      <Box data-field-code={attribute.code} sx={{ position: 'relative' }}>
-        {editor}
-        {status}
-      </Box>
     );
   };
   const viewProps = {
     contextId: contextId ?? undefined,
     recordId,
     // Tabs and accordions point to a field whose change was not saved.
-    invalidFields: new Set([...Object.keys(fieldErrors), ...heldDraftCodes]),
+    invalidFields: new Set([...Object.keys(fieldErrors), ...heldDrafts.codes]),
     renderEditor,
     singleColumn,
     suffixValues,
@@ -408,7 +228,7 @@ export const RecordInlineFields = ({
 
   return (
     <>
-      {(unsaved || hasHeldDrafts) && <UnsavedFieldChangesGuard />}
+      {(unsaved || heldDrafts.hasDrafts) && <UnsavedFieldChangesGuard />}
       {saves.conflict && (
         <RecordSaveConflict
           attributes={changeable}
@@ -422,7 +242,7 @@ export const RecordInlineFields = ({
         <ApiErrorAlert
           action={unsaved && <RetryButton onRetry={saves.retry} />}
           error={generalError}
-          violations={placedViolations?.unplaced}
+          violations={unplacedViolations}
           sx={{ mb: 2 }}
         />
       )}
