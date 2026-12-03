@@ -722,6 +722,23 @@ impl AttricatRepository {
         .await
     }
 
+    /// Locks the run, so the calls and events added to it are numbered in turn.
+    async fn lock_agent_run(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        run_id: Uuid,
+    ) -> Result<(), RepositoryError> {
+        sqlx::query_scalar::<_, Uuid>(
+            "SELECT id FROM agent_runs WHERE id = $1 AND workspace_id = $2 FOR UPDATE",
+        )
+        .bind(run_id)
+        .bind(self.workspace_id.0)
+        .fetch_optional(&mut **tx)
+        .await?
+        .map(|_| ())
+        .ok_or(RepositoryError::NotFound("agent run"))
+    }
+
     #[allow(clippy::too_many_arguments)]
     async fn insert_agent_tool_call(
         &self,
@@ -735,16 +752,7 @@ impl AttricatRepository {
     ) -> Result<AgentToolCall, RepositoryError> {
         let mut tx = self.pool.begin().await?;
         self.ensure_task_fence(&mut tx).await?;
-        let exists = sqlx::query_scalar::<_, Uuid>(
-            "SELECT id FROM agent_runs WHERE id = $1 AND workspace_id = $2 FOR UPDATE",
-        )
-        .bind(run_id)
-        .bind(self.workspace_id.0)
-        .fetch_optional(&mut *tx)
-        .await?;
-        if exists.is_none() {
-            return Err(RepositoryError::NotFound("agent run"));
-        }
+        self.lock_agent_run(&mut tx, run_id).await?;
         let sequence: i64 = sqlx::query_scalar(
             "SELECT COALESCE(MAX(sequence) + 1, 0) FROM agent_tool_calls WHERE run_id = $1",
         )
@@ -829,16 +837,7 @@ impl AttricatRepository {
     ) -> Result<AgentRunEvent, RepositoryError> {
         let mut tx = self.pool.begin().await?;
         self.ensure_task_fence(&mut tx).await?;
-        let exists = sqlx::query_scalar::<_, Uuid>(
-            "SELECT id FROM agent_runs WHERE id = $1 AND workspace_id = $2 FOR UPDATE",
-        )
-        .bind(run_id)
-        .bind(self.workspace_id.0)
-        .fetch_optional(&mut *tx)
-        .await?;
-        if exists.is_none() {
-            return Err(RepositoryError::NotFound("agent run"));
-        }
+        self.lock_agent_run(&mut tx, run_id).await?;
         let sequence: i64 = sqlx::query_scalar(
             "SELECT COALESCE(MAX(sequence) + 1, 0) FROM agent_run_events WHERE run_id = $1",
         )

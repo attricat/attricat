@@ -20,6 +20,11 @@ use std::collections::{HashMap, HashSet};
 
 pub use attricat_blueprint::FilePolicy;
 
+mod reclaim;
+mod staged;
+
+pub use staged::StagedUploadResult;
+
 /// A file attribute's local value before and after one write.
 struct FileValueChange<'a> {
     attribute_id: Uuid,
@@ -56,30 +61,6 @@ pub struct FileUploadResult {
     pub files: Vec<UploadedFile>,
     /// The record's new `updated_at`, so an open edit form can adopt it.
     pub record_updated_at: chrono::DateTime<chrono::Utc>,
-}
-
-/// Files uploaded for a blueprint's file attribute before the record exists.
-#[derive(Clone, Debug, Serialize)]
-pub struct StagedUploadResult {
-    pub attribute_code: String,
-    pub context_id: Uuid,
-    pub files: Vec<UploadedFile>,
-    /// Creating a record must claim the files before this instant; unclaimed
-    /// files are reclaimed afterwards.
-    pub expires_at: DateTime<Utc>,
-}
-
-/// A file row locked while a create claims staged uploads.
-#[derive(sqlx::FromRow)]
-struct StagedFileRow {
-    id: Uuid,
-    staged_upload_user_id: Option<Uuid>,
-    staged_upload_blueprint_id: Option<Uuid>,
-    staged_upload_attribute_code: Option<String>,
-    staged_upload_context_id: Option<Uuid>,
-    mime_type: String,
-    display_filename: String,
-    byte_size: i64,
 }
 
 #[derive(Clone, Debug, sqlx::FromRow)]
@@ -151,6 +132,13 @@ pub(super) enum UploadClaim<'a> {
         user_id: Uuid,
         extension_id: &'a str,
     },
+}
+
+#[derive(sqlx::FromRow)]
+struct FileVariantRow {
+    file_id: Uuid,
+    #[sqlx(flatten)]
+    variant: Db<FileVariantMetadata>,
 }
 
 impl AttricatRepository {
@@ -397,19 +385,6 @@ impl AttricatRepository {
         })
     }
 
-    /// The database time `seconds` from now, as stored in a claim window.
-    async fn claim_window_end(
-        transaction: &mut Transaction<'_, Postgres>,
-        seconds: i64,
-    ) -> Result<DateTime<Utc>, RepositoryError> {
-        Ok(
-            sqlx::query_scalar("SELECT now() + make_interval(secs => $1)")
-                .bind(seconds)
-                .fetch_one(&mut **transaction)
-                .await?,
-        )
-    }
-
     /// References files from an attribute value at the given positions.
     pub(super) async fn insert_attribute_file_references_in_transaction(
         &self,
@@ -594,84 +569,6 @@ impl AttricatRepository {
         .await
     }
 
-    /// Claims files that `uploaded_by` staged for the new `record`, which the
-    /// caller has locked along with the files (see
-    /// [`Self::lock_files_in_transaction`]). Each file must be live, inside its
-    /// staging window, unclaimed, staged for the record's blueprint family and
-    /// for the value's attribute and context, and accepted by the attribute
-    /// of the record's revision. Claiming ends the staging window and clears
-    /// the binding, so a file is claimed at most once; the caller then links
-    /// the files. Every rejection is the same error, so the response does not
-    /// reveal another user's uploads.
-    pub(super) async fn claim_staged_files_in_transaction(
-        &self,
-        transaction: &mut Transaction<'_, Postgres>,
-        record: &Record,
-        uploaded_by: Uuid,
-        values: &[NewFileAttributeValue],
-    ) -> Result<(), RepositoryError> {
-        let mut requested = HashSet::new();
-        let mut lists = HashSet::new();
-        let mut expected = Vec::new();
-        for value in values {
-            let context_id = self
-                .file_upload_context(transaction, value.context_id)
-                .await?;
-            if value.file_ids.is_empty()
-                || !lists.insert((value.attribute_code.as_str(), context_id))
-            {
-                return Err(RepositoryError::InvalidFileReferences);
-            }
-            let (_, policy, _) = self
-                .file_upload_attribute(transaction, record, &value.attribute_code)
-                .await?;
-            for file_id in &value.file_ids {
-                if !requested.insert(*file_id) {
-                    return Err(RepositoryError::InvalidFileReferences);
-                }
-                expected.push((
-                    *file_id,
-                    value.attribute_code.as_str(),
-                    context_id,
-                    policy.clone(),
-                ));
-            }
-        }
-        let file_ids: Vec<Uuid> = requested.into_iter().collect();
-        let rows: HashMap<Uuid, StagedFileRow> = sqlx::query_as::<_, StagedFileRow>(
-            "SELECT id, staged_upload_user_id, staged_upload_blueprint_id, staged_upload_attribute_code, staged_upload_context_id, mime_type, display_filename, byte_size FROM files WHERE id = ANY($1) AND workspace_id = $2 AND deleted_at IS NULL AND purpose = 'attachment' AND attachment_expires_at > now() ORDER BY id FOR UPDATE",
-        )
-        .bind(&file_ids)
-        .bind(self.workspace_id.0)
-        .fetch_all(&mut **transaction)
-        .await?
-        .into_iter()
-        .map(|row| (row.id, row))
-        .collect();
-        for (file_id, attribute_code, context_id, policy) in expected {
-            let claimable = rows.get(&file_id).is_some_and(|row| {
-                row.staged_upload_user_id == Some(uploaded_by)
-                    && row.staged_upload_blueprint_id == Some(record.blueprint_id)
-                    && row.staged_upload_attribute_code.as_deref() == Some(attribute_code)
-                    && row.staged_upload_context_id == Some(context_id)
-                    && u64::try_from(row.byte_size).is_ok_and(|size| {
-                        policy.allows(&row.mime_type, &row.display_filename, size)
-                    })
-            });
-            if !claimable {
-                return Err(RepositoryError::InvalidFileReferences);
-            }
-        }
-        sqlx::query(
-            "UPDATE files SET attachment_expires_at = NULL, staged_upload_user_id = NULL, staged_upload_blueprint_id = NULL, staged_upload_attribute_code = NULL, staged_upload_context_id = NULL, updated_at = now() WHERE id = ANY($1) AND workspace_id = $2",
-        )
-        .bind(&file_ids)
-        .bind(self.workspace_id.0)
-        .execute(&mut **transaction)
-        .await?;
-        Ok(())
-    }
-
     /// Locks the workspace's file rows among `file_ids`, in ID order. A write
     /// that links several file lists takes every lock here first, so two such
     /// writes sharing files lock them in one global order and cannot
@@ -759,186 +656,6 @@ impl AttricatRepository {
         ))
     }
 
-    /// Validates a file attribute of the blueprint family's latest published
-    /// revision for uploads made before the record exists, and returns its
-    /// policy and the resolved context (the default context when omitted).
-    /// Creating the record checks the files again against its own revision.
-    pub async fn staged_upload_policy(
-        &self,
-        blueprint_id: Uuid,
-        attribute_code: &str,
-        context_id: Option<Uuid>,
-    ) -> Result<(FilePolicy, Uuid), RepositoryError> {
-        let mut transaction = self.pool.begin().await?;
-        let resolved = self
-            .staged_upload_attribute(&mut transaction, blueprint_id, attribute_code, context_id)
-            .await?;
-        transaction.commit().await?;
-        Ok(resolved)
-    }
-
-    async fn staged_upload_attribute(
-        &self,
-        transaction: &mut Transaction<'_, Postgres>,
-        blueprint_id: Uuid,
-        attribute_code: &str,
-        context_id: Option<Uuid>,
-    ) -> Result<(FilePolicy, Uuid), RepositoryError> {
-        let workspace_id = self.workspace_id.0;
-        let revision: Option<i64> = sqlx::query_scalar(
-            "SELECT version FROM blueprints WHERE id = $1 AND workspace_id = $2 AND status = 'published' AND kind = 'record' AND deleted_at IS NULL ORDER BY version DESC LIMIT 1",
-        )
-        .bind(blueprint_id)
-        .bind(workspace_id)
-        .fetch_optional(&mut **transaction)
-        .await?;
-        let version = revision.ok_or(RepositoryError::NotFound("blueprint"))?;
-        let row = sqlx::query_as::<_, (Option<Value>, String, bool)>(
-            "SELECT file_policy, context_editable, readonly FROM attributes WHERE code = $1 AND blueprint_id = $2 AND blueprint_version = $3 AND workspace_id = $4 AND value_type = $5 AND deleted_at IS NULL",
-        )
-        .bind(attribute_code)
-        .bind(blueprint_id)
-        .bind(version)
-        .bind(workspace_id)
-        .bind(ValueType::File.as_str())
-        .fetch_optional(&mut **transaction)
-        .await?
-        .ok_or(RepositoryError::AttributeNotApplicable)?;
-        let (file_policy, context_editable, readonly) = row;
-        let context_editable: ContextEditable = stored_code(context_editable)?;
-        if readonly {
-            return Err(RepositoryError::FileAttributeReadonly);
-        }
-        let policy = file_policy
-            .and_then(|value| serde_json::from_value(value).ok())
-            .ok_or(RepositoryError::InvalidFilePolicy)?;
-        let context_id = self.file_upload_context(transaction, context_id).await?;
-        self.validate_context_editable(transaction, Some(context_id), context_editable)
-            .await?;
-        Ok((policy, context_id))
-    }
-
-    /// Persists files uploaded for a blueprint's file attribute before the
-    /// record exists, bound to the uploading user, the blueprint family, the
-    /// attribute and the context. A [`STAGED_UPLOAD_LIFETIME_SECONDS`] window
-    /// protects them from reconciliation until a create claims them; see
-    /// [`Self::claim_staged_files_in_transaction`].
-    pub async fn persist_staged_uploads(
-        &self,
-        uploaded_by: Uuid,
-        blueprint_id: Uuid,
-        attribute_code: &str,
-        context_id: Option<Uuid>,
-        files: Vec<NewUploadedFile>,
-    ) -> Result<StagedUploadResult, RepositoryError> {
-        let mut transaction = self.pool.begin().await?;
-        let (policy, context_id) = self
-            .staged_upload_attribute(&mut transaction, blueprint_id, attribute_code, context_id)
-            .await?;
-        if policy.cardinality == Cardinality::One && files.len() != 1 {
-            return Err(RepositoryError::FileCardinality);
-        }
-        let expires_at =
-            Self::claim_window_end(&mut transaction, STAGED_UPLOAD_LIFETIME_SECONDS).await?;
-        let mut result = Vec::with_capacity(files.len());
-        for file in files {
-            result.push(
-                self.insert_file_in_transaction(
-                    &mut transaction,
-                    Uuid::new_v4(),
-                    file,
-                    UploadClaim::Staged {
-                        expires_at,
-                        user_id: uploaded_by,
-                        blueprint_id,
-                        attribute_code,
-                        context_id,
-                    },
-                )
-                .await?,
-            );
-        }
-        transaction.commit().await?;
-        Ok(StagedUploadResult {
-            attribute_code: attribute_code.to_owned(),
-            context_id,
-            files: result,
-            expires_at,
-        })
-    }
-
-    /// Persists files uploaded from a conversation without creating a record
-    /// attribute value. A 15-minute attachment window protects them from
-    /// reconciliation until the message attachment transaction claims them.
-    pub async fn persist_conversation_uploads(
-        &self,
-        conversation_id: Uuid,
-        uploaded_by_user_id: Uuid,
-        files: Vec<NewUploadedFile>,
-    ) -> Result<Vec<UploadedFile>, RepositoryError> {
-        let workspace_id = self.workspace_id.0;
-        let mut transaction = self.pool.begin().await?;
-        let exists: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM conversations WHERE id = $1 AND workspace_id = $2 AND archived_at IS NULL)",
-        )
-        .bind(conversation_id)
-        .bind(workspace_id)
-        .fetch_one(&mut *transaction)
-        .await?;
-        if !exists {
-            return Err(RepositoryError::NotFound("conversation"));
-        }
-        let expires_at =
-            Self::claim_window_end(&mut transaction, CONVERSATION_ATTACHMENT_LIFETIME_SECONDS)
-                .await?;
-        let mut result = Vec::with_capacity(files.len());
-        for file in files {
-            result.push(
-                self.insert_file_in_transaction(
-                    &mut transaction,
-                    Uuid::new_v4(),
-                    file,
-                    UploadClaim::Conversation {
-                        expires_at,
-                        conversation_id,
-                        user_id: uploaded_by_user_id,
-                    },
-                )
-                .await?,
-            );
-        }
-        transaction.commit().await?;
-        Ok(result)
-    }
-
-    /// Stores a file a person chose for an extension action. It stays bound to
-    /// them and to that extension, and expires unless a run claims it first.
-    pub async fn persist_extension_input_upload(
-        &self,
-        extension_id: &str,
-        uploaded_by_user_id: Uuid,
-        file: NewUploadedFile,
-    ) -> Result<UploadedFile, RepositoryError> {
-        let mut transaction = self.pool.begin().await?;
-        let expires_at =
-            Self::claim_window_end(&mut transaction, EXTENSION_INPUT_UPLOAD_LIFETIME_SECONDS)
-                .await?;
-        let uploaded = self
-            .insert_file_in_transaction(
-                &mut transaction,
-                Uuid::new_v4(),
-                file,
-                UploadClaim::ExtensionInput {
-                    expires_at,
-                    user_id: uploaded_by_user_id,
-                    extension_id,
-                },
-            )
-            .await?;
-        transaction.commit().await?;
-        Ok(uploaded)
-    }
-
     /// Returns active records that currently reference a file. Deleted records
     /// and archived attribute values cannot authorize a file read.
     pub async fn file_read_targets(
@@ -977,25 +694,60 @@ impl AttricatRepository {
     /// Reads client-safe metadata. Object keys and original filenames remain
     /// repository internals and are never serialized from this method.
     pub async fn file_metadata(&self, file_id: Uuid) -> Result<FileMetadata, RepositoryError> {
+        self.files_metadata(&[file_id])
+            .await?
+            .remove(&file_id)
+            .ok_or(RepositoryError::NotFound("file"))
+    }
+
+    /// [`Self::file_metadata`] of each live file among `file_ids`, in two
+    /// reads however many there are; deleted and unknown IDs are left out.
+    pub(super) async fn files_metadata(
+        &self,
+        file_ids: &[Uuid],
+    ) -> Result<HashMap<Uuid, FileMetadata>, RepositoryError> {
+        if file_ids.is_empty() {
+            return Ok(HashMap::new());
+        }
         let workspace_id = self.workspace_id.0;
-        let row = sqlx::query_as::<_, (Uuid, String, String, i64, String, String)>(
-            "SELECT id, display_filename, mime_type, byte_size, sha256, status FROM files WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL",
+        let rows = sqlx::query_as::<_, (Uuid, String, String, i64, String, String)>(
+            "SELECT id, display_filename, mime_type, byte_size, sha256, status FROM files WHERE id = ANY($1) AND workspace_id = $2 AND deleted_at IS NULL",
         )
-        .bind(file_id).bind(workspace_id).fetch_optional(&self.pool).await?
-        .ok_or(RepositoryError::NotFound("file"))?;
-        let variants = sqlx::query_as::<_, Db<FileVariantMetadata>>(
-            "SELECT kind, mime_type, width, height, byte_size, sha256 FROM file_variants WHERE file_id = $1 AND workspace_id = $2 ORDER BY kind",
+        .bind(file_ids)
+        .bind(workspace_id)
+        .fetch_all(&self.pool)
+        .await?;
+        let mut files = HashMap::with_capacity(rows.len());
+        for (id, filename, mime_type, byte_size, sha256, status) in rows {
+            files.insert(
+                id,
+                FileMetadata {
+                    id,
+                    filename,
+                    mime_type,
+                    byte_size,
+                    sha256,
+                    status: stored_code(status)?,
+                    variants: Vec::new(),
+                },
+            );
+        }
+        if files.is_empty() {
+            return Ok(files);
+        }
+        let variants = sqlx::query_as::<_, FileVariantRow>(
+            "SELECT file_id, kind, mime_type, width, height, byte_size, sha256 FROM file_variants WHERE file_id = ANY($1) AND workspace_id = $2 ORDER BY file_id, kind",
         )
-        .bind(file_id).bind(workspace_id).fetch_all(&self.pool).await?.into_domain();
-        Ok(FileMetadata {
-            id: row.0,
-            filename: row.1,
-            mime_type: row.2,
-            byte_size: row.3,
-            sha256: row.4,
-            status: stored_code(row.5)?,
-            variants,
-        })
+        .bind(file_ids)
+        .bind(workspace_id)
+        .fetch_all(&self.pool)
+        .await?;
+        for row in variants {
+            if let Some(file) = files.get_mut(&row.file_id) {
+                file.variants.push(row.variant.into_domain());
+            }
+        }
+        Ok(files)
     }
 
     pub async fn file_object(
@@ -1228,186 +980,4 @@ impl AttricatRepository {
     }
 }
 
-/// Every source that can still read a workspace file's stored bytes, as a
-/// predicate over a `files f` row. Reconciliation marks a live file deleted
-/// only while this holds, and a purge job removes objects only while it still
-/// holds, so a new kind of file reference must be added here and nowhere else.
-///
-/// Extension input artifacts copy the file's object key rather than its ID, so
-/// a pending or leased run keeps the original object alive until it finishes.
-const FILE_UNREFERENCED: &str = r#"(f.attachment_expires_at IS NULL OR f.attachment_expires_at <= now())
-  AND NOT EXISTS (SELECT 1 FROM attribute_file_references r WHERE r.workspace_id = f.workspace_id AND r.file_id = f.id)
-  AND NOT EXISTS (SELECT 1 FROM conversation_message_attachments a WHERE a.workspace_id = f.workspace_id AND a.file_id = f.id)
-  AND NOT EXISTS (SELECT 1 FROM workspace_memberships m WHERE m.workspace_id = f.workspace_id AND m.avatar_file_id = f.id)
-  AND NOT EXISTS (SELECT 1 FROM file_retention_holds h WHERE h.workspace_id = f.workspace_id AND h.file_id = f.id AND h.released_at IS NULL AND h.held_until > now())
-  AND NOT EXISTS (SELECT 1 FROM blueprint_connector_jobs j WHERE j.workspace_id = f.workspace_id AND j.input_file_id = f.id)
-  AND NOT EXISTS (SELECT 1 FROM extension_operation_schedules s WHERE s.workspace_id = f.workspace_id AND s.source_reference->>'input_file_id' = f.id::text)
-  AND NOT EXISTS (SELECT 1 FROM extension_operation_artifacts x JOIN extension_operation_runs run ON run.id = x.operation_run_id AND run.workspace_id = x.workspace_id WHERE x.workspace_id = f.workspace_id AND x.direction = 'input' AND x.object_key = f.original_key AND run.status IN ('pending', 'leased'))"#;
-
-/// Upper bound on files marked, or purge jobs queued, by one reconciliation.
-const RECONCILE_BATCH: i64 = 256;
-/// How long a file whose purge failed waits before it is queued again. A failure
-/// that outlasts a job's own retries, such as a missing delete permission, needs
-/// an operator rather than more attempts.
-const FAILED_PURGE_RETRY_AFTER: std::time::Duration = std::time::Duration::from_secs(60 * 60);
-
-impl SystemRepository {
-    /// Marks a bounded batch of unreferenced live files deleted, to be purged
-    /// after `grace_seconds`. Returns how many files were marked.
-    ///
-    /// Every writer that adds a file reference locks the live file row first.
-    /// Locking candidates here (skipping a file whose reference is being
-    /// written) makes the reference check and the deletion share that lock: a
-    /// reference committed first retains the file, and a reference attempted
-    /// after this commit fails its own live-file check.
-    pub async fn mark_unreferenced_files_deleted(
-        &self,
-        grace_seconds: i64,
-    ) -> Result<u64, RepositoryError> {
-        let mut transaction = self.pool.begin().await?;
-        let candidates: Vec<Uuid> = sqlx::query_scalar(AssertSqlSafe(format!(
-            "SELECT f.id FROM files f WHERE f.deleted_at IS NULL AND {FILE_UNREFERENCED} ORDER BY f.id LIMIT $1 FOR UPDATE OF f SKIP LOCKED"
-        )))
-        .bind(RECONCILE_BATCH)
-        .fetch_all(&mut *transaction)
-        .await?;
-        if candidates.is_empty() {
-            return Ok(0);
-        }
-        let marked = sqlx::query(AssertSqlSafe(format!(
-            "UPDATE files f SET status = 'deleted', deleted_at = now(), purge_after = now() + make_interval(secs => $1), updated_at = now() WHERE f.id = ANY($2) AND f.deleted_at IS NULL AND {FILE_UNREFERENCED}"
-        )))
-        .bind(grace_seconds)
-        .bind(&candidates)
-        .execute(&mut *transaction)
-        .await?
-        .rows_affected();
-        transaction.commit().await?;
-        Ok(marked)
-    }
-
-    /// Queues one purge job for each deleted file whose grace period has
-    /// passed. Returns how many jobs were queued.
-    pub async fn queue_due_file_purges(&self) -> Result<u64, RepositoryError> {
-        // Lock a bounded batch while inserting. A concurrent SELECT can still
-        // use an older snapshot, so the unique index is the final safeguard
-        // against duplicate purge jobs; ON CONFLICT handles that race.
-        let mut transaction = self.pool.begin().await?;
-        let due: Vec<(Uuid, Uuid, DateTime<Utc>)> = sqlx::query_as(
-            r#"SELECT f.workspace_id, f.id, f.purge_after FROM files f
-            WHERE f.deleted_at IS NOT NULL AND f.purge_after <= now()
-              AND NOT EXISTS (SELECT 1 FROM file_processing_jobs j WHERE j.file_id = f.id AND j.kind = 'purge' AND (j.status IN ('queued','running','retryable','completed') OR (j.status = 'failed' AND j.updated_at > now() - ($2 * interval '1 second'))))
-            ORDER BY f.purge_after, f.id
-            LIMIT $1 FOR UPDATE OF f SKIP LOCKED"#,
-        )
-        .bind(RECONCILE_BATCH)
-        .bind(FAILED_PURGE_RETRY_AFTER.as_secs() as i64)
-        .fetch_all(&mut *transaction)
-        .await?;
-        let mut queued = 0;
-        for (workspace_id, file_id, available_at) in due {
-            // The newest failure is the evidence an operator needs; a storage
-            // outage must not leave a row per attempt behind.
-            sqlx::query("DELETE FROM file_processing_jobs WHERE file_id = $1 AND kind = 'purge' AND status = 'failed'")
-                .bind(file_id)
-                .execute(&mut *transaction)
-                .await?;
-            queued += sqlx::query("INSERT INTO file_processing_jobs (id, workspace_id, file_id, kind, status, available_at) VALUES ($1,$2,$3,'purge','queued',$4) ON CONFLICT DO NOTHING")
-                .bind(Uuid::new_v4())
-                .bind(workspace_id)
-                .bind(file_id)
-                .bind(available_at)
-                .execute(&mut *transaction)
-                .await?
-                .rows_affected();
-        }
-        transaction.commit().await?;
-        Ok(queued)
-    }
-
-    /// Queues text extraction for documents that have never been extracted or
-    /// were extracted by an extractor older than `extractor_version`. Files
-    /// with a pending text job, or whose last one failed, are skipped; job
-    /// retention eventually lets a failed file be tried again. A timeout is
-    /// not a property of the document, so a timed-out extraction is likewise
-    /// tried again once retention has removed its text jobs. Returns how many
-    /// jobs were queued.
-    pub async fn queue_text_extraction_backfill(
-        &self,
-        extractor_version: u32,
-    ) -> Result<u64, RepositoryError> {
-        let mime_types = TEXT_EXTRACTION_MIME_TYPES
-            .iter()
-            .map(|mime| (*mime).to_owned())
-            .collect::<Vec<_>>();
-        // A file waiting for, running or terminally failing a text job is not
-        // queued again.
-        let blocking_statuses = [
-            FileJobStatus::Queued,
-            FileJobStatus::Running,
-            FileJobStatus::Retryable,
-            FileJobStatus::Failed,
-        ]
-        .map(|status| status.as_str().to_owned());
-        let mut transaction = self.pool.begin().await?;
-        let due: Vec<(Uuid, Uuid)> = sqlx::query_as(
-            r#"SELECT f.workspace_id, f.id FROM files f
-            WHERE f.deleted_at IS NULL AND f.mime_type = ANY($1)
-              AND NOT EXISTS (SELECT 1 FROM file_text_extractions e WHERE e.file_id = f.id AND e.extractor_version >= $2
-                AND (e.failure_reason IS DISTINCT FROM $5 OR EXISTS (SELECT 1 FROM file_processing_jobs tj WHERE tj.file_id = f.id AND tj.kind = $3)))
-              AND NOT EXISTS (SELECT 1 FROM file_processing_jobs j WHERE j.file_id = f.id AND j.kind = $3 AND j.status = ANY($6))
-            ORDER BY f.created_at, f.id
-            LIMIT $4 FOR UPDATE OF f SKIP LOCKED"#,
-        )
-        .bind(&mime_types)
-        .bind(extractor_version as i32)
-        .bind(FileJobKind::TextExtraction.as_str())
-        .bind(RECONCILE_BATCH)
-        .bind(TextExtractionFailure::TimedOut.as_str())
-        .bind(&blocking_statuses[..])
-        .fetch_all(&mut *transaction)
-        .await?;
-        let mut queued = 0;
-        for (workspace_id, file_id) in due {
-            queued += sqlx::query("INSERT INTO file_processing_jobs (id, workspace_id, file_id, kind, status) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING")
-                .bind(Uuid::new_v4())
-                .bind(workspace_id)
-                .bind(file_id)
-                .bind(FileJobKind::TextExtraction.as_str())
-                .bind(FileJobStatus::Queued.as_str())
-                .execute(&mut *transaction)
-                .await?
-                .rows_affected();
-        }
-        transaction.commit().await?;
-        Ok(queued)
-    }
-
-    /// Returns the object keys (original first, then variants) of a deleted
-    /// file whose grace period has passed and that is still unreferenced, or
-    /// `None` when its bytes must be kept.
-    pub async fn purgeable_file_objects(
-        &self,
-        workspace_id: Uuid,
-        file_id: Uuid,
-    ) -> Result<Option<Vec<String>>, RepositoryError> {
-        let original: Option<String> = sqlx::query_scalar(AssertSqlSafe(format!(
-            "SELECT f.original_key FROM files f WHERE f.id = $1 AND f.workspace_id = $2 AND f.deleted_at IS NOT NULL AND f.purge_after <= now() AND {FILE_UNREFERENCED}"
-        )))
-        .bind(file_id)
-        .bind(workspace_id)
-        .fetch_optional(&self.pool)
-        .await?;
-        let Some(original) = original else {
-            return Ok(None);
-        };
-        let variants: Vec<String> = sqlx::query_scalar(
-            "SELECT object_key FROM file_variants WHERE file_id = $1 AND workspace_id = $2 ORDER BY kind",
-        )
-        .bind(file_id)
-        .bind(workspace_id)
-        .fetch_all(&self.pool)
-        .await?;
-        Ok(Some(std::iter::once(original).chain(variants).collect()))
-    }
-}
+impl SystemRepository {}
