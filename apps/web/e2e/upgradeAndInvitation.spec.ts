@@ -73,9 +73,12 @@ test('an upgrade asks about a value in another context', async ({ page }) => {
   // Unanswered, it blocks the upgrade rather than losing the value.
   await page.getByRole('button', { name: 'Upgrade record' }).click();
   await expect(page).toHaveURL(new RegExp(`/records/${record.id}/migrate$`));
-  await page
-    .getByRole('textbox', { name: `Replacement in ${contextCode}` })
-    .fill('2');
+  const replacement = page.getByRole('textbox', {
+    name: `Replacement in ${contextCode}`,
+  });
+  // The blocked submit ends here; answering earlier could let it through.
+  await expect(replacement).toBeFocused();
+  await replacement.fill('2');
   await page.getByRole('button', { name: 'Upgrade record' }).click();
   await expect(page).toHaveURL(new RegExp(`/records/${record.id}$`));
 
