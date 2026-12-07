@@ -74,8 +74,6 @@ runs the ignored RustFS compatibility test.
   a contextual hierarchy with roll-up counts.
 - [Relationship-aware Explore search](relationship-aware-search.md): explicit
   graph traversal and structured query-language semantics.
-- [Relationships walkthrough](../examples/relationships/README.md): create
-  blueprints, records, contextual values, and relationships end to end.
 
 ## Customize The Web App
 
