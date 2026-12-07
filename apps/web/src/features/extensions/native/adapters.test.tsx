@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+import { ThemeProvider } from '@mui/material';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { NumberFieldAdapter, TextFieldAdapter } from './inputAdapters';
 import { StackAdapter } from './layoutAdapters';
+import { makeTheme } from '../../../app/theme';
 import {
   NativeFieldLabelContext,
   type NativeFieldLabel,
@@ -73,5 +75,17 @@ describe('native input adapters', () => {
     expect(screen.getByLabelText('margin formula')).toBeTruthy();
     expect(screen.getByLabelText('Note')).toBeTruthy();
     expect(screen.queryByText('Note')).toBeNull();
+  });
+
+  it('space a stack by the UI kit gap in pixels, whatever the theme unit', () => {
+    const { container } = render(
+      <ThemeProvider theme={makeTheme('light')}>
+        <StackAdapter {...adapterProps({ direction: 'vertical', gap: 'md' })} />
+        <StackAdapter {...adapterProps({ direction: 'vertical', gap: 'sm' })} />
+      </ThemeProvider>,
+    );
+    const stacks = container.querySelectorAll('.MuiStack-root');
+    expect(getComputedStyle(stacks[0]).rowGap).toBe('16px');
+    expect(getComputedStyle(stacks[1]).rowGap).toBe('8px');
   });
 });
