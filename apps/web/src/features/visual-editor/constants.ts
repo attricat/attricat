@@ -13,6 +13,7 @@ import {
   viewsKey,
 } from '../definition-editor/constants';
 import { attributeValueTypes } from '../records/valueTypes';
+import { namedViews, viewBlockTypes } from '../views/schemas';
 
 /**
  * What a field holds, in the words of the visual editor. Each kind is a
@@ -207,6 +208,42 @@ export type TextFormat = (typeof textFormats)[keyof typeof textFormats];
 
 /** The view block type that lists one attribute. */
 export const fieldBlockType = 'field';
+
+/**
+ * The views the visual editor's Views tab edits, in the order it lists them
+ * and writes new ones into `views`.
+ */
+export const visualViewNames = [
+  viewBlockTypes.dropdownOption,
+  viewBlockTypes.pageTitle,
+  namedViews.detail,
+  viewBlockTypes.table,
+  viewBlockTypes.explorer,
+  namedViews.quickCreate,
+  namedViews.linkedCreate,
+] as const;
+export type VisualViewName = (typeof visualViewNames)[number];
+
+/** Keys of views the visual editor reads and writes. */
+export const viewKeys = {
+  actions: 'actions',
+  browseBy: 'browse_by',
+  columns: 'columns',
+  componentId: 'id',
+  componentVersion: 'version',
+  field: fieldKey,
+  fields: fieldsKey,
+  label: 'label',
+  link: 'link',
+  listed: 'listed',
+  renderer: 'renderer',
+  separator: 'separator',
+  sourceBlueprint: 'source_blueprint',
+  type: discriminatorKey,
+} as const;
+
+/** The most actions `views.linked_create` may declare, as the API enforces. */
+export const maxLinkedCreateActions = 8;
 
 /** What a new field or choice is called before it has a label. */
 export const fallbackCode = 'field';

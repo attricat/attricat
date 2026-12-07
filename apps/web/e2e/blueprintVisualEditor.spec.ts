@@ -88,3 +88,65 @@ test('switches to YAML with the same definition and remembers it', async ({
     ),
   ).toBe(JSON.stringify(editorModes.yaml));
 });
+
+test('edits views in their own tab and the preview follows', async ({
+  page,
+}) => {
+  const name = `Visual views ${suffix()}`;
+  await page.goto('/manage/blueprints/new');
+  await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
+  await blueprintName(page).fill(name);
+  await page.getByRole('tab', { name: 'Views', exact: true }).click();
+
+  const chooseView = async (view: string) => {
+    await page.getByRole('combobox', { name: 'View', exact: true }).click();
+    await page.getByRole('option', { name: new RegExp(`^${view}`) }).click();
+    return page.getByRole('region', { name: view, exact: true });
+  };
+
+  const table = await chooseView('Explorer table');
+  // The preview shows the view being edited.
+  await expect(
+    page.getByRole('tab', { name: 'table', exact: true, selected: true }),
+  ).toBeVisible();
+  await table.getByRole('combobox', { name: 'Add a column' }).click();
+  await page.getByRole('option', { name: 'Notes', exact: true }).click();
+  const columns = table.getByRole('list', { name: 'Columns' });
+  await expect(columns.getByRole('listitem')).toHaveCount(2);
+  await columns.getByRole('button', { name: 'Actions for Notes' }).click();
+  await page.getByRole('menuitem', { name: 'Move up' }).click();
+  await expect(columns.getByRole('listitem').first()).toContainText('Notes');
+  const label = columns
+    .getByRole('listitem')
+    .first()
+    .getByRole('textbox', { name: 'Column label' });
+  await label.fill('Remarks');
+  await label.press('Enter');
+  await expect(columns.getByRole('listitem').first()).toContainText('Remarks');
+
+  const title = await chooseView('Page title');
+  await expect(title.getByText('Without a page title')).toBeVisible();
+  await title.getByRole('combobox', { name: 'Add a field' }).click();
+  await page.getByRole('option', { name: 'Name', exact: true }).click();
+  await expect(
+    title.getByRole('list', { name: 'Fields' }).getByRole('listitem'),
+  ).toHaveCount(1);
+
+  // The preview's sample record is still there beside the forms.
+  await expect(
+    page.getByRole('combobox', { name: 'Preview with a record' }),
+  ).toBeVisible();
+  await expect(page.getByText('Ready to save')).toBeVisible();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/\/manage\/blueprints\/[0-9a-f-]{36}$/);
+  const blueprintId = page.url().split('/').at(-1)!;
+  const { blueprint } = await request<{ blueprint: { definition: string } }>(
+    `/blueprints/${blueprintId}/versions/1`,
+  );
+  expect(blueprint.definition).toContain(
+    '  page_title:\n    type: page_title\n    fields: [name]\n',
+  );
+  expect(blueprint.definition).toContain(
+    '    columns:\n      - { field: notes, label: Remarks }\n      - { field: name }\n',
+  );
+});

@@ -1312,7 +1312,6 @@
       "yes": "Yes",
       "no": "No",
       "readonly": "Read-only in the web app",
-      "showInTable": "Show as a table column",
       "advancedKeys": "Also set in YAML: {{keys}}.",
       "customValidation": "It has validation rules that only the YAML editor shows.",
       "reusableCodeTaken": "Another reusable attribute already uses “{{code}}”.",
@@ -1344,15 +1343,101 @@
       "unsaved": "Views and required fields stop listing it; the check points out any other reference, such as in rules or unique keys.",
       "confirm": "Remove"
     },
-    "picker": {
-      "title": "Picker label",
-      "description": "The attributes that name a record when someone links to it from another record.",
-      "fields": "Attributes",
-      "missing": "Record blueprints need at least one attribute here."
-    },
     "advanced": {
       "title": "More settings",
       "description": "These parts of the definition are edited in YAML. The visual editor keeps them as they are."
+    },
+    "tabs": {
+      "label": "Blueprint parts",
+      "attributes": "Attributes",
+      "views": "Views"
+    },
+    "list": {
+      "drag": "Drag to reorder {{item}}",
+      "actions": "Actions for {{item}}",
+      "dragStart": "Picked up {{item}} at position {{position}} of {{count}}.",
+      "dragOver": "{{item}} moved to position {{position}} of {{count}}.",
+      "dragEnd": "{{item}} dropped at position {{position}} of {{count}}.",
+      "dragCancel": "Reordering cancelled. {{item}} returned to its previous position."
+    },
+    "views": {
+      "choose": "View",
+      "defined": "Set up",
+      "notDefined": "Not set up: the app uses its default",
+      "remove": "Remove view",
+      "removeDialog": {
+        "title": "Remove the view {{view}}?",
+        "confirm": "Remove"
+      },
+      "fieldList": "Fields",
+      "addField": "Add a field",
+      "separator": "Separator",
+      "separatorHelper": "Shown between the values. Leave empty for a space.",
+      "inYaml": "Also in YAML",
+      "detailInYaml": "The record page layout is edited in YAML.",
+      "otherViews": "Other views are edited in YAML: {{views}}.",
+      "table": {
+        "columns": "Columns",
+        "add": "Add a column",
+        "addHelper": "An attribute, or a path through relationships such as category.name.",
+        "label": "Column label",
+        "labelPlaceholder": "The attribute's label",
+        "link": "Link to the record",
+        "thumbnail": "Show an image thumbnail"
+      },
+      "explorer": {
+        "browseBy": "Browse by",
+        "browseByHelper": "The relationship the Browse by panel lists when the Explorer opens.",
+        "automatic": "Chosen by the Explorer",
+        "closed": "Keep the panel closed",
+        "listed": "List the blueprint in the Explorer"
+      },
+      "linkedCreate": {
+        "actions": "Actions",
+        "action": "New {{blueprint}}",
+        "through": "Linked through {{field}}",
+        "source": "Blueprint of the new record",
+        "field": "Its relationship to this record",
+        "noField": "None of its relationships can link to this blueprint.",
+        "add": "Add action"
+      },
+      "byName": {
+        "dropdown_option": {
+          "title": "Picker label",
+          "description": "The attributes that name a record wherever it is listed: relationship pickers, filter pills and search.",
+          "fallback": "Record blueprints need a picker label. Add at least one field."
+        },
+        "page_title": {
+          "title": "Page title",
+          "description": "The title of the record page's browser tab.",
+          "fallback": "Without a page title, the browser tab shows the picker label."
+        },
+        "detail": {
+          "title": "Record page",
+          "description": "The layout of the record page, its preview and the create form.",
+          "fallback": "Without a layout, the record page shows the attributes in the order they are declared."
+        },
+        "table": {
+          "title": "Explorer table",
+          "description": "The Explorer's result columns, in order.",
+          "fallback": "Without a table view, the Explorer shows its default columns. Add a column to choose them."
+        },
+        "explorer": {
+          "title": "Explorer",
+          "description": "Explorer defaults: the Browse by panel and whether the blueprint is listed.",
+          "fallback": "Without these defaults, the Explorer opens the Browse by panel when it finds a hierarchy and lists the blueprint."
+        },
+        "quick_create": {
+          "title": "Quick create",
+          "description": "The fields of the quick-create form, in order. Required attributes are always added.",
+          "fallback": "Without a list, the quick-create form shows the required attributes, then the picker label's fields, then the record page layout."
+        },
+        "linked_create": {
+          "title": "Linked create",
+          "description": "New … items in the record page's Actions menu that create a record already linked to this one.",
+          "fallback": "Without actions, the Actions menu offers no such items."
+        }
+      }
     }
   },
   "definitionEditor": {

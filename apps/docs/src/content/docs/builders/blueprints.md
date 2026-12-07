@@ -28,11 +28,19 @@ You need `blueprints.write` to create drafts and `blueprints.publish` to publish
 The blueprint editor opens in **Visual** mode, which edits a blueprint through forms instead of YAML. Switch to **YAML** at any time with the buttons above it; the editor remembers your choice.
 
 - **Blueprint** sets the name, description and, for a new blueprint, the code. While you name a new blueprint, its code follows the name until you change it.
+- A record blueprint has two tabs below it: **Attributes** and **Views**. The editor remembers the tab, and the view, you chose last.
 - **Attributes** lists what each record stores, in the order of the record form. **Add attribute** asks for a label and a type, such as Text, Choice from a list, Number, Date, Link to records, File or User or team. Its code follows the label until you change it. Tick **Required** to require a value on every record.
-- Open an attribute to change its label, help text and type, and the settings of that type: length and format limits for text, a range for numbers, the options of a choice, the blueprints a link points to and how many records it holds, or whether users or teams can be chosen. You can also set a default value, make it read-only in the web app, or show it as a table column.
+- Open an attribute to change its label, help text and type, and the settings of that type: length and format limits for text, a range for numbers, the options of a choice, the blueprints a link points to and how many records it holds, or whether users or teams can be chosen. You can also set a default value or make it read-only in the web app.
 - Drag an attribute by its handle, or use **Move up** and **Move down** in its menu, to reorder the form. **Remove** also removes it from views and required fields; the check names any other reference, such as in rules or unique keys.
-- **Picker label** chooses the attributes that name a record when someone links to it.
-- **More settings** lists what the visual editor leaves to YAML, such as rules, statuses, movements and custom views. It keeps them, and their comments, as they are.
+- **More settings** lists what the visual editor leaves to YAML, such as rules, statuses and movements. It keeps them, and their comments, as they are.
+- **Views** shows one [view](/builders/views/) at a time; choose it from the **View** list, which says which views the blueprint sets up and which use the app's default:
+  - **Picker label** and **Page title** list the fields that name a record, and the separator between them.
+  - **Explorer table** lists the result columns. Add an attribute, or type a path through relationships such as `category.name`; give a column its own label, make relationship values links, or show an image as a thumbnail.
+  - **Explorer** chooses the relationship the **Browse by** panel lists, or keeps it closed, and whether the Explorer lists the blueprint.
+  - **Quick create** lists the fields of the quick-create form.
+  - **Linked create** lists the **New …** actions of the record page: choose another blueprint and its relationship to this one.
+  - Drag a field, column or action by its handle, or use **Move up** and **Move down** in its menu. Removing a page title's, quick-create form's or Explorer table's last item, or **Remove view**, goes back to the app's default.
+  - Choosing a view shows it in the preview, and the button beside the preview's view tabs opens the view shown here. Settings the forms do not cover, such as a column's `suffix`, are named and kept.
 
 Each change in the visual editor edits only the YAML lines it needs, so comments and formatting stay. The preview, the save check and **Review changes** work as in the YAML editor. A saved attribute keeps its code, because records store values under it.
 

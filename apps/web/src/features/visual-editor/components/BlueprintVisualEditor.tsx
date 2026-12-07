@@ -1,7 +1,7 @@
 import { RestrictToVerticalAxis } from '@dnd-kit/abstract/modifiers';
 import { move } from '@dnd-kit/helpers';
 import { DragDropProvider } from '@dnd-kit/react';
-import { Button, Chip, Stack } from '@mui/material';
+import { Box, Button, Chip, Stack, Tab, Tabs } from '@mui/material';
 import { CodeIcon, PlusIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,7 @@ import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EmptyState } from '../../../components/EmptyState';
 import { compactIconSize } from '../../../components/iconSizes';
 import { sortablePlugins } from '../../../components/sortableAccessibility';
+import { useTabAccessibility } from '../../../components/useTabAccessibility';
 import { BlueprintIcon } from '../../../components/systemIcons';
 import { blueprintKinds } from '../../blueprints/constants';
 import { attributeLabel } from '../../records/recordDisplay';
@@ -16,18 +17,19 @@ import {
   addAttribute,
   moveAttribute,
   removeAttribute,
-  setDropdownFields,
   setRequired,
 } from '../definitionEdits';
+import { setDropdownFields } from '../viewEdits';
+import { blueprintEditorTabs, type BlueprintEditorTab } from '../editorPlace';
 import { parseVisualBlueprint, type BlueprintAttribute } from '../visualModel';
-import { definitionKeys, fieldKinds } from '../constants';
+import { definitionKeys, fieldKinds, type VisualViewName } from '../constants';
 import { AddAttributeDialog } from './AddAttributeDialog';
 import { AttributeRow } from './AttributeRow';
 import { AttributeSettings } from './AttributeSettings';
 import { EditorSection } from './EditorSection';
 import { UnreadableDefinitionAlert } from './UnreadableDefinitionAlert';
 import { BlueprintPropertiesSection } from './BlueprintPropertiesSection';
-import { PickerLabelSection } from './PickerLabelSection';
+import { ViewsTab } from './ViewsTab';
 
 /** Rows are dragged up and down only. */
 const verticalOnly = [RestrictToVerticalAxis];
@@ -52,7 +54,11 @@ export const BlueprintVisualEditor = ({
   expanded,
   onExpandedChange,
   savedAttributeCodes,
+  tab,
   takenBlueprintCodes,
+  onTabChange,
+  onViewChange,
+  view,
 }: {
   creating: boolean;
   definition: string;
@@ -67,8 +73,15 @@ export const BlueprintVisualEditor = ({
   savedAttributeCodes?: readonly string[];
   /** Codes other blueprints use, which a new blueprint cannot take. */
   takenBlueprintCodes?: ReadonlySet<string>;
+  /** The tab a record blueprint shows: its attributes or its views. */
+  tab: BlueprintEditorTab;
+  onTabChange: (tab: BlueprintEditorTab) => void;
+  /** The view the Views tab shows. */
+  view: VisualViewName;
+  onViewChange: (view: VisualViewName) => void;
 }) => {
   const { t } = useTranslation();
+  const tabId = useTabAccessibility();
   const parsed = useMemo(() => parseVisualBlueprint(definition), [definition]);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<BlueprintAttribute>();
@@ -119,9 +132,14 @@ export const BlueprintVisualEditor = ({
   const takenAttributeCodes = new Set(
     blueprint.attributes.map(({ code }) => code),
   );
+  // A record blueprint's views have their own tab.
   const advanced = [
     ...blueprint.advancedSections,
-    ...blueprint.otherViews.map((name) => `${definitionKeys.views}.${name}`),
+    ...(isRecord
+      ? []
+      : blueprint.views.defined.map(
+          (name) => `${definitionKeys.views}.${name}`,
+        )),
   ];
   const toggle = (code: string) =>
     onExpandedChange((current) => {
@@ -142,136 +160,161 @@ export const BlueprintVisualEditor = ({
         takenBlueprintCodes={takenBlueprintCodes}
       />
 
-      <EditorSection
-        action={
-          <Button
-            disabled={readOnly}
-            onClick={() => setAdding(true)}
-            startIcon={<PlusIcon aria-hidden size={compactIconSize} />}
-            variant="contained"
-          >
-            {t('blueprintVisual.attributes.add')}
-          </Button>
-        }
-        description={t('blueprintVisual.attributes.description')}
-        title={t('blueprintVisual.attributes.title', {
-          count: blueprint.attributes.length,
-        })}
-      >
-        {blueprint.attributes.length === 0 ? (
-          <EmptyState
-            description={t('blueprintVisual.attributes.emptyDescription')}
-            icon={BlueprintIcon}
-            title={t('blueprintVisual.attributes.empty')}
-          />
-        ) : (
-          <DragDropProvider
-            modifiers={verticalOnly}
-            onDragEnd={(event) => {
-              if (event.canceled) return;
-              const order = move(ids, event);
-              if (order === ids) return;
-              const moved = String(event.operation.source?.id);
-              const from = ids.indexOf(moved);
-              const to = order.indexOf(moved);
-              if (from >= 0 && to >= 0 && from !== to)
-                onChange(moveAttribute(definition, from, to));
-            }}
-            plugins={plugins}
-          >
-            <Stack
-              aria-label={t('blueprintVisual.attributes.listLabel')}
-              component="ul"
-              spacing={1}
-              sx={{ m: 0, p: 0 }}
-            >
-              {blueprint.attributes.map((attribute) => {
-                const id = ids[attribute.location];
-                return (
-                  <AttributeRow
-                    attribute={attribute}
-                    count={blueprint.attributes.length}
-                    disabled={readOnly}
-                    expanded={expanded.has(attribute.code)}
-                    id={id}
-                    isNew={
-                      savedAttributeCodes !== undefined &&
-                      !saved.has(attribute.code)
-                    }
-                    key={id}
-                    onMove={(to) =>
-                      onChange(
-                        moveAttribute(definition, attribute.location, to),
-                      )
-                    }
-                    onRemove={() => setRemoving(attribute)}
-                    onRequiredChange={(required) =>
-                      onChange(
-                        setRequired(definition, attribute.code, required),
-                      )
-                    }
-                    onToggle={() => toggle(attribute.code)}
-                    requiredEditable={
-                      isRecord && blueprint.recordSchemaReadable
-                    }
-                  >
-                    <AttributeSettings
-                      attribute={attribute}
-                      definition={definition}
-                      disabled={readOnly}
-                      onChange={onChange}
-                      onRename={(code) =>
-                        // A renamed attribute stays open under its new code.
-                        onExpandedChange(
-                          (current) =>
-                            new Set(
-                              [...current, code].filter(
-                                (item) => item !== attribute.code,
-                              ),
-                            ),
-                        )
-                      }
-                      onShowYaml={onShowYaml}
-                      saved={saved.has(attribute.code)}
-                      tableColumns={blueprint.tableColumns}
-                    />
-                  </AttributeRow>
-                );
-              })}
-            </Stack>
-          </DragDropProvider>
-        )}
-      </EditorSection>
-
       {isRecord && (
-        <PickerLabelSection
-          blueprint={blueprint}
-          definition={definition}
-          onChange={onChange}
-          readOnly={readOnly}
-        />
+        <Tabs
+          aria-label={t('blueprintVisual.tabs.label')}
+          onChange={(_, next: BlueprintEditorTab) => onTabChange(next)}
+          value={tab}
+        >
+          <Tab
+            {...tabId.tab(0)}
+            label={t('blueprintVisual.tabs.attributes')}
+            value={blueprintEditorTabs.attributes}
+          />
+          <Tab
+            {...tabId.tab(1)}
+            label={t('blueprintVisual.tabs.views')}
+            value={blueprintEditorTabs.views}
+          />
+        </Tabs>
       )}
 
-      {advanced.length > 0 && (
-        <EditorSection
-          action={
-            <Button
-              onClick={onShowYaml}
-              startIcon={<CodeIcon aria-hidden size={compactIconSize} />}
-              sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
+      {isRecord && tab === blueprintEditorTabs.views ? (
+        <Box {...tabId.panel(1)}>
+          <ViewsTab
+            blueprint={blueprint}
+            definition={definition}
+            onChange={onChange}
+            onShowYaml={onShowYaml}
+            onViewChange={onViewChange}
+            readOnly={readOnly}
+            view={view}
+          />
+        </Box>
+      ) : (
+        <Stack spacing={2} {...(isRecord ? tabId.panel(0) : {})}>
+          <EditorSection
+            action={
+              <Button
+                disabled={readOnly}
+                onClick={() => setAdding(true)}
+                startIcon={<PlusIcon aria-hidden size={compactIconSize} />}
+                variant="contained"
+              >
+                {t('blueprintVisual.attributes.add')}
+              </Button>
+            }
+            description={t('blueprintVisual.attributes.description')}
+            title={t('blueprintVisual.attributes.title', {
+              count: blueprint.attributes.length,
+            })}
+          >
+            {blueprint.attributes.length === 0 ? (
+              <EmptyState
+                description={t('blueprintVisual.attributes.emptyDescription')}
+                icon={BlueprintIcon}
+                title={t('blueprintVisual.attributes.empty')}
+              />
+            ) : (
+              <DragDropProvider
+                modifiers={verticalOnly}
+                onDragEnd={(event) => {
+                  if (event.canceled) return;
+                  const order = move(ids, event);
+                  if (order === ids) return;
+                  const moved = String(event.operation.source?.id);
+                  const from = ids.indexOf(moved);
+                  const to = order.indexOf(moved);
+                  if (from >= 0 && to >= 0 && from !== to)
+                    onChange(moveAttribute(definition, from, to));
+                }}
+                plugins={plugins}
+              >
+                <Stack
+                  aria-label={t('blueprintVisual.attributes.listLabel')}
+                  component="ul"
+                  spacing={1}
+                  sx={{ m: 0, p: 0 }}
+                >
+                  {blueprint.attributes.map((attribute) => {
+                    const id = ids[attribute.location];
+                    return (
+                      <AttributeRow
+                        attribute={attribute}
+                        count={blueprint.attributes.length}
+                        disabled={readOnly}
+                        expanded={expanded.has(attribute.code)}
+                        id={id}
+                        isNew={
+                          savedAttributeCodes !== undefined &&
+                          !saved.has(attribute.code)
+                        }
+                        key={id}
+                        onMove={(to) =>
+                          onChange(
+                            moveAttribute(definition, attribute.location, to),
+                          )
+                        }
+                        onRemove={() => setRemoving(attribute)}
+                        onRequiredChange={(required) =>
+                          onChange(
+                            setRequired(definition, attribute.code, required),
+                          )
+                        }
+                        onToggle={() => toggle(attribute.code)}
+                        requiredEditable={
+                          isRecord && blueprint.recordSchemaReadable
+                        }
+                      >
+                        <AttributeSettings
+                          attribute={attribute}
+                          definition={definition}
+                          disabled={readOnly}
+                          onChange={onChange}
+                          onRename={(code) =>
+                            // A renamed attribute stays open under its new code.
+                            onExpandedChange(
+                              (current) =>
+                                new Set(
+                                  [...current, code].filter(
+                                    (item) => item !== attribute.code,
+                                  ),
+                                ),
+                            )
+                          }
+                          onShowYaml={onShowYaml}
+                          saved={saved.has(attribute.code)}
+                        />
+                      </AttributeRow>
+                    );
+                  })}
+                </Stack>
+              </DragDropProvider>
+            )}
+          </EditorSection>
+
+          {advanced.length > 0 && (
+            <EditorSection
+              action={
+                <Button
+                  onClick={onShowYaml}
+                  startIcon={<CodeIcon aria-hidden size={compactIconSize} />}
+                  sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
+                >
+                  {t('blueprintVisual.editInYaml')}
+                </Button>
+              }
+              description={t('blueprintVisual.advanced.description')}
+              title={t('blueprintVisual.advanced.title')}
             >
-              {t('blueprintVisual.editInYaml')}
-            </Button>
-          }
-          description={t('blueprintVisual.advanced.description')}
-          title={t('blueprintVisual.advanced.title')}
-        >
-          <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}>
-            {advanced.map((key) => (
-              <Chip key={key} label={key} size="small" variant="outlined" />
-            ))}
-          </Stack>
-        </EditorSection>
+              <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}>
+                {advanced.map((key) => (
+                  <Chip key={key} label={key} size="small" variant="outlined" />
+                ))}
+              </Stack>
+            </EditorSection>
+          )}
+        </Stack>
       )}
 
       {adding && (
@@ -282,7 +325,7 @@ export const BlueprintVisualEditor = ({
             // A record needs a label in pickers; its first text is a good one.
             if (
               isRecord &&
-              blueprint.dropdownFields.length === 0 &&
+              !blueprint.views.dropdownOption?.fields.length &&
               attribute.kind === fieldKinds.text
             )
               next = setDropdownFields(next, [attribute.code]);

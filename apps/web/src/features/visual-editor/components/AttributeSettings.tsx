@@ -25,7 +25,6 @@ import {
   attributeCodeProblem,
   changeAttributeCode,
   setAttributeKind,
-  setTableColumn,
   type AttributeChange,
 } from '../definitionEdits';
 import type { VisualAttribute } from '../visualModel';
@@ -121,7 +120,6 @@ export const AttributeSettings = ({
   onRename,
   onShowYaml,
   saved,
-  tableColumns,
   takenCodes = noCodes,
 }: {
   attribute: VisualAttribute;
@@ -133,7 +131,6 @@ export const AttributeSettings = ({
   onShowYaml: () => void;
   /** Whether the revision being revised has it, so records store it. */
   saved: boolean;
-  tableColumns?: readonly string[];
   /** For a reusable attribute: the codes other reusable attributes use. */
   takenCodes?: ReadonlySet<string>;
 }) => {
@@ -424,16 +421,6 @@ export const AttributeSettings = ({
               onChange={(facetable) => change({ facetable })}
             />
           </>
-        )}
-        {tableColumns && (
-          <CheckboxSetting
-            checked={tableColumns.includes(attribute.code)}
-            disabled={disabled}
-            label={t('blueprintVisual.settings.showInTable')}
-            onChange={(shown) =>
-              onChange(setTableColumn(definition, attribute.code, shown))
-            }
-          />
         )}
       </Stack>
       {(attribute.advancedKeys.length > 0 ||

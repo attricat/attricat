@@ -1,7 +1,13 @@
 import { useMemo, useState } from 'react';
 import { rangeContains, scanYaml } from '../../../components/yamlOutline';
 import type { RevealDefinition } from '../../definition-editor/definitionReveal';
-import { definitionKeys } from '../constants';
+import { viewDefinition } from '../../definition-editor/definitionNavigation';
+import {
+  definitionKeys,
+  visualViewNames,
+  type VisualViewName,
+} from '../constants';
+import { blueprintEditorTabs, useBlueprintEditorPlace } from '../editorPlace';
 import { attributeRowAttribute } from './AttributeRow';
 import { BlueprintVisualEditor } from './BlueprintVisualEditor';
 import type { VisualWorkspaceProps } from './DefinitionEditorModes';
@@ -29,9 +35,23 @@ export const BlueprintVisualWorkspace = ({
   takenBlueprintCodes?: ReadonlySet<string>;
 }) => {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  // The preview leads to an attribute's declaration; here, to its settings.
+  const place = useBlueprintEditorPlace();
+  const { showView, setTab } = place;
+  // The preview leads to an attribute's declaration or a view; here, to
+  // the attribute's settings or the view in the Views tab.
   const reveal = useMemo<RevealDefinition>(
     () => (target) => {
+      const shown = scanYaml(definition).entries.find(
+        ({ path, range }) =>
+          path.length === 2 &&
+          path[0] === definitionKeys.views &&
+          rangeContains(target.block, range.start),
+      );
+      const name = String(shown?.path[1]);
+      if (shown && (visualViewNames as readonly string[]).includes(name)) {
+        showView(name as VisualViewName);
+        return;
+      }
       const declared = scanYaml(definition).entries.find(
         ({ path, valueRange }) =>
           path.length === 3 &&
@@ -42,6 +62,7 @@ export const BlueprintVisualWorkspace = ({
       );
       if (typeof declared?.value !== 'string') return;
       const code = declared.value;
+      setTab(blueprintEditorTabs.attributes);
       setExpanded((current) => new Set([...current, code]));
       // Scroll once its settings have opened.
       requestAnimationFrame(() =>
@@ -50,12 +71,18 @@ export const BlueprintVisualWorkspace = ({
           ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }),
       );
     },
-    [definition],
+    [definition, setTab, showView],
   );
+  // The preview shows the view the Views tab edits.
+  const cursor =
+    place.tab === blueprintEditorTabs.views
+      ? viewDefinition(definition, place.view)?.focus.start
+      : undefined;
 
   return (
     <VisualDefinitionWorkspace
       check={check}
+      cursor={cursor}
       onSave={onSave}
       onShowYaml={onShowYaml}
       preview={preview}
@@ -70,8 +97,12 @@ export const BlueprintVisualWorkspace = ({
         readOnly={readOnly}
         expanded={expanded}
         onExpandedChange={setExpanded}
+        onTabChange={place.setTab}
+        onViewChange={place.setView}
         savedAttributeCodes={savedAttributeCodes}
+        tab={place.tab}
         takenBlueprintCodes={takenBlueprintCodes}
+        view={place.view}
       />
     </VisualDefinitionWorkspace>
   );

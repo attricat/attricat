@@ -16,6 +16,7 @@ import type { DefinitionCheck } from '../../definition-editor/useDefinitionCheck
 export const VisualDefinitionWorkspace = ({
   check,
   children,
+  cursor,
   onSave,
   onShowYaml,
   preview,
@@ -25,6 +26,8 @@ export const VisualDefinitionWorkspace = ({
   check: DefinitionCheck<unknown>;
   /** The visual editor. */
   children: ReactNode;
+  /** Where in the definition the visual editor is, for the preview. */
+  cursor?: number;
   onSave: () => void;
   onShowYaml: () => void;
   preview: ReactNode;
@@ -85,6 +88,7 @@ export const VisualDefinitionWorkspace = ({
         </Box>
         <DefinitionPreviewPanel
           check={check}
+          cursor={cursor}
           errorAction={{
             label: t('blueprintVisual.showInYaml'),
             onClick: onShowYaml,

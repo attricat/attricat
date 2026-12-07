@@ -28,11 +28,19 @@ Do tworzenia szkiców potrzebujesz uprawnienia `blueprints.write`, a do ich publ
 Edytor schematów otwiera się w trybie **Wizualny**, w którym schemat edytuje się w formularzach zamiast w YAML. Przyciskami nad edytorem możesz w każdej chwili przełączyć się na **YAML**; edytor zapamiętuje ten wybór.
 
 - **Schemat** ustawia nazwę, opis i, w nowym schemacie, kod. Gdy nadajesz nazwę nowemu schematowi, jego kod podąża za nią, dopóki go nie zmienisz.
+- Schemat rekordu ma pod spodem dwie karty: **Atrybuty** i **Widoki**. Edytor zapamiętuje ostatnio wybraną kartę i widok.
 - **Atrybuty** wymieniają, co przechowuje każdy rekord, w kolejności pól formularza rekordu. **Dodaj atrybut** pyta o etykietę i typ, na przykład Tekst, Wybór z listy, Liczba, Data, Powiązanie z rekordami, Plik albo Użytkownik lub zespół. Kod podąża za etykietą, dopóki go nie zmienisz. Zaznacz **Wymagany**, aby każdy rekord musiał mieć wartość.
-- Rozwiń atrybut, aby zmienić jego etykietę, tekst pomocy i typ oraz ustawienia tego typu: limity długości i format tekstu, zakres liczb, opcje wyboru, schematy, z którymi łączy powiązanie, i liczbę powiązanych rekordów albo to, czy można wybrać użytkowników lub zespoły. Możesz też ustawić wartość domyślną, zablokować edycję w aplikacji internetowej lub pokazać atrybut jako kolumnę tabeli.
+- Rozwiń atrybut, aby zmienić jego etykietę, tekst pomocy i typ oraz ustawienia tego typu: limity długości i format tekstu, zakres liczb, opcje wyboru, schematy, z którymi łączy powiązanie, i liczbę powiązanych rekordów albo to, czy można wybrać użytkowników lub zespoły. Możesz też ustawić wartość domyślną lub zablokować edycję w aplikacji internetowej.
 - Przeciągnij atrybut za uchwyt albo użyj **Przenieś w górę** i **Przenieś w dół** w jego menu, aby zmienić kolejność pól formularza. **Usuń** usuwa go także z widoków i pól wymaganych; sprawdzenie wskaże każde inne odwołanie, na przykład w regułach lub kluczach unikalnych.
-- **Etykieta w selektorze** wybiera atrybuty, które nazywają rekord, gdy ktoś łączy go z innym rekordem.
-- **Więcej ustawień** wymienia to, co edytor wizualny zostawia w YAML, na przykład reguły, statusy, przesunięcia i własne widoki. Zachowuje je bez zmian, razem z komentarzami.
+- **Więcej ustawień** wymienia to, co edytor wizualny zostawia w YAML, na przykład reguły, statusy i przesunięcia. Zachowuje je bez zmian, razem z komentarzami.
+- **Widoki** pokazują jeden [widok](/pl/builders/views/) naraz; wybierz go z listy **Widok**, która mówi, które widoki schemat konfiguruje, a które korzystają z ustawień domyślnych aplikacji:
+  - **Etykieta w selektorze** i **Tytuł strony** wymieniają pola, które nazywają rekord, oraz separator między nimi.
+  - **Tabela przeglądarki rekordów** wymienia kolumny wyników. Dodaj atrybut albo wpisz ścieżkę przez relacje, na przykład `category.name`; nadaj kolumnie własną etykietę, zamień wartości relacji w linki albo pokaż obraz jako miniaturę.
+  - **Przeglądarka rekordów** wybiera relację, którą pokazuje panel **Przeglądaj według**, albo zostawia go zamkniętym, oraz to, czy przeglądarka rekordów pokazuje schemat na liście.
+  - **Szybkie tworzenie** wymienia pola formularza szybkiego tworzenia.
+  - **Tworzenie powiązanych rekordów** wymienia akcje **Nowy …** na stronie rekordu: wybierz inny schemat i jego relację z tym schematem.
+  - Przeciągnij pole, kolumnę lub akcję za uchwyt albo użyj **Przenieś w górę** i **Przenieś w dół** w menu. Usunięcie ostatniej pozycji tytułu strony, formularza szybkiego tworzenia lub tabeli przeglądarki rekordów albo **Usuń widok** przywraca ustawienia domyślne aplikacji.
+  - Wybrany widok pokazuje się w podglądzie, a przycisk obok kart widoków w podglądzie otwiera tutaj pokazany widok. Ustawienia, których formularze nie obejmują, na przykład `suffix` kolumny, są wymienione i zachowane.
 
 Każda zmiana w edytorze wizualnym zmienia tylko potrzebne wiersze YAML, więc komentarze i formatowanie zostają. Podgląd, sprawdzenie przed zapisem i **Przejrzyj zmiany** działają tak samo jak w edytorze YAML. Zapisany atrybut zachowuje swój kod, bo rekordy zapisują pod nim wartości.
 

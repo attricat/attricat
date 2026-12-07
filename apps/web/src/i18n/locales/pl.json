@@ -1380,7 +1380,6 @@
       "yes": "Tak",
       "no": "Nie",
       "readonly": "Tylko do odczytu w aplikacji internetowej",
-      "showInTable": "Pokaż jako kolumnę tabeli",
       "advancedKeys": "Ustawione także w YAML: {{keys}}.",
       "customValidation": "Ma reguły walidacji widoczne tylko w edytorze YAML.",
       "reusableCodeTaken": "Inny atrybut wielokrotnego użytku używa już kodu „{{code}}”.",
@@ -1412,15 +1411,101 @@
       "unsaved": "Widoki i pola wymagane przestają go wymieniać; sprawdzenie wskaże każde inne odwołanie, na przykład w regułach lub kluczach unikalnych.",
       "confirm": "Usuń"
     },
-    "picker": {
-      "title": "Etykieta w selektorze",
-      "description": "Atrybuty, które nazywają rekord, gdy ktoś łączy go z innym rekordem.",
-      "fields": "Atrybuty",
-      "missing": "Schematy rekordów potrzebują tu co najmniej jednego atrybutu."
-    },
     "advanced": {
       "title": "Więcej ustawień",
       "description": "Te części definicji edytuje się w YAML. Edytor wizualny zachowuje je bez zmian."
+    },
+    "tabs": {
+      "label": "Części schematu",
+      "attributes": "Atrybuty",
+      "views": "Widoki"
+    },
+    "list": {
+      "drag": "Przeciągnij, aby zmienić kolejność: {{item}}",
+      "actions": "Akcje: {{item}}",
+      "dragStart": "Podniesiono {{item}} na pozycji {{position}} z {{count}}.",
+      "dragOver": "{{item}} przeniesiono na pozycję {{position}} z {{count}}.",
+      "dragEnd": "Upuszczono {{item}} na pozycji {{position}} z {{count}}.",
+      "dragCancel": "Anulowano zmianę kolejności. {{item}} wraca na poprzednią pozycję."
+    },
+    "views": {
+      "choose": "Widok",
+      "defined": "Skonfigurowany",
+      "notDefined": "Nieskonfigurowany: aplikacja używa ustawień domyślnych",
+      "remove": "Usuń widok",
+      "removeDialog": {
+        "title": "Usunąć widok „{{view}}”?",
+        "confirm": "Usuń"
+      },
+      "fieldList": "Pola",
+      "addField": "Dodaj pole",
+      "separator": "Separator",
+      "separatorHelper": "Wyświetlany między wartościami. Pozostaw pusty, aby użyć spacji.",
+      "inYaml": "Także w YAML",
+      "detailInYaml": "Układ strony rekordu edytuje się w YAML.",
+      "otherViews": "Pozostałe widoki edytuje się w YAML: {{views}}.",
+      "table": {
+        "columns": "Kolumny",
+        "add": "Dodaj kolumnę",
+        "addHelper": "Atrybut lub ścieżka przez relacje, na przykład category.name.",
+        "label": "Etykieta kolumny",
+        "labelPlaceholder": "Etykieta atrybutu",
+        "link": "Link do rekordu",
+        "thumbnail": "Pokaż miniaturę obrazu"
+      },
+      "explorer": {
+        "browseBy": "Przeglądaj według",
+        "browseByHelper": "Relacja, którą panel „Przeglądaj według” pokazuje po otwarciu przeglądarki rekordów.",
+        "automatic": "Wybierana przez przeglądarkę rekordów",
+        "closed": "Panel domyślnie zamknięty",
+        "listed": "Pokazuj schemat w przeglądarce rekordów"
+      },
+      "linkedCreate": {
+        "actions": "Akcje",
+        "action": "Nowy: {{blueprint}}",
+        "through": "Powiązany przez: {{field}}",
+        "source": "Schemat nowego rekordu",
+        "field": "Jego relacja z tym rekordem",
+        "noField": "Żadna z jego relacji nie może wskazywać na ten schemat.",
+        "add": "Dodaj akcję"
+      },
+      "byName": {
+        "dropdown_option": {
+          "title": "Etykieta w selektorze",
+          "description": "Atrybuty, które nazywają rekord wszędzie, gdzie jest wymieniony: w selektorach relacji, filtrach i wyszukiwaniu.",
+          "fallback": "Schematy rekordów potrzebują etykiety w selektorze. Dodaj co najmniej jedno pole."
+        },
+        "page_title": {
+          "title": "Tytuł strony",
+          "description": "Tytuł karty przeglądarki ze stroną rekordu.",
+          "fallback": "Bez tytułu strony karta przeglądarki pokazuje etykietę z selektora."
+        },
+        "detail": {
+          "title": "Strona rekordu",
+          "description": "Układ strony rekordu, jego podglądu i formularza tworzenia.",
+          "fallback": "Bez układu strona rekordu pokazuje atrybuty w kolejności, w jakiej je zadeklarowano."
+        },
+        "table": {
+          "title": "Tabela przeglądarki rekordów",
+          "description": "Kolumny wyników w przeglądarce rekordów, w kolejności.",
+          "fallback": "Bez widoku tabeli przeglądarka rekordów pokazuje domyślne kolumny. Dodaj kolumnę, aby je wybrać."
+        },
+        "explorer": {
+          "title": "Przeglądarka rekordów",
+          "description": "Ustawienia domyślne przeglądarki rekordów: panel „Przeglądaj według” i to, czy schemat jest na liście.",
+          "fallback": "Bez tych ustawień przeglądarka rekordów otwiera panel „Przeglądaj według”, gdy znajdzie hierarchię, i pokazuje schemat na liście."
+        },
+        "quick_create": {
+          "title": "Szybkie tworzenie",
+          "description": "Pola formularza szybkiego tworzenia, w kolejności. Wymagane atrybuty są dodawane zawsze.",
+          "fallback": "Bez listy formularz szybkiego tworzenia pokazuje wymagane atrybuty, potem pola etykiety z selektora, a potem układ strony rekordu."
+        },
+        "linked_create": {
+          "title": "Tworzenie powiązanych rekordów",
+          "description": "Pozycje „Nowy …” w menu Akcje na stronie rekordu, które tworzą rekord od razu powiązany z tym.",
+          "fallback": "Bez akcji menu Akcje nie ma takich pozycji."
+        }
+      }
     }
   },
   "definitionEditor": {

@@ -18,6 +18,7 @@ import { isJsonObject } from '../../api/jsonObject';
 import { attributeDialect } from './attributeDialects';
 import type { ChoiceOption } from '../records/choices';
 import { readEmbeddedSchema, type JsonObject } from './embeddedSchema';
+import { parseVisualViews, type VisualViews } from './viewModel';
 
 /** One attribute as the visual editor shows it. */
 export type VisualAttribute = {
@@ -64,14 +65,9 @@ export type VisualBlueprint = {
   description?: string;
   kind: string;
   attributes: BlueprintAttribute[];
-  /** The fields that name a record in pickers; none without the view. */
-  dropdownFields: string[];
-  /** Fields shown as table columns; absent without a table view. */
-  tableColumns?: string[];
   /** Top-level keys the visual editor leaves to YAML. */
   advancedSections: string[];
-  /** Views other than the picker label and table, which YAML edits. */
-  otherViews: string[];
+  views: VisualViews;
   /** Whether `record_schema` could be read, so required fields can change. */
   recordSchemaReadable: boolean;
 };
@@ -244,17 +240,6 @@ const visualAttribute = (
   };
 };
 
-/** The fields a table view lists as plain or rendered columns. */
-const tableColumnFields = (table: unknown) => {
-  const columns = isJsonObject(table) ? table[keys.columns] : undefined;
-  if (!Array.isArray(columns)) return undefined;
-  return columns.flatMap((column: unknown) =>
-    isJsonObject(column) && typeof column[keys.field] === 'string'
-      ? [column[keys.field] as string]
-      : [],
-  );
-};
-
 /** The YAML mapping `definition` holds, or why it cannot be read. */
 const parseMapping = (
   definition: string,
@@ -296,9 +281,6 @@ export const parseVisualBlueprint = (
 
   const recordSchema = readEmbeddedSchema(root[keys.recordSchema]);
   const required = new Set(strings(recordSchema?.[schemaKeywords.required]));
-  const viewsValue = root[keys.views];
-  const views: JsonObject = isJsonObject(viewsValue) ? viewsValue : {};
-  const dropdown = views[keys.dropdownOption];
   return {
     blueprint: {
       advancedSections: Object.keys(root).filter(
@@ -316,16 +298,10 @@ export const parseVisualBlueprint = (
       ),
       code: text(root[keys.code]) ?? '',
       description: text(root[keys.description]),
-      dropdownFields: isJsonObject(dropdown)
-        ? strings(dropdown[keys.fields])
-        : [],
       kind: text(root[keys.kind]) ?? '',
       name: text(root[keys.name]) ?? '',
-      otherViews: Object.keys(views).filter(
-        (name) => name !== keys.dropdownOption && name !== keys.table,
-      ),
       recordSchemaReadable: recordSchema !== undefined,
-      tableColumns: tableColumnFields(views[keys.table]),
+      views: parseVisualViews(root[keys.views]),
     },
   };
 };

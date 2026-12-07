@@ -43,6 +43,7 @@ import {
 } from './keyOrder';
 import { attributeDialect } from './attributeDialects';
 import { editYaml } from './preservingYamlEdit';
+import { moveItem } from './yamlLists';
 import { separatesNewItem } from '../definition-editor/listItemSpacing';
 
 /**
@@ -51,7 +52,7 @@ import { separatesNewItem } from '../definition-editor/listItemSpacing';
  * line it does not change. They throw when the text is not valid YAML.
  */
 
-const rootMap = (document: Document) => {
+export const rootMap = (document: Document) => {
   if (!isMap(document.contents)) throw new Error('not a mapping');
   return document.contents;
 };
@@ -408,15 +409,7 @@ export const addAttribute = (
 /** Moves the field at `from` to position `to`. */
 export const moveAttribute = (definition: string, from: number, to: number) =>
   editYaml(definition, (document) => {
-    const list = attributeList(document);
-    if (to < 0 || to >= list.items.length || from === to) return;
-    const spacing = list.items.map((item) => (item as Node).spaceBefore);
-    const [moved] = list.items.splice(from, 1);
-    list.items.splice(to, 0, moved);
-    // Blank lines belong to positions, not to the items that move.
-    list.items.forEach((item, position) => {
-      (item as Node).spaceBefore = spacing[position];
-    });
+    moveItem(attributeList(document), from, to);
   });
 
 /** Whether `record_schema` requires `code`. */
@@ -583,53 +576,3 @@ export const changeAttributeCode = (
   const renamed = renameAttribute(definition, location, code);
   return 'definition' in renamed ? renamed.definition : undefined;
 };
-
-const viewsMap = (document: Document) => {
-  const root = rootMap(document);
-  const views = root.get(keys.views, true);
-  if (isMap(views)) return views;
-  const created = new YAMLMap();
-  placePair(root, document.createPair(keys.views, created), blueprintKeyOrder);
-  return created;
-};
-
-/** The fields that name a record in relationship pickers. */
-export const setDropdownFields = (definition: string, fields: string[]) =>
-  editYaml(definition, (document) => {
-    const views = viewsMap(document);
-    const view = views.get(keys.dropdownOption, true);
-    const list = new YAMLSeq();
-    list.flow = true;
-    list.items.push(...fields);
-    if (isMap(view)) {
-      view.set(keys.fields, list);
-      return;
-    }
-    const created = new YAMLMap();
-    created.set(keys.type, keys.dropdownOption);
-    created.set(keys.fields, list);
-    views.items.unshift(document.createPair(keys.dropdownOption, created));
-  });
-
-/** Adds or removes a plain table column for `code`. */
-export const setTableColumn = (
-  definition: string,
-  code: string,
-  shown: boolean,
-) =>
-  editYaml(definition, (document) => {
-    const table = rootMap(document).getIn([keys.views, keys.table], true);
-    if (!isMap(table)) return;
-    const columns = table.get(keys.columns, true);
-    if (!isSeq(columns)) return;
-    if (!shown) {
-      columns.items = columns.items.filter(
-        (column) => !(isMap(column) && column.get(keys.field) === code),
-      );
-      return;
-    }
-    const column = new YAMLMap();
-    column.flow = true;
-    column.set(keys.field, code);
-    columns.items.push(column);
-  });

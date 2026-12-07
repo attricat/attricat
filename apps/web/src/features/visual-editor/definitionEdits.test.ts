@@ -9,10 +9,9 @@ import {
   renameAttribute,
   setAttributeKind,
   setBlueprintProperties,
-  setDropdownFields,
   setRequired,
-  setTableColumn,
 } from './definitionEdits';
+import { setDropdownFields } from './viewEdits';
 import { parseVisualBlueprint, type VisualBlueprint } from './visualModel';
 import { fieldKinds } from './constants';
 
@@ -172,8 +171,10 @@ describe('blueprint edits', () => {
     const removed = removeAttribute(productDefinition, index);
     const after = blueprint(removed);
     expect(after.attributes.map(({ code }) => code)).not.toContain('sku');
-    expect(after.dropdownFields).toEqual(['name']);
-    expect(after.tableColumns).not.toContain('sku');
+    expect(after.views.dropdownOption?.fields).toEqual(['name']);
+    expect(after.views.table?.columns?.map(({ field }) => field)).not.toContain(
+      'sku',
+    );
     expect(removed).not.toMatch(/field: sku/);
     expect(removed).toContain('"required":["name","price","status"]');
   });
@@ -199,14 +200,7 @@ describe('blueprint edits', () => {
     expect(moved).toContain('value_type: string\n\n  - code: name');
   });
 
-  it('manages picker labels, table columns and required fields', () => {
-    const labelled = setDropdownFields(basicDefinition, ['name', 'notes']);
-    expect(labelled).toContain('fields: [name, notes]');
-    const shown = setTableColumn(labelled, 'notes', true);
-    expect(blueprint(shown).tableColumns).toEqual(['name', 'notes']);
-    expect(
-      blueprint(setTableColumn(shown, 'notes', false)).tableColumns,
-    ).toEqual(['name']);
+  it('manages required fields', () => {
     const optional = setRequired(basicDefinition, 'name', false);
     expect(optional).toContain(`record_schema: '{"type":"object"}'`);
   });
