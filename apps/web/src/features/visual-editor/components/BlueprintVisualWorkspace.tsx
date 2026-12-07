@@ -1,10 +1,10 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { rangeContains, scanYaml } from '../../../components/yamlOutline';
 import type { RevealDefinition } from '../../definition-editor/definitionReveal';
-import type { DefinitionCheck } from '../../definition-editor/useDefinitionCheck';
 import { definitionKeys } from '../constants';
 import { attributeRowAttribute } from './AttributeRow';
 import { BlueprintVisualEditor } from './BlueprintVisualEditor';
+import type { VisualWorkspaceProps } from './DefinitionEditorModes';
 import { VisualDefinitionWorkspace } from './VisualDefinitionWorkspace';
 
 /** The visual blueprint editor in its workspace. */
@@ -20,18 +20,13 @@ export const BlueprintVisualWorkspace = ({
   savedAttributeCodes,
   takenBlueprintCodes,
   toolbar,
-}: {
-  check: DefinitionCheck<unknown>;
+}: VisualWorkspaceProps & {
   creating: boolean;
   definition: string;
   onChange: (definition: string) => void;
-  onSave: () => void;
-  onShowYaml: () => void;
-  preview: ReactNode;
   readOnly: boolean;
   savedAttributeCodes?: readonly string[];
   takenBlueprintCodes?: ReadonlySet<string>;
-  toolbar: ReactNode;
 }) => {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   // The preview leads to an attribute's declaration; here, to its settings.

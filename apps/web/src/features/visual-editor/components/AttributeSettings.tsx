@@ -20,21 +20,19 @@ import { compactIconSize } from '../../../components/iconSizes';
 import { lexiconText } from '../../lexicon/lexicon';
 import { principalKinds } from '../../principals/constants';
 import { attributeCardinalities } from '../../records/constants';
-import { invalidCodeProblem } from '../../definition-editor/definitionNames';
 import {
   changeAttribute,
-  renameAttribute,
-  renameAttributeProblem,
+  attributeCodeProblem,
+  changeAttributeCode,
   setAttributeKind,
   setTableColumn,
   type AttributeChange,
-} from '../blueprintEdits';
-import type { VisualAttribute } from '../blueprintModel';
+} from '../definitionEdits';
+import type { VisualAttribute } from '../visualModel';
 import { attributeDialect } from '../attributeDialects';
 import {
   defaultableFieldKinds,
   fieldKinds,
-  standaloneAttribute,
   textFormats,
   type FieldKind,
   type PickableFieldKind,
@@ -45,10 +43,7 @@ import { unusedCode } from '../../definition-editor/unusedCode';
 import { codeFromLabel, newChoiceOption } from '../codes';
 import { ChoiceOptionsEditor } from './ChoiceOptionsEditor';
 import { CommitTextField } from './CommitTextField';
-import {
-  TargetBlueprintsField,
-  type TargetOption,
-} from './TargetBlueprintsField';
+import { TargetBlueprintsField } from './TargetBlueprintsField';
 
 const noCodes: ReadonlySet<string> = new Set();
 
@@ -80,6 +75,35 @@ const numberProblem = (text: string, integer: boolean) =>
       )
     : undefined;
 
+/** Select props for a select whose empty option shows its text. */
+const emptyOptionSelect = {
+  inputLabel: { shrink: true },
+  select: { displayEmpty: true },
+};
+
+const CheckboxSetting = ({
+  checked,
+  disabled,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  disabled: boolean;
+  label: string;
+  onChange: (checked: boolean) => void;
+}) => (
+  <FormControlLabel
+    control={
+      <Checkbox
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+    }
+    label={label}
+  />
+);
+
 const inputTypes: Partial<Record<FieldKind, string>> = {
   [fieldKinds.date]: 'date',
   [fieldKinds.time]: 'time',
@@ -99,7 +123,6 @@ export const AttributeSettings = ({
   saved,
   tableColumns,
   takenCodes = noCodes,
-  targetOptions,
 }: {
   attribute: VisualAttribute;
   definition: string;
@@ -113,7 +136,6 @@ export const AttributeSettings = ({
   tableColumns?: readonly string[];
   /** For a reusable attribute: the codes other reusable attributes use. */
   takenCodes?: ReadonlySet<string>;
-  targetOptions: readonly TargetOption[];
 }) => {
   const { t } = useTranslation();
   const { kind, location } = attribute;
@@ -122,29 +144,16 @@ export const AttributeSettings = ({
   const [codeTouched, setCodeTouched] = useState(false);
   const change = (patch: AttributeChange) =>
     onChange(changeAttribute(definition, location, patch));
-  // A blueprint attribute's code is renamed with its references; nothing
-  // refers to a reusable attribute's code in its definition.
-  const codeProblem = (code: string) => {
-    if (location !== standaloneAttribute)
-      return renameAttributeProblem(definition, location, code);
-    if (takenCodes.has(code))
-      return t('blueprintVisual.settings.reusableCodeTaken', { code });
-    return invalidCodeProblem(code);
-  };
   const changeCode = (code: string) => {
     setCodeTouched(true);
-    if (location === standaloneAttribute) change({ code });
-    else {
-      const renamed = renameAttribute(definition, location, code);
-      if (!('definition' in renamed)) return;
-      onChange(renamed.definition);
-    }
+    const changed = changeAttributeCode(definition, location, code);
+    if (changed === undefined) return;
+    onChange(changed);
     onRename?.(code);
   };
-  // While a reusable attribute is new, its code follows the label.
   const changeLabel = (name: string) =>
     change(
-      location === standaloneAttribute && !saved && !codeTouched
+      dialect.codeFollowsLabel && !saved && !codeTouched
         ? { code: unusedCode(codeFromLabel(name), takenCodes), name }
         : { name },
     );
@@ -188,15 +197,15 @@ export const AttributeSettings = ({
           helperText={
             saved
               ? t('blueprintVisual.settings.codeLocked')
-              : location === standaloneAttribute
-                ? t('blueprintVisual.settings.reusableCodeHelper')
-                : t('blueprintVisual.settings.codeHelper')
+              : t(dialect.codeHelperKey)
           }
           label={t('blueprintVisual.settings.code')}
           onCommit={changeCode}
           size="small"
           sx={{ flex: 1 }}
-          validate={codeProblem}
+          validate={(code) =>
+            attributeCodeProblem(definition, location, code, takenCodes)
+          }
           value={attribute.code}
         />
       </Stack>
@@ -273,10 +282,7 @@ export const AttributeSettings = ({
             }
             select
             size="small"
-            slotProps={{
-              inputLabel: { shrink: true },
-              select: { displayEmpty: true },
-            }}
+            slotProps={emptyOptionSelect}
             sx={{ minWidth: 200 }}
             value={attribute.format ?? ''}
           >
@@ -312,7 +318,6 @@ export const AttributeSettings = ({
             disabled={disabled}
             multiple={Boolean(dialect.targetsKey)}
             onChange={(targets) => change({ targets })}
-            options={targetOptions}
             size="small"
             sx={{ flex: 2 }}
             value={attribute.targets}
@@ -392,66 +397,42 @@ export const AttributeSettings = ({
         />
       )}
       <Stack direction="row" sx={{ columnGap: 3, flexWrap: 'wrap' }}>
-        <FormControlLabel
-          control={
-            <Checkbox
-              checked={attribute.readonly}
-              disabled={disabled}
-              onChange={(event) => change({ readonly: event.target.checked })}
-            />
-          }
+        <CheckboxSetting
+          checked={attribute.readonly}
+          disabled={disabled}
           label={t('blueprintVisual.settings.readonly')}
+          onChange={(readonly) => change({ readonly })}
         />
         {dialect.searchSettings && (
           <>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={attribute.searchable}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    change(
-                      event.target.checked
-                        ? { searchable: true }
-                        : { facetable: false, searchable: false },
-                    )
-                  }
-                />
-              }
+            <CheckboxSetting
+              checked={attribute.searchable}
+              disabled={disabled}
               label={t('blueprintVisual.settings.searchable')}
-            />
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={attribute.facetable}
-                  disabled={disabled || !attribute.searchable}
-                  onChange={(event) =>
-                    change({ facetable: event.target.checked })
-                  }
-                />
+              onChange={(searchable) =>
+                change(
+                  searchable
+                    ? { searchable }
+                    : { facetable: false, searchable: false },
+                )
               }
+            />
+            <CheckboxSetting
+              checked={attribute.facetable}
+              disabled={disabled || !attribute.searchable}
               label={t('blueprintVisual.settings.facetable')}
+              onChange={(facetable) => change({ facetable })}
             />
           </>
         )}
         {tableColumns && (
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={tableColumns.includes(attribute.code)}
-                disabled={disabled}
-                onChange={(event) =>
-                  onChange(
-                    setTableColumn(
-                      definition,
-                      attribute.code,
-                      event.target.checked,
-                    ),
-                  )
-                }
-              />
-            }
+          <CheckboxSetting
+            checked={tableColumns.includes(attribute.code)}
+            disabled={disabled}
             label={t('blueprintVisual.settings.showInTable')}
+            onChange={(shown) =>
+              onChange(setTableColumn(definition, attribute.code, shown))
+            }
           />
         )}
       </Stack>
@@ -519,10 +500,7 @@ const DefaultValueField = ({
           )
         }
         select
-        slotProps={{
-          inputLabel: { shrink: true },
-          select: { displayEmpty: true },
-        }}
+        slotProps={emptyOptionSelect}
         value={value === undefined ? '' : String(value)}
       >
         <MenuItem value="">{t('blueprintVisual.settings.noDefault')}</MenuItem>
@@ -536,10 +514,7 @@ const DefaultValueField = ({
         {...common}
         onChange={(event) => onChange(event.target.value || null)}
         select
-        slotProps={{
-          inputLabel: { shrink: true },
-          select: { displayEmpty: true },
-        }}
+        slotProps={emptyOptionSelect}
         value={typeof value === 'string' ? value : ''}
       >
         <MenuItem value="">{t('blueprintVisual.settings.noDefault')}</MenuItem>

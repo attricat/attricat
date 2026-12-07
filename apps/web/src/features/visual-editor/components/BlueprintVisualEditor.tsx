@@ -1,14 +1,7 @@
 import { RestrictToVerticalAxis } from '@dnd-kit/abstract/modifiers';
 import { move } from '@dnd-kit/helpers';
 import { DragDropProvider } from '@dnd-kit/react';
-import {
-  Autocomplete,
-  Box,
-  Button,
-  Chip,
-  Stack,
-  TextField,
-} from '@mui/material';
+import { Button, Chip, Stack } from '@mui/material';
 import { CodeIcon, PlusIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,44 +10,27 @@ import { EmptyState } from '../../../components/EmptyState';
 import { compactIconSize } from '../../../components/iconSizes';
 import { sortablePlugins } from '../../../components/sortableAccessibility';
 import { BlueprintIcon } from '../../../components/systemIcons';
-import { blueprintKindLabel, blueprintKinds } from '../../blueprints/constants';
-import { invalidCodeProblem } from '../../definition-editor/definitionNames';
+import { blueprintKinds } from '../../blueprints/constants';
 import { attributeLabel } from '../../records/recordDisplay';
 import {
   addAttribute,
   moveAttribute,
   removeAttribute,
-  setBlueprintProperties,
   setDropdownFields,
   setRequired,
-} from '../blueprintEdits';
-import {
-  parseVisualBlueprint,
-  type BlueprintAttribute,
-} from '../blueprintModel';
-import { unusedCode } from '../../definition-editor/unusedCode';
-import { codeFromLabel } from '../codes';
-import { definitionKeys, fieldKinds, type FieldKind } from '../constants';
-import { useLinkTargetOptions } from '../useLinkTargetOptions';
+} from '../definitionEdits';
+import { parseVisualBlueprint, type BlueprintAttribute } from '../visualModel';
+import { definitionKeys, fieldKinds } from '../constants';
 import { AddAttributeDialog } from './AddAttributeDialog';
 import { AttributeRow } from './AttributeRow';
 import { AttributeSettings } from './AttributeSettings';
 import { EditorSection } from './EditorSection';
 import { UnreadableDefinitionAlert } from './UnreadableDefinitionAlert';
-import { CommitTextField } from './CommitTextField';
+import { BlueprintPropertiesSection } from './BlueprintPropertiesSection';
+import { PickerLabelSection } from './PickerLabelSection';
 
-/** Kinds whose value can name a record in a relationship picker. */
-const labelKinds: ReadonlySet<FieldKind> = new Set([
-  fieldKinds.text,
-  fieldKinds.choice,
-  fieldKinds.number,
-  fieldKinds.integer,
-  fieldKinds.date,
-  fieldKinds.datetime,
-  fieldKinds.time,
-  fieldKinds.status,
-  fieldKinds.included,
-]);
+/** Rows are dragged up and down only. */
+const verticalOnly = [RestrictToVerticalAxis];
 
 /** A stable identity for an attribute row, unique even for repeated codes. */
 const rowId = (attribute: BlueprintAttribute, repeated: ReadonlySet<string>) =>
@@ -94,33 +70,23 @@ export const BlueprintVisualEditor = ({
 }) => {
   const { t } = useTranslation();
   const parsed = useMemo(() => parseVisualBlueprint(definition), [definition]);
-  const targetOptions = useLinkTargetOptions();
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<BlueprintAttribute>();
-  const [codeTouched, setCodeTouched] = useState(false);
   const attributes =
     'blueprint' in parsed ? parsed.blueprint.attributes : undefined;
-  const repeated = useMemo(() => {
+  // Row ids, unique even for repeated codes, and the labels drag
+  // announcements use.
+  const { ids, labels } = useMemo(() => {
     const seen = new Set<string>();
-    const twice = new Set<string>();
+    const repeated = new Set<string>();
     for (const { code } of attributes ?? [])
-      (seen.has(code) ? twice : seen).add(code);
-    return twice;
+      (seen.has(code) ? repeated : seen).add(code);
+    const rows = (attributes ?? []).map(
+      (attribute) =>
+        [rowId(attribute, repeated), attributeLabel(attribute)] as const,
+    );
+    return { ids: rows.map(([id]) => id), labels: new Map(rows) };
   }, [attributes]);
-  const ids = useMemo(
-    () => (attributes ?? []).map((attribute) => rowId(attribute, repeated)),
-    [attributes, repeated],
-  );
-  const labels = useMemo(
-    () =>
-      new Map(
-        (attributes ?? []).map((attribute) => [
-          rowId(attribute, repeated),
-          attributeLabel(attribute),
-        ]),
-      ),
-    [attributes, repeated],
-  );
   const plugins = useMemo(
     () =>
       sortablePlugins({
@@ -153,9 +119,6 @@ export const BlueprintVisualEditor = ({
   const takenAttributeCodes = new Set(
     blueprint.attributes.map(({ code }) => code),
   );
-  const labelOptions = blueprint.attributes
-    .filter(({ kind }) => labelKinds.has(kind))
-    .map(({ code }) => code);
   const advanced = [
     ...blueprint.advancedSections,
     ...blueprint.otherViews.map((name) => `${definitionKeys.views}.${name}`),
@@ -168,89 +131,16 @@ export const BlueprintVisualEditor = ({
       return next;
     });
 
-  // While a blueprint is new, its code follows the name.
-  const changeName = (name: string) =>
-    onChange(
-      setBlueprintProperties(
-        definition,
-        creating && !codeTouched && name.trim()
-          ? {
-              code: unusedCode(
-                codeFromLabel(name),
-                takenBlueprintCodes ?? new Set(),
-              ),
-              name,
-            }
-          : { name },
-      ),
-    );
-
   return (
     <Stack spacing={2}>
-      <EditorSection title={t('blueprintVisual.blueprint.title')}>
-        <Stack spacing={2.5}>
-          <Stack direction={{ md: 'row', xs: 'column' }} spacing={2}>
-            <TextField
-              disabled={readOnly}
-              helperText={t('blueprintVisual.blueprint.nameHelper')}
-              label={t('blueprintVisual.blueprint.name')}
-              onChange={(event) => changeName(event.target.value)}
-              required
-              size="small"
-              sx={{ flex: 1 }}
-              value={blueprint.name}
-            />
-            <CommitTextField
-              disabled={readOnly || !creating}
-              helperText={
-                creating
-                  ? t('blueprintVisual.blueprint.codeHelper')
-                  : t('blueprintVisual.blueprint.codeLocked')
-              }
-              label={t('blueprintVisual.blueprint.code')}
-              onCommit={(code) => {
-                setCodeTouched(true);
-                onChange(setBlueprintProperties(definition, { code }));
-              }}
-              size="small"
-              sx={{ flex: 1 }}
-              validate={(code) =>
-                invalidCodeProblem(code) ??
-                (takenBlueprintCodes?.has(code)
-                  ? t('blueprintVisual.blueprint.codeTaken', { code })
-                  : undefined)
-              }
-              value={blueprint.code}
-            />
-          </Stack>
-          <TextField
-            disabled={readOnly}
-            helperText={t('blueprintVisual.blueprint.descriptionHelper')}
-            label={t('blueprintVisual.blueprint.description')}
-            minRows={2}
-            multiline
-            onChange={(event) =>
-              onChange(
-                setBlueprintProperties(definition, {
-                  description: event.target.value,
-                }),
-              )
-            }
-            size="small"
-            value={blueprint.description ?? ''}
-          />
-          <Box>
-            <Chip
-              icon={<BlueprintIcon aria-hidden size={compactIconSize} />}
-              label={t('blueprintVisual.blueprint.kind', {
-                kind: blueprintKindLabel(t, blueprint.kind),
-              })}
-              size="small"
-              variant="outlined"
-            />
-          </Box>
-        </Stack>
-      </EditorSection>
+      <BlueprintPropertiesSection
+        blueprint={blueprint}
+        creating={creating}
+        definition={definition}
+        onChange={onChange}
+        readOnly={readOnly}
+        takenBlueprintCodes={takenBlueprintCodes}
+      />
 
       <EditorSection
         action={
@@ -276,7 +166,7 @@ export const BlueprintVisualEditor = ({
           />
         ) : (
           <DragDropProvider
-            modifiers={[RestrictToVerticalAxis]}
+            modifiers={verticalOnly}
             onDragEnd={(event) => {
               if (event.canceled) return;
               const order = move(ids, event);
@@ -344,7 +234,6 @@ export const BlueprintVisualEditor = ({
                       onShowYaml={onShowYaml}
                       saved={saved.has(attribute.code)}
                       tableColumns={blueprint.tableColumns}
-                      targetOptions={targetOptions}
                     />
                   </AttributeRow>
                 );
@@ -355,39 +244,12 @@ export const BlueprintVisualEditor = ({
       </EditorSection>
 
       {isRecord && (
-        <EditorSection
-          description={t('blueprintVisual.picker.description')}
-          title={t('blueprintVisual.picker.title')}
-        >
-          <Autocomplete
-            disabled={readOnly}
-            getOptionLabel={(code) => {
-              const attribute = blueprint.attributes.find(
-                (item) => item.code === code,
-              );
-              return attribute ? attributeLabel(attribute) : code;
-            }}
-            multiple
-            onChange={(_, fields) =>
-              onChange(setDropdownFields(definition, fields))
-            }
-            options={labelOptions}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                error={(blueprint.dropdownFields ?? []).length === 0}
-                helperText={
-                  (blueprint.dropdownFields ?? []).length === 0
-                    ? t('blueprintVisual.picker.missing')
-                    : undefined
-                }
-                label={t('blueprintVisual.picker.fields')}
-                size="small"
-              />
-            )}
-            value={blueprint.dropdownFields ?? []}
-          />
-        </EditorSection>
+        <PickerLabelSection
+          blueprint={blueprint}
+          definition={definition}
+          onChange={onChange}
+          readOnly={readOnly}
+        />
       )}
 
       {advanced.length > 0 && (
@@ -420,7 +282,7 @@ export const BlueprintVisualEditor = ({
             // A record needs a label in pickers; its first text is a good one.
             if (
               isRecord &&
-              (blueprint.dropdownFields ?? []).length === 0 &&
+              blueprint.dropdownFields.length === 0 &&
               attribute.kind === fieldKinds.text
             )
               next = setDropdownFields(next, [attribute.code]);
@@ -432,7 +294,6 @@ export const BlueprintVisualEditor = ({
           }}
           onClose={() => setAdding(false)}
           takenCodes={takenAttributeCodes}
-          targetOptions={targetOptions}
         />
       )}
       {removing && (

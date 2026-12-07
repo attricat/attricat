@@ -13,7 +13,7 @@ import {
  * How an attribute is written where it lives: in a blueprint's
  * `attributes`, or as a whole reusable attribute definition.
  */
-export type AttributeDialect = {
+type AttributeDialect = {
   /** Kinds the type picker offers. */
   kinds: readonly PickableFieldKind[];
   /** Keys the visual editor shows; others are left to YAML. */
@@ -26,9 +26,15 @@ export type AttributeDialect = {
   description: boolean;
   /** Whether it has search and Explorer filter settings. */
   searchSettings: boolean;
+  /** The help text of its code field while the code can change. */
+  codeHelperKey: string;
+  /** Whether a new one's code follows its label until the code is edited. */
+  codeFollowsLabel: boolean;
 };
 
 const blueprintAttribute: AttributeDialect = {
+  codeFollowsLabel: false,
+  codeHelperKey: 'blueprintVisual.settings.codeHelper',
   description: true,
   kinds: pickableFieldKinds,
   knownKeys: visualAttributeKeys,
@@ -38,6 +44,8 @@ const blueprintAttribute: AttributeDialect = {
 };
 
 const reusableAttribute: AttributeDialect = {
+  codeFollowsLabel: true,
+  codeHelperKey: 'blueprintVisual.settings.reusableCodeHelper',
   description: false,
   kinds: reusablePickableFieldKinds,
   knownKeys: visualReusableAttributeKeys,

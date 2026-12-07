@@ -12,7 +12,6 @@ import { useTranslation } from 'react-i18next';
 import { PageContainer } from '../../components/PageContainer';
 import { PageHeader } from '../../components/PageHeader';
 import { definitionKinds } from '../definition-editor/constants';
-import { DefinitionWorkspace } from '../definition-editor/DefinitionWorkspace';
 import { useDefinitionCheck } from '../definition-editor/useDefinitionCheck';
 import { draftEditors } from '../drafts/constants';
 import { ExtensionOutlet } from '../extensions/ExtensionOutlet';
@@ -39,9 +38,7 @@ import { attributeLabel } from '../records/recordDisplay';
 import { invalidateBlueprintLists } from './invalidateBlueprints';
 import { LoadingState } from '../../components/LoadingState';
 import { BlueprintVisualWorkspace } from '../visual-editor/components/BlueprintVisualWorkspace';
-import { EditorModeSwitch } from '../visual-editor/components/EditorModeSwitch';
-import { editorModes } from '../visual-editor/editorModes';
-import { useEditorMode } from '../visual-editor/useEditorMode';
+import { DefinitionEditorModes } from '../visual-editor/components/DefinitionEditorModes';
 
 export const BlueprintEditorPage = ({
   blueprintId,
@@ -122,7 +119,6 @@ const BlueprintEditor = ({
   });
   const { definition, isDirty } = editor;
   const [reviewOpen, setReviewOpen] = useState(false);
-  const [mode, setMode] = useEditorMode();
   const savedAttributeCodes = useMemo(
     () => sourceRevision?.attributes.map(({ code }) => code),
     [sourceRevision],
@@ -164,7 +160,6 @@ const BlueprintEditor = ({
   );
   const toolbar = (
     <>
-      <EditorModeSwitch mode={mode} onChange={setMode} />
       {editor.creating ? (
         <DefinitionTemplatesButton
           disabled={save.isPending}
@@ -248,33 +243,28 @@ const BlueprintEditor = ({
         </Alert>
       )}
       {editor.dialogs}
-      {mode === editorModes.visual ? (
-        <BlueprintVisualWorkspace
-          check={check}
-          creating={editor.creating}
-          definition={definition}
-          onChange={editor.setDefinition}
-          onSave={saveDefinition}
-          onShowYaml={() => setMode(editorModes.yaml)}
-          preview={preview}
-          readOnly={save.isPending}
-          savedAttributeCodes={savedAttributeCodes}
-          takenBlueprintCodes={takenCodes}
-          toolbar={toolbar}
-        />
-      ) : (
-        <DefinitionWorkspace
-          check={check}
-          kind={definitionKinds.blueprint}
-          onChange={editor.setDefinition}
-          onSave={saveDefinition}
-          preview={preview}
-          readOnly={save.isPending}
-          savedAttributeCodes={savedAttributeCodes}
-          toolbar={toolbar}
-          value={definition}
-        />
-      )}
+      <DefinitionEditorModes
+        check={check}
+        kind={definitionKinds.blueprint}
+        onChange={editor.setDefinition}
+        onSave={saveDefinition}
+        preview={preview}
+        readOnly={save.isPending}
+        savedAttributeCodes={savedAttributeCodes}
+        toolbar={toolbar}
+        value={definition}
+        visual={(workspace) => (
+          <BlueprintVisualWorkspace
+            {...workspace}
+            creating={editor.creating}
+            definition={definition}
+            onChange={editor.setDefinition}
+            readOnly={save.isPending}
+            savedAttributeCodes={savedAttributeCodes}
+            takenBlueprintCodes={takenCodes}
+          />
+        )}
+      />
       <DefinitionSaveHint unchanged={!editor.creating && !isDirty} />
       {sourceRevision && savedAttributeCodes && (
         <BlueprintChangesDialog

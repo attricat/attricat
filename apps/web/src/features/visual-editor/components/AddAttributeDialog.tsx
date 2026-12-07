@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { FormDialog } from '../../../components/FormDialog';
 import { IconLabel } from '../../../components/IconLabel';
 import { invalidCodeProblem } from '../../definition-editor/definitionNames';
-import type { KindSettings } from '../blueprintEdits';
+import type { KindSettings } from '../definitionEdits';
 import { unusedCode } from '../../definition-editor/unusedCode';
 import { codeFromLabel, newChoiceOption } from '../codes';
 import {
@@ -20,10 +20,7 @@ import {
   type PickableFieldKind,
 } from '../constants';
 import { fieldKindIcons, fieldKindLabelKey } from '../fieldKindIcons';
-import {
-  TargetBlueprintsField,
-  type TargetOption,
-} from './TargetBlueprintsField';
+import { TargetBlueprintsField } from './TargetBlueprintsField';
 
 type NewAttribute = {
   code: string;
@@ -42,14 +39,12 @@ export const AddAttributeDialog = ({
   onAdd,
   onClose,
   takenCodes,
-  targetOptions,
 }: {
   /** Whether the blueprint can require values, as record blueprints can. */
   canRequire: boolean;
   onAdd: (attribute: NewAttribute) => void;
   onClose: () => void;
   takenCodes: ReadonlySet<string>;
-  targetOptions: readonly TargetOption[];
 }) => {
   const { t } = useTranslation();
   const [name, setName] = useState('');
@@ -136,7 +131,6 @@ export const AddAttributeDialog = ({
           <TargetBlueprintsField
             multiple
             onChange={setTargets}
-            options={targetOptions}
             value={targets}
           />
         )}

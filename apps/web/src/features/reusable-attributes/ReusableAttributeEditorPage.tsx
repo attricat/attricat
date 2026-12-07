@@ -18,7 +18,6 @@ import {
   validateReusableAttribute,
 } from './api';
 import { definitionKinds } from '../definition-editor/constants';
-import { DefinitionWorkspace } from '../definition-editor/DefinitionWorkspace';
 import { useDefinitionCheck } from '../definition-editor/useDefinitionCheck';
 import { draftEditors } from '../drafts/constants';
 import { reusableAttributeQueryKeys } from './queryKeys';
@@ -37,10 +36,8 @@ import {
 import { reusableAttributeListOptions } from './queryOptions';
 import type { ReusableAttribute } from './schemas';
 import { LoadingState } from '../../components/LoadingState';
-import { EditorModeSwitch } from '../visual-editor/components/EditorModeSwitch';
+import { DefinitionEditorModes } from '../visual-editor/components/DefinitionEditorModes';
 import { VisualDefinitionWorkspace } from '../visual-editor/components/VisualDefinitionWorkspace';
-import { editorModes } from '../visual-editor/editorModes';
-import { useEditorMode } from '../visual-editor/useEditorMode';
 import { ReusableAttributeVisualEditor } from './ReusableAttributeVisualEditor';
 
 export const ReusableAttributeEditorPage = ({
@@ -93,7 +90,6 @@ const ReusableAttributeEditor = ({
       .filter((item) => item.definition_id !== definitionId)
       .map((item) => item.code),
   );
-  const [mode, setMode] = useEditorMode();
   const leaveEditor = () => navigate({ to: '/manage/reusable-attributes' });
   const editor = useDefinitionEditor({
     draftEditor: definitionId
@@ -141,7 +137,6 @@ const ReusableAttributeEditor = ({
   );
   const toolbar = (
     <>
-      <EditorModeSwitch mode={mode} onChange={setMode} />
       {editor.creating && (
         <DefinitionTemplatesButton
           disabled={save.isPending}
@@ -194,35 +189,28 @@ const ReusableAttributeEditor = ({
       />
       <ApiErrorAlert error={save.error} sx={{ mt: 3 }} />
       {editor.dialogs}
-      {mode === editorModes.visual ? (
-        <VisualDefinitionWorkspace
-          check={check}
-          onSave={saveDefinition}
-          onShowYaml={() => setMode(editorModes.yaml)}
-          preview={preview}
-          toolbar={toolbar}
-        >
-          <ReusableAttributeVisualEditor
-            creating={editor.creating}
-            definition={definition}
-            onChange={editor.setDefinition}
-            onShowYaml={() => setMode(editorModes.yaml)}
-            readOnly={save.isPending}
-            takenCodes={takenCodes}
-          />
-        </VisualDefinitionWorkspace>
-      ) : (
-        <DefinitionWorkspace
-          check={check}
-          kind={definitionKinds.reusableAttribute}
-          onChange={editor.setDefinition}
-          onSave={saveDefinition}
-          preview={preview}
-          readOnly={save.isPending}
-          toolbar={toolbar}
-          value={definition}
-        />
-      )}
+      <DefinitionEditorModes
+        check={check}
+        kind={definitionKinds.reusableAttribute}
+        onChange={editor.setDefinition}
+        onSave={saveDefinition}
+        preview={preview}
+        readOnly={save.isPending}
+        toolbar={toolbar}
+        value={definition}
+        visual={(workspace) => (
+          <VisualDefinitionWorkspace {...workspace}>
+            <ReusableAttributeVisualEditor
+              creating={editor.creating}
+              definition={definition}
+              onChange={editor.setDefinition}
+              onShowYaml={workspace.onShowYaml}
+              readOnly={save.isPending}
+              takenCodes={takenCodes}
+            />
+          </VisualDefinitionWorkspace>
+        )}
+      />
       <DefinitionSaveHint unchanged={!editor.creating && !isDirty} />
     </PageContainer>
   );

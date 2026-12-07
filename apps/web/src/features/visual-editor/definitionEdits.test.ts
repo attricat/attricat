@@ -12,8 +12,8 @@ import {
   setDropdownFields,
   setRequired,
   setTableColumn,
-} from './blueprintEdits';
-import { parseVisualBlueprint, type VisualBlueprint } from './blueprintModel';
+} from './definitionEdits';
+import { parseVisualBlueprint, type VisualBlueprint } from './visualModel';
 import { fieldKinds } from './constants';
 
 const blueprint = (definition: string): VisualBlueprint => {

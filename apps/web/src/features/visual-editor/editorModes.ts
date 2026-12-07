@@ -1,6 +1,6 @@
 // Imported by the Playwright setup too, so this module imports nothing.
 
-/** Where the editor mode choice is kept, for every blueprint. */
+/** Where the editor mode choice is kept, shared by every definition editor. */
 export const editorModeStorageKey = 'attricat.definition-editor-mode';
 export const editorModes = {
   visual: 'visual',

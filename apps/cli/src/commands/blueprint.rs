@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use clap::Subcommand;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::cli::SourceInput;
@@ -130,7 +130,8 @@ pub(crate) struct ListedBlueprint {
 }
 
 /// What pulling one blueprint does to its file.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub(crate) enum PullChange {
     Created,
     Updated,
@@ -138,14 +139,6 @@ pub(crate) enum PullChange {
 }
 
 impl PullChange {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Created => "created",
-            Self::Updated => "updated",
-            Self::Unchanged => "unchanged",
-        }
-    }
-
     fn writes(self) -> bool {
         self != Self::Unchanged
     }
@@ -218,16 +211,12 @@ pub(crate) fn plan_pull<'a>(
 
 /// Writes the files `entries` change, each replaced atomically.
 fn write_pull(entries: &[PullEntry<'_>], dir: &Path) -> Result<(), CliError> {
-    let mut written = entries
-        .iter()
-        .filter(|entry| entry.change.writes())
-        .peekable();
-    if written.peek().is_none() {
+    if !entries.iter().any(|entry| entry.change.writes()) {
         return Ok(());
     }
     fs::create_dir_all(dir)
         .map_err(|error| CliError::Input(format!("cannot create {}: {error}", dir.display())))?;
-    for entry in written {
+    for entry in entries.iter().filter(|entry| entry.change.writes()) {
         let mut temporary = temporary_file(&entry.path, "definition file")?;
         std::io::Write::write_all(&mut temporary, entry.blueprint.definition.as_bytes()).map_err(
             |error| CliError::Input(format!("cannot write {}: {error}", entry.path.display())),
@@ -248,7 +237,7 @@ pub(crate) fn pull_summary(entries: &[PullEntry<'_>], dir: &Path, check: bool) -
             "version": entry.blueprint.version,
             "status": entry.blueprint.status,
             "path": entry.path,
-            "change": entry.change.as_str(),
+            "change": entry.change,
         })).collect::<Vec<_>>(),
     })
     .to_string()

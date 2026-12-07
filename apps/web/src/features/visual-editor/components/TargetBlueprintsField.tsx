@@ -6,9 +6,7 @@ import {
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { lexiconText } from '../../lexicon/lexicon';
-
-/** A blueprint a link attribute may point to. */
-export type TargetOption = { code: string; name: string };
+import { useLinkTargetOptions } from '../useLinkTargetOptions';
 
 /**
  * The blueprints a link attribute points to: several, or one where only one
@@ -18,7 +16,6 @@ export const TargetBlueprintsField = ({
   disabled,
   multiple,
   onChange,
-  options,
   size,
   sx,
   value,
@@ -26,12 +23,13 @@ export const TargetBlueprintsField = ({
   disabled?: boolean;
   multiple: boolean;
   onChange: (targets: string[]) => void;
-  options: readonly TargetOption[];
   size?: 'small';
   sx?: SxProps;
   value: readonly string[];
 }) => {
   const { t } = useTranslation();
+  // Loaded once a link's targets are shown, not with every editor.
+  const options = useLinkTargetOptions();
   const codes = options.map(({ code }) => code);
   const common = {
     disabled,

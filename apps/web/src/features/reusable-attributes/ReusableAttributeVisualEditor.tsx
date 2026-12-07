@@ -1,10 +1,9 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { parseVisualReusableAttribute } from '../visual-editor/blueprintModel';
+import { parseVisualReusableAttribute } from '../visual-editor/visualModel';
 import { AttributeSettings } from '../visual-editor/components/AttributeSettings';
 import { EditorSection } from '../visual-editor/components/EditorSection';
 import { UnreadableDefinitionAlert } from '../visual-editor/components/UnreadableDefinitionAlert';
-import { useLinkTargetOptions } from '../visual-editor/useLinkTargetOptions';
 
 /**
  * Edits a reusable attribute definition through a form instead of YAML,
@@ -32,7 +31,6 @@ export const ReusableAttributeVisualEditor = ({
     () => parseVisualReusableAttribute(definition),
     [definition],
   );
-  const targetOptions = useLinkTargetOptions();
   if (!('attribute' in parsed))
     return (
       <UnreadableDefinitionAlert
@@ -55,7 +53,6 @@ export const ReusableAttributeVisualEditor = ({
         onShowYaml={onShowYaml}
         saved={!creating}
         takenCodes={takenCodes}
-        targetOptions={targetOptions}
       />
     </EditorSection>
   );

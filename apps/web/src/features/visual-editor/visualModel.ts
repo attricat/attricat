@@ -64,8 +64,8 @@ export type VisualBlueprint = {
   description?: string;
   kind: string;
   attributes: BlueprintAttribute[];
-  /** The fields that name a record in pickers; absent without the view. */
-  dropdownFields?: string[];
+  /** The fields that name a record in pickers; none without the view. */
+  dropdownFields: string[];
   /** Fields shown as table columns; absent without a table view. */
   tableColumns?: string[];
   /** Top-level keys the visual editor leaves to YAML. */
@@ -179,11 +179,11 @@ const statusOptions = (schema: JsonObject): ChoiceOption[] => {
 
 const knownFormats: ReadonlySet<string> = new Set(Object.values(textFormats));
 
-const visualAttribute = <Location extends AttributeLocation>(
+const visualAttribute = (
   attribute: JsonObject,
-  location: Location,
+  location: AttributeLocation,
   required: ReadonlySet<string>,
-): VisualAttribute & { location: Location } => {
+): VisualAttribute => {
   const dialect = attributeDialect(location);
   const schemaValue = attribute[keys.valueSchema];
   const schema = readEmbeddedSchema(schemaValue);
@@ -306,14 +306,19 @@ export const parseVisualBlueprint = (
       ),
       attributes: (attributes ?? []).flatMap((attribute, index) =>
         isJsonObject(attribute)
-          ? [visualAttribute(attribute, index, required)]
+          ? [
+              {
+                ...visualAttribute(attribute, index, required),
+                location: index,
+              },
+            ]
           : [],
       ),
       code: text(root[keys.code]) ?? '',
       description: text(root[keys.description]),
       dropdownFields: isJsonObject(dropdown)
         ? strings(dropdown[keys.fields])
-        : undefined,
+        : [],
       kind: text(root[keys.kind]) ?? '',
       name: text(root[keys.name]) ?? '',
       otherViews: Object.keys(views).filter(

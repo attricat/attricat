@@ -26,7 +26,7 @@ import { ActionMenuItem } from '../../../components/ActionMenuItem';
 import { compactIconSize } from '../../../components/iconSizes';
 import { LabeledIconButton } from '../../../components/LabeledIconButton';
 import { attributeLabel } from '../../records/recordDisplay';
-import type { BlueprintAttribute } from '../blueprintModel';
+import type { BlueprintAttribute } from '../visualModel';
 import { fieldKindIcons, fieldKindLabelKey } from '../fieldKindIcons';
 
 /** Marks a row with its attribute's code, so it can be scrolled to. */

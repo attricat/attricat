@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import imageDefinition from '../reusable-attributes/templates/image.yaml?raw';
 import textDefinition from '../reusable-attributes/templates/text.yaml?raw';
-import { changeAttribute, setAttributeKind } from './blueprintEdits';
-import { parseVisualReusableAttribute } from './blueprintModel';
+import { changeAttribute, setAttributeKind } from './definitionEdits';
+import { parseVisualReusableAttribute } from './visualModel';
 import { fieldKinds, standaloneAttribute } from './constants';
 
 const read = (definition: string) => {

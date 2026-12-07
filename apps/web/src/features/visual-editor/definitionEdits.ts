@@ -9,8 +9,10 @@ import {
 } from 'yaml';
 import { scanYaml } from '../../components/yamlOutline';
 import { definitionKinds } from '../definition-editor/constants';
+import i18n from '../../i18n';
 import {
   declaredNameAt,
+  invalidCodeProblem,
   nameUsages,
   renameProblem,
 } from '../definition-editor/definitionNames';
@@ -129,11 +131,15 @@ export const setBlueprintProperties = (
       else setRequiredText(document, root, key, value, blueprintKeyOrder);
   });
 
+/** A flag to write: set when true, removed when false, kept when not given. */
+const flag = (value: boolean | undefined) =>
+  value === undefined ? undefined : value || null;
+
 /** Changes what an attribute shows and checks, leaving other keys as they are. */
 export type AttributeChange = {
   /**
    * Reusable attributes only: their code, which nothing in the definition
-   * refers to. A blueprint attribute is renamed with `renameAttribute`.
+   * refers to. `changeAttributeCode` renames either kind.
    */
   code?: string;
   name?: string;
@@ -226,14 +232,11 @@ export const changeAttribute = (
     const scalars = {
       [keys.name]: change.name,
       [keys.description]: change.description,
-      [keys.readonly]:
-        change.readonly === undefined ? undefined : change.readonly || null,
+      [keys.readonly]: flag(change.readonly),
       [keys.defaultValue]: change.defaultValue,
       [keys.cardinality]: change.cardinality,
-      [keys.searchable]:
-        change.searchable === undefined ? undefined : change.searchable || null,
-      [keys.facetable]:
-        change.facetable === undefined ? undefined : change.facetable || null,
+      [keys.searchable]: flag(change.searchable),
+      [keys.facetable]: flag(change.facetable),
     };
     // `undefined` leaves a key as it is; `null` and empty text remove it.
     for (const [key, value] of Object.entries(scalars))
@@ -546,6 +549,39 @@ export const renameAttribute = (
   for (const { end, start } of ranges)
     renamed = renamed.slice(0, start) + code + renamed.slice(end);
   return { definition: renamed };
+};
+
+/**
+ * Why `code` cannot be the attribute's code, if it cannot: a blueprint
+ * attribute's siblings must not use it, nor the other reusable attributes
+ * in `taken` a reusable attribute's.
+ */
+export const attributeCodeProblem = (
+  definition: string,
+  location: AttributeLocation,
+  code: string,
+  taken: ReadonlySet<string>,
+) =>
+  location === standaloneAttribute
+    ? (invalidCodeProblem(code) ??
+      (taken.has(code)
+        ? i18n.t('blueprintVisual.settings.reusableCodeTaken', { code })
+        : undefined))
+    : renameAttributeProblem(definition, location, code);
+
+/**
+ * Gives the attribute `code`, renaming a blueprint attribute's references
+ * with it; `undefined` when it cannot be renamed.
+ */
+export const changeAttributeCode = (
+  definition: string,
+  location: AttributeLocation,
+  code: string,
+) => {
+  if (location === standaloneAttribute)
+    return changeAttribute(definition, location, { code });
+  const renamed = renameAttribute(definition, location, code);
+  return 'definition' in renamed ? renamed.definition : undefined;
 };
 
 const viewsMap = (document: Document) => {
