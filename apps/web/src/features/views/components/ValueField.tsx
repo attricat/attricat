@@ -36,6 +36,8 @@ const fieldFindingTintInset = 1.5;
  * value, in pixels; narrower, the label stays above.
  */
 const SIDE_LABEL_MIN_FIELD_WIDTH = 480;
+/** How far the icons beside a read-only label rise from its centre line. */
+const labelIconLift = '-2px';
 /** The label column of a field with its label beside its value; longer labels wrap. */
 const SIDE_LABEL_COLUMN = '12rem';
 
@@ -171,13 +173,24 @@ export const ValueField = ({
                   label
                 )}
               </Typography>
-              {lock && <FieldLockIndicator reason={lock} />}
-              <FieldDiagnosticsButton
-                attribute={attribute}
-                editor={editorReference}
-                recordId={recordId}
-                resolved={resolved}
-              />
+              {/* Centred on the line box, the icons sit low against the
+                  label's letters; lifted, they end near its baseline. */}
+              <Box
+                sx={{
+                  alignItems: 'center',
+                  display: 'flex',
+                  gap: 0.5,
+                  transform: `translateY(${labelIconLift})`,
+                }}
+              >
+                {lock && <FieldLockIndicator reason={lock} />}
+                <FieldDiagnosticsButton
+                  attribute={attribute}
+                  editor={editorReference}
+                  recordId={recordId}
+                  resolved={resolved}
+                />
+              </Box>
             </Box>
             <Stack spacing={0.5} sx={{ minWidth: 0 }}>
               {(() => {
