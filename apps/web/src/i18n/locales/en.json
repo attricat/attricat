@@ -597,16 +597,17 @@
     "assignedWhenSaved": "Assigned automatically when the record is saved.",
     "balanceManagedByMovements": "Changed only by movement records, such as receipts and issues.",
     "setByMovement": "Set by this record's movement when it was saved.",
-    "movementApplied": "This record's movement already used {{fields}}, so they can't change. Reverse the record to correct them.",
-    "referencedLock": "Other records link to this record, so {{fields}} can't change.",
+    "fieldLock": {
+      "posted": "Posted, so it can’t change. Correct it with a separate document.",
+      "referenced": "Other records link to this record.",
+      "status": "Locked while {{attribute}} is {{status}}."
+    },
     "reverseRecord": "Reverse record",
     "reverseRecordConfirmation": "This creates a new record that moves the same amount back. The original record stays unchanged, and each record can be reversed only once.",
     "lockedByStatus": "Locked while the record is {{status}}. A permitted correction transition unlocks it.",
     "statusLock": {
       "summaryAll": "Record locked ({{status}})",
       "summarySome": "Some fields locked ({{status}})",
-      "all": "Fields can't be changed while {{attribute}} is {{status}}.",
-      "some": "{{fields}} can't be changed while {{attribute}} is {{status}}.",
       "unlockBy": "To unlock, first change {{attribute}} to {{targets}}.",
       "unlockNotPermitted": "You can't make any of the transitions that unlock it.",
       "unlockNone": "No transition leaves this status, so the lock is permanent.",

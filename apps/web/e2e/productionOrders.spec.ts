@@ -3,6 +3,7 @@ import {
   createRecord,
   createRecordBlueprint,
   formValue,
+  postedQuantityLock,
   quantityField,
   recordForm,
   recordSave,
@@ -189,9 +190,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect((await chooseStatus(page, order.id, 'Approved')).ok()).toBe(true);
     await expect.poll(() => stock(stockItemId)).toEqual([10, 6]);
     // The approval reserved the quantity, so it no longer changes.
-    await expect(
-      page.getByText(/^This record's movement already used .*quantity/),
-    ).toBeVisible();
+    await expect(postedQuantityLock(page)).toBeVisible();
     await expect(quantityField(page)).toHaveCount(0);
 
     // Another order cannot reserve what is already reserved.
@@ -443,8 +442,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
     // The line still opens beside the order, with its applied values locked.
     await lines.getByRole('button', { name: /^Open / }).click();
     const panel = page.getByRole('complementary');
-    await expect(
-      panel.getByText(/^This record's movement already used .*quantity/),
-    ).toBeVisible();
+    await expect(postedQuantityLock(panel)).toBeVisible();
   });
 }

@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { ThemeProvider } from '@mui/material/styles';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { makeTheme } from '../../../app/theme';
 import '../../../i18n';
 import { FieldDiagnosticsContext } from '../../records/fieldDiagnostics';
+import { FieldLocksContext } from '../../records/fieldLocks';
 import type { Finding } from '../../rules/schemas';
 import { ScalarAttributeEditor } from '../../records/components/ScalarAttributeEditor';
 import { ValueSuffixContext } from '../suffixes';
@@ -58,6 +60,47 @@ const fieldOf = (label: string) =>
   screen.getByText(label).closest<HTMLElement>('.MuiStack-root')!;
 
 describe('ValueField', () => {
+  it('marks a locked field beside its label, with the reason', async () => {
+    render(
+      <ThemeProvider theme={theme}>
+        <FieldLocksContext
+          value={
+            new Map([
+              [
+                'quantity',
+                'Posted, so it can’t change. Correct it with a separate document.',
+              ],
+            ])
+          }
+        >
+          <ValueField
+            attribute={{
+              code: 'quantity',
+              name: 'Quantity',
+              value_type: 'number',
+            }}
+            resolved={{ value: 120 }}
+          />
+          <ValueField
+            attribute={{ code: 'note', name: 'Note', value_type: 'string' }}
+            resolved={{ value: 'Dock 2' }}
+          />
+        </FieldLocksContext>
+      </ThemeProvider>,
+    );
+    const lock = screen.getByRole('img', {
+      name: 'Posted, so it can’t change. Correct it with a separate document.',
+    });
+    expect(screen.getAllByRole('img')).toHaveLength(1);
+    // Keyboard users reach the reason as well.
+    await userEvent.tab();
+    expect(document.activeElement).toBe(lock);
+    expect((await screen.findByRole('tooltip')).textContent).toBe(
+      'Posted, so it can’t change. Correct it with a separate document.',
+    );
+    expect(fieldOf('Quantity').contains(lock)).toBe(true);
+  });
+
   it('tints a field with data quality findings', () => {
     renderField('title');
 

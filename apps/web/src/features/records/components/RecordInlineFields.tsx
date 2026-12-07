@@ -1,5 +1,3 @@
-import { MovementAppliedNotice } from './MovementAppliedNotice';
-import { ReferencedLockNotice } from './ReferencedLockNotice';
 import { RelationshipScopeContext } from './relationshipScope';
 import { movementManagedCodes } from '../movements';
 import { changeableInlineAttributes } from '../inlineFields';
@@ -36,6 +34,9 @@ import {
   unplacedEditableAttributes,
 } from '../recordFormAttributes';
 import { savedStatusLocks } from '../status';
+import { FieldLocksContext, fieldLockReasons } from '../fieldLocks';
+import { useCanOn } from '../../auth/useCan';
+import { accessTargetKinds, capabilities } from '../../auth/capabilities';
 import { useConflictChoice, useRecordFieldSaves } from '../useRecordFieldSaves';
 import { useSuffixValues } from '../useSuffixValues';
 import { layoutSuffixPaths, type SuffixValues } from '../../views/suffixes';
@@ -104,7 +105,12 @@ export const RecordInlineFields = ({
   singleColumn,
   refreshing = false,
 }: Props & { ref?: Ref<RecordInlineFieldsHandle> }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const canUnlock = useCanOn(
+    capabilities.recordsUnlock,
+    accessTargetKinds.record,
+    recordId,
+  );
   const allAttributes = [...attributes, ...form.reusable_attributes];
   const existingValues = [...form.values, ...form.reusable_values];
   const { changeable, editable, locks, movementInputs, referenceLocked } =
@@ -113,6 +119,30 @@ export const RecordInlineFields = ({
       defaultContextId,
       statusParentContextIds,
     });
+  const statusLockList = savedStatusLocks(
+    allAttributes,
+    existingValues,
+    contextId,
+    statusParentContextIds,
+  );
+  // Each locked field says why beside its label; a reader sees no locks,
+  // since nothing on the page is theirs to change.
+  const fieldLocks = form.can_write
+    ? fieldLockReasons(
+        {
+          movementInputs,
+          savedCodes: new Set(
+            existingValues.map((value) => value.attribute_code),
+          ),
+          referenceLocked,
+          statusLocks: statusLockList,
+          transitions: statusTransitions,
+          canUnlock,
+        },
+        t,
+        i18n.language,
+      )
+    : new Map<string, string>();
   const movements = form.blueprint.blueprint.movements;
   const movementManaged = movementManagedCodes(movements);
   const changeableCodes = changeable.map((attribute) => attribute.code);
@@ -257,30 +287,11 @@ export const RecordInlineFields = ({
       >
         {form.can_write && (
           <StatusLockNotice
-            attributes={allAttributes}
-            locks={savedStatusLocks(
-              allAttributes,
-              existingValues,
-              contextId,
-              statusParentContextIds,
-            )}
+            locks={statusLockList}
             contextId={contextId}
             recordId={recordId}
             transitions={statusTransitions}
             updatedAt={form.record.updated_at}
-          />
-        )}
-        {form.can_write && (
-          <MovementAppliedNotice
-            attributes={attributes}
-            inputs={movementInputs}
-            saved={new Set(existingValues.map((value) => value.attribute_code))}
-          />
-        )}
-        {form.can_write && (
-          <ReferencedLockNotice
-            attributes={attributes}
-            locked={referenceLocked}
           />
         )}
         <InlineSaveStatus
@@ -288,39 +299,41 @@ export const RecordInlineFields = ({
           savedAny={saves.savedAny}
           saving={saves.saving}
         />
-        <RelationshipScopeContext value={saves.fields}>
-          <Box>
-            <EditableRecordLayout
-              {...viewProps}
-              attributes={attributes}
-              fallbackVisibilityScope="detail"
-              headingAttributes={headingEditableAttributes(
-                ofBlueprint(changeable),
-                view,
+        <FieldLocksContext value={fieldLocks}>
+          <RelationshipScopeContext value={saves.fields}>
+            <Box>
+              <EditableRecordLayout
+                {...viewProps}
+                attributes={attributes}
+                fallbackVisibilityScope="detail"
+                headingAttributes={headingEditableAttributes(
+                  ofBlueprint(changeable),
+                  view,
+                )}
+                // A lock turns a field the view leaves out into a value; it
+                // does not take it off the page.
+                otherAttributes={unplacedEditableAttributes(
+                  ofBlueprint(editable),
+                  view,
+                )}
+                values={resolvedValues}
+                view={view}
+              />
+              {form.reusable_attributes.length > 0 && (
+                <EditableRecordSection
+                  headingLevel="h2"
+                  title={t('records.additionalAttributes')}
+                >
+                  <RecordView
+                    {...viewProps}
+                    attributes={form.reusable_attributes}
+                    values={reusableResolvedValues}
+                  />
+                </EditableRecordSection>
               )}
-              // A lock turns a field the view leaves out into a value; it
-              // does not take it off the page.
-              otherAttributes={unplacedEditableAttributes(
-                ofBlueprint(editable),
-                view,
-              )}
-              values={resolvedValues}
-              view={view}
-            />
-            {form.reusable_attributes.length > 0 && (
-              <EditableRecordSection
-                headingLevel="h2"
-                title={t('records.additionalAttributes')}
-              >
-                <RecordView
-                  {...viewProps}
-                  attributes={form.reusable_attributes}
-                  values={reusableResolvedValues}
-                />
-              </EditableRecordSection>
-            )}
-          </Box>
-        </RelationshipScopeContext>
+            </Box>
+          </RelationshipScopeContext>
+        </FieldLocksContext>
         {form.can_write && (
           <Box sx={{ mt: 3 }}>
             {/* Attaching changes the record; wait for field saves first. */}

@@ -4,6 +4,7 @@ import {
   createRecordBlueprint,
   fieldByLabel,
   formValue,
+  postedQuantityLock,
   quantityField,
   recordForm,
   relationship,
@@ -177,9 +178,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await stockLevel(receiptId)).toBe(24);
 
     // The saved receipt keeps the quantity its movement applied.
-    await expect(
-      page.getByText(/^This record's movement already used .*quantity/),
-    ).toBeVisible();
+    await expect(postedQuantityLock(page)).toBeVisible();
     await expect(quantityField(page)).toHaveCount(0);
 
     // Issuing more than is in stock is refused, and nothing is saved.

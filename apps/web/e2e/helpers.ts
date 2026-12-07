@@ -294,6 +294,12 @@ export const formValue = (form: RecordFormResponse, code: string) =>
 export const quantityField = (page: Page) =>
   page.getByLabel('quantity', { exact: true });
 
+/** The lock a posted movement puts beside its quantity, shown read-only. */
+export const postedQuantityLock = (scope: Page | Locator) =>
+  scope.locator('[data-field-code="quantity"]').getByRole('img', {
+    name: 'Posted, so it can’t change. Correct it with a separate document.',
+  });
+
 export const fieldByLabel = (scope: Page | Locator, label: string) =>
   scope.getByLabel(label).and(scope.locator('input, textarea'));
 

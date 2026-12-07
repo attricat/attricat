@@ -12,6 +12,8 @@ import type {
   EditorReference,
 } from '../../records/api';
 import { FieldDiagnosticsButton } from '../../records/components/FieldDiagnosticsButton';
+import { FieldLockIndicator } from '../../records/components/FieldLockIndicator';
+import { useFieldLock } from '../../records/fieldLocks';
 import {
   useFieldDiagnostics,
   useFieldFindings,
@@ -91,6 +93,7 @@ export const ValueField = ({
   const sideLabels = renderEditor === undefined;
   const diagnostics = useFieldDiagnostics();
   const findings = useFieldFindings(attribute.code);
+  const lock = useFieldLock(attribute.code);
   const severity = findings && worstSeverity(findings);
   // The diagnostics button keeps beside an editor, clear of its outline,
   // label and save status.
@@ -168,6 +171,7 @@ export const ValueField = ({
                   label
                 )}
               </Typography>
+              {lock && <FieldLockIndicator reason={lock} />}
               <FieldDiagnosticsButton
                 attribute={attribute}
                 editor={editorReference}
