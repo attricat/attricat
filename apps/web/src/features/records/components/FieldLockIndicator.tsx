@@ -3,15 +3,6 @@ import { focusRing } from '../../../app/theme';
 import { compactIconSize } from '../../../components/iconSizes';
 import { FieldLockIcon } from '../../../components/systemIcons';
 
-/** Between the label's cap height and the 18px icons beside it. */
-const fieldLockIconSize = 16;
-/** Lucide draws a 2px stroke on a 24px grid. */
-const lucideGrid = 24;
-const lucideStroke = 2;
-/** The stroke the 18px icons beside the label get. */
-const iconStrokeWidth = (lucideStroke * compactIconSize) / lucideGrid;
-const fieldLockLift = '-1px';
-
 /**
  * A lock beside a read-only field's label, saying why the field cannot be
  * changed. It takes focus, so keyboard and touch users reach the reason
@@ -35,15 +26,9 @@ export const FieldLockIndicator = ({ reason }: { reason: string }) => (
       }}
       tabIndex={0}
     >
-      {/* The stroke of the neighbouring 18px icons, so the two read as a
-          pair; a lock's weight sits low, so it is lifted to the text's middle. */}
-      <FieldLockIcon
-        absoluteStrokeWidth
-        aria-hidden
-        size={fieldLockIconSize}
-        strokeWidth={iconStrokeWidth}
-        style={{ transform: `translateY(${fieldLockLift})` }}
-      />
+      {/* The size of the diagnostics icon beside it: both glyphs sit
+          centred on the same grid, so they share a centre line and stroke. */}
+      <FieldLockIcon aria-hidden size={compactIconSize} />
     </Box>
   </Tooltip>
 );
