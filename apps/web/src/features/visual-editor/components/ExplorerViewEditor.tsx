@@ -63,6 +63,11 @@ export const ExplorerViewEditor = ({
         }}
         select
         size="small"
+        // The default choice has an empty value, which still shows.
+        slotProps={{
+          inputLabel: { shrink: true },
+          select: { displayEmpty: true },
+        }}
         value={value}
       >
         <MenuItem value={browseChoices.automatic}>

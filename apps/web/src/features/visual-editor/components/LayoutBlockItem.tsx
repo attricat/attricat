@@ -1,3 +1,6 @@
+import type { Draggable } from '@dnd-kit/abstract';
+import { useDroppable } from '@dnd-kit/react';
+import { SortableKeyboardPlugin } from '@dnd-kit/dom/sortable';
 import { useSortable } from '@dnd-kit/react/sortable';
 import {
   Alert,
@@ -61,6 +64,7 @@ import {
 import {
   isContainerType,
   isGroupContainerType,
+  isWithin,
   pathId,
   type BlockType,
   type LayoutBlock,
@@ -158,52 +162,76 @@ const AddBlockButton = ({
   );
 };
 
-/**
- * Identities for the blocks of a list that stay with each block when it
- * moves, as React and the drag and drop need: what a block shows, counted
- * among the list's blocks that show the same.
- */
-const blockIds = (listId: string, blocks: readonly LayoutBlock[]) => {
-  const seen = new Map<string, number>();
-  return blocks.map((block) => {
-    const shows = `${block.type}:${block.field ?? block.text ?? block.label ?? ''}`;
-    const count = seen.get(shows) ?? 0;
-    seen.set(shows, count + 1);
-    return `${listId}|${shows}#${count}`;
-  });
+/** Sortable plugins without optimistic sorting, which moves elements. */
+const controlledSortingPlugins = [SortableKeyboardPlugin];
+
+/** What the layout's drag and drop moves. */
+const blockDragType = 'layout-block';
+
+/** Whether a dragged block may go into the list at `listPath`: not into itself. */
+const acceptsBlock = (source: Draggable, listPath: LayoutPath) => {
+  const path = (source.data as { path?: LayoutPath } | undefined)?.path;
+  return path !== undefined && !isWithin(listPath, path);
 };
 
-/** The blocks of one list, with a way to add more. */
-export const BlockList = ({
-  blocks,
+/** An empty list, which takes a dragged block. */
+const EmptyList = ({
+  listId,
   listPath,
 }: {
-  blocks: readonly LayoutBlock[];
+  listId: string;
   listPath: LayoutPath;
 }) => {
   const { t } = useTranslation();
-  const { lists } = useLayoutEditor();
+  const { isDropTarget, ref } = useDroppable({
+    accept: (source) => acceptsBlock(source, listPath),
+    collisionPriority: listPath.length,
+    id: listId,
+    type: blockDragType,
+  });
+  return (
+    <Typography
+      color="textSecondary"
+      ref={ref}
+      sx={{
+        border: 1,
+        borderColor: isDropTarget ? 'primary.main' : 'transparent',
+        borderRadius: 1,
+        borderStyle: 'dashed',
+        p: 1,
+      }}
+      variant="body2"
+    >
+      {t('blueprintVisual.layout.empty')}
+    </Typography>
+  );
+};
+
+/** The blocks of one list, with a way to add more. */
+export const BlockList = ({ listPath }: { listPath: LayoutPath }) => {
+  const { order } = useLayoutEditor();
   const listId = pathId(listPath);
-  lists.set(listId, listPath);
-  const ids = blockIds(listId, blocks);
+  const ids = order.lists[listId] ?? [];
+  const blocks = ids.flatMap((id) => {
+    const block = order.blocks.get(id);
+    return block ? [{ block, id }] : [];
+  });
   return (
     <Stack spacing={1}>
       {blocks.length === 0 ? (
-        <Typography color="textSecondary" variant="body2">
-          {t('blueprintVisual.layout.empty')}
-        </Typography>
+        <EmptyList listId={listId} listPath={listPath} />
       ) : (
         <Stack component="ul" spacing={1} sx={{ m: 0, p: 0 }}>
-          {blocks.map((block, index) => (
+          {blocks.map(({ block, id }, index) => (
             <BlockItem
               block={block}
               count={blocks.length}
+              id={id}
               index={index}
-              id={ids[index]}
-              key={ids[index]}
+              key={id}
               listId={listId}
               listPath={listPath}
-              previous={blocks[index - 1]}
+              previous={blocks[index - 1]?.block}
             />
           ))}
         </Stack>
@@ -296,7 +324,7 @@ const GroupItem = ({
           </ActionMenuItem>
         </Menu>
       </Stack>
-      <BlockList blocks={group.blocks} listPath={childListPath(group.path)} />
+      <BlockList listPath={childListPath(group.path)} />
     </Box>
   );
 };
@@ -305,10 +333,7 @@ const GroupItem = ({
 export const ContainerBody = ({ block }: { block: LayoutBlock }) => {
   const { t } = useTranslation();
   const { definition, disabled, onChange } = useLayoutEditor();
-  if (block.blocks)
-    return (
-      <BlockList blocks={block.blocks} listPath={childListPath(block.path)} />
-    );
+  if (block.blocks) return <BlockList listPath={childListPath(block.path)} />;
   if (!block.groups) return null;
   const tabs = block.type === viewBlockTypes.tabs;
   return (
@@ -376,6 +401,11 @@ export const BlockSettings = ({
         onChange={(event) => change({ component: event.target.value || null })}
         select
         size="small"
+        // The default choice has an empty value, which still shows.
+        slotProps={{
+          inputLabel: { shrink: true },
+          select: { displayEmpty: true },
+        }}
         value={block.component ?? defaultDisplay}
       >
         <MenuItem value={defaultDisplay}>
@@ -430,6 +460,11 @@ export const BlockSettings = ({
         }
         select
         size="small"
+        // The default choice has an empty value, which still shows.
+        slotProps={{
+          inputLabel: { shrink: true },
+          select: { displayEmpty: true },
+        }}
         value={block.columns ?? defaultColumns}
       >
         <MenuItem value={defaultColumns}>
@@ -524,12 +559,18 @@ const BlockItem = ({
   } = useLayoutEditor();
   const pathKey = pathId(block.path);
   const { handleRef, isDragSource, ref } = useSortable({
-    accept: listId,
+    accept: (source) => acceptsBlock(source, listPath),
+    // A block inside another wins over it as the place to drop.
+    collisionPriority: listPath.length,
+    data: { path: block.path },
     disabled,
     group: listId,
     id,
     index,
-    type: listId,
+    // The lists render where a dragged block would go, so dnd-kit does not
+    // move the elements itself; React and the page stay in step.
+    plugins: controlledSortingPlugins,
+    type: blockDragType,
   });
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const close = () => setAnchor(null);

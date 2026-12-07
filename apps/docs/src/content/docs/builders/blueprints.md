@@ -40,7 +40,7 @@ The blueprint editor opens in **Visual** mode, which edits a blueprint through f
   - **Explorer** chooses the relationship the **Browse by** panel lists, or keeps it closed, and whether the Explorer lists the blueprint.
   - **Quick create** lists the fields of the quick-create form.
   - **Linked create** lists the **New …** actions of the record page: choose another blueprint and its relationship to this one.
-  - Drag a field, column, action or block by its handle within its list, or use **Move up** and **Move down** in its menu. Removing a page title's, quick-create form's or Explorer table's last item, or **Remove view**, goes back to the app's default.
+  - Drag a field, column or action by its handle within its list, or a block of the record page anywhere in the layout, or use **Move up** and **Move down** in its menu. Removing a page title's, quick-create form's or Explorer table's last item, or **Remove view**, goes back to the app's default.
   - Choosing a view shows it in the preview, and the button beside the preview's view tabs opens the view shown here. Selecting a block of the record page shows its field in the preview. Settings the forms do not cover, such as a column's or a field's `suffix`, are named and kept.
 
 Each change in the visual editor edits only the YAML lines it needs, so comments and formatting stay. The preview, the save check and **Review changes** work as in the YAML editor. A saved attribute keeps its code, because records store values under it.

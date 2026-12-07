@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { LayoutOrder } from '../layoutBlocks';
 import type { LayoutBlock, LayoutPath } from '../layoutModel';
 import type { VisualAttribute } from '../visualModel';
 
@@ -19,8 +20,8 @@ export type LayoutEditorContextValue = {
   moveTo: (block: LayoutBlock) => void;
   /** Asks which field to add to the list at `path`. */
   addField: (listPath: LayoutPath) => void;
-  /** Registers a list with the drag and drop, by its id. */
-  lists: Map<string, LayoutPath>;
+  /** The lists and their blocks, in the order a drag shows them. */
+  order: LayoutOrder;
   /** Registers a block's title for drag announcements, by its id. */
   titles: Map<string, string>;
 };

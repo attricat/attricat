@@ -1,6 +1,5 @@
 import { RestrictToVerticalAxis } from '@dnd-kit/abstract/modifiers';
 import { DragDropProvider } from '@dnd-kit/react';
-import { isSortable } from '@dnd-kit/react/sortable';
 import {
   Alert,
   Box,
@@ -18,7 +17,8 @@ import {
   Typography,
 } from '@mui/material';
 import { CodeIcon, LayoutTemplateIcon, PlusIcon } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { move } from '@dnd-kit/helpers';
 import { useTranslation } from 'react-i18next';
 import { compactIconSize } from '../../../components/iconSizes';
 import { lexiconText } from '../../lexicon/lexicon';
@@ -35,7 +35,9 @@ import {
   blockFor,
   blockTypeLabelKey,
   isPlaceable,
+  layoutOrder,
   listTargets,
+  type LayoutOrder,
 } from '../layoutBlocks';
 import {
   isContainerType,
@@ -49,6 +51,15 @@ import type { VisualBlueprint } from '../visualModel';
 import { AddFieldPicker } from './AddFieldPicker';
 import { BlockSettings, ContainerBody } from './LayoutBlockItem';
 import { LayoutEditorContext } from './layoutEditorContext';
+
+/** The list a block is in, and its place there, by the block's id. */
+const locateBlock = (lists: LayoutOrder['lists'], id: string) => {
+  for (const [list, ids] of Object.entries(lists)) {
+    const index = ids.indexOf(id);
+    if (index >= 0) return { index, list };
+  }
+  return undefined;
+};
 
 /** Blocks are dragged up and down within their list. */
 const verticalOnly = [RestrictToVerticalAxis];
@@ -207,7 +218,14 @@ export const DetailLayoutEditor = ({
       ),
     [blueprint.attributes],
   );
-  const lists = useMemo(() => new Map<string, LayoutPath>(), []);
+  // While a block is dragged, the lists show where it would go.
+  const [dragged, setDragged] = useState<LayoutOrder['lists']>();
+  const draggedRef = useRef<LayoutOrder['lists']>(undefined);
+  const showDragged = (lists: LayoutOrder['lists'] | undefined) => {
+    draggedRef.current = lists;
+    setDragged(lists);
+  };
+  const saved = useMemo(() => root && layoutOrder(root), [root]);
   const titles = useMemo(() => new Map<string, string>(), []);
   const plugins = useMemo(
     () =>
@@ -275,6 +293,11 @@ export const DetailLayoutEditor = ({
       </Alert>
     );
 
+  const order = saved && {
+    ...saved,
+    lists: dragged ?? saved.lists,
+  };
+  if (!order) return null;
   const placed = placedFields(root);
   const unplaced = blueprint.attributes.filter(
     (attribute) => isPlaceable(attribute) && !placed.has(attribute.code),
@@ -293,8 +316,8 @@ export const DetailLayoutEditor = ({
         attributes,
         definition,
         disabled,
-        lists,
         moveTo: setMoving,
+        order,
         onChange,
         root,
         select,
@@ -365,15 +388,32 @@ export const DetailLayoutEditor = ({
           <DragDropProvider
             modifiers={verticalOnly}
             onDragEnd={(event) => {
+              const lists = draggedRef.current;
+              showDragged(undefined);
               const { source } = event.operation;
-              if (event.canceled || !source || !isSortable(source)) return;
-              const list = lists.get(String(source.group));
-              const from = source.initialIndex;
-              const to = source.index;
-              if (!list || from === to || source.initialGroup !== source.group)
-                return;
-              onChange(moveBlock(definition, [...list, from], list, to));
+              if (event.canceled || !lists || !source) return;
+              // Where the block was before the drag, and where it is now.
+              const id = String(source.id);
+              const from = locateBlock(saved.lists, id);
+              const to = locateBlock(lists, id);
+              if (!from || !to) return;
+              if (from.list === to.list && from.index === to.index) return;
+              const fromPath = order.paths.get(from.list);
+              const toPath = order.paths.get(to.list);
+              if (!fromPath || !toPath) return;
+              onChange(
+                moveBlock(
+                  definition,
+                  [...fromPath, from.index],
+                  toPath,
+                  to.index,
+                ),
+              );
             }}
+            onDragOver={(event) =>
+              showDragged(move(draggedRef.current ?? order.lists, event))
+            }
+            onDragStart={() => showDragged(order.lists)}
             plugins={plugins}
           >
             <ContainerBody block={root} />

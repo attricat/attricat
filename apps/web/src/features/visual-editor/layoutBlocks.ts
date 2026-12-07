@@ -20,6 +20,7 @@ import {
   isGroupContainerType,
   layoutKeys,
   type BlockType,
+  pathId,
   type LayoutBlock,
   type LayoutPath,
 } from './layoutModel';
@@ -150,4 +151,52 @@ export const firstListOf = (block: LayoutBlock): LayoutPath | undefined => {
   if (block.groups?.length && isGroupContainerType(block.type))
     return [...block.path, groupsKey[block.type], 0, layoutKeys.children];
   return undefined;
+};
+
+/**
+ * Identities for the blocks of a list that stay with each block when it
+ * moves, as React and the drag and drop need: what a block shows, counted
+ * among the list's blocks that show the same.
+ */
+const blockIds = (listId: string, blocks: readonly LayoutBlock[]) => {
+  const seen = new Map<string, number>();
+  return blocks.map((block) => {
+    const shows = `${block.type}:${block.field ?? block.text ?? block.label ?? ''}`;
+    const count = seen.get(shows) ?? 0;
+    seen.set(shows, count + 1);
+    return `${listId}|${shows}#${count}`;
+  });
+};
+
+/** Every list of the layout and its blocks, by identity. */
+export type LayoutOrder = {
+  /** Each list's block identities, in order, by list identity. */
+  lists: Record<string, string[]>;
+  /** Each list's path, by list identity. */
+  paths: Map<string, LayoutPath>;
+  /** Each block, by identity. */
+  blocks: Map<string, LayoutBlock>;
+};
+
+/** The lists of the layout under `root`, its own included. */
+export const layoutOrder = (root: LayoutBlock): LayoutOrder => {
+  const order: LayoutOrder = { blocks: new Map(), lists: {}, paths: new Map() };
+  const add = (path: LayoutPath, blocks: readonly LayoutBlock[]) => {
+    const listId = pathId(path);
+    const ids = blockIds(listId, blocks);
+    order.lists[listId] = ids;
+    order.paths.set(listId, path);
+    blocks.forEach((block, index) => {
+      order.blocks.set(ids[index], block);
+      visit(block);
+    });
+  };
+  const visit = (block: LayoutBlock) => {
+    if (block.blocks) add(childListPath(block.path), block.blocks);
+    block.groups?.forEach((group) =>
+      add(childListPath(group.path), group.blocks),
+    );
+  };
+  visit(root);
+  return order;
 };

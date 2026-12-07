@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { request, suffix } from './helpers';
 import {
   editorModes,
@@ -12,6 +12,24 @@ test.beforeEach(async ({ page }) => {
     [editorModeStorageKey, editorModes.visual] as const,
   );
 });
+
+/**
+ * Drags by `handle` onto `target`, in steps so the pointer sensor
+ * activates and sorting follows.
+ */
+const dragTo = async (page: Page, handle: Locator, target: Locator) => {
+  // Hovering waits until nothing, such as a closing menu, covers the handle.
+  await handle.hover();
+  const from = await handle.boundingBox();
+  const to = await target.boundingBox();
+  if (!from || !to) throw new Error('drag ends are not visible');
+  const x = from.x + from.width / 2;
+  await page.mouse.move(x, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, from.y - from.height, { steps: 5 });
+  await page.mouse.move(x, to.y + to.height * 0.25, { steps: 20 });
+  await page.mouse.up();
+};
 
 const blueprintName = (page: Page) =>
   page
@@ -152,6 +170,9 @@ test('edits views in their own tab and the preview follows', async ({
 });
 
 test('lays out the record page with blocks', async ({ page }) => {
+  // Dragging between lists must not leave React and the page out of step.
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/manage/blueprints/new');
   await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
   await blueprintName(page).fill(`Visual layout ${suffix()}`);
@@ -190,17 +211,11 @@ test('lays out the record page with blocks', async ({ page }) => {
   await expect(block('Tabs').getByRole('listitem')).toHaveCount(2);
 
   // Drag Price above Notes within the tab.
-  const handle = await block('Tabs')
-    .getByRole('button', { name: 'Drag to reorder Price' })
-    .boundingBox();
-  const target = await block('Notes').boundingBox();
-  if (!handle || !target) throw new Error('layout blocks are not visible');
-  const x = handle.x + handle.width / 2;
-  await page.mouse.move(x, handle.y + handle.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(x, handle.y - handle.height, { steps: 5 });
-  await page.mouse.move(x, target.y + target.height * 0.25, { steps: 20 });
-  await page.mouse.up();
+  await dragTo(
+    page,
+    block('Tabs').getByRole('button', { name: 'Drag to reorder Price' }),
+    block('Notes'),
+  );
   await expect(block('Tabs').getByRole('listitem').first()).toContainText(
     'Price',
   );
@@ -217,6 +232,15 @@ test('lays out the record page with blocks', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Columns' }).click();
   await expect(block('Columns')).toContainText('No blocks yet.');
 
+  // Drag Notes out of the tab into the empty columns.
+  await dragTo(
+    page,
+    block('Notes').getByRole('button', { name: 'Drag to reorder Notes' }),
+    block('Columns').getByText('No blocks yet.'),
+  );
+  await expect(block('Columns')).toContainText('Notes');
+  await expect(block('Tabs').getByRole('listitem')).toHaveCount(1);
+
   await expect(page.getByText('Ready to save')).toBeVisible();
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page).toHaveURL(/\/manage\/blueprints\/[0-9a-f-]{36}$/);
@@ -229,9 +253,10 @@ test('lays out the record page with blocks', async ({ page }) => {
           - label: Details
             children:
               - { type: field, field: price }
-              - type: field
-                field: notes
       - type: grid
-        children: []
+        children:
+          - type: field
+            field: notes
 `);
+  expect(errors).toEqual([]);
 });
