@@ -51,7 +51,9 @@ export const LinkedCreateViewEditor = ({
       attribute.kind === fieldKinds.link &&
       (attribute.targets.length === 0 ||
         attribute.targets.includes(blueprintCode)) &&
-      !taken.has(`${source?.code}.${attribute.code}`),
+      !taken.has(
+        key({ field: attribute.code, sourceBlueprint: source?.code ?? '' }),
+      ),
   );
   const full = actions.length >= maxLinkedCreateActions;
   const sourceName = (code: string) => catalogue.get(code)?.name ?? code;

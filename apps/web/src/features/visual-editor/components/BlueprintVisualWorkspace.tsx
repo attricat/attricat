@@ -2,11 +2,7 @@ import { useMemo, useState } from 'react';
 import { rangeContains, scanYaml } from '../../../components/yamlOutline';
 import type { RevealDefinition } from '../../definition-editor/definitionReveal';
 import { viewDefinition } from '../../definition-editor/definitionNavigation';
-import {
-  definitionKeys,
-  visualViewNames,
-  type VisualViewName,
-} from '../constants';
+import { definitionKeys, isVisualViewName } from '../constants';
 import { blueprintEditorTabs, useBlueprintEditorPlace } from '../editorPlace';
 import { layoutKeys, type LayoutPath } from '../layoutModel';
 import { namedViews } from '../../views/schemas';
@@ -45,18 +41,20 @@ export const BlueprintVisualWorkspace = ({
   // the attribute's settings or the view in the Views tab.
   const reveal = useMemo<RevealDefinition>(
     () => (target) => {
-      const shown = scanYaml(definition).entries.find(
+      const { entries } = scanYaml(definition);
+      const shown = entries.find(
         ({ path, range }) =>
           path.length === 2 &&
           path[0] === definitionKeys.views &&
           rangeContains(target.block, range.start),
       );
       const name = String(shown?.path[1]);
-      if (shown && (visualViewNames as readonly string[]).includes(name)) {
-        showView(name as VisualViewName);
+      if (shown && isVisualViewName(name)) {
+        setFocused(undefined);
+        showView(name);
         return;
       }
-      const declared = scanYaml(definition).entries.find(
+      const declared = entries.find(
         ({ path, valueRange }) =>
           path.length === 3 &&
           path[0] === definitionKeys.attributes &&

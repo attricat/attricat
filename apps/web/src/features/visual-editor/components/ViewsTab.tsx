@@ -15,6 +15,7 @@ import { attributeLabel } from '../../records/recordDisplay';
 import { namedViews, viewBlockTypes } from '../../views/schemas';
 import {
   fieldKinds,
+  labelFieldKinds,
   visualViewNames,
   type FieldKind,
   type VisualViewName,
@@ -26,7 +27,7 @@ import {
   type FieldPathOption,
 } from '../fieldPaths';
 import { removeView, setViewFields, setViewSeparator } from '../viewEdits';
-import type { VisualBlueprint } from '../visualModel';
+import type { VisualAttribute, VisualBlueprint } from '../visualModel';
 import type { LayoutPath } from '../layoutModel';
 import { DetailLayoutEditor } from './DetailLayoutEditor';
 import { EditorSection } from './EditorSection';
@@ -34,19 +35,6 @@ import { ExplorerViewEditor } from './ExplorerViewEditor';
 import { FieldListViewEditor } from './FieldListViewEditor';
 import { LinkedCreateViewEditor } from './LinkedCreateViewEditor';
 import { TableViewEditor } from './TableViewEditor';
-
-/** Kinds whose value can be part of a record's label. */
-const labelKinds: ReadonlySet<FieldKind> = new Set([
-  fieldKinds.text,
-  fieldKinds.choice,
-  fieldKinds.number,
-  fieldKinds.integer,
-  fieldKinds.date,
-  fieldKinds.datetime,
-  fieldKinds.time,
-  fieldKinds.status,
-  fieldKinds.included,
-]);
 
 /** Kinds a quick-create form cannot ask for. */
 const unwritableKinds: ReadonlySet<FieldKind> = new Set([
@@ -92,13 +80,11 @@ export const ViewsTab = ({
   const defined = new Set(views.defined);
   const isDefined = defined.has(view);
 
-  const attributeOptions = (keep: (kind: FieldKind) => boolean) =>
-    attributes
-      .filter(({ kind }) => keep(kind))
-      .map((attribute) => ({
-        label: attributeLabel(attribute),
-        path: attribute.code,
-      }));
+  const attributeOptions = (keep: (attribute: VisualAttribute) => boolean) =>
+    attributes.filter(keep).map((attribute) => ({
+      label: attributeLabel(attribute),
+      path: attribute.code,
+    }));
   const columnOptions = useMemo(
     () => columnPathOptions(attributes, catalogue),
     [attributes, catalogue],
@@ -132,14 +118,14 @@ export const ViewsTab = ({
       fieldList(
         view,
         views.dropdownOption?.fields ?? [],
-        attributeOptions((kind) => labelKinds.has(kind)),
+        attributeOptions(({ kind }) => labelFieldKinds.has(kind)),
         { value: views.dropdownOption?.separator },
       ),
     [viewBlockTypes.pageTitle]: () =>
       fieldList(
         view,
         views.pageTitle?.fields ?? [],
-        attributeOptions((kind) => labelKinds.has(kind)),
+        attributeOptions(({ kind }) => labelFieldKinds.has(kind)),
         { value: views.pageTitle?.separator },
       ),
     [namedViews.detail]: () => (
@@ -175,15 +161,9 @@ export const ViewsTab = ({
       fieldList(
         view,
         views.quickCreate?.fields ?? [],
-        attributes
-          .filter(
-            (attribute) =>
-              !attribute.readonly && !unwritableKinds.has(attribute.kind),
-          )
-          .map((attribute) => ({
-            label: attributeLabel(attribute),
-            path: attribute.code,
-          })),
+        attributeOptions(
+          ({ kind, readonly }) => !readonly && !unwritableKinds.has(kind),
+        ),
       ),
     [viewBlockTypes.linkedCreate]: () => (
       <LinkedCreateViewEditor

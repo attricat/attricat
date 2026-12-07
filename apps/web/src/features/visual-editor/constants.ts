@@ -87,6 +87,22 @@ export const fieldKindValueTypes = {
   [fieldKinds.file]: attributeValueTypes.file,
 } as const satisfies Record<PickableFieldKind, string>;
 
+/**
+ * Kinds whose value can name a record: in its picker label, page title or
+ * page heading.
+ */
+export const labelFieldKinds: ReadonlySet<FieldKind> = new Set([
+  fieldKinds.text,
+  fieldKinds.choice,
+  fieldKinds.number,
+  fieldKinds.integer,
+  fieldKinds.date,
+  fieldKinds.datetime,
+  fieldKinds.time,
+  fieldKinds.status,
+  fieldKinds.included,
+]);
+
 /** Kinds whose fields can start with a default value. */
 export const defaultableFieldKinds: ReadonlySet<FieldKind> = new Set([
   fieldKinds.text,
@@ -223,6 +239,10 @@ export const visualViewNames = [
   namedViews.linkedCreate,
 ] as const;
 export type VisualViewName = (typeof visualViewNames)[number];
+
+/** Whether view `name` is one the Views tab edits. */
+export const isVisualViewName = (name: string): name is VisualViewName =>
+  (visualViewNames as readonly string[]).includes(name);
 
 /** Keys of views the visual editor reads and writes. */
 export const viewKeys = {

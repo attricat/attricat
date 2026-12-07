@@ -24,7 +24,7 @@ import { compactIconSize } from '../../../components/iconSizes';
 import { lexiconText } from '../../lexicon/lexicon';
 import { attributeLabel } from '../../records/recordDisplay';
 import { sortablePlugins } from '../../../components/sortableAccessibility';
-import { fieldKinds, type FieldKind } from '../constants';
+import { fieldKinds, labelFieldKinds } from '../constants';
 import {
   appendListPath,
   createLayout,
@@ -64,19 +64,6 @@ const locateBlock = (lists: LayoutOrder['lists'], id: string) => {
 
 /** Blocks are dragged up and down, within their list or into another. */
 const verticalOnly = [RestrictToVerticalAxis];
-
-/** Kinds that can name a record in its page heading. */
-const headingKinds: ReadonlySet<FieldKind> = new Set([
-  fieldKinds.text,
-  fieldKinds.choice,
-  fieldKinds.number,
-  fieldKinds.integer,
-  fieldKinds.date,
-  fieldKinds.datetime,
-  fieldKinds.time,
-  fieldKinds.status,
-  fieldKinds.included,
-]);
 
 /** Asks where to move a block, among every other list of the layout. */
 const MoveBlockDialog = ({
@@ -248,7 +235,7 @@ export const DetailLayoutEditor = ({
   if (!root) {
     const heading =
       blueprint.views.dropdownOption?.fields.filter((code) =>
-        headingKinds.has(attributes.get(code)?.kind ?? fieldKinds.other),
+        labelFieldKinds.has(attributes.get(code)?.kind ?? fieldKinds.other),
       ) ?? [];
     return (
       <Button

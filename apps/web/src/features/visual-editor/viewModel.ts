@@ -1,11 +1,7 @@
 import { isJsonObject } from '../../api/jsonObject';
 import { VIEW_COMPONENT_IDS } from '../views/constants';
 import { namedViews, viewBlockTypes } from '../views/schemas';
-import {
-  viewKeys as keys,
-  visualViewNames,
-  type VisualViewName,
-} from './constants';
+import { isVisualViewName, viewKeys as keys } from './constants';
 import type { JsonObject } from './embeddedSchema';
 import { parseLayout, type LayoutBlock } from './layoutModel';
 
@@ -147,9 +143,6 @@ const linkedCreateView = (view: JsonObject) => ({
   ),
   otherKeys: otherKeys(view, [keys.actions]),
 });
-
-const isVisualViewName = (name: string): name is VisualViewName =>
-  (visualViewNames as readonly string[]).includes(name);
 
 /** Reads a definition's `views` for the Views tab. */
 export const parseVisualViews = (value: unknown): VisualViews => {
