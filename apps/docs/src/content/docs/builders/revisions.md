@@ -7,7 +7,7 @@ description: How blueprint revisions work, why records stay pinned to one, and h
 
 Each blueprint has a sequence of revisions: 1, 2, 3, and so on.
 
-- A **draft** revision is saved but not in use. No record can use it. Saving your changes again makes a new draft revision. A saved draft can't be changed or deleted; one you don't publish simply stays unpublished.
+- A **draft** revision is saved but not in use. No record can use it. Saving your changes again makes a new draft revision. A saved draft can't be changed or deleted; one you don't publish stays unpublished.
 - A **published** revision is frozen. Its YAML, attributes, views, and schemas never change again.
 - The **current** revision is the highest published one. New records use it.
 

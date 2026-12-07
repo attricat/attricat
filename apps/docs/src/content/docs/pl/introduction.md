@@ -5,15 +5,15 @@ description: Czym jest Attricat, do czego służy i jak łączą się jego eleme
 
 Attricat to katalog ustrukturyzowanych danych produktowych i referencyjnych. Opisujesz rekordy za pomocą wersjonowanych **schematów**, przechowujesz wartości różniące się zależnie od rynku, języka lub kanału w **kontekstach**, łączysz rekordy typowanymi **relacjami** i zatwierdzasz to, co trafia do każdego kanału, **publikując** to.
 
-Każda zmiana jest walidowana na serwerze, zapisywana w dzienniku audytu i zachowywana w historii. Integracje, przepływy pracy i agenci AI zmieniają dane tą samą ścieżką co ludzie, więc reguły obowiązują niezależnie od tego, kto wprowadza zmianę.
+Serwer waliduje każdą zmianę, zapisuje ją w dzienniku audytu i zachowuje poprzednie wartości. Integracje, przepływy pracy i agenci AI zapisują dane tą samą ścieżką co ludzie i przechodzą tę samą walidację.
 
 ## W czym sprawdza się najlepiej
 
-- **Katalogi, których struktura się zmienia.** Wersja schematu nigdy się nie zmienia po opublikowaniu, a każdy rekord pozostaje przy wersji, w której został zapisany, dopóki go nie zmigrujesz. Możesz rozwijać model bez psucia tego, co już istnieje.
-- **Wartości różniące się zależnie od miejsca.** Drzewo kontekstów (na przykład rynek, a pod nim kanał) pozwala ustawić każdą wartość raz i ją dziedziczyć, z nadpisaniami tylko tam, gdzie są potrzebne.
+- **Katalogi, których struktura się zmienia.** Wersja schematu nigdy się nie zmienia po opublikowaniu, a każdy rekord pozostaje przy wersji, w której został zapisany, dopóki go nie zmigrujesz, więc dodanie wymaganego atrybutu nie unieważnia rekordów, które już masz.
+- **Wartości różniące się zależnie od miejsca.** W drzewie kontekstów (na przykład rynek, a pod nim kanał) ustawiasz wartość raz, konteksty podrzędne ją dziedziczą, a nadpisujesz ją tylko tam, gdzie się różni.
 - **Klasyfikacje i taksonomie.** Kategorie, marki i materiały są osobnymi rekordami połączonymi relacjami, więc można zmieniać ich nazwy, tłumaczyć je i układać w hierarchie.
 - **Kontrolowane dane wyjściowe.** Publikacja zatwierdza rekord dla kanału. Późniejsza edycja wycofuje to zatwierdzenie, dopóki ktoś nie opublikuje rekordu ponownie, chyba że schemat pozwala roli edytującego je zachować.
-- **Bezpieczne rozszerzanie.** Rozszerzenia działają w piaskownicach i mogą robić tylko to, na co pozwoli im administrator.
+- **Rozszerzenia w piaskownicy.** Rozszerzenia działają w piaskownicy i mogą robić tylko to, na co pozwoli im administrator.
 
 ## Jak łączą się elementy
 

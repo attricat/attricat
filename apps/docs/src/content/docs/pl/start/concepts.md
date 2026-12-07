@@ -46,9 +46,9 @@ Schemat może też definiować schematy walidacji, układy stron i zadania konek
 
 ## Wersje
 
-Schematy zmieniają się z czasem. Każda zmiana to nowa **wersja**: 1, 2, 3. Wersja zaczyna się jako szkic i po opublikowaniu staje się niezmienna.
+Każda zmiana schematu to nowa **wersja**: 1, 2, 3. Wersja zaczyna się jako szkic i po opublikowaniu staje się niezmienna.
 
-Gdy sprzedawca dodaje `care_instructions` w wersji 2, produkty utworzone w wersji 1 zachowują wersję 1. Zostają oznaczone jako nieaktualne i można je **zmigrować**, gdy ktoś będzie gotowy. Stare wartości nigdy nie są interpretowane na nowo według nowych reguł.
+Gdy sprzedawca dodaje `care_instructions` w wersji 2, produkty utworzone w wersji 1 zachowują wersję 1. Zostają oznaczone jako nieaktualne, a reguły wersji 2 nie obowiązują ich, dopóki ktoś ich nie **zmigruje**.
 
 ## Rekordy
 
@@ -79,27 +79,27 @@ Atrybut relacji łączy rekord z innymi. `product.categories` wskazuje na rekord
 
 Relacje mogą być jednokrotnego wyboru (`cardinality: one`) lub wielokrotnego wyboru i, jak każda inna wartość, mogą różnić się zależnie od kontekstu.
 
-Klasyfikacje takie jak kategorie, marki i materiały są rekordami, a nie łańcuchami znaków. Dzięki temu każda z nich ma tożsamość, nazwę, którą można przetłumaczyć, i miejsce w hierarchii.
+Klasyfikacje takie jak kategorie, marki i materiały są rekordami, więc każda z nich ma własną tożsamość, nazwę, którą można przetłumaczyć, i miejsce w hierarchii.
 
 ## Publikacja
 
 Sprzedawca włącza `PL-web`, `PL-marketplace` i `DE-web` jako **kanały publikacji**. Specjalista ds. asortymentu przegląda produkt i **publikuje** go w `PL-web`. Eksport CSV dla `PL-web` zawiera tylko opublikowane produkty.
 
-Jeśli ktokolwiek później edytuje produkt, publikacja zostaje wycofana, dopóki produkt nie zostanie ponownie przejrzany i opublikowany.
+Jeśli ktokolwiek później edytuje produkt, Attricat wycofuje publikację, dopóki ktoś nie przejrzy produktu i nie opublikuje go ponownie.
 
 ## Walidacja
 
-Każdy zapis jest walidowany na serwerze:
+Serwer waliduje każdy zapis, sprawdzając:
 
 - typ atrybutu (liczba musi być liczbą);
 - `value_schema` atrybutu (cena nie może być ujemna);
 - `record_schema` schematu (produkt w promocji musi mieć cenę promocyjną).
 
-Walidacja obejmuje każdy kontekst, którego dotyczy zmiana. Zmiana, która naruszyłaby którykolwiek kontekst, jest odrzucana w całości.
+Sprawdza przy tym każdy kontekst, którego dotyczy zmiana, i odrzuca całą zmianę, jeśli którykolwiek z nich stałby się nieprawidłowy.
 
 ## Historia i audyt
 
-Każda zmiana jest zapisywana wraz z informacją, kto ją wprowadził, kiedy i przez co: aplikację webową, token API, przepływ pracy, rozszerzenie lub agenta. Poprzednie wartości są przechowywane, domyślnie przez 90 dni, i można je przywrócić.
+Attricat zapisuje, kto wprowadził każdą zmianę, kiedy i przez co: aplikację webową, token API, przepływ pracy, rozszerzenie lub agenta. Poprzednie wartości przechowuje domyślnie przez 90 dni i możesz je przywrócić.
 
 ## Automatyzacja
 

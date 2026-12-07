@@ -46,9 +46,9 @@ A blueprint can also define validation schemas, page layouts, and connector jobs
 
 ## Revisions
 
-Blueprints change over time. Each change is a new **revision**: 1, 2, 3. A revision starts as a draft and becomes immutable once published.
+Each change to a blueprint is a new **revision**: 1, 2, 3. A revision starts as a draft and becomes immutable once published.
 
-When the retailer adds `care_instructions` in revision 2, the products created under revision 1 keep revision 1. They are marked outdated and can be **migrated** when someone is ready. Old values never get reinterpreted by new rules.
+When the retailer adds `care_instructions` in revision 2, the products created under revision 1 keep revision 1. They are marked outdated, and revision 2's rules do not apply to them until someone **migrates** them.
 
 ## Records
 
@@ -79,27 +79,27 @@ A relationship attribute links a record to others. `product.categories` links to
 
 Relationships can be single-select (`cardinality: one`) or multi-select, and can differ by context like any other value.
 
-Classifications such as categories, brands, and materials are records, not strings. That gives each one an identity, a translatable name, and a place in a hierarchy.
+Classifications such as categories, brands, and materials are records, so each one has its own identity, a translatable name, and a place in a hierarchy.
 
 ## Publication
 
 The retailer enables `PL-web`, `PL-marketplace`, and `DE-web` as **publication channels**. A merchandiser reviews a product and **publishes** it to `PL-web`. The CSV export for `PL-web` includes only published products.
 
-If anyone edits the product afterwards, the publication is withdrawn until it is reviewed and published again.
+If anyone edits the product afterwards, Attricat withdraws the publication until someone reviews the product and publishes it again.
 
 ## Validation
 
-Every write is validated on the server:
+The server checks every write against:
 
 - the attribute type (a number must be a number);
 - the attribute's `value_schema` (a price must not be negative);
 - the blueprint's `record_schema` (a product on sale must have a sale price).
 
-Validation runs for every context the change affects. A change that would break any context is rejected as a whole.
+It checks every context the change affects and rejects the whole change if any of them would become invalid.
 
 ## History and audit
 
-Every change is recorded with who made it, when, and through what: the web app, an API token, a workflow, an extension, or an agent. Previous values are kept, 90 days by default, and can be restored.
+Attricat records who made each change, when, and through what: the web app, an API token, a workflow, an extension, or an agent. It keeps previous values for 90 days by default, and you can restore them.
 
 ## Automation
 

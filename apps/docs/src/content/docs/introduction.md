@@ -5,15 +5,15 @@ description: What Attricat is, what it is for, and how its parts fit together.
 
 Attricat is a catalog for structured product and reference data. You describe your records with versioned **blueprints**, keep values that differ by market, language, or channel in **contexts**, link records with typed **relationships**, and approve what goes out to each channel by **publishing** it.
 
-Every change is validated on the server, recorded in the audit log, and kept in history. Integrations, workflows, and AI agents change data through the same path as people, so the rules hold no matter who makes the change.
+The server validates every change, records it in the audit log, and keeps the previous values. Integrations, workflows, and AI agents write through the same path as people and pass the same validation.
 
 ## What it is good at
 
-- **Catalogs whose shape changes.** A blueprint revision never changes after it is published, and each record stays on the revision it was written under until you migrate it. You can evolve the model without breaking what is already there.
-- **Values that differ by place.** A context tree (for example market, then channel) lets each value be set once and inherited, with overrides only where they are needed.
+- **Catalogs whose shape changes.** A blueprint revision never changes after it is published, and each record stays on the revision it was written under until you migrate it, so adding a required attribute does not invalidate the records you already have.
+- **Values that differ by place.** In a context tree (for example market, then channel), you set a value once, child contexts inherit it, and you override it only where it differs.
 - **Classifications and taxonomies.** Categories, brands, and materials are records of their own, linked by relationships, so they can be renamed, translated, and arranged in hierarchies.
 - **Controlled output.** Publishing approves a record for a channel. A later edit withdraws the approval until someone publishes again, unless the blueprint lets the editor's role keep it.
-- **Extending safely.** Extensions run in sandboxes and can only do what an administrator grants them.
+- **Sandboxed extensions.** Extensions run in a sandbox and can do only what an administrator grants them.
 
 ## How the parts fit
 

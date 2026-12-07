@@ -35,7 +35,7 @@ views:
 
 Zapisz go, a następnie **Opublikuj** wersję 1.
 
-`parent` wskazuje na inną kategorię, a `tree: true` czyni z kategorii drzewo, dzięki czemu filtr po kategorii obejmuje wszystko, co znajduje się pod nią. Drzewo jest wspólne dla wszystkich kontekstów, więc `parent` wymaga `context_editable: default`. `kind: record` oznacza schemat rekordu.
+`parent` wskazuje na inną kategorię, a `tree: true` czyni z kategorii drzewo, więc filtr po kategorii obejmuje też wszystko, co znajduje się pod nią. Wszystkie konteksty mają jedno wspólne drzewo, więc `parent` wymaga `context_editable: default`. `kind: record` oznacza, że schemat ma własne rekordy; `mixin` tylko udostępnia atrybuty innym schematom.
 
 ## 2. Utwórz schemat produktu
 
@@ -79,7 +79,7 @@ views:
 
 Opublikuj go.
 
-`record_schema` zawiera schemat rekordu. To klucz najwyższego poziomu, więc ma to samo wcięcie co `attributes`, a nie wcięcie atrybutu. Klucz wcięty pod ostatnim atrybutem stałby się częścią tego atrybutu.
+`record_schema` wymaga, aby każdy produkt miał `sku` i `title`. To klucz najwyższego poziomu z tym samym wcięciem co `attributes`. Wcięty pod ostatnim atrybutem stałby się częścią tego atrybutu.
 
 ## 3. Dodaj kategorie
 
@@ -113,7 +113,7 @@ Otwórz **Zarządzanie → Eksporty** i włącz **Kanał eksportu** dla `PL`.
 
 Po powrocie do produktu wybierz kontekst `PL`. Ikona globu na pasku narzędzi rekordu pokazuje *Nieopublikowano*. Wybierz **Akcje → Opublikuj**.
 
-Teraz zmień cenę produktu i opuść pole. Publikacja zostaje wycofana: ikona znów pokazuje *Nieopublikowano*, ponieważ zatwierdzony stan nie jest już bieżący. Ponownie wybierz **Akcje → Opublikuj**, aby zatwierdzić zmianę.
+Teraz zmień cenę produktu i opuść pole. Attricat wycofuje publikację, a ikona znów pokazuje *Nieopublikowano*, ponieważ zatwierdzone wartości nie są już bieżące. Ponownie wybierz **Akcje → Opublikuj**, aby zatwierdzić zmianę.
 
 ## 7. Wypróbuj Przeglądarkę
 
@@ -127,5 +127,5 @@ Gdy masz już kilka produktów i kategorii:
 ## Kolejne kroki
 
 - [Tworzenie schematu](/pl/builders/blueprints/) omawia pliki, układy, mixiny i nie tylko.
-- [Modelowanie katalogu](/pl/builders/modeling/) pomaga zdecydować, co powinno być rekordem, atrybutem, a co kontekstem.
+- [Modelowanie katalogu](/pl/builders/modeling/) wyjaśnia, kiedy użyć rekordu, atrybutu, a kiedy kontekstu.
 - [Administrowanie obszarem roboczym](/pl/operate/workspaces/) wyjaśnia, jak zaprosić zespół.

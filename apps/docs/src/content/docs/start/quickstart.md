@@ -35,7 +35,7 @@ views:
 
 Save it, then **Publish** revision 1.
 
-`parent` points at another category, and `tree: true` makes categories a tree, which is what lets a filter on a category include everything under it. A tree is shared by every context, so `parent` needs `context_editable: default`. `kind: record` makes this a record blueprint.
+`parent` points at another category, and `tree: true` makes categories a tree, so a filter on a category also matches everything under it. Every context shares one tree, so `parent` needs `context_editable: default`. `kind: record` means the blueprint has records of its own; a `mixin` only lends attributes to other blueprints.
 
 ## 2. Create a product blueprint
 
@@ -79,7 +79,7 @@ views:
 
 Publish it.
 
-`record_schema` holds the record schema. It is a top-level key, so it sits at the same indentation as `attributes`, not under an attribute. A key indented under the last attribute would become part of that attribute.
+`record_schema` requires every product to have a `sku` and a `title`. It is a top-level key at the same indentation as `attributes`. Indented under the last attribute, it would become part of that attribute.
 
 ## 3. Add categories
 
@@ -113,7 +113,7 @@ Open **Manage → Exports** and turn on **Export channel** for `PL`.
 
 Back on the product, select the `PL` context. The globe icon in the record toolbar shows *Not published*. Choose **Actions → Publish**.
 
-Now change the product's price and leave the field. The publication is withdrawn: the icon shows *Not published* again, because the approved state is no longer the current one. Choose **Actions → Publish** again to approve the change.
+Now change the product's price and leave the field. Attricat withdraws the publication, and the icon shows *Not published* again, because the approved values are no longer the current ones. Choose **Actions → Publish** again to approve the change.
 
 ## 7. Try the Explorer
 
@@ -127,5 +127,5 @@ With a few more products and categories:
 ## Next steps
 
 - [Author a blueprint](/builders/blueprints/) covers files, layouts, mixins, and more.
-- [Model your catalog](/builders/modeling/) helps decide what should be a record, attribute, or context.
+- [Model your catalog](/builders/modeling/) covers when to use a record, an attribute, or a context.
 - [Workspace administration](/operate/workspaces/) explains how to invite your team.

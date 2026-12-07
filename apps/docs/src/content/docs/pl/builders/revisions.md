@@ -7,7 +7,7 @@ description: Jak działają wersje schematów, dlaczego rekordy są przypięte d
 
 Każdy schemat ma ciąg wersji: 1, 2, 3 i tak dalej.
 
-- Wersja w stanie **szkicu** jest zapisana, ale nieużywana. Żaden rekord nie może z niej korzystać. Ponowny zapis zmian tworzy nową wersję szkicu. Zapisanego szkicu nie można zmienić ani usunąć; nieopublikowany po prostu pozostaje nieopublikowany.
+- Wersja w stanie **szkicu** jest zapisana, ale nieużywana. Żaden rekord nie może z niej korzystać. Ponowny zapis zmian tworzy nową wersję szkicu. Zapisanego szkicu nie można zmienić ani usunąć; nieopublikowany pozostaje nieopublikowany.
 - Wersja **opublikowana** jest zamrożona. Jej YAML, atrybuty, widoki i schematy walidacji nigdy się już nie zmieniają.
 - Wersja **bieżąca** to najwyższa opublikowana wersja. Korzystają z niej nowe rekordy.
 
