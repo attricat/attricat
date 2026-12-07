@@ -6,7 +6,11 @@ import {
 } from '@playwright/test';
 import { parse, stringify } from 'yaml';
 import { httpStatus } from '../src/api/httpStatus.ts';
-import { e2eApiUrl, e2eMailpitUrl } from './ports.ts';
+import {
+  editorModes,
+  editorModeStorageKey,
+} from '../src/features/visual-editor/editorModes.ts';
+import { e2eApiUrl, e2eMailpitUrl, e2eWebUrl } from './ports.ts';
 import { e2eLoginIdentifier } from './workspaceIdentity.ts';
 
 const fixtureEmail = 'fixture@example.test';
@@ -336,8 +340,22 @@ export const replaceDefinition = async (page: Page, value: string) => {
 /** Signs a new member holding `roleCode` in through the login page. */
 export const signInAsMember = async (browser: Browser, roleCode: string) => {
   const member = await createMember(roleCode);
+  // Signed out, but driving the blueprint editor's YAML like other specs.
   const context = await browser.newContext({
-    storageState: { cookies: [], origins: [] },
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          localStorage: [
+            {
+              name: editorModeStorageKey,
+              value: JSON.stringify(editorModes.yaml),
+            },
+          ],
+          origin: e2eWebUrl,
+        },
+      ],
+    },
   });
   const page = await context.newPage();
   await page.goto('/login');

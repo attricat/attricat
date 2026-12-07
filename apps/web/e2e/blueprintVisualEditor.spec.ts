@@ -33,15 +33,21 @@ const dragTo = async (
   await page.mouse.move(x, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(x, from.y - from.height, { steps: 5 });
-  const y = to.y + to.height * 0.25;
-  await page.mouse.move(x, y, { steps: 20 });
-  // Collisions are checked as the pointer moves, so keep it moving a pixel
-  // until the lists show the block where it should land.
+  await page.mouse.move(x, to.y + to.height * 0.25, { steps: 20 });
+  // Collisions are checked as the pointer moves, and the lists shift as
+  // the block leaves its own: until the lists show the block where it
+  // should land, nudge the pointer onto the target, measured again. A
+  // landed block stays put, since sorting moves the target away from it.
   let nudge = 0;
   await expect(async () => {
-    nudge = 1 - nudge;
-    await page.mouse.move(x, y + nudge);
-    await landed();
+    try {
+      await landed();
+    } catch (error) {
+      const box = await target.boundingBox();
+      nudge = 1 - nudge;
+      if (box) await page.mouse.move(x, box.y + box.height * 0.25 + nudge);
+      throw error;
+    }
   }).toPass();
   await page.mouse.up();
 };
@@ -252,7 +258,10 @@ test('lays out the record page with blocks', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Columns' }).click();
   await expect(block('Columns')).toContainText('No blocks yet.');
 
-  // Drag Notes out of the tab into the empty columns.
+  // Drag Notes, its settings closed, out of the tab into the empty columns.
+  await block('Notes')
+    .getByRole('button', { name: /^Notes/ })
+    .click();
   await dragTo(
     page,
     block('Notes').getByRole('button', { name: 'Drag to reorder Notes' }),
