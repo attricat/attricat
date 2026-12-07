@@ -1,6 +1,7 @@
 import { Thread, type ThreadMessageTarget } from '@quilted/threads';
 import type { RemoteConnection } from '@remote-dom/core';
 import { getExtensionArtifact, type ExtensionContribution } from '../api';
+import { extensionConfigurationEditorArtifact } from '../managementApi';
 import {
   extensionBrokerMethods,
   extensionOutlets,
@@ -65,7 +66,7 @@ type Mount = {
   receiver: NativeReceiver;
   init: NativeMountInit;
   dependencies: BrokerDependencies;
-  /** An attribute editor's value proposals. */
+  /** An attribute or configuration editor's proposals. */
   onPropose?: (value: unknown) => void;
   state: NativeMountState;
   error?: NativeUiErrorCode;
@@ -104,9 +105,19 @@ export const messageBytes = (value: unknown, limit: number) => {
   return total;
 };
 
-/** Where a Worker's identity comes from: the release and its build. */
+const configurationHostSuffix = ':configuration';
+
+/** Whether a contribution is an installation's configuration editor. */
+const isConfigurationEditor = (contribution: ExtensionContribution) =>
+  contribution.outlet === extensionOutlets.extensionConfiguration;
+
+/**
+ * Where a Worker's identity comes from: the release and its build. A
+ * configuration editor runs in a Worker of its own, which may draw for a
+ * disabled installation and can only propose a configuration.
+ */
 export const nativeHostKey = (contribution: ExtensionContribution) =>
-  `${contribution.extension_id}:${contribution.release_id}:${contribution.artifact_revision ?? ''}`;
+  `${contribution.extension_id}:${contribution.release_id}:${contribution.artifact_revision ?? ''}${isConfigurationEditor(contribution) ? configurationHostSuffix : ''}`;
 
 /**
  * One extension's Worker and its mounted contributions. The port is the
@@ -336,10 +347,12 @@ export class NativeExtensionHost {
   async #start(contribution: ExtensionContribution) {
     let artifact: string;
     try {
-      artifact = await getExtensionArtifact(
-        contribution.extension_id,
-        contribution.id,
-      );
+      artifact = isConfigurationEditor(contribution)
+        ? await extensionConfigurationEditorArtifact(contribution.extension_id)
+        : await getExtensionArtifact(
+            contribution.extension_id,
+            contribution.id,
+          );
     } catch {
       this.terminate(nativeUiErrorCodes.startFailed);
       return;
@@ -379,12 +392,16 @@ export class NativeExtensionHost {
     const ids = Array.isArray(registered)
       ? registered.filter((id): id is string => typeof id === 'string')
       : [];
-    for (const id of ids)
-      if (!this.#declared.has(id))
-        this.#warn(
-          `'${id}' is not a declared native contribution; its registration was rejected`,
-        );
+    // A release's one bundle registers every native contribution, and each
+    // host draws only some of them (the configuration editor has a Worker of
+    // its own), so other IDs are dropped without a word. A contribution this
+    // host draws that the bundle left out is the author's mistake.
     this.#registered = new Set(ids.filter((id) => this.#declared.has(id)));
+    for (const id of this.#declared)
+      if (!this.#registered.has(id))
+        this.#warn(
+          `'${id}' is declared as native UI, but the bundle did not register it`,
+        );
     recordRun(this.key, {
       ...this.#identity,
       state: extensionRunStates.ready,
@@ -459,6 +476,19 @@ export class NativeExtensionHost {
     if (!mount || typeof method !== 'string')
       throw new Error(extensionProtocolErrors.requestDenied);
     try {
+      // A configuration editor holds no capabilities: it can only propose.
+      if (isConfigurationEditor(mount.contribution)) {
+        if (
+          method !== extensionBrokerMethods.configurationPropose ||
+          !mount.onPropose ||
+          !payload ||
+          typeof payload !== 'object' ||
+          !('configuration' in payload)
+        )
+          throw new Error(extensionProtocolErrors.requestDenied);
+        mount.onPropose((payload as { configuration: unknown }).configuration);
+        return null;
+      }
       if (method === extensionBrokerMethods.editorPropose) {
         if (
           mount.contribution.outlet !== extensionOutlets.attributeEditor ||
@@ -554,10 +584,21 @@ export const containNativeHosts = (runtime: ExtensionContribution[]) => {
       .map(nativeHostKey),
   );
   for (const [key, host] of hosts)
-    if (!live.has(key)) {
+    // Configuration editors draw for installations in any state; the page
+    // that shows one stops it.
+    if (!live.has(key) && !key.endsWith(configurationHostSuffix)) {
       host.terminate();
       hosts.delete(key);
     }
+};
+
+/** Stops a configuration editor's Worker when its page no longer shows it. */
+export const stopConfigurationHost = (contribution: ExtensionContribution) => {
+  const key = nativeHostKey(contribution);
+  const host = hosts.get(key);
+  if (!host) return;
+  host.terminate();
+  hosts.delete(key);
 };
 
 /**

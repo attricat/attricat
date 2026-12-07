@@ -1044,6 +1044,12 @@ pub enum UiOutlet {
     /// An open record form, whose watched field changes a `form_assist`
     /// answers with proposed values.
     RecordForm,
+    /// The extension's own editor for its installation configuration, on its
+    /// management page's Configuration tab. It is native UI that proposes a
+    /// configuration; the host keeps the JSON editor beside it, validates and
+    /// saves. Unlike every other outlet it is drawn for an installation in any
+    /// state, so it holds no capabilities and is never in the runtime list.
+    ExtensionConfiguration,
 }
 
 impl UiOutlet {
@@ -1069,7 +1075,8 @@ impl UiOutlet {
             | Self::DataHealthCard
             | Self::ActionDialog
             | Self::ExportMapping
-            | Self::AttributeEditor => None,
+            | Self::AttributeEditor
+            | Self::ExtensionConfiguration => None,
         }
     }
 
@@ -1088,7 +1095,7 @@ impl UiOutlet {
             | UiOutlet::DataHealthCard
             | UiOutlet::ExportMapping
             | UiOutlet::ActionDialog => BOTH,
-            UiOutlet::AttributeEditor => NATIVE,
+            UiOutlet::AttributeEditor | UiOutlet::ExtensionConfiguration => NATIVE,
             UiOutlet::Navigation | UiOutlet::BlueprintPublishCheck | UiOutlet::AuditEventPanel => {
                 FRAME
             }

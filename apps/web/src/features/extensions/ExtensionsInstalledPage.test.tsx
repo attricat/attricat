@@ -103,6 +103,18 @@ describe('ExtensionsInstalledPage', () => {
     ]);
   });
 
+  it("links each extension's name to its management page", async () => {
+    vi.mocked(installedExtensions).mockResolvedValue([
+      installation('registry', 'github:attricat/example@v1.0.0'),
+      installation('sideloaded', 'sideload'),
+    ] as never);
+    await renderPage();
+
+    const name = await screen.findByRole('link', { name: 'sideloaded' });
+    expect(name.getAttribute('href')).toBe('/manage/extensions/sideloaded');
+    expect(name.closest('h3')).not.toBeNull();
+  });
+
   it('updates from the list only after the person confirms', async () => {
     vi.mocked(installedExtensions).mockResolvedValue([
       installation('registry', 'github:attricat/example@v1.0.0'),

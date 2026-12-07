@@ -2113,6 +2113,13 @@
     "loadingLifecycle": "Loading lifecycle history…",
     "noLifecycle": "No lifecycle history.",
     "configurationJsonError": "Configuration must be valid JSON.",
+    "configurationEditor": {
+      "mode": "Edit with",
+      "visual": "Form",
+      "json": "JSON",
+      "failed": "The configuration form of {{extension}} could not load, so the configuration is shown as JSON.",
+      "fixJsonFirst": "Fix the JSON before you switch to the form."
+    },
     "extensionFallback": "Extension",
     "loadingInstallation": "Loading installation.",
     "lifecycleActor": "· actor <actor>{{actor}}</actor>",

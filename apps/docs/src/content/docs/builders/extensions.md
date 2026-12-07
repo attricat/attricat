@@ -25,7 +25,7 @@ A new installation starts **disabled**. Before enabling it:
 
 1. **Read the requested permissions.** Each one names a capability, such as `attricat.write` (change records), `events.subscribe` (react to changes), `network.request` (call external services), or `client.record_action` (add a button to record pages). The [manifest reference](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/manifest.md#capabilities) lists them all.
 2. **Check network access.** `network.request` only allows calls to the URL patterns listed as host permissions. Each pattern shows its hosts, methods, size limits, and timeout, and whether it may send query strings.
-3. **Configure** the extension if it has settings.
+3. **Configure** the extension if it has settings, on its **Configuration** tab. An extension can bring its own form for them; switch to **JSON** to see or edit the whole configuration as text. Both edit the same draft, and nothing changes until you choose **Save configuration**, which checks it against the extension's declared settings. Extensions without a form, or whose form fails to load, show only the JSON editor.
 4. **Grant** the required permissions. Optional permissions can be left out; the extension must work without them.
 5. **Enable** it.
 

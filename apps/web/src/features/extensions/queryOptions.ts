@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import {
+  extensionConfigurationEditor,
   extensionSecrets,
   installedExtensions,
   registryDetails,
@@ -11,6 +12,13 @@ export const extensionSecretsOptions = (extensionId: string) =>
   queryOptions({
     queryKey: extensionManagementQueryKeys.secrets(extensionId),
     queryFn: () => extensionSecrets(extensionId),
+  });
+
+/** The installation's configuration editor, or null when it has none. */
+export const extensionConfigurationEditorOptions = (extensionId: string) =>
+  queryOptions({
+    queryKey: extensionManagementQueryKeys.configurationEditor(extensionId),
+    queryFn: () => extensionConfigurationEditor(extensionId),
   });
 
 /** The extensions installed in the workspace. */

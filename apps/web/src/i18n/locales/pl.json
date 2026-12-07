@@ -2213,6 +2213,13 @@
     "loadingLifecycle": "Wczytywanie historii cyklu życia…",
     "noLifecycle": "Brak historii cyklu życia.",
     "configurationJsonError": "Konfiguracja musi być poprawnym kodem JSON.",
+    "configurationEditor": {
+      "mode": "Edytuj w",
+      "visual": "Formularz",
+      "json": "JSON",
+      "failed": "Nie udało się wczytać formularza konfiguracji rozszerzenia {{extension}}, dlatego konfiguracja jest pokazana jako JSON.",
+      "fixJsonFirst": "Popraw JSON, zanim przełączysz się na formularz."
+    },
     "extensionFallback": "Rozszerzenie",
     "loadingInstallation": "Wczytywanie instalacji.",
     "lifecycleActor": "· wykonawca <actor>{{actor}}</actor>",

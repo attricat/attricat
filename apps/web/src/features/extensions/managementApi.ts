@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { request, requestNoContent, jsonRequest } from '../../api/request';
+import {
+  jsonRequest,
+  nullWhenNotFound,
+  request,
+  requestNoContent,
+  requestText,
+} from '../../api/request';
 import { keysetQuery, type KeysetCursor } from '../../api/keysetCursor';
 import { manualQuarantineDiagnosticCode, type GrantKind } from './constants';
 import {
@@ -11,6 +17,7 @@ import {
   registryDetailsSchema,
   workspaceExtensionLayoutSchema,
   extensionSecretSchema,
+  contributionDescriptorSchema,
   type WorkspaceExtensionLayout,
 } from './schemas';
 import { extensionsApiPath, extensionPath } from './apiPaths';
@@ -112,6 +119,17 @@ export const upgradeExtensionFromArchive = (id: string, archive: File) =>
     headers: { 'Content-Type': 'application/zstd' },
     body: archive,
   });
+/** The installation's configuration editor, or null when it has none. */
+export const extensionConfigurationEditor = (id: string) =>
+  nullWhenNotFound(
+    request(
+      `${extensionPath(id)}/configuration-editor`,
+      contributionDescriptorSchema,
+    ),
+  );
+/** The configuration editor's native Worker bundle. */
+export const extensionConfigurationEditorArtifact = (id: string) =>
+  requestText(`${extensionPath(id)}/configuration-editor-artifact`);
 export const configureExtension = (id: string, configuration: unknown) =>
   request(
     `${extensionPath(id)}/configure`,

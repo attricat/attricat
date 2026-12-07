@@ -404,6 +404,9 @@ impl Manifest {
                     UiOutlet::ExportMapping => Some("client.export_mapping"),
                     UiOutlet::AttributeEditor => Some("client.attribute_editor"),
                     UiOutlet::RecordForm => Some(FORM_ASSIST_CAPABILITY),
+                    // It only proposes a configuration the person managing
+                    // the extension could type as JSON, so it needs no grant.
+                    UiOutlet::ExtensionConfiguration => None,
                 };
                 if required.is_some_and(|capability| {
                     !self
@@ -471,6 +474,7 @@ impl Manifest {
                             | (UiContributionKind::Panel, UiOutlet::ExportMapping)
                             | (UiContributionKind::Editor, UiOutlet::AttributeEditor)
                             | (UiContributionKind::FormAssist, UiOutlet::RecordForm)
+                            | (UiContributionKind::Panel, UiOutlet::ExtensionConfiguration)
                     );
                     if !valid_kind {
                         return Err(ManifestError::Invalid(
@@ -495,6 +499,26 @@ impl Manifest {
                     return Err(ManifestError::Invalid(
                         "embedded UI contributions require an outlet".into(),
                     ));
+                }
+            }
+            if contribution.outlet == Some(UiOutlet::ExtensionConfiguration) {
+                if self.configuration.is_none() {
+                    return Err(ManifestError::Invalid(format!(
+                        "configuration editor '{}' requires a configuration schema",
+                        contribution.id
+                    )));
+                }
+                // Native contributions may repeat an outlet; this one may not.
+                if !outlets.insert(&UiOutlet::ExtensionConfiguration) {
+                    return Err(ManifestError::Invalid(
+                        "an extension may declare one configuration editor".into(),
+                    ));
+                }
+                if contribution.version != 1 {
+                    return Err(ManifestError::Invalid(format!(
+                        "configuration editor '{}' must use version 1",
+                        contribution.id
+                    )));
                 }
             }
             if contribution.outlet == Some(UiOutlet::ActionDialog) && contribution.version != 1 {

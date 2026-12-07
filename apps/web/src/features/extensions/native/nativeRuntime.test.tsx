@@ -23,8 +23,10 @@ import { uiKitElements } from './generated/uiKit';
 import {
   containNativeHosts,
   nativeHostFor,
+  nativeHostKey,
   NativeExtensionHost,
   startNativeHosts,
+  stopConfigurationHost,
   type NativeMountInit,
 } from './nativeRuntime';
 import type { NativeIsolation } from './nativeIsolation';
@@ -34,6 +36,14 @@ import contract from '../../../../../../contracts/ui-kit-v1.schema.json';
 
 vi.mock('../api', () => ({
   getExtensionArtifact: vi.fn(async () => 'export {}'),
+}));
+const recordDrop = vi.hoisted(() => vi.fn());
+vi.mock('../diagnostics/extensionDiagnosticsStore', async (importActual) => ({
+  ...(await importActual<object>()),
+  recordDrop,
+}));
+vi.mock('../managementApi', () => ({
+  extensionConfigurationEditorArtifact: vi.fn(async () => 'export {}'),
 }));
 vi.mock('../extensionBroker', () => ({
   handleBrokerRequest: vi.fn(async () => ({ ok: true })),
@@ -160,6 +170,7 @@ const isolation = (
 afterEach(() => {
   vi.useRealTimers();
   vi.mocked(handleBrokerRequest).mockClear();
+  recordDrop.mockClear();
 });
 
 describe('native extension host', () => {
@@ -259,6 +270,68 @@ describe('native extension host', () => {
     hostTwo.terminate();
   });
 
+  it('lets a configuration editor only propose a configuration', async () => {
+    const editor: ExtensionContribution = {
+      ...contribution('acme.configured', 'settings'),
+      capabilities: [],
+      outlet: 'extension_configuration',
+    };
+    let worker:
+      { request: (...args: unknown[]) => Promise<unknown> } | undefined;
+    const host = new NativeExtensionHost(
+      [editor],
+      isolation({ registered: ['settings'] }, (port) => (worker = port)),
+    );
+    const proposals: unknown[] = [];
+    host.mount(editor, init, dependencies(editor), (value) =>
+      proposals.push(value),
+    );
+    await vi.waitFor(() =>
+      expect(host.snapshot('1').state).toBe(nativeMountStates.ready),
+    );
+    await expect(
+      worker?.request('1', 'configuration.propose', {
+        configuration: { region: 'eu' },
+      }),
+    ).resolves.toBeNull();
+    expect(proposals).toEqual([{ region: 'eu' }]);
+    // Nothing else reaches the broker, whatever the payload.
+    for (const [method, payload] of [
+      ['command', { command_id: 'save' }],
+      ['storage.get', { key: 'x' }],
+      ['editor.propose', { value: 'x' }],
+      ['configuration.propose', { value: 'x' }],
+    ] as const)
+      await expect(worker?.request('1', method, payload)).rejects.toThrow();
+    expect(handleBrokerRequest).not.toHaveBeenCalled();
+    expect(proposals).toHaveLength(1);
+    host.terminate();
+  });
+
+  it('keeps configuration editors in a Worker the runtime never contains', async () => {
+    const { extensionConfigurationEditorArtifact } =
+      await import('../managementApi');
+    const panel = contribution('acme.configured', 'panel');
+    const editor: ExtensionContribution = {
+      ...contribution('acme.configured', 'settings'),
+      outlet: 'extension_configuration',
+    };
+    expect(nativeHostKey(editor)).not.toBe(nativeHostKey(panel));
+    const host = nativeHostFor(editor, [editor]);
+    await vi.waitFor(() =>
+      expect(extensionConfigurationEditorArtifact).toHaveBeenCalledWith(
+        'acme.configured',
+      ),
+    );
+    // A disabled extension is missing from the runtime; its editor stays.
+    containNativeHosts([]);
+    expect(nativeHostFor(editor, [editor])).toBe(host);
+    stopConfigurationHost(editor);
+    expect(host.error).toBe(nativeUiErrorCodes.unresponsive);
+    expect(nativeHostFor(editor, [editor])).not.toBe(host);
+    stopConfigurationHost(editor);
+  });
+
   it('sends context and theme changes as updates, never as a remount', async () => {
     const item = contribution('acme.one');
     const calls: string[] = [];
@@ -307,6 +380,25 @@ describe('native extension host', () => {
         error: nativeUiErrorCodes.notRegistered,
       }),
     );
+    expect(recordDrop).toHaveBeenCalledWith(
+      'acme.one',
+      "'declared' is declared as native UI, but the bundle did not register it",
+    );
+    host.terminate();
+  });
+
+  it('drops contributions another host draws without a warning', async () => {
+    const panel = contribution('acme.one', 'panel');
+    const host = new NativeExtensionHost(
+      [panel],
+      // The release's bundle also registers its configuration editor.
+      isolation({ registered: ['panel', 'settings'] }),
+    );
+    const { mountId } = host.mount(panel, init, dependencies(panel));
+    await vi.waitFor(() =>
+      expect(host.snapshot(mountId).state).toBe(nativeMountStates.ready),
+    );
+    expect(recordDrop).not.toHaveBeenCalled();
     host.terminate();
   });
 

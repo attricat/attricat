@@ -147,6 +147,8 @@ const contributionSchema = z
   .strict();
 
 export const runtimeSchema = z.array(contributionSchema);
+/** One contribution descriptor, such as an installation's configuration editor. */
+export const contributionDescriptorSchema = contributionSchema;
 
 /** A form assist a blueprint revision's record form runs. */
 const formAssistSchema = z.object({

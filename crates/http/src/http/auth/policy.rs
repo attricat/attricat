@@ -944,6 +944,16 @@ mod tests {
             policy(&Method::GET, "/extensions").unwrap().permission,
             Permission::ExtensionsRead
         );
+        // The configuration editor is part of the management page.
+        for path in [
+            "/extensions/{extension_id}/configuration-editor",
+            "/extensions/{extension_id}/configuration-editor-artifact",
+        ] {
+            assert_eq!(
+                policy(&Method::GET, path).unwrap().permission,
+                Permission::ExtensionsRead
+            );
+        }
         assert_eq!(
             policy(&Method::POST, "/extensions").unwrap().permission,
             Permission::ExtensionsManage

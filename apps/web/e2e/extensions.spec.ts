@@ -67,9 +67,15 @@ test('side-loads the example extension and recalculates a blueprint formula', as
     )
     .toBe(true);
 
-  // Configuration opens in a JSON editor that colors keys apart from values
-  // and formats a compact document once it loses focus.
+  // Configuration opens on the extension's own form. The JSON editor beside
+  // it edits the same draft, colors keys apart from values and formats a
+  // compact document once it loses focus.
   await page.getByRole('tab', { name: 'Configuration' }).click();
+  const secretField = page.getByRole('textbox', {
+    name: 'Webhook signing secret',
+  });
+  await expect(secretField).toHaveValue('');
+  await page.getByRole('button', { name: 'JSON', exact: true }).click();
   const configuration = page.getByRole('group', {
     name: 'JSON configuration',
   });
@@ -87,10 +93,16 @@ test('side-loads the example extension and recalculates a blueprint formula', as
   await page.keyboard.press('Shift+End');
   // Typing over a selection would wrap it in the auto-closed brackets.
   await page.keyboard.press('Delete');
-  await page.keyboard.insertText('{"webhook_secret":"example-webhook-secret"}');
+  await page.keyboard.insertText('{"webhook_secret":"draft-secret"}');
   await expect(lines).toHaveCount(1);
   await page.getByRole('heading', { name: 'Configuration' }).click();
   await expect(lines).toHaveCount(3);
+  await expect(lines.nth(1)).toHaveText('  "webhook_secret": "draft-secret"');
+  // The form shows what was typed as JSON, and what it changes shows there.
+  await page.getByRole('button', { name: 'Form', exact: true }).click();
+  await expect(secretField).toHaveValue('draft-secret');
+  await secretField.fill('example-webhook-secret');
+  await page.getByRole('button', { name: 'JSON', exact: true }).click();
   await expect(lines.nth(1)).toHaveText(
     '  "webhook_secret": "example-webhook-secret"',
   );
@@ -120,9 +132,7 @@ test('side-loads the example extension and recalculates a blueprint formula', as
     sent: { configuration: { webhook_secret: 'example-webhook-secret' } },
   });
   await page.reload();
-  await expect(lines.nth(1)).toHaveText(
-    '  "webhook_secret": "example-webhook-secret"',
-  );
+  await expect(secretField).toHaveValue('example-webhook-secret');
 
   const code = `formula_${suffix()}`;
   const blueprint = await createRecordBlueprint(

@@ -272,6 +272,7 @@ fn native_mode_follows_the_artifact_and_the_outlet_allowlist() {
         UiOutlet::ExportMapping,
         UiOutlet::ActionDialog,
         UiOutlet::AttributeEditor,
+        UiOutlet::ExtensionConfiguration,
     ] {
         assert!(
             outlet.rendering_modes().contains(&RenderingMode::Native),
@@ -343,6 +344,66 @@ fn attribute_editors_are_native_declarations_with_typed_props() {
     ]));
     panel.ui[0].editor = value.ui[0].editor.clone();
     assert!(panel.validate(SUPPORTED_HOST_API).is_err());
+}
+
+#[test]
+fn configuration_editors_are_one_native_panel_over_a_declared_schema() {
+    let with_editor = |ui: serde_json::Value| {
+        let mut manifest = native_manifest(ui);
+        manifest.configuration = Some(
+            serde_json::from_value(serde_json::json!({
+                "version": 1,
+                "schema": {"type": "object", "properties": {"region": {"type": "string"}}}
+            }))
+            .unwrap(),
+        );
+        manifest
+    };
+    let editor = |artifact: &str| {
+        serde_json::json!({
+            "id": "settings", "version": 1, "kind": "panel", "artifact": artifact,
+            "outlet": "extension_configuration"
+        })
+    };
+    // It needs no capability: it only proposes what could be typed as JSON.
+    assert!(
+        with_editor(serde_json::json!([editor("ui")]))
+            .validate(SUPPORTED_HOST_API)
+            .is_ok()
+    );
+    assert!(UiOutlet::ExtensionConfiguration.blueprint_view().is_none());
+    // Always native, one per extension, a panel, version 1.
+    let invalid = [
+        serde_json::json!([editor("page")]),
+        serde_json::json!([editor("ui"), {
+            "id": "more", "version": 1, "kind": "panel", "artifact": "ui",
+            "outlet": "extension_configuration"
+        }]),
+        serde_json::json!([{
+            "id": "settings", "version": 1, "kind": "embedded", "artifact": "ui",
+            "outlet": "extension_configuration"
+        }]),
+        serde_json::json!([{
+            "id": "settings", "version": 2, "kind": "panel", "artifact": "ui",
+            "outlet": "extension_configuration"
+        }]),
+    ];
+    for ui in invalid {
+        assert!(
+            with_editor(ui.clone())
+                .validate(SUPPORTED_HOST_API)
+                .is_err(),
+            "{ui}"
+        );
+    }
+    // There must be a configuration to edit.
+    assert!(
+        native_manifest(serde_json::json!([editor("ui")]))
+            .validate(SUPPORTED_HOST_API)
+            .unwrap_err()
+            .to_string()
+            .contains("requires a configuration schema")
+    );
 }
 
 #[test]

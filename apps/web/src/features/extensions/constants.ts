@@ -37,6 +37,15 @@ export const actionContextVersion = 1;
 export const maximumActionSelection = 50;
 
 /** Host-owned insertion points an extension contribution may target. */
+/** How the Configuration tab edits an installation's configuration. */
+export const configurationEditorModes = {
+  /** The extension's own configuration editor. */
+  visual: 'visual',
+  json: 'json',
+} as const;
+export type ConfigurationEditorMode =
+  (typeof configurationEditorModes)[keyof typeof configurationEditorModes];
+
 export const extensionOutlets = {
   navigation: 'navigation',
   recordTab: 'record_tab',
@@ -58,6 +67,11 @@ export const extensionOutlets = {
   attributeEditor: 'attribute_editor',
   /** An open record form; `form_assist` contributions propose its values. */
   recordForm: 'record_form',
+  /**
+   * The extension's own configuration editor on its management page, drawn
+   * for an installation in any state and never listed in the runtime.
+   */
+  extensionConfiguration: 'extension_configuration',
 } as const;
 /**
  * Outlets that render an extension's actions as host-owned menu items or
@@ -229,6 +243,8 @@ export const extensionBrokerMethods = {
   refresh: 'refresh',
   /** Native attribute editors only: proposes the field's next value. */
   editorPropose: 'editor.propose',
+  /** Configuration editors only: proposes the whole next configuration. */
+  configurationPropose: 'configuration.propose',
 } as const;
 export const extensionStorageMethodPrefix = 'storage.';
 export const operationMethodPrefix = 'operations.';

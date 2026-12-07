@@ -175,6 +175,47 @@ pub(in super::super) async fn artifact(
     .await
 }
 
+/// The installation's configuration editor, in any installation state; 404
+/// when the release declares none, so the page keeps its JSON editor.
+pub(in super::super) async fn configuration_editor(
+    ScopedRepository(repository): ScopedRepository,
+    ApiPath(extension_id): ApiPath<String>,
+) -> Result<Json<RuntimeContribution>, ApiError> {
+    repository
+        .extension_configuration_editor(&extension_id)
+        .await?
+        .map(|editor| Json(runtime_contribution(editor)))
+        .ok_or_else(|| ApiError::not_found("extension configuration editor"))
+}
+
+/// The configuration editor's native Worker bundle.
+pub(in super::super) async fn configuration_editor_artifact(
+    State(state): State<AppState>,
+    ScopedRepository(repository): ScopedRepository,
+    ApiPath(extension_id): ApiPath<String>,
+    request_headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    let editor = repository
+        .extension_configuration_editor(&extension_id)
+        .await?
+        .ok_or_else(|| ApiError::not_found("extension configuration editor"))?;
+    let artifact_key = editor
+        .artifact_key
+        .ok_or_else(|| ApiError::not_found("extension artifact"))?;
+    let tag = match &editor.dev_revision {
+        Some(revision) => format!("{}/{}/{revision}", editor.installed_release_id, editor.id),
+        None => format!("{}/{}", editor.installed_release_id, editor.id),
+    };
+    client_module_response(
+        &state,
+        &request_headers,
+        &tag,
+        "extension artifact tag is invalid",
+        &artifact_key,
+    )
+    .await
+}
+
 /// A stored client module, revalidated against its release-scoped `tag`.
 pub(in super::super) async fn client_module_response(
     state: &AppState,
