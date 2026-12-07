@@ -1,4 +1,4 @@
-import { isMap, isScalar, isSeq, YAMLMap, YAMLSeq, type Document } from 'yaml';
+import { isMap, isScalar, isSeq, YAMLMap, type Document } from 'yaml';
 import { VIEW_COMPONENT_IDS, VIEW_COMPONENT_VERSION } from '../views/constants';
 import { viewBlockTypes } from '../views/schemas';
 import {
@@ -10,7 +10,13 @@ import {
 import { rootMap } from './definitionEdits';
 import { blueprintKeyOrder, placePair, type KeyOrder } from './keyOrder';
 import { editYaml } from './preservingYamlEdit';
-import { insertItem, moveItem, newListMap, removeItem } from './yamlLists';
+import {
+  flowList,
+  insertItem,
+  moveItem,
+  newListMap,
+  removeItem,
+} from './yamlLists';
 import {
   columnRenderers,
   type ColumnRenderer,
@@ -31,7 +37,8 @@ const droppedWhenEmpty: ReadonlySet<string> = new Set([
   viewBlockTypes.quickCreate,
 ]);
 
-const viewsMap = (document: Document) => {
+/** The definition's `views`, created when missing. */
+export const viewsMap = (document: Document) => {
   const root = rootMap(document);
   const views = root.get(definitionKeys.views, true);
   if (isMap(views)) return views;
@@ -77,13 +84,27 @@ const onlyType = (view: YAMLMap) =>
   });
 
 /** The list under `key`, created on one line when missing. */
-const listAt = (document: Document, map: YAMLMap, key: string) => {
+const listAt = (map: YAMLMap, key: string) => {
   const list = map.get(key, true);
   if (isSeq(list)) return list;
-  const created = new YAMLSeq();
-  created.flow = true;
+  const created = flowList();
   map.set(key, created);
   return created;
+};
+
+/** The list under `key` of view `name`, if both are there. */
+const existingList = (document: Document, name: string, key: string) => {
+  const list = existingView(document, name)?.get(key, true);
+  return isSeq(list) ? list : undefined;
+};
+
+/** A reference to the view component `id`, on one line. */
+export const componentNode = (id: string) => {
+  const component = new YAMLMap();
+  component.flow = true;
+  component.set(keys.componentId, id);
+  component.set(keys.componentVersion, VIEW_COMPONENT_VERSION);
+  return component;
 };
 
 /** Removes view `name` from the definition. */
@@ -105,7 +126,7 @@ export const setViewFields = (
       dropView(document, name);
       return;
     }
-    const list = listAt(document, viewAt(document, name), keys.fields);
+    const list = listAt(viewAt(document, name), keys.fields);
     // Unchanged fields keep their node, and so their quoting.
     const nodes = new Map(
       list.items.flatMap((item) =>
@@ -135,7 +156,7 @@ export const setViewSeparator = (
   });
 
 const tableColumns = (document: Document) =>
-  listAt(document, viewAt(document, viewBlockTypes.table), keys.columns);
+  listAt(viewAt(document, viewBlockTypes.table), keys.columns);
 
 /** Adds an Explorer table column for `field`, creating the table view. */
 export const addTableColumn = (definition: string, field: string) =>
@@ -164,11 +185,8 @@ export const removeTableColumn = (definition: string, index: number) =>
 /** Moves the Explorer table column at `from` to position `to`. */
 export const moveTableColumn = (definition: string, from: number, to: number) =>
   editYaml(definition, (document) => {
-    const columns = existingView(document, viewBlockTypes.table)?.get(
-      keys.columns,
-      true,
-    );
-    if (isSeq(columns)) moveItem(columns, from, to);
+    const columns = existingList(document, viewBlockTypes.table, keys.columns);
+    if (columns) moveItem(columns, from, to);
   });
 
 /** Changes the Explorer table column at `index`. */
@@ -183,11 +201,8 @@ export const changeTableColumn = (
   },
 ) =>
   editYaml(definition, (document) => {
-    const columns = existingView(document, viewBlockTypes.table)?.get(
-      keys.columns,
-      true,
-    );
-    const column = isSeq(columns) ? columns.items[index] : undefined;
+    const column = existingList(document, viewBlockTypes.table, keys.columns)
+      ?.items[index];
     if (!isMap(column)) return;
     if (change.field !== undefined) column.set(keys.field, change.field);
     if (change.label !== undefined) {
@@ -199,13 +214,8 @@ export const changeTableColumn = (
       else column.delete(keys.link);
     }
     if (change.renderer === columnRenderers.plain) column.delete(keys.renderer);
-    else if (change.renderer === columnRenderers.thumbnail) {
-      const renderer = new YAMLMap();
-      renderer.flow = true;
-      renderer.set(keys.componentId, VIEW_COMPONENT_IDS.tableImage);
-      renderer.set(keys.componentVersion, VIEW_COMPONENT_VERSION);
-      column.set(keys.renderer, renderer);
-    }
+    else if (change.renderer === columnRenderers.thumbnail)
+      column.set(keys.renderer, componentNode(VIEW_COMPONENT_IDS.tableImage));
   });
 
 /**
@@ -232,7 +242,7 @@ export const setExplorer = (
   });
 
 const linkedCreateActions = (document: Document) =>
-  listAt(document, viewAt(document, viewBlockTypes.linkedCreate), keys.actions);
+  listAt(viewAt(document, viewBlockTypes.linkedCreate), keys.actions);
 
 /** Adds a "New …" action, creating `views.linked_create`. */
 export const addLinkedCreateAction = (
@@ -266,9 +276,10 @@ export const moveLinkedCreateAction = (
   to: number,
 ) =>
   editYaml(definition, (document) => {
-    const actions = existingView(document, viewBlockTypes.linkedCreate)?.get(
+    const actions = existingList(
+      document,
+      viewBlockTypes.linkedCreate,
       keys.actions,
-      true,
     );
-    if (isSeq(actions)) moveItem(actions, from, to);
+    if (actions) moveItem(actions, from, to);
   });

@@ -15,9 +15,15 @@ test.beforeEach(async ({ page }) => {
 
 /**
  * Drags by `handle` onto `target`, in steps so the pointer sensor
- * activates and sorting follows.
+ * activates and sorting follows, and drops once `landed` passes: the
+ * lists show where a dragged block would go before it is dropped.
  */
-const dragTo = async (page: Page, handle: Locator, target: Locator) => {
+const dragTo = async (
+  page: Page,
+  handle: Locator,
+  target: Locator,
+  landed: () => Promise<void>,
+) => {
   // Hovering waits until nothing, such as a closing menu, covers the handle.
   await handle.hover();
   const from = await handle.boundingBox();
@@ -27,7 +33,16 @@ const dragTo = async (page: Page, handle: Locator, target: Locator) => {
   await page.mouse.move(x, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(x, from.y - from.height, { steps: 5 });
-  await page.mouse.move(x, to.y + to.height * 0.25, { steps: 20 });
+  const y = to.y + to.height * 0.25;
+  await page.mouse.move(x, y, { steps: 20 });
+  // Collisions are checked as the pointer moves, so keep it moving a pixel
+  // until the lists show the block where it should land.
+  let nudge = 0;
+  await expect(async () => {
+    nudge = 1 - nudge;
+    await page.mouse.move(x, y + nudge);
+    await landed();
+  }).toPass();
   await page.mouse.up();
 };
 
@@ -215,6 +230,11 @@ test('lays out the record page with blocks', async ({ page }) => {
     page,
     block('Tabs').getByRole('button', { name: 'Drag to reorder Price' }),
     block('Notes'),
+    () =>
+      expect(block('Tabs').getByRole('listitem').first()).toContainText(
+        'Price',
+        { timeout: 500 },
+      ),
   );
   await expect(block('Tabs').getByRole('listitem').first()).toContainText(
     'Price',
@@ -237,6 +257,7 @@ test('lays out the record page with blocks', async ({ page }) => {
     page,
     block('Notes').getByRole('button', { name: 'Drag to reorder Notes' }),
     block('Columns').getByText('No blocks yet.'),
+    () => expect(block('Columns')).toContainText('Notes', { timeout: 500 }),
   );
   await expect(block('Columns')).toContainText('Notes');
   await expect(block('Tabs').getByRole('listitem')).toHaveCount(1);

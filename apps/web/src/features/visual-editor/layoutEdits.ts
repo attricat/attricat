@@ -1,25 +1,22 @@
 import { isMap, isSeq, YAMLMap, YAMLSeq, type Document, type Node } from 'yaml';
-import { VIEW_COMPONENT_VERSION } from '../views/constants';
 import { namedViews, viewBlockTypes } from '../views/schemas';
-import { definitionKeys, viewKeys, visualViewNames } from './constants';
+import { definitionKeys, visualViewNames } from './constants';
 import { rootMap } from './definitionEdits';
-import {
-  blueprintKeyOrder,
-  placePair,
-  setInOrder,
-  type KeyOrder,
-} from './keyOrder';
+import { placePair, setInOrder, type KeyOrder } from './keyOrder';
 import { editYaml } from './preservingYamlEdit';
 import {
   groupsKey,
   isContainerType,
   isGroupContainerType,
+  isWithin,
   layoutKeys as keys,
+  pathId,
   type BlockType,
   type ContainerType,
   type LayoutPath,
 } from './layoutModel';
-import { insertItem, moveItem, removeItem } from './yamlLists';
+import { componentNode, viewsMap } from './viewEdits';
+import { flowList, insertItem, moveItem, removeItem } from './yamlLists';
 
 /**
  * Edits of the record page layout (`views.detail`). Blocks and lists are
@@ -95,8 +92,7 @@ const listAt = (document: Document, path: LayoutPath) => {
   const found = nodeAt(document, path);
   if (isSeq(found)) return found;
   const owner = mapAt(document, path.slice(0, -1));
-  const created = new YAMLSeq();
-  created.flow = true;
+  const created = flowList();
   owner.set(path.at(-1), created);
   return created;
 };
@@ -117,20 +113,10 @@ const seqIn = (map: YAMLMap, key: string) => {
   return list;
 };
 
-const componentNode = (id: string) => {
-  const component = new YAMLMap();
-  component.flow = true;
-  component.set(viewKeys.componentId, id);
-  component.set(viewKeys.componentVersion, VIEW_COMPONENT_VERSION);
-  return component;
-};
-
 const newGroup = (label: string) => {
   const group = new YAMLMap();
   group.set(keys.label, label);
-  const children = new YAMLSeq();
-  children.flow = true;
-  group.set(keys.children, children);
+  group.set(keys.children, flowList());
   return group;
 };
 
@@ -145,30 +131,8 @@ const blockNode = (block: NewBlock) => {
     const groups = new YAMLSeq();
     groups.items.push(newGroup(block.groupLabel ?? ''));
     node.set(groupsKey[block.type], groups);
-  } else if (isContainerType(block.type)) {
-    const children = new YAMLSeq();
-    children.flow = true;
-    node.set(keys.children, children);
-  }
+  } else if (isContainerType(block.type)) node.set(keys.children, flowList());
   return node;
-};
-
-/** The order in which the editor writes a new layout among the views. */
-const placeDetail = (document: Document, detail: YAMLMap) => {
-  const root = rootMap(document);
-  const found: unknown = root.get(definitionKeys.views, true);
-  const views = isMap(found) ? found : new YAMLMap();
-  if (!isMap(found))
-    placePair(
-      root,
-      document.createPair(definitionKeys.views, views),
-      blueprintKeyOrder,
-    );
-  placePair(
-    views,
-    document.createPair(namedViews.detail, detail),
-    visualViewNames,
-  );
 };
 
 /**
@@ -207,7 +171,11 @@ export const createLayout = (
     }
     children.items.push(...blocks.map(blockNode));
     detail.set(keys.children, children);
-    placeDetail(document, detail);
+    placePair(
+      viewsMap(document),
+      document.createPair(namedViews.detail, detail),
+      visualViewNames,
+    );
   });
 
 /** Adds `block` to the list at `listPath`, at `index` or last. */
@@ -244,16 +212,8 @@ export const moveBlock = (
   editYaml(definition, (document) => {
     const fromList = nodeAt(document, from.slice(0, -1));
     const index = Number(from.at(-1));
-    if (!isSeq(fromList)) return;
-    if (
-      from.length <= toList.length &&
-      from.every((part, position) => toList[position] === part)
-    )
-      return;
-    const sameList =
-      toList.length === from.length - 1 &&
-      toList.every((part, position) => from[position] === part);
-    if (sameList) {
+    if (!isSeq(fromList) || isWithin(toList, from)) return;
+    if (pathId(toList) === pathId(from.slice(0, -1))) {
       moveItem(fromList, index, Math.min(to, fromList.items.length - 1));
       return;
     }
@@ -317,6 +277,18 @@ export const wrapBlock = (
     list.items[index] = container;
   });
 
+/** The lists of blocks a container holds: its own, or each group's. */
+const innerLists = (container: YAMLMap): unknown[] => {
+  const type = String(container.get(keys.type));
+  if (!isGroupContainerType(type)) return [container.get(keys.children, true)];
+  const groups = container.get(groupsKey[type], true);
+  return isSeq(groups)
+    ? groups.items.map((group) =>
+        isMap(group) ? group.get(keys.children, true) : undefined,
+      )
+    : [];
+};
+
 /**
  * Replaces the container at `path` with the blocks it holds, the blocks of
  * every group in turn for a `tabs` or `accordion`.
@@ -327,19 +299,8 @@ export const unwrapBlock = (definition: string, path: LayoutPath) =>
     const index = Number(path.at(-1));
     const container = list && isSeq(list) ? list.items[index] : undefined;
     if (!isSeq(list) || !isMap(container)) return;
-    const type = String(container.get(keys.type));
-    const lists = isGroupContainerType(type)
-      ? (() => {
-          const groups = container.get(groupsKey[type], true);
-          return isSeq(groups)
-            ? groups.items.map((group) =>
-                isMap(group) ? group.get(keys.children, true) : undefined,
-              )
-            : [];
-        })()
-      : [container.get(keys.children, true)];
-    const blocks = lists.flatMap((items) =>
-      isSeq(items) ? (items.items as Node[]) : [],
+    const blocks = innerLists(container).flatMap((inner) =>
+      isSeq(inner) ? (inner.items as Node[]) : [],
     );
     blocks.forEach((block) => {
       block.spaceBefore = false;

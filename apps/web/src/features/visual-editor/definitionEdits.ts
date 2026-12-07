@@ -43,7 +43,7 @@ import {
 } from './keyOrder';
 import { attributeDialect } from './attributeDialects';
 import { editYaml } from './preservingYamlEdit';
-import { moveItem } from './yamlLists';
+import { flowList, moveItem } from './yamlLists';
 import { separatesNewItem } from '../definition-editor/listItemSpacing';
 
 /**
@@ -200,8 +200,7 @@ const applyTargets = (
   attribute.delete(keys.targetBlueprintCode);
   const { targetKey, targetsKey } = attributeDialect(location);
   if (targetsKey && targets.length > 1) {
-    const list = new YAMLSeq();
-    list.flow = true;
+    const list = flowList();
     list.items.push(...targets);
     setInOrder(document, attribute, targetsKey, list, attributeKeyOrder);
   } else if (targets[0])

@@ -1,10 +1,17 @@
-import { isMap, YAMLMap, type Node, type YAMLSeq } from 'yaml';
+import { isMap, YAMLMap, YAMLSeq, type Node } from 'yaml';
 import { separatesNewItem } from '../definition-editor/listItemSpacing';
 
 /**
  * Edits of YAML lists that keep the author's layout: blank lines stay
  * where they were, and new items follow the style of their siblings.
  */
+
+/** A new empty list, written on one line. */
+export const flowList = () => {
+  const list = new YAMLSeq();
+  list.flow = true;
+  return list;
+};
 
 /** Moves the item at `from` to position `to`. */
 export const moveItem = (list: YAMLSeq, from: number, to: number) => {
