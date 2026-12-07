@@ -3,9 +3,11 @@
 This document is the implementation contract for Attricat's extension host:
 what the host guarantees, where it enforces each rule, and which behavior is
 deliberately deferred. It is written for people changing Core. Extension
-authors should read the public guides instead (`apps/docs/src/content/docs/extensions/`,
-published under **Extensions**), which describe the same contracts from the
-author's side; keep both in step when a contract changes.
+authors should read the guides in the
+[`attricat-extension-sdk`](https://github.com/attricat/attricat-extension-sdk)
+repository (`docs/`), which describe the same contracts from the author's side;
+the public docs site keeps only a short **Build an extension** page that links
+to them. Keep the SDK guides in step when a contract changes.
 
 Extension v1 separates a package's **manifest syntax** (`manifest_version: 1`),
 its SemVer **release** (`version`), and the SemVer range for callable Attricat
@@ -22,7 +24,7 @@ downgrades any of these contracts.
 | HTTP management and broker routes | `crates/http/src/http/extensions.rs`, `crates/http/src/http/extensions/`, `extension_exports.rs`, `extension_runs.rs`, `extension_registries.rs` |
 | Web host: frames, broker, outlets, management pages | `apps/web/src/features/extensions/` (frame bootstrap in `frameDocument.ts`, broker in `extensionBroker.ts`) |
 | Native UI: sandbox frame, Worker hosts, receiver, UI kit adapters, attribute editors, gallery | `apps/web/src/features/extensions/native/` |
-| UI kit definition and generator (contract, host validators, reference pages) | `scripts/ui-kit/`, `contracts/ui-kit-v1.schema.json`, `contracts/ui-kit-released/` |
+| UI kit definition and generator (contract, host validators) | `scripts/ui-kit/`, `contracts/ui-kit-v1.schema.json`, `contracts/ui-kit-released/` |
 | Native UI SDK (`@attricat/ui-kit`, `@attricat/extension`, Vite preset, test harness) | the separate `attricat-extension-sdk` repository |
 | `acli extension new` and `acli extension dev` | `apps/cli/src/commands/extension/scaffold.rs`, `dev.rs` |
 | Test components packaged by the Rust suites | `crates/*-test-component` |
@@ -2480,10 +2482,11 @@ adapters map to theme tokens, status tones are semantic, icons are
 options, `TextField` suggestions), so the host can sort and page it.
 
 `UPDATE_CONTRACTS=1 pnpm --dir apps/web vitest run uiKitContract` regenerates
-`contracts/ui-kit-v1.schema.json`, the host validators
-(`native/generated/uiKit.ts`) and the reference pages in both languages; the
-same test fails while any of them is stale. Every element, prop and event
-records the version that introduced it. A released version is frozen: its
+`contracts/ui-kit-v1.schema.json` and the host validators
+(`native/generated/uiKit.ts`); the same test fails while either is stale. The
+SDK generates its UI kit reference (`docs/ui-kit.md`) from its copy of the
+contract. Every element, prop and event records the version that introduced
+it. A released version is frozen: its
 snapshot in `contracts/ui-kit-released/` is written once and the test fails if
 the current definition no longer projects to it, so later minors can only
 add. `nativeAdapters` (`native/adapterMap.ts`) draws each element with thin

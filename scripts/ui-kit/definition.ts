@@ -1,8 +1,8 @@
 /**
  * The Attricat UI kit: the only elements native extension UI may compose.
  * This file is the single source of truth. `generate.ts` turns it into
- * `contracts/ui-kit-v1.schema.json`, the web host's validators and the
- * reference pages; the SDK generates its components from that contract.
+ * `contracts/ui-kit-v1.schema.json` and the web host's validators; the SDK
+ * generates its components and its UI kit reference from that contract.
  *
  * Released versions are frozen: a later minor only adds elements, props or
  * events, each marked with the version that introduced it.

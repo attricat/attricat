@@ -13,7 +13,7 @@ Od wersji 1.0 Attricat stosuje [wersjonowanie semantyczne](https://semver.org/la
 - **CLI:** polecenia i opcje z [dokumentacji CLI](/pl/reference/cli/) oraz pola ich wyniku JSON.
 - **Konfiguracja:** [ustawienia i sekrety](/pl/reference/configuration/) ustawiane przez operatorów.
 - **Zdarzenia:** [koperta zdarzenia](/pl/reference/events/).
-- **ABI hosta rozszerzeń:** wydane wersje `attricat:host` tylko się rozszerzają. Zobacz [wersje ABI hosta](/pl/extensions/server/).
+- **ABI hosta rozszerzeń:** wydane wersje `attricat:host` tylko się rozszerzają. Zobacz [wersje ABI hosta](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/server.md#host-api-version).
 
 ## Niestabilne
 

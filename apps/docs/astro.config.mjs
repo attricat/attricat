@@ -3,12 +3,22 @@ import starlight from '@astrojs/starlight';
 
 const polish = (label) => ({ pl: label });
 
+// Extension authoring guides live in the extension SDK repository.
+const sdkGuides = 'https://github.com/attricat/attricat-extension-sdk/blob/main/docs';
+const movedExtensionGuides = Object.fromEntries(
+  ['manifest', 'server', 'native', 'ui-kit', 'client', 'operations', 'exports'].flatMap((page) => [
+    [`/extensions/${page}`, `${sdkGuides}/${page}.md`],
+    [`/pl/extensions/${page}`, `${sdkGuides}/${page}.md`],
+  ]),
+);
+
 export default defineConfig({
   site: 'https://docs.attricat.com',
   // Keep links to renamed pages working.
   redirects: {
     '/guides/entities': '/guides/records/',
     '/pl/guides/entities': '/pl/guides/records/',
+    ...movedExtensionGuides,
   },
   integrations: [
     starlight({
@@ -158,41 +168,6 @@ export default defineConfig({
               label: 'Build an extension',
               slug: 'extensions/build',
               translations: polish('Tworzenie rozszerzenia'),
-            },
-            {
-              label: 'Manifest reference',
-              slug: 'extensions/manifest',
-              translations: polish('Dokumentacja manifestu'),
-            },
-            {
-              label: 'Server runtime',
-              slug: 'extensions/server',
-              translations: polish('Środowisko serwerowe'),
-            },
-            {
-              label: 'Native UI',
-              slug: 'extensions/native',
-              translations: polish('Natywny interfejs'),
-            },
-            {
-              label: 'UI kit reference',
-              slug: 'extensions/ui-kit',
-              translations: polish('Dokumentacja zestawu UI'),
-            },
-            {
-              label: 'Client contributions',
-              slug: 'extensions/client',
-              translations: polish('Kontrybucje klienckie'),
-            },
-            {
-              label: 'Operations and connectors',
-              slug: 'extensions/operations',
-              translations: polish('Operacje i konektory'),
-            },
-            {
-              label: 'Export connectors',
-              slug: 'extensions/exports',
-              translations: polish('Konektory eksportu'),
             },
           ],
         },

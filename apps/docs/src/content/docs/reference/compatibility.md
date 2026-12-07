@@ -13,7 +13,7 @@ Attricat follows [Semantic Versioning](https://semver.org/) from 1.0. A patch or
 - **CLI:** the commands and flags in the [CLI reference](/reference/cli/), and the fields of their JSON output.
 - **Configuration:** the [settings and secrets](/reference/configuration/) operators set.
 - **Events:** the [event envelope](/reference/events/).
-- **Extension host ABI:** released `attricat:host` versions only grow. See [host ABI versions](/extensions/server/).
+- **Extension host ABI:** released `attricat:host` versions only grow. See [host ABI versions](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/server.md#host-api-version).
 
 ## Not stable
 

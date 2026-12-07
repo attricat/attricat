@@ -178,7 +178,7 @@ Attricat changes produce internal events that workflows, rules, and extensions c
 
 Replaying a rule or workflow delivery does not reset its attempt count, so if it fails again it goes straight back to dead letter. An extension delivery starts again with five new attempts. Don't replay the same delivery repeatedly without fixing the cause.
 
-Rule and workflow runs and extension operations have their own dead letters and replay commands; see [Rules](/builders/rules/), [Workflows](/builders/workflows/), and [Operations](/extensions/operations/).
+Rule and workflow runs and extension operations have their own dead letters and replay commands; see [Rules](/builders/rules/), [Workflows](/builders/workflows/), and [Operations](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/operations.md).
 
 ## Retrying file processing
 

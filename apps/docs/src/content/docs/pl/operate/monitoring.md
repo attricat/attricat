@@ -178,7 +178,7 @@ Zmiany w katalogu tworzą wewnętrzne zdarzenia, które konsumują przepływy pr
 
 Ponowienie dostarczenia reguły lub przepływu pracy nie zeruje licznika prób, więc jeśli znów się nie powiedzie, od razu wraca do martwych wiadomości. Dostarczenie do rozszerzenia zaczyna od nowa z pięcioma próbami. Nie ponawiaj wielokrotnie tego samego dostarczenia bez usunięcia przyczyny.
 
-Wykonania reguł i przepływów pracy oraz operacje rozszerzeń mają własne martwe wiadomości i polecenia ponawiania; zobacz [Reguły](/pl/builders/rules/), [Przepływy pracy](/pl/builders/workflows/) i [Operacje](/pl/extensions/operations/).
+Wykonania reguł i przepływów pracy oraz operacje rozszerzeń mają własne martwe wiadomości i polecenia ponawiania; zobacz [Reguły](/pl/builders/rules/), [Przepływy pracy](/pl/builders/workflows/) i [Operacje](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/operations.md).
 
 ## Ponawianie przetwarzania plików
 

@@ -5,7 +5,7 @@ description: Zdarzenia katalogu rejestrowane przez Attricat przy każdej zmianie
 
 Każda zmiana w katalogu zapisuje zdarzenie w tej samej transakcji bazy danych co sama zmiana i jej wpis audytu. Jeśli zmiana zostanie zapisana, zdarzenie również; jeśli się nie powiedzie, nie istnieje ani jedno, ani drugie.
 
-Zdarzenia napędzają [przepływy pracy](/pl/builders/workflows/), [reguły](/pl/builders/rules/) i [procedury obsługi zdarzeń w rozszerzeniach](/pl/extensions/server/#obsługuj-zdarzenia-katalogu). Nie są udostępniane jako publiczny strumień.
+Zdarzenia napędzają [przepływy pracy](/pl/builders/workflows/), [reguły](/pl/builders/rules/) i [procedury obsługi zdarzeń w rozszerzeniach](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/server.md#handle-catalog-events). Nie są udostępniane jako publiczny strumień.
 
 ## Typy zdarzeń
 
@@ -112,7 +112,7 @@ Tagi i klucze to lokalne nazwy rozszerzenia, bez prefiksu `<extension-id>:`. `re
 
 ## Odebrane webhooki
 
-`webhook.received.v1` jest zapisywane, gdy komponent rozszerzenia [zachowuje ładunek żądania webhooka](/pl/extensions/server/#odbieraj-webhooki), w tej samej transakcji, która go zapisuje. Rodzaj jego agregatu to `webhook_receipt`, źródło to `system` o nazwie `webhook`, a ładunek wygląda tak:
+`webhook.received.v1` jest zapisywane, gdy komponent rozszerzenia [zachowuje ładunek żądania webhooka](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/server.md#receive-webhooks), w tej samej transakcji, która go zapisuje. Rodzaj jego agregatu to `webhook_receipt`, źródło to `system` o nazwie `webhook`, a ładunek wygląda tak:
 
 ```json
 {

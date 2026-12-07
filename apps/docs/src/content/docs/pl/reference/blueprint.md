@@ -666,7 +666,7 @@ Może go zdefiniować tylko schemat rekordów i tylko pod nazwą `explorer`. Bez
 | `section` | `children` | Zgrupowany obszar. |
 | `tabs` | `tabs`: lista `{label, children}` | Jedna karta na wpis. |
 | `accordion` | `sections`: lista `{label, children}` | Zwijane sekcje. |
-| `field` | `field`; opcjonalnie `editor`, `suffix` | Jeden atrybut skalarny, plikowy lub [`owned_records`](#rekordy-składowe). Atrybut `owned_records` jest dozwolony tylko w `detail`, bez `editor` i `suffix`, i jest pokazywany jako edytowalna tabela jego rekordów; zobacz [Pozycje zlecenia](#pozycje-zlecenia). W `detail` klucz `editor` wskazuje edytor atrybutu z rozszerzenia przez `extension_id`, `id`, `version` i `props`; zobacz [Edytory atrybutów](/pl/extensions/manifest/#edytory-atrybutów). Przy atrybucie `number` lub `integer` klucz `suffix` wymienia od jednej do czterech ścieżek, każdą jako atrybut skalarny albo do trzech relacji z `cardinality: one` i atrybut skalarny, których pierwsza wartość jest pokazywana po liczbie jako jej jednostka; zobacz [Jednostki po liczbach](/pl/builders/views/#jednostki-po-liczbach). |
+| `field` | `field`; opcjonalnie `editor`, `suffix` | Jeden atrybut skalarny, plikowy lub [`owned_records`](#rekordy-składowe). Atrybut `owned_records` jest dozwolony tylko w `detail`, bez `editor` i `suffix`, i jest pokazywany jako edytowalna tabela jego rekordów; zobacz [Pozycje zlecenia](#pozycje-zlecenia). W `detail` klucz `editor` wskazuje edytor atrybutu z rozszerzenia przez `extension_id`, `id`, `version` i `props`; zobacz [Edytory atrybutów](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/manifest.md#attribute-editors). Przy atrybucie `number` lub `integer` klucz `suffix` wymienia od jednej do czterech ścieżek, każdą jako atrybut skalarny albo do trzech relacji z `cardinality: one` i atrybut skalarny, których pierwsza wartość jest pokazywana po liczbie jako jej jednostka; zobacz [Jednostki po liczbach](/pl/builders/views/#jednostki-po-liczbach). |
 | `relationship_list` | `field` | Jeden atrybut relacji i jego cele. |
 | `incoming_relationship_list` | `label`, `relationships`, `page_size`, `display`, `editable`, `columns`, `create` | Link otwierający Przeglądarkę rekordów w nowej karcie, przefiltrowaną do rekordów wskazujących na ten rekord; osobny link dla każdej relacji, każdy z przyciskiem **Utwórz:** dla osób, które mogą tworzyć rekordy, chyba że schemat źródłowy nie ma nic do wypełnienia albo jest [składowy](#rekordy-składowe) lub `field` ustawia przesunięcie albo jest tylko do odczytu z innego powodu. `relationships` to lista `{source_blueprint, field}`, każdy z opcjonalnym `create`. `create: false` w bloku ukrywa wszystkie przyciski **Utwórz:**, a we wpisie przycisk tego wpisu; wymaga `display: links` i nigdy nie blokuje migracji rekordów. `page_size` jest ograniczane przez `INCOMING_RELATIONSHIP_MAX_PAGE_SIZE` serwera. Z `display: table` (domyślnie `links`) rekordy dokładnie jednej relacji są zamiast tego wyświetlane w tabeli na stronie, najwyżej `page_size`, z atrybutami źródła wskazanymi w `columns` (bez niego ze wszystkimi poza relacją zwrotną). `editable: true` pozwala edytować komórki tabeli i dodaje do niej **Dodaj** oraz **Usuń**, jak przy polu [`owned_records`](#rekordy-składowe); służy do powiązań, które nie są rekordami składowymi. Dozwolone tylko w `detail`. |
 | `heading` | `text` | Statyczny nagłówek. |
@@ -714,7 +714,7 @@ Wbudowane komponenty:
 
 Tam, gdzie pole w `detail` jest edytowalne, aplikacja internetowa używa kontrolki powiązanej z jego komponentem wyświetlania albo standardowego edytora dla typu wartości. Działanie tych komponentów opisano w sekcji [Kontrolki pól](/pl/builders/views/#kontrolki-pól).
 
-Identyfikator i wersja komórki z rozszerzenia muszą odpowiadać [komórce tabeli](/pl/extensions/manifest/#komórki-tabeli) zadeklarowanej przez włączone rozszerzenie dla typu wartości kolumny, a jej `props` muszą pasować do zadeklarowanych typów właściwości.
+Identyfikator i wersja komórki z rozszerzenia muszą odpowiadać [komórce tabeli](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/manifest.md#table-cells) zadeklarowanej przez włączone rozszerzenie dla typu wartości kolumny, a jej `props` muszą pasować do zadeklarowanych typów właściwości.
 
 ### `extensions`
 
@@ -1218,7 +1218,7 @@ connector_jobs:
     input: {}
 ```
 
-Zadania są sprawdzane względem włączonego rozszerzenia podczas publikacji wersji; nieprawidłowe zadanie blokuje publikację. Zadanie usunięte w późniejszej wersji zostaje wyłączone, a jego historia wykonań jest zachowywana. Zadanie eksportu uruchamia się raz dla każdego włączonego kanału eksportu i eksportuje tylko rekordy opublikowane w tym kanale. Zobacz [Operacje i konektory](/pl/extensions/operations/).
+Zadania są sprawdzane względem włączonego rozszerzenia podczas publikacji wersji; nieprawidłowe zadanie blokuje publikację. Zadanie usunięte w późniejszej wersji zostaje wyłączone, a jego historia wykonań jest zachowywana. Zadanie eksportu uruchamia się raz dla każdego włączonego kanału eksportu i eksportuje tylko rekordy opublikowane w tym kanale. Zobacz [Operacje i konektory](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/operations.md).
 
 ## Limity i błędy
 

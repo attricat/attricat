@@ -134,6 +134,11 @@ The server extension ABI evolves additively. `crates/extension-runtime/wit-host/
 
 See [Host ABI versions and evolution](docs/extensions.md#host-abi-versions-and-evolution).
 
+Extension authoring guides live in the SDK's `docs/` directory, not in this
+repository's docs site, which keeps only a short "Build an extension" page
+linking to them. When a host contract an author relies on changes, update the
+matching SDK guide as well.
+
 ## Blueprint migration policy
 
 When adding or changing a blueprint authoring option (attribute options,

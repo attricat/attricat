@@ -5,7 +5,7 @@ description: The catalog events Attricat records for every change, their envelop
 
 Every catalog change records an event in the same database transaction as the change and its audit record. If the change is saved, so is the event; if it fails, neither exists.
 
-Events drive [workflows](/builders/workflows/), [rules](/builders/rules/), and [extension event handlers](/extensions/server/#handle-catalog-events). They are not exposed as a public feed.
+Events drive [workflows](/builders/workflows/), [rules](/builders/rules/), and [extension event handlers](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/server.md#handle-catalog-events). They are not exposed as a public feed.
 
 ## Event types
 
@@ -112,7 +112,7 @@ Tags and keys are the extension's local names, without the `<extension-id>:` pre
 
 ## Webhook receipts
 
-`webhook.received.v1` is recorded when an extension's component [keeps the payload of a webhook request](/extensions/server/#receive-webhooks), in the same transaction that stores it. Its aggregate kind is `webhook_receipt`, its source is `system` named `webhook`, and its payload is:
+`webhook.received.v1` is recorded when an extension's component [keeps the payload of a webhook request](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/server.md#receive-webhooks), in the same transaction that stores it. Its aggregate kind is `webhook_receipt`, its source is `system` named `webhook`, and its payload is:
 
 ```json
 {

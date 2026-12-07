@@ -294,7 +294,7 @@ views:
           props: {precision: 2, unit: USD}
 ```
 
-Komórka musi być zadeklarowana przez włączone rozszerzenie dla typu wartości kolumny, a każda właściwość musi pasować do zadeklarowanego typu i granic. Attricat rysuje komórkę sam; zobacz [Komórki tabeli](/pl/extensions/manifest/#komórki-tabeli).
+Komórka musi być zadeklarowana przez włączone rozszerzenie dla typu wartości kolumny, a każda właściwość musi pasować do zadeklarowanego typu i granic. Attricat rysuje komórkę sam; zobacz [Komórki tabeli](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/manifest.md#table-cells).
 
 ### Edytory atrybutów z rozszerzeń
 

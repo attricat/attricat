@@ -294,7 +294,7 @@ views:
           props: {precision: 2, unit: USD}
 ```
 
-The cell must be declared by an enabled extension for the column's value type, and each prop must match the type and bounds it declares. Attricat draws the cell itself; see [Table cells](/extensions/manifest/#table-cells).
+The cell must be declared by an enabled extension for the column's value type, and each prop must match the type and bounds it declares. Attricat draws the cell itself; see [Table cells](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/manifest.md#table-cells).
 
 ### Extension attribute editors
 

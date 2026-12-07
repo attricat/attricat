@@ -476,7 +476,7 @@ acli extension layout get
 acli extension layout set --layout <json-or-file>
 ```
 
-`extension new` tworzy rozszerzenie z natywnym interfejsem w nowym katalogu i nie wymaga serwera; z `--sdk` jego pakiety są linkowane do lokalnej kopii SDK. `extension dev` wymaga serwera deweloperskiego z włączonymi narzędziami deweloperskimi: wgrywa zbudowany pakiet, a następnie przebudowuje go poleceniem `--build` i wgrywa ponownie po każdej zmianie obserwowanej ścieżki, podmieniając Workera zainstalowanego wydania bez ponownego przyznawania uprawnień. Zobacz [Natywny interfejs](/pl/extensions/native/).
+`extension new` tworzy rozszerzenie z natywnym interfejsem w nowym katalogu i nie wymaga serwera; z `--sdk` jego pakiety są linkowane do lokalnej kopii SDK. `extension dev` wymaga serwera deweloperskiego z włączonymi narzędziami deweloperskimi: wgrywa zbudowany pakiet, a następnie przebudowuje go poleceniem `--build` i wgrywa ponownie po każdej zmianie obserwowanej ścieżki, podmieniając Workera zainstalowanego wydania bez ponownego przyznawania uprawnień. Zobacz [Natywny interfejs](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/native.md).
 
 Sekrety połączeń i wartości sekretów rozszerzeń są czytane ze standardowego wejścia, więc nigdy nie trafiają do argumentów procesu; z `--client-secret-stdin` i `--refresh-token-stdin` jednocześnie podaj sekret klienta w pierwszym wierszu. `connection authorize` wymaga sesji przeglądarki (`--session-file`) i zwraca adres autoryzacji u dostawcy, ale wywołanie zwrotne dostawcy kończy autoryzację tylko w sesji, która ją rozpoczęła, a Twoja przeglądarka jej nie ma; autoryzuj w aplikacji internetowej albo użyj `connection exchange-code` z kodem uzyskanym samodzielnie.
 

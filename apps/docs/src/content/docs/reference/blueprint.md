@@ -666,7 +666,7 @@ Only a record blueprint can define it, and only under the name `explorer`. Witho
 | `section` | `children` | A grouped region. |
 | `tabs` | `tabs`: list of `{label, children}` | One tab per entry. |
 | `accordion` | `sections`: list of `{label, children}` | Collapsible sections. |
-| `field` | `field`; optional `editor`, `suffix` | One scalar, file or [`owned_records`](#owned-records) attribute. An `owned_records` attribute is allowed only in `detail`, without `editor` or `suffix`, and shows as an editable table of its records; see [Order lines](#order-lines). In `detail`, `editor` names an extension's attribute editor by `extension_id`, `id`, `version` and `props`; see [Attribute editors](/extensions/manifest/#attribute-editors). On a `number` or `integer` attribute, `suffix` lists one to four paths, each a scalar attribute or up to three `cardinality: one` relationships and a scalar attribute, whose first value is shown after the number as its unit; see [Units after numbers](/builders/views/#units-after-numbers). |
+| `field` | `field`; optional `editor`, `suffix` | One scalar, file or [`owned_records`](#owned-records) attribute. An `owned_records` attribute is allowed only in `detail`, without `editor` or `suffix`, and shows as an editable table of its records; see [Order lines](#order-lines). In `detail`, `editor` names an extension's attribute editor by `extension_id`, `id`, `version` and `props`; see [Attribute editors](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/manifest.md#attribute-editors). On a `number` or `integer` attribute, `suffix` lists one to four paths, each a scalar attribute or up to three `cardinality: one` relationships and a scalar attribute, whose first value is shown after the number as its unit; see [Units after numbers](/builders/views/#units-after-numbers). |
 | `relationship_list` | `field` | One relationship attribute and its targets. |
 | `incoming_relationship_list` | `label`, `relationships`, `page_size`, `display`, `editable`, `columns`, `create` | A link that opens the Explorer in a new tab, filtered to records linking to this one; one link per relationship, each with a **New** button for people who can create records, unless the source blueprint has nothing to fill in or is [owned](#owned-records), or a movement sets `field` or it is otherwise read-only. `relationships` is a list of `{source_blueprint, field}`, each with an optional `create`. `create: false` on the block leaves out every **New** button, and on an entry that entry's; it needs `display: links` and never blocks record migration. `page_size` is capped by the server's `INCOMING_RELATIONSHIP_MAX_PAGE_SIZE`. With `display: table` (default `links`), the records of exactly one relationship are listed in a table on the page instead, up to `page_size` of them, with the source attributes `columns` names (every attribute but the link back when omitted). `editable: true` makes the table's cells editable and adds **Add** and **Delete** to it, as for an [`owned_records`](#owned-records) field; use it for links that are not ownership. Allowed only in `detail`. |
 | `heading` | `text` | Static heading. |
@@ -714,7 +714,7 @@ Built-in components:
 
 Where a `detail` field is editable, the web app uses the input that goes with its display component, or the standard editor for the value type. See [Field controls](/builders/views/#field-controls) for how these behave.
 
-An extension cell's ID and version must match a [table cell](/extensions/manifest/#table-cells) declared by an enabled extension for the column's value type, and its `props` must match the cell's declared prop types.
+An extension cell's ID and version must match a [table cell](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/manifest.md#table-cells) declared by an enabled extension for the column's value type, and its `props` must match the cell's declared prop types.
 
 ### `extensions`
 
@@ -1218,7 +1218,7 @@ connector_jobs:
     input: {}
 ```
 
-Jobs are checked against the enabled extension when the revision is published; an invalid job blocks publication. A job removed in a later revision is disabled and its run history is kept. An export job runs once per enabled publication channel and exports only records published to that channel. See [Operations and connectors](/extensions/operations/).
+Jobs are checked against the enabled extension when the revision is published; an invalid job blocks publication. A job removed in a later revision is disabled and its run history is kept. An export job runs once per enabled publication channel and exports only records published to that channel. See [Operations and connectors](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/operations.md).
 
 ## Limits and errors
 
