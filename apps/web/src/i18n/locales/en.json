@@ -1145,7 +1145,7 @@
     "couldNotLoadSource": "Could not load the revision source: {{message}}",
     "draftNotSaved": "The draft was not saved. {{message}}",
     "newRevisionDescription": "Creating a draft from version {{version}}. Publishing remains a separate step.",
-    "newBlueprintDescription": "Start a draft blueprint from the included valid YAML template.",
+    "newBlueprintDescription": "Start a draft blueprint from a template, then shape it with forms or in YAML.",
     "basicRecord": "Basic record",
     "basicRecordDescription": "A required name, Markdown notes, and simple edit, preview, and table views.",
     "product": "Product",
@@ -1191,6 +1191,168 @@
         "picker_filter": "its picker filter names an attribute, operator or value this revision does not have or accept",
         "target_scope": "its target scope names an attribute that is no longer a single-target relationship"
       }
+    }
+  },
+  "blueprintVisual": {
+    "mode": {
+      "label": "Editor",
+      "visual": "Visual",
+      "yaml": "YAML"
+    },
+    "editInYaml": "Edit in YAML",
+    "showInYaml": "Show in YAML",
+    "unreadable": {
+      "syntax": "The visual editor needs valid YAML. Line {{line}}: {{message}}",
+      "shape": "The visual editor can only show a definition that is a YAML mapping with a list of attributes.",
+      "openYaml": "Fix in YAML"
+    },
+    "blueprint": {
+      "title": "Blueprint",
+      "name": "Name",
+      "nameHelper": "What one of these records is called, such as Product.",
+      "description": "Description",
+      "descriptionHelper": "Optional. Tells people and the agent what these records are.",
+      "code": "Code",
+      "codeHelper": "Identifies the blueprint in the API and in YAML. It cannot change after the first save.",
+      "codeLocked": "A saved blueprint keeps its code.",
+      "codeTaken": "Another blueprint already uses “{{code}}”.",
+      "kind": "{{kind}} blueprint"
+    },
+    "attributes": {
+      "title": "Attributes ({{count}})",
+      "description": "What each record stores. Their order is the order of the record form.",
+      "listLabel": "Attributes",
+      "empty": "No attributes yet",
+      "emptyDescription": "Add the first attribute, such as a name or a price.",
+      "add": "Add attribute",
+      "required": "Required",
+      "new": "New",
+      "settings": "Settings of {{attribute}}",
+      "showSettings": "Show settings of {{attribute}}",
+      "hideSettings": "Hide settings of {{attribute}}",
+      "actions": "Actions for {{attribute}}",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "remove": "Remove",
+      "drag": "Drag to reorder {{attribute}}"
+    },
+    "drag": {
+      "start": "Picked up {{attribute}} at position {{position}} of {{count}}.",
+      "over": "{{attribute}} moved to position {{position}} of {{count}}.",
+      "end": "{{attribute}} dropped at position {{position}} of {{count}}.",
+      "cancel": "Reordering cancelled. {{attribute}} returned to its previous position.",
+      "instructions": "To reorder, press space or enter on the drag handle, use the up and down arrow keys to move the attribute, then press space or enter to drop it. Press escape to cancel."
+    },
+    "kinds": {
+      "text": "Text",
+      "choice": "Choice from a list",
+      "number": "Number",
+      "integer": "Whole number",
+      "boolean": "Yes/No",
+      "date": "Date",
+      "datetime": "Date & time",
+      "time": "Time",
+      "link": "Link to records",
+      "file": "File",
+      "person": "User or team",
+      "status": "Status",
+      "owned_records": "Owned records",
+      "included": "From a mixin",
+      "other": "Other"
+    },
+    "kindHints": {
+      "text": "Names, codes, notes and other text.",
+      "choice": "One value from a list of options you define.",
+      "number": "Amounts and measurements, with decimals.",
+      "integer": "Counts and quantities without decimals.",
+      "boolean": "A checkbox that is on or off.",
+      "date": "A calendar day.",
+      "datetime": "A moment in time.",
+      "time": "A time of day.",
+      "link": "Other records, such as a product's category.",
+      "file": "Documents and images.",
+      "person": "A workspace user or team, such as an assignee."
+    },
+    "settings": {
+      "label": "Label",
+      "labelHelper": "Shown in forms, previews and tables.",
+      "labelFromMixin": "Attributes from a mixin keep the mixin's label.",
+      "code": "Code",
+      "codeHelper": "Values are stored under this code. Changing it updates every reference in the definition.",
+      "codeLocked": "A saved attribute keeps its code, because records store their values under it.",
+      "description": "Help text",
+      "descriptionHelper": "Optional. Shown below the field in record forms.",
+      "kind": "Type",
+      "kindChangeWarning": "Changing the type of a saved attribute may require migrating existing records.",
+      "kindInYaml": "Attributes of this type are set up in YAML.",
+      "fromMixin": "Selected from the mixin attribute {{from}}.",
+      "minLength": "Minimum length",
+      "maxLength": "Maximum length",
+      "minimum": "Minimum",
+      "maximum": "Maximum",
+      "invalidNumber": "Enter a number.",
+      "invalidInteger": "Enter a whole number.",
+      "format": "Format",
+      "formatNone": "Any text",
+      "formatEmail": "Email address",
+      "formatUri": "Web address (URL)",
+      "targets": "Links to",
+      "targetsHelper": "Leave empty to allow records of any blueprint.",
+      "cardinality": "How many",
+      "cardinalityOne": "One record",
+      "cardinalityMany": "Several records",
+      "principalKinds": "Who can be chosen",
+      "users": "Users",
+      "teams": "Teams",
+      "statusOptions": "Statuses",
+      "statusInYaml": "Statuses and their transitions are edited in YAML.",
+      "defaultValue": "Default value",
+      "datetimeHelper": "An ISO 8601 date and time, such as 2026-01-31T09:00:00Z.",
+      "noDefault": "No default",
+      "yes": "Yes",
+      "no": "No",
+      "readonly": "Read-only in the web app",
+      "showInTable": "Show as a table column",
+      "advancedKeys": "Also set in YAML: {{keys}}.",
+      "customValidation": "It has validation rules that only the YAML editor shows.",
+      "reusableCodeTaken": "Another reusable attribute already uses “{{code}}”.",
+      "searchable": "Include in search",
+      "facetable": "Filter in the Explorer",
+      "reusableCodeHelper": "Identifies the attribute on records and in filters. It cannot change after the first save."
+    },
+    "choices": {
+      "title": "Options",
+      "labelFor": "Label of {{code}}",
+      "code": "Stored as {{code}}",
+      "newLabel": "New option",
+      "add": "Add option",
+      "remove": "Remove {{option}}",
+      "firstOption": "Option 1"
+    },
+    "addDialog": {
+      "title": "Add attribute",
+      "submit": "Add",
+      "labelHelper": "What people see, such as Unit price.",
+      "labelMissing": "Enter a label.",
+      "codeHelper": "Follows the label until you change it. Values are stored under this code.",
+      "codeMissing": "Enter a code.",
+      "required": "Required: every record needs a value"
+    },
+    "removeDialog": {
+      "title": "Remove {{attribute}}?",
+      "saved": "Records keep their values until they are migrated to the new revision, where the removed values are archived. Views and required fields stop listing it; the check points out any other reference, such as in rules or unique keys.",
+      "unsaved": "Views and required fields stop listing it; the check points out any other reference, such as in rules or unique keys.",
+      "confirm": "Remove"
+    },
+    "picker": {
+      "title": "Picker label",
+      "description": "The attributes that name a record when someone links to it from another record.",
+      "fields": "Attributes",
+      "missing": "Record blueprints need at least one attribute here."
+    },
+    "advanced": {
+      "title": "More settings",
+      "description": "These parts of the definition are edited in YAML. The visual editor keeps them as they are."
     }
   },
   "definitionEditor": {
@@ -1260,7 +1422,7 @@
     "templates": {
       "button": "Examples",
       "title": "Start from an example",
-      "description": "Choose a valid template, then tailor its YAML in the editor.",
+      "description": "Choose a valid template, then tailor it in the editor.",
       "dismiss": "Dismiss"
     },
     "unsaved": {
@@ -3010,6 +3172,11 @@
       "facetable": "Explorer filter",
       "readonly": "Read-only",
       "defaultContextOnly": "Default context only"
+    },
+    "visual": {
+      "title": "Attribute",
+      "description": "What this attribute stores and how it is found, for every blueprint that adds it.",
+      "shape": "The visual editor can only show a definition that is a YAML mapping."
     }
   },
   "onboarding": {

@@ -19,9 +19,22 @@ Schematy możesz pisać w dwóch miejscach:
 
   `validate` uruchamia wszystkie kontrole wykonywane przy zapisie, niczego nie zapisując. Dodaj `--blueprint-id <id>`, aby sprawdzić plik jako następną wersję tego schematu.
 
-Obie drogi zapisują YAML dokładnie w takiej postaci, w jakiej go napisano. Dobrze sprawdza się trzymanie plików schematów w systemie kontroli wersji obok kodu integracji; CLI wysyła je bez zmian.
+Obie drogi zapisują YAML dokładnie w takiej postaci, w jakiej go napisano. Dobrze sprawdza się trzymanie plików schematów w systemie kontroli wersji obok kodu integracji; CLI wysyła je bez zmian. Schematy zmienione w aplikacji internetowej wracają do plików przez `acli blueprint pull`; zobacz [Schematy w repozytorium](#schematy-w-repozytorium).
 
 Do tworzenia szkiców potrzebujesz uprawnienia `blueprints.write`, a do ich publikowania `blueprints.publish`.
+
+### Edytor wizualny
+
+Edytor schematów otwiera się w trybie **Wizualny**, w którym schemat edytuje się w formularzach zamiast w YAML. Przyciskami nad edytorem możesz w każdej chwili przełączyć się na **YAML**; edytor zapamiętuje ten wybór.
+
+- **Schemat** ustawia nazwę, opis i, w nowym schemacie, kod. Gdy nadajesz nazwę nowemu schematowi, jego kod podąża za nią, dopóki go nie zmienisz.
+- **Atrybuty** wymieniają, co przechowuje każdy rekord, w kolejności pól formularza rekordu. **Dodaj atrybut** pyta o etykietę i typ, na przykład Tekst, Wybór z listy, Liczba, Data, Powiązanie z rekordami, Plik albo Użytkownik lub zespół. Kod podąża za etykietą, dopóki go nie zmienisz. Zaznacz **Wymagany**, aby każdy rekord musiał mieć wartość.
+- Rozwiń atrybut, aby zmienić jego etykietę, tekst pomocy i typ oraz ustawienia tego typu: limity długości i format tekstu, zakres liczb, opcje wyboru, schematy, z którymi łączy powiązanie, i liczbę powiązanych rekordów albo to, czy można wybrać użytkowników lub zespoły. Możesz też ustawić wartość domyślną, zablokować edycję w aplikacji internetowej lub pokazać atrybut jako kolumnę tabeli.
+- Przeciągnij atrybut za uchwyt albo użyj **Przenieś w górę** i **Przenieś w dół** w jego menu, aby zmienić kolejność pól formularza. **Usuń** usuwa go także z widoków i pól wymaganych; sprawdzenie wskaże każde inne odwołanie, na przykład w regułach lub kluczach unikalnych.
+- **Etykieta w selektorze** wybiera atrybuty, które nazywają rekord, gdy ktoś łączy go z innym rekordem.
+- **Więcej ustawień** wymienia to, co edytor wizualny zostawia w YAML, na przykład reguły, statusy, przesunięcia i własne widoki. Zachowuje je bez zmian, razem z komentarzami.
+
+Każda zmiana w edytorze wizualnym zmienia tylko potrzebne wiersze YAML, więc komentarze i formatowanie zostają. Podgląd, sprawdzenie przed zapisem i **Przejrzyj zmiany** działają tak samo jak w edytorze YAML. Zapisany atrybut zachowuje swój kod, bo rekordy zapisują pod nim wartości.
 
 ### Edytor w aplikacji internetowej
 
@@ -40,6 +53,17 @@ Edytor schematów i edytor [atrybutów wielokrotnego użytku](/pl/builders/model
 - Gdy edytor oznacza błędy, przycisk nad nim je zlicza; każde kliknięcie (lub F8) pokazuje następny razem z wyjaśnieniem.
 - Podczas tworzenia nowej wersji schematu **Przejrzyj zmiany** porównuje Twoje zmiany z wersją, od której zaczęto, i przed zapisem wymienia dodawane i usuwane atrybuty.
 - Naciśnij Ctrl+S (Command+S na Macu), aby zapisać.
+
+### Schematy w repozytorium
+
+API przechowuje każdą definicję dokładnie w takiej postaci, w jakiej ją zapisano, w dowolnym edytorze. Aby trzymać schematy edytowane w aplikacji internetowej w systemie kontroli wersji, pobierz je do repozytorium i zatwierdź wynik:
+
+```sh
+acli blueprint pull --dir blueprints
+git diff blueprints/
+```
+
+Każdy schemat trafia do `<dir>/<code>.yaml`. Dodaj `--include-drafts`, aby pobrać także nieopublikowane szkice, albo `--check` w zadaniu cyklicznym, aby zakończyć się błędem, gdy aplikacja internetowa ma niezatwierdzone zmiany. Zobacz [dokumentację CLI](/pl/reference/cli/#schematy-w-repozytorium).
 
 ## Krok 1: najmniejszy poprawny schemat
 

@@ -16,6 +16,10 @@ import {
   type ReusableAttribute,
 } from './api';
 import '../../i18n';
+import {
+  editorModes,
+  editorModeStorageKey,
+} from '../blueprint-visual/editorModes';
 import { ReusableAttributeEditorPage } from './ReusableAttributeEditorPage';
 import { reusableAttributeTemplates } from './templates';
 
@@ -97,8 +101,11 @@ const renderPage = async () => {
 beforeEach(() => {
   vi.mocked(listReusableAttributes).mockResolvedValue([]);
   vi.mocked(validateReusableAttribute).mockResolvedValue(checked());
+  // These tests edit YAML; the visual editor has its own below.
+  localStorage.setItem(editorModeStorageKey, JSON.stringify(editorModes.yaml));
 });
 afterEach(() => {
+  localStorage.clear();
   vi.mocked(createReusableAttribute).mockReset();
   vi.mocked(validateReusableAttribute).mockReset();
   navigate.mockReset();
@@ -202,5 +209,83 @@ describe('ReusableAttributeEditorPage', () => {
     expect(
       screen.getByRole('button', { name: 'Insert' }).hasAttribute('disabled'),
     ).toBe(true);
+  });
+
+  describe('in the visual editor', () => {
+    beforeEach(() => localStorage.removeItem(editorModeStorageKey));
+
+    const renderVisual = async () => {
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <ReusableAttributeEditorPage />
+        </QueryClientProvider>,
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Dismiss' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      return screen.getByRole('region', { name: 'Attribute' });
+    };
+
+    it('derives an unused code from the label and saves YAML', async () => {
+      vi.mocked(listReusableAttributes).mockResolvedValue([
+        checked({ code: 'summary', name: 'Summary' }),
+      ]);
+      vi.mocked(createReusableAttribute).mockImplementation(
+        () => new Promise(() => {}),
+      );
+      const form = await renderVisual();
+      expect(screen.queryByRole('textbox', { name: 'Definition' })).toBeNull();
+      // A reusable attribute has no help text.
+      expect(
+        within(form).queryByRole('textbox', { name: 'Help text' }),
+      ).toBeNull();
+      fireEvent.change(within(form).getByRole('textbox', { name: 'Label' }), {
+        target: { value: 'Summary' },
+      });
+      expect(
+        within(form).getByRole('textbox', { name: 'Code' }),
+      ).toHaveProperty('value', 'summary_2');
+      fireEvent.click(
+        within(form).getByRole('checkbox', { name: 'Filter in the Explorer' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Create attribute' }));
+      await waitFor(() => expect(createReusableAttribute).toHaveBeenCalled());
+      expect(vi.mocked(createReusableAttribute).mock.calls[0][0]).toEqual({
+        definition: reusableAttributeTemplates[0].definition
+          .replace('code: short_description', 'code: summary_2')
+          .replace('name: Short description', 'name: Summary')
+          .replace('searchable: true\n', 'searchable: true\nfacetable: true\n'),
+      });
+    });
+
+    it('turns the Explorer filter off with search', async () => {
+      const form = await renderVisual();
+      fireEvent.click(
+        within(form).getByRole('checkbox', { name: 'Filter in the Explorer' }),
+      );
+      fireEvent.click(
+        within(form).getByRole('checkbox', { name: 'Include in search' }),
+      );
+      const filter = within(form).getByRole('checkbox', {
+        name: 'Filter in the Explorer',
+      });
+      expect(filter).toHaveProperty('checked', false);
+      expect(filter).toHaveProperty('disabled', true);
+    });
+
+    it('leads to YAML when the definition cannot be read', async () => {
+      await renderVisual();
+      fireEvent.click(screen.getByRole('button', { name: 'YAML' }));
+      fireEvent.change(
+        await screen.findByRole('textbox', { name: 'Definition' }),
+        { target: { value: 'code: [' } },
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Visual' }));
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Fix in YAML' }),
+      );
+      expect(
+        await screen.findByRole('textbox', { name: 'Definition' }),
+      ).toHaveProperty('value', 'code: [');
+    });
   });
 });

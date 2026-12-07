@@ -1,0 +1,100 @@
+import { Box, Stack } from '@mui/material';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { definitionEditorHeight } from '../../definition-editor/constants';
+import { DefinitionCheckChip } from '../../definition-editor/DefinitionCheckChip';
+import { useDefinitionLayout } from '../../definition-editor/definitionLayout';
+import { DefinitionPreviewPanel } from '../../definition-editor/DefinitionPreviewPanel';
+import { DefinitionPreviewToggle } from '../../definition-editor/DefinitionPreviewToggle';
+import type { RevealDefinition } from '../../definition-editor/definitionReveal';
+import type { DefinitionCheck } from '../../definition-editor/useDefinitionCheck';
+
+/**
+ * A visual editor beside the same live preview and save check as the YAML
+ * editor. Ctrl+S or Command+S saves here too.
+ */
+export const VisualDefinitionWorkspace = ({
+  check,
+  children,
+  onSave,
+  onShowYaml,
+  preview,
+  reveal,
+  toolbar,
+}: {
+  check: DefinitionCheck<unknown>;
+  /** The visual editor. */
+  children: ReactNode;
+  onSave: () => void;
+  onShowYaml: () => void;
+  preview: ReactNode;
+  /** Shows what the preview points at in the visual editor. */
+  reveal?: RevealDefinition;
+  toolbar: ReactNode;
+}) => {
+  const { t } = useTranslation();
+  const layout = useDefinitionLayout();
+  return (
+    <Box
+      onKeyDown={(event) => {
+        if (
+          event.key.toLowerCase() === 's' &&
+          (event.ctrlKey || event.metaKey)
+        ) {
+          event.preventDefault();
+          // A field that commits on blur keeps its value for the save.
+          if (document.activeElement instanceof HTMLElement)
+            document.activeElement.blur();
+          onSave();
+        }
+      }}
+      sx={{ mt: 3 }}
+    >
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 1, rowGap: 1 }}
+      >
+        {toolbar}
+        <Box sx={{ flexGrow: 1 }} />
+        <DefinitionPreviewToggle
+          hidden={layout.previewHidden}
+          onToggle={layout.togglePreview}
+        />
+        <DefinitionCheckChip check={check} onShowError={onShowYaml} />
+      </Stack>
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 2,
+          gridTemplateColumns: {
+            lg: layout.previewHidden
+              ? 'minmax(0, 1fr)'
+              : `minmax(0, ${layout.editorShare}fr) minmax(0, ${1 - layout.editorShare}fr)`,
+          },
+        }}
+      >
+        <Box
+          sx={{
+            maxHeight: { lg: definitionEditorHeight },
+            overflowY: { lg: 'auto' },
+            pr: { lg: 0.5 },
+          }}
+        >
+          {children}
+        </Box>
+        <DefinitionPreviewPanel
+          check={check}
+          errorAction={{
+            label: t('blueprintVisual.showInYaml'),
+            onClick: onShowYaml,
+          }}
+          hidden={layout.previewHidden}
+          reveal={reveal}
+        >
+          {preview}
+        </DefinitionPreviewPanel>
+      </Box>
+    </Box>
+  );
+};

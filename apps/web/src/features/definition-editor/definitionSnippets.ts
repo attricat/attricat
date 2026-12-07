@@ -8,6 +8,7 @@ import {
 import { yamlKey } from '../../components/yamlSyntax';
 import { lineEnd, lineStart } from './textLines';
 import { yamlIndentUnit } from './constants';
+import { separatesNewItem } from './listItemSpacing';
 
 const snippetPlacements = {
   /** Root `key: value` lines, inserted after the last such line. */
@@ -326,6 +327,14 @@ const blockAt = (outline: YamlOutline, path: YamlPath) =>
     (collection) => !collection.flow && samePath(collection.path, path),
   );
 
+/** How many children a block collection has. */
+const childCount = (outline: YamlOutline, block: YamlCollection) =>
+  outline.entries.filter(
+    ({ path }) =>
+      path.length === block.path.length + 1 &&
+      samePath(path.slice(0, -1), block.path),
+  ).length;
+
 /** The column of a block collection's children: its keys or its dashes. */
 const childIndent = (
   text: string,
@@ -404,9 +413,14 @@ export const snippetEdit = (text: string, snippet: DefinitionSnippet) => {
   while (end > host.range.start && /\s/.test(text[end - 1]!)) end--;
   const indent = ' '.repeat(childIndent(text, outline, host));
   // Children spaced by blank lines get one before the new child too.
-  const spacing = /\n[ \t]*\n/.test(text.slice(host.range.start, end))
-    ? '\n'
-    : '';
+  const separated = /\n[ \t]*\n/.test(text.slice(host.range.start, end));
+  const spaced =
+    snippet.placement === snippetPlacements.item &&
+    depth === parent.length &&
+    body.length > 1
+      ? separatesNewItem(childCount(outline, host), separated)
+      : separated;
+  const spacing = spaced ? '\n' : '';
   return {
     insertText: `\n${spacing}${body.map((line) => (line ? indent + line : line)).join('\n')}`,
     offset: end,

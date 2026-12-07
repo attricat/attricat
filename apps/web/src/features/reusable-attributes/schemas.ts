@@ -49,7 +49,8 @@ export const reusableAttributeGroupSchema = z.object({
 });
 
 export const createReusableAttributeSchema = z.object({
-  definition: z.string().trim().min(1),
+  // Sent as written, like other definitions, but never blank.
+  definition: z.string().refine((definition) => definition.trim().length > 0),
 });
 
 export const createReusableAttributeGroupSchema = z.object({

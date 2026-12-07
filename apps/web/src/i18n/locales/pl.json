@@ -1209,7 +1209,7 @@
     "couldNotLoadSource": "Nie udało się wczytać źródła wersji: {{message}}",
     "draftNotSaved": "Szkic nie został zapisany. {{message}}",
     "newRevisionDescription": "Tworzenie szkicu z wersji {{version}}. Publikowanie pozostaje osobnym krokiem.",
-    "newBlueprintDescription": "Rozpocznij szkic schematu z dołączonego poprawnego szablonu YAML.",
+    "newBlueprintDescription": "Rozpocznij szkic schematu od szablonu, a następnie dopasuj go w formularzach lub w YAML.",
     "basicRecord": "Podstawowy rekord",
     "basicRecordDescription": "Wymagana nazwa, notatki Markdown oraz proste widoki edycji, podglądu i tabeli.",
     "product": "Produkt",
@@ -1259,6 +1259,168 @@
         "picker_filter": "jej filtr wyboru wskazuje atrybut, operator lub wartość, których ta rewizja nie ma albo nie przyjmuje",
         "target_scope": "jej zakres celu wskazuje atrybut, który nie jest już relacją z jednym celem"
       }
+    }
+  },
+  "blueprintVisual": {
+    "mode": {
+      "label": "Edytor",
+      "visual": "Wizualny",
+      "yaml": "YAML"
+    },
+    "editInYaml": "Edytuj w YAML",
+    "showInYaml": "Pokaż w YAML",
+    "unreadable": {
+      "syntax": "Edytor wizualny wymaga poprawnego YAML. Wiersz {{line}}: {{message}}",
+      "shape": "Edytor wizualny pokazuje tylko definicję, która jest mapowaniem YAML z listą atrybutów.",
+      "openYaml": "Popraw w YAML"
+    },
+    "blueprint": {
+      "title": "Schemat",
+      "name": "Nazwa",
+      "nameHelper": "Jak nazywa się jeden taki rekord, na przykład Produkt.",
+      "description": "Opis",
+      "descriptionHelper": "Opcjonalny. Mówi ludziom i agentowi, czym są te rekordy.",
+      "code": "Kod",
+      "codeHelper": "Identyfikuje schemat w API i w YAML. Po pierwszym zapisie nie można go zmienić.",
+      "codeLocked": "Zapisany schemat zachowuje swój kod.",
+      "codeTaken": "Inny schemat używa już kodu „{{code}}”.",
+      "kind": "Schemat: {{kind}}"
+    },
+    "attributes": {
+      "title": "Atrybuty ({{count}})",
+      "description": "Co przechowuje każdy rekord. Ich kolejność jest kolejnością pól w formularzu rekordu.",
+      "listLabel": "Atrybuty",
+      "empty": "Brak atrybutów",
+      "emptyDescription": "Dodaj pierwszy atrybut, na przykład nazwę lub cenę.",
+      "add": "Dodaj atrybut",
+      "required": "Wymagany",
+      "new": "Nowy",
+      "settings": "Ustawienia: {{attribute}}",
+      "showSettings": "Pokaż ustawienia: {{attribute}}",
+      "hideSettings": "Ukryj ustawienia: {{attribute}}",
+      "actions": "Akcje: {{attribute}}",
+      "moveUp": "Przenieś w górę",
+      "moveDown": "Przenieś w dół",
+      "remove": "Usuń",
+      "drag": "Przeciągnij, aby zmienić kolejność: {{attribute}}"
+    },
+    "drag": {
+      "start": "Podniesiono {{attribute}} na pozycji {{position}} z {{count}}.",
+      "over": "{{attribute}} przeniesiono na pozycję {{position}} z {{count}}.",
+      "end": "Upuszczono {{attribute}} na pozycji {{position}} z {{count}}.",
+      "cancel": "Anulowano zmianę kolejności. {{attribute}} wraca na poprzednią pozycję.",
+      "instructions": "Aby zmienić kolejność, naciśnij spację lub Enter na uchwycie, przesuń atrybut strzałkami w górę i w dół, a następnie naciśnij spację lub Enter, aby go upuścić. Naciśnij Escape, aby anulować."
+    },
+    "kinds": {
+      "text": "Tekst",
+      "choice": "Wybór z listy",
+      "number": "Liczba",
+      "integer": "Liczba całkowita",
+      "boolean": "Tak/Nie",
+      "date": "Data",
+      "datetime": "Data i godzina",
+      "time": "Godzina",
+      "link": "Powiązanie z rekordami",
+      "file": "Plik",
+      "person": "Użytkownik lub zespół",
+      "status": "Status",
+      "owned_records": "Rekordy składowe",
+      "included": "Z mixinu",
+      "other": "Inny"
+    },
+    "kindHints": {
+      "text": "Nazwy, kody, notatki i inny tekst.",
+      "choice": "Jedna wartość z listy zdefiniowanych opcji.",
+      "number": "Kwoty i pomiary, z częścią dziesiętną.",
+      "integer": "Liczby sztuk i ilości bez części dziesiętnej.",
+      "boolean": "Pole wyboru, zaznaczone lub nie.",
+      "date": "Dzień kalendarzowy.",
+      "datetime": "Moment w czasie.",
+      "time": "Pora dnia.",
+      "link": "Inne rekordy, na przykład kategoria produktu.",
+      "file": "Dokumenty i obrazy.",
+      "person": "Użytkownik lub zespół obszaru roboczego, na przykład osoba przypisana."
+    },
+    "settings": {
+      "label": "Etykieta",
+      "labelHelper": "Widoczna w formularzach, podglądach i tabelach.",
+      "labelFromMixin": "Atrybuty z mixinu zachowują etykietę mixinu.",
+      "code": "Kod",
+      "codeHelper": "Pod tym kodem są zapisywane wartości. Zmiana aktualizuje każde odwołanie w definicji.",
+      "codeLocked": "Zapisany atrybut zachowuje swój kod, bo rekordy zapisują pod nim wartości.",
+      "description": "Tekst pomocy",
+      "descriptionHelper": "Opcjonalny. Wyświetlany pod polem w formularzach rekordów.",
+      "kind": "Typ",
+      "kindChangeWarning": "Zmiana typu zapisanego atrybutu może wymagać migracji istniejących rekordów.",
+      "kindInYaml": "Atrybuty tego typu konfiguruje się w YAML.",
+      "fromMixin": "Wybrany z atrybutu mixinu {{from}}.",
+      "minLength": "Minimalna długość",
+      "maxLength": "Maksymalna długość",
+      "minimum": "Minimum",
+      "maximum": "Maksimum",
+      "invalidNumber": "Wpisz liczbę.",
+      "invalidInteger": "Wpisz liczbę całkowitą.",
+      "format": "Format",
+      "formatNone": "Dowolny tekst",
+      "formatEmail": "Adres e-mail",
+      "formatUri": "Adres internetowy (URL)",
+      "targets": "Powiązane z",
+      "targetsHelper": "Pozostaw puste, aby dopuścić rekordy dowolnego schematu.",
+      "cardinality": "Ile",
+      "cardinalityOne": "Jeden rekord",
+      "cardinalityMany": "Wiele rekordów",
+      "principalKinds": "Kogo można wybrać",
+      "users": "Użytkownicy",
+      "teams": "Zespoły",
+      "statusOptions": "Statusy",
+      "statusInYaml": "Statusy i przejścia między nimi edytuje się w YAML.",
+      "defaultValue": "Wartość domyślna",
+      "datetimeHelper": "Data i godzina w formacie ISO 8601, na przykład 2026-01-31T09:00:00Z.",
+      "noDefault": "Brak wartości domyślnej",
+      "yes": "Tak",
+      "no": "Nie",
+      "readonly": "Tylko do odczytu w aplikacji internetowej",
+      "showInTable": "Pokaż jako kolumnę tabeli",
+      "advancedKeys": "Ustawione także w YAML: {{keys}}.",
+      "customValidation": "Ma reguły walidacji widoczne tylko w edytorze YAML.",
+      "reusableCodeTaken": "Inny atrybut wielokrotnego użytku używa już kodu „{{code}}”.",
+      "searchable": "Uwzględnij w wyszukiwaniu",
+      "facetable": "Filtr w przeglądarce rekordów",
+      "reusableCodeHelper": "Identyfikuje atrybut w rekordach i filtrach. Nie można go zmienić po pierwszym zapisie."
+    },
+    "choices": {
+      "title": "Opcje",
+      "labelFor": "Etykieta {{code}}",
+      "code": "Zapisywana jako {{code}}",
+      "newLabel": "Nowa opcja",
+      "add": "Dodaj opcję",
+      "remove": "Usuń {{option}}",
+      "firstOption": "Opcja 1"
+    },
+    "addDialog": {
+      "title": "Dodaj atrybut",
+      "submit": "Dodaj",
+      "labelHelper": "Co widzą ludzie, na przykład Cena jednostkowa.",
+      "labelMissing": "Wpisz etykietę.",
+      "codeHelper": "Podąża za etykietą, dopóki go nie zmienisz. Pod tym kodem są zapisywane wartości.",
+      "codeMissing": "Wpisz kod.",
+      "required": "Wymagany: każdy rekord musi mieć wartość"
+    },
+    "removeDialog": {
+      "title": "Usunąć {{attribute}}?",
+      "saved": "Rekordy zachowują wartości do migracji do nowej wersji, w której usunięte wartości są archiwizowane. Widoki i pola wymagane przestają go wymieniać; sprawdzenie wskaże każde inne odwołanie, na przykład w regułach lub kluczach unikalnych.",
+      "unsaved": "Widoki i pola wymagane przestają go wymieniać; sprawdzenie wskaże każde inne odwołanie, na przykład w regułach lub kluczach unikalnych.",
+      "confirm": "Usuń"
+    },
+    "picker": {
+      "title": "Etykieta w selektorze",
+      "description": "Atrybuty, które nazywają rekord, gdy ktoś łączy go z innym rekordem.",
+      "fields": "Atrybuty",
+      "missing": "Schematy rekordów potrzebują tu co najmniej jednego atrybutu."
+    },
+    "advanced": {
+      "title": "Więcej ustawień",
+      "description": "Te części definicji edytuje się w YAML. Edytor wizualny zachowuje je bez zmian."
     }
   },
   "definitionEditor": {
@@ -1330,7 +1492,7 @@
     "templates": {
       "button": "Przykłady",
       "title": "Zacznij od przykładu",
-      "description": "Wybierz poprawny szablon, a następnie dostosuj jego YAML w edytorze.",
+      "description": "Wybierz poprawny szablon, a następnie dostosuj go w edytorze.",
       "dismiss": "Zamknij"
     },
     "unsaved": {
@@ -3146,6 +3308,11 @@
       "facetable": "Filtr w przeglądarce rekordów",
       "readonly": "Tylko do odczytu",
       "defaultContextOnly": "Tylko kontekst domyślny"
+    },
+    "visual": {
+      "title": "Atrybut",
+      "description": "Co przechowuje ten atrybut i jak go znaleźć, w każdym schemacie, który go dodaje.",
+      "shape": "Edytor wizualny może pokazać tylko definicję, która jest mapowaniem YAML."
     }
   },
   "onboarding": {

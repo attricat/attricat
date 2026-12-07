@@ -38,6 +38,10 @@ import { extensionOutlets } from '../extensions/constants';
 import { attributeLabel } from '../records/recordDisplay';
 import { invalidateBlueprintLists } from './invalidateBlueprints';
 import { LoadingState } from '../../components/LoadingState';
+import { BlueprintVisualWorkspace } from '../blueprint-visual/components/BlueprintVisualWorkspace';
+import { EditorModeSwitch } from '../blueprint-visual/components/EditorModeSwitch';
+import { editorModes } from '../blueprint-visual/editorModes';
+import { useEditorMode } from '../blueprint-visual/useEditorMode';
 
 export const BlueprintEditorPage = ({
   blueprintId,
@@ -54,13 +58,18 @@ export const BlueprintEditorPage = ({
     enabled: !blueprintId,
   });
   const takenCodes = catalogue.data;
-  const templates = useMemo(() => {
-    const taken = new Set(takenCodes?.map((blueprint) => blueprint.code));
-    return blueprintTemplates.map((template) => ({
-      ...template,
-      definition: withUnusedCode(template.definition, taken),
-    }));
-  }, [takenCodes]);
+  const takenCodeSet = useMemo(
+    () => new Set(takenCodes?.map((blueprint) => blueprint.code)),
+    [takenCodes],
+  );
+  const templates = useMemo(
+    () =>
+      blueprintTemplates.map((template) => ({
+        ...template,
+        definition: withUnusedCode(template.definition, takenCodeSet),
+      })),
+    [takenCodeSet],
+  );
   if (!blueprintId && catalogue.isPending)
     return (
       <PageContainer>
@@ -71,6 +80,7 @@ export const BlueprintEditorPage = ({
     <BlueprintEditor
       blueprintId={blueprintId}
       sourceVersion={sourceVersion}
+      takenCodes={takenCodeSet}
       templates={templates}
     />
   );
@@ -79,10 +89,13 @@ export const BlueprintEditorPage = ({
 const BlueprintEditor = ({
   blueprintId,
   sourceVersion,
+  takenCodes,
   templates,
 }: {
   blueprintId?: string;
   sourceVersion?: number;
+  /** Codes of existing blueprints, which a new one cannot take. */
+  takenCodes: ReadonlySet<string>;
   templates: readonly DefinitionTemplate[];
 }) => {
   const { t } = useTranslation();
@@ -109,6 +122,7 @@ const BlueprintEditor = ({
   });
   const { definition, isDirty } = editor;
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [mode, setMode] = useEditorMode();
   const savedAttributeCodes = useMemo(
     () => sourceRevision?.attributes.map(({ code }) => code),
     [sourceRevision],
@@ -138,6 +152,37 @@ const BlueprintEditor = ({
     resourceId: blueprintId,
     validate: (value, id, signal) => validateBlueprint(value, id, signal),
   });
+
+  const preview = check.result && (
+    <BlueprintViewsPreview
+      attributes={check.result.attributes}
+      blueprintCode={check.result.blueprint.code}
+      definition={definition}
+      recordSchema={check.result.blueprint.record_schema}
+      views={check.result.blueprint.views}
+    />
+  );
+  const toolbar = (
+    <>
+      <EditorModeSwitch mode={mode} onChange={setMode} />
+      {editor.creating ? (
+        <DefinitionTemplatesButton
+          disabled={save.isPending}
+          onClick={editor.openTemplates}
+        />
+      ) : (
+        <Button
+          disabled={!isDirty || !sourceRevision}
+          onClick={() => setReviewOpen(true)}
+          startIcon={
+            <GitCompareArrowsIcon aria-hidden size={compactIconSize} />
+          }
+        >
+          {t('blueprints.review.button')}
+        </Button>
+      )}
+    </>
+  );
 
   if (blueprintId && source.isPending) {
     return (
@@ -203,44 +248,33 @@ const BlueprintEditor = ({
         </Alert>
       )}
       {editor.dialogs}
-      <DefinitionWorkspace
-        check={check}
-        kind={definitionKinds.blueprint}
-        onChange={editor.setDefinition}
-        onSave={saveDefinition}
-        preview={
-          check.result && (
-            <BlueprintViewsPreview
-              attributes={check.result.attributes}
-              blueprintCode={check.result.blueprint.code}
-              definition={definition}
-              recordSchema={check.result.blueprint.record_schema}
-              views={check.result.blueprint.views}
-            />
-          )
-        }
-        readOnly={save.isPending}
-        savedAttributeCodes={savedAttributeCodes}
-        toolbar={
-          editor.creating ? (
-            <DefinitionTemplatesButton
-              disabled={save.isPending}
-              onClick={editor.openTemplates}
-            />
-          ) : (
-            <Button
-              disabled={!isDirty || !sourceRevision}
-              onClick={() => setReviewOpen(true)}
-              startIcon={
-                <GitCompareArrowsIcon aria-hidden size={compactIconSize} />
-              }
-            >
-              {t('blueprints.review.button')}
-            </Button>
-          )
-        }
-        value={definition}
-      />
+      {mode === editorModes.visual ? (
+        <BlueprintVisualWorkspace
+          check={check}
+          creating={editor.creating}
+          definition={definition}
+          onChange={editor.setDefinition}
+          onSave={saveDefinition}
+          onShowYaml={() => setMode(editorModes.yaml)}
+          preview={preview}
+          readOnly={save.isPending}
+          savedAttributeCodes={savedAttributeCodes}
+          takenBlueprintCodes={takenCodes}
+          toolbar={toolbar}
+        />
+      ) : (
+        <DefinitionWorkspace
+          check={check}
+          kind={definitionKinds.blueprint}
+          onChange={editor.setDefinition}
+          onSave={saveDefinition}
+          preview={preview}
+          readOnly={save.isPending}
+          savedAttributeCodes={savedAttributeCodes}
+          toolbar={toolbar}
+          value={definition}
+        />
+      )}
       <DefinitionSaveHint unchanged={!editor.creating && !isDirty} />
       {sourceRevision && savedAttributeCodes && (
         <BlueprintChangesDialog
