@@ -70,6 +70,7 @@ Polecenia, które pobierają pliki, artefakty lub metryki, wymagają `--output <
 | `4` | API zwróciło błąd. |
 | `5` | API zwróciło nieprawidłowy JSON lub odpowiedź przekraczającą limit rozmiaru. |
 | `6` | `record migrate-bulk` nie przetworzyło wszystkich rekordów: część się nie powiodła lub została pominięta w wykonaniu innym niż próbne. Podsumowanie i tak trafia na standardowe wyjście. |
+| `7` | `blueprint pull --check` znalazło pliki, których brakuje lub które różnią się od serwera. Podsumowanie i tak trafia na standardowe wyjście. |
 
 ```json
 { "error": { "code": "invalid_blueprint_definition", "message": "blueprints must define at least one attribute", "status": 422 } }
@@ -176,6 +177,7 @@ acli blueprint sequences <blueprint-id>
 acli blueprint advance-sequence <blueprint-id> <attribute-code> <next-value> [--period <period>]
 acli blueprint publish-records <blueprint-id> <version> --context-id <channel>
 acli blueprint publish-records-all <blueprint-id> <version>
+acli blueprint pull [--dir <directory>] [--code <code> ...] [--include-drafts] [--check]
 
 acli reusable-attribute list [--include-drafts]
 acli reusable-attribute filter-fields --blueprint <code>
@@ -192,6 +194,10 @@ acli reusable-attribute group apply <record-id> <group-id>
 ```
 
 `safe-migration-batch` odrzuca wersję, dopóki `migration-impact` wymienia `blockers`, czyli zmiany w wersji, za którymi rekordy nie mogą podążyć automatycznie. Odrzuca też wersję, która usuwa atrybuty nadal mające wartości; gdy `migration-impact` zwraca `requires_removal_disposition`, dodaj `--archive-removed-values`, aby zarchiwizować te wartości. `reusable-attribute filter-fields` wypisuje atrybuty wielokrotnego użytku, które Przeglądarka oferuje jako filtry dla rekordów schematu.
+
+#### Schematy w repozytorium
+
+`blueprint pull` zapisuje najnowszą opublikowaną definicję każdego schematu w `<dir>/<code>.yaml` (domyślnie w katalogu `blueprints`), dokładnie w takiej postaci, w jakiej przechowuje ją API, aby schematy zmienione w aplikacji internetowej można było zatwierdzić razem z resztą plików. Pliki innych schematów pozostają bez zmian. `--code` ogranicza pobieranie do wybranych schematów, a `--include-drafts` pobiera najnowszą wersję, nawet jeśli jest szkicem. Podsumowanie JSON wymienia dla każdego schematu `version`, `status`, `path` i `change` (`created`, `updated` lub `unchanged`). Z `--check` nic nie jest zapisywane, a polecenie kończy się kodem `7`, gdy plik nie istnieje lub się różni.
 
 ### Konteksty
 

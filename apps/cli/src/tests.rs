@@ -46,6 +46,7 @@ use crate::transport::{
 
 mod agent_events;
 mod automation;
+mod blueprints;
 mod extension_dev;
 mod input_files;
 mod records;
