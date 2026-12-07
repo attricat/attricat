@@ -23,7 +23,7 @@ There is no separate edit view: records are edited in place on the detail layout
 
 ## Building a detail layout
 
-A layout is a tree. Containers hold other blocks; leaves show a field or static content.
+A layout is a tree. Containers hold other blocks; leaves show a field or static content. In the web app, **Record page** in the **Views** tab of the [visual editor](/builders/blueprints/#the-visual-editor) builds this tree with forms; this section describes the YAML it writes.
 
 | Containers | Leaves |
 | --- | --- |

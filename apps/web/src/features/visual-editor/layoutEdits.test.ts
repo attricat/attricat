@@ -1,0 +1,168 @@
+import { describe, expect, it } from 'vitest';
+import basicDefinition from '../blueprints/templates/basic.yaml?raw';
+import productDefinition from '../blueprints/templates/product.yaml?raw';
+import {
+  addGroup,
+  createLayout,
+  insertBlock,
+  moveBlock,
+  moveGroup,
+  removeBlock,
+  removeGroup,
+  renameGroup,
+  setBlockSettings,
+  unwrapBlock,
+  wrapBlock,
+} from './layoutEdits';
+import { parseLayout, placedFields, type LayoutBlock } from './layoutModel';
+import { parseStrictYaml } from '../../components/yamlSyntax';
+import { removeView } from './viewEdits';
+
+const layout = (definition: string) => {
+  const parsed = parseStrictYaml(definition);
+  if ('error' in parsed) throw new Error('invalid YAML');
+  const root = parseLayout(
+    (parsed.data as { views?: { detail?: unknown } }).views?.detail,
+  );
+  if (!root) throw new Error('no layout');
+  return root;
+};
+
+/** A compact outline of a block tree, such as `stack[field:name]`. */
+const outline = (block: LayoutBlock): string => {
+  const own = block.field ? `${block.type}:${block.field}` : block.type;
+  if (block.blocks) return `${own}[${block.blocks.map(outline).join(',')}]`;
+  if (block.groups)
+    return `${own}[${block.groups
+      .map((group) => `${group.label}(${group.blocks.map(outline).join(',')})`)
+      .join(',')}]`;
+  return own;
+};
+
+describe('layout edits', () => {
+  it('reads the product layout as a tree', () => {
+    const root = layout(productDefinition);
+    expect(outline(root)).toBe(
+      'stack[stack[field:name,field:sku,field:status],tabs[{{Overview}}(grid[field:price,field:color,field:website],field:description),{{Images}}(field:main_photo,field:product_images)]]',
+    );
+    expect(root.blocks?.[0].component).toBe('attricat.record_heading');
+    expect(root.blocks?.[1].groups?.[0].path).toEqual([
+      'children',
+      1,
+      'tabs',
+      0,
+    ]);
+    expect([...placedFields(root)]).toContain('product_images');
+  });
+
+  it('creates a layout with a heading after the other views', () => {
+    const bare = removeView(basicDefinition, 'detail');
+    const created = createLayout(bare, {
+      blocks: [{ field: 'notes', type: 'field' }],
+      headingFields: ['name'],
+    });
+    expect(created).toContain(`    fields: [name]
+  detail:
+    type: stack
+    children:
+      - type: stack
+        component: { id: attricat.record_heading, version: 1 }
+        children:
+          - { type: field, field: name }
+      - { type: field, field: notes }
+  table:`);
+  });
+
+  it('inserts, changes and removes blocks', () => {
+    const grid = insertBlock(
+      basicDefinition,
+      ['children'],
+      { type: 'grid' },
+      1,
+    );
+    expect(outline(layout(grid))).toBe(
+      'stack[stack[field:name],grid[],field:notes]',
+    );
+    expect(grid).toContain('      - type: grid\n        children: []\n');
+    const filled = insertBlock(grid, ['children', 1, 'children'], {
+      field: 'notes',
+      type: 'field',
+    });
+    expect(filled).toContain(
+      '      - type: grid\n        children: [{ type: field, field: notes }]\n',
+    );
+    const columns = setBlockSettings(filled, ['children', 1], { columns: 3 });
+    expect(layout(columns).blocks?.[1].columns).toBe(3);
+    expect(setBlockSettings(columns, ['children', 1], { columns: null })).toBe(
+      filled,
+    );
+    const plain = setBlockSettings(basicDefinition, ['children', 1], {
+      component: null,
+    });
+    expect(plain).toContain(
+      '      - type: field\n        field: notes\n  table:',
+    );
+    expect(removeBlock(grid, ['children', 1])).toBe(basicDefinition);
+  });
+
+  it('moves blocks within a list, into a container and back out', () => {
+    const product = productDefinition;
+    // The description, last in the Overview tab, goes first in it.
+    const first = moveBlock(
+      product,
+      ['children', 1, 'tabs', 0, 'children', 1],
+      ['children', 1, 'tabs', 0, 'children'],
+      0,
+    );
+    expect(outline(layout(first))).toContain(
+      '{{Overview}}(field:description,grid[',
+    );
+    // The SKU leaves the heading for the Images tab.
+    const across = moveBlock(
+      product,
+      ['children', 0, 'children', 1],
+      ['children', 1, 'tabs', 1, 'children'],
+      2,
+    );
+    expect(outline(layout(across))).toBe(
+      'stack[stack[field:name,field:status],tabs[{{Overview}}(grid[field:price,field:color,field:website],field:description),{{Images}}(field:main_photo,field:product_images,field:sku)]]',
+    );
+    // A container never moves into itself.
+    expect(
+      moveBlock(
+        product,
+        ['children', 1],
+        ['children', 1, 'tabs', 0, 'children'],
+        0,
+      ),
+    ).toBe(product);
+  });
+
+  it('wraps a block in a container and unwraps it again', () => {
+    const wrapped = wrapBlock(
+      basicDefinition,
+      ['children', 1],
+      'tabs',
+      'Notes',
+    );
+    expect(outline(layout(wrapped))).toBe(
+      'stack[stack[field:name],tabs[Notes(field:notes)]]',
+    );
+    expect(unwrapBlock(wrapped, ['children', 1])).toBe(basicDefinition);
+    const unwrapped = unwrapBlock(productDefinition, ['children', 1]);
+    expect(outline(layout(unwrapped))).toBe(
+      'stack[stack[field:name,field:sku,field:status],grid[field:price,field:color,field:website],field:description,field:main_photo,field:product_images]',
+    );
+  });
+
+  it('adds, renames, moves and removes tabs', () => {
+    const tabs = ['children', 1];
+    const added = addGroup(productDefinition, tabs, 'Logistics');
+    const renamed = renameGroup(added, tabs, 2, 'Stock');
+    const moved = moveGroup(renamed, tabs, 2, 0);
+    expect(layout(moved).blocks?.[1].groups?.map(({ label }) => label)).toEqual(
+      ['Stock', '{{Overview}}', '{{Images}}'],
+    );
+    expect(removeGroup(moved, tabs, 0)).toBe(productDefinition);
+  });
+});

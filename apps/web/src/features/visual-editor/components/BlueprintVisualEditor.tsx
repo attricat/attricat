@@ -20,6 +20,9 @@ import {
   setRequired,
 } from '../definitionEdits';
 import { setDropdownFields } from '../viewEdits';
+import { appendListPath, insertBlock } from '../layoutEdits';
+import type { LayoutPath } from '../layoutModel';
+import { viewBlockTypes } from '../../views/schemas';
 import { blueprintEditorTabs, type BlueprintEditorTab } from '../editorPlace';
 import { parseVisualBlueprint, type BlueprintAttribute } from '../visualModel';
 import { definitionKeys, fieldKinds, type VisualViewName } from '../constants';
@@ -58,6 +61,7 @@ export const BlueprintVisualEditor = ({
   takenBlueprintCodes,
   onTabChange,
   onViewChange,
+  onFocusBlock,
   view,
 }: {
   creating: boolean;
@@ -79,6 +83,8 @@ export const BlueprintVisualEditor = ({
   /** The view the Views tab shows. */
   view: VisualViewName;
   onViewChange: (view: VisualViewName) => void;
+  /** Shows a block of the record page layout in the preview. */
+  onFocusBlock: (path: LayoutPath | undefined) => void;
 }) => {
   const { t } = useTranslation();
   const tabId = useTabAccessibility();
@@ -185,6 +191,7 @@ export const BlueprintVisualEditor = ({
             blueprint={blueprint}
             definition={definition}
             onChange={onChange}
+            onFocusBlock={onFocusBlock}
             onShowYaml={onShowYaml}
             onViewChange={onViewChange}
             readOnly={readOnly}
@@ -322,6 +329,18 @@ export const BlueprintVisualEditor = ({
           canRequire={isRecord && blueprint.recordSchemaReadable}
           onAdd={(attribute) => {
             let next = addAttribute(definition, attribute);
+            // A record page layout shows the new attribute too.
+            const layout = blueprint.views.detail;
+            const appendTo =
+              layout && appendListPath(layout.type, layout.groups?.length ?? 0);
+            if (appendTo)
+              next = insertBlock(next, appendTo, {
+                field: attribute.code,
+                type:
+                  attribute.kind === fieldKinds.link
+                    ? viewBlockTypes.relationshipList
+                    : viewBlockTypes.field,
+              });
             // A record needs a label in pickers; its first text is a good one.
             if (
               isRecord &&

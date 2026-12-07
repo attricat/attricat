@@ -150,3 +150,88 @@ test('edits views in their own tab and the preview follows', async ({
     '    columns:\n      - { field: notes, label: Remarks }\n      - { field: name }\n',
   );
 });
+
+test('lays out the record page with blocks', async ({ page }) => {
+  await page.goto('/manage/blueprints/new');
+  await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
+  await blueprintName(page).fill(`Visual layout ${suffix()}`);
+
+  // A new attribute joins the record page layout.
+  await page.getByRole('tab', { name: 'Attributes', exact: true }).click();
+  await page.getByRole('button', { name: 'Add attribute' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add attribute' });
+  await dialog.getByRole('textbox', { name: 'Label' }).fill('Price');
+  await dialog.getByRole('combobox', { name: 'Type' }).click();
+  await page.getByRole('option', { name: /^Number/ }).click();
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+
+  await page.getByRole('tab', { name: 'Views', exact: true }).click();
+  await page.getByRole('combobox', { name: 'View', exact: true }).click();
+  await page.getByRole('option', { name: /^Record page/ }).click();
+  const layout = page.getByRole('region', { name: 'Record page', exact: true });
+  // The block a title names, not the containers around it.
+  const block = (title: string) =>
+    layout
+      .getByRole('button', { name: `Actions for ${title}` })
+      .locator('xpath=ancestor::li[1]');
+  const act = async (title: string, action: string) => {
+    await layout.getByRole('button', { name: `Actions for ${title}` }).click();
+    await page.getByRole('menuitem', { name: action }).click();
+  };
+  await expect(block('Record heading')).toContainText('Name');
+  await expect(block('Price')).toBeVisible();
+
+  // Notes goes into tabs, and Price follows it there.
+  await act('Notes', 'Put in tabs');
+  const tabLabel = block('Tabs').getByRole('textbox', { name: 'Tab label' });
+  await tabLabel.fill('Details');
+  await tabLabel.press('Enter');
+  await act('Price', 'Move into the Tabs above');
+  await expect(block('Tabs').getByRole('listitem')).toHaveCount(2);
+
+  // Drag Price above Notes within the tab.
+  const handle = await block('Tabs')
+    .getByRole('button', { name: 'Drag to reorder Price' })
+    .boundingBox();
+  const target = await block('Notes').boundingBox();
+  if (!handle || !target) throw new Error('layout blocks are not visible');
+  const x = handle.x + handle.width / 2;
+  await page.mouse.move(x, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, handle.y - handle.height, { steps: 5 });
+  await page.mouse.move(x, target.y + target.height * 0.25, { steps: 20 });
+  await page.mouse.up();
+  await expect(block('Tabs').getByRole('listitem').first()).toContainText(
+    'Price',
+  );
+
+  // Notes shows as plain text instead of Markdown.
+  await block('Notes')
+    .getByRole('button', { name: /^Notes/ })
+    .click();
+  await block('Notes').getByRole('combobox', { name: 'Display' }).click();
+  await page.getByRole('option', { name: 'Plain text' }).click();
+
+  // Columns go at the end of the page.
+  await layout.getByRole('button', { name: 'Add', exact: true }).last().click();
+  await page.getByRole('menuitem', { name: 'Columns' }).click();
+  await expect(block('Columns')).toContainText('No blocks yet.');
+
+  await expect(page.getByText('Ready to save')).toBeVisible();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/\/manage\/blueprints\/[0-9a-f-]{36}$/);
+  const blueprintId = page.url().split('/').at(-1)!;
+  const { blueprint } = await request<{ blueprint: { definition: string } }>(
+    `/blueprints/${blueprintId}/versions/1`,
+  );
+  expect(blueprint.definition).toContain(`      - type: tabs
+        tabs:
+          - label: Details
+            children:
+              - { type: field, field: price }
+              - type: field
+                field: notes
+      - type: grid
+        children: []
+`);
+});

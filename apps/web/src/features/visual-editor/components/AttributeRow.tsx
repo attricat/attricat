@@ -252,7 +252,7 @@ export const AttributeRow = ({
       <Collapse in={expanded} unmountOnExit>
         <Box
           id={settingsId}
-          sx={{ borderColor: 'divider', borderTop: 1, p: 2 }}
+          sx={{ borderTop: 1, borderColor: 'divider', p: 2 }}
         >
           {children}
         </Box>

@@ -27,6 +27,8 @@ import {
 } from '../fieldPaths';
 import { removeView, setViewFields, setViewSeparator } from '../viewEdits';
 import type { VisualBlueprint } from '../visualModel';
+import type { LayoutPath } from '../layoutModel';
+import { DetailLayoutEditor } from './DetailLayoutEditor';
 import { EditorSection } from './EditorSection';
 import { ExplorerViewEditor } from './ExplorerViewEditor';
 import { FieldListViewEditor } from './FieldListViewEditor';
@@ -67,6 +69,7 @@ export const ViewsTab = ({
   blueprint,
   definition,
   onChange,
+  onFocusBlock,
   onShowYaml,
   onViewChange,
   readOnly,
@@ -75,6 +78,8 @@ export const ViewsTab = ({
   blueprint: VisualBlueprint;
   definition: string;
   onChange: (definition: string) => void;
+  /** Shows a block of the record page layout in the preview. */
+  onFocusBlock: (path: LayoutPath | undefined) => void;
   onShowYaml: () => void;
   onViewChange: (view: VisualViewName) => void;
   readOnly: boolean;
@@ -137,25 +142,16 @@ export const ViewsTab = ({
         attributeOptions((kind) => labelKinds.has(kind)),
         { value: views.pageTitle?.separator },
       ),
-    [namedViews.detail]: () =>
-      isDefined && (
-        <Alert
-          action={
-            <Button
-              color="inherit"
-              onClick={onShowYaml}
-              size="small"
-              startIcon={<CodeIcon aria-hidden size={compactIconSize} />}
-              sx={{ whiteSpace: 'nowrap' }}
-            >
-              {t('blueprintVisual.editInYaml')}
-            </Button>
-          }
-          severity="info"
-        >
-          {t('blueprintVisual.views.detailInYaml')}
-        </Alert>
-      ),
+    [namedViews.detail]: () => (
+      <DetailLayoutEditor
+        blueprint={blueprint}
+        definition={definition}
+        disabled={readOnly}
+        onChange={onChange}
+        onFocusBlock={onFocusBlock}
+        onShowYaml={onShowYaml}
+      />
+    ),
     [viewBlockTypes.table]: () => (
       <TableViewEditor
         blueprint={blueprint}

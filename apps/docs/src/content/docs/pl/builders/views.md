@@ -23,7 +23,7 @@ Nie ma osobnego widoku edycji: rekordy edytuje się na miejscu w układzie szcze
 
 ## Budowanie układu szczegółów
 
-Układ jest drzewem. Kontenery zawierają inne bloki; liście pokazują pole lub treść statyczną.
+Układ jest drzewem. Kontenery zawierają inne bloki; liście pokazują pole lub treść statyczną. W aplikacji internetowej to drzewo buduje się w formularzach: **Strona rekordu** na karcie **Widoki** [edytora wizualnego](/pl/builders/blueprints/#edytor-wizualny); ta sekcja opisuje YAML, który zapisuje.
 
 | Kontenery | Liście |
 | --- | --- |

@@ -1,12 +1,13 @@
 import { isJsonObject } from '../../api/jsonObject';
 import { VIEW_COMPONENT_IDS } from '../views/constants';
-import { viewBlockTypes } from '../views/schemas';
+import { namedViews, viewBlockTypes } from '../views/schemas';
 import {
   viewKeys as keys,
   visualViewNames,
   type VisualViewName,
 } from './constants';
 import type { JsonObject } from './embeddedSchema';
+import { parseLayout, type LayoutBlock } from './layoutModel';
 
 /** A view that joins field values into one label, such as the picker label. */
 export type FieldListView = {
@@ -61,6 +62,8 @@ export type VisualViews = {
   other: string[];
   dropdownOption?: FieldListView;
   pageTitle?: FieldListView;
+  /** The record page layout. */
+  detail?: LayoutBlock;
   table?: TableView;
   explorer?: ExplorerView;
   quickCreate?: { fields: string[]; otherKeys: string[] };
@@ -166,6 +169,7 @@ export const parseVisualViews = (value: unknown): VisualViews => {
     other: Object.keys(views).filter((name) => !isVisualViewName(name)),
     dropdownOption: dropdownOption && fieldListView(dropdownOption),
     pageTitle: pageTitle && fieldListView(pageTitle),
+    detail: parseLayout(views[namedViews.detail]),
     table: table && tableView(table),
     explorer: explorer && explorerView(explorer),
     quickCreate: quickCreate && {

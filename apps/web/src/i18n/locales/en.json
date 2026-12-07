@@ -1374,7 +1374,6 @@
       "separator": "Separator",
       "separatorHelper": "Shown between the values. Leave empty for a space.",
       "inYaml": "Also in YAML",
-      "detailInYaml": "The record page layout is edited in YAML.",
       "otherViews": "Other views are edited in YAML: {{views}}.",
       "table": {
         "columns": "Columns",
@@ -1437,6 +1436,76 @@
           "description": "New … items in the record page's Actions menu that create a record already linked to this one.",
           "fallback": "Without actions, the Actions menu offers no such items."
         }
+      }
+    },
+    "layout": {
+      "create": "Create layout",
+      "unreadable": "The visual editor can only show a layout whose outermost block is a stack, columns, section, tabs or accordion.",
+      "unplaced": "Not on the page",
+      "unplacedDescription": "Editable attributes the layout leaves out are shown after it under Other attributes. Choose one to add it at the end.",
+      "place": "Add {{attribute}} to the layout",
+      "showSettings": "Show settings",
+      "hideSettings": "Hide settings",
+      "add": "Add",
+      "addField": "Add field",
+      "attribute": "Attribute",
+      "alreadyPlaced": "{{attribute}} (already on the page)",
+      "empty": "No blocks yet.",
+      "unnamed": "Untitled",
+      "tabLabel": "Tab label",
+      "sectionLabel": "Section label",
+      "addTab": "Add tab",
+      "addSection": "Add section",
+      "newTab": "New tab",
+      "newSection": "New section",
+      "newHeading": "New heading",
+      "newText": "New text",
+      "display": "Display",
+      "displays": {
+        "default": "Plain text",
+        "color": "Color",
+        "email": "Email address",
+        "url": "Web address (URL)",
+        "phone": "Phone number",
+        "markdown": "Markdown"
+      },
+      "text": "Text",
+      "label": "Label",
+      "columns": "Columns on wide screens",
+      "defaultColumns": "Default ({{count}})",
+      "gridColumns_one": "Columns · {{count}} column",
+      "gridColumns_other": "Columns · {{count}} columns",
+      "recordHeading": "Record heading",
+      "noSettings": "This block has no settings.",
+      "unknownField": "Not an attribute",
+      "moveInto": "Move into the {{block}} above",
+      "moveOut": "Move out of its container",
+      "moveTo": "Move to…",
+      "wrapIn": {
+        "section": "Put in a section",
+        "grid": "Put in columns",
+        "tabs": "Put in tabs",
+        "accordion": "Put in an accordion"
+      },
+      "unwrap": "Take the blocks out",
+      "moveDialog": {
+        "title": "Move {{block}} to",
+        "none": "The layout has no other place for this block.",
+        "count_one": "{{count}} block",
+        "count_other": "{{count}} blocks"
+      },
+      "types": {
+        "stack": "Stack",
+        "grid": "Columns",
+        "section": "Section",
+        "tabs": "Tabs",
+        "accordion": "Accordion",
+        "field": "Field",
+        "relationship_list": "Linked records",
+        "incoming_relationship_list": "Records linking here",
+        "heading": "Heading",
+        "text": "Text",
+        "divider": "Divider"
       }
     }
   },

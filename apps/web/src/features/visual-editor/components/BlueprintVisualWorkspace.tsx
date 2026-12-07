@@ -8,6 +8,8 @@ import {
   type VisualViewName,
 } from '../constants';
 import { blueprintEditorTabs, useBlueprintEditorPlace } from '../editorPlace';
+import { layoutKeys, type LayoutPath } from '../layoutModel';
+import { namedViews } from '../../views/schemas';
 import { attributeRowAttribute } from './AttributeRow';
 import { BlueprintVisualEditor } from './BlueprintVisualEditor';
 import type { VisualWorkspaceProps } from './DefinitionEditorModes';
@@ -36,6 +38,8 @@ export const BlueprintVisualWorkspace = ({
 }) => {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const place = useBlueprintEditorPlace();
+  // The block of the record page layout being set up, if any.
+  const [focused, setFocused] = useState<LayoutPath>();
   const { showView, setTab } = place;
   // The preview leads to an attribute's declaration or a view; here, to
   // the attribute's settings or the view in the Views tab.
@@ -73,11 +77,20 @@ export const BlueprintVisualWorkspace = ({
     },
     [definition, setTab, showView],
   );
-  // The preview shows the view the Views tab edits.
-  const cursor =
-    place.tab === blueprintEditorTabs.views
-      ? viewDefinition(definition, place.view)?.focus.start
-      : undefined;
+  // The preview shows the view the Views tab edits, at the block being set
+  // up in the record page layout.
+  const cursor = useMemo(() => {
+    if (place.tab !== blueprintEditorTabs.views) return undefined;
+    if (focused && place.view === namedViews.detail) {
+      const outline = scanYaml(definition);
+      const block = [definitionKeys.views, namedViews.detail, ...focused];
+      const offset =
+        outline.entryAt([...block, layoutKeys.field])?.valueRange?.start ??
+        outline.rangeOf(block)?.start;
+      if (offset !== undefined) return offset;
+    }
+    return viewDefinition(definition, place.view)?.focus.start;
+  }, [definition, focused, place.tab, place.view]);
 
   return (
     <VisualDefinitionWorkspace
@@ -98,7 +111,11 @@ export const BlueprintVisualWorkspace = ({
         expanded={expanded}
         onExpandedChange={setExpanded}
         onTabChange={place.setTab}
-        onViewChange={place.setView}
+        onFocusBlock={setFocused}
+        onViewChange={(view) => {
+          setFocused(undefined);
+          place.setView(view);
+        }}
         savedAttributeCodes={savedAttributeCodes}
         tab={place.tab}
         takenBlueprintCodes={takenBlueprintCodes}

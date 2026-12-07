@@ -1442,7 +1442,6 @@
       "separator": "Separator",
       "separatorHelper": "Wyświetlany między wartościami. Pozostaw pusty, aby użyć spacji.",
       "inYaml": "Także w YAML",
-      "detailInYaml": "Układ strony rekordu edytuje się w YAML.",
       "otherViews": "Pozostałe widoki edytuje się w YAML: {{views}}.",
       "table": {
         "columns": "Kolumny",
@@ -1505,6 +1504,80 @@
           "description": "Pozycje „Nowy …” w menu Akcje na stronie rekordu, które tworzą rekord od razu powiązany z tym.",
           "fallback": "Bez akcji menu Akcje nie ma takich pozycji."
         }
+      }
+    },
+    "layout": {
+      "create": "Utwórz układ",
+      "unreadable": "Edytor wizualny pokazuje tylko układ, którego zewnętrzny blok to stos, kolumny, sekcja, karty lub akordeon.",
+      "unplaced": "Poza stroną",
+      "unplacedDescription": "Edytowalne atrybuty pominięte w układzie są wyświetlane za nim w sekcji Pozostałe atrybuty. Wybierz atrybut, aby dodać go na końcu.",
+      "place": "Dodaj {{attribute}} do układu",
+      "showSettings": "Pokaż ustawienia",
+      "hideSettings": "Ukryj ustawienia",
+      "add": "Dodaj",
+      "addField": "Dodaj pole",
+      "attribute": "Atrybut",
+      "alreadyPlaced": "{{attribute}} (już na stronie)",
+      "empty": "Brak bloków.",
+      "unnamed": "Bez nazwy",
+      "tabLabel": "Etykieta karty",
+      "sectionLabel": "Etykieta sekcji",
+      "addTab": "Dodaj kartę",
+      "addSection": "Dodaj sekcję",
+      "newTab": "Nowa karta",
+      "newSection": "Nowa sekcja",
+      "newHeading": "Nowy nagłówek",
+      "newText": "Nowy tekst",
+      "display": "Wyświetlanie",
+      "displays": {
+        "default": "Zwykły tekst",
+        "color": "Kolor",
+        "email": "Adres e-mail",
+        "url": "Adres internetowy (URL)",
+        "phone": "Numer telefonu",
+        "markdown": "Markdown"
+      },
+      "text": "Tekst",
+      "label": "Etykieta",
+      "columns": "Kolumny na szerokich ekranach",
+      "defaultColumns": "Domyślnie ({{count}})",
+      "gridColumns_one": "Kolumny · {{count}} kolumna",
+      "gridColumns_few": "Kolumny · {{count}} kolumny",
+      "gridColumns_many": "Kolumny · {{count}} kolumn",
+      "gridColumns_other": "Kolumny · {{count}} kolumny",
+      "recordHeading": "Nagłówek rekordu",
+      "noSettings": "Ten blok nie ma ustawień.",
+      "unknownField": "To nie jest atrybut",
+      "moveInto": "Przenieś do bloku powyżej ({{block}})",
+      "moveOut": "Wyjmij z kontenera",
+      "moveTo": "Przenieś do…",
+      "wrapIn": {
+        "section": "Umieść w sekcji",
+        "grid": "Umieść w kolumnach",
+        "tabs": "Umieść w kartach",
+        "accordion": "Umieść w akordeonie"
+      },
+      "unwrap": "Wyjmij bloki",
+      "moveDialog": {
+        "title": "Przenieś {{block}} do",
+        "none": "W układzie nie ma innego miejsca na ten blok.",
+        "count_one": "{{count}} blok",
+        "count_few": "{{count}} bloki",
+        "count_many": "{{count}} bloków",
+        "count_other": "{{count}} bloku"
+      },
+      "types": {
+        "stack": "Stos",
+        "grid": "Kolumny",
+        "section": "Sekcja",
+        "tabs": "Karty",
+        "accordion": "Akordeon",
+        "field": "Pole",
+        "relationship_list": "Powiązane rekordy",
+        "incoming_relationship_list": "Rekordy wskazujące na ten rekord",
+        "heading": "Nagłówek",
+        "text": "Tekst",
+        "divider": "Separator"
       }
     }
   },

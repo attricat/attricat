@@ -1,0 +1,419 @@
+import { RestrictToVerticalAxis } from '@dnd-kit/abstract/modifiers';
+import { DragDropProvider } from '@dnd-kit/react';
+import { isSortable } from '@dnd-kit/react/sortable';
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  List,
+  ListItemButton,
+  ListItemText,
+  Paper,
+  Stack,
+  Typography,
+} from '@mui/material';
+import { CodeIcon, LayoutTemplateIcon, PlusIcon } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { compactIconSize } from '../../../components/iconSizes';
+import { lexiconText } from '../../lexicon/lexicon';
+import { attributeLabel } from '../../records/recordDisplay';
+import { sortablePlugins } from '../../../components/sortableAccessibility';
+import { fieldKinds, type FieldKind } from '../constants';
+import {
+  appendListPath,
+  createLayout,
+  insertBlock,
+  moveBlock,
+} from '../layoutEdits';
+import {
+  blockFor,
+  blockTypeLabelKey,
+  isPlaceable,
+  listTargets,
+} from '../layoutBlocks';
+import {
+  isContainerType,
+  isWithin,
+  pathId,
+  placedFields,
+  type LayoutBlock,
+  type LayoutPath,
+} from '../layoutModel';
+import type { VisualBlueprint } from '../visualModel';
+import { AddFieldPicker } from './AddFieldPicker';
+import { BlockSettings, ContainerBody } from './LayoutBlockItem';
+import { LayoutEditorContext } from './layoutEditorContext';
+
+/** Blocks are dragged up and down within their list. */
+const verticalOnly = [RestrictToVerticalAxis];
+
+/** Kinds that can name a record in its page heading. */
+const headingKinds: ReadonlySet<FieldKind> = new Set([
+  fieldKinds.text,
+  fieldKinds.choice,
+  fieldKinds.number,
+  fieldKinds.integer,
+  fieldKinds.date,
+  fieldKinds.datetime,
+  fieldKinds.time,
+  fieldKinds.status,
+  fieldKinds.included,
+]);
+
+/** Asks where to move a block, among every other list of the layout. */
+const MoveBlockDialog = ({
+  block,
+  onClose,
+  onMove,
+  root,
+  title,
+}: {
+  block: LayoutBlock;
+  onClose: () => void;
+  onMove: (list: LayoutPath, count: number) => void;
+  root: LayoutBlock;
+  title: string;
+}) => {
+  const { t } = useTranslation();
+  const own = pathId(block.path.slice(0, -1));
+  const targets = listTargets(root).filter(
+    ({ path }) => pathId(path) !== own && !isWithin(path, block.path),
+  );
+  return (
+    <Dialog fullWidth maxWidth="xs" onClose={onClose} open>
+      <DialogTitle>
+        {t('blueprintVisual.layout.moveDialog.title', { block: title })}
+      </DialogTitle>
+      <DialogContent>
+        {targets.length === 0 ? (
+          <Typography color="textSecondary">
+            {t('blueprintVisual.layout.moveDialog.none')}
+          </Typography>
+        ) : (
+          <List>
+            {targets.map((target) => (
+              <ListItemButton
+                key={pathId(target.path)}
+                onClick={() => onMove(target.path, target.count)}
+              >
+                <ListItemText
+                  primary={target.trail
+                    .map(({ label, type }) =>
+                      label !== undefined
+                        ? lexiconText(label) ||
+                          t('blueprintVisual.layout.unnamed')
+                        : t(blockTypeLabelKey(type), { defaultValue: type }),
+                    )
+                    .join(' › ')}
+                  secondary={t('blueprintVisual.layout.moveDialog.count', {
+                    count: target.count,
+                  })}
+                />
+              </ListItemButton>
+            ))}
+          </List>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>{t('common.cancel')}</Button>
+      </DialogActions>
+    </Dialog>
+  );
+};
+
+/** Asks which attribute a new field block shows. */
+const AddFieldDialog = ({
+  blueprint,
+  onAdd,
+  onClose,
+  placed,
+}: {
+  blueprint: VisualBlueprint;
+  onAdd: (code: string) => void;
+  onClose: () => void;
+  placed: ReadonlySet<string>;
+}) => {
+  const { t } = useTranslation();
+  const options = blueprint.attributes
+    .filter(isPlaceable)
+    // Attributes not on the page yet come first.
+    .sort(
+      (left, right) =>
+        Number(placed.has(left.code)) - Number(placed.has(right.code)),
+    )
+    .map((attribute) => ({
+      label: placed.has(attribute.code)
+        ? t('blueprintVisual.layout.alreadyPlaced', {
+            attribute: attributeLabel(attribute),
+          })
+        : attributeLabel(attribute),
+      path: attribute.code,
+    }));
+  return (
+    <Dialog fullWidth maxWidth="xs" onClose={onClose} open>
+      <DialogTitle>{t('blueprintVisual.layout.addField')}</DialogTitle>
+      <DialogContent>
+        <Box sx={{ pt: 1 }}>
+          <AddFieldPicker
+            disabled={false}
+            label={t('blueprintVisual.layout.attribute')}
+            onAdd={onAdd}
+            options={options}
+          />
+        </Box>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>{t('common.cancel')}</Button>
+      </DialogActions>
+    </Dialog>
+  );
+};
+
+/**
+ * The record page layout: a tree of blocks to add, arrange and set up, and
+ * the attributes it leaves out.
+ */
+export const DetailLayoutEditor = ({
+  blueprint,
+  definition,
+  disabled,
+  onChange,
+  onFocusBlock,
+  onShowYaml,
+}: {
+  blueprint: VisualBlueprint;
+  definition: string;
+  disabled: boolean;
+  onChange: (definition: string) => void;
+  /** Shows a block, or the whole layout, in the preview. */
+  onFocusBlock: (path: LayoutPath | undefined) => void;
+  onShowYaml: () => void;
+}) => {
+  const { t } = useTranslation();
+  const root = blueprint.views.detail;
+  const [selected, setSelected] = useState<string>();
+  const [moving, setMoving] = useState<LayoutBlock>();
+  const [addingTo, setAddingTo] = useState<LayoutPath>();
+  const attributes = useMemo(
+    () =>
+      new Map(
+        blueprint.attributes.map((attribute) => [attribute.code, attribute]),
+      ),
+    [blueprint.attributes],
+  );
+  const lists = useMemo(() => new Map<string, LayoutPath>(), []);
+  const titles = useMemo(() => new Map<string, string>(), []);
+  const plugins = useMemo(
+    () =>
+      sortablePlugins({
+        count: 0,
+        describe: (id) => ({ item: titles.get(id) ?? id }),
+        messages: {
+          cancel: 'blueprintVisual.list.dragCancel',
+          end: 'blueprintVisual.list.dragEnd',
+          instructions: 'blueprintVisual.drag.instructions',
+          over: 'blueprintVisual.list.dragOver',
+          start: 'blueprintVisual.list.dragStart',
+        },
+        t,
+      }),
+    [t, titles],
+  );
+
+  if (!root) {
+    const heading =
+      blueprint.views.dropdownOption?.fields.filter((code) =>
+        headingKinds.has(attributes.get(code)?.kind ?? fieldKinds.other),
+      ) ?? [];
+    return (
+      <Button
+        disabled={disabled}
+        onClick={() =>
+          onChange(
+            createLayout(definition, {
+              blocks: blueprint.attributes
+                .filter(
+                  (attribute) =>
+                    isPlaceable(attribute) && !heading.includes(attribute.code),
+                )
+                .map(blockFor),
+              headingFields: heading,
+            }),
+          )
+        }
+        startIcon={<LayoutTemplateIcon aria-hidden size={compactIconSize} />}
+        sx={{ alignSelf: 'flex-start' }}
+        variant="contained"
+      >
+        {t('blueprintVisual.layout.create')}
+      </Button>
+    );
+  }
+  if (!isContainerType(root.type))
+    return (
+      <Alert
+        action={
+          <Button
+            color="inherit"
+            onClick={onShowYaml}
+            size="small"
+            startIcon={<CodeIcon aria-hidden size={compactIconSize} />}
+            sx={{ whiteSpace: 'nowrap' }}
+          >
+            {t('blueprintVisual.editInYaml')}
+          </Button>
+        }
+        severity="info"
+      >
+        {t('blueprintVisual.layout.unreadable')}
+      </Alert>
+    );
+
+  const placed = placedFields(root);
+  const unplaced = blueprint.attributes.filter(
+    (attribute) => isPlaceable(attribute) && !placed.has(attribute.code),
+  );
+  const appendTo = appendListPath(root.type, root.groups?.length ?? 0);
+  const select = (path: LayoutPath | undefined) => {
+    setSelected(path && pathId(path));
+    onFocusBlock(path);
+  };
+  const rootSelected = selected === pathId(root.path);
+
+  return (
+    <LayoutEditorContext
+      value={{
+        addField: setAddingTo,
+        attributes,
+        definition,
+        disabled,
+        lists,
+        moveTo: setMoving,
+        onChange,
+        root,
+        select,
+        selected,
+        titles,
+      }}
+    >
+      <Stack spacing={2}>
+        {unplaced.length > 0 && (
+          <Box>
+            <Typography sx={{ fontWeight: 'fontWeightBold' }} variant="body2">
+              {t('blueprintVisual.layout.unplaced')}
+            </Typography>
+            <Typography color="textSecondary" sx={{ mb: 1 }} variant="body2">
+              {t('blueprintVisual.layout.unplacedDescription')}
+            </Typography>
+            <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}>
+              {unplaced.map((attribute) => (
+                <Chip
+                  disabled={disabled || !appendTo}
+                  icon={<PlusIcon aria-hidden size={compactIconSize} />}
+                  key={attribute.code}
+                  label={attributeLabel(attribute)}
+                  onClick={() =>
+                    appendTo &&
+                    onChange(
+                      insertBlock(definition, appendTo, blockFor(attribute)),
+                    )
+                  }
+                  title={t('blueprintVisual.layout.place', {
+                    attribute: attributeLabel(attribute),
+                  })}
+                  variant="outlined"
+                />
+              ))}
+            </Stack>
+          </Box>
+        )}
+
+        <Paper sx={{ p: 1.5 }} variant="outlined">
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              mb: 1,
+            }}
+          >
+            <Typography color="textSecondary" variant="body2">
+              {t(blockTypeLabelKey(root.type))}
+            </Typography>
+            <Button
+              aria-expanded={rootSelected}
+              onClick={() => select(rootSelected ? undefined : root.path)}
+              size="small"
+            >
+              {rootSelected
+                ? t('blueprintVisual.layout.hideSettings')
+                : t('blueprintVisual.layout.showSettings')}
+            </Button>
+          </Stack>
+          {rootSelected && (
+            <Box sx={{ mb: 2 }}>
+              <BlockSettings block={root} isRoot />
+            </Box>
+          )}
+          <DragDropProvider
+            modifiers={verticalOnly}
+            onDragEnd={(event) => {
+              const { source } = event.operation;
+              if (event.canceled || !source || !isSortable(source)) return;
+              const list = lists.get(String(source.group));
+              const from = source.initialIndex;
+              const to = source.index;
+              if (!list || from === to || source.initialGroup !== source.group)
+                return;
+              onChange(moveBlock(definition, [...list, from], list, to));
+            }}
+            plugins={plugins}
+          >
+            <ContainerBody block={root} />
+          </DragDropProvider>
+        </Paper>
+      </Stack>
+
+      {moving && (
+        <MoveBlockDialog
+          block={moving}
+          onClose={() => setMoving(undefined)}
+          onMove={(list, count) => {
+            onChange(moveBlock(definition, moving.path, list, count));
+            setMoving(undefined);
+          }}
+          root={root}
+          title={
+            moving.field !== undefined
+              ? attributeLabel(
+                  attributes.get(moving.field) ?? { code: moving.field },
+                )
+              : t(blockTypeLabelKey(moving.type), {
+                  defaultValue: moving.type,
+                })
+          }
+        />
+      )}
+      {addingTo && (
+        <AddFieldDialog
+          blueprint={blueprint}
+          onAdd={(code) => {
+            const attribute = attributes.get(code);
+            if (attribute)
+              onChange(insertBlock(definition, addingTo, blockFor(attribute)));
+            setAddingTo(undefined);
+          }}
+          onClose={() => setAddingTo(undefined)}
+          placed={placed}
+        />
+      )}
+    </LayoutEditorContext>
+  );
+};

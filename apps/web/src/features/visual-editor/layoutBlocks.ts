@@ -1,0 +1,153 @@
+import {
+  Columns3Icon,
+  CornerDownLeftIcon,
+  HeadingIcon,
+  ListCollapseIcon,
+  MinusIcon,
+  PanelTopIcon,
+  Rows3Icon,
+  SquareDashedIcon,
+  TextIcon,
+  type LucideIcon,
+} from 'lucide-react';
+import { VIEW_COMPONENT_IDS } from '../views/constants';
+import { viewBlockTypes } from '../views/schemas';
+import { fieldKinds, type FieldKind } from './constants';
+import { fieldKindIcons } from './fieldKindIcons';
+import type { NewBlock } from './layoutEdits';
+import {
+  groupsKey,
+  isGroupContainerType,
+  layoutKeys,
+  type BlockType,
+  type LayoutBlock,
+  type LayoutPath,
+} from './layoutModel';
+import type { VisualAttribute } from './visualModel';
+
+/** The icon of each block type that is not a field. */
+export const blockIcons: Record<string, LucideIcon> = {
+  [viewBlockTypes.stack]: Rows3Icon,
+  [viewBlockTypes.grid]: Columns3Icon,
+  [viewBlockTypes.section]: SquareDashedIcon,
+  [viewBlockTypes.tabs]: PanelTopIcon,
+  [viewBlockTypes.accordion]: ListCollapseIcon,
+  [viewBlockTypes.heading]: HeadingIcon,
+  [viewBlockTypes.text]: TextIcon,
+  [viewBlockTypes.divider]: MinusIcon,
+  [viewBlockTypes.incomingRelationshipList]: CornerDownLeftIcon,
+};
+
+/** The translation key that names a block type. */
+export const blockTypeLabelKey = (type: string) =>
+  `blueprintVisual.layout.types.${type}`;
+
+/** The block types the Add menu offers, besides fields. */
+export const addableBlockTypes = [
+  viewBlockTypes.section,
+  viewBlockTypes.grid,
+  viewBlockTypes.tabs,
+  viewBlockTypes.accordion,
+  viewBlockTypes.heading,
+  viewBlockTypes.text,
+  viewBlockTypes.divider,
+] as const satisfies readonly BlockType[];
+
+/** Containers a block can be wrapped in. */
+export const wrappingTypes = [
+  viewBlockTypes.section,
+  viewBlockTypes.grid,
+  viewBlockTypes.tabs,
+  viewBlockTypes.accordion,
+] as const;
+
+/** Kinds the layout has no block for; YAML places them. */
+const unplaceableKinds: ReadonlySet<FieldKind> = new Set([fieldKinds.other]);
+
+/** Whether the layout can show `attribute`. */
+export const isPlaceable = (attribute: VisualAttribute) =>
+  !unplaceableKinds.has(attribute.kind);
+
+/** The block that shows `attribute`: a list of links, or a field. */
+export const blockFor = (attribute: VisualAttribute): NewBlock => ({
+  field: attribute.code,
+  type:
+    attribute.kind === fieldKinds.link
+      ? viewBlockTypes.relationshipList
+      : viewBlockTypes.field,
+});
+
+/** The icon of a block, by its attribute's kind for a field. */
+export const blockIcon = (
+  block: LayoutBlock,
+  attribute: VisualAttribute | undefined,
+) =>
+  attribute && block.field !== undefined
+    ? fieldKindIcons[attribute.kind]
+    : (blockIcons[block.type] ?? SquareDashedIcon);
+
+/** Display controls a text field can use: their component IDs by name. */
+export const textDisplays = {
+  color: VIEW_COMPONENT_IDS.colorDisplay,
+  email: VIEW_COMPONENT_IDS.emailDisplay,
+  url: VIEW_COMPONENT_IDS.urlDisplay,
+  phone: VIEW_COMPONENT_IDS.phoneDisplay,
+  markdown: VIEW_COMPONENT_IDS.markdownDisplay,
+} as const;
+export const textDisplayComponents: readonly string[] =
+  Object.values(textDisplays);
+
+/** The path of the list holding a container's blocks, or a group's. */
+export const childListPath = (path: LayoutPath): LayoutPath => [
+  ...path,
+  layoutKeys.children,
+];
+
+/** A list blocks can move into, named by the containers around it. */
+export type ListTarget = {
+  path: LayoutPath;
+  /** How many blocks it holds. */
+  count: number;
+  /** The containers and groups leading to it, outermost first. */
+  trail: { type: string; label?: string }[];
+};
+
+/**
+ * Every list of the layout a block can move into: each container's own
+ * list and each of its groups'.
+ */
+export const listTargets = (root: LayoutBlock): ListTarget[] => {
+  const targets: ListTarget[] = [];
+  const visit = (block: LayoutBlock, trail: ListTarget['trail']) => {
+    const here = [...trail, { type: block.type }];
+    if (block.blocks) {
+      targets.push({
+        count: block.blocks.length,
+        path: childListPath(block.path),
+        trail: here,
+      });
+      block.blocks.forEach((child) => visit(child, here));
+    }
+    const { type } = block;
+    if (block.groups && isGroupContainerType(type))
+      block.groups.forEach((group, index) => {
+        const inGroup = [...trail, { label: group.label, type: block.type }];
+        targets.push({
+          count: group.blocks.length,
+          path: [...block.path, groupsKey[type], index, layoutKeys.children],
+          trail: inGroup,
+        });
+        group.blocks.forEach((child) => visit(child, inGroup));
+      });
+  };
+  visit(root, []);
+  return targets;
+};
+
+/** A container's first list of blocks, if it has one. */
+export const firstListOf = (block: LayoutBlock): LayoutPath | undefined => {
+  if (block.blocks) return childListPath(block.path);
+  if (block.groups?.length && isGroupContainerType(block.type))
+    return [...block.path, groupsKey[block.type], 0, layoutKeys.children];
+  return undefined;
+};

@@ -154,7 +154,7 @@ const SortableRow = ({
         </Menu>
       </Stack>
       {item.details && (
-        <Box sx={{ borderColor: 'divider', borderTop: 1, px: 2, py: 1.5 }}>
+        <Box sx={{ borderTop: 1, borderColor: 'divider', px: 2, py: 1.5 }}>
           {item.details}
         </Box>
       )}
