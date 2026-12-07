@@ -20,6 +20,8 @@ export type OutletName = Exclude<
   | typeof extensionOutlets.actionDialog
   | typeof extensionOutlets.recordTab
   | typeof extensionOutlets.attributeEditor
+  // Drawn by the management page's Configuration tab, never by an outlet.
+  | typeof extensionOutlets.extensionConfiguration
   | ActionOutlet
 >;
 

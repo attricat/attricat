@@ -76,3 +76,22 @@ export const attributeEditorContextSchema = z
 export type AttributeEditorContext = z.infer<
   typeof attributeEditorContextSchema
 >;
+
+/**
+ * What a configuration editor sees: the draft the Configuration tab holds
+ * (edited here or as JSON), the manifest's configuration schema, whether the
+ * viewer may change it and why the last save was refused. The editor proposes
+ * a whole configuration; the host validates and saves it.
+ */
+export const extensionConfigurationContextSchema = z
+  .object({
+    context_version: contextVersion,
+    configuration: z.unknown(),
+    schema: z.record(z.string(), z.unknown()).nullable(),
+    read_only: z.boolean(),
+    errors: z.array(z.string()),
+  })
+  .strict();
+export type ExtensionConfigurationContext = z.infer<
+  typeof extensionConfigurationContextSchema
+>;

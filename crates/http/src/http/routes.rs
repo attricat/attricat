@@ -142,6 +142,14 @@ fn extensions_routes() -> Router<AppState> {
             get(extensions::detail).delete(extensions::remove),
         )
         .route(
+            "/extensions/{extension_id}/configuration-editor",
+            get(extensions::configuration_editor),
+        )
+        .route(
+            "/extensions/{extension_id}/configuration-editor-artifact",
+            get(extensions::configuration_editor_artifact),
+        )
+        .route(
             "/extensions/{extension_id}/upgrade",
             post(extensions::upgrade),
         )

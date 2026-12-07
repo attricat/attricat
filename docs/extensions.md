@@ -2452,10 +2452,10 @@ artifact; kind, outlet, title, translations, `when`, capabilities, context
 version and layout rules do not change. `UiOutlet::rendering_modes` is the
 named per-outlet allowlist: native mode is allowed for `record_tab`,
 `blueprint_attribute_configuration`, `blueprint_detail_panel`,
-`blueprint_panel`, `data_health_card`, `export_mapping`, `action_dialog` and
-`attribute_editor` (native only); `route`, embedded `navigation`,
-`blueprint_publish_check` and `audit_event_panel` stay frame-only, and
-declarative kinds name no artifact. The one-frame-per-outlet rule applies
+`blueprint_panel`, `data_health_card`, `export_mapping`, `action_dialog`,
+`attribute_editor` and `extension_configuration` (both native only); `route`,
+embedded `navigation`, `blueprint_publish_check` and `audit_event_panel` stay
+frame-only, and declarative kinds name no artifact. The one-frame-per-outlet rule applies
 only to frames. A contribution's `id` is the key the Worker registers its
 component under: the host ignores (and, in development, warns about)
 registrations of undeclared IDs, and a declared contribution that never
@@ -2622,6 +2622,52 @@ errors, focus and keyboard stay host-drawn. When the extension is disabled,
 lacks the grant, fails or is not ready yet, the field keeps its default
 control, so a blueprint never depends on an extension being healthy. Editors
 are never used in Explorer table cells, which keep their `renderer` cells.
+
+### Configuration editors
+
+A release whose manifest declares `configuration` may draw its own editor for
+it with one native `panel` at `extension_configuration` (version 1, at most one
+per release, no capability):
+
+```json
+{
+  "id": "settings",
+  "version": 1,
+  "kind": "panel",
+  "artifact": "ui",
+  "outlet": "extension_configuration",
+  "title": "Settings"
+}
+```
+
+The management page's **Configuration** tab then opens on this editor, with a
+**Form / JSON** switch beside it; without one, or when it fails to start or
+render, the tab shows the JSON editor alone, with a warning when the editor
+failed. Both views edit one draft: the editor's strict v1 context
+(`extensionConfigurationContextSchema`) is `{ "context_version": 1,
+"configuration", "schema", "read_only", "errors" }`, holding the draft (the
+last one that parsed, when JSON is being typed), the manifest's configuration
+schema, whether the viewer lacks `extensions.manage`, and the translated reason
+the last save was refused. The editor proposes a whole configuration
+(`configuration.propose` with `{ "configuration" }`); the host replaces the
+draft with it, and **Save configuration** validates and saves the draft
+through `PUT /extensions/{id}/configure` as before. A proposal from a viewer
+who cannot manage the extension is ignored.
+
+Unlike every other outlet, the editor is drawn for an installation in any
+state: disabled, not yet granted, or with a configuration that no longer
+validates, which is when it is most needed. It is therefore never part of
+`GET /extensions/runtime` or the contribution artifact route.
+`GET /extensions/{id}/configuration-editor` (a 404 when the release declares
+none) and `GET /extensions/{id}/configuration-editor-artifact` serve its
+descriptor and Worker bundle with `extensions.read`, unless the deployment's
+extension policy blocks the extension or the workspace has extensions turned
+off. It runs in a Worker of its own
+that the page stops when it leaves, holds no capabilities and receives no
+saved configuration: every broker method other than `configuration.propose`
+is refused, so it can show and change only what the person could type as JSON.
+In the SDK, `useConfigurationEditor()` returns the draft, schema, read-only
+state and errors and a `propose` function.
 
 ### Development builds
 

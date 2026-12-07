@@ -1086,3 +1086,132 @@ attributes:
     assert_eq!(frame.bytes().await.unwrap().as_ref(), b"export {}");
     server.abort();
 }
+
+fn configuration_editor_archive(extension_id: &str) -> Vec<u8> {
+    let manifest = serde_json::to_vec(&serde_json::json!({
+        "manifest_version": 1,
+        "name": "Configured",
+        "version": "1.0.0",
+        "description": "Configuration editor",
+        "icons": {"48": "icon.png"},
+        "attricat": {"id": extension_id, "host_api": "^1.0"},
+        "permissions": ["client.blueprint_panel"],
+        "configuration": {
+            "version": 1,
+            "schema": {"type": "object", "required": ["region"], "properties": {"region": {"type": "string"}}}
+        },
+        "artifacts": [
+            {"id": "ui", "kind": "client_native", "path": "ui.js", "ui_kit": "^1.0"}
+        ],
+        "ui": [
+            {"id": "summary", "version": 1, "kind": "panel", "artifact": "ui", "outlet": "blueprint_panel"},
+            {
+                "id": "settings",
+                "version": 1,
+                "kind": "panel",
+                "artifact": "ui",
+                "outlet": "extension_configuration",
+                "title": "Settings"
+            }
+        ]
+    }))
+    .unwrap();
+    let mut tar_bytes = Vec::new();
+    {
+        let mut tar = tar::Builder::new(&mut tar_bytes);
+        append_file(&mut tar, "manifest.json", &manifest);
+        append_file(&mut tar, "ui.js", b"export {}");
+        append_file(&mut tar, "ui.js.build.json", br#"{"ui_kit":"1.0.0"}"#);
+        tar.finish().unwrap();
+    }
+    zstd::stream::encode_all(Cursor::new(tar_bytes), 0).unwrap()
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn the_configuration_editor_is_offered_in_any_state_and_never_at_runtime(pool: sqlx::PgPool) {
+    let workspace = Uuid::from_u128(0x00000000000040008000000000000002);
+    let repository = AttricatRepository::system(pool.clone()).for_workspace(workspace);
+    let store = Arc::new(FakeObjectStore::available());
+    let installer = ExtensionInstaller::new(repository.clone(), store.clone());
+    installer
+        .install("test", &configuration_editor_archive("acme.configured"))
+        .await
+        .unwrap();
+    installer
+        .install("test", &native_release_archive("acme.native"))
+        .await
+        .unwrap();
+
+    // Installed, not granted, not configured (its schema requires `region`)
+    // and disabled: the editor is still offered, with nothing granted.
+    let editor = repository
+        .extension_configuration_editor("acme.configured")
+        .await
+        .unwrap()
+        .expect("a configuration editor");
+    assert_eq!(editor.id, "settings");
+    assert_eq!(editor.outlet, Some(UiOutlet::ExtensionConfiguration));
+    assert_eq!(editor.rendering, Some(RenderingMode::Native));
+    assert_eq!(editor.ui_kit.as_deref(), Some("1.0.0"));
+    assert!(editor.capabilities.is_empty());
+    assert_eq!(editor.configuration, serde_json::json!({}));
+    assert!(editor.artifact_key.is_some());
+    // An extension without one keeps the JSON editor.
+    assert!(
+        repository
+            .extension_configuration_editor("acme.native")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        repository
+            .extension_configuration_editor("acme.missing")
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    // Enabled, it is still not part of the runtime list or its artifact route.
+    repository
+        .configure_extension("acme.configured", serde_json::json!({"region": "eu"}))
+        .await
+        .unwrap();
+    repository
+        .grant_extension("acme.configured", "capability", "client.blueprint_panel")
+        .await
+        .unwrap();
+    repository
+        .enable_extension("acme.configured")
+        .await
+        .unwrap();
+    let runtime = repository
+        .client_extension_contributions_for_blueprint(None)
+        .await
+        .unwrap();
+    assert!(
+        runtime
+            .iter()
+            .any(|item| item.contribution_key == "acme.configured:summary")
+    );
+    assert!(!runtime.iter().any(|item| item.id == "settings"));
+    assert!(
+        repository
+            .client_extension_contribution("acme.configured", "settings")
+            .await
+            .is_err()
+    );
+
+    // A workspace that contains its extensions runs none of their code.
+    repository
+        .set_workspace_extensions_enabled(false)
+        .await
+        .unwrap();
+    assert!(
+        repository
+            .extension_configuration_editor("acme.configured")
+            .await
+            .unwrap()
+            .is_none()
+    );
+}

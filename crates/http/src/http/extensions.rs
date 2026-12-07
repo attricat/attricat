@@ -33,10 +33,11 @@ use crate::{
         UiContribution, UiContributionKind, UiOutlet, validate_schema,
     },
     repository::{
-        BlueprintConnectorJob, CreateExtensionOperationSchedule, ExtensionGrant,
-        ExtensionHttpDelivery, ExtensionLifecycleRecord, ExtensionOperationArtifact,
-        ExtensionOperationRun, ExtensionOperationSchedule, ExtensionStorageEntry,
-        ExtensionStorageError, InstalledExtension, RepositoryError, StartExtensionOperation,
+        BlueprintConnectorJob, ClientExtensionContribution, CreateExtensionOperationSchedule,
+        ExtensionGrant, ExtensionHttpDelivery, ExtensionLifecycleRecord,
+        ExtensionOperationArtifact, ExtensionOperationRun, ExtensionOperationSchedule,
+        ExtensionStorageEntry, ExtensionStorageError, InstalledExtension, RepositoryError,
+        StartExtensionOperation,
     },
     storage::{ObjectStoreError, StoredObject},
 };
@@ -49,8 +50,8 @@ mod commands;
 mod operations;
 
 pub(super) use artifacts::{
-    artifact, client_module_response, dev_artifact, dev_server_artifact, sandboxed_download,
-    stored_object_body,
+    artifact, client_module_response, configuration_editor, configuration_editor_artifact,
+    dev_artifact, dev_server_artifact, sandboxed_download, stored_object_body,
 };
 pub(super) use commands::{
     command, ensure_action_may_write, ensure_contribution_placed, frame_failure, storage,
@@ -585,36 +586,41 @@ pub(super) async fn runtime(
             // A record form asks for its assists itself; see
             // `extension_form_assist`.
             .filter(|item| item.kind != UiContributionKind::FormAssist)
-            .map(|item| RuntimeContribution {
-                contribution_key: item.contribution_key,
-                display_order: item.display_order,
-                navigation_group: item.navigation_group,
-                extension_id: item.extension_id,
-                extension_name: item.extension_name,
-                release_id: item.installed_release_id,
-                configuration: item.configuration,
-                capabilities: item.capabilities,
-                id: item.id,
-                version: item.version,
-                kind: item.kind,
-                outlet: item.outlet,
-                view: item.view,
-                route: item.route,
-                title: item.title,
-                invoke: item.invoke,
-                when: item.when,
-                confirm: item.confirm,
-                accepts: item.accepts,
-                icon: item.icon,
-                translations: item.translations,
-                cell: item.cell,
-                editor: item.editor,
-                rendering: item.rendering,
-                ui_kit: item.ui_kit,
-                artifact_revision: item.dev_revision,
-            })
+            .map(runtime_contribution)
             .collect(),
     ))
+}
+
+/// A client contribution as the browser receives it.
+pub(super) fn runtime_contribution(item: ClientExtensionContribution) -> RuntimeContribution {
+    RuntimeContribution {
+        contribution_key: item.contribution_key,
+        display_order: item.display_order,
+        navigation_group: item.navigation_group,
+        extension_id: item.extension_id,
+        extension_name: item.extension_name,
+        release_id: item.installed_release_id,
+        configuration: item.configuration,
+        capabilities: item.capabilities,
+        id: item.id,
+        version: item.version,
+        kind: item.kind,
+        outlet: item.outlet,
+        view: item.view,
+        route: item.route,
+        title: item.title,
+        invoke: item.invoke,
+        when: item.when,
+        confirm: item.confirm,
+        accepts: item.accepts,
+        icon: item.icon,
+        translations: item.translations,
+        cell: item.cell,
+        editor: item.editor,
+        rendering: item.rendering,
+        ui_kit: item.ui_kit,
+        artifact_revision: item.dev_revision,
+    }
 }
 
 /// How many lifecycle records one page lists.

@@ -223,6 +223,11 @@ impl AttricatRepository {
                 .negotiated_ui_kit()
                 .map(|version| version.to_string());
             for contribution in manifest.ui.iter().cloned() {
+                // The configuration editor is drawn on the management page
+                // in any installation state, never from the runtime list.
+                if contribution.outlet == Some(UiOutlet::ExtensionConfiguration) {
+                    continue;
+                }
                 let rendering = manifest.rendering_mode(&contribution);
                 let native = rendering == Some(RenderingMode::Native);
                 // A development build replaces only the native Worker.
@@ -481,6 +486,81 @@ impl AttricatRepository {
         )
         .commit_mutation(transaction)
         .await
+    }
+
+    /// An installation's configuration editor, in any installation state:
+    /// the management page draws it before the extension is enabled and while
+    /// its configuration is invalid. It holds no capabilities and no
+    /// configuration (its context carries the draft), and is `None` when the
+    /// release declares none or the deployment or workspace contains the
+    /// extension.
+    pub async fn extension_configuration_editor(
+        &self,
+        extension_id: &str,
+    ) -> Result<Option<ClientExtensionContribution>, RepositoryError> {
+        let row: Option<(Uuid, Option<String>)> = sqlx::query_as(
+            "SELECT i.installed_release_id, d.revision FROM extension_installations i JOIN workspaces w ON w.id = i.workspace_id LEFT JOIN extension_dev_artifacts d ON d.installed_release_id = i.installed_release_id WHERE i.workspace_id = $1 AND i.extension_id = $2 AND w.extensions_enabled",
+        )
+        .bind(self.workspace_id())
+        .bind(extension_id)
+        .fetch_optional(&self.pool)
+        .await?;
+        let Some((installed_release_id, dev_revision)) = row else {
+            return Ok(None);
+        };
+        if !extension_policy::allows(extension_id, installed_release_id) {
+            return Ok(None);
+        }
+        let manifest = self.cached_release_manifest(installed_release_id).await?;
+        let Some(contribution) = manifest
+            .ui
+            .iter()
+            .find(|item| item.outlet == Some(UiOutlet::ExtensionConfiguration))
+            .cloned()
+        else {
+            return Ok(None);
+        };
+        let rendering = manifest.rendering_mode(&contribution);
+        if rendering != Some(RenderingMode::Native) {
+            return Ok(None);
+        }
+        Ok(Some(ClientExtensionContribution {
+            contribution_key: format!("{extension_id}:{}", contribution.id),
+            display_order: 0,
+            navigation_group: None,
+            artifact_key: match &dev_revision {
+                Some(revision) => Some(dev_artifact_key(installed_release_id, revision)),
+                None => contribution
+                    .artifact
+                    .as_ref()
+                    .map(|artifact| installed_artifact_key(installed_release_id, artifact)),
+            },
+            rendering,
+            ui_kit: manifest
+                .negotiated_ui_kit()
+                .map(|version| version.to_string()),
+            dev_revision,
+            editor: None,
+            extension_id: extension_id.to_owned(),
+            extension_name: manifest.name.clone(),
+            installed_release_id,
+            configuration: json!({}),
+            capabilities: Vec::new(),
+            id: contribution.id,
+            version: contribution.version,
+            kind: contribution.kind,
+            outlet: contribution.outlet,
+            view: None,
+            route: None,
+            title: contribution.title,
+            invoke: None,
+            when: None,
+            confirm: None,
+            accepts: Vec::new(),
+            icon: None,
+            translations: contribution.translations,
+            cell: None,
+        }))
     }
 
     /// Resolves an artifact only through an enabled declared client UI
