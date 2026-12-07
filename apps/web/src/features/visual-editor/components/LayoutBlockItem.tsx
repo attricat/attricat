@@ -72,7 +72,11 @@ import {
   type LayoutPath,
 } from '../layoutModel';
 import { CommitTextField } from './CommitTextField';
-import { useBlockTitle } from './useBlockTitle';
+import {
+  useBlockTitle,
+  useBlockTypeName,
+  useNewGroupLabel,
+} from './useBlockTitle';
 import { useLayoutEditor } from './layoutEditorContext';
 
 /** The display control value of a field that uses none. */
@@ -89,11 +93,9 @@ const gridColumnChoices = Array.from(
 /** What a new block of `type` says before its author changes it. */
 const useNewBlock = () => {
   const { t } = useTranslation();
+  const newGroupLabel = useNewGroupLabel();
   return (type: BlockType) => ({
-    groupLabel:
-      type === viewBlockTypes.tabs
-        ? t('blueprintVisual.layout.newTab')
-        : t('blueprintVisual.layout.newSection'),
+    groupLabel: newGroupLabel(type),
     text:
       type === viewBlockTypes.heading
         ? t('blueprintVisual.layout.newHeading')
@@ -333,6 +335,7 @@ const GroupItem = ({
 export const ContainerBody = ({ block }: { block: LayoutBlock }) => {
   const { t } = useTranslation();
   const { definition, disabled, onChange } = useLayoutEditor();
+  const newGroupLabel = useNewGroupLabel();
   if (block.blocks) return <BlockList listPath={childListPath(block.path)} />;
   if (!block.groups) return null;
   const tabs = block.type === viewBlockTypes.tabs;
@@ -350,15 +353,7 @@ export const ContainerBody = ({ block }: { block: LayoutBlock }) => {
       <Button
         disabled={disabled}
         onClick={() =>
-          onChange(
-            addGroup(
-              definition,
-              block.path,
-              tabs
-                ? t('blueprintVisual.layout.newTab')
-                : t('blueprintVisual.layout.newSection'),
-            ),
-          )
+          onChange(addGroup(definition, block.path, newGroupLabel(block.type)))
         }
         size="small"
         startIcon={<PlusIcon aria-hidden size={compactIconSize} />}
@@ -520,11 +515,13 @@ export const BlockSettings = ({
   return <Stack spacing={2}>{settings}</Stack>;
 };
 
+/** Whether `listPath` is the list of a tab or accordion section. */
+const isGroupListPath = (listPath: LayoutPath) =>
+  typeof listPath.at(-2) === 'number';
+
 /** The path of the block that holds the list at `listPath`. */
 const ownerOf = (listPath: LayoutPath) =>
   isGroupListPath(listPath) ? listPath.slice(0, -3) : listPath.slice(0, -1);
-const isGroupListPath = (listPath: LayoutPath) =>
-  typeof listPath.at(-2) === 'number';
 
 /** One block of a list: its row, settings and, for a container, its blocks. */
 const BlockItem = ({
@@ -547,6 +544,8 @@ const BlockItem = ({
   previous?: LayoutBlock;
 }) => {
   const { t } = useTranslation();
+  const typeName = useBlockTypeName();
+  const newGroupLabel = useNewGroupLabel();
   const {
     attributes,
     definition,
@@ -588,9 +587,6 @@ const BlockItem = ({
     close();
     onChange(edit());
   };
-  const typeName = t(blockTypeLabelKey(block.type), {
-    defaultValue: block.type,
-  });
   const settingsId = useId();
 
   return (
@@ -657,12 +653,12 @@ const BlockItem = ({
           </Typography>
           <Typography color="textSecondary" noWrap variant="caption">
             {block.field !== undefined
-              ? `${typeName} · ${block.field}`
+              ? `${typeName(block.type)} · ${block.field}`
               : block.type === viewBlockTypes.grid
                 ? t('blueprintVisual.layout.gridColumns', {
                     count: block.columns ?? DEFAULT_GRID_COLUMNS,
                   })
-                : typeName}
+                : typeName(block.type)}
           </Typography>
         </Box>
         {block.field !== undefined && !attribute && (
@@ -713,21 +709,12 @@ const BlockItem = ({
               icon={FolderInputIcon}
               onClick={() =>
                 run(() =>
-                  moveBlock(
-                    definition,
-                    block.path,
-                    into,
-                    previous.blocks?.length ??
-                      previous.groups?.[0]?.blocks.length ??
-                      0,
-                  ),
+                  moveBlock(definition, block.path, into.path, into.count),
                 )
               }
             >
               {t('blueprintVisual.layout.moveInto', {
-                block: t(blockTypeLabelKey(previous.type), {
-                  defaultValue: previous.type,
-                }),
+                block: typeName(previous.type),
               })}
             </ActionMenuItem>
           )}
@@ -768,9 +755,7 @@ const BlockItem = ({
                     block.path,
                     type,
                     isGroupContainerType(type)
-                      ? type === viewBlockTypes.tabs
-                        ? t('blueprintVisual.layout.newTab')
-                        : t('blueprintVisual.layout.newSection')
+                      ? newGroupLabel(type)
                       : undefined,
                   ),
                 )

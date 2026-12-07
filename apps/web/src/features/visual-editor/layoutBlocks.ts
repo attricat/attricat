@@ -16,8 +16,6 @@ import { fieldKinds, type FieldKind } from './constants';
 import { fieldKindIcons } from './fieldKindIcons';
 import type { NewBlock } from './layoutEdits';
 import {
-  groupsKey,
-  isGroupContainerType,
   layoutKeys,
   type BlockType,
   pathId,
@@ -129,27 +127,29 @@ export const listTargets = (root: LayoutBlock): ListTarget[] => {
       });
       block.blocks.forEach((child) => visit(child, here));
     }
-    const { type } = block;
-    if (block.groups && isGroupContainerType(type))
-      block.groups.forEach((group, index) => {
-        const inGroup = [...trail, { label: group.label, type: block.type }];
-        targets.push({
-          count: group.blocks.length,
-          path: [...block.path, groupsKey[type], index, layoutKeys.children],
-          trail: inGroup,
-        });
-        group.blocks.forEach((child) => visit(child, inGroup));
+    block.groups?.forEach((group) => {
+      const inGroup = [...trail, { label: group.label, type: block.type }];
+      targets.push({
+        count: group.blocks.length,
+        path: childListPath(group.path),
+        trail: inGroup,
       });
+      group.blocks.forEach((child) => visit(child, inGroup));
+    });
   };
   visit(root, []);
   return targets;
 };
 
-/** A container's first list of blocks, if it has one. */
-export const firstListOf = (block: LayoutBlock): LayoutPath | undefined => {
-  if (block.blocks) return childListPath(block.path);
-  if (block.groups?.length && isGroupContainerType(block.type))
-    return [...block.path, groupsKey[block.type], 0, layoutKeys.children];
+/** A container's first list of blocks and how many it holds, if it has one. */
+export const firstListOf = (
+  block: LayoutBlock,
+): { path: LayoutPath; count: number } | undefined => {
+  const group = block.groups?.[0];
+  if (block.blocks)
+    return { count: block.blocks.length, path: childListPath(block.path) };
+  if (group)
+    return { count: group.blocks.length, path: childListPath(group.path) };
   return undefined;
 };
 

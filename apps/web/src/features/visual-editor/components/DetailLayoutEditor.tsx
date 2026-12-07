@@ -51,6 +51,7 @@ import type { VisualBlueprint } from '../visualModel';
 import { AddFieldPicker } from './AddFieldPicker';
 import { BlockSettings, ContainerBody } from './LayoutBlockItem';
 import { LayoutEditorContext } from './layoutEditorContext';
+import { useBlockTitle, useBlockTypeName } from './useBlockTitle';
 
 /** The list a block is in, and its place there, by the block's id. */
 const locateBlock = (lists: LayoutOrder['lists'], id: string) => {
@@ -61,7 +62,7 @@ const locateBlock = (lists: LayoutOrder['lists'], id: string) => {
   return undefined;
 };
 
-/** Blocks are dragged up and down within their list. */
+/** Blocks are dragged up and down, within their list or into another. */
 const verticalOnly = [RestrictToVerticalAxis];
 
 /** Kinds that can name a record in its page heading. */
@@ -83,15 +84,15 @@ const MoveBlockDialog = ({
   onClose,
   onMove,
   root,
-  title,
 }: {
   block: LayoutBlock;
   onClose: () => void;
   onMove: (list: LayoutPath, count: number) => void;
   root: LayoutBlock;
-  title: string;
 }) => {
   const { t } = useTranslation();
+  const typeName = useBlockTypeName();
+  const title = useBlockTitle()(block);
   const own = pathId(block.path.slice(0, -1));
   const targets = listTargets(root).filter(
     ({ path }) => pathId(path) !== own && !isWithin(path, block.path),
@@ -119,7 +120,7 @@ const MoveBlockDialog = ({
                       label !== undefined
                         ? lexiconText(label) ||
                           t('blueprintVisual.layout.unnamed')
-                        : t(blockTypeLabelKey(type), { defaultValue: type }),
+                        : typeName(type),
                     )
                     .join(' › ')}
                   secondary={t('blueprintVisual.layout.moveDialog.count', {
@@ -430,15 +431,6 @@ export const DetailLayoutEditor = ({
             setMoving(undefined);
           }}
           root={root}
-          title={
-            moving.field !== undefined
-              ? attributeLabel(
-                  attributes.get(moving.field) ?? { code: moving.field },
-                )
-              : t(blockTypeLabelKey(moving.type), {
-                  defaultValue: moving.type,
-                })
-          }
         />
       )}
       {addingTo && (
