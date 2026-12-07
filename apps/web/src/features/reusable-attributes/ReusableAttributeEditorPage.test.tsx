@@ -19,7 +19,7 @@ import '../../i18n';
 import {
   editorModes,
   editorModeStorageKey,
-} from '../blueprint-visual/editorModes';
+} from '../visual-editor/editorModes';
 import { ReusableAttributeEditorPage } from './ReusableAttributeEditorPage';
 import { reusableAttributeTemplates } from './templates';
 

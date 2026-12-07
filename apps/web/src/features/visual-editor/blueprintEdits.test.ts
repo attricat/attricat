@@ -3,13 +3,12 @@ import productDefinition from '../blueprints/templates/product.yaml?raw';
 import basicDefinition from '../blueprints/templates/basic.yaml?raw';
 import {
   addAttribute,
-  attributeReferenceCount,
   changeAttribute,
   moveAttribute,
   removeAttribute,
   renameAttribute,
   setAttributeKind,
-  setBlueprintProperty,
+  setBlueprintProperties,
   setDropdownFields,
   setRequired,
   setTableColumn,
@@ -31,7 +30,7 @@ const changedLines = (before: string, after: string) => {
 
 describe('blueprint edits', () => {
   it('changes one line and keeps the rest of the formatting', () => {
-    const renamed = setBlueprintProperty(productDefinition, 'name', 'Item');
+    const renamed = setBlueprintProperties(productDefinition, { name: 'Item' });
     expect(changedLines(productDefinition, renamed)).toEqual(['name: Item']);
     expect(renamed.split('\n')).toHaveLength(
       productDefinition.split('\n').length,
@@ -179,8 +178,7 @@ describe('blueprint edits', () => {
     expect(removed).toContain('"required":["name","price","status"]');
   });
 
-  it('counts references and renames them with the field', () => {
-    expect(attributeReferenceCount(basicDefinition, 0)).toBeGreaterThan(2);
+  it('renames references with the field', () => {
     const renamed = renameAttribute(basicDefinition, 0, 'title');
     if (!('definition' in renamed)) throw new Error(renamed.problem);
     expect(renamed.definition).toContain('fields: [title]');

@@ -3,7 +3,7 @@ import { request, suffix } from './helpers';
 import {
   editorModes,
   editorModeStorageKey,
-} from '../src/features/blueprint-visual/editorModes.ts';
+} from '../src/features/visual-editor/editorModes.ts';
 
 // The shared setup starts specs in the YAML editor; these use the forms.
 test.beforeEach(async ({ page }) => {

@@ -18,22 +18,22 @@ import { compactIconSize } from '../../../components/iconSizes';
 import { sortablePlugins } from '../../../components/sortableAccessibility';
 import { BlueprintIcon } from '../../../components/systemIcons';
 import { blueprintKindLabel, blueprintKinds } from '../../blueprints/constants';
-import { codePattern } from '../../definition-editor/constants';
+import { invalidCodeProblem } from '../../definition-editor/definitionNames';
 import { attributeLabel } from '../../records/recordDisplay';
 import {
   addAttribute,
   moveAttribute,
   removeAttribute,
-  setBlueprintProperty,
+  setBlueprintProperties,
   setDropdownFields,
   setRequired,
 } from '../blueprintEdits';
 import {
-  otherViewNames,
   parseVisualBlueprint,
-  type VisualAttribute,
+  type BlueprintAttribute,
 } from '../blueprintModel';
-import { codeFromLabel, unusedCode } from '../codes';
+import { unusedCode } from '../../definition-editor/unusedCode';
+import { codeFromLabel } from '../codes';
 import { definitionKeys, fieldKinds, type FieldKind } from '../constants';
 import { useLinkTargetOptions } from '../useLinkTargetOptions';
 import { AddAttributeDialog } from './AddAttributeDialog';
@@ -42,8 +42,6 @@ import { AttributeSettings } from './AttributeSettings';
 import { EditorSection } from './EditorSection';
 import { UnreadableDefinitionAlert } from './UnreadableDefinitionAlert';
 import { CommitTextField } from './CommitTextField';
-
-const validCode = new RegExp(codePattern);
 
 /** Kinds whose value can name a record in a relationship picker. */
 const labelKinds: ReadonlySet<FieldKind> = new Set([
@@ -59,9 +57,9 @@ const labelKinds: ReadonlySet<FieldKind> = new Set([
 ]);
 
 /** A stable identity for an attribute row, unique even for repeated codes. */
-const rowId = (attribute: VisualAttribute, repeated: ReadonlySet<string>) =>
+const rowId = (attribute: BlueprintAttribute, repeated: ReadonlySet<string>) =>
   repeated.has(attribute.code)
-    ? `${attribute.code}#${attribute.index}`
+    ? `${attribute.code}#${attribute.location}`
     : attribute.code;
 
 /**
@@ -96,13 +94,12 @@ export const BlueprintVisualEditor = ({
 }) => {
   const { t } = useTranslation();
   const parsed = useMemo(() => parseVisualBlueprint(definition), [definition]);
-  const views = useMemo(() => otherViewNames(definition), [definition]);
   const targetOptions = useLinkTargetOptions();
   const [adding, setAdding] = useState(false);
-  const [removing, setRemoving] = useState<VisualAttribute>();
+  const [removing, setRemoving] = useState<BlueprintAttribute>();
   const [codeTouched, setCodeTouched] = useState(false);
-  const blueprint = 'blueprint' in parsed ? parsed.blueprint : undefined;
-  const attributes = blueprint?.attributes;
+  const attributes =
+    'blueprint' in parsed ? parsed.blueprint.attributes : undefined;
   const repeated = useMemo(() => {
     const seen = new Set<string>();
     const twice = new Set<string>();
@@ -141,15 +138,16 @@ export const BlueprintVisualEditor = ({
     [ids.length, labels, t],
   );
 
-  if (!blueprint)
+  if (!('blueprint' in parsed))
     return (
       <UnreadableDefinitionAlert
-        error={'error' in parsed ? parsed : { error: 'shape' }}
+        error={parsed}
         onShowYaml={onShowYaml}
         shapeMessage={t('blueprintVisual.unreadable.shape')}
       />
     );
 
+  const { blueprint } = parsed;
   const saved = new Set(savedAttributeCodes ?? []);
   const isRecord = blueprint.kind === blueprintKinds.record;
   const takenAttributeCodes = new Set(
@@ -160,7 +158,7 @@ export const BlueprintVisualEditor = ({
     .map(({ code }) => code);
   const advanced = [
     ...blueprint.advancedSections,
-    ...views.map((name) => `${definitionKeys.views}.${name}`),
+    ...blueprint.otherViews.map((name) => `${definitionKeys.views}.${name}`),
   ];
   const toggle = (code: string) =>
     onExpandedChange((current) => {
@@ -170,16 +168,22 @@ export const BlueprintVisualEditor = ({
       return next;
     });
 
-  const changeName = (name: string) => {
-    let next = setBlueprintProperty(definition, definitionKeys.name, name);
-    if (creating && !codeTouched && name.trim())
-      next = setBlueprintProperty(
-        next,
-        definitionKeys.code,
-        unusedCode(codeFromLabel(name), takenBlueprintCodes ?? new Set()),
-      );
-    onChange(next);
-  };
+  // While a blueprint is new, its code follows the name.
+  const changeName = (name: string) =>
+    onChange(
+      setBlueprintProperties(
+        definition,
+        creating && !codeTouched && name.trim()
+          ? {
+              code: unusedCode(
+                codeFromLabel(name),
+                takenBlueprintCodes ?? new Set(),
+              ),
+              name,
+            }
+          : { name },
+      ),
+    );
 
   return (
     <Stack spacing={2}>
@@ -206,18 +210,15 @@ export const BlueprintVisualEditor = ({
               label={t('blueprintVisual.blueprint.code')}
               onCommit={(code) => {
                 setCodeTouched(true);
-                onChange(
-                  setBlueprintProperty(definition, definitionKeys.code, code),
-                );
+                onChange(setBlueprintProperties(definition, { code }));
               }}
               size="small"
               sx={{ flex: 1 }}
               validate={(code) =>
-                !validCode.test(code)
-                  ? t('definitionEditor.diagnostics.invalidCode')
-                  : takenBlueprintCodes?.has(code)
-                    ? t('blueprintVisual.blueprint.codeTaken', { code })
-                    : undefined
+                invalidCodeProblem(code) ??
+                (takenBlueprintCodes?.has(code)
+                  ? t('blueprintVisual.blueprint.codeTaken', { code })
+                  : undefined)
               }
               value={blueprint.code}
             />
@@ -230,11 +231,9 @@ export const BlueprintVisualEditor = ({
             multiline
             onChange={(event) =>
               onChange(
-                setBlueprintProperty(
-                  definition,
-                  definitionKeys.description,
-                  event.target.value,
-                ),
+                setBlueprintProperties(definition, {
+                  description: event.target.value,
+                }),
               )
             }
             size="small"
@@ -297,7 +296,7 @@ export const BlueprintVisualEditor = ({
               sx={{ m: 0, p: 0 }}
             >
               {blueprint.attributes.map((attribute) => {
-                const id = ids[attribute.index];
+                const id = ids[attribute.location];
                 return (
                   <AttributeRow
                     attribute={attribute}
@@ -311,7 +310,9 @@ export const BlueprintVisualEditor = ({
                     }
                     key={id}
                     onMove={(to) =>
-                      onChange(moveAttribute(definition, attribute.index, to))
+                      onChange(
+                        moveAttribute(definition, attribute.location, to),
+                      )
                     }
                     onRemove={() => setRemoving(attribute)}
                     onRequiredChange={(required) =>
@@ -328,25 +329,18 @@ export const BlueprintVisualEditor = ({
                       attribute={attribute}
                       definition={definition}
                       disabled={readOnly}
-                      onChange={(next) => {
+                      onChange={onChange}
+                      onRename={(code) =>
                         // A renamed attribute stays open under its new code.
-                        const renamed = parseVisualBlueprint(next);
-                        const code =
-                          'blueprint' in renamed
-                            ? renamed.blueprint.attributes[attribute.index]
-                                ?.code
-                            : undefined;
-                        if (code && code !== attribute.code)
-                          onExpandedChange(
-                            (current) =>
-                              new Set(
-                                [...current, code].filter(
-                                  (item) => item !== attribute.code,
-                                ),
+                        onExpandedChange(
+                          (current) =>
+                            new Set(
+                              [...current, code].filter(
+                                (item) => item !== attribute.code,
                               ),
-                          );
-                        onChange(next);
-                      }}
+                            ),
+                        )
+                      }
                       onShowYaml={onShowYaml}
                       saved={saved.has(attribute.code)}
                       tableColumns={blueprint.tableColumns}
@@ -449,7 +443,7 @@ export const BlueprintVisualEditor = ({
           isPending={false}
           onClose={() => setRemoving(undefined)}
           onConfirm={() => {
-            onChange(removeAttribute(definition, removing.index));
+            onChange(removeAttribute(definition, removing.location));
             setRemoving(undefined);
           }}
           title={t('blueprintVisual.removeDialog.title', {

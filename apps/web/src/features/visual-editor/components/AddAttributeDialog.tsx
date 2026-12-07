@@ -1,5 +1,4 @@
 import {
-  Autocomplete,
   Checkbox,
   FormControlLabel,
   ListItemText,
@@ -11,21 +10,22 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormDialog } from '../../../components/FormDialog';
 import { IconLabel } from '../../../components/IconLabel';
-import { codePattern } from '../../definition-editor/constants';
-import { lexiconText } from '../../lexicon/lexicon';
+import { invalidCodeProblem } from '../../definition-editor/definitionNames';
 import type { KindSettings } from '../blueprintEdits';
-import { codeFromLabel, newChoiceOption, unusedCode } from '../codes';
+import { unusedCode } from '../../definition-editor/unusedCode';
+import { codeFromLabel, newChoiceOption } from '../codes';
 import {
   fieldKinds,
   pickableFieldKinds,
   type PickableFieldKind,
 } from '../constants';
 import { fieldKindIcons, fieldKindLabelKey } from '../fieldKindIcons';
-import type { TargetOption } from './AttributeSettings';
+import {
+  TargetBlueprintsField,
+  type TargetOption,
+} from './TargetBlueprintsField';
 
-const validCode = new RegExp(codePattern);
-
-export type NewAttribute = {
+type NewAttribute = {
   code: string;
   kind: PickableFieldKind;
   name: string;
@@ -63,11 +63,10 @@ export const AddAttributeDialog = ({
     (name.trim() ? unusedCode(codeFromLabel(name), takenCodes) : '');
   const codeProblem = !code
     ? t('blueprintVisual.addDialog.codeMissing')
-    : !validCode.test(code)
-      ? t('definitionEditor.diagnostics.invalidCode')
-      : takenCodes.has(code)
+    : (invalidCodeProblem(code) ??
+      (takenCodes.has(code)
         ? t('definitionEditor.diagnostics.nameTaken', { name: code })
-        : undefined;
+        : undefined));
   const nameProblem = name.trim()
     ? undefined
     : t('blueprintVisual.addDialog.labelMissing');
@@ -134,23 +133,10 @@ export const AddAttributeDialog = ({
           ))}
         </TextField>
         {kind === fieldKinds.link && (
-          <Autocomplete
-            getOptionLabel={(option) => {
-              const target = targetOptions.find((item) => item.code === option);
-              return target
-                ? `${lexiconText(target.name)} (${option})`
-                : option;
-            }}
+          <TargetBlueprintsField
             multiple
-            onChange={(_, value) => setTargets(value)}
-            options={targetOptions.map(({ code: option }) => option)}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                helperText={t('blueprintVisual.settings.targetsHelper')}
-                label={t('blueprintVisual.settings.targets')}
-              />
-            )}
+            onChange={setTargets}
+            options={targetOptions}
             value={targets}
           />
         )}

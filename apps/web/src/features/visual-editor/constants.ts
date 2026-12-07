@@ -1,3 +1,17 @@
+import {
+  attributesKey,
+  codeKey,
+  discriminatorKey,
+  fieldKey,
+  fieldsKey,
+  fromKey,
+  includesKey,
+  nameKey,
+  targetBlueprintKey,
+  targetBlueprintsKey,
+  valueTypeKey,
+  viewsKey,
+} from '../definition-editor/constants';
 import { attributeValueTypes } from '../records/valueTypes';
 
 /**
@@ -84,36 +98,39 @@ export const defaultableFieldKinds: ReadonlySet<FieldKind> = new Set([
   fieldKinds.time,
 ]);
 
-/** Definition keys the visual editor reads and writes. */
+/**
+ * Definition keys the visual editor reads and writes, named once with the
+ * YAML editor's where it has them.
+ */
 export const definitionKeys = {
-  attributes: 'attributes',
+  attributes: attributesKey,
   cardinality: 'cardinality',
-  code: 'code',
+  code: codeKey,
   columns: 'columns',
   defaultValue: 'default_value',
   description: 'description',
   dropdownOption: 'dropdown_option',
   facetable: 'facetable',
-  field: 'field',
-  fields: 'fields',
+  field: fieldKey,
+  fields: fieldsKey,
   filePolicy: 'file_policy',
   formatVersion: 'format_version',
-  from: 'from',
-  includes: 'includes',
+  from: fromKey,
+  includes: includesKey,
   kind: 'kind',
-  name: 'name',
+  name: nameKey,
   readonly: 'readonly',
   recordSchema: 'record_schema',
   searchable: 'searchable',
   table: 'table',
-  targetBlueprint: 'target_blueprint',
+  targetBlueprint: targetBlueprintKey,
   targetBlueprintCode: 'target_blueprint_code',
-  targetBlueprints: 'target_blueprints',
+  targetBlueprints: targetBlueprintsKey,
   targetCardinality: 'target_cardinality',
-  type: 'type',
+  type: discriminatorKey,
   valueSchema: 'value_schema',
-  valueType: 'value_type',
-  views: 'views',
+  valueType: valueTypeKey,
+  views: viewsKey,
 } as const;
 
 /** Top-level keys the visual editor shows and edits itself. */

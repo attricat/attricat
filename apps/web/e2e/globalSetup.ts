@@ -27,7 +27,7 @@ import { e2eLoginIdentifier } from './workspaceIdentity.ts';
 import {
   editorModes,
   editorModeStorageKey,
-} from '../src/features/blueprint-visual/editorModes.ts';
+} from '../src/features/visual-editor/editorModes.ts';
 
 const workspaceRoot = new URL('../../..', import.meta.url).pathname;
 const bootstrapOwnerId = '00000000-0000-4000-8000-000000000201';

@@ -38,10 +38,10 @@ import { extensionOutlets } from '../extensions/constants';
 import { attributeLabel } from '../records/recordDisplay';
 import { invalidateBlueprintLists } from './invalidateBlueprints';
 import { LoadingState } from '../../components/LoadingState';
-import { BlueprintVisualWorkspace } from '../blueprint-visual/components/BlueprintVisualWorkspace';
-import { EditorModeSwitch } from '../blueprint-visual/components/EditorModeSwitch';
-import { editorModes } from '../blueprint-visual/editorModes';
-import { useEditorMode } from '../blueprint-visual/useEditorMode';
+import { BlueprintVisualWorkspace } from '../visual-editor/components/BlueprintVisualWorkspace';
+import { EditorModeSwitch } from '../visual-editor/components/EditorModeSwitch';
+import { editorModes } from '../visual-editor/editorModes';
+import { useEditorMode } from '../visual-editor/useEditorMode';
 
 export const BlueprintEditorPage = ({
   blueprintId,

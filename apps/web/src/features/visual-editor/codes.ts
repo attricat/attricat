@@ -1,4 +1,5 @@
-import type { ChoiceOption } from './blueprintModel';
+import type { ChoiceOption } from '../records/choices';
+import { unusedCode } from '../definition-editor/unusedCode';
 import { fallbackCode, maxDerivedCodeLength } from './constants';
 
 /** Letters that Unicode normalization does not split into a base letter. */
@@ -28,14 +29,6 @@ export const codeFromLabel = (label: string) => {
     .slice(0, maxDerivedCodeLength)
     .replace(/_+$/, '');
   return code || fallbackCode;
-};
-
-/** `code`, or `code_2`, `code_3`, … when `taken` already has it. */
-export const unusedCode = (code: string, taken: ReadonlySet<string>) => {
-  let candidate = code;
-  for (let suffix = 2; taken.has(candidate); suffix += 1)
-    candidate = `${code}_${suffix}`;
-  return candidate;
 };
 
 /** A new option, stored under a code derived from its label. */

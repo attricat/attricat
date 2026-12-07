@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { compactIconSize } from '../../../components/iconSizes';
 import { editorModes, type EditorMode } from '../editorModes';
 
-/** Switches the blueprint editor between the visual editor and YAML. */
+/** Switches a definition editor between its visual editor and YAML. */
 export const EditorModeSwitch = ({
   mode,
   onChange,

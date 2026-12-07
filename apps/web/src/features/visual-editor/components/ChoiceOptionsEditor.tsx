@@ -3,9 +3,9 @@ import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { compactIconSize } from '../../../components/iconSizes';
-import type { ChoiceOption } from '../blueprintModel';
+import type { ChoiceOption } from '../../records/choices';
 import { newChoiceOption } from '../codes';
-import { IconAction } from './IconAction';
+import { LabeledIconButton } from '../../../components/LabeledIconButton';
 
 /**
  * The options of a choice field. Until the attribute is saved, each code
@@ -71,7 +71,7 @@ export const ChoiceOptionsEditor = ({
               sx={{ flexGrow: 1 }}
               value={option.label}
             />
-            <IconAction
+            <LabeledIconButton
               label={t('blueprintVisual.choices.remove', {
                 option: option.label || option.code,
               })}
@@ -81,7 +81,7 @@ export const ChoiceOptionsEditor = ({
               disabled={disabled || options.length === 1}
             >
               <Trash2Icon aria-hidden size={compactIconSize} />
-            </IconAction>
+            </LabeledIconButton>
           </Stack>
         ))}
         <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>

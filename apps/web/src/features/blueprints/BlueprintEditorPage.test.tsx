@@ -23,7 +23,7 @@ import { BlueprintEditorPage } from './BlueprintEditorPage';
 import {
   editorModes,
   editorModeStorageKey,
-} from '../blueprint-visual/editorModes';
+} from '../visual-editor/editorModes';
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn(),

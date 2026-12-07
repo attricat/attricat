@@ -24,8 +24,9 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionMenuItem } from '../../../components/ActionMenuItem';
 import { compactIconSize } from '../../../components/iconSizes';
+import { LabeledIconButton } from '../../../components/LabeledIconButton';
 import { attributeLabel } from '../../records/recordDisplay';
-import type { VisualAttribute } from '../blueprintModel';
+import type { BlueprintAttribute } from '../blueprintModel';
 import { fieldKindIcons, fieldKindLabelKey } from '../fieldKindIcons';
 
 /** Marks a row with its attribute's code, so it can be scrolled to. */
@@ -49,7 +50,7 @@ export const AttributeRow = ({
   onToggle,
   requiredEditable,
 }: {
-  attribute: VisualAttribute;
+  attribute: BlueprintAttribute;
   /** Its settings, shown when expanded. */
   children: ReactNode;
   count: number;
@@ -70,7 +71,7 @@ export const AttributeRow = ({
   const { handleRef, isDragSource, ref } = useSortable({
     disabled,
     id,
-    index: attribute.index,
+    index: attribute.location,
   });
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const label = attributeLabel(attribute);
@@ -202,42 +203,36 @@ export const AttributeRow = ({
             )}
           </IconButton>
         </Tooltip>
-        <Tooltip
-          title={t('blueprintVisual.attributes.actions', { attribute: label })}
+        <LabeledIconButton
+          aria-haspopup="menu"
+          disabled={disabled}
+          label={t('blueprintVisual.attributes.actions', { attribute: label })}
+          onClick={(event) => setMenuAnchor(event.currentTarget)}
+          size="small"
         >
-          <IconButton
-            aria-haspopup="menu"
-            aria-label={t('blueprintVisual.attributes.actions', {
-              attribute: label,
-            })}
-            disabled={disabled}
-            onClick={(event) => setMenuAnchor(event.currentTarget)}
-            size="small"
-          >
-            <EllipsisIcon aria-hidden size={compactIconSize} />
-          </IconButton>
-        </Tooltip>
+          <EllipsisIcon aria-hidden size={compactIconSize} />
+        </LabeledIconButton>
         <Menu
           anchorEl={menuAnchor}
           onClose={closeMenu}
           open={Boolean(menuAnchor)}
         >
           <ActionMenuItem
-            disabled={attribute.index === 0}
+            disabled={attribute.location === 0}
             icon={ArrowUpIcon}
             onClick={() => {
               closeMenu();
-              onMove(attribute.index - 1);
+              onMove(attribute.location - 1);
             }}
           >
             {t('blueprintVisual.attributes.moveUp')}
           </ActionMenuItem>
           <ActionMenuItem
-            disabled={attribute.index === count - 1}
+            disabled={attribute.location === count - 1}
             icon={ArrowDownIcon}
             onClick={() => {
               closeMenu();
-              onMove(attribute.index + 1);
+              onMove(attribute.location + 1);
             }}
           >
             {t('blueprintVisual.attributes.moveDown')}

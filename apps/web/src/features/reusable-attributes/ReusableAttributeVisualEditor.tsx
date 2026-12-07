@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { parseVisualReusableAttribute } from '../blueprint-visual/blueprintModel';
-import { AttributeSettings } from '../blueprint-visual/components/AttributeSettings';
-import { EditorSection } from '../blueprint-visual/components/EditorSection';
-import { UnreadableDefinitionAlert } from '../blueprint-visual/components/UnreadableDefinitionAlert';
-import { useLinkTargetOptions } from '../blueprint-visual/useLinkTargetOptions';
+import { parseVisualReusableAttribute } from '../visual-editor/blueprintModel';
+import { AttributeSettings } from '../visual-editor/components/AttributeSettings';
+import { EditorSection } from '../visual-editor/components/EditorSection';
+import { UnreadableDefinitionAlert } from '../visual-editor/components/UnreadableDefinitionAlert';
+import { useLinkTargetOptions } from '../visual-editor/useLinkTargetOptions';
 
 /**
  * Edits a reusable attribute definition through a form instead of YAML,
@@ -54,12 +54,7 @@ export const ReusableAttributeVisualEditor = ({
         onChange={onChange}
         onShowYaml={onShowYaml}
         saved={!creating}
-        standalone={{
-          codeFollowsLabel: creating,
-          facetable: attribute.facetable,
-          searchable: attribute.searchable,
-          takenCodes,
-        }}
+        takenCodes={takenCodes}
         targetOptions={targetOptions}
       />
     </EditorSection>

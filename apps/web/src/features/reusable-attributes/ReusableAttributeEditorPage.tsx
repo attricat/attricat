@@ -37,10 +37,10 @@ import {
 import { reusableAttributeListOptions } from './queryOptions';
 import type { ReusableAttribute } from './schemas';
 import { LoadingState } from '../../components/LoadingState';
-import { EditorModeSwitch } from '../blueprint-visual/components/EditorModeSwitch';
-import { VisualDefinitionWorkspace } from '../blueprint-visual/components/VisualDefinitionWorkspace';
-import { editorModes } from '../blueprint-visual/editorModes';
-import { useEditorMode } from '../blueprint-visual/useEditorMode';
+import { EditorModeSwitch } from '../visual-editor/components/EditorModeSwitch';
+import { VisualDefinitionWorkspace } from '../visual-editor/components/VisualDefinitionWorkspace';
+import { editorModes } from '../visual-editor/editorModes';
+import { useEditorMode } from '../visual-editor/useEditorMode';
 import { ReusableAttributeVisualEditor } from './ReusableAttributeVisualEditor';
 
 export const ReusableAttributeEditorPage = ({

@@ -8,20 +8,21 @@ import {
   fieldKinds,
   schemaKeywords,
   textFormats,
-  visualAttributeKeys,
+  standaloneAttribute,
   visualBlueprintKeys,
-  visualReusableAttributeKeys,
+  type AttributeLocation,
   type FieldKind,
   type TextFormat,
 } from './constants';
+import { isJsonObject } from '../../api/jsonObject';
+import { attributeDialect } from './attributeDialects';
+import type { ChoiceOption } from '../records/choices';
 import { readEmbeddedSchema, type JsonObject } from './embeddedSchema';
-
-export type ChoiceOption = { code: string; label: string };
 
 /** One attribute as the visual editor shows it. */
 export type VisualAttribute = {
-  /** Its position in `attributes`. */
-  index: number;
+  /** Where it is in the definition. */
+  location: AttributeLocation;
   code: string;
   name?: string;
   description?: string;
@@ -47,13 +48,14 @@ export type VisualAttribute = {
   advancedKeys: string[];
   /** Whether `value_schema` says more than the visual editor shows. */
   customValidation: boolean;
-};
-
-/** A reusable attribute definition as the visual editor shows it. */
-export type VisualReusableAttribute = VisualAttribute & {
+  /** Reusable attributes only: whether search matches its values. */
   searchable: boolean;
+  /** Reusable attributes only: whether the Explorer offers it as a filter. */
   facetable: boolean;
 };
+
+/** An attribute of a blueprint, at a position in its `attributes`. */
+export type BlueprintAttribute = VisualAttribute & { location: number };
 
 /** A blueprint definition as the visual editor shows it. */
 export type VisualBlueprint = {
@@ -61,13 +63,15 @@ export type VisualBlueprint = {
   name: string;
   description?: string;
   kind: string;
-  attributes: VisualAttribute[];
+  attributes: BlueprintAttribute[];
   /** The fields that name a record in pickers; absent without the view. */
   dropdownFields?: string[];
   /** Fields shown as table columns; absent without a table view. */
   tableColumns?: string[];
   /** Top-level keys the visual editor leaves to YAML. */
   advancedSections: string[];
+  /** Views other than the picker label and table, which YAML edits. */
+  otherViews: string[];
   /** Whether `record_schema` could be read, so required fields can change. */
   recordSchemaReadable: boolean;
 };
@@ -76,14 +80,11 @@ export type VisualBlueprint = {
 export type DefinitionParseError =
   { error: 'syntax'; line: number; message: string } | { error: 'shape' };
 
-export type BlueprintParseResult =
+type BlueprintParseResult =
   { blueprint: VisualBlueprint } | DefinitionParseError;
 
-export type ReusableAttributeParseResult =
-  { attribute: VisualReusableAttribute } | DefinitionParseError;
-
-const isObject = (value: unknown): value is JsonObject =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+type ReusableAttributeParseResult =
+  { attribute: VisualAttribute } | DefinitionParseError;
 
 const text = (value: unknown) =>
   typeof value === 'string' ? value : undefined;
@@ -157,7 +158,7 @@ const kindOf = (
 };
 
 const choiceOptions = (schema: JsonObject): ChoiceOption[] => {
-  const labels = isObject(schema[ENUM_LABELS_SCHEMA_KEY])
+  const labels = isJsonObject(schema[ENUM_LABELS_SCHEMA_KEY])
     ? schema[ENUM_LABELS_SCHEMA_KEY]
     : {};
   return strings(schema[schemaKeywords.enum]).map((code) => ({
@@ -169,8 +170,8 @@ const choiceOptions = (schema: JsonObject): ChoiceOption[] => {
 const statusOptions = (schema: JsonObject): ChoiceOption[] => {
   const status = schema[STATUS_SCHEMA_KEY];
   const options =
-    isObject(status) && Array.isArray(status.options) ? status.options : [];
-  return options.filter(isObject).map((option) => ({
+    isJsonObject(status) && Array.isArray(status.options) ? status.options : [];
+  return options.filter(isJsonObject).map((option) => ({
     code: text(option.code) ?? '',
     label: text(option.label) ?? '',
   }));
@@ -178,15 +179,12 @@ const statusOptions = (schema: JsonObject): ChoiceOption[] => {
 
 const knownFormats: ReadonlySet<string> = new Set(Object.values(textFormats));
 
-const visualAttribute = (
+const visualAttribute = <Location extends AttributeLocation>(
   attribute: JsonObject,
-  index: number,
+  location: Location,
   required: ReadonlySet<string>,
-  standalone = false,
-): VisualAttribute => {
-  const knownKeys = standalone
-    ? visualReusableAttributeKeys
-    : visualAttributeKeys;
+): VisualAttribute & { location: Location } => {
+  const dialect = attributeDialect(location);
   const schemaValue = attribute[keys.valueSchema];
   const schema = readEmbeddedSchema(schemaValue);
   const kind = kindOf(attribute, schema);
@@ -195,11 +193,11 @@ const visualAttribute = (
   const principal = schema?.[PRINCIPAL_SCHEMA_KEY];
   const code = text(attribute[keys.code]) ?? '';
   const defaultValue = attribute[keys.defaultValue];
-  const singleTarget = text(
-    attribute[standalone ? keys.targetBlueprintCode : keys.targetBlueprint],
-  );
+  const singleTarget = text(attribute[dialect.targetKey]);
   return {
-    advancedKeys: Object.keys(attribute).filter((key) => !knownKeys.has(key)),
+    advancedKeys: Object.keys(attribute).filter(
+      (key) => !dialect.knownKeys.has(key),
+    ),
     cardinality: text(attribute[keys.cardinality]),
     choices:
       kind === fieldKinds.choice && schema ? choiceOptions(schema) : undefined,
@@ -221,33 +219,37 @@ const visualAttribute = (
         ? (format as TextFormat)
         : undefined,
     from: text(attribute[keys.from]),
-    index,
+    location,
     kind,
     maxLength: finite(schema?.[schemaKeywords.maxLength]),
     maximum: finite(schema?.[schemaKeywords.maximum]),
     minLength: finite(schema?.[schemaKeywords.minLength]),
     minimum: finite(schema?.[schemaKeywords.minimum]),
     name: text(attribute[keys.name]),
-    principalKinds: isObject(principal) ? strings(principal.kinds) : undefined,
+    principalKinds: isJsonObject(principal)
+      ? strings(principal.kinds)
+      : undefined,
     readonly: attribute[keys.readonly] === true,
     required: required.has(code),
     statusOptions:
       kind === fieldKinds.status && schema ? statusOptions(schema) : undefined,
+    facetable: attribute[keys.facetable] === true,
+    searchable: attribute[keys.searchable] === true,
     targets: singleTarget
       ? [singleTarget]
-      : standalone
-        ? []
-        : strings(attribute[keys.targetBlueprints]),
+      : dialect.targetsKey
+        ? strings(attribute[dialect.targetsKey])
+        : [],
     valueType: text(attribute[keys.valueType]),
   };
 };
 
 /** The fields a table view lists as plain or rendered columns. */
 const tableColumnFields = (table: unknown) => {
-  const columns = isObject(table) ? table[keys.columns] : undefined;
+  const columns = isJsonObject(table) ? table[keys.columns] : undefined;
   if (!Array.isArray(columns)) return undefined;
   return columns.flatMap((column: unknown) =>
-    isObject(column) && typeof column[keys.field] === 'string'
+    isJsonObject(column) && typeof column[keys.field] === 'string'
       ? [column[keys.field] as string]
       : [],
   );
@@ -262,7 +264,7 @@ const parseMapping = (
     const { line, message } = parsed.error;
     return { error: 'syntax', line, message };
   }
-  return isObject(parsed.data) ? { root: parsed.data } : { error: 'shape' };
+  return isJsonObject(parsed.data) ? { root: parsed.data } : { error: 'shape' };
 };
 
 /**
@@ -275,13 +277,7 @@ export const parseVisualReusableAttribute = (
   const parsed = parseMapping(definition);
   if (!('root' in parsed)) return parsed;
   const { root } = parsed;
-  return {
-    attribute: {
-      ...visualAttribute(root, 0, new Set(), true),
-      facetable: root[keys.facetable] === true,
-      searchable: root[keys.searchable] === true,
-    },
-  };
+  return { attribute: visualAttribute(root, standaloneAttribute, new Set()) };
 };
 
 /**
@@ -301,7 +297,7 @@ export const parseVisualBlueprint = (
   const recordSchema = readEmbeddedSchema(root[keys.recordSchema]);
   const required = new Set(strings(recordSchema?.[schemaKeywords.required]));
   const viewsValue = root[keys.views];
-  const views: JsonObject = isObject(viewsValue) ? viewsValue : {};
+  const views: JsonObject = isJsonObject(viewsValue) ? viewsValue : {};
   const dropdown = views[keys.dropdownOption];
   return {
     blueprint: {
@@ -309,31 +305,22 @@ export const parseVisualBlueprint = (
         (key) => !visualBlueprintKeys.has(key),
       ),
       attributes: (attributes ?? []).flatMap((attribute, index) =>
-        isObject(attribute)
+        isJsonObject(attribute)
           ? [visualAttribute(attribute, index, required)]
           : [],
       ),
       code: text(root[keys.code]) ?? '',
       description: text(root[keys.description]),
-      dropdownFields: isObject(dropdown)
+      dropdownFields: isJsonObject(dropdown)
         ? strings(dropdown[keys.fields])
         : undefined,
       kind: text(root[keys.kind]) ?? '',
       name: text(root[keys.name]) ?? '',
+      otherViews: Object.keys(views).filter(
+        (name) => name !== keys.dropdownOption && name !== keys.table,
+      ),
       recordSchemaReadable: recordSchema !== undefined,
       tableColumns: tableColumnFields(views[keys.table]),
     },
   };
-};
-
-/** View names other than the picker label and table the editor manages. */
-export const otherViewNames = (definition: string): string[] => {
-  const parsed = parseStrictYaml(definition);
-  if ('error' in parsed || !isObject(parsed.data)) return [];
-  const views: unknown = parsed.data[keys.views];
-  return isObject(views)
-    ? Object.keys(views).filter(
-        (name) => name !== keys.dropdownOption && name !== keys.table,
-      )
-    : [];
 };

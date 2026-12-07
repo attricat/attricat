@@ -1,9 +1,8 @@
 import { isMap, isScalar, Scalar, type Document, type YAMLMap } from 'yaml';
+import { isJsonObject } from '../../api/jsonObject';
+import { setInOrder, type KeyOrder } from './keyOrder';
 
 export type JsonObject = Record<string, unknown>;
-
-const isJsonObject = (value: unknown): value is JsonObject =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
  * A JSON Schema a definition embeds (`value_schema`, `record_schema`), as
@@ -35,8 +34,8 @@ const jsonText = (schema: JsonObject, block: boolean) =>
  * Replaces the schema at `key` of `owner` with what `change` makes of it,
  * in the form it is written in. A JSON string stays a string, pretty when
  * it spanned lines; a YAML mapping changes only the keys that differ, so
- * its comments stay. A new schema is a single-quoted JSON one-liner, and
- * `undefined` from `change` removes the key.
+ * its comments stay. A new schema is a single-quoted JSON one-liner, put
+ * in its place in `order`, and `undefined` from `change` removes the key.
  *
  * Throws when the current schema cannot be read.
  */
@@ -45,6 +44,7 @@ export const changeEmbeddedSchema = (
   owner: YAMLMap,
   key: string,
   change: (schema: JsonObject) => JsonObject | undefined,
+  order: KeyOrder,
 ) => {
   const node = owner.get(key, true);
   const current = readEmbeddedSchema(
@@ -74,5 +74,5 @@ export const changeEmbeddedSchema = (
   }
   const scalar = new Scalar(jsonText(next, false));
   scalar.type = Scalar.QUOTE_SINGLE;
-  owner.set(key, scalar);
+  setInOrder(document, owner, key, scalar, order);
 };

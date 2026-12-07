@@ -14,8 +14,9 @@ import {
 const modeSchema = z.enum(editorModes);
 
 /**
- * Whether the blueprint editor shows the visual editor or YAML, kept across
- * visits. New users start in the visual editor.
+ * Whether the definition editors show their visual editor or YAML, one
+ * choice for all of them, kept across visits. New users start in the visual
+ * editor.
  */
 export const useEditorMode = () => {
   const [mode, setMode] = useState<EditorMode>(

@@ -1,6 +1,5 @@
 import {
   Alert,
-  Autocomplete,
   Box,
   Button,
   Checkbox,
@@ -15,26 +14,26 @@ import {
 import { CodeIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import i18n from '../../../i18n';
 import { IconLabel } from '../../../components/IconLabel';
 import { compactIconSize } from '../../../components/iconSizes';
 import { lexiconText } from '../../lexicon/lexicon';
 import { principalKinds } from '../../principals/constants';
 import { attributeCardinalities } from '../../records/constants';
-import { codePattern } from '../../definition-editor/constants';
+import { invalidCodeProblem } from '../../definition-editor/definitionNames';
 import {
   changeAttribute,
   renameAttribute,
+  renameAttributeProblem,
   setAttributeKind,
-  setStandaloneCode,
   setTableColumn,
   type AttributeChange,
 } from '../blueprintEdits';
 import type { VisualAttribute } from '../blueprintModel';
+import { attributeDialect } from '../attributeDialects';
 import {
   defaultableFieldKinds,
   fieldKinds,
-  pickableFieldKinds,
-  reusablePickableFieldKinds,
   standaloneAttribute,
   textFormats,
   type FieldKind,
@@ -42,26 +41,18 @@ import {
   type TextFormat,
 } from '../constants';
 import { fieldKindIcons, fieldKindLabelKey } from '../fieldKindIcons';
-import { codeFromLabel, newChoiceOption, unusedCode } from '../codes';
+import { unusedCode } from '../../definition-editor/unusedCode';
+import { codeFromLabel, newChoiceOption } from '../codes';
 import { ChoiceOptionsEditor } from './ChoiceOptionsEditor';
 import { CommitTextField } from './CommitTextField';
+import {
+  TargetBlueprintsField,
+  type TargetOption,
+} from './TargetBlueprintsField';
 
-/** A blueprint a link field may point to. */
-export type TargetOption = { code: string; name: string };
+const noCodes: ReadonlySet<string> = new Set();
 
-const validCode = new RegExp(codePattern);
-
-/** Searchable and facetable, which only reusable attributes have. */
-export type StandaloneSettings = {
-  facetable: boolean;
-  searchable: boolean;
-  /** Codes other reusable attributes use. */
-  takenCodes: ReadonlySet<string>;
-  /** Whether the code follows the label until the author changes it. */
-  codeFollowsLabel: boolean;
-};
-
-const lengthKinds: ReadonlySet<FieldKind> = new Set([fieldKinds.text]);
+/** Kinds with a number range, whose default value is a number too. */
 const rangeKinds: ReadonlySet<FieldKind> = new Set([
   fieldKinds.number,
   fieldKinds.integer,
@@ -79,6 +70,16 @@ const parseNumber = (text: string, integer: boolean) => {
   return value;
 };
 
+/** Why `text` is not a number of the kind asked for, if it is not. */
+const numberProblem = (text: string, integer: boolean) =>
+  parseNumber(text, integer) === undefined
+    ? i18n.t(
+        integer
+          ? 'blueprintVisual.settings.invalidInteger'
+          : 'blueprintVisual.settings.invalidNumber',
+      )
+    : undefined;
+
 const inputTypes: Partial<Record<FieldKind, string>> = {
   [fieldKinds.date]: 'date',
   [fieldKinds.time]: 'time',
@@ -93,69 +94,60 @@ export const AttributeSettings = ({
   definition,
   disabled,
   onChange,
+  onRename,
   onShowYaml,
   saved,
-  standalone,
   tableColumns,
+  takenCodes = noCodes,
   targetOptions,
 }: {
   attribute: VisualAttribute;
   definition: string;
   disabled: boolean;
   onChange: (definition: string) => void;
+  /** Called after the code changes, with the new code. */
+  onRename?: (code: string) => void;
   onShowYaml: () => void;
   /** Whether the revision being revised has it, so records store it. */
   saved: boolean;
-  /** Given for a reusable attribute, the whole definition. */
-  standalone?: StandaloneSettings;
   tableColumns?: readonly string[];
+  /** For a reusable attribute: the codes other reusable attributes use. */
+  takenCodes?: ReadonlySet<string>;
   targetOptions: readonly TargetOption[];
 }) => {
   const { t } = useTranslation();
-  const { kind } = attribute;
-  const location = standalone ? standaloneAttribute : attribute.index;
-  const kindOptions: readonly PickableFieldKind[] = standalone
-    ? reusablePickableFieldKinds
-    : pickableFieldKinds;
-  const pickableKind = kindOptions.find((option) => option === kind);
+  const { kind, location } = attribute;
+  const dialect = attributeDialect(location);
+  const pickableKind = dialect.kinds.find((option) => option === kind);
   const [codeTouched, setCodeTouched] = useState(false);
   const change = (patch: AttributeChange) =>
     onChange(changeAttribute(definition, location, patch));
+  // A blueprint attribute's code is renamed with its references; nothing
+  // refers to a reusable attribute's code in its definition.
   const codeProblem = (code: string) => {
-    if (!standalone) {
-      const renamed = renameAttribute(definition, attribute.index, code);
-      return 'problem' in renamed ? renamed.problem : undefined;
-    }
-    if (!validCode.test(code))
-      return t('definitionEditor.diagnostics.invalidCode');
-    if (standalone.takenCodes.has(code))
+    if (location !== standaloneAttribute)
+      return renameAttributeProblem(definition, location, code);
+    if (takenCodes.has(code))
       return t('blueprintVisual.settings.reusableCodeTaken', { code });
-    return undefined;
+    return invalidCodeProblem(code);
   };
   const changeCode = (code: string) => {
     setCodeTouched(true);
-    if (standalone) onChange(setStandaloneCode(definition, code));
+    if (location === standaloneAttribute) change({ code });
     else {
-      const renamed = renameAttribute(definition, attribute.index, code);
-      if ('definition' in renamed) onChange(renamed.definition);
+      const renamed = renameAttribute(definition, location, code);
+      if (!('definition' in renamed)) return;
+      onChange(renamed.definition);
     }
+    onRename?.(code);
   };
-  const changeLabel = (name: string) => {
-    const labelled = changeAttribute(definition, location, { name });
-    onChange(
-      standalone?.codeFollowsLabel && !codeTouched
-        ? setStandaloneCode(
-            labelled,
-            unusedCode(codeFromLabel(name), standalone.takenCodes),
-          )
-        : labelled,
+  // While a reusable attribute is new, its code follows the label.
+  const changeLabel = (name: string) =>
+    change(
+      location === standaloneAttribute && !saved && !codeTouched
+        ? { code: unusedCode(codeFromLabel(name), takenCodes), name }
+        : { name },
     );
-  };
-  const targetCodes = targetOptions.map(({ code }) => code);
-  const targetLabel = (code: string) => {
-    const target = targetOptions.find((item) => item.code === code);
-    return target ? `${lexiconText(target.name)} (${code})` : code;
-  };
   const numberField = (
     key: 'minLength' | 'maxLength' | 'minimum' | 'maximum',
     integer: boolean,
@@ -169,15 +161,7 @@ export const AttributeSettings = ({
       }}
       size="small"
       slotProps={{ htmlInput: { inputMode: 'decimal' } }}
-      validate={(text) =>
-        parseNumber(text, integer) === undefined
-          ? t(
-              integer
-                ? 'blueprintVisual.settings.invalidInteger'
-                : 'blueprintVisual.settings.invalidNumber',
-            )
-          : undefined
-      }
+      validate={(text) => numberProblem(text, integer)}
       value={numberText(attribute[key])}
     />
   );
@@ -204,7 +188,7 @@ export const AttributeSettings = ({
           helperText={
             saved
               ? t('blueprintVisual.settings.codeLocked')
-              : standalone
+              : location === standaloneAttribute
                 ? t('blueprintVisual.settings.reusableCodeHelper')
                 : t('blueprintVisual.settings.codeHelper')
           }
@@ -216,7 +200,7 @@ export const AttributeSettings = ({
           value={attribute.code}
         />
       </Stack>
-      {kind !== fieldKinds.included && !standalone && (
+      {kind !== fieldKinds.included && dialect.description && (
         <TextField
           disabled={disabled}
           helperText={t('blueprintVisual.settings.descriptionHelper')}
@@ -250,7 +234,7 @@ export const AttributeSettings = ({
           sx={{ maxWidth: 360 }}
           value={pickableKind}
         >
-          {kindOptions.map((option) => (
+          {dialect.kinds.map((option) => (
             <MenuItem key={option} value={option}>
               <IconLabel icon={fieldKindIcons[option]}>
                 {t(fieldKindLabelKey(option))}
@@ -275,7 +259,7 @@ export const AttributeSettings = ({
         />
       )}
 
-      {lengthKinds.has(kind) && (
+      {kind === fieldKinds.text && (
         <Stack direction={{ sm: 'row', xs: 'column' }} spacing={2}>
           {numberField('minLength', true)}
           {numberField('maxLength', true)}
@@ -324,44 +308,15 @@ export const AttributeSettings = ({
       )}
       {kind === fieldKinds.link && (
         <Stack direction={{ md: 'row', xs: 'column' }} spacing={2}>
-          {standalone ? (
-            <Autocomplete
-              disabled={disabled}
-              getOptionLabel={targetLabel}
-              onChange={(_, target) =>
-                change({ targets: target ? [target] : [] })
-              }
-              options={targetCodes}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  helperText={t('blueprintVisual.settings.targetsHelper')}
-                  label={t('blueprintVisual.settings.targets')}
-                  size="small"
-                />
-              )}
-              sx={{ flex: 2 }}
-              value={attribute.targets[0] ?? null}
-            />
-          ) : (
-            <Autocomplete
-              disabled={disabled}
-              getOptionLabel={targetLabel}
-              multiple
-              onChange={(_, targets) => change({ targets })}
-              options={targetCodes}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  helperText={t('blueprintVisual.settings.targetsHelper')}
-                  label={t('blueprintVisual.settings.targets')}
-                  size="small"
-                />
-              )}
-              sx={{ flex: 2 }}
-              value={attribute.targets}
-            />
-          )}
+          <TargetBlueprintsField
+            disabled={disabled}
+            multiple={Boolean(dialect.targetsKey)}
+            onChange={(targets) => change({ targets })}
+            options={targetOptions}
+            size="small"
+            sx={{ flex: 2 }}
+            value={attribute.targets}
+          />
           <TextField
             disabled={disabled}
             label={t('blueprintVisual.settings.cardinality')}
@@ -447,12 +402,12 @@ export const AttributeSettings = ({
           }
           label={t('blueprintVisual.settings.readonly')}
         />
-        {standalone && (
+        {dialect.searchSettings && (
           <>
             <FormControlLabel
               control={
                 <Checkbox
-                  checked={standalone.searchable}
+                  checked={attribute.searchable}
                   disabled={disabled}
                   onChange={(event) =>
                     change(
@@ -468,8 +423,8 @@ export const AttributeSettings = ({
             <FormControlLabel
               control={
                 <Checkbox
-                  checked={standalone.facetable}
-                  disabled={disabled || !standalone.searchable}
+                  checked={attribute.facetable}
+                  disabled={disabled || !attribute.searchable}
                   onChange={(event) =>
                     change({ facetable: event.target.checked })
                   }
@@ -595,9 +550,7 @@ const DefaultValueField = ({
         ))}
       </TextField>
     );
-  const numeric =
-    attribute.kind === fieldKinds.number ||
-    attribute.kind === fieldKinds.integer;
+  const numeric = rangeKinds.has(attribute.kind);
   const integer = attribute.kind === fieldKinds.integer;
   return (
     <CommitTextField
@@ -620,15 +573,7 @@ const DefaultValueField = ({
         htmlInput: numeric ? { inputMode: 'decimal' } : undefined,
       }}
       type={inputTypes[attribute.kind]}
-      validate={(text) =>
-        numeric && parseNumber(text, integer) === undefined
-          ? t(
-              integer
-                ? 'blueprintVisual.settings.invalidInteger'
-                : 'blueprintVisual.settings.invalidNumber',
-            )
-          : undefined
-      }
+      validate={(text) => (numeric ? numberProblem(text, integer) : undefined)}
       value={value === undefined ? '' : String(value)}
     />
   );

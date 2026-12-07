@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import imageDefinition from '../reusable-attributes/templates/image.yaml?raw';
 import textDefinition from '../reusable-attributes/templates/text.yaml?raw';
-import {
-  changeAttribute,
-  setAttributeKind,
-  setStandaloneCode,
-} from './blueprintEdits';
+import { changeAttribute, setAttributeKind } from './blueprintEdits';
 import { parseVisualReusableAttribute } from './blueprintModel';
 import { fieldKinds, standaloneAttribute } from './constants';
 
@@ -31,11 +27,12 @@ describe('reusable attribute edits', () => {
   });
 
   it('edits the top level and keeps comments', () => {
-    const edited = changeAttribute(
-      setStandaloneCode(textDefinition, 'summary'),
-      standaloneAttribute,
-      { facetable: true, maxLength: 140, name: 'Summary' },
-    );
+    const edited = changeAttribute(textDefinition, standaloneAttribute, {
+      code: 'summary',
+      facetable: true,
+      maxLength: 140,
+      name: 'Summary',
+    });
     expect(edited).toBe(
       textDefinition
         .replace('code: short_description', 'code: summary')

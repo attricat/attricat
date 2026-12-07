@@ -145,6 +145,10 @@ impl PullChange {
             Self::Unchanged => "unchanged",
         }
     }
+
+    fn writes(self) -> bool {
+        self != Self::Unchanged
+    }
 }
 
 #[derive(Debug)]
@@ -163,7 +167,7 @@ fn is_blueprint_code(code: &str) -> bool {
     !code.is_empty()
         && code
             .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || b'_' == byte)
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
 /// Decides, for each listed blueprint `codes` selects (all when empty),
@@ -214,18 +218,16 @@ pub(crate) fn plan_pull<'a>(
 
 /// Writes the files `entries` change, each replaced atomically.
 fn write_pull(entries: &[PullEntry<'_>], dir: &Path) -> Result<(), CliError> {
-    if entries
+    let mut written = entries
         .iter()
-        .all(|entry| entry.change == PullChange::Unchanged)
-    {
+        .filter(|entry| entry.change.writes())
+        .peekable();
+    if written.peek().is_none() {
         return Ok(());
     }
     fs::create_dir_all(dir)
         .map_err(|error| CliError::Input(format!("cannot create {}: {error}", dir.display())))?;
-    for entry in entries
-        .iter()
-        .filter(|entry| entry.change != PullChange::Unchanged)
-    {
+    for entry in written {
         let mut temporary = temporary_file(&entry.path, "definition file")?;
         std::io::Write::write_all(&mut temporary, entry.blueprint.definition.as_bytes()).map_err(
             |error| CliError::Input(format!("cannot write {}: {error}", entry.path.display())),
@@ -236,10 +238,7 @@ fn write_pull(entries: &[PullEntry<'_>], dir: &Path) -> Result<(), CliError> {
 }
 
 pub(crate) fn pull_summary(entries: &[PullEntry<'_>], dir: &Path, check: bool) -> String {
-    let changed = entries
-        .iter()
-        .filter(|entry| entry.change != PullChange::Unchanged)
-        .count();
+    let changed = entries.iter().filter(|entry| entry.change.writes()).count();
     json!({
         "directory": dir,
         "check": check,
@@ -273,10 +272,7 @@ async fn pull_blueprints(
     let entries = plan_pull(&blueprints, codes, dir)?;
     let summary = pull_summary(&entries, dir, check);
     if check {
-        if entries
-            .iter()
-            .any(|entry| entry.change != PullChange::Unchanged)
-        {
+        if entries.iter().any(|entry| entry.change.writes()) {
             return Err(CliError::Differs { summary });
         }
     } else {

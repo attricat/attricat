@@ -17,7 +17,7 @@ import {
 import { ENUM_LABELS_SCHEMA_KEY } from '../records/enumLabels';
 import { attributeCardinalities } from '../records/constants';
 import { PRINCIPAL_SCHEMA_KEY, principalKinds } from '../principals/constants';
-import type { ChoiceOption } from './blueprintModel';
+import type { ChoiceOption } from '../records/choices';
 import {
   definitionKeys as keys,
   fieldBlockType,
@@ -32,16 +32,22 @@ import {
   type TextFormat,
 } from './constants';
 import { changeEmbeddedSchema, type JsonObject } from './embeddedSchema';
+import {
+  attributeKeyOrder,
+  blueprintKeyOrder,
+  placePair,
+  setInOrder,
+  type KeyOrder,
+} from './keyOrder';
+import { attributeDialect } from './attributeDialects';
 import { editYaml } from './preservingYamlEdit';
 import { separatesNewItem } from '../definition-editor/listItemSpacing';
 
 /**
- * Blueprint edits the visual editor makes. Each takes the definition text
+ * Definition edits the visual editor makes. Each takes the definition text
  * and returns the edited text, keeping comments and the formatting of every
  * line it does not change. They throw when the text is not valid YAML.
  */
-
-type Edit = (document: Document.Parsed) => void;
 
 const rootMap = (document: Document) => {
   if (!isMap(document.contents)) throw new Error('not a mapping');
@@ -53,7 +59,11 @@ const attributeList = (document: Document) => {
   const list = root.get(keys.attributes, true);
   if (isSeq(list)) return list;
   const created = new YAMLSeq();
-  root.set(keys.attributes, created);
+  placePair(
+    root,
+    document.createPair(keys.attributes, created),
+    blueprintKeyOrder,
+  );
   return created;
 };
 
@@ -64,41 +74,17 @@ const attributeAt = (document: Document, location: AttributeLocation) => {
   return attribute;
 };
 
-/** A pair's key as text, whether parsed (a scalar node) or set as a string. */
-const keyName = (pair: { key: unknown }) =>
-  String(isScalar(pair.key) ? pair.key.value : pair.key);
-
-/** An ordered key goes before the first of `before` that the map has. */
-const setBefore = (
-  document: Document,
-  map: YAMLMap,
-  key: string,
-  value: unknown,
-  before: readonly string[],
-) => {
-  if (map.has(key)) {
-    map.set(key, document.createNode(value));
-    return;
-  }
-  const pair = document.createPair(key, value);
-  const position = map.items.findIndex((item) =>
-    before.includes(keyName(item)),
-  );
-  if (position < 0) map.items.push(pair);
-  else map.items.splice(position, 0, pair);
-};
-
 /**
  * Sets `key` to `value`, or removes it when the value is absent or empty.
  * A scalar keeps its node, quoted only if the new value needs it; a new key
- * goes before the first of `before` the map has, or last.
+ * goes in its place in `order`.
  */
 const setValue = (
   document: Document,
   map: YAMLMap,
   key: string,
   value: string | number | boolean | null | undefined,
-  before: readonly string[] = [],
+  order: KeyOrder,
 ) => {
   if (value === null || value === undefined || value === '') {
     map.delete(key);
@@ -106,86 +92,50 @@ const setValue = (
   }
   const node = map.get(key, true);
   if (!isScalar(node)) {
-    setBefore(document, map, key, value, before);
+    setInOrder(document, map, key, value, order);
     return;
   }
   node.value = value;
   node.type = undefined;
 };
 
-/** The order in which the editor writes an attribute's keys. */
-const attributeKeyOrder = [
-  keys.code,
-  keys.name,
-  keys.description,
-  keys.valueType,
-  keys.searchable,
-  keys.facetable,
-  keys.from,
-  keys.valueSchema,
-  keys.targetBlueprint,
-  keys.targetBlueprints,
-  keys.targetBlueprintCode,
-  keys.cardinality,
-  keys.targetCardinality,
-  keys.defaultValue,
-  keys.readonly,
-  keys.filePolicy,
-] as const;
-type AttributeKey = (typeof attributeKeyOrder)[number];
-
-/** The keys a new `key` goes before, so it lands in its place in the order. */
-const keysAfter = (key: AttributeKey) =>
-  attributeKeyOrder.slice(attributeKeyOrder.indexOf(key) + 1);
-
-/** Keys that follow an attribute's label and description when written. */
-const attributeBodyKeys = keysAfter(keys.description);
-
-/** Blueprint keys that follow its name and description. */
-const blueprintBodyKeys = [
-  keys.kind,
-  keys.includes,
-  keys.recordSchema,
-  keys.views,
-  keys.attributes,
-] as const;
-
-const run = (definition: string, edit: Edit) => editYaml(definition, edit);
+/** Sets a required text, which stays even when empty for the check to flag. */
+const setRequiredText = (
+  document: Document,
+  map: YAMLMap,
+  key: string,
+  value: string,
+  order: KeyOrder,
+) => {
+  if (value) setValue(document, map, key, value, order);
+  else setInOrder(document, map, key, '', order);
+};
 
 /** Blueprint-level text properties: name, description and code. */
-export const setBlueprintProperty = (
+export const setBlueprintProperties = (
   definition: string,
-  key: typeof keys.name | typeof keys.description | typeof keys.code,
-  value: string,
+  values: Partial<
+    Record<
+      typeof keys.name | typeof keys.description | typeof keys.code,
+      string
+    >
+  >,
 ) =>
-  run(definition, (document) => {
+  editYaml(definition, (document) => {
     const root = rootMap(document);
-    // The name and code are required: an empty one stays for the check to flag.
-    if (key !== keys.description && !value) {
-      root.set(key, '');
-      return;
-    }
-    setValue(document, root, key, value, [
-      ...(key === keys.code ? [keys.name, keys.description] : []),
-      ...(key === keys.name ? [keys.description] : []),
-      ...blueprintBodyKeys,
-    ]);
-  });
-
-/**
- * Sets a reusable attribute's code. Nothing in its definition refers to the
- * code, so there is nothing else to rename.
- */
-export const setStandaloneCode = (definition: string, code: string) =>
-  run(definition, (document) => {
-    const root = rootMap(document);
-    // The code is required: an empty one stays for the check to flag.
-    if (!code) root.set(keys.code, '');
-    else setValue(document, root, keys.code, code, [keys.name]);
+    for (const [key, value] of Object.entries(values))
+      if (key === keys.description)
+        setValue(document, root, key, value, blueprintKeyOrder);
+      else setRequiredText(document, root, key, value, blueprintKeyOrder);
   });
 
 /** Changes what an attribute shows and checks, leaving other keys as they are. */
 export type AttributeChange = {
+  /**
+   * Reusable attributes only: their code, which nothing in the definition
+   * refers to. A blueprint attribute is renamed with `renameAttribute`.
+   */
+  code?: string;
   name?: string;
   description?: string;
   readonly?: boolean;
@@ -241,36 +191,14 @@ const applyTargets = (
   attribute.delete(keys.targetBlueprint);
   attribute.delete(keys.targetBlueprints);
   attribute.delete(keys.targetBlueprintCode);
-  // A reusable attribute links to records of one blueprint.
-  if (location === standaloneAttribute) {
-    if (targets[0])
-      setBefore(
-        document,
-        attribute,
-        keys.targetBlueprintCode,
-        targets[0],
-        keysAfter(keys.targetBlueprintCode),
-      );
-  } else if (targets.length === 1)
-    setBefore(
-      document,
-      attribute,
-      keys.targetBlueprint,
-      targets[0],
-      keysAfter(keys.targetBlueprint),
-    );
-  else if (targets.length > 1) {
+  const { targetKey, targetsKey } = attributeDialect(location);
+  if (targetsKey && targets.length > 1) {
     const list = new YAMLSeq();
     list.flow = true;
     list.items.push(...targets);
-    setBefore(
-      document,
-      attribute,
-      keys.targetBlueprints,
-      list,
-      keysAfter(keys.targetBlueprints),
-    );
-  }
+    setInOrder(document, attribute, targetsKey, list, attributeKeyOrder);
+  } else if (targets[0])
+    setInOrder(document, attribute, targetKey, targets[0], attributeKeyOrder);
 };
 
 /** The JSON Schema type of each value type that limits can constrain. */
@@ -285,56 +213,34 @@ export const changeAttribute = (
   location: AttributeLocation,
   change: AttributeChange,
 ) =>
-  run(definition, (document) => {
+  editYaml(definition, (document) => {
     const attribute = attributeAt(document, location);
-    if (change.name !== undefined)
-      setValue(document, attribute, keys.name, change.name, [
-        keys.description,
-        ...attributeBodyKeys,
-      ]);
-    if (change.description !== undefined)
-      setValue(
+    if (change.code !== undefined)
+      setRequiredText(
         document,
         attribute,
-        keys.description,
-        change.description,
-        attributeBodyKeys,
+        keys.code,
+        change.code,
+        attributeKeyOrder,
       );
-    if (change.readonly !== undefined)
-      setValue(
-        document,
-        attribute,
-        keys.readonly,
-        change.readonly || undefined,
-        keysAfter(keys.readonly),
-      );
-    if (change.defaultValue !== undefined)
-      setValue(
-        document,
-        attribute,
-        keys.defaultValue,
-        change.defaultValue,
-        keysAfter(keys.defaultValue),
-      );
-    if (change.cardinality !== undefined)
-      setValue(
-        document,
-        attribute,
-        keys.cardinality,
-        change.cardinality,
-        keysAfter(keys.cardinality),
-      );
+    const scalars = {
+      [keys.name]: change.name,
+      [keys.description]: change.description,
+      [keys.readonly]:
+        change.readonly === undefined ? undefined : change.readonly || null,
+      [keys.defaultValue]: change.defaultValue,
+      [keys.cardinality]: change.cardinality,
+      [keys.searchable]:
+        change.searchable === undefined ? undefined : change.searchable || null,
+      [keys.facetable]:
+        change.facetable === undefined ? undefined : change.facetable || null,
+    };
+    // `undefined` leaves a key as it is; `null` and empty text remove it.
+    for (const [key, value] of Object.entries(scalars))
+      if (value !== undefined)
+        setValue(document, attribute, key, value, attributeKeyOrder);
     if (change.targets !== undefined)
       applyTargets(document, attribute, change.targets, location);
-    for (const key of [keys.searchable, keys.facetable] as const)
-      if (change[key] !== undefined)
-        setValue(
-          document,
-          attribute,
-          key,
-          change[key] || undefined,
-          keysAfter(key),
-        );
 
     const limits = schemaLimits.filter((key) => change[key] !== undefined);
     if (
@@ -342,29 +248,35 @@ export const changeAttribute = (
       change.choices !== undefined ||
       change.principalKinds !== undefined
     )
-      changeEmbeddedSchema(document, attribute, keys.valueSchema, (schema) => {
-        let next = { ...schema };
-        for (const key of limits) {
-          const value = change[key];
-          if (value === null) delete next[key];
-          else next[key] = value;
-        }
-        if (change.choices) next = withChoices(next, change.choices);
-        if (change.principalKinds)
-          next[PRINCIPAL_SCHEMA_KEY] = {
-            version: principalAnnotationVersion,
-            kinds: change.principalKinds,
-          };
-        // A bare type says nothing the value type does not.
-        const remaining = Object.keys(next).filter(
-          (key) => key !== schemaKeywords.type,
-        );
-        if (remaining.length === 0) return undefined;
-        const type = schemaTypes[String(attribute.get(keys.valueType))];
-        return next[schemaKeywords.type] === undefined && type
-          ? { [schemaKeywords.type]: type, ...next }
-          : next;
-      });
+      changeEmbeddedSchema(
+        document,
+        attribute,
+        keys.valueSchema,
+        (schema) => {
+          let next = { ...schema };
+          for (const key of limits) {
+            const value = change[key];
+            if (value === null) delete next[key];
+            else next[key] = value;
+          }
+          if (change.choices) next = withChoices(next, change.choices);
+          if (change.principalKinds)
+            next[PRINCIPAL_SCHEMA_KEY] = {
+              version: principalAnnotationVersion,
+              kinds: change.principalKinds,
+            };
+          // A bare type says nothing the value type does not.
+          const remaining = Object.keys(next).filter(
+            (key) => key !== schemaKeywords.type,
+          );
+          if (remaining.length === 0) return undefined;
+          const type = schemaTypes[String(attribute.get(keys.valueType))];
+          return next[schemaKeywords.type] === undefined && type
+            ? { [schemaKeywords.type]: type, ...next }
+            : next;
+        },
+        attributeKeyOrder,
+      );
   });
 
 /** Initial settings of a field of a new kind. */
@@ -416,22 +328,28 @@ const applyKind = (
     attribute,
     keys.valueType,
     fieldKindValueTypes[kind],
-    keysAfter(keys.valueType),
+    attributeKeyOrder,
   );
 
   if (kind === fieldKinds.link) {
     applyTargets(document, attribute, settings.targets ?? [], location);
-    setBefore(
+    setInOrder(
       document,
       attribute,
       keys.cardinality,
       attributeCardinalities.one,
-      keysAfter(keys.cardinality),
+      attributeKeyOrder,
     );
   }
   const schema = kindSchema(kind, settings);
   if (schema)
-    changeEmbeddedSchema(document, attribute, keys.valueSchema, () => schema);
+    changeEmbeddedSchema(
+      document,
+      attribute,
+      keys.valueSchema,
+      () => schema,
+      attributeKeyOrder,
+    );
 };
 
 /** Makes a field hold another kind of value, dropping settings of the old one. */
@@ -441,7 +359,7 @@ export const setAttributeKind = (
   kind: PickableFieldKind,
   settings: KindSettings = {},
 ) =>
-  run(definition, (document) =>
+  editYaml(definition, (document) =>
     applyKind(
       document,
       attributeAt(document, location),
@@ -468,7 +386,7 @@ export const addAttribute = (
     settings?: KindSettings;
   },
 ) => {
-  const added = run(definition, (document) => {
+  const added = editYaml(definition, (document) => {
     const attribute = new YAMLMap();
     attribute.set(keys.code, code);
     if (name.trim()) attribute.set(keys.name, name);
@@ -486,7 +404,7 @@ export const addAttribute = (
 
 /** Moves the field at `from` to position `to`. */
 export const moveAttribute = (definition: string, from: number, to: number) =>
-  run(definition, (document) => {
+  editYaml(definition, (document) => {
     const list = attributeList(document);
     if (to < 0 || to >= list.items.length || from === to) return;
     const spacing = list.items.map((item) => (item as Node).spaceBefore);
@@ -504,38 +422,29 @@ export const setRequired = (
   code: string,
   required: boolean,
 ) =>
-  run(definition, (document) => {
+  editYaml(definition, (document) => {
     const root = rootMap(document);
     if (!required && !root.has(keys.recordSchema)) return;
-    const insert = !root.has(keys.recordSchema);
-    changeEmbeddedSchema(document, root, keys.recordSchema, (schema) => {
-      const current = Array.isArray(schema[schemaKeywords.required])
-        ? (schema[schemaKeywords.required] as unknown[])
-        : [];
-      const others = current.filter((item) => item !== code);
-      const next: JsonObject = {
-        [schemaKeywords.type]: jsonSchemaTypes.object,
-        ...schema,
-        [schemaKeywords.required]: required ? [...others, code] : others,
-      };
-      if (others.length === 0 && !required)
-        delete next[schemaKeywords.required];
-      return next;
-    });
-    // A new record schema sits with the other blueprint settings.
-    if (insert && root.has(keys.recordSchema)) {
-      const pair = root.items.find(
-        (item) => keyName(item) === keys.recordSchema,
-      );
-      const anchor = root.items.findIndex(
-        (item) =>
-          keyName(item) === keys.views || keyName(item) === keys.attributes,
-      );
-      if (pair && anchor >= 0) {
-        root.items.splice(root.items.indexOf(pair), 1);
-        root.items.splice(anchor, 0, pair);
-      }
-    }
+    changeEmbeddedSchema(
+      document,
+      root,
+      keys.recordSchema,
+      (schema) => {
+        const current = Array.isArray(schema[schemaKeywords.required])
+          ? (schema[schemaKeywords.required] as unknown[])
+          : [];
+        const others = current.filter((item) => item !== code);
+        const next: JsonObject = {
+          [schemaKeywords.type]: jsonSchemaTypes.object,
+          ...schema,
+          [schemaKeywords.required]: required ? [...others, code] : others,
+        };
+        if (others.length === 0 && !required)
+          delete next[schemaKeywords.required];
+        return next;
+      },
+      blueprintKeyOrder,
+    );
   });
 
 /** Removes view blocks, columns and label fields that show `code`. */
@@ -558,10 +467,10 @@ const removeFromViews = (node: unknown, code: string) => {
 /**
  * Removes the field at `index`, and where views and the record schema list
  * it. Other references, such as rules or unique keys, stay for the author
- * to resolve; `otherReferences` counts them first.
+ * to resolve; the save check names them.
  */
 export const removeAttribute = (definition: string, index: number) =>
-  run(definition, (document) => {
+  editYaml(definition, (document) => {
     const root = rootMap(document);
     const list = attributeList(document);
     const attribute = attributeAt(document, index);
@@ -572,17 +481,23 @@ export const removeAttribute = (definition: string, index: number) =>
     if (index === 0 && next) next.spaceBefore = spaceBefore;
     removeFromViews(root.get(keys.views, true), code);
     if (root.has(keys.recordSchema))
-      changeEmbeddedSchema(document, root, keys.recordSchema, (schema) => {
-        const next: JsonObject = { ...schema };
-        if (Array.isArray(next[schemaKeywords.required]))
-          next[schemaKeywords.required] = (
-            next[schemaKeywords.required] as unknown[]
-          ).filter((item) => item !== code);
-        const properties = next[schemaKeywords.properties];
-        if (properties && typeof properties === 'object')
-          delete (properties as JsonObject)[code];
-        return next;
-      });
+      changeEmbeddedSchema(
+        document,
+        root,
+        keys.recordSchema,
+        (schema) => {
+          const next: JsonObject = { ...schema };
+          if (Array.isArray(next[schemaKeywords.required]))
+            next[schemaKeywords.required] = (
+              next[schemaKeywords.required] as unknown[]
+            ).filter((item) => item !== code);
+          const properties = next[schemaKeywords.properties];
+          if (properties && typeof properties === 'object')
+            delete (properties as JsonObject)[code];
+          return next;
+        },
+        blueprintKeyOrder,
+      );
   });
 
 const declaredAttribute = (definition: string, index: number) => {
@@ -598,18 +513,14 @@ const declaredAttribute = (definition: string, index: number) => {
   return declared && { declared, outline };
 };
 
-/** References to the field at `index` other than its declaration. */
-export const attributeReferenceCount = (definition: string, index: number) => {
+/** Why the field at `index` cannot be renamed to `code`, if it cannot. */
+export const renameAttributeProblem = (
+  definition: string,
+  index: number,
+  code: string,
+) => {
   const found = declaredAttribute(definition, index);
-  if (!found) return 0;
-  return (
-    nameUsages(
-      definitionKinds.blueprint,
-      definition,
-      found.outline,
-      found.declared,
-    ).length - 1
-  );
+  return found && renameProblem(found.outline, found.declared, code);
 };
 
 /**
@@ -642,18 +553,13 @@ const viewsMap = (document: Document) => {
   const views = root.get(keys.views, true);
   if (isMap(views)) return views;
   const created = new YAMLMap();
-  const anchor = root.items.findIndex(
-    (item) => keyName(item) === keys.attributes,
-  );
-  const pair = document.createPair(keys.views, created);
-  if (anchor < 0) root.items.push(pair);
-  else root.items.splice(anchor, 0, pair);
+  placePair(root, document.createPair(keys.views, created), blueprintKeyOrder);
   return created;
 };
 
 /** The fields that name a record in relationship pickers. */
 export const setDropdownFields = (definition: string, fields: string[]) =>
-  run(definition, (document) => {
+  editYaml(definition, (document) => {
     const views = viewsMap(document);
     const view = views.get(keys.dropdownOption, true);
     const list = new YAMLSeq();
@@ -675,7 +581,7 @@ export const setTableColumn = (
   code: string,
   shown: boolean,
 ) =>
-  run(definition, (document) => {
+  editYaml(definition, (document) => {
     const table = rootMap(document).getIn([keys.views, keys.table], true);
     if (!isMap(table)) return;
     const columns = table.get(keys.columns, true);
