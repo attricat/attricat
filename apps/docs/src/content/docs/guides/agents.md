@@ -83,7 +83,7 @@ When one request changes several records, such as releasing a new revision and s
 
 When you ask for the same value change on many records, such as *set the season to Spring on every Acme product*, the agent proposes one **bulk edit** (`bulk_set_record_values`). It picks the records either by listing them or with a search filter.
 
-When the agent proposes it, the filter is turned into a fixed list of records, and that list is what you approve. The approval card shows a summary such as *Set Brand, Season on 412 Product records* and a table of record names with each current and proposed value: the first 20 records, then **Show all *N* records**. A record that someone else saves after the proposal is not overwritten; it fails as changed in the meantime.
+When the agent proposes it, Attricat turns the filter into a fixed list of records, and you approve that list. The approval card shows a summary such as *Set Brand, Season on 412 Product records* and a table of record names with each current and proposed value: the first 20 records, then **Show all *N* records**. A record that someone else saves after the proposal is not overwritten; it fails as changed in the meantime.
 
 Unlike a batch, a bulk edit is not all-or-nothing:
 
@@ -101,11 +101,11 @@ Use a batch when the changes must succeed or fail together, and a bulk edit when
 Changes made through the agent go through the same validation as your own edits, and the server refuses them for the same reasons. When an approved change is refused, nothing is saved. The agent explains why rather than retrying, and proposes a corrected change if one makes sense, which needs your approval again.
 
 - **Checks and rules.** A failing check (`record_check_failed`), status transition condition (`transition_conditions_unmet`), enforcing rule (`rule_violation`), or channel's required checks (`publication_checks_failed`) refuse the change. The agent explains which checks failed. To explain why a status option is blocked or a record cannot be published yet, it can read the record's status transitions and publication readiness.
-- **Unique keys.** If another record already has the same part number or document number, the change is refused and the agent is told which record holds it. It should show you that record and ask whether to update it or use a different value, not retry.
+- **Unique keys.** If another record already has the same part number or document number, Attricat refuses the change and tells the agent which record holds it. It should show you that record and ask whether to update it or use a different value, not retry.
 - **Hierarchies.** A link that would make a record its own ancestor, such as a location inside itself, is refused with the path of the loop.
 - **Allowed targets.** A relationship can only link to the blueprints it lists.
 - **Publishing constraints.** Publishing a blueprint that adds a unique key or hierarchy fails if existing records break it; the agent lists them so you can fix them first.
-- **Controlled records.** Blueprints can restrict who makes a status transition, lock finalized records, and tie approvals to reviewed content, and the agent follows the same rules as you. A locked record or a transition you are not permitted to make is refused with a clear reason, and the agent can show which transitions you may make, who must act, and which correction transition unlocks the record. The agent cannot unlock a record itself. When no transition out is open to you, it points you to an owner or administrator, who can use **Unlock…** on the record page.
+- **Controlled records.** Blueprints can restrict who makes a status transition, lock finalized records, and tie approvals to reviewed content, and the agent follows the same rules as you. Attricat refuses changes to a locked record, or a transition you are not permitted to make, and says why. The agent can show which transitions you may make, who must act, and which correction transition unlocks the record. The agent cannot unlock a record itself. When no transition out is open to you, it points you to an owner or administrator, who can use **Unlock…** on the record page.
 - A transition that must be made by a different person than an earlier one counts you as the person, because the change runs as you when you approve it.
 - If a proposed edit touches approved content, approving it voids the approval and returns the record to an earlier status in the same change.
 

@@ -42,9 +42,9 @@ Kontekst `default` zawsze ma identyfikator `00000000-0000-4000-8000-000000000001
 
 ## Zmiana drzewa
 
-Możesz przenieść kontekst pod inny kontekst nadrzędny za pomocą `acli context update <context-id> --parent-id <parent-id> --data <metadata-json>` lub [API](/pl/reference/api/); strona **Konteksty** tylko tworzy i usuwa konteksty. Zanim przeniesienie zostanie zapisane, Attricat sprawdza każdy rekord względem jego nowego łańcucha dziedziczenia. Jeśli którykolwiek rekord stałby się nieprawidłowy, na przykład przez utratę wymaganej wartości, przeniesienie zostaje odrzucone.
+Możesz przenieść kontekst pod inny kontekst nadrzędny za pomocą `acli context update <context-id> --parent-id <parent-id> --data <metadata-json>` lub [API](/pl/reference/api/); strona **Konteksty** tylko tworzy i usuwa konteksty. Zanim przeniesienie zostanie zapisane, Attricat sprawdza każdy rekord względem jego nowego łańcucha dziedziczenia. Jeśli którykolwiek rekord stałby się nieprawidłowy, na przykład przez utratę wymaganej wartości, Attricat odrzuca przeniesienie.
 
-Nie można usunąć kontekstu, który ma konteksty podrzędne, wartości lub wykonania rozszerzeń, ani kontekstu `default`.
+Nie możesz usunąć kontekstu `default` ani kontekstu, który ma konteksty podrzędne, wartości lub wykonania rozszerzeń.
 
 ## Praca w kontekście
 
@@ -69,7 +69,7 @@ Konteksty domyślnie nie są językami. Jeśli Twoje konteksty reprezentują ust
 
 ## Konteksty jako kanały publikacji
 
-Każdy kontekst można włączyć jako kanał eksportu w **Zarządzanie → Eksporty**. Rekordy są wtedy publikowane w nim osobno. Zobacz [Publikowanie](/pl/guides/publishing/).
+Każdy kontekst można włączyć jako kanał eksportu w **Zarządzanie → Eksporty**. Rekordy publikujesz w nim wtedy pojedynczo. Zobacz [Publikowanie](/pl/guides/publishing/).
 
 ## Konteksty z pakietów rozwiązań
 

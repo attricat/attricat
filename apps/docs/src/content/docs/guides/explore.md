@@ -94,7 +94,9 @@ When the blueprint itself is a hierarchy, such as categories, the panel can list
 
 Pick another relationship attribute or path under **Browse by**, or hide the panel. The panel opens by default for the field the blueprint names in `views.explorer`, or else for the first relationship linked to a hierarchy. A blueprint can also keep it closed by default. Attricat remembers your choice for each blueprint in this browser, and saved and shared searches keep it.
 
-To select several targets of one attribute, use **Add filter** and pick the relationship attribute. Several selections in one attribute mean _any of these_ by default. Once more than one is selected, **Match** in the picker switches between **Any selected** and **All selected**; with all, a record must link to every selected target, and the pill reads "all of …". With a filter such as **Lines contain**, each target may be on a different line: all of Widget and Gadget finds orders with a widget line and a gadget line. Selections in different attributes must all match. When the relationship links to several blueprints, such as products and materials, **Target blueprint** in the picker switches between their records. **Browse** opens that blueprint in a new Explorer tab, where you can search, filter and select records in the table; **Use *N* selected records** adds them to the filter. **Browse by** also lists such a relationship, with the records of all its target blueprints together, but a path can't continue past it.
+To select several targets of one attribute, use **Add filter** and pick the relationship attribute. Several selections in one attribute mean _any of these_ by default. Once more than one is selected, **Match** in the picker switches between **Any selected** and **All selected**; with all, a record must link to every selected target, and the pill reads "all of …". With a filter such as **Lines contain**, each target may be on a different line: all of Widget and Gadget finds orders with a widget line and a gadget line. Selections in different attributes must all match.
+
+When the relationship links to several blueprints, such as products and materials, **Target blueprint** in the picker switches between their records. **Browse** opens that blueprint in a new Explorer tab, where you can search, filter and select records in the table; **Use *N* selected records** adds them to the filter. **Browse by** also lists such a relationship, with the records of all its target blueprints together, but a path can't continue past it.
 
 ## Context
 
@@ -118,7 +120,7 @@ Records that need attention also carry the `attricat.needs_attention` [system ta
 
 ## Save and share searches
 
-Everything you set up in the Explorer is kept in the page URL, so reloading the page or sending the link restores it.
+The Explorer keeps everything you set up in the page URL, so reloading the page or sending the link restores it.
 
 - **Save search** stores the search under a name. Choose **Private** to keep it to yourself, or **Workspace** to share it with every member who can read records. Open saved searches from the **Saved searches** list. The name must differ from every saved search you can already see.
 - Changing a saved search marks it as having unsaved changes. **Save changes** updates it; **Save search** saves a copy.

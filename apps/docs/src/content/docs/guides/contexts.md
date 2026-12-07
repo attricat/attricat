@@ -42,9 +42,9 @@ The `default` context always has the ID `00000000-0000-4000-8000-000000000001`.
 
 ## Change the tree
 
-You can move a context to a different parent with `acli context update <context-id> --parent-id <parent-id> --data <metadata-json>` or the [API](/reference/api/); the **Contexts** page only creates and deletes contexts. Before the move is saved, Attricat checks every record against its new inheritance chain. If any record would become invalid, for example by losing a required value, the move is rejected.
+You can move a context to a different parent with `acli context update <context-id> --parent-id <parent-id> --data <metadata-json>` or the [API](/reference/api/); the **Contexts** page only creates and deletes contexts. Before the move is saved, Attricat checks every record against its new inheritance chain. If any record would become invalid, for example by losing a required value, Attricat rejects the move.
 
-A context that still has child contexts, values, or extension runs cannot be deleted, and neither can `default`.
+You cannot delete `default`, or a context that still has child contexts, values, or extension runs.
 
 ## Work in a context
 
@@ -69,7 +69,7 @@ Contexts are not languages by default. If yours represent locales, record that i
 
 ## Contexts as publication channels
 
-Any context can be enabled as an export channel under **Manage → Exports**. Records are then published to it separately. See [Publishing](/guides/publishing/).
+Any context can be enabled as an export channel under **Manage → Exports**. You then publish records to it one by one. See [Publishing](/guides/publishing/).
 
 ## Contexts from solution packs
 

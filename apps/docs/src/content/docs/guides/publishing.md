@@ -5,7 +5,7 @@ description: Approve records for export per channel, and understand when an appr
 
 Publishing marks a record as approved by a person for a channel. A downstream system, such as a connector export or a storefront integration, can then send only approved records.
 
-Publication approves the record as it is now; Attricat does not store a copy. If the record changes, the approval is withdrawn until someone publishes it again, so nothing reaches a channel without someone having looked at its current state.
+Publication approves the record as it is now; Attricat does not store a copy. If the record changes, Attricat withdraws the approval until someone publishes it again, so a channel receives a record only after someone has reviewed its current state.
 
 ## Enable channels
 
@@ -51,7 +51,7 @@ PUT /publication-channels/{context_id}
 - `require_valid_record` re-checks the blueprint's record schema and its [checks](/builders/validation/#compare-attributes-with-checks) in the channel context. This catches problems that appear without an edit, such as a `relative_date` check on an expiry date.
 - Both are optional. Leaving one out keeps its current setting. `GET /publication-channels` shows them.
 
-Checks are evaluated live, in the channel context, when someone publishes. They do not use stored findings, so a fix counts immediately.
+Attricat evaluates the checks when someone publishes, in the channel context. It does not use stored findings, so a fix counts at once.
 
 If a check fails, nothing is published and the request returns `422 publication_checks_failed`. `error.details.context` is the channel code, and `error.details.violations` lists the failing rules and checks in the same shape as [validation errors](/builders/validation/#errors-and-how-to-fix-them). This applies to **Publish**, **Publish to all channels**, and publishing all records of a blueprint. In the bulk case, one failing record rejects the whole request, and each violation's `evidence.record_id` names the record.
 

@@ -94,7 +94,9 @@ Pole **Przeglądaj według** proponuje też ścieżki relacji, po relacjach same
 
 W polu **Przeglądaj według** wybierz inny atrybut relacji lub ścieżkę albo ukryj panel. Domyślnie panel otwiera się dla atrybutu wskazanego przez schemat w `views.explorer`, a w przeciwnym razie dla pierwszej relacji powiązanej z hierarchią. Schemat może też domyślnie pozostawiać panel zamknięty. Attricat zapamiętuje Twój wybór dla każdego schematu w tej przeglądarce, a zapisane i udostępnione wyszukiwania go zachowują.
 
-Aby wybrać kilka celów jednego atrybutu, użyj **Dodaj filtr** i wybierz atrybut relacji. Kilka zaznaczeń w jednym atrybucie domyślnie oznacza _dowolny z nich_. Gdy zaznaczysz więcej niż jeden, **Dopasowanie** w oknie wyboru przełącza między **Dowolny z wybranych** a **Wszystkie wybrane**; przy wszystkich rekord musi wskazywać każdy zaznaczony cel, a pigułka brzmi „wszystkie z …”. Przy filtrze takim jak **Pozycje – zawiera** każdy cel może być na innej pozycji: wszystkie z Widget i Gadget znajduje zamówienia z pozycją z widgetem i pozycją z gadgetem. Zaznaczenia w różnych atrybutach muszą pasować jednocześnie. Gdy relacja wskazuje kilka schematów, na przykład produkty i materiały, **Schemat celu** w oknie wyboru przełącza między ich rekordami. **Przeglądaj** otwiera ten schemat w nowej karcie przeglądarki rekordów, gdzie możesz wyszukiwać, filtrować i zaznaczać rekordy w tabeli; przycisk **Dodaj** z liczbą zaznaczonych rekordów dodaje je do filtra. **Przeglądaj według** również pokazuje taką relację, z rekordami wszystkich jej schematów docelowych razem, ale ścieżka nie może przez nią przejść dalej.
+Aby wybrać kilka celów jednego atrybutu, użyj **Dodaj filtr** i wybierz atrybut relacji. Kilka zaznaczeń w jednym atrybucie domyślnie oznacza _dowolny z nich_. Gdy zaznaczysz więcej niż jeden, **Dopasowanie** w oknie wyboru przełącza między **Dowolny z wybranych** a **Wszystkie wybrane**; przy wszystkich rekord musi wskazywać każdy zaznaczony cel, a pigułka brzmi „wszystkie z …”. Przy filtrze takim jak **Pozycje – zawiera** każdy cel może być na innej pozycji: wszystkie z Widget i Gadget znajduje zamówienia z pozycją z widgetem i pozycją z gadgetem. Zaznaczenia w różnych atrybutach muszą pasować jednocześnie.
+
+Gdy relacja wskazuje kilka schematów, na przykład produkty i materiały, **Schemat celu** w oknie wyboru przełącza między ich rekordami. **Przeglądaj** otwiera ten schemat w nowej karcie przeglądarki rekordów, gdzie możesz wyszukiwać, filtrować i zaznaczać rekordy w tabeli; przycisk **Dodaj** z liczbą zaznaczonych rekordów dodaje je do filtra. **Przeglądaj według** również pokazuje taką relację, z rekordami wszystkich jej schematów docelowych razem, ale ścieżka nie może przez nią przejść dalej.
 
 ## Kontekst
 
@@ -118,7 +120,7 @@ Rekordy wymagające uwagi mają też [tag systemowy](/pl/builders/modeling/#tagi
 
 ## Zapisywanie i udostępnianie wyszukiwań
 
-Wszystko, co ustawisz w Przeglądarce, jest przechowywane w adresie URL strony, więc przeładowanie strony lub wysłanie linku odtwarza ten stan.
+Przeglądarka przechowuje wszystko, co w niej ustawisz, w adresie URL strony, więc przeładowanie strony lub wysłanie linku odtwarza ten stan.
 
 - **Zapisz wyszukiwanie** zapisuje wyszukiwanie pod nazwą. Wybierz **Prywatne**, aby zachować je dla siebie, albo **Obszar roboczy**, aby udostępnić je każdemu członkowi, który może odczytywać rekordy. Zapisane wyszukiwania otwierasz z listy **Zapisane wyszukiwania**. Nazwa musi się różnić od nazw wszystkich zapisanych wyszukiwań, które już widzisz.
 - Zmiana zapisanego wyszukiwania oznacza je jako mające niezapisane zmiany. **Zapisz zmiany** je aktualizuje, a **Zapisz wyszukiwanie** zapisuje kopię.

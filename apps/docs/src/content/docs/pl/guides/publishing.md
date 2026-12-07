@@ -5,7 +5,7 @@ description: Zatwierdzaj rekordy do eksportu w poszczególnych kanałach i dowie
 
 Publikacja zapisuje, że ktoś zatwierdził rekord dla kanału. System zewnętrzny, taki jak eksport przez konektor lub integracja ze sklepem, może wtedy wysyłać tylko zatwierdzone rekordy.
 
-Publikacja zatwierdza rekord w jego obecnym stanie; Attricat nie przechowuje kopii. Jeśli rekord się zmieni, zatwierdzenie zostaje cofnięte, dopóki ktoś nie opublikuje go ponownie. Dzięki temu nic nie trafia do kanału, zanim ktoś nie sprawdzi aktualnego stanu rekordu.
+Publikacja zatwierdza rekord w jego obecnym stanie; Attricat nie przechowuje kopii. Jeśli rekord się zmieni, Attricat cofa zatwierdzenie, dopóki ktoś nie opublikuje go ponownie, więc rekord trafia do kanału dopiero wtedy, gdy ktoś przejrzy jego aktualny stan.
 
 ## Włącz kanały
 
@@ -51,7 +51,7 @@ PUT /publication-channels/{context_id}
 - `require_valid_record` ponownie sprawdza schemat rekordu i jego [kontrole](/pl/builders/validation/#porównuj-atrybuty-za-pomocą-kontroli) w kontekście kanału. Wychwytuje to problemy, które pojawiają się bez edycji, np. kontrolę `relative_date` daty wygaśnięcia.
 - Oba pola są opcjonalne. Pominięcie pola zachowuje jego bieżące ustawienie. `GET /publication-channels` je pokazuje.
 
-Kontrole są oceniane na bieżąco, w kontekście kanału, w chwili publikacji. Nie korzystają z zapisanych ustaleń, więc poprawka liczy się od razu.
+Attricat ocenia kontrole w chwili publikacji, w kontekście kanału. Nie korzysta z zapisanych ustaleń, więc poprawka liczy się od razu.
 
 Jeśli kontrola nie przejdzie, nic nie zostaje opublikowane, a żądanie zwraca `422 publication_checks_failed`. `error.details.context` to kod kanału, a `error.details.violations` wymienia reguły i kontrole, które nie przeszły, w tym samym formacie co [błędy walidacji](/pl/builders/validation/#błędy-i-ich-naprawa). Dotyczy to działań **Opublikuj**, **Opublikuj we wszystkich kanałach** oraz publikowania wszystkich rekordów schematu. Przy publikacji zbiorczej jeden rekord, który nie przejdzie kontroli, powoduje odrzucenie całego żądania, a `evidence.record_id` każdego naruszenia wskazuje ten rekord.
 
