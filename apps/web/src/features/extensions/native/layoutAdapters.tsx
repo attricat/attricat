@@ -13,7 +13,10 @@ import {
 } from './adapterSupport';
 
 /** Theme spacing for each UI kit spacing step. */
-const spacing = { none: 0, xs: 0.5, sm: 1, md: 2, lg: 3, xl: 4 } as const;
+// UI kit gaps in theme spacing units, which are 4px: xs 4px, sm 8px, md 16px,
+// lg 24px, xl 32px. md leaves room for an outlined field's label, which sits
+// above the field's box.
+const spacing = { none: 0, xs: 1, sm: 2, md: 4, lg: 6, xl: 8 } as const;
 
 const toneColors = {
   default: 'text.primary',
