@@ -15,9 +15,9 @@ that do not define them.
 - `table`: configured columns in the record explorer.
 - `quick_create`: the fields of the quick-create form, in order. Record
   blueprints only, under that name; see [Quick create](#quick-create).
-- `linked_create`: **New …** actions on the record page that create a record
-  of another blueprint linked to this one. Record blueprints only, under that
-  name; see [Linked create](#linked-create).
+- `linked_create`: **New …** items in the record page's Actions menu that
+  create a record of another blueprint linked to this one. Record blueprints
+  only, under that name; see [Linked create](#linked-create).
 - `explorer`: Explorer defaults. `browse_by` names the single-target
   relationship the browse rail lists first, a relationship path of up to three
   hops with `cardinality: one` such as `model.brand`, or is `false` to keep
@@ -390,8 +390,9 @@ record instead.
 
 ## Linked create
 
-`views.linked_create` declares actions on the record page that create a record
-of another blueprint whose relationship points at the current record:
+`views.linked_create` declares items in the record page's Actions menu that
+create a record of another blueprint whose relationship points at the current
+record:
 
 ```yaml
 # on the company blueprint
@@ -415,7 +416,9 @@ attribute the record schema does not require. Saving a blueprint through the
 API does not check the other blueprint, so an action can name one that is not
 published yet; the web app then leaves out actions that `offersLinkedCreate`
 refuses, as for [incoming relationship lists](#incoming-relationships),
-including those whose source blueprint has an `owner`.
+including those whose source blueprint has an `owner`, and those an
+`incoming_relationship_list` of the `detail` view already offers as a New
+button for the same `source_blueprint` and `field`.
 
 Both views are presentation only: adding, changing or removing them never
 blocks automatic record migration.

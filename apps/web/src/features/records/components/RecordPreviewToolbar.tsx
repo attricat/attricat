@@ -1,9 +1,9 @@
 import { Box } from '@mui/material';
 import type { ReactNode } from 'react';
 import { RecordActionsMenu } from './RecordActionsMenu';
-import { LinkedCreateActions } from './LinkedCreateActions';
 import { RecordPublishControls } from './RecordPublishControls';
 import type { RecordPublications } from './useRecordPublications';
+import type { ViewDefinition } from '../../views/schemas';
 
 type Props = {
   /** The record's blueprint, to open and to create another record of. */
@@ -12,7 +12,7 @@ type Props = {
     code: string;
     name: string;
     /** Its `linked_create` view offers to create records linking here. */
-    views?: Record<string, unknown>;
+    views?: Record<string, ViewDefinition>;
   };
   recordId: string;
   onOpenAgent: () => void;
@@ -69,11 +69,6 @@ export const RecordPreviewToolbar = ({
         publications={publications}
       />
       <Box sx={{ display: 'flex', gap: 1, ml: 'auto' }}>
-        <LinkedCreateActions
-          canCreate={canCreate}
-          recordId={recordId}
-          views={blueprint?.views}
-        />
         <RecordActionsMenu
           agentsUnavailableReason={agentsUnavailableReason}
           blueprint={blueprint}

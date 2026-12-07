@@ -151,7 +151,8 @@ test('starts a linked record from the record it links to', async ({ page }) => {
   const { contact, orderName } = await setUp();
   const buyer = await createRecord(contact, [scalar('title', 'Alan Turing')]);
   await page.goto(`/records/${buyer.id}`);
-  await page.getByRole('link', { name: `New ${orderName}` }).click();
+  await page.getByRole('button', { name: 'Actions' }).click();
+  await page.getByRole('menuitem', { name: `New ${orderName}` }).click();
   await expect(page.getByRole('combobox', { name: 'buyer' })).toHaveValue(
     'Alan Turing',
   );

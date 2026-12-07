@@ -24,6 +24,7 @@ export const viewBlockTypes = {
 
 /** Named views with platform meaning that this app reads by name. */
 export const namedViews = {
+  detail: 'detail',
   quickCreate: 'quick_create',
   linkedCreate: 'linked_create',
 } as const;

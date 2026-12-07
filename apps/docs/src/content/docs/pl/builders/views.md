@@ -17,7 +17,7 @@ Widoki są opcjonalne. Bez nich aplikacja internetowa pokazuje atrybuty w kolejn
 | `table` | Kolumny wyników w **Przeglądarce rekordów**. |
 | `explorer` | Ustawienia domyślne **Przeglądarki rekordów**, np. atrybut wyświetlany w panelu **Przeglądaj według**. |
 | `quick_create` | Pola formularza szybkiego tworzenia. Zobacz [Szybkie tworzenie](#szybkie-tworzenie). |
-| `linked_create` | Akcje **Nowy …** na stronie rekordu, które tworzą powiązany rekord. Zobacz [Tworzenie powiązanych rekordów](#tworzenie-powiązanych-rekordów). |
+| `linked_create` | Pozycje **Utwórz: …** w menu **Akcje** na stronie rekordu, które tworzą powiązany rekord. Zobacz [Tworzenie powiązanych rekordów](#tworzenie-powiązanych-rekordów). |
 
 Nie ma osobnego widoku edycji: rekordy edytuje się na miejscu w układzie szczegółów. Schemat, który definiuje `views.edit`, zostaje odrzucony.
 
@@ -180,7 +180,7 @@ Wymień atrybuty, które ustawiają użytkownicy, także relacje. Formularz zaws
 
 ## Tworzenie powiązanych rekordów
 
-`linked_create` dodaje do strony rekordu akcje, które tworzą rekord od razu powiązany z bieżącym, np. nowy kontakt ze strony firmy:
+`linked_create` dodaje do menu **Akcje** na stronie rekordu pozycje, które tworzą rekord od razu powiązany z bieżącym, np. nowy kontakt ze strony firmy:
 
 ```yaml
 # w schemacie firmy
@@ -191,7 +191,7 @@ views:
       - {source_blueprint: contact, field: company}
 ```
 
-Akcja ma etykietę **Utwórz:** z nazwą schematu kontaktu, a jej formularz otwiera się z `company` ustawionym na tę firmę. `field` musi być relacją schematu źródłowego wskazującą ten schemat, i to taką, którą przyjmuje formularz nowego rekordu: której nie ustawia przesunięcie i która nie jest tylko do odczytu. Akcja dla rekordów, które są częścią innego rekordu, np. pozycji zamówienia, nie jest pokazywana, bo dodaje się je u ich właściciela. Zobacz [`linked_create`](/pl/reference/blueprint/#linked_create).
+Akcja ma etykietę **Utwórz:** z nazwą schematu kontaktu, a jej formularz otwiera się z `company` ustawionym na tę firmę. `field` musi być relacją schematu źródłowego wskazującą ten schemat, i to taką, którą przyjmuje formularz nowego rekordu: której nie ustawia przesunięcie i która nie jest tylko do odczytu. Akcja dla rekordów, które są częścią innego rekordu, np. pozycji zamówienia, nie jest pokazywana, bo dodaje się je u ich właściciela. Nie jest też pokazywana akcja, którą lista `incoming_relationship_list` w układzie szczegółów już oferuje jako własny przycisk **Utwórz:**. Aby akcja była obok tworzonych przez nią rekordów, użyj takiej listy. Zobacz [`linked_create`](/pl/reference/blueprint/#linked_create).
 
 ## Hierarchie
 

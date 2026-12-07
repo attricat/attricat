@@ -17,7 +17,7 @@ Views are optional. Without them, the web app shows attributes in declaration or
 | `table` | The Explorer's result columns. |
 | `explorer` | Explorer defaults, such as the field the **Browse by** panel lists. |
 | `quick_create` | The fields of the quick-create form. See [Quick create](#quick-create). |
-| `linked_create` | **New …** actions on the record page that create a linked record. See [Creating linked records](#creating-linked-records). |
+| `linked_create` | **New …** items in the record page's **Actions** menu that create a linked record. See [Creating linked records](#creating-linked-records). |
 
 There is no separate edit view: records are edited in place on the detail layout. A blueprint that defines `views.edit` is rejected.
 
@@ -180,7 +180,7 @@ List attributes people set, relationships included. The form always adds the att
 
 ## Creating linked records
 
-`linked_create` adds actions to the record page that create a record already linked to the current one, such as a new contact from a company's page:
+`linked_create` adds items to the record page's **Actions** menu that create a record already linked to the current one, such as a new contact from a company's page:
 
 ```yaml
 # on the company blueprint
@@ -191,7 +191,7 @@ views:
       - {source_blueprint: contact, field: company}
 ```
 
-The action is labelled **New** with the contact blueprint's name, and its form opens with `company` set to the company. `field` must be a relationship of the source blueprint that targets this one, and one a new record's form takes: not set by a movement or otherwise read-only. An action for records that are part of another record, such as an order's lines, is not shown, since they are added on their owner. See [`linked_create`](/reference/blueprint/#linked_create).
+The action is labelled **New** with the contact blueprint's name, and its form opens with `company` set to the company. `field` must be a relationship of the source blueprint that targets this one, and one a new record's form takes: not set by a movement or otherwise read-only. An action for records that are part of another record, such as an order's lines, is not shown, since they are added on their owner. Neither is one that an `incoming_relationship_list` in the detail layout already offers as its own **New** button. To offer the action next to the records it creates, use such a list instead. See [`linked_create`](/reference/blueprint/#linked_create).
 
 ## Hierarchies
 

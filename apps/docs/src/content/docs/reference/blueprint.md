@@ -516,7 +516,7 @@ A selected attribute keeps all of the mixin's settings. To pick up changes in th
 | `table` | Explorer columns. | `table` |
 | `explorer` | Explorer defaults, such as the field the **Browse by** panel lists. | `explorer` |
 | `quick_create` | Fields of the quick-create form. Optional on record blueprints. | `quick_create` |
-| `linked_create` | **New …** actions on the record page that create linked records. Optional on record blueprints. | `linked_create` |
+| `linked_create` | **New …** items in the record page's **Actions** menu that create linked records. Optional on record blueprints. | `linked_create` |
 
 When `detail` or `table` is missing, the web app lists attributes in declaration order.
 
@@ -608,8 +608,8 @@ views:
 | `actions[].field` | code | Required | Relationship of the source blueprint that links the new record to the current one. Its targets must include this blueprint. |
 
 - Only a record blueprint can define it, and only under the name `linked_create`.
-- Each action appears on the record page as **New** followed by the source blueprint's name. Its form opens with `field` already set to the current record.
-- An action is not shown when the source blueprint has nothing to fill in or is [owned](#owned-records) by another blueprint, or when the create form does not take `field`: a movement's target or result, or another `readonly` attribute that `record_schema.required` does not list.
+- Each action appears in the record page's **Actions** menu as **New** followed by the source blueprint's name. Its form opens with `field` already set to the current record.
+- An action is not shown when the source blueprint has nothing to fill in or is [owned](#owned-records) by another blueprint, or when the create form does not take `field`: a movement's target or result, or another `readonly` attribute that `record_schema.required` does not list. It is also left out when an `incoming_relationship_list` in the `detail` layout offers a **New** button for the same `source_blueprint` and `field`.
 - A solution pack is checked while planning: `source_blueprint` must be a blueprint of the pack and `field` one of its relationships targeting this blueprint, as for the `relationships` of an `incoming_relationship_list`. `field` must also be one the create form takes, as above; otherwise planning fails. Saving through the API does not check the other blueprint.
 - Adding, changing or removing the view never blocks record migration.
 

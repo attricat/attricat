@@ -516,7 +516,7 @@ Wybrany atrybut zachowuje wszystkie ustawienia z mixinu. Aby uwzględnić zmiany
 | `table` | Kolumny przeglądarki rekordów. | `table` |
 | `explorer` | Ustawienia domyślne przeglądarki rekordów, np. atrybut wyświetlany w panelu **Przeglądaj według**. | `explorer` |
 | `quick_create` | Pola formularza szybkiego tworzenia. Opcjonalny w schematach rekordów. | `quick_create` |
-| `linked_create` | Akcje **Utwórz: …** na stronie rekordu, które tworzą powiązane rekordy. Opcjonalny w schematach rekordów. | `linked_create` |
+| `linked_create` | Pozycje **Utwórz: …** w menu **Akcje** na stronie rekordu, które tworzą powiązane rekordy. Opcjonalny w schematach rekordów. | `linked_create` |
 
 Gdy brakuje `detail` lub `table`, aplikacja webowa wyświetla atrybuty w kolejności deklaracji.
 
@@ -608,8 +608,8 @@ views:
 | `actions[].field` | kod | Wymagany | Relacja schematu źródłowego, która wiąże nowy rekord z bieżącym. Jej cele muszą obejmować ten schemat. |
 
 - Może go zdefiniować tylko schemat rekordów i tylko pod nazwą `linked_create`.
-- Każda akcja pojawia się na stronie rekordu jako **Utwórz:** z nazwą schematu źródłowego. Jej formularz otwiera się z `field` ustawionym już na bieżący rekord.
-- Akcja nie jest pokazywana, gdy schemat źródłowy nie ma nic do wypełnienia albo jest [składowy](#rekordy-składowe) w innym schemacie, ani gdy formularz tworzenia nie przyjmuje `field`: celu lub wyniku przesunięcia albo innego atrybutu `readonly`, którego nie wymienia `record_schema.required`.
+- Każda akcja pojawia się w menu **Akcje** na stronie rekordu jako **Utwórz:** z nazwą schematu źródłowego. Jej formularz otwiera się z `field` ustawionym już na bieżący rekord.
+- Akcja nie jest pokazywana, gdy schemat źródłowy nie ma nic do wypełnienia albo jest [składowy](#rekordy-składowe) w innym schemacie, ani gdy formularz tworzenia nie przyjmuje `field`: celu lub wyniku przesunięcia albo innego atrybutu `readonly`, którego nie wymienia `record_schema.required`. Nie jest też pokazywana, gdy lista `incoming_relationship_list` w układzie `detail` oferuje przycisk **Utwórz:** dla tego samego `source_blueprint` i `field`.
 - Pakiet rozwiązań jest sprawdzany podczas planowania: `source_blueprint` musi być schematem z pakietu, a `field` jego relacją wskazującą ten schemat, tak jak w `relationships` listy `incoming_relationship_list`. `field` musi też być polem, które przyjmuje formularz tworzenia, jak wyżej; w przeciwnym razie planowanie się nie udaje. Zapis przez API nie sprawdza drugiego schematu.
 - Dodanie, zmiana ani usunięcie widoku nigdy nie blokuje migracji rekordów.
 

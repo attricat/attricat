@@ -33,11 +33,14 @@ import type { RecordPublications } from './useRecordPublications';
 import { ActionMenuCloseContext } from '../../extensions/actions';
 import { useActionMenuAnchor } from '../../extensions/useActionMenuAnchor';
 import { mayCreate, useCreatableBlueprints } from '../creatable';
+import type { ViewDefinition } from '../../views/schemas';
+import { useLinkedCreateItems } from '../useLinkedCreateItems';
 import { useFieldDetailsStore } from '../fieldDetails';
 
 /**
- * The record's Actions menu: history, asking an agent, its blueprint, copying, creating,
- * extension actions, publishing and deleting.
+ * The record's Actions menu: history, asking an agent, its blueprint, copying,
+ * creating (another record, or one linking here as `views.linked_create`
+ * declares), extension actions, publishing and deleting.
  */
 export const RecordActionsMenu = ({
   agentsUnavailableReason,
@@ -56,8 +59,16 @@ export const RecordActionsMenu = ({
 }: {
   /** Why agents cannot run; disables asking and says so. */
   agentsUnavailableReason?: string;
-  /** The record's blueprint, to open and to create another record of. */
-  blueprint?: { id: string; code: string; name: string };
+  /**
+   * The record's blueprint, to open and to create another record of; its
+   * `linked_create` view offers to create records linking here.
+   */
+  blueprint?: {
+    id: string;
+    code: string;
+    name: string;
+    views?: Record<string, ViewDefinition>;
+  };
   /** The caller may create records in the workspace. */
   canCreate: boolean;
   canDelete: boolean;
@@ -87,6 +98,11 @@ export const RecordActionsMenu = ({
     blueprint ? [blueprint.code] : [],
     canCreate,
   );
+  const linkedCreateItems = useLinkedCreateItems({
+    canCreate,
+    recordId,
+    views: blueprint?.views,
+  });
   const choose = (action: () => void) => () => {
     close();
     action();
@@ -184,6 +200,18 @@ export const RecordActionsMenu = ({
           </ActionMenuItemContent>
         </RouterMenuItem>
       )}
+      {linkedCreateItems.map((item) => (
+        <RouterMenuItem
+          key={item.key}
+          onClick={close}
+          search={item.search}
+          to="/records/new"
+        >
+          <ActionMenuItemContent icon={PlusIcon}>
+            {item.label}
+          </ActionMenuItemContent>
+        </RouterMenuItem>
+      ))}
       {canWrite && schemaOutdated && (
         <RouterMenuItem
           onClick={close}
