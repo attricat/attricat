@@ -18,7 +18,6 @@ import {
   validateReusableAttribute,
 } from './api';
 import { definitionKinds } from '../definition-editor/constants';
-import { DefinitionWorkspace } from '../definition-editor/DefinitionWorkspace';
 import { useDefinitionCheck } from '../definition-editor/useDefinitionCheck';
 import { draftEditors } from '../drafts/constants';
 import { reusableAttributeQueryKeys } from './queryKeys';
@@ -37,6 +36,9 @@ import {
 import { reusableAttributeListOptions } from './queryOptions';
 import type { ReusableAttribute } from './schemas';
 import { LoadingState } from '../../components/LoadingState';
+import { DefinitionEditorModes } from '../visual-editor/components/DefinitionEditorModes';
+import { VisualDefinitionWorkspace } from '../visual-editor/components/VisualDefinitionWorkspace';
+import { ReusableAttributeVisualEditor } from './ReusableAttributeVisualEditor';
 
 export const ReusableAttributeEditorPage = ({
   definitionId,
@@ -81,9 +83,13 @@ const ReusableAttributeEditor = ({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const attribute = latestReusableAttributeRevisions(
-    attributes.data ?? [],
-  ).find((item) => item.definition_id === definitionId);
+  const latest = latestReusableAttributeRevisions(attributes.data ?? []);
+  const attribute = latest.find((item) => item.definition_id === definitionId);
+  const takenCodes = new Set(
+    latest
+      .filter((item) => item.definition_id !== definitionId)
+      .map((item) => item.code),
+  );
   const leaveEditor = () => navigate({ to: '/manage/reusable-attributes' });
   const editor = useDefinitionEditor({
     draftEditor: definitionId
@@ -122,6 +128,23 @@ const ReusableAttributeEditor = ({
     validate: (value, id, signal) =>
       validateReusableAttribute({ definition: value }, id, signal),
   });
+
+  const preview = check.result && (
+    <ReusableAttributePreview
+      key={check.result.value_type}
+      reusable={check.result}
+    />
+  );
+  const toolbar = (
+    <>
+      {editor.creating && (
+        <DefinitionTemplatesButton
+          disabled={save.isPending}
+          onClick={editor.openTemplates}
+        />
+      )}
+    </>
+  );
 
   if (definitionId && !attribute) {
     return (
@@ -166,29 +189,27 @@ const ReusableAttributeEditor = ({
       />
       <ApiErrorAlert error={save.error} sx={{ mt: 3 }} />
       {editor.dialogs}
-      <DefinitionWorkspace
+      <DefinitionEditorModes
         check={check}
         kind={definitionKinds.reusableAttribute}
         onChange={editor.setDefinition}
         onSave={saveDefinition}
-        preview={
-          check.result && (
-            <ReusableAttributePreview
-              key={check.result.value_type}
-              reusable={check.result}
-            />
-          )
-        }
+        preview={preview}
         readOnly={save.isPending}
-        toolbar={
-          editor.creating && (
-            <DefinitionTemplatesButton
-              disabled={save.isPending}
-              onClick={editor.openTemplates}
-            />
-          )
-        }
+        toolbar={toolbar}
         value={definition}
+        visual={(workspace) => (
+          <VisualDefinitionWorkspace {...workspace}>
+            <ReusableAttributeVisualEditor
+              creating={editor.creating}
+              definition={definition}
+              onChange={editor.setDefinition}
+              onShowYaml={workspace.onShowYaml}
+              readOnly={save.isPending}
+              takenCodes={takenCodes}
+            />
+          </VisualDefinitionWorkspace>
+        )}
       />
       <DefinitionSaveHint unchanged={!editor.creating && !isDirty} />
     </PageContainer>

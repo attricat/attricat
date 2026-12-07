@@ -20,6 +20,10 @@ import {
 } from './api';
 import { blueprintTemplates } from './blueprintEditorUtils';
 import { BlueprintEditorPage } from './BlueprintEditorPage';
+import {
+  editorModes,
+  editorModeStorageKey,
+} from '../visual-editor/editorModes';
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn(),
@@ -105,8 +109,11 @@ const editDefinition = (value: string) =>
 
 beforeEach(() => {
   vi.mocked(validateBlueprint).mockResolvedValue(checkedBlueprint);
+  // These tests edit YAML; the visual editor has its own below.
+  localStorage.setItem(editorModeStorageKey, JSON.stringify(editorModes.yaml));
 });
 afterEach(() => {
+  localStorage.clear();
   sessionStorage.clear();
   vi.mocked(createBlueprint).mockReset();
   vi.mocked(validateBlueprint).mockReset();
@@ -229,5 +236,83 @@ describe('BlueprintEditorPage', () => {
       await screen.findByText('Problem on line 6', {}, { timeout: 2000 }),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Go to line 6' })).toBeTruthy();
+  });
+
+  describe('in the visual editor', () => {
+    beforeEach(() => localStorage.removeItem(editorModeStorageKey));
+
+    const dismissTemplates = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Dismiss' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    };
+
+    it('starts new users in the visual editor and remembers YAML', async () => {
+      renderWithSession();
+      await dismissTemplates();
+      expect(
+        screen.getByRole('textbox', { name: 'Name' }).getAttribute('value'),
+      ).toBe('New blueprint');
+      expect(screen.queryByRole('textbox', { name: 'Definition' })).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'YAML' }));
+      await editorLoaded();
+      expect(localStorage.getItem(editorModeStorageKey)).toBe(
+        JSON.stringify(editorModes.yaml),
+      );
+    });
+
+    it('saves what the forms changed as YAML', async () => {
+      vi.mocked(createBlueprint).mockResolvedValueOnce({
+        blueprint: { id: 'blueprint-1' },
+      } as Awaited<ReturnType<typeof createBlueprint>>);
+      renderWithSession();
+      await dismissTemplates();
+      fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+        target: { value: 'Vehicle' },
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Add attribute' }));
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Add attribute',
+      });
+      fireEvent.change(within(dialog).getByRole('textbox', { name: 'Label' }), {
+        target: { value: 'Seat count' },
+      });
+      expect(
+        within(dialog)
+          .getByRole('textbox', { name: 'Code' })
+          .getAttribute('value'),
+      ).toBe('seat_count');
+      fireEvent.click(within(dialog).getByRole('checkbox'));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+      await waitFor(() => expect(createBlueprint).toHaveBeenCalled());
+      const saved = vi.mocked(createBlueprint).mock.calls[0][0];
+      expect(saved).toContain('code: vehicle\nname: Vehicle\n');
+      expect(saved).toContain('"required":["name","seat_count"]');
+      expect(saved).toMatch(
+        /- code: seat_count\n {4}name: Seat count\n {4}value_type: string\n$/,
+      );
+      // The template's comments stay.
+      expect(saved).toContain('# Required fields are enforced');
+    });
+
+    it('sends invalid YAML back to the YAML editor', async () => {
+      writeDraft(draftKey, {
+        savedAt: new Date().toISOString(),
+        source: null,
+        value: 'code: [unclosed',
+      });
+      renderWithSession();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Restore draft' }),
+      );
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Fix in YAML' }),
+      );
+      await editorLoaded();
+    });
   });
 });

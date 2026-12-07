@@ -1,0 +1,59 @@
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { parseVisualReusableAttribute } from '../visual-editor/visualModel';
+import { AttributeSettings } from '../visual-editor/components/AttributeSettings';
+import { EditorSection } from '../visual-editor/components/EditorSection';
+import { UnreadableDefinitionAlert } from '../visual-editor/components/UnreadableDefinitionAlert';
+
+/**
+ * Edits a reusable attribute definition through a form instead of YAML,
+ * with the same settings as an attribute in the visual blueprint editor.
+ * Every change is a small edit of the YAML text.
+ */
+export const ReusableAttributeVisualEditor = ({
+  creating,
+  definition,
+  onChange,
+  onShowYaml,
+  readOnly,
+  takenCodes,
+}: {
+  creating: boolean;
+  definition: string;
+  onChange: (definition: string) => void;
+  onShowYaml: () => void;
+  readOnly: boolean;
+  /** Codes other reusable attributes use, which a new one cannot take. */
+  takenCodes: ReadonlySet<string>;
+}) => {
+  const { t } = useTranslation();
+  const parsed = useMemo(
+    () => parseVisualReusableAttribute(definition),
+    [definition],
+  );
+  if (!('attribute' in parsed))
+    return (
+      <UnreadableDefinitionAlert
+        error={parsed}
+        onShowYaml={onShowYaml}
+        shapeMessage={t('reusableAttributes.visual.shape')}
+      />
+    );
+  const { attribute } = parsed;
+  return (
+    <EditorSection
+      description={t('reusableAttributes.visual.description')}
+      title={t('reusableAttributes.visual.title')}
+    >
+      <AttributeSettings
+        attribute={attribute}
+        definition={definition}
+        disabled={readOnly}
+        onChange={onChange}
+        onShowYaml={onShowYaml}
+        saved={!creating}
+        takenCodes={takenCodes}
+      />
+    </EditorSection>
+  );
+};

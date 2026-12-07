@@ -108,7 +108,25 @@ describe('definition snippets', () => {
       ({ id }) => id === 'textAttribute',
     )!;
     expect(apply(bases.blueprint, attribute)).toMatch(
-      /value_type: string\n {2}- code: code\n {4}name: Name\n {4}value_type: string\n$/,
+      /value_type: string\n\n {2}- code: code\n {4}name: Name\n {4}value_type: string\n$/,
+    );
+  });
+
+  it('separates a new list item like the items already there', () => {
+    const attribute = definitionSnippets.blueprint.find(
+      ({ id }) => id === 'textAttribute',
+    )!;
+    const compact =
+      'code: x\nattributes:\n  - code: a\n    value_type: string\n  - code: b\n    value_type: string\n';
+    expect(apply(compact, attribute)).toContain(
+      'code: b\n    value_type: string\n  - code: code',
+    );
+    const spaced = compact.replace(
+      'string\n  - code: b',
+      'string\n\n  - code: b',
+    );
+    expect(apply(spaced, attribute)).toContain(
+      'code: b\n    value_type: string\n\n  - code: code',
     );
   });
 

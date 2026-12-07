@@ -1,18 +1,7 @@
-import {
-  Alert,
-  Box,
-  Button,
-  IconButton,
-  Paper,
-  Stack,
-  Tooltip,
-  Typography,
-} from '@mui/material';
-import { PanelRightCloseIcon, PanelRightOpenIcon } from 'lucide-react';
+import { Box, Stack } from '@mui/material';
 import type { editor } from 'monaco-editor';
 import {
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -29,13 +18,11 @@ import { DefinitionFoldControls } from './DefinitionFoldControls';
 import { DefinitionInsertMenu } from './DefinitionInsertMenu';
 import { useDefinitionLayout } from './definitionLayout';
 import { DefinitionOutlineButton } from './DefinitionOutlineButton';
+import { DefinitionPreviewPanel } from './DefinitionPreviewPanel';
+import { DefinitionPreviewToggle } from './DefinitionPreviewToggle';
 import { DefinitionProblemsButton } from './DefinitionProblemsButton';
 import { DefinitionSplitHandle } from './DefinitionSplitHandle';
-import {
-  DefinitionCursorContext,
-  DefinitionRevealContext,
-  type RevealDefinition,
-} from './definitionReveal';
+import type { RevealDefinition } from './definitionReveal';
 import {
   revealDefinitionTarget,
   revealSelectionSource,
@@ -43,8 +30,7 @@ import {
 } from './revealDefinitionTarget';
 import { updateServerDiagnostic } from './definitionLanguage';
 import { snippetEdit, type DefinitionSnippet } from './definitionSnippets';
-import { checkStatuses, type DefinitionCheck } from './useDefinitionCheck';
-import { compactIconSize } from '../../components/iconSizes';
+import type { DefinitionCheck } from './useDefinitionCheck';
 
 const lineOf = (text: string, offset: number) =>
   text.slice(0, offset).split('\n').length;
@@ -88,7 +74,6 @@ export const DefinitionWorkspace = ({
   value: string;
 }) => {
   const { t } = useTranslation();
-  const previewHeadingId = useId();
   const [mounted, setMounted] = useState<MountedEditor>();
   const [cursor, setCursor] = useState<number>();
   const layout = useDefinitionLayout();
@@ -189,28 +174,10 @@ export const DefinitionWorkspace = ({
         <DefinitionFoldControls editor={mounted?.editor} />
         <Box sx={{ flexGrow: 1 }} />
         <DefinitionProblemsButton mounted={mounted} />
-        <Tooltip
-          title={
-            layout.previewHidden
-              ? t('definitionEditor.layout.showPreview')
-              : t('definitionEditor.layout.hidePreview')
-          }
-        >
-          <IconButton
-            aria-label={
-              layout.previewHidden
-                ? t('definitionEditor.layout.showPreview')
-                : t('definitionEditor.layout.hidePreview')
-            }
-            onClick={layout.togglePreview}
-          >
-            {layout.previewHidden ? (
-              <PanelRightOpenIcon aria-hidden size={compactIconSize} />
-            ) : (
-              <PanelRightCloseIcon aria-hidden size={compactIconSize} />
-            )}
-          </IconButton>
-        </Tooltip>
+        <DefinitionPreviewToggle
+          hidden={layout.previewHidden}
+          onToggle={layout.togglePreview}
+        />
         <DefinitionCheckChip
           check={check}
           errorLine={errorLine}
@@ -261,62 +228,24 @@ export const DefinitionWorkspace = ({
             onResize={layout.resize}
           />
         )}
-        <Paper
-          aria-labelledby={previewHeadingId}
+        <DefinitionPreviewPanel
+          check={check}
+          cursor={cursor}
+          errorAction={
+            errorLine === undefined
+              ? undefined
+              : {
+                  label: t('definitionEditor.check.goToLine', {
+                    line: errorLine,
+                  }),
+                  onClick: showError,
+                }
+          }
           hidden={layout.previewHidden}
-          component="section"
-          sx={{
-            maxHeight: { lg: definitionEditorHeight },
-            overflow: 'auto',
-            p: 2,
-          }}
-          variant="outlined"
+          reveal={reveal}
         >
-          <Typography component="h2" id={previewHeadingId} variant="subtitle1">
-            {t('definitionEditor.preview.title')}
-          </Typography>
-          {check.error && (
-            <Alert severity="error" sx={{ mt: 1 }}>
-              {check.error}
-              {errorLine !== undefined && (
-                <Box sx={{ mt: 1 }}>
-                  <Button
-                    color="inherit"
-                    onClick={showError}
-                    size="small"
-                    variant="outlined"
-                  >
-                    {t('definitionEditor.check.goToLine', { line: errorLine })}
-                  </Button>
-                </Box>
-              )}
-            </Alert>
-          )}
-          {check.result === undefined ? (
-            <Typography color="textSecondary" sx={{ mt: 1 }} variant="body2">
-              {check.status === checkStatuses.checking
-                ? t('definitionEditor.preview.checking')
-                : t('definitionEditor.preview.empty')}
-            </Typography>
-          ) : (
-            <>
-              {check.stale && check.status === checkStatuses.invalid && (
-                <Typography
-                  color="textSecondary"
-                  sx={{ mt: 1 }}
-                  variant="body2"
-                >
-                  {t('definitionEditor.preview.stale')}
-                </Typography>
-              )}
-              <DefinitionRevealContext value={reveal ?? null}>
-                <DefinitionCursorContext value={cursor}>
-                  {preview}
-                </DefinitionCursorContext>
-              </DefinitionRevealContext>
-            </>
-          )}
-        </Paper>
+          {preview}
+        </DefinitionPreviewPanel>
       </Box>
     </Box>
   );

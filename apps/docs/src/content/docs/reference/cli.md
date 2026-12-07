@@ -70,6 +70,7 @@ Commands that download files, artifacts, or metrics require `--output <path>` an
 | `4` | The API returned an error. |
 | `5` | The API returned invalid JSON or a response over the size limit. |
 | `6` | `record migrate-bulk` left records undone: some failed, or were skipped by a run that isn't a dry run. Its summary still goes to standard output. |
+| `7` | `blueprint pull --check` found files that are missing or differ from the server. Its summary still goes to standard output. |
 
 ```json
 { "error": { "code": "invalid_blueprint_definition", "message": "blueprints must define at least one attribute", "status": 422 } }
@@ -176,6 +177,7 @@ acli blueprint sequences <blueprint-id>
 acli blueprint advance-sequence <blueprint-id> <attribute-code> <next-value> [--period <period>]
 acli blueprint publish-records <blueprint-id> <version> --context-id <channel>
 acli blueprint publish-records-all <blueprint-id> <version>
+acli blueprint pull [--dir <directory>] [--code <code> ...] [--include-drafts] [--check]
 
 acli reusable-attribute list [--include-drafts]
 acli reusable-attribute filter-fields --blueprint <code>
@@ -192,6 +194,10 @@ acli reusable-attribute group apply <record-id> <group-id>
 ```
 
 `safe-migration-batch` refuses a version while `migration-impact` lists `blockers`, the revision changes records cannot follow automatically. It also refuses a version that removes attributes still holding values; when `migration-impact` reports `requires_removal_disposition`, add `--archive-removed-values` to archive those values. `reusable-attribute filter-fields` lists the reusable attributes the Explorer offers as filters on a blueprint's records.
+
+#### Blueprints in a repository
+
+`blueprint pull` writes each blueprint's latest published definition to `<dir>/<code>.yaml` (default directory `blueprints`), exactly as the API stores it, so blueprints changed in the web app can be committed with the rest of your files. Files of other blueprints are left alone. `--code` limits it to some blueprints, and `--include-drafts` takes the latest revision even when it is a draft. The JSON summary lists each blueprint's `version`, `status`, `path` and `change` (`created`, `updated` or `unchanged`). With `--check` nothing is written, and the command exits with `7` when a file is missing or differs.
 
 ### Contexts
 

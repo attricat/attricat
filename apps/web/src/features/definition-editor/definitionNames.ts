@@ -103,6 +103,12 @@ export const nameUsages = (
 
 const validCode = new RegExp(codePattern);
 
+/** Why `code` is not a valid code, if it is not. */
+export const invalidCodeProblem = (code: string) =>
+  validCode.test(code)
+    ? undefined
+    : i18n.t('definitionEditor.diagnostics.invalidCode');
+
 /**
  * Why `name` cannot replace `declared`, if it cannot. Taking a name another
  * attribute or include declares would merge their references.
@@ -112,8 +118,8 @@ export const renameProblem = (
   declared: DeclaredName,
   name: string,
 ) => {
-  if (!validCode.test(name))
-    return i18n.t('definitionEditor.diagnostics.invalidCode');
+  const invalid = invalidCodeProblem(name);
+  if (invalid) return invalid;
   const taken =
     name !== declared.name &&
     outline.entries.some(

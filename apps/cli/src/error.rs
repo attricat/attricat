@@ -26,6 +26,10 @@ pub(crate) enum CliError {
     /// A bulk command ran but left work undone; `summary` says what.
     #[error("some records were not migrated")]
     Incomplete { summary: String },
+    /// A `--check` found local files that differ from the server; `summary`
+    /// lists them.
+    #[error("local files differ from the server")]
+    Differs { summary: String },
 }
 
 impl CliError {
@@ -36,13 +40,14 @@ impl CliError {
             Self::Api { .. } => 4,
             Self::InvalidResponse | Self::ResponseTooLarge => 5,
             Self::Incomplete { .. } => 6,
+            Self::Differs { .. } => 7,
         }
     }
 
     /// What the command still reports on standard output.
     pub(crate) fn output(&self) -> Option<&str> {
         match self {
-            Self::Incomplete { summary } => Some(summary),
+            Self::Incomplete { summary } | Self::Differs { summary } => Some(summary),
             _ => None,
         }
     }
@@ -56,6 +61,7 @@ impl CliError {
             Self::InvalidResponse => "invalid_response",
             Self::ResponseTooLarge => "response_too_large",
             Self::Incomplete { .. } => "incomplete",
+            Self::Differs { .. } => "files_differ",
         }
     }
 

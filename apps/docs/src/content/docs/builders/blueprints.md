@@ -19,9 +19,22 @@ You can write blueprints in two places:
 
   `validate` runs every check that saving runs without storing anything. Add `--blueprint-id <id>` to check a file as that blueprint's next revision.
 
-Both paths store the YAML exactly as written. Keeping blueprint files in version control alongside your integration code works well; the CLI sends them unchanged.
+Both paths store the YAML exactly as written. Keeping blueprint files in version control alongside your integration code works well; the CLI sends them unchanged. Blueprints changed in the web app come back to your files with `acli blueprint pull`; see [Keep blueprints in a repository](#keep-blueprints-in-a-repository).
 
 You need `blueprints.write` to create drafts and `blueprints.publish` to publish them.
+
+### The visual editor
+
+The blueprint editor opens in **Visual** mode, which edits a blueprint through forms instead of YAML. Switch to **YAML** at any time with the buttons above it; the editor remembers your choice.
+
+- **Blueprint** sets the name, description and, for a new blueprint, the code. While you name a new blueprint, its code follows the name until you change it.
+- **Attributes** lists what each record stores, in the order of the record form. **Add attribute** asks for a label and a type, such as Text, Choice from a list, Number, Date, Link to records, File or User or team. Its code follows the label until you change it. Tick **Required** to require a value on every record.
+- Open an attribute to change its label, help text and type, and the settings of that type: length and format limits for text, a range for numbers, the options of a choice, the blueprints a link points to and how many records it holds, or whether users or teams can be chosen. You can also set a default value, make it read-only in the web app, or show it as a table column.
+- Drag an attribute by its handle, or use **Move up** and **Move down** in its menu, to reorder the form. **Remove** also removes it from views and required fields; the check names any other reference, such as in rules or unique keys.
+- **Picker label** chooses the attributes that name a record when someone links to it.
+- **More settings** lists what the visual editor leaves to YAML, such as rules, statuses, movements and custom views. It keeps them, and their comments, as they are.
+
+Each change in the visual editor edits only the YAML lines it needs, so comments and formatting stay. The preview, the save check and **Review changes** work as in the YAML editor. A saved attribute keeps its code, because records store values under it.
 
 ### The web editor
 
@@ -40,6 +53,17 @@ The blueprint editor and the [reusable attribute](/builders/modeling/#reuse-attr
 - When the editor marks mistakes, a button above it counts them; each click (or F8) shows the next one with its explanation.
 - When you revise a blueprint, **Review changes** compares your edits with the version you started from and names the attributes the revision adds and removes, before you save.
 - Press Ctrl+S (Command+S on a Mac) to save.
+
+### Keep blueprints in a repository
+
+The API stores every definition exactly as it was saved, from either editor. To keep blueprints edited in the web app under version control, pull them into your repository and commit the result:
+
+```sh
+acli blueprint pull --dir blueprints
+git diff blueprints/
+```
+
+Each blueprint is written to `<dir>/<code>.yaml`. Add `--include-drafts` to take unpublished drafts too, or `--check` in a scheduled job to fail when the web app has changes that are not committed yet. See [the CLI reference](/reference/cli/#blueprints-in-a-repository).
 
 ## Step 1: the smallest valid blueprint
 

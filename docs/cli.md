@@ -78,6 +78,7 @@ acli blueprint get <blueprint-id>
 acli blueprint get-version <blueprint-id> <version>
 acli blueprint resolve <code> [--include-drafts]
 acli blueprint resolve <code> --version <version>
+acli blueprint pull [--dir <directory>] [--code <code> ...] [--include-drafts] [--check]
 
 acli reusable-attribute list [--include-drafts]
 acli reusable-attribute filter-fields --blueprint <code>
@@ -632,6 +633,31 @@ Default blueprint listing and resolution return only published revisions. Use
 `acli blueprint list --include-drafts` to inspect drafts; exact
 `blueprint get-version` reads are also draft-visible.
 
+## Keeping Blueprints in a Repository
+
+Blueprints edited in the web app, in either the visual or the YAML editor, can
+still live under version control. The visual editor changes only the lines a
+change needs, so comments and formatting survive, and the API stores each
+definition exactly as saved. `blueprint pull` writes those definitions back to
+files:
+
+```sh
+acli blueprint pull --dir blueprints
+git diff blueprints/
+```
+
+Each blueprint goes to `<dir>/<code>.yaml`, replaced atomically, and files of
+other blueprints are left alone. By default the command takes each
+blueprint's latest published revision; `--include-drafts` takes the latest
+revision even when it is a draft. Repeat `--code` to pull only some
+blueprints. The JSON summary lists each blueprint's `version`, `status`,
+`path`, and `change`: `created`, `updated`, or `unchanged`.
+
+`--check` writes nothing and exits with `7` when a file is missing or differs
+from the server, so a scheduled job can report blueprints that were changed in
+the web app but not yet committed. To send committed changes the other way,
+use `blueprint create-version` with the file.
+
 ## Input Files
 
 Context file:
@@ -737,5 +763,6 @@ check violations or unique-key conflicts), the CLI passes it through
 unchanged as `error.details`.
 
 Exit codes are `0` for success, `2` for local input/configuration errors, `3`
-for transport errors, `4` for API error responses, `5` for invalid API JSON, and
-`6` for a bulk command that left records undone.
+for transport errors, `4` for API error responses, `5` for invalid API JSON,
+`6` for a bulk command that left records undone, and `7` for a `--check` that
+found local files that differ from the server.

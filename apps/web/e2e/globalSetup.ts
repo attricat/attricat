@@ -24,6 +24,10 @@ import {
   e2eWebUrl,
 } from './ports.ts';
 import { e2eLoginIdentifier } from './workspaceIdentity.ts';
+import {
+  editorModes,
+  editorModeStorageKey,
+} from '../src/features/visual-editor/editorModes.ts';
 
 const workspaceRoot = new URL('../../..', import.meta.url).pathname;
 const bootstrapOwnerId = '00000000-0000-4000-8000-000000000201';
@@ -368,6 +372,11 @@ export default async () => {
     await page.waitForURL(`${e2eWebUrl}/`);
     await provisionUser(context, fixtureEmail, fixturePassword);
     await provisionUser(context, resetEmail, resetPassword);
+    // Specs drive the blueprint editor's YAML; the visual editor spec opts in.
+    await page.evaluate(
+      ([key, mode]) => localStorage.setItem(key, JSON.stringify(mode)),
+      [editorModeStorageKey, editorModes.yaml] as const,
+    );
     await context.storageState({ path: storageStatePath });
     await browser.close();
 

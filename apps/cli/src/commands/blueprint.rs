@@ -1,4 +1,8 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
 use clap::Subcommand;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::cli::SourceInput;
@@ -6,7 +10,7 @@ use serde_json::json;
 
 use crate::error::CliError;
 use crate::input::read_source;
-use crate::transport::{Api, flag, segment, with_query};
+use crate::transport::{Api, flag, persist_temporary_file, segment, temporary_file, with_query};
 
 /// The removal disposition that archives a removed attribute's values.
 const ARCHIVE_DISPOSITION: &str = "archive";
@@ -96,6 +100,174 @@ pub(crate) enum BlueprintCommand {
         #[arg(long)]
         include_drafts: bool,
     },
+    /// Write each blueprint's latest definition to `<DIR>/<code>.yaml`, exactly
+    /// as stored, so a repository can keep blueprints edited in the web app
+    /// under version control. Files of other blueprints are left alone.
+    Pull {
+        /// Directory to write into; created when missing.
+        #[arg(long, default_value = "blueprints")]
+        dir: PathBuf,
+        /// Pull only this blueprint; repeat for several. Defaults to all.
+        #[arg(long = "code", value_name = "CODE")]
+        codes: Vec<String>,
+        /// Pull the latest revision even when it is an unpublished draft.
+        #[arg(long)]
+        include_drafts: bool,
+        /// Write nothing; exit with status 7 when a file is missing or differs.
+        #[arg(long)]
+        check: bool,
+    },
+}
+
+/// A blueprint revision as `GET /blueprints` lists it, reduced to what a
+/// pull writes.
+#[derive(Debug, Deserialize)]
+pub(crate) struct ListedBlueprint {
+    pub(crate) code: String,
+    pub(crate) version: i64,
+    pub(crate) status: String,
+    pub(crate) definition: String,
+}
+
+/// What pulling one blueprint does to its file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum PullChange {
+    Created,
+    Updated,
+    Unchanged,
+}
+
+impl PullChange {
+    fn writes(self) -> bool {
+        self != Self::Unchanged
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct PullEntry<'a> {
+    pub(crate) blueprint: &'a ListedBlueprint,
+    pub(crate) path: PathBuf,
+    pub(crate) change: PullChange,
+}
+
+/// The extension of pulled definition files.
+const DEFINITION_EXTENSION: &str = "yaml";
+
+/// Blueprint codes are ASCII letters, digits, hyphens and underscores, which
+/// keeps each file inside the pull directory.
+fn is_blueprint_code(code: &str) -> bool {
+    !code.is_empty()
+        && code
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+}
+
+/// Decides, for each listed blueprint `codes` selects (all when empty),
+/// which file it goes to and whether that file changes. Fails when a
+/// requested code is not listed.
+pub(crate) fn plan_pull<'a>(
+    blueprints: &'a [ListedBlueprint],
+    codes: &[String],
+    dir: &Path,
+) -> Result<Vec<PullEntry<'a>>, CliError> {
+    if let Some(missing) = codes
+        .iter()
+        .find(|code| !blueprints.iter().any(|blueprint| &blueprint.code == *code))
+    {
+        return Err(CliError::Input(format!(
+            "no blueprint has the code {missing}; pass --include-drafts for one that is not published"
+        )));
+    }
+    let mut entries = Vec::new();
+    for blueprint in blueprints
+        .iter()
+        .filter(|blueprint| codes.is_empty() || codes.contains(&blueprint.code))
+    {
+        if !is_blueprint_code(&blueprint.code) {
+            return Err(CliError::InvalidResponse);
+        }
+        let path = dir.join(format!("{}.{DEFINITION_EXTENSION}", blueprint.code));
+        let change = match fs::read_to_string(&path) {
+            Ok(current) if current == blueprint.definition => PullChange::Unchanged,
+            Ok(_) => PullChange::Updated,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => PullChange::Created,
+            Err(error) => {
+                return Err(CliError::Input(format!(
+                    "cannot read {}: {error}",
+                    path.display()
+                )));
+            }
+        };
+        entries.push(PullEntry {
+            blueprint,
+            path,
+            change,
+        });
+    }
+    entries.sort_by(|left, right| left.blueprint.code.cmp(&right.blueprint.code));
+    Ok(entries)
+}
+
+/// Writes the files `entries` change, each replaced atomically.
+fn write_pull(entries: &[PullEntry<'_>], dir: &Path) -> Result<(), CliError> {
+    if !entries.iter().any(|entry| entry.change.writes()) {
+        return Ok(());
+    }
+    fs::create_dir_all(dir)
+        .map_err(|error| CliError::Input(format!("cannot create {}: {error}", dir.display())))?;
+    for entry in entries.iter().filter(|entry| entry.change.writes()) {
+        let mut temporary = temporary_file(&entry.path, "definition file")?;
+        std::io::Write::write_all(&mut temporary, entry.blueprint.definition.as_bytes()).map_err(
+            |error| CliError::Input(format!("cannot write {}: {error}", entry.path.display())),
+        )?;
+        persist_temporary_file(temporary, &entry.path, "definition file")?;
+    }
+    Ok(())
+}
+
+pub(crate) fn pull_summary(entries: &[PullEntry<'_>], dir: &Path, check: bool) -> String {
+    let changed = entries.iter().filter(|entry| entry.change.writes()).count();
+    json!({
+        "directory": dir,
+        "check": check,
+        "changed": changed,
+        "blueprints": entries.iter().map(|entry| json!({
+            "code": entry.blueprint.code,
+            "version": entry.blueprint.version,
+            "status": entry.blueprint.status,
+            "path": entry.path,
+            "change": entry.change,
+        })).collect::<Vec<_>>(),
+    })
+    .to_string()
+}
+
+async fn pull_blueprints(
+    api: &Api,
+    dir: &Path,
+    codes: &[String],
+    include_drafts: bool,
+    check: bool,
+) -> Result<String, CliError> {
+    let listed = api
+        .get_value(&with_query(
+            "/blueprints",
+            [("include_drafts", flag(include_drafts))],
+        ))
+        .await?;
+    let blueprints: Vec<ListedBlueprint> =
+        serde_json::from_value(listed).map_err(|_| CliError::InvalidResponse)?;
+    let entries = plan_pull(&blueprints, codes, dir)?;
+    let summary = pull_summary(&entries, dir, check);
+    if check {
+        if entries.iter().any(|entry| entry.change.writes()) {
+            return Err(CliError::Differs { summary });
+        }
+    } else {
+        write_pull(&entries, dir)?;
+    }
+    Ok(summary)
 }
 
 pub(crate) async fn blueprint_command(
@@ -254,6 +426,12 @@ pub(crate) async fn blueprint_command(
             ))
             .await
         }
+        BlueprintCommand::Pull {
+            dir,
+            codes,
+            include_drafts,
+            check,
+        } => pull_blueprints(api, &dir, &codes, include_drafts, check).await,
         BlueprintCommand::Resolve {
             code,
             version: None,
