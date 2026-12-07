@@ -44,9 +44,12 @@ declare module '@mui/material/styles' {
   interface PaletteColor {
     /** A faint background in the color, behind content that keeps its own. */
     tint?: string;
+    /** The color as text or a line icon, where the fill is too faint. */
+    foreground?: string;
   }
   interface SimplePaletteColorOptions {
     tint?: string;
+    foreground?: string;
   }
   interface Palette {
     /** Fill and text of each preset tag color. */
@@ -112,6 +115,7 @@ export const makeTheme = (mode: DesignMode) => {
         main: c.semantic.warning.main,
         contrastText: c.semantic.warning.onMain,
         tint: c.semantic.warning.tint,
+        foreground: c.semantic.warning.foreground,
       },
       error: { main: c.semantic.error.main, tint: c.semantic.error.tint },
       info: { main: c.semantic.info.main, tint: c.semantic.info.tint },

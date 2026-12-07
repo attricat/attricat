@@ -64,6 +64,8 @@ export const StatusLockNotice = ({
             mb: 2,
             py: 0,
             '& .MuiAlert-icon, & .MuiAlert-action': { py: 0 },
+            // Amber, like the locks beside the fields it covers.
+            '& .MuiAlert-icon': { color: 'warning.foreground' },
           }}
         >
           <Box component="span">

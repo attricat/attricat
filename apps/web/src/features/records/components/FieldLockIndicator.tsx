@@ -25,7 +25,8 @@ export const FieldLockIndicator = ({ reason }: { reason: string }) => (
       role="img"
       sx={{
         borderRadius: 0.5,
-        color: 'text.secondary',
+        // Amber, as on warning alerts, in its readable foreground shade.
+        color: 'warning.foreground',
         display: 'inline-flex',
         flexShrink: 0,
         // Clear of the label, as the diagnostics button's padding keeps it.
