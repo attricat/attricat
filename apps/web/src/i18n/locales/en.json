@@ -741,6 +741,8 @@
     "viewRecordId": "View record ID",
     "viewRecordIdWithId": "View record ID {{recordId}}",
     "copyRecordId": "Copy record ID",
+    "showFieldDetails": "Show field details",
+    "hideFieldDetails": "Hide field details",
     "fieldConnections": {
       "required": "Required by the record schema.",
       "schemaConditionSource": "The record schema's requirements for <fields/> depend on it.",

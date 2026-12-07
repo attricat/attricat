@@ -12,6 +12,7 @@ import {
   useFieldFindings,
   worstSeverity,
 } from '../fieldDiagnostics';
+import { useFieldDetailsStore } from '../fieldDetails';
 import { attributeLabel } from '../recordDisplay';
 import { attributeValueTypes } from '../valueTypes';
 import { useRevealField } from '../../views/fieldReveal';
@@ -86,6 +87,7 @@ const FieldDiagnostics = ({
   // Runs once the popover has closed, whose focus trap would take focus back.
   const afterClose = useRef<() => void>(undefined);
   const revealField = useRevealField();
+  const detailsShown = useFieldDetailsStore((state) => state.shown);
   if (!diagnostics) return null;
   const showInDefinition = diagnostics.showInDefinition?.(attribute.code);
   const label = attributeLabel(attribute);
@@ -94,7 +96,12 @@ const FieldDiagnostics = ({
       connection.attributeCodes.includes(attribute.code),
     ) ?? [];
   const severity = findings && worstSeverity(findings);
-  const Icon = severity || editorProblem ? CircleAlertIcon : InfoIcon;
+  const problem = Boolean(severity) || editorProblem;
+  // With field details switched off, only a field with something wrong
+  // keeps its button: nowhere else on the field does that show.
+  if (diagnostics.followsDetailsSwitch && !detailsShown && !problem)
+    return null;
+  const Icon = problem ? CircleAlertIcon : InfoIcon;
   return (
     <>
       <Tooltip title={t('records.fieldDiagnostics.tooltip')}>

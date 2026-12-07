@@ -767,6 +767,8 @@
     "viewRecordId": "Wyświetl identyfikator rekordu",
     "viewRecordIdWithId": "Wyświetl identyfikator rekordu {{recordId}}",
     "copyRecordId": "Kopiuj identyfikator rekordu",
+    "showFieldDetails": "Pokaż szczegóły pól",
+    "hideFieldDetails": "Ukryj szczegóły pól",
     "fieldConnections": {
       "required": "Wymagane przez schemat rekordu.",
       "schemaConditionSource": "Od tego pola zależą wymagania schematu rekordu dla: <fields/>.",

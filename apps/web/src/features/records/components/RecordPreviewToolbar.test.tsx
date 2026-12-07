@@ -179,6 +179,7 @@ describe('record actions menu', () => {
     ).toEqual([
       'Changes',
       'Copy record ID',
+      'Show field details',
       'Duplicate record',
       'Delete record',
     ]);
@@ -266,7 +267,12 @@ describe('record actions menu', () => {
     const menu = await openActions();
     expect(
       menu.getAllByRole('menuitem').map((item) => item.textContent),
-    ).toEqual(['Changes', 'Open blueprint: Product', 'Copy record ID']);
+    ).toEqual([
+      'Changes',
+      'Open blueprint: Product',
+      'Copy record ID',
+      'Show field details',
+    ]);
   });
 
   it('asks an agent from the menu once the record has loaded', async () => {

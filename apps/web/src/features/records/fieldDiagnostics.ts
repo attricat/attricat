@@ -45,6 +45,12 @@ export type FieldDiagnostics = {
    * editor's preview supplies it.
    */
   showInDefinition?: (code: string) => (() => void) | undefined;
+  /**
+   * Whether the record Actions menu's field details switch decides if a
+   * field without problems shows its button. Only record pages, which have
+   * that menu, set it.
+   */
+  followsDetailsSwitch?: boolean;
 };
 
 /**

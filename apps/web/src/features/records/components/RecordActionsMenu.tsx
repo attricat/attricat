@@ -2,6 +2,7 @@ import {
   CircleArrowUpIcon,
   CopyIcon,
   GlobeIcon,
+  InfoIcon,
   PlusIcon,
   RefreshCwIcon,
   RotateCcwIcon,
@@ -32,6 +33,7 @@ import type { RecordPublications } from './useRecordPublications';
 import { ActionMenuCloseContext } from '../../extensions/actions';
 import { useActionMenuAnchor } from '../../extensions/useActionMenuAnchor';
 import { mayCreate, useCreatableBlueprints } from '../creatable';
+import { useFieldDetailsStore } from '../fieldDetails';
 
 /**
  * The record's Actions menu: history, asking an agent, its blueprint, copying, creating,
@@ -78,6 +80,7 @@ export const RecordActionsMenu = ({
   const { t } = useTranslation();
   const { anchor, close, open } = useActionMenuAnchor();
   const copyText = useCopyToClipboard();
+  const fieldDetails = useFieldDetailsStore();
   // A blueprint with nothing to fill in, such as a stock level, has no
   // create form to open.
   const creatable = useCreatableBlueprints(
@@ -140,6 +143,17 @@ export const RecordActionsMenu = ({
         onClick={choose(() => void copyText(recordId))}
       >
         {t('records.copyRecordId')}
+      </ActionMenuItem>
+      {/* Remembered for every record: the buttons are for blueprint work. */}
+      <ActionMenuItem
+        icon={InfoIcon}
+        onClick={choose(() => fieldDetails.setShown(!fieldDetails.shown))}
+      >
+        {t(
+          fieldDetails.shown
+            ? 'records.hideFieldDetails'
+            : 'records.showFieldDetails',
+        )}
       </ActionMenuItem>
       {/* Duplicating creates a record, which needs a workspace grant. */}
       {canCreate && onDuplicate && (

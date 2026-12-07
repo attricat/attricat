@@ -43,7 +43,10 @@ Each field tells you where its value comes from:
 - **Managed in Default** means the attribute can only be edited in the default context.
 - **Managed by system actions** means the attribute is `readonly`: an integration, workflow, or agent maintains it.
 - **Changed only by movement records** means the attribute is a balance, such as a stock level. See [Stock levels and other balances](#stock-levels-and-other-balances).
-- **Locked while the record is *X*** means the record's status freezes this field. See [Controlled records](#controlled-records).
+
+A lock beside a field's label means you can't change the field here. Point at the lock, or move to it with Tab, to see why: the record's movement was posted, other records link to this one, or the record's status locks the field (see [Controlled records](#controlled-records)).
+
+**Show field details** in the record's **Actions** menu adds a details button beside each field, with its code, value type, where its value comes from, how the blueprint ties it to other fields, and its data quality findings. This browser remembers the choice for every record. A field with findings, or whose extension editor failed to load, shows its button even while details are hidden.
 
 Every save validates the whole record in every context. If a change would make any context invalid, it is not saved: it stays in the field with the error, and the page shows how many changes are not saved yet. Rejected changes are sent again with the next field you save, so you can fill several missing required values one after another. Escape in a field drops its rejected change. See [Validation](/builders/validation/).
 
@@ -94,7 +97,7 @@ Image-only file fields show an image gallery. Select an image to open a larger p
 Some blueprints use statuses to control a record's lifecycle. Then:
 
 - The status select disables the transitions you may not make and says why: the transition needs a permission or role you do not have, or someone other than you must make it (for example, the person who submitted a document cannot approve it).
-- In a finalized status, such as *Released*, some or all fields are read-only, files cannot be added or removed, and the record cannot be deleted. A notice above the fields names the status that locks them and the statuses you can change it to. To correct the record, change its status with the correction transition the blueprint provides, and then edit. Owners and administrators can also choose **Unlock…** in the notice to move the status to any option, even without a correction transition. Corrections and unlocks are recorded in the audit log.
+- In a finalized status, such as *Released*, some or all fields are read-only, files cannot be added or removed, and the record cannot be deleted. The lock beside each read-only field names the status that locks it and the statuses you can change it to. To correct the record, change its status with the correction transition the blueprint provides, and then edit. Owners and administrators also see a line above the fields with **Unlock…**, which moves the status to any option, even without a correction transition. Corrections and unlocks are recorded in the audit log.
 - When a record is approved, the approval is tied to the exact content that was reviewed. Editing that content voids the approval, and the record returns to an earlier status in the same save.
 - Files of finalized records can be kept under a retention hold until a set date.
 
@@ -107,7 +110,7 @@ Some blueprints keep a running total that other records change, such as a stock 
 - The total is shown as a value, never as an editable field: only receipts, issues, and other movement records change it.
 - Saving a receipt or issue changes the total at once. An issue that would take it below its minimum, usually zero, is not saved, and the message says how much is available.
 - On a receipt or issue, a relationship such as **Unit conversion** may offer only the targets that fit another field, such as the conversions of the selected product. Until that field has a value, every target is offered.
-- After a receipt or issue is saved, the quantity and the links its movement used are shown as values, with a notice above the fields. Its other fields stay editable.
+- After a receipt or issue is saved, the quantity and the links its movement used are shown as values, each with a lock beside its label. Its other fields stay editable.
 - To correct a saved receipt or issue, choose **Reverse record** in its **Actions** menu. A new record moves the same amount back and opens. A record can be reversed once, a reversal cannot be reversed, and a receipt can be reversed only while its goods are still in stock. Then record the correct one.
 - Receipts and issues cannot be deleted, and a stock item that still holds stock cannot be deleted either. **Duplicate record** on a receipt or issue creates a new movement that changes the total again.
 
