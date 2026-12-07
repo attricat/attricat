@@ -82,7 +82,14 @@ export const ExtensionsInstalledPage = () => {
               >
                 <Box>
                   <Typography component="h3" variant="h6">
-                    {name} <InstallationStateChip state={extension.state} />{' '}
+                    <RouterLink
+                      params={{ extensionId: extension.extension_id }}
+                      to="/manage/extensions/$extensionId"
+                      underline="hover"
+                    >
+                      {name}
+                    </RouterLink>{' '}
+                    <InstallationStateChip state={extension.state} />{' '}
                     <ExtensionUpdateChip update={update} />
                   </Typography>
                   <Typography color="textSecondary">
