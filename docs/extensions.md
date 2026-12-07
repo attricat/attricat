@@ -1335,9 +1335,9 @@ record with `POST
 Host ABI 1.1 adds what marketplace and storefront exporters (Amazon SP-API,
 Shopify Admin GraphQL, Allegro REST) need without ambient network, file
 system or credential access. The integrations themselves live in their own
-repositories. `examples/marketplace-export` contains a test exporter for all
-three, a local mock of their APIs and an end-to-end script; see
-[Testing exports locally](#testing-exports-locally).
+repositories. The reference extension, `attricat-extension-example`, contains
+a test exporter for all three, a local mock of their APIs and an end-to-end
+script; see [Testing exports locally](#testing-exports-locally).
 
 ### Handler and batch outcomes
 
@@ -2248,8 +2248,8 @@ dialog frame should call `attricat.dialog.close()` on Escape. Closing it
   refuse commands from every other panel. A command from this outlet
   additionally requires the caller to hold `extensions.manage`, on top of the
   route's `records.write`, because the panel only appears on the management
-  page. The marketplace test exporter's `field-map` contribution and command
-  exercise this in `examples/marketplace-export/e2e.mjs`.
+  page. The reference extension's `field-map` contribution and command
+  exercise this in its `e2e/marketplace/verify.mjs`.
 
 - **`data_health_card`** (`panel`, requiring `client.data_health_card`)
   appears as a host-owned card below the Data Health summary cards, only when
@@ -2691,39 +2691,37 @@ materialization or runtime failures.
 
 ### Testing exports locally
 
-`examples/marketplace-export/mock-server/server.mjs` serves Shopify, Amazon
-(LWA, SP-API, S3 feed documents) and Allegro stand-ins over HTTPS for
-`*.mock.test`, with the test CA in `apps/api/tests/fixtures/mock-tls`, plus an
-inspection API on `http://127.0.0.1:9080` (`/state`, `/requests`, `/fail` to
-inject 429, 5xx or a response that never arrives, `/allegro/approve`). It never
-contacts the real services. Point the broker at it in development only
-(`ATTRICAT_DEVTOOLS=true`):
+The reference extension (`attricat-extension-example`, see
+[Local extension integration testing](#local-extension-integration-testing))
+exports published listings to Shopify, Amazon and Allegro. Its
+`e2e/marketplace/mock-server.mjs` (`just mock-marketplace`) serves stand-ins
+for those APIs (Amazon with LWA, SP-API and S3 feed documents) over HTTPS for
+`*.mock.test`, with a copy of the test CA in `apps/api/tests/fixtures/mock-tls`,
+plus an inspection API on `http://127.0.0.1:9080` (`/state`, `/requests`,
+`/fail` to inject 429, 5xx or a response that never arrives,
+`/allegro/approve`). It never contacts the real services. Point the broker at
+it in development only (`ATTRICAT_DEVTOOLS=true`), with `EXAMPLE` the
+extension checkout:
 
 ```sh
 EXTENSION_DEV_EGRESS_RESOLVE=*.mock.test=127.0.0.1:9443
-EXTENSION_DEV_EGRESS_CA_FILE=$PWD/apps/api/tests/fixtures/mock-tls/ca.pem
+EXTENSION_DEV_EGRESS_CA_FILE=$EXAMPLE/e2e/marketplace/tls/ca.pem
 EXTENSION_PUBLIC_FILE_BASE_URL=http://127.0.0.1:$API_PORT/api/public/extension-files/
 EXTENSION_OAUTH_CALLBACK_URL=http://127.0.0.1:$API_PORT/api/public/extension-oauth/callback
 EXTENSION_OAUTH_RETURN_URL=http://127.0.0.1:$WEB_PORT/manage/extensions/
 ```
 
-Then build the test exporter, start the mock and run the scenario against the
-worktree stack:
-
-```sh
-node examples/marketplace-export/pack.mjs
-node examples/marketplace-export/mock-server/server.mjs &
-source .worktree && API_LOG=<api log file> node examples/marketplace-export/e2e.mjs
-```
-
-The scenario side-loads the exporter, creates Shopify (client credentials),
-Amazon (refresh token) and Allegro (device code, and an authorization code
-authorized through the OAuth callback) connections, publishes
-listings with variants and an image, and checks variants, staged image
-uploads, single-item and feed listings polled to completion, Allegro offer
-commands polled through deferral, rejections, throttling, a 5xx, an uncertain
-push reconciled by SKU, a single-record retry, withdrawal after unpublishing,
-and that no credential reaches the API log or the mock's query strings.
+Restart the API, side-load the extension with every capability and host
+permission granted, start the mock and run the scenario from the extension
+checkout with `just e2e-marketplace` (its README has the exact commands). It
+creates Shopify (client credentials), Amazon (refresh token) and Allegro
+(device code, and an authorization code authorized through the OAuth callback)
+connections, publishes listings with variants and an image, and checks
+variants, staged image uploads, single-item and feed listings polled to
+completion, Allegro offer commands polled through deferral, rejections,
+throttling, a 5xx, an uncertain push reconciled by SKU, a single-record retry,
+withdrawal after unpublishing, and that no credential reaches the API log or
+the mock's query strings.
 
 The Rust suites `extension_export_platform`, `extension_brokered_egress` and
 `extension_export_scale` (in `apps/api/tests`) cover the same contracts against

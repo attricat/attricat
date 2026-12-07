@@ -62,12 +62,7 @@ fn rust_sources(directory: &Path) -> Vec<String> {
 #[test]
 fn schema_accepts_every_parsed_repository_definition() {
     let root = repository_root();
-    let mut definitions: Vec<String> = ["category", "color", "product"]
-        .iter()
-        .map(|name| {
-            fs::read_to_string(root.join(format!("examples/relationships/{name}.yaml"))).unwrap()
-        })
-        .collect();
+    let mut definitions = Vec::new();
     for directory in ["crates/blueprint/tests", "apps/api/tests"] {
         for source in rust_sources(&root.join(directory)) {
             definitions.extend(embedded_definitions(&source));

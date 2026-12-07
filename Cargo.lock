@@ -599,15 +599,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "attricat-marketplace-test-component"
-version = "1.31.1"
-dependencies = [
- "base64 0.23.1",
- "serde_json",
- "wit-bindgen 0.63.0",
-]
-
-[[package]]
 name = "attricat-repository"
 version = "1.31.1"
 dependencies = [

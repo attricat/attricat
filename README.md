@@ -109,7 +109,6 @@ See [agent configuration](docs/configuration.md#agent-provider) and the
 
 - [Documentation index](docs/index.md)
 - [Writing blueprints](docs/blueprints.md)
-- [Relationships walkthrough](examples/relationships/README.md)
 - [CLI](docs/cli.md)
 - [API reference](docs/api.md)
 - [Configuration](docs/configuration.md)
