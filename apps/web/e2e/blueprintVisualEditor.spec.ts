@@ -50,6 +50,10 @@ const dragTo = async (
     }
   }).toPass();
   await page.mouse.up();
+  // The drop ends with an animation; act on the page once it is over.
+  await expect(
+    page.locator('[aria-grabbed="true"], [data-dnd-dropping]'),
+  ).toHaveCount(0);
 };
 
 const blueprintName = (page: Page) =>
@@ -191,6 +195,9 @@ test('edits views in their own tab and the preview follows', async ({
 });
 
 test('lays out the record page with blocks', async ({ page }) => {
+  // Tall enough that the layout does not scroll: dragging near the edge of
+  // a scrolling list scrolls it, which moves the target under the pointer.
+  await page.setViewportSize({ width: 1280, height: 1600 });
   // Dragging between lists must not leave React and the page out of step.
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
