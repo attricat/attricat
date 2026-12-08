@@ -3,6 +3,7 @@ import { Box, Paper, Stack, Typography, useTheme } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { DocumentationButton } from '../../components/DocumentationButton';
 import { PageContainer } from '../../components/PageContainer';
 import { PageHeader } from '../../components/PageHeader';
 import { getVisibleManagementNavigationItems } from '../../components/navigation';
@@ -20,6 +21,7 @@ export const ManagementDashboardPage = () => {
   return (
     <PageContainer>
       <PageHeader
+        actions={<DocumentationButton />}
         description={t('management.dashboardDescription')}
         icon={ManagementIcon}
         title={t('management.dashboardTitle')}

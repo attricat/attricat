@@ -127,7 +127,9 @@ describe('DashboardPage', () => {
       name: 'Filter shortcuts',
     });
     const shown = () =>
-      screen.queryAllByRole('link').map((link) => link.textContent);
+      within(screen.getByRole('region', { name: 'Shortcuts' }))
+        .queryAllByRole('link')
+        .map((link) => link.textContent);
 
     fireEvent.change(filter, { target: { value: ' ORD ' } });
     expect(shown()).toEqual(['Orders']);
@@ -159,7 +161,16 @@ describe('DashboardPage', () => {
     renderPage();
 
     expect(await screen.findByText('No shortcuts yet')).toBeTruthy();
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Set up shortcuts' })).toBeNull();
+  });
+
+  it('links to the documentation in a new tab', async () => {
+    vi.mocked(listSidebarExploreNavigation).mockResolvedValue([]);
+    renderPage();
+
+    const link = await screen.findByRole('link', { name: /Documentation/ });
+    expect(link.getAttribute('href')).toBe('https://docs.attricat.com/');
+    expect(link.getAttribute('target')).toBe('_blank');
   });
 
   it('reports shortcuts that fail to load', async () => {

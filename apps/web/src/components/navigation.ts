@@ -80,7 +80,7 @@ const primaryNavigationItems = [
   },
 ] as const;
 
-// Shown in the navigation footer, above the documentation link.
+// Shown in the navigation footer, above the account item.
 export const inboxNavigationItem = {
   icon: InboxIcon,
   labelKey: 'navigation.inbox',

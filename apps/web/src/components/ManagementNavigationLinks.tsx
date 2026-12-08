@@ -8,12 +8,14 @@ import {
   ListSubheader,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { useDocumentationUrl } from '../app/documentation';
 import {
   getVisibleManagementNavigationItems,
   navigationRoutes,
 } from './navigation';
 import { NavigationIcon } from './NavigationIcon';
-import { ManagementIcon } from './systemIcons';
+import { NewTabIcon } from './NewTabIcon';
+import { DocumentationIcon, ManagementIcon } from './systemIcons';
 
 type ManagementNavigationLinksProps = {
   items: ReturnType<typeof getVisibleManagementNavigationItems>;
@@ -27,6 +29,7 @@ export const ManagementNavigationLinks = ({
   pathname,
 }: ManagementNavigationLinksProps) => {
   const { t } = useTranslation();
+  const documentationUrl = useDocumentationUrl();
   return (
     <>
       <ListItemButton
@@ -64,6 +67,22 @@ export const ManagementNavigationLinks = ({
           </ListItemButton>
         </Fragment>
       ))}
+      <ListSubheader component="div" disableSticky>
+        {t('navigation.managementGroups.help')}
+      </ListSubheader>
+      <ListItemButton
+        component="a"
+        href={documentationUrl('home')}
+        onClick={onNavigate}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        <ListItemIcon>
+          <NavigationIcon icon={DocumentationIcon} />
+        </ListItemIcon>
+        <ListItemText primary={t('navigation.documentation')} />
+        <NewTabIcon />
+      </ListItemButton>
     </>
   );
 };

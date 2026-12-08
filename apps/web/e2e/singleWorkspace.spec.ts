@@ -26,7 +26,7 @@ const signInAsFixture = async (page: Page) => {
   await page.getByLabel('Email').fill('fixture@example.test');
   await page.getByLabel('Password').fill('e2e-only-fixture-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Account' })).toBeVisible();
 };
 
 test('the server publishes the defaults it was started with', async () => {
@@ -88,7 +88,8 @@ test('sign-in skips the workspace step in a single-workspace deployment', async 
   await signInAsFixture(page);
 
   // Signing out lands on the same step, not on a workspace prompt.
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Account' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(
     (url) => url.pathname === `/login/${e2eLoginIdentifier}`,
   );

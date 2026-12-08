@@ -147,7 +147,7 @@ test('sets up single sign-on, signs in with it, and explains a refusal', async (
       .getByRole('button', { name: 'Continue with E2E SSO' })
       .click();
     await expect(
-      visitor.getByRole('button', { name: 'Sign out' }),
+      visitor.getByRole('button', { name: 'Account' }),
     ).toBeVisible();
     await context.close();
 

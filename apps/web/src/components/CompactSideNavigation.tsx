@@ -50,7 +50,6 @@ export const CompactSideNavigation = ({
   const agentsUnavailableReason = useAgentsUnavailableReason();
   const {
     canBrowseExtensions,
-    documentationHref,
     exploreLinkProps,
     managementItems,
     pathname,
@@ -184,7 +183,6 @@ export const CompactSideNavigation = ({
             pathname={pathname}
           />
         }
-        documentationHref={documentationHref}
         onProfileClick={panels.closeAll}
         onSignOut={onSignOut}
         pathname={pathname}

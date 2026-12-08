@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 
 test('opens Profile and manages a personal API token', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('link', { name: 'Profile' }).click();
+  await page.getByRole('button', { name: 'Account' }).click();
+  await page.getByRole('menuitem', { name: 'Profile' }).click();
 
   await expect(page).toHaveURL(/\/profile$/);
   await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();

@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
-import { useDocumentationUrl } from '../app/documentation';
 import { useCan } from '../features/auth/useCan';
 import { sessionOptions } from '../features/auth/queryOptions';
 import { capabilities } from '../features/auth/capabilities';
@@ -13,7 +12,6 @@ import {
 
 /** What the compact rail and the mobile drawer both show. */
 export const useSideNavigation = () => {
-  const documentationUrl = useDocumentationUrl();
   // Only what the links show, so other search changes do not re-render it.
   const { pathname, search } = useRouterState({
     select: ({ location }) => ({
@@ -31,7 +29,6 @@ export const useSideNavigation = () => {
   const exploreActive = pathname === navigationRoutes.explore;
   return {
     canBrowseExtensions,
-    documentationHref: documentationUrl('home'),
     exploreLinkProps: {
       allRecordsSelected: exploreActive && !search.locked,
       selectedBlueprintCode: exploreActive ? search.blueprint : undefined,

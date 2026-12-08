@@ -20,6 +20,7 @@ type NavigationItemProps = {
   accessibleLabel?: string;
   ariaControls?: string;
   ariaExpanded?: boolean;
+  ariaHasPopup?: 'menu';
   compact: boolean;
   /** Disables the item and says why in its tooltip. */
   disabledReason?: string;
@@ -38,6 +39,7 @@ export const NavigationItem = ({
   accessibleLabel,
   ariaControls,
   ariaExpanded,
+  ariaHasPopup,
   compact,
   disabledReason,
   href,
@@ -52,6 +54,7 @@ export const NavigationItem = ({
   const buttonProps = {
     'aria-controls': ariaControls,
     'aria-expanded': ariaExpanded,
+    'aria-haspopup': ariaHasPopup,
     'aria-label': accessibleLabel ?? label,
     onClick,
     selected,

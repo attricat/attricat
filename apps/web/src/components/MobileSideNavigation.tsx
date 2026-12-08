@@ -45,7 +45,6 @@ export const MobileSideNavigation = ({
   const agentsUnavailableReason = useAgentsUnavailableReason();
   const {
     canBrowseExtensions,
-    documentationHref,
     exploreLinkProps,
     managementItems,
     pathname,
@@ -198,9 +197,7 @@ export const MobileSideNavigation = ({
               pathname={pathname}
             />
           }
-          documentationHref={documentationHref}
-          onDocumentationClick={onNavigate}
-          onProfileClick={() => onNavigate?.()}
+            onProfileClick={() => onNavigate?.()}
           onSignOut={onSignOut}
           pathname={pathname}
         />

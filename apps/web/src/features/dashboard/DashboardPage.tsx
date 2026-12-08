@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
+import { DocumentationButton } from '../../components/DocumentationButton';
 import { navigationRoutes } from '../../components/navigation';
 import { PageContainer } from '../../components/PageContainer';
 import { PageHeader } from '../../components/PageHeader';
@@ -21,6 +22,7 @@ export const DashboardPage = () => {
   return (
     <PageContainer>
       <PageHeader
+        actions={<DocumentationButton />}
         eyebrow={session.data?.workspace_name || undefined}
         icon={DashboardIcon}
         title={t('dashboard.title')}

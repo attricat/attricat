@@ -306,6 +306,7 @@
     "workflows": "Przepływy pracy",
     "rules": "Reguły jakości danych",
     "profile": "Profil",
+    "account": "Konto",
     "workspaceManagement": "Zarządzanie obszarem roboczym",
     "dashboard": "Panel",
     "manage": "Zarządzanie",
@@ -322,7 +323,8 @@
       "automation": "Automatyzacja",
       "dataOperations": "Operacje na danych",
       "access": "Dostęp i nadzór",
-      "system": "System"
+      "system": "System",
+      "help": "Pomoc"
     }
   },
   "auth": {

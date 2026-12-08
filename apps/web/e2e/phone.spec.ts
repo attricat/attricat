@@ -40,11 +40,13 @@ views:
       },
     );
     await page.goto('/records/new');
-    const toggle = page.getByRole('button', {
+    await page.getByRole('button', { name: 'Account' }).click();
+    const toggle = page.getByRole('menuitem', {
       name: colorScheme === 'dark' ? 'Dark mode' : 'Light mode',
       exact: true,
     });
     if (await toggle.isVisible()) await toggle.click();
+    await page.keyboard.press('Escape');
     await page
       .getByRole('combobox', { name: 'Blueprint', exact: true })
       .click();

@@ -302,6 +302,7 @@
     "workflows": "Workflows",
     "rules": "Data quality rules",
     "profile": "Profile",
+    "account": "Account",
     "workspaceManagement": "Workspace management",
     "dashboard": "Dashboard",
     "manage": "Manage",
@@ -318,7 +319,8 @@
       "automation": "Automation",
       "dataOperations": "Data operations",
       "access": "Access and governance",
-      "system": "System"
+      "system": "System",
+      "help": "Help"
     }
   },
   "auth": {

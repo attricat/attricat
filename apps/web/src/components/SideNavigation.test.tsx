@@ -281,25 +281,63 @@ describe('SideNavigation', () => {
     ).toBeTruthy();
   });
 
-  it('always links to the documentation in a new tab', () => {
-    renderNavigation(vi.fn(), { compact: true });
+  it('links to the documentation from the Manage pane in a new tab', () => {
+    renderNavigation(vi.fn(), { compact: true, manageOpen: true });
 
-    const compactLink = screen.getByRole('link', { name: 'Documentation' });
-    expect(compactLink.getAttribute('href')).toBe('https://docs.attricat.com/');
-    expect(compactLink.getAttribute('target')).toBe('_blank');
-    expect(compactLink.getAttribute('rel')).toBe('noopener noreferrer');
+    const link = within(
+      screen.getByRole('navigation', { name: 'Manage' }),
+    ).getByRole('link', { name: /Documentation/ });
+    expect(link.getAttribute('href')).toBe('https://docs.attricat.com/');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
-  it('shows the documentation link in the mobile primary navigation', () => {
+  it('shows the documentation link in the mobile Manage section', () => {
     const onNavigate = renderNavigation();
 
-    expect(screen.queryByRole('link', { name: 'Documentation' })).toBeNull();
     fireEvent.click(
       screen.getByRole('button', { name: 'Back to main navigation' }),
     );
-    fireEvent.click(screen.getByRole('link', { name: 'Documentation' }));
+    expect(screen.queryByRole('link', { name: /Documentation/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
+    fireEvent.click(screen.getByRole('link', { name: /Documentation/ }));
 
     expect(onNavigate).toHaveBeenCalledOnce();
+  });
+
+  it('opens the profile and signs out from the account menu', async () => {
+    vi.mocked(currentSession).mockResolvedValue({
+      capabilities: {},
+      display_name: 'Ada Owner',
+      email: 'ada@example.test',
+    } as never);
+    const onSignOut = vi.fn();
+    renderNavigation(vi.fn(), { compact: true, onSignOut });
+
+    expect(screen.queryByRole('menuitem', { name: 'Sign out' })).toBeNull();
+    const account = screen.getByRole('button', { name: 'Account' });
+    fireEvent.click(account);
+
+    expect(account.getAttribute('aria-expanded')).toBe('true');
+    expect(await screen.findByText('Ada Owner')).toBeTruthy();
+    expect(screen.getByText('ada@example.test')).toBeTruthy();
+    expect(
+      screen.getByRole('menuitem', { name: 'Profile' }).getAttribute('href'),
+    ).toBe('/profile');
+    expect(screen.getByRole('menuitem', { name: 'Dark mode' })).toBeTruthy();
+    const documentation = screen.getByRole('menuitem', {
+      name: /Documentation/,
+    });
+    expect(documentation.getAttribute('href')).toBe(
+      'https://docs.attricat.com/',
+    );
+    expect(documentation.getAttribute('target')).toBe('_blank');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
+
+    expect(onSignOut).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect(screen.queryByRole('menuitem', { name: 'Sign out' })).toBeNull(),
+    );
   });
 
   it('keeps compact Explore and Manage panels mutually exclusive', async () => {
@@ -364,7 +402,8 @@ describe('SideNavigation', () => {
     renderNavigation(vi.fn(), { compact: true });
     fireEvent.click(screen.getByRole('link', { name: 'Apps' }));
     expect(screen.getByRole('navigation', { name: 'Apps' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: 'Profile' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Profile' }));
     expect(screen.queryByRole('navigation', { name: 'Apps' })).toBeNull();
   });
 

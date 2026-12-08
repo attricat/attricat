@@ -24,10 +24,10 @@ test('a member changes their password from the profile', async ({
   const page = await here.newPage();
   const otherPage = await elsewhere.newPage();
   await signIn(page, member.email, member.password);
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Account' })).toBeVisible();
   await signIn(otherPage, member.email, member.password);
   await expect(
-    otherPage.getByRole('button', { name: 'Sign out' }),
+    otherPage.getByRole('button', { name: 'Account' }),
   ).toBeVisible();
 
   await page.goto('/profile');
@@ -60,7 +60,7 @@ test('a member changes their password from the profile', async ({
   await signIn(fresh, member.email, member.password);
   await expect(fresh.getByRole('alert')).toBeVisible();
   await signIn(fresh, member.email, newPassword);
-  await expect(fresh.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(fresh.getByRole('button', { name: 'Account' })).toBeVisible();
 
   const notice = async () => {
     const messages = await fetch(`${e2eMailpitUrl}/api/v1/messages`).then(
