@@ -48,6 +48,39 @@ export const attributeTarget = (
   return { block, focus };
 };
 
+/** Keys that name a block, the first one present selected on revealing it. */
+const namingKeys = ['code', 'field', 'text', 'label', 'type'] as const;
+
+/**
+ * Where the definition declares the item at `path`: a mapping, such as an
+ * attribute (`['attributes', 2]`) or a layout block, with the key that names
+ * it selected, or a plain value, such as a field in a list, selected whole.
+ */
+export const pathDefinition = (
+  text: string,
+  path: readonly (string | number)[],
+): DefinitionTarget | undefined => {
+  const outline = scanYaml(text);
+  const block = outline.collections.find(
+    (collection) =>
+      collection.path.length === path.length &&
+      collection.path.every((part, index) => part === path[index]),
+  )?.range;
+  if (!block) {
+    const value = outline.entryAt([...path])?.valueRange;
+    return value && { block: value, focus: value };
+  }
+  const focus = namingKeys
+    .map((key) => outline.entryAt([...path, key])?.valueRange)
+    .find((range) => range !== undefined);
+  // A block mapping's range runs up to the next item; the highlight stops at
+  // its own last line.
+  let end = block.end;
+  while (end > block.start && /\s/.test(outline.text[end - 1] ?? '')) end--;
+  const trimmed = { ...block, end };
+  return { block: trimmed, focus: focus ?? trimmed };
+};
+
 const viewTarget = (
   outline: YamlOutline,
   name: string,

@@ -62,6 +62,11 @@ export const checkDelayMs = 600;
 /** How long a place shown from the preview stays highlighted. */
 export const revealHighlightMs = 1500;
 export const definitionEditorHeight = 'calc(100vh - 280px)';
+/**
+ * From this screen width on, the editor and its preview sit side by side,
+ * each scrolling on its own; on narrower screens the preview follows below.
+ */
+export const definitionSplitBreakpoint = 'md';
 /** Completion lookups reuse cached workspace data for this long. */
 export const referenceStaleTimeMs = 60_000;
 

@@ -1,4 +1,4 @@
-import { Checkbox, Chip, FormControlLabel, Stack } from '@mui/material';
+import { Checkbox, FormControlLabel, Stack } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { lexiconText } from '../../lexicon/lexicon';
 import {
@@ -8,11 +8,13 @@ import {
   removeTableColumn,
 } from '../viewEdits';
 import { columnRenderers, type TableColumn } from '../viewModel';
-import { fieldKinds } from '../constants';
+import { definitionKeys, fieldKinds } from '../constants';
+import { viewBlockTypes } from '../../views/schemas';
 import { pathLabel, pathSeparator, type FieldPathOption } from '../fieldPaths';
 import type { VisualBlueprint } from '../visualModel';
 import { AddFieldPicker } from './AddFieldPicker';
 import { CommitTextField } from './CommitTextField';
+import { SeeInYamlChip } from './SeeInYamlChip';
 import { SortableList } from './SortableList';
 
 /** The settings of one column, below its name. */
@@ -119,10 +121,13 @@ export const TableViewEditor = ({
             adornment:
               column.otherKeys.length > 0 ||
               column.renderer === columnRenderers.other ? (
-                <Chip
-                  label={t('blueprintVisual.views.inYaml')}
-                  size="small"
-                  variant="outlined"
+                <SeeInYamlChip
+                  path={[
+                    definitionKeys.views,
+                    viewBlockTypes.table,
+                    definitionKeys.columns,
+                    index,
+                  ]}
                 />
               ) : undefined,
             details: (
@@ -146,6 +151,11 @@ export const TableViewEditor = ({
           }))}
           label={t('blueprintVisual.views.table.columns')}
           onMove={(from, to) => onChange(moveTableColumn(definition, from, to))}
+          yamlPath={[
+            definitionKeys.views,
+            viewBlockTypes.table,
+            definitionKeys.columns,
+          ]}
           onRemove={(index) => onChange(removeTableColumn(definition, index))}
         />
       )}

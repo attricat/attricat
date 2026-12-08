@@ -51,6 +51,7 @@ import {
   headingEditableAttributes,
   unplacedEditableAttributes,
 } from '../records/recordFormAttributes';
+import { viewTitle } from '../visual-editor/viewTitle';
 import { sandboxEditTab, sandboxEditView } from './constants';
 import { PreviewRecordPicker } from './PreviewRecordPicker';
 import {
@@ -61,6 +62,13 @@ import {
 import { RenderedBlueprintView } from './RenderedBlueprintView';
 import { SandboxAttributeEditor } from './SandboxAttributeEditor';
 import { sandboxValidation, sandboxValuesForFields } from './sandboxValues';
+
+/**
+ * What a click in a field works rather than leading to the definition: a
+ * label too, since it hands the click on to its input.
+ */
+const interactiveSelector =
+  'a, button, input, label, select, textarea, [contenteditable], [role="button"], [role="combobox"], [role="checkbox"], [role="option"], [role="slider"], [role="switch"], [role="tab"]';
 
 type ViewTab = readonly [name: string, view: ViewDefinition | undefined];
 
@@ -74,7 +82,6 @@ export const BlueprintViewsPreview = ({
   attributes,
   blueprintCode,
   definition,
-  initialView,
   recordSchema,
   revision,
   views,
@@ -84,8 +91,6 @@ export const BlueprintViewsPreview = ({
   blueprintCode?: string;
   /** The definition source, for what only it records, such as unique keys. */
   definition?: string;
-  /** The view shown first, if the blueprint defines it; else the sandbox. */
-  initialView?: string;
   recordSchema?: JsonSchema | null;
   /** The saved revision shown, whose enabled data quality rules apply. */
   revision?: { id: string; version: number };
@@ -95,7 +100,7 @@ export const BlueprintViewsPreview = ({
   const tabId = useTabAccessibility();
   const [fields, setFields] = useState<Record<string, string>>({});
   const tabs = viewTabs(views);
-  const [selectedView, setSelectedView] = useState(initialView ?? tabs[0][0]);
+  const [selectedView, setSelectedView] = useState(tabs[0][0]);
   const activeViewIndex = Math.max(
     0,
     tabs.findIndex(([name]) => name === selectedView),
@@ -275,7 +280,9 @@ export const BlueprintViewsPreview = ({
               {...tabId.tab(index)}
               key={name}
               label={
-                name === sandboxEditTab ? t('blueprints.sandboxEdit') : name
+                name === sandboxEditTab
+                  ? t('blueprints.sandboxEdit')
+                  : viewTitle(t, name)
               }
               value={name}
             />
@@ -299,10 +306,27 @@ export const BlueprintViewsPreview = ({
       </Stack>
       <Paper
         {...tabId.panel(activeViewIndex)}
+        onClick={(event) => {
+          // A click on a field, but not on one of its controls, shows it in
+          // the definition, so typing a sandbox value stays in the preview.
+          const target = event.target as HTMLElement;
+          if (target.closest(interactiveSelector)) return;
+          const code = target
+            .closest('[data-field-code]')
+            ?.getAttribute('data-field-code');
+          if (code) fieldDiagnostics.showInDefinition?.(code)?.();
+        }}
         ref={fieldsRef}
         sx={{
           mt: 2,
           p: 2.5,
+          ...(fieldDiagnostics.showInDefinition && {
+            '& [data-field-code]': {
+              borderRadius: 1,
+              cursor: 'pointer',
+              '&:hover': { bgcolor: 'action.hover' },
+            },
+          }),
           ...(followedCode && {
             [`& [data-field-code=${JSON.stringify(followedCode)}]`]: {
               bgcolor: 'action.selected',

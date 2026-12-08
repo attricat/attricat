@@ -1,11 +1,18 @@
 import { Box, Stack } from '@mui/material';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { definitionEditorHeight } from '../../definition-editor/constants';
+import {
+  definitionEditorHeight,
+  definitionSplitBreakpoint,
+} from '../../definition-editor/constants';
 import { DefinitionCheckChip } from '../../definition-editor/DefinitionCheckChip';
-import { useDefinitionLayout } from '../../definition-editor/definitionLayout';
+import {
+  definitionSplitGrid,
+  useDefinitionLayout,
+} from '../../definition-editor/definitionLayout';
 import { DefinitionPreviewPanel } from '../../definition-editor/DefinitionPreviewPanel';
 import { DefinitionPreviewToggle } from '../../definition-editor/DefinitionPreviewToggle';
+import { DefinitionSplitHandle } from '../../definition-editor/DefinitionSplitHandle';
 import type { RevealDefinition } from '../../definition-editor/definitionReveal';
 import type { DefinitionCheck } from '../../definition-editor/useDefinitionCheck';
 
@@ -66,26 +73,24 @@ export const VisualDefinitionWorkspace = ({
         />
         <DefinitionCheckChip check={check} onShowError={onShowYaml} />
       </Stack>
-      <Box
-        sx={{
-          display: 'grid',
-          gap: 2,
-          gridTemplateColumns: {
-            lg: layout.previewHidden
-              ? 'minmax(0, 1fr)'
-              : `minmax(0, ${layout.editorShare}fr) minmax(0, ${1 - layout.editorShare}fr)`,
-          },
-        }}
-      >
+      <Box sx={definitionSplitGrid(layout)}>
+        {/* Each side scrolls on its own, so the preview stays in view. */}
         <Box
           sx={{
-            maxHeight: { lg: definitionEditorHeight },
-            overflowY: { lg: 'auto' },
-            pr: { lg: 0.5 },
+            maxHeight: { [definitionSplitBreakpoint]: definitionEditorHeight },
+            overflowY: { [definitionSplitBreakpoint]: 'auto' },
+            pr: { [definitionSplitBreakpoint]: 0.5 },
           }}
         >
           {children}
         </Box>
+        {!layout.previewHidden && (
+          <DefinitionSplitHandle
+            editorShare={layout.editorShare}
+            onCommit={layout.commitResize}
+            onResize={layout.resize}
+          />
+        )}
         <DefinitionPreviewPanel
           check={check}
           cursor={cursor}

@@ -154,7 +154,7 @@ describe('color components', () => {
     fireEvent.change(screen.getByLabelText('Pick color for hex'), {
       target: { value: '#123456' },
     });
-    fireEvent.click(screen.getByRole('tab', { name: 'table' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Explorer table' }));
     expect(screen.getByText('Color')).toBeTruthy();
     expect(screen.getByText('#123456')).toBeTruthy();
     expect(container.querySelector('[aria-hidden="true"]')).toBeTruthy();

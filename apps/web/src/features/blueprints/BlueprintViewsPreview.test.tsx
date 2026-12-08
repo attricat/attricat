@@ -210,7 +210,7 @@ views:
       </QueryClientProvider>
     );
     const { rerender } = render(preview(definition.indexOf('type: table')));
-    expect(screen.getByRole('tab', { name: 'table' })).toHaveProperty(
+    expect(screen.getByRole('tab', { name: 'Explorer table' })).toHaveProperty(
       'ariaSelected',
       'true',
     );

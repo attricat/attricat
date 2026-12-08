@@ -4,12 +4,32 @@ import type { RevealDefinition } from '../../definition-editor/definitionReveal'
 import { viewDefinition } from '../../definition-editor/definitionNavigation';
 import { definitionKeys, isVisualViewName } from '../constants';
 import { blueprintEditorTabs, useBlueprintEditorPlace } from '../editorPlace';
-import { layoutKeys, type LayoutPath } from '../layoutModel';
-import { namedViews } from '../../views/schemas';
+import { eachBlock, layoutKeys, type LayoutPath } from '../layoutModel';
+import { parseVisualBlueprint } from '../visualModel';
+import { namedViews, viewBlockTypes } from '../../views/schemas';
 import { attributeRowAttribute } from './AttributeRow';
 import { BlueprintVisualEditor } from './BlueprintVisualEditor';
 import type { VisualWorkspaceProps } from './DefinitionEditorModes';
 import { VisualDefinitionWorkspace } from './VisualDefinitionWorkspace';
+
+/** The path of the first layout block that shows attribute `code`. */
+const fieldBlockPath = (definition: string, code: string) => {
+  const parsed = parseVisualBlueprint(definition);
+  const root =
+    'blueprint' in parsed ? parsed.blueprint.views.detail : undefined;
+  let found: LayoutPath | undefined;
+  if (root)
+    eachBlock(root, (block) => {
+      if (
+        !found &&
+        block.field === code &&
+        (block.type === viewBlockTypes.field ||
+          block.type === viewBlockTypes.relationshipList)
+      )
+        found = block.path;
+    });
+  return found;
+};
 
 /** The visual blueprint editor in its workspace. */
 export const BlueprintVisualWorkspace = ({
@@ -64,6 +84,17 @@ export const BlueprintVisualWorkspace = ({
       );
       if (typeof declared?.value !== 'string') return;
       const code = declared.value;
+      // On the record page layout, a field leads to the block showing it.
+      if (
+        place.tab === blueprintEditorTabs.views &&
+        place.view === namedViews.detail
+      ) {
+        const shown = fieldBlockPath(definition, code);
+        if (shown) {
+          setFocused(shown);
+          return;
+        }
+      }
       setTab(blueprintEditorTabs.attributes);
       setExpanded((current) => new Set([...current, code]));
       // Scroll once its settings have opened.
@@ -73,7 +104,7 @@ export const BlueprintVisualWorkspace = ({
           ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }),
       );
     },
-    [definition, setTab, showView],
+    [definition, place.tab, place.view, setTab, showView],
   );
   // The preview shows the view the Views tab edits, at the block being set
   // up in the record page layout.
@@ -109,6 +140,7 @@ export const BlueprintVisualWorkspace = ({
         expanded={expanded}
         onExpandedChange={setExpanded}
         onTabChange={place.setTab}
+        focusedBlock={focused}
         onFocusBlock={setFocused}
         onViewChange={(view) => {
           setFocused(undefined);

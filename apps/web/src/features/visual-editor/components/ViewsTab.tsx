@@ -12,8 +12,10 @@ import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { compactIconSize } from '../../../components/iconSizes';
 import { attributeLabel } from '../../records/recordDisplay';
+import { viewText } from '../viewTitle';
 import { namedViews, viewBlockTypes } from '../../views/schemas';
 import {
+  definitionKeys,
   fieldKinds,
   labelFieldKinds,
   visualViewNames,
@@ -35,7 +37,6 @@ import { ExplorerViewEditor } from './ExplorerViewEditor';
 import { FieldListViewEditor } from './FieldListViewEditor';
 import { LinkedCreateViewEditor } from './LinkedCreateViewEditor';
 import { TableViewEditor } from './TableViewEditor';
-import { ViewPreviewButton } from './ViewPreviewButton';
 
 /** Kinds a quick-create form cannot ask for. */
 const unwritableKinds: ReadonlySet<FieldKind> = new Set([
@@ -46,10 +47,6 @@ const unwritableKinds: ReadonlySet<FieldKind> = new Set([
 /** A view every record blueprint needs, so it cannot be removed. */
 const requiredView: VisualViewName = viewBlockTypes.dropdownOption;
 
-/** The translation key of something said about view `name`. */
-const viewText = (name: VisualViewName, text: string) =>
-  `blueprintVisual.views.byName.${name}.${text}`;
-
 /**
  * The record blueprint's views, one at a time: the dropdown chooses which,
  * and the editor below changes it.
@@ -58,6 +55,7 @@ export const ViewsTab = ({
   blueprint,
   definition,
   onChange,
+  focusedBlock,
   onFocusBlock,
   onShowYaml,
   onViewChange,
@@ -68,6 +66,8 @@ export const ViewsTab = ({
   definition: string;
   onChange: (definition: string) => void;
   /** Shows a block of the record page layout in the preview. */
+  /** The block of the record page layout being set up, if any. */
+  focusedBlock?: LayoutPath;
   onFocusBlock: (path: LayoutPath | undefined) => void;
   onShowYaml: () => void;
   onViewChange: (view: VisualViewName) => void;
@@ -110,6 +110,7 @@ export const ViewsTab = ({
         ((value) => onChange(setViewSeparator(definition, name, value)))
       }
       options={options}
+      yamlPath={[definitionKeys.views, name, definitionKeys.fields]}
       separator={separator?.value}
     />
   );
@@ -136,6 +137,7 @@ export const ViewsTab = ({
         definition={definition}
         disabled={readOnly}
         onChange={onChange}
+        focusedBlock={focusedBlock}
         onFocusBlock={onFocusBlock}
         onShowYaml={onShowYaml}
       />
@@ -219,20 +221,18 @@ export const ViewsTab = ({
 
       <EditorSection
         action={
-          <Stack direction="row" spacing={1}>
-            <ViewPreviewButton title={t(viewText(view, 'title'))} view={view} />
-            {isDefined && view !== requiredView && (
-              <Button
-                color="error"
-                disabled={readOnly}
-                onClick={() => setRemoving(true)}
-                startIcon={<Trash2Icon aria-hidden size={compactIconSize} />}
-                sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
-              >
-                {t('blueprintVisual.views.remove')}
-              </Button>
-            )}
-          </Stack>
+          isDefined &&
+          view !== requiredView && (
+            <Button
+              color="error"
+              disabled={readOnly}
+              onClick={() => setRemoving(true)}
+              startIcon={<Trash2Icon aria-hidden size={compactIconSize} />}
+              sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
+            >
+              {t('blueprintVisual.views.remove')}
+            </Button>
+          )
         }
         description={t(viewText(view, 'description'))}
         title={t(viewText(view, 'title'))}

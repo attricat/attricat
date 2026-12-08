@@ -5,6 +5,7 @@ import {
   storageAreas,
   writeStoredJson,
 } from '../../components/browserStorage';
+import { definitionSplitBreakpoint } from './constants';
 
 /** How much of the workspace's width the editor takes beside the preview. */
 export const editorShareLimits = { default: 0.6, max: 0.8, min: 0.3 } as const;
@@ -13,30 +14,34 @@ export const editorShareStep = 0.05;
 
 // Remembers how the user arranged definition editors, for every editor.
 const storageKey = 'attricat.definition-editor-layout';
+// Only the width is kept: every editor opens with its preview shown.
 const layoutSchema = z.object({
   editorShare: z.number().min(editorShareLimits.min).max(editorShareLimits.max),
-  previewHidden: z.boolean(),
 });
-type DefinitionLayout = z.infer<typeof layoutSchema>;
+type DefinitionLayout = z.infer<typeof layoutSchema> & {
+  previewHidden: boolean;
+};
 
 export const clampEditorShare = (share: number) =>
   Math.min(editorShareLimits.max, Math.max(editorShareLimits.min, share));
 
 /**
- * The editor's share of the width and whether the preview is hidden, kept
- * across visits. `resize` only previews a width; `commitResize` keeps it.
+ * The editor's share of the width, kept across visits, and whether the
+ * preview is hidden, for this visit only. `resize` only previews a width;
+ * `commitResize` keeps it.
  */
 export const useDefinitionLayout = () => {
-  const [layout, setLayout] = useState<DefinitionLayout>(
-    () =>
-      readStoredJson(storageAreas.local, storageKey, layoutSchema) ?? {
-        editorShare: editorShareLimits.default,
-        previewHidden: false,
-      },
-  );
+  const [layout, setLayout] = useState<DefinitionLayout>(() => ({
+    editorShare:
+      readStoredJson(storageAreas.local, storageKey, layoutSchema)
+        ?.editorShare ?? editorShareLimits.default,
+    previewHidden: false,
+  }));
   const save = (next: DefinitionLayout) => {
     setLayout(next);
-    writeStoredJson(storageAreas.local, storageKey, next);
+    writeStoredJson(storageAreas.local, storageKey, {
+      editorShare: next.editorShare,
+    });
   };
   return {
     ...layout,
@@ -45,6 +50,23 @@ export const useDefinitionLayout = () => {
     resize: (share: number) =>
       setLayout({ ...layout, editorShare: clampEditorShare(share) }),
     togglePreview: () =>
-      save({ ...layout, previewHidden: !layout.previewHidden }),
+      setLayout({ ...layout, previewHidden: !layout.previewHidden }),
   };
 };
+
+/**
+ * The grid of a definition workspace: the editor, the split handle and the
+ * preview side by side from the split breakpoint, the handle as their gap.
+ */
+export const definitionSplitGrid = ({
+  editorShare,
+  previewHidden,
+}: Pick<DefinitionLayout, 'editorShare' | 'previewHidden'>) => ({
+  display: 'grid',
+  gap: { [definitionSplitBreakpoint]: 0, xs: 2 },
+  gridTemplateColumns: {
+    [definitionSplitBreakpoint]: previewHidden
+      ? 'minmax(0, 1fr)'
+      : `minmax(0, ${editorShare}fr) auto minmax(0, ${1 - editorShare}fr)`,
+  },
+});

@@ -127,9 +127,9 @@ describe('email components', () => {
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'a@example.test' },
     });
-    fireEvent.click(screen.getByRole('tab', { name: 'detail' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Record page' }));
     expect(screen.getByRole('link', { name: 'a@example.test' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'table' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Explorer table' }));
     expect(screen.getByRole('link', { name: 'a@example.test' })).toBeTruthy();
   });
 });

@@ -47,13 +47,14 @@ describe('DefinitionSplitHandle', () => {
 });
 
 describe('useDefinitionLayout', () => {
-  it('remembers the kept width and hidden preview', () => {
+  it('remembers the kept width, and opens with the preview shown', () => {
     const { result } = renderHook(useDefinitionLayout);
     act(() => result.current.togglePreview());
     act(() => result.current.commitResize(0.1));
+    expect(result.current.previewHidden).toBe(true);
     expect(renderHook(useDefinitionLayout).result.current).toMatchObject({
       editorShare: 0.3,
-      previewHidden: true,
+      previewHidden: false,
     });
   });
 });

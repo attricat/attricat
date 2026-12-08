@@ -212,7 +212,7 @@ describe('BlueprintEditorPage', () => {
       undefined,
       expect.any(AbortSignal),
     );
-    expect(screen.getByRole('tab', { name: 'detail' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Record page' })).toBeTruthy();
     const price = screen.getByRole('spinbutton', { name: 'Price' });
     fireEvent.change(price, { target: { value: '-1' } });
     expect(price.getAttribute('aria-invalid')).toBe('true');

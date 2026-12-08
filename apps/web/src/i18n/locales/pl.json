@@ -1224,7 +1224,7 @@
     },
     "sandboxDescription": "Wartości piaskownicy pozostają na tej stronie i nigdy nie są zapisywane.",
     "sandboxEdit": "Edycja",
-    "relationshipSandboxUnavailable": "Wartości relacji nie są dostępne w piaskownicy.",
+    "relationshipSandboxUnavailable": "Wartości przykładowe nie mogą wskazywać rekordów. Wybierz Podgląd z rekordem, aby zobaczyć to z prawdziwymi danymi.",
     "true": "Prawda",
     "false": "Fałsz",
     "chooseOrDropFiles": "Wybierz lub upuść pliki",
@@ -1269,6 +1269,7 @@
     },
     "editInYaml": "Edytuj w YAML",
     "showInYaml": "Pokaż w YAML",
+    "seeInYaml": "Zobacz w YAML",
     "unreadable": {
       "syntax": "Edytor wizualny wymaga poprawnego YAML. Wiersz {{line}}: {{message}}",
       "shape": "Edytor wizualny pokazuje tylko definicję, która jest mapowaniem YAML z listą atrybutów.",
@@ -1433,8 +1434,6 @@
       "defined": "Skonfigurowany",
       "notDefined": "Nieskonfigurowany: aplikacja używa ustawień domyślnych",
       "remove": "Usuń widok",
-      "preview": "Podgląd",
-      "previewTitle": "Podgląd: {{view}}",
       "removeDialog": {
         "title": "Usunąć widok „{{view}}”?",
         "confirm": "Usuń"
@@ -1443,7 +1442,6 @@
       "addField": "Dodaj pole",
       "separator": "Separator",
       "separatorHelper": "Wyświetlany między wartościami. Pozostaw pusty, aby użyć spacji.",
-      "inYaml": "Także w YAML",
       "otherViews": "Pozostałe widoki edytuje się w YAML: {{views}}.",
       "table": {
         "columns": "Kolumny",

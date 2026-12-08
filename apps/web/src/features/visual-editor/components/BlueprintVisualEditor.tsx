@@ -61,6 +61,7 @@ export const BlueprintVisualEditor = ({
   takenBlueprintCodes,
   onTabChange,
   onViewChange,
+  focusedBlock,
   onFocusBlock,
   view,
 }: {
@@ -84,6 +85,8 @@ export const BlueprintVisualEditor = ({
   view: VisualViewName;
   onViewChange: (view: VisualViewName) => void;
   /** Shows a block of the record page layout in the preview. */
+  /** The block of the record page layout being set up, if any. */
+  focusedBlock?: LayoutPath;
   onFocusBlock: (path: LayoutPath | undefined) => void;
 }) => {
   const { t } = useTranslation();
@@ -191,6 +194,7 @@ export const BlueprintVisualEditor = ({
             blueprint={blueprint}
             definition={definition}
             onChange={onChange}
+            focusedBlock={focusedBlock}
             onFocusBlock={onFocusBlock}
             onShowYaml={onShowYaml}
             onViewChange={onViewChange}

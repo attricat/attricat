@@ -1,8 +1,13 @@
-import type { ComponentProps, ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
+import {
+  pathDefinition,
+  type DefinitionTarget,
+} from '../../definition-editor/definitionNavigation';
 import { DefinitionWorkspace } from '../../definition-editor/DefinitionWorkspace';
-import { editorModes } from '../editorModes';
+import { editorModes, type EditorMode } from '../editorModes';
 import { useEditorMode } from '../useEditorMode';
 import { EditorModeSwitch } from './EditorModeSwitch';
+import { ShowInYamlContext, type DefinitionPath } from './showInYamlContext';
 import type { VisualDefinitionWorkspace } from './VisualDefinitionWorkspace';
 
 /** What a visual editor's workspace shares with the YAML editor's. */
@@ -24,21 +29,37 @@ export const DefinitionEditorModes = ({
   visual: (workspace: VisualWorkspaceProps) => ReactNode;
 }) => {
   const [mode, setMode] = useEditorMode();
+  // Where YAML opens when the visual editor asks to show a place there.
+  const [target, setTarget] = useState<DefinitionTarget>();
+  const changeMode = (next: EditorMode) => {
+    setTarget(undefined);
+    setMode(next);
+  };
+  const showInYaml = (path: DefinitionPath) => {
+    setTarget(pathDefinition(yaml.value, path));
+    setMode(editorModes.yaml);
+  };
   const withSwitch = (
     <>
-      <EditorModeSwitch mode={mode} onChange={setMode} />
+      <EditorModeSwitch mode={mode} onChange={changeMode} />
       {toolbar}
     </>
   );
   return mode === editorModes.visual ? (
-    visual({
-      check: yaml.check,
-      onSave: yaml.onSave,
-      onShowYaml: () => setMode(editorModes.yaml),
-      preview: yaml.preview,
-      toolbar: withSwitch,
-    })
+    <ShowInYamlContext value={showInYaml}>
+      {visual({
+        check: yaml.check,
+        onSave: yaml.onSave,
+        onShowYaml: () => changeMode(editorModes.yaml),
+        preview: yaml.preview,
+        toolbar: withSwitch,
+      })}
+    </ShowInYamlContext>
   ) : (
-    <DefinitionWorkspace {...yaml} toolbar={withSwitch} />
+    <DefinitionWorkspace
+      {...yaml}
+      revealOnMount={target}
+      toolbar={withSwitch}
+    />
   );
 };

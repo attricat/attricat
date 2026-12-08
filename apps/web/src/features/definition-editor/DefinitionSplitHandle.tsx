@@ -1,6 +1,7 @@
 import { Box } from '@mui/material';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { definitionSplitBreakpoint } from './constants';
 import { editorShareLimits, editorShareStep } from './definitionLayout';
 
 const percent = (share: number) => Math.round(share * 100);
@@ -60,7 +61,7 @@ export const DefinitionSplitHandle = ({
       role="separator"
       sx={{
         cursor: 'col-resize',
-        display: { lg: 'flex', xs: 'none' },
+        display: { [definitionSplitBreakpoint]: 'flex', xs: 'none' },
         justifyContent: 'center',
         outline: 'none',
         touchAction: 'none',

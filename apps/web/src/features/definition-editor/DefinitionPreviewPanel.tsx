@@ -1,7 +1,7 @@
 import { Alert, Box, Button, Paper, Typography } from '@mui/material';
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { definitionEditorHeight } from './constants';
+import { definitionEditorHeight, definitionSplitBreakpoint } from './constants';
 import {
   DefinitionCursorContext,
   DefinitionRevealContext,
@@ -40,7 +40,7 @@ export const DefinitionPreviewPanel = ({
       hidden={hidden}
       component="section"
       sx={{
-        maxHeight: { lg: definitionEditorHeight },
+        maxHeight: { [definitionSplitBreakpoint]: definitionEditorHeight },
         overflow: 'auto',
         p: 2,
       }}

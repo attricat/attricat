@@ -29,15 +29,21 @@ import {
   Trash2Icon,
   UngroupIcon,
 } from 'lucide-react';
-import { createElement, useId, useState, type ReactNode } from 'react';
+import {
+  createElement,
+  useCallback,
+  useId,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionMenuItem } from '../../../components/ActionMenuItem';
 import { compactIconSize } from '../../../components/iconSizes';
 import { LabeledIconButton } from '../../../components/LabeledIconButton';
 import { lexiconText } from '../../lexicon/lexicon';
 import { DEFAULT_GRID_COLUMNS, MAX_GRID_COLUMNS } from '../../views/constants';
-import { viewBlockTypes } from '../../views/schemas';
-import { fieldKinds } from '../constants';
+import { namedViews, viewBlockTypes } from '../../views/schemas';
+import { definitionKeys, fieldKinds } from '../constants';
 import {
   addGroup,
   insertBlock,
@@ -72,6 +78,8 @@ import {
   type LayoutPath,
 } from '../layoutModel';
 import { CommitTextField } from './CommitTextField';
+import { ExpandChevron } from '../../../components/ExpandChevron';
+import { SeeInYamlChip, SeeInYamlMenuItem } from './SeeInYamlChip';
 import { IncomingListSettings } from './IncomingListSettings';
 import {
   useBlockTitle,
@@ -323,6 +331,10 @@ const GroupItem = ({
           >
             {t('blueprintVisual.attributes.moveDown')}
           </ActionMenuItem>
+          <SeeInYamlMenuItem
+            onClose={close}
+            path={[definitionKeys.views, namedViews.detail, ...group.path]}
+          />
           <ActionMenuItem
             icon={Trash2Icon}
             onClick={() => {
@@ -599,6 +611,15 @@ const BlockItem = ({
     onChange(edit());
   };
   const settingsId = useId();
+  const blockYamlPath = [
+    definitionKeys.views,
+    namedViews.detail,
+    ...block.path,
+  ];
+  // Settings opened from the preview come into view.
+  const scrollIntoView = useCallback((node: HTMLElement | null) => {
+    node?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, []);
 
   return (
     <Box
@@ -635,6 +656,10 @@ const BlockItem = ({
         >
           <GripVerticalIcon aria-hidden size={compactIconSize} />
         </IconButton>
+        <ExpandChevron
+          onClick={() => select(open ? undefined : block.path)}
+          open={open}
+        />
         <Box sx={{ color: 'text.secondary', display: 'inline-flex' }}>
           {createElement(blockIcon(block, attribute), {
             'aria-hidden': true,
@@ -648,8 +673,11 @@ const BlockItem = ({
           onClick={() => select(open ? undefined : block.path)}
           sx={{
             all: 'unset',
+            alignItems: 'center',
             cursor: 'pointer',
+            display: 'flex',
             flexGrow: 1,
+            gap: 1,
             minWidth: 0,
             py: 0.75,
             '&:focus-visible': {
@@ -659,26 +687,30 @@ const BlockItem = ({
           }}
           type="button"
         >
-          <Typography noWrap sx={{ fontWeight: 'fontWeightBold' }}>
-            {title}
-          </Typography>
-          <Typography color="textSecondary" noWrap variant="caption">
-            {block.field !== undefined
-              ? `${typeName(block.type)} · ${block.field}`
-              : block.incoming
-                ? [
-                    typeName(block.type),
-                    ...block.incoming.relationships.map(
-                      ({ sourceBlueprint }) =>
-                        catalogue.get(sourceBlueprint)?.name ?? sourceBlueprint,
-                    ),
-                  ].join(' · ')
-                : block.type === viewBlockTypes.grid
-                  ? t('blueprintVisual.layout.gridColumns', {
-                      count: block.columns ?? DEFAULT_GRID_COLUMNS,
-                    })
-                  : typeName(block.type)}
-          </Typography>
+          <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+            <Typography noWrap sx={{ fontWeight: 'fontWeightBold' }}>
+              {title}
+            </Typography>
+            <Typography color="textSecondary" noWrap variant="caption">
+              {block.field !== undefined
+                ? `${typeName(block.type)} · ${block.field}`
+                : block.incoming
+                  ? [
+                      typeName(block.type),
+                      ...block.incoming.relationships.map(
+                        ({ sourceBlueprint }) =>
+                          catalogue.get(sourceBlueprint)?.name ??
+                          sourceBlueprint,
+                      ),
+                    ].join(' · ')
+                  : block.type === viewBlockTypes.grid
+                    ? t('blueprintVisual.layout.gridColumns', {
+                        count: block.columns ?? DEFAULT_GRID_COLUMNS,
+                      })
+                    : typeName(block.type)}
+            </Typography>
+          </Box>
+          <ExpandChevron open={open} side="end" />
         </Box>
         {block.field !== undefined && !attribute && (
           <Chip
@@ -688,13 +720,7 @@ const BlockItem = ({
             variant="outlined"
           />
         )}
-        {block.otherKeys.length > 0 && (
-          <Chip
-            label={t('blueprintVisual.views.inYaml')}
-            size="small"
-            variant="outlined"
-          />
-        )}
+        {block.otherKeys.length > 0 && <SeeInYamlChip path={blockYamlPath} />}
         <LabeledIconButton
           aria-haspopup="menu"
           disabled={disabled}
@@ -763,6 +789,7 @@ const BlockItem = ({
           >
             {t('blueprintVisual.layout.moveTo')}
           </ActionMenuItem>
+          <SeeInYamlMenuItem onClose={close} path={blockYamlPath} />
           <Divider />
           {wrappingTypes.map((type) => (
             <MenuItem
@@ -808,7 +835,8 @@ const BlockItem = ({
       {open && (
         <Box
           id={settingsId}
-          sx={{ borderTop: 1, borderColor: 'divider', px: 2, py: 1.5 }}
+          ref={scrollIntoView}
+          sx={{ borderTop: 1, borderColor: 'divider', px: 2, py: 2.5 }}
         >
           <BlockSettings block={block} />
         </Box>

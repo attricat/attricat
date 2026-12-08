@@ -39,7 +39,6 @@ import { invalidateBlueprintLists } from './invalidateBlueprints';
 import { LoadingState } from '../../components/LoadingState';
 import { BlueprintVisualWorkspace } from '../visual-editor/components/BlueprintVisualWorkspace';
 import { DefinitionEditorModes } from '../visual-editor/components/DefinitionEditorModes';
-import { ViewPreviewContext } from '../visual-editor/components/viewPreviewContext';
 
 export const BlueprintEditorPage = ({
   blueprintId,
@@ -150,19 +149,15 @@ const BlueprintEditor = ({
     validate: (value, id, signal) => validateBlueprint(value, id, signal),
   });
 
-  const checked = check.result;
-  const renderPreview = (initialView?: string) =>
-    checked && (
-      <BlueprintViewsPreview
-        attributes={checked.attributes}
-        blueprintCode={checked.blueprint.code}
-        definition={definition}
-        initialView={initialView}
-        recordSchema={checked.blueprint.record_schema}
-        views={checked.blueprint.views}
-      />
-    );
-  const preview = renderPreview();
+  const preview = check.result && (
+    <BlueprintViewsPreview
+      attributes={check.result.attributes}
+      blueprintCode={check.result.blueprint.code}
+      definition={definition}
+      recordSchema={check.result.blueprint.record_schema}
+      views={check.result.blueprint.views}
+    />
+  );
   const toolbar = (
     <>
       {editor.creating ? (
@@ -259,18 +254,15 @@ const BlueprintEditor = ({
         toolbar={toolbar}
         value={definition}
         visual={(workspace) => (
-          // The Views tab opens the views at full size too.
-          <ViewPreviewContext value={checked ? renderPreview : null}>
-            <BlueprintVisualWorkspace
-              {...workspace}
-              creating={editor.creating}
-              definition={definition}
-              onChange={editor.setDefinition}
-              readOnly={save.isPending}
-              savedAttributeCodes={savedAttributeCodes}
-              takenBlueprintCodes={takenCodes}
-            />
-          </ViewPreviewContext>
+          <BlueprintVisualWorkspace
+            {...workspace}
+            creating={editor.creating}
+            definition={definition}
+            onChange={editor.setDefinition}
+            readOnly={save.isPending}
+            savedAttributeCodes={savedAttributeCodes}
+            takenBlueprintCodes={takenCodes}
+          />
         )}
       />
       <DefinitionSaveHint unchanged={!editor.creating && !isDirty} />

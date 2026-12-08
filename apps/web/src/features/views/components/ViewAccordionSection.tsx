@@ -2,14 +2,16 @@ import {
   Accordion,
   AccordionDetails,
   AccordionSummary,
+  accordionSummaryClasses,
   Box,
   Typography,
 } from '@mui/material';
-import { ChevronDownIcon, CircleAlertIcon } from 'lucide-react';
+import { CircleAlertIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ViewNode } from '../../records/api';
 import { lexiconText } from '../../lexicon/lexicon';
+import { ExpandChevron } from '../../../components/ExpandChevron';
 import { compactIconSize } from '../../../components/iconSizes';
 import { useFieldRevealRequest } from '../fieldReveal';
 import { nodesPlacedFields } from '../viewFieldComponents';
@@ -44,7 +46,12 @@ export const ViewAccordionSection = ({
         aria-description={
           marker ? t(layoutMarkerDescriptions[marker.reason]) : undefined
         }
-        expandIcon={<ChevronDownIcon />}
+        // Both ends use the same chevron, so they turn together.
+        expandIcon={<ExpandChevron open={expanded} side="end" />}
+        sx={{
+          [`& .${accordionSummaryClasses.expandIconWrapper}.${accordionSummaryClasses.expanded}`]:
+            { transform: 'none' },
+        }}
       >
         <Box
           sx={{
@@ -54,6 +61,7 @@ export const ViewAccordionSection = ({
             gap: 1.5,
           }}
         >
+          <ExpandChevron open={expanded} />
           <Typography color="inherit">{lexiconText(label)}</Typography>
           {marker && <CircleAlertIcon aria-hidden size={compactIconSize} />}
         </Box>

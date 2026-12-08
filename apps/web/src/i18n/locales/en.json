@@ -1160,7 +1160,7 @@
     },
     "sandboxDescription": "Sandbox values stay in this page and are never saved.",
     "sandboxEdit": "Edit",
-    "relationshipSandboxUnavailable": "Relationship values are not available in the sandbox.",
+    "relationshipSandboxUnavailable": "Sample values cannot link records. Choose Preview with a record to see it with real data.",
     "true": "True",
     "false": "False",
     "chooseOrDropFiles": "Choose or drop files",
@@ -1201,6 +1201,7 @@
     },
     "editInYaml": "Edit in YAML",
     "showInYaml": "Show in YAML",
+    "seeInYaml": "See in YAML",
     "unreadable": {
       "syntax": "The visual editor needs valid YAML. Line {{line}}: {{message}}",
       "shape": "The visual editor can only show a definition that is a YAML mapping with a list of attributes.",
@@ -1365,8 +1366,6 @@
       "defined": "Set up",
       "notDefined": "Not set up: the app uses its default",
       "remove": "Remove view",
-      "preview": "Preview",
-      "previewTitle": "Preview: {{view}}",
       "removeDialog": {
         "title": "Remove the view {{view}}?",
         "confirm": "Remove"
@@ -1375,7 +1374,6 @@
       "addField": "Add a field",
       "separator": "Separator",
       "separatorHelper": "Shown between the values. Leave empty for a space.",
-      "inYaml": "Also in YAML",
       "otherViews": "Other views are edited in YAML: {{views}}.",
       "table": {
         "columns": "Columns",

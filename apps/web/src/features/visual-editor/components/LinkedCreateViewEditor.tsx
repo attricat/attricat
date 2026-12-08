@@ -7,7 +7,8 @@ import {
   removeLinkedCreateAction,
 } from '../viewEdits';
 import type { LinkedCreateAction } from '../viewModel';
-import { maxLinkedCreateActions } from '../constants';
+import { definitionKeys, maxLinkedCreateActions, viewKeys } from '../constants';
+import { viewBlockTypes } from '../../views/schemas';
 import type { CatalogueBlueprint } from '../fieldPaths';
 import { relationshipKey } from '../layoutModel';
 import { IncomingRelationshipPicker } from './IncomingRelationshipPicker';
@@ -55,6 +56,11 @@ export const LinkedCreateViewEditor = ({
             };
           })}
           label={t('blueprintVisual.views.linkedCreate.actions')}
+          yamlPath={[
+            definitionKeys.views,
+            viewBlockTypes.linkedCreate,
+            viewKeys.actions,
+          ]}
           onMove={(from, to) =>
             onChange(moveLinkedCreateAction(definition, from, to))
           }

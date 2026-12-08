@@ -223,6 +223,7 @@ export const DetailLayoutEditor = ({
   catalogue,
   definition,
   disabled,
+  focusedBlock,
   onChange,
   onFocusBlock,
   onShowYaml,
@@ -232,6 +233,8 @@ export const DetailLayoutEditor = ({
   catalogue: ReadonlyMap<string, CatalogueBlueprint>;
   definition: string;
   disabled: boolean;
+  /** The block whose settings are open, which the preview also shows. */
+  focusedBlock?: LayoutPath;
   onChange: (definition: string) => void;
   /** Shows a block, or the whole layout, in the preview. */
   onFocusBlock: (path: LayoutPath | undefined) => void;
@@ -239,7 +242,6 @@ export const DetailLayoutEditor = ({
 }) => {
   const { t } = useTranslation();
   const root = blueprint.views.detail;
-  const [selected, setSelected] = useState<string>();
   const [moving, setMoving] = useState<LayoutBlock>();
   const [addingTo, setAddingTo] = useState<LayoutPath>();
   const [addingIncoming, setAddingIncoming] = useState<{
@@ -338,10 +340,8 @@ export const DetailLayoutEditor = ({
     (attribute) => isPlaceable(attribute) && !placed.has(attribute.code),
   );
   const appendTo = appendListPath(root.type, root.groups?.length ?? 0);
-  const select = (path: LayoutPath | undefined) => {
-    setSelected(path && pathId(path));
-    onFocusBlock(path);
-  };
+  const select = onFocusBlock;
+  const selected = focusedBlock && pathId(focusedBlock);
   const rootSelected = selected === pathId(root.path);
 
   return (

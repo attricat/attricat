@@ -14,8 +14,6 @@ import {
 import {
   ArrowDownIcon,
   ArrowUpIcon,
-  ChevronDownIcon,
-  ChevronUpIcon,
   EllipsisIcon,
   GripVerticalIcon,
   Trash2Icon,
@@ -26,7 +24,10 @@ import { ActionMenuItem } from '../../../components/ActionMenuItem';
 import { compactIconSize } from '../../../components/iconSizes';
 import { LabeledIconButton } from '../../../components/LabeledIconButton';
 import { attributeLabel } from '../../records/recordDisplay';
+import { definitionKeys } from '../constants';
 import type { BlueprintAttribute } from '../visualModel';
+import { ExpandChevron } from '../../../components/ExpandChevron';
+import { SeeInYamlMenuItem } from './SeeInYamlChip';
 import { fieldKindIcons, fieldKindLabelKey } from '../fieldKindIcons';
 
 /** Marks a row with its attribute's code, so it can be scrolled to. */
@@ -117,6 +118,7 @@ export const AttributeRow = ({
         >
           <GripVerticalIcon aria-hidden size={compactIconSize} />
         </IconButton>
+        <ExpandChevron onClick={onToggle} open={expanded} />
         <Tooltip title={t(fieldKindLabelKey(attribute.kind))}>
           <Box
             component="span"
@@ -137,8 +139,11 @@ export const AttributeRow = ({
           onClick={onToggle}
           sx={{
             all: 'unset',
+            alignItems: 'center',
             cursor: 'pointer',
+            display: 'flex',
             flexGrow: 1,
+            gap: 1,
             minWidth: 0,
             py: 1,
             '&:focus-visible': {
@@ -147,12 +152,14 @@ export const AttributeRow = ({
             },
           }}
         >
-          <Typography noWrap sx={{ fontWeight: 'fontWeightBold' }}>
-            {label}
-          </Typography>
-          <Typography color="textSecondary" noWrap variant="caption">
-            {t(fieldKindLabelKey(attribute.kind))} · {attribute.code}
-          </Typography>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography noWrap sx={{ fontWeight: 'fontWeightBold' }}>
+              {label}
+            </Typography>
+            <Typography color="textSecondary" noWrap variant="caption">
+              {t(fieldKindLabelKey(attribute.kind))} · {attribute.code}
+            </Typography>
+          </Box>
         </Box>
         {isNew && (
           <Chip
@@ -196,11 +203,7 @@ export const AttributeRow = ({
             onClick={onToggle}
             size="small"
           >
-            {expanded ? (
-              <ChevronUpIcon aria-hidden size={compactIconSize} />
-            ) : (
-              <ChevronDownIcon aria-hidden size={compactIconSize} />
-            )}
+            <ExpandChevron open={expanded} side="end" />
           </IconButton>
         </Tooltip>
         <LabeledIconButton
@@ -237,6 +240,10 @@ export const AttributeRow = ({
           >
             {t('blueprintVisual.attributes.moveDown')}
           </ActionMenuItem>
+          <SeeInYamlMenuItem
+            onClose={closeMenu}
+            path={[definitionKeys.attributes, attribute.location]}
+          />
           <ActionMenuItem
             icon={Trash2Icon}
             onClick={() => {

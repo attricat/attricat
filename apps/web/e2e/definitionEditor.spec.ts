@@ -54,7 +54,9 @@ test('checks, previews and inserts into a blueprint definition', async ({
   await page.goto('/manage/blueprints/new');
   await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
   await expect(page.getByText('Ready to save')).toBeVisible();
-  await expect(preview(page).getByRole('tab', { name: 'table' })).toBeVisible();
+  await expect(
+    preview(page).getByRole('tab', { name: 'Explorer table' }),
+  ).toBeVisible();
 
   const name = fieldByLabel(preview(page), 'Name');
   await name.fill('x'.repeat(201));
@@ -111,7 +113,7 @@ test('leads from the blueprint preview to the definition', async ({ page }) => {
   await expect(page.getByText('Ready to save')).toBeVisible();
   await expect(fieldByLabel(preview(page), 'abstract')).toBeVisible();
 
-  await preview(page).getByRole('tab', { name: 'dropdown_option' }).click();
+  await preview(page).getByRole('tab', { name: 'Picker label' }).click();
   await preview(page)
     .getByRole('button', {
       name: 'Show the dropdown_option view in the definition',
@@ -122,6 +124,27 @@ test('leads from the blueprint preview to the definition', async ({ page }) => {
   await expect(preview(page).getByRole('alert')).toContainText(
     'views.dropdown_option',
   );
+});
+
+test('leads from a field clicked in the preview to the definition', async ({
+  page,
+}) => {
+  await page.goto('/manage/blueprints/new');
+  await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
+  await replaceDefinition(
+    page,
+    `format_version: 1\ncode: clicked_${suffix()}\nname: Clicked\nkind: record\n\nviews:\n  dropdown_option:\n    type: dropdown_option\n    fields: [title]\n  detail:\n    type: stack\n    children:\n      - {type: field, field: title}\n\nattributes:\n  - code: title\n    value_type: string\n  - code: summary\n    value_type: string\n`,
+  );
+  await expect(page.getByText('Ready to save')).toBeVisible();
+  await preview(page)
+    .getByRole('tab', { name: 'Record page', exact: true })
+    .click();
+  await preview(page).locator('[data-field-code="title"]').click();
+  await expect(page.locator('.monaco-editor .rangeHighlight')).not.toHaveCount(
+    0,
+  );
+  // The definition takes the keyboard, its code selected there.
+  await expect(page.locator('.monaco-editor.focused')).toBeVisible();
 });
 
 test('follows the blueprint definition cursor in the preview', async ({
@@ -139,7 +162,7 @@ test('follows the blueprint definition cursor in the preview', async ({
 
   await line('type: dropdown_option').click();
   await expect(
-    preview(page).getByRole('tab', { name: 'dropdown_option' }),
+    preview(page).getByRole('tab', { name: 'Picker label' }),
   ).toHaveAttribute('aria-selected', 'true');
 
   await line('code: summary').click();
@@ -162,7 +185,7 @@ test('jumps to a blueprint attribute from the outline', async ({ page }) => {
     .locator('.monaco-editor .view-line', { hasText: 'type: dropdown_option' })
     .click();
   await expect(
-    preview(page).getByRole('tab', { name: 'dropdown_option' }),
+    preview(page).getByRole('tab', { name: 'Picker label' }),
   ).toHaveAttribute('aria-selected', 'true');
 
   await page.getByRole('button', { name: 'Go to…' }).click();
@@ -264,13 +287,15 @@ test('resizes and hides the definition preview', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Hide preview' }).click();
   await expect(preview(page)).toBeHidden();
-  await page.reload();
-  await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
-  await expect(
-    page.getByRole('button', { name: 'Show preview' }),
-  ).toBeVisible();
   await page.getByRole('button', { name: 'Show preview' }).click();
   await expect(preview(page)).toBeVisible();
+  // The width is kept, but the preview opens shown on every visit.
+  const width = await handle.getAttribute('aria-valuenow');
+  await page.getByRole('button', { name: 'Hide preview' }).click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
+  await expect(preview(page)).toBeVisible();
+  await expect(handle).toHaveAttribute('aria-valuenow', width!);
 });
 
 test('steps through problems and reviews a revision before saving', async ({
@@ -326,7 +351,7 @@ test('hovers and follows attributes named in the record schema', async ({
     .locator('.monaco-editor .view-line', { hasText: 'type: dropdown_option' })
     .click();
   await expect(
-    preview(page).getByRole('tab', { name: 'dropdown_option' }),
+    preview(page).getByRole('tab', { name: 'Picker label' }),
   ).toHaveAttribute('aria-selected', 'true');
 
   const reference = await textPosition(

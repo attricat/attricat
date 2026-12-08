@@ -8,8 +8,8 @@ import {
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { attributeLabel } from '../../records/recordDisplay';
-import { incomingDisplays } from '../../views/schemas';
-import { fieldKinds, incomingPageSizes } from '../constants';
+import { incomingDisplays, namedViews } from '../../views/schemas';
+import { definitionKeys, fieldKinds, incomingPageSizes } from '../constants';
 import {
   addIncomingRelationship,
   moveIncomingRelationship,
@@ -17,6 +17,7 @@ import {
   setBlockSettings,
 } from '../layoutEdits';
 import {
+  layoutKeys,
   offeredNewButtons,
   relationshipKey,
   type IncomingDisplay,
@@ -36,6 +37,7 @@ export const IncomingListSettings = ({ block }: { block: LayoutBlock }) => {
   const { blueprintCode, catalogue, definition, disabled, onChange } =
     useLayoutEditor();
   const incoming = block.incoming;
+  const yamlPath = [definitionKeys.views, namedViews.detail, ...block.path];
   if (!incoming) return null;
   const { relationships } = incoming;
   const change = (settings: Parameters<typeof setBlockSettings>[2]) =>
@@ -130,6 +132,7 @@ export const IncomingListSettings = ({ block }: { block: LayoutBlock }) => {
           }
           // The list needs a relationship to show anything.
           removable={relationships.length > 1}
+          yamlPath={[...yamlPath, layoutKeys.relationships]}
         />
       )}
       {/* A table lists one relationship; links list any number. */}
@@ -215,6 +218,7 @@ export const IncomingListSettings = ({ block }: { block: LayoutBlock }) => {
               fields={incoming.columns}
               onFieldsChange={(columns) => change({ tableColumns: columns })}
               options={columnOptions}
+              yamlPath={[...yamlPath, layoutKeys.columns]}
             />
           </Stack>
         </>

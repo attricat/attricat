@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   attributeDefinition,
   definitionSectionAt,
+  pathDefinition,
   viewDefinition,
 } from './definitionNavigation';
 
@@ -49,6 +50,27 @@ describe('viewDefinition', () => {
 
   it('finds nothing for an undeclared view', () => {
     expect(viewDefinition(definition, 'table')).toBeUndefined();
+  });
+});
+
+describe('pathDefinition', () => {
+  it('selects the key that names the mapping at a path', () => {
+    const attribute = pathDefinition(definition, ['attributes', 1]);
+    expect(attribute?.focus).toEqual(at('make'));
+    const block = pathDefinition(definition, [
+      'views',
+      'detail',
+      'children',
+      0,
+    ]);
+    expect(definition.slice(block?.focus.start, block?.focus.end)).toBe('vin');
+    expect(definition.slice(block?.block.start, block?.block.end)).toBe(
+      '{type: field, field: vin}',
+    );
+  });
+
+  it('finds nothing at a path the definition lacks', () => {
+    expect(pathDefinition(definition, ['attributes', 5])).toBeUndefined();
   });
 });
 

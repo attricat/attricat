@@ -132,6 +132,25 @@ test('switches to YAML with the same definition and remembers it', async ({
   ).toBe(JSON.stringify(editorModes.yaml));
 });
 
+test('shows an attribute in YAML from its menu', async ({ page }) => {
+  await page.goto('/manage/blueprints/new');
+  await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
+  await page
+    .getByRole('list', { name: 'Attributes' })
+    .getByRole('button', { name: 'Actions for Name' })
+    .click();
+  await page.getByRole('menuitem', { name: 'See in YAML' }).click();
+  // YAML opens with the attribute highlighted and its code selected.
+  await expect(page.locator('.monaco-editor .rangeHighlight')).not.toHaveCount(
+    0,
+  );
+  await expect(page.locator('.monaco-editor.focused')).toBeVisible();
+  await page.keyboard.type('title');
+  await expect(page.locator('.monaco-editor').first()).toContainText(
+    'code: title',
+  );
+});
+
 test('edits views in their own tab and the preview follows', async ({
   page,
 }) => {
@@ -147,10 +166,22 @@ test('edits views in their own tab and the preview follows', async ({
     return page.getByRole('region', { name: view, exact: true });
   };
 
+  // The preview sits beside the forms, and the divider resizes them.
+  const divider = page.getByRole('separator', {
+    name: 'Resize the editor and preview',
+  });
+  await divider.focus();
+  await divider.press('Home');
+  await expect(divider).toHaveAttribute('aria-valuenow', '30');
+
   const table = await chooseView('Explorer table');
   // The preview shows the view being edited.
   await expect(
-    page.getByRole('tab', { name: 'table', exact: true, selected: true }),
+    page.getByRole('tab', {
+      name: 'Explorer table',
+      exact: true,
+      selected: true,
+    }),
   ).toBeVisible();
   await table.getByRole('combobox', { name: 'Add a column' }).click();
   await page.getByRole('option', { name: 'Notes', exact: true }).click();
@@ -166,18 +197,6 @@ test('edits views in their own tab and the preview follows', async ({
   await label.fill('Remarks');
   await label.press('Enter');
   await expect(columns.getByRole('listitem').first()).toContainText('Remarks');
-
-  // Preview opens the table as people see it, with the column renamed.
-  await table.getByRole('button', { name: 'Preview', exact: true }).click();
-  const preview = page.getByRole('dialog', { name: 'Preview: Explorer table' });
-  await expect(
-    preview.getByRole('tab', { name: 'table', exact: true, selected: true }),
-  ).toBeVisible();
-  await expect(
-    preview.getByRole('columnheader', { name: 'Remarks' }),
-  ).toBeVisible();
-  await preview.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(preview).toBeHidden();
 
   const title = await chooseView('Page title');
   await expect(title.getByText('Without a page title')).toBeVisible();
@@ -241,6 +260,16 @@ test('lays out the record page with blocks', async ({ page }) => {
   };
   await expect(block('Record heading')).toContainText('Name');
   await expect(block('Price')).toBeVisible();
+
+  // Clicking a field in the preview opens its block here.
+  const priceTitle = block('Price').getByRole('button', { name: /^Price/ });
+  await page
+    .getByRole('region', { name: 'Preview' })
+    .locator('[data-field-code="price"]')
+    .click();
+  await expect(priceTitle).toHaveAttribute('aria-expanded', 'true');
+  await priceTitle.click();
+  await expect(priceTitle).toHaveAttribute('aria-expanded', 'false');
 
   // Notes goes into tabs, and Price follows it there.
   await act('Notes', 'Put in tabs');

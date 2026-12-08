@@ -13,6 +13,8 @@ import {
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionMenuItem } from '../../../components/ActionMenuItem';
+import { SeeInYamlMenuItem } from './SeeInYamlChip';
+import type { DefinitionPath } from './showInYamlContext';
 import { compactIconSize } from '../../../components/iconSizes';
 import { LabeledIconButton } from '../../../components/LabeledIconButton';
 import { sortablePlugins } from '../../../components/sortableAccessibility';
@@ -41,6 +43,7 @@ const SortableRow = ({
   onMove,
   onRemove,
   removable,
+  yamlPath,
 }: {
   count: number;
   disabled: boolean;
@@ -49,6 +52,8 @@ const SortableRow = ({
   onMove: (to: number) => void;
   onRemove: () => void;
   removable: boolean;
+  /** Where the item is in the definition, to show it in YAML. */
+  yamlPath?: DefinitionPath;
 }) => {
   const { t } = useTranslation();
   const { handleRef, isDragSource, ref } = useSortable({
@@ -143,6 +148,9 @@ const SortableRow = ({
           >
             {t('blueprintVisual.attributes.moveDown')}
           </ActionMenuItem>
+          {yamlPath && (
+            <SeeInYamlMenuItem onClose={closeMenu} path={yamlPath} />
+          )}
           <ActionMenuItem
             disabled={!removable}
             icon={Trash2Icon}
@@ -176,6 +184,7 @@ export const SortableList = ({
   onMove,
   onRemove,
   removable = true,
+  yamlPath,
 }: {
   disabled: boolean;
   items: readonly SortableListItem[];
@@ -185,6 +194,8 @@ export const SortableList = ({
   onRemove: (index: number) => void;
   /** Whether its rows can be removed, such as when one must stay. */
   removable?: boolean;
+  /** Where the list is in the definition, so each row can be shown in YAML. */
+  yamlPath?: DefinitionPath;
 }) => {
   const { t } = useTranslation();
   const ids = useMemo(() => items.map(({ id }) => id), [items]);
@@ -225,6 +236,7 @@ export const SortableList = ({
             item={item}
             key={item.id}
             onMove={(to) => onMove(index, to)}
+            yamlPath={yamlPath && [...yamlPath, index]}
             onRemove={() => onRemove(index)}
             removable={removable}
           />

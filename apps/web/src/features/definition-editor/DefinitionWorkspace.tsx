@@ -16,7 +16,7 @@ import type { ReferenceAttribute } from './definitionReferences';
 import { locateDefinitionError } from './definitionErrorLocation';
 import { DefinitionFoldControls } from './DefinitionFoldControls';
 import { DefinitionInsertMenu } from './DefinitionInsertMenu';
-import { useDefinitionLayout } from './definitionLayout';
+import { definitionSplitGrid, useDefinitionLayout } from './definitionLayout';
 import { DefinitionOutlineButton } from './DefinitionOutlineButton';
 import { DefinitionPreviewPanel } from './DefinitionPreviewPanel';
 import { DefinitionPreviewToggle } from './DefinitionPreviewToggle';
@@ -28,6 +28,7 @@ import {
   revealSelectionSource,
   type MountedEditor,
 } from './revealDefinitionTarget';
+import type { DefinitionTarget } from './definitionNavigation';
 import { updateServerDiagnostic } from './definitionLanguage';
 import { snippetEdit, type DefinitionSnippet } from './definitionSnippets';
 import type { DefinitionCheck } from './useDefinitionCheck';
@@ -52,6 +53,7 @@ export const DefinitionWorkspace = ({
   onSave,
   preview,
   readOnly,
+  revealOnMount,
   savedAttributeCodes,
   scopeAttributes,
   toolbar,
@@ -65,6 +67,8 @@ export const DefinitionWorkspace = ({
   /** Renders the last valid definition; omitted until one exists. */
   preview: ReactNode;
   readOnly: boolean;
+  /** A place to show once the editor is ready, as the visual editor asks. */
+  revealOnMount?: DefinitionTarget;
   /** Attribute codes of the revision being revised, kept from renames. */
   savedAttributeCodes?: readonly string[];
   /** Attributes the definition refers to without declaring them. */
@@ -122,6 +126,11 @@ export const DefinitionWorkspace = ({
     () => mounted && ((target) => revealDefinitionTarget(mounted, target)),
     [mounted],
   );
+  // A place the visual editor asked to see, once the editor is ready.
+  useEffect(() => {
+    if (mounted && revealOnMount)
+      revealDefinitionTarget(mounted, revealOnMount);
+  }, [mounted, revealOnMount]);
 
   const insert = (snippet: DefinitionSnippet) => {
     const model = mounted?.editor.getModel();
@@ -184,18 +193,7 @@ export const DefinitionWorkspace = ({
           onShowError={showError}
         />
       </Stack>
-      <Box
-        sx={{
-          display: 'grid',
-          // At the large breakpoint the split handle is the gap.
-          gap: { lg: 0, xs: 2 },
-          gridTemplateColumns: {
-            lg: layout.previewHidden
-              ? 'minmax(0, 1fr)'
-              : `minmax(0, ${layout.editorShare}fr) auto minmax(0, ${1 - layout.editorShare}fr)`,
-          },
-        }}
-      >
+      <Box sx={definitionSplitGrid(layout)}>
         <DefinitionEditor
           height={definitionEditorHeight}
           kind={kind}

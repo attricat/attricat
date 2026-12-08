@@ -5,6 +5,7 @@ import { pathLabel, type FieldPathOption } from '../fieldPaths';
 import { AddFieldPicker } from './AddFieldPicker';
 import { CommitTextField } from './CommitTextField';
 import { SortableList } from './SortableList';
+import type { DefinitionPath } from './showInYamlContext';
 
 /**
  * The fields of a view that lists them, such as the picker label: their
@@ -17,6 +18,7 @@ export const FieldListViewEditor = ({
   onSeparatorChange,
   options,
   separator,
+  yamlPath,
 }: {
   disabled: boolean;
   fields: readonly string[];
@@ -25,6 +27,8 @@ export const FieldListViewEditor = ({
   onSeparatorChange?: (separator: string) => void;
   options: readonly FieldPathOption[];
   separator?: string;
+  /** Where the field list is in the definition. */
+  yamlPath?: DefinitionPath;
 }) => {
   const { t } = useTranslation();
   const listed = new Set(fields);
@@ -39,6 +43,7 @@ export const FieldListViewEditor = ({
             secondary: field,
           }))}
           label={t('blueprintVisual.views.fieldList')}
+          yamlPath={yamlPath}
           onMove={(from, to) => onFieldsChange(moveItemTo(fields, from, to))}
           onRemove={(index) =>
             onFieldsChange(fields.filter((_, position) => position !== index))
