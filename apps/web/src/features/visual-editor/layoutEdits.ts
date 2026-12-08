@@ -1,6 +1,10 @@
 import { isMap, isSeq, YAMLMap, YAMLSeq, type Document, type Node } from 'yaml';
-import { namedViews, viewBlockTypes } from '../views/schemas';
-import { definitionKeys, visualViewNames } from './constants';
+import { incomingDisplays, namedViews, viewBlockTypes } from '../views/schemas';
+import {
+  defaultIncomingPageSize,
+  definitionKeys,
+  visualViewNames,
+} from './constants';
 import { rootMap } from './definitionEdits';
 import { placePair, setInOrder, type KeyOrder } from './keyOrder';
 import { editYaml } from './preservingYamlEdit';
@@ -13,10 +17,18 @@ import {
   pathId,
   type BlockType,
   type ContainerType,
+  type IncomingDisplay,
+  type IncomingRelationship,
   type LayoutPath,
 } from './layoutModel';
 import { componentNode, viewsMap } from './viewEdits';
-import { flowList, insertItem, moveItem, removeItem } from './yamlLists';
+import {
+  flowList,
+  insertItem,
+  moveItem,
+  newListMap,
+  removeItem,
+} from './yamlLists';
 
 /**
  * Edits of the record page layout (`views.detail`). Blocks and lists are
@@ -33,8 +45,13 @@ const blockKeyOrder: KeyOrder = [
   keys.field,
   keys.text,
   keys.label,
+  keys.display,
+  keys.pageSize,
+  keys.editable,
   keys.columns,
+  keys.create,
   keys.component,
+  keys.relationships,
   keys.children,
   keys.tabs,
   keys.sections,
@@ -45,6 +62,10 @@ export type NewBlock = {
   type: BlockType;
   field?: string;
   text?: string;
+  /** An `incoming_relationship_list`'s label. */
+  label?: string;
+  /** What a new `incoming_relationship_list` lists. */
+  relationships?: readonly IncomingRelationship[];
   /** The first group of a new `tabs` or `accordion`. */
   groupLabel?: string;
 };
@@ -58,6 +79,16 @@ export type BlockSettings = {
   columns?: number | null;
   /** A component ID, such as a display control; `null` for none. */
   component?: string | null;
+  /** How an incoming list shows; links drop the table's settings. */
+  display?: IncomingDisplay;
+  /** An incoming table's rows per page. */
+  pageSize?: number;
+  /** Whether an incoming table's rows can be edited. */
+  editable?: boolean;
+  /** The source attributes an incoming table shows; empty for all. */
+  tableColumns?: readonly string[];
+  /** Whether an incoming list of links offers its New buttons. */
+  create?: boolean;
 };
 
 const detailView = (document: Document) => {
@@ -120,13 +151,45 @@ const newGroup = (label: string) => {
   return group;
 };
 
-/** The YAML node of a new block: leaves on one line, containers not. */
+/** A new mapping written on one line. */
+const flowMap = () => {
+  const map = new YAMLMap();
+  map.flow = true;
+  return map;
+};
+
+/** One relationship of an incoming list, set in `node`: by default on one line. */
+const relationshipNode = (
+  { field, sourceBlueprint }: IncomingRelationship,
+  node = flowMap(),
+) => {
+  node.set(keys.sourceBlueprint, sourceBlueprint);
+  node.set(keys.field, field);
+  return node;
+};
+
+/**
+ * The YAML node of a new block: leaves on one line, containers and incoming
+ * lists, which hold a list of their own, not.
+ */
 const blockNode = (block: NewBlock) => {
   const node = new YAMLMap();
+  const incoming = block.type === viewBlockTypes.incomingRelationshipList;
   node.set(keys.type, block.type);
-  node.flow = !isContainerType(block.type);
+  node.flow = !isContainerType(block.type) && !incoming;
   if (block.field !== undefined) node.set(keys.field, block.field);
   if (block.text !== undefined) node.set(keys.text, block.text);
+  if (block.label !== undefined) node.set(keys.label, block.label);
+  if (incoming) {
+    node.set(keys.pageSize, defaultIncomingPageSize);
+    const relationships = new YAMLSeq();
+    relationships.items.push(
+      ...(block.relationships ?? []).map((relationship) =>
+        relationshipNode(relationship),
+      ),
+    );
+    node.set(keys.relationships, relationships);
+  }
   if (isGroupContainerType(block.type)) {
     const groups = new YAMLSeq();
     groups.items.push(newGroup(block.groupLabel ?? ''));
@@ -246,6 +309,72 @@ export const setBlockSettings = (
     if (settings.component === null) block.delete(keys.component);
     else if (settings.component !== undefined)
       set(keys.component, componentNode(settings.component));
+    // Links are the default, and a table's settings need a table.
+    if (settings.display === incomingDisplays.links)
+      [keys.display, keys.editable, keys.columns].forEach((key) =>
+        block.delete(key),
+      );
+    else if (settings.display !== undefined)
+      set(keys.display, settings.display);
+    if (settings.pageSize !== undefined) set(keys.pageSize, settings.pageSize);
+    if (settings.editable === false) block.delete(keys.editable);
+    else if (settings.editable) set(keys.editable, true);
+    if (settings.tableColumns?.length === 0) block.delete(keys.columns);
+    else if (settings.tableColumns) {
+      const columns = flowList();
+      columns.items.push(...settings.tableColumns);
+      set(keys.columns, columns);
+    }
+    if (settings.create === true) block.delete(keys.create);
+    else if (settings.create === false) set(keys.create, false);
+  });
+
+/** The relationships of the incoming list at `path`. */
+const relationshipsAt = (document: Document, path: LayoutPath) => {
+  const found = nodeAt(document, [...path, keys.relationships]);
+  if (isSeq(found)) return found;
+  const created = new YAMLSeq();
+  setInOrder(
+    document,
+    mapAt(document, path),
+    keys.relationships,
+    created,
+    blockKeyOrder,
+  );
+  return created;
+};
+
+/** Adds a relationship to the incoming list at `path`. */
+export const addIncomingRelationship = (
+  definition: string,
+  path: LayoutPath,
+  relationship: IncomingRelationship,
+) =>
+  editYaml(definition, (document) => {
+    const list = relationshipsAt(document, path);
+    // Written like the relationships before it.
+    insertItem(list, relationshipNode(relationship, newListMap(list, true)));
+  });
+
+/** Removes relationship `index` of the incoming list at `path`. */
+export const removeIncomingRelationship = (
+  definition: string,
+  path: LayoutPath,
+  index: number,
+) =>
+  editYaml(definition, (document) => {
+    removeItem(relationshipsAt(document, path), index);
+  });
+
+/** Moves relationship `from` of the incoming list at `path` to `to`. */
+export const moveIncomingRelationship = (
+  definition: string,
+  path: LayoutPath,
+  from: number,
+  to: number,
+) =>
+  editYaml(definition, (document) => {
+    moveItem(relationshipsAt(document, path), from, to);
   });
 
 /**

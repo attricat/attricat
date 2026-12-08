@@ -131,6 +131,7 @@ export const ViewsTab = ({
     [namedViews.detail]: () => (
       <DetailLayoutEditor
         blueprint={blueprint}
+        catalogue={catalogue}
         definition={definition}
         disabled={readOnly}
         onChange={onChange}

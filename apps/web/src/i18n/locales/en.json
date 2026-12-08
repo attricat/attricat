@@ -1448,6 +1448,7 @@
       "hideSettings": "Hide settings",
       "add": "Add",
       "addField": "Add field",
+      "addIncoming": "Records linking here",
       "attribute": "Attribute",
       "alreadyPlaced": "{{attribute}} (already on the page)",
       "empty": "No blocks yet.",
@@ -1506,6 +1507,23 @@
         "heading": "Heading",
         "text": "Text",
         "divider": "Divider"
+      },
+      "incoming": {
+        "addDescription": "Lists the records of another blueprint that link to this record through one of their relationships.",
+        "source": "Blueprint of the linking records",
+        "relationships": "Relationships",
+        "add": "Add relationship",
+        "display": "Show as",
+        "displays": {
+          "links": "Links to the Explorer",
+          "table": "Table"
+        },
+        "tableNeedsOne": "A table lists one relationship.",
+        "pageSize": "Rows per page",
+        "editable": "Edit rows in the table",
+        "columns": "Columns",
+        "columnsHelper": "Without columns, the table shows every attribute.",
+        "create": "Show New buttons"
       }
     }
   },

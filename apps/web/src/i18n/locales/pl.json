@@ -1516,6 +1516,7 @@
       "hideSettings": "Ukryj ustawienia",
       "add": "Dodaj",
       "addField": "Dodaj pole",
+      "addIncoming": "Rekordy wskazujące na ten rekord",
       "attribute": "Atrybut",
       "alreadyPlaced": "{{attribute}} (już na stronie)",
       "empty": "Brak bloków.",
@@ -1578,6 +1579,23 @@
         "heading": "Nagłówek",
         "text": "Tekst",
         "divider": "Separator"
+      },
+      "incoming": {
+        "addDescription": "Pokazuje rekordy innego schematu, które wskazują na ten rekord przez jedną ze swoich relacji.",
+        "source": "Schemat wskazujących rekordów",
+        "relationships": "Relacje",
+        "add": "Dodaj relację",
+        "display": "Pokaż jako",
+        "displays": {
+          "links": "Linki do przeglądarki rekordów",
+          "table": "Tabela"
+        },
+        "tableNeedsOne": "Tabela pokazuje jedną relację.",
+        "pageSize": "Wierszy na stronie",
+        "editable": "Edycja wierszy w tabeli",
+        "columns": "Kolumny",
+        "columnsHelper": "Bez kolumn tabela pokazuje wszystkie atrybuty.",
+        "create": "Pokaż przyciski Nowy"
       }
     }
   },

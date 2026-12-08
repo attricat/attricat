@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { request, suffix } from './helpers';
+import { createRecordBlueprint, request, suffix } from './helpers';
 import {
   editorModes,
   editorModeStorageKey,
@@ -289,4 +289,94 @@ test('lays out the record page with blocks', async ({ page }) => {
             field: notes
 `);
   expect(errors).toEqual([]);
+});
+
+test('lists records linking here on the record page', async ({ page }) => {
+  const run = suffix();
+  const target = await createRecordBlueprint(
+    `vi_customer_${run}`,
+    `Customers ${run}`,
+    `attributes:
+  - code: title
+    value_type: string
+views:
+  detail:
+    type: stack
+    children:
+      - {type: field, field: title}`,
+  );
+  const orders = `Orders ${run}`;
+  await createRecordBlueprint(
+    `vi_order_${run}`,
+    orders,
+    `attributes:
+  - code: title
+    value_type: string
+  - code: total
+    value_type: number
+  - code: customer
+    value_type: relationship
+    target_blueprint: vi_customer_${run}
+    cardinality: one`,
+  );
+
+  const blueprintUrl = `/manage/blueprints/${target.blueprint.id}`;
+  await page.goto(blueprintUrl);
+  await page.getByRole('button', { name: 'Edit blueprint' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'New blueprint revision' }),
+  ).toBeVisible();
+  await page.getByRole('tab', { name: 'Views', exact: true }).click();
+  await page.getByRole('combobox', { name: 'View', exact: true }).click();
+  await page.getByRole('option', { name: /^Record page/ }).click();
+  const layout = page.getByRole('region', { name: 'Record page', exact: true });
+  await layout.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Records linking here' }).click();
+
+  // Choose the orders that link here through their customer.
+  const dialog = page.getByRole('dialog', { name: 'Records linking here' });
+  await dialog
+    .getByRole('combobox', { name: 'Blueprint of the linking records' })
+    .fill(orders);
+  await page.getByRole('option', { name: orders, exact: true }).click();
+  await dialog
+    .getByRole('combobox', { name: 'Its relationship to this record' })
+    .click();
+  await page.getByRole('option', { name: /customer/i }).click();
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+
+  // The new list is named after the orders and opens its settings.
+  // The block's own menu, before that of its relationship of the same name.
+  const list = layout
+    .getByRole('button', { name: `Actions for ${orders}` })
+    .first()
+    .locator('xpath=ancestor::li[1]');
+  await expect(list).toContainText('Records linking here');
+  await expect(
+    list.getByRole('list', { name: 'Relationships' }).getByRole('listitem'),
+  ).toHaveCount(1);
+  await list.getByRole('combobox', { name: 'Show as' }).click();
+  await page.getByRole('option', { name: 'Table' }).click();
+  await list.getByRole('combobox', { name: 'Rows per page' }).click();
+  await page.getByRole('option', { name: '25', exact: true }).click();
+  await list.getByRole('checkbox', { name: 'Edit rows in the table' }).check();
+  await list.getByRole('combobox', { name: 'Add a field' }).click();
+  await page.getByRole('option', { name: /total/i }).click();
+
+  await expect(page.getByText('Ready to save')).toBeVisible();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(blueprintUrl);
+  const { blueprint } = await request<{ blueprint: { definition: string } }>(
+    `/blueprints/${target.blueprint.id}/versions/2`,
+  );
+  expect(blueprint.definition)
+    .toContain(`      - type: incoming_relationship_list
+        label: ${orders}
+        display: table
+        page_size: 25
+        editable: true
+        columns: [total]
+        relationships:
+          - {source_blueprint: vi_order_${run}, field: customer}
+`);
 });

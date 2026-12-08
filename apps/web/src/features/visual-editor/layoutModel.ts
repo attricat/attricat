@@ -1,5 +1,5 @@
 import { isJsonObject } from '../../api/jsonObject';
-import { viewBlockTypes } from '../views/schemas';
+import { incomingDisplays, viewBlockTypes } from '../views/schemas';
 import type { JsonObject } from './embeddedSchema';
 
 /**
@@ -14,9 +14,15 @@ export const layoutKeys = {
   component: 'component',
   componentId: 'id',
   componentVersion: 'version',
+  create: 'create',
+  display: 'display',
+  editable: 'editable',
   field: 'field',
   label: 'label',
+  pageSize: 'page_size',
+  relationships: 'relationships',
   sections: 'sections',
+  sourceBlueprint: 'source_blueprint',
   tabs: 'tabs',
   text: 'text',
   type: 'type',
@@ -68,6 +74,37 @@ export type LayoutGroup = {
   blocks: LayoutBlock[];
 };
 
+export type IncomingDisplay =
+  (typeof incomingDisplays)[keyof typeof incomingDisplays];
+
+/** A relationship of another blueprint whose records link to this one. */
+export type IncomingRelationship = {
+  sourceBlueprint: string;
+  field: string;
+  /** `false` leaves out its New button, `true` keeps it against the list's. */
+  create?: boolean;
+};
+
+/** A relationship's identity, unique among a blueprint's incoming ones. */
+export const relationshipKey = ({
+  field,
+  sourceBlueprint,
+}: Pick<IncomingRelationship, 'field' | 'sourceBlueprint'>) =>
+  `${sourceBlueprint}.${field}`;
+
+/** What an `incoming_relationship_list` lists, and how. */
+export type IncomingList = {
+  relationships: IncomingRelationship[];
+  pageSize?: number;
+  display: IncomingDisplay;
+  /** A table whose rows can be edited in place. */
+  editable: boolean;
+  /** The source attributes a table shows; empty for all of them. */
+  columns: string[];
+  /** `false` leaves out every New button of a list of links. */
+  create: boolean;
+};
+
 /** One block of the layout. */
 export type LayoutBlock = {
   path: LayoutPath;
@@ -81,6 +118,8 @@ export type LayoutBlock = {
   label?: string;
   /** A `grid`'s columns. */
   columns?: number;
+  /** What an `incoming_relationship_list` lists. */
+  incoming?: IncomingList;
   /** The component it names, by ID. */
   component?: string;
   /** The blocks of a `stack`, `grid` or `section`. */
@@ -99,7 +138,15 @@ const known: Partial<Record<string, readonly string[]>> = {
   [viewBlockTypes.accordion]: [layoutKeys.sections],
   [viewBlockTypes.field]: [layoutKeys.field, layoutKeys.component],
   [viewBlockTypes.relationshipList]: [layoutKeys.field],
-  [viewBlockTypes.incomingRelationshipList]: [layoutKeys.label],
+  [viewBlockTypes.incomingRelationshipList]: [
+    layoutKeys.label,
+    layoutKeys.relationships,
+    layoutKeys.pageSize,
+    layoutKeys.display,
+    layoutKeys.editable,
+    layoutKeys.columns,
+    layoutKeys.create,
+  ],
   [viewBlockTypes.heading]: [layoutKeys.text],
   [viewBlockTypes.text]: [layoutKeys.text],
   [viewBlockTypes.divider]: [],
@@ -114,6 +161,38 @@ export const isGroupContainerType = (
 
 const text = (value: unknown) =>
   typeof value === 'string' ? value : undefined;
+
+const readIncoming = (block: JsonObject): IncomingList => {
+  const relationships = block[layoutKeys.relationships];
+  const columns = block[layoutKeys.columns];
+  const pageSize = block[layoutKeys.pageSize];
+  return {
+    columns: Array.isArray(columns)
+      ? columns.filter((code): code is string => typeof code === 'string')
+      : [],
+    create: block[layoutKeys.create] !== false,
+    display:
+      block[layoutKeys.display] === incomingDisplays.table
+        ? incomingDisplays.table
+        : incomingDisplays.links,
+    editable: block[layoutKeys.editable] === true,
+    pageSize: typeof pageSize === 'number' ? pageSize : undefined,
+    relationships: Array.isArray(relationships)
+      ? relationships.flatMap((relationship: unknown) => {
+          if (!isJsonObject(relationship)) return [];
+          const create = relationship[layoutKeys.create];
+          return [
+            {
+              create: typeof create === 'boolean' ? create : undefined,
+              field: text(relationship[layoutKeys.field]) ?? '',
+              sourceBlueprint:
+                text(relationship[layoutKeys.sourceBlueprint]) ?? '',
+            },
+          ];
+        })
+      : [],
+  };
+};
 
 const readBlocks = (value: unknown, path: LayoutPath): LayoutBlock[] =>
   Array.isArray(value)
@@ -141,6 +220,8 @@ const readBlock = (block: JsonObject, path: LayoutPath): LayoutBlock => {
     text: text(block[layoutKeys.text]),
     type,
   };
+  if (type === viewBlockTypes.incomingRelationshipList)
+    result.incoming = readIncoming(block);
   if (isGroupContainerType(type)) {
     const key = groupsKey[type];
     const groups = block[key];

@@ -40,6 +40,7 @@ const SortableRow = ({
   item,
   onMove,
   onRemove,
+  removable,
 }: {
   count: number;
   disabled: boolean;
@@ -47,6 +48,7 @@ const SortableRow = ({
   item: SortableListItem;
   onMove: (to: number) => void;
   onRemove: () => void;
+  removable: boolean;
 }) => {
   const { t } = useTranslation();
   const { handleRef, isDragSource, ref } = useSortable({
@@ -142,6 +144,7 @@ const SortableRow = ({
             {t('blueprintVisual.attributes.moveDown')}
           </ActionMenuItem>
           <ActionMenuItem
+            disabled={!removable}
             icon={Trash2Icon}
             onClick={() => {
               closeMenu();
@@ -172,6 +175,7 @@ export const SortableList = ({
   label,
   onMove,
   onRemove,
+  removable = true,
 }: {
   disabled: boolean;
   items: readonly SortableListItem[];
@@ -179,6 +183,8 @@ export const SortableList = ({
   label: string;
   onMove: (from: number, to: number) => void;
   onRemove: (index: number) => void;
+  /** Whether its rows can be removed, such as when one must stay. */
+  removable?: boolean;
 }) => {
   const { t } = useTranslation();
   const ids = useMemo(() => items.map(({ id }) => id), [items]);
@@ -220,6 +226,7 @@ export const SortableList = ({
             key={item.id}
             onMove={(to) => onMove(index, to)}
             onRemove={() => onRemove(index)}
+            removable={removable}
           />
         ))}
       </Stack>

@@ -265,6 +265,14 @@ export const viewKeys = {
 /** The most actions `views.linked_create` may declare, as the API enforces. */
 export const maxLinkedCreateActions = 8;
 
+/**
+ * Rows an incoming relationship table can show on a page; the API's default
+ * limit is the largest.
+ */
+export const incomingPageSizes = [10, 25, 50] as const;
+/** The page size a new incoming relationship list starts with. */
+export const defaultIncomingPageSize = incomingPageSizes[0];
+
 /** What a new field or choice is called before it has a label. */
 export const fallbackCode = 'field';
 /** The longest code the visual editor derives from a label. */

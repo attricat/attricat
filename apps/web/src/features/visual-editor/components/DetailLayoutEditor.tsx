@@ -44,11 +44,15 @@ import {
   isWithin,
   pathId,
   placedFields,
+  type IncomingRelationship,
   type LayoutBlock,
   type LayoutPath,
 } from '../layoutModel';
+import { viewBlockTypes } from '../../views/schemas';
+import type { CatalogueBlueprint } from '../fieldPaths';
 import type { VisualBlueprint } from '../visualModel';
 import { AddFieldPicker } from './AddFieldPicker';
+import { IncomingRelationshipPicker } from './IncomingRelationshipPicker';
 import { BlockSettings, ContainerBody } from './LayoutBlockItem';
 import { LayoutEditorContext } from './layoutEditorContext';
 import { useBlockTitle, useBlockTypeName } from './useBlockTitle';
@@ -174,12 +178,49 @@ const AddFieldDialog = ({
   );
 };
 
+/** Asks which records linking here a new incoming list shows. */
+const AddIncomingDialog = ({
+  blueprintCode,
+  catalogue,
+  onAdd,
+  onClose,
+}: {
+  blueprintCode: string;
+  catalogue: ReadonlyMap<string, CatalogueBlueprint>;
+  onAdd: (relationship: IncomingRelationship) => void;
+  onClose: () => void;
+}) => {
+  const { t } = useTranslation();
+  return (
+    <Dialog fullWidth maxWidth="sm" onClose={onClose} open>
+      <DialogTitle>{t('blueprintVisual.layout.addIncoming')}</DialogTitle>
+      <DialogContent>
+        <Typography color="textSecondary" sx={{ mb: 2 }} variant="body2">
+          {t('blueprintVisual.layout.incoming.addDescription')}
+        </Typography>
+        <IncomingRelationshipPicker
+          addLabel={t('blueprintVisual.layout.add')}
+          blueprintCode={blueprintCode}
+          catalogue={catalogue}
+          disabled={false}
+          onAdd={onAdd}
+          sourceLabel={t('blueprintVisual.layout.incoming.source')}
+        />
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>{t('common.cancel')}</Button>
+      </DialogActions>
+    </Dialog>
+  );
+};
+
 /**
  * The record page layout: a tree of blocks to add, arrange and set up, and
  * the attributes it leaves out.
  */
 export const DetailLayoutEditor = ({
   blueprint,
+  catalogue,
   definition,
   disabled,
   onChange,
@@ -187,6 +228,8 @@ export const DetailLayoutEditor = ({
   onShowYaml,
 }: {
   blueprint: VisualBlueprint;
+  /** The workspace's record blueprints, whose records can link here. */
+  catalogue: ReadonlyMap<string, CatalogueBlueprint>;
   definition: string;
   disabled: boolean;
   onChange: (definition: string) => void;
@@ -199,6 +242,10 @@ export const DetailLayoutEditor = ({
   const [selected, setSelected] = useState<string>();
   const [moving, setMoving] = useState<LayoutBlock>();
   const [addingTo, setAddingTo] = useState<LayoutPath>();
+  const [addingIncoming, setAddingIncoming] = useState<{
+    listPath: LayoutPath;
+    count: number;
+  }>();
   const attributes = useMemo(
     () =>
       new Map(
@@ -301,7 +348,11 @@ export const DetailLayoutEditor = ({
     <LayoutEditorContext
       value={{
         addField: setAddingTo,
+        addIncoming: (listPath, count) =>
+          setAddingIncoming({ count, listPath }),
         attributes,
+        blueprintCode: blueprint.code,
+        catalogue,
         definition,
         disabled,
         moveTo: setMoving,
@@ -431,6 +482,28 @@ export const DetailLayoutEditor = ({
           }}
           onClose={() => setAddingTo(undefined)}
           placed={placed}
+        />
+      )}
+      {addingIncoming && (
+        <AddIncomingDialog
+          blueprintCode={blueprint.code}
+          catalogue={catalogue}
+          onAdd={(relationship) => {
+            const { count, listPath } = addingIncoming;
+            onChange(
+              insertBlock(definition, listPath, {
+                label:
+                  catalogue.get(relationship.sourceBlueprint)?.name ??
+                  relationship.sourceBlueprint,
+                relationships: [relationship],
+                type: viewBlockTypes.incomingRelationshipList,
+              }),
+            );
+            setAddingIncoming(undefined);
+            // The new list opens for its label and display.
+            select([...listPath, count]);
+          }}
+          onClose={() => setAddingIncoming(undefined)}
         />
       )}
     </LayoutEditorContext>

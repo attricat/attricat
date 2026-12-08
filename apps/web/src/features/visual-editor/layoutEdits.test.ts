@@ -3,12 +3,15 @@ import basicDefinition from '../blueprints/templates/basic.yaml?raw';
 import productDefinition from '../blueprints/templates/product.yaml?raw';
 import {
   addGroup,
+  addIncomingRelationship,
   createLayout,
   insertBlock,
   moveBlock,
   moveGroup,
+  moveIncomingRelationship,
   removeBlock,
   removeGroup,
+  removeIncomingRelationship,
   renameGroup,
   setBlockSettings,
   unwrapBlock,
@@ -164,5 +167,70 @@ describe('layout edits', () => {
       ['Stock', '{{Overview}}', '{{Images}}'],
     );
     expect(removeGroup(moved, tabs, 0)).toBe(productDefinition);
+  });
+
+  it('adds an incoming list and sets up its relationships and table', () => {
+    const list = ['children', 2];
+    const added = insertBlock(basicDefinition, ['children'], {
+      label: 'Orders',
+      relationships: [{ field: 'customer', sourceBlueprint: 'order' }],
+      type: 'incoming_relationship_list',
+    });
+    expect(added).toContain(
+      '      - type: incoming_relationship_list\n' +
+        '        label: Orders\n' +
+        '        page_size: 10\n' +
+        '        relationships:\n' +
+        '          - { source_blueprint: order, field: customer }\n',
+    );
+    const incoming = layout(added).blocks?.[2];
+    expect(incoming?.label).toBe('Orders');
+    expect(incoming?.otherKeys).toEqual([]);
+    expect(incoming?.incoming).toEqual({
+      columns: [],
+      create: true,
+      display: 'links',
+      editable: false,
+      pageSize: 10,
+      relationships: [{ field: 'customer', sourceBlueprint: 'order' }],
+    });
+
+    const two = addIncomingRelationship(added, list, {
+      field: 'client',
+      sourceBlueprint: 'invoice',
+    });
+    const moved = moveIncomingRelationship(two, list, 1, 0);
+    expect(
+      layout(moved).blocks?.[2].incoming?.relationships.map(
+        ({ sourceBlueprint }) => sourceBlueprint,
+      ),
+    ).toEqual(['invoice', 'order']);
+    expect(removeIncomingRelationship(two, list, 1)).toBe(added);
+    expect(setBlockSettings(added, list, { create: false })).toContain(
+      '        create: false\n',
+    );
+
+    const table = setBlockSettings(added, list, {
+      display: 'table',
+      editable: true,
+      pageSize: 25,
+      tableColumns: ['number', 'total'],
+    });
+    expect(layout(table).blocks?.[2].incoming).toMatchObject({
+      columns: ['number', 'total'],
+      display: 'table',
+      editable: true,
+      pageSize: 25,
+    });
+    expect(table).toContain(
+      '        display: table\n' +
+        '        page_size: 25\n' +
+        '        editable: true\n' +
+        '        columns: [number, total]\n',
+    );
+    // Back to links, the table's settings go.
+    expect(
+      setBlockSettings(table, list, { display: 'links', pageSize: 10 }),
+    ).toBe(added);
   });
 });

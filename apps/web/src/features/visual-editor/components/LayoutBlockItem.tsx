@@ -72,6 +72,7 @@ import {
   type LayoutPath,
 } from '../layoutModel';
 import { CommitTextField } from './CommitTextField';
+import { IncomingListSettings } from './IncomingListSettings';
 import {
   useBlockTitle,
   useBlockTypeName,
@@ -115,7 +116,7 @@ const AddBlockButton = ({
   listPath: LayoutPath;
 }) => {
   const { t } = useTranslation();
-  const { addField, definition, disabled, onChange, select } =
+  const { addField, addIncoming, definition, disabled, onChange, select } =
     useLayoutEditor();
   const newBlock = useNewBlock();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -140,6 +141,14 @@ const AddBlockButton = ({
           }}
         >
           {t('blueprintVisual.layout.addField')}
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            close();
+            addIncoming(listPath, count);
+          }}
+        >
+          {t('blueprintVisual.layout.addIncoming')}
         </MenuItem>
         <Divider />
         {addableBlockTypes.map((type) => (
@@ -438,6 +447,7 @@ export const BlockSettings = ({
         size="small"
         value={block.label ?? ''}
       />,
+      <IncomingListSettings block={block} key="incoming" />,
     );
   if (block.type === viewBlockTypes.grid)
     settings.push(
@@ -548,6 +558,7 @@ const BlockItem = ({
   const newGroupLabel = useNewGroupLabel();
   const {
     attributes,
+    catalogue,
     definition,
     disabled,
     moveTo,
@@ -654,11 +665,19 @@ const BlockItem = ({
           <Typography color="textSecondary" noWrap variant="caption">
             {block.field !== undefined
               ? `${typeName(block.type)} · ${block.field}`
-              : block.type === viewBlockTypes.grid
-                ? t('blueprintVisual.layout.gridColumns', {
-                    count: block.columns ?? DEFAULT_GRID_COLUMNS,
-                  })
-                : typeName(block.type)}
+              : block.incoming
+                ? [
+                    typeName(block.type),
+                    ...block.incoming.relationships.map(
+                      ({ sourceBlueprint }) =>
+                        catalogue.get(sourceBlueprint)?.name ?? sourceBlueprint,
+                    ),
+                  ].join(' · ')
+                : block.type === viewBlockTypes.grid
+                  ? t('blueprintVisual.layout.gridColumns', {
+                      count: block.columns ?? DEFAULT_GRID_COLUMNS,
+                    })
+                  : typeName(block.type)}
           </Typography>
         </Box>
         {block.field !== undefined && !attribute && (
