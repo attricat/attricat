@@ -7,7 +7,10 @@ test('opens Profile and manages a personal API token', async ({ page }) => {
 
   await expect(page).toHaveURL(/\/profile$/);
   await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
-  await expect(page.getByText('owner@example.test')).toBeVisible();
+  // The account menu names the same email while it closes.
+  await expect(
+    page.getByRole('main').getByText('owner@example.test'),
+  ).toBeVisible();
 
   await page.getByRole('tab', { name: 'Personal API tokens' }).click();
   await expect(page).toHaveURL(/\/profile\/personal-access-tokens$/);
