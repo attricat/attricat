@@ -197,7 +197,7 @@ export const MobileSideNavigation = ({
               pathname={pathname}
             />
           }
-            onProfileClick={() => onNavigate?.()}
+          onProfileClick={() => onNavigate?.()}
           onSignOut={onSignOut}
           pathname={pathname}
         />
