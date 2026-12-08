@@ -237,6 +237,28 @@ pub enum ExtensionRuntimeError {
     CommandRejected(CommandRejection),
 }
 
+/// How the person a client command serves reads the app. A member is empty
+/// when the host does not know it.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Viewer {
+    /// The interface language, such as `pl` or `en-GB`.
+    pub language: String,
+    /// The BCP 47 locale whose conventions format numbers, such as `pl-PL`.
+    pub format_locale: String,
+    /// The IANA time zone instants are shown in, such as `Europe/Warsaw`.
+    pub time_zone: String,
+}
+
+impl Viewer {
+    /// A viewer of whom only the language is known.
+    pub fn speaking(language: &str) -> Self {
+        Self {
+            language: language.to_owned(),
+            ..Self::default()
+        }
+    }
+}
+
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 struct ComponentCacheKey {
     installed_release_id: Uuid,
@@ -532,9 +554,10 @@ impl ExtensionRuntime {
 
     /// Invokes a component command after its HTTP broker has resolved a
     /// locked enabled-release snapshot. `hook` names the feature the command
-    /// serves in metrics. `locale` is the invoking person's language, empty
-    /// when unknown; only 1.3 `commands` receive it. A 1.3 rejection is
-    /// [`ExtensionRuntimeError::CommandRejected`].
+    /// serves in metrics. `viewer` is how the invoking person reads the app:
+    /// a 1.3 `commands` export receives its language, and every component
+    /// can read all of it through the 1.4 `viewer` import. A 1.3 rejection
+    /// is [`ExtensionRuntimeError::CommandRejected`].
     #[allow(clippy::too_many_arguments)]
     pub async fn invoke_command(
         &self,
@@ -543,7 +566,7 @@ impl ExtensionRuntime {
         hook: ExtensionHook,
         handler: &str,
         request: &str,
-        locale: &str,
+        viewer: &Viewer,
         max_response_bytes: u64,
     ) -> Result<String, ExtensionRuntimeError> {
         self.invoke_unified_command(
@@ -552,7 +575,7 @@ impl ExtensionRuntime {
             hook,
             handler,
             request,
-            locale,
+            viewer,
             max_response_bytes,
         )
         .await
@@ -717,6 +740,8 @@ struct HostState {
     /// Set while the component answers a webhook request, which reaches only
     /// read operations.
     receiving_webhook: bool,
+    /// The person a client command serves, read through the `viewer` import.
+    viewer: Option<Viewer>,
     /// The entry point the host called, for metrics. The host state an
     /// operation run's own interfaces build is always a run's.
     hook: ExtensionHook,

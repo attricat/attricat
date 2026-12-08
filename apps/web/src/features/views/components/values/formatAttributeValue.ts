@@ -1,7 +1,11 @@
 import i18n from 'i18next';
 import { choiceValueLabel } from '../../../records/choices';
 import { statusLabel } from '../../../records/status';
-import { attributeValueTypes } from '../../../records/valueTypes';
+import {
+  attributeValueTypes,
+  isNumericValueType,
+} from '../../../records/valueTypes';
+import { formatNumber } from '../../../../numbers/numberFormat';
 import type { Attribute } from '../../../records/api';
 import { formatCalendarDate } from '../../../../time/instantFormat';
 
@@ -39,5 +43,7 @@ export const formatAttributeValue = (
       ? `${time} ${zone}`
       : i18n.t('views.invalidTime');
   }
+  if (isNumericValueType(attribute.value_type) && typeof value === 'number')
+    return formatNumber(value);
   return String(value);
 };

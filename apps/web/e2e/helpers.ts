@@ -401,3 +401,28 @@ export const commitField = async (
   await field.press(key);
   expect((await saved).ok()).toBe(true);
 };
+
+/**
+ * Clears the display preferences the signed-in browser owner stored on the
+ * account, so a spec that changes them leaves later specs as they were.
+ */
+export const clearOwnerPreferences = (page: Page) =>
+  page.evaluate(async () => {
+    const csrf = document.cookie
+      .split('; ')
+      .find((cookie) => cookie.startsWith('attricat_csrf='))
+      ?.split('=', 2)[1];
+    await fetch('/api/auth/preferences', {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Attricat-Csrf': csrf ?? '',
+      },
+      body: JSON.stringify({
+        language: null,
+        color_mode: null,
+        format_locale: null,
+      }),
+    });
+    localStorage.removeItem('attricat.color-mode');
+  });

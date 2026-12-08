@@ -58,7 +58,7 @@ describe('MigrationBatchStatus', () => {
 
     expect(await screen.findByText('Running')).toBeDefined();
     expect(screen.getByText('v2')).toBeDefined();
-    expect(screen.getByText('42 of 10000')).toBeDefined();
+    expect(screen.getByText('42 of 10,000')).toBeDefined();
     expect(screen.getByText('40')).toBeDefined();
     expect(
       screen.getByText('223e4567-e89b-12d3-a456-426614174000'),

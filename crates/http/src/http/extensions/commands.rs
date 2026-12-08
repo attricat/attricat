@@ -11,6 +11,10 @@ pub(in super::super) struct CommandRequest {
     /// The invoking person's language, forwarded to 1.3 commands.
     #[serde(default)]
     locale: Option<String>,
+    /// The BCP 47 locale the viewer's numbers are formatted in.
+    format_locale: Option<String>,
+    /// The IANA time zone the viewer's instants are shown in.
+    time_zone: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -178,9 +182,19 @@ pub(in super::super) async fn command(
             "extension command request exceeds its declared byte limit".into(),
         ));
     }
-    let locale = input.locale.unwrap_or_default();
-    if !valid_locale(&locale) {
+    let viewer = crate::extension_runtime::Viewer {
+        language: input.locale.unwrap_or_default(),
+        format_locale: input.format_locale.unwrap_or_default(),
+        time_zone: input.time_zone.unwrap_or_default(),
+    };
+    if !valid_locale(&viewer.language) {
         return Err(ApiError::invalid_input("locale is invalid".into()));
+    }
+    if !valid_locale(&viewer.format_locale) {
+        return Err(ApiError::invalid_input("format_locale is invalid".into()));
+    }
+    if !viewer.time_zone.is_empty() && viewer.time_zone.parse::<chrono_tz::Tz>().is_err() {
+        return Err(ApiError::invalid_input("time_zone is invalid".into()));
     }
     let response = match state
         .extension_runtime
@@ -190,7 +204,7 @@ pub(in super::super) async fn command(
             crate::extension_runtime::ExtensionHook::Command,
             &command.handler,
             &request,
-            &locale,
+            &viewer,
             command.max_response_bytes,
         )
         .await

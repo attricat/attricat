@@ -1,4 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { clearOwnerPreferences } from './helpers';
+
+const preferencesSaved = (page: Page) =>
+  page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/auth/preferences') && response.ok(),
+  );
 
 test('opens Profile and manages a personal API token', async ({ page }) => {
   await page.goto('/');
@@ -36,4 +43,36 @@ test('opens Profile and manages a personal API token', async ({ page }) => {
   await confirm.getByRole('button', { name: 'Revoke token' }).click();
   await expect(confirm).toBeHidden();
   await expect(token.locator('dt:text-is("Revoked") + dd')).toBeVisible();
+});
+
+test('keeps the number format and color mode on the account', async ({
+  page,
+}) => {
+  await page.goto('/profile');
+  const format = page.getByRole('combobox', { name: 'Number format' });
+  await expect(format).toContainText('Automatic');
+  try {
+    let saved = preferencesSaved(page);
+    await format.click();
+    await page.getByRole('option', { name: /^Polish \(Poland\)/ }).click();
+    await saved;
+    // Polish groups with spaces and uses a decimal comma; years stay whole.
+    await expect(
+      page.getByText(/Numbers read 1\s234\s567,89; .* read 1990\./),
+    ).toBeVisible();
+
+    saved = preferencesSaved(page);
+    await page.getByRole('button', { name: 'Account' }).click();
+    await page.getByRole('menuitem', { name: 'Dark mode' }).click();
+    await saved;
+    await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+
+    // A browser that remembers nothing gets both from the account.
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+    await expect(format).toContainText('Polish (Poland)');
+  } finally {
+    await clearOwnerPreferences(page);
+  }
 });

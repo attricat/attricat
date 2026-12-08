@@ -1,5 +1,7 @@
 import type { z } from 'zod';
 import i18n from '../../i18n';
+import { activeFormatLocale } from '../../numbers/formatLocale';
+import { activeTimeZone } from '../../time/activeTimeZone';
 import {
   jsonRequest,
   request,
@@ -110,8 +112,14 @@ export const extensionCommand = async (
     {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      // The host adds the viewer's language, so a 1.3 command can refuse in it.
-      body: JSON.stringify({ ...input, locale: i18n.language }),
+      // The host adds how the viewer reads the app, so a command can answer
+      // or refuse in their language, number format and time zone.
+      body: JSON.stringify({
+        ...input,
+        locale: i18n.language,
+        format_locale: activeFormatLocale(),
+        time_zone: activeTimeZone(),
+      }),
     },
   );
   return parseExtensionResponse(response, 'command');

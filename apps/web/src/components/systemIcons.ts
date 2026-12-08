@@ -41,6 +41,7 @@ export { KeyRoundIcon as PersonalTokenIcon } from 'lucide-react';
 export { LanguagesIcon as LexiconIcon } from 'lucide-react';
 export { SpeechIcon as LanguageIcon } from 'lucide-react';
 export { EarthIcon as TimeZoneIcon } from 'lucide-react';
+export { DecimalsArrowRightIcon as NumberFormatIcon } from 'lucide-react';
 export { LockKeyholeIcon as PermissionIcon } from 'lucide-react';
 export { KeyRoundIcon as SingleSignOnIcon } from 'lucide-react';
 export { LockKeyholeIcon as PasswordIcon } from 'lucide-react';

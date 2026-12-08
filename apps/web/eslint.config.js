@@ -72,13 +72,21 @@ export default tseslint.config(
           selector:
             'CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/]',
           message:
-            'Render instants with <Timestamp> or useInstantFormat from src/time; format numbers with Intl.NumberFormat.',
+            'Render instants with <Timestamp> or useInstantFormat from src/time; format numbers with formatNumber or useNumberFormat from src/numbers.',
         },
         {
           selector:
             ':matches(NewExpression, CallExpression)[callee.object.name="Intl"][callee.property.name="DateTimeFormat"]',
           message:
             'Render instants with <Timestamp> or useInstantFormat from src/time.',
+        },
+        {
+          selector: [
+            ':matches(NewExpression, CallExpression)[callee.object.name="Intl"][callee.property.name="NumberFormat"]',
+            'CallExpression[callee.property.name="toFixed"]',
+          ].join(', '),
+          message:
+            'Format numbers with formatNumber or useNumberFormat from src/numbers, which apply the regional format.',
         },
         {
           // A query's or mutation's error is shown translated by its code,
@@ -131,8 +139,9 @@ export default tseslint.config(
     rules: { 'no-restricted-properties': 'off' },
   },
   {
-    // The shared time module is the only place allowed to format instants.
-    files: ['src/time/**/*.{ts,tsx}'],
+    // The shared time and number modules are the only places allowed to
+    // format instants and numbers.
+    files: ['src/time/**/*.{ts,tsx}', 'src/numbers/**/*.{ts,tsx}'],
     rules: { 'no-restricted-syntax': 'off' },
   },
   {

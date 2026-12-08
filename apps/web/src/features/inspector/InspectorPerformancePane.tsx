@@ -1,6 +1,7 @@
 import { Box, Typography } from '@mui/material';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { formatNumber } from '../../numbers/numberFormat';
 import { timingDurationFractionDigits, unknownQueryCount } from './constants';
 import {
   sqlPhaseName,
@@ -12,7 +13,9 @@ import {
 const phaseSeparator = ' · ';
 
 const formatPhase = (t: TFunction, phase: TimingPhase) => {
-  const duration = phase.duration.toFixed(timingDurationFractionDigits);
+  const duration = formatNumber(phase.duration, {
+    precision: timingDurationFractionDigits,
+  });
   if (!phase.name.startsWith(sqlPhaseName))
     return t('inspector.phaseDuration', { name: phase.name, duration });
   const name =

@@ -1111,7 +1111,7 @@ pub(super) async fn preview_export(
             crate::extension_runtime::ExtensionHook::ExportPreview,
             &command.handler,
             &payload.to_string(),
-            "",
+            &crate::extension_runtime::Viewer::default(),
             command.max_response_bytes,
         )
         .await

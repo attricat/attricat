@@ -43,6 +43,14 @@
     "noOptions": "No matching time zones",
     "saveFailed": "Could not save your time zone: {{message}}"
   },
+  "numberFormat": {
+    "label": "Number format",
+    "description": "Numbers are shown with this region's separators on every device you sign in on. Stored values, exports and the API keep plain numbers.",
+    "automatic": "Automatic (follows the language: {{sample}})",
+    "option": "{{name}}: {{sample}}",
+    "preview": "Numbers read {{number}}; four-digit numbers such as years read {{year}}.",
+    "saveFailed": "Could not save your number format: {{message}}"
+  },
   "app": {
     "attricat": "Attricat",
     "skipToContent": "Skip to main content",

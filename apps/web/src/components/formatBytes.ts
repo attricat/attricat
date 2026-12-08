@@ -1,3 +1,5 @@
+import { formatNumber } from '../numbers/numberFormat';
+
 const bytesPerKilobyte = 1_024;
 const byteDisplayPrecision = 1;
 const byteUnits = ['KB', 'MB', 'GB', 'TB'] as const;
@@ -8,5 +10,8 @@ export const formatBytes = (bytes: number) => {
     Math.floor(Math.log(bytes) / Math.log(bytesPerKilobyte)),
     byteUnits.length,
   );
-  return `${(bytes / bytesPerKilobyte ** unit).toFixed(byteDisplayPrecision)} ${byteUnits[unit - 1]}`;
+  const amount = formatNumber(bytes / bytesPerKilobyte ** unit, {
+    precision: byteDisplayPrecision,
+  });
+  return `${amount} ${byteUnits[unit - 1]}`;
 };

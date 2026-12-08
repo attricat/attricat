@@ -45,7 +45,7 @@ acli auth login <workspace-login-identifier> --email <email> --password-stdin
 acli auth password-reset --email <email>
 acli auth password-reset-confirm --reset-token-stdin --password-stdin
 acli --session-file session.json auth session|logout|renew
-acli auth preferences --time-zone <iana-zone>|--clear-time-zone
+acli auth preferences [--time-zone <iana-zone>|--clear-time-zone] [--language <code>|--clear-language] [--color-mode light|dark|--clear-color-mode] [--format-locale <locale>|--clear-format-locale]
 acli auth display-name <name>
 acli auth avatar set --file avatar.png
 acli auth avatar remove

@@ -15,7 +15,7 @@
 // catalog, transfer, selection) fail outside an operation run, and direct
 // catalog reads/writes through `api` fail inside one, because operation runs
 // access catalog data only through their run-scoped interfaces.
-package attricat:host@1.3.0;
+package attricat:host@1.4.0;
 
 interface api {
   record event {
@@ -309,6 +309,28 @@ interface commands {
   handle-command: func(request: command-request) -> result<command-response, command-failure>;
 }
 
+/// 1.4: how the person an invocation serves reads Attricat, so text a
+/// component writes for them, such as a command's answer or rejection, can
+/// match the app. The values only affect presentation: keep numbers and
+/// instants sent to the host plain.
+interface viewer {
+  record viewer-locale {
+    /// The interface language, such as `pl` or `en-GB`; empty when the host
+    /// does not know it.
+    language: string,
+    /// The BCP 47 locale whose conventions format numbers, such as `pl-PL`;
+    /// empty when the host does not know it.
+    format-locale: string,
+    /// The IANA time zone instants are shown in, such as `Europe/Warsaw`;
+    /// empty when the host does not know it.
+    time-zone: string,
+  }
+  /// The locale of the person who invoked the current client command;
+  /// `none` in an invocation no person waits on: an event, an operation
+  /// batch or a webhook.
+  locale: func() -> option<viewer-locale>;
+}
+
 /// Every host import. Worlds below differ only in exports.
 world imports {
   import api;
@@ -318,6 +340,7 @@ world imports {
   import transfer;
   import selection;
   import clock;
+  import viewer;
 }
 
 /// Event handlers and client commands.

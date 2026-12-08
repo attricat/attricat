@@ -10,7 +10,7 @@ import {
 import { LogOutIcon, MoonIcon, SunIcon } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useColorMode } from '../app/colorMode';
+import { useChooseColorMode } from '../app/accountPreferences';
 import { useDocumentationUrl } from '../app/documentation';
 import { sessionOptions } from '../features/auth/queryOptions';
 import { ActionMenuItem, ActionMenuItemContent } from './ActionMenuItem';
@@ -62,7 +62,7 @@ export const AccountNavigationItem = ({
   const menuId = useId();
   const close = () => setOpen(false);
   const darkMode = useTheme().palette.mode === 'dark';
-  const setColorMode = useColorMode((state) => state.setPreference);
+  const setColorMode = useChooseColorMode();
   const documentationUrl = useDocumentationUrl();
   const displayName = account?.display_name?.trim();
 

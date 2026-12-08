@@ -18,6 +18,14 @@ pub(in crate::http) struct SessionResponse {
     /// Preferred IANA time zone for rendering instants; `None` follows the
     /// client's zone. Stored instants remain UTC.
     pub(super) time_zone: Option<String>,
+    /// Preferred interface language; `None` follows the installation
+    /// default, then the browser.
+    pub(super) language: Option<String>,
+    /// Preferred color mode, `light` or `dark`; `None` follows the device.
+    pub(super) color_mode: Option<String>,
+    /// Preferred BCP 47 locale for formatting numbers; `None` follows the
+    /// interface language. Stored and returned numbers stay plain.
+    pub(super) format_locale: Option<String>,
     /// The caller's avatar in this workspace, including one still processing.
     pub(super) avatar: Option<crate::repository::OwnAvatar>,
     /// The workspace resolved by the server and bound to this session.
@@ -194,6 +202,9 @@ async fn session_response_payload_with_identifier(
         display_name: account.display_name,
         email: account.email,
         time_zone: account.time_zone,
+        language: account.language,
+        color_mode: account.color_mode,
+        format_locale: account.format_locale,
         avatar,
         workspace_id,
         login_identifier,

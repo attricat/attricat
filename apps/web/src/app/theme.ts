@@ -24,7 +24,8 @@ import {
 
 // These tokens are a pinned snapshot from attricat/design; see design/README.md.
 // These overrides adapt its MUI patterns to the version used by web.
-export type DesignMode = 'light' | 'dark';
+export const colorModes = ['light', 'dark'] as const;
+export type DesignMode = (typeof colorModes)[number];
 
 declare module '@mui/material/styles' {
   interface TypeBackground {

@@ -485,7 +485,7 @@ See [Translate labels](/builders/translations/).
 | `GET`, `POST` | `/auth/oidc/link` | Whether the caller's account is linked to the provider; start linking it. |
 | `DELETE` | `/workspace/members/{id}/identity` | Remove a member's link to the provider (`workspace.manage`). |
 | `GET` | `/auth/session` | Current identity and capabilities. |
-| `PATCH` | `/auth/preferences` | Your preferences: `{"time_zone": "Europe/Warsaw"}`, an IANA name, or `null` to clear it. Returns the session. |
+| `PATCH` | `/auth/preferences` | Your display preferences: `time_zone` (an IANA name such as `Europe/Warsaw`), `language` (`en` or `pl`), `color_mode` (`light` or `dark`) and `format_locale` (a locale such as `pl-PL` whose conventions format numbers). A field you leave out keeps its value; `null` clears it. Returns the session. |
 | `PUT`, `DELETE` | `/auth/display-name` | Set your display name, `{"display_name"}` with 2 to 64 letters, digits, and spaces, or clear it. Returns the session. |
 | `PUT`, `DELETE` | `/auth/avatar` | Upload your avatar as `multipart/form-data` with one `file` part (returns `201`), or remove it. |
 | `POST` | `/auth/access` | Which of the named records, blueprints or contexts (`kind`, `ids`, at most 500) the caller holds a `permission` on, counting record, blueprint-family and context-subtree grants. |

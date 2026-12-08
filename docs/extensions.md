@@ -239,9 +239,9 @@ implemented. Attricat does not send outbound webhooks.
 
 The host ABI is the single WIT package `attricat:host` at
 `crates/extension-runtime/wit-host/attricat-extension.wit`, currently
-`attricat:host@1.3.0` (`SUPPORTED_HOST_API` in `crates/extension-manifest`). A
+`attricat:host@1.4.0` (`SUPPORTED_HOST_API` in `crates/extension-manifest`). A
 release's `attricat.host_api` range must accept that version, for example
-`">=1.0.0, <2.0.0"`, `"^1.0"`, `"^1.1"`, `"^1.2"` or `"^1.3"`. A release whose range accepts it may use every
+`">=1.0.0, <2.0.0"`, `"^1.0"`, `"^1.1"`, `"^1.2"`, `"^1.3"` or `"^1.4"`. A release whose range accepts it may use every
 server and client feature in one component: event handlers, client commands,
 typed reads and writes, scoped configuration, scheduled, connector and
 interactive operations, artifacts, transfer, connector jobs, inbound webhooks,
@@ -252,8 +252,8 @@ The package defines the interfaces `api`, `handler`, `artifacts`,
 `attricat-data`, `attricat` (connector calls), `transfer`, `selection` and
 `operations`, and since
 1.1 `clock`, `outcomes`, `event-handler`, `command-handler` and
-`deferrable-operations`, since 1.2 `webhook-receiver`, and since 1.3
-`commands`. The `imports` world
+`deferrable-operations`, since 1.2 `webhook-receiver`, since 1.3
+`commands`, and since 1.4 `viewer`. The `imports` world
 imports every host interface. A component targets the combined
 `attricat-extension` world (exports `handler` and `operations`), the narrower
 `handler-extension` or `operation-extension` world, the 1.1
@@ -267,7 +267,13 @@ imports every host interface. A component targets the combined
 place of `command-handler`). When a component exports a 1.1 interface the host
 calls it instead of its 1.0 predecessor, and it calls a 1.3 `commands` export
 instead of either command export. A `commands` handler receives the invoking
-person's `locale` (empty when unknown) and may return `rejected { code,
+person's `locale` (empty when unknown). Any command export can also call the
+1.4 `viewer` import: `locale()` returns `{ language, format-locale,
+time-zone }` for the person who invoked the command (the interface language,
+the BCP 47 locale whose conventions format numbers, and the IANA zone
+instants are shown in; a member is empty when unknown), and `none` in an
+event, an operation batch or a webhook. The web app sends them with each
+command as `locale`, `format_locale` and `time_zone`. A `commands` handler may return `rejected { code,
 message }`: `POST /extensions/{id}/{contribution}/command` then answers
 `422 extension_command_rejected` with `details { extension_id,
 rejection_code, reason }`, and the web app's action toast shows `reason` as
@@ -2395,6 +2401,31 @@ passes that same object to `mount`. It may use only granted operations:
   };
   ```
 
+- `attricat.locale` is always supplied, without any capability, and contains
+  `{ language, format_locale, time_zone }`: the interface language (`en`,
+  `pl`), the BCP 47 locale whose conventions format numbers (`pl-PL`), and the
+  IANA zone instants are shown in (`Europe/Warsaw`). Each is the value in
+  effect: the viewer's account preference, otherwise what Attricat falls back
+  to (the interface language for `format_locale`, the browser zone for
+  `time_zone`). The frame document's `lang` is set to `language` before
+  `mount` runs. An `attricat:locale-changed.v1` event with the same detail is
+  dispatched on `root` after `mount` and whenever any member changes; the
+  frame stays mounted. Format what people read with it and keep values sent to
+  the host plain:
+
+  ```js
+  export const mount = (root, attricat) => {
+    const render = () => {
+      const { format_locale, time_zone } = attricat.locale;
+      const number = new Intl.NumberFormat(format_locale);
+      const date = new Intl.DateTimeFormat(attricat.locale.language, { timeZone: time_zone });
+      root.textContent = `${number.format(1234.5)} · ${date.format(new Date())}`;
+    };
+    root.addEventListener('attricat:locale-changed.v1', render);
+    render();
+  };
+  ```
+
 ### Mediated interaction contracts
 
 The interaction and placement capabilities above are independent, narrow
@@ -2406,8 +2437,8 @@ accessibility UI.
 
 `client.refresh` currently supports only `current_record` in record outlets;
 other targets such as Explorer results require separate host implementations.
-The color mode is available to every contribution as `attricat.theme`, without
-a capability.
+The color mode and the viewer's locale are available to every contribution as
+`attricat.theme` and `attricat.locale`, without a capability.
 
 A capability exists only with the frame member, broker method and check that
 implement it. A manifest requesting anything else fails validation, so a grant
@@ -2545,7 +2576,9 @@ are present. `NativeTree` draws the result inside the outlet's box; extensions
 cannot open overlays — the host's own controls (a select's menu, a text
 field's suggestions) and host dialog chrome naming the extension are the only
 popups. Adapters build every event payload; inputs are host-owned and send
-debounced changes (flushed on blur and Enter). Context, locale and theme
+debounced changes (flushed on blur and Enter). The mount init carries
+`locale` (the interface language), `format_locale` and `time_zone` with the
+same meaning as a frame's `attricat.locale`. Context, locale and theme
 changes reach the Worker as `update`, so only the resulting diff is drawn and
 component state survives; unmount disposes the receiver and drops every
 function reference the extension handed over.

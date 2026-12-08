@@ -17,6 +17,7 @@ import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import {
   ProfileIcon,
   LanguageIcon,
+  NumberFormatIcon,
   PasswordIcon,
   TimeZoneIcon,
 } from '../../components/systemIcons';
@@ -27,6 +28,7 @@ import { ChangeDisplayNameDialog } from './ChangeDisplayNameDialog';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
 import { ProfileSection } from './ProfileSection';
 import { SingleSignOnSection } from './SingleSignOnSection';
+import { NumberFormatPreference } from './NumberFormatPreference';
 import { TimeZonePreference } from './TimeZonePreference';
 import {
   avatarPollMilliseconds,
@@ -189,6 +191,13 @@ export const ProfilePage = () => {
         title={t('timeZone.label')}
       >
         <TimeZonePreference disabled={!account} />
+      </ProfileSection>
+      <ProfileSection
+        description={t('numberFormat.description')}
+        icon={NumberFormatIcon}
+        title={t('numberFormat.label')}
+      >
+        <NumberFormatPreference disabled={!account} />
       </ProfileSection>
       <SingleSignOnSection />
     </Stack>

@@ -35,7 +35,7 @@ describe('extension frame bootstrap', () => {
   });
 
   it('applies and announces the color mode for every contribution', () => {
-    expect(frameDocument).toContain('; applyTheme(event.data.theme); try {');
+    expect(frameDocument).toContain('; applyTheme(event.data.theme); ');
     expect(frameDocument).toContain("colorModes = ['light', 'dark']");
     expect(frameDocument).toContain(
       'document.documentElement.style.colorScheme = theme.color_mode',
@@ -44,6 +44,20 @@ describe('extension frame bootstrap', () => {
       "message?.type === 'attricat:theme-update.v1'",
     );
     expect(frameDocument).toContain('attricat:theme-changed.v1');
+  });
+
+  it('applies and announces the viewer locale for every contribution', () => {
+    expect(frameDocument).toContain('; applyLocale(event.data.locale); try {');
+    expect(frameDocument).toContain(
+      "localeMembers = ['language', 'format_locale', 'time_zone']",
+    );
+    expect(frameDocument).toContain(
+      'document.documentElement.lang = locale.language',
+    );
+    expect(frameDocument).toContain(
+      "message?.type === 'attricat:locale-update.v1'",
+    );
+    expect(frameDocument).toContain('attricat:locale-changed.v1');
   });
 
   it('exposes storage only through the MessageChannel broker', () => {

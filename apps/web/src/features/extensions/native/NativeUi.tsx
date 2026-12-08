@@ -24,6 +24,7 @@ import {
 import { useContributionTitle } from '../contributionTitle';
 import type { BrokerDependencies } from '../extensionBroker';
 import { ExtensionFrameLoading } from '../ExtensionFrameLoading';
+import { useExtensionLocale } from '../extensionLocale';
 import { hostBrokerDependencies } from '../hostBrokerDependencies';
 import { useExtensionRuntime } from '../useExtensionRuntime';
 import {
@@ -119,6 +120,7 @@ export const NativeUi = ({
   useSyncExternalStore(subscribeReplacedNativeHosts, replacedNativeHosts);
   const host = nativeHostFor(contribution, runtime.data ?? [contribution]);
   const colorMode = useTheme().palette.mode;
+  const locale = useExtensionLocale();
   const contextKey = JSON.stringify(context);
   const init = useMemo<NativeMountInit>(
     () => ({
@@ -126,6 +128,8 @@ export const NativeUi = ({
       configuration: contribution.configuration,
       capabilities: contribution.capabilities,
       locale: i18n.language,
+      format_locale: locale.format_locale,
+      time_zone: locale.time_zone,
       theme: { color_mode: colorMode },
       ui_kit: contribution.ui_kit ?? '',
     }),
@@ -135,6 +139,8 @@ export const NativeUi = ({
       contribution.capabilities,
       contribution.ui_kit,
       i18n.language,
+      locale.format_locale,
+      locale.time_zone,
       colorMode,
     ],
   );

@@ -1,6 +1,7 @@
 //! Fixture for 1.3 client commands (`attricat:host@1.3.0` `commands`).
 //!
-//! A command answers with its handler and the request's locale. A payload
+//! A command answers with its handler, the request's locale and what the 1.4
+//! `viewer` import says of the person who invoked it. A payload
 //! with `"reject": true` refuses with a message in that locale, and one with
 //! `"fault": true` faults. The other exports are unused and fault.
 
@@ -40,7 +41,16 @@ impl commands::Guest for Component {
             }));
         }
         Ok(CommandResponse {
-            payload: json!({"handler": request.handler, "locale": request.locale}).to_string(),
+            payload: json!({
+                "handler": request.handler,
+                "locale": request.locale,
+                "viewer": attricat::host::viewer::locale().map(|viewer| json!({
+                    "language": viewer.language,
+                    "format_locale": viewer.format_locale,
+                    "time_zone": viewer.time_zone,
+                })),
+            })
+            .to_string(),
         })
     }
 }

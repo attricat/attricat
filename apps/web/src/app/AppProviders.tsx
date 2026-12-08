@@ -15,6 +15,7 @@ import { inspectorEnabled } from '../features/inspector/enabled';
 import { router } from './router';
 import { makeTheme } from './theme';
 import { useColorMode } from './colorMode';
+import { useAccountPreferences } from './accountPreferences';
 import { type SupportedLanguage } from '../i18n';
 
 /** MUI's built-in component strings per language; English is MUI's default. */
@@ -35,6 +36,7 @@ const Inspector = lazy(() =>
 );
 
 export const AppProviders = () => {
+  useAccountPreferences();
   const language = useActiveLanguage();
   const prefersDark = useMediaQuery('(prefers-color-scheme: dark)');
   const preference = useColorMode((state) => state.preference);

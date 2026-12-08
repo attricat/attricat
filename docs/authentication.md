@@ -234,15 +234,28 @@ workspaces.
 
 ## User preferences
 
-`PATCH /auth/preferences` replaces the authenticated user's display
-preferences. The request body currently has one required field, `time_zone`: an
-IANA zone name validated by the API (for example `Europe/Warsaw` or `UTC`), or
-`null` to follow each client's own zone. Unknown names return `422`. The
-preference is stored on the user account, so it applies across workspaces,
-devices, and sessions, and it is returned as `time_zone` in every session
-payload. It only affects rendering: the API stores and returns instants in UTC,
-and exports keep UTC ISO timestamps. Cookie-authenticated requests need the
-CSRF header like any other unsafe request.
+`PATCH /auth/preferences` changes the authenticated user's display
+preferences. A request names only the preferences it changes; a field left out
+keeps its stored value and `null` clears it:
+
+| Field | Value | When `null` |
+| --- | --- | --- |
+| `time_zone` | IANA zone name, such as `Europe/Warsaw` or `UTC` | Each client's own zone |
+| `language` | Interface language code: `en` or `pl` | The installation default (`ATTRICAT_DEFAULT_LANGUAGE`), then the browser language |
+| `color_mode` | `light` or `dark` | Each device's color mode |
+| `format_locale` | BCP 47 locale whose conventions format numbers, such as `pl-PL` or `en-GB`; stored in its canonical spelling | The interface language |
+
+Unknown values and unknown fields return `422`. The preferences are stored on
+the user account, so they apply across workspaces, devices, and sessions, and
+every session payload returns them under the same names. They only affect
+rendering: the API stores and returns instants in UTC and plain numbers, and
+exports keep both. Cookie-authenticated requests need the CSRF header like any
+other unsafe request.
+
+The web app applies the account's language and color mode when a session
+loads and saves a pick made with its switchers. Each browser also remembers
+the language and color mode it last showed, so the sign-in page matches
+before anyone signs in; the account's stored value replaces it at sign-in.
 
 ## Display name
 

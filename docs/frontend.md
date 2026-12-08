@@ -169,6 +169,19 @@ Show an API failure by its `code`, not its `message`:
 - Calendar dates (`date` attribute values) are not instants: format them with `formatCalendarDate`, which never shifts them into another zone. Zoned `time` values carry their own zone and are shown as stored.
 - Interpret `datetime-local` input as wall-clock time in the effective zone with `zonedDateTimeToIso(value, useTimeZone())`, and fill such inputs with `isoToZonedDateTime`. Exports and API payloads keep UTC ISO timestamps.
 
+## Numbers
+
+- The API stores and returns plain numbers. Render every number a person reads through `src/numbers`: `useNumberFormat()` in components, or `formatNumber()` outside React. Do not call `Intl.NumberFormat`, `toFixed`, or `toLocaleString` elsewhere; ESLint rejects them outside `src/numbers`.
+- Numbers are shown in the person's regional format (`format_locale` on the session, set on the Profile page) and follow the interface language when it is unset. The format only changes separators; never write a formatted number back to the API, a URL, a query, or an export.
+- Pick a named style from `numberStyles` (`value` for a stored value in full, `count` for whole counts) and pass `precision` for a fixed number of fraction digits. If you need another presentation, add a style there instead of passing ad-hoc options.
+- Number inputs stay native (`type="number"`), so the browser decides which separators it accepts while typing.
+
+## Account preferences
+
+- Preferences that should follow a person to every browser (language, color mode, number format, time zone) are stored on the account through `PATCH /api/auth/preferences` and read from the session. Save them with `useSavePreferences`, or `useChooseLanguage` and `useChooseColorMode`, from `src/app/accountPreferences.ts`; `useAccountPreferences` applies the stored values when a session loads.
+- Local storage is for what belongs to one browser: the language and color mode last shown (so the sign-in page matches), and layout such as panel sizes, column choices, and collapsed sections. Do not add a new cross-device preference to local storage.
+- Extensions receive the values in effect as `attricat.locale` (frames) and in the mount init (native UI); extend `useExtensionLocale` when a new preference should reach them.
+
 ## Icons
 
 - Use `lucide-react` icons; `@mui/icons-material` is not a dependency. Import the `…Icon` export names (for example `PencilIcon`) so they do not collide with MUI components such as `Menu` or `List`.

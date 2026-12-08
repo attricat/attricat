@@ -15,16 +15,16 @@ import {
 } from './constants';
 import type { BackgroundProcessingStatus } from './schemas';
 import { EmptyValue } from '../../components/EmptyValue';
+import { useNumberFormat } from '../../numbers/useNumberFormat';
 
 export const BackgroundProcessingTable = ({
   rows,
 }: {
   rows: BackgroundProcessingStatus;
 }) => {
-  const { t, i18n } = useTranslation();
-  const number = new Intl.NumberFormat(i18n.language, {
-    maximumFractionDigits: 0,
-  });
+  const { t } = useTranslation();
+  const number = useNumberFormat();
+  const count = (value: number) => number.format(value, { style: 'count' });
 
   return (
     <TableContainer component={Paper}>
@@ -48,18 +48,16 @@ export const BackgroundProcessingTable = ({
                     otherTaskKindTranslationKey,
                 )}
               </TableCell>
-              <TableCell align="right">{number.format(row.queued)}</TableCell>
-              <TableCell align="right">{number.format(row.running)}</TableCell>
-              <TableCell align="right">{number.format(row.failed)}</TableCell>
-              <TableCell align="right">
-                {number.format(row.expired_leases)}
-              </TableCell>
+              <TableCell align="right">{count(row.queued)}</TableCell>
+              <TableCell align="right">{count(row.running)}</TableCell>
+              <TableCell align="right">{count(row.failed)}</TableCell>
+              <TableCell align="right">{count(row.expired_leases)}</TableCell>
               <TableCell align="right">
                 {row.oldest_due_seconds === null ? (
                   <EmptyValue />
                 ) : (
                   t('backgroundProcessing.seconds', {
-                    value: number.format(row.oldest_due_seconds),
+                    value: count(row.oldest_due_seconds),
                   })
                 )}
               </TableCell>

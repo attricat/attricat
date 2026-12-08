@@ -23,9 +23,11 @@ use crate::{
 
 mod access;
 mod password;
+mod preferences;
 mod responses;
 pub(super) use access::check_access;
 pub(super) use password::hash_password;
+pub(super) use preferences::update_preferences;
 use responses::{
     SessionResponse, clear_session_response, session_response, session_response_payload,
 };
@@ -64,14 +66,6 @@ pub(super) struct PasswordChangeRequest {
 pub(super) struct PasswordResetConfirmation {
     token: String,
     password: String,
-}
-
-/// Per-user display preferences. Every field is required so a request states
-/// the full preference set; later preferences are added here.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct PreferencesRequest {
-    time_zone: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -466,30 +460,6 @@ async fn require_account_authority(
     }
 }
 
-pub(super) async fn update_preferences(
-    State(state): State<AppState>,
-    AuthenticatedPrincipal(user_id, token_id): AuthenticatedPrincipal,
-    ActiveWorkspace(workspace_id): ActiveWorkspace,
-    session: Option<Extension<AuthenticatedSession>>,
-    ScopedRepository(repository): ScopedRepository,
-    ApiJson(request): ApiJson<PreferencesRequest>,
-) -> Result<Json<SessionResponse>, ApiError> {
-    require_account_authority(&state, user_id, workspace_id, session).await?;
-    let time_zone = request
-        .time_zone
-        .map(|zone| validate_time_zone(&zone))
-        .transpose()?;
-    repository
-        .update_user_preferences(user_id, time_zone.as_deref())
-        .await?;
-    current_session(
-        State(state),
-        AuthenticatedPrincipal(user_id, token_id),
-        ActiveWorkspace(workspace_id),
-    )
-    .await
-}
-
 pub(super) async fn update_display_name(
     State(state): State<AppState>,
     AuthenticatedPrincipal(user_id, token_id): AuthenticatedPrincipal,
@@ -553,14 +523,6 @@ pub(super) fn validate_display_name(name: &str) -> Result<(), ApiError> {
         return Err(invalid("display name cannot start or end with a space"));
     }
     Ok(())
-}
-
-/// Accepts canonical IANA names (including `UTC`) and returns the
-/// database's canonical spelling so equivalent inputs store identically.
-fn validate_time_zone(zone: &str) -> Result<String, ApiError> {
-    zone.parse::<chrono_tz::Tz>()
-        .map(|zone| zone.name().to_owned())
-        .map_err(|_| ApiError::invalid_input(format!("unknown IANA time zone: {zone}")))
 }
 
 pub(super) async fn logout(
@@ -632,7 +594,7 @@ pub(super) fn digest_login_key(value: &str) -> SessionDigest {
 
 #[cfg(test)]
 mod tests {
-    use super::{validate_display_name, validate_time_zone};
+    use super::validate_display_name;
 
     #[test]
     fn display_name_validation_accepts_letters_digits_and_inner_spaces() {
@@ -660,18 +622,6 @@ mod tests {
             &"a".repeat(65),
         ] {
             assert!(validate_display_name(invalid).is_err(), "{invalid:?}");
-        }
-    }
-
-    #[test]
-    fn time_zone_validation_accepts_iana_names_and_rejects_others() {
-        assert_eq!(
-            validate_time_zone("Europe/Warsaw").unwrap(),
-            "Europe/Warsaw"
-        );
-        assert_eq!(validate_time_zone("UTC").unwrap(), "UTC");
-        for invalid in ["", "Mars/Olympus", "+02:00", "europe warsaw"] {
-            assert!(validate_time_zone(invalid).is_err(), "{invalid}");
         }
     }
 }

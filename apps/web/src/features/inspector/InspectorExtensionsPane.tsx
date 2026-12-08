@@ -10,6 +10,7 @@ import {
 } from '../extensions/diagnostics/extensionDiagnosticsStore';
 import { renderingModes } from '../extensions/constants';
 import { nativeUiBudgets } from '../extensions/native/constants';
+import { formatNumber } from '../../numbers/numberFormat';
 import { timingDurationFractionDigits } from './constants';
 import type { InstantStyle } from '../../time/instantFormat';
 import { useInstantFormat } from '../../time/useInstantFormat';
@@ -23,7 +24,7 @@ const bytesPerKibibyte = 1_024;
 const detailSeparator = ' · ';
 
 const milliseconds = (value: number) =>
-  value.toFixed(timingDurationFractionDigits);
+  formatNumber(value, { precision: timingDurationFractionDigits });
 
 const runLine = (t: TFunction, run: ExtensionRunRecord) => {
   const details = [

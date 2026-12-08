@@ -45,6 +45,14 @@
     "noOptions": "Brak pasujących stref czasowych",
     "saveFailed": "Nie udało się zapisać strefy czasowej: {{message}}"
   },
+  "numberFormat": {
+    "label": "Format liczb",
+    "description": "Liczby są wyświetlane z separatorami tego regionu na każdym urządzeniu, na którym się logujesz. Zapisane wartości, eksporty i API zachowują zwykłe liczby.",
+    "automatic": "Automatycznie (zgodnie z językiem: {{sample}})",
+    "option": "{{name}}: {{sample}}",
+    "preview": "Liczby mają postać {{number}}; liczby czterocyfrowe, na przykład lata, mają postać {{year}}.",
+    "saveFailed": "Nie udało się zapisać formatu liczb: {{message}}"
+  },
   "app": {
     "attricat": "Attricat",
     "skipToContent": "Przejdź do głównej treści",

@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { colorModes } from '../../app/theme';
+import { supportedLanguages } from '../../i18n';
 import { FILE_STATUS_VALUES } from '../files/constants';
 
 export const ownAvatarSchema = z.object({
@@ -12,6 +14,18 @@ export const sessionSchema = z.object({
   email: z.string(),
   /** IANA zone for rendering instants; `null` follows the browser zone. */
   time_zone: z.string().nullable().default(null),
+  /**
+   * The interface language; `null` follows the installation default, then
+   * the browser. A language this build lacks counts as no preference.
+   */
+  language: z.enum(supportedLanguages).nullable().default(null).catch(null),
+  /** The color mode; `null` follows the device. */
+  color_mode: z.enum(colorModes).nullable().default(null).catch(null),
+  /**
+   * BCP 47 locale whose conventions format numbers; `null` follows the
+   * interface language.
+   */
+  format_locale: z.string().nullable().default(null),
   /** The caller's avatar in this workspace, including one still processing. */
   avatar: ownAvatarSchema.nullable().default(null),
   workspace_id: z.uuid(),
@@ -53,7 +67,14 @@ export const sessionSchema = z.object({
 
 export type Session = z.infer<typeof sessionSchema>;
 
-export type UserPreferences = Pick<Session, 'time_zone'>;
+/**
+ * The account's display preferences. A change names only the ones it sets;
+ * `null` clears one.
+ */
+export type UserPreferences = Pick<
+  Session,
+  'time_zone' | 'language' | 'color_mode' | 'format_locale'
+>;
 
 export const discoverySchema = z.object({
   login_identifier: z.string(),

@@ -342,7 +342,7 @@ async fn login_rate_limit_rejects_attempts_after_the_fixed_window_threshold(pool
 }
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
-async fn time_zone_preference_persists_on_the_account_and_rejects_unknown_zones(pool: PgPool) {
+async fn display_preferences_persist_on_the_account_and_reject_unknown_values(pool: PgPool) {
     let (base_url, server) = start_session_server(pool.clone()).await;
     let password = Password::new("correct horse battery staple");
     let hash = hash_password(&password).unwrap();
@@ -416,6 +416,43 @@ async fn time_zone_preference_persists_on_the_account_and_rejects_unknown_zones(
         .await
         .unwrap();
     assert_eq!(utc["time_zone"], "UTC");
+
+    // A change names only the preferences it sets; the others stay.
+    let display: Value = patch(
+        json!({ "language": "pl", "color_mode": "dark", "format_locale": "pl-pl" }),
+        Some(csrf_value),
+    )
+    .await
+    .unwrap()
+    .error_for_status()
+    .unwrap()
+    .json()
+    .await
+    .unwrap();
+    assert_eq!(display["language"], "pl");
+    assert_eq!(display["color_mode"], "dark");
+    assert_eq!(display["format_locale"], "pl-PL");
+    assert_eq!(display["time_zone"], "UTC");
+    let partly_cleared: Value = patch(json!({ "color_mode": null }), Some(csrf_value))
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(partly_cleared["color_mode"], Value::Null);
+    assert_eq!(partly_cleared["language"], "pl");
+    assert_eq!(partly_cleared["format_locale"], "pl-PL");
+    for invalid in [
+        json!({ "language": "de" }),
+        json!({ "color_mode": "system" }),
+        json!({ "format_locale": "pl_PL" }),
+        json!({ "theme": "dark" }),
+    ] {
+        let rejected = patch(invalid, Some(csrf_value)).await.unwrap();
+        assert_eq!(rejected.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
     let cleared: Value = patch(json!({ "time_zone": null }), Some(csrf_value))
         .await
         .unwrap()

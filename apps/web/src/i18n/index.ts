@@ -1,10 +1,11 @@
-import i18n, { type BackendModule } from 'i18next';
+import i18n, { type BackendModule, type FormatterModule } from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import { initReactI18next } from 'react-i18next';
 import {
   isLexiconNamespace,
   lexiconBackend,
 } from '../features/lexicon/lexicon';
+import { formatNumber } from '../numbers/numberFormat';
 import { localeBackend } from './localeBackend';
 // Schema failures read as translated sentences once the app loads strings.
 import './zodErrors';
@@ -34,15 +35,31 @@ const backend: BackendModule = {
     ),
 };
 
+/**
+ * A number placed in a sentence reads in the regional format, like every
+ * other number; plural forms are still chosen from the number itself. The
+ * app's strings use no named formats, so there are none to register.
+ */
+const numberFormatter: FormatterModule = {
+  type: 'formatter',
+  init: () => undefined,
+  add: () => undefined,
+  addCached: () => undefined,
+  format: (value: unknown) =>
+    typeof value === 'number' ? formatNumber(value) : (value as string),
+};
+
 export const i18nReady = i18n
   .use(backend)
+  .use(numberFormatter)
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
     load: 'languageOnly',
     fallbackLng: defaultLanguage,
     supportedLngs: supportedLanguages,
-    interpolation: { escapeValue: false },
+    // `alwaysFormat` hands every interpolated value to `numberFormatter`.
+    interpolation: { escapeValue: false, alwaysFormat: true },
     // Re-render when the workspace lexicon (re)loads, not only on language change.
     react: { bindI18n: 'languageChanged loaded' },
     // Only a language the person picks is stored, so the installation
@@ -62,7 +79,10 @@ const storedLanguage = () => {
   }
 };
 
-/** Shows the app in the person's pick and remembers it in this browser. */
+/**
+ * Shows the app in a language and remembers it in this browser, so the
+ * sign-in page keeps it. `useChooseLanguage` also saves it to the account.
+ */
 export const chooseLanguage = async (language: SupportedLanguage) => {
   try {
     localStorage.setItem(languageStorageKey, language);

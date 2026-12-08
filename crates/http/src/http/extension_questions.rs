@@ -59,7 +59,7 @@ impl Question {
                 self.hook,
                 &command.handler,
                 &request,
-                locale,
+                &crate::extension_runtime::Viewer::speaking(locale),
                 command.max_response_bytes,
             )
             .await

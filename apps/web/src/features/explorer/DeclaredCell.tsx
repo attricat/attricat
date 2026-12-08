@@ -1,11 +1,11 @@
 import { Typography } from '@mui/material';
-import { useMemo, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
+import type { ReactNode } from 'react';
 import {
   maximumCellPrecision,
   maximumCellUnitLength,
 } from '../extensions/constants';
 import type { CellDeclaration } from '../extensions/schemas';
+import { useNumberFormat } from '../../numbers/useNumberFormat';
 
 type Setting = { prop: string } | number | string | undefined;
 
@@ -45,23 +45,10 @@ export const DeclaredCell = ({
   props: Record<string, unknown>;
   value: unknown;
 }) => {
-  const { i18n } = useTranslation();
+  const number = useNumberFormat();
   const { display } = cell;
   const precision = precisionOf(resolveSetting(display.precision, props));
   const unit = unitOf(resolveSetting(display.unit, props));
-  const format = useMemo(
-    () =>
-      new Intl.NumberFormat(
-        i18n.language,
-        precision === undefined
-          ? undefined
-          : {
-              maximumFractionDigits: precision,
-              minimumFractionDigits: precision,
-            },
-      ),
-    [i18n.language, precision],
-  );
   // A relationship path to several records has a value for each.
   const values = Array.isArray(value) ? value : [value];
   if (
@@ -70,7 +57,7 @@ export const DeclaredCell = ({
   )
     return fallback;
   const text = (values as number[])
-    .map((item) => format.format(item))
+    .map((item) => number.format(item, { precision }))
     .join(', ');
   return (
     <Typography

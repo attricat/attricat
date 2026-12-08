@@ -485,7 +485,7 @@ Trasy `GET` reguł, wykonań i ustaleń wymagają `rules.read`; pozostałe trasy
 | `GET`, `POST` | `/auth/oidc/link` | Czy konto wywołującego jest połączone z dostawcą; rozpoczęcie łączenia. |
 | `DELETE` | `/workspace/members/{id}/identity` | Usunięcie połączenia członka z dostawcą (`workspace.manage`). |
 | `GET` | `/auth/session` | Bieżąca tożsamość i możliwości. |
-| `PATCH` | `/auth/preferences` | Twoje preferencje: `{"time_zone": "Europe/Warsaw"}`, nazwa strefy IANA, albo `null`, aby ją wyczyścić. Zwraca sesję. |
+| `PATCH` | `/auth/preferences` | Twoje preferencje wyświetlania: `time_zone` (nazwa strefy IANA, na przykład `Europe/Warsaw`), `language` (`en` albo `pl`), `color_mode` (`light` albo `dark`) i `format_locale` (ustawienia regionalne, na przykład `pl-PL`, według których formatowane są liczby). Pominięte pole zachowuje wartość; `null` ją czyści. Zwraca sesję. |
 | `PUT`, `DELETE` | `/auth/display-name` | Ustawia nazwę wyświetlaną, `{"display_name"}` od 2 do 64 liter, cyfr i spacji, albo ją usuwa. Zwraca sesję. |
 | `PUT`, `DELETE` | `/auth/avatar` | Przesyła awatar jako `multipart/form-data` z jedną częścią `file` (zwraca `201`) albo go usuwa. |
 | `POST` | `/auth/access` | Które z podanych rekordów, schematów lub kontekstów (`kind`, `ids`, najwyżej 500) objęte są uprawnieniem `permission` wywołującego, z uwzględnieniem nadań na rekord, rodzinę schematu i poddrzewo kontekstów. |

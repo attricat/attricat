@@ -98,8 +98,38 @@ async fn a_command_rejection_reaches_the_person_in_their_language(pool: sqlx::Pg
     assert_eq!(answered.status(), StatusCode::OK);
     assert_eq!(
         answered.json::<Value>().await.unwrap(),
-        json!({"handler": "probe", "locale": "pl"})
+        json!({"handler": "probe", "locale": "pl", "viewer": {
+            "language": "pl", "format_locale": "", "time_zone": ""
+        }})
     );
+
+    // The 1.4 `viewer` import adds how the person reads numbers and time.
+    let viewer = json!({"locale": "en", "format_locale": "pl-PL", "time_zone": "Europe/Warsaw"});
+    let with_viewer = |viewer: &Value| {
+        let mut body = json!({"release_id": release, "command_id": "probe", "payload": {
+            "blueprint_id": blueprint.0, "blueprint_version": blueprint.1, "record_ids": []
+        }});
+        for (key, value) in viewer.as_object().unwrap() {
+            body[key] = value.clone();
+        }
+        authenticated_client()
+            .post(format!("{base}/extensions/{EXTENSION}/check/command"))
+            .json(&body)
+            .send()
+    };
+    let answered = with_viewer(&viewer).await.unwrap();
+    assert_eq!(answered.status(), StatusCode::OK);
+    assert_eq!(
+        answered.json::<Value>().await.unwrap()["viewer"],
+        json!({"language": "en", "format_locale": "pl-PL", "time_zone": "Europe/Warsaw"})
+    );
+    for invalid in [
+        json!({"format_locale": "pl; DROP"}),
+        json!({"time_zone": "Mars/Olympus"}),
+    ] {
+        let refused = with_viewer(&invalid).await.unwrap();
+        assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
 
     // A rejection is a 422 carrying the extension's code and message.
     for (locale, reason) in [

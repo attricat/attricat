@@ -37,18 +37,42 @@ pub(crate) enum AuthCommand {
         password_stdin: bool,
     },
     Session,
-    /// Update the authenticated user's display preferences.
+    /// Update the authenticated user's display preferences. Preferences
+    /// that are not named keep their stored value.
+    #[command(group(
+        clap::ArgGroup::new("preference")
+            .required(true)
+            .multiple(true)
+            .args([
+                "time_zone", "clear_time_zone", "language", "clear_language",
+                "color_mode", "clear_color_mode", "format_locale", "clear_format_locale",
+            ])
+    ))]
     Preferences {
         /// IANA time zone used to render timestamps, for example `Europe/Warsaw` or `UTC`.
-        #[arg(
-            long,
-            value_name = "IANA_ZONE",
-            required_unless_present = "clear_time_zone"
-        )]
+        #[arg(long, value_name = "IANA_ZONE")]
         time_zone: Option<String>,
         /// Follow each client's own time zone instead of a stored preference.
         #[arg(long, conflicts_with = "time_zone")]
         clear_time_zone: bool,
+        /// Interface language code, for example `en` or `pl`.
+        #[arg(long, value_name = "CODE")]
+        language: Option<String>,
+        /// Follow the installation default, then the browser language.
+        #[arg(long, conflicts_with = "language")]
+        clear_language: bool,
+        /// Color mode: `light` or `dark`.
+        #[arg(long, value_name = "MODE")]
+        color_mode: Option<String>,
+        /// Follow each device's color mode.
+        #[arg(long, conflicts_with = "color_mode")]
+        clear_color_mode: bool,
+        /// BCP 47 locale whose conventions format numbers, for example `pl-PL`.
+        #[arg(long, value_name = "LOCALE")]
+        format_locale: Option<String>,
+        /// Format numbers as the interface language does.
+        #[arg(long, conflicts_with = "format_locale")]
+        clear_format_locale: bool,
     },
     /// Change the authenticated user's display name.
     DisplayName {
@@ -163,9 +187,28 @@ pub(crate) async fn auth_command(
             .await
         }
         AuthCommand::Session => api.get("/auth/session").await,
-        AuthCommand::Preferences { time_zone, .. } => {
-            api.patch_json("/auth/preferences", json!({ "time_zone": time_zone }))
-                .await
+        AuthCommand::Preferences {
+            time_zone,
+            clear_time_zone,
+            language,
+            clear_language,
+            color_mode,
+            clear_color_mode,
+            format_locale,
+            clear_format_locale,
+        } => {
+            let mut change = serde_json::Map::new();
+            for (name, value, clear) in [
+                ("time_zone", time_zone, clear_time_zone),
+                ("language", language, clear_language),
+                ("color_mode", color_mode, clear_color_mode),
+                ("format_locale", format_locale, clear_format_locale),
+            ] {
+                if value.is_some() || clear {
+                    change.insert(name.to_owned(), json!(value));
+                }
+            }
+            api.patch_json("/auth/preferences", change.into()).await
         }
         AuthCommand::DisplayName { name } => {
             api.put_json("/auth/display-name", json!({ "display_name": name }))

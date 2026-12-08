@@ -28,6 +28,7 @@ impl HostState {
             run_facts: Arc::default(),
             network_wait: NetworkWait::default(),
             receiving_webhook: false,
+            viewer: None,
             hook: ExtensionHook::Operation,
         }
     }

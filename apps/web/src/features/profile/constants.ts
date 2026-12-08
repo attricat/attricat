@@ -72,6 +72,11 @@ export const profileTabIndex = {
   extensionRuns: 2,
 } as const;
 export const timeZonePickerMaxWidth = 480;
+export const numberFormatPickerMaxWidth = timeZonePickerMaxWidth;
+/** Shows a format's group and decimal separators. */
+export const numberFormatSample = 1_234_567.89;
+/** Shows that four-digit numbers such as years stay ungrouped. */
+export const numberFormatYearSample = 1990;
 /** How often the time zone preview clock advances. */
 export const previewRefreshMilliseconds = 30_000;
 export const profileAvatarSize = 48;

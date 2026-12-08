@@ -8,13 +8,33 @@ pub struct UserAccount {
     pub email: String,
     /// IANA time zone name; `None` follows the client's own zone.
     pub time_zone: Option<String>,
+    /// Interface language code; `None` follows the installation default,
+    /// then the browser.
+    pub language: Option<String>,
+    /// `light` or `dark`; `None` follows the device.
+    pub color_mode: Option<String>,
+    /// BCP 47 locale whose conventions format numbers; `None` follows the
+    /// interface language.
+    pub format_locale: Option<String>,
+}
+
+/// A change to the account's display preferences. An outer `None` keeps the
+/// stored value; `Some(None)` clears it.
+#[derive(Debug, Default, Eq, PartialEq)]
+pub struct UserPreferencesChange {
+    pub time_zone: Option<Option<String>>,
+    pub language: Option<Option<String>>,
+    pub color_mode: Option<Option<String>>,
+    pub format_locale: Option<Option<String>>,
 }
 
 impl<S: RepositoryScope> AttricatRepository<S> {
     /// Returns only the authenticated principal's account fields. Callers must
     /// derive `user_id` from authentication rather than accepting it from a request.
     pub async fn user_account(&self, user_id: Uuid) -> Result<UserAccount, RepositoryError> {
-        sqlx::query_as("SELECT display_name, email, time_zone FROM users WHERE id = $1")
+        sqlx::query_as(
+            "SELECT display_name, email, time_zone, language, color_mode, format_locale FROM users WHERE id = $1",
+        )
             .bind(user_id)
             .fetch_one(&self.pool)
             .await
@@ -58,15 +78,32 @@ impl<S: RepositoryScope> AttricatRepository<S> {
 }
 
 impl AttricatRepository {
-    /// Replaces the authenticated principal's display preferences. Callers
-    /// validate the zone name; `None` clears the preference.
+    /// Changes the authenticated principal's display preferences, leaving
+    /// the ones the change does not name. Callers validate the values.
     pub async fn update_user_preferences(
         &self,
         user_id: Uuid,
-        time_zone: Option<&str>,
+        change: &UserPreferencesChange,
     ) -> Result<(), RepositoryError> {
-        self.update_active_user(user_id, "time_zone", time_zone)
-            .await
+        let mut transaction = self.pool.begin().await?;
+        let updated = sqlx::query(
+            "UPDATE users SET time_zone = CASE WHEN $2 THEN $3 ELSE time_zone END, language = CASE WHEN $4 THEN $5 ELSE language END, color_mode = CASE WHEN $6 THEN $7 ELSE color_mode END, format_locale = CASE WHEN $8 THEN $9 ELSE format_locale END, updated_at = clock_timestamp() WHERE id = $1 AND state = 'active'",
+        )
+        .bind(user_id)
+        .bind(change.time_zone.is_some())
+        .bind(change.time_zone.as_ref().and_then(Option::as_deref))
+        .bind(change.language.is_some())
+        .bind(change.language.as_ref().and_then(Option::as_deref))
+        .bind(change.color_mode.is_some())
+        .bind(change.color_mode.as_ref().and_then(Option::as_deref))
+        .bind(change.format_locale.is_some())
+        .bind(change.format_locale.as_ref().and_then(Option::as_deref))
+        .execute(&mut *transaction)
+        .await?;
+        if updated.rows_affected() == 0 {
+            return Err(RepositoryError::NotFound("user"));
+        }
+        self.commit_mutation(transaction).await
     }
 
     /// Replaces the authenticated principal's display name. Callers validate

@@ -32,7 +32,12 @@ export type NativeMountInit = {
   context: Record<string, unknown>;
   configuration: unknown;
   capabilities: readonly string[];
+  /** The viewer's interface language, such as `en` or `pl`. */
   locale: string;
+  /** BCP 47 locale whose conventions format numbers, such as `pl-PL`. */
+  format_locale: string;
+  /** IANA time zone instants are shown in, such as `Europe/Warsaw`. */
+  time_zone: string;
   theme: { color_mode: 'light' | 'dark' };
   ui_kit: string;
 };

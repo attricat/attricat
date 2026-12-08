@@ -3,7 +3,7 @@
 use super::*;
 
 #[test]
-fn auth_preferences_require_exactly_one_time_zone_choice() {
+fn auth_preferences_require_a_preference_and_one_choice_for_each() {
     assert!(
         Cli::try_parse_from([
             "acli",
@@ -24,6 +24,30 @@ fn auth_preferences_require_exactly_one_time_zone_choice() {
             "--time-zone",
             "UTC",
             "--clear-time-zone"
+        ])
+        .is_err()
+    );
+    assert!(
+        Cli::try_parse_from([
+            "acli",
+            "auth",
+            "preferences",
+            "--language",
+            "pl",
+            "--clear-color-mode",
+            "--format-locale",
+            "pl-PL"
+        ])
+        .is_ok()
+    );
+    assert!(
+        Cli::try_parse_from([
+            "acli",
+            "auth",
+            "preferences",
+            "--color-mode",
+            "dark",
+            "--clear-color-mode"
         ])
         .is_err()
     );

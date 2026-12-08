@@ -1,4 +1,3 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Autocomplete,
@@ -10,8 +9,7 @@ import { ClockIcon } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { compactIconSize } from '../../components/iconSizes';
-import { updatePreferences } from '../auth/api';
-import { authQueryKeys } from '../auth/queryKeys';
+import { useSavePreferences } from '../../app/accountPreferences';
 import {
   browserTimeZone,
   supportedTimeZones,
@@ -34,7 +32,6 @@ type TimeZoneOption = {
 /** Stores the account time zone used by every rendered timestamp. */
 export const TimeZonePreference = ({ disabled }: { disabled: boolean }) => {
   const { i18n, t } = useTranslation();
-  const client = useQueryClient();
   const preferred = usePreferredTimeZone();
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const [now, setNow] = useState(() => new Date());
@@ -45,12 +42,7 @@ export const TimeZonePreference = ({ disabled }: { disabled: boolean }) => {
     );
     return () => window.clearInterval(interval);
   }, []);
-  const save = useMutation({
-    mutationFn: (timeZone: string | null) =>
-      updatePreferences({ time_zone: timeZone }),
-    onSuccess: (session) =>
-      client.setQueryData(authQueryKeys.session(), session),
-  });
+  const save = useSavePreferences();
   const options = useMemo<TimeZoneOption[]>(() => {
     // Labels include the current offset, fixed for the page lifetime.
     const labelledAt = new Date();
@@ -85,7 +77,8 @@ export const TimeZonePreference = ({ disabled }: { disabled: boolean }) => {
         isOptionEqualToValue={(option, value) => option.value === value.value}
         noOptionsText={t('timeZone.noOptions')}
         onChange={(_, option) => {
-          if (option.value !== preferred) save.mutate(option.value);
+          if (option.value !== preferred)
+            save.mutate({ time_zone: option.value });
         }}
         options={options}
         renderInput={(params) => (

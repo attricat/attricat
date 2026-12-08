@@ -23,6 +23,7 @@ import {
   extensionRunStates,
   recordRun,
 } from './diagnostics/extensionDiagnosticsStore';
+import { useExtensionLocale } from './extensionLocale';
 import { contributionKey } from './outletContributions';
 
 type FrameContext = Record<string, unknown>;
@@ -82,6 +83,12 @@ export const useExtensionFrame = ({
   useEffect(() => {
     colorModeRef.current = colorMode;
   }, [colorMode]);
+  // The viewer's language, number format and time zone travel the same way.
+  const locale = useExtensionLocale();
+  const localeRef = useRef(locale);
+  useEffect(() => {
+    localeRef.current = locale;
+  }, [locale]);
   // Another page's frame must load even though this one failed.
   const [failure, setFailure] = useState<{
     errorKey: FrameErrorKey;
@@ -223,6 +230,7 @@ export const useExtensionFrame = ({
             capabilities: contribution.capabilities,
             context: frameContext,
             theme: { color_mode: colorModeRef.current },
+            locale: localeRef.current,
           },
           '*',
           [channel.port2],
@@ -258,6 +266,14 @@ export const useExtensionFrame = ({
       theme: { color_mode: colorMode },
     });
   }, [colorMode, ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    portRef.current?.postMessage({
+      type: extensionMessageTypes.localeUpdate,
+      locale,
+    });
+  }, [locale, ready]);
 
   const handleFrameLoad = () => {
     setFailure(undefined);

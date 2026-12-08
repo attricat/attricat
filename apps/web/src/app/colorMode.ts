@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { DesignMode } from './theme';
+import { colorModes, type DesignMode } from './theme';
 import {
   readStored,
   writeStored,
@@ -10,11 +10,16 @@ const storageKey = 'attricat.color-mode';
 
 const savedMode = (): DesignMode | null => {
   const value = readStored(storageAreas.local, storageKey);
-  return value === 'light' || value === 'dark' ? value : null;
+  return colorModes.find((mode) => mode === value) ?? null;
 };
 
 type ColorModeStore = {
   preference: DesignMode | null;
+  /**
+   * Applies the mode and remembers it in this browser, so the sign-in page
+   * and the first paint match. `useChooseColorMode` also saves it to the
+   * account.
+   */
   setPreference: (mode: DesignMode) => void;
 };
 

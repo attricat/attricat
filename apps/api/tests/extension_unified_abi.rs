@@ -6,7 +6,7 @@ use crate::support;
 use std::sync::Arc;
 
 use api::{
-    extension_runtime::{ComponentCompiler, ExtensionRuntime, ExtensionRuntimeConfig},
+    extension_runtime::{ComponentCompiler, ExtensionRuntime, ExtensionRuntimeConfig, Viewer},
     model::NewAttributeValue,
     repository::{AttricatRepository, StartExtensionOperation},
     storage::FakeObjectStore,
@@ -201,7 +201,7 @@ async fn one_unified_component_serves_commands_and_interactive_operations(pool: 
                 api::extension_runtime::ExtensionHook::Command,
                 "probe",
                 r#"{"n":1}"#,
-                "",
+                &Viewer::default(),
                 65536,
             )
             .await
@@ -728,7 +728,7 @@ async fn a_component_compiled_in_a_child_process_runs_like_any_other(pool: sqlx:
                 api::extension_runtime::ExtensionHook::Command,
                 "probe",
                 r#"{"n":1}"#,
-                "",
+                &Viewer::default(),
                 65536,
             )
             .await
@@ -748,7 +748,7 @@ async fn a_component_compiled_in_a_child_process_runs_like_any_other(pool: sqlx:
                 api::extension_runtime::ExtensionHook::Command,
                 "probe",
                 "{}",
-                "",
+                &Viewer::default(),
                 65536,
             )
             .await

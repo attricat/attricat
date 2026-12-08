@@ -135,7 +135,8 @@ export const currentSession = async () => {
   }
 };
 
-export const updatePreferences = (preferences: UserPreferences) =>
+/** Changes the named preferences and returns the updated session. */
+export const updatePreferences = (preferences: Partial<UserPreferences>) =>
   request(
     '/api/auth/preferences',
     sessionSchema,

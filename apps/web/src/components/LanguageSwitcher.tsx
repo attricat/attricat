@@ -2,11 +2,8 @@ import { useActiveLanguage } from '../i18n/useActiveLanguage';
 import { FormControl, InputLabel, MenuItem, Select } from '@mui/material';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  type SupportedLanguage,
-  chooseLanguage,
-  supportedLanguages,
-} from '../i18n';
+import { useChooseLanguage } from '../app/accountPreferences';
+import { type SupportedLanguage, supportedLanguages } from '../i18n';
 
 const languageSwitcherMinWidth = 120;
 
@@ -19,6 +16,7 @@ export const LanguageSwitcher = () => {
   const { t } = useTranslation();
   const labelId = useId();
   const language = useActiveLanguage();
+  const chooseLanguage = useChooseLanguage();
 
   return (
     <FormControl sx={{ minWidth: languageSwitcherMinWidth }}>

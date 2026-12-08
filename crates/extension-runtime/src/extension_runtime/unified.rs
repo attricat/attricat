@@ -1,4 +1,4 @@
-//! Host implementation of the `attricat:host` ABI, currently 1.3.0.
+//! Host implementation of the `attricat:host` ABI, currently 1.4.0.
 //!
 //! Every import is linked for every invocation; the host instantiates the
 //! component once and loads only the export the invocation needs, so a
@@ -26,9 +26,9 @@ pub(super) mod host_unified {
         inline: "
             package attricat:host-bindings;
             world host {
-                include attricat:host/attricat-extension@1.3.0;
-                include attricat:host/webhook-extension@1.3.0;
-                include attricat:host/command-extension@1.3.0;
+                include attricat:host/attricat-extension@1.4.0;
+                include attricat:host/webhook-extension@1.4.0;
+                include attricat:host/command-extension@1.4.0;
             }
         ",
         world: "attricat:host-bindings/host",
@@ -241,6 +241,19 @@ impl v16::clock::Host for UnifiedState {
             seconds: elapsed.as_secs(),
             nanoseconds: elapsed.subsec_nanos(),
         }
+    }
+}
+
+impl v16::viewer::Host for UnifiedState {
+    async fn locale(&mut self) -> Option<v16::viewer::ViewerLocale> {
+        self.host
+            .viewer
+            .as_ref()
+            .map(|viewer| v16::viewer::ViewerLocale {
+                language: viewer.language.clone(),
+                format_locale: viewer.format_locale.clone(),
+                time_zone: viewer.time_zone.clone(),
+            })
     }
 }
 
@@ -560,12 +573,14 @@ impl ExtensionRuntime {
         hook: ExtensionHook,
         handler: &str,
         request: &str,
-        locale: &str,
+        viewer: &Viewer,
         max_response_bytes: u64,
     ) -> Result<String, ExtensionRuntimeError> {
         let (mut store, pre, instance) = self
             .instantiate_unified(installation, repository, hook, None, None)
             .await?;
+        // Every command export can ask for its viewer through the import.
+        store.data_mut().host.viewer = Some(viewer.clone());
         // A 1.3 component answers through `commands`, which can refuse with a
         // message for the person; older ones through their command export.
         if let Ok(guest) = v13_commands::GuestIndices::new(&pre)
@@ -578,7 +593,7 @@ impl ExtensionRuntime {
                     &v13_commands::CommandRequest {
                         handler: handler.to_owned(),
                         payload: request.to_owned(),
-                        locale: locale.to_owned(),
+                        locale: viewer.language.clone(),
                     },
                 )
                 .await;

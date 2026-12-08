@@ -219,6 +219,8 @@ export const extensionMessageTypes = {
   handle: 'attricat:handle.v1',
   handled: 'attricat:handled.v1',
   init: 'attricat:init.v1',
+  localeChanged: 'attricat:locale-changed.v1',
+  localeUpdate: 'attricat:locale-update.v1',
   ready: 'attricat:ready.v1',
   request: 'attricat:request.v1',
   resize: 'attricat:resize.v1',
