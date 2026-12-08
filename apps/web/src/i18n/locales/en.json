@@ -1276,7 +1276,6 @@
     "settings": {
       "label": "Label",
       "labelHelper": "Shown in forms, previews and tables.",
-      "labelFromMixin": "Attributes from a mixin keep the mixin's label.",
       "code": "Code",
       "codeHelper": "Values are stored under this code. Changing it updates every reference in the definition.",
       "codeLocked": "A saved attribute keeps its code, because records store their values under it.",
@@ -1285,7 +1284,6 @@
       "kind": "Type",
       "kindChangeWarning": "Changing the type of a saved attribute may require migrating existing records.",
       "kindInYaml": "Attributes of this type are set up in YAML.",
-      "fromMixin": "Selected from the mixin attribute {{from}}.",
       "minLength": "Minimum length",
       "maxLength": "Maximum length",
       "minimum": "Minimum",
@@ -1317,7 +1315,8 @@
       "reusableCodeTaken": "Another reusable attribute already uses “{{code}}”.",
       "searchable": "Include in search",
       "facetable": "Filter in the Explorer",
-      "reusableCodeHelper": "Identifies the attribute on records and in filters. It cannot change after the first save."
+      "reusableCodeHelper": "Identifies the attribute on records and in filters. It cannot change after the first save.",
+      "definedIn": "Defined in"
     },
     "choices": {
       "title": "Options",

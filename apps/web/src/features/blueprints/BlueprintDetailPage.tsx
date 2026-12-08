@@ -53,9 +53,12 @@ type BlueprintDetailDialog = 'publish' | 'publishRecords' | 'safeMigration';
 
 export const BlueprintDetailPage = ({
   blueprintId,
+  highlightedAttribute,
   initialTab = blueprintDetailTabNames.metadata,
 }: {
   blueprintId: string;
+  /** The code of an attribute to point out in the metadata. */
+  highlightedAttribute?: string;
   /** The tab shown first, such as Migrations when linked from progress. */
   initialTab?: BlueprintDetailTabName;
 }) => {
@@ -208,7 +211,10 @@ export const BlueprintDetailPage = ({
               <ApiErrorAlert error={metadata.error} />
               {metadataRevision && (
                 <>
-                  <BlueprintVersionMetadata blueprint={metadataRevision} />
+                  <BlueprintVersionMetadata
+                    blueprint={metadataRevision}
+                    highlightedAttribute={highlightedAttribute}
+                  />
                   <Box component="aside" sx={{ mt: 3 }}>
                     <ExtensionOutlet
                       context={{

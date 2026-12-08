@@ -38,6 +38,7 @@ import {
   type TextFormat,
 } from '../constants';
 import { fieldKindIcons, fieldKindLabelKey } from '../fieldKindIcons';
+import { IncludedAttributeSummary } from './IncludedAttributeSummary';
 import { unusedCode } from '../../definition-editor/unusedCode';
 import { codeFromLabel, newChoiceOption } from '../codes';
 import { ChoiceOptionsEditor } from './ChoiceOptionsEditor';
@@ -137,8 +138,13 @@ export const AttributeSettings = ({
   const { t } = useTranslation();
   const { kind, location } = attribute;
   const dialect = attributeDialect(location);
-  const pickableKind = dialect.kinds.find((option) => option === kind);
   const [codeTouched, setCodeTouched] = useState(false);
+  // A mixin's attribute cannot be changed here, only read.
+  if (kind === fieldKinds.included)
+    return (
+      <IncludedAttributeSummary attribute={attribute} definition={definition} />
+    );
+  const pickableKind = dialect.kinds.find((option) => option === kind);
   const change = (patch: AttributeChange) =>
     onChange(changeAttribute(definition, location, patch));
   const changeCode = (code: string) => {
@@ -176,12 +182,8 @@ export const AttributeSettings = ({
     <Stack spacing={2.5} sx={{ pt: 1 }}>
       <Stack direction={{ md: 'row', xs: 'column' }} spacing={2}>
         <TextField
-          disabled={disabled || kind === fieldKinds.included}
-          helperText={
-            kind === fieldKinds.included
-              ? t('blueprintVisual.settings.labelFromMixin')
-              : t('blueprintVisual.settings.labelHelper')
-          }
+          disabled={disabled}
+          helperText={t('blueprintVisual.settings.labelHelper')}
           label={t('blueprintVisual.settings.label')}
           onChange={(event) => changeLabel(event.target.value)}
           placeholder={attribute.code.replaceAll('_', ' ')}
@@ -206,7 +208,7 @@ export const AttributeSettings = ({
           value={attribute.code}
         />
       </Stack>
-      {kind !== fieldKinds.included && dialect.description && (
+      {dialect.description && (
         <TextField
           disabled={disabled}
           helperText={t('blueprintVisual.settings.descriptionHelper')}
@@ -251,13 +253,7 @@ export const AttributeSettings = ({
       ) : (
         <TextField
           disabled
-          helperText={
-            kind === fieldKinds.included && attribute.from
-              ? t('blueprintVisual.settings.fromMixin', {
-                  from: attribute.from,
-                })
-              : t('blueprintVisual.settings.kindInYaml')
-          }
+          helperText={t('blueprintVisual.settings.kindInYaml')}
           label={t('blueprintVisual.settings.kind')}
           size="small"
           sx={{ maxWidth: 360 }}

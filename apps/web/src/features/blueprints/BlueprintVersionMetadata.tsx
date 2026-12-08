@@ -9,7 +9,7 @@ import {
   Tabs,
   Typography,
 } from '@mui/material';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { z } from 'zod';
 import { parseStrictYaml } from '../../components/yamlSyntax';
 import { JsonInline } from '../../components/JsonValue';
@@ -31,12 +31,18 @@ import { SectionPaper } from '../../components/SectionPaper';
 
 export const BlueprintVersionMetadata = ({
   blueprint,
+  highlightedAttribute,
 }: {
   blueprint: BlueprintWithAttributes;
+  /** The code of an attribute row to select and scroll to. */
+  highlightedAttribute?: string;
 }) => {
   const { t } = useTranslation();
   const tabId = useTabAccessibility();
   const [tab, setTab] = useState<BlueprintVersionMetadataTab>(tabs.attributes);
+  const scrollIntoView = useCallback((row: HTMLTableRowElement | null) => {
+    row?.scrollIntoView({ block: 'center' });
+  }, []);
   // Publication applies to records, which a mixin does not have.
   const holdsRecords = blueprint.blueprint.kind !== blueprintKinds.mixin;
   const metadataAttributes = blueprint.attributes.filter(
@@ -112,7 +118,15 @@ export const BlueprintVersionMetadata = ({
               </TableHead>
               <TableBody>
                 {metadataAttributes.map((attribute) => (
-                  <TableRow key={attribute.id}>
+                  <TableRow
+                    key={attribute.id}
+                    ref={
+                      attribute.code === highlightedAttribute
+                        ? scrollIntoView
+                        : undefined
+                    }
+                    selected={attribute.code === highlightedAttribute}
+                  >
                     <TableCell>{attribute.code}</TableCell>
                     <TableCell>
                       <ValueTypeLabel valueType={attribute.value_type} />

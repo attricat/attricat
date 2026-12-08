@@ -1,5 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { createRecordBlueprint, request, suffix } from './helpers';
+import {
+  createBlueprint,
+  createRecordBlueprint,
+  publishRevision,
+  request,
+  suffix,
+} from './helpers';
 import {
   editorModes,
   editorModeStorageKey,
@@ -149,6 +155,38 @@ test('shows an attribute in YAML from its menu', async ({ page }) => {
   await expect(page.locator('.monaco-editor').first()).toContainText(
     'code: title',
   );
+});
+
+test('shows a mixin attribute as text, linked to the mixin', async ({
+  page,
+}) => {
+  const run = suffix();
+  const mixin = await publishRevision(
+    await createBlueprint(
+      `format_version: 1\ncode: catalog_${run}\nname: Catalog ${run}\nkind: mixin\n\nattributes:\n  - code: title\n    name: Headline\n    value_type: string\n`,
+    ),
+  );
+  const sheet = await publishRevision(
+    await createBlueprint(
+      `format_version: 1\ncode: sheet_${run}\nname: Sheet ${run}\nkind: record\n\nincludes:\n  - alias: catalog\n    code: catalog_${run}\n    version: 1\n\nviews:\n  dropdown_option:\n    type: dropdown_option\n    fields: [title]\n\nattributes:\n  - code: title\n    from: catalog.title\n`,
+    ),
+  );
+  await page.goto(`/manage/blueprints/${sheet.blueprint.id}`);
+  await page.getByRole('button', { name: 'Edit blueprint' }).click();
+  await page
+    .getByRole('list', { name: 'Attributes' })
+    .getByRole('button', { name: /^title/ })
+    .click();
+  const settings = page.getByRole('list', { name: 'Attributes' });
+  await expect(settings.getByRole('textbox')).toHaveCount(0);
+  await expect(settings.getByText('Headline', { exact: true })).toBeVisible();
+  await settings.getByRole('link', { name: `Catalog ${run} · title` }).click();
+  await expect(page).toHaveURL(
+    `/manage/blueprints/${mixin.blueprint.id}?attribute=title`,
+  );
+  await expect(
+    page.getByRole('row').filter({ hasText: 'title' }).first(),
+  ).toHaveClass(/Mui-selected/);
 });
 
 test('edits views in their own tab and the preview follows', async ({

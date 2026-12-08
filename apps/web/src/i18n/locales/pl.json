@@ -1344,7 +1344,6 @@
     "settings": {
       "label": "Etykieta",
       "labelHelper": "Widoczna w formularzach, podglądach i tabelach.",
-      "labelFromMixin": "Atrybuty z mixinu zachowują etykietę mixinu.",
       "code": "Kod",
       "codeHelper": "Pod tym kodem są zapisywane wartości. Zmiana aktualizuje każde odwołanie w definicji.",
       "codeLocked": "Zapisany atrybut zachowuje swój kod, bo rekordy zapisują pod nim wartości.",
@@ -1353,7 +1352,6 @@
       "kind": "Typ",
       "kindChangeWarning": "Zmiana typu zapisanego atrybutu może wymagać migracji istniejących rekordów.",
       "kindInYaml": "Atrybuty tego typu konfiguruje się w YAML.",
-      "fromMixin": "Wybrany z atrybutu mixinu {{from}}.",
       "minLength": "Minimalna długość",
       "maxLength": "Maksymalna długość",
       "minimum": "Minimum",
@@ -1385,7 +1383,8 @@
       "reusableCodeTaken": "Inny atrybut wielokrotnego użytku używa już kodu „{{code}}”.",
       "searchable": "Uwzględnij w wyszukiwaniu",
       "facetable": "Filtr w przeglądarce rekordów",
-      "reusableCodeHelper": "Identyfikuje atrybut w rekordach i filtrach. Nie można go zmienić po pierwszym zapisie."
+      "reusableCodeHelper": "Identyfikuje atrybut w rekordach i filtrach. Nie można go zmienić po pierwszym zapisie.",
+      "definedIn": "Zdefiniowany w"
     },
     "choices": {
       "title": "Opcje",
