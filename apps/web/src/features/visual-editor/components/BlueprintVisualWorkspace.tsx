@@ -4,9 +4,14 @@ import type { RevealDefinition } from '../../definition-editor/definitionReveal'
 import { viewDefinition } from '../../definition-editor/definitionNavigation';
 import { definitionKeys, isVisualViewName } from '../constants';
 import { blueprintEditorTabs, useBlueprintEditorPlace } from '../editorPlace';
-import { eachBlock, layoutKeys, type LayoutPath } from '../layoutModel';
+import {
+  eachBlock,
+  layoutKeys,
+  placesField,
+  type LayoutPath,
+} from '../layoutModel';
 import { parseVisualBlueprint } from '../visualModel';
-import { namedViews, viewBlockTypes } from '../../views/schemas';
+import { namedViews } from '../../views/schemas';
 import { attributeRowAttribute } from './AttributeRow';
 import { BlueprintVisualEditor } from './BlueprintVisualEditor';
 import type { VisualWorkspaceProps } from './DefinitionEditorModes';
@@ -20,12 +25,7 @@ const fieldBlockPath = (definition: string, code: string) => {
   let found: LayoutPath | undefined;
   if (root)
     eachBlock(root, (block) => {
-      if (
-        !found &&
-        block.field === code &&
-        (block.type === viewBlockTypes.field ||
-          block.type === viewBlockTypes.relationshipList)
-      )
+      if (!found && block.field === code && placesField(block))
         found = block.path;
     });
   return found;
@@ -36,6 +36,7 @@ export const BlueprintVisualWorkspace = ({
   check,
   creating,
   definition,
+  layout,
   onChange,
   onSave,
   onShowYaml,
@@ -68,8 +69,8 @@ export const BlueprintVisualWorkspace = ({
           path[0] === definitionKeys.views &&
           rangeContains(target.block, range.start),
       );
-      const name = String(shown?.path[1]);
-      if (shown && isVisualViewName(name)) {
+      const name = shown && String(shown.path[1]);
+      if (name && isVisualViewName(name)) {
         setFocused(undefined);
         showView(name);
         return;
@@ -125,6 +126,7 @@ export const BlueprintVisualWorkspace = ({
     <VisualDefinitionWorkspace
       check={check}
       cursor={cursor}
+      layout={layout}
       onSave={onSave}
       onShowYaml={onShowYaml}
       preview={preview}

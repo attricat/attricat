@@ -39,6 +39,7 @@ export const BlueprintIncludes = ({ includes }: { includes: unknown }) => {
                 included ? (
                   <RouterLink
                     params={{ blueprintId: included.id }}
+                    search={{ version }}
                     to="/manage/blueprints/$blueprintId"
                     underline="hover"
                   >

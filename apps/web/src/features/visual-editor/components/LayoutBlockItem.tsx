@@ -69,6 +69,7 @@ import {
 } from '../layoutBlocks';
 import {
   isContainerType,
+  groupsKey,
   isGroupContainerType,
   isWithin,
   pathId,
@@ -87,6 +88,9 @@ import {
   useNewGroupLabel,
 } from './useBlockTitle';
 import { useLayoutEditor } from './layoutEditorContext';
+
+/** A block row's height, the same with or without a caption line. */
+const blockRowMinHeight = 44;
 
 /** The display control value of a field that uses none. */
 const defaultDisplay = '';
@@ -273,7 +277,7 @@ const GroupItem = ({
   index: number;
 }) => {
   const { t } = useTranslation();
-  const { definition, disabled, onChange } = useLayoutEditor();
+  const { definition, disabled, onChange, restructure } = useLayoutEditor();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const close = () => setAnchor(null);
   const label = lexiconText(group.label) || t('blueprintVisual.layout.unnamed');
@@ -316,7 +320,9 @@ const GroupItem = ({
             icon={ArrowUpIcon}
             onClick={() => {
               close();
-              onChange(moveGroup(definition, container.path, index, index - 1));
+              restructure(
+                moveGroup(definition, container.path, index, index - 1),
+              );
             }}
           >
             {t('blueprintVisual.attributes.moveUp')}
@@ -326,7 +332,9 @@ const GroupItem = ({
             icon={ArrowDownIcon}
             onClick={() => {
               close();
-              onChange(moveGroup(definition, container.path, index, index + 1));
+              restructure(
+                moveGroup(definition, container.path, index, index + 1),
+              );
             }}
           >
             {t('blueprintVisual.attributes.moveDown')}
@@ -339,7 +347,7 @@ const GroupItem = ({
             icon={Trash2Icon}
             onClick={() => {
               close();
-              onChange(removeGroup(definition, container.path, index));
+              restructure(removeGroup(definition, container.path, index));
             }}
             tone="destructive"
           >
@@ -456,6 +464,10 @@ export const BlockSettings = ({
         key="label"
         label={t('blueprintVisual.layout.label')}
         onCommit={(label) => change({ label })}
+        // The list's heading cannot be empty.
+        validate={(label) =>
+          label.trim() ? undefined : t('blueprintVisual.layout.labelRequired')
+        }
         size="small"
         value={block.label ?? ''}
       />,
@@ -537,9 +549,15 @@ export const BlockSettings = ({
   return <Stack spacing={2}>{settings}</Stack>;
 };
 
-/** Whether `listPath` is the list of a tab or accordion section. */
+const groupKeys: ReadonlySet<unknown> = new Set(Object.values(groupsKey));
+
+/**
+ * Whether `listPath` is the list of a tab or accordion section, as in
+ * `[...container, 'tabs', 0, 'children']`. A container's own list also
+ * follows an index, its own, so the key before that index decides.
+ */
 const isGroupListPath = (listPath: LayoutPath) =>
-  typeof listPath.at(-2) === 'number';
+  groupKeys.has(listPath.at(-3));
 
 /** The path of the block that holds the list at `listPath`. */
 const ownerOf = (listPath: LayoutPath) =>
@@ -574,10 +592,10 @@ const BlockItem = ({
     definition,
     disabled,
     moveTo,
-    onChange,
+    restructure,
     select,
     selected,
-    titles,
+    announced,
   } = useLayoutEditor();
   const pathKey = pathId(block.path);
   const { handleRef, isDragSource, ref } = useSortable({
@@ -597,7 +615,7 @@ const BlockItem = ({
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const close = () => setAnchor(null);
   const title = useBlockTitle()(block);
-  titles.set(id, title);
+  announced.set(id, { count, title });
   const attribute =
     block.field === undefined ? undefined : attributes.get(block.field);
   const container = isContainerType(block.type);
@@ -608,7 +626,7 @@ const BlockItem = ({
   const outer = owner.length > 0 ? owner : undefined;
   const run = (edit: () => string) => {
     close();
-    onChange(edit());
+    restructure(edit());
   };
   const settingsId = useId();
   const blockYamlPath = [
@@ -642,7 +660,12 @@ const BlockItem = ({
       <Stack
         direction="row"
         spacing={1}
-        sx={{ alignItems: 'center', minHeight: 44, pl: 0.5, pr: 1 }}
+        sx={{
+          alignItems: 'center',
+          minHeight: blockRowMinHeight,
+          pl: 0.5,
+          pr: 1,
+        }}
       >
         <IconButton
           aria-label={t('blueprintVisual.list.drag', { item: title })}
@@ -823,8 +846,7 @@ const BlockItem = ({
             icon={Trash2Icon}
             onClick={() => {
               close();
-              if (open) select(undefined);
-              onChange(removeBlock(definition, block.path));
+              restructure(removeBlock(definition, block.path));
             }}
             tone="destructive"
           >

@@ -116,7 +116,7 @@ test('leads from the blueprint preview to the definition', async ({ page }) => {
   await preview(page).getByRole('tab', { name: 'Picker label' }).click();
   await preview(page)
     .getByRole('button', {
-      name: 'Show the dropdown_option view in the definition',
+      name: 'Show the Picker label view in the definition',
     })
     .click();
   await page.keyboard.press('Backspace');

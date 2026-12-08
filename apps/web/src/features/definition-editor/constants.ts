@@ -33,6 +33,7 @@ export const viewsKey = 'views';
 export const fieldKey = 'field';
 export const fieldsKey = 'fields';
 export const labelKey = 'label';
+export const textKey = 'text';
 export const nameKey = 'name';
 export const valueTypeKey = 'value_type';
 export const codeKey = 'code';

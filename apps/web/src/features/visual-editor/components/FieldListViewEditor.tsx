@@ -1,6 +1,6 @@
 import { Stack } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { moveItemTo } from '../listOrder';
+import { listItemIds, moveItemTo } from '../listOrder';
 import { pathLabel, type FieldPathOption } from '../fieldPaths';
 import { AddFieldPicker } from './AddFieldPicker';
 import { CommitTextField } from './CommitTextField';
@@ -17,6 +17,7 @@ export const FieldListViewEditor = ({
   onFieldsChange,
   onSeparatorChange,
   options,
+  removable,
   separator,
   yamlPath,
 }: {
@@ -26,23 +27,27 @@ export const FieldListViewEditor = ({
   /** Set for a view that joins its values into one label. */
   onSeparatorChange?: (separator: string) => void;
   options: readonly FieldPathOption[];
+  /** Whether its fields can be removed, such as when one must stay. */
+  removable?: boolean;
   separator?: string;
   /** Where the field list is in the definition. */
   yamlPath?: DefinitionPath;
 }) => {
   const { t } = useTranslation();
   const listed = new Set(fields);
+  const ids = listItemIds(fields);
   return (
     <Stack spacing={2}>
       {fields.length > 0 && (
         <SortableList
           disabled={disabled}
-          items={fields.map((field) => ({
-            id: field,
+          items={fields.map((field, index) => ({
+            id: ids[index],
             label: pathLabel(options, field),
             secondary: field,
           }))}
           label={t('blueprintVisual.views.fieldList')}
+          removable={removable}
           yamlPath={yamlPath}
           onMove={(from, to) => onFieldsChange(moveItemTo(fields, from, to))}
           onRemove={(index) =>

@@ -27,6 +27,7 @@ import { blueprintEditorTabs, type BlueprintEditorTab } from '../editorPlace';
 import { useMixinLabels } from '../includedAttribute';
 import { parseVisualBlueprint, type BlueprintAttribute } from '../visualModel';
 import { definitionKeys, fieldKinds, type VisualViewName } from '../constants';
+import { listItemIds } from '../listOrder';
 import { AddAttributeDialog } from './AddAttributeDialog';
 import { AttributeRow } from './AttributeRow';
 import { AttributeSettings } from './AttributeSettings';
@@ -37,12 +38,6 @@ import { ViewsTab } from './ViewsTab';
 
 /** Rows are dragged up and down only. */
 const verticalOnly = [RestrictToVerticalAxis];
-
-/** A stable identity for an attribute row, unique even for repeated codes. */
-const rowId = (attribute: BlueprintAttribute, repeated: ReadonlySet<string>) =>
-  repeated.has(attribute.code)
-    ? `${attribute.code}#${attribute.location}`
-    : attribute.code;
 
 /**
  * Edits a blueprint definition through forms instead of YAML. Every change
@@ -85,9 +80,9 @@ export const BlueprintVisualEditor = ({
   /** The view the Views tab shows. */
   view: VisualViewName;
   onViewChange: (view: VisualViewName) => void;
-  /** Shows a block of the record page layout in the preview. */
   /** The block of the record page layout being set up, if any. */
   focusedBlock?: LayoutPath;
+  /** Sets up a block of the record page layout and shows it in the preview. */
   onFocusBlock: (path: LayoutPath | undefined) => void;
 }) => {
   const { t } = useTranslation();
@@ -103,15 +98,17 @@ export const BlueprintVisualEditor = ({
   // Row ids, unique even for repeated codes, and the labels drag
   // announcements use.
   const { ids, labels } = useMemo(() => {
-    const seen = new Set<string>();
-    const repeated = new Set<string>();
-    for (const { code } of attributes ?? [])
-      (seen.has(code) ? repeated : seen).add(code);
-    const rows = (attributes ?? []).map(
-      (attribute) =>
-        [rowId(attribute, repeated), attributeLabel(attribute)] as const,
-    );
-    return { ids: rows.map(([id]) => id), labels: new Map(rows) };
+    const listed = attributes ?? [];
+    const rowIds = listItemIds(listed.map(({ code }) => code));
+    return {
+      ids: rowIds,
+      labels: new Map(
+        listed.map((attribute, index) => [
+          rowIds[index],
+          attributeLabel(attribute),
+        ]),
+      ),
+    };
   }, [attributes]);
   const plugins = useMemo(
     () =>

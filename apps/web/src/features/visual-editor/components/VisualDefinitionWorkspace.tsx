@@ -9,6 +9,7 @@ import { DefinitionCheckChip } from '../../definition-editor/DefinitionCheckChip
 import {
   definitionSplitGrid,
   useDefinitionLayout,
+  type DefinitionLayoutState,
 } from '../../definition-editor/definitionLayout';
 import { DefinitionPreviewPanel } from '../../definition-editor/DefinitionPreviewPanel';
 import { DefinitionPreviewToggle } from '../../definition-editor/DefinitionPreviewToggle';
@@ -24,6 +25,7 @@ export const VisualDefinitionWorkspace = ({
   check,
   children,
   cursor,
+  layout: sharedLayout,
   onSave,
   onShowYaml,
   preview,
@@ -35,6 +37,8 @@ export const VisualDefinitionWorkspace = ({
   children: ReactNode;
   /** Where in the definition the visual editor is, for the preview. */
   cursor?: number;
+  /** The layout of the editor this one switches with, to keep it. */
+  layout?: DefinitionLayoutState;
   onSave: () => void;
   onShowYaml: () => void;
   preview: ReactNode;
@@ -43,7 +47,8 @@ export const VisualDefinitionWorkspace = ({
   toolbar: ReactNode;
 }) => {
   const { t } = useTranslation();
-  const layout = useDefinitionLayout();
+  const ownLayout = useDefinitionLayout();
+  const layout = sharedLayout ?? ownLayout;
   return (
     <Box
       onKeyDown={(event) => {

@@ -12,10 +12,11 @@ import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { compactIconSize } from '../../../components/iconSizes';
 import { attributeLabel } from '../../records/recordDisplay';
-import { viewText } from '../viewTitle';
+import { viewText, viewTexts } from '../viewTitle';
 import { namedViews, viewBlockTypes } from '../../views/schemas';
 import {
   definitionKeys,
+  viewKeys,
   fieldKinds,
   labelFieldKinds,
   visualViewNames,
@@ -65,9 +66,9 @@ export const ViewsTab = ({
   blueprint: VisualBlueprint;
   definition: string;
   onChange: (definition: string) => void;
-  /** Shows a block of the record page layout in the preview. */
   /** The block of the record page layout being set up, if any. */
   focusedBlock?: LayoutPath;
+  /** Sets up a block of the record page layout and shows it in the preview. */
   onFocusBlock: (path: LayoutPath | undefined) => void;
   onShowYaml: () => void;
   onViewChange: (view: VisualViewName) => void;
@@ -110,7 +111,9 @@ export const ViewsTab = ({
         ((value) => onChange(setViewSeparator(definition, name, value)))
       }
       options={options}
-      yamlPath={[definitionKeys.views, name, definitionKeys.fields]}
+      // The picker label needs a field; the server refuses an empty one.
+      removable={name !== requiredView || fields.length > 1}
+      yamlPath={[definitionKeys.views, name, viewKeys.fields]}
       separator={separator?.value}
     />
   );
@@ -200,7 +203,7 @@ export const ViewsTab = ({
         slotProps={{
           select: {
             renderValue: (value) =>
-              t(viewText(value as VisualViewName, 'title')),
+              t(viewText(value as VisualViewName, viewTexts.title)),
           },
         }}
         value={view}
@@ -208,7 +211,7 @@ export const ViewsTab = ({
         {visualViewNames.map((name) => (
           <MenuItem key={name} value={name}>
             <ListItemText
-              primary={t(viewText(name, 'title'))}
+              primary={t(viewText(name, viewTexts.title))}
               secondary={
                 defined.has(name)
                   ? t('blueprintVisual.views.defined')
@@ -234,12 +237,14 @@ export const ViewsTab = ({
             </Button>
           )
         }
-        description={t(viewText(view, 'description'))}
-        title={t(viewText(view, 'title'))}
+        description={t(viewText(view, viewTexts.description))}
+        title={t(viewText(view, viewTexts.title))}
       >
         <Stack spacing={2}>
           {!isDefined && (
-            <Alert severity="info">{t(viewText(view, 'fallback'))}</Alert>
+            <Alert severity="info">
+              {t(viewText(view, viewTexts.fallback))}
+            </Alert>
           )}
           {otherKeys && otherKeys.length > 0 && (
             <Alert severity="info">
@@ -285,10 +290,10 @@ export const ViewsTab = ({
             setRemoving(false);
           }}
           title={t('blueprintVisual.views.removeDialog.title', {
-            view: t(viewText(view, 'title')),
+            view: t(viewText(view, viewTexts.title)),
           })}
         >
-          {t(viewText(view, 'fallback'))}
+          {t(viewText(view, viewTexts.fallback))}
         </ConfirmDialog>
       )}
     </Stack>

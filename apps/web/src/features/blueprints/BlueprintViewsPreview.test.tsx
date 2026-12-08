@@ -172,7 +172,7 @@ views:
 
     await user.click(
       screen.getByRole('button', {
-        name: 'Show the detail view in the definition',
+        name: 'Show the Record page view in the definition',
       }),
     );
     expect(reveal).toHaveBeenLastCalledWith(

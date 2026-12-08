@@ -139,11 +139,8 @@ export const AttributeRow = ({
           onClick={onToggle}
           sx={{
             all: 'unset',
-            alignItems: 'center',
             cursor: 'pointer',
-            display: 'flex',
             flexGrow: 1,
-            gap: 1,
             minWidth: 0,
             py: 1,
             '&:focus-visible': {
@@ -152,14 +149,12 @@ export const AttributeRow = ({
             },
           }}
         >
-          <Box sx={{ minWidth: 0 }}>
-            <Typography noWrap sx={{ fontWeight: 'fontWeightBold' }}>
-              {label}
-            </Typography>
-            <Typography color="textSecondary" noWrap variant="caption">
-              {t(fieldKindLabelKey(attribute.kind))} · {attribute.code}
-            </Typography>
-          </Box>
+          <Typography noWrap sx={{ fontWeight: 'fontWeightBold' }}>
+            {label}
+          </Typography>
+          <Typography color="textSecondary" noWrap variant="caption">
+            {t(fieldKindLabelKey(attribute.kind))} · {attribute.code}
+          </Typography>
         </Box>
         {isNew && (
           <Chip

@@ -14,6 +14,9 @@ import { fieldKinds } from '../constants';
 import type { CatalogueBlueprint } from '../fieldPaths';
 import { relationshipKey, type IncomingRelationship } from '../layoutModel';
 
+/** A small outlined field's height, which the Add button matches beside it. */
+const smallFieldHeight = 40;
+
 /** A relationship of a source blueprint that links its records to this one. */
 type SourceRelationship = Pick<
   IncomingRelationship,
@@ -109,7 +112,11 @@ export const IncomingRelationshipPicker = ({
           setField('');
         }}
         startIcon={<PlusIcon aria-hidden size={compactIconSize} />}
-        sx={{ alignSelf: 'flex-start', flexShrink: 0, minHeight: 40 }}
+        sx={{
+          alignSelf: 'flex-start',
+          flexShrink: 0,
+          minHeight: smallFieldHeight,
+        }}
         variant="outlined"
       >
         {addLabel}

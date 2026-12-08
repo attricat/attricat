@@ -1539,6 +1539,7 @@
       },
       "text": "Tekst",
       "label": "Etykieta",
+      "labelRequired": "Nadaj liście etykietę.",
       "columns": "Kolumny na szerokich ekranach",
       "defaultColumns": "Domyślnie ({{count}})",
       "gridColumns_one": "Kolumny · {{count}} kolumna",

@@ -3,6 +3,7 @@ import {
   pathDefinition,
   type DefinitionTarget,
 } from '../../definition-editor/definitionNavigation';
+import { useDefinitionLayout } from '../../definition-editor/definitionLayout';
 import { DefinitionWorkspace } from '../../definition-editor/DefinitionWorkspace';
 import { editorModes, type EditorMode } from '../editorModes';
 import { useEditorMode } from '../useEditorMode';
@@ -29,6 +30,8 @@ export const DefinitionEditorModes = ({
   visual: (workspace: VisualWorkspaceProps) => ReactNode;
 }) => {
   const [mode, setMode] = useEditorMode();
+  // Both editors share one layout, so hiding the preview carries over.
+  const layout = useDefinitionLayout();
   // Where YAML opens when the visual editor asks to show a place there.
   const [target, setTarget] = useState<DefinitionTarget>();
   const changeMode = (next: EditorMode) => {
@@ -49,6 +52,7 @@ export const DefinitionEditorModes = ({
     <ShowInYamlContext value={showInYaml}>
       {visual({
         check: yaml.check,
+        layout,
         onSave: yaml.onSave,
         onShowYaml: () => changeMode(editorModes.yaml),
         preview: yaml.preview,
@@ -58,6 +62,7 @@ export const DefinitionEditorModes = ({
   ) : (
     <DefinitionWorkspace
       {...yaml}
+      layout={layout}
       revealOnMount={target}
       toolbar={withSwitch}
     />

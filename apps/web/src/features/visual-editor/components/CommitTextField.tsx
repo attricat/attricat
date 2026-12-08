@@ -2,8 +2,9 @@ import { TextField, type TextFieldProps } from '@mui/material';
 import { useState } from 'react';
 
 /**
- * A text field that keeps typing to itself and commits on blur or Enter,
- * for values that only make sense whole, such as a code or a number.
+ * A text field that keeps typing to itself and commits on blur or Enter
+ * (Ctrl or Command+Enter when multiline), for values that only make sense
+ * whole, such as a code or a number.
  * `validate` returns why a value cannot be committed; it then stays shown
  * with that message until corrected or reset with Escape.
  */
@@ -37,7 +38,10 @@ export const CommitTextField = ({
       onBlur={commit}
       onChange={(event) => setDraft({ base: value, text: event.target.value })}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') {
+        // A multiline field takes Enter as a new line; Ctrl or Command with
+        // it commits, as leaving the field does.
+        const newLine = props.multiline && !event.ctrlKey && !event.metaKey;
+        if (event.key === 'Enter' && !newLine) {
           event.preventDefault();
           commit();
         } else if (event.key === 'Escape' && editing) {

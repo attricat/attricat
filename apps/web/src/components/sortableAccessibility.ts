@@ -10,6 +10,7 @@ type AccessibilityOptions = NonNullable<
 /**
  * dnd-kit's plugins with its English announcements of raw IDs replaced: each
  * message gets `position` and `count`, and what `describe` says about the item.
+ * `describe` may give the item's own `count`, for items in several lists.
  */
 export const sortablePlugins = ({
   count,
@@ -31,9 +32,9 @@ export const sortablePlugins = ({
   const announce = (key: string, source: Draggable | null) =>
     source
       ? t(key, {
+          count,
           ...describe(String(source.id)),
           position: isSortable(source) ? source.index + 1 : undefined,
-          count,
         })
       : undefined;
   const options: AccessibilityOptions = {

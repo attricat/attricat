@@ -163,6 +163,24 @@ describe('layout edits', () => {
     );
   });
 
+  it('keeps the comment above a container it unwraps', () => {
+    const commented = `views:
+  detail:
+    type: stack
+    children:
+      - {type: field, field: name}
+      # Shipping details
+      - type: grid
+        columns: 2
+        children:
+          - {type: field, field: weight}
+          - {type: field, field: size}
+`;
+    expect(unwrapBlock(commented, ['children', 1])).toContain(
+      '      # Shipping details\n      - {type: field, field: weight}',
+    );
+  });
+
   it('adds, renames, moves and removes tabs', () => {
     const tabs = ['children', 1];
     const added = addGroup(productDefinition, tabs, 'Logistics');

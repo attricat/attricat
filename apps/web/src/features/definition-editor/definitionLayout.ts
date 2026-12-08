@@ -54,6 +54,9 @@ export const useDefinitionLayout = () => {
   };
 };
 
+/** A definition workspace's layout, shared by the editors that switch. */
+export type DefinitionLayoutState = ReturnType<typeof useDefinitionLayout>;
+
 /**
  * The grid of a definition workspace: the editor, the split handle and the
  * preview side by side from the split breakpoint, the handle as their gap.

@@ -280,16 +280,15 @@ export const eachBlock = (
 export const placedFields = (root: LayoutBlock | undefined) => {
   const placed = new Set<string>();
   if (root)
-    eachBlock(root, ({ field, type }) => {
-      if (
-        field &&
-        (type === viewBlockTypes.field ||
-          type === viewBlockTypes.relationshipList)
-      )
-        placed.add(field);
+    eachBlock(root, (block) => {
+      if (block.field && placesField(block)) placed.add(block.field);
     });
   return placed;
 };
+
+/** Whether `block` puts its field on the page, rather than naming it. */
+export const placesField = ({ type }: LayoutBlock) =>
+  type === viewBlockTypes.field || type === viewBlockTypes.relationshipList;
 
 /** A path as a stable text identity. */
 export const pathId = (path: LayoutPath) => path.join('/') || 'root';

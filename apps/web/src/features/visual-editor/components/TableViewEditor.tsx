@@ -8,7 +8,8 @@ import {
   removeTableColumn,
 } from '../viewEdits';
 import { columnRenderers, type TableColumn } from '../viewModel';
-import { definitionKeys, fieldKinds } from '../constants';
+import { definitionKeys, fieldKinds, viewKeys } from '../constants';
+import { listItemIds } from '../listOrder';
 import { viewBlockTypes } from '../../views/schemas';
 import { pathLabel, pathSeparator, type FieldPathOption } from '../fieldPaths';
 import type { VisualBlueprint } from '../visualModel';
@@ -107,11 +108,7 @@ export const TableViewEditor = ({
 }) => {
   const { t } = useTranslation();
   const shown = new Set(columns.map(({ field }) => field));
-  const repeated = new Set(
-    columns
-      .map(({ field }) => field)
-      .filter((field, index, fields) => fields.indexOf(field) !== index),
-  );
+  const ids = listItemIds(columns.map(({ field }) => field));
   return (
     <Stack spacing={2}>
       {columns.length > 0 && (
@@ -125,7 +122,7 @@ export const TableViewEditor = ({
                   path={[
                     definitionKeys.views,
                     viewBlockTypes.table,
-                    definitionKeys.columns,
+                    viewKeys.columns,
                     index,
                   ]}
                 />
@@ -140,10 +137,7 @@ export const TableViewEditor = ({
                 }
               />
             ),
-            // A repeated field is told apart by its position.
-            id: repeated.has(column.field)
-              ? `${column.field}#${index}`
-              : column.field,
+            id: ids[index],
             label: column.label
               ? lexiconText(column.label)
               : pathLabel(options, column.field),
@@ -154,7 +148,7 @@ export const TableViewEditor = ({
           yamlPath={[
             definitionKeys.views,
             viewBlockTypes.table,
-            definitionKeys.columns,
+            viewKeys.columns,
           ]}
           onRemove={(index) => onChange(removeTableColumn(definition, index))}
         />

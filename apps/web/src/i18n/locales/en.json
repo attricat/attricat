@@ -1471,6 +1471,7 @@
       },
       "text": "Text",
       "label": "Label",
+      "labelRequired": "Give the list a label.",
       "columns": "Columns on wide screens",
       "defaultColumns": "Default ({{count}})",
       "gridColumns_one": "Columns · {{count}} column",

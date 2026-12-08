@@ -110,8 +110,14 @@ export const BlueprintDetailPage = ({
   const publishedRevision = revisionItems.find(
     (revision) => revision.status === revisionStatuses.published,
   );
+  // A link can ask for a revision that is gone; then the usual one shows.
+  const requested = revisionItems.some(
+    ({ version }) => version === requestedVersion,
+  )
+    ? requestedVersion
+    : undefined;
   const metadataVersion =
-    requestedVersion ?? (publishedRevision ?? blueprint)?.version;
+    requested ?? (publishedRevision ?? blueprint)?.version;
   const metadata = useQuery(
     blueprintRevisionOptions(blueprintId, metadataVersion),
   );

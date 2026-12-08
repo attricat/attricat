@@ -123,10 +123,8 @@ export const definitionKeys = {
   attributes: attributesKey,
   cardinality: 'cardinality',
   code: codeKey,
-  columns: 'columns',
   defaultValue: 'default_value',
   description: 'description',
-  dropdownOption: 'dropdown_option',
   facetable: 'facetable',
   field: fieldKey,
   fields: fieldsKey,
@@ -139,7 +137,6 @@ export const definitionKeys = {
   readonly: 'readonly',
   recordSchema: 'record_schema',
   searchable: 'searchable',
-  table: 'table',
   targetBlueprint: targetBlueprintKey,
   targetBlueprintCode: 'target_blueprint_code',
   targetBlueprints: targetBlueprintsKey,
@@ -221,9 +218,6 @@ export const textFormats = {
   uri: 'uri',
 } as const;
 export type TextFormat = (typeof textFormats)[keyof typeof textFormats];
-
-/** The view block type that lists one attribute. */
-export const fieldBlockType = 'field';
 
 /**
  * The views the visual editor's Views tab edits, in the order it lists them

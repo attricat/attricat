@@ -18,7 +18,7 @@ import { principalConfiguration } from '../../../principals/principal';
 import { PrincipalValue } from '../../../principals/PrincipalValue';
 import {
   linkedRecordChipSx,
-  linkedRecordFitSx,
+  linkedRecordFit,
   relatedRecordLinkProps,
   isRelationshipValue,
   singleLinkedRecord,
@@ -98,7 +98,7 @@ export const AttributeValue = ({
           <Link
             key={item.id}
             params={{ recordId: item.id }}
-            style={linkedRecordFitSx}
+            style={linkedRecordFit}
             title={item.display ?? item.id}
             to="/records/$recordId"
             {...relatedRecordLinkProps}
@@ -108,7 +108,7 @@ export const AttributeValue = ({
               icon={<NewTabIcon />}
               label={item.display ?? item.id}
               size={tight ? 'small' : undefined}
-              sx={[linkedRecordFitSx, !tight && linkedRecordChipSx]}
+              sx={[linkedRecordFit, !tight && linkedRecordChipSx]}
             />
           </Link>
         ))}

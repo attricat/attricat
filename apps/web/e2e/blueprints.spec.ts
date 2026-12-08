@@ -144,5 +144,7 @@ test('links the mixins a blueprint includes', async ({ page }) => {
   const includes = page.getByRole('list', { name: 'Includes' });
   await expect(includes).toContainText(`catalog · catalog_${run} version 1`);
   await includes.getByRole('link', { name: `Catalog ${run}` }).click();
-  await expect(page).toHaveURL(`/manage/blueprints/${mixin.blueprint.id}`);
+  await expect(page).toHaveURL(
+    `/manage/blueprints/${mixin.blueprint.id}?version=1`,
+  );
 });

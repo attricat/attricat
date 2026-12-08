@@ -30,7 +30,7 @@ export const revealDefinitionTarget = (
       model.getPositionAt(end),
     );
   const selection = toRange(focus);
-  // Below the large breakpoint the preview sits under the editor.
+  // Below the split breakpoint the preview sits under the editor.
   editor.getDomNode()?.scrollIntoView({ block: 'nearest' });
   editor.setSelection(selection, revealSelectionSource);
   editor.revealRangeInCenterIfOutsideViewport(selection);

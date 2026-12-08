@@ -16,7 +16,11 @@ import type { ReferenceAttribute } from './definitionReferences';
 import { locateDefinitionError } from './definitionErrorLocation';
 import { DefinitionFoldControls } from './DefinitionFoldControls';
 import { DefinitionInsertMenu } from './DefinitionInsertMenu';
-import { definitionSplitGrid, useDefinitionLayout } from './definitionLayout';
+import {
+  definitionSplitGrid,
+  useDefinitionLayout,
+  type DefinitionLayoutState,
+} from './definitionLayout';
 import { DefinitionOutlineButton } from './DefinitionOutlineButton';
 import { DefinitionPreviewPanel } from './DefinitionPreviewPanel';
 import { DefinitionPreviewToggle } from './DefinitionPreviewToggle';
@@ -49,6 +53,7 @@ const firstLineEnd = (text: string) => {
 export const DefinitionWorkspace = ({
   check,
   kind,
+  layout: sharedLayout,
   onChange,
   onSave,
   preview,
@@ -61,6 +66,8 @@ export const DefinitionWorkspace = ({
 }: {
   check: DefinitionCheck<unknown>;
   kind: DefinitionKind;
+  /** The layout of the editor this one switches with, to keep it. */
+  layout?: DefinitionLayoutState;
   onChange: (value: string) => void;
   /** Runs on Ctrl+S or Command+S. */
   onSave: () => void;
@@ -79,8 +86,10 @@ export const DefinitionWorkspace = ({
 }) => {
   const { t } = useTranslation();
   const [mounted, setMounted] = useState<MountedEditor>();
-  const [cursor, setCursor] = useState<number>();
-  const layout = useDefinitionLayout();
+  // A place the visual editor asked to see is where the preview starts.
+  const [cursor, setCursor] = useState(revealOnMount?.focus.start);
+  const ownLayout = useDefinitionLayout();
+  const layout = sharedLayout ?? ownLayout;
   // Monaco keeps commands registered on mount, so they read the latest
   // handlers through refs instead of capturing stale ones.
   const handlers = useRef({ onChange, onSave, readOnly });

@@ -463,9 +463,15 @@ export const unwrapBlock = (definition: string, path: LayoutPath) =>
     blocks.forEach((block) => {
       block.spaceBefore = false;
     });
-    if (blocks[0]) blocks[0].spaceBefore = container.spaceBefore;
-    // Blocks written on one line in the container stay so in the list.
-    if (list.flow) blocks.forEach((block) => blockStyle(list, block));
+    // The first block takes the container's place, with its comment.
+    const [first] = blocks;
+    if (first) {
+      first.spaceBefore = container.spaceBefore;
+      if (container.commentBefore)
+        first.commentBefore = [container.commentBefore, first.commentBefore]
+          .filter(Boolean)
+          .join('\n');
+    }
     list.items.splice(index, 1, ...blocks);
   });
 

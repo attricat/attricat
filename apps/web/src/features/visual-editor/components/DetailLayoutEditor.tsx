@@ -54,7 +54,10 @@ import type { VisualBlueprint } from '../visualModel';
 import { AddFieldPicker } from './AddFieldPicker';
 import { IncomingRelationshipPicker } from './IncomingRelationshipPicker';
 import { BlockSettings, ContainerBody } from './LayoutBlockItem';
-import { LayoutEditorContext } from './layoutEditorContext';
+import {
+  LayoutEditorContext,
+  type BlockAnnouncement,
+} from './layoutEditorContext';
 import { useBlockTitle, useBlockTypeName } from './useBlockTitle';
 
 /** The list a block is in, and its place there, by the block's id. */
@@ -263,12 +266,16 @@ export const DetailLayoutEditor = ({
     setDragged(lists);
   };
   const saved = useMemo(() => root && layoutOrder(root), [root]);
-  const titles = useMemo(() => new Map<string, string>(), []);
+  const announced = useMemo(() => new Map<string, BlockAnnouncement>(), []);
   const plugins = useMemo(
     () =>
       sortablePlugins({
+        // Blocks are in many lists; each is counted with the list it is in.
         count: 0,
-        describe: (id) => ({ item: titles.get(id) ?? id }),
+        describe: (id) => {
+          const block = announced.get(id);
+          return { count: String(block?.count ?? 0), item: block?.title ?? id };
+        },
         messages: {
           cancel: 'blueprintVisual.list.dragCancel',
           end: 'blueprintVisual.list.dragEnd',
@@ -278,7 +285,7 @@ export const DetailLayoutEditor = ({
         },
         t,
       }),
-    [t, titles],
+    [announced, t],
   );
 
   if (!root) {
@@ -330,17 +337,19 @@ export const DetailLayoutEditor = ({
       </Alert>
     );
 
-  const order = saved && {
-    ...saved,
-    lists: dragged ?? saved.lists,
-  };
-  if (!order) return null;
+  // Known once the root is; the check only tells TypeScript so.
+  if (!saved) return null;
+  const order = { ...saved, lists: dragged ?? saved.lists };
   const placed = placedFields(root);
   const unplaced = blueprint.attributes.filter(
     (attribute) => isPlaceable(attribute) && !placed.has(attribute.code),
   );
   const appendTo = appendListPath(root.type, root.groups?.length ?? 0);
   const select = onFocusBlock;
+  const restructure = (next: string) => {
+    select(undefined);
+    onChange(next);
+  };
   const selected = focusedBlock && pathId(focusedBlock);
   const rootSelected = selected === pathId(root.path);
 
@@ -358,10 +367,10 @@ export const DetailLayoutEditor = ({
         moveTo: setMoving,
         order,
         onChange,
-        root,
+        restructure,
         select,
         selected,
-        titles,
+        announced,
       }}
     >
       <Stack spacing={2}>
@@ -440,7 +449,7 @@ export const DetailLayoutEditor = ({
               const fromPath = order.paths.get(from.list);
               const toPath = order.paths.get(to.list);
               if (!fromPath || !toPath) return;
-              onChange(
+              restructure(
                 moveBlock(
                   definition,
                   [...fromPath, from.index],
@@ -465,7 +474,7 @@ export const DetailLayoutEditor = ({
           block={moving}
           onClose={() => setMoving(undefined)}
           onMove={(list, count) => {
-            onChange(moveBlock(definition, moving.path, list, count));
+            restructure(moveBlock(definition, moving.path, list, count));
             setMoving(undefined);
           }}
           root={root}

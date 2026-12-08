@@ -151,12 +151,9 @@ export const BlueprintViewsPreview = ({
   const revealDefinition = useRevealDefinition();
   // Field details buttons are on by default here, where blueprints are built.
   const [detailsHidden, setDetailsHidden] = useState(false);
-  const detailsLabel = detailsHidden
-    ? t('records.showFieldDetails')
-    : t('records.hideFieldDetails');
   const fieldDiagnostics = useMemo(() => {
     if (!revealDefinition || definition === undefined)
-      return diagnostics && { ...diagnostics, detailsHidden };
+      return { ...diagnostics, detailsHidden };
     // Every field asks on each render, so the definition is scanned once.
     let outline: YamlOutline | undefined;
     return {
@@ -237,6 +234,12 @@ export const BlueprintViewsPreview = ({
     </Box>
   );
   const editable = attributes.filter((attribute) => !attribute.readonly);
+  // Fields the definition declares, which a click shows there; one from a
+  // mixin, say, is declared elsewhere and so does not look clickable.
+  const revealableFields = attributes
+    .filter(({ code }) => fieldDiagnostics.showInDefinition?.(code))
+    .map(({ code }) => `& [data-field-code=${JSON.stringify(code)}]`)
+    .join(', ');
 
   return (
     <>
@@ -291,7 +294,7 @@ export const BlueprintViewsPreview = ({
             />
           ))}
         </Tabs>
-        <Tooltip title={detailsLabel}>
+        <Tooltip title={t('records.showFieldDetails')}>
           <IconButton
             aria-label={t('records.showFieldDetails')}
             aria-pressed={!detailsHidden}
@@ -304,11 +307,13 @@ export const BlueprintViewsPreview = ({
         </Tooltip>
         {activeViewTarget && (
           <Tooltip
-            title={t('definitionEditor.preview.showView', { view: viewName })}
+            title={t('definitionEditor.preview.showView', {
+              view: viewTitle(t, viewName),
+            })}
           >
             <IconButton
               aria-label={t('definitionEditor.preview.showView', {
-                view: viewName,
+                view: viewTitle(t, viewName),
               })}
               onClick={() => revealDefinition?.(activeViewTarget)}
               size="small"
@@ -325,6 +330,8 @@ export const BlueprintViewsPreview = ({
           // the definition, so typing a sandbox value stays in the preview.
           const target = event.target as HTMLElement;
           if (target.closest(interactiveSelector)) return;
+          // Dragging to select a value's text is not a click on the field.
+          if (window.getSelection()?.isCollapsed === false) return;
           const code = target
             .closest('[data-field-code]')
             ?.getAttribute('data-field-code');
@@ -334,8 +341,8 @@ export const BlueprintViewsPreview = ({
         sx={{
           mt: 2,
           p: 2.5,
-          ...(fieldDiagnostics.showInDefinition && {
-            '& [data-field-code]': {
+          ...(revealableFields && {
+            [revealableFields]: {
               borderRadius: 1,
               cursor: 'pointer',
               '&:hover': { bgcolor: 'action.hover' },

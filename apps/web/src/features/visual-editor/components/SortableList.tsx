@@ -198,11 +198,14 @@ export const SortableList = ({
   yamlPath?: DefinitionPath;
 }) => {
   const { t } = useTranslation();
-  const ids = useMemo(() => items.map(({ id }) => id), [items]);
+  const ids = items.map(({ id }) => id);
+  // Callers build `items` on every render. The plugins follow what the rows
+  // say instead, so a drop does not replace them mid-announcement.
+  const announced = JSON.stringify(items.map(({ id, label }) => [id, label]));
   const plugins = useMemo(() => {
-    const labels = new Map(items.map(({ id, label }) => [id, label]));
+    const labels = new Map<string, string>(JSON.parse(announced));
     return sortablePlugins({
-      count: items.length,
+      count: labels.size,
       describe: (id) => ({ item: labels.get(id) ?? id }),
       messages: {
         cancel: 'blueprintVisual.list.dragCancel',
@@ -213,7 +216,7 @@ export const SortableList = ({
       },
       t,
     });
-  }, [items, t]);
+  }, [announced, t]);
   return (
     <DragDropProvider
       modifiers={verticalOnly}

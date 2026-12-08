@@ -1,3 +1,4 @@
+import { viewBlockTypes } from '../views/schemas';
 import {
   isMap,
   isScalar,
@@ -22,7 +23,6 @@ import { PRINCIPAL_SCHEMA_KEY, principalKinds } from '../principals/constants';
 import type { ChoiceOption } from '../records/choices';
 import {
   definitionKeys as keys,
-  fieldBlockType,
   fieldKindValueTypes,
   fieldKinds,
   jsonSchemaTypes,
@@ -451,7 +451,7 @@ const removeFromViews = (node: unknown, code: string) => {
       const type = item.get(keys.type);
       const shows =
         item.get(keys.field) === code &&
-        (type === undefined || type === fieldBlockType);
+        (type === undefined || type === viewBlockTypes.field);
       return !shows;
     });
     node.items.forEach((item) => removeFromViews(item, code));

@@ -8,8 +8,11 @@ import {
   attributePathSeparator,
   attributesKey,
   codeKey,
+  discriminatorKey,
   fieldKey,
   fieldsKey,
+  labelKey,
+  textKey,
   viewsKey,
 } from './constants';
 
@@ -49,7 +52,13 @@ export const attributeTarget = (
 };
 
 /** Keys that name a block, the first one present selected on revealing it. */
-const namingKeys = ['code', 'field', 'text', 'label', 'type'] as const;
+const namingKeys = [
+  codeKey,
+  fieldKey,
+  textKey,
+  labelKey,
+  discriminatorKey,
+] as const;
 
 /**
  * Where the definition declares the item at `path`: a mapping, such as an

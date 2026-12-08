@@ -55,9 +55,7 @@ export const IncludedAttributeSummary = ({
     <Stack spacing={2} sx={{ pt: 1 }}>
       <DetailList>
         <Detail label={t('blueprintVisual.settings.label')}>
-          <MixinValue>
-            {defined ? attributeLabel(defined) : attribute.code}
-          </MixinValue>
+          <MixinValue>{attributeLabel(defined ?? attribute)}</MixinValue>
         </Detail>
         <Detail label={t('blueprintVisual.settings.code')}>
           <MixinValue>{attribute.code}</MixinValue>

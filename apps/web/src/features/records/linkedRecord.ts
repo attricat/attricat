@@ -1,5 +1,11 @@
 import type { SxProps, Theme } from '@mui/material';
-import { createContext, useContext, useId, useState } from 'react';
+import {
+  createContext,
+  useContext,
+  useId,
+  useState,
+  type CSSProperties,
+} from 'react';
 import type { Attribute } from './api';
 import { attributeCardinalities } from './constants';
 import { attributeValueTypes } from './valueTypes';
@@ -87,18 +93,19 @@ export const useRelatedRecordPreview = (
 };
 
 /**
+ * Keeps a linked record's chip, and the link around it, within its
+ * container: a long label ends in an ellipsis instead of overflowing. Plain
+ * CSS, as the link takes it as `style`.
+ */
+export const linkedRecordFit = {
+  maxWidth: '100%',
+  minWidth: 0,
+} satisfies CSSProperties;
+
+/**
  * A linked record's pill at body size: its name is the field's value, so it
  * reads as large as any other value rather than as a small tag.
  */
-/**
- * Keeps a linked record's chip, and the link around it, within its
- * container: a long label ends in an ellipsis instead of overflowing.
- */
-export const linkedRecordFitSx = {
-  maxWidth: '100%',
-  minWidth: 0,
-} satisfies SxProps<Theme>;
-
 export const linkedRecordChipSx = {
   fontSize: (theme: Theme) => theme.typography.body2.fontSize,
 } satisfies SxProps<Theme>;
