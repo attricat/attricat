@@ -41,12 +41,8 @@ test('previews blueprint views and inspects revision metadata', async ({
     page.getByRole('cell', { name: 'Sandbox title', exact: true }),
   ).toBeVisible();
 
-  await page.getByRole('tab', { name: 'View definition' }).click();
-  await expect(page.getByText(/"detail"/)).toBeVisible();
-  await page.getByRole('tab', { name: 'Record schema' }).click();
-  await expect(page.getByText(/"required"/)).toBeVisible();
   await page.getByRole('tab', { name: 'Includes' }).click();
-  await expect(page.getByText('[]')).toBeVisible();
+  await expect(page.getByText('Includes no mixins.')).toBeVisible();
 });
 
 test('browses, filters, and compares blueprint revisions', async ({ page }) => {
@@ -131,4 +127,25 @@ attributes:
     page.getByRole('heading', { name: 'Version 2 metadata' }),
   ).toBeVisible();
   await expect(page.getByText('sku', { exact: true })).toBeVisible();
+});
+
+test('links the mixins a blueprint includes', async ({ page }) => {
+  const run = suffix();
+  const mixin = await publishRevision(
+    await createBlueprint(
+      `format_version: 1\ncode: catalog_${run}\nname: Catalog ${run}\nkind: mixin\n\nattributes:\n  - code: title\n    value_type: string\n`,
+    ),
+  );
+  const sheet = await publishRevision(
+    await createBlueprint(
+      `format_version: 1\ncode: sheet_${run}\nname: Sheet ${run}\nkind: record\n\nincludes:\n  - alias: catalog\n    code: catalog_${run}\n    version: 1\n\nviews:\n  dropdown_option:\n    type: dropdown_option\n    fields: [title]\n\nattributes:\n  - code: title\n    from: catalog.title\n`,
+    ),
+  );
+
+  await page.goto(`/manage/blueprints/${sheet.blueprint.id}`);
+  await page.getByRole('tab', { name: 'Includes' }).click();
+  const includes = page.getByRole('list', { name: 'Includes' });
+  await expect(includes).toContainText(`catalog · catalog_${run} version 1`);
+  await includes.getByRole('link', { name: `Catalog ${run}` }).click();
+  await expect(page).toHaveURL(`/manage/blueprints/${mixin.blueprint.id}`);
 });

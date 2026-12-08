@@ -35,6 +35,7 @@ import { ExplorerViewEditor } from './ExplorerViewEditor';
 import { FieldListViewEditor } from './FieldListViewEditor';
 import { LinkedCreateViewEditor } from './LinkedCreateViewEditor';
 import { TableViewEditor } from './TableViewEditor';
+import { ViewPreviewButton } from './ViewPreviewButton';
 
 /** Kinds a quick-create form cannot ask for. */
 const unwritableKinds: ReadonlySet<FieldKind> = new Set([
@@ -218,18 +219,20 @@ export const ViewsTab = ({
 
       <EditorSection
         action={
-          isDefined &&
-          view !== requiredView && (
-            <Button
-              color="error"
-              disabled={readOnly}
-              onClick={() => setRemoving(true)}
-              startIcon={<Trash2Icon aria-hidden size={compactIconSize} />}
-              sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
-            >
-              {t('blueprintVisual.views.remove')}
-            </Button>
-          )
+          <Stack direction="row" spacing={1}>
+            <ViewPreviewButton title={t(viewText(view, 'title'))} view={view} />
+            {isDefined && view !== requiredView && (
+              <Button
+                color="error"
+                disabled={readOnly}
+                onClick={() => setRemoving(true)}
+                startIcon={<Trash2Icon aria-hidden size={compactIconSize} />}
+                sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
+              >
+                {t('blueprintVisual.views.remove')}
+              </Button>
+            )}
+          </Stack>
         }
         description={t(viewText(view, 'description'))}
         title={t(viewText(view, 'title'))}

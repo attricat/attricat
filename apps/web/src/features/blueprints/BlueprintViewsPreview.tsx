@@ -74,6 +74,7 @@ export const BlueprintViewsPreview = ({
   attributes,
   blueprintCode,
   definition,
+  initialView,
   recordSchema,
   revision,
   views,
@@ -83,6 +84,8 @@ export const BlueprintViewsPreview = ({
   blueprintCode?: string;
   /** The definition source, for what only it records, such as unique keys. */
   definition?: string;
+  /** The view shown first, if the blueprint defines it; else the sandbox. */
+  initialView?: string;
   recordSchema?: JsonSchema | null;
   /** The saved revision shown, whose enabled data quality rules apply. */
   revision?: { id: string; version: number };
@@ -92,7 +95,7 @@ export const BlueprintViewsPreview = ({
   const tabId = useTabAccessibility();
   const [fields, setFields] = useState<Record<string, string>>({});
   const tabs = viewTabs(views);
-  const [selectedView, setSelectedView] = useState(tabs[0][0]);
+  const [selectedView, setSelectedView] = useState(initialView ?? tabs[0][0]);
   const activeViewIndex = Math.max(
     0,
     tabs.findIndex(([name]) => name === selectedView),

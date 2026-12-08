@@ -41,7 +41,7 @@ Edytor schematów otwiera się w trybie **Wizualny**, w którym schemat edytuje 
   - **Szybkie tworzenie** wymienia pola formularza szybkiego tworzenia.
   - **Tworzenie powiązanych rekordów** wymienia akcje **Nowy …** na stronie rekordu: wybierz inny schemat i jego relację z tym schematem.
   - Przeciągnij pole, kolumnę lub akcję za uchwyt w obrębie listy, a blok strony rekordu w dowolne miejsce układu albo użyj **Przenieś w górę** i **Przenieś w dół** w menu. Usunięcie ostatniej pozycji tytułu strony, formularza szybkiego tworzenia lub tabeli przeglądarki rekordów albo **Usuń widok** przywraca ustawienia domyślne aplikacji.
-  - Wybrany widok pokazuje się w podglądzie, a przycisk obok kart widoków w podglądzie otwiera tutaj pokazany widok. Zaznaczenie bloku strony rekordu pokazuje jego pole w podglądzie. Ustawienia, których formularze nie obejmują, na przykład `suffix` kolumny lub pola, są wymienione i zachowane.
+  - Wybrany widok pokazuje się w podglądzie, a przycisk obok kart widoków w podglądzie otwiera tutaj pokazany widok. **Podgląd** otwiera edytowany widok w pełnym rozmiarze, gdzie możesz wypełnić go danymi istniejącego rekordu. Zaznaczenie bloku strony rekordu pokazuje jego pole w podglądzie. Ustawienia, których formularze nie obejmują, na przykład `suffix` kolumny lub pola, są wymienione i zachowane.
 
 Każda zmiana w edytorze wizualnym zmienia tylko potrzebne wiersze YAML, więc komentarze i formatowanie zostają. Podgląd, sprawdzenie przed zapisem i **Przejrzyj zmiany** działają tak samo jak w edytorze YAML. Zapisany atrybut zachowuje swój kod, bo rekordy zapisują pod nim wartości.
 

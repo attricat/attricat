@@ -167,6 +167,18 @@ test('edits views in their own tab and the preview follows', async ({
   await label.press('Enter');
   await expect(columns.getByRole('listitem').first()).toContainText('Remarks');
 
+  // Preview opens the table as people see it, with the column renamed.
+  await table.getByRole('button', { name: 'Preview', exact: true }).click();
+  const preview = page.getByRole('dialog', { name: 'Preview: Explorer table' });
+  await expect(
+    preview.getByRole('tab', { name: 'table', exact: true, selected: true }),
+  ).toBeVisible();
+  await expect(
+    preview.getByRole('columnheader', { name: 'Remarks' }),
+  ).toBeVisible();
+  await preview.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(preview).toBeHidden();
+
   const title = await chooseView('Page title');
   await expect(title.getByText('Without a page title')).toBeVisible();
   await title.getByRole('combobox', { name: 'Add a field' }).click();

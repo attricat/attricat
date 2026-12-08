@@ -1187,9 +1187,9 @@
     "sandboxRecord": "Rekord testowy",
     "attributes": "Atrybuty ({{count}})",
     "views": "Widoki",
-    "viewDefinition": "Definicja widoku",
-    "recordSchema": "Schemat rekordu",
     "includes": "Include",
+    "noIncludes": "Nie dołącza żadnych mixinów.",
+    "include": "{{alias}} · {{code}} w wersji {{version}}",
     "publicationPolicy": "Zasady publikacji",
     "code": "Kod",
     "type": "Typ",
@@ -1433,6 +1433,8 @@
       "defined": "Skonfigurowany",
       "notDefined": "Nieskonfigurowany: aplikacja używa ustawień domyślnych",
       "remove": "Usuń widok",
+      "preview": "Podgląd",
+      "previewTitle": "Podgląd: {{view}}",
       "removeDialog": {
         "title": "Usunąć widok „{{view}}”?",
         "confirm": "Usuń"

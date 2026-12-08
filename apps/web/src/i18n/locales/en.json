@@ -1123,9 +1123,9 @@
     "sandboxRecord": "Sandbox record",
     "attributes": "Attributes ({{count}})",
     "views": "Views",
-    "viewDefinition": "View definition",
-    "recordSchema": "Record schema",
     "includes": "Includes",
+    "noIncludes": "Includes no mixins.",
+    "include": "{{alias}} · {{code}} version {{version}}",
     "publicationPolicy": "Publication policy",
     "code": "Code",
     "type": "Type",
@@ -1365,6 +1365,8 @@
       "defined": "Set up",
       "notDefined": "Not set up: the app uses its default",
       "remove": "Remove view",
+      "preview": "Preview",
+      "previewTitle": "Preview: {{view}}",
       "removeDialog": {
         "title": "Remove the view {{view}}?",
         "confirm": "Remove"

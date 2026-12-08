@@ -59,10 +59,8 @@ export type BlueprintDetailTabName = keyof typeof blueprintDetailTabs;
 export const blueprintVersionMetadataTabs = {
   attributes: 0,
   views: 1,
-  viewDefinition: 2,
-  recordSchema: 3,
-  includes: 4,
-  publicationPolicy: 5,
+  includes: 2,
+  publicationPolicy: 3,
 } as const;
 export type BlueprintVersionMetadataTab =
   (typeof blueprintVersionMetadataTabs)[keyof typeof blueprintVersionMetadataTabs];

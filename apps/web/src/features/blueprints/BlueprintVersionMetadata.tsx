@@ -16,6 +16,7 @@ import { JsonInline } from '../../components/JsonValue';
 import { useTabAccessibility } from '../../components/useTabAccessibility';
 import { useTranslation } from 'react-i18next';
 import type { BlueprintWithAttributes } from './api';
+import { BlueprintIncludes } from './BlueprintIncludes';
 import { BlueprintViewsPreview } from './BlueprintViewsPreview';
 import {
   blueprintKinds,
@@ -64,14 +65,6 @@ export const BlueprintVersionMetadata = ({
           })}
         />
         <Tab {...tabId.tab(tabs.views)} label={t('blueprints.views')} />
-        <Tab
-          {...tabId.tab(tabs.viewDefinition)}
-          label={t('blueprints.viewDefinition')}
-        />
-        <Tab
-          {...tabId.tab(tabs.recordSchema)}
-          label={t('blueprints.recordSchema')}
-        />
         <Tab {...tabId.tab(tabs.includes)} label={t('blueprints.includes')} />
         {holdsRecords && (
           <Tab
@@ -82,10 +75,7 @@ export const BlueprintVersionMetadata = ({
       </Tabs>
       <Box {...tabId.panel(tab)} sx={{ mt: 2 }}>
         {tab === tabs.includes && (
-          <JsonMetadata
-            label={t('blueprints.includes')}
-            value={blueprint.blueprint.includes}
-          />
+          <BlueprintIncludes includes={blueprint.blueprint.includes} />
         )}
         {holdsRecords && tab === tabs.publicationPolicy && (
           <JsonMetadata
@@ -105,18 +95,6 @@ export const BlueprintVersionMetadata = ({
             recordSchema={blueprint.blueprint.record_schema}
             revision={blueprint.blueprint}
             views={blueprint.blueprint.views}
-          />
-        )}
-        {tab === tabs.viewDefinition && (
-          <JsonMetadata
-            label={t('blueprints.views')}
-            value={blueprint.blueprint.views}
-          />
-        )}
-        {tab === tabs.recordSchema && (
-          <JsonMetadata
-            label={t('blueprints.recordSchema')}
-            value={blueprint.blueprint.record_schema}
           />
         )}
         {tab === tabs.attributes && (
