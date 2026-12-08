@@ -1,6 +1,8 @@
 import { Box, Stack } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
+import { EyeIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { compactIconSize } from '../../components/iconSizes';
 import type { AttributeContext } from '../contexts/api';
 import { RecordContextPicker } from '../records/components/RecordContextPicker';
 import { RelationshipAutocomplete } from '../records/components/RelationshipAutocomplete';
@@ -57,6 +59,7 @@ export const PreviewRecordPicker = ({
           labels={labels}
           multiple={false}
           onChange={([id]) => onRecordChange(id)}
+          startIcon={<EyeIcon aria-hidden size={compactIconSize} />}
           targets={[blueprintCode]}
           value={selectedIds}
         />

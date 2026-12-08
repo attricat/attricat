@@ -1222,7 +1222,6 @@
       "unavailable": "Nie udało się wczytać wybranego rekordu.",
       "unfit": "Te pola zmieniły typ w tej wersji, więc ich wartości z rekordu pominięto: {{attributes}}."
     },
-    "sandboxDescription": "Wartości piaskownicy pozostają na tej stronie i nigdy nie są zapisywane.",
     "sandboxEdit": "Edycja",
     "relationshipSandboxUnavailable": "Wartości przykładowe nie mogą wskazywać rekordów. Wybierz Podgląd z rekordem, aby zobaczyć to z prawdziwymi danymi.",
     "true": "Prawda",

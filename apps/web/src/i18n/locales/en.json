@@ -1158,7 +1158,6 @@
       "unavailable": "The chosen record could not be loaded.",
       "unfit": "These fields changed type in this version, so the record's values are left out: {{attributes}}."
     },
-    "sandboxDescription": "Sandbox values stay in this page and are never saved.",
     "sandboxEdit": "Edit",
     "relationshipSandboxUnavailable": "Sample values cannot link records. Choose Preview with a record to see it with real data.",
     "true": "True",

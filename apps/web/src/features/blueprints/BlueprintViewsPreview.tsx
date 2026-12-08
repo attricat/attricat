@@ -7,9 +7,8 @@ import {
   Tab,
   Tabs,
   Tooltip,
-  Typography,
 } from '@mui/material';
-import { CodeXmlIcon } from 'lucide-react';
+import { CodeXmlIcon, InfoIcon } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -150,19 +149,26 @@ export const BlueprintViewsPreview = ({
     revision,
   });
   const revealDefinition = useRevealDefinition();
+  // Field details buttons are on by default here, where blueprints are built.
+  const [detailsHidden, setDetailsHidden] = useState(false);
+  const detailsLabel = detailsHidden
+    ? t('records.showFieldDetails')
+    : t('records.hideFieldDetails');
   const fieldDiagnostics = useMemo(() => {
-    if (!revealDefinition || definition === undefined) return diagnostics;
+    if (!revealDefinition || definition === undefined)
+      return diagnostics && { ...diagnostics, detailsHidden };
     // Every field asks on each render, so the definition is scanned once.
     let outline: YamlOutline | undefined;
     return {
       ...diagnostics,
+      detailsHidden,
       showInDefinition: (code: string) => {
         outline ??= scanYaml(definition);
         const target = attributeTarget(outline, code);
         return target && (() => revealDefinition(target));
       },
     };
-  }, [definition, diagnostics, revealDefinition]);
+  }, [definition, detailsHidden, diagnostics, revealDefinition]);
   // The sandbox editor lays fields out like the detail view.
   const viewName =
     activeViewName === sandboxEditTab ? sandboxEditView : activeViewName;
@@ -234,9 +240,6 @@ export const BlueprintViewsPreview = ({
 
   return (
     <>
-      <Typography color="textSecondary" sx={{ mt: 1 }}>
-        {t('blueprints.sandboxDescription')}
-      </Typography>
       {blueprintCode && contextId && (
         <PreviewRecordPicker
           blueprintCode={blueprintCode}
@@ -288,6 +291,17 @@ export const BlueprintViewsPreview = ({
             />
           ))}
         </Tabs>
+        <Tooltip title={detailsLabel}>
+          <IconButton
+            aria-label={t('records.showFieldDetails')}
+            aria-pressed={!detailsHidden}
+            color={detailsHidden ? 'default' : 'primary'}
+            onClick={() => setDetailsHidden(!detailsHidden)}
+            size="small"
+          >
+            <InfoIcon aria-hidden size={compactIconSize} />
+          </IconButton>
+        </Tooltip>
         {activeViewTarget && (
           <Tooltip
             title={t('definitionEditor.preview.showView', { view: viewName })}

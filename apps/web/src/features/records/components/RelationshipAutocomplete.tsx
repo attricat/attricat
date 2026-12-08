@@ -4,6 +4,7 @@ import {
   Box,
   CircularProgress,
   Divider,
+  InputAdornment,
   ListSubheader,
   Stack,
   TextField,
@@ -74,6 +75,7 @@ export const RelationshipAutocomplete = ({
   previewAction,
   previewDetails,
   required,
+  startIcon,
   targetFilters,
   targetValueFilters,
   targets,
@@ -96,6 +98,8 @@ export const RelationshipAutocomplete = ({
   onChange: (ids: string[]) => void;
   /** Creates a target from the typed text; absent when not offered. */
   onCreate?: (blueprint: string, query: string) => void;
+  /** Shown before the input, such as an icon saying what it picks for. */
+  startIcon?: ReactNode;
   /** Shown at the input's end, such as the related record preview toggle. */
   previewAction?: ReactNode;
   /** Shown below the input, such as the related record preview. */
@@ -392,6 +396,16 @@ export const RelationshipAutocomplete = ({
             ...params.slotProps,
             input: {
               ...params.slotProps.input,
+              startAdornment: (
+                <>
+                  {startIcon && (
+                    <InputAdornment position="start">
+                      {startIcon}
+                    </InputAdornment>
+                  )}
+                  {params.slotProps.input.startAdornment}
+                </>
+              ),
               endAdornment: (
                 <>
                   {isFetching && open && (

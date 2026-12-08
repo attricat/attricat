@@ -26,9 +26,6 @@ test('previews blueprint views and inspects revision metadata', async ({
 
   await page.goto(`/manage/blueprints/${blueprint.blueprint.id}`);
   await page.getByRole('tab', { name: 'Views' }).click();
-  await expect(
-    page.getByText('Sandbox values stay in this page and are never saved.'),
-  ).toBeVisible();
   await page.getByRole('tab', { name: 'Edit', exact: true }).click();
   await fieldByLabel(page, 'title').fill('Sandbox title');
   await page.getByRole('tab', { name: 'Record page', exact: true }).click();

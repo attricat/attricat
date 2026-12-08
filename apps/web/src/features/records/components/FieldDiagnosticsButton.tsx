@@ -99,8 +99,10 @@ const FieldDiagnostics = ({
   const problem = Boolean(severity) || editorProblem;
   // With field details switched off, only a field with something wrong
   // keeps its button: nowhere else on the field does that show.
-  if (diagnostics.followsDetailsSwitch && !detailsShown && !problem)
-    return null;
+  const hidden =
+    diagnostics.detailsHidden ||
+    (diagnostics.followsDetailsSwitch && !detailsShown);
+  if (hidden && !problem) return null;
   const Icon = problem ? CircleAlertIcon : InfoIcon;
   return (
     <>

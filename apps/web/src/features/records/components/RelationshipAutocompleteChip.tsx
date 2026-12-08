@@ -35,6 +35,8 @@ export const RelationshipAutocompleteChip = ({
         onRemove();
       }),
     size: 'small',
+    // The full label, for when it ends in an ellipsis.
+    title: label,
     sx: {
       maxWidth: '100%',
       minWidth: compact ? 0 : undefined,

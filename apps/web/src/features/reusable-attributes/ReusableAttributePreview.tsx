@@ -50,9 +50,6 @@ export const ReusableAttributePreview = ({
           ))}
         </Stack>
       )}
-      <Typography color="textSecondary" sx={{ mt: 2 }} variant="body2">
-        {t('blueprints.sandboxDescription')}
-      </Typography>
       <Paper sx={{ mt: 1, p: 2.5 }} variant="outlined">
         <SandboxAttributeEditor
           attribute={attribute}

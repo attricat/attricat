@@ -1,5 +1,5 @@
 import { Alert, Box, Button, Paper, Typography } from '@mui/material';
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { definitionEditorHeight, definitionSplitBreakpoint } from './constants';
 import {
@@ -33,10 +33,10 @@ export const DefinitionPreviewPanel = ({
   reveal?: RevealDefinition;
 }) => {
   const { t } = useTranslation();
-  const headingId = useId();
   return (
     <Paper
-      aria-labelledby={headingId}
+      // The editor's toolbar names it, so it needs no heading of its own.
+      aria-label={t('definitionEditor.preview.title')}
       hidden={hidden}
       component="section"
       sx={{
@@ -46,9 +46,6 @@ export const DefinitionPreviewPanel = ({
       }}
       variant="outlined"
     >
-      <Typography component="h2" id={headingId} variant="subtitle1">
-        {t('definitionEditor.preview.title')}
-      </Typography>
       {check.error && (
         <Alert severity="error" sx={{ mt: 1 }}>
           {check.error}
