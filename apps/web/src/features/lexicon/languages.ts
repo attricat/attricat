@@ -15,16 +15,21 @@ export const canonicalLanguage = (tag: string): string | undefined => {
   }
 };
 
-/** "Polish (pl)" in the UI language, falling back to the bare tag. */
-export const languageLabel = (tag: string, uiLanguage: string) => {
+/** "Polish" or "Polish (Poland)" in the UI language, or the bare tag. */
+export const languageName = (tag: string, uiLanguage: string) => {
   try {
-    const name = new Intl.DisplayNames([uiLanguage], { type: 'language' }).of(
-      tag,
+    return (
+      new Intl.DisplayNames([uiLanguage], { type: 'language' }).of(tag) ?? tag
     );
-    return name && name !== tag ? `${name} (${tag})` : tag;
   } catch {
     return tag;
   }
+};
+
+/** "Polish (pl)" in the UI language, falling back to the bare tag. */
+export const languageLabel = (tag: string, uiLanguage: string) => {
+  const name = languageName(tag, uiLanguage);
+  return name === tag ? tag : `${name} (${tag})`;
 };
 
 /** The CLDR plural categories `language` uses, in CLDR order. */

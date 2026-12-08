@@ -1,13 +1,13 @@
 import { useCallback, useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useActiveLanguage } from '../i18n/useActiveLanguage';
 import { resolveFormatLocale, useFormatLocalePreference } from './formatLocale';
 import { formatNumber, type NumberFormatOptions } from './numberFormat';
 
 /** The locale numbers are formatted in: the account's format, else the language. */
 export const useFormatLocale = () => {
-  const { i18n } = useTranslation();
+  const language = useActiveLanguage();
   const preferred = useFormatLocalePreference((state) => state.preference);
-  return resolveFormatLocale(preferred, i18n.resolvedLanguage ?? i18n.language);
+  return resolveFormatLocale(preferred, language);
 };
 
 /**
@@ -21,5 +21,5 @@ export const useNumberFormat = () => {
       formatNumber(value, { ...options, locale }),
     [locale],
   );
-  return useMemo(() => ({ format, locale }), [format, locale]);
+  return useMemo(() => ({ format }), [format]);
 };

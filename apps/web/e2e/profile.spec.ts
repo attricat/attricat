@@ -1,11 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { clearOwnerPreferences } from './helpers';
-
-const preferencesSaved = (page: Page) =>
-  page.waitForResponse(
-    (response) =>
-      response.url().endsWith('/api/auth/preferences') && response.ok(),
-  );
+import { expect, test } from '@playwright/test';
+import { clearOwnerPreferences, preferencesSaved } from './helpers';
 
 test('opens Profile and manages a personal API token', async ({ page }) => {
   await page.goto('/');

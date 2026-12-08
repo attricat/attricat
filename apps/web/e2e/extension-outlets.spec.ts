@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { clearOwnerPreferences, createBlueprint, suffix } from './helpers';
+import {
+  clearOwnerPreferences,
+  createBlueprint,
+  preferencesSaved,
+  suffix,
+} from './helpers';
 
 const extensionId = 'outlet-browser-fixture';
 const releaseId = '11111111-1111-4111-8111-111111111111';
@@ -120,10 +125,7 @@ views:
     await expect(frame.getByText(`en|en|${zone}|2.5|en`)).toBeVisible();
 
     await page.goto('/profile');
-    const saved = page.waitForResponse(
-      (response) =>
-        response.url().endsWith('/api/auth/preferences') && response.ok(),
-    );
+    const saved = preferencesSaved(page);
     await format.click();
     await page.getByRole('option', { name: /^Polish \(Poland\)/ }).click();
     await saved;

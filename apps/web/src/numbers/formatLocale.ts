@@ -1,4 +1,4 @@
-import i18n from 'i18next';
+import { activeLanguage } from '../i18n';
 import { create } from 'zustand';
 
 /**
@@ -31,13 +31,20 @@ export const formatLocales = [
   'uk-UA',
 ] as const;
 
-/** Whether this browser can format with `locale`. */
+const knownFormatLocales = new Map<string, boolean>();
+
+/** Whether this browser can format with `locale`; asked once per locale. */
 export const isFormatLocale = (locale: string) => {
-  try {
-    return Intl.NumberFormat.supportedLocalesOf(locale).length > 0;
-  } catch {
-    return false;
+  let known = knownFormatLocales.get(locale);
+  if (known === undefined) {
+    try {
+      known = Intl.NumberFormat.supportedLocalesOf(locale).length > 0;
+    } catch {
+      known = false;
+    }
+    knownFormatLocales.set(locale, known);
   }
+  return known;
 };
 
 type FormatLocaleStore = {
@@ -65,5 +72,5 @@ export const resolveFormatLocale = (
 export const activeFormatLocale = () =>
   resolveFormatLocale(
     useFormatLocalePreference.getState().preference,
-    i18n.resolvedLanguage ?? i18n.language,
+    activeLanguage(),
   );

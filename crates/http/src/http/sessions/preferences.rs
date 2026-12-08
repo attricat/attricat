@@ -1,5 +1,7 @@
 //! The account's display preferences: how the apps a person signs in to
 //! show them the catalog. They change rendering only, never stored data.
+use std::str::FromStr;
+
 use axum::{Extension, Json, extract::State};
 use serde::{Deserialize, Deserializer};
 
@@ -29,6 +31,17 @@ impl ColorMode {
             Self::Light => "light",
             Self::Dark => "dark",
         }
+    }
+}
+
+impl FromStr for ColorMode {
+    type Err = ();
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::ALL
+            .into_iter()
+            .find(|mode| mode.as_str() == value)
+            .ok_or(())
     }
 }
 
@@ -91,47 +104,59 @@ pub(in crate::http) async fn update_preferences(
 
 /// Accepts canonical IANA names (including `UTC`) and returns the
 /// database's canonical spelling so equivalent inputs store identically.
-fn validate_time_zone(zone: &str) -> Result<String, ApiError> {
+pub(in crate::http) fn validate_time_zone(zone: &str) -> Result<String, ApiError> {
     zone.parse::<chrono_tz::Tz>()
         .map(|zone| zone.name().to_owned())
         .map_err(|_| ApiError::invalid_input(format!("unknown IANA time zone: {zone}")))
 }
 
-/// Accepts the codes of the languages the web app is translated into.
-fn validate_language(language: &str) -> Result<String, ApiError> {
-    language
-        .parse::<InterfaceLanguage>()
-        .map(|language| language.as_str().to_owned())
-        .map_err(|()| {
-            let codes: Vec<_> = InterfaceLanguage::ALL
-                .into_iter()
-                .map(InterfaceLanguage::as_str)
-                .collect();
+/// A preference with a fixed set of codes.
+trait Coded: Copy + FromStr + 'static {
+    const ALL: &'static [Self];
+    fn code(self) -> &'static str;
+}
+
+impl Coded for InterfaceLanguage {
+    const ALL: &'static [Self] = &InterfaceLanguage::ALL;
+    fn code(self) -> &'static str {
+        self.as_str()
+    }
+}
+
+impl Coded for ColorMode {
+    const ALL: &'static [Self] = &ColorMode::ALL;
+    fn code(self) -> &'static str {
+        self.as_str()
+    }
+}
+
+/// Accepts one of `T`'s codes, naming them all otherwise.
+fn validate_code<T: Coded>(name: &str, value: &str) -> Result<String, ApiError> {
+    value
+        .parse::<T>()
+        .map(|known| known.code().to_owned())
+        .map_err(|_| {
+            let codes: Vec<_> = T::ALL.iter().map(|known| known.code()).collect();
             ApiError::invalid_input(format!(
-                "unknown interface language: {language}; expected one of {}",
+                "unknown {name}: {value}; expected one of {}",
                 codes.join(", ")
             ))
         })
 }
 
+/// Accepts the codes of the languages the web app is translated into.
+fn validate_language(language: &str) -> Result<String, ApiError> {
+    validate_code::<InterfaceLanguage>("interface language", language)
+}
+
 fn validate_color_mode(mode: &str) -> Result<String, ApiError> {
-    ColorMode::ALL
-        .into_iter()
-        .find(|known| known.as_str() == mode)
-        .map(|mode| mode.as_str().to_owned())
-        .ok_or_else(|| {
-            ApiError::invalid_input(format!(
-                "unknown color mode: {mode}; expected {} or {}",
-                ColorMode::Light.as_str(),
-                ColorMode::Dark.as_str()
-            ))
-        })
+    validate_code::<ColorMode>("color mode", mode)
 }
 
 /// Accepts a BCP 47 locale such as `pl-PL` or `en-gb` and returns its
 /// canonical spelling. Clients format with it, so the server checks only its
 /// shape and language, not which conventions it names.
-fn validate_format_locale(locale: &str) -> Result<String, ApiError> {
+pub(in crate::http) fn validate_format_locale(locale: &str) -> Result<String, ApiError> {
     attricat_lexicon::canonical_language(locale)
         .ok_or_else(|| ApiError::invalid_input(format!("unknown format locale: {locale}")))
 }

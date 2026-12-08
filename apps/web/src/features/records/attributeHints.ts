@@ -5,7 +5,7 @@ import type { Attribute } from './api';
 import { attributeCardinalities } from './constants';
 import { patternHint } from './jsonSchema';
 import { attributeValueTypes, isNumericValueType } from './valueTypes';
-import { limitNumberFormat } from './limitNumberFormat';
+import { formatNumber } from '../../numbers/numberFormat';
 
 const schemaNumber = (attribute: Attribute, key: string) => {
   const schema = attribute.value_schema;
@@ -71,7 +71,6 @@ const bound = (
 };
 
 const rangeHint = (attribute: Attribute, t: TFunction) => {
-  const number = limitNumberFormat();
   const lower = bound(
     attribute,
     'minimum',
@@ -95,8 +94,8 @@ const rangeHint = (attribute: Attribute, t: TFunction) => {
       : `${lowerKey}${upperKey}`;
   const range = shape
     ? t(`records.hints.range${kind}${shape}`, {
-        min: lower && number.format(lower.value),
-        max: upper && number.format(upper.value),
+        min: lower && formatNumber(lower.value),
+        max: upper && formatNumber(upper.value),
       })
     : whole
       ? t('records.hints.wholeNumber')
@@ -104,7 +103,7 @@ const rangeHint = (attribute: Attribute, t: TFunction) => {
   const step = schemaNumber(attribute, 'multipleOf');
   const steps =
     step !== undefined && !(whole && step === 1)
-      ? t('records.hints.multipleOf', { step: number.format(step) })
+      ? t('records.hints.multipleOf', { step: formatNumber(step) })
       : undefined;
   return [range, steps].filter(Boolean).join(' ') || undefined;
 };

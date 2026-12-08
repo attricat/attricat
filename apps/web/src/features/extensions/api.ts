@@ -1,7 +1,6 @@
 import type { z } from 'zod';
 import i18n from '../../i18n';
-import { activeFormatLocale } from '../../numbers/formatLocale';
-import { activeTimeZone } from '../../time/activeTimeZone';
+import { activeExtensionLocale } from './extensionLocale';
 import {
   jsonRequest,
   request,
@@ -107,6 +106,7 @@ export const extensionCommand = async (
   contributionId: string,
   input: z.infer<typeof extensionCommandRequestSchema>,
 ) => {
+  const viewer = activeExtensionLocale();
   const response = await requestText(
     `${contributionPath(extensionId, contributionId)}/command`,
     {
@@ -117,8 +117,8 @@ export const extensionCommand = async (
       body: JSON.stringify({
         ...input,
         locale: i18n.language,
-        format_locale: activeFormatLocale(),
-        time_zone: activeTimeZone(),
+        format_locale: viewer.format_locale,
+        time_zone: viewer.time_zone,
       }),
     },
   );

@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useSavePreferences } from '../../app/accountPreferences';
 import { errorMessage } from '../../api/errors';
 import { useActiveLanguage } from '../../i18n/useActiveLanguage';
+import { languageName } from '../lexicon/languages';
 import {
   formatLocales,
   useFormatLocalePreference,
@@ -26,18 +27,6 @@ import {
 
 /** The option that follows the interface language; never a locale tag. */
 const automatic = 'automatic';
-
-/** A locale's name in the interface language, falling back to its tag. */
-const localeName = (locale: string, language: string) => {
-  try {
-    return (
-      new Intl.DisplayNames([language], { type: 'language' }).of(locale) ??
-      locale
-    );
-  } catch {
-    return locale;
-  }
-};
 
 /** Stores the account's regional format, used by every rendered number. */
 export const NumberFormatPreference = ({ disabled }: { disabled: boolean }) => {
@@ -56,7 +45,7 @@ export const NumberFormatPreference = ({ disabled }: { disabled: boolean }) => {
     return locales
       .map((locale) => ({
         value: locale,
-        name: localeName(locale, language),
+        name: languageName(locale, language),
         sample: formatNumber(numberFormatSample, { locale }),
       }))
       .sort((left, right) => left.name.localeCompare(right.name, language));

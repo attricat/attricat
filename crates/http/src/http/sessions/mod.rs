@@ -27,7 +27,7 @@ mod preferences;
 mod responses;
 pub(super) use access::check_access;
 pub(super) use password::hash_password;
-pub(super) use preferences::update_preferences;
+pub(super) use preferences::{update_preferences, validate_format_locale, validate_time_zone};
 use responses::{
     SessionResponse, clear_session_response, session_response, session_response_payload,
 };

@@ -182,20 +182,26 @@ pub(in super::super) async fn command(
             "extension command request exceeds its declared byte limit".into(),
         ));
     }
-    let viewer = crate::extension_runtime::Viewer {
-        language: input.locale.unwrap_or_default(),
-        format_locale: input.format_locale.unwrap_or_default(),
-        time_zone: input.time_zone.unwrap_or_default(),
-    };
-    if !valid_locale(&viewer.language) {
+    let language = input.locale.unwrap_or_default();
+    if !valid_locale(&language) {
         return Err(ApiError::invalid_input("locale is invalid".into()));
     }
-    if !valid_locale(&viewer.format_locale) {
-        return Err(ApiError::invalid_input("format_locale is invalid".into()));
-    }
-    if !viewer.time_zone.is_empty() && viewer.time_zone.parse::<chrono_tz::Tz>().is_err() {
-        return Err(ApiError::invalid_input("time_zone is invalid".into()));
-    }
+    // The same rules as the account preferences these usually come from.
+    let viewer = crate::extension_runtime::Viewer {
+        language,
+        format_locale: input
+            .format_locale
+            .as_deref()
+            .map(validate_format_locale)
+            .transpose()?
+            .unwrap_or_default(),
+        time_zone: input
+            .time_zone
+            .as_deref()
+            .map(validate_time_zone)
+            .transpose()?
+            .unwrap_or_default(),
+    };
     let response = match state
         .extension_runtime
         .invoke_command(

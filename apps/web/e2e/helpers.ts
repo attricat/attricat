@@ -426,3 +426,10 @@ export const clearOwnerPreferences = (page: Page) =>
     });
     localStorage.removeItem('attricat.color-mode');
   });
+
+/** Resolves once the account has stored a preference the page changed. */
+export const preferencesSaved = (page: Page) =>
+  page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/auth/preferences') && response.ok(),
+  );

@@ -1,5 +1,8 @@
 import { useMemo } from 'react';
+import { activeLanguage } from '../../i18n';
 import { useActiveLanguage } from '../../i18n/useActiveLanguage';
+import { activeFormatLocale } from '../../numbers/formatLocale';
+import { activeTimeZone } from '../../time/activeTimeZone';
 import { useFormatLocale } from '../../numbers/useNumberFormat';
 import { useTimeZone } from '../../time/useInstantFormat';
 
@@ -30,3 +33,10 @@ export const useExtensionLocale = (): ExtensionLocale => {
     [formatLocale, language, timeZone],
   );
 };
+
+/** The same values for code outside React, such as a request body. */
+export const activeExtensionLocale = (): ExtensionLocale => ({
+  language: activeLanguage(),
+  format_locale: activeFormatLocale(),
+  time_zone: activeTimeZone(),
+});

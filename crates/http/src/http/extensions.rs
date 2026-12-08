@@ -20,6 +20,7 @@ use super::{
     extension_field_notes::valid_locale,
     extractors::{ApiJson, ApiPath, ApiQuery},
     page_cursor::{Page, PageQuery},
+    sessions::{validate_format_locale, validate_time_zone},
 };
 use crate::extension_runtime::ExtensionRuntimeError;
 use crate::{
