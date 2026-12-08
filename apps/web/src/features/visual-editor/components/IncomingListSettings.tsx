@@ -17,6 +17,7 @@ import {
   setBlockSettings,
 } from '../layoutEdits';
 import {
+  offeredNewButtons,
   relationshipKey,
   type IncomingDisplay,
   type LayoutBlock,
@@ -41,6 +42,8 @@ export const IncomingListSettings = ({ block }: { block: LayoutBlock }) => {
     onChange(setBlockSettings(definition, block.path, settings));
   const table = incoming.display === incomingDisplays.table;
   const source = (code: string) => catalogue.get(code);
+  const sourceName = (code: string) => source(code)?.name ?? code;
+  const offered = offeredNewButtons(incoming);
   const fieldName = (sourceCode: string, field: string) => {
     const attribute = source(sourceCode)?.attributes.find(
       ({ code }) => code === field,
@@ -77,11 +80,40 @@ export const IncomingListSettings = ({ block }: { block: LayoutBlock }) => {
       {relationships.length > 0 && (
         <SortableList
           disabled={disabled}
-          items={relationships.map((relationship) => ({
+          items={relationships.map((relationship, index) => ({
+            // A table has no New buttons; links offer one per relationship.
+            adornment: !table && (
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={offered[index]}
+                    disabled={disabled}
+                    onChange={(event) =>
+                      change({
+                        newButtons: offered.map((on, position) =>
+                          position === index ? event.target.checked : on,
+                        ),
+                      })
+                    }
+                    size="small"
+                    slotProps={{
+                      input: {
+                        'aria-label': t(
+                          'blueprintVisual.layout.incoming.newButtonFor',
+                          {
+                            blueprint: sourceName(relationship.sourceBlueprint),
+                          },
+                        ),
+                      },
+                    }}
+                  />
+                }
+                label={t('blueprintVisual.layout.incoming.newButton')}
+                sx={{ flexShrink: 0, mr: 0 }}
+              />
+            ),
             id: relationshipKey(relationship),
-            label:
-              source(relationship.sourceBlueprint)?.name ??
-              relationship.sourceBlueprint,
+            label: sourceName(relationship.sourceBlueprint),
             secondary: t('blueprintVisual.views.linkedCreate.through', {
               field: fieldName(
                 relationship.sourceBlueprint,
@@ -142,7 +174,7 @@ export const IncomingListSettings = ({ block }: { block: LayoutBlock }) => {
           {t('blueprintVisual.layout.incoming.displays.table')}
         </MenuItem>
       </TextField>
-      {table ? (
+      {table && (
         <>
           <TextField
             disabled={disabled}
@@ -186,18 +218,6 @@ export const IncomingListSettings = ({ block }: { block: LayoutBlock }) => {
             />
           </Stack>
         </>
-      ) : (
-        <FormControlLabel
-          control={
-            <Checkbox
-              checked={incoming.create}
-              disabled={disabled}
-              onChange={(event) => change({ create: event.target.checked })}
-              size="small"
-            />
-          }
-          label={t('blueprintVisual.layout.incoming.create')}
-        />
       )}
     </Stack>
   );

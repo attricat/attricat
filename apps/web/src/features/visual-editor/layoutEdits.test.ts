@@ -17,7 +17,12 @@ import {
   unwrapBlock,
   wrapBlock,
 } from './layoutEdits';
-import { parseLayout, placedFields, type LayoutBlock } from './layoutModel';
+import {
+  offeredNewButtons,
+  parseLayout,
+  placedFields,
+  type LayoutBlock,
+} from './layoutModel';
 import { parseStrictYaml } from '../../components/yamlSyntax';
 import { removeView } from './viewEdits';
 
@@ -206,9 +211,31 @@ describe('layout edits', () => {
       ),
     ).toEqual(['invoice', 'order']);
     expect(removeIncomingRelationship(two, list, 1)).toBe(added);
-    expect(setBlockSettings(added, list, { create: false })).toContain(
-      '        create: false\n',
+    // New buttons: one off, then all off on the list, then one back on.
+    const newButtons = (definition: string) => {
+      const incoming = layout(definition).blocks?.[2].incoming;
+      return incoming && offeredNewButtons(incoming);
+    };
+    const oneOff = setBlockSettings(two, list, { newButtons: [true, false] });
+    expect(oneOff).toContain(
+      '          - { source_blueprint: invoice, field: client, create: false }\n',
     );
+    expect(newButtons(oneOff)).toEqual([true, false]);
+    const allOff = setBlockSettings(oneOff, list, {
+      newButtons: [false, false],
+    });
+    expect(allOff).toContain('        page_size: 10\n        create: false\n');
+    expect(allOff).not.toContain('client, create');
+    expect(newButtons(allOff)).toEqual([false, false]);
+    expect(setBlockSettings(allOff, list, { newButtons: [true, false] })).toBe(
+      oneOff,
+    );
+    expect(setBlockSettings(oneOff, list, { newButtons: [true, true] })).toBe(
+      two,
+    );
+    // A table has no New buttons, so it drops what leaves them out.
+    const allOffTable = setBlockSettings(allOff, list, { display: 'table' });
+    expect(allOffTable).not.toContain('create');
 
     const table = setBlockSettings(added, list, {
       display: 'table',

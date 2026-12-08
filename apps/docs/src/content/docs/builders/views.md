@@ -151,16 +151,15 @@ People who can create records also get **New** with the source blueprint's name 
 - its records are [part of another record](/reference/blueprint/#owned-records), such as a receipt's lines, which are added in the receipt's lines table;
 - `field` is set by a [movement](/reference/blueprint/#balances-and-movements), such as a receipt line's stock item, or is otherwise read-only.
 
-To leave out the rest, add `create: false` to the list, or to one of its `relationships`:
+To leave out the rest, add `create: false` to one of its `relationships`, or to the list for all of them. Only `display: links` has **New** buttons, so a table cannot set `create: false`:
 
 ```yaml
 - type: incoming_relationship_list
   label: Movements
   page_size: 10
-  create: false
   relationships:
-    - {source_blueprint: receipt_line, field: stock_item}
-    - {source_blueprint: stock_note, field: stock_item, create: true}
+    - {source_blueprint: receipt_line, field: stock_item, create: false}
+    - {source_blueprint: stock_note, field: stock_item}
 ```
 
 To list and edit records that are part of this one, such as an order's lines, place its [`owned_records`](/reference/blueprint/#owned-records) attribute in a `field` block instead. It shows as an editable table, also on the create form; see [Order lines](/reference/blueprint/#order-lines). With `display: table` and `editable: true`, an `incoming_relationship_list` gives the same table for links that are not ownership. Other incoming lists are left out of the create form, since nothing links to a record before it is saved.

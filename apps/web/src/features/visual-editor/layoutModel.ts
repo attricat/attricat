@@ -81,7 +81,7 @@ export type IncomingDisplay =
 export type IncomingRelationship = {
   sourceBlueprint: string;
   field: string;
-  /** `false` leaves out its New button, `true` keeps it against the list's. */
+  /** `false` leaves out its New button, as the list's `create: false` does. */
   create?: boolean;
 };
 
@@ -104,6 +104,15 @@ export type IncomingList = {
   /** `false` leaves out every New button of a list of links. */
   create: boolean;
 };
+
+/**
+ * Whether each relationship of a list of links offers its New button: only
+ * when neither the list nor the relationship leaves it out.
+ */
+export const offeredNewButtons = (incoming: IncomingList) =>
+  incoming.relationships.map(
+    ({ create }) => incoming.create && create !== false,
+  );
 
 /** One block of the layout. */
 export type LayoutBlock = {

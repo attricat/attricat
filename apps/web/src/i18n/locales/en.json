@@ -1523,7 +1523,8 @@
         "editable": "Edit rows in the table",
         "columns": "Columns",
         "columnsHelper": "Without columns, the table shows every attribute.",
-        "create": "Show New buttons"
+        "newButton": "New button",
+        "newButtonFor": "Show a New {{blueprint}} button"
       }
     }
   },

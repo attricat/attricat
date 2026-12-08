@@ -151,16 +151,15 @@ Osoby, które mogą tworzyć rekordy, widzą też obok każdego linku przycisk *
 - jego rekordy są [częścią innego rekordu](/pl/reference/blueprint/#rekordy-składowe), np. pozycje przyjęcia, które dodaje się w tabeli pozycji przyjęcia;
 - `field` ustawia [przesunięcie](/pl/reference/blueprint/#salda-i-przesunięcia), np. pozycja magazynowa pozycji przyjęcia, albo jest tylko do odczytu z innego powodu.
 
-Aby ukryć pozostałe, dodaj `create: false` do listy albo do jednego z jej `relationships`:
+Aby ukryć pozostałe, dodaj `create: false` do jednego z jej `relationships` albo do listy, aby ukryć wszystkie. Przyciski **Nowy** ma tylko `display: links`, więc tabela nie może ustawiać `create: false`:
 
 ```yaml
 - type: incoming_relationship_list
   label: Przesunięcia
   page_size: 10
-  create: false
   relationships:
-    - {source_blueprint: receipt_line, field: stock_item}
-    - {source_blueprint: stock_note, field: stock_item, create: true}
+    - {source_blueprint: receipt_line, field: stock_item, create: false}
+    - {source_blueprint: stock_note, field: stock_item}
 ```
 
 Aby pokazać i edytować rekordy, które są częścią bieżącego, np. pozycje zamówienia, umieść zamiast tego jego atrybut [`owned_records`](/pl/reference/blueprint/#rekordy-składowe) w bloku `field`. Jest on pokazywany jako edytowalna tabela, także w formularzu tworzenia; zobacz [Pozycje zlecenia](/pl/reference/blueprint/#pozycje-zlecenia). `incoming_relationship_list` z `display: table` i `editable: true` daje taką samą tabelę dla powiązań, które nie są rekordami składowymi. Pozostałe listy powiązań przychodzących są pomijane w formularzu tworzenia, bo przed zapisaniem rekordu nic go jeszcze nie wskazuje.

@@ -87,8 +87,11 @@ export type BlockSettings = {
   editable?: boolean;
   /** The source attributes an incoming table shows; empty for all. */
   tableColumns?: readonly string[];
-  /** Whether an incoming list of links offers its New buttons. */
-  create?: boolean;
+  /**
+   * Whether each relationship of an incoming list of links offers its New
+   * button, in the order of the list's relationships.
+   */
+  newButtons?: readonly boolean[];
 };
 
 const detailView = (document: Document) => {
@@ -314,8 +317,11 @@ export const setBlockSettings = (
       [keys.display, keys.editable, keys.columns].forEach((key) =>
         block.delete(key),
       );
-    else if (settings.display !== undefined)
+    else if (settings.display !== undefined) {
       set(keys.display, settings.display);
+      // A table has no New buttons to leave out.
+      setNewButtons(document, block, []);
+    }
     if (settings.pageSize !== undefined) set(keys.pageSize, settings.pageSize);
     if (settings.editable === false) block.delete(keys.editable);
     else if (settings.editable) set(keys.editable, true);
@@ -325,9 +331,32 @@ export const setBlockSettings = (
       columns.items.push(...settings.tableColumns);
       set(keys.columns, columns);
     }
-    if (settings.create === true) block.delete(keys.create);
-    else if (settings.create === false) set(keys.create, false);
+    if (settings.newButtons)
+      setNewButtons(document, block, settings.newButtons);
   });
+
+/**
+ * Writes which relationships of an incoming list offer their New button,
+ * as briefly as YAML can: `create: false` on the list when none does,
+ * otherwise on each relationship that does not. Missing entries offer one.
+ */
+const setNewButtons = (
+  document: Document,
+  block: YAMLMap,
+  offered: readonly boolean[],
+) => {
+  const relationships = block.get(keys.relationships, true);
+  const items = isSeq(relationships) ? relationships.items : [];
+  const none =
+    items.length > 0 && items.every((_, index) => offered[index] === false);
+  if (none) setInOrder(document, block, keys.create, false, blockKeyOrder);
+  else block.delete(keys.create);
+  items.forEach((relationship, index) => {
+    if (!isMap(relationship)) return;
+    if (none || offered[index] !== false) relationship.delete(keys.create);
+    else relationship.set(keys.create, false);
+  });
+};
 
 /** The relationships of the incoming list at `path`. */
 const relationshipsAt = (document: Document, path: LayoutPath) => {

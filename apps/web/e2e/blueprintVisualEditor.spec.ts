@@ -355,6 +355,13 @@ views:
   await expect(
     list.getByRole('list', { name: 'Relationships' }).getByRole('listitem'),
   ).toHaveCount(1);
+  // Its New button can be left out, and a table has none.
+  const newButton = list.getByRole('checkbox', {
+    name: `Show a New ${orders} button`,
+  });
+  await newButton.uncheck();
+  await expect(newButton).not.toBeChecked();
+  await newButton.check();
   await list.getByRole('combobox', { name: 'Show as' }).click();
   await page.getByRole('option', { name: 'Table' }).click();
   await list.getByRole('combobox', { name: 'Rows per page' }).click();

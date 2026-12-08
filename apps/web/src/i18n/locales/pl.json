@@ -1595,7 +1595,8 @@
         "editable": "Edycja wierszy w tabeli",
         "columns": "Kolumny",
         "columnsHelper": "Bez kolumn tabela pokazuje wszystkie atrybuty.",
-        "create": "Pokaż przyciski Nowy"
+        "newButton": "Przycisk Nowy",
+        "newButtonFor": "Pokaż przycisk Nowy: {{blueprint}}"
       }
     }
   },
