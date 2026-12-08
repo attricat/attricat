@@ -24,6 +24,7 @@ import { appendListPath, insertBlock } from '../layoutEdits';
 import type { LayoutPath } from '../layoutModel';
 import { viewBlockTypes } from '../../views/schemas';
 import { blueprintEditorTabs, type BlueprintEditorTab } from '../editorPlace';
+import { useMixinLabels } from '../includedAttribute';
 import { parseVisualBlueprint, type BlueprintAttribute } from '../visualModel';
 import { definitionKeys, fieldKinds, type VisualViewName } from '../constants';
 import { AddAttributeDialog } from './AddAttributeDialog';
@@ -91,7 +92,10 @@ export const BlueprintVisualEditor = ({
 }) => {
   const { t } = useTranslation();
   const tabId = useTabAccessibility();
-  const parsed = useMemo(() => parseVisualBlueprint(definition), [definition]);
+  const parsed = useMixinLabels(
+    definition,
+    useMemo(() => parseVisualBlueprint(definition), [definition]),
+  );
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<BlueprintAttribute>();
   const attributes =

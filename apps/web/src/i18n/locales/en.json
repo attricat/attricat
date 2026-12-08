@@ -1316,7 +1316,8 @@
       "searchable": "Include in search",
       "facetable": "Filter in the Explorer",
       "reusableCodeHelper": "Identifies the attribute on records and in filters. It cannot change after the first save.",
-      "definedIn": "Defined in"
+      "definedIn": "Defined in",
+      "mixinVersion": "{{mixin}} version {{version}}"
     },
     "choices": {
       "title": "Options",

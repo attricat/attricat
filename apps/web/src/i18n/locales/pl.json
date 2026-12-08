@@ -1384,7 +1384,8 @@
       "searchable": "Uwzględnij w wyszukiwaniu",
       "facetable": "Filtr w przeglądarce rekordów",
       "reusableCodeHelper": "Identyfikuje atrybut w rekordach i filtrach. Nie można go zmienić po pierwszym zapisie.",
-      "definedIn": "Zdefiniowany w"
+      "definedIn": "Zdefiniowany w",
+      "mixinVersion": "{{mixin}} w wersji {{version}}"
     },
     "choices": {
       "title": "Opcje",

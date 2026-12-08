@@ -55,12 +55,15 @@ export const BlueprintDetailPage = ({
   blueprintId,
   highlightedAttribute,
   initialTab = blueprintDetailTabNames.metadata,
+  metadataVersion: requestedVersion,
 }: {
   blueprintId: string;
   /** The code of an attribute to point out in the metadata. */
   highlightedAttribute?: string;
   /** The tab shown first, such as Migrations when linked from progress. */
   initialTab?: BlueprintDetailTabName;
+  /** The revision whose metadata to show instead of the one records use. */
+  metadataVersion?: number;
 }) => {
   const { t } = useTranslation();
   const tabId = useTabAccessibility();
@@ -102,12 +105,13 @@ export const BlueprintDetailPage = ({
     holdsRecords || pageTab !== blueprintDetailTabs.migrations
       ? pageTab
       : blueprintDetailTabs.metadata;
-  // Metadata describes the version records use: the latest published one,
-  // or the latest draft before anything is published.
+  // Metadata describes the version asked for, or else the one records use:
+  // the latest published one, or the latest draft before any is published.
   const publishedRevision = revisionItems.find(
     (revision) => revision.status === revisionStatuses.published,
   );
-  const metadataVersion = (publishedRevision ?? blueprint)?.version;
+  const metadataVersion =
+    requestedVersion ?? (publishedRevision ?? blueprint)?.version;
   const metadata = useQuery(
     blueprintRevisionOptions(blueprintId, metadataVersion),
   );

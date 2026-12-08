@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   createBlueprint,
   createRecordBlueprint,
+  createRevision,
   publishRevision,
   request,
   suffix,
@@ -171,18 +172,27 @@ test('shows a mixin attribute as text, linked to the mixin', async ({
       `format_version: 1\ncode: sheet_${run}\nname: Sheet ${run}\nkind: record\n\nincludes:\n  - alias: catalog\n    code: catalog_${run}\n    version: 1\n\nviews:\n  dropdown_option:\n    type: dropdown_option\n    fields: [title]\n\nattributes:\n  - code: title\n    from: catalog.title\n`,
     ),
   );
+  // A later mixin revision renames it; the sheet still pins version 1.
+  await publishRevision(
+    await createRevision(
+      mixin.blueprint.id,
+      `format_version: 1\ncode: catalog_${run}\nname: Catalog ${run}\nkind: mixin\n\nattributes:\n  - code: title\n    name: Newer headline\n    value_type: string\n`,
+    ),
+  );
   await page.goto(`/manage/blueprints/${sheet.blueprint.id}`);
   await page.getByRole('button', { name: 'Edit blueprint' }).click();
-  await page
-    .getByRole('list', { name: 'Attributes' })
-    .getByRole('button', { name: /^title/ })
-    .click();
+  // The row is named as the pinned mixin revision names the attribute.
   const settings = page.getByRole('list', { name: 'Attributes' });
+  await settings.getByRole('button', { name: /^Headline/ }).click();
   await expect(settings.getByRole('textbox')).toHaveCount(0);
-  await expect(settings.getByText('Headline', { exact: true })).toBeVisible();
-  await settings.getByRole('link', { name: `Catalog ${run} · title` }).click();
+  await expect(
+    settings.locator('code').filter({ hasText: 'Headline' }),
+  ).toBeVisible();
+  await settings
+    .getByRole('link', { name: `Catalog ${run} version 1 · title` })
+    .click();
   await expect(page).toHaveURL(
-    `/manage/blueprints/${mixin.blueprint.id}?attribute=title`,
+    `/manage/blueprints/${mixin.blueprint.id}?attribute=title&version=1`,
   );
   await expect(
     page.getByRole('row').filter({ hasText: 'title' }).first(),
