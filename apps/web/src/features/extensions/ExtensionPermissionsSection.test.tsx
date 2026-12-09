@@ -1,28 +1,41 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n';
+import { ApiRequestError } from '../../api/request';
 import { ExtensionPermissionsSection } from './ExtensionPermissionsSection';
+import { grantExtension } from './managementApi';
 
 vi.mock('./managementApi', () => ({
   grantExtension: vi.fn(),
   revokeExtensionGrant: vi.fn(),
 }));
 
+const renderSection = ({
+  enabled = true,
+  onChanged = () => undefined,
+}: { enabled?: boolean; onChanged?: () => void } = {}) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ExtensionPermissionsSection
+        enabled={enabled}
+        extensionId="example"
+        grants={[{ grant_kind: 'capability', grant_id: 'attricat.read' }]}
+        manifest={{
+          permissions: ['attricat.read', 'attricat.write', 'attricat.delete'],
+        }}
+        onChanged={onChanged}
+      />
+    </QueryClientProvider>,
+  );
+
+beforeEach(() => vi.mocked(grantExtension).mockReset());
+
 describe('ExtensionPermissionsSection', () => {
   it('names the permission each button grants or revokes', () => {
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <ExtensionPermissionsSection
-          enabled
-          extensionId="example"
-          grants={[{ grant_kind: 'capability', grant_id: 'attricat.read' }]}
-          manifest={{ permissions: ['attricat.read', 'attricat.write'] }}
-          onChanged={() => undefined}
-        />
-      </QueryClientProvider>,
-    );
+    renderSection();
     expect(
       screen.getByRole('button', {
         name: 'Revoke Capability: attricat.read',
@@ -31,5 +44,61 @@ describe('ExtensionPermissionsSection', () => {
     expect(
       screen.getByRole('button', { name: 'Grant Capability: attricat.write' }),
     ).toBeTruthy();
+  });
+
+  it('grants every requested permission after confirming them', async () => {
+    vi.mocked(grantExtension).mockResolvedValue(undefined);
+    const onChanged = vi.fn();
+    renderSection({ onChanged });
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Grant all' }));
+    const dialog = screen.getByRole('dialog', {
+      name: 'Grant all 2 requested permissions?',
+    });
+    expect(
+      within(dialog)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Capability: attricat.write', 'Capability: attricat.delete']);
+    expect(grantExtension).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Grant all' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(vi.mocked(grantExtension).mock.calls).toEqual([
+      ['example', 'capability', 'attricat.write'],
+      ['example', 'capability', 'attricat.delete'],
+    ]);
+    expect(onChanged).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the dialog open with the error when a grant fails', async () => {
+    vi.mocked(grantExtension)
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(
+        new ApiRequestError(503, 'Unavailable', 'service_unavailable'),
+      );
+    const onChanged = vi.fn();
+    renderSection({ onChanged });
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Grant all' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Grant all' }));
+
+    expect(await within(dialog).findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    // The first grant went through, so the list refreshes to show what is left.
+    expect(onChanged).toHaveBeenCalledOnce();
+  });
+
+  it('cannot grant all without permission to manage the extension', () => {
+    renderSection({ enabled: false });
+    expect(
+      screen
+        .getByRole('button', { name: 'Grant all' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
   });
 });

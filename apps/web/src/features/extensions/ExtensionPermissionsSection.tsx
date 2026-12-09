@@ -2,6 +2,7 @@ import {
   Button,
   Chip,
   Paper,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -11,6 +12,8 @@ import {
   Typography,
 } from '@mui/material';
 import { useMutation } from '@tanstack/react-query';
+import { LockKeyholeOpenIcon } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   grantKey,
@@ -22,6 +25,7 @@ import { grantKindLabelKey } from './extensionPageUtils';
 import { grantExtension, revokeExtensionGrant } from './managementApi';
 import { ActionsHeaderCell } from '../../components/ActionsHeaderCell';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { EmptyState } from '../../components/EmptyState';
 import { PermissionIcon } from '../../components/systemIcons';
 
@@ -51,6 +55,16 @@ export const ExtensionPermissionsSection = ({
       revokeExtensionGrant(extensionId, kind, id),
     onSuccess: onChanged,
   });
+  // One request per grant, in order. A failure stops the rest; the ones
+  // already granted stay granted and the list shows what is left.
+  const grantAll = useMutation({
+    mutationFn: async (items: RequestedGrant[]) => {
+      for (const { kind, id } of items)
+        await grantExtension(extensionId, kind, id);
+    },
+    onSettled: onChanged,
+  });
+  const [confirmingGrantAll, setConfirmingGrantAll] = useState(false);
   const pending = pendingGrants(manifest, grants);
   const permissionName = (kind: RequestedGrant['kind'], id: string) =>
     t('extensions.grantedPermission', {
@@ -60,9 +74,24 @@ export const ExtensionPermissionsSection = ({
 
   return (
     <Paper sx={{ p: 4 }}>
-      <Typography component="h2" sx={{ mb: 1 }} variant="h6">
-        {t('extensions.permissions')}
-      </Typography>
+      <Stack direction="row" sx={{ alignItems: 'center', mb: 1 }}>
+        <Typography component="h2" sx={{ flex: 1 }} variant="h6">
+          {t('extensions.permissions')}
+        </Typography>
+        {pending.length > 0 && (
+          <Button
+            disabled={!enabled || grant.isPending}
+            onClick={() => {
+              grantAll.reset();
+              setConfirmingGrantAll(true);
+            }}
+            startIcon={<LockKeyholeOpenIcon />}
+            variant="contained"
+          >
+            {t('extensions.grantAll')}
+          </Button>
+        )}
+      </Stack>
       <ApiErrorAlert error={grant.error ?? revoke.error} sx={{ mb: 2 }} />
       {pending.length === 0 && grants.length === 0 ? (
         <EmptyState
@@ -101,6 +130,8 @@ export const ExtensionPermissionsSection = ({
                       })}
                       disabled={!enabled || grant.isPending}
                       onClick={() => grant.mutate(item)}
+                      startIcon={<LockKeyholeOpenIcon />}
+                      variant="outlined"
                     >
                       {t('extensions.grant')}
                     </Button>
@@ -145,6 +176,29 @@ export const ExtensionPermissionsSection = ({
           </Table>
         </TableContainer>
       )}
+      <ConfirmDialog
+        confirmLabel={t('extensions.grantAll')}
+        error={grantAll.error}
+        isPending={grantAll.isPending}
+        maxWidth="sm"
+        onClose={() => setConfirmingGrantAll(false)}
+        onConfirm={() =>
+          grantAll.mutate(pending, {
+            onSuccess: () => setConfirmingGrantAll(false),
+          })
+        }
+        open={confirmingGrantAll}
+        title={t('extensions.grantAllQuestion', { count: pending.length })}
+      >
+        {t('extensions.grantAllEffect')}
+        <ul>
+          {pending.map((item) => (
+            <li key={grantKey(item.kind, item.id)}>
+              {permissionName(item.kind, item.id)}
+            </li>
+          ))}
+        </ul>
+      </ConfirmDialog>
     </Paper>
   );
 };

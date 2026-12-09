@@ -210,6 +210,7 @@ Show an API failure by its `code`, not its `message`:
   | Import or choose a file to upload     | `UploadIcon`                                                        |
   | Download or export                    | `DownloadIcon`                                                      |
   | Install an extension                  | `PackagePlusIcon`                                                   |
+  | Grant a permission                    | `LockKeyholeOpenIcon`                                               |
   | More actions                          | `EllipsisIcon`                                                      |
 
 - Build action menu items with `ActionMenuItem` from `src/components/ActionMenuItem.tsx`, using the same icon as the matching button. Pass `tone="destructive"` for deletions and `tone="reversal"` for reversals such as unpublish.
