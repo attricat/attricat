@@ -8,6 +8,9 @@ import { ApiRequestError } from '../../api/request';
 import { makeTheme } from '../../app/theme';
 import { useActionDialogStore } from './actionDialogStore';
 import { ExtensionActionDialogHost } from './ExtensionActionDialogHost';
+// Loaded up front so the host's lazy dialog renders without waiting on a
+// dynamic import, which can outlast findBy's timeout on a busy CI runner.
+import './ExtensionActionDialog';
 import { useExtensionRuntime } from './useExtensionRuntime';
 
 vi.mock('@tanstack/react-router', () => ({

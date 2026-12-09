@@ -16,6 +16,9 @@ vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
 
 import { getExtensionRuntime } from './api';
 import { ActionPalette } from './ActionPalette';
+// Loaded up front so the palette's lazy dialog renders without waiting on a
+// dynamic import, which can outlast findBy's timeout on a busy CI runner.
+import './ActionPaletteDialog';
 
 const blueprintId = '22222222-2222-4222-8222-222222222222';
 const recordId = '33333333-3333-4333-8333-333333333333';
