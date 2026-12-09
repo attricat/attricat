@@ -236,18 +236,25 @@ Attricat wysyła przez SMTP wiadomości z resetowaniem hasła, zaproszeniami i l
 
 ## Agenci
 
-Agenci są wyłączeni, dopóki nie podasz [sekretu](#sekrety) `llm_api_key`. Reszta API uruchamia się bez niego normalnie. Dostawca musi być zgodny z API OpenAI Chat Completions. Jakie dane otrzymuje dostawca, opisuje [Agenci i zatwierdzenia](/pl/guides/agents/).
+Agenci są wyłączeni, dopóki nie podasz [sekretu](#sekrety) `llm_api_key`. Reszta API uruchamia się bez niego normalnie. Dostawca musi być zgodny z API OpenAI Chat Completions lub, przy `LLM_API=responses`, z API Responses. Jakie dane otrzymuje dostawca, opisuje [Agenci i zatwierdzenia](/pl/guides/agents/).
 
 | Zmienna | Domyślnie | Opis |
 | --- | --- | --- |
-| `LLM_BASE_URL` | `https://api.openai.com/v1` | Bezwzględny bazowy adres URL API Chat Completions. |
+| `LLM_API` | `chat_completions` | Którego API dostawcy używać: `chat_completions` lub `responses`. Zapisywane przy każdym wykonaniu. Zobacz [Wybór API](#wybór-api). |
+| `LLM_BASE_URL` | `https://api.openai.com/v1` | Bezwzględny bazowy adres URL API dostawcy. |
 | `LLM_MODEL` | `gpt-4o-mini` | Identyfikator modelu. Zapisywany przy każdym wykonaniu. |
-| `LLM_REASONING_EFFORT` | Nieustawiona | Opcjonalny `reasoning_effort` wysyłany z każdym żądaniem. Niektóre modele odrzucają narzędzia funkcyjne, chyba że ma on wartość `none`. |
+| `LLM_REASONING_EFFORT` | Nieustawiona | Opcjonalny poziom rozumowania wysyłany z każdym żądaniem. `none` działa tylko z modelami, które go akceptują. Modele rozumujące, które odrzucają `none`, potrzebują `LLM_API=responses`, aby wywoływać narzędzia. |
 | `LLM_REQUEST_TIMEOUT_SECONDS` | `60` | Limit czasu jednego żądania do dostawcy, od 1 do 3600, łącznie z odczytaniem całej strumieniowanej odpowiedzi. |
 | `LLM_RUN_TIMEOUT_SECONDS` | `300` | Limit czasu całego wykonania agenta, od 1 do 3600. |
 | `LLM_MAX_TOOL_ROUNDS` | `25` | Ile razy agent może wywołać narzędzia i kontynuować, zanim się zatrzyma; licznik zaczyna się od nowa po każdym zatwierdzeniu. Od 1 do 100. |
 
-Te limity agentów są stałe: 32 KiB na wiadomość użytkownika, 16 załączników na wiadomość, 5 MiB na obraz osadzony w wiadomości, 64 KiB na zserializowany wynik narzędzia i 32 wywołania narzędzi na odpowiedź dostawcy.
+Te limity agentów są stałe: 32 KiB na wiadomość użytkownika, 16 załączników na wiadomość, 5 MiB na obraz osadzony w wiadomości, 64 KiB na zserializowany wynik narzędzia i 32 wywołania narzędzi na odpowiedź dostawcy. Odpowiedź dostawcy może zawierać do 32 KiB tekstu i 16 KiB argumentów na wywołanie narzędzia; dłuższa kończy wykonanie błędem zbyt dużej odpowiedzi.
+
+### Wybór API
+
+Zostaw `chat_completions`, chyba że Twój model wymaga API Responses. Większość dostawców zgodnych z OpenAI oferuje Chat Completions. Wybierz `responses` dla modelu rozumującego, który nie może wyłączyć rozumowania i odrzuca narzędzia w Chat Completions. Jego dostawca musi oferować API Responses pod adresem `LLM_BASE_URL`.
+
+Z API Responses Attricat prosi dostawcę, by niczego nie przechowywał. Gdy ustawiono `LLM_REASONING_EFFORT`, a model rozumuje przed wywołaniem narzędzia, dostawca zwraca to rozumowanie w postaci zaszyfrowanej, a Attricat odsyła je razem z wynikiem narzędzia. Jest przechowywane przy wiadomości rozmowy, nigdy nie jest nikomu pokazywane ani przekazywane narzędziom czy rozszerzeniom i jest usuwane razem z rozmową.
 
 ## Rozszerzenia
 

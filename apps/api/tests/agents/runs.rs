@@ -28,8 +28,10 @@ async fn submitting_a_message_and_enqueuing_its_run_are_atomic(pool: PgPool) {
                 Uuid::new_v4(),
                 json!("failed send"),
                 &[],
-                "https://provider.test/v1",
-                "test"
+                api::repository::ProviderSnapshot::chat_completions(
+                    "https://provider.test/v1",
+                    "test"
+                )
             )
             .await
             .is_err()
@@ -48,8 +50,7 @@ async fn submitting_a_message_and_enqueuing_its_run_are_atomic(pool: PgPool) {
             BOOTSTRAP_OWNER_ID.parse().unwrap(),
             json!("good send"),
             &[],
-            "https://provider.test/v1",
-            "test",
+            api::repository::ProviderSnapshot::chat_completions("https://provider.test/v1", "test"),
         )
         .await
         .unwrap();
@@ -114,8 +115,7 @@ async fn agent_deltas_are_persisted_before_the_provider_finishes(pool: PgPool) {
         .create_agent_run_for_user(
             conversation.id,
             BOOTSTRAP_OWNER_ID.parse().unwrap(),
-            config.base_url.as_str(),
-            &config.model,
+            config.snapshot(),
         )
         .await
         .unwrap();
@@ -203,8 +203,7 @@ async fn agent_run_timeout_is_durably_failed_without_provider_details(pool: PgPo
         .create_agent_run_for_user(
             conversation["id"].as_str().unwrap().parse().unwrap(),
             user_id,
-            config.base_url.as_str(),
-            &config.model,
+            config.snapshot(),
         )
         .await
         .unwrap();
@@ -483,8 +482,7 @@ async fn runs_stop_after_the_configured_tool_round_limit(pool: PgPool) {
         .create_agent_run_for_user(
             conversation.id,
             BOOTSTRAP_OWNER_ID.parse().unwrap(),
-            config.base_url.as_str(),
-            &config.model,
+            config.snapshot(),
         )
         .await
         .unwrap();

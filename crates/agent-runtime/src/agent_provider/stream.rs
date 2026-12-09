@@ -107,6 +107,7 @@ impl ReplyBuilder {
         Ok(AssistantMessage {
             content: (!self.content.is_empty()).then_some(self.content),
             tool_calls: finish_calls(self.calls)?,
+            provider_items: Vec::new(),
         })
     }
 }
@@ -130,6 +131,15 @@ impl PartialToolCall {
             return Err(ProviderError::TooLarge(ResponseLimit::ToolCallArguments));
         }
         self.arguments.push_str(arguments);
+        Ok(())
+    }
+
+    /// Replaces the arguments with their final value.
+    pub(super) fn set_arguments(&mut self, arguments: &str) -> Result<(), ProviderError> {
+        if arguments.len() > MAX_TOOL_CALL_ARGUMENT_BYTES {
+            return Err(ProviderError::TooLarge(ResponseLimit::ToolCallArguments));
+        }
+        arguments.clone_into(&mut self.arguments);
         Ok(())
     }
 }

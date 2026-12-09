@@ -102,8 +102,7 @@ async fn approved_agent_mutation_has_explicit_redacted_provenance(pool: sqlx::Pg
         .create_agent_run_for_user(
             conversation["id"].as_str().unwrap().parse().unwrap(),
             actor,
-            config.base_url.as_str(),
-            &config.model,
+            config.snapshot(),
         )
         .await
         .unwrap();
@@ -177,8 +176,7 @@ async fn approved_agent_mutation_has_explicit_redacted_provenance(pool: sqlx::Pg
         .create_agent_run_for_user(
             conversation["id"].as_str().unwrap().parse().unwrap(),
             actor,
-            config.base_url.as_str(),
-            &config.model,
+            config.snapshot(),
         )
         .await
         .unwrap();

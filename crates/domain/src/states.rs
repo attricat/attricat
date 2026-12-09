@@ -168,6 +168,17 @@ crate::code_enum! {
     }
 }
 
+crate::code_enum! {
+    /// The wire API an agent provider is spoken to with, recorded on each run.
+    pub enum AgentProviderApi (UnknownAgentProviderApi: "agent provider API") {
+        /// `POST /chat/completions`, which most OpenAI-compatible providers offer.
+        ChatCompletions => "chat_completions",
+        /// `POST /responses`, which reasoning models that cannot turn reasoning
+        /// off need in order to call tools.
+        Responses => "responses",
+    }
+}
+
 impl AgentRunStatus {
     /// Whether the run has finished and its status will not change.
     pub const fn is_terminal(self) -> bool {

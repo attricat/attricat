@@ -494,8 +494,10 @@ async fn standalone_conversation_upload_survives_reconciliation_until_attached(p
                 BOOTSTRAP_OWNER_ID.parse().unwrap(),
                 json!("Steal attachment"),
                 &[file_id],
-                "https://provider.test/v1",
-                "test"
+                api::repository::ProviderSnapshot::chat_completions(
+                    "https://provider.test/v1",
+                    "test"
+                )
             )
             .await
             .is_err()
@@ -520,8 +522,10 @@ async fn standalone_conversation_upload_survives_reconciliation_until_attached(p
                 BOOTSTRAP_OWNER_ID.parse().unwrap(),
                 json!("Unrelated file"),
                 &[unrelated_file],
-                "https://provider.test/v1",
-                "test"
+                api::repository::ProviderSnapshot::chat_completions(
+                    "https://provider.test/v1",
+                    "test"
+                )
             )
             .await
             .is_err()
@@ -539,8 +543,10 @@ async fn standalone_conversation_upload_survives_reconciliation_until_attached(p
                 other_user,
                 json!("Another user's upload"),
                 &[file_id],
-                "https://provider.test/v1",
-                "test"
+                api::repository::ProviderSnapshot::chat_completions(
+                    "https://provider.test/v1",
+                    "test"
+                )
             )
             .await
             .is_err()
@@ -551,8 +557,7 @@ async fn standalone_conversation_upload_survives_reconciliation_until_attached(p
             BOOTSTRAP_OWNER_ID.parse().unwrap(),
             json!("Read the attachment"),
             &[file_id],
-            "https://provider.test/v1",
-            "test",
+            api::repository::ProviderSnapshot::chat_completions("https://provider.test/v1", "test"),
         )
         .await
         .unwrap();
@@ -749,8 +754,7 @@ async fn agents_read_attached_documents_and_page_through_them(pool: PgPool) {
             owner,
             json!("What do these say?"),
             &[docx, xlsx, pdf],
-            config.base_url.as_str(),
-            &config.model,
+            config.snapshot(),
         )
         .await
         .unwrap();

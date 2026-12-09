@@ -122,8 +122,7 @@ async fn record_form_runs_propose_draft_values_alongside_every_other_tool(pool: 
             owner,
             json!("Fill it in from the fact sheet"),
             &[],
-            config.base_url.as_str(),
-            &config.model,
+            config.snapshot(),
             Some(&json!({"title": "VW"})),
         )
         .await
@@ -198,8 +197,7 @@ async fn record_form_runs_propose_draft_values_alongside_every_other_tool(pool: 
             owner,
             json!("Any comments?"),
             &[],
-            config.base_url.as_str(),
-            &config.model,
+            config.snapshot(),
         )
         .await
         .unwrap();
@@ -353,8 +351,7 @@ async fn auto_approval_applies_its_holders_edits_to_the_record_and_asks_for_the_
                     owner,
                     json!(content),
                     &[],
-                    config.base_url.as_str(),
-                    &config.model,
+                    config.snapshot(),
                 )
                 .await
                 .unwrap()

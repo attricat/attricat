@@ -20,7 +20,11 @@ async fn run(repository: &AttricatRepository, record: Option<Uuid>) -> Uuid {
             .unwrap()
     };
     let run = repository
-        .create_agent_run_for_user(conversation.id, owner, "http://127.0.0.1:1/v1", "test")
+        .create_agent_run_for_user(
+            conversation.id,
+            owner,
+            api::repository::ProviderSnapshot::chat_completions("http://127.0.0.1:1/v1", "test"),
+        )
         .await
         .unwrap();
     repository

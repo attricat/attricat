@@ -240,7 +240,7 @@ pub use tag_colors::{DEFAULT_TAG_COLORS, MAX_TAG_COLORS, TagColors, TagColorsPat
 
 pub use agents::{
     AgentRun, AgentRunEvent, AgentToolCall, ApprovalDecision, Conversation, ConversationMessage,
-    ConversationScope,
+    ConversationScope, ProviderSnapshot,
 };
 pub use attricat_cache::QueryCache;
 pub use attricat_domain::model::{FileMetadata, FileVariantMetadata};

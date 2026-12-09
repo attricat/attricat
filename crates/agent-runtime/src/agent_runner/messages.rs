@@ -71,6 +71,7 @@ pub(super) fn normalize_tool_messages(messages: Vec<ChatMessage>) -> Vec<ChatMes
                     content: Value::String(UNANSWERED_TOOL_CALL_RESULT.into()),
                     tool_call_id: Some(call.id.clone()),
                     tool_calls: None,
+                    provider_items: Vec::new(),
                 });
             if let Value::Array(parts) = &mut result.content {
                 let (image_parts, text_parts) = std::mem::take(parts)
@@ -87,6 +88,7 @@ pub(super) fn normalize_tool_messages(messages: Vec<ChatMessage>) -> Vec<ChatMes
                 content: Value::Array(images),
                 tool_call_id: None,
                 tool_calls: None,
+                provider_items: Vec::new(),
             });
         }
     }
@@ -108,6 +110,7 @@ pub(super) async fn request_message(
             content: Value::String(format!("Draft-only proposal (not saved): {proposal}")),
             tool_call_id: None,
             tool_calls: None,
+            provider_items: Vec::new(),
         };
     }
     if message.role == "assistant"
@@ -119,6 +122,7 @@ pub(super) async fn request_message(
             content: Value::Null,
             tool_call_id: None,
             tool_calls: Some(tool_calls),
+            provider_items: message.provider_items,
         };
     }
     if message.role == "tool"
@@ -181,6 +185,7 @@ pub(super) async fn request_message(
             content: Value::Array(parts),
             tool_call_id: Some(tool_call_id.to_owned()),
             tool_calls: None,
+            provider_items: Vec::new(),
         };
     }
     if message.attachments.is_empty() {
@@ -189,6 +194,7 @@ pub(super) async fn request_message(
             content: message.content,
             tool_call_id: None,
             tool_calls: None,
+            provider_items: Vec::new(),
         };
     }
     let mut parts = vec![json!({
@@ -248,6 +254,7 @@ pub(super) async fn request_message(
         content: Value::Array(parts),
         tool_call_id: None,
         tool_calls: None,
+        provider_items: Vec::new(),
     }
 }
 

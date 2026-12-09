@@ -15,6 +15,10 @@ pub const MAX_ASSISTANT_CONTENT_BYTES: usize = 32 * 1024;
 pub const MAX_TOOL_CALL_ARGUMENT_BYTES: usize = 16 * 1024;
 pub const MAX_TOOL_CALLS: usize = 32;
 
+/// The most a run keeps of the opaque output items a provider needs sent back
+/// with a reply's tool calls, such as its encrypted reasoning.
+pub const MAX_PROVIDER_ITEMS_BYTES: usize = 1024 * 1024;
+
 /// The most a provider reply may carry: its text and every tool call's
 /// arguments at their limits.
 pub const MAX_PROVIDER_REPLY_PAYLOAD_BYTES: usize =

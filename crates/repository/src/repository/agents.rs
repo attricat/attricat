@@ -1,4 +1,4 @@
-use attricat_domain::states::{AgentRunStatus, AgentToolCallState};
+use attricat_domain::states::{AgentProviderApi, AgentRunStatus, AgentToolCallState};
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
@@ -52,6 +52,11 @@ pub struct ConversationMessage {
     pub content: Value,
     pub created_at: DateTime<Utc>,
     pub attachments: Vec<ConversationMessageAttachment>,
+    /// Opaque output items the provider needs sent back with this message's
+    /// tool calls, such as encrypted reasoning. Never serialized, so the API
+    /// and everything else that shows messages leave them out.
+    #[serde(skip)]
+    pub provider_items: Vec<Value>,
 }
 
 #[derive(Clone, Debug, sqlx::FromRow)]
@@ -63,6 +68,7 @@ struct ConversationMessageRow {
     role: String,
     content: Value,
     created_at: DateTime<Utc>,
+    provider_items: Option<sqlx::types::Json<Vec<Value>>>,
 }
 
 impl From<ConversationMessageRow> for ConversationMessage {
@@ -76,6 +82,7 @@ impl From<ConversationMessageRow> for ConversationMessage {
             content: row.content,
             created_at: row.created_at,
             attachments: Vec::new(),
+            provider_items: row.provider_items.map(|items| items.0).unwrap_or_default(),
         }
     }
 }
@@ -111,6 +118,26 @@ impl From<ConversationMessageAttachmentRow> for ConversationMessageAttachment {
     }
 }
 
+/// The provider a run is started against, recorded on the run.
+#[derive(Clone, Copy, Debug)]
+pub struct ProviderSnapshot<'a> {
+    pub api: AgentProviderApi,
+    pub base_url: &'a str,
+    pub model: &'a str,
+}
+
+impl<'a> ProviderSnapshot<'a> {
+    /// A provider spoken to with Chat Completions, as most OpenAI-compatible
+    /// providers are.
+    pub fn chat_completions(base_url: &'a str, model: &'a str) -> Self {
+        Self {
+            api: AgentProviderApi::ChatCompletions,
+            base_url,
+            model,
+        }
+    }
+}
+
 #[derive(Clone, Debug, serde::Serialize, sqlx::FromRow)]
 pub struct AgentRun {
     pub id: Uuid,
@@ -118,6 +145,8 @@ pub struct AgentRun {
     pub origin: String,
     #[sqlx(try_from = "String")]
     pub status: AgentRunStatus,
+    #[sqlx(try_from = "String")]
+    pub provider_api: AgentProviderApi,
     pub provider_base_url: String,
     pub model: String,
     pub started_at: Option<DateTime<Utc>>,
@@ -227,7 +256,7 @@ impl AttricatRepository {
         conversation_id: Uuid,
     ) -> Result<Vec<ConversationMessage>, RepositoryError> {
         let workspace_id = self.workspace_id.0;
-        let rows: Vec<ConversationMessageRow> = sqlx::query_as("SELECT m.id, m.conversation_id, m.run_id, m.sequence, m.role, m.content, m.created_at FROM conversation_messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.conversation_id = $1 AND c.workspace_id = $2 ORDER BY m.sequence")
+        let rows: Vec<ConversationMessageRow> = sqlx::query_as("SELECT m.id, m.conversation_id, m.run_id, m.sequence, m.role, m.content, m.created_at, m.provider_items FROM conversation_messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.conversation_id = $1 AND c.workspace_id = $2 ORDER BY m.sequence")
             .bind(conversation_id).bind(workspace_id).fetch_all(&self.pool).await?;
         let mut messages: Vec<ConversationMessage> = rows.into_iter().map(Into::into).collect();
         let message_ids: Vec<Uuid> = messages.iter().map(|message| message.id).collect();
@@ -265,6 +294,31 @@ impl AttricatRepository {
         .await
     }
 
+    /// Appends an assistant's tool calls with the opaque output items the
+    /// provider needs sent back with them.
+    pub async fn append_assistant_tool_calls(
+        &self,
+        conversation_id: Uuid,
+        run_id: Uuid,
+        content: Value,
+        provider_items: &[Value],
+    ) -> Result<ConversationMessage, RepositoryError> {
+        let mut tx = self.pool.begin().await?;
+        let message = self
+            .append_conversation_message_in_tx(
+                &mut tx,
+                conversation_id,
+                Some(run_id),
+                "assistant",
+                content,
+                &[],
+                provider_items,
+            )
+            .await?;
+        tx.commit().await?;
+        Ok(message)
+    }
+
     pub async fn append_conversation_message_with_attachments(
         &self,
         conversation_id: Uuid,
@@ -285,12 +339,14 @@ impl AttricatRepository {
                 role,
                 content,
                 attachment_ids,
+                &[],
             )
             .await?;
         tx.commit().await?;
         Ok(message)
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn append_conversation_message_in_tx(
         &self,
         tx: &mut Transaction<'_, Postgres>,
@@ -299,6 +355,7 @@ impl AttricatRepository {
         role: &str,
         content: Value,
         attachment_ids: &[Uuid],
+        provider_items: &[Value],
     ) -> Result<ConversationMessage, RepositoryError> {
         self.ensure_task_fence(tx).await?;
         let found = sqlx::query_scalar::<_, Uuid>(
@@ -313,8 +370,9 @@ impl AttricatRepository {
         }
         let sequence: i64 = sqlx::query_scalar("SELECT COALESCE(MAX(sequence) + 1, 0) FROM conversation_messages WHERE conversation_id = $1")
             .bind(conversation_id).fetch_one(&mut **tx).await?;
-        let row: ConversationMessageRow = sqlx::query_as("INSERT INTO conversation_messages (id, conversation_id, run_id, sequence, role, content) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, conversation_id, run_id, sequence, role, content, created_at")
+        let row: ConversationMessageRow = sqlx::query_as("INSERT INTO conversation_messages (id, conversation_id, run_id, sequence, role, content, provider_items) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, conversation_id, run_id, sequence, role, content, created_at, provider_items")
             .bind(Uuid::new_v4()).bind(conversation_id).bind(run_id).bind(sequence).bind(role).bind(content)
+            .bind((!provider_items.is_empty()).then_some(sqlx::types::Json(provider_items)))
             .fetch_one(&mut **tx).await?;
         let message: ConversationMessage = row.into();
         if !attachment_ids.is_empty() {
@@ -365,16 +423,14 @@ impl AttricatRepository {
         actor: Uuid,
         content: Value,
         attachment_ids: &[Uuid],
-        provider_base_url: &str,
-        model: &str,
+        provider: ProviderSnapshot<'_>,
     ) -> Result<AgentRun, RepositoryError> {
         self.submit_agent_message_with_record_form(
             conversation_id,
             actor,
             content,
             attachment_ids,
-            provider_base_url,
-            model,
+            provider,
             None,
         )
         .await
@@ -390,8 +446,7 @@ impl AttricatRepository {
         actor: Uuid,
         content: Value,
         attachment_ids: &[Uuid],
-        provider_base_url: &str,
-        model: &str,
+        provider: ProviderSnapshot<'_>,
         record_form_draft: Option<&Value>,
     ) -> Result<AgentRun, RepositoryError> {
         let mut tx = self.pool.begin().await?;
@@ -420,17 +475,11 @@ impl AttricatRepository {
             "user",
             content,
             attachment_ids,
+            &[],
         )
         .await?;
         let run = self
-            .create_agent_run_in_tx(
-                &mut tx,
-                conversation_id,
-                actor,
-                provider_base_url,
-                model,
-                record_form_draft,
-            )
+            .create_agent_run_in_tx(&mut tx, conversation_id, actor, provider, record_form_draft)
             .await?;
         tx.commit().await?;
         Ok(run)
@@ -442,19 +491,11 @@ impl AttricatRepository {
         &self,
         conversation_id: Uuid,
         actor: Uuid,
-        provider_base_url: &str,
-        model: &str,
+        provider: ProviderSnapshot<'_>,
     ) -> Result<AgentRun, RepositoryError> {
         let mut tx = self.pool.begin().await?;
         let run = self
-            .create_agent_run_in_tx(
-                &mut tx,
-                conversation_id,
-                actor,
-                provider_base_url,
-                model,
-                None,
-            )
+            .create_agent_run_in_tx(&mut tx, conversation_id, actor, provider, None)
             .await?;
         tx.commit().await?;
         Ok(run)
@@ -465,8 +506,7 @@ impl AttricatRepository {
         tx: &mut Transaction<'_, Postgres>,
         conversation_id: Uuid,
         actor: Uuid,
-        provider_base_url: &str,
-        model: &str,
+        provider: ProviderSnapshot<'_>,
         record_form_draft: Option<&Value>,
     ) -> Result<AgentRun, RepositoryError> {
         let workspace_id = self.workspace_id.0;
@@ -474,8 +514,8 @@ impl AttricatRepository {
             .authorization_actor
             .filter(|principal| principal.user_id == actor)
             .and_then(|principal| principal.token_id);
-        let run: AgentRun = sqlx::query_as("INSERT INTO agent_runs (id, workspace_id, conversation_id, origin, status, provider_base_url, model, initiated_by_user_id, initiated_by_token_id, authority_recorded, record_form_draft) SELECT $1, $2, $3, 'interactive', 'queued', $4, $5, $6, $7, true, $8 WHERE EXISTS (SELECT 1 FROM conversations WHERE id = $3 AND workspace_id = $2) RETURNING id, conversation_id, origin, status, provider_base_url, model, started_at, finished_at, error_code, error_message, created_at")
-            .bind(Uuid::new_v4()).bind(workspace_id).bind(conversation_id).bind(provider_base_url).bind(model).bind(actor).bind(token_id).bind(record_form_draft)
+        let run: AgentRun = sqlx::query_as("INSERT INTO agent_runs (id, workspace_id, conversation_id, origin, status, provider_api, provider_base_url, model, initiated_by_user_id, initiated_by_token_id, authority_recorded, record_form_draft) SELECT $1, $2, $3, 'interactive', 'queued', $9, $4, $5, $6, $7, true, $8 WHERE EXISTS (SELECT 1 FROM conversations WHERE id = $3 AND workspace_id = $2) RETURNING id, conversation_id, origin, status, provider_api, provider_base_url, model, started_at, finished_at, error_code, error_message, created_at")
+            .bind(Uuid::new_v4()).bind(workspace_id).bind(conversation_id).bind(provider.base_url).bind(provider.model).bind(actor).bind(token_id).bind(record_form_draft).bind(provider.api.as_str())
             .fetch_optional(&mut **tx).await?.ok_or(RepositoryError::NotFound("conversation"))?;
         self.enqueue_task(
             tx,
@@ -504,7 +544,7 @@ impl AttricatRepository {
     ) -> Result<AgentRun, RepositoryError> {
         let mut tx = self.pool.begin().await?;
         self.ensure_task_fence(&mut tx).await?;
-        let current: AgentRun = sqlx::query_as("SELECT id, conversation_id, origin, status, provider_base_url, model, started_at, finished_at, error_code, error_message, created_at FROM agent_runs WHERE id = $1 AND workspace_id = $2 FOR UPDATE")
+        let current: AgentRun = sqlx::query_as("SELECT id, conversation_id, origin, status, provider_api, provider_base_url, model, started_at, finished_at, error_code, error_message, created_at FROM agent_runs WHERE id = $1 AND workspace_id = $2 FOR UPDATE")
             .bind(run_id).bind(self.workspace_id.0).fetch_optional(&mut *tx).await?.ok_or(RepositoryError::NotFound("agent run"))?;
         let valid = matches!(
             (current.status, next_status),
@@ -539,7 +579,7 @@ impl AttricatRepository {
             self.enqueue_agent_resume(&mut tx, run_id).await?;
         }
         let terminal = next_status.is_terminal();
-        let run = sqlx::query_as("UPDATE agent_runs SET status = $2, started_at = CASE WHEN $2 = 'running' THEN COALESCE(started_at, now()) ELSE started_at END, finished_at = CASE WHEN $3 THEN now() ELSE NULL END, error_code = $4, error_message = $5 WHERE id = $1 RETURNING id, conversation_id, origin, status, provider_base_url, model, started_at, finished_at, error_code, error_message, created_at")
+        let run = sqlx::query_as("UPDATE agent_runs SET status = $2, started_at = CASE WHEN $2 = 'running' THEN COALESCE(started_at, now()) ELSE started_at END, finished_at = CASE WHEN $3 THEN now() ELSE NULL END, error_code = $4, error_message = $5 WHERE id = $1 RETURNING id, conversation_id, origin, status, provider_api, provider_base_url, model, started_at, finished_at, error_code, error_message, created_at")
             .bind(run_id).bind(next_status.as_str()).bind(terminal).bind(error_code).bind(error_message).fetch_one(&mut *tx).await?;
         let sequence: i64 = sqlx::query_scalar(
             "SELECT COALESCE(MAX(sequence) + 1, 0) FROM agent_run_events WHERE run_id = $1",
@@ -569,7 +609,7 @@ impl AttricatRepository {
         let ws = self.workspace_id.0;
         let mut tx = self.pool.begin().await?;
         self.ensure_task_fence(&mut tx).await?;
-        let current: AgentRun = sqlx::query_as("SELECT id, conversation_id, origin, status, provider_base_url, model, started_at, finished_at, error_code, error_message, created_at FROM agent_runs WHERE id = $1 AND workspace_id = $2 FOR UPDATE")
+        let current: AgentRun = sqlx::query_as("SELECT id, conversation_id, origin, status, provider_api, provider_base_url, model, started_at, finished_at, error_code, error_message, created_at FROM agent_runs WHERE id = $1 AND workspace_id = $2 FOR UPDATE")
             .bind(run_id).bind(ws).fetch_optional(&mut *tx).await?.ok_or(RepositoryError::NotFound("agent run"))?;
         if current.status == AgentRunStatus::Running {
             let sequence: i64 = sqlx::query_scalar(
@@ -591,7 +631,7 @@ impl AttricatRepository {
             tx.commit().await?;
             return Ok(None);
         }
-        let run = sqlx::query_as("UPDATE agent_runs SET status='running',started_at=COALESCE(started_at,now()) WHERE id=$1 AND workspace_id=$2 AND status='queued' RETURNING id, conversation_id, origin, status, provider_base_url, model, started_at, finished_at, error_code, error_message, created_at")
+        let run = sqlx::query_as("UPDATE agent_runs SET status='running',started_at=COALESCE(started_at,now()) WHERE id=$1 AND workspace_id=$2 AND status='queued' RETURNING id, conversation_id, origin, status, provider_api, provider_base_url, model, started_at, finished_at, error_code, error_message, created_at")
             .bind(run_id).bind(ws).fetch_one(&mut *tx).await?;
         let sequence: i64 = sqlx::query_scalar(
             "SELECT COALESCE(MAX(sequence) + 1, 0) FROM agent_run_events WHERE run_id = $1",
@@ -653,7 +693,7 @@ impl AttricatRepository {
     }
 
     pub async fn get_agent_run(&self, run_id: Uuid) -> Result<AgentRun, RepositoryError> {
-        sqlx::query_as("SELECT id, conversation_id, origin, status, provider_base_url, model, started_at, finished_at, error_code, error_message, created_at FROM agent_runs WHERE id = $1 AND workspace_id = $2")
+        sqlx::query_as("SELECT id, conversation_id, origin, status, provider_api, provider_base_url, model, started_at, finished_at, error_code, error_message, created_at FROM agent_runs WHERE id = $1 AND workspace_id = $2")
             .bind(run_id).bind(self.workspace_id.0).fetch_optional(&self.pool).await?.ok_or(RepositoryError::NotFound("agent run"))
     }
 
@@ -823,6 +863,7 @@ impl AttricatRepository {
                 "tool",
                 content,
                 attachment_ids,
+                &[],
             )
             .await?;
         tx.commit().await?;
@@ -1036,7 +1077,7 @@ impl AttricatRepository {
         &self,
         conversation_id: Uuid,
     ) -> Result<Vec<AgentRun>, RepositoryError> {
-        Ok(sqlx::query_as("SELECT r.id, r.conversation_id, r.origin, r.status, r.provider_base_url, r.model, r.started_at, r.finished_at, r.error_code, r.error_message, r.created_at FROM agent_runs r JOIN conversations c ON c.id = r.conversation_id WHERE r.conversation_id = $1 AND c.workspace_id = $2 ORDER BY r.created_at DESC")
+        Ok(sqlx::query_as("SELECT r.id, r.conversation_id, r.origin, r.status, r.provider_api, r.provider_base_url, r.model, r.started_at, r.finished_at, r.error_code, r.error_message, r.created_at FROM agent_runs r JOIN conversations c ON c.id = r.conversation_id WHERE r.conversation_id = $1 AND c.workspace_id = $2 ORDER BY r.created_at DESC")
             .bind(conversation_id).bind(self.workspace_id.0).fetch_all(&self.pool).await?)
     }
 

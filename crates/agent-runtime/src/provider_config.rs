@@ -5,7 +5,8 @@
 
 use std::time::Duration;
 
-use attricat_domain::agents::MAX_AGENT_MODEL_BYTES;
+use crate::repository::ProviderSnapshot;
+use attricat_domain::{agents::MAX_AGENT_MODEL_BYTES, states::AgentProviderApi};
 use secrecy::{ExposeSecret, SecretString};
 use thiserror::Error;
 use url::Url;
@@ -23,6 +24,8 @@ const MAX_REASONING_EFFORT_BYTES: usize = 64;
 #[derive(Clone)]
 pub struct AgentProviderConfig {
     api_key: SecretString,
+    /// Chosen by deployment, never by the model's name.
+    pub api: AgentProviderApi,
     pub base_url: Url,
     pub model: String,
     pub reasoning_effort: Option<String>,
@@ -58,6 +61,10 @@ impl AgentProviderConfig {
         if !base_url.path().ends_with('/') {
             base_url.set_path(&format!("{}/", base_url.path()));
         }
+        let api = match value("LLM_API") {
+            Some(raw) => AgentProviderApi::parse(&raw).ok_or(AgentConfigError::InvalidApi)?,
+            None => AgentProviderApi::ChatCompletions,
+        };
         let model = value("LLM_MODEL").unwrap_or_else(|| DEFAULT_LLM_MODEL.to_owned());
         if model.trim().is_empty() || model.len() > MAX_AGENT_MODEL_BYTES {
             return Err(AgentConfigError::InvalidModel);
@@ -72,6 +79,7 @@ impl AgentProviderConfig {
         }
         Ok(Some(Self {
             api_key,
+            api,
             base_url,
             model,
             reasoning_effort,
@@ -95,6 +103,15 @@ impl AgentProviderConfig {
             },
             read_only: false,
         }))
+    }
+
+    /// The provider as a run records it.
+    pub fn snapshot(&self) -> ProviderSnapshot<'_> {
+        ProviderSnapshot {
+            api: self.api,
+            base_url: self.base_url.as_str(),
+            model: &self.model,
+        }
     }
 
     /// Only the provider adapter may expose the credential. HTTP state,
@@ -123,6 +140,8 @@ fn duration_value(
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum AgentConfigError {
+    #[error("LLM_API must be chat_completions or responses")]
+    InvalidApi,
     #[error("LLM_BASE_URL must be an absolute HTTP(S) URL")]
     InvalidBaseUrl,
     #[error(
@@ -146,6 +165,7 @@ pub enum AgentConfigError {
 
 #[cfg(test)]
 mod tests {
+    use attricat_domain::states::AgentProviderApi;
     use secrecy::SecretString;
 
     use super::{
@@ -175,6 +195,7 @@ mod tests {
         let configured = AgentProviderConfig::from_values(|_| None, key("secret"))
             .unwrap()
             .unwrap();
+        assert_eq!(configured.api, AgentProviderApi::ChatCompletions);
         assert_eq!(configured.base_url.as_str(), "https://api.openai.com/v1/");
         assert_eq!(configured.model, DEFAULT_LLM_MODEL);
         assert_eq!(configured.reasoning_effort, None);
@@ -187,6 +208,13 @@ mod tests {
         .unwrap();
         assert_eq!(configured.reasoning_effort.as_deref(), Some("none"));
         let configured = AgentProviderConfig::from_values(
+            |name| (name == "LLM_API").then(|| "responses".to_owned()),
+            key("secret"),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(configured.api, AgentProviderApi::Responses);
+        let configured = AgentProviderConfig::from_values(
             |name| (name == "LLM_MAX_TOOL_ROUNDS").then(|| "40".to_owned()),
             key("secret"),
         )
@@ -194,6 +222,8 @@ mod tests {
         .unwrap();
         assert_eq!(configured.max_tool_rounds, 40);
         for (name, value, expected) in [
+            ("LLM_API", "assistants", AgentConfigError::InvalidApi),
+            ("LLM_API", "", AgentConfigError::InvalidApi),
             (
                 "LLM_BASE_URL",
                 "ftp://provider.test",

@@ -1,4 +1,5 @@
-//! Small OpenAI-compatible Chat Completions client.
+//! Small client for OpenAI-compatible providers, spoken to with Chat
+//! Completions or, when the deployment chooses it, the Responses API.
 //!
 //! Only normalized, bounded data crosses this boundary. In particular API keys
 //! and arbitrary provider response bodies are never persisted as run events.
@@ -14,14 +15,18 @@ use crate::{
     agent_tools::ToolDefinition,
     agents::{AgentProviderConfig, MAX_PROVIDER_BODY_BYTES, MAX_PROVIDER_FRAME_BUFFER_BYTES},
 };
+use attricat_domain::states::AgentProviderApi;
 
+mod responses;
 mod stream;
 
+use responses::{MAX_RESPONSES_EVENT_BYTES, Progress, RequestSettings, ResponsesReply};
 use stream::{ReplyBuilder, SseReader};
 
 #[derive(Clone)]
 pub struct OpenAiCompatibleClient {
     client: Client,
+    api: AgentProviderApi,
     base_url: Url,
     api_key: String,
     model: String,
@@ -38,6 +43,10 @@ pub struct ChatMessage {
     pub tool_call_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_calls: Option<Vec<ToolCall>>,
+    /// Opaque items the provider returned with these tool calls and needs
+    /// back, such as encrypted reasoning. Only the Responses API uses them.
+    #[serde(skip)]
+    pub provider_items: Vec<Value>,
 }
 #[derive(Clone, Debug, Serialize)]
 pub struct ChatRequest {
@@ -100,6 +109,10 @@ pub struct AssistantMessage {
     pub content: Option<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub tool_calls: Vec<ToolCall>,
+    /// Opaque items to send back with the tool calls, kept with them but never
+    /// shown to users or given to tools and extensions.
+    #[serde(skip)]
+    pub provider_items: Vec<Value>,
 }
 
 /// How much of a refusal is read for its reason.
@@ -131,6 +144,8 @@ pub enum ResponseLimit {
     AssistantContent,
     ToolCalls,
     ToolCallArguments,
+    /// The opaque items a reply's tool calls need sent back.
+    ProviderItems,
 }
 
 impl std::fmt::Display for ResponseLimit {
@@ -141,6 +156,7 @@ impl std::fmt::Display for ResponseLimit {
             Self::AssistantContent => "assistant text",
             Self::ToolCalls => "tool call count",
             Self::ToolCallArguments => "tool call arguments",
+            Self::ProviderItems => "provider items",
         })
     }
 }
@@ -153,6 +169,7 @@ impl OpenAiCompatibleClient {
             .map_err(|_| ProviderError::Unavailable)?;
         Ok(Self {
             client,
+            api: config.api,
             base_url: config.base_url.clone(),
             api_key: config.api_key().to_owned(),
             model: config.model.clone(),
@@ -175,10 +192,22 @@ impl OpenAiCompatibleClient {
         tools: Vec<ToolDefinition>,
         tool_choice: Option<ToolChoice>,
     ) -> Result<ChatCompletion, ProviderError> {
-        let url = chat_completions_url(&self.base_url);
-        let response = self
+        if self.api == AgentProviderApi::Responses {
+            let body = self
+                .read_body(self.responses_request(messages, tools, tool_choice, false))
+                .await?;
+            let body: Value =
+                serde_json::from_slice(&body).map_err(|_| ProviderError::Malformed)?;
+            return Ok(ChatCompletion {
+                choices: vec![Choice {
+                    message: ResponsesReply::read(&body)?,
+                    finish_reason: None,
+                }],
+            });
+        }
+        let request = self
             .client
-            .post(url)
+            .post(api_url(&self.base_url, CHAT_COMPLETIONS_PATH))
             .bearer_auth(&self.api_key)
             .json(&ChatRequest {
                 model: self.model.clone(),
@@ -188,11 +217,15 @@ impl OpenAiCompatibleClient {
                 parallel_tool_calls: false,
                 tool_choice,
                 stream: false,
-            })
-            .send()
-            .await
-            .map_err(map_request_error)?;
-        let response = accepted(response).await?;
+            });
+        let body = self.read_body(request).await?;
+        serde_json::from_slice(&body).map_err(|_| ProviderError::Malformed)
+    }
+
+    /// Sends a request and reads its whole body, within the limit on a
+    /// non-streamed reply.
+    async fn read_body(&self, request: reqwest::RequestBuilder) -> Result<Vec<u8>, ProviderError> {
+        let response = accepted(request.send().await.map_err(map_request_error)?).await?;
         if response
             .content_length()
             .is_some_and(|length| length > MAX_PROVIDER_BODY_BYTES as u64)
@@ -212,7 +245,31 @@ impl OpenAiCompatibleClient {
             }
             body.extend_from_slice(&chunk);
         }
-        serde_json::from_slice(&body).map_err(|_| ProviderError::Malformed)
+        Ok(body)
+    }
+
+    /// A `POST /responses` request.
+    fn responses_request(
+        &self,
+        messages: Vec<ChatMessage>,
+        tools: Vec<ToolDefinition>,
+        tool_choice: Option<ToolChoice>,
+        stream: bool,
+    ) -> reqwest::RequestBuilder {
+        let settings = RequestSettings {
+            model: &self.model,
+            reasoning_effort: self.reasoning_effort.as_deref(),
+        };
+        self.client
+            .post(api_url(&self.base_url, RESPONSES_PATH))
+            .bearer_auth(&self.api_key)
+            .json(&responses::request_body(
+                &settings,
+                messages,
+                tools,
+                tool_choice,
+                stream,
+            ))
     }
     /// Reads OpenAI SSE frames and invokes `on_delta` for each non-empty text
     /// delta. Tool calls are returned after the terminal frame.
@@ -222,10 +279,12 @@ impl OpenAiCompatibleClient {
         tools: Vec<ToolDefinition>,
         mut on_delta: impl FnMut(&str),
     ) -> Result<AssistantMessage, ProviderError> {
-        let url = chat_completions_url(&self.base_url);
+        if self.api == AgentProviderApi::Responses {
+            return self.stream_responses(messages, tools, on_delta).await;
+        }
         let response = self
             .client
-            .post(url)
+            .post(api_url(&self.base_url, CHAT_COMPLETIONS_PATH))
             .bearer_auth(&self.api_key)
             .json(&ChatRequest {
                 model: self.model.clone(),
@@ -282,14 +341,52 @@ impl OpenAiCompatibleClient {
         }
         Err(ProviderError::Malformed)
     }
+
+    /// Streams a Responses API reply, which ends with its completed event.
+    async fn stream_responses(
+        &self,
+        messages: Vec<ChatMessage>,
+        tools: Vec<ToolDefinition>,
+        mut on_delta: impl FnMut(&str),
+    ) -> Result<AssistantMessage, ProviderError> {
+        let response = self
+            .responses_request(messages, tools, None, true)
+            .send()
+            .await
+            .map_err(map_request_error)?;
+        let response = accepted(response).await?;
+        let mut stream = response.bytes_stream();
+        let mut events = SseReader::new(MAX_RESPONSES_EVENT_BYTES);
+        let mut reply = ResponsesReply::default();
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk.map_err(|error| {
+                tracing::warn!(error = %error, "agent provider stream failed");
+                ProviderError::Unavailable
+            })?;
+            for data in events.push(&chunk)? {
+                // Not sent by OpenAI, but some compatible providers end with it.
+                if data == "[DONE]" {
+                    return reply.finish();
+                }
+                let event: Value =
+                    serde_json::from_str(&data).map_err(|_| ProviderError::Malformed)?;
+                if let Progress::Finished = reply.apply(&event, &mut on_delta)? {
+                    return reply.finish();
+                }
+            }
+        }
+        Err(ProviderError::Malformed)
+    }
 }
 
-fn chat_completions_url(base_url: &Url) -> Url {
+const CHAT_COMPLETIONS_PATH: &str = "chat/completions";
+const RESPONSES_PATH: &str = "responses";
+
+/// The URL of an API at `path` under the provider's base URL, keeping its
+/// version path, such as `/v1`.
+fn api_url(base_url: &Url, path: &str) -> Url {
     let mut url = base_url.clone();
-    url.set_path(&format!(
-        "{}/chat/completions",
-        url.path().trim_end_matches('/')
-    ));
+    url.set_path(&format!("{}/{path}", url.path().trim_end_matches('/')));
     url
 }
 
@@ -324,27 +421,57 @@ impl RefusalReason {
             #[serde(default)]
             param: Option<String>,
         }
-        let text = |value: &str| {
-            let value = value.trim();
-            (!value.is_empty()).then(|| value.chars().take(MAX_LOGGED_REASON_CHARS).collect())
-        };
         match serde_json::from_slice::<Envelope>(body) {
-            Ok(Envelope { error }) => Self {
-                // Some providers send a numeric code.
-                code: error.code.and_then(|code| match code {
-                    serde_json::Value::String(code) => text(&code),
-                    serde_json::Value::Number(code) => Some(code.to_string()),
-                    _ => None,
-                }),
-                kind: error.kind.as_deref().and_then(text),
-                param: error.param.as_deref().and_then(text),
-                message: error.message.as_deref().and_then(text),
-            },
+            Ok(Envelope { error }) => Self::from_fields(
+                error.code.as_ref(),
+                error.kind.as_deref(),
+                error.param.as_deref(),
+                error.message.as_deref(),
+            ),
             Err(_) => Self {
-                message: text(&String::from_utf8_lossy(body)),
+                message: logged_text(&String::from_utf8_lossy(body)),
                 ..Self::default()
             },
         }
+    }
+
+    /// The reason from its fields, each trimmed and cut short for the log.
+    fn from_fields(
+        code: Option<&Value>,
+        kind: Option<&str>,
+        param: Option<&str>,
+        message: Option<&str>,
+    ) -> Self {
+        Self {
+            // Some providers send a numeric code.
+            code: code.and_then(|code| match code {
+                Value::String(code) => logged_text(code),
+                Value::Number(code) => Some(code.to_string()),
+                _ => None,
+            }),
+            kind: kind.and_then(logged_text),
+            param: param.and_then(logged_text),
+            message: message.and_then(logged_text),
+        }
+    }
+
+    /// Whether the provider refused the request for its length.
+    fn refuses_length(&self) -> bool {
+        [&self.code, &self.message]
+            .into_iter()
+            .flatten()
+            .any(|text| refuses_length(text.as_bytes()))
+    }
+
+    /// Logs why a reply the provider had accepted failed.
+    fn log_failure(&self, summary: &'static str) {
+        tracing::warn!(
+            provider_code = self.code.as_deref(),
+            provider_type = self.kind.as_deref(),
+            provider_param = self.param.as_deref(),
+            provider_message = self.message.as_deref(),
+            "{summary}"
+        );
     }
 
     fn log(&self, status: StatusCode, summary: &'static str) {
@@ -357,6 +484,12 @@ impl RefusalReason {
             "{summary}"
         );
     }
+}
+
+/// Text a provider sent about an error, trimmed and cut short for the log.
+fn logged_text(value: &str) -> Option<String> {
+    let value = value.trim();
+    (!value.is_empty()).then(|| value.chars().take(MAX_LOGGED_REASON_CHARS).collect())
 }
 
 /// Reads at most `MAX_REFUSAL_BODY_BYTES` of a refusal's body.
@@ -512,14 +645,16 @@ mod tests {
     }
 
     use super::{
-        ChatRequest, OpenAiCompatibleClient, ProviderError, ResponseLimit, ToolChoice,
-        chat_completions_url,
+        CHAT_COMPLETIONS_PATH, ChatMessage, ChatRequest, OpenAiCompatibleClient, ProviderError,
+        RESPONSES_PATH, ResponseLimit, ToolCall, ToolChoice, api_url,
+        responses::tests::recording_client,
         stream::{PartialToolCall, finish_calls},
     };
     use crate::agents::{
         AgentProviderConfig, MAX_ASSISTANT_CONTENT_BYTES, MAX_PROVIDER_BODY_BYTES,
         MAX_PROVIDER_FRAME_BUFFER_BYTES, MAX_TOOL_CALL_ARGUMENT_BYTES, MAX_TOOL_CALLS,
     };
+    use attricat_domain::states::AgentProviderApi;
     use axum::{
         Router,
         body::Body,
@@ -528,6 +663,8 @@ mod tests {
     };
     use futures_util::StreamExt;
     use url::Url;
+
+    use crate::agent_tools::{ToolDefinition, ToolFunction};
 
     async fn mock_client(body: String) -> (OpenAiCompatibleClient, tokio::task::JoinHandle<()>) {
         let frames = body
@@ -563,11 +700,84 @@ mod tests {
     }
 
     #[test]
-    fn preserves_the_provider_version_path_when_building_chat_url() {
+    fn preserves_the_provider_version_path_when_building_api_urls() {
+        let base = Url::parse("http://provider.test/v1").unwrap();
         assert_eq!(
-            chat_completions_url(&Url::parse("http://provider.test/v1").unwrap()).as_str(),
+            api_url(&base, CHAT_COMPLETIONS_PATH).as_str(),
             "http://provider.test/v1/chat/completions"
         );
+        assert_eq!(
+            api_url(&base, RESPONSES_PATH).as_str(),
+            "http://provider.test/v1/responses"
+        );
+    }
+
+    /// The exact bytes a Chat Completions request sends when `LLM_API` is not
+    /// set, so that adding the Responses API cannot change them. Kept items
+    /// on a tool-call message are never sent here.
+    #[test]
+    fn sends_chat_completions_requests_unchanged_when_no_api_is_chosen() {
+        tokio::runtime::Runtime::new().unwrap().block_on(async {
+            let (client, received, server) = recording_client(
+                &[],
+                "/v1/chat/completions",
+                vec![(axum::http::StatusCode::OK, "data: {\"choices\":[{\"delta\":{\"content\":\"Done.\"}}]}\n\ndata: [DONE]\n\n".to_owned())],
+            )
+            .await;
+            assert_eq!(client.api, AgentProviderApi::ChatCompletions);
+            let call: ToolCall = serde_json::from_value(serde_json::json!({
+                "id": "call_1",
+                "type": "function",
+                "function": {"name": "get_record", "arguments": "{\"id\":\"r1\"}"},
+            }))
+            .unwrap();
+            let message = |role: &str, content: serde_json::Value| ChatMessage {
+                role: role.into(),
+                content,
+                tool_call_id: None,
+                tool_calls: None,
+                provider_items: Vec::new(),
+            };
+            let messages = vec![
+                message("system", serde_json::json!("Be brief.")),
+                message("user", serde_json::json!("Show r1")),
+                ChatMessage {
+                    tool_calls: Some(vec![call]),
+                    provider_items: vec![serde_json::json!({"type": "reasoning", "encrypted_content": "secret"})],
+                    ..message("assistant", serde_json::Value::Null)
+                },
+                ChatMessage {
+                    tool_call_id: Some("call_1".into()),
+                    ..message("tool", serde_json::json!([{"type": "text", "text": "{}"}]))
+                },
+            ];
+            let tools = vec![ToolDefinition {
+                kind: "function",
+                function: ToolFunction {
+                    name: "get_record",
+                    description: "Reads a record.",
+                    parameters: serde_json::json!({"type": "object"}),
+                },
+            }];
+            client.stream(messages, tools, |_| {}).await.unwrap();
+            server.abort();
+            let expected = format!(
+                concat!(
+                    r#"{{"model":"{}","messages":["#,
+                    r#"{{"role":"system","content":"Be brief."}},"#,
+                    r#"{{"role":"user","content":"Show r1"}},"#,
+                    r#"{{"role":"assistant","content":null,"tool_calls":[{{"id":"call_1","type":"function","function":{{"name":"get_record","arguments":"{{\"id\":\"r1\"}}"}}}}]}},"#,
+                    r#"{{"role":"tool","content":[{{"type":"text","text":"{{}}"}}],"tool_call_id":"call_1"}}],"#,
+                    r#""tools":[{{"type":"function","function":{{"name":"get_record","description":"Reads a record.","parameters":{{"type":"object"}}}}}}],"#,
+                    r#""parallel_tool_calls":false,"stream":true}}"#,
+                ),
+                client.model
+            );
+            assert_eq!(
+                std::str::from_utf8(&received.lock().unwrap()[0]).unwrap(),
+                expected
+            );
+        });
     }
 
     #[test]

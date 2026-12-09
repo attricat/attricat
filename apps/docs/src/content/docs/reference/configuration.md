@@ -236,18 +236,25 @@ Attricat sends password-reset, invitation, and onboarding email over SMTP.
 
 ## Agents
 
-Agents are off until the `llm_api_key` [secret](#secrets) is provided. The rest of the API starts normally without it. The provider must be compatible with the OpenAI Chat Completions API. See [Agents and approvals](/guides/agents/) for what data a provider receives.
+Agents are off until the `llm_api_key` [secret](#secrets) is provided. The rest of the API starts normally without it. The provider must be compatible with the OpenAI Chat Completions API or, with `LLM_API=responses`, the Responses API. See [Agents and approvals](/guides/agents/) for what data a provider receives.
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `LLM_BASE_URL` | `https://api.openai.com/v1` | Absolute base URL of the Chat Completions API. |
+| `LLM_API` | `chat_completions` | Which provider API to use: `chat_completions` or `responses`. Recorded on every run. See [Choosing the API](#choosing-the-api). |
+| `LLM_BASE_URL` | `https://api.openai.com/v1` | Absolute base URL of the provider's API. |
 | `LLM_MODEL` | `gpt-4o-mini` | Model identifier. Recorded on every run. |
-| `LLM_REASONING_EFFORT` | Unset | Optional `reasoning_effort` sent with every request. Some models reject function tools unless this is `none`. |
+| `LLM_REASONING_EFFORT` | Unset | Optional reasoning effort sent with every request. `none` works only on models that accept it. Reasoning models that reject `none` need `LLM_API=responses` to call tools. |
 | `LLM_REQUEST_TIMEOUT_SECONDS` | `60` | Timeout for one provider request, 1 to 3600, including reading the whole streamed reply. |
 | `LLM_RUN_TIMEOUT_SECONDS` | `300` | Timeout for a whole agent run, 1 to 3600. |
 | `LLM_MAX_TOOL_ROUNDS` | `25` | How many times an agent may call tools and continue before it stops, counted again after each approval, 1 to 100. |
 
-These agent limits are fixed: 32 KiB per user message, 16 attachments per message, 5 MiB per inline image, 64 KiB per serialized tool result, and 32 tool calls per provider response.
+These agent limits are fixed: 32 KiB per user message, 16 attachments per message, 5 MiB per inline image, 64 KiB per serialized tool result, and 32 tool calls per provider response. A provider reply may carry up to 32 KiB of text and 16 KiB of arguments per tool call; a longer one fails the run as too large.
+
+### Choosing the API
+
+Keep `chat_completions` unless your model needs the Responses API. Most OpenAI-compatible providers offer Chat Completions. Choose `responses` for a reasoning model that cannot turn reasoning off and refuses tools through Chat Completions. Its provider must offer the Responses API at `LLM_BASE_URL`.
+
+With the Responses API, Attricat asks the provider not to store anything. With `LLM_REASONING_EFFORT` set, when the model reasons before calling a tool, the provider returns its reasoning encrypted, and Attricat sends it back with the tool's result. It is kept with the conversation's message, never shown to anyone or given to tools or extensions, and deleted with the conversation.
 
 ## Extensions
 

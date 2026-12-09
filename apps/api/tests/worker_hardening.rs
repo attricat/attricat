@@ -31,8 +31,7 @@ async fn agent_task(repository: &AttricatRepository) -> ClaimedTask {
         .create_agent_run_for_user(
             conversation.id,
             BOOTSTRAP_OWNER_ID.parse().unwrap(),
-            "http://127.0.0.1:1/v1",
-            "test",
+            api::repository::ProviderSnapshot::chat_completions("http://127.0.0.1:1/v1", "test"),
         )
         .await
         .unwrap();

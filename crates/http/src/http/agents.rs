@@ -519,8 +519,7 @@ pub(super) async fn send_message(
             user,
             Value::String(input.content),
             &input.attachment_ids,
-            config.base_url.as_str(),
-            &config.model,
+            config.snapshot(),
             input.draft_values.map(|values| json!(values)).as_ref(),
         )
         .await?;

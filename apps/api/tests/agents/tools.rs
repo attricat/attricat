@@ -1243,8 +1243,7 @@ async fn read_only_runs_offer_no_mutations_and_refuse_one_named_anyway(pool: PgP
         .create_agent_run_for_user(
             conversation.id,
             BOOTSTRAP_OWNER_ID.parse().unwrap(),
-            config.base_url.as_str(),
-            &config.model,
+            config.snapshot(),
         )
         .await
         .unwrap();
@@ -1628,12 +1627,7 @@ async fn agent_finds_a_named_record_and_counts_what_links_to_it(pool: PgPool) {
         .await
         .unwrap();
     let run = repository
-        .create_agent_run_for_user(
-            conversation.id,
-            actor,
-            config.base_url.as_str(),
-            &config.model,
-        )
+        .create_agent_run_for_user(conversation.id, actor, config.snapshot())
         .await
         .unwrap();
     let provider_client = api::agent_provider::OpenAiCompatibleClient::new(&config).unwrap();

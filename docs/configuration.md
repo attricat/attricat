@@ -41,9 +41,10 @@ or inaccessible configured bucket.
 | `ATTRICAT_FARO_URL` | Unset | API | Grafana Faro collector URL, published as `faro` in `GET /client-config` with the release version. The web app then lazy-loads the Faro SDK and reports errors, web vitals and page timings, with views named by route template and query strings and fragments stripped from every URL. Must be http(s) without credentials, query or fragment. Unset keeps browser telemetry off and the SDK unloaded. |
 | `ATTRICAT_FARO_ENVIRONMENT` | Unset | API | Faro `app.environment`, such as `production` or `staging`. Requires `ATTRICAT_FARO_URL`. |
 | `ATTRICAT_DEVTOOLS` | `true` locally | API process and Vite | Shared switch for development tooling. It controls the web Inspector and sanitized Explorer `Server-Timing` metrics, including aggregate SQL execution time and query count; these Explorer metrics are absent when disabled. Other builds, including production, load the Inspector on demand only in a browser where local storage `attricat.inspector-enabled` is `true`; it then shows server status, the running build, and the session, but no Explorer timings unless the API also enables this setting. SQL statements and bind values are never exposed. |
-| `LLM_BASE_URL` | `https://api.openai.com/v1` | API only | Absolute HTTP(S) base URL for OpenAI-compatible Chat Completions. |
+| `LLM_API` | `chat_completions` | API only | Wire API the agent provider is spoken to with: `chat_completions` (`POST {LLM_BASE_URL}/chat/completions`) or `responses` (`POST {LLM_BASE_URL}/responses`). Anything else fails startup. Recorded on each run beside its provider URL and model. See [Choosing the agent provider API](#choosing-the-agent-provider-api). |
+| `LLM_BASE_URL` | `https://api.openai.com/v1` | API only | Absolute HTTP(S) base URL of the OpenAI-compatible provider, under which the API `LLM_API` selects is called. |
 | `LLM_MODEL` | `gpt-4o-mini` | API only | Provider model identifier captured on each run, never a browser-selected setting. |
-| `LLM_REASONING_EFFORT` | Unset | API only | Optional Chat Completions `reasoning_effort` value sent on every agent provider request when configured. Use a value supported by your provider/model (for example, `none` for models that reject function tools with reasoning enabled); omitted by default for providers that do not support it. This does not switch the adapter to the Responses API. |
+| `LLM_REASONING_EFFORT` | Unset | API only | Optional reasoning effort sent on every agent provider request: `reasoning_effort` with Chat Completions, `reasoning.effort` with the Responses API. Omitted when unset, for providers that do not support it. Use a value your model accepts. `none` turns reasoning off only on models that accept it; some of those reject function tools with Chat Completions unless reasoning is off. Reasoning models that reject `none` need `LLM_API=responses` to call tools. |
 | `LLM_REQUEST_TIMEOUT_SECONDS` | `60` | API only | Per-provider-request timeout, 1–3600 seconds. It covers reading the whole reply, so a streamed reply must finish within it. |
 | `LLM_RUN_TIMEOUT_SECONDS` | `300` | API only | Total agent-run timeout, 1–3600 seconds. |
 | `LLM_MAX_TOOL_ROUNDS` | `25` | API only | Model and tool round trips one agent run may take between human approvals, 1–100. A run that exceeds it fails with `tool_limit`. |
@@ -127,6 +128,31 @@ or inaccessible configured bucket.
 | `RUSTFS_CONSOLE_PORT` | `9001` | Docker Compose | Worktree-specific host port for the local RustFS console. |
 | `REDIS_PORT` | `6379` | Docker Compose | Worktree-specific host port for the local Redis that `just dev` starts. The API uses it only with `CACHE_BACKEND=redis`. |
 
+
+### Choosing the agent provider API
+
+Keep the default, `chat_completions`, for providers and models that offer
+Chat Completions with function tools, which most OpenAI-compatible providers
+do. Set `LLM_API=responses` for a reasoning model that cannot turn reasoning
+off and rejects function tools with Chat Completions; its provider must offer
+the Responses API at `LLM_BASE_URL`. The choice is the deployment's, never
+inferred from the model's name.
+
+With the Responses API, requests stay stateless (`store: false`) and never
+refer to an earlier response. When `LLM_REASONING_EFFORT` is set, Attricat
+asks for the model's reasoning back encrypted; when the model reasons before
+calling a tool, Attricat keeps that reasoning with the run's tool-call
+message, as the provider returned it, and sends it back with the tool's result
+in the next request. It is never shown to users or given to tools or
+extensions, and conversation retention removes it with its message.
+
+Both APIs bound what a reply may carry by what Attricat keeps of it: 32 KiB of
+text, 32 tool calls of up to 16 KiB of arguments each, 64 KiB per streamed
+event (larger for the Responses API's final event, which repeats the reply),
+and 1 MiB of encrypted reasoning. A reply over one of these fails the run with
+`provider_response_too_large`. A stream has no limit on its total size, since
+most of it is per-token framing; `LLM_REQUEST_TIMEOUT_SECONDS` bounds how long
+it may take.
 ## Secrets
 
 Secrets are never read from environment variables, where they would show in

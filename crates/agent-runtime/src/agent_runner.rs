@@ -237,6 +237,7 @@ async fn drive(
         )),
         tool_call_id: None,
         tool_calls: None,
+        provider_items: Vec::new(),
     }];
     // Newest first, so the images left out of a long history are the oldest.
     let mut image_bytes_left = MAX_REQUEST_IMAGE_BYTES;
@@ -303,6 +304,7 @@ async fn drive(
     let AssistantMessage {
         content,
         tool_calls,
+        provider_items,
     } = answer;
     if let Some(content) = content {
         repository
@@ -319,11 +321,11 @@ async fn drive(
     }
     if !tool_calls.is_empty() {
         repository
-            .append_conversation_message(
+            .append_assistant_tool_calls(
                 conversation_id,
-                Some(run_id),
-                "assistant",
+                run_id,
                 json!({"tool_calls": tool_calls}),
+                &provider_items,
             )
             .await?;
     }
@@ -800,6 +802,7 @@ mod tests {
             content,
             tool_call_id: None,
             tool_calls: None,
+            provider_items: Vec::new(),
         }
     }
 
@@ -810,6 +813,7 @@ mod tests {
             .collect::<Vec<_>>();
         ChatMessage {
             tool_calls: Some(serde_json::from_value::<Vec<ToolCall>>(json!(calls)).unwrap()),
+            provider_items: Vec::new(),
             ..message("assistant", serde_json::Value::Null)
         }
     }

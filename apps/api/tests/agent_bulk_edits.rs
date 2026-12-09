@@ -1,10 +1,7 @@
 use crate::support;
 
-use api::states::AgentRunStatus;
-use std::sync::{
-    Arc,
-    atomic::{AtomicUsize, Ordering},
-};
+use api::states::{AgentProviderApi, AgentRunStatus};
+use std::sync::{Arc, Mutex};
 
 use api::{
     agent_tools::{ToolError, execute_mutation, tool_error_payload},
@@ -209,33 +206,90 @@ async fn filters_resolve_to_pinned_records_within_the_limit_and_never_statuses(p
     server.abort();
 }
 
+/// The request bodies a mock provider received, in order.
+type Received = Arc<Mutex<Vec<Value>>>;
+
 /// An OpenAI-compatible provider that answers with `first` once, then with a
 /// plain reply.
-async fn scripted_provider(first: Value) -> (String, JoinHandle<()>, Arc<AtomicUsize>) {
-    let calls = Arc::new(AtomicUsize::new(0));
-    let counted = calls.clone();
+async fn scripted_provider(first: Value) -> (String, JoinHandle<()>, Received) {
+    scripted_provider_speaking(AgentProviderApi::ChatCompletions, first).await
+}
+
+/// Encrypted reasoning, as the Responses API returns it for a stateless request.
+fn reasoning_item() -> Value {
+    json!({"id": "rs_bulk", "type": "reasoning", "summary": [], "encrypted_content": "gAAAAABopaque-reasoning"})
+}
+
+/// The provider's first reply calls the bulk edit with `first` as its
+/// arguments; later replies say it is done.
+fn scripted_reply(api: AgentProviderApi, call: usize, first: &Value) -> String {
+    match api {
+        AgentProviderApi::ChatCompletions => {
+            let delta = if call == 0 {
+                json!({"tool_calls":[{"index":0,"id":"call_bulk","type":"function","function":{"name":"bulk_set_record_values","arguments":first.to_string()}}]})
+            } else {
+                json!({"content":"Done."})
+            };
+            format!(
+                "data: {}\n\ndata: [DONE]\n\n",
+                json!({"choices":[{"delta":delta}]})
+            )
+        }
+        AgentProviderApi::Responses => {
+            let events = if call == 0 {
+                let arguments = first.to_string();
+                let (head, tail) = arguments.split_at(arguments.len() / 2);
+                let item = json!({"id": "fc_bulk", "type": "function_call", "status": "completed", "call_id": "call_bulk", "name": "bulk_set_record_values", "arguments": arguments});
+                vec![
+                    json!({"type": "response.output_item.done", "output_index": 0, "item": reasoning_item()}),
+                    json!({"type": "response.output_item.added", "output_index": 1, "item": {"id": "fc_bulk", "type": "function_call", "call_id": "call_bulk", "name": "bulk_set_record_values", "arguments": ""}}),
+                    json!({"type": "response.function_call_arguments.delta", "item_id": "fc_bulk", "output_index": 1, "delta": head}),
+                    json!({"type": "response.function_call_arguments.delta", "item_id": "fc_bulk", "output_index": 1, "delta": tail}),
+                    json!({"type": "response.output_item.done", "output_index": 1, "item": item}),
+                ]
+            } else {
+                vec![
+                    json!({"type": "response.output_text.delta", "item_id": "msg_1", "output_index": 0, "content_index": 0, "delta": "Done."}),
+                ]
+            };
+            events
+                .into_iter()
+                .chain([json!({"type": "response.completed", "response": {"id": "resp_bulk", "status": "completed"}})])
+                .map(|event| format!("event: {}\ndata: {event}\n\n", event["type"].as_str().unwrap()))
+                .collect()
+        }
+    }
+}
+
+/// Like [`scripted_provider`], spoken to with `api`.
+async fn scripted_provider_speaking(
+    api: AgentProviderApi,
+    first: Value,
+) -> (String, JoinHandle<()>, Received) {
+    let received = Received::default();
+    let recorded = received.clone();
+    let path = match api {
+        AgentProviderApi::ChatCompletions => "/v1/chat/completions",
+        AgentProviderApi::Responses => "/v1/responses",
+    };
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move {
         axum::serve(
             listener,
             Router::new().route(
-                "/v1/chat/completions",
-                post(move || {
-                    let first = first.clone();
-                    let call = counted.fetch_add(1, Ordering::SeqCst);
+                path,
+                post(move |axum::Json(request): axum::Json<Value>| {
+                    let call = {
+                        let mut received = recorded.lock().unwrap();
+                        received.push(request);
+                        received.len() - 1
+                    };
+                    let body = scripted_reply(api, call, &first);
                     async move {
-                        let delta = if call == 0 {
-                            json!({"tool_calls":[{"index":0,"id":"call_bulk","type":"function","function":{"name":"bulk_set_record_values","arguments":first.to_string()}}]})
-                        } else {
-                            json!({"content":"Done."})
-                        };
                         axum::response::Response::builder()
                             .header("content-type", "text/event-stream")
-                            .body(axum::body::Body::from(format!(
-                                "data: {}\n\ndata: [DONE]\n\n",
-                                json!({"choices":[{"delta":delta}]})
-                            )))
+                            .body(axum::body::Body::from(body))
                             .unwrap()
                     }
                 }),
@@ -244,7 +298,7 @@ async fn scripted_provider(first: Value) -> (String, JoinHandle<()>, Arc<AtomicU
         .await
         .unwrap();
     });
-    (format!("http://{address}/v1"), server, calls)
+    (format!("http://{address}/v1"), server, received)
 }
 
 struct Run {
@@ -256,9 +310,19 @@ struct Run {
 }
 
 async fn start_run(pool: &PgPool, initiator: Uuid, provider: &str) -> Run {
+    start_run_speaking(pool, initiator, provider, AgentProviderApi::ChatCompletions).await
+}
+
+async fn start_run_speaking(
+    pool: &PgPool,
+    initiator: Uuid,
+    provider: &str,
+    api: AgentProviderApi,
+) -> Run {
     let config = AgentProviderConfig::from_values(
         |name| match name {
             "LLM_BASE_URL" => Some(provider.to_owned()),
+            "LLM_API" => Some(api.as_str().to_owned()),
             _ => None,
         },
         Some(secrecy::SecretString::from("test-key")),
@@ -271,12 +335,7 @@ async fn start_run(pool: &PgPool, initiator: Uuid, provider: &str) -> Run {
         .await
         .unwrap();
     let run = repository
-        .create_agent_run_for_user(
-            conversation.id,
-            initiator,
-            config.base_url.as_str(),
-            &config.model,
-        )
+        .create_agent_run_for_user(conversation.id, initiator, config.snapshot())
         .await
         .unwrap();
     let client = api::agent_provider::OpenAiCompatibleClient::new(&config).unwrap();
@@ -407,6 +466,76 @@ async fn approved_bulk_edits_apply_record_by_record_and_stop_at_a_stale_record(p
 }
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
+async fn runs_an_approved_edit_through_either_provider_api(pool: PgPool) {
+    let (base, server) = start_server(pool.clone()).await;
+    create_blueprint(&authenticated_client(), &base, PRODUCT).await;
+    let repository = scoped(&pool).await;
+    for api in AgentProviderApi::ALL.iter().copied() {
+        let record = product(&repository, "Boot", "Acme").await;
+        let (provider, provider_server, received) = scripted_provider_speaking(
+            api,
+            json!({"items": [{"record_id": record, "values": [{"attribute_code":"brand","value":"Acme Co"}]}]}),
+        )
+        .await;
+        let run = start_run_speaking(&pool, owner(), &provider, api).await;
+        run.approve().await;
+        provider_server.abort();
+
+        assert_eq!(brand(&repository, record).await, "Acme Co", "{api}");
+        let finished = repository.get_agent_run(run.run).await.unwrap();
+        assert_eq!(finished.status, AgentRunStatus::Completed, "{api}");
+        assert_eq!(finished.provider_api, api);
+        let received = received.lock().unwrap().clone();
+        assert_eq!(received.len(), 2, "{api}");
+        let messages: Value = authenticated_client()
+            .get(format!(
+                "{base}/agent/conversations/{}/messages",
+                run.conversation
+            ))
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(
+            messages.as_array().unwrap().last().unwrap()["content"],
+            "Done."
+        );
+        // Reasoning goes back to the provider and nowhere else.
+        assert!(!messages.to_string().contains("opaque-reasoning"), "{api}");
+        match api {
+            AgentProviderApi::ChatCompletions => {
+                let sent = &received[1]["messages"];
+                assert!(!sent.to_string().contains("opaque-reasoning"));
+                assert_eq!(
+                    sent.as_array().unwrap().last().unwrap()["tool_call_id"],
+                    "call_bulk"
+                );
+            }
+            AgentProviderApi::Responses => {
+                let input = received[1]["input"].as_array().unwrap();
+                let kinds: Vec<&str> = input
+                    .iter()
+                    .filter_map(|item| item["type"].as_str())
+                    .collect();
+                assert_eq!(
+                    kinds[kinds.len() - 3..],
+                    ["reasoning", "function_call", "function_call_output"]
+                );
+                assert_eq!(input[input.len() - 3], reasoning_item());
+                assert_eq!(input[input.len() - 1]["call_id"], "call_bulk");
+                assert_eq!(received[1]["store"], false);
+                assert!(received[1].get("previous_response_id").is_none());
+            }
+        }
+    }
+    server.abort();
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
 async fn proposals_over_the_workspace_limit_return_to_the_agent(pool: PgPool) {
     let (base, server) = start_server(pool.clone()).await;
     create_blueprint(&authenticated_client(), &base, PRODUCT).await;
@@ -433,7 +562,7 @@ async fn proposals_over_the_workspace_limit_return_to_the_agent(pool: PgPool) {
             .is_empty(),
         "nothing awaits approval"
     );
-    assert_eq!(calls.load(Ordering::SeqCst), 2, "the agent saw the error");
+    assert_eq!(calls.lock().unwrap().len(), 2, "the agent saw the error");
     let messages = repository
         .conversation_messages(run.conversation)
         .await
