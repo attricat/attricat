@@ -35,6 +35,7 @@ mod pagination;
 mod presentation_assets;
 mod record_comments;
 mod record_controls;
+mod record_events;
 mod record_reads;
 mod records;
 mod reusable_attributes;
@@ -135,6 +136,9 @@ pub struct AppState {
     pub request_timeout: Duration,
     /// Separate admission for response bodies that outlive handler execution.
     pub stream_control: StreamControl,
+    /// Admission for record change streams, kept apart from `stream_control`
+    /// so open record pages cannot crowd out agent run streams.
+    pub record_stream_control: StreamControl,
     pub readiness_permits: Arc<Semaphore>,
     pub default_body_limit: usize,
     /// Enables sanitized development-only timing phases for the Explorer.

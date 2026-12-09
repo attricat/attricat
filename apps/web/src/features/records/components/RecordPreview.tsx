@@ -27,6 +27,7 @@ import {
 import { statusParentContexts } from '../status';
 import { useRecordContextSelection } from '../useRecordContexts';
 import { useRecordPreviewData } from '../useRecordPreviewData';
+import { useRecordLiveUpdates } from '../useRecordLiveUpdates';
 import { DataQualityFindingsChip } from './DataQualityFindingsChip';
 import { RecordExportStatusChip } from '../../extension-exports/RecordExportStatusChip';
 import { reversalRelationship } from '../movements';
@@ -155,6 +156,8 @@ export const RecordPreview = ({
   const publications = useRecordPublications(recordId, contextId, canPublish);
   const { blueprint, recordForm, resolved, statusTransitions } =
     useRecordPreviewData(recordId, contextId);
+  // Values saved elsewhere, such as an extension's recalculation, show here.
+  useRecordLiveUpdates(recordId, recordForm.data?.record.updated_at);
   const reversalAttribute = reversalRelationship(
     blueprint.data?.blueprint.movements ??
       recordForm.data?.blueprint.blueprint.movements,

@@ -5,14 +5,24 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiRequestError } from '../../api/request';
 import { updateRecord, type Attribute } from './api';
-import { RECENT_SAVE_DURATION_MS } from './constants';
+import { MAX_AUTOMATIC_REBASES, RECENT_SAVE_DURATION_MS } from './constants';
 import { fieldSaveRequest, schemaMismatchField } from './recordFieldSaves';
+import {
+  conflictingFields,
+  fetchLatestRecordFields,
+} from './latestRecordFields';
 import { useRecordFieldSaves } from './useRecordFieldSaves';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./api')>()),
   updateRecord: vi.fn(),
 }));
+vi.mock('./latestRecordFields', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./latestRecordFields')>()),
+  fetchLatestRecordFields: vi.fn(),
+}));
+
+const stale = () => new ApiRequestError(409, 'Stale', 'stale_record');
 
 const recordId = '123e4567-e89b-12d3-a456-426614174000';
 const targetId = '123e4567-e89b-12d3-a456-426614174001';
@@ -127,8 +137,111 @@ describe('schemaMismatchField', () => {
   });
 });
 
+describe('conflictingFields', () => {
+  it('names pending fields set elsewhere to another value', () => {
+    expect(
+      conflictingFields(
+        { title: 'Mine', summary: 'Same', price: '3' },
+        { title: 'Old', summary: 'Old', price: '1', total: '1' },
+        { title: 'Theirs', summary: 'Same', price: '1', total: '9' },
+      ),
+    ).toEqual(['title']);
+  });
+
+  it('treats a missing value as empty', () => {
+    expect(conflictingFields({ title: '' }, {}, { title: '' })).toEqual([]);
+    expect(conflictingFields({ title: 'A' }, {}, { title: 'B' })).toEqual([
+      'title',
+    ]);
+  });
+});
+
 describe('useRecordFieldSaves', () => {
-  beforeEach(() => vi.mocked(updateRecord).mockReset());
+  beforeEach(() => {
+    vi.mocked(updateRecord).mockReset();
+    // Without the latest values, every pending field is in conflict.
+    vi.mocked(fetchLatestRecordFields)
+      .mockReset()
+      .mockRejectedValue(new Error('Offline'));
+  });
+
+  it('resends on the latest values when the record changed elsewhere in other fields', async () => {
+    vi.mocked(updateRecord)
+      .mockRejectedValueOnce(stale())
+      .mockResolvedValueOnce(savedRecord('v3') as never);
+    // An extension recalculated the total after this editor's last save.
+    vi.mocked(fetchLatestRecordFields).mockResolvedValueOnce({
+      savedFields: { title: 'Old', summary: 'Recalculated' },
+      updatedAt: 'v2',
+    });
+    const { result } = renderSaves({ title: 'Old', summary: 'Before' });
+
+    act(() => result.current.commit('title', 'Mine'));
+    await waitFor(() => expect(result.current.pending).toEqual({}));
+
+    expect(result.current.conflict).toBe(false);
+    expect(result.current.error).toBeNull();
+    expect(vi.mocked(updateRecord).mock.calls[1]![1]).toMatchObject({
+      expected_updated_at: 'v2',
+      values: [expect.objectContaining({ attribute_code: 'title' })],
+    });
+    expect(result.current.fields).toMatchObject({
+      title: 'Mine',
+      summary: 'Recalculated',
+    });
+  });
+
+  it('drops a pending change the record already has elsewhere', async () => {
+    vi.mocked(updateRecord).mockRejectedValueOnce(stale());
+    vi.mocked(fetchLatestRecordFields).mockResolvedValueOnce({
+      savedFields: { title: 'Mine' },
+      updatedAt: 'v2',
+    });
+    const { result } = renderSaves({ title: 'Old' });
+
+    act(() => result.current.commit('title', 'Mine'));
+    await waitFor(() => expect(result.current.saving).toBe(false));
+    await waitFor(() => expect(result.current.pending).toEqual({}));
+
+    expect(result.current.conflict).toBe(false);
+    expect(updateRecord).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks only about the fields changed on both sides, showing the latest in the others', async () => {
+    vi.mocked(updateRecord).mockRejectedValueOnce(stale());
+    vi.mocked(fetchLatestRecordFields).mockResolvedValueOnce({
+      savedFields: { title: 'Theirs', summary: 'Recalculated' },
+      updatedAt: 'v2',
+    });
+    const { result } = renderSaves({ title: 'Old', summary: 'Before' });
+
+    act(() => result.current.commitMany({ title: 'Mine', related: targetId }));
+    await waitFor(() => expect(result.current.conflict).toBe(true));
+
+    expect(result.current.conflictedFields).toEqual(['title']);
+    expect(result.current.fields).toEqual({
+      title: 'Mine',
+      summary: 'Recalculated',
+      related: targetId,
+    });
+    expect(updateRecord).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops resending when the record keeps changing', async () => {
+    vi.mocked(updateRecord).mockRejectedValue(stale());
+    let version = 1;
+    vi.mocked(fetchLatestRecordFields).mockImplementation(async () => ({
+      savedFields: { title: 'Old', summary: `Recalculated ${version}` },
+      updatedAt: `v${++version}`,
+    }));
+    const { result } = renderSaves({ title: 'Old' });
+
+    act(() => result.current.commit('title', 'Mine'));
+    await waitFor(() => expect(result.current.conflict).toBe(true));
+
+    expect(updateRecord).toHaveBeenCalledTimes(MAX_AUTOMATIC_REBASES + 1);
+    expect(result.current.conflictedFields).toEqual(['title']);
+  });
 
   it('saves each commit against the version the previous save produced', async () => {
     const first = deferred<ReturnType<typeof savedRecord>>();

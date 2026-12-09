@@ -439,6 +439,11 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         http.max_event_streams_per_principal,
         http.event_stream_lifetime,
     );
+    let record_stream_control = StreamControl::new(
+        http.max_record_streams,
+        http.max_record_streams_per_principal,
+        http.event_stream_lifetime,
+    );
     let listener = tokio::net::TcpListener::bind(http.bind_addr).await?;
     tracing::info!(address = %listener.local_addr()?, "API listening");
     let drain_timeout = http.request_timeout + SHUTDOWN_DRAIN_MARGIN;
@@ -475,6 +480,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             request_permits: Arc::new(Semaphore::new(http.max_concurrent_requests)),
             request_timeout: http.request_timeout,
             stream_control: stream_control.clone(),
+            record_stream_control: record_stream_control.clone(),
             readiness_permits: Arc::new(Semaphore::new(READINESS_PROBE_PERMITS)),
             default_body_limit: http.default_body_limit,
             devtools_enabled: http.devtools_enabled,
@@ -512,6 +518,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             }
         }
         stream_control.shutdown();
+        record_stream_control.shutdown();
         let _ = shutdown_sender.send(());
         let _ = shutdown_started.send(());
     })

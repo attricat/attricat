@@ -834,3 +834,9 @@ export const recordsPublicationsResponseSchema = z.object({
 export const schemaMismatchDetailsSchema = z.object({
   instance_path: z.string().default(''),
 });
+
+/** A `record.changed` event: the record's version now. */
+export const recordChangeEventSchema = z.object({
+  record_id: uuidSchema,
+  updated_at: z.string(),
+});

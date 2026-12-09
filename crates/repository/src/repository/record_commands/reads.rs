@@ -72,6 +72,21 @@ impl AttricatRepository {
         .await?)
     }
 
+    /// When a live record last changed, for a change stream to poll cheaply;
+    /// `None` once it is deleted or when it is not in this workspace.
+    pub async fn record_updated_at(
+        &self,
+        record_id: Uuid,
+    ) -> Result<Option<chrono::DateTime<chrono::Utc>>, RepositoryError> {
+        Ok(sqlx::query_scalar(
+            "SELECT updated_at FROM records WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL",
+        )
+        .bind(record_id)
+        .bind(self.workspace_id())
+        .fetch_optional(&self.pool)
+        .await?)
+    }
+
     pub async fn get_record(&self, record_id: Uuid) -> Result<Option<Record>, RepositoryError> {
         Ok(sqlx::query_as::<_, Db<Record>>(
             r#"SELECT id, blueprint_id, blueprint_version, projections, system_tags, system_metadata, ('attricat.sample'=ANY(system_tags)) AS is_sample, created_at, updated_at, deleted_at

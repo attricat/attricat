@@ -494,6 +494,15 @@ The 1.0 WIT `event` record carries no source and cannot gain fields. The 1.1
 converge instead: compare the current value and skip a write that would not
 change it (the reference example does this).
 
+A handler's write reaches record pages that are open at the time, so a value
+an extension calculates after a user's save shows up without a reload or a
+client-side contribution. The page follows the record's
+[change stream](api.md#record-change-streams) and reads it again when it
+moves on. Fields the user has not changed show the new value at once; a field
+the user changed too is kept and offered as a conflict. A save the user makes
+before the page has the handler's write is resent on the latest values when
+the handler only wrote other fields.
+
 This mediation is required: an extension host API must never issue attricat-table
 SQL or implement its own validation, projection, audit, or event logic. Every
 extension-initiated catalog mutation must use `AttricatMutationService` and its

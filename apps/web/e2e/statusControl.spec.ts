@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
+  commitField,
   fieldByLabel,
   createRecordBlueprint,
   recordSave,
@@ -51,11 +52,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(page.getByText('Draft', { exact: true })).toBeVisible();
     const recordUrl = page.url();
     const recordId = recordUrl.split('/').at(-1)!;
+    // One more page follows the record's changes; another misses them, so it
+    // keeps editing the version it loaded.
+    const livePage = await context.newPage();
+    await livePage.goto(recordUrl);
     const stalePage = await context.newPage();
+    await stalePage.route('**/api/records/*/events', (route) => route.abort());
     await stalePage.goto(recordUrl);
-    await expect(
-      stalePage.getByRole('combobox', { name: 'status', exact: true }),
-    ).toBeVisible();
+    for (const other of [livePage, stalePage])
+      await expect(
+        other.getByRole('combobox', { name: 'status', exact: true }),
+      ).toBeVisible();
     const status = page.getByRole('combobox', { name: 'status', exact: true });
     await status.click();
     await expect(
@@ -77,25 +84,50 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.reload();
     await expect(status).toContainText('Live');
 
-    // The other page still edits the version it loaded.
+    // The page following the record shows the saved status without a reload.
+    await expect(
+      livePage.getByRole('combobox', { name: 'status', exact: true }),
+    ).toContainText('Live');
+    await livePage.close();
+
+    // The stale page's save of another field is refused, then resent on the
+    // latest values: nothing to choose, and the status shows the new value.
     const staleStatus = stalePage.getByRole('combobox', {
       name: 'status',
       exact: true,
     });
-    const staleSave = recordSave(stalePage, recordId);
-    await staleStatus.click();
-    await stalePage.getByRole('option', { name: 'Live', exact: true }).click();
-    expect((await staleSave).status()).toBe(409);
-    const conflict = stalePage
+    await expect(staleStatus).toContainText('Draft');
+    const staleTitle = fieldByLabel(stalePage, 'title');
+    await staleTitle.fill('Retitled');
+    const refused = recordSave(stalePage, recordId);
+    await staleTitle.press('Tab');
+    expect((await refused).status()).toBe(409);
+    await expect(staleStatus).toContainText('Live');
+    const conflicts = stalePage
       .getByRole('alert')
-      .filter({ hasText: 'Someone else changed this record' });
+      .filter({ hasText: 'This record was updated while you were editing' });
+    await expect(conflicts).toHaveCount(0);
+    await page.reload();
+    await expect(fieldByLabel(page, 'title')).toHaveValue('Retitled');
+
+    // Both pages change the title: only then is there a choice to make.
+    const title = fieldByLabel(page, 'title');
+    await title.fill('Theirs');
+    await commitField(page, recordId, title);
+    await staleTitle.fill('Mine');
+    const clashing = recordSave(stalePage, recordId);
+    await staleTitle.press('Tab');
+    expect((await clashing).status()).toBe(409);
+    const conflict = conflicts.first();
     await expect(conflict).toBeVisible();
+    await expect(conflict).toContainText('title');
+    await expect(conflict).not.toContainText('status');
     await expect(
       conflict.getByRole('button', { name: 'Keep my changes' }),
     ).toBeVisible();
     await conflict.getByRole('button', { name: 'Use latest values' }).click();
     await expect(conflict).toBeHidden();
-    await expect(staleStatus).toContainText('Live');
+    await expect(staleTitle).toHaveValue('Theirs');
     await stalePage.close();
   });
 }

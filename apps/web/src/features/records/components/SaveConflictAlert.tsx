@@ -5,8 +5,9 @@ import { conflictResolutions, type ConflictResolution } from '../constants';
 import { ConflictingChange } from './ConflictingChange';
 
 /**
- * Another editor saved while this one's changes were pending: lists each
- * field's two values and lets the user keep theirs or take the latest.
+ * The record was saved elsewhere while changes here were pending, setting
+ * some of the same fields: lists each one's two values and lets the user keep
+ * theirs or take the latest.
  */
 export const SaveConflictAlert = ({
   attributes,
@@ -15,7 +16,7 @@ export const SaveConflictAlert = ({
   onResolve,
   pending,
 }: {
-  /** The fields with a pending change. */
+  /** The fields whose pending change clashes with the latest value. */
   attributes: readonly Attribute[];
   /** Whether a choice is already being applied. */
   disabled?: boolean;
@@ -49,7 +50,7 @@ export const SaveConflictAlert = ({
       severity="warning"
       sx={{ mb: 2 }}
     >
-      {t('records.changedByAnotherEditor')}
+      {t('records.changedWhileEditing')}
       <Box component="ul" sx={{ mb: 0, mt: 1, pl: 2 }}>
         {attributes.map((attribute) => (
           <li key={attribute.code}>

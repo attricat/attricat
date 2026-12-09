@@ -5,12 +5,17 @@ use std::{
     time::Duration,
 };
 
+use async_stream::stream;
 use tokio::sync::watch;
+use tokio_stream::{Stream, StreamExt};
 use uuid::Uuid;
+
+use super::{auth::AuthenticatedSession, error::ApiError};
 
 use crate::constants::{
     DEFAULT_HTTP_EVENT_STREAM_LIFETIME_SECONDS, DEFAULT_HTTP_MAX_EVENT_STREAMS,
-    DEFAULT_HTTP_MAX_EVENT_STREAMS_PER_PRINCIPAL,
+    DEFAULT_HTTP_MAX_EVENT_STREAMS_PER_PRINCIPAL, DEFAULT_HTTP_MAX_RECORD_STREAMS,
+    DEFAULT_HTTP_MAX_RECORD_STREAMS_PER_PRINCIPAL,
 };
 
 #[derive(Clone)]
@@ -37,6 +42,15 @@ impl Default for StreamControl {
 }
 
 impl StreamControl {
+    /// The default admission for record change streams.
+    pub fn records() -> Self {
+        Self::new(
+            DEFAULT_HTTP_MAX_RECORD_STREAMS,
+            DEFAULT_HTTP_MAX_RECORD_STREAMS_PER_PRINCIPAL,
+            Duration::from_secs(DEFAULT_HTTP_EVENT_STREAM_LIFETIME_SECONDS),
+        )
+    }
+
     pub fn new(max_total: usize, max_per_principal: usize, lifetime: Duration) -> Self {
         assert!(max_total > 0 && max_per_principal > 0 && !lifetime.is_zero());
         Self {
@@ -77,6 +91,59 @@ impl StreamControl {
     pub(super) fn lifetime(&self) -> Duration {
         self.inner.lifetime
     }
+
+    /// Ends `events` at shutdown or when the stream's lifetime runs out. The
+    /// body captures `permit`, so a slow client, a disconnect, the deadline
+    /// or shutdown all release the same admission.
+    pub(super) fn bound<S: Stream>(
+        &self,
+        permit: StreamPermit,
+        events: S,
+    ) -> impl Stream<Item = S::Item> + use<S> {
+        let mut shutdown = self.subscribe();
+        let lifetime = self.lifetime();
+        stream! {
+            let _permit = permit;
+            tokio::pin!(events);
+            let deadline = tokio::time::sleep(lifetime);
+            tokio::pin!(deadline);
+            loop {
+                tokio::select! {
+                    biased;
+                    _ = async { let _ = shutdown.wait_for(|stopping| *stopping).await; } => break,
+                    _ = &mut deadline => break,
+                    event = events.next() => match event {
+                        Some(event) => yield event,
+                        None => break,
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Fails unless the browser session a stream was opened with is still live
+/// for the same user and an active workspace. Unlike request middleware, a
+/// response body can outlive its credential, so a stream re-checks it.
+pub(super) async fn require_live_session(
+    repository: &crate::repository::AttricatRepository,
+    user: Uuid,
+    session: Option<&AuthenticatedSession>,
+    workspace: Uuid,
+) -> Result<(), ApiError> {
+    if let Some(session) = session
+        && !repository
+            .validate_browser_session(&session.0)
+            .await?
+            .is_some_and(|active| {
+                active.user_id == user
+                    && active.workspace_id == workspace
+                    && active.workspace_active
+            })
+    {
+        return Err(ApiError::unauthenticated());
+    }
+    Ok(())
 }
 
 pub(super) struct StreamPermit {

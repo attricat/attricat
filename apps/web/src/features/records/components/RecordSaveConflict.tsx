@@ -7,7 +7,7 @@ import type {
 } from '../useRecordFieldSaves';
 import { SaveConflictAlert } from './SaveConflictAlert';
 
-/** Asks how to continue after another editor's change to the pending fields. */
+/** Asks how to continue after a change elsewhere to the pending fields. */
 export const RecordSaveConflict = ({
   attributes,
   choice,
@@ -25,7 +25,9 @@ export const RecordSaveConflict = ({
   <>
     <SaveConflictAlert
       attributes={attributes.filter(
-        (attribute) => attribute.code in saves.pending,
+        (attribute) =>
+          attribute.code in saves.pending &&
+          saves.conflictedFields.includes(attribute.code),
       )}
       disabled={choice.isPending}
       latest={latest}

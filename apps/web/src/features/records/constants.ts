@@ -289,6 +289,21 @@ export const migrationReviewSelector = '[data-migration-review]';
 
 /** How long a field shows that it was saved, and its save can be undone. */
 export const RECENT_SAVE_DURATION_MS = 6000;
+/**
+ * Saves refused in a row because the record moved on, each resent on the
+ * latest values since none of its fields changed, before the conflict is
+ * shown instead. An extension recalculating fields after every save moves the
+ * record once per save, not continuously.
+ */
+export const MAX_AUTOMATIC_REBASES = 3;
+
+/** The events of a record's change stream, `GET /records/{id}/events`. */
+export const recordStreamEvents = {
+  changed: 'record.changed',
+  deleted: 'record.deleted',
+} as const;
+/** Changes reported close together are refetched once. */
+export const RECORD_CHANGE_BATCH_DELAY_MS = 250;
 
 /** Where one inline field's change stands. */
 export const fieldSaveStates = {

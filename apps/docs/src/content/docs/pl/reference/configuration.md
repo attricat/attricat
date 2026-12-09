@@ -109,6 +109,8 @@ Czas trwania sesji (osiem godzin), limit prób logowania (pięć niepowodzeń na
 | `HTTP_MAX_CONCURRENT_REQUESTS` | `256` | Maksymalna liczba jednocześnie obsługiwanych żądań na proces API. Nadmiarowe żądania natychmiast otrzymują `503` zamiast czekać w kolejce. Kontrole stanu i otwarte strumienie zdarzeń mają osobne limity. |
 | `HTTP_MAX_EVENT_STREAMS` | `128` | Maksymalna liczba otwartych strumieni zdarzeń na proces API. |
 | `HTTP_MAX_EVENT_STREAMS_PER_PRINCIPAL` | `4` | Maksymalna liczba otwartych strumieni zdarzeń jednego użytkownika w obszarze roboczym, łącznie dla wszystkich jego sesji i tokenów. |
+| `HTTP_MAX_RECORD_STREAMS` | `1024` | Maksymalna liczba otwartych strumieni zmian rekordów na proces API. Każda otwarta strona rekordu utrzymuje jeden, dlatego są liczone osobno od pozostałych strumieni zdarzeń. |
+| `HTTP_MAX_RECORD_STREAMS_PER_PRINCIPAL` | `16` | Maksymalna liczba otwartych strumieni zmian rekordów jednego użytkownika w obszarze roboczym. Strona rekordu, której odmówiono strumienia, nadal odświeża się po powrocie do okna. |
 | `HTTP_EVENT_STREAM_LIFETIME_SECONDS` | `900` | Najdłuższy czas otwarcia strumienia zdarzeń. Potem API go zamyka, a klient łączy się ponownie z `Last-Event-ID`. |
 | `HTTP_DEFAULT_BODY_BYTES` | `2097152` (2 MiB) | Domyślny limit treści żądania. Trasy przesyłania używają zamiast niego limitów plików opisanych poniżej. |
 

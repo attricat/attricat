@@ -730,7 +730,7 @@
     "valueRequired": "Wartość jest wymagana.",
     "uneditableRequiredValue": "Wymaganego atrybutu „{{attribute}}” nie można ustawić w tym formularzu. Poproś administratora o nadanie mu wartości lub zmianę schematu.",
     "valueNotAllowed": "Przy pozostałych wartościach tego rekordu to pole musi być puste.",
-    "changedByAnotherEditor": "Ktoś inny zmienił ten rekord. Wybierz, czy zachować niezapisane zmiany, czy użyć najnowszych wartości.",
+    "changedWhileEditing": "Ten rekord został zaktualizowany podczas edycji. Te pola również się tam zmieniły: zachowaj swoje zmiany lub użyj najnowszych wartości.",
     "unsavedFieldChangesTitle": "Niezapisane zmiany",
     "unsavedFieldChangesDescription": "Nie udało się zapisać niektórych zmian tego rekordu. Jeśli wyjdziesz, zostaną odrzucone.",
     "keepMyChanges": "Zachowaj moje zmiany",

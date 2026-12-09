@@ -183,6 +183,7 @@ Public routes that need no credentials: `/health`, `/health/live`, `/health/read
 | `GET` | `/records/{id}/preview` | Values per context, with related records inline. |
 | `GET` | `/records/{id}/resolved-preview?context_id=…` | Values resolved in one context, with the context each came from, and in `suffix_values` the values of the layout's [`suffix`](/builders/views/#units-after-numbers) paths, keyed by path. |
 | `GET` | `/records/{id}/hierarchy` | Ancestors along a relationship. |
+| `GET` | `/records/{id}/events` | Server-sent events while the record is open: `record.changed` with `{"record_id", "updated_at"}` when the stream opens and whenever the record changes, whoever changed it, and `record.deleted` before the stream ends. Read the record again to see what changed. An `error` event ends the stream when your access ends; it also closes after 15 minutes or at shutdown, and reconnecting starts with the current version. `503` when you already hold too many. |
 | `POST` | `/v1/records/{id}/incoming-relationships` | Records linking to this one. |
 | `GET` | `/records` | Browse relationship targets. |
 | `GET` | `/records/{id}/values/current` | Current direct values and links. |

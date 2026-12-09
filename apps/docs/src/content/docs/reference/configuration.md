@@ -109,6 +109,8 @@ Session lifetime (eight hours), the login rate limit (five failures per email ad
 | `HTTP_MAX_CONCURRENT_REQUESTS` | `256` | Maximum requests in flight per API process. Extra requests get `503` immediately instead of queueing. Health checks and open event streams have their own limits. |
 | `HTTP_MAX_EVENT_STREAMS` | `128` | Maximum open event streams per API process. |
 | `HTTP_MAX_EVENT_STREAMS_PER_PRINCIPAL` | `4` | Maximum open event streams per user in a workspace, counted across all of that user's sessions and tokens. |
+| `HTTP_MAX_RECORD_STREAMS` | `1024` | Maximum open record change streams per API process. An open record page holds one, so they are counted apart from other event streams. |
+| `HTTP_MAX_RECORD_STREAMS_PER_PRINCIPAL` | `16` | Maximum open record change streams per user in a workspace. A record page that is refused one still refreshes when the window regains focus. |
 | `HTTP_EVENT_STREAM_LIFETIME_SECONDS` | `900` | Longest an event stream stays open. The API then closes it, and clients reconnect with `Last-Event-ID`. |
 | `HTTP_DEFAULT_BODY_BYTES` | `2097152` (2 MiB) | Default request body limit. Upload routes use the file limits below instead. |
 

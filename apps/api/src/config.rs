@@ -27,6 +27,7 @@ use crate::{
         DEFAULT_FILE_UPLOAD_MAX_FILES, DEFAULT_HTTP_DEFAULT_BODY_BYTES,
         DEFAULT_HTTP_EVENT_STREAM_LIFETIME_SECONDS, DEFAULT_HTTP_MAX_CONCURRENT_REQUESTS,
         DEFAULT_HTTP_MAX_EVENT_STREAMS, DEFAULT_HTTP_MAX_EVENT_STREAMS_PER_PRINCIPAL,
+        DEFAULT_HTTP_MAX_RECORD_STREAMS, DEFAULT_HTTP_MAX_RECORD_STREAMS_PER_PRINCIPAL,
         DEFAULT_HTTP_REQUEST_TIMEOUT_SECONDS, DEFAULT_INCOMING_RELATIONSHIP_PAGE_SIZE,
         DEFAULT_PREVIEW_RELATIONSHIP_DEPTH, DEFAULT_PREVIEW_RELATIONSHIP_ITEMS,
         DEFAULT_RECORD_PAGE_SIZE, DEFAULT_RELATIONSHIP_FACET_NODES, REQUEST_POOL_CONNECTIONS,
@@ -197,6 +198,8 @@ pub struct HttpConfig {
     pub default_body_limit: usize,
     pub max_event_streams: usize,
     pub max_event_streams_per_principal: usize,
+    pub max_record_streams: usize,
+    pub max_record_streams_per_principal: usize,
     pub event_stream_lifetime: Duration,
     pub max_preview_relationship_depth: u8,
     pub max_preview_relationship_items: u32,
@@ -418,6 +421,12 @@ impl Config {
                 max_event_streams_per_principal: source.positive(
                     "HTTP_MAX_EVENT_STREAMS_PER_PRINCIPAL",
                     DEFAULT_HTTP_MAX_EVENT_STREAMS_PER_PRINCIPAL,
+                )?,
+                max_record_streams: source
+                    .positive("HTTP_MAX_RECORD_STREAMS", DEFAULT_HTTP_MAX_RECORD_STREAMS)?,
+                max_record_streams_per_principal: source.positive(
+                    "HTTP_MAX_RECORD_STREAMS_PER_PRINCIPAL",
+                    DEFAULT_HTTP_MAX_RECORD_STREAMS_PER_PRINCIPAL,
                 )?,
                 event_stream_lifetime: Duration::from_secs(source.positive(
                     "HTTP_EVENT_STREAM_LIFETIME_SECONDS",

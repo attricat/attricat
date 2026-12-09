@@ -5,9 +5,17 @@ import { errorMessage } from '../../api/errors';
 import { ApiRequestError } from '../../api/request';
 import { useToast } from '../../components/useToast';
 import { updateRecord, type Attribute } from './api';
-import { RECENT_SAVE_DURATION_MS, STALE_RECORD_ERROR_CODE } from './constants';
-import { valuesForForm, type FieldEditRules } from './recordForm';
-import { recordFormOptions } from './queryOptions';
+import {
+  MAX_AUTOMATIC_REBASES,
+  RECENT_SAVE_DURATION_MS,
+  STALE_RECORD_ERROR_CODE,
+} from './constants';
+import type { FieldEditRules } from './recordForm';
+import {
+  conflictingFields,
+  fetchLatestRecordFields,
+  type LatestRecordFields,
+} from './latestRecordFields';
 import { fieldSaveRequest } from './recordFieldSaves';
 import { invalidateRecord } from './invalidateRecord';
 import { useLatestCallback } from '../../components/useLatestCallback';
@@ -46,6 +54,8 @@ type State = {
   savedAny: boolean;
   error: Error | null;
   conflict: boolean;
+  /** Pending fields that another change set to a different value. */
+  conflicted: readonly string[];
 };
 
 const isStaleRecord = (error: unknown) =>
@@ -87,11 +97,14 @@ export const useRecordFieldSaves = ({
     savedAny: false,
     error: null,
     conflict: false,
+    conflicted: [],
   }));
   // The queue runs outside render: event handlers and the save loop read and
   // write these refs, and React state mirrors them for render.
   const current = useRef(state);
   const inFlight = useRef<Readonly<Record<string, string>> | null>(null);
+  // Stale saves resent in a row on the latest values.
+  const rebases = useRef(0);
   const active = useRef(true);
   useEffect(() => {
     active.current = true;
@@ -135,6 +148,15 @@ export const useRecordFieldSaves = ({
     publish({ version: updatedAt, saved: { ...savedFields } });
   };
 
+  const readLatest = async (): Promise<LatestRecordFields | undefined> => {
+    try {
+      return await fetchLatestRecordFields(client, recordId, contextId);
+    } catch {
+      // Without the latest values every pending field is shown as clashing.
+      return undefined;
+    }
+  };
+
   const flush = async (): Promise<void> => {
     const { pending, saved, conflict, version } = current.current;
     if (inFlight.current || conflict || Object.keys(pending).length === 0)
@@ -161,6 +183,7 @@ export const useRecordFieldSaves = ({
         ),
       );
       inFlight.current = null;
+      rebases.current = 0;
       // A file change noted while this save ran may be newer than its result.
       const noted = current.current.version;
       publish({
@@ -187,20 +210,64 @@ export const useRecordFieldSaves = ({
       void invalidateRecord(client, recordId);
       return flush();
     } catch (error) {
-      inFlight.current = null;
       // This editor's own file change moved the version while the save ran;
       // resend against it instead of reporting another editor's change.
       if (isStaleRecord(error) && current.current.version !== sentVersion) {
+        inFlight.current = null;
         publish({ saving: false, sending: [] });
         return flush();
       }
       const conflict = isStaleRecord(error);
+      // The record moved on: someone else, or an extension recalculating
+      // fields after this editor's last save. Read it again; while that runs
+      // the save still counts as in flight, so further commits wait.
+      const latest = conflict ? await readLatest() : undefined;
+      inFlight.current = null;
+      const conflicted = latest
+        ? conflictingFields(current.current.pending, saved, latest.savedFields)
+        : Object.keys(current.current.pending);
+      if (
+        latest &&
+        conflicted.length === 0 &&
+        rebases.current < MAX_AUTOMATIC_REBASES
+      ) {
+        // None of the pending fields changed there: show the latest values
+        // in every other field and resend on top of them.
+        rebases.current += 1;
+        publish({
+          version: latest.updatedAt,
+          saved: { ...latest.savedFields },
+          // A change that is already saved there has nothing left to send.
+          pending: Object.fromEntries(
+            Object.entries(current.current.pending).filter(
+              ([code, value]) => (latest.savedFields[code] ?? '') !== value,
+            ),
+          ),
+          saving: false,
+          sending: [],
+        });
+        return flush();
+      }
+      rebases.current = 0;
       const failure = error instanceof Error ? error : new Error(String(error));
       publish({
         saving: false,
         sending: [],
         error: failure,
         conflict,
+        // A record that kept changing in other fields still asks about
+        // every pending one.
+        conflicted: !conflict
+          ? []
+          : conflicted.length > 0
+            ? conflicted
+            : Object.keys(current.current.pending),
+        // Fields without a pending change show the latest values while the
+        // user chooses what to do with the ones that clash.
+        ...(latest && {
+          version: latest.updatedAt,
+          saved: { ...latest.savedFields },
+        }),
       });
       // Saves finish after leaving the record, with nothing left to show this.
       if (!active.current)
@@ -286,6 +353,8 @@ export const useRecordFieldSaves = ({
     },
     error: state.error,
     conflict: state.conflict,
+    /** The pending fields the conflict is about. */
+    conflictedFields: state.conflicted,
     commit: (code: string, value: string) => commitMany({ [code]: value }),
     commitMany,
     /** Drops an unsaved change and shows the saved value again. */
@@ -315,7 +384,7 @@ export const useRecordFieldSaves = ({
      */
     resolveConflict: (
       resolution: ConflictResolution,
-      latest: { savedFields: Record<string, string>; updatedAt?: string },
+      latest: LatestRecordFields,
     ) => {
       request.current = { attributes, fieldRules };
       const pending =
@@ -332,6 +401,7 @@ export const useRecordFieldSaves = ({
         pending,
         error: null,
         conflict: false,
+        conflicted: [],
       });
       void flush();
     },
@@ -350,19 +420,10 @@ export const useConflictChoice = (
   const client = useQueryClient();
   return useMutation({
     meta: { toast: false },
-    mutationFn: async (resolution: ConflictResolution) => {
-      const latest = await client.fetchQuery({
-        ...recordFormOptions(recordId),
-        staleTime: 0,
-      });
-      resolveConflict(resolution, {
-        savedFields: valuesForForm(
-          [...latest.blueprint.attributes, ...latest.reusable_attributes],
-          [...latest.values, ...latest.reusable_values],
-          contextId,
-        ),
-        updatedAt: latest.record.updated_at,
-      });
-    },
+    mutationFn: async (resolution: ConflictResolution) =>
+      resolveConflict(
+        resolution,
+        await fetchLatestRecordFields(client, recordId, contextId),
+      ),
   });
 };

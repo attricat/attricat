@@ -10,7 +10,6 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tokio_stream::StreamExt;
 use uuid::Uuid;
 
 use super::{
@@ -658,18 +657,7 @@ async fn authorize_event_stream(
     workspace: Uuid,
     conversation: Uuid,
 ) -> Result<(), ApiError> {
-    if let Some(session) = session
-        && !repository
-            .validate_browser_session(&session.0)
-            .await?
-            .is_some_and(|active| {
-                active.user_id == principal.0
-                    && active.workspace_id == workspace
-                    && active.workspace_active
-            })
-    {
-        return Err(ApiError::unauthenticated());
-    }
+    super::streams::require_live_session(repository, principal.0, session, workspace).await?;
     // Unlike request middleware, a response body can outlive its credential
     // and grants. principal_may also checks live PAT revocation and expiry.
     principal
@@ -721,8 +709,6 @@ pub(super) async fn stream_events(
         .stream_control
         .acquire(workspace, user)
         .ok_or_else(|| ApiError::service_unavailable("too many active event streams"))?;
-    let mut shutdown = state.stream_control.subscribe();
-    let lifetime = state.stream_control.lifetime();
     let events = stream! {
         let mut sequence = after;
         let mut draining = false;
@@ -794,24 +780,6 @@ pub(super) async fn stream_events(
             }
         }
     };
-    let bounded = stream! {
-        // Captured by the body, not the handler future. A slow client,
-        // disconnect, deadline or shutdown all release this same permit.
-        let _permit = permit;
-        tokio::pin!(events);
-        let deadline = tokio::time::sleep(lifetime);
-        tokio::pin!(deadline);
-        loop {
-            tokio::select! {
-                biased;
-                _ = async { let _ = shutdown.wait_for(|stopping| *stopping).await; } => break,
-                _ = &mut deadline => break,
-                event = events.next() => match event {
-                    Some(event) => yield event,
-                    None => break,
-                }
-            }
-        }
-    };
+    let bounded = state.stream_control.bound(permit, events);
     Ok(Sse::new(bounded).keep_alive(KeepAlive::default()))
 }

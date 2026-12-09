@@ -89,6 +89,9 @@ export { ApiRequestError } from '../../api/request';
 
 /** Path of one record in the versioned record API. */
 const recordPath = (id: string) => `/api/v1/records/${uuidSegment(id)}`;
+/** The record's change stream, read with `EventSource`. */
+export const recordEventsUrl = (id: string) =>
+  `/api/records/${uuidSegment(id)}/events`;
 
 type SearchRecordsOptions = {
   blueprint: string;

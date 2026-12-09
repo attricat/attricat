@@ -425,6 +425,31 @@ Writes that touch ownership:
   `lock` covers the owning attribute: `409 record_locked`, through every
   owner up the chain.
 
+### Record change streams
+
+`GET /records/{id}/events` is an SSE stream that tells an open record page the
+record moved on, whoever moved it: another editor, a rule, or an extension's
+event handler writing after the page's own save. It needs scoped
+`records.read`. The first event is `record.changed` with
+`{"record_id", "updated_at"}`, the record's current version; another follows
+each time `updated_at` changes, and `record.deleted` ends the stream. Events
+carry only the version, never values: the client reads the record through its
+ordinary endpoints. Annotation changes do not move `updated_at` and are not
+reported.
+
+The stream polls `records.updated_at`, every second after a change and backing
+off to every five seconds while the record is quiet. Before each poll's result
+is sent, the browser session or token and the record grant are checked again;
+losing either ends the stream with an `error` event. Record streams have their
+own admission (`HTTP_MAX_RECORD_STREAMS`,
+`HTTP_MAX_RECORD_STREAMS_PER_PRINCIPAL`), apart from agent run streams, and
+share `HTTP_EVENT_STREAM_LIFETIME_SECONDS` and shutdown with them. Events have
+no SSE `id`: a reconnect starts again from the current version.
+
+The web record page opens one while it is visible, refetches the record when
+the version is newer than the one it shows, and falls back to refetching on
+window focus when the stream is refused.
+
 ### Record change and value-history pagination
 
 `GET /records/{id}/changes` and `GET /records/{id}/values/history` retain

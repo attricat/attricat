@@ -1004,6 +1004,10 @@ fn records_routes() -> Router<AppState> {
             get(record_reads::get_preview),
         )
         .route(
+            "/records/{record_id}/events",
+            get(record_events::stream_record_changes),
+        )
+        .route(
             "/records/{record_id}/resolved-preview",
             get(record_reads::get_resolved_preview),
         )

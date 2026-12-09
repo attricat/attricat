@@ -183,6 +183,7 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 | `GET` | `/records/{id}/preview` | Wartości w poszczególnych kontekstach, z powiązanymi rekordami osadzonymi w odpowiedzi. |
 | `GET` | `/records/{id}/resolved-preview?context_id=…` | Wartości rozstrzygnięte w jednym kontekście, wraz z kontekstem, z którego pochodzi każda z nich, oraz w `suffix_values` wartości ścieżek [`suffix`](/pl/builders/views/#jednostki-po-liczbach) układu według ścieżki. |
 | `GET` | `/records/{id}/hierarchy` | Przodkowie wzdłuż relacji. |
+| `GET` | `/records/{id}/events` | Zdarzenia wysyłane przez serwer, dopóki rekord jest otwarty: `record.changed` z `{"record_id", "updated_at"}` przy otwarciu strumienia i po każdej zmianie rekordu, niezależnie od tego, kto go zmienił, oraz `record.deleted` przed zakończeniem strumienia. Aby zobaczyć, co się zmieniło, odczytaj rekord ponownie. Zdarzenie `error` kończy strumień, gdy utracisz dostęp; strumień zamyka się też po 15 minutach lub przy wyłączaniu serwera, a ponowne połączenie zaczyna się od bieżącej wersji. `503`, gdy masz już otwartych zbyt wiele. |
 | `POST` | `/v1/records/{id}/incoming-relationships` | Rekordy wskazujące na ten rekord. |
 | `GET` | `/records` | Przeglądanie celów relacji. |
 | `GET` | `/records/{id}/values/current` | Bieżące wartości bezpośrednie i powiązania. |

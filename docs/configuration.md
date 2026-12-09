@@ -60,6 +60,8 @@ or inaccessible configured bucket.
 | `HTTP_MAX_CONCURRENT_REQUESTS` | `256` | API | Positive process-local in-flight handler cap. Excess requests return `503`. Health probes have independent admission; event-stream bodies have separate limits. |
 | `HTTP_MAX_EVENT_STREAMS` | `128` | API | Positive process-local cap held for each SSE response body's lifetime. |
 | `HTTP_MAX_EVENT_STREAMS_PER_PRINCIPAL` | `4` | API | Positive concurrent SSE cap per workspace/user, shared across that user's tokens and sessions. |
+| `HTTP_MAX_RECORD_STREAMS` | `1024` | API | Positive process-local cap on record change streams (`GET /records/{record_id}/events`), separate from `HTTP_MAX_EVENT_STREAMS` so open record pages cannot crowd out agent run streams. |
+| `HTTP_MAX_RECORD_STREAMS_PER_PRINCIPAL` | `16` | API | Positive concurrent record change stream cap per workspace/user. The web app holds one per visible record page and falls back to refreshing on focus when refused. |
 | `HTTP_EVENT_STREAM_LIFETIME_SECONDS` | `900` | API | Positive maximum SSE lifetime. Clients reconnect using `Last-Event-ID`; shutdown also closes streams. |
 | `HTTP_DEFAULT_BODY_BYTES` | `2097152` | API | Positive default body limit. Streaming upload routes explicitly disable it and enforce their file-specific limits. |
 | `EVENT_DISPATCHER_LEASE_SECONDS` | `30` | API | Positive lease duration for one event-handler attempt. A shorter lease raises duplicate-delivery risk. |

@@ -704,7 +704,7 @@
     "valueRequired": "A value is required.",
     "uneditableRequiredValue": "The required attribute “{{attribute}}” can't be set in this form. Ask an administrator to give it a value or change the blueprint.",
     "valueNotAllowed": "Must be empty with this record’s other values.",
-    "changedByAnotherEditor": "Someone else changed this record. Choose whether to keep your unsaved changes or use the latest values.",
+    "changedWhileEditing": "This record was updated while you were editing. These fields changed there too: keep your changes or use the latest values.",
     "unsavedFieldChangesTitle": "Unsaved changes",
     "unsavedFieldChangesDescription": "Some changes to this record could not be saved. If you leave, they will be discarded.",
     "keepMyChanges": "Keep my changes",
