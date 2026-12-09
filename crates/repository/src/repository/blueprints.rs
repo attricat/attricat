@@ -22,6 +22,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use uuid::Uuid;
 
+mod archives;
 mod cached;
 mod revisions;
 

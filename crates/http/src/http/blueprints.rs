@@ -7,7 +7,7 @@ use super::{
 use crate::{
     attricat_service::AttricatMutationService,
     model::{
-        AdvanceGeneratedSequence, Blueprint, BlueprintMigrationBatch,
+        AdvanceGeneratedSequence, Blueprint, BlueprintListing, BlueprintMigrationBatch,
         BlueprintMigrationBatchStatus, BlueprintMigrationImpact, BlueprintRecordPublicationSummary,
         BlueprintWithAttributes, CreateBlueprint, GeneratedSequence, GeneratedSequenceAdvance,
         PublicationContextRequest, PublishedBlueprint, StartBlueprintMigrationBatchRequest,
@@ -22,6 +22,10 @@ use uuid::Uuid;
 pub(super) struct BlueprintQuery {
     #[serde(default)]
     include_drafts: bool,
+    /// Archived blueprints take no new records, so they are left out unless
+    /// asked for.
+    #[serde(default)]
+    include_archived: bool,
 }
 pub(super) async fn create_blueprint(
     State(state): State<AppState>,
@@ -56,17 +60,39 @@ pub(super) async fn validate_blueprint_revision(
 pub(super) async fn list_record_blueprints(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiQuery(query): ApiQuery<BlueprintQuery>,
-) -> Result<Json<Vec<Blueprint>>, ApiError> {
+) -> Result<Json<Vec<BlueprintListing>>, ApiError> {
     Ok(Json(
         repository
-            .list_record_blueprints(query.include_drafts)
+            .list_record_blueprint_listings(query.include_drafts, query.include_archived)
             .await?,
     ))
 }
 pub(super) async fn list_blueprints(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
-) -> Result<Json<Vec<Blueprint>>, ApiError> {
-    Ok(Json(repository.list_blueprints().await?))
+) -> Result<Json<Vec<BlueprintListing>>, ApiError> {
+    Ok(Json(repository.list_blueprint_listings().await?))
+}
+pub(super) async fn archive_blueprint(
+    State(state): State<AppState>,
+    super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
+    ApiPath(blueprint_id): ApiPath<Uuid>,
+) -> Result<Json<BlueprintListing>, ApiError> {
+    let blueprint = AttricatMutationService::new(&repository)
+        .archive_blueprint(blueprint_id)
+        .await?;
+    invalidate_data_health(&state, &repository);
+    Ok(Json(blueprint))
+}
+pub(super) async fn restore_blueprint(
+    State(state): State<AppState>,
+    super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
+    ApiPath(blueprint_id): ApiPath<Uuid>,
+) -> Result<Json<BlueprintListing>, ApiError> {
+    let blueprint = AttricatMutationService::new(&repository)
+        .restore_blueprint(blueprint_id)
+        .await?;
+    invalidate_data_health(&state, &repository);
+    Ok(Json(blueprint))
 }
 pub(super) async fn create_blueprint_revision(
     State(state): State<AppState>,

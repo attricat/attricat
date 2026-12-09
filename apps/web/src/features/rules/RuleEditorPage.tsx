@@ -48,6 +48,7 @@ import { RulePreview } from './RulePreview';
 import { RuleScopeFields, type RuleScope } from './RuleScopeFields';
 import { ruleTemplates } from './templates';
 import { SectionPaper } from '../../components/SectionPaper';
+import { offeredBlueprints } from '../blueprints/archivedBlueprints';
 
 const YamlDiffEditor = lazy(() =>
   import('../../components/YamlDiffEditor').then(({ YamlDiffEditor }) => ({
@@ -240,7 +241,7 @@ export const RuleEditorPage = ({ ruleId }: { ruleId?: string }) => {
       />
       {creating ? (
         <RuleScopeFields
-          blueprints={(blueprints.data ?? []).filter(
+          blueprints={offeredBlueprints(blueprints.data ?? []).filter(
             (candidate) => candidate.kind === blueprintKinds.record,
           )}
           contexts={contexts.data ?? []}

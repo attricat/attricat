@@ -3,8 +3,10 @@ import { Link } from '@tanstack/react-router';
 import {
   Box,
   Chip,
+  FormControlLabel,
   Paper,
   Stack,
+  Switch,
   Table,
   TableBody,
   TableCell,
@@ -32,11 +34,13 @@ import { blueprintCatalogueOptions } from './queryOptions';
 import { blueprintKindLabel } from './constants';
 import { LoadingState } from '../../components/LoadingState';
 import { SearchField } from '../../components/SearchField';
+import { isArchivedBlueprint } from './archivedBlueprints';
 
 export const BlueprintsPage = () => {
   const { t } = useTranslation();
   const canEdit = useCan(capabilities.blueprintsWrite);
   const [query, setQuery] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
   const blueprints = useQuery(blueprintCatalogueOptions());
   const editAccess = useAccess(
     capabilities.blueprintsWrite,
@@ -44,6 +48,7 @@ export const BlueprintsPage = () => {
     (blueprints.data ?? []).map((blueprint) => blueprint.id),
   );
   const matchingBlueprints = (blueprints.data ?? []).filter((blueprint) => {
+    if (!showArchived && isArchivedBlueprint(blueprint)) return false;
     const term = query.toLowerCase();
     return (
       blueprint.code.toLowerCase().includes(term) ||
@@ -73,13 +78,28 @@ export const BlueprintsPage = () => {
         icon={BlueprintIcon}
         title={t('blueprints.blueprints')}
       />
-      <SearchField
-        label={t('blueprints.filterBlueprints')}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder={t('blueprints.filterBlueprintsPlaceholder')}
-        sx={{ mt: 3, width: { xs: '100%', sm: blueprintFilterWidth } }}
-        value={query}
-      />
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        spacing={2}
+        sx={{ alignItems: { sm: 'center' }, mt: 3 }}
+      >
+        <SearchField
+          label={t('blueprints.filterBlueprints')}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t('blueprints.filterBlueprintsPlaceholder')}
+          sx={{ width: { xs: '100%', sm: blueprintFilterWidth } }}
+          value={query}
+        />
+        <FormControlLabel
+          control={
+            <Switch
+              checked={showArchived}
+              onChange={(_, checked) => setShowArchived(checked)}
+            />
+          }
+          label={t('blueprints.showArchived')}
+        />
+      </Stack>
       {blueprints.isPending && (
         <LoadingState sx={{ mt: 3 }}>
           {t('blueprints.loadingBlueprints')}
@@ -137,10 +157,15 @@ export const BlueprintsPage = () => {
                       })}
                     </TableCell>
                     <TableCell>
-                      <RevisionStatusChip
-                        size="small"
-                        status={blueprint.status}
-                      />
+                      <Stack direction="row" spacing={0.5}>
+                        <RevisionStatusChip
+                          size="small"
+                          status={blueprint.status}
+                        />
+                        {isArchivedBlueprint(blueprint) && (
+                          <Chip label={t('blueprints.archived')} size="small" />
+                        )}
+                      </Stack>
                     </TableCell>
                     <TableCell>
                       <Timestamp

@@ -281,9 +281,12 @@ describe('record API client', () => {
 
     respond([blueprint]);
     await listRecordBlueprints(controller.signal);
-    expect(fetchMock).toHaveBeenLastCalledWith('/api/blueprints', {
-      signal: controller.signal,
-    });
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/blueprints?include_archived=true',
+      {
+        signal: controller.signal,
+      },
+    );
 
     respond({
       blueprint: blueprintWithAttributes,

@@ -11,6 +11,7 @@ import { lexiconText } from '../../lexicon/lexicon';
 import { isExplorerListed } from '../explorerListing';
 import { mayCreate, useCreatableBlueprints } from '../creatable';
 import { recordBlueprintsOptions } from '../queryOptions';
+import { isArchivedBlueprint } from '../../blueprints/archivedBlueprints';
 
 // Labels hold both the name and the code, so either finds a blueprint.
 const filterByLabel = createFilterOptions<string>({ trim: true });
@@ -24,8 +25,11 @@ type Props = {
 export const RecordBlueprintSelect = ({ onChange, value }: Props) => {
   const { t } = useTranslation();
   const blueprints = useQuery(recordBlueprintsOptions());
+  // Archived blueprints take no new records; one already chosen stays.
   const listed = (blueprints.data ?? []).filter(
-    (option) => isExplorerListed(option) || option.code === value,
+    (option) =>
+      (isExplorerListed(option) && !isArchivedBlueprint(option)) ||
+      option.code === value,
   );
   const creatable = useCreatableBlueprints(listed.map((option) => option.code));
   // Unlisted blueprints, such as order lines, are created from the record

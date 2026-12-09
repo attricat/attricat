@@ -24,6 +24,8 @@ Events drive [workflows](/builders/workflows/), [rules](/builders/rules/), and [
 | `blueprint.created.v1` | A blueprint is created. |
 | `blueprint.revision_created.v1` | A new blueprint revision is drafted. |
 | `blueprint.published.v1` | A blueprint revision is published. |
+| `blueprint.archived.v1` | A record blueprint is archived: it takes no new records. |
+| `blueprint.restored.v1` | An archived blueprint is restored. |
 | `context.created.v1`, `context.updated.v1`, `context.deleted.v1` | A context changes. |
 | `export.retry_requested.v1` | An operator asks an export extension to push a record again. |
 | `webhook.received.v1` | An extension's webhook endpoint keeps the payload of a request. |

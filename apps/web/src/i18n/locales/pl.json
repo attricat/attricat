@@ -96,6 +96,8 @@
     "balance_attribute_readonly": "Atrybut {{attribute}} zmienia się tylko przez dokumenty, takie jak przyjęcia i wydania.",
     "balance_below_minimum": "Niewystarczający stan: wolne {{available}}, żądane {{requested}}. Saldo nie może spaść poniżej {{minimum}}.",
     "balance_record_not_empty": "Rekord nadal ma {{balance}} w atrybucie {{attribute}} i nie można go usunąć.",
+    "blueprint_archived": "Schemat {{blueprint}} jest zarchiwizowany, więc nie przyjmuje nowych rekordów. Najpierw go przywróć.",
+    "blueprint_in_use": "Opublikowane schematy nadal łączą się z tym schematem lub są właścicielami jego rekordów. Najpierw je zarchiwizuj albo usuń te pola.",
     "blueprint_migration_not_safe": "Tej rewizji schematu nie można przenieść automatycznie.",
     "blueprint_not_published": "Rewizja schematu nie jest opublikowana.",
     "blueprint_revision_unchanged": "Definicja jest identyczna z wersją {{version}} tego schematu.",
@@ -1268,7 +1270,19 @@
         "picker_filter": "jej filtr wyboru wskazuje atrybut, operator lub wartość, których ta rewizja nie ma albo nie przyjmuje",
         "target_scope": "jej zakres celu wskazuje atrybut, który nie jest już relacją z jednym celem"
       }
-    }
+    },
+    "archive": "Archiwizuj",
+    "archiving": "Archiwizowanie…",
+    "restore": "Przywróć",
+    "restoring": "Przywracanie…",
+    "archived": "Zarchiwizowany",
+    "showArchived": "Pokaż zarchiwizowane",
+    "archiveBlueprintTitle": "Zarchiwizować schemat?",
+    "archiveBlueprintDescription": "Zarchiwizować {{name}}? Nie będzie oferowany przy tworzeniu rekordów ani jako opcja do wyboru. Istniejące rekordy pozostaną dostępne do odczytu i edycji, a schemat można w każdej chwili przywrócić.",
+    "restoreBlueprintTitle": "Przywrócić schemat?",
+    "restoreBlueprintDescription": "Przywrócić {{name}}? Znów będzie oferowany przy tworzeniu rekordów i jako opcja do wyboru.",
+    "blueprintUsedBy": "Nadal używany przez: {{blueprints}}.",
+    "archivedNotice": "Ten schemat jest zarchiwizowany. Nie przyjmuje nowych rekordów i nie jest oferowany jako opcja, ale jego istniejące rekordy pozostają dostępne do odczytu i edycji."
   },
   "blueprintVisual": {
     "mode": {

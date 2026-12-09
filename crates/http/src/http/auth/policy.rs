@@ -54,6 +54,8 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
     let blueprint = if method == Method::GET {
         Permission::BlueprintsRead
     } else if path.ends_with("/publish")
+        || path == "/blueprints/{blueprint_id}/archive"
+        || path == "/blueprints/{blueprint_id}/restore"
         || path.ends_with("/safe-migration-batches")
         || path.ends_with("/sequences/{attribute_code}/advance")
     {

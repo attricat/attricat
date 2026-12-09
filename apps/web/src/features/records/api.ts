@@ -231,8 +231,14 @@ export const getSystemTagFacet = (
     ...(signal === undefined ? {} : { signal }),
   });
 
+/**
+ * Every record blueprint, archived ones included so their records still show
+ * their blueprint; choices leave archived ones out with `offeredBlueprints`.
+ */
 export const listRecordBlueprints = (signal?: AbortSignal) =>
-  request('/api/blueprints', z.array(blueprintSchema), { signal });
+  request('/api/blueprints?include_archived=true', z.array(blueprintSchema), {
+    signal,
+  });
 export const getRecordLabels = (
   recordIds: readonly string[],
   signal?: AbortSignal,

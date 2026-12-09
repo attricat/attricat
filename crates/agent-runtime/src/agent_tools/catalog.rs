@@ -32,15 +32,18 @@ pub(super) async fn blueprint_authoring_guide(arguments: Value) -> Result<Value,
 pub(super) async fn list_blueprints(repository: &AttricatRepository) -> Result<Value, ToolError> {
     Ok(json!(
         repository
-            .list_blueprints()
+            .list_blueprint_listings()
             .await?
             .into_iter()
-            .map(
-                |blueprint| json!({"id":blueprint.id,"code":blueprint.code,"name":blueprint.name,
+            .map(|listing| {
+                let blueprint = listing.blueprint;
+                json!({"id":blueprint.id,"code":blueprint.code,"name":blueprint.name,
         "kind":blueprint.kind,"version":blueprint.version,"status":blueprint.status,
         "listed":explorer_listed(&blueprint.views),
+        // An archived blueprint takes no new records.
+        "archived":listing.archived_at.is_some(),
         "published_at":blueprint.published_at,"updated_at":blueprint.updated_at})
-            )
+            })
             .collect::<Vec<_>>()
     ))
 }
@@ -267,6 +270,27 @@ pub(super) async fn publish_blueprint(
             .await?,
     )
     .expect("models serialize"))
+}
+
+/// Archives or restores a record blueprint, as `archive` says.
+pub(super) async fn set_blueprint_archived(
+    repository: &AttricatRepository,
+    arguments: Value,
+    archive: bool,
+) -> Result<Value, ToolError> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Input {
+        blueprint_id: Uuid,
+    }
+    let input: Input = decode(arguments)?;
+    let service = AttricatMutationService::new(repository);
+    let listing = if archive {
+        service.archive_blueprint(input.blueprint_id).await?
+    } else {
+        service.restore_blueprint(input.blueprint_id).await?
+    };
+    Ok(serde_json::to_value(listing).expect("models serialize"))
 }
 
 pub(super) async fn create_blueprint(

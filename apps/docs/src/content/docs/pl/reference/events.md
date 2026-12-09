@@ -24,6 +24,8 @@ Zdarzenia napędzają [przepływy pracy](/pl/builders/workflows/), [reguły](/pl
 | `blueprint.created.v1` | Schemat zostaje utworzony. |
 | `blueprint.revision_created.v1` | Powstaje szkic nowej wersji schematu. |
 | `blueprint.published.v1` | Wersja schematu zostaje opublikowana. |
+| `blueprint.archived.v1` | Schemat rekordów zostaje zarchiwizowany i nie przyjmuje nowych rekordów. |
+| `blueprint.restored.v1` | Zarchiwizowany schemat zostaje przywrócony. |
 | `context.created.v1`, `context.updated.v1`, `context.deleted.v1` | Kontekst się zmienia. |
 | `export.retry_requested.v1` | Operator prosi rozszerzenie eksportujące o ponowne wysłanie rekordu. |
 | `webhook.received.v1` | Punkt końcowy webhooka rozszerzenia zachowuje ładunek żądania. |

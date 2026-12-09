@@ -42,6 +42,7 @@ import {
   ShortcutDropZone,
   NamedSection,
 } from './WorkspaceNavigationParts';
+import { offeredBlueprints } from '../blueprints/archivedBlueprints';
 
 export const WorkspaceNavigationSection = ({
   canManage,
@@ -82,7 +83,7 @@ export const WorkspaceNavigationSection = ({
   const { named: namedSections, ungrouped } = splitDraftSections(sections);
   const rows = sections.flatMap((section) => section.rows);
   const usedCodes = new Set(rows.map((row) => row.blueprint_code));
-  const unusedBlueprints = (blueprints.data ?? []).filter(
+  const unusedBlueprints = offeredBlueprints(blueprints.data ?? []).filter(
     (blueprint) => !usedCodes.has(blueprint.code),
   );
   const shortcutLabel = (code: string) => {

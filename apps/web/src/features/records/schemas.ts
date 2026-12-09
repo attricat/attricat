@@ -196,6 +196,8 @@ export const blueprintSchema = z
         values: z.record(z.string(), z.unknown()).optional(),
       })
       .nullish(),
+    /** Set on an archived blueprint, in blueprint lists. */
+    archived_at: z.string().nullish(),
   })
   .passthrough();
 export const blueprintWithAttributesSchema = z.object({

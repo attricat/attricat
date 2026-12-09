@@ -13,6 +13,10 @@ pub async fn execute_mutation(
             catalog::create_blueprint_revision(repository, arguments).await?
         }
         "publish_blueprint" => catalog::publish_blueprint(repository, arguments).await?,
+        "archive_blueprint" => catalog::set_blueprint_archived(repository, arguments, true).await?,
+        "restore_blueprint" => {
+            catalog::set_blueprint_archived(repository, arguments, false).await?
+        }
         "create_blueprint" => catalog::create_blueprint(repository, arguments).await?,
         "create_record" => records::create_record(repository, arguments).await?,
         "delete_record" => records::delete_record(repository, arguments).await?,

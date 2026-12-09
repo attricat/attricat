@@ -40,6 +40,10 @@ import { useSavedSearchActions } from '../saved-views/useSavedSearchActions';
 import { useExplorerSearchActions } from './useExplorerSearchActions';
 import { lexiconText } from '../lexicon/lexicon';
 import { errorMessage } from '../../api/errors';
+import {
+  isArchivedBlueprint,
+  offeredBlueprints,
+} from '../blueprints/archivedBlueprints';
 
 type Props = {
   search: ExplorerSearch;
@@ -185,7 +189,12 @@ export const Explorer = ({ search: urlSearch, savedView }: Props) => {
             selectedBlueprint={selectedBlueprint}
           />
           <ExplorerSearchForm
-            blueprints={blueprints.data ?? []}
+            blueprints={offeredBlueprints(blueprints.data ?? []).concat(
+              // An archived blueprint opened by a link stays selectable.
+              currentBlueprint && isArchivedBlueprint(currentBlueprint)
+                ? [currentBlueprint]
+                : [],
+            )}
             blueprintSchema={selectedBlueprint.data}
             currentVersion={currentBlueprint?.version}
             revisions={revisions.data}
@@ -245,7 +254,7 @@ export const Explorer = ({ search: urlSearch, savedView }: Props) => {
           )}
           {!search.blueprint && !blueprints.error && (
             <ExplorerOverview
-              blueprints={blueprints.data}
+              blueprints={blueprints.data && offeredBlueprints(blueprints.data)}
               contextCode={contextCode}
               contextCodes={data.contextCodes}
               contextId={data.contextId}

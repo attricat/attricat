@@ -380,6 +380,8 @@ impl AttricatRepository {
             }
             self.validate_publication_roles(&mut transaction, &blueprint.definition)
                 .await?;
+            self.ensure_targets_not_archived(&mut transaction, blueprint_id, version)
+                .await?;
             self.validate_publication_movements(&mut transaction, &compiled)
                 .await?;
             let includes_published = sqlx::query_scalar::<_, bool>(
@@ -479,6 +481,8 @@ impl AttricatRepository {
             let compiled =
                 compile_definition(transaction, self.workspace_id.0, &blueprint.definition).await?;
             self.validate_publication_roles(transaction, &blueprint.definition)
+                .await?;
+            self.ensure_targets_not_archived(transaction, blueprint_id, version)
                 .await?;
             self.validate_publication_movements(transaction, &compiled)
                 .await?;

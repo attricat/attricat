@@ -265,6 +265,16 @@ pub fn definitions() -> Vec<ToolDefinition> {
             json!({"type":"object","required":["blueprint_id","version"],"properties":{"blueprint_id":{"type":"string","format":"uuid"},"version":{"type":"integer","minimum":1}},"additionalProperties":false}),
         ),
         definition(
+            "archive_blueprint",
+            "Archive a record blueprint the user no longer wants offered: it disappears from blueprint choices and list_blueprints marks it archived, while its existing records stay readable and editable. New records of it are refused with blueprint_archived. Fails with blueprint_in_use when published blueprints still relate to it or own its records; details.blueprints names them, so explain that they must stop referring to it first. This change requires approval.",
+            json!({"type":"object","required":["blueprint_id"],"properties":{"blueprint_id":{"type":"string","format":"uuid"}},"additionalProperties":false}),
+        ),
+        definition(
+            "restore_blueprint",
+            "Restore an archived blueprint so it is offered for new records and as a choice again. Use it when the user wants to create records of an archived blueprint or a create fails with blueprint_archived and the user confirms. This change requires approval.",
+            json!({"type":"object","required":["blueprint_id"],"properties":{"blueprint_id":{"type":"string","format":"uuid"}},"additionalProperties":false}),
+        ),
+        definition(
             "create_record",
             "Create a record from an existing blueprint. This change requires approval. blueprint must contain the existing blueprint code and optional version; never embed a blueprint definition here. Scalar values use {kind:'scalar', attribute_code:'...', context_id:null, value:<typed JSON value>}; relationships use {kind:'relationship', attribute_code:'...', context_id:null, target_record_id:'UUID'}. Values must respect the blueprint's unique_keys (409 unique_key_conflict names the record that already holds the key), relationship target blueprints (422 relationship_target_type_mismatch), and acyclic or tree hierarchies (409 relationship_cycle).",
             json!({"type":"object","required":["blueprint"],"properties":{"blueprint":{"type":"object","required":["code"],"properties":{"code":{"type":"string"},"version":{"type":"integer","minimum":1}},"additionalProperties":false},"values":attribute_value_parameters(),"system_tags":{"type":"array","items":{"type":"string"}},"system_metadata":{"type":"object"}},"additionalProperties":false}),
@@ -582,6 +592,8 @@ pub fn kind(name: &str) -> Result<ToolKind, ToolError> {
         "create_blueprint"
         | "create_blueprint_revision"
         | "publish_blueprint"
+        | "archive_blueprint"
+        | "restore_blueprint"
         | "create_record"
         | "delete_record"
         | "apply_record_batch"

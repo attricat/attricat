@@ -28,6 +28,7 @@ import type { YamlOutline, YamlPath } from '../../components/yamlOutline';
 import { viewComponentPlacement, viewComponents } from './viewComponents';
 import { attributeValueTypes } from '../records/valueTypes';
 import { blueprintKinds } from '../blueprints/constants';
+import { offeredBlueprints } from '../blueprints/archivedBlueprints';
 
 export type Candidate = {
   continues?: boolean;
@@ -156,7 +157,8 @@ export const referenceCandidates = async (
   switch (reference) {
     case definitionReferenceKinds.blueprint:
     case definitionReferenceKinds.mixin:
-      return (await references.blueprints())
+      // A new revision cannot point to an archived blueprint.
+      return offeredBlueprints(await references.blueprints())
         .filter(
           (blueprint) =>
             reference === definitionReferenceKinds.blueprint ||

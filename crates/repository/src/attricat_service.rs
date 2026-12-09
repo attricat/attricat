@@ -9,8 +9,8 @@ use uuid::Uuid;
 use crate::{
     model::{
         AppendAttributeValues, AttachReusableAttribute, AttributeContext, AttributeValue,
-        BlueprintRecordPublicationSummary, BlueprintWithAttributes, CreateAttributeContext,
-        CreateBlueprint, CreateRecordFormRequest, CreateReusableAttribute,
+        BlueprintListing, BlueprintRecordPublicationSummary, BlueprintWithAttributes,
+        CreateAttributeContext, CreateBlueprint, CreateRecordFormRequest, CreateReusableAttribute,
         CreateReusableAttributeGroup, MigrateRecordRequest, PublishedBlueprint, Record,
         RecordBatchRequest, RecordBatchResponse, RecordPublicationStatus, RecordReusableAttribute,
         RelationshipMutation, ReusableAttribute, ReusableAttributeGroup, SearchBlueprint,
@@ -67,6 +67,20 @@ impl<'a> AttricatMutationService<'a> {
         self.repository
             .publish_blueprint_revision(blueprint_id, version)
             .await
+    }
+
+    pub async fn archive_blueprint(
+        &self,
+        blueprint_id: Uuid,
+    ) -> Result<BlueprintListing, RepositoryError> {
+        self.repository.archive_blueprint(blueprint_id).await
+    }
+
+    pub async fn restore_blueprint(
+        &self,
+        blueprint_id: Uuid,
+    ) -> Result<BlueprintListing, RepositoryError> {
+        self.repository.restore_blueprint(blueprint_id).await
     }
 
     pub async fn create_reusable_attribute(

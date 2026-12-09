@@ -36,6 +36,14 @@ pub fn change_summary_named(
                     "version is required and must be an integer".to_owned()
                 ))?
         )),
+        "archive_blueprint" => Ok(format!(
+            "Archive blueprint {}: stop offering it for new records.",
+            named("blueprint_id")?
+        )),
+        "restore_blueprint" => Ok(format!(
+            "Restore archived blueprint {}.",
+            named("blueprint_id")?
+        )),
         "create_record" => Ok(format!(
             "Create a record of blueprint {}.",
             required_string(arguments, "blueprint.code")?,

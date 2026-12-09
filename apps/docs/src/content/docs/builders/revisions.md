@@ -81,6 +81,18 @@ acli record migrate-bulk --blueprint product --from-version 1
 
 The summary groups records into `ready`, `needs_input`, and `failed`. Records that need input are skipped; resolve them on their upgrade pages, then run the command again.
 
+## Archive a blueprint
+
+Archive a record blueprint you no longer want people to use. On the blueprint's page, choose **Archive**; it needs `blueprints.publish`. An archived blueprint:
+
+- is not offered for new records, in the Explorer's blueprint list, as a navigation shortcut, as a relationship or link target, or when creating a rule;
+- refuses new records with `blueprint_archived`, including those created by agents, extensions, and solution-pack sample data;
+- keeps its existing records readable and editable, along with their history, publications, and migrations.
+
+You cannot archive a blueprint while the latest published revision of another blueprint relates to it or owns its records; the error names those blueprints. Archive them first, or publish revisions that no longer refer to it. A new revision cannot refer to an archived blueprint either.
+
+**Show archived** on the Blueprints page lists archived blueprints. Open one and choose **Restore** to offer it again. From the CLI, use `acli blueprint archive <blueprint-id>` and `acli blueprint restore <blueprint-id>`. Restore a blueprint before applying a solution pack whose sample data creates its records.
+
 ## Designing revisions that migrate cleanly
 
 - **Add, don't change.** A new optional attribute keeps every record `ready`.

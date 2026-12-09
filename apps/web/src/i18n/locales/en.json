@@ -94,6 +94,8 @@
     "balance_attribute_readonly": "{{attribute}} is a balance that only movement records change.",
     "balance_below_minimum": "Not enough available: {{available}} free, {{requested}} requested. The balance can't go below {{minimum}}.",
     "balance_record_not_empty": "The record still holds {{balance}} in {{attribute}} and can't be deleted.",
+    "blueprint_archived": "The blueprint {{blueprint}} is archived, so it takes no new records. Restore it first.",
+    "blueprint_in_use": "Published blueprints still link to this blueprint or own its records. Archive them or remove those fields first.",
     "blueprint_migration_not_safe": "This blueprint revision can't be migrated automatically.",
     "blueprint_not_published": "The blueprint revision isn't published.",
     "blueprint_revision_unchanged": "The definition is identical to version {{version}} of this blueprint.",
@@ -1200,7 +1202,19 @@
         "picker_filter": "its picker filter names an attribute, operator or value this revision does not have or accept",
         "target_scope": "its target scope names an attribute that is no longer a single-target relationship"
       }
-    }
+    },
+    "archive": "Archive",
+    "archiving": "Archiving…",
+    "restore": "Restore",
+    "restoring": "Restoring…",
+    "archived": "Archived",
+    "showArchived": "Show archived",
+    "archiveBlueprintTitle": "Archive blueprint?",
+    "archiveBlueprintDescription": "Archive {{name}}? It won't be offered for new records or as a choice anywhere. Its existing records stay readable and editable, and you can restore it at any time.",
+    "restoreBlueprintTitle": "Restore blueprint?",
+    "restoreBlueprintDescription": "Restore {{name}}? It will be offered for new records and as a choice again.",
+    "blueprintUsedBy": "Still used by: {{blueprints}}.",
+    "archivedNotice": "This blueprint is archived. It takes no new records and isn't offered as a choice, but its existing records stay readable and editable."
   },
   "blueprintVisual": {
     "mode": {

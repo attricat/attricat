@@ -59,7 +59,7 @@ acli data-health blueprints [--stale-after-days <days>]
 acli data-health freshness|completeness|contexts|relationships|storage|background-processing
 acli data-health refresh
 
-acli blueprint list [--include-drafts]
+acli blueprint list [--include-drafts] [--include-archived]
 acli blueprint catalogue
 acli blueprint create --file product.yaml
 acli blueprint create --stdin
@@ -67,6 +67,8 @@ acli blueprint validate --file product.yaml [--blueprint-id <blueprint-id>]
 acli blueprint create-version <blueprint-id> --file product-v2.yaml
 acli blueprint list-versions <blueprint-id>
 acli blueprint publish <blueprint-id> <version>
+acli blueprint archive <blueprint-id>
+acli blueprint restore <blueprint-id>
 acli blueprint publish-records <blueprint-id> <version> --context-id <context-id>
 acli blueprint publish-records-all <blueprint-id> <version>
 acli blueprint migration-impact <blueprint-id> <version>
@@ -639,7 +641,7 @@ Blueprints edited in the web app, in either the visual or the YAML editor, can
 still live under version control. The visual editor changes only the lines a
 change needs, so comments and formatting survive, and the API stores each
 definition exactly as saved. `blueprint pull` writes those definitions back to
-files:
+files, archived blueprints included:
 
 ```sh
 acli blueprint pull --dir blueprints

@@ -15,6 +15,8 @@
     "balance_attribute_readonly",
     "balance_below_minimum",
     "balance_record_not_empty",
+    "blueprint_archived",
+    "blueprint_in_use",
     "blueprint_migration_not_safe",
     "blueprint_not_published",
     "blueprint_revision_unchanged",

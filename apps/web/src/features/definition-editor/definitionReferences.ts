@@ -20,6 +20,7 @@ type ReferenceBlueprint = {
   kind: string;
   name: string;
   version: number;
+  archived_at?: string | null;
 };
 
 /** An enabled extension's attribute editor a detail field may name. */

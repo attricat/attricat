@@ -36,6 +36,8 @@ import { PublishBlueprintRecordsDialog } from './PublishBlueprintRecordsDialog';
 import { RevisionHistory } from './RevisionHistory';
 import { SafeMigrationDialog } from './SafeMigrationDialog';
 import { useBlueprintDetailActions } from './useBlueprintDetailActions';
+import { useBlueprintArchive } from './useBlueprintArchive';
+import { ArchiveBlueprintDialog } from './ArchiveBlueprintDialog';
 import { useBlueprintRevisionComparison } from './useBlueprintRevisionComparison';
 import { useSafeBlueprintMigration } from './useSafeBlueprintMigration';
 import { lexiconText } from '../lexicon/lexicon';
@@ -49,7 +51,8 @@ import { LoadingState } from '../../components/LoadingState';
 import { RuleWarningsAlert } from '../rules/RuleWarningsAlert';
 import { ReferenceWarningsAlert } from './ReferenceWarningsAlert';
 
-type BlueprintDetailDialog = 'publish' | 'publishRecords' | 'safeMigration';
+type BlueprintDetailDialog =
+  'archive' | 'publish' | 'publishRecords' | 'safeMigration';
 
 export const BlueprintDetailPage = ({
   blueprintId,
@@ -85,9 +88,12 @@ export const BlueprintDetailPage = ({
       onPublished: closeDialog,
     },
   );
+  const archive = useBlueprintArchive(blueprintId, { onChanged: closeDialog });
   // Each dialog shows its own failure, so a reopened dialog starts clean.
   const openActionDialog = (dialog: BlueprintDetailDialog) => {
-    ({ publish, publishRecords, safeMigration })[dialog].reset();
+    ({ archive: archive.change, publish, publishRecords, safeMigration })[
+      dialog
+    ].reset();
     setOpenDialog(dialog);
   };
   const revisions = useQuery(blueprintRevisionListOptions(blueprintId));
@@ -143,6 +149,9 @@ export const BlueprintDetailPage = ({
       {blueprint && (
         <>
           <BlueprintDetailHeader
+            archived={archive.archived}
+            archiveStatusKnown={archive.known}
+            onArchive={() => openActionDialog('archive')}
             blueprint={blueprint}
             hasPublishedRevision={publishedRevision !== undefined}
             holdsRecords={holdsRecords}
@@ -299,6 +308,15 @@ export const BlueprintDetailPage = ({
             onClose={closeDialog}
             onConfirm={() => publish.mutate(blueprint.version)}
             open={openDialog === 'publish'}
+          />
+          <ArchiveBlueprintDialog
+            archived={archive.archived}
+            blueprint={blueprint}
+            error={archive.change.error}
+            isPending={archive.change.isPending}
+            onClose={closeDialog}
+            onConfirm={() => archive.change.mutate(!archive.archived)}
+            open={openDialog === 'archive'}
           />
         </>
       )}

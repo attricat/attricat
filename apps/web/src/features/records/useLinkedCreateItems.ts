@@ -11,6 +11,7 @@ import { viewNodes } from '../views/viewFieldComponents';
 import { useLinkedCreatable } from './creatable';
 import { linkedCreateActions, linkedCreateSearch } from './linkedCreate';
 import { recordBlueprintsOptions } from './queryOptions';
+import { offeredBlueprints } from '../blueprints/archivedBlueprints';
 
 const actionKey = ({ source_blueprint, field }: LinkedCreateAction) =>
   `${source_blueprint}.${field}`;
@@ -61,8 +62,12 @@ export const useLinkedCreateItems = ({
   });
   const linkedCreatable = useLinkedCreatable(declared, canCreate);
   if (!canCreate || declared.length === 0 || !blueprints.data) return [];
+  // Archived blueprints take no new records, so they offer no create action.
   const names = new Map(
-    blueprints.data.map((blueprint) => [blueprint.code, blueprint.name]),
+    offeredBlueprints(blueprints.data).map((blueprint) => [
+      blueprint.code,
+      blueprint.name,
+    ]),
   );
   return declared.flatMap((action) => {
     const name = names.get(action.source_blueprint);

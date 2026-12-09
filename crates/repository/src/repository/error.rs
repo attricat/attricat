@@ -500,6 +500,13 @@ pub enum RepositoryError {
     WorkflowNotEnabled,
     #[error("blueprint revision is not published")]
     BlueprintNotPublished,
+    /// The blueprint is archived: it takes no new records and cannot become
+    /// a relationship target or owner again until it is restored.
+    #[error("blueprint '{0}' is archived")]
+    BlueprintArchived(String),
+    /// Published blueprints still relate to or own records of this one.
+    #[error("blueprint is still used by: {}", .0.join(", "))]
+    BlueprintInUse(Vec<String>),
     #[error("record is already on the latest blueprint revision")]
     RecordBlueprintCurrent,
     #[error("the latest blueprint revision changed; refresh the migration preview")]

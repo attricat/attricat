@@ -107,6 +107,8 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 | `publication_checks_failed` | 422 | Kontrole wymagane przez kanał nie przechodzą. `details.context` to kod kanału. |
 | `invalid_rule_definition` | 422 | YAML reguły jest nieprawidłowy lub nie pasuje do najnowszej opublikowanej rewizji jej schematu. |
 | `blueprint_not_published` | 422 | Schemat nie ma jeszcze opublikowanej rewizji, na przykład przy tworzeniu dla niego reguły. |
+| `blueprint_archived` | 409 | Schemat jest zarchiwizowany: nie przyjmuje nowych rekordów, a nowa rewizja nie może się z nim łączyć ani być właścicielem jego rekordów. `details.blueprint` to jego kod. Najpierw go przywróć. |
+| `blueprint_in_use` | 409 | Schematu nie można zarchiwizować, dopóki opublikowane schematy łączą się z nim lub są właścicielami jego rekordów. `details.blueprints` zawiera ich kody. |
 | `rule_revision_unchanged` | 409 | Zapisywana definicja jest identyczna z bieżącą rewizją reguły, więc nic nie zapisano. `details.version` wskazuje tę rewizję. Definicję wcześniejszej rewizji można zapisać ponownie. |
 | `rule_not_enabled` | 422 | Zwykłe ręczne wykonanie wymaga włączonej reguły. Najpierw włącz regułę albo uruchom próbne wykonanie. |
 | `workflow_not_enabled` | 422 | Ręczne wykonanie przepływu pracy wymaga włączonej wersji. Najpierw włącz przepływ pracy. |
@@ -145,13 +147,14 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 
 | Metoda | Ścieżka | Opis |
 | --- | --- | --- |
-| `GET` | `/blueprints` | Opublikowane schematy rekordów. Dodaj `include_drafts=true`, aby uwzględnić wersje robocze. |
-| `GET` | `/blueprints/catalogue` | Wszystkie rodziny schematów i wersje. |
+| `GET` | `/blueprints` | Opublikowane schematy rekordów, bez [zarchiwizowanych](/pl/builders/revisions/#archiwizuj-schemat). Dodaj `include_drafts=true`, aby uwzględnić wersje robocze, oraz `include_archived=true`, aby uwzględnić zarchiwizowane schematy. Każdy ma `archived_at`, równe `null`, jeśli schemat nie jest zarchiwizowany. |
+| `GET` | `/blueprints/catalogue` | Wszystkie rodziny schematów i wersje, łącznie z zarchiwizowanymi, każda z `archived_at`. |
 | `POST` | `/blueprints` | Tworzy schemat (pierwszy szkic) z `{"definition": "<yaml>"}`. |
 | `GET`, `POST` | `/blueprints/{id}/versions` | Wyświetla wersje lub tworzy kolejny szkic. |
 | `POST` | `/blueprints/validate`, `/blueprints/{id}/versions/validate` | Uruchamia wszystkie kontrole, które wykonałoby utworzenie schematu lub jego kolejnego szkicu, niczego nie zapisując. Zwraca powstały schemat i atrybuty albo ten sam błąd, który zwróciłby zapis. |
 | `GET` | `/blueprints/{id}` | Bieżąca opublikowana wersja. |
 | `GET` | `/blueprints/{id}/versions/{version}` | Konkretna wersja, w tym szkice. |
+| `POST` | `/blueprints/{id}/archive`, `/blueprints/{id}/restore` | Archiwizuje schemat rekordów lub go przywraca (`blueprints.publish`). Zwraca schemat z `archived_at`. Archiwizacja kończy się błędem `blueprint_in_use`, dopóki opublikowane schematy łączą się z nim lub są właścicielami jego rekordów. |
 | `POST` | `/blueprints/{id}/versions/{version}/publish` | Publikuje szkic. Reguły nigdy tego nie blokują. Jeśli włączone [reguły](/pl/builders/rules/#reguły-i-rewizje-schematu) nie pasują do nowej rewizji, odpowiedź zawiera `rule_warnings`: `[{rule_id, code, name, reason, message}]`, gdzie `reason` to `attribute_missing`, `attribute_type_changed` lub `status_changed`. Zawiera też `reference_warnings`: `[{blueprint_id, blueprint_code, blueprint_name, attribute_code, setting, message}]`, czyli relacje, do których [`picker_filter`](/pl/reference/blueprint/#filtr-wyboru) lub [`target_scope`](/pl/reference/blueprint/#zakres-celu) (`setting`) nowa rewizja już nie pasuje. |
 | `GET` | `/blueprints/by-code/{code}` i `/blueprints/by-code/{code}/versions/{version}` | Wyszukiwanie po kodzie. Schemat, którego rekordy są [częścią rekordów innego schematu](/pl/reference/blueprint/#rekordy-składowe), ma `owner`: `{blueprint, attribute, back_link}`, czyli opublikowanego właściciela, jego atrybut `owned_records` i relację zwrotną. |
 | `GET` | `/blueprints/{id}/migration-batches` | Partie migracji w tle. |

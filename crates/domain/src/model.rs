@@ -83,6 +83,16 @@ pub struct Blueprint {
     pub duplicate: Option<Value>,
 }
 
+/// A blueprint's current revision as blueprint lists show it.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct BlueprintListing {
+    #[serde(flatten)]
+    pub blueprint: Blueprint,
+    /// When the blueprint was archived. An archived blueprint is offered
+    /// neither for new records nor as a choice; its records keep working.
+    pub archived_at: Option<DateTime<Utc>>,
+}
+
 fn empty_json_array() -> Value {
     Value::Array(Vec::new())
 }

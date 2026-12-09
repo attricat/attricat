@@ -775,6 +775,14 @@ fn blueprints_routes() -> Router<AppState> {
         )
         .route("/blueprints/{blueprint_id}", get(blueprints::get_blueprint))
         .route(
+            "/blueprints/{blueprint_id}/archive",
+            post(blueprints::archive_blueprint),
+        )
+        .route(
+            "/blueprints/{blueprint_id}/restore",
+            post(blueprints::restore_blueprint),
+        )
+        .route(
             "/blueprints/{blueprint_id}/versions/{version}",
             get(blueprints::get_blueprint_revision),
         )

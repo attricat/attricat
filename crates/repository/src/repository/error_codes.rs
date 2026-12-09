@@ -52,6 +52,8 @@ error_codes! {
     BadRequest = "bad_request",
     BlueprintMigrationNotSafe = "blueprint_migration_not_safe",
     BlueprintNotPublished = "blueprint_not_published",
+    BlueprintArchived = "blueprint_archived",
+    BlueprintInUse = "blueprint_in_use",
     BlueprintRevisionUnchanged = "blueprint_revision_unchanged",
     CatalogResetNotConfirmed = "catalog_reset_not_confirmed",
     CodeTaken = "code_taken",
@@ -785,6 +787,10 @@ impl RepositoryError {
                 plain(Conflict, Code::StaleRule).with_details(json!({ "version": version }))
             }
             Self::BlueprintNotPublished => plain(Unprocessable, Code::BlueprintNotPublished),
+            Self::BlueprintArchived(blueprint) => plain(Conflict, Code::BlueprintArchived)
+                .with_details(json!({ "blueprint": blueprint })),
+            Self::BlueprintInUse(blueprints) => plain(Conflict, Code::BlueprintInUse)
+                .with_details(json!({ "blueprints": blueprints })),
             Self::WorkflowNotPublished => plain(Unprocessable, Code::WorkflowNotPublished),
             Self::WorkflowNotEnabled => plain(Unprocessable, Code::WorkflowNotEnabled),
             Self::RuleNotEnabled => plain(Unprocessable, Code::RuleNotEnabled),

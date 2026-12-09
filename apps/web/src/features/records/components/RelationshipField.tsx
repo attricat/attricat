@@ -25,6 +25,7 @@ import {
 } from './QuickCreateRecordDrawer';
 import { useCanQuickCreate } from './quickCreateContext';
 import { useRelationshipSelectionLabels } from './useRelationshipSelectionLabels';
+import { offeredBlueprints } from '../../blueprints/archivedBlueprints';
 
 export const RelationshipField = ({
   attribute,
@@ -55,7 +56,9 @@ export const RelationshipField = ({
     enabled: restrictedTargets.length !== 1,
   });
   const allowedTargets = anyBlueprint
-    ? (recordBlueprints.data ?? []).map((blueprint) => blueprint.code)
+    ? offeredBlueprints(recordBlueprints.data ?? []).map(
+        (blueprint) => blueprint.code,
+      )
     : restrictedTargets;
   const blueprintName = (code: string) => {
     const name = recordBlueprints.data?.find(

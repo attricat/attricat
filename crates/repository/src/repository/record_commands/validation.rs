@@ -118,6 +118,8 @@ impl AttricatRepository {
         system_metadata: Value,
     ) -> Result<Record, RepositoryError> {
         lock_record_writes(transaction, self.workspace_id.0, false).await?;
+        self.ensure_blueprint_not_archived(transaction, blueprint_id)
+            .await?;
         sqlx::query_as::<_, Db<Record>>(
             r#"INSERT INTO records (id, workspace_id, blueprint_id, blueprint_version, projections, system_tags, system_metadata)
                SELECT $1, $2, b.id, b.version, $3, $4, $5

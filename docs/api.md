@@ -188,14 +188,15 @@ password, cookie, CSRF, expiry, and revocation contract is documented in
 | `GET` | `/workflows/{id}`, `/workflows/{id}/versions/{version}` | Read the latest or exact workflow revision. |
 | `POST` | `/workflows/{id}/versions/{version}/publish`, `/enable`; `/workflows/{id}/disable` | Publish, enable an exact published revision, or disable it. |
 | `GET` | `/blueprints` | List published record blueprints. |
-| `GET` | `/blueprints/catalogue` | List blueprint families and revisions. |
+| `GET` | `/blueprints/catalogue` | List blueprint families and revisions, archived ones included, each with `archived_at`. |
 | `POST` | `/blueprints` | Create the first draft revision from YAML. |
 | `GET`, `POST` | `/blueprints/{id}/versions` | List revisions or create the next draft. |
 | `POST` | `/blueprints/validate`, `/blueprints/{id}/versions/validate` | Run the create (or next-draft) path in a transaction that is rolled back, returning the would-be blueprint and attributes or the same error a save would return (`blueprints.write`). Nothing is stored, audited, or emitted. |
 | `POST` | `/reusable-attributes/validate`, `/reusable-attributes/{id}/versions/validate` | The same for a reusable attribute definition or its next revision (`blueprints.write`). |
 | `GET` | `/blueprints/{id}` | Read the highest published revision. |
 | `GET` | `/blueprints/{id}/versions/{version}` | Read an exact revision, including drafts. |
-| `POST` | `/blueprints/{id}/versions/{version}/publish` | Publish a draft revision. |
+| `POST` | `/blueprints/{id}/versions/{version}/publish` | Publish a draft revision. Refused with `blueprint_archived` (`details.blueprint`) when the revision relates to or owns an archived blueprint. |
+| `POST` | `/blueprints/{id}/archive`, `/blueprints/{id}/restore` | Archive or restore a record blueprint family (`blueprints.publish`), returning the listing with `archived_at`. Archived blueprints are left out of `GET /blueprints` unless `include_archived=true`, and every record insert refuses them with `blueprint_archived`; existing records stay writable. Archiving refuses with `blueprint_in_use` (`details.blueprints`) while another non-archived blueprint's latest published revision relates to it or owns it. |
 | `GET` | `/blueprints/{id}/sequences` | List the counters of the family's [generated attributes](blueprints.md#generated-values): `[{attribute_code, period, next_value, updated_at}]`. `next_value` is the number the next record receives; counters no record has used yet are listed at their `start` with `updated_at: null`. |
 | `POST` | `/blueprints/{id}/sequences/{attribute_code}/advance` | Raise a counter with `{ "next_value", "period"? }` (`blueprints.publish`). `period` defaults to the current one (`""`, `2026`, `2026-10` or `2026-10-27` by the attribute's `reset`). Returns `{attribute_code, period, previous, next_value}` and records it in the audit event. A lower value fails with `409 generated_sequence_not_raised`; an equal one changes nothing. |
 | `GET` | `/blueprints/by-code/{code}` | Read the highest published revision by code. |

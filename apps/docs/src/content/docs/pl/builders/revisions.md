@@ -81,6 +81,18 @@ acli record migrate-bulk --blueprint product --from-version 1
 
 Podsumowanie grupuje rekordy w `ready`, `needs_input` i `failed`. Rekordy wymagające danych są pomijane; rozwiąż je na ich stronach aktualizacji, a następnie uruchom polecenie ponownie.
 
+## Archiwizuj schemat
+
+Zarchiwizuj schemat rekordów, którego nie chcesz już używać. Na stronie schematu wybierz **Archiwizuj**; wymaga to uprawnienia `blueprints.publish`. Zarchiwizowany schemat:
+
+- nie jest oferowany przy tworzeniu rekordów, na liście schematów w Eksploratorze, jako skrót nawigacji, jako cel relacji lub łącza ani przy tworzeniu reguły;
+- odrzuca nowe rekordy błędem `blueprint_archived`, także te tworzone przez agentów, rozszerzenia i przykładowe dane pakietów rozwiązań;
+- zachowuje istniejące rekordy dostępne do odczytu i edycji, wraz z ich historią, publikacjami i migracjami.
+
+Nie można zarchiwizować schematu, dopóki najnowsza opublikowana wersja innego schematu łączy się z nim lub jest właścicielem jego rekordów; błąd wymienia te schematy. Najpierw zarchiwizuj je albo opublikuj wersje, które już się do niego nie odwołują. Nowa wersja również nie może odwoływać się do zarchiwizowanego schematu.
+
+**Pokaż zarchiwizowane** na stronie Schematy wyświetla zarchiwizowane schematy. Otwórz jeden i wybierz **Przywróć**, aby znów był oferowany. Z CLI użyj `acli blueprint archive <blueprint-id>` i `acli blueprint restore <blueprint-id>`. Przywróć schemat przed zastosowaniem pakietu rozwiązań, którego przykładowe dane tworzą jego rekordy.
+
 ## Projektowanie wersji, które migrują bez problemów
 
 - **Dodawaj, nie zmieniaj.** Nowy opcjonalny atrybut pozostawia każdy rekord w stanie `ready`.

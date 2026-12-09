@@ -24,6 +24,9 @@ pub const RELATIONSHIP_CHANGED_V1: &str = "relationship.changed.v1";
 pub const BLUEPRINT_CREATED_V1: &str = "blueprint.created.v1";
 pub const BLUEPRINT_REVISION_CREATED_V1: &str = "blueprint.revision_created.v1";
 pub const BLUEPRINT_PUBLISHED_V1: &str = "blueprint.published.v1";
+/// A record blueprint was archived: no longer offered for new records.
+pub const BLUEPRINT_ARCHIVED_V1: &str = "blueprint.archived.v1";
+pub const BLUEPRINT_RESTORED_V1: &str = "blueprint.restored.v1";
 pub const CONTEXT_CREATED_V1: &str = "context.created.v1";
 pub const CONTEXT_UPDATED_V1: &str = "context.updated.v1";
 pub const CONTEXT_DELETED_V1: &str = "context.deleted.v1";
@@ -66,6 +69,8 @@ pub const ALL_EVENT_TYPES_V1: &[&str] = &[
     BLUEPRINT_CREATED_V1,
     BLUEPRINT_REVISION_CREATED_V1,
     BLUEPRINT_PUBLISHED_V1,
+    BLUEPRINT_ARCHIVED_V1,
+    BLUEPRINT_RESTORED_V1,
     CONTEXT_CREATED_V1,
     CONTEXT_UPDATED_V1,
     CONTEXT_DELETED_V1,

@@ -107,6 +107,8 @@ Public routes that need no credentials: `/health`, `/health/live`, `/health/read
 | `publication_checks_failed` | 422 | A channel's required checks fail. `details.context` is the channel code. |
 | `invalid_rule_definition` | 422 | The rule YAML is invalid or does not fit the latest published revision of its blueprint. |
 | `blueprint_not_published` | 422 | The blueprint has no published revision yet, for example when creating a rule for it. |
+| `blueprint_archived` | 409 | The blueprint is archived: it takes no new records, and a new revision cannot relate to it or own its records. `details.blueprint` is its code. Restore it first. |
+| `blueprint_in_use` | 409 | The blueprint cannot be archived while published blueprints relate to it or own its records. `details.blueprints` lists their codes. |
 | `rule_revision_unchanged` | 409 | The saved definition is identical to the rule's current revision, so nothing was saved. `details.version` is that revision. An earlier revision's definition can be saved again. |
 | `rule_not_enabled` | 422 | A normal manual run needs an enabled rule. Enable the rule first, or start a dry run. |
 | `workflow_not_enabled` | 422 | A manual workflow run needs an enabled revision. Enable the workflow first. |
@@ -145,13 +147,14 @@ Public routes that need no credentials: `/health`, `/health/live`, `/health/read
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/blueprints` | Published record blueprints. Add `include_drafts=true` to include drafts. |
-| `GET` | `/blueprints/catalogue` | All blueprint families and revisions. |
+| `GET` | `/blueprints` | Published record blueprints, without [archived](/builders/revisions/#archive-a-blueprint) ones. Add `include_drafts=true` to include drafts and `include_archived=true` to include archived blueprints. Each has `archived_at`, `null` unless archived. |
+| `GET` | `/blueprints/catalogue` | All blueprint families and revisions, archived ones included, each with `archived_at`. |
 | `POST` | `/blueprints` | Create a blueprint (first draft) from `{"definition": "<yaml>"}`. |
 | `GET`, `POST` | `/blueprints/{id}/versions` | List revisions, or create the next draft. |
 | `POST` | `/blueprints/validate`, `/blueprints/{id}/versions/validate` | Run every check that creating the blueprint, or its next draft, would run, without storing it. Returns the resulting blueprint and attributes, or the same error the save would. |
 | `GET` | `/blueprints/{id}` | Current published revision. |
 | `GET` | `/blueprints/{id}/versions/{version}` | Exact revision, including drafts. |
+| `POST` | `/blueprints/{id}/archive`, `/blueprints/{id}/restore` | Archive a record blueprint or restore it (`blueprints.publish`). Returns the blueprint with `archived_at`. Archiving fails with `blueprint_in_use` while published blueprints relate to it or own its records. |
 | `POST` | `/blueprints/{id}/versions/{version}/publish` | Publish a draft. Rules never block it. If enabled [rules](/builders/rules/#rules-and-blueprint-revisions) do not fit the new revision, the response has `rule_warnings`: `[{rule_id, code, name, reason, message}]`, where `reason` is `attribute_missing`, `attribute_type_changed`, or `status_changed`. It also has `reference_warnings`: `[{blueprint_id, blueprint_code, blueprint_name, attribute_code, setting, message}]`, the relationships whose [`picker_filter`](/reference/blueprint/#picker-filter) or [`target_scope`](/reference/blueprint/#target-scope) (`setting`) the new revision no longer fits. |
 | `GET` | `/blueprints/by-code/{code}` and `/blueprints/by-code/{code}/versions/{version}` | Look up by code. A blueprint whose records are [part of another blueprint's](/reference/blueprint/#owned-records) has `owner`: `{blueprint, attribute, back_link}`, the published owner, its `owned_records` attribute and the link back. |
 | `GET` | `/blueprints/{id}/migration-batches` | Background migration batches. |

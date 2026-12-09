@@ -35,6 +35,11 @@ export const blueprintSchema = z.object({
   definition: z.string(),
   definition_hash: z.string(),
   movements: recordBlueprintSchema.shape.movements,
+  /**
+   * When the blueprint was archived, in blueprint lists; revisions read on
+   * their own leave it out.
+   */
+  archived_at: z.string().nullable().optional(),
 });
 
 const attributeSchema = recordAttributeSchema.extend({

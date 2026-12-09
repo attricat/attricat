@@ -20,6 +20,9 @@ pub(crate) enum BlueprintCommand {
     List {
         #[arg(long)]
         include_drafts: bool,
+        /// Also list archived blueprints, which take no new records.
+        #[arg(long)]
+        include_archived: bool,
     },
     Create(SourceInput),
     CreateVersion {
@@ -40,6 +43,16 @@ pub(crate) enum BlueprintCommand {
         version: i64,
     },
     Get {
+        blueprint_id: Uuid,
+    },
+    /// Stop offering a record blueprint for new records and as a choice; its
+    /// records stay readable and editable. Refused while published
+    /// blueprints relate to it or own its records.
+    Archive {
+        blueprint_id: Uuid,
+    },
+    /// Offer an archived blueprint again.
+    Restore {
         blueprint_id: Uuid,
     },
     GetVersion {
@@ -250,10 +263,14 @@ async fn pull_blueprints(
     include_drafts: bool,
     check: bool,
 ) -> Result<String, CliError> {
+    // Archived blueprints keep their definitions under version control too.
     let listed = api
         .get_value(&with_query(
             "/blueprints",
-            [("include_drafts", flag(include_drafts))],
+            [
+                ("include_drafts", flag(include_drafts)),
+                ("include_archived", flag(true)),
+            ],
         ))
         .await?;
     let blueprints: Vec<ListedBlueprint> =
@@ -275,10 +292,16 @@ pub(crate) async fn blueprint_command(
     command: BlueprintCommand,
 ) -> Result<String, CliError> {
     match command {
-        BlueprintCommand::List { include_drafts } => {
+        BlueprintCommand::List {
+            include_drafts,
+            include_archived,
+        } => {
             api.get(&with_query(
                 "/blueprints",
-                [("include_drafts", flag(include_drafts))],
+                [
+                    ("include_drafts", flag(include_drafts)),
+                    ("include_archived", flag(include_archived)),
+                ],
             ))
             .await
         }
@@ -321,6 +344,14 @@ pub(crate) async fn blueprint_command(
         }
         BlueprintCommand::Get { blueprint_id } => {
             api.get(&format!("/blueprints/{}", segment(blueprint_id)))
+                .await
+        }
+        BlueprintCommand::Archive { blueprint_id } => {
+            api.post(&format!("/blueprints/{}/archive", segment(blueprint_id)))
+                .await
+        }
+        BlueprintCommand::Restore { blueprint_id } => {
+            api.post(&format!("/blueprints/{}/restore", segment(blueprint_id)))
                 .await
         }
         BlueprintCommand::GetVersion {

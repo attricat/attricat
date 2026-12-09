@@ -160,13 +160,15 @@ acli token revoke <token-id>
 ### Schematy
 
 ```sh
-acli blueprint list [--include-drafts]
+acli blueprint list [--include-drafts] [--include-archived]
 acli blueprint catalogue
 acli blueprint create --file product.yaml
 acli blueprint validate [--blueprint-id <id>] --file product.yaml
 acli blueprint create-version <blueprint-id> --file product-v2.yaml
 acli blueprint list-versions <blueprint-id>
 acli blueprint publish <blueprint-id> <version>
+acli blueprint archive <blueprint-id>
+acli blueprint restore <blueprint-id>
 acli blueprint get <blueprint-id>
 acli blueprint get-version <blueprint-id> <version>
 acli blueprint resolve <code> [--version <version>] [--include-drafts]

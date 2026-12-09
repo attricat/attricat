@@ -21,6 +21,7 @@ mod avatars;
 mod backend_hardening;
 mod backend_retention;
 mod background_processing;
+mod blueprint_archives;
 mod blueprint_connector_jobs;
 mod blueprint_migration_batches;
 mod blueprints;

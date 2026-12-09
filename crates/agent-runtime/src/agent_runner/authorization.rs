@@ -67,7 +67,9 @@ impl ToolAuthorization {
 pub(super) fn mutation_authorization(name: &str, arguments: &Value) -> Option<ToolAuthorization> {
     let (permission, target_id) = match name {
         "create_blueprint" | "create_blueprint_revision" => (Permission::BlueprintsWrite, None),
-        "publish_blueprint" => (Permission::BlueprintsPublish, None),
+        "publish_blueprint" | "archive_blueprint" | "restore_blueprint" => {
+            (Permission::BlueprintsPublish, None)
+        }
         "create_record" | "link_file" => (Permission::RecordsWrite, None),
         // Every operation is authorized separately in `mutation_authorized`.
         "apply_record_batch" => (Permission::RecordsWrite, None),

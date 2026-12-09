@@ -111,3 +111,18 @@ fn parses_blueprint_pull_options() {
     assert_eq!(codes, ["product", "category"]);
     assert!(include_drafts && check);
 }
+
+#[tokio::test]
+async fn archives_restores_and_lists_archived_blueprints() {
+    let id = "00000000-0000-4000-8000-000000000001";
+    let archived = echo(&["blueprint", "archive", id]).await;
+    assert_eq!(archived["method"], "POST");
+    assert_eq!(archived["path"], format!("/blueprints/{id}/archive"));
+    let restored = echo(&["blueprint", "restore", id]).await;
+    assert_eq!(restored["method"], "POST");
+    assert_eq!(restored["path"], format!("/blueprints/{id}/restore"));
+    let listed = echo(&["blueprint", "list", "--include-archived"]).await;
+    assert_eq!(listed["path"], "/blueprints");
+    assert_eq!(listed["query"], "include_archived=true");
+    assert_eq!(echo(&["blueprint", "list"]).await["query"], Value::Null);
+}

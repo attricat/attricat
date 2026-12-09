@@ -1,7 +1,13 @@
 import { Link } from '@tanstack/react-router';
-import { Button, Chip, Stack, Typography } from '@mui/material';
+import { Alert, Button, Chip, Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { CircleArrowUpIcon, PencilIcon, SendIcon } from 'lucide-react';
+import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
+  CircleArrowUpIcon,
+  PencilIcon,
+  SendIcon,
+} from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
 import { revisionStatuses } from '../../api/revisionStatus';
 import { RevisionStatusChip } from '../../components/RevisionStatusChip';
@@ -14,6 +20,9 @@ import { capabilities, accessTargetKinds } from '../auth/capabilities';
 import { blueprintKindLabel } from './constants';
 
 export const BlueprintDetailHeader = ({
+  archived,
+  archiveStatusKnown,
+  onArchive,
   blueprint,
   canStartSafeMigration,
   migrationActive,
@@ -24,6 +33,11 @@ export const BlueprintDetailHeader = ({
   holdsRecords,
   onPublishRecords,
 }: {
+  /** Whether the blueprint is archived: it takes no new records. */
+  archived: boolean;
+  archiveStatusKnown: boolean;
+  /** Opens the dialog that archives the blueprint, or restores it. */
+  onArchive: () => void;
   blueprint: Blueprint;
   canStartSafeMigration: boolean;
   migrationActive: boolean;
@@ -106,6 +120,15 @@ export const BlueprintDetailHeader = ({
                     : t('blueprints.migrateCompatibleRecords')}
                 </Button>
               )}
+            {holdsRecords && canPublish && archiveStatusKnown && (
+              <Button
+                onClick={onArchive}
+                startIcon={archived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
+                variant="outlined"
+              >
+                {archived ? t('blueprints.restore') : t('blueprints.archive')}
+              </Button>
+            )}
           </Stack>
         }
         eyebrow={t('blueprints.blueprint')}
@@ -119,6 +142,7 @@ export const BlueprintDetailHeader = ({
           variant="outlined"
         />
         <RevisionStatusChip status={blueprint.status} />
+        {archived && <Chip label={t('blueprints.archived')} />}
         <Chip
           label={t('blueprints.latestVersion', { version: blueprint.version })}
         />
@@ -130,6 +154,11 @@ export const BlueprintDetailHeader = ({
           value={blueprint.updated_at}
         />
       </Typography>
+      {archived && (
+        <Alert severity="info" sx={{ mt: 2 }}>
+          {t('blueprints.archivedNotice')}
+        </Alert>
+      )}
     </>
   );
 };

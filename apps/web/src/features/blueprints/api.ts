@@ -20,6 +20,21 @@ export type { Blueprint, BlueprintWithAttributes } from './schemas';
 export const listBlueprints = (): Promise<Blueprint[]> =>
   request('/api/blueprints/catalogue', z.array(blueprintSchema));
 
+/** Stops offering a record blueprint; its records keep working. */
+export const archiveBlueprint = (id: string): Promise<Blueprint> =>
+  request(
+    `/api/blueprints/${uuidSegment(id)}/archive`,
+    blueprintSchema,
+    jsonRequest('POST'),
+  );
+
+export const restoreBlueprint = (id: string): Promise<Blueprint> =>
+  request(
+    `/api/blueprints/${uuidSegment(id)}/restore`,
+    blueprintSchema,
+    jsonRequest('POST'),
+  );
+
 export const listBlueprintRevisions = (
   id: string,
   signal?: AbortSignal,

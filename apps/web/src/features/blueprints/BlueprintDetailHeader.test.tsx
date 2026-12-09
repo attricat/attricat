@@ -15,10 +15,13 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }));
 
-const renderHeader = (status: 'draft' | 'published') =>
+const renderHeader = (status: 'draft' | 'published', archived = false) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <BlueprintDetailHeader
+        archived={archived}
+        archiveStatusKnown
+        onArchive={() => {}}
         blueprint={
           {
             id: '123e4567-e89b-12d3-a456-426614174000',
@@ -54,4 +57,16 @@ it('does not offer to migrate records while a newer draft is open', () => {
   renderHeader('draft');
   expect(migrateButton()).toBeNull();
   expect(screen.getByRole('button', { name: 'Publish' })).toBeTruthy();
+});
+
+it('offers to archive a blueprint that is in use', () => {
+  renderHeader('published');
+  expect(screen.getByRole('button', { name: 'Archive' })).toBeTruthy();
+  expect(screen.queryByText('Archived')).toBeNull();
+});
+
+it('marks an archived blueprint and offers to restore it', () => {
+  renderHeader('published', true);
+  expect(screen.getByRole('button', { name: 'Restore' })).toBeTruthy();
+  expect(screen.getByText('Archived')).toBeTruthy();
 });
