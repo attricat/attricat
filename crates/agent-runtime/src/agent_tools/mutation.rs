@@ -127,13 +127,12 @@ pub(super) fn decode_relationship_mutation(
 /// An unknown blueprint code names the record blueprints that do exist, so
 /// the model can correct the call without listing blueprints first.
 pub(super) async fn unknown_blueprint(repository: &AttricatRepository, code: &str) -> ToolError {
-    let blueprints = match repository.list_blueprints().await {
-        Ok(blueprints) => blueprints,
+    // Archived blueprints take no new records, so they are not suggested.
+    let blueprints = match repository.list_record_blueprint_listings(true, false).await {
+        Ok(listings) => listings.into_iter().map(|listing| listing.blueprint),
         Err(error) => return error.into(),
     };
     let known = blueprints
-        .iter()
-        .filter(|blueprint| blueprint.kind == "record")
         .map(|blueprint| format!("{} ({})", blueprint.code, blueprint.name))
         .collect::<Vec<_>>();
     let more = known.len().saturating_sub(MAX_NAMED_BLUEPRINTS);

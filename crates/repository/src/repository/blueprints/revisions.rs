@@ -103,16 +103,15 @@ impl AttricatRepository {
         }
     }
 
-    async fn create_blueprint_revision_in_transaction(
+    /// Serializes changes to one blueprint on its first revision, which never
+    /// changes. Locking the latest instead would let a waiter resume on a
+    /// revision that is no longer the latest and reuse its successor's
+    /// version, so callers read the latest afterwards in its own statement.
+    pub(super) async fn lock_blueprint_family(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
         blueprint_id: Uuid,
-        input: CreateBlueprint,
-    ) -> Result<BlueprintWithAttributes, RepositoryError> {
-        // Serialize revisions of one blueprint on its first revision, which
-        // never changes. Locking the latest instead would let a waiter resume
-        // on a revision that is no longer the latest and reuse its successor's
-        // version, so the latest is read afterwards in its own statement.
+    ) -> Result<(), RepositoryError> {
         sqlx::query(
             "SELECT 1 FROM blueprints WHERE id = $1 AND workspace_id = $2 ORDER BY version LIMIT 1 FOR UPDATE",
         )
@@ -120,6 +119,17 @@ impl AttricatRepository {
         .bind(self.workspace_id.0)
         .execute(&mut **transaction)
         .await?;
+        Ok(())
+    }
+
+    async fn create_blueprint_revision_in_transaction(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        blueprint_id: Uuid,
+        input: CreateBlueprint,
+    ) -> Result<BlueprintWithAttributes, RepositoryError> {
+        self.lock_blueprint_family(transaction, blueprint_id)
+            .await?;
         let latest = sqlx::query_as::<_, LatestBlueprint>(
             "SELECT version, code, definition_hash FROM blueprints WHERE id = $1 AND workspace_id = $2 ORDER BY version DESC LIMIT 1",
         )

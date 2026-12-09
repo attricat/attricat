@@ -91,7 +91,7 @@ export const BlueprintDetailPage = ({
   const archive = useBlueprintArchive(blueprintId, { onChanged: closeDialog });
   // Each dialog shows its own failure, so a reopened dialog starts clean.
   const openActionDialog = (dialog: BlueprintDetailDialog) => {
-    ({ archive: archive.change, publish, publishRecords, safeMigration })[
+    ({ archive: archive.toggle, publish, publishRecords, safeMigration })[
       dialog
     ].reset();
     setOpenDialog(dialog);
@@ -150,7 +150,6 @@ export const BlueprintDetailPage = ({
         <>
           <BlueprintDetailHeader
             archived={archive.archived}
-            archiveStatusKnown={archive.known}
             onArchive={() => openActionDialog('archive')}
             blueprint={blueprint}
             hasPublishedRevision={publishedRevision !== undefined}
@@ -310,12 +309,12 @@ export const BlueprintDetailPage = ({
             open={openDialog === 'publish'}
           />
           <ArchiveBlueprintDialog
-            archived={archive.archived}
+            archived={Boolean(archive.archived)}
             blueprint={blueprint}
-            error={archive.change.error}
-            isPending={archive.change.isPending}
+            error={archive.toggle.error}
+            isPending={archive.toggle.isPending}
             onClose={closeDialog}
-            onConfirm={() => archive.change.mutate(!archive.archived)}
+            onConfirm={() => archive.toggle.mutate()}
             open={openDialog === 'archive'}
           />
         </>

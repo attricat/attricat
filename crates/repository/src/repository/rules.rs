@@ -574,7 +574,7 @@ impl AttricatRepository {
     }
 
     /// The signed-in user who causes this request's writes, if any.
-    fn actor_user_id(&self) -> Option<Uuid> {
+    pub(crate) fn actor_user_id(&self) -> Option<Uuid> {
         self.audit_context
             .as_ref()
             .and_then(|context| context.actor_user_id)

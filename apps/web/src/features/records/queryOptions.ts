@@ -163,7 +163,10 @@ export const incomingRelationshipBlueprintsOptions = (code: string) =>
     staleTime: incomingRelationshipsStaleTimeMs,
   });
 
-/** The blueprints records can be created from. */
+/**
+ * Every record blueprint, archived ones included; pass choices through
+ * `offeredBlueprints` to leave those out.
+ */
 export const recordBlueprintsOptions = () =>
   queryOptions({
     queryKey: recordQueryKeys.blueprints(),

@@ -21,7 +21,6 @@ import { blueprintKindLabel } from './constants';
 
 export const BlueprintDetailHeader = ({
   archived,
-  archiveStatusKnown,
   onArchive,
   blueprint,
   canStartSafeMigration,
@@ -33,9 +32,11 @@ export const BlueprintDetailHeader = ({
   holdsRecords,
   onPublishRecords,
 }: {
-  /** Whether the blueprint is archived: it takes no new records. */
-  archived: boolean;
-  archiveStatusKnown: boolean;
+  /**
+   * Whether the blueprint is archived, so it takes no new records;
+   * undefined while unknown, which hides the archive action.
+   */
+  archived: boolean | undefined;
   /** Opens the dialog that archives the blueprint, or restores it. */
   onArchive: () => void;
   blueprint: Blueprint;
@@ -120,7 +121,7 @@ export const BlueprintDetailHeader = ({
                     : t('blueprints.migrateCompatibleRecords')}
                 </Button>
               )}
-            {holdsRecords && canPublish && archiveStatusKnown && (
+            {holdsRecords && canPublish && archived !== undefined && (
               <Button
                 onClick={onArchive}
                 startIcon={archived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}

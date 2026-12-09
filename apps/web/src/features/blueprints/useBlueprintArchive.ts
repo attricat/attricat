@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { archiveBlueprint, restoreBlueprint } from './api';
+import { recordQueryKeys } from '../records/queryKeys';
+import { setBlueprintArchived } from './api';
 import { isArchivedBlueprint } from './archivedBlueprints';
-import { invalidateBlueprintLists } from './invalidateBlueprints';
+import { blueprintQueryKeys } from './queryKeys';
 import { blueprintCatalogueOptions } from './queryOptions';
+import type { Blueprint } from './schemas';
 
 /**
- * Whether the blueprint is archived, from the catalogue, and the mutation
- * that archives or restores it.
+ * Whether the blueprint is archived, from the catalogue (undefined until it
+ * is known), and the mutation that toggles it.
  */
 export const useBlueprintArchive = (
   blueprintId: string,
@@ -15,14 +17,23 @@ export const useBlueprintArchive = (
   const queryClient = useQueryClient();
   const catalogue = useQuery(blueprintCatalogueOptions());
   const entry = catalogue.data?.find(({ id }) => id === blueprintId);
-  const archived = entry !== undefined && isArchivedBlueprint(entry);
-  const change = useMutation({
-    mutationFn: (archive: boolean) =>
-      archive ? archiveBlueprint(blueprintId) : restoreBlueprint(blueprintId),
-    onSuccess: async () => {
+  const archived = entry && isArchivedBlueprint(entry);
+  const toggle = useMutation({
+    mutationFn: () => setBlueprintArchived(blueprintId, !archived),
+    onSuccess: async (listing) => {
       onChanged();
-      await invalidateBlueprintLists(queryClient, blueprintId);
+      // The response is the catalogue entry; record pickers refetch theirs.
+      queryClient.setQueryData<Blueprint[]>(
+        blueprintQueryKeys.catalogue(),
+        (blueprints) =>
+          blueprints?.map((blueprint) =>
+            blueprint.id === blueprintId ? listing : blueprint,
+          ),
+      );
+      await queryClient.invalidateQueries({
+        queryKey: recordQueryKeys.blueprints(),
+      });
     },
   });
-  return { archived, known: entry !== undefined, change };
+  return { archived, toggle };
 };

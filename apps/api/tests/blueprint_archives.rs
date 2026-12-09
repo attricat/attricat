@@ -19,11 +19,6 @@ async fn post(client: &Client, url: String) -> reqwest::Response {
     client.post(url).send().await.unwrap()
 }
 
-async fn error_body(response: reqwest::Response, status: StatusCode) -> Value {
-    assert_eq!(response.status(), status);
-    response.json().await.unwrap()
-}
-
 fn listed_codes(listing: &Value) -> Vec<&str> {
     listing
         .as_array()
@@ -31,19 +26,6 @@ fn listed_codes(listing: &Value) -> Vec<&str> {
         .iter()
         .map(|blueprint| blueprint["code"].as_str().unwrap())
         .collect()
-}
-
-async fn get_json(client: &Client, url: String) -> Value {
-    client
-        .get(url)
-        .send()
-        .await
-        .unwrap()
-        .error_for_status()
-        .unwrap()
-        .json()
-        .await
-        .unwrap()
 }
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
@@ -55,13 +37,8 @@ async fn archived_blueprints_take_no_new_records_but_keep_their_records_editable
     let record = create_record(&client, &base, &blueprint).await;
     let record_id = record["id"].as_str().unwrap();
 
-    let archived: Value = post(&client, format!("{base}/blueprints/{id}/archive"))
-        .await
-        .error_for_status()
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let archived =
+        expect_success(post(&client, format!("{base}/blueprints/{id}/archive")).await).await;
     assert_eq!(archived["code"], "retired");
     assert!(archived["archived_at"].is_string());
     let event = latest_domain_event(&pool, id.parse().unwrap(), None).await;
@@ -89,26 +66,21 @@ async fn archived_blueprints_take_no_new_records_but_keep_their_records_editable
         .send()
         .await
         .unwrap();
-    let refused = error_body(refused, StatusCode::CONFLICT).await;
-    assert_eq!(refused["error"]["code"], "blueprint_archived");
+    let refused = expect_error(refused, StatusCode::CONFLICT, "blueprint_archived").await;
     assert_eq!(refused["error"]["details"]["blueprint"], "retired");
 
-    client
-        .post(format!("{base}/records/{record_id}/values"))
-        .json(&json!({ "values": [{ "kind": "scalar", "attribute_code": "title", "value": "Still editable" }] }))
-        .send()
-        .await
-        .unwrap()
-        .error_for_status()
-        .unwrap();
+    expect_success(
+        client
+            .post(format!("{base}/records/{record_id}/values"))
+            .json(&json!({ "values": [{ "kind": "scalar", "attribute_code": "title", "value": "Still editable" }] }))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
 
-    let restored: Value = post(&client, format!("{base}/blueprints/{id}/restore"))
-        .await
-        .error_for_status()
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let restored =
+        expect_success(post(&client, format!("{base}/blueprints/{id}/restore")).await).await;
     assert!(restored["archived_at"].is_null());
     create_record(&client, &base, &blueprint).await;
     server.abort();
@@ -129,45 +101,24 @@ async fn blueprints_other_blueprints_use_cannot_be_archived_or_targeted(pool: Pg
     let user_id = user["blueprint"]["id"].as_str().unwrap();
 
     let refused = post(&client, format!("{base}/blueprints/{target_id}/archive")).await;
-    let refused = error_body(refused, StatusCode::CONFLICT).await;
-    assert_eq!(refused["error"]["code"], "blueprint_in_use");
+    let refused = expect_error(refused, StatusCode::CONFLICT, "blueprint_in_use").await;
     assert_eq!(
         refused["error"]["details"]["blueprints"],
         json!(["purchase"])
     );
 
     // Once the blueprint relating to it is archived itself, nothing offers it.
-    post(&client, format!("{base}/blueprints/{user_id}/archive"))
-        .await
-        .error_for_status()
-        .unwrap();
-    post(&client, format!("{base}/blueprints/{target_id}/archive"))
-        .await
-        .error_for_status()
-        .unwrap();
+    expect_success(post(&client, format!("{base}/blueprints/{user_id}/archive")).await).await;
+    expect_success(post(&client, format!("{base}/blueprints/{target_id}/archive")).await).await;
 
     // A new relationship to an archived blueprint cannot be published.
-    let draft: Value = client
-        .post(format!("{base}/blueprints"))
-        .json(&json!({ "definition": record_blueprint("invoice", Some("supplier")) }))
-        .send()
-        .await
-        .unwrap()
-        .error_for_status()
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    let refused = post(
+    let refused = publish_response(
         &client,
-        format!(
-            "{base}/blueprints/{}/versions/1/publish",
-            draft["blueprint"]["id"].as_str().unwrap()
-        ),
+        &base,
+        &record_blueprint("invoice", Some("supplier")),
     )
     .await;
-    let refused = error_body(refused, StatusCode::CONFLICT).await;
-    assert_eq!(refused["error"]["code"], "blueprint_archived");
+    let refused = expect_error(refused, StatusCode::CONFLICT, "blueprint_archived").await;
     assert_eq!(refused["error"]["details"]["blueprint"], "supplier");
     server.abort();
 }

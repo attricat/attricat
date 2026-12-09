@@ -48,40 +48,29 @@ struct LatestBlueprint {
 }
 
 impl AttricatRepository {
+    /// The latest revision of every record blueprint, archived ones
+    /// included; see [`Self::list_record_blueprint_listings`].
     pub async fn list_record_blueprints(
         &self,
         include_drafts: bool,
     ) -> Result<Vec<Blueprint>, RepositoryError> {
-        Ok(sqlx::query_as::<_, Db<Blueprint>>(
-            r#"SELECT DISTINCT ON (id)
-                     id, code, name, kind, version, views, includes, record_schema, status, published_at, created_at, updated_at,
-                    deleted_at, definition, definition_hash, movements, duplicate
-               FROM blueprints
-               WHERE kind = 'record' AND deleted_at IS NULL
-                 AND ($1 OR status = 'published')
-                 AND workspace_id = $2
-               ORDER BY id, version DESC"#,
-        )
-        .bind(include_drafts)
-        .bind(self.workspace_id.0)
-        .fetch_all(&self.pool)
-        .await?
-        .into_domain())
+        Ok(self
+            .list_record_blueprint_listings(include_drafts, true)
+            .await?
+            .into_iter()
+            .map(|listing| listing.blueprint)
+            .collect())
     }
 
+    /// The latest revision of every blueprint; see
+    /// [`Self::list_blueprint_listings`].
     pub async fn list_blueprints(&self) -> Result<Vec<Blueprint>, RepositoryError> {
-        Ok(sqlx::query_as::<_, Db<Blueprint>>(
-            r#"SELECT DISTINCT ON (id)
-                     id, code, name, kind, version, views, includes, record_schema, status, published_at, created_at, updated_at,
-                    deleted_at, definition, definition_hash, movements, duplicate
-               FROM blueprints
-               WHERE deleted_at IS NULL AND workspace_id = $1
-               ORDER BY id, version DESC"#,
-        )
-        .bind(self.workspace_id.0)
-        .fetch_all(&self.pool)
-        .await?
-        .into_domain())
+        Ok(self
+            .list_blueprint_listings()
+            .await?
+            .into_iter()
+            .map(|listing| listing.blueprint)
+            .collect())
     }
 
     pub async fn list_blueprint_revisions(

@@ -48,15 +48,22 @@ export const ArchiveBlueprintDialog = ({
   const { t } = useTranslation();
   const name = lexiconText(blueprint.name);
   const blocking = blockingBlueprints(error);
-  const pendingLabel = archived
-    ? t('blueprints.restoring')
-    : t('blueprints.archiving');
-  const confirmLabel = archived
-    ? t('blueprints.restore')
-    : t('blueprints.archive');
+  const copy = archived
+    ? {
+        confirm: t('blueprints.restore'),
+        pending: t('blueprints.restoring'),
+        title: t('blueprints.restoreBlueprintTitle'),
+        description: t('blueprints.restoreBlueprintDescription', { name }),
+      }
+    : {
+        confirm: t('blueprints.archive'),
+        pending: t('blueprints.archiving'),
+        title: t('blueprints.archiveBlueprintTitle'),
+        description: t('blueprints.archiveBlueprintDescription', { name }),
+      };
   return (
     <ConfirmDialog
-      confirmLabel={isPending ? pendingLabel : confirmLabel}
+      confirmLabel={isPending ? copy.pending : copy.confirm}
       destructive={!archived}
       error={error}
       isPending={isPending}
@@ -64,15 +71,9 @@ export const ArchiveBlueprintDialog = ({
       onClose={onClose}
       onConfirm={onConfirm}
       open={open}
-      title={
-        archived
-          ? t('blueprints.restoreBlueprintTitle')
-          : t('blueprints.archiveBlueprintTitle')
-      }
+      title={copy.title}
     >
-      {archived
-        ? t('blueprints.restoreBlueprintDescription', { name })
-        : t('blueprints.archiveBlueprintDescription', { name })}
+      {copy.description}
       {blocking.length > 0 && (
         <Typography sx={{ mt: 2 }}>
           {t('blueprints.blueprintUsedBy', {

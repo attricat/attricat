@@ -20,7 +20,6 @@ const renderHeader = (status: 'draft' | 'published', archived = false) =>
     <QueryClientProvider client={new QueryClient()}>
       <BlueprintDetailHeader
         archived={archived}
-        archiveStatusKnown
         onArchive={() => {}}
         blueprint={
           {

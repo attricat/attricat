@@ -7,16 +7,6 @@ use crate::model::BlueprintListing;
 use attricat_blueprint::BlueprintKind;
 use sqlx::{FromRow, Row, postgres::PgRow};
 
-/// Each blueprint's current revision and its archive time, read with
-/// [`ListingRow`]. Binds the workspace.
-const LISTING_SQL: &str = r#"SELECT DISTINCT ON (b.id)
-        b.id, b.code, b.name, b.kind, b.version, b.views, b.includes, b.record_schema, b.status,
-        b.published_at, b.created_at, b.updated_at, b.deleted_at, b.definition, b.definition_hash,
-        b.movements, b.duplicate, ar.archived_at
-   FROM blueprints b
-   LEFT JOIN blueprint_archives ar ON ar.workspace_id = b.workspace_id AND ar.blueprint_id = b.id
-   WHERE b.deleted_at IS NULL AND b.workspace_id = $1"#;
-
 struct ListingRow(BlueprintListing);
 
 impl<'r> FromRow<'r, PgRow> for ListingRow {
@@ -31,54 +21,53 @@ impl<'r> FromRow<'r, PgRow> for ListingRow {
 impl AttricatRepository {
     /// The latest revision of every blueprint, drafts and archived ones included.
     pub async fn list_blueprint_listings(&self) -> Result<Vec<BlueprintListing>, RepositoryError> {
-        self.blueprint_listings("TRUE", true, true).await
+        self.blueprint_listings(None, true, true).await
     }
 
-    /// The current revision of every record blueprint, the published one
+    /// The latest revision of every record blueprint, the published one
     /// unless `include_drafts`; archived ones only with `include_archived`.
     pub async fn list_record_blueprint_listings(
         &self,
         include_drafts: bool,
         include_archived: bool,
     ) -> Result<Vec<BlueprintListing>, RepositoryError> {
-        self.blueprint_listings("b.kind = 'record'", include_drafts, include_archived)
-            .await
+        self.blueprint_listings(
+            Some(BlueprintKind::Record),
+            include_drafts,
+            include_archived,
+        )
+        .await
     }
 
     async fn blueprint_listings(
         &self,
-        kind_filter: &'static str,
+        kind: Option<BlueprintKind>,
         include_drafts: bool,
         include_archived: bool,
     ) -> Result<Vec<BlueprintListing>, RepositoryError> {
         let rows = sqlx::query_as::<_, ListingRow>(AssertSqlSafe(format!(
-            r#"{LISTING_SQL}
-                 AND {kind_filter}
-                 AND ($2 OR b.status = 'published')
-                 AND ($3 OR ar.blueprint_id IS NULL)
-               ORDER BY b.id, b.version DESC"#
+            r#"SELECT latest.*, ar.archived_at
+               FROM (
+                   SELECT DISTINCT ON (id) {BLUEPRINT_COLUMNS}
+                   FROM blueprints
+                   WHERE workspace_id = $1 AND deleted_at IS NULL
+                     AND ($2::text IS NULL OR kind = $2)
+                     AND ($3 OR status = $4)
+                   ORDER BY id, version DESC
+               ) latest
+               LEFT JOIN blueprint_archives ar
+                 ON ar.workspace_id = $1 AND ar.blueprint_id = latest.id
+               WHERE $5 OR ar.blueprint_id IS NULL
+               ORDER BY latest.id"#
         )))
         .bind(self.workspace_id.0)
+        .bind(kind.as_ref().map(BlueprintKind::as_str))
         .bind(include_drafts)
+        .bind(RevisionStatus::Published.as_str())
         .bind(include_archived)
         .fetch_all(&self.pool)
         .await?;
         Ok(rows.into_iter().map(|row| row.0).collect())
-    }
-
-    async fn blueprint_listing(
-        &self,
-        blueprint_id: Uuid,
-    ) -> Result<BlueprintListing, RepositoryError> {
-        sqlx::query_as::<_, ListingRow>(AssertSqlSafe(format!(
-            "{LISTING_SQL} AND b.id = $2 ORDER BY b.id, b.version DESC"
-        )))
-        .bind(self.workspace_id.0)
-        .bind(blueprint_id)
-        .fetch_optional(&self.pool)
-        .await?
-        .map(|row| row.0)
-        .ok_or(RepositoryError::NotFound("blueprint"))
     }
 
     /// Archives a record blueprint. Refused while the current published
@@ -101,7 +90,7 @@ impl AttricatRepository {
         let users: Vec<String> = sqlx::query_scalar(
             r#"WITH latest AS (
                    SELECT DISTINCT ON (id) id, version, code FROM blueprints
-                   WHERE workspace_id = $1 AND status = 'published' AND deleted_at IS NULL
+                   WHERE workspace_id = $1 AND status = $4 AND deleted_at IS NULL
                    ORDER BY id, version DESC
                )
                SELECT DISTINCT latest.code
@@ -120,30 +109,46 @@ impl AttricatRepository {
         .bind(self.workspace_id.0)
         .bind(blueprint_id)
         .bind(&blueprint.code)
+        .bind(RevisionStatus::Published.as_str())
         .fetch_all(&mut *transaction)
         .await?;
         if !users.is_empty() {
             return Err(RepositoryError::BlueprintInUse(users));
         }
-        let archived = sqlx::query(
+        let inserted: Option<chrono::DateTime<chrono::Utc>> = sqlx::query_scalar(
             r#"INSERT INTO blueprint_archives (workspace_id, blueprint_id, archived_by_user_id)
                VALUES ($1, $2, $3)
-               ON CONFLICT (workspace_id, blueprint_id) DO NOTHING"#,
+               ON CONFLICT (workspace_id, blueprint_id) DO NOTHING
+               RETURNING archived_at"#,
         )
         .bind(self.workspace_id.0)
         .bind(blueprint_id)
-        .bind(
-            self.audit_context
-                .as_ref()
-                .and_then(|audit| audit.actor_user_id),
+        .bind(self.actor_user_id())
+        .fetch_optional(&mut *transaction)
+        .await?;
+        let archived_at = match inserted {
+            Some(archived_at) => archived_at,
+            None => {
+                sqlx::query_scalar(
+                    "SELECT archived_at FROM blueprint_archives WHERE workspace_id = $1 AND blueprint_id = $2",
+                )
+                .bind(self.workspace_id.0)
+                .bind(blueprint_id)
+                .fetch_one(&mut *transaction)
+                .await?
+            }
+        };
+        self.finish_archive_change(
+            transaction,
+            inserted.is_some(),
+            BLUEPRINT_ARCHIVED_V1,
+            &blueprint,
         )
-        .execute(&mut *transaction)
-        .await?
-        .rows_affected()
-            > 0;
-        self.finish_archive_change(transaction, archived, BLUEPRINT_ARCHIVED_V1, &blueprint)
-            .await?;
-        self.blueprint_listing(blueprint_id).await
+        .await?;
+        Ok(BlueprintListing {
+            blueprint,
+            archived_at: Some(archived_at),
+        })
     }
 
     /// Offers an archived blueprint again. Restoring a blueprint that is not
@@ -167,30 +172,33 @@ impl AttricatRepository {
             > 0;
         self.finish_archive_change(transaction, restored, BLUEPRINT_RESTORED_V1, &blueprint)
             .await?;
-        self.blueprint_listing(blueprint_id).await
+        Ok(BlueprintListing {
+            blueprint,
+            archived_at: None,
+        })
     }
 
-    /// The blueprint's current revision, its rows locked against a
-    /// concurrent archive, restore or publication.
+    /// The blueprint's latest revision, read after locking the blueprint
+    /// against a concurrent archive, restore or new revision.
     async fn lock_current_blueprint(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
         blueprint_id: Uuid,
     ) -> Result<Blueprint, RepositoryError> {
+        self.lock_blueprint_family(transaction, blueprint_id)
+            .await?;
         sqlx::query_as::<_, Db<Blueprint>>(AssertSqlSafe(format!(
             r#"SELECT {BLUEPRINT_COLUMNS}
                FROM blueprints
                WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL
                ORDER BY version DESC
-               FOR UPDATE"#
+               LIMIT 1"#
         )))
         .bind(blueprint_id)
         .bind(self.workspace_id.0)
-        .fetch_all(&mut **transaction)
+        .fetch_optional(&mut **transaction)
         .await?
-        .into_domain()
-        .into_iter()
-        .next()
+        .map(Db::into_domain)
         .ok_or(RepositoryError::NotFound("blueprint"))
     }
 
@@ -225,10 +233,7 @@ impl AttricatRepository {
         .bind(blueprint_id)
         .fetch_optional(&mut **transaction)
         .await?;
-        match archived {
-            Some(code) => Err(RepositoryError::BlueprintArchived(code)),
-            None => Ok(()),
-        }
+        archived.map_or(Ok(()), |code| Err(RepositoryError::BlueprintArchived(code)))
     }
 
     /// Refuses to publish a revision that relates to or owns records of an
@@ -257,9 +262,6 @@ impl AttricatRepository {
         .bind(version)
         .fetch_optional(&mut **transaction)
         .await?;
-        match archived {
-            Some(code) => Err(RepositoryError::BlueprintArchived(code)),
-            None => Ok(()),
-        }
+        archived.map_or(Ok(()), |code| Err(RepositoryError::BlueprintArchived(code)))
     }
 }
