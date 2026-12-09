@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
+import { useLatestCallback } from '../../components/useLatestCallback';
 import { usePageVisible } from '../../components/usePageVisible';
 import { recordEventsUrl } from './api';
 import { RECORD_CHANGE_BATCH_DELAY_MS, recordStreamEvents } from './constants';
@@ -31,12 +32,11 @@ export const useRecordLiveUpdates = (
 ) => {
   const client = useQueryClient();
   const visible = usePageVisible();
-  // The version on screen, read when an event arrives; a new version must
-  // not reopen the stream.
-  const known = useRef(updatedAt);
-  useEffect(() => {
-    known.current = updatedAt;
-  }, [updatedAt]);
+  // Compares with the version on screen when an event arrives; a new version
+  // must not reopen the stream.
+  const isOtherVersion = useLatestCallback(
+    (version: string) => version !== updatedAt,
+  );
   const loaded = updatedAt !== undefined;
 
   useEffect(() => {
@@ -57,8 +57,7 @@ export const useRecordLiveUpdates = (
           parseEventData(event.data),
         );
         // The first event reports the version the page already shows.
-        if (change.success && change.data.updated_at !== known.current)
-          refresh();
+        if (change.success && isOtherVersion(change.data.updated_at)) refresh();
       },
     );
     source.addEventListener(recordStreamEvents.deleted, () => {
@@ -69,5 +68,5 @@ export const useRecordLiveUpdates = (
       clearTimeout(timer);
       source.close();
     };
-  }, [client, loaded, recordId, visible]);
+  }, [client, isOtherVersion, loaded, recordId, visible]);
 };

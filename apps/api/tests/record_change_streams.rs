@@ -26,24 +26,38 @@ async fn open(client: &Client, base: &str, record: Uuid) -> reqwest::Response {
         .unwrap()
 }
 
-/// Reads the stream until `needle` arrives, returning everything read.
-async fn read_until(response: &mut reqwest::Response, received: &mut String, needle: &str) {
+/// Reads the stream into `received` until `done` holds for what was read.
+async fn read_until(
+    response: &mut reqwest::Response,
+    received: &mut String,
+    done: impl Fn(&str) -> bool,
+) {
     tokio::time::timeout(Duration::from_secs(15), async {
-        while !received.contains(needle) {
+        while !done(received) {
             let chunk = response
                 .chunk()
                 .await
                 .unwrap()
-                .unwrap_or_else(|| panic!("stream ended before {needle:?}: {received}"));
+                .unwrap_or_else(|| panic!("stream ended early: {received}"));
             received.push_str(&String::from_utf8_lossy(&chunk));
         }
     })
     .await
-    .unwrap_or_else(|_| panic!("no {needle:?} in time: {received}"));
+    .unwrap_or_else(|_| panic!("stream did not deliver in time: {received}"));
 }
 
-fn change_count(received: &str) -> usize {
-    received.matches("event: record.changed").count()
+fn has(needle: &str) -> impl Fn(&str) -> bool + '_ {
+    move |received| received.contains(needle)
+}
+
+/// The status a new stream on `record` opens with.
+async fn stream_status(client: &Client, base: &str, record: Uuid) -> StatusCode {
+    client
+        .get(format!("{base}/records/{record}/events"))
+        .send()
+        .await
+        .unwrap()
+        .status()
 }
 
 async fn set_title(client: &Client, base: &str, record: Uuid, title: &str) {
@@ -66,18 +80,14 @@ async fn record_streams_report_each_change_and_the_deletion(pool: PgPool) {
     let record = streamed_record(&client, &base).await;
     let mut response = open(&client, &base, record).await;
     let mut received = String::new();
-    read_until(&mut response, &mut received, "event: record.changed").await;
+    read_until(&mut response, &mut received, has("event: record.changed")).await;
     assert!(received.contains(&format!("\"record_id\":\"{record}\"")));
 
     set_title(&client, &base, record, "Changed elsewhere").await;
-    tokio::time::timeout(Duration::from_secs(15), async {
-        while change_count(&received) < 2 {
-            let chunk = response.chunk().await.unwrap().unwrap();
-            received.push_str(&String::from_utf8_lossy(&chunk));
-        }
+    read_until(&mut response, &mut received, |received| {
+        received.matches("event: record.changed").count() >= 2
     })
-    .await
-    .expect("the write was not reported");
+    .await;
 
     client
         .delete(format!("{base}/records/{record}"))
@@ -86,19 +96,14 @@ async fn record_streams_report_each_change_and_the_deletion(pool: PgPool) {
         .unwrap()
         .error_for_status()
         .unwrap();
-    read_until(&mut response, &mut received, "event: record.deleted").await;
+    read_until(&mut response, &mut received, has("event: record.deleted")).await;
     let tail = tokio::time::timeout(Duration::from_secs(5), response.text())
         .await
         .expect("the stream stays open after the deletion")
         .unwrap();
     assert!(!tail.contains("event: record.changed"), "{tail}");
     assert_eq!(
-        client
-            .get(format!("{base}/records/{record}/events"))
-            .send()
-            .await
-            .unwrap()
-            .status(),
+        stream_status(&client, &base, record).await,
         StatusCode::NOT_FOUND
     );
     server.abort();
@@ -120,7 +125,7 @@ async fn record_streams_stop_when_the_record_becomes_unreadable(pool: PgPool) {
     let client = client_for(user);
     let mut response = open(&client, &base, record).await;
     let mut received = String::new();
-    read_until(&mut response, &mut received, "event: record.changed").await;
+    read_until(&mut response, &mut received, has("event: record.changed")).await;
     owner
         .delete(format!(
             "{base}/workspace/members/{membership}/grants/{grant}"
@@ -130,18 +135,15 @@ async fn record_streams_stop_when_the_record_becomes_unreadable(pool: PgPool) {
         .unwrap()
         .error_for_status()
         .unwrap();
-    let tail = tokio::time::timeout(Duration::from_secs(15), response.text())
+    // A quiet stream checks access again within the re-authorization
+    // interval plus one poll.
+    let tail = tokio::time::timeout(Duration::from_secs(30), response.text())
         .await
         .expect("an open stream kept withdrawn access")
         .unwrap();
     assert!(tail.contains("event: error"), "{tail}");
     assert_eq!(
-        client
-            .get(format!("{base}/records/{record}/events"))
-            .send()
-            .await
-            .unwrap()
-            .status(),
+        stream_status(&client, &base, record).await,
         StatusCode::FORBIDDEN
     );
     server.abort();
@@ -160,12 +162,7 @@ async fn record_streams_have_their_own_admission(pool: PgPool) {
     let record = streamed_record(&owner, &base).await;
     let _first = open(&owner, &base, record).await;
     assert_eq!(
-        owner
-            .get(format!("{base}/records/{record}/events"))
-            .send()
-            .await
-            .unwrap()
-            .status(),
+        stream_status(&owner, &base, record).await,
         StatusCode::SERVICE_UNAVAILABLE
     );
 
@@ -196,12 +193,7 @@ async fn record_streams_have_their_own_admission(pool: PgPool) {
 
     records.shutdown();
     assert_eq!(
-        owner
-            .get(format!("{base}/records/{record}/events"))
-            .send()
-            .await
-            .unwrap()
-            .status(),
+        stream_status(&owner, &base, record).await,
         StatusCode::SERVICE_UNAVAILABLE
     );
     server.abort();

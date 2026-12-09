@@ -438,9 +438,10 @@ ordinary endpoints. Annotation changes do not move `updated_at` and are not
 reported.
 
 The stream polls `records.updated_at`, every second after a change and backing
-off to every five seconds while the record is quiet. Before each poll's result
-is sent, the browser session or token and the record grant are checked again;
-losing either ends the stream with an `error` event. Record streams have their
+off to every five seconds while the record is quiet. The browser session or
+token and the record grant are checked again before anything is sent and at
+least every ten seconds while the record is quiet; losing either ends the
+stream with an `error` event. Record streams have their
 own admission (`HTTP_MAX_RECORD_STREAMS`,
 `HTTP_MAX_RECORD_STREAMS_PER_PRINCIPAL`), apart from agent run streams, and
 share `HTTP_EVENT_STREAM_LIFETIME_SECONDS` and shutdown with them. Events have

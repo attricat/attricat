@@ -45,8 +45,22 @@ impl AuthenticatedPrincipal {
         workspace_id: Uuid,
         permission: Permission,
     ) -> Result<(), ApiError> {
+        self.require_permission_on(repository, workspace_id, permission, None)
+            .await
+    }
+
+    /// Fails with `403` unless the principal holds `permission` on `target`
+    /// (a record, blueprint or context), or across the workspace when `None`,
+    /// re-checking live grants and token revocation.
+    pub(super) async fn require_permission_on<S: RepositoryScope>(
+        self,
+        repository: &AttricatRepository<S>,
+        workspace_id: Uuid,
+        permission: Permission,
+        target: Option<Uuid>,
+    ) -> Result<(), ApiError> {
         if repository
-            .principal_may(self.actor(), workspace_id, permission, None, None)
+            .principal_may(self.actor(), workspace_id, permission, target, None)
             .await?
         {
             Ok(())

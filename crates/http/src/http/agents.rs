@@ -639,12 +639,8 @@ struct RunEventData<'a> {
     created_at: chrono::DateTime<chrono::Utc>,
 }
 
-/// Tells the client the stream ended abnormally rather than because the run
-/// finished; `EventSource` surfaces this through its `error` handler.
 fn stream_failed() -> Event {
-    Event::default()
-        .event("error")
-        .data("agent run event stream failed")
+    super::streams::stream_failed("agent run event stream failed")
 }
 
 const STREAM_POLL_MIN: std::time::Duration = std::time::Duration::from_millis(250);

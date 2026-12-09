@@ -6,6 +6,7 @@ use std::{
 };
 
 use async_stream::stream;
+use axum::response::sse::Event;
 use tokio::sync::watch;
 use tokio_stream::{Stream, StreamExt};
 use uuid::Uuid;
@@ -84,14 +85,6 @@ impl StreamControl {
         })
     }
 
-    pub(super) fn subscribe(&self) -> watch::Receiver<bool> {
-        self.inner.shutdown.subscribe()
-    }
-
-    pub(super) fn lifetime(&self) -> Duration {
-        self.inner.lifetime
-    }
-
     /// Ends `events` at shutdown or when the stream's lifetime runs out. The
     /// body captures `permit`, so a slow client, a disconnect, the deadline
     /// or shutdown all release the same admission.
@@ -100,8 +93,8 @@ impl StreamControl {
         permit: StreamPermit,
         events: S,
     ) -> impl Stream<Item = S::Item> + use<S> {
-        let mut shutdown = self.subscribe();
-        let lifetime = self.lifetime();
+        let mut shutdown = self.inner.shutdown.subscribe();
+        let lifetime = self.inner.lifetime;
         stream! {
             let _permit = permit;
             tokio::pin!(events);
@@ -120,6 +113,12 @@ impl StreamControl {
             }
         }
     }
+}
+
+/// Ends a stream abnormally rather than because it finished; `EventSource`
+/// surfaces this through its `error` handler.
+pub(super) fn stream_failed(message: &'static str) -> Event {
+    Event::default().event("error").data(message)
 }
 
 /// Fails unless the browser session a stream was opened with is still live

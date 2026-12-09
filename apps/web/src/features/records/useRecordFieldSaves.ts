@@ -223,12 +223,12 @@ export const useRecordFieldSaves = ({
       // the save still counts as in flight, so further commits wait.
       const latest = conflict ? await readLatest() : undefined;
       inFlight.current = null;
-      const conflicted = latest
+      const clashing = latest
         ? conflictingFields(current.current.pending, saved, latest.savedFields)
-        : Object.keys(current.current.pending);
+        : [];
       if (
         latest &&
-        conflicted.length === 0 &&
+        clashing.length === 0 &&
         rebases.current < MAX_AUTOMATIC_REBASES
       ) {
         // None of the pending fields changed there: show the latest values
@@ -249,19 +249,17 @@ export const useRecordFieldSaves = ({
         return flush();
       }
       rebases.current = 0;
+      // Without the latest values, or for a record that kept changing in
+      // other fields, the conflict is about every pending field.
+      const conflicted =
+        clashing.length > 0 ? clashing : Object.keys(current.current.pending);
       const failure = error instanceof Error ? error : new Error(String(error));
       publish({
         saving: false,
         sending: [],
         error: failure,
         conflict,
-        // A record that kept changing in other fields still asks about
-        // every pending one.
-        conflicted: !conflict
-          ? []
-          : conflicted.length > 0
-            ? conflicted
-            : Object.keys(current.current.pending),
+        conflicted: conflict ? conflicted : [],
         // Fields without a pending change show the latest values while the
         // user chooses what to do with the ones that clash.
         ...(latest && {
