@@ -63,6 +63,17 @@ pub(super) struct PasswordChangeRequest {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct PasswordResetInspection {
+    token: String,
+}
+
+#[derive(serde::Serialize)]
+pub(super) struct PasswordResetAccount {
+    email: String,
+}
+
+#[derive(Deserialize)]
 pub(super) struct PasswordResetConfirmation {
     token: String,
     password: String,
@@ -216,17 +227,6 @@ pub(super) async fn request_password_reset(
         }
     });
     Ok(axum::http::StatusCode::NO_CONTENT)
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct PasswordResetInspection {
-    token: String,
-}
-
-#[derive(serde::Serialize)]
-pub(super) struct PasswordResetAccount {
-    email: String,
 }
 
 /// `POST /auth/password-reset/inspect`: the email of the account a reset

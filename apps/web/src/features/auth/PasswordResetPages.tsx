@@ -1,6 +1,6 @@
 import { Alert, Button, TextField, Typography } from '@mui/material';
 import { useForm } from '@tanstack/react-form';
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeftIcon } from 'lucide-react';
@@ -75,10 +75,10 @@ export const PasswordResetConfirmationPage = ({
   const { t } = useTranslation();
   const navigate = useNavigate();
   // The account the link resets, so password managers update its login.
+  // Looked up once: a refetch must not swap the form out while it is filled.
   const account = useQuery({
     queryKey: authQueryKeys.passwordReset(token ?? ''),
-    queryFn: () => inspectPasswordReset(token ?? ''),
-    enabled: Boolean(token),
+    queryFn: token ? () => inspectPasswordReset(token) : skipToken,
     retry: false,
     staleTime: Infinity,
   });
@@ -150,8 +150,8 @@ export const PasswordResetConfirmationPage = ({
               <TextField
                 autoComplete="new-password"
                 error={field.state.meta.errors.length > 0}
-                id="confirm-password"
                 helperText={field.state.meta.errors[0]}
+                id="confirm-password"
                 label={t('auth.confirmNewPassword')}
                 name="confirm-password"
                 onChange={(event) => field.handleChange(event.target.value)}
