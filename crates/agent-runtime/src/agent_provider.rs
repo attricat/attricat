@@ -271,6 +271,7 @@ impl OpenAiCompatibleClient {
                 stream,
             ))
     }
+
     /// Reads OpenAI SSE frames and invokes `on_delta` for each non-empty text
     /// delta. Tool calls are returned after the terminal frame.
     pub async fn stream(
@@ -303,12 +304,9 @@ impl OpenAiCompatibleClient {
         let mut events = SseReader::new(MAX_PROVIDER_FRAME_BUFFER_BYTES);
         let mut reply = ReplyBuilder::default();
         while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(|error| {
-                tracing::warn!(error = %error, "agent provider stream failed");
-                ProviderError::Unavailable
-            })?;
+            let chunk = chunk.map_err(stream_failed)?;
             for data in events.push(&chunk)? {
-                if data == "[DONE]" {
+                if data == DONE_SENTINEL {
                     return reply.finish();
                 }
                 let event: StreamChunk =
@@ -359,14 +357,12 @@ impl OpenAiCompatibleClient {
         let mut events = SseReader::new(MAX_RESPONSES_EVENT_BYTES);
         let mut reply = ResponsesReply::default();
         while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(|error| {
-                tracing::warn!(error = %error, "agent provider stream failed");
-                ProviderError::Unavailable
-            })?;
+            let chunk = chunk.map_err(stream_failed)?;
             for data in events.push(&chunk)? {
-                // Not sent by OpenAI, but some compatible providers end with it.
-                if data == "[DONE]" {
-                    return reply.finish();
+                // Not sent by OpenAI, but some compatible providers add it
+                // after the completed event, which alone ends the reply.
+                if data == DONE_SENTINEL {
+                    continue;
                 }
                 let event: Value =
                     serde_json::from_str(&data).map_err(|_| ProviderError::Malformed)?;
@@ -377,6 +373,14 @@ impl OpenAiCompatibleClient {
         }
         Err(ProviderError::Malformed)
     }
+}
+
+/// The data of the event that ends a Chat Completions stream.
+const DONE_SENTINEL: &str = "[DONE]";
+
+fn stream_failed(error: reqwest::Error) -> ProviderError {
+    tracing::warn!(error = %error, "agent provider stream failed");
+    ProviderError::Unavailable
 }
 
 const CHAT_COMPLETIONS_PATH: &str = "chat/completions";

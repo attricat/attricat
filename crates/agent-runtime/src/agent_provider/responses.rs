@@ -25,6 +25,14 @@ use crate::{
 pub(super) const MAX_RESPONSES_EVENT_BYTES: usize =
     MAX_PROVIDER_BODY_BYTES + MAX_PROVIDER_ITEMS_BYTES;
 
+/// The type of a function tool, and of a call to one.
+const FUNCTION: &str = "function";
+/// Provider error codes that mean it may succeed later.
+const UNAVAILABLE_CODES: [&str; 3] = [
+    "rate_limit_exceeded",
+    "server_error",
+    "server_is_overloaded",
+];
 /// Output item types.
 const MESSAGE: &str = "message";
 const FUNCTION_CALL: &str = "function_call";
@@ -58,7 +66,7 @@ pub(super) fn request_body(
         "stream": stream,
     });
     if let Some(choice) = tool_choice {
-        body["tool_choice"] = json!({"type": "function", "name": choice.function.name});
+        body["tool_choice"] = json!({"type": FUNCTION, "name": choice.function.name});
     }
     if let Some(effort) = settings.reasoning_effort {
         body["reasoning"] = json!({"effort": effort});
@@ -75,7 +83,7 @@ pub(super) fn request_body(
 /// schemas make every property required.
 fn tool(definition: ToolDefinition) -> Value {
     json!({
-        "type": "function",
+        "type": FUNCTION,
         "name": definition.function.name,
         "description": definition.function.description,
         "parameters": definition.function.parameters,
@@ -302,7 +310,7 @@ impl ResponsesReply {
         if let Some(name) = item["name"].as_str().filter(|name| !name.is_empty()) {
             name.clone_into(&mut call.name);
         }
-        call.kind = "function".into();
+        FUNCTION.clone_into(&mut call.kind);
         if finished && let Some(arguments) = item["arguments"].as_str() {
             call.set_arguments(arguments)?;
         }
@@ -338,7 +346,7 @@ fn failure(error: &Value) -> ProviderError {
         error.get("message").and_then(Value::as_str),
     );
     match reason.code.as_deref() {
-        Some("rate_limit_exceeded" | "server_error" | "server_is_overloaded") => {
+        Some(code) if UNAVAILABLE_CODES.contains(&code) => {
             reason.log_failure("agent provider reply failed as unavailable");
             ProviderError::Unavailable
         }
@@ -847,6 +855,11 @@ pub(in crate::agent_provider) mod tests {
                 json!({"type": "response.function_call_arguments.delta", "item_id": "fc_unknown", "delta": "{"}),
             ]),
             (StatusCode::OK, "data: {not json\n\n".to_owned()),
+            {
+                let (status, mut body) = stream_of([text_delta("Hel")]);
+                body.push_str("data: [DONE]\n\n");
+                (status, body)
+            },
         ] {
             let result = run(async {
                 let (client, _, server) = responses_client(vec![(status, body)]).await;
