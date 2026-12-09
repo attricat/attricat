@@ -157,6 +157,7 @@ mod automation;
 mod catalog;
 mod change_summary;
 mod definitions;
+mod links;
 mod mutation;
 mod notifications;
 mod read;
@@ -1313,12 +1314,14 @@ mod tests {
             "validate_rule_definition",
             "validate_workflow_definition",
             "preview_blueprint_migration_impact",
+            "get_app_link",
             "data_health_details",
         ] {
             assert!(names.contains(name));
             assert_eq!(kind(name).unwrap(), ToolKind::Read);
         }
         for name in [
+            "start_blueprint_migration",
             "duplicate_record",
             "add_record_comment",
             "acknowledge_rule_finding",
@@ -1355,6 +1358,14 @@ mod tests {
         assert_eq!(
             change_summary("set_record_values", &json!({"record_id":"abc"})).unwrap(),
             "Set attribute values on record abc."
+        );
+        assert_eq!(
+            change_summary(
+                "start_blueprint_migration",
+                &json!({"blueprint_id": "b1", "version": 3, "archive_removed_values": true})
+            )
+            .unwrap(),
+            "Migrate every record of blueprint b1 on an older revision to version 3. Values of attributes the revision removes are archived."
         );
         assert_eq!(
             change_summary("migrate_record", &json!({"record_id":"abc"})).unwrap(),

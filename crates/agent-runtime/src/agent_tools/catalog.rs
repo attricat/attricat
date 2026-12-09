@@ -229,6 +229,39 @@ pub(super) async fn preview_blueprint_migration_impact(
     .expect("migration impact serializes"))
 }
 
+/// What happens to stored values of attributes a migration's target removes,
+/// when the user chooses to keep them.
+const ARCHIVE_REMOVED_VALUES: &str = "archive";
+
+/// Starts migrating every record of a blueprint to a published revision, in
+/// the background, as the blueprint page's Migrate compatible records action does.
+pub(super) async fn start_blueprint_migration(
+    repository: &AttricatRepository,
+    arguments: Value,
+) -> Result<Value, ToolError> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Input {
+        blueprint_id: Uuid,
+        version: i64,
+        #[serde(default)]
+        archive_removed_values: bool,
+    }
+    let input: Input = decode(arguments)?;
+    let batch = repository
+        .start_safe_blueprint_migration_batch_with_removal_disposition(
+            input.blueprint_id,
+            input.version,
+            input
+                .archive_removed_values
+                .then_some(ARCHIVE_REMOVED_VALUES),
+        )
+        .await?;
+    let mut result = serde_json::to_value(batch).expect("models serialize");
+    result["url"] = json!(links::blueprint_migrations_path(input.blueprint_id));
+    Ok(result)
+}
+
 pub(super) async fn create_blueprint_revision(
     repository: &AttricatRepository,
     arguments: Value,

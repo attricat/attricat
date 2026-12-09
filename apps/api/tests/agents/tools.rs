@@ -1656,3 +1656,113 @@ async fn agent_finds_a_named_record_and_counts_what_links_to_it(pool: PgPool) {
     api_server.abort();
     provider.abort();
 }
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn agent_starts_a_blueprint_migration_and_links_its_progress(pool: PgPool) {
+    let (_base_url, server) = start_server(pool.clone()).await;
+    let workspace: Uuid = BOOTSTRAP_WORKSPACE_ID.parse().unwrap();
+    let actor: Uuid = BOOTSTRAP_OWNER_ID.parse().unwrap();
+    let repository = AttricatRepository::system(pool.clone()).for_workspace(workspace);
+    let definition = |extra: &str| {
+        format!(
+            "format_version: 1\ncode: agent_migrated\nname: Migrated\nkind: record\nviews:\n  dropdown_option:\n    type: dropdown_option\n    fields: [title]\nattributes:\n  - code: title\n    value_type: string\n{extra}"
+        )
+    };
+    let created = execute_mutation(
+        &repository,
+        actor,
+        "create_blueprint",
+        json!({"definition": definition("  - code: legacy\n    value_type: string\n")}),
+    )
+    .await
+    .unwrap();
+    let blueprint_id = created["blueprint"]["id"].as_str().unwrap().to_owned();
+    let mutate = |name: &'static str, arguments: Value| {
+        execute_mutation(&repository, actor, name, arguments)
+    };
+    mutate(
+        "publish_blueprint",
+        json!({"blueprint_id": blueprint_id, "version": 1}),
+    )
+    .await
+    .unwrap();
+    mutate(
+        "create_record",
+        json!({"blueprint": {"code": "agent_migrated"}, "values": [
+            {"kind": "scalar", "attribute_code": "title", "context_id": null, "value": "Boot"},
+            {"kind": "scalar", "attribute_code": "legacy", "context_id": null, "value": "keep"},
+        ]}),
+    )
+    .await
+    .unwrap();
+    mutate(
+        "create_blueprint_revision",
+        json!({"blueprint_id": blueprint_id, "definition": definition("")}),
+    )
+    .await
+    .unwrap();
+    mutate(
+        "publish_blueprint",
+        json!({"blueprint_id": blueprint_id, "version": 2}),
+    )
+    .await
+    .unwrap();
+
+    let link =
+        |arguments: Value| execute_read(&repository, actor, workspace, "get_app_link", arguments);
+    let migrations = format!("/manage/blueprints/{blueprint_id}?tab=migrations");
+    assert_eq!(
+        link(json!({"page": "blueprint", "blueprint_id": blueprint_id, "tab": "migrations"}))
+            .await
+            .unwrap()["url"],
+        migrations
+    );
+    assert_eq!(
+        link(json!({"page": "blueprint_revision", "blueprint_id": blueprint_id, "version": 2}))
+            .await
+            .unwrap()["url"],
+        format!("/manage/blueprints/{blueprint_id}/revisions/2")
+    );
+    assert_eq!(
+        link(json!({"page": "rule_findings"})).await.unwrap()["url"],
+        "/manage/rules/findings"
+    );
+    assert!(
+        link(json!({"page": "blueprint", "blueprint_id": Uuid::new_v4()}))
+            .await
+            .is_err(),
+        "an unknown blueprint gets no link"
+    );
+    assert!(link(json!({"page": "blueprint"})).await.is_err());
+
+    // The revision drops a field that holds data, so the user must choose to
+    // archive those values before a batch can start.
+    let refused = mutate(
+        "start_blueprint_migration",
+        json!({"blueprint_id": blueprint_id, "version": 2}),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(
+        api::agent_tools::tool_error_payload(&refused)["code"],
+        "blueprint_migration_not_safe"
+    );
+    let arguments =
+        json!({"blueprint_id": blueprint_id, "version": 2, "archive_removed_values": true});
+    let started = mutate("start_blueprint_migration", arguments.clone())
+        .await
+        .unwrap();
+    assert_eq!(started["target_version"], 2);
+    assert_eq!(started["url"], migrations);
+    // Proposing it again while it runs returns the same batch.
+    let again = mutate("start_blueprint_migration", arguments)
+        .await
+        .unwrap();
+    assert_eq!(again["id"], started["id"]);
+    let batches = repository
+        .list_blueprint_migration_batches(blueprint_id.parse().unwrap())
+        .await
+        .unwrap();
+    assert_eq!(batches.len(), 1);
+    server.abort();
+}

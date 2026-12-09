@@ -90,6 +90,7 @@ pub async fn execute_read(
             catalog::preview_blueprint_migration_impact(repository, arguments).await?
         }
         "data_health_details" => automation::data_health_details(repository, arguments).await?,
+        "get_app_link" => links::get_app_link(repository, arguments).await?,
         "get_record_context_preview" => {
             records::get_record_context_preview(repository, arguments).await?
         }

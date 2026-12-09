@@ -1,4 +1,3 @@
-import { navigationRoutes } from '../../components/navigation';
 import { Box, Chip, Link, Stack, Typography } from '@mui/material';
 import ReactMarkdown from 'react-markdown';
 import { bulkEditToolName } from './bulkEdits';
@@ -7,7 +6,8 @@ import { BulkEditResult } from './BulkEditResult';
 import { useTranslation } from 'react-i18next';
 import { isJsonObject as isRecord } from '../../api/jsonObject';
 import { JsonBlock } from '../../components/JsonValue';
-import { messageRoles, uuidPattern } from './constants';
+import { messageRoles } from './constants';
+import { isAppLink } from './appLinks';
 import { DetailsAccordion } from './DetailsAccordion';
 import {
   githubMarkdownPlugins,
@@ -46,14 +46,6 @@ const ToolCall = ({ call }: { call: unknown }) => {
   );
 };
 
-const recordPreviewPath = new RegExp(`^/records/${uuidPattern}$`, 'i');
-const savedSearchPath = new RegExp(
-  `^${navigationRoutes.explore}\\?savedView=${uuidPattern}$`,
-  'i',
-);
-const isAttricatLink = (url: string) =>
-  recordPreviewPath.test(url) || savedSearchPath.test(url);
-
 const ToolResult = ({ content }: { content: Record<string, unknown> }) => {
   const { t } = useTranslation();
   const name =
@@ -72,7 +64,7 @@ const ToolResult = ({ content }: { content: Record<string, unknown> }) => {
       </Stack>
       {isRecord(result) &&
         typeof result.url === 'string' &&
-        isAttricatLink(result.url) && (
+        isAppLink(result.url) && (
           <Link href={result.url} target="_blank" rel="noopener noreferrer">
             {typeof result.name === 'string'
               ? result.name
@@ -142,7 +134,7 @@ export const ConversationMessageContent = ({
           remarkPlugins={githubMarkdownPlugins}
           components={{
             a: ({ href, children }) =>
-              href && isAttricatLink(href) ? (
+              href && isAppLink(href) ? (
                 <Link href={href} target="_blank" rel="noopener noreferrer">
                   {children}
                 </Link>

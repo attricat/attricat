@@ -32,6 +32,7 @@ The agent acts as you. It can only see and change what your role allows.
 - look up workspace users and teams to fill in user or team attributes;
 - search records and read saved searches;
 - preview a record or blueprint migration;
+- link to the page of the app it is talking about, such as a blueprint's migrations;
 - read data health, rule findings and runs, workflow runs, and rule and workflow definitions;
 - check a draft rule or workflow definition;
 - view images and read text, PDF, Word and Excel files in the workspace;
@@ -44,6 +45,7 @@ The agent acts as you. It can only see and change what your role allows.
 **With your approval** it can:
 
 - create blueprints and blueprint revisions, and publish blueprints;
+- migrate every record of a blueprint to a newer revision, as **Migrate compatible records** does (with `blueprints.publish`);
 - create, update, migrate, and delete records; set, remove, and restore values; change relationships; link files;
 - apply several record changes together as one batch;
 - set the same values on many records with one approval;

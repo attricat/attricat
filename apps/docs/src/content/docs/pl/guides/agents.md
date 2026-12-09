@@ -32,6 +32,7 @@ Agent działa w Twoim imieniu. Widzi i zmienia tylko to, na co pozwala Twoja rol
 - wyszukiwać użytkowników i zespoły obszaru roboczego, aby wypełnić atrybuty użytkownika lub zespołu;
 - wyszukiwać rekordy i odczytywać zapisane wyszukiwania;
 - wyświetlać podgląd migracji rekordu lub schematu;
+- podawać link do strony aplikacji, o której mówi, np. migracji schematu;
 - odczytywać stan danych, ustalenia i wykonania reguł, wykonania przepływów pracy oraz definicje reguł i przepływów pracy;
 - sprawdzać roboczą definicję reguły lub przepływu pracy;
 - oglądać obrazy i odczytywać pliki tekstowe, PDF, Word i Excel w obszarze roboczym;
@@ -44,6 +45,7 @@ Agent działa w Twoim imieniu. Widzi i zmienia tylko to, na co pozwala Twoja rol
 **Po Twoim zatwierdzeniu** może:
 
 - tworzyć schematy i ich wersje oraz publikować schematy;
+- migrować wszystkie rekordy schematu do nowszej wersji, tak jak akcja **Migruj zgodne rekordy** (z uprawnieniem `blueprints.publish`);
 - tworzyć, aktualizować, migrować i usuwać rekordy; ustawiać, usuwać i przywracać wartości; zmieniać relacje; łączyć pliki;
 - wprowadzać kilka zmian rekordów razem jako jeden wsad;
 - ustawiać te same wartości w wielu rekordach po jednym zatwierdzeniu;

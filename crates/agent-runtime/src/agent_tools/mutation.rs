@@ -18,6 +18,9 @@ pub async fn execute_mutation(
             catalog::set_blueprint_archived(repository, arguments, false).await?
         }
         "create_blueprint" => catalog::create_blueprint(repository, arguments).await?,
+        "start_blueprint_migration" => {
+            catalog::start_blueprint_migration(repository, arguments).await?
+        }
         "create_record" => records::create_record(repository, arguments).await?,
         "delete_record" => records::delete_record(repository, arguments).await?,
         "apply_record_batch" => records::apply_record_batch(repository, arguments).await?,

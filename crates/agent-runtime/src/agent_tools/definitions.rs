@@ -216,8 +216,13 @@ pub fn definitions() -> Vec<ToolDefinition> {
         ),
         definition(
             "preview_blueprint_migration_impact",
-            "Assess migrating every record of a blueprint to a published target revision without changing anything: how many records are pinned to older revisions, which attributes the target removes, how many records and values would lose data, and blockers: the revision changes that prevent a batch migration. A non-empty blockers list means no batch can start; records can then only be upgraded one at a time with preview_record_migration and migrate_record. Use it after publish_blueprint or before advising a bulk upgrade; a user starts the batch from the blueprint page.",
+            "Assess migrating every record of a blueprint to a published target revision without changing anything: how many records are pinned to older revisions, which attributes the target removes, how many records and values would lose data, and blockers: the revision changes that prevent a batch migration. A non-empty blockers list means no batch can start; records can then only be upgraded one at a time with preview_record_migration and migrate_record. Use it after publish_blueprint and before proposing start_blueprint_migration.",
             json!({"type":"object","required":["blueprint_id","version"],"properties":{"blueprint_id":{"type":"string","format":"uuid"},"version":{"type":"integer","minimum":1}},"additionalProperties":false}),
+        ),
+        definition(
+            "get_app_link",
+            "Get the address of a page of the app, to include as a Markdown link whenever you tell the user to go somewhere in the app; never write an app address yourself. page blueprint needs blueprint_id and takes an optional tab (migrations for its migration batches and where a batch is started, revision_history, compare_definitions or metadata); blueprint_revision needs blueprint_id and version. The other pages need no ID: blueprints, contexts, data_health, rules, rule_findings, rule_runs, workflows, extensions, extension_failures, background_processing, audit_log, workspace_members, agent_settings (the workspace's agent settings), explore (the record explorer) and inbox. Records and saved searches have their own link tools.",
+            json!({"type":"object","required":["page"],"properties":{"page":{"type":"string","enum":links::AppPage::CODES},"blueprint_id":{"type":"string","format":"uuid"},"version":{"type":"integer","minimum":1},"tab":{"type":"string","enum":links::BlueprintTab::CODES}},"additionalProperties":false}),
         ),
         definition(
             "data_health_details",
@@ -268,6 +273,11 @@ pub fn definitions() -> Vec<ToolDefinition> {
             "archive_blueprint",
             "Archive a record blueprint the user no longer wants offered: it disappears from blueprint choices and list_blueprints marks it archived, while its existing records stay readable and editable. New records of it are refused with blueprint_archived. Fails with blueprint_in_use when published blueprints still relate to it or own its records; details.blueprints names them, so explain that they must stop referring to it first. This change requires approval.",
             json!({"type":"object","required":["blueprint_id"],"properties":{"blueprint_id":{"type":"string","format":"uuid"}},"additionalProperties":false}),
+        ),
+        definition(
+            "start_blueprint_migration",
+            "Start migrating every record of a blueprint that is on an older revision to a published target revision, in the background, as the blueprint page's Migrate compatible records action does. Call preview_blueprint_migration_impact first and propose this only when its blockers list is empty and the user asked to upgrade the records. When the impact says requires_removal_disposition, the target removes attributes that hold data: explain what would be removed and set archive_removed_values only when the user agrees to keep those values archived rather than stop. Fails with blueprint_migration_not_safe when a blocker remains or removed values need that choice. Starting again while a batch to the same revision runs returns that batch. Records that need input are left for the user. The result has the batch and a url to its progress: include it as a Markdown link. This change requires approval.",
+            json!({"type":"object","required":["blueprint_id","version"],"properties":{"blueprint_id":{"type":"string","format":"uuid"},"version":{"type":"integer","minimum":1},"archive_removed_values":{"type":"boolean"}},"additionalProperties":false}),
         ),
         definition(
             "restore_blueprint",
@@ -577,6 +587,7 @@ pub fn kind(name: &str) -> Result<ToolKind, ToolError> {
         | "validate_rule_definition"
         | "validate_workflow_definition"
         | "preview_blueprint_migration_impact"
+        | "get_app_link"
         | "data_health_details"
         | "view_image"
         | "read_file"
@@ -594,6 +605,7 @@ pub fn kind(name: &str) -> Result<ToolKind, ToolError> {
         | "publish_blueprint"
         | "archive_blueprint"
         | "restore_blueprint"
+        | "start_blueprint_migration"
         | "create_record"
         | "delete_record"
         | "apply_record_batch"

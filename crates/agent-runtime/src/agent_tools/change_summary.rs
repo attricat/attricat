@@ -40,6 +40,27 @@ pub fn change_summary_named(
             "Archive blueprint {}: stop offering it for new records.",
             named("blueprint_id")?
         )),
+        "start_blueprint_migration" => {
+            let version = arguments
+                .get("version")
+                .and_then(Value::as_i64)
+                .ok_or_else(|| {
+                    ToolError::InvalidArguments("version is required and must be an integer".into())
+                })?;
+            let archived = if arguments
+                .get("archive_removed_values")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+            {
+                " Values of attributes the revision removes are archived."
+            } else {
+                ""
+            };
+            Ok(format!(
+                "Migrate every record of blueprint {} on an older revision to version {version}.{archived}",
+                named("blueprint_id")?
+            ))
+        }
         "restore_blueprint" => Ok(format!(
             "Restore archived blueprint {}.",
             named("blueprint_id")?

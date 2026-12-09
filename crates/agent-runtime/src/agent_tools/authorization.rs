@@ -117,6 +117,11 @@ pub(super) async fn read_authorized(
         "validate_rule_definition" => (Permission::RulesRead, None, None),
         "validate_workflow_definition" => (Permission::WorkflowsRead, None, None),
         "preview_blueprint_migration_impact" => (Permission::BlueprintsRead, None, None),
+        "get_app_link" => (
+            links::decode_app_link(arguments)?.page.permission(),
+            None,
+            None,
+        ),
         "list_rule_findings" | "get_rule_definition" | "list_rule_runs" => {
             (Permission::RulesRead, None, None)
         }

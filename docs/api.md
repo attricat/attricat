@@ -1473,7 +1473,11 @@ workflow management action exposed to the agent is the approved
 `acknowledge_rule_finding` (`rules.manage`); it cannot create, enable, run or
 replay rules or workflows. `preview_blueprint_migration_impact` reports what a
 safe batch migration to a published revision would change, without starting
-one. The agent can propose an approved `duplicate_record` (`records.write`)
+one; the approved `start_blueprint_migration` (`blueprints.publish`) starts it,
+as `POST /blueprints/{blueprint_id}/versions/{version}/safe-migration-batches`
+does, archiving removed values only when the proposal says so. `get_app_link`
+returns the path of an app page, such as a blueprint's Migrations tab, for the
+agent to link; the transcript makes links only of known app paths. The agent can propose an approved `duplicate_record` (`records.write`)
 and, like any record reader, an approved `add_record_comment` written as the
 initiating user; `list_record_comments` returns bounded pages with each body cut
 to 1,000 characters. `list_notifications` reads the initiating user's
