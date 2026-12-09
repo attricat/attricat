@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router';
+import { useState } from 'react';
 import { Alert, Button, Chip, Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import {
@@ -8,7 +8,13 @@ import {
   PencilIcon,
   SendIcon,
 } from 'lucide-react';
+import {
+  ActionMenuItem,
+  ActionMenuItemContent,
+} from '../../components/ActionMenuItem';
+import { ActionsMenu } from '../../components/ActionsMenu';
 import { PageHeader } from '../../components/PageHeader';
+import { RouterMenuItem } from '../../components/RouterLink';
 import { revisionStatuses } from '../../api/revisionStatus';
 import { RevisionStatusChip } from '../../components/RevisionStatusChip';
 import { Timestamp } from '../../time/Timestamp';
@@ -67,49 +73,40 @@ export const BlueprintDetailHeader = ({
     accessTargetKinds.blueprint,
     blueprint.id,
   );
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const closeMenu = () => setMenuAnchor(null);
+  const choose = (action: () => void) => () => {
+    closeMenu();
+    action();
+  };
+  const showPublish = canPublish && blueprint.status === revisionStatuses.draft;
+  // A newer draft is where the blueprint is going next, so records wait for
+  // it rather than moving now.
+  const showMigrate =
+    holdsRecords &&
+    canPublish &&
+    canStartSafeMigration &&
+    blueprint.status === revisionStatuses.published;
+  const showPublishRecords =
+    holdsRecords && canPublishRecords && hasPublishedRevision;
+  const showArchive = holdsRecords && canPublish && archived !== undefined;
   return (
     <>
       <PageHeader
         actions={
-          <Stack direction="row" spacing={1}>
-            {canEdit && (
-              <Link
-                params={{
-                  blueprintId: blueprint.id,
-                  version: String(blueprint.version),
-                }}
-                to="/manage/blueprints/$blueprintId/revisions/$version/new"
-              >
-                <Button startIcon={<PencilIcon />} variant="outlined">
-                  {t('blueprints.editBlueprint')}
+          (showPublish || showMigrate) && (
+            <Stack direction="row" spacing={1}>
+              {showPublish && (
+                <Button
+                  color="primary"
+                  onClick={onPublish}
+                  startIcon={<SendIcon />}
+                  variant="contained"
+                >
+                  {t('blueprints.publish')}
                 </Button>
-              </Link>
-            )}
-            {canPublish && blueprint.status === revisionStatuses.draft && (
-              <Button
-                color="primary"
-                onClick={onPublish}
-                startIcon={<SendIcon />}
-                variant="contained"
-              >
-                {t('blueprints.publish')}
-              </Button>
-            )}
-            {holdsRecords && canPublishRecords && hasPublishedRevision && (
-              <Button
-                onClick={onPublishRecords}
-                startIcon={<SendIcon />}
-                variant="outlined"
-              >
-                {t('blueprints.publishRecords')}
-              </Button>
-            )}
-            {holdsRecords &&
-              canPublish &&
-              canStartSafeMigration &&
-              // A newer draft is where the blueprint is going next, so
-              // records wait for it rather than moving now.
-              blueprint.status === revisionStatuses.published && (
+              )}
+              {showMigrate && (
                 <Button
                   disabled={!migrationStatusKnown || migrationActive}
                   onClick={onMigrate}
@@ -121,16 +118,49 @@ export const BlueprintDetailHeader = ({
                     : t('blueprints.migrateCompatibleRecords')}
                 </Button>
               )}
-            {holdsRecords && canPublish && archived !== undefined && (
-              <Button
-                onClick={onArchive}
-                startIcon={archived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
-                variant="outlined"
-              >
-                {archived ? t('blueprints.restore') : t('blueprints.archive')}
-              </Button>
-            )}
-          </Stack>
+            </Stack>
+          )
+        }
+        menu={
+          (canEdit || showPublishRecords || showArchive) && (
+            <ActionsMenu
+              anchor={menuAnchor}
+              label={t('common.actions')}
+              onClose={closeMenu}
+              onOpen={(event) => setMenuAnchor(event.currentTarget)}
+            >
+              {canEdit && (
+                <RouterMenuItem
+                  onClick={closeMenu}
+                  params={{
+                    blueprintId: blueprint.id,
+                    version: String(blueprint.version),
+                  }}
+                  to="/manage/blueprints/$blueprintId/revisions/$version/new"
+                >
+                  <ActionMenuItemContent icon={PencilIcon}>
+                    {t('blueprints.editBlueprint')}
+                  </ActionMenuItemContent>
+                </RouterMenuItem>
+              )}
+              {showPublishRecords && (
+                <ActionMenuItem
+                  icon={SendIcon}
+                  onClick={choose(onPublishRecords)}
+                >
+                  {t('blueprints.publishRecords')}
+                </ActionMenuItem>
+              )}
+              {showArchive && (
+                <ActionMenuItem
+                  icon={archived ? ArchiveRestoreIcon : ArchiveIcon}
+                  onClick={choose(onArchive)}
+                >
+                  {archived ? t('blueprints.restore') : t('blueprints.archive')}
+                </ActionMenuItem>
+              )}
+            </ActionsMenu>
+          )
         }
         eyebrow={t('blueprints.blueprint')}
         icon={BlueprintIcon}

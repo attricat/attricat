@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import '../../i18n';
 import { BlueprintDetailHeader } from './BlueprintDetailHeader';
@@ -10,9 +11,11 @@ vi.mock('../auth/useCan', () => ({
   useCanOn: () => true,
 }));
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children }: { children: React.ReactNode }) => (
-    <span>{children}</span>
-  ),
+  createLink:
+    (Component: React.ElementType) =>
+    ({ to, ...props }: { to: string } & Record<string, unknown>) => (
+      <Component href={to} {...props} />
+    ),
 }));
 
 const renderHeader = (status: 'draft' | 'published', archived = false) =>
@@ -44,6 +47,9 @@ const renderHeader = (status: 'draft' | 'published', archived = false) =>
     </QueryClientProvider>,
   );
 
+const openActions = () =>
+  userEvent.setup().click(screen.getByRole('button', { name: 'Actions' }));
+
 const migrateButton = () =>
   screen.queryByRole('button', { name: 'Migrate compatible records' });
 
@@ -58,14 +64,19 @@ it('does not offer to migrate records while a newer draft is open', () => {
   expect(screen.getByRole('button', { name: 'Publish' })).toBeTruthy();
 });
 
-it('offers to archive a blueprint that is in use', () => {
+it('keeps editing, publishing records and archiving in the Actions menu', async () => {
   renderHeader('published');
-  expect(screen.getByRole('button', { name: 'Archive' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Archive' })).toBeNull();
+  await openActions();
+  expect(
+    screen.getAllByRole('menuitem').map((item) => item.textContent),
+  ).toEqual(['Edit blueprint', 'Publish records', 'Archive']);
   expect(screen.queryByText('Archived')).toBeNull();
 });
 
-it('marks an archived blueprint and offers to restore it', () => {
+it('marks an archived blueprint and offers to restore it', async () => {
   renderHeader('published', true);
-  expect(screen.getByRole('button', { name: 'Restore' })).toBeTruthy();
+  await openActions();
+  expect(screen.getByRole('menuitem', { name: 'Restore' })).toBeTruthy();
   expect(screen.getByText('Archived')).toBeTruthy();
 });

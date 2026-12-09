@@ -202,7 +202,7 @@ it('shows the latest draft metadata before any version is published', () => {
   ).toBeTruthy();
 });
 
-it('leaves record migration and publishing off a mixin', () => {
+it('leaves record migration and publishing off a mixin', async () => {
   vi.mocked(listBlueprintMigrationBatches).mockClear();
   const mixin = (version: number) => ({
     ...revision(version, 'published'),
@@ -215,12 +215,18 @@ it('leaves record migration and publishing off a mixin', () => {
   expect(
     screen.getByRole('heading', { name: 'Version 2 metadata' }),
   ).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Publish records' })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+  expect(
+    screen.queryByRole('menuitem', { name: 'Publish records' }),
+  ).toBeNull();
   expect(listBlueprintMigrationBatches).not.toHaveBeenCalled();
 });
 
-it('offers record migration on a record blueprint', () => {
+it('offers record migration on a record blueprint', async () => {
   renderWithRevisions([revision(2, 'published'), revision(1, 'published')], 2);
   expect(screen.getByRole('tab', { name: 'Migrations' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Publish records' })).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+  expect(
+    screen.getByRole('menuitem', { name: 'Publish records' }),
+  ).toBeTruthy();
 });

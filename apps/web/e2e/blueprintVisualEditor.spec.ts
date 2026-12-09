@@ -180,7 +180,8 @@ test('shows a mixin attribute as text, linked to the mixin', async ({
     ),
   );
   await page.goto(`/manage/blueprints/${sheet.blueprint.id}`);
-  await page.getByRole('button', { name: 'Edit blueprint' }).click();
+  await page.getByRole('button', { name: 'Actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Edit blueprint' }).click();
   // The row is named as the pinned mixin revision names the attribute.
   const settings = page.getByRole('list', { name: 'Attributes' });
   await settings.getByRole('button', { name: /^Headline/ }).click();
@@ -418,7 +419,8 @@ views:
 
   const blueprintUrl = `/manage/blueprints/${target.blueprint.id}`;
   await page.goto(blueprintUrl);
-  await page.getByRole('button', { name: 'Edit blueprint' }).click();
+  await page.getByRole('button', { name: 'Actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Edit blueprint' }).click();
   await expect(
     page.getByRole('heading', { name: 'New blueprint revision' }),
   ).toBeVisible();

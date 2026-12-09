@@ -62,7 +62,8 @@ test('authors, publishes, revises and migrates a blueprint in the browser', asyn
   );
 
   await page.goto(blueprintUrl);
-  await page.getByRole('button', { name: 'Edit blueprint' }).click();
+  await page.getByRole('button', { name: 'Actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Edit blueprint' }).click();
   await expect(
     page.getByRole('heading', { name: 'New blueprint revision' }),
   ).toBeVisible();
