@@ -3,7 +3,7 @@ import { incomingDisplays, namedViews, viewBlockTypes } from '../views/schemas';
 import {
   defaultIncomingPageSize,
   definitionKeys,
-  visualViewNames,
+  viewDefinitionOrder,
 } from './constants';
 import { rootMap } from './definitionEdits';
 import { placePair, setInOrder, type KeyOrder } from './keyOrder';
@@ -240,7 +240,7 @@ export const createLayout = (
     placePair(
       viewsMap(document),
       document.createPair(namedViews.detail, detail),
-      visualViewNames,
+      viewDefinitionOrder,
     );
   });
 

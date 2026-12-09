@@ -4,7 +4,7 @@ import { viewBlockTypes } from '../views/schemas';
 import {
   definitionKeys,
   viewKeys as keys,
-  visualViewNames,
+  viewDefinitionOrder,
   type VisualViewName,
 } from './constants';
 import { rootMap } from './definitionEdits';
@@ -29,7 +29,7 @@ import {
  */
 
 /** The order in which new views are written into `views`. */
-const viewOrder: KeyOrder = visualViewNames;
+const viewOrder: KeyOrder = viewDefinitionOrder;
 
 /** Field-list views whose empty list is invalid, so they go instead. */
 const droppedWhenEmpty: ReadonlySet<string> = new Set([

@@ -6,7 +6,6 @@ import {
   writeStoredJson,
 } from '../../components/browserStorage';
 import { visualViewNames, type VisualViewName } from './constants';
-import { viewBlockTypes } from '../views/schemas';
 
 /** The tabs of the visual blueprint editor. */
 export const blueprintEditorTabs = {
@@ -27,7 +26,7 @@ export type BlueprintEditorPlace = z.infer<typeof placeSchema>;
 
 const initialPlace: BlueprintEditorPlace = {
   tab: blueprintEditorTabs.attributes,
-  view: viewBlockTypes.dropdownOption,
+  view: visualViewNames[0],
 };
 
 /**

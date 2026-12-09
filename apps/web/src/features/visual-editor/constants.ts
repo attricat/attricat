@@ -274,10 +274,25 @@ export const textFormats = {
 export type TextFormat = (typeof textFormats)[keyof typeof textFormats];
 
 /**
- * The views the visual editor's Views tab edits, in the order it lists them
- * and writes new ones into `views`.
+ * The views the visual editor's Views tab edits, in the order it lists them:
+ * the record page and table people change most come first.
  */
 export const visualViewNames = [
+  namedViews.detail,
+  viewBlockTypes.table,
+  viewBlockTypes.pageTitle,
+  viewBlockTypes.dropdownOption,
+  viewBlockTypes.explorer,
+  namedViews.quickCreate,
+  namedViews.linkedCreate,
+] as const;
+export type VisualViewName = (typeof visualViewNames)[number];
+
+/**
+ * The order in which the visual editor writes new views into `views`: what
+ * names a record before how its page and lists look.
+ */
+export const viewDefinitionOrder = [
   viewBlockTypes.dropdownOption,
   viewBlockTypes.pageTitle,
   namedViews.detail,
@@ -285,8 +300,7 @@ export const visualViewNames = [
   viewBlockTypes.explorer,
   namedViews.quickCreate,
   namedViews.linkedCreate,
-] as const;
-export type VisualViewName = (typeof visualViewNames)[number];
+] as const satisfies readonly VisualViewName[];
 
 /** Whether view `name` is one the Views tab edits. */
 export const isVisualViewName = (name: string): name is VisualViewName =>
