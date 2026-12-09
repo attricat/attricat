@@ -192,17 +192,23 @@ export const BlueprintViewsPreview = ({
       ? section.code
       : section?.field;
   const sectionKey = section && JSON.stringify(section);
+  const sectionView =
+    section?.kind === definitionSectionKinds.view ? section.name : undefined;
   const [followedSection, setFollowedSection] = useState<string>();
+  const [followedView, setFollowedView] = useState<string>();
   if (sectionKey !== followedSection) {
     setFollowedSection(sectionKey);
+    setFollowedView(sectionView);
     if (section?.kind === definitionSectionKinds.attribute)
       setSelectedView(sandboxEditTab);
+    // Arriving at a view shows its tab. Within it, the sandbox editor counts
+    // as the record page, so moving between its blocks keeps the editor open.
     else if (
-      section &&
-      section.name !== viewName &&
-      tabs.some(([name]) => name === section.name)
+      sectionView !== undefined &&
+      (sectionView !== followedView || sectionView !== viewName) &&
+      tabs.some(([name]) => name === sectionView)
     )
-      setSelectedView(section.name);
+      setSelectedView(sectionView);
     if (followedCode) revealField(followedCode, { focus: false });
   }
   const updateField = (code: string, value: string) =>
