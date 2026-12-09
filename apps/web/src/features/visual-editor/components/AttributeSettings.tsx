@@ -32,6 +32,8 @@ import { attributeDialect } from '../attributeDialects';
 import {
   defaultableFieldKinds,
   fieldKinds,
+  fileKindSettings,
+  isFileFieldKind,
   textFormats,
   type FieldKind,
   type PickableFieldKind,
@@ -229,6 +231,12 @@ export const AttributeSettings = ({
           label={t('blueprintVisual.settings.kind')}
           onChange={(event) => {
             const next = event.target.value as PickableFieldKind;
+            // Between file kinds only the presets' settings change, so
+            // other upload settings, such as allowed extensions, stay.
+            if (isFileFieldKind(kind) && isFileFieldKind(next)) {
+              change({ files: fileKindSettings[next] });
+              return;
+            }
             onChange(
               setAttributeKind(definition, location, next, {
                 choices: [
@@ -368,6 +376,34 @@ export const AttributeSettings = ({
             })}
           </FormGroup>
         </Box>
+      )}
+      {attribute.files && (
+        <FormGroup row>
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={attribute.files.many}
+                disabled={disabled}
+                onChange={(event) =>
+                  change({ files: { many: event.target.checked } })
+                }
+              />
+            }
+            label={t('blueprintVisual.settings.severalFiles')}
+          />
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={attribute.files.imageOnly}
+                disabled={disabled}
+                onChange={(event) =>
+                  change({ files: { imageOnly: event.target.checked } })
+                }
+              />
+            }
+            label={t('blueprintVisual.settings.imagesOnly')}
+          />
+        </FormGroup>
       )}
       {kind === fieldKinds.status && attribute.statusOptions && (
         <Box>

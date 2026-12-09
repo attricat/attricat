@@ -2,16 +2,20 @@ import { parseStrictYaml } from '../../components/yamlSyntax';
 import { STATUS_SCHEMA_KEY } from '../records/status';
 import { ENUM_LABELS_SCHEMA_KEY } from '../records/enumLabels';
 import { attributeValueTypes } from '../records/valueTypes';
+import { attributeCardinalities } from '../records/constants';
 import { PRINCIPAL_SCHEMA_KEY } from '../principals/constants';
 import {
   definitionKeys as keys,
   fieldKinds,
+  isFileFieldKind,
   schemaKeywords,
   textFormats,
   standaloneAttribute,
   visualBlueprintKeys,
+  visualFileSettingKeys,
   type AttributeLocation,
   type FieldKind,
+  type FileSettings,
   type TextFormat,
 } from './constants';
 import { isJsonObject } from '../../api/jsonObject';
@@ -43,6 +47,8 @@ export type VisualAttribute = {
   /** Blueprint codes a link may point to; empty for any blueprint. */
   targets: string[];
   cardinality?: string;
+  /** A file's upload settings, for the file kinds. */
+  files?: FileSettings;
   principalKinds?: string[];
   statusOptions?: ChoiceOption[];
   /** Keys the visual editor leaves to YAML, such as `tags`. */
@@ -134,12 +140,27 @@ const simpleKinds: Record<string, FieldKind> = {
   [attributeValueTypes.ownedRecords]: fieldKinds.ownedRecords,
 };
 
+/**
+ * A file's upload settings as the visual editor shows them, read from
+ * `settings`: the attribute, or its `file_policy`.
+ */
+const fileSettings = (settings: JsonObject): FileSettings => ({
+  imageOnly: settings[keys.imageOnly] === true,
+  many: settings[keys.cardinality] === attributeCardinalities.many,
+});
+
+/** The file kind that `settings` describe, when one of the presets does. */
+const fileKind = ({ imageOnly, many }: FileSettings): FieldKind =>
+  !imageOnly ? fieldKinds.file : many ? fieldKinds.gallery : fieldKinds.photo;
+
 const kindOf = (
   attribute: JsonObject,
   schema: JsonObject | null | undefined,
+  files: FileSettings,
 ): FieldKind => {
   if (attribute[keys.from] !== undefined) return fieldKinds.included;
   const valueType = attribute[keys.valueType];
+  if (valueType === attributeValueTypes.file) return fileKind(files);
   if (valueType === attributeValueTypes.string) {
     if (schema && STATUS_SCHEMA_KEY in schema) return fieldKinds.status;
     if (schema && PRINCIPAL_SCHEMA_KEY in schema) return fieldKinds.person;
@@ -183,7 +204,12 @@ const visualAttribute = (
   const dialect = attributeDialect(location);
   const schemaValue = attribute[keys.valueSchema];
   const schema = readEmbeddedSchema(schemaValue);
-  const kind = kindOf(attribute, schema);
+  const filePolicy = dialect.filePolicyKey
+    ? attribute[dialect.filePolicyKey]
+    : attribute;
+  const fileSettingsSource = isJsonObject(filePolicy) ? filePolicy : {};
+  const files = fileSettings(fileSettingsSource);
+  const kind = kindOf(attribute, schema, files);
   const shown = shownKeywords[kind] ?? [];
   const format = text(schema?.[schemaKeywords.format]);
   const principal = schema?.[PRINCIPAL_SCHEMA_KEY];
@@ -192,7 +218,13 @@ const visualAttribute = (
   const singleTarget = text(attribute[dialect.targetKey]);
   return {
     advancedKeys: Object.keys(attribute).filter(
-      (key) => !dialect.knownKeys.has(key),
+      (key) =>
+        !dialect.knownKeys.has(key) ||
+        // A `file_policy` with settings the editor does not show is YAML's.
+        (key === dialect.filePolicyKey &&
+          Object.keys(fileSettingsSource).some(
+            (setting) => !visualFileSettingKeys.has(setting),
+          )),
     ),
     cardinality: text(attribute[keys.cardinality]),
     choices:
@@ -210,6 +242,7 @@ const visualAttribute = (
         ? defaultValue
         : undefined,
     description: text(attribute[keys.description]),
+    files: isFileFieldKind(kind) ? files : undefined,
     format:
       format !== undefined && knownFormats.has(format)
         ? (format as TextFormat)

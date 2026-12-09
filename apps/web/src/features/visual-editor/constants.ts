@@ -30,6 +30,10 @@ export const fieldKinds = {
   time: 'time',
   link: 'link',
   file: 'file',
+  /** A file that takes one image, with `image_only`. */
+  photo: 'photo',
+  /** A file that takes several images in order, with `image_only`. */
+  gallery: 'gallery',
   person: 'person',
   /** A string with `x-attricat-status`; edited in YAML. */
   status: 'status',
@@ -53,17 +57,37 @@ export const pickableFieldKinds = [
   fieldKinds.time,
   fieldKinds.link,
   fieldKinds.file,
+  fieldKinds.photo,
+  fieldKinds.gallery,
   fieldKinds.person,
 ] as const satisfies readonly FieldKind[];
 export type PickableFieldKind = (typeof pickableFieldKinds)[number];
 
-/**
- * Kinds offered for a reusable attribute. A file needs a `file_policy`,
- * which is set up in YAML.
- */
-export const reusablePickableFieldKinds = pickableFieldKinds.filter(
-  (kind) => kind !== fieldKinds.file,
-);
+/** Kinds that store files; they differ only in their upload settings. */
+export const fileFieldKinds = [
+  fieldKinds.file,
+  fieldKinds.photo,
+  fieldKinds.gallery,
+] as const satisfies readonly PickableFieldKind[];
+export type FileFieldKind = (typeof fileFieldKinds)[number];
+
+export const isFileFieldKind = (kind: FieldKind): kind is FileFieldKind =>
+  (fileFieldKinds as readonly FieldKind[]).includes(kind);
+
+/** The upload settings the visual editor shows for a file. */
+export type FileSettings = {
+  /** Whether it holds several files, in order, rather than one. */
+  many: boolean;
+  /** Whether it accepts only images, which get thumbnails. */
+  imageOnly: boolean;
+};
+
+/** The upload settings each file kind starts with. */
+export const fileKindSettings = {
+  [fieldKinds.file]: { many: false, imageOnly: false },
+  [fieldKinds.photo]: { many: false, imageOnly: true },
+  [fieldKinds.gallery]: { many: true, imageOnly: true },
+} as const satisfies Record<FileFieldKind, FileSettings>;
 
 /**
  * Where an attribute is: its position in a blueprint's `attributes`, or
@@ -85,6 +109,8 @@ export const fieldKindValueTypes = {
   [fieldKinds.time]: attributeValueTypes.time,
   [fieldKinds.link]: attributeValueTypes.relationship,
   [fieldKinds.file]: attributeValueTypes.file,
+  [fieldKinds.photo]: attributeValueTypes.file,
+  [fieldKinds.gallery]: attributeValueTypes.file,
 } as const satisfies Record<PickableFieldKind, string>;
 
 /**
@@ -120,6 +146,8 @@ export const defaultableFieldKinds: ReadonlySet<FieldKind> = new Set([
  * YAML editor's where it has them.
  */
 export const definitionKeys = {
+  allowedExtensions: 'allowed_extensions',
+  allowedMimeGroups: 'allowed_mime_groups',
   attributes: attributesKey,
   cardinality: 'cardinality',
   code: codeKey,
@@ -131,9 +159,13 @@ export const definitionKeys = {
   filePolicy: 'file_policy',
   formatVersion: 'format_version',
   from: fromKey,
+  imageOnly: 'image_only',
   includes: includesKey,
   kind: 'kind',
+  maxBytes: 'max_bytes',
   name: nameKey,
+  ordered: 'ordered',
+  purposes: 'purposes',
   readonly: 'readonly',
   recordSchema: 'record_schema',
   searchable: 'searchable',
@@ -146,6 +178,26 @@ export const definitionKeys = {
   valueType: valueTypeKey,
   views: viewsKey,
 } as const;
+
+/**
+ * A file's upload settings: keys of a blueprint attribute, or of a reusable
+ * attribute's `file_policy`.
+ */
+export const fileSettingKeys = [
+  definitionKeys.cardinality,
+  definitionKeys.ordered,
+  definitionKeys.allowedMimeGroups,
+  definitionKeys.allowedExtensions,
+  definitionKeys.maxBytes,
+  definitionKeys.purposes,
+  definitionKeys.imageOnly,
+] as const;
+
+/** The upload settings the visual editor shows and edits itself. */
+export const visualFileSettingKeys: ReadonlySet<string> = new Set([
+  definitionKeys.cardinality,
+  definitionKeys.imageOnly,
+]);
 
 /** Top-level keys the visual editor shows and edits itself. */
 export const visualBlueprintKeys: ReadonlySet<string> = new Set([
@@ -171,6 +223,7 @@ export const visualAttributeKeys: ReadonlySet<string> = new Set([
   definitionKeys.targetBlueprint,
   definitionKeys.targetBlueprints,
   definitionKeys.cardinality,
+  definitionKeys.imageOnly,
   definitionKeys.from,
 ]);
 
@@ -184,6 +237,7 @@ export const visualReusableAttributeKeys: ReadonlySet<string> = new Set([
   definitionKeys.readonly,
   definitionKeys.targetBlueprintCode,
   definitionKeys.cardinality,
+  definitionKeys.filePolicy,
   definitionKeys.searchable,
   definitionKeys.facetable,
 ]);

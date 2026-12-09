@@ -370,6 +370,8 @@ attributes:
 | `purposes` | tablica kodów | `[]` | Etykiety opisujące przeznaczenie plików, np. `product_image`. |
 | `image_only` | wartość logiczna | `false` | Akceptuje tylko obrazy. Wymagane dla renderera `attricat.table_image`. |
 
+**Zdjęcie** w edytorze wizualnym zapisuje `image_only: true`, a **Galeria** zapisuje `cardinality: many` i `image_only: true`.
+
 Te klucze są odrzucane w każdym atrybucie, który nie ma `value_type: file`. Atrybuty plikowe nie mogą mieć `value_schema`, `default_value` ani `target_blueprint`.
 
 Przesłane obrazy otrzymują dwa wygenerowane warianty, `thumbnail` i `display`, oba w formacie WebP. Pozostałe pliki są przechowywane w postaci, w jakiej je przesłano.

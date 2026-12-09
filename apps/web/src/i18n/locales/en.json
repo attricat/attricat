@@ -1278,6 +1278,8 @@
       "time": "Time",
       "link": "Link to records",
       "file": "File",
+      "photo": "Photo",
+      "gallery": "Gallery",
       "person": "User or team",
       "status": "Status",
       "owned_records": "Owned records",
@@ -1295,6 +1297,8 @@
       "time": "A time of day.",
       "link": "Other records, such as a product's category.",
       "file": "Documents and images.",
+      "photo": "One image, shown with a thumbnail.",
+      "gallery": "Several images in the order you arrange them.",
       "person": "A workspace user or team, such as an assignee."
     },
     "settings": {
@@ -1341,7 +1345,9 @@
       "facetable": "Filter in the Explorer",
       "reusableCodeHelper": "Identifies the attribute on records and in filters. It cannot change after the first save.",
       "definedIn": "Defined in",
-      "mixinVersion": "{{mixin}} version {{version}}"
+      "mixinVersion": "{{mixin}} version {{version}}",
+      "severalFiles": "Several files, in order",
+      "imagesOnly": "Images only, with thumbnails"
     },
     "choices": {
       "title": "Options",

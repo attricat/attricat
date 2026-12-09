@@ -25,11 +25,15 @@ import {
   definitionKeys as keys,
   fieldKindValueTypes,
   fieldKinds,
+  fileKindSettings,
+  fileSettingKeys,
+  isFileFieldKind,
   jsonSchemaTypes,
   principalAnnotationVersion,
   schemaKeywords,
   standaloneAttribute,
   type AttributeLocation,
+  type FileSettings,
   type PickableFieldKind,
   type TextFormat,
 } from './constants';
@@ -37,6 +41,7 @@ import { changeEmbeddedSchema, type JsonObject } from './embeddedSchema';
 import {
   attributeKeyOrder,
   blueprintKeyOrder,
+  filePolicyKeyOrder,
   placePair,
   setInOrder,
   type KeyOrder,
@@ -158,6 +163,8 @@ export type AttributeChange = {
   /** Blueprints a link may point to; empty for any blueprint. */
   targets?: string[];
   cardinality?: string;
+  /** A file's upload settings to change; others stay as they are. */
+  files?: Partial<FileSettings>;
   principalKinds?: string[];
   /** Reusable attributes only: whether search matches its values. */
   searchable?: boolean;
@@ -244,6 +251,8 @@ export const changeAttribute = (
         setValue(document, attribute, key, value, attributeKeyOrder);
     if (change.targets !== undefined)
       applyTargets(document, attribute, change.targets, location);
+    if (change.files !== undefined)
+      applyFileSettings(document, attribute, location, change.files);
 
     const limits = schemaLimits.filter((key) => change[key] !== undefined);
     if (
@@ -313,10 +322,45 @@ const kindSpecificKeys = [
   keys.targetBlueprint,
   keys.targetBlueprints,
   keys.targetBlueprintCode,
-  keys.cardinality,
   keys.targetCardinality,
   keys.filePolicy,
+  ...fileSettingKeys,
 ] as const;
+
+/**
+ * Writes a file's upload settings where its dialect keeps them: on the
+ * attribute, or in its `file_policy`, which goes once it says nothing.
+ * One file is the default, and keeping order only applies to several.
+ */
+const applyFileSettings = (
+  document: Document,
+  attribute: YAMLMap,
+  location: AttributeLocation,
+  { imageOnly, many }: Partial<FileSettings>,
+) => {
+  const policyKey = attributeDialect(location).filePolicyKey;
+  const existing = policyKey ? attribute.get(policyKey, true) : attribute;
+  const settings = isMap(existing) ? existing : new YAMLMap();
+  const order = policyKey ? filePolicyKeyOrder : attributeKeyOrder;
+  if (many !== undefined) {
+    setValue(
+      document,
+      settings,
+      keys.cardinality,
+      many ? attributeCardinalities.many : null,
+      order,
+    );
+    if (!many) settings.delete(keys.ordered);
+  }
+  if (imageOnly !== undefined)
+    setValue(document, settings, keys.imageOnly, imageOnly || null, order);
+  if (!policyKey || settings === existing) {
+    if (policyKey && settings.items.length === 0) attribute.delete(policyKey);
+    return;
+  }
+  if (settings.items.length > 0)
+    setInOrder(document, attribute, policyKey, settings, attributeKeyOrder);
+};
 
 const applyKind = (
   document: Document,
@@ -326,6 +370,8 @@ const applyKind = (
   location: AttributeLocation,
 ) => {
   for (const key of kindSpecificKeys) attribute.delete(key);
+  // Links write their own cardinality below; every other kind has none.
+  attribute.delete(keys.cardinality);
   setValue(
     document,
     attribute,
@@ -333,6 +379,8 @@ const applyKind = (
     fieldKindValueTypes[kind],
     attributeKeyOrder,
   );
+  if (isFileFieldKind(kind))
+    applyFileSettings(document, attribute, location, fileKindSettings[kind]);
 
   if (kind === fieldKinds.link) {
     applyTargets(document, attribute, settings.targets ?? [], location);

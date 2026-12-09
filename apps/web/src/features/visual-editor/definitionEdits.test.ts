@@ -253,4 +253,71 @@ views:
       addAttribute(compact, { code: 'z', kind: fieldKinds.text, name: 'Z' }),
     ).toBe(`${compact}  - code: z\n    name: Z\n    value_type: string\n`);
   });
+
+  it('adds photos and galleries with their upload settings', () => {
+    const photo = addAttribute(basicDefinition, {
+      code: 'photo',
+      kind: fieldKinds.photo,
+      name: 'Photo',
+    });
+    expect(photo).toContain(
+      '  - code: photo\n    name: Photo\n    value_type: file\n    image_only: true\n',
+    );
+    const gallery = addAttribute(photo, {
+      code: 'gallery',
+      kind: fieldKinds.gallery,
+      name: 'Gallery',
+    });
+    expect(gallery).toContain(
+      '    value_type: file\n    cardinality: many\n    image_only: true\n',
+    );
+    expect(
+      blueprint(gallery)
+        .attributes.slice(-2)
+        .map(({ kind, files }) => ({
+          files,
+          kind,
+        })),
+    ).toEqual([
+      { files: { imageOnly: true, many: false }, kind: fieldKinds.photo },
+      { files: { imageOnly: true, many: true }, kind: fieldKinds.gallery },
+    ]);
+  });
+
+  it('reads a hand-written image file as the matching preset', () => {
+    const definition = addAttribute(basicDefinition, {
+      code: 'images',
+      kind: fieldKinds.file,
+      name: 'Images',
+    }).replace(
+      '    value_type: file\n',
+      '    value_type: file\n    cardinality: many\n    ordered: false\n    allowed_extensions: [png]\n    image_only: true\n',
+    );
+    const images = blueprint(definition).attributes.at(-1);
+    expect(images?.kind).toBe(fieldKinds.gallery);
+    // Settings the editor does not show stay in YAML.
+    expect(images?.advancedKeys).toEqual(['ordered', 'allowed_extensions']);
+    // Fewer images keeps the other settings but drops ordering.
+    const one = changeAttribute(definition, images!.location, {
+      files: { many: false },
+    });
+    expect(blueprint(one).attributes.at(-1)?.kind).toBe(fieldKinds.photo);
+    expect(one).not.toMatch(/cardinality|ordered/);
+    expect(one).toContain('allowed_extensions: [png]');
+  });
+
+  it('drops every upload setting when a file becomes another kind', () => {
+    const gallery = addAttribute(basicDefinition, {
+      code: 'gallery',
+      kind: fieldKinds.gallery,
+      name: 'Gallery',
+    }).replace(
+      '    image_only: true\n',
+      '    image_only: true\n    max_bytes: 1024\n',
+    );
+    const location = blueprint(gallery).attributes.length - 1;
+    const text = setAttributeKind(gallery, location, fieldKinds.text);
+    expect(text).not.toMatch(/cardinality|image_only|max_bytes/);
+    expect(blueprint(text).attributes.at(-1)?.files).toBeUndefined();
+  });
 });

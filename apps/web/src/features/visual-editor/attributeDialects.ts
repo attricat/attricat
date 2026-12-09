@@ -1,7 +1,6 @@
 import {
   definitionKeys as keys,
   pickableFieldKinds,
-  reusablePickableFieldKinds,
   standaloneAttribute,
   visualAttributeKeys,
   visualReusableAttributeKeys,
@@ -30,6 +29,11 @@ type AttributeDialect = {
   codeHelperKey: string;
   /** Whether a new one's code follows its label until the code is edited. */
   codeFollowsLabel: boolean;
+  /**
+   * The mapping a file's upload settings are written in; without one they
+   * are keys of the attribute itself.
+   */
+  filePolicyKey?: string;
 };
 
 const blueprintAttribute: AttributeDialect = {
@@ -47,7 +51,8 @@ const reusableAttribute: AttributeDialect = {
   codeFollowsLabel: true,
   codeHelperKey: 'blueprintVisual.settings.reusableCodeHelper',
   description: false,
-  kinds: reusablePickableFieldKinds,
+  filePolicyKey: keys.filePolicy,
+  kinds: pickableFieldKinds,
   knownKeys: visualReusableAttributeKeys,
   searchSettings: true,
   targetKey: keys.targetBlueprintCode,

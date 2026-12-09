@@ -483,3 +483,41 @@ views:
           - {source_blueprint: vi_order_${run}, field: customer}
 `);
 });
+
+test('adds a photo that becomes a gallery', async ({ page }) => {
+  await page.goto('/manage/blueprints/new');
+  await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
+  await blueprintName(page).fill(`Visual album ${suffix()}`);
+
+  await page.getByRole('button', { name: 'Add attribute' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add attribute' });
+  await dialog.getByRole('textbox', { name: 'Label' }).fill('Pictures');
+  await dialog.getByRole('combobox', { name: 'Type' }).click();
+  await page.getByRole('option', { name: /^Photo/ }).click();
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  const several = page.getByRole('checkbox', {
+    name: 'Several files, in order',
+  });
+  await expect(
+    page.getByRole('checkbox', { name: 'Images only, with thumbnails' }),
+  ).toBeChecked();
+  await expect(several).not.toBeChecked();
+  // Allowing several images makes the photo a gallery.
+  await several.check();
+  await expect(
+    page.getByRole('combobox', { name: 'Type' }).last(),
+  ).toContainText('Gallery');
+
+  await expect(page.getByText('Ready to save')).toBeVisible();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/\/manage\/blueprints\/[0-9a-f-]{36}$/);
+  const blueprintId = page.url().split('/').at(-1)!;
+  const { blueprint } = await request<{ blueprint: { definition: string } }>(
+    `/blueprints/${blueprintId}/versions/1`,
+  );
+  expect(blueprint.definition).toContain(
+    '  - code: pictures\n    name: Pictures\n    value_type: file\n    cardinality: many\n    image_only: true\n',
+  );
+});

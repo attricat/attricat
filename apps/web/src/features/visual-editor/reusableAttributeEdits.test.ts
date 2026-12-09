@@ -100,4 +100,31 @@ target_blueprint_code: supplier
 cardinality: one
 `);
   });
+
+  it('writes upload settings into file_policy', () => {
+    expect(read(imageDefinition).kind).toBe(fieldKinds.photo);
+    const gallery = setAttributeKind(
+      textDefinition,
+      standaloneAttribute,
+      fieldKinds.gallery,
+    );
+    expect(gallery).toContain(
+      'file_policy:\n  cardinality: many\n  image_only: true\n',
+    );
+    expect(read(gallery)).toMatchObject({
+      advancedKeys: [],
+      files: { imageOnly: true, many: true },
+      kind: fieldKinds.gallery,
+    });
+    // A plain file needs no file_policy; the server fills in its defaults.
+    const file = changeAttribute(gallery, standaloneAttribute, {
+      files: { imageOnly: false, many: false },
+    });
+    expect(file).not.toContain('file_policy');
+    expect(read(file).kind).toBe(fieldKinds.file);
+    const photo = changeAttribute(file, standaloneAttribute, {
+      files: { imageOnly: true },
+    });
+    expect(photo).toContain('file_policy:\n  image_only: true\n');
+  });
 });

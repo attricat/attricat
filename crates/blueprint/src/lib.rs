@@ -35,7 +35,7 @@ pub use movements::{
     BalancePolicy, MAX_MOVEMENT_TRIGGERS, MAX_MOVEMENTS, MovementDefinition, MovementFactor,
     MovementReversal, MovementTarget, MovementTrigger, TargetScope,
 };
-pub use parser::{ONE_TO_ONE_CARDINALITY, definition_json_schema, parse};
+pub use parser::{FilePolicySettings, ONE_TO_ONE_CARDINALITY, definition_json_schema, parse};
 pub use picker_filter::PickerFilter;
 pub use target_references::{
     BackLinkShape, TargetAttributeShape, back_link_problem, picker_filter_problem,

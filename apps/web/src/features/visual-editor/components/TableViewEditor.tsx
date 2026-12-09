@@ -35,8 +35,9 @@ const ColumnSettings = ({
   // Values of a path or a relationship come from other records to open.
   const linkable =
     column.field.includes(pathSeparator) || local?.kind === fieldKinds.link;
+  // The thumbnail renderer needs one image, which is what a photo holds.
   const image =
-    local?.kind === fieldKinds.file ||
+    local?.kind === fieldKinds.photo ||
     column.renderer !== columnRenderers.plain;
   return (
     <Stack

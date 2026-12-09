@@ -1,4 +1,4 @@
-import { ListIcon, type LucideIcon } from 'lucide-react';
+import { ImageIcon, ImagesIcon, ListIcon, type LucideIcon } from 'lucide-react';
 import {
   AssignedUserIcon,
   RecordControlIcon,
@@ -20,6 +20,8 @@ export const fieldKindIcons = {
   [fieldKinds.time]: valueTypeIcons[attributeValueTypes.time],
   [fieldKinds.link]: valueTypeIcons[attributeValueTypes.relationship],
   [fieldKinds.file]: valueTypeIcons[attributeValueTypes.file],
+  [fieldKinds.photo]: ImageIcon,
+  [fieldKinds.gallery]: ImagesIcon,
   [fieldKinds.person]: AssignedUserIcon,
   [fieldKinds.status]: RecordControlIcon,
   [fieldKinds.ownedRecords]: valueTypeIcons[attributeValueTypes.ownedRecords],

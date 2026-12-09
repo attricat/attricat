@@ -370,6 +370,8 @@ attributes:
 | `purposes` | array of codes | `[]` | Labels describing what the files are for, such as `product_image`. |
 | `image_only` | boolean | `false` | Accept images only. Required for the `attricat.table_image` renderer. |
 
+The visual editor's **Photo** writes `image_only: true`, and **Gallery** writes `cardinality: many` and `image_only: true`.
+
 These keys are rejected on any attribute that is not `value_type: file`. File attributes cannot have `value_schema`, `default_value`, or `target_blueprint`.
 
 Uploaded images get two generated variants, `thumbnail` and `display`, both WebP. Other files are stored as uploaded.

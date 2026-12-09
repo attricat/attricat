@@ -1175,50 +1175,85 @@ fn parse_file_policy(
     attribute: &RawAttributeDeclaration,
     code: &str,
 ) -> Result<FilePolicy, BlueprintError> {
-    let cardinality = attribute
-        .cardinality
-        .as_deref()
-        .map_or(Some(Cardinality::One), Cardinality::parse)
-        .ok_or_else(|| BlueprintError::InvalidFilePolicy(code.to_owned()))?;
-    let ordered = attribute
-        .ordered
-        .unwrap_or(cardinality == Cardinality::Many);
-    if cardinality == Cardinality::One && ordered {
-        return Err(BlueprintError::InvalidFilePolicy(code.to_owned()));
-    }
-    let validate_unique_non_empty = |values: &[String]| {
-        let mut seen = HashSet::new();
-        values
-            .iter()
-            .all(|value| !value.trim().is_empty() && seen.insert(value))
-    };
-    if !validate_unique_non_empty(&attribute.allowed_mime_groups)
-        || !validate_unique_non_empty(&attribute.allowed_extensions)
-        || !validate_unique_non_empty(&attribute.purposes)
-        || attribute.max_bytes == Some(0)
-        || attribute.allowed_extensions.iter().any(|extension| {
-            let normalized = extension.trim_start_matches('.');
-            normalized.is_empty()
-                || !normalized
-                    .chars()
-                    .all(|character| character.is_ascii_alphanumeric())
-        })
-        || attribute
-            .purposes
-            .iter()
-            .any(|purpose| !is_valid_code(purpose))
-    {
-        return Err(BlueprintError::InvalidFilePolicy(code.to_owned()));
-    }
-    Ok(FilePolicy {
-        cardinality,
-        ordered,
+    FilePolicySettings {
+        cardinality: attribute.cardinality.clone(),
+        ordered: attribute.ordered,
         allowed_mime_groups: attribute.allowed_mime_groups.clone(),
         allowed_extensions: attribute.allowed_extensions.clone(),
         max_bytes: attribute.max_bytes,
         purposes: attribute.purposes.clone(),
-        image_only: attribute.image_only.unwrap_or(false),
-    })
+        image_only: attribute.image_only,
+    }
+    .into_policy()
+    .ok_or_else(|| BlueprintError::InvalidFilePolicy(code.to_owned()))
+}
+
+/// A file attribute's upload settings as written, before defaults: the file
+/// keys of a blueprint attribute, or a reusable attribute's `file_policy`.
+#[derive(Clone, Debug, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FilePolicySettings {
+    /// `one` (default) or `many`.
+    #[schemars(extend("enum" = Cardinality::codes()))]
+    pub cardinality: Option<String>,
+    /// Whether multiple files keep their order. Defaults to `true` for `many`.
+    pub ordered: Option<bool>,
+    /// Accepted MIME groups, such as `image`.
+    #[serde(default)]
+    pub allowed_mime_groups: Vec<String>,
+    /// Accepted file extensions without the leading dot.
+    #[serde(default)]
+    pub allowed_extensions: Vec<String>,
+    /// Maximum upload size in bytes.
+    #[schemars(range(min = 1))]
+    pub max_bytes: Option<u64>,
+    /// File purpose codes, such as `product_image`.
+    #[serde(default)]
+    pub purposes: Vec<String>,
+    /// Accept only images and generate thumbnails.
+    pub image_only: Option<bool>,
+}
+
+impl FilePolicySettings {
+    /// The policy these settings declare with defaults applied, or `None`
+    /// when they contradict themselves or name invalid values.
+    pub fn into_policy(self) -> Option<FilePolicy> {
+        let cardinality = self
+            .cardinality
+            .as_deref()
+            .map_or(Some(Cardinality::One), Cardinality::parse)?;
+        let ordered = self.ordered.unwrap_or(cardinality == Cardinality::Many);
+        if cardinality == Cardinality::One && ordered {
+            return None;
+        }
+        let unique_non_empty = |values: &[String]| {
+            let mut seen = HashSet::new();
+            values
+                .iter()
+                .all(|value| !value.trim().is_empty() && seen.insert(value))
+        };
+        let valid = unique_non_empty(&self.allowed_mime_groups)
+            && unique_non_empty(&self.allowed_extensions)
+            && unique_non_empty(&self.purposes)
+            && self.max_bytes != Some(0)
+            && self.allowed_extensions.iter().all(|extension| {
+                let normalized = extension.trim_start_matches('.');
+                !normalized.is_empty()
+                    && normalized
+                        .chars()
+                        .all(|character| character.is_ascii_alphanumeric())
+            })
+            && self.purposes.iter().all(|purpose| is_valid_code(purpose));
+        valid.then(|| FilePolicy {
+            cardinality,
+            ordered,
+            allowed_mime_groups: self.allowed_mime_groups,
+            allowed_extensions: self.allowed_extensions,
+            max_bytes: self.max_bytes,
+            purposes: self.purposes,
+            image_only: self.image_only.unwrap_or(false),
+        })
+    }
 }
 
 fn parse_json_value(

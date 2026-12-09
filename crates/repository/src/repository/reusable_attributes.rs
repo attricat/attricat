@@ -1,5 +1,6 @@
 use super::*;
 use crate::persistence_rows::{Db, IntoDomain};
+use attricat_blueprint::FilePolicySettings;
 use attricat_domain::attribute_options::{Cardinality, ContextEditable, ContextFallback};
 use attricat_domain::states::RevisionStatus;
 use attricat_validation::{CODE_PATTERN, is_valid_code};
@@ -59,10 +60,15 @@ struct ReusableAttributeDefinition {
     /// Not supported for relationships and files.
     #[serde(default)]
     default_value: Option<serde_json::Value>,
-    /// File upload policy mapping.
+    /// File upload settings, with the file keys of a blueprint attribute.
     #[serde(default)]
     #[schemars(extend("x-attricat-value-types" = ["file"]))]
-    file_policy: Option<serde_json::Value>,
+    file_policy: Option<FilePolicySettings>,
+    /// `file_policy` with its defaults, as stored and read by uploads;
+    /// set by [`parse_definition`] for files.
+    #[serde(skip)]
+    #[schemars(skip)]
+    stored_file_policy: Option<serde_json::Value>,
     /// Blueprint that relationship targets must use.
     #[serde(default)]
     #[schemars(extend(
@@ -121,7 +127,7 @@ struct ReusableAttributeDefinition {
 fn parse_definition(
     input: &CreateReusableAttribute,
 ) -> Result<ReusableAttributeDefinition, RepositoryError> {
-    let definition = attricat_yaml::from_str::<ReusableAttributeDefinition>(&input.definition)
+    let mut definition = attricat_yaml::from_str::<ReusableAttributeDefinition>(&input.definition)
         .map_err(|error| RepositoryError::InvalidReusableAttributeDefinition(error.to_string()))?;
     if !is_valid_code(&definition.code) {
         return Err(RepositoryError::InvalidReusableAttributeCode);
@@ -140,6 +146,23 @@ fn parse_definition(
             definition.value_type
         ));
     };
+    if value_type == ValueType::File {
+        // Uploads read the stored policy, so it is complete and valid.
+        let policy = definition
+            .file_policy
+            .clone()
+            .unwrap_or_default()
+            .into_policy();
+        let Some(policy) = policy else {
+            return invalid(format!("attribute '{code}' has an invalid file_policy"));
+        };
+        definition.stored_file_policy =
+            Some(serde_json::to_value(policy).expect("file policy serializes"));
+    } else if definition.file_policy.is_some() {
+        return invalid(format!(
+            "attribute '{code}' can only define a file_policy for files"
+        ));
+    }
     if definition.default_value.is_some()
         && matches!(value_type, ValueType::Relationship | ValueType::File)
     {
@@ -371,7 +394,7 @@ impl AttricatRepository {
         sqlx::query(r#"INSERT INTO reusable_attribute_revisions (id, workspace_id, definition_id, version, value_type, value_schema, default_value, file_policy, target_blueprint_code, cardinality, target_cardinality, tags, context_fallback, context_editable, readonly, searchable, facetable, status, definition)
              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'draft',$18)"#)
             .bind(revision_id).bind(self.workspace_id()).bind(definition_id).bind(version)
-            .bind(definition.value_type).bind(definition.value_schema).bind(definition.default_value).bind(definition.file_policy)
+            .bind(definition.value_type).bind(definition.value_schema).bind(definition.default_value).bind(definition.stored_file_policy)
             .bind(definition.target_blueprint_code).bind(definition.cardinality).bind(definition.target_cardinality)
             .bind(serde_json::json!(definition.tags)).bind(definition.context_fallback).bind(definition.context_editable).bind(definition.readonly)
             .bind(definition.searchable).bind(definition.facetable).bind(&input.definition).execute(&mut **transaction).await?;
@@ -873,6 +896,14 @@ mod tests {
                 "code: price\nname: Price\nvalue_type: number\nvalue_schema:\n  minimum: 0\ndefault_value: 0\ncontext_editable: default\n",
                 true,
             ),
+            (
+                "code: photo\nname: Photo\nvalue_type: file\nfile_policy:\n  image_only: true\n",
+                true,
+            ),
+            (
+                "code: photo\nname: Photo\nvalue_type: file\nfile_policy:\n  shape: round\n",
+                false,
+            ),
             ("code: sku\nname: SKU\nvalue_type: json\n", false),
             (
                 "code: sku\nname: SKU\nvalue_type: string\nlabel: SKU\n",
@@ -895,5 +926,42 @@ mod tests {
                 "{definition}: {violations:?}"
             );
         }
+    }
+
+    #[test]
+    fn file_policy_is_stored_with_its_defaults() {
+        let parse = |definition: &str| {
+            parse_definition(&CreateReusableAttribute {
+                definition: definition.to_owned(),
+            })
+        };
+        let gallery = parse(
+            "code: gallery\nname: Gallery\nvalue_type: file\nfile_policy:\n  cardinality: many\n  image_only: true\n",
+        )
+        .unwrap();
+        assert_eq!(
+            gallery.stored_file_policy,
+            Some(serde_json::json!({
+                "cardinality": "many",
+                "ordered": true,
+                "allowed_mime_groups": [],
+                "allowed_extensions": [],
+                "max_bytes": null,
+                "purposes": [],
+                "image_only": true,
+            }))
+        );
+        // A file without settings takes any one file.
+        let file = parse("code: manual\nname: Manual\nvalue_type: file\n").unwrap();
+        assert_eq!(file.stored_file_policy.unwrap()["cardinality"], "one");
+        // Contradictory settings and settings on another type are refused.
+        assert!(
+            parse("code: photo\nname: Photo\nvalue_type: file\nfile_policy:\n  ordered: true\n")
+                .is_err()
+        );
+        assert!(
+            parse("code: sku\nname: SKU\nvalue_type: string\nfile_policy:\n  image_only: true\n")
+                .is_err()
+        );
     }
 }

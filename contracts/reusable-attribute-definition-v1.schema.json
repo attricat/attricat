@@ -36,8 +36,15 @@
       "default": null
     },
     "file_policy": {
-      "description": "File upload policy mapping.",
-      "default": null,
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FilePolicySettings"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "File upload settings, with the file keys of a blueprint attribute.",
       "x-attricat-value-types": [
         "file"
       ]
@@ -142,5 +149,72 @@
   ],
   "title": "Attricat reusable attribute definition",
   "description": "A workspace attribute that record blueprints can attach by reference.",
-  "$schema": "https://json-schema.org/draft/2020-12/schema"
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "FilePolicySettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cardinality": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "`one` (default) or `many`.",
+          "enum": [
+            "one",
+            "many"
+          ]
+        },
+        "ordered": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Whether multiple files keep their order. Defaults to `true` for `many`."
+        },
+        "allowed_mime_groups": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Accepted MIME groups, such as `image`.",
+          "default": []
+        },
+        "allowed_extensions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Accepted file extensions without the leading dot.",
+          "default": []
+        },
+        "max_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 1,
+          "description": "Maximum upload size in bytes."
+        },
+        "purposes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "File purpose codes, such as `product_image`.",
+          "default": []
+        },
+        "image_only": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Accept only images and generate thumbnails."
+        }
+      },
+      "description": "A file attribute's upload settings as written, before defaults: the file\nkeys of a blueprint attribute, or a reusable attribute's `file_policy`."
+    }
+  }
 }

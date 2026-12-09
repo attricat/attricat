@@ -57,3 +57,35 @@ cardinality: one
 `,
   );
 });
+
+test('creates a reusable gallery with the form', async ({ page }) => {
+  const id = suffix();
+  await page.goto('/manage/reusable-attributes/new');
+  await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
+  const form = page.getByRole('region', { name: 'Attribute', exact: true });
+  await form.getByRole('textbox', { name: 'Label' }).fill(`Gallery ${id}`);
+  await form.getByRole('combobox', { name: 'Type' }).click();
+  await page.getByRole('option', { name: /^Gallery/ }).click();
+  await expect(
+    form.getByRole('checkbox', { name: 'Several files, in order' }),
+  ).toBeChecked();
+
+  await expect(page.getByText('Ready to save')).toBeVisible();
+  await page.getByRole('button', { name: 'Create attribute' }).click();
+  await expect(page).toHaveURL(/\/manage\/reusable-attributes$/);
+
+  const attributes = await request<
+    { code: string; definition: string; file_policy: unknown }[]
+  >('/reusable-attributes?include_drafts=true');
+  const created = attributes.find(({ code }) => code === `gallery_${id}`);
+  expect(created?.definition).toContain('value_type: file\n');
+  expect(created?.definition).toContain(
+    'file_policy:\n  cardinality: many\n  image_only: true\n',
+  );
+  // The server stores the policy with its defaults, ready for uploads.
+  expect(created?.file_policy).toMatchObject({
+    cardinality: 'many',
+    image_only: true,
+    ordered: true,
+  });
+});

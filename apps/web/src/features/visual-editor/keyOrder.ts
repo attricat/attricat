@@ -35,9 +35,26 @@ export const attributeKeyOrder: KeyOrder = [
   keys.targetBlueprintCode,
   keys.cardinality,
   keys.targetCardinality,
+  keys.ordered,
+  keys.allowedMimeGroups,
+  keys.allowedExtensions,
+  keys.maxBytes,
+  keys.purposes,
+  keys.imageOnly,
   keys.defaultValue,
   keys.readonly,
   keys.filePolicy,
+];
+
+/** The order in which the editor writes a `file_policy`'s keys. */
+export const filePolicyKeyOrder: KeyOrder = [
+  keys.cardinality,
+  keys.ordered,
+  keys.allowedMimeGroups,
+  keys.allowedExtensions,
+  keys.maxBytes,
+  keys.purposes,
+  keys.imageOnly,
 ];
 
 /** A pair's key as text, whether parsed (a scalar node) or set as a string. */

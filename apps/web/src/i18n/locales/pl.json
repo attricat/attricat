@@ -1346,6 +1346,8 @@
       "time": "Godzina",
       "link": "Powiązanie z rekordami",
       "file": "Plik",
+      "photo": "Zdjęcie",
+      "gallery": "Galeria",
       "person": "Użytkownik lub zespół",
       "status": "Status",
       "owned_records": "Rekordy składowe",
@@ -1363,6 +1365,8 @@
       "time": "Pora dnia.",
       "link": "Inne rekordy, na przykład kategoria produktu.",
       "file": "Dokumenty i obrazy.",
+      "photo": "Jeden obraz, wyświetlany z miniaturą.",
+      "gallery": "Kilka obrazów w ustalonej przez Ciebie kolejności.",
       "person": "Użytkownik lub zespół obszaru roboczego, na przykład osoba przypisana."
     },
     "settings": {
@@ -1409,7 +1413,9 @@
       "facetable": "Filtr w przeglądarce rekordów",
       "reusableCodeHelper": "Identyfikuje atrybut w rekordach i filtrach. Nie można go zmienić po pierwszym zapisie.",
       "definedIn": "Zdefiniowany w",
-      "mixinVersion": "{{mixin}} w wersji {{version}}"
+      "mixinVersion": "{{mixin}} w wersji {{version}}",
+      "severalFiles": "Kilka plików, w kolejności",
+      "imagesOnly": "Tylko obrazy, z miniaturami"
     },
     "choices": {
       "title": "Opcje",
