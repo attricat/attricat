@@ -2425,6 +2425,7 @@
     "upgradeArchiveQuestion": "Upgrade this extension from {{name}}?",
     "tabsLabel": "Extension sections",
     "details": "Details",
+    "apps": "Apps",
     "detailId": "Extension ID",
     "detailVersion": "Version",
     "detailSource": "Source",

@@ -28,8 +28,6 @@ import {
   invalidateExtensions,
   marketplaceRepository,
 } from './extensionPageUtils';
-import { ExtensionAppLinks } from './ExtensionAppLinks';
-import { useExtensionApps } from './useExtensionApps';
 import {
   ExtensionEnableButton,
   ExtensionInstallationActions,
@@ -102,7 +100,6 @@ export const InstalledExtensionPage = ({
   // Waiting for the person to confirm upgrading to this registry release.
   const [upgrade, setUpgrade] = useState<PendingExtensionUpgrade | null>(null);
   const updates = useExtensionUpdates();
-  const apps = useExtensionApps(extensionId);
   const [removeOpen, setRemoveOpen] = useState(false);
   const closeArchiveDialog = () => {
     setArchive(null);
@@ -127,25 +124,13 @@ export const InstalledExtensionPage = ({
       </RouterButton>
       <PageHeader
         actions={
-          (apps.length > 0 || showEnable) && (
-            <Stack
-              direction="row"
-              sx={{
-                flexWrap: 'wrap',
-                gap: 1,
-                justifyContent: { sm: 'flex-end' },
-              }}
-            >
-              {showEnable && (
-                <ExtensionEnableButton
-                  busy={action.isPending}
-                  onLifecycleAction={(lifecycleAction) =>
-                    action.mutate({ action: lifecycleAction })
-                  }
-                />
-              )}
-              <ExtensionAppLinks apps={apps} />
-            </Stack>
+          showEnable && (
+            <ExtensionEnableButton
+              busy={action.isPending}
+              onLifecycleAction={(lifecycleAction) =>
+                action.mutate({ action: lifecycleAction })
+              }
+            />
           )
         }
         menu={

@@ -2525,6 +2525,7 @@
     "upgradeArchiveQuestion": "Uaktualnić to rozszerzenie z pliku {{name}}?",
     "tabsLabel": "Sekcje rozszerzenia",
     "details": "Szczegóły",
+    "apps": "Aplikacje",
     "detailId": "Identyfikator rozszerzenia",
     "detailVersion": "Wersja",
     "detailSource": "Źródło",

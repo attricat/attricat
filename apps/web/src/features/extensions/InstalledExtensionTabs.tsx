@@ -22,6 +22,7 @@ import { pendingGrants, requestsCapability } from './extensionGrants';
 import { extensionSecretsOptions } from './queryOptions';
 import { ExtensionSecretsSection } from './ExtensionSecretsSection';
 import { ExtensionConfigurationSection } from './ExtensionConfigurationSection';
+import { ExtensionAppsSection } from './ExtensionAppsSection';
 import { ExtensionDetailsSection } from './ExtensionDetailsSection';
 import { ExtensionLifecycleSection } from './ExtensionLifecycleSection';
 import { ExtensionPermissionsSection } from './ExtensionPermissionsSection';
@@ -146,6 +147,7 @@ export const InstalledExtensionTabs = ({
             onUpgrade={onUpgrade}
           />
           <ExtensionDetailsSection installation={installation} />
+          <ExtensionAppsSection extensionId={extensionId} />
         </Stack>
       ),
     },

@@ -255,8 +255,12 @@ describe('InstalledExtensionPage', () => {
       ],
     } as never);
     await renderPage({});
+    // In the overview's Apps card, not the page header.
+    const card = screen.getByRole('heading', { name: 'Apps' }).parentElement!;
     expect(
-      screen.getByRole('link', { name: 'Open Workbench' }).getAttribute('href'),
+      within(card)
+        .getByRole('link', { name: 'Open Workbench' })
+        .getAttribute('href'),
     ).toBe('/extensions/example/workbench');
     expect(screen.queryByRole('link', { name: 'Open Reports' })).toBeNull();
   });
