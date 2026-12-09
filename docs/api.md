@@ -89,6 +89,7 @@ password, cookie, CSRF, expiry, and revocation contract is documented in
 | `GET` | `/extension-registries/discover` | Load extension metadata from configured trusted registry `registry.json` indexes (`extensions.read`). |
 | `GET` | `/extension-registries/updates` | Report installed registry extensions with a newer compatible version listed in a trusted index, without calling GitHub's release API (`extensions.read`). |
 | `GET` | `/extension-registries/extensions/{owner}/{repository}` | Resolve a repository listed in a current trusted index, returning its README and the non-draft, non-prerelease `.tar.zst` GitHub Release assets of the versions the index lists (`extensions.read`). |
+| `GET` | `/extension-registries/extensions/{owner}/{repository}/icon` | The SVG or PNG `icon` a current trusted index names for that repository, read from its default branch, at most 64 KiB, and served sandboxed; `404` when the entry names none (`extensions.read`). |
 | `GET`, `POST` | `/extensions` | List installed extensions or install a validated release the trusted index lists (`extensions.read` / `extensions.manage`). |
 | `POST` | `/extensions/sideload` | Install a local `.tar.zst` archive supplied as an `application/zstd` request body. The 32 MiB archive limit and normal package validation apply; installations start disabled (`extensions.manage`). |
 | `GET`, `DELETE` | `/extensions/{extension_id}` | Read an installation and its grants, or remove it (`extensions.read` / `extensions.manage`). |

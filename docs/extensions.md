@@ -37,7 +37,10 @@ Every workspace has the built-in Attricat GitHub registry plus zero or more
 workspace-managed GitHub `owner/repository` registries. Each registry exposes a
 raw root `registry.json` with `registry_version: 2` and an `extensions` list;
 each entry supplies a stable `id`, `name`, `description`, optional `icon`, a
-GitHub extension `repository`, and the reviewed `versions`. Sources may be submitted as
+GitHub extension `repository`, and the reviewed `versions`. `icon` is the path
+of an `.svg` or `.png` file of at most 64 KiB in that extension repository, such
+as `assets/icon-48.svg`; the marketplace shows it from the repository's default
+branch and falls back to the generic extension icon. Sources may be submitted as
 `github:owner/repository`, `owner/repository`, or the canonical GitHub URL.
 Attricat canonicalizes them and rejects non-GitHub origins, credentials,
 query/fragment suffixes, and ambiguous paths.

@@ -32,11 +32,13 @@ export const discoverExtensions = () =>
   request('/api/extension-registries/discover', z.array(discoveredSchema));
 export const extensionUpdates = () =>
   request('/api/extension-registries/updates', z.array(extensionUpdateSchema));
+const registryExtensionPath = (owner: string, repository: string) =>
+  `/api/extension-registries/extensions/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}`;
 export const registryDetails = (owner: string, repository: string) =>
-  request(
-    `/api/extension-registries/extensions/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}`,
-    registryDetailsSchema,
-  );
+  request(registryExtensionPath(owner, repository), registryDetailsSchema);
+/** The icon a registry names for the extension, for an `img` to load. */
+export const registryIconUrl = (owner: string, repository: string) =>
+  `${registryExtensionPath(owner, repository)}/icon`;
 export const installedExtensions = () =>
   request(extensionsApiPath, z.array(installationSchema));
 export const workspaceExtensionLayout = () =>

@@ -113,13 +113,23 @@ const REGISTRY_INDEX: &str = r#"{
     "id": "acme.widget",
     "name": "Widget",
     "description": "A widget",
+    "icon": "assets/icon.svg",
     "repository": "acme/widget",
     "versions": [
       {"version": "1.1.0", "host_api": "^1", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
       {"version": "1.2.0", "host_api": ">=99.0.0", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
     ]
+  }, {
+    "id": "acme.gadget",
+    "name": "Gadget",
+    "description": "A gadget without an icon",
+    "repository": "acme/gadget",
+    "versions": [
+      {"version": "1.0.0", "host_api": "^1", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+    ]
   }]
 }"#;
+const WIDGET_ICON: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"/>"#;
 
 /// Serves the official index and the releases of `acme/widget`, of which the
 /// index lists only `v1.1.0`.
@@ -148,6 +158,10 @@ async fn start_fake_github() -> (String, tokio::task::JoinHandle<()>) {
         .route(
             "/attricat/attricat-extensions/HEAD/registry.json",
             axum::routing::get(|| async { REGISTRY_INDEX }),
+        )
+        .route(
+            "/acme/widget/HEAD/assets/icon.svg",
+            axum::routing::get(|| async { WIDGET_ICON }),
         )
         .route(
             "/repos/acme/widget/readme",
@@ -277,6 +291,36 @@ async fn updates_report_the_newest_compatible_listed_version(pool: PgPool) {
             "registry_source": "github:attricat/attricat-extensions",
         }])
     );
+    for server in servers {
+        server.abort();
+    }
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn serves_the_icon_a_trusted_registry_names_sandboxed(pool: PgPool) {
+    let (base, servers) = start_server_with_fake_github(pool).await;
+    let client = authenticated_client();
+    let icon = async |path: &str| {
+        client
+            .get(format!(
+                "{base}/extension-registries/extensions/{path}/icon"
+            ))
+            .send()
+            .await
+            .unwrap()
+    };
+
+    let response = icon("acme/widget").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()["content-type"], "image/svg+xml");
+    assert_eq!(
+        response.headers()["content-security-policy"],
+        "sandbox; default-src 'none'"
+    );
+    assert_eq!(response.text().await.unwrap(), WIDGET_ICON);
+    // Listed without an icon, and not listed at all.
+    assert_eq!(icon("acme/gadget").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(icon("acme/unlisted").await.status(), StatusCode::NOT_FOUND);
     for server in servers {
         server.abort();
     }

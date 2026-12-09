@@ -4,6 +4,8 @@ import { Box, Paper, Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useCan } from '../auth/useCan';
 import { repositoryParts } from './extensionPageUtils';
+import { ExtensionRepositoryLink } from './ExtensionRepositoryLink';
+import { MarketplaceExtensionIcon } from './MarketplaceExtensionIcon';
 import { discoverExtensions } from './managementApi';
 import { extensionManagementQueryKeys } from './managementQueryKeys';
 import { capabilities } from '../auth/capabilities';
@@ -11,6 +13,7 @@ import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { EmptyState } from '../../components/EmptyState';
 import { LoadingState } from '../../components/LoadingState';
 import { ExtensionIcon } from '../../components/systemIcons';
+import { RouterLink } from '../../components/RouterLink';
 
 export const ExtensionsMarketplacePage = () => {
   const { t } = useTranslation();
@@ -53,17 +56,30 @@ export const ExtensionsMarketplacePage = () => {
                   gap: 2,
                 }}
               >
-                <Box>
-                  <Typography component="h3" variant="h6">
-                    {extension.name}
-                  </Typography>
-                  <Typography color="textSecondary">
-                    {extension.description}
-                  </Typography>
-                  <Typography color="textSecondary" variant="caption">
-                    {extension.registry_source}
-                  </Typography>
-                </Box>
+                <Stack direction="row" spacing={2} sx={{ minWidth: 0 }}>
+                  <MarketplaceExtensionIcon
+                    hasIcon={extension.icon !== null}
+                    repository={extension.repository}
+                  />
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography component="h3" variant="h6">
+                      <RouterLink
+                        params={{ owner, repository }}
+                        to="/manage/extensions/$owner/$repository"
+                        underline="hover"
+                      >
+                        {extension.name}
+                      </RouterLink>
+                    </Typography>
+                    <Typography color="textSecondary">
+                      {extension.description}
+                    </Typography>
+                    <ExtensionRepositoryLink
+                      repository={extension.repository}
+                      variant="caption"
+                    />
+                  </Box>
+                </Stack>
                 <Link
                   to="/manage/extensions/$owner/$repository"
                   params={{ owner, repository }}

@@ -175,6 +175,12 @@ describe('InstalledExtensionPage', () => {
         .getByRole('link', { name: 'View in marketplace' })
         .getAttribute('href'),
     ).toBe('/manage/extensions/attricat/example');
+    // In the Details card, beside the source it was installed from.
+    expect(
+      within(details.parentElement!)
+        .getByRole('link', { name: /^github\.com\/attricat\/example/ })
+        .getAttribute('href'),
+    ).toBe('https://github.com/attricat/example');
 
     fireEvent.click(screen.getByRole('button', { name: 'Upgrade to v1.2.0' }));
     const dialog = await screen.findByRole('dialog');
@@ -234,6 +240,7 @@ describe('InstalledExtensionPage', () => {
     expect(
       screen.queryByRole('link', { name: 'View in marketplace' }),
     ).toBeNull();
+    expect(screen.queryByRole('link', { name: /github\.com/ })).toBeNull();
     expect(registryDetails).not.toHaveBeenCalled();
   });
 

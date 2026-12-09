@@ -85,6 +85,10 @@ fn extensions_routes() -> Router<AppState> {
             get(extension_registries::extension_details),
         )
         .route(
+            "/extension-registries/extensions/{owner}/{repository}/icon",
+            get(extension_registries::extension_icon),
+        )
+        .route(
             "/extension-registries/{id}",
             axum::routing::delete(extension_registries::remove),
         )

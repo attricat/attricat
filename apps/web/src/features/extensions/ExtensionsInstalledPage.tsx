@@ -7,7 +7,10 @@ import { useCan } from '../auth/useCan';
 import {
   installedExtensionName,
   marketplaceRepository,
+  sourceRepository,
 } from './extensionPageUtils';
+import { ExtensionRepositoryLink } from './ExtensionRepositoryLink';
+import { MarketplaceExtensionIcon } from './MarketplaceExtensionIcon';
 import { installedExtensionsOptions } from './queryOptions';
 import { capabilities } from '../auth/capabilities';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
@@ -80,26 +83,38 @@ export const ExtensionsInstalledPage = () => {
                   justifyContent: 'space-between',
                 }}
               >
-                <Box>
-                  <Typography component="h3" variant="h6">
-                    <RouterLink
-                      params={{ extensionId: extension.extension_id }}
-                      to="/manage/extensions/$extensionId"
-                      underline="hover"
-                    >
-                      {name}
-                    </RouterLink>{' '}
-                    <InstallationStateChip state={extension.state} />{' '}
-                    <ExtensionUpdateChip update={update} />
-                  </Typography>
-                  <Typography color="textSecondary">
-                    {t('extensions.idVersionSource', {
-                      id: extension.extension_id,
-                      version: extension.version,
-                      source: extension.source,
-                    })}
-                  </Typography>
-                </Box>
+                <Stack direction="row" spacing={2} sx={{ minWidth: 0 }}>
+                  <MarketplaceExtensionIcon
+                    hasIcon={marketplace !== undefined}
+                    repository={sourceRepository(extension.source)}
+                  />
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography component="h3" variant="h6">
+                      <RouterLink
+                        params={{ extensionId: extension.extension_id }}
+                        to="/manage/extensions/$extensionId"
+                        underline="hover"
+                      >
+                        {name}
+                      </RouterLink>{' '}
+                      <InstallationStateChip state={extension.state} />{' '}
+                      <ExtensionUpdateChip update={update} />
+                    </Typography>
+                    <Typography color="textSecondary">
+                      {t('extensions.idVersionSource', {
+                        id: extension.extension_id,
+                        version: extension.version,
+                        source: extension.source,
+                      })}
+                    </Typography>
+                    {marketplace && (
+                      <ExtensionRepositoryLink
+                        repository={sourceRepository(extension.source)}
+                        variant="caption"
+                      />
+                    )}
+                  </Box>
+                </Stack>
                 <Stack
                   direction="row"
                   spacing={2}

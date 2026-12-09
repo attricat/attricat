@@ -51,8 +51,9 @@ mod commands;
 mod operations;
 
 pub(super) use artifacts::{
-    artifact, client_module_response, configuration_editor, configuration_editor_artifact,
-    dev_artifact, dev_server_artifact, sandboxed_download, stored_object_body,
+    SANDBOXED_CONTENT_POLICY, artifact, client_module_response, configuration_editor,
+    configuration_editor_artifact, dev_artifact, dev_server_artifact, sandboxed_download,
+    stored_object_body,
 };
 pub(super) use commands::{
     command, ensure_action_may_write, ensure_contribution_placed, frame_failure, storage,

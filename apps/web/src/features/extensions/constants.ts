@@ -188,6 +188,8 @@ export const installedExtensionTabs = {
 export type InstalledExtensionTab =
   (typeof installedExtensionTabs)[keyof typeof installedExtensionTabs];
 export const githubRepositoryPrefix = /^github:/;
+/** Where GitHub shows a repository, followed by `owner/repository`. */
+export const githubWebOrigin = 'https://github.com/';
 /** The optional prefix before the version a release tag names, as in `v1.2.0`. */
 export const releaseTagVersionPrefix = /^v/;
 export const releaseTagSeparator = '@';

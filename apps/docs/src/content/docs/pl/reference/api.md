@@ -510,7 +510,7 @@ Trasy `GET` reguł, wykonań i ustaleń wymagają `rules.read`; pozostałe trasy
 
 | Metoda | Ścieżka | Opis |
 | --- | --- | --- |
-| `GET`, `POST`, `DELETE` | `/extension-registries[/{id}]`; `GET /extension-registries/discover`; `GET /extension-registries/extensions/{owner}/{repo}` | Rejestry i wykrywanie. |
+| `GET`, `POST`, `DELETE` | `/extension-registries[/{id}]`; `GET /extension-registries/discover`; `GET /extension-registries/extensions/{owner}/{repo}[/icon]` | Rejestry i wykrywanie. |
 | `GET` | `/extension-registries/updates` | Zainstalowane rozszerzenia, które mają nowszą wersję w rejestrze: `extension_id`, `installed_version`, `latest_version`, `repository` i `registry_source`. |
 | `GET`, `POST` | `/extensions` | Wyświetla lub instaluje. |
 | `POST` | `/extensions/sideload` | Instaluje przesłane archiwum `application/zstd`. |

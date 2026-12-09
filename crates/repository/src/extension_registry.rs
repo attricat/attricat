@@ -22,6 +22,8 @@ const GITHUB_RAW_ORIGIN: &str = "https://raw.githubusercontent.com";
 /// Scheme prefix of canonical GitHub registry and extension sources.
 const GITHUB_SOURCE_PREFIX: &str = "github:";
 const MAX_README_BYTES: usize = 256 * 1024;
+/// Icons are shown at list size; larger files are not icons.
+const MAX_ICON_BYTES: usize = 64 * 1024;
 const MAX_REGISTRY_INDEX_BYTES: usize = 1024 * 1024;
 const MAX_RELEASE_CATALOGUE_BYTES: usize = 1024 * 1024;
 const MAX_REGISTRY_ENTRIES: usize = 1_000;
@@ -275,6 +277,51 @@ pub enum RegistryError {
     DigestMismatch,
 }
 
+/// An entry's icon as its extension repository serves it.
+#[derive(Clone, Debug)]
+pub struct ExtensionIcon {
+    pub media_type: IconMediaType,
+    pub bytes: bytes::Bytes,
+}
+
+/// The image formats an entry's icon may use, known by its file extension.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IconMediaType {
+    Svg,
+    Png,
+}
+impl IconMediaType {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Svg => "image/svg+xml",
+            Self::Png => "image/png",
+        }
+    }
+    fn of_path(path: &str) -> Option<Self> {
+        let (_, extension) = path.rsplit_once('.')?;
+        match extension.to_ascii_lowercase().as_str() {
+            "svg" => Some(Self::Svg),
+            "png" => Some(Self::Png),
+            _ => None,
+        }
+    }
+}
+
+/// Whether an entry's `icon` is a plain path inside its repository: relative,
+/// without `.` or `..` segments, and spelled with URL-safe characters, so
+/// joining it to the repository cannot leave it.
+fn valid_icon_path(path: &str) -> bool {
+    !path.is_empty()
+        && path.split('/').all(|segment| {
+            !segment.is_empty()
+                && segment != "."
+                && segment != ".."
+                && segment
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
+        })
+}
+
 #[derive(Clone)]
 pub struct GitHubRegistry {
     client: Client,
@@ -282,6 +329,7 @@ pub struct GitHubRegistry {
     api_origin: Url,
     raw_origin: Url,
     readmes: moka::future::Cache<String, String>,
+    icons: moka::future::Cache<String, ExtensionIcon>,
     releases: moka::future::Cache<String, Vec<DiscoveredRelease>>,
 }
 /// Why a catalogue response was not a success.
@@ -424,6 +472,7 @@ impl GitHubRegistry {
             api_origin,
             raw_origin,
             readmes: catalogue_cache(),
+            icons: catalogue_cache(),
             releases: catalogue_cache(),
         })
     }
@@ -493,6 +542,47 @@ impl GitHubRegistry {
         };
         self.readmes.insert(key, readme.clone()).await;
         Ok(readme)
+    }
+    /// The icon an index-authorized entry names, read from the default branch
+    /// of its extension repository. An entry without one, or whose `icon` is
+    /// not a repository path to an SVG or PNG, has none to serve.
+    pub async fn extension_icon(
+        &self,
+        extension: &DiscoveredExtension,
+    ) -> Result<ExtensionIcon, RegistryError> {
+        let path = extension
+            .icon
+            .as_deref()
+            .filter(|path| valid_icon_path(path))
+            .ok_or(RegistryError::NotFound)?;
+        let media_type = IconMediaType::of_path(path).ok_or(RegistryError::NotFound)?;
+        let repository = extension.github_repository()?;
+        let key = format!("{}#{path}", repository.identity());
+        if let Some(icon) = self.icons.get(&key).await {
+            return Ok(icon);
+        }
+        let url = self
+            .raw_origin
+            .join(&format!(
+                "{}/{}/HEAD/{path}",
+                repository.owner, repository.repository
+            ))
+            .expect("validated repository and icon path");
+        let response = self
+            .client
+            .get(url)
+            .send()
+            .await
+            .map_err(|_| RegistryError::Unavailable)?;
+        if !response.status().is_success() {
+            return Err(status_error(response.status()));
+        }
+        let icon = ExtensionIcon {
+            media_type,
+            bytes: read_capped(response, MAX_ICON_BYTES).await?.into(),
+        };
+        self.icons.insert(key, icon.clone()).await;
+        Ok(icon)
     }
     /// Lists the releases of an index-authorized extension that its entry
     /// reviewed, without loading its README.
@@ -959,6 +1049,37 @@ mod tests {
             "https://github.com:444/acme/widget",
         ] {
             assert!(invalid.parse::<GitHubRepository>().is_err(), "{invalid}");
+        }
+    }
+
+    #[test]
+    fn an_icon_is_a_path_inside_its_repository() {
+        for valid in ["icon.svg", "assets/icon-48.svg", "a/b_c/d.e.png"] {
+            assert!(valid_icon_path(valid), "{valid}");
+        }
+        for invalid in [
+            "",
+            "/icon.svg",
+            "assets//icon.svg",
+            "../icon.svg",
+            "assets/./icon.svg",
+            "https://example.com/icon.svg",
+            "assets/icon.svg?raw",
+            "assets/icon%2esvg",
+        ] {
+            assert!(!valid_icon_path(invalid), "{invalid}");
+        }
+    }
+
+    #[test]
+    fn an_icon_is_an_svg_or_png() {
+        assert_eq!(
+            IconMediaType::of_path("a/icon.SVG"),
+            Some(IconMediaType::Svg)
+        );
+        assert_eq!(IconMediaType::of_path("icon.png"), Some(IconMediaType::Png));
+        for unsupported in ["icon.gif", "icon.html", "icon"] {
+            assert_eq!(IconMediaType::of_path(unsupported), None, "{unsupported}");
         }
     }
 }

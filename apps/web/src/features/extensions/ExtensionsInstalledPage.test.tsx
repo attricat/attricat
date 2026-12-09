@@ -25,7 +25,8 @@ import {
 } from './managementApi';
 
 vi.mock('../auth/useCan', () => ({ useCan: () => true }));
-vi.mock('./managementApi', () => ({
+vi.mock('./managementApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./managementApi')>()),
   extensionUpdates: vi.fn(),
   installedExtensions: vi.fn(),
   registryDetails: vi.fn(),
@@ -88,7 +89,7 @@ describe('ExtensionsInstalledPage', () => {
     expect(browse.getAttribute('href')).toBe('/manage/extensions/marketplace');
   });
 
-  it('links a registry extension to its marketplace page', async () => {
+  it('links a registry extension to its marketplace page and repository', async () => {
     vi.mocked(installedExtensions).mockResolvedValue([
       installation('registry', 'github:attricat/example@v1.0.0'),
       installation('sideloaded', 'sideload'),
@@ -101,6 +102,17 @@ describe('ExtensionsInstalledPage', () => {
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/manage/extensions/attricat/example',
     ]);
+    // Only the registry extension has a repository, and an icon to load.
+    expect(
+      screen
+        .getAllByRole('link', { name: /github\.com/ })
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['https://github.com/attricat/example']);
+    expect(
+      [...document.querySelectorAll('img')].map((img) =>
+        img.getAttribute('src'),
+      ),
+    ).toEqual(['/api/extension-registries/extensions/attricat/example/icon']);
   });
 
   it("links each extension's name to its management page", async () => {

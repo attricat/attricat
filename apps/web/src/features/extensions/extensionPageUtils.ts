@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import {
   githubRepositoryPrefix,
+  githubWebOrigin,
   installationStates,
   lifecycleOperations,
   releaseTagSeparator,
@@ -16,6 +17,10 @@ import { extensionExportQueryKeys } from '../extension-exports/queryKeys';
 
 export const repositoryParts = (repository: string) =>
   repository.replace(githubRepositoryPrefix, '').split('/', 2);
+
+/** The GitHub page of a `github:owner/repository` source. */
+export const githubRepositoryUrl = (repository: string) =>
+  `${githubWebOrigin}${repositoryParts(repository).join('/')}`;
 
 /** Removes the `@release` suffix from an installation source. */
 export const sourceRepository = (source: string) =>

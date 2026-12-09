@@ -1,6 +1,12 @@
 use std::str::FromStr;
 
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{
+    Json,
+    body::Body,
+    extract::State,
+    http::{HeaderValue, StatusCode, header},
+    response::Response,
+};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -14,6 +20,10 @@ use crate::{
     extension_registry::{DiscoveredExtension, GitHubRepository, RegistryError},
     repository::{AttricatRepository, ExtensionRegistrySource},
 };
+
+/// Browsers may reuse an icon as long as the server keeps it in its catalogue
+/// cache; a changed icon shows within the same few minutes.
+const ICON_CACHE_CONTROL: &str = "private, max-age=300";
 
 /// Separates the repository from the release tag in an installation's source.
 const RELEASE_TAG_SEPARATOR: char = '@';
@@ -214,6 +224,43 @@ pub(super) async fn extension_details(
             .await
             .map_err(catalogue_error)?,
     ))
+}
+
+/// The icon a trusted registry names for an extension, read from that
+/// extension's repository. It is served sandboxed, so an SVG opened on its own
+/// cannot run script against this origin.
+pub(super) async fn extension_icon(
+    State(state): State<AppState>,
+    ScopedRepository(repository): ScopedRepository,
+    ApiPath((owner, repository_name)): ApiPath<(String, String)>,
+) -> Result<Response, ApiError> {
+    let target = GitHubRepository::from_str(&format!("{owner}/{repository_name}"))
+        .map_err(|error| ApiError::invalid_input(error.to_string()))?
+        .identity();
+    let entry = find_trusted_extension(&state, &repository, &target).await?;
+    let icon = state
+        .registry
+        .extension_icon(&entry)
+        .await
+        .map_err(|error| match error {
+            RegistryError::NotFound => ApiError::not_found("extension icon"),
+            error => catalogue_error(error),
+        })?;
+    let mut response = Response::new(Body::from(icon.bytes));
+    let headers = response.headers_mut();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static(icon.media_type.as_str()),
+    );
+    headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static(ICON_CACHE_CONTROL),
+    );
+    headers.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(super::extensions::SANDBOXED_CONTENT_POLICY),
+    );
+    Ok(response)
 }
 
 /// Registry sources in trust order: the official registry, then the

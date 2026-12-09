@@ -510,7 +510,7 @@ See [Translate labels](/builders/translations/).
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET`, `POST`, `DELETE` | `/extension-registries[/{id}]`; `GET /extension-registries/discover`; `GET /extension-registries/extensions/{owner}/{repo}` | Registries and discovery. |
+| `GET`, `POST`, `DELETE` | `/extension-registries[/{id}]`; `GET /extension-registries/discover`; `GET /extension-registries/extensions/{owner}/{repo}[/icon]` | Registries and discovery. |
 | `GET` | `/extension-registries/updates` | Installed extensions that have a newer version in a registry: `extension_id`, `installed_version`, `latest_version`, `repository`, and `registry_source`. |
 | `GET`, `POST` | `/extensions` | List or install. |
 | `POST` | `/extensions/sideload` | Install an uploaded `application/zstd` archive. |

@@ -82,6 +82,7 @@ const renderPage = (
       repository: 'github:attricat/example',
       name: 'Example',
       description: 'An example',
+      icon: null,
       registry_source: 'attricat/registry',
     },
     readme: '',
@@ -123,6 +124,13 @@ describe('MarketplaceExtensionPage', () => {
     renderPage([release(2, 'v2.0.0', 'Second')], '2.0.0');
 
     await screen.findByText('v2.0.0 is installed.');
+    expect(
+      screen
+        .getByRole('link', {
+          name: 'github.com/attricat/example Opens in a new tab',
+        })
+        .getAttribute('href'),
+    ).toBe('https://github.com/attricat/example');
     expect(screen.queryByRole('button', { name: 'Update' })).toBeNull();
   });
 

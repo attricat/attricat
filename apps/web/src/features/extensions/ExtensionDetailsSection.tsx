@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Timestamp } from '../../time/Timestamp';
 import type { ExtensionInstallation } from './managementApi';
 import { Detail, DetailList } from '../../components/DetailList';
+import { marketplaceRepository, sourceRepository } from './extensionPageUtils';
+import { ExtensionRepositoryLink } from './ExtensionRepositoryLink';
 
 /** The installed release's identity and where it came from. */
 export const ExtensionDetailsSection = ({
@@ -26,6 +28,13 @@ export const ExtensionDetailsSection = ({
         <Detail label={t('extensions.detailSource')}>
           {installation.source}
         </Detail>
+        {marketplaceRepository(installation.source) && (
+          <Detail label={t('extensions.detailRepository')}>
+            <ExtensionRepositoryLink
+              repository={sourceRepository(installation.source)}
+            />
+          </Detail>
+        )}
         <Detail label={t('extensions.detailInstalled')}>
           <Timestamp value={installation.created_at} />
         </Detail>

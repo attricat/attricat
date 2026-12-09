@@ -32,6 +32,8 @@ import {
   type PendingExtensionUpgrade,
 } from './ExtensionUpgradeDialog';
 import { useExtensionUpdates } from './useExtensionUpdates';
+import { ExtensionRepositoryLink } from './ExtensionRepositoryLink';
+import { MarketplaceExtensionIcon } from './MarketplaceExtensionIcon';
 import { RouterButton } from '../../components/RouterLink';
 import { ExtensionIcon } from '../../components/systemIcons';
 import { capabilities } from '../auth/capabilities';
@@ -100,11 +102,22 @@ export const MarketplaceExtensionPage = ({
       {details.data && (
         <>
           <Paper sx={{ p: 2 }}>
-            <Typography color="textSecondary">
-              {t('extensions.origin', {
-                origin: details.data.extension.registry_source,
-              })}
-            </Typography>
+            <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+              <MarketplaceExtensionIcon
+                hasIcon={details.data.extension.icon !== null}
+                repository={details.data.extension.repository}
+              />
+              <Box sx={{ minWidth: 0 }}>
+                <ExtensionRepositoryLink
+                  repository={details.data.extension.repository}
+                />
+                <Typography color="textSecondary" variant="body2">
+                  {t('extensions.origin', {
+                    origin: details.data.extension.registry_source,
+                  })}
+                </Typography>
+              </Box>
+            </Stack>
             {!installedKnown ? (
               <LoadingState sx={{ mt: 2 }}>
                 {t('extensions.loadingExtensions')}

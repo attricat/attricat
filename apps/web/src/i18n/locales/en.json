@@ -2429,6 +2429,7 @@
     "detailId": "Extension ID",
     "detailVersion": "Version",
     "detailSource": "Source",
+    "detailRepository": "Repository",
     "detailInstalled": "Installed",
     "detailUpdated": "Last updated",
     "detailManifestHash": "Manifest SHA-256",
