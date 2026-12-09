@@ -8,6 +8,8 @@ export const authQueryKeys = {
     [...authQueryKeys.all(), 'discovery', identifier] as const,
   invitationOptions: (secret: string) =>
     [...authQueryKeys.all(), 'invitation-options', secret] as const,
+  passwordReset: (token: string) =>
+    [...authQueryKeys.all(), 'password-reset', token] as const,
   identityLink: () => [...authQueryKeys.all(), 'identity-link'] as const,
   sampleLogins: () => [...authQueryKeys.all(), 'sample-logins'] as const,
 } as const;

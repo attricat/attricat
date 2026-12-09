@@ -395,6 +395,7 @@ fn is_public_route(path: &str) -> bool {
             | "/auth/sample-logins"
             | "/client-config"
             | "/auth/password-reset"
+            | "/auth/password-reset/inspect"
             | "/auth/password-reset/confirm"
             | "/onboarding/complete"
     )

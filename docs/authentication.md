@@ -192,7 +192,10 @@ can retain separate native username/current-password credentials.
 `POST /auth/password-reset` accepts an email and always returns `204 No Content`,
 regardless of account eligibility, to resist account enumeration. Eligible active
 users with verified email and a local credential receive a 30-minute, one-time
-`password_reset` link. `POST /auth/password-reset/confirm` accepts its opaque
+`password_reset` link. `POST /auth/password-reset/inspect` returns the email of
+the account a usable link would change, without consuming it, so the reset form
+can name the login a password manager updates; only the link's holder, who can
+already reset that password, learns it. `POST /auth/password-reset/confirm` accepts its opaque
 token and a new password, hashes it with Argon2id, and atomically consumes the
 link. Invalid, expired, revoked, or replayed links produce the same generic
 validation error. Reset never creates a browser session; users sign in normally

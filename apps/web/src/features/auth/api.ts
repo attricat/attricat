@@ -16,6 +16,7 @@ import {
   singleSignOnStartSchema,
   invitationOptionsSchema,
   identityLinkStatusSchema,
+  passwordResetAccountSchema,
   type UserPreferences,
 } from './schemas';
 import { accessSchema } from './schemas';
@@ -99,6 +100,14 @@ export const requestPasswordReset = async (email: string) => {
     jsonRequest('POST', { email }),
   );
 };
+
+/** The account a reset link would change; the link stays usable. */
+export const inspectPasswordReset = (token: string) =>
+  request(
+    '/api/auth/password-reset/inspect',
+    passwordResetAccountSchema,
+    jsonRequest('POST', { token }),
+  );
 
 export const confirmPasswordReset = async (token: string, password: string) => {
   return requestNoContent(

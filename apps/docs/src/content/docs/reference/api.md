@@ -17,7 +17,7 @@ API routes are served below `/api`, for example `GET https://attricat.example.co
 
 Clients never send a workspace ID; it always comes from the token or session.
 
-Public routes that need no credentials: `/health`, `/health/live`, `/health/ready`, `POST /auth/discover`, `GET /auth/sample-logins`, `GET /client-config`, `POST /auth/login`, `POST /auth/password-reset`, `POST /auth/password-reset/confirm`, `POST /onboarding/complete`, `POST /auth/oidc/start`, `POST /auth/oidc/invitation`, `GET /auth/oidc/callback/{workspace_id}`, `GET /public/extension-oauth/callback`, where the single-use OAuth state is the credential, `GET /public/extension-files/{token}`, where the token in the link is the credential, and `GET`/`POST /public/extension-webhooks/{token}`, where the token in the URL is the credential and the extension checks the sender.
+Public routes that need no credentials: `/health`, `/health/live`, `/health/ready`, `POST /auth/discover`, `GET /auth/sample-logins`, `GET /client-config`, `POST /auth/login`, `POST /auth/password-reset`, `POST /auth/password-reset/inspect`, `POST /auth/password-reset/confirm`, `POST /onboarding/complete`, `POST /auth/oidc/start`, `POST /auth/oidc/invitation`, `GET /auth/oidc/callback/{workspace_id}`, `GET /public/extension-oauth/callback`, where the single-use OAuth state is the credential, `GET /public/extension-files/{token}`, where the token in the link is the credential, and `GET`/`POST /public/extension-webhooks/{token}`, where the token in the URL is the credential and the extension checks the sender.
 
 ## Conventions
 
@@ -483,6 +483,7 @@ See [Translate labels](/builders/translations/).
 | `POST` | `/auth/discover`, `/auth/login`, `/auth/renew`, `/auth/logout` | Sessions. |
 | `POST` | `/auth/password` | Change your own password from a signed-in browser, `{"current_password", "new_password"}`. Ends your other browser sessions, keeps personal API tokens, and returns the replacement session. |
 | `POST` | `/auth/password-reset`, `/auth/password-reset/confirm` | Request a reset link with `{"email"}`, then set the password with `{"token", "password"}`. Both return `204`. |
+| `POST` | `/auth/password-reset/inspect` | Return `{"email"}` of the account a reset link's `{"token"}` would change, without using the link up. An unusable link returns `422 password_reset_invalid`. |
 | `POST` | `/onboarding/complete` | Set a new user's password from their onboarding link: `{"invitation_secret", "onboarding_secret", "password"}`. |
 | `POST`, `GET` | `/auth/oidc/start`, `/auth/oidc/callback/{workspace_id}` | Sign in through the workspace's identity provider. `start` returns `authorization_url`, and takes `invitation_secret` to accept an invitation. |
 | `POST` | `/auth/oidc/invitation` | From an invitation's `secret`, its `login_identifier`, provider `display_name`, and `password_allowed`: whether `POST /auth/login` with `invitation_secret` can accept it. |

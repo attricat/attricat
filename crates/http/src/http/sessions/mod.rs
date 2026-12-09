@@ -218,6 +218,39 @@ pub(super) async fn request_password_reset(
     Ok(axum::http::StatusCode::NO_CONTENT)
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct PasswordResetInspection {
+    token: String,
+}
+
+#[derive(serde::Serialize)]
+pub(super) struct PasswordResetAccount {
+    email: String,
+}
+
+/// `POST /auth/password-reset/inspect`: the email of the account a reset
+/// link would change, without consuming it, so the reset form can name the
+/// login a password manager should update. Only the link's holder, who can
+/// already reset that password, learns the address. A link that is not
+/// usable gets the same error the confirmation would.
+pub(super) async fn inspect_password_reset(
+    State(state): State<AppState>,
+    ApiJson(request): ApiJson<PasswordResetInspection>,
+) -> Result<Json<PasswordResetAccount>, ApiError> {
+    if state.demo_mode {
+        return Err(ApiError::disabled_in_demo());
+    }
+    let secret = ActionTokenSecret::from_delivery_value(request.token)
+        .map_err(|_| ApiError::password_reset_invalid())?;
+    let email = state
+        .repository
+        .password_reset_email(&secret.digest())
+        .await?
+        .ok_or_else(ApiError::password_reset_invalid)?;
+    Ok(Json(PasswordResetAccount { email }))
+}
+
 pub(super) async fn confirm_password_reset(
     State(state): State<AppState>,
     ApiJson(request): ApiJson<PasswordResetConfirmation>,

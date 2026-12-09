@@ -44,3 +44,19 @@ export const SignInPasswordField = ({
     />
   );
 };
+
+/**
+ * The signed-in or recovering account's email, hidden, in a form that sets a
+ * password. Password managers read it to tell which saved login the new
+ * password belongs to; without one they may fill the wrong password field.
+ */
+export const AccountUsernameField = ({ email }: { email: string }) => (
+  <input
+    autoComplete="username"
+    hidden
+    name="username"
+    readOnly
+    type="email"
+    value={email}
+  />
+);

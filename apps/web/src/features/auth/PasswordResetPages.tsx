@@ -1,13 +1,25 @@
 import { Alert, Button, TextField, Typography } from '@mui/material';
 import { useForm } from '@tanstack/react-form';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeftIcon } from 'lucide-react';
+import type { ApiErrorCode } from '../../api/errors';
+import { ApiRequestError } from '../../api/request';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { useExclusiveMutation } from '../../components/useExclusiveMutation';
 import { AuthFormShell, AuthFormTitle } from './AuthFormShell';
-import { confirmPasswordReset, requestPasswordReset } from './api';
+import {
+  confirmPasswordReset,
+  inspectPasswordReset,
+  requestPasswordReset,
+} from './api';
+import { AccountUsernameField } from './CredentialFields';
+import { authQueryKeys } from './queryKeys';
 import { RouterButton } from '../../components/RouterLink';
+
+const passwordResetInvalidCode =
+  'password_reset_invalid' satisfies ApiErrorCode;
 
 export const PasswordResetRequestPage = () => {
   const { t } = useTranslation();
@@ -62,6 +74,19 @@ export const PasswordResetConfirmationPage = ({
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  // The account the link resets, so password managers update its login.
+  const account = useQuery({
+    queryKey: authQueryKeys.passwordReset(token ?? ''),
+    queryFn: () => inspectPasswordReset(token ?? ''),
+    enabled: Boolean(token),
+    retry: false,
+    staleTime: Infinity,
+  });
+  // Any other failure leaves the form, whose confirmation reports its own.
+  const linkInvalid =
+    !token ||
+    (account.error instanceof ApiRequestError &&
+      account.error.code === passwordResetInvalidCode);
   const confirm = useExclusiveMutation({
     meta: { toast: false },
     mutationFn: ({ password, token }: { password: string; token: string }) =>
@@ -76,16 +101,7 @@ export const PasswordResetConfirmationPage = ({
   return (
     <AuthFormShell onSubmit={() => form.handleSubmit()}>
       <AuthFormTitle>{t('auth.chooseNewPassword')}</AuthFormTitle>
-      {!token ? (
-        // A link without its token cannot reset anything, so it offers a new
-        // link instead of a form that can only fail.
-        <>
-          <Alert severity="error">{t('auth.invalidResetLink')}</Alert>
-          <RouterButton to="/password-reset" variant="contained">
-            {t('auth.requestNewResetLink')}
-          </RouterButton>
-        </>
-      ) : confirm.isSuccess ? (
+      {confirm.isSuccess ? (
         <>
           <Typography>{t('auth.passwordResetSuccess')}</Typography>
           <Button
@@ -95,13 +111,25 @@ export const PasswordResetConfirmationPage = ({
             {t('auth.goToSignIn')}
           </Button>
         </>
+      ) : linkInvalid ? (
+        // A link that cannot reset anything offers a new link instead of a
+        // form that can only fail.
+        <>
+          <Alert severity="error">{t('auth.invalidResetLink')}</Alert>
+          <RouterButton to="/password-reset" variant="contained">
+            {t('auth.requestNewResetLink')}
+          </RouterButton>
+        </>
       ) : (
         <>
+          {account.data && <AccountUsernameField email={account.data.email} />}
           <form.Field name="password">
             {(field) => (
               <TextField
                 autoComplete="new-password"
+                id="new-password"
                 label={t('auth.newPassword')}
+                name="new-password"
                 onChange={(event) => field.handleChange(event.target.value)}
                 required
                 type="password"
@@ -122,8 +150,10 @@ export const PasswordResetConfirmationPage = ({
               <TextField
                 autoComplete="new-password"
                 error={field.state.meta.errors.length > 0}
+                id="confirm-password"
                 helperText={field.state.meta.errors[0]}
                 label={t('auth.confirmNewPassword')}
+                name="confirm-password"
                 onChange={(event) => field.handleChange(event.target.value)}
                 required
                 type="password"

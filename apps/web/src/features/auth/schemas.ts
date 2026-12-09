@@ -97,6 +97,8 @@ export const invitationOptionsSchema = z.object({
   password_allowed: z.boolean(),
 });
 
+export const passwordResetAccountSchema = z.object({ email: z.string() });
+
 export const identityLinkStatusSchema = z.object({
   display_name: z.string(),
   linked: z.boolean(),

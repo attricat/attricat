@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n';
 import { ApiRequestError } from '../../api/request';
-import { confirmPasswordReset, requestPasswordReset } from './api';
+import {
+  confirmPasswordReset,
+  inspectPasswordReset,
+  requestPasswordReset,
+} from './api';
 import {
   PasswordResetConfirmationPage,
   PasswordResetRequestPage,
@@ -27,6 +31,7 @@ vi.mock('../../components/LanguageSwitcher', () => ({
 }));
 vi.mock('./api', () => ({
   confirmPasswordReset: vi.fn(),
+  inspectPasswordReset: vi.fn(),
   requestPasswordReset: vi.fn(),
 }));
 
@@ -60,9 +65,19 @@ describe('PasswordResetRequestPage', () => {
 });
 
 describe('PasswordResetConfirmationPage', () => {
+  beforeEach(() => {
+    vi.mocked(inspectPasswordReset).mockResolvedValue({
+      email: 'ada@example.com',
+    });
+  });
+
   const renderPage = (token?: string) =>
     render(
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
         <PasswordResetConfirmationPage token={token} />
       </QueryClientProvider>,
     );
@@ -74,6 +89,32 @@ describe('PasswordResetConfirmationPage', () => {
     ).toBeTruthy();
     expect(
       screen.getByRole('link', { name: 'Request a new link' }),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText(/New password/)).toBeNull();
+  });
+
+  it('names the account for password managers', async () => {
+    renderPage('token-1');
+    await waitFor(() =>
+      expect(
+        document.querySelector<HTMLInputElement>(
+          'input[autocomplete="username"]',
+        )?.value,
+      ).toBe('ada@example.com'),
+    );
+    expect(inspectPasswordReset).toHaveBeenCalledWith('token-1');
+    expect(screen.getByLabelText(/^New password/).getAttribute('name')).toBe(
+      'new-password',
+    );
+  });
+
+  it('offers a new link when the link is no longer usable', async () => {
+    vi.mocked(inspectPasswordReset).mockRejectedValue(
+      new ApiRequestError(422, 'invalid', 'password_reset_invalid'),
+    );
+    renderPage('token-1');
+    expect(
+      await screen.findByText('This password reset link is invalid or expired'),
     ).toBeTruthy();
     expect(screen.queryByLabelText(/New password/)).toBeNull();
   });

@@ -173,6 +173,20 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         .map_err(RepositoryError::from)
     }
 
+    /// The email of the account a password-reset action would change, while
+    /// the action is still usable. Reading it consumes nothing; the reset
+    /// page shows it so password managers know which login they update.
+    pub async fn password_reset_email(
+        &self,
+        digest: &ActionTokenDigest,
+    ) -> Result<Option<String>, RepositoryError> {
+        sqlx::query_scalar("SELECT u.email FROM user_lifecycle_action_tokens t JOIN users u ON u.id = t.user_id JOIN local_password_credentials c ON c.user_id = t.user_id WHERE t.token_digest = $1 AND t.purpose = 'password_reset' AND t.consumed_at IS NULL AND t.revoked_at IS NULL AND t.expires_at > clock_timestamp() AND u.state = 'active' AND t.issued_security_version = u.security_version AND t.issued_credential_version = c.credential_version")
+            .bind(digest.as_ref())
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(RepositoryError::from)
+    }
+
     /// Atomically consumes a password-reset action, changes the password, and
     /// invalidates every session and outstanding lifecycle action for its user.
     pub async fn consume_password_reset(

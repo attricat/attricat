@@ -457,6 +457,10 @@ fn account_routes() -> Router<AppState> {
             post(sessions::request_password_reset),
         )
         .route(
+            "/auth/password-reset/inspect",
+            post(sessions::inspect_password_reset),
+        )
+        .route(
             "/auth/password-reset/confirm",
             post(sessions::confirm_password_reset),
         )

@@ -17,7 +17,7 @@ Trasy API są dostępne pod `/api`, np. `GET https://attricat.example.com/api/bl
 
 Klienci nigdy nie wysyłają identyfikatora obszaru roboczego; zawsze pochodzi on z tokenu lub sesji.
 
-Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/health/live`, `/health/ready`, `POST /auth/discover`, `GET /auth/sample-logins`, `GET /client-config`, `POST /auth/login`, `POST /auth/password-reset`, `POST /auth/password-reset/confirm`, `POST /onboarding/complete`, `POST /auth/oidc/start`, `POST /auth/oidc/invitation`, `GET /auth/oidc/callback/{workspace_id}`, `GET /public/extension-oauth/callback`, gdzie danymi uwierzytelniającymi jest jednorazowy stan OAuth, `GET /public/extension-files/{token}`, gdzie danymi uwierzytelniającymi jest token z linku, oraz `GET`/`POST /public/extension-webhooks/{token}`, gdzie danymi uwierzytelniającymi jest token w adresie URL, a nadawcę sprawdza rozszerzenie.
+Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/health/live`, `/health/ready`, `POST /auth/discover`, `GET /auth/sample-logins`, `GET /client-config`, `POST /auth/login`, `POST /auth/password-reset`, `POST /auth/password-reset/inspect`, `POST /auth/password-reset/confirm`, `POST /onboarding/complete`, `POST /auth/oidc/start`, `POST /auth/oidc/invitation`, `GET /auth/oidc/callback/{workspace_id}`, `GET /public/extension-oauth/callback`, gdzie danymi uwierzytelniającymi jest jednorazowy stan OAuth, `GET /public/extension-files/{token}`, gdzie danymi uwierzytelniającymi jest token z linku, oraz `GET`/`POST /public/extension-webhooks/{token}`, gdzie danymi uwierzytelniającymi jest token w adresie URL, a nadawcę sprawdza rozszerzenie.
 
 ## Konwencje
 
@@ -483,6 +483,7 @@ Trasy `GET` reguł, wykonań i ustaleń wymagają `rules.read`; pozostałe trasy
 | `POST` | `/auth/discover`, `/auth/login`, `/auth/renew`, `/auth/logout` | Sesje. |
 | `POST` | `/auth/password` | Zmienia własne hasło z zalogowanej przeglądarki, `{"current_password", "new_password"}`. Kończy pozostałe sesje przeglądarek, zachowuje osobiste tokeny API i zwraca nową sesję. |
 | `POST` | `/auth/password-reset`, `/auth/password-reset/confirm` | Prośba o link do resetowania z `{"email"}`, a następnie ustawienie hasła z `{"token", "password"}`. Obie trasy zwracają `204`. |
+| `POST` | `/auth/password-reset/inspect` | Zwraca `{"email"}` konta, które zmieni link do resetowania z `{"token"}`, bez wykorzystania linku. Dla nieważnego linku zwraca `422 password_reset_invalid`. |
 | `POST` | `/onboarding/complete` | Ustawia hasło nowego użytkownika na podstawie linku wdrożeniowego: `{"invitation_secret", "onboarding_secret", "password"}`. |
 | `POST`, `GET` | `/auth/oidc/start`, `/auth/oidc/callback/{workspace_id}` | Logowanie przez dostawcę tożsamości obszaru roboczego. `start` zwraca `authorization_url` i przyjmuje `invitation_secret`, aby przyjąć zaproszenie. |
 | `POST` | `/auth/oidc/invitation` | Na podstawie `secret` zaproszenia zwraca jego `login_identifier`, `display_name` dostawcy oraz `password_allowed`: czy `POST /auth/login` z `invitation_secret` może je przyjąć. |

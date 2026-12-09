@@ -20,7 +20,7 @@ const renderDialog = () => {
   const onClose = vi.fn();
   render(
     <QueryClientProvider client={client}>
-      <ChangePasswordDialog onClose={onClose} />
+      <ChangePasswordDialog email="ada@example.test" onClose={onClose} />
     </QueryClientProvider>,
   );
   return { client, onClose };
@@ -63,6 +63,25 @@ describe('ChangePasswordDialog', () => {
     expect(toast.success).toHaveBeenCalledWith(
       'Password changed. Other browsers were signed out.',
     );
+  });
+
+  it('tells password managers which field takes which password', () => {
+    renderDialog();
+    const username = document.querySelector<HTMLInputElement>(
+      'input[autocomplete="username"]',
+    );
+    expect(username?.value).toBe('ada@example.test');
+    expect(username?.hidden).toBe(true);
+    const fields = [
+      [/Current password/, 'current-password', 'current-password'],
+      [/^New password/, 'new-password', 'new-password'],
+      [/Confirm new password/, 'confirm-password', 'new-password'],
+    ] as const;
+    for (const [label, name, autoComplete] of fields) {
+      const input = screen.getByLabelText(label);
+      expect(input.getAttribute('name')).toBe(name);
+      expect(input.getAttribute('autocomplete')).toBe(autoComplete);
+    }
   });
 
   it('asks for matching new passwords before sending anything', async () => {

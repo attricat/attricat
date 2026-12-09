@@ -1,7 +1,7 @@
 use crate::support;
 
 use api::{
-    account::{Password, SessionDigest, SessionSecret, hash_password},
+    account::{ActionTokenSecret, Password, SessionDigest, SessionSecret, hash_password},
     constants::LOGIN_ATTEMPTS_PER_WINDOW,
     repository::{AttricatRepository, NewOidcSession},
 };
@@ -167,6 +167,66 @@ async fn password_reset_requests_are_rate_limited_without_disclosing_or_issuing_
     .await
     .unwrap();
     assert_eq!(issued, 5);
+    server.abort();
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_password_reset_link_names_its_account_until_it_is_used(pool: PgPool) {
+    let (base_url, server) = start_session_server(pool.clone()).await;
+    let owner_id = OWNER_ID.parse::<Uuid>().unwrap();
+    let hash = hash_password(&Password::new("correct horse battery staple")).unwrap();
+    sqlx::query("INSERT INTO local_password_credentials (user_id, password_hash) VALUES ($1, $2)")
+        .bind(owner_id)
+        .bind(hash.as_phc())
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE users SET email_verified_at = clock_timestamp() WHERE id = $1")
+        .bind(owner_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let secret = ActionTokenSecret::generate();
+    AttricatRepository::system(pool.clone())
+        .issue_lifecycle_token(
+            Uuid::new_v4(),
+            owner_id,
+            "password_reset",
+            secret.digest().as_ref(),
+            Utc::now() + Duration::minutes(30),
+        )
+        .await
+        .unwrap();
+    let token = secret.expose_for_delivery();
+    let client = Client::new();
+    let inspect = |token: &str| {
+        client
+            .post(format!("{base_url}/auth/password-reset/inspect"))
+            .json(&json!({ "token": token }))
+            .send()
+    };
+
+    let response = inspect(token).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body: serde_json::Value = response.json().await.unwrap();
+    assert_eq!(body, json!({ "email": "api-test-owner@example.test" }));
+    // Looking does not use the link up.
+    assert_eq!(inspect(token).await.unwrap().status(), StatusCode::OK);
+
+    let confirmed = client
+        .post(format!("{base_url}/auth/password-reset/confirm"))
+        .json(&json!({ "token": token, "password": "a brand new password 1!" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(confirmed.status(), StatusCode::NO_CONTENT);
+
+    for token in [token, "not-a-token"] {
+        let response = inspect(token).await.unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let error: serde_json::Value = response.json().await.unwrap();
+        assert_eq!(error["error"]["code"], "password_reset_invalid");
+    }
     server.abort();
 }
 
@@ -738,6 +798,9 @@ async fn demo_mode_refuses_changes_that_could_lock_visitors_out(pool: PgPool) {
         anonymous
             .post(format!("{base_url}/auth/password-reset"))
             .json(&serde_json::json!({ "email": "owner@example.test" })),
+        anonymous
+            .post(format!("{base_url}/auth/password-reset/inspect"))
+            .json(&serde_json::json!({ "token": "any" })),
         anonymous
             .post(format!("{base_url}/auth/password-reset/confirm"))
             .json(&serde_json::json!({ "token": "any", "password": "a new password value" })),

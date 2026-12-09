@@ -14,7 +14,8 @@ With `WEB_DIST_DIR` set, every other path serves the web app.
 ## Authorization
 
 `GET /health`, `GET /health/live`, `GET /health/ready`, `POST /auth/discover`, `GET /auth/sample-logins`, `GET /client-config`, `POST /auth/login`,
-`POST /auth/password-reset`, `POST /auth/password-reset/confirm`, and
+`POST /auth/password-reset`, `POST /auth/password-reset/inspect`,
+`POST /auth/password-reset/confirm`, and
 `POST /onboarding/complete` are public. Browser requests authenticate
 with the opaque HttpOnly `attricat_session` cookie created by login; missing,
 expired, rotated, or revoked sessions return `401`. Unsafe cookie-authenticated
@@ -142,6 +143,7 @@ password, cookie, CSRF, expiry, and revocation contract is documented in
 | `GET` | `/auth/sample-logins` | Return the sample accounts, their shared password and the workspace identifier when `ATTRICAT_SAMPLE_ACCOUNTS` or `ATTRICAT_DEMO_MODE` is on, otherwise `null`. Demo mode also rejects password reset and member, role-grant, ownership, invitation and user-creation changes with `403 disabled_in_demo`. |
 | `POST` | `/auth/login` | Sign in with a previously resolved workspace identifier, email, and password. An optional `invitation_secret` accepts that workspace's invitation in the same step, for someone not yet a member. |
 | `POST` | `/auth/password-reset` | Request a password-reset message for a local account. |
+| `POST` | `/auth/password-reset/inspect` | Return `{ "email" }` of the account a usable password-reset secret would change, without consuming it; `422 password_reset_invalid` otherwise. |
 | `POST` | `/auth/password-reset/confirm` | Consume a password-reset secret and set a new password. |
 | `PATCH` | `/auth/preferences` | Change the authenticated user's display preferences and return the updated session payload: `time_zone` (IANA name), `language` (`en` or `pl`), `color_mode` (`light` or `dark`) and `format_locale` (BCP 47 locale for number formatting, such as `pl-PL`). A field left out keeps its value and `null` clears it; unknown values return `422`. See [User preferences](authentication.md#user-preferences). Use `acli auth preferences`. |
 | `POST` | `/auth/password` | Change the signed-in account's password with `{ "current_password", "new_password" }`. Browser sessions only. Wrong current passwords count toward the sign-in rate limit (`429 rate_limited`) and return `422 current_password_incorrect`; an equal new password returns `422 password_unchanged`, and the password policy codes apply. One transaction bumps the credential and security versions, revokes every browser session and unused lifecycle token of the account, and issues the replacement session it returns with new cookies. Personal API tokens keep working. A "password changed" email follows. `403 password_not_available` without a usable local password; `403 disabled_in_demo` in demo mode. The session payload's `password_change_available` reports whether the profile should offer it. |

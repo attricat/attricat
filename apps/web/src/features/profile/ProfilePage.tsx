@@ -174,7 +174,10 @@ export const ProfilePage = () => {
             {t('profile.changePassword')}
           </Button>
           {changingPassword && (
-            <ChangePasswordDialog onClose={() => setChangingPassword(false)} />
+            <ChangePasswordDialog
+              email={account.email}
+              onClose={() => setChangingPassword(false)}
+            />
           )}
         </ProfileSection>
       )}

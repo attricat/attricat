@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { TextField } from '@mui/material';
 import { changePassword } from '../auth/api';
+import { AccountUsernameField } from '../auth/CredentialFields';
 import { authQueryKeys } from '../auth/queryKeys';
 import { FormDialog } from '../../components/FormDialog';
 import { toast } from '../../components/toast';
@@ -13,29 +14,44 @@ type PasswordFields = {
   confirmPassword: string;
 };
 
+/**
+ * Each field's `inputName` and `autoComplete` tell password managers which one
+ * takes the saved password and which take a generated one.
+ */
 const passwordFields = [
   {
     name: 'currentPassword',
+    inputName: 'current-password',
     labelKey: 'profile.currentPassword',
     autoComplete: 'current-password',
   },
   {
     name: 'newPassword',
+    inputName: 'new-password',
     labelKey: 'auth.newPassword',
     autoComplete: 'new-password',
   },
   {
     name: 'confirmPassword',
+    inputName: 'confirm-password',
     labelKey: 'auth.confirmNewPassword',
     autoComplete: 'new-password',
   },
 ] as const satisfies readonly {
   name: keyof PasswordFields;
+  inputName: string;
   labelKey: string;
   autoComplete: string;
 }[];
 
-export const ChangePasswordDialog = ({ onClose }: { onClose: () => void }) => {
+export const ChangePasswordDialog = ({
+  email,
+  onClose,
+}: {
+  /** The account's email, which names the login a password manager updates. */
+  email: string;
+  onClose: () => void;
+}) => {
   const { t } = useTranslation();
   const client = useQueryClient();
   const save = useMutation({
@@ -66,7 +82,8 @@ export const ChangePasswordDialog = ({ onClose }: { onClose: () => void }) => {
       submitLabel={t('profile.changePassword')}
       title={t('profile.changePassword')}
     >
-      {passwordFields.map(({ name, labelKey, autoComplete }) => (
+      <AccountUsernameField email={email} />
+      {passwordFields.map(({ name, inputName, labelKey, autoComplete }) => (
         <form.Field
           key={name}
           name={name}
@@ -88,8 +105,10 @@ export const ChangePasswordDialog = ({ onClose }: { onClose: () => void }) => {
               error={field.state.meta.errors.length > 0}
               fullWidth
               helperText={field.state.meta.errors[0]}
+              id={inputName}
               label={t(labelKey)}
               margin="dense"
+              name={inputName}
               onBlur={field.handleBlur}
               onChange={(event) => field.handleChange(event.target.value)}
               required
