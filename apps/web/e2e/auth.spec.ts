@@ -126,15 +126,12 @@ test('resets a password using a Mailpit-delivered one-time link', async ({
   await page.getByRole('button', { name: 'Reset your password' }).click();
   await expect(page.getByText(/Your password has been reset/)).toBeVisible();
 
+  // A used link says so before anyone types a password into it.
   await page.goto(url!);
-  await page
-    .getByRole('textbox', { name: 'New password', exact: true })
-    .fill('another-e2e-fixture-password');
-  await page
-    .getByLabel('Confirm new password')
-    .fill('another-e2e-fixture-password');
-  await page.getByRole('button', { name: 'Reset your password' }).click();
   await expect(page.getByText(/invalid or expired/)).toBeVisible();
+  await expect(
+    page.getByRole('textbox', { name: 'New password', exact: true }),
+  ).toHaveCount(0);
 
   await page.context().clearCookies();
   await page.goto('/login');
