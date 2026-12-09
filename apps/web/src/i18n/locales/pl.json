@@ -396,6 +396,7 @@
   },
   "agents": {
     "conversationTooLong": "Ta rozmowa jest zbyt długa dla modelu. Aby kontynuować, rozpocznij nową rozmowę.",
+    "providerResponseTooLarge": "Odpowiedź modelu była zbyt długa na jeden krok. Poproś o mniej zmian naraz i spróbuj ponownie.",
     "autoApproval": {
       "about": "O automatycznym zatwierdzaniu",
       "label": "Automatycznie zatwierdzaj zmiany w tej rozmowie",

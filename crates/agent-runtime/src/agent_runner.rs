@@ -291,13 +291,10 @@ async fn drive(
         Ok(answer) => answer,
         Err(error) => {
             tracing::warn!(%run_id, %error, "agent provider request failed");
-            let code = if matches!(
-                error,
-                crate::agent_provider::ProviderError::ConversationTooLong
-            ) {
-                CONVERSATION_TOO_LONG
-            } else {
-                "provider_error"
+            let code = match error {
+                ProviderError::ConversationTooLong => CONVERSATION_TOO_LONG,
+                ProviderError::TooLarge(_) => PROVIDER_RESPONSE_TOO_LARGE,
+                _ => PROVIDER_ERROR,
             };
             fail_run(repository, run_id, code, &error.to_string()).await?;
             return Ok(());
@@ -765,6 +762,10 @@ async fn execute_decided_calls(
 /// A run refused for this will fail the same way until history shrinks, so the
 /// web app tells the user to start a new conversation.
 const CONVERSATION_TOO_LONG: &str = "conversation_too_long";
+/// The model's reply went over a limit on what a run keeps of it, such as
+/// the length of one tool call's arguments. Asking for less at a time helps.
+const PROVIDER_RESPONSE_TOO_LARGE: &str = "provider_response_too_large";
+const PROVIDER_ERROR: &str = "provider_error";
 
 pub(crate) async fn fail_run(
     repository: &AttricatRepository,

@@ -12,11 +12,12 @@ use url::Url;
 
 use crate::{
     agent_tools::ToolDefinition,
-    agents::{
-        AgentProviderConfig, MAX_ASSISTANT_CONTENT_BYTES, MAX_PROVIDER_BODY_BYTES,
-        MAX_PROVIDER_FRAME_BUFFER_BYTES, MAX_TOOL_CALL_ARGUMENT_BYTES, MAX_TOOL_CALLS,
-    },
+    agents::{AgentProviderConfig, MAX_PROVIDER_BODY_BYTES, MAX_PROVIDER_FRAME_BUFFER_BYTES},
 };
+
+mod stream;
+
+use stream::{ReplyBuilder, SseReader};
 
 #[derive(Clone)]
 pub struct OpenAiCompatibleClient {
@@ -116,6 +117,32 @@ pub enum ProviderError {
     ConversationTooLong,
     #[error("provider returned malformed data")]
     Malformed,
+    #[error("provider response exceeded the {0} limit")]
+    TooLarge(ResponseLimit),
+}
+
+/// Which limit on what Attricat keeps of a provider reply it went over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResponseLimit {
+    /// A non-streamed reply's body.
+    Body,
+    /// One server-sent event of a streamed reply.
+    StreamEvent,
+    AssistantContent,
+    ToolCalls,
+    ToolCallArguments,
+}
+
+impl std::fmt::Display for ResponseLimit {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
+            Self::Body => "response body",
+            Self::StreamEvent => "stream event",
+            Self::AssistantContent => "assistant text",
+            Self::ToolCalls => "tool call count",
+            Self::ToolCallArguments => "tool call arguments",
+        })
+    }
 }
 
 impl OpenAiCompatibleClient {
@@ -170,7 +197,7 @@ impl OpenAiCompatibleClient {
             .content_length()
             .is_some_and(|length| length > MAX_PROVIDER_BODY_BYTES as u64)
         {
-            return Err(ProviderError::Malformed);
+            return Err(ProviderError::TooLarge(ResponseLimit::Body));
         }
         let mut body = Vec::new();
         let mut stream = response.bytes_stream();
@@ -181,7 +208,7 @@ impl OpenAiCompatibleClient {
                 .checked_add(chunk.len())
                 .is_none_or(|size| size > MAX_PROVIDER_BODY_BYTES)
             {
-                return Err(ProviderError::Malformed);
+                return Err(ProviderError::TooLarge(ResponseLimit::Body));
             }
             body.extend_from_slice(&chunk);
         }
@@ -214,71 +241,26 @@ impl OpenAiCompatibleClient {
             .map_err(map_request_error)?;
         let response = accepted(response).await?;
         let mut stream = response.bytes_stream();
-        let mut buffer = Vec::new();
-        let mut received_bytes: usize = 0;
-        let mut content = String::new();
-        let mut calls: Vec<PartialToolCall> = Vec::new();
+        let mut events = SseReader::new(MAX_PROVIDER_FRAME_BUFFER_BYTES);
+        let mut reply = ReplyBuilder::default();
         while let Some(chunk) = stream.next().await {
             let chunk = chunk.map_err(|error| {
                 tracing::warn!(error = %error, "agent provider stream failed");
                 ProviderError::Unavailable
             })?;
-            received_bytes = received_bytes
-                .checked_add(chunk.len())
-                .filter(|bytes| *bytes <= MAX_PROVIDER_BODY_BYTES)
-                .ok_or(ProviderError::Malformed)?;
-            if buffer
-                .len()
-                .checked_add(chunk.len())
-                .is_none_or(|bytes| bytes > MAX_PROVIDER_FRAME_BUFFER_BYTES)
-            {
-                return Err(ProviderError::Malformed);
-            }
-            // Network chunks may split a UTF-8 code point. Decode only after
-            // the ASCII SSE frame delimiter has arrived.
-            buffer.extend_from_slice(&chunk);
-            while let Some((end, separator_length)) = sse_frame_end(&buffer) {
-                let frame = std::str::from_utf8(&buffer[..end])
-                    .map_err(|_| ProviderError::Malformed)?
-                    .to_owned();
-                buffer.drain(..end + separator_length);
-                let data = frame
-                    .lines()
-                    .filter_map(|line| line.strip_prefix("data:"))
-                    .map(str::trim)
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                if data.is_empty() {
-                    continue;
-                }
+            for data in events.push(&chunk)? {
                 if data == "[DONE]" {
-                    return Ok(AssistantMessage {
-                        content: (!content.is_empty()).then_some(content),
-                        tool_calls: finish_calls(calls)?,
-                    });
+                    return reply.finish();
                 }
                 let event: StreamChunk =
                     serde_json::from_str(&data).map_err(|_| ProviderError::Malformed)?;
                 for choice in event.choices {
                     if let Some(text) = choice.delta.content {
-                        if content
-                            .len()
-                            .checked_add(text.len())
-                            .is_none_or(|bytes| bytes > MAX_ASSISTANT_CONTENT_BYTES)
-                        {
-                            return Err(ProviderError::Malformed);
-                        }
-                        content.push_str(&text);
+                        reply.push_text(&text)?;
                         on_delta(&text);
                     }
                     for call in choice.delta.tool_calls {
-                        if call.index >= MAX_TOOL_CALLS {
-                            return Err(ProviderError::Malformed);
-                        }
-                        while calls.len() <= call.index {
-                            calls.push(PartialToolCall::default());
-                        }
-                        let slot = &mut calls[call.index];
+                        let slot = reply.call(call.index)?;
                         // Continuation chunks can repeat an empty ID.
                         if let Some(id) = call.id.filter(|id| !id.is_empty()) {
                             slot.id = id;
@@ -290,16 +272,8 @@ impl OpenAiCompatibleClient {
                             if let Some(name) = function.name {
                                 slot.name = name;
                             }
-                            if let Some(args) = function.arguments {
-                                if slot
-                                    .arguments
-                                    .len()
-                                    .checked_add(args.len())
-                                    .is_none_or(|bytes| bytes > MAX_TOOL_CALL_ARGUMENT_BYTES)
-                                {
-                                    return Err(ProviderError::Malformed);
-                                }
-                                slot.arguments.push_str(&args);
+                            if let Some(arguments) = function.arguments {
+                                slot.push_arguments(&arguments)?;
                             }
                         }
                     }
@@ -307,21 +281,6 @@ impl OpenAiCompatibleClient {
             }
         }
         Err(ProviderError::Malformed)
-    }
-}
-/// Where the first server-sent event frame in `buffer` ends, and the length
-/// of the blank-line delimiter that ends it.
-fn sse_frame_end(buffer: &[u8]) -> Option<(usize, usize)> {
-    let find = |delimiter: &[u8]| {
-        buffer
-            .windows(delimiter.len())
-            .position(|bytes| bytes == delimiter)
-            .map(|index| (index, delimiter.len()))
-    };
-    match (find(b"\n\n"), find(b"\r\n\r\n")) {
-        (Some(lf), Some(crlf)) => Some(if lf.0 < crlf.0 { lf } else { crlf }),
-        (Some(frame), None) | (None, Some(frame)) => Some(frame),
-        (None, None) => None,
     }
 }
 
@@ -501,37 +460,6 @@ struct StreamFunction {
     #[serde(default)]
     arguments: Option<String>,
 }
-#[derive(Default)]
-struct PartialToolCall {
-    id: String,
-    kind: String,
-    name: String,
-    arguments: String,
-}
-fn finish_calls(calls: Vec<PartialToolCall>) -> Result<Vec<ToolCall>, ProviderError> {
-    calls
-        .into_iter()
-        .map(|c| {
-            if c.id.is_empty() || c.name.is_empty() {
-                Err(ProviderError::Malformed)
-            } else {
-                Ok(ToolCall {
-                    id: c.id,
-                    kind: if c.kind.is_empty() {
-                        "function".into()
-                    } else {
-                        c.kind
-                    },
-                    function: ToolFunctionCall {
-                        name: c.name,
-                        arguments: c.arguments,
-                    },
-                })
-            }
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     #[test]
@@ -584,12 +512,13 @@ mod tests {
     }
 
     use super::{
-        ChatRequest, OpenAiCompatibleClient, PartialToolCall, ProviderError, ToolChoice,
-        chat_completions_url, finish_calls,
+        ChatRequest, OpenAiCompatibleClient, ProviderError, ResponseLimit, ToolChoice,
+        chat_completions_url,
+        stream::{PartialToolCall, finish_calls},
     };
     use crate::agents::{
         AgentProviderConfig, MAX_ASSISTANT_CONTENT_BYTES, MAX_PROVIDER_BODY_BYTES,
-        MAX_TOOL_CALL_ARGUMENT_BYTES, MAX_TOOL_CALLS,
+        MAX_PROVIDER_FRAME_BUFFER_BYTES, MAX_TOOL_CALL_ARGUMENT_BYTES, MAX_TOOL_CALLS,
     };
     use axum::{
         Router,
@@ -762,7 +691,7 @@ mod tests {
     }
 
     #[test]
-    fn ignores_large_reasoning_streams_within_provider_byte_limit() {
+    fn ignores_large_reasoning_streams() {
         tokio::runtime::Runtime::new().unwrap().block_on(async {
             let frame = "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"x\"}}]}\n\n";
             let body = format!(
@@ -783,20 +712,93 @@ mod tests {
             let (client, server) = mock_client("x".repeat(MAX_PROVIDER_BODY_BYTES + 1)).await;
             let result = client.complete(vec![], vec![], None).await;
             server.abort();
-            assert!(matches!(result, Err(ProviderError::Malformed)));
+            assert!(matches!(
+                result,
+                Err(ProviderError::TooLarge(ResponseLimit::Body))
+            ));
+        });
+    }
+
+    /// A tool-call delta the way OpenAI streams it: one event per token, each
+    /// repeating the response's envelope.
+    fn enveloped_argument_delta(arguments: &str) -> String {
+        let event = serde_json::json!({
+            "id": "chatcmpl-0123456789abcdefghijklmnopqrs",
+            "object": "chat.completion.chunk",
+            "created": 1_765_290_000,
+            "model": "provider-model-2026-01-01",
+            "service_tier": "default",
+            "system_fingerprint": "fp_0123456789",
+            "choices": [{
+                "index": 0,
+                "delta": {"tool_calls": [{"index": 0, "function": {"arguments": arguments}}]},
+                "logprobs": null,
+                "finish_reason": null,
+            }],
+            "obfuscation": "q8Zk3vR",
+        });
+        format!("data: {event}\n\n")
+    }
+
+    #[test]
+    fn assembles_tool_arguments_streamed_with_more_envelope_than_payload() {
+        tokio::runtime::Runtime::new().unwrap().block_on(async {
+            let value = "Markdown *text* with \"quotes\" and a line\n".repeat(300);
+            let arguments = serde_json::json!({"values": {"notes": value}}).to_string();
+            assert!(arguments.len() < MAX_TOOL_CALL_ARGUMENT_BYTES);
+            let mut body = "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"update_record\",\"arguments\":\"\"}}]}}]}\n\n".to_owned();
+            // About four bytes a token, so far more envelope than arguments.
+            for piece in arguments.as_bytes().chunks(4) {
+                body.push_str(&enveloped_argument_delta(std::str::from_utf8(piece).unwrap()));
+            }
+            body.push_str("data: [DONE]\n\n");
+            assert!(body.len() > 1024 * 1024);
+            let (client, server) = mock_client(body).await;
+            let result = client.stream(vec![], vec![], |_| {}).await;
+            server.abort();
+            let calls = result.unwrap().tool_calls;
+            assert_eq!(calls.len(), 1);
+            assert_eq!(calls[0].function.name, "update_record");
+            assert_eq!(calls[0].function.arguments, arguments);
         });
     }
 
     #[test]
-    fn rejects_many_small_frames_after_total_provider_byte_limit() {
+    fn rejects_a_stream_event_over_its_limit() {
         tokio::runtime::Runtime::new().unwrap().block_on(async {
-            let frame = "data: {\"choices\":[{\"delta\":{\"content\":\"x\"}}]}\n\n";
-            let body = frame.repeat(MAX_PROVIDER_BODY_BYTES / frame.len() + 1);
+            let text = "x".repeat(MAX_PROVIDER_FRAME_BUFFER_BYTES);
+            let body = format!(
+                "data: {{\"choices\":[{{\"delta\":{{\"content\":\"{text}\"}}}}]}}\n\ndata: [DONE]\n\n"
+            );
             let (client, server) = mock_client(body).await;
             let result = client.stream(vec![], vec![], |_| {}).await;
             server.abort();
-            assert!(matches!(result, Err(ProviderError::Malformed)));
+            assert!(matches!(
+                result,
+                Err(ProviderError::TooLarge(ResponseLimit::StreamEvent))
+            ));
         });
+    }
+
+    #[test]
+    fn reports_malformed_streams_as_malformed() {
+        let call_start = "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"function\":{\"name\":\"get_record\"}}]}}]}\n\n";
+        for body in [
+            // A frame that is not JSON.
+            "data: {\"choices\":[\n\ndata: [DONE]\n\n".to_owned(),
+            // A stream that ends without its terminal frame.
+            "data: {\"choices\":[{\"delta\":{\"content\":\"cut\"}}]}\n\n".to_owned(),
+            // A tool call without a name, then without an ID.
+            call_start.replace(",\"function\":{\"name\":\"get_record\"}", "") + "data: [DONE]\n\n",
+            call_start.replace("\"id\":\"call_1\",", "") + "data: [DONE]\n\n",
+        ] {
+            tokio::runtime::Runtime::new().unwrap().block_on(async {
+                let (client, server) = mock_client(body.clone()).await;
+                let result = client.stream(vec![], vec![], |_| {}).await;
+                server.abort();
+                assert!(matches!(result, Err(ProviderError::Malformed)), "{body}");
+            });
+        }
     }
 
     #[test]
@@ -811,7 +813,10 @@ mod tests {
             let (client, server) = mock_client(body).await;
             let result = client.stream(vec![], vec![], |_| {}).await;
             server.abort();
-            assert!(matches!(result, Err(ProviderError::Malformed)));
+            assert!(matches!(
+                result,
+                Err(ProviderError::TooLarge(ResponseLimit::ToolCallArguments))
+            ));
         });
     }
 
@@ -823,7 +828,10 @@ mod tests {
             let (client, server) = mock_client(body).await;
             let result = client.stream(vec![], vec![], |_| {}).await;
             server.abort();
-            assert!(matches!(result, Err(ProviderError::Malformed)));
+            assert!(matches!(
+                result,
+                Err(ProviderError::TooLarge(ResponseLimit::ToolCalls))
+            ));
         });
     }
 
@@ -840,7 +848,10 @@ mod tests {
             let (client, server) = mock_client(body).await;
             let result = client.stream(vec![], vec![], |_| {}).await;
             server.abort();
-            assert!(matches!(result, Err(ProviderError::Malformed)));
+            assert!(matches!(
+                result,
+                Err(ProviderError::TooLarge(ResponseLimit::AssistantContent))
+            ));
         });
     }
 

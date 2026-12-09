@@ -16,8 +16,13 @@ import { ToolActivityGroup } from './ToolActivityGroup';
 import { TranscriptMessage } from './TranscriptMessage';
 import { progressSizes } from '../../components/iconSizes';
 
-/** A run refused for this fails again until the user starts afresh. */
-const conversationTooLongCode = 'conversation_too_long';
+/** Run failures the user can act on, with what to tell them. */
+const runFailureKeys: Partial<Record<string, string>> = {
+  /** Fails again until the user starts afresh. */
+  conversation_too_long: 'agents.conversationTooLong',
+  /** The reply went over a limit on what a run keeps of it. */
+  provider_response_too_large: 'agents.providerResponseTooLarge',
+};
 
 type ConversationTranscriptProps = {
   approvals: AgentToolCall[] | undefined;
@@ -46,6 +51,8 @@ export const ConversationTranscript = ({
 }: ConversationTranscriptProps) => {
   const { t } = useTranslation();
   const conversationEnd = useRef<HTMLDivElement>(null);
+  const failureKey =
+    latestRun?.error_code && runFailureKeys[latestRun.error_code];
 
   useEffect(() => {
     conversationEnd.current?.scrollIntoView({
@@ -87,8 +94,8 @@ export const ConversationTranscript = ({
       {latestRun?.error_message && (
         <Alert severity="error">
           <Typography component="pre" sx={{ m: 0, whiteSpace: 'pre-wrap' }}>
-            {latestRun.error_code === conversationTooLongCode
-              ? t('agents.conversationTooLong')
+            {failureKey
+              ? t(failureKey)
               : latestRun.error_code
                 ? `${latestRun.error_code}: ${latestRun.error_message}`
                 : latestRun.error_message}

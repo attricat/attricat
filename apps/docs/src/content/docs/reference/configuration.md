@@ -243,7 +243,7 @@ Agents are off until the `llm_api_key` [secret](#secrets) is provided. The rest 
 | `LLM_BASE_URL` | `https://api.openai.com/v1` | Absolute base URL of the Chat Completions API. |
 | `LLM_MODEL` | `gpt-4o-mini` | Model identifier. Recorded on every run. |
 | `LLM_REASONING_EFFORT` | Unset | Optional `reasoning_effort` sent with every request. Some models reject function tools unless this is `none`. |
-| `LLM_REQUEST_TIMEOUT_SECONDS` | `60` | Timeout for one provider request, 1 to 3600. |
+| `LLM_REQUEST_TIMEOUT_SECONDS` | `60` | Timeout for one provider request, 1 to 3600, including reading the whole streamed reply. |
 | `LLM_RUN_TIMEOUT_SECONDS` | `300` | Timeout for a whole agent run, 1 to 3600. |
 | `LLM_MAX_TOOL_ROUNDS` | `25` | How many times an agent may call tools and continue before it stops, counted again after each approval, 1 to 100. |
 

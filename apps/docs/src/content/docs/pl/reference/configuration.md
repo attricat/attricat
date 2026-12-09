@@ -243,7 +243,7 @@ Agenci są wyłączeni, dopóki nie podasz [sekretu](#sekrety) `llm_api_key`. Re
 | `LLM_BASE_URL` | `https://api.openai.com/v1` | Bezwzględny bazowy adres URL API Chat Completions. |
 | `LLM_MODEL` | `gpt-4o-mini` | Identyfikator modelu. Zapisywany przy każdym wykonaniu. |
 | `LLM_REASONING_EFFORT` | Nieustawiona | Opcjonalny `reasoning_effort` wysyłany z każdym żądaniem. Niektóre modele odrzucają narzędzia funkcyjne, chyba że ma on wartość `none`. |
-| `LLM_REQUEST_TIMEOUT_SECONDS` | `60` | Limit czasu jednego żądania do dostawcy, od 1 do 3600. |
+| `LLM_REQUEST_TIMEOUT_SECONDS` | `60` | Limit czasu jednego żądania do dostawcy, od 1 do 3600, łącznie z odczytaniem całej strumieniowanej odpowiedzi. |
 | `LLM_RUN_TIMEOUT_SECONDS` | `300` | Limit czasu całego wykonania agenta, od 1 do 3600. |
 | `LLM_MAX_TOOL_ROUNDS` | `25` | Ile razy agent może wywołać narzędzia i kontynuować, zanim się zatrzyma; licznik zaczyna się od nowa po każdym zatwierdzeniu. Od 1 do 100. |
 
