@@ -6,7 +6,7 @@ resolver = "3"
 version = "1.40.0"
 repository = "https://github.com/attricat/attricat"
 edition = "2024"
-rust-version = "1.97.0"
+rust-version = "1.100.1"
 license = "AGPL-3.0-only"
 publish = false
 
