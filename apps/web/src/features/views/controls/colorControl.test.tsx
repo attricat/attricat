@@ -48,6 +48,27 @@ describe('color components', () => {
       expect(container.querySelector('div[aria-hidden="true"]')).toBeNull();
     },
   );
+  it('changes the field once a colour is picked, not on every move', () => {
+    const onChange = vi.fn();
+    render(
+      <ColorEditor
+        attribute={attribute}
+        value="#000000"
+        onChange={onChange}
+        disabled={false}
+      />,
+    );
+    const picker = screen.getByLabelText('Pick color for hex');
+    fireEvent.input(picker, { target: { value: '#111111' } });
+    fireEvent.input(picker, { target: { value: '#222222' } });
+    // The swatch and hex text follow the picker while it moves.
+    expect(screen.getByText('#222222')).toBeTruthy();
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.change(picker, { target: { value: '#333333' } });
+    expect(onChange).toHaveBeenCalledOnce();
+    expect(onChange).toHaveBeenCalledWith('#333333');
+  });
+
   it('keeps partial text and synchronizes the picker without saving a default', () => {
     const Editor = () => {
       const [value, setValue] = useState('');

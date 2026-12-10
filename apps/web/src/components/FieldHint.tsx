@@ -1,5 +1,5 @@
 import { Box } from '@mui/material';
-import { InfoIcon } from 'lucide-react';
+import { InfoIcon, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { captionIconSize } from './iconSizes';
 
@@ -8,7 +8,14 @@ import { captionIconSize } from './iconSizes';
  * it reads apart from the field's errors. Pass it as a field's `helperText`
  * only when there is no error to show.
  */
-export const FieldHint = ({ children }: { children: ReactNode }) => (
+export const FieldHint = ({
+  children,
+  icon: Icon = InfoIcon,
+}: {
+  children: ReactNode;
+  /** Leads the hint instead of the info icon, for a hint about a format. */
+  icon?: LucideIcon;
+}) => (
   <Box component="span" sx={{ display: 'flex', gap: 0.5 }}>
     {/* One line tall, so the icon stays beside the first line of long text. */}
     <Box
@@ -20,7 +27,7 @@ export const FieldHint = ({ children }: { children: ReactNode }) => (
         height: '1lh',
       }}
     >
-      <InfoIcon aria-hidden size={captionIconSize} />
+      <Icon aria-hidden size={captionIconSize} />
     </Box>
     <span>{children}</span>
   </Box>

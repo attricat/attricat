@@ -1,4 +1,4 @@
-import { Box, Stack } from '@mui/material';
+import { Box } from '@mui/material';
 import type { ComponentProps } from 'react';
 import { resolveAttributeEditor } from '../../extensions/native/attributeEditors';
 import { ExtensionAttributeEditor } from '../../extensions/native/ExtensionAttributeEditor';
@@ -12,7 +12,11 @@ import type { useRecordFieldSaves } from '../useRecordFieldSaves';
 import { FieldSaveStatus } from './FieldSaveStatus';
 import { FieldValueAtRest } from './FieldValueAtRest';
 import { InlineFieldEditor } from './InlineFieldEditor';
+import { RecordFieldRow } from './RecordFieldRow';
 import { RecordFormAttributeEditor } from './RecordFormAttributeEditor';
+import { attributeLabel } from '../recordDisplay';
+import { attributeKindIcon } from '../../visual-editor/fieldKindIcons';
+import { FieldDiagnosticsButton } from './FieldDiagnosticsButton';
 
 type EditorProps = ComponentProps<typeof RecordFormAttributeEditor>;
 
@@ -100,6 +104,7 @@ export const RecordInlineField = ({
         (({ value, onEdit }) => (
           <FieldValueAtRest
             attribute={attribute}
+            labelHidden
             onEdit={onEdit}
             required={required}
           >
@@ -170,12 +175,21 @@ export const RecordInlineField = ({
       undoFields={undoFields}
     />
   );
-  return KeptDisplay ? (
-    // Leaves room for the editor's label, which rises above its outline.
-    <Stack spacing={4} useFlexGap>
-      {/* Sits closer to the field above than the layout's gap so it
-            reads as part of its own editor. */}
-      <Box sx={{ mt: -4 }}>
+  return (
+    <RecordFieldRow
+      leading={
+        <FieldDiagnosticsButton
+          attribute={attribute}
+          editor={editorReference}
+          icon={attributeKindIcon(attribute)}
+          recordId={recordId}
+          resolved={resolvedValues[attribute.code]}
+        />
+      }
+      label={attributeLabel(attribute)}
+      required={required}
+    >
+      {KeptDisplay && (
         <KeptDisplay
           attribute={attribute}
           component={component}
@@ -183,17 +197,12 @@ export const RecordInlineField = ({
           recordId={recordId}
           value={resolvedValues[attribute.code]?.value}
         />
-      </Box>
+      )}
       {/* Marks where the field is, to lead to it from the status. */}
       <Box data-field-code={attribute.code} sx={{ position: 'relative' }}>
         {editor}
         {status}
       </Box>
-    </Stack>
-  ) : (
-    <Box data-field-code={attribute.code} sx={{ position: 'relative' }}>
-      {editor}
-      {status}
-    </Box>
+    </RecordFieldRow>
   );
 };

@@ -103,8 +103,6 @@ export const useBlueprintFieldDiagnostics = ({
       findingsStatus,
       findingsError: readsFindings ? findings.error : undefined,
       showsValues: showsRecord,
-      // A saved record's page has the Actions menu with the switch.
-      followsDetailsSwitch: showsRecord,
     }),
     [
       attributes,

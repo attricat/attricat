@@ -28,7 +28,8 @@
   },
   "markdown": {
     "write": "Write",
-    "preview": "Preview"
+    "preview": "Preview",
+    "supported": "Supports Markdown: **bold**, _italic_, lists, links and tables."
   },
   "language": {
     "label": "Language",
@@ -755,7 +756,6 @@
     "viewRecordIdWithId": "View record ID {{recordId}}",
     "copyRecordId": "Copy record ID",
     "showFieldDetails": "Show field details",
-    "hideFieldDetails": "Hide field details",
     "fieldConnections": {
       "required": "Required by the record schema.",
       "schemaConditionSource": "The record schema's requirements for <fields/> depend on it.",

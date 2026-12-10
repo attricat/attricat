@@ -80,7 +80,8 @@ export type ViewComponentDefinition = {
   preservesWhitespace?: boolean;
   /**
    * On the record page, shows a set value with its display component until
-   * the user asks to edit it, for values whose source reads poorly.
+   * the user asks to edit it, for values whose source reads poorly or that
+   * open something, such as a website, email address or phone number.
    */
   editsOnRequest?: boolean;
   headingRenderer?: HeadingRenderer;

@@ -245,6 +245,7 @@ export const RecordInlineFields = ({
   };
   const viewProps = {
     contextId: contextId ?? undefined,
+    fieldRows: true,
     recordId,
     // Tabs and accordions point to a field whose change was not saved.
     invalidFields: new Set([...Object.keys(fieldErrors), ...heldDrafts.codes]),

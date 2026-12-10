@@ -27,6 +27,7 @@ import {
 import {
   ROOT_NODE_KEY,
   VIEW_EDIT_LAYOUT_SPACING,
+  VIEW_FIELD_ROW_SPACING,
   VIEW_EDIT_TAB_PANEL_SPACING,
   VIEW_TAB_PANEL_SPACING,
   VIEW_LAYOUT_SPACING,
@@ -75,6 +76,8 @@ export type RecordViewProps = {
   readOnly?: boolean;
   /** Values of the layout's `suffix` paths, which fields show after a number. */
   suffixValues?: SuffixValues;
+  /** Each field is a row labelled beside its value, so rows sit closer. */
+  fieldRows?: boolean;
 };
 
 export const RecordView = ({
@@ -90,10 +93,12 @@ export const RecordView = ({
   singleColumn = false,
   readOnly = false,
   suffixValues,
+  fieldRows = false,
 }: RecordViewProps) => {
   const { t } = useTranslation();
   const staged = useContext(StagedIncomingContext);
   const spacing = renderEditor ? VIEW_EDIT_LAYOUT_SPACING : VIEW_LAYOUT_SPACING;
+  const rowSpacing = fieldRows ? VIEW_FIELD_ROW_SPACING : spacing;
   const byCode = new Map(
     attributes.map((attribute) => [attribute.code, attribute]),
   );
@@ -141,7 +146,7 @@ export const RecordView = ({
     }
   };
   const renderNodes = (nodes: ViewNode[]): ReactNode => (
-    <Stack spacing={spacing}>
+    <Stack spacing={rowSpacing}>
       {nodes.map((node, index) => renderNode(node, `${node.type}-${index}`))}
     </Stack>
   );
@@ -181,8 +186,9 @@ export const RecordView = ({
         <Box
           key={key}
           sx={{
+            columnGap: spacing,
             display: 'grid',
-            gap: spacing,
+            rowGap: rowSpacing,
             gridTemplateColumns: singleColumn
               ? '1fr'
               : gridTemplateColumns(node.columns),
@@ -233,7 +239,7 @@ export const RecordView = ({
       );
     if (node.type === viewBlockTypes.stack)
       return (
-        <Stack key={key} spacing={spacing}>
+        <Stack key={key} spacing={rowSpacing}>
           {node.children.map((child, index) =>
             renderNode(child, `${key}-${index}`),
           )}
@@ -286,6 +292,7 @@ export const RecordView = ({
           editor={node.type === viewBlockTypes.field ? node.editor : undefined}
           recordId={recordId}
           key={key}
+          fieldRows={fieldRows}
           renderEditor={renderEditor}
           resolved={values[attribute.code]}
           suffix={

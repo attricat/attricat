@@ -174,6 +174,28 @@ const kindOf = (
   );
 };
 
+/**
+ * The field kind of an attribute as a record's form describes it, the same
+ * kind the visual editor shows for its definition.
+ */
+export const recordAttributeKind = (attribute: {
+  value_type: string;
+  value_schema?: unknown;
+  file_policy?: { cardinality: string; image_only: boolean } | null;
+}): FieldKind =>
+  kindOf(
+    { [keys.valueType]: attribute.value_type },
+    readEmbeddedSchema(attribute.value_schema),
+    fileSettings(
+      attribute.file_policy
+        ? {
+            [keys.cardinality]: attribute.file_policy.cardinality,
+            [keys.imageOnly]: attribute.file_policy.image_only,
+          }
+        : {},
+    ),
+  );
+
 const choiceOptions = (schema: JsonObject): ChoiceOption[] => {
   const labels = isJsonObject(schema[ENUM_LABELS_SCHEMA_KEY])
     ? schema[ENUM_LABELS_SCHEMA_KEY]

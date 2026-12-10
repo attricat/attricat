@@ -46,12 +46,6 @@ export type FieldDiagnostics = {
    */
   showInDefinition?: (code: string) => (() => void) | undefined;
   /**
-   * Whether the record Actions menu's field details switch decides if a
-   * field without problems shows its button. Only record pages, which have
-   * that menu, set it.
-   */
-  followsDetailsSwitch?: boolean;
-  /**
    * Hides the button of every field without problems, as the switch beside
    * a blueprint preview's view tabs does.
    */

@@ -11,7 +11,8 @@ import {
   TextField,
   Tooltip,
 } from '@mui/material';
-import { useId, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
+import { useLatestCallback } from '../../../components/useLatestCallback';
 import { focusRing, monoFontFamily } from '../../../app/theme';
 import { useTranslation } from 'react-i18next';
 import { attributeLabel } from '../../records/recordDisplay';
@@ -29,6 +30,7 @@ import type { StatusTransitionAccess } from '../../records/api';
 import {
   COLOR_PICKER_SEED,
   COLOR_POPOVER_WIDTH,
+  COLOR_EDIT_BUTTON_PADDING,
   COLOR_SWATCH_SIZE,
   parseColor,
   validateColor,
@@ -64,10 +66,27 @@ export const ColorEditor = ({
   const label = attributeLabel(attribute);
   const problem = error ?? validateColor(value);
   const help = problem ?? (helperText && <FieldHint>{helperText}</FieldHint>);
-  const color = parseColor(value);
+  // While the picker is open the swatch follows it, but the field changes
+  // only once a colour is picked: each move would otherwise save it.
+  const [picking, setPicking] = useState<string | null>(null);
+  const color = picking ?? parseColor(value);
   const change = (next: string) => {
     if (!disabled) onChange(next);
   };
+  const picker = useRef<HTMLInputElement>(null);
+  const pick = useLatestCallback((next: string) => {
+    setPicking(null);
+    change(next);
+  });
+  useEffect(() => {
+    // React reports a colour input's moves as changes; the native `change`
+    // event fires once, when the picker closes on a colour.
+    const input = picker.current;
+    if (!input) return;
+    const listener = () => pick(input.value);
+    input.addEventListener('change', listener);
+    return () => input.removeEventListener('change', listener);
+  }, [pick]);
   return (
     // The picker is the control; typing a hex value is tucked into a
     // popover for the rare exact adjustment.
@@ -118,9 +137,12 @@ export const ColorEditor = ({
             disabled={disabled}
             aria-label={t('views.colorPickerFor', { attribute: label })}
             aria-describedby={help ? helpId : undefined}
-            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-              change(event.target.value)
-            }
+            onChange={(event: ChangeEvent<HTMLInputElement>) => {
+              // The final `change` is the listener's; only moves preview.
+              if (event.nativeEvent.type !== 'change')
+                setPicking(event.target.value);
+            }}
+            ref={picker}
             sx={{
               cursor: disabled ? 'default' : 'pointer',
               height: '100%',
@@ -133,8 +155,11 @@ export const ColorEditor = ({
             }}
           />
         </Box>
-        {value ? (
-          <CopyableText value={value} sx={{ fontFamily: monoFontFamily }} />
+        {(picking ?? value) ? (
+          <CopyableText
+            value={picking ?? value}
+            sx={{ fontFamily: monoFontFamily }}
+          />
         ) : (
           <EmptyValue />
         )}
@@ -144,6 +169,7 @@ export const ColorEditor = ({
               aria-label={t('views.colorEditValueFor', { attribute: label })}
               disabled={disabled}
               onClick={(event) => setAnchor(event.currentTarget)}
+              sx={{ p: COLOR_EDIT_BUTTON_PADDING }}
             >
               <PencilIcon size={compactIconSize} />
             </IconButton>

@@ -10,8 +10,13 @@ export const parseColor = (value: unknown): string | undefined =>
 // This is only a picker seed: opening the picker never writes it to the form.
 export const COLOR_PICKER_SEED = '#000000';
 
-/** The colour field's swatch, sized like a dense control. */
-export const COLOR_SWATCH_SIZE = 40;
+/**
+ * The colour field's swatch, which opens the picker: about one line of text
+ * tall, so the field lines up with its label, and still easy to hit.
+ */
+export const COLOR_SWATCH_SIZE = 24;
+/** Keeps the field's edit button within that line too. */
+export const COLOR_EDIT_BUTTON_PADDING = 0.25;
 export const COLOR_POPOVER_WIDTH = 280;
 /** The swatch beside a colour shown as a value. */
 export const COLOR_VALUE_SWATCH_SIZE = 20;

@@ -1,5 +1,17 @@
-import { IconButton, Popover, Stack, Tooltip, Typography } from '@mui/material';
-import { CircleAlertIcon, CodeXmlIcon, InfoIcon } from 'lucide-react';
+import {
+  Box,
+  IconButton,
+  Popover,
+  Stack,
+  Tooltip,
+  Typography,
+} from '@mui/material';
+import {
+  CircleAlertIcon,
+  CodeXmlIcon,
+  InfoIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { monoFontFamily } from '../../../app/theme';
@@ -12,7 +24,6 @@ import {
   useFieldFindings,
   worstSeverity,
 } from '../fieldDiagnostics';
-import { useFieldDetailsStore } from '../fieldDetails';
 import { attributeLabel } from '../recordDisplay';
 import { attributeValueTypes } from '../valueTypes';
 import { useRevealField } from '../../views/fieldReveal';
@@ -32,6 +43,8 @@ import {
 import { CopyIconButton } from '../../../components/CopyIconButton';
 
 const diagnosticsPopoverMaxWidth = 360;
+/** Keeps a type icon button about as tall as a line of its label. */
+const typeIconPadding = 0.25;
 
 type FieldDiagnosticsProps = {
   attribute: Attribute;
@@ -39,6 +52,11 @@ type FieldDiagnosticsProps = {
   /** An extension's attribute editor the view names for this field. */
   editor?: EditorReference | null;
   recordId?: string;
+  /**
+   * The field's type icon, shown in place of the info icon. Where there are
+   * no details to open, it stays as a plain icon.
+   */
+  icon?: LucideIcon;
 };
 
 /** Reads the extension runtime only for a field that names an editor. */
@@ -66,10 +84,22 @@ export const FieldDiagnosticsButton = (props: FieldDiagnosticsProps) =>
     <FieldDiagnostics {...props} />
   );
 
+/** A type icon that opens nothing, sized like the button it stands for. */
+const PlainTypeIcon = ({ icon: Icon }: { icon: LucideIcon }) => (
+  <Box
+    aria-hidden
+    component="span"
+    sx={{ color: 'text.secondary', display: 'flex', p: typeIconPadding }}
+  >
+    <Icon size={compactIconSize} />
+  </Box>
+);
+
 const FieldDiagnostics = ({
   attribute,
   resolved,
   editorDiagnosis,
+  icon: typeIcon,
 }: FieldDiagnosticsProps & {
   editorDiagnosis?: AttributeEditorDiagnosis;
 }) => {
@@ -87,8 +117,8 @@ const FieldDiagnostics = ({
   // Runs once the popover has closed, whose focus trap would take focus back.
   const afterClose = useRef<() => void>(undefined);
   const revealField = useRevealField();
-  const detailsShown = useFieldDetailsStore((state) => state.shown);
-  if (!diagnostics) return null;
+  const plain = typeIcon ? <PlainTypeIcon icon={typeIcon} /> : null;
+  if (!diagnostics) return plain;
   const showInDefinition = diagnostics.showInDefinition?.(attribute.code);
   const label = attributeLabel(attribute);
   const connections =
@@ -97,13 +127,11 @@ const FieldDiagnostics = ({
     ) ?? [];
   const severity = findings && worstSeverity(findings);
   const problem = Boolean(severity) || editorProblem;
-  // With field details switched off, only a field with something wrong
-  // keeps its button: nowhere else on the field does that show.
-  const hidden =
-    diagnostics.detailsHidden ||
-    (diagnostics.followsDetailsSwitch && !detailsShown);
-  if (hidden && !problem) return null;
-  const Icon = problem ? CircleAlertIcon : InfoIcon;
+  // A blueprint preview can hide details; a field with something wrong
+  // keeps its button there, since nowhere else on the field does that show.
+  const hidden = diagnostics.detailsHidden;
+  if (hidden && !problem) return plain;
+  const Icon = problem ? CircleAlertIcon : (typeIcon ?? InfoIcon);
   return (
     <>
       <Tooltip title={t('records.fieldDiagnostics.tooltip')}>
@@ -122,6 +150,7 @@ const FieldDiagnostics = ({
           }}
           size="small"
           sx={{
+            ...(typeIcon && { p: typeIconPadding }),
             color: severity
               ? `${findingSeverityColor(severity)}.main`
               : editorProblem

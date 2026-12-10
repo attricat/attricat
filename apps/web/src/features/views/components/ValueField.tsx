@@ -27,19 +27,18 @@ import { resolveValueRenderer } from './registry';
 import { AttributeValue } from './values/AttributeValue';
 import { ValueWithSuffix } from './values/ValueWithSuffix';
 import { isShown, ValueSuffixContext } from '../suffixes';
+import {
+  SIDE_LABEL_COLUMN,
+  SIDE_LABEL_GAP,
+  SIDE_LABEL_MIN_FIELD_WIDTH,
+} from '../constants';
+import { attributeKindIcon } from '../../visual-editor/fieldKindIcons';
 
 /** Room between a field and the edge of the tint that marks its findings. */
 const fieldFindingTintInset = 1.5;
 
-/**
- * The narrowest a read-only field gets before its label moves beside its
- * value, in pixels; narrower, the label stays above.
- */
-const SIDE_LABEL_MIN_FIELD_WIDTH = 480;
 /** How far the icons beside a read-only label rise from its centre line. */
 const labelIconLift = '-2px';
-/** The label column of a field with its label beside its value; longer labels wrap. */
-const SIDE_LABEL_COLUMN = '12rem';
 
 export type ResolvedValue = {
   value: unknown;
@@ -55,6 +54,7 @@ export const ValueField = ({
   contextId,
   recordId,
   suffix,
+  fieldRows = false,
 }: {
   attribute: Attribute;
   resolved?: ResolvedValue;
@@ -70,6 +70,11 @@ export const ValueField = ({
   recordId?: string;
   /** The unit shown after a number value, such as `kg`. */
   suffix?: string;
+  /**
+   * The field is a row whose type icon opens its details, as on the record
+   * page; an editor then labels its own row.
+   */
+  fieldRows?: boolean;
 }) => {
   const { t } = useTranslation();
   const label = attributeLabel(attribute);
@@ -97,10 +102,19 @@ export const ValueField = ({
   const findings = useFieldFindings(attribute.code);
   const lock = useFieldLock(attribute.code);
   const severity = findings && worstSeverity(findings);
+  const diagnosticsButton = (
+    <FieldDiagnosticsButton
+      attribute={attribute}
+      editor={editorReference}
+      icon={fieldRows ? attributeKindIcon(attribute) : undefined}
+      recordId={recordId}
+      resolved={resolved}
+    />
+  );
   // The diagnostics button keeps beside an editor, clear of its outline,
   // label and save status.
   const editorField =
-    editor !== null && diagnostics ? (
+    editor !== null && diagnostics && !fieldRows ? (
       <Box sx={{ alignItems: 'flex-start', display: 'flex', gap: 0.5 }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>{editor}</Box>
         <Box sx={{ flexShrink: 0, pt: 0.25 }}>
@@ -149,7 +163,7 @@ export const ValueField = ({
               ...(sideLabels && {
                 [`@container (min-width: ${SIDE_LABEL_MIN_FIELD_WIDTH}px)`]: {
                   alignItems: 'baseline',
-                  columnGap: 3,
+                  columnGap: SIDE_LABEL_GAP,
                   gridTemplateColumns: `${SIDE_LABEL_COLUMN} minmax(0, 1fr)`,
                 },
               }),
@@ -163,11 +177,12 @@ export const ValueField = ({
                 minWidth: 0,
               }}
             >
+              {fieldRows && diagnosticsButton}
               <Typography
                 sx={{ color: 'text.secondary', fontWeight: 'fontWeightBold' }}
                 variant="body2"
               >
-                {labelIcon ? (
+                {labelIcon && !fieldRows ? (
                   <IconLabel icon={labelIcon}>{label}</IconLabel>
                 ) : (
                   label
@@ -184,12 +199,7 @@ export const ValueField = ({
                 }}
               >
                 {lock && <FieldLockIndicator reason={lock} />}
-                <FieldDiagnosticsButton
-                  attribute={attribute}
-                  editor={editorReference}
-                  recordId={recordId}
-                  resolved={resolved}
-                />
+                {!fieldRows && diagnosticsButton}
               </Box>
             </Box>
             <Stack spacing={0.5} sx={{ minWidth: 0 }}>
