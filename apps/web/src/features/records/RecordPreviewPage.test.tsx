@@ -50,6 +50,11 @@ vi.mock('./api', async (importOriginal) => ({
   unpublishRecord: vi.fn(),
 }));
 
+vi.mock('../workspace/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../workspace/api')>()),
+  listSidebarExploreNavigation: vi.fn().mockResolvedValue([]),
+}));
+
 vi.mock('../extensions/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../extensions/api')>()),
   getExtensionRuntime: vi.fn(),

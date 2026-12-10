@@ -12,7 +12,10 @@ import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ExploreNavigationItem } from '../features/workspace/schemas';
-import { groupExploreNavigation } from '../features/workspace/exploreNavigationSections';
+import {
+  groupExploreNavigation,
+  shortcutExploreSearch,
+} from '../features/workspace/exploreNavigationSections';
 import { navigationRoutes } from './navigation';
 import { NavigationIcon } from './NavigationIcon';
 import { RouterListItemButton } from './RouterLink';
@@ -47,7 +50,7 @@ const ShortcutLinks = ({
       aria-label={lexiconText(item.blueprint_name)}
       key={item.blueprint_code}
       onClick={onNavigate}
-      search={{ blueprint: item.blueprint_code, locked: true }}
+      search={shortcutExploreSearch(item.blueprint_code)}
       selected={selectedBlueprintCode === item.blueprint_code}
       style={{ color: 'inherit', textDecoration: 'none' }}
       to={navigationRoutes.explore}

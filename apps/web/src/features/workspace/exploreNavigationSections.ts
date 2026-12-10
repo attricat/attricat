@@ -32,3 +32,12 @@ export const groupExploreNavigation = <T extends { section?: string }>(
     })),
   };
 };
+
+/**
+ * The Explorer search a shortcut opens: its blueprint, locked so the list
+ * stays on it. Every link to a blueprint that has a shortcut uses it too.
+ */
+export const shortcutExploreSearch = (blueprintCode: string) => ({
+  blueprint: blueprintCode,
+  locked: true,
+});

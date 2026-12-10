@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { navigationRoutes } from '../../components/navigation';
 import { RouterListItemButton } from '../../components/RouterLink';
 import { lexiconText } from '../lexicon/lexicon';
+import { shortcutExploreSearch } from '../workspace/exploreNavigationSections';
 import type { ExploreNavigationItem } from '../workspace/schemas';
 
 /** One navigation section's shortcuts, each opening its blueprint in the Explorer. */
@@ -28,7 +29,7 @@ export const ShortcutCard = ({
         {shortcuts.map((item) => (
           <ListItem disablePadding key={item.blueprint_code}>
             <RouterListItemButton
-              search={{ blueprint: item.blueprint_code, locked: true }}
+              search={shortcutExploreSearch(item.blueprint_code)}
               to={navigationRoutes.explore}
             >
               <ListItemText
