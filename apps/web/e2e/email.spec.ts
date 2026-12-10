@@ -58,7 +58,14 @@ views:
       page.getByRole('link', { name: 'Name+tag@Example.com' }),
     ).toHaveAttribute('href', 'mailto:Name%2Btag@Example.com');
     await page.goto(`/records/${record.id}`);
+    // At rest the record page shows the address as a link to write to; its
+    // edit button opens the input.
     const input = page.getByRole('textbox', { name: 'contact' });
+    const edit = page.getByRole('button', { name: 'Edit contact' });
+    await expect(
+      page.getByRole('link', { name: 'Name+tag@Example.com' }),
+    ).toHaveAttribute('href', 'mailto:Name%2Btag@Example.com');
+    await edit.click();
     await expect(input).toHaveAttribute('type', 'email');
     await expect(input).toHaveValue('Name+tag@Example.com');
     const saves: string[] = [];
@@ -74,17 +81,23 @@ views:
     await input.fill('Other+tag@Example.com');
     // Tab would move to the field's mail button; Enter commits in place.
     await commitField(page, record.id, input, 'Enter');
-    await expect(input).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(
+      page.getByRole('link', { name: 'Other+tag@Example.com' }),
+    ).toBeVisible();
     await page.reload();
-    await expect(input).toHaveValue('Other+tag@Example.com');
+    await expect(
+      page.getByRole('link', { name: 'Other+tag@Example.com' }),
+    ).toBeVisible();
     await page.goto(`/explore?blueprint=${code}`);
     await expect(
       page.getByRole('link', { name: 'Other+tag@Example.com' }),
     ).toBeVisible();
     await page.goto(`/records/${record.id}`);
+    await edit.click();
     await input.clear();
     await commitField(page, record.id, input, 'Enter');
     await page.reload();
+    // An empty address has nothing to open, so its input shows.
     await expect(input).toHaveValue('');
     await page.goto(`/explore?blueprint=${code}`);
     await expect(

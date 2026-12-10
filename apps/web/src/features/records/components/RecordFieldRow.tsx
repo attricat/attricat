@@ -13,6 +13,7 @@ import { attributeLabel } from '../recordDisplay';
 import { FieldDiagnosticsButton } from './FieldDiagnosticsButton';
 import {
   fieldLabelAttribute,
+  fieldStatusAttribute,
   outlinedInputPadding,
 } from './recordFieldRowLayout';
 
@@ -27,6 +28,11 @@ const editorLabelSx = {
   '& .MuiOutlinedInput-notchedOutline legend': { maxWidth: 0 },
 };
 
+/** Room for the longest hint, so showing one never clips it. */
+const hintMaxHeight = '20em';
+/** Longer than a click takes, so one in progress lands where it began. */
+const hintFoldDelay = '400ms';
+
 /** What every edited value does, quiet or not. */
 const editorStatesSx = {
   // A link, email address or phone number reads as something to open, as its
@@ -34,11 +40,26 @@ const editorStatesSx = {
   '&:not(:focus-within) input:is([type="url"], [type="email"], [type="tel"])': {
     color: 'primary.main',
   },
-  // Hints are for writing a value, so only the focused field shows them;
-  // pointing at a field leaves the page still. An error always shows.
-  '&:not(:focus-within) .MuiFormHelperText-root:not(.Mui-error)': {
-    display: 'none',
-  },
+};
+
+/**
+ * On a quiet row, hints are for writing a value, so only the focused field
+ * shows them; pointing at a field leaves the page still. An error, and a
+ * status such as where an inherited value comes from, always show. A hint
+ * folds away a moment after focus leaves: folding at once would move what
+ * the pointer is pressing, such as the next field or a button below, and
+ * the click would miss it.
+ */
+const hintsWhileFocusedSx = {
+  [`& .MuiFormHelperText-root:not(.Mui-error):not([${fieldStatusAttribute}] *)`]:
+    { maxHeight: hintMaxHeight },
+  [`&:not(:focus-within) .MuiFormHelperText-root:not(.Mui-error):not([${fieldStatusAttribute}] *)`]:
+    {
+      marginTop: 0,
+      maxHeight: 0,
+      overflow: 'hidden',
+      transition: `max-height 0s ${hintFoldDelay}, margin-top 0s ${hintFoldDelay}`,
+    },
 };
 
 /**
@@ -101,10 +122,13 @@ const valueBaseSx = {
   minWidth: 0,
   position: 'relative',
   // Values shown another way sit where an input's value does, so rows and
-  // the columns beside them line up whatever their fields are.
+  // the columns beside them line up whatever their fields are. Under its
+  // label, as in a narrow preview, a value needs no room above it.
   '&:not(:has(.MuiOutlinedInput-root, [data-field-at-rest]))': {
-    paddingBlock: `${outlinedInputPadding.block}px`,
     paddingInlineStart: `${outlinedInputPadding.inline}px`,
+    [`@container (min-width: ${SIDE_LABEL_MIN_FIELD_WIDTH}px)`]: {
+      paddingBlock: `${outlinedInputPadding.block}px`,
+    },
   },
 };
 
@@ -117,6 +141,7 @@ const quietEditorValueSx: SxProps<Theme> = [
   valueBaseSx,
   editorLabelSx,
   editorStatesSx,
+  hintsWhileFocusedSx,
   quietSx,
 ];
 

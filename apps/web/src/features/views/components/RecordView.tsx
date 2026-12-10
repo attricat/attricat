@@ -94,10 +94,10 @@ export const RecordView = ({
 }: RecordViewProps) => {
   const { t } = useTranslation();
   const staged = useContext(StagedIncomingContext);
-  // Edited fields are rows labelled beside their values, which sit closer
-  // than the layout's columns and sections.
+  // Fields are rows labelled beside their values, which sit closer than an
+  // editing layout's columns and sections.
   const spacing = renderEditor ? VIEW_EDIT_LAYOUT_SPACING : VIEW_LAYOUT_SPACING;
-  const rowSpacing = renderEditor ? VIEW_FIELD_ROW_SPACING : spacing;
+  const rowSpacing = VIEW_FIELD_ROW_SPACING;
   const byCode = new Map(
     attributes.map((attribute) => [attribute.code, attribute]),
   );

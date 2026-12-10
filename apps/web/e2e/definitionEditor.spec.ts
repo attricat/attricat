@@ -126,7 +126,7 @@ test('leads from the blueprint preview to the definition', async ({ page }) => {
   );
 });
 
-test('leads from a field clicked in the preview to the definition', async ({
+test('leads from a field label clicked in the preview to the definition', async ({
   page,
 }) => {
   await page.goto('/manage/blueprints/new');
@@ -136,10 +136,8 @@ test('leads from a field clicked in the preview to the definition', async ({
     `format_version: 1\ncode: clicked_${suffix()}\nname: Clicked\nkind: record\n\nviews:\n  dropdown_option:\n    type: dropdown_option\n    fields: [title]\n  detail:\n    type: stack\n    children:\n      - {type: field, field: title}\n\nattributes:\n  - code: title\n    value_type: string\n  - code: summary\n    value_type: string\n`,
   );
   await expect(page.getByText('Ready to save')).toBeVisible();
-  await preview(page)
-    .getByRole('tab', { name: 'Record page', exact: true })
-    .click();
-  await preview(page).locator('[data-field-code="title"]').click();
+  // A click on the label leads there; one in the value edits the sample.
+  await preview(page).locator('[data-field-label="title"]').click();
   await expect(page.locator('.monaco-editor .rangeHighlight')).not.toHaveCount(
     0,
   );

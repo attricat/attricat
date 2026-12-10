@@ -1,20 +1,15 @@
-import { Box, Stack, Typography } from '@mui/material';
+import { Stack, Typography } from '@mui/material';
 import { createElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { defaultContextCode } from '../../contexts/constants';
-import { IconLabel } from '../../../components/IconLabel';
 import { FieldNotesRow } from '../../extensions/fieldNotes';
-import { RelationshipIcon } from '../../../components/systemIcons';
-import { fileAttributeIcon } from '../../files/fileAttributeIcon';
 import type {
   Attribute,
   ComponentReference,
   EditorReference,
 } from '../../records/api';
-import { FieldDiagnosticsButton } from '../../records/components/FieldDiagnosticsButton';
 import { FieldLockIndicator } from '../../records/components/FieldLockIndicator';
 import { RecordFieldRow } from '../../records/components/RecordFieldRow';
-import { fieldLabelAttribute } from '../../records/components/recordFieldRowLayout';
 import { useFieldLock } from '../../records/fieldLocks';
 import {
   useFieldFindings,
@@ -22,23 +17,14 @@ import {
 } from '../../records/fieldDiagnostics';
 import { findingSeverityColor } from '../../rules/findingSeverity';
 import { attributeLabel } from '../../records/recordDisplay';
-import { attributeValueTypes } from '../../records/valueTypes';
 import { FieldErrorBoundary } from './boundaries/FieldErrorBoundary';
 import { resolveValueRenderer } from './registry';
 import { AttributeValue } from './values/AttributeValue';
 import { ValueWithSuffix } from './values/ValueWithSuffix';
 import { isShown, ValueSuffixContext } from '../suffixes';
-import {
-  SIDE_LABEL_COLUMN,
-  SIDE_LABEL_GAP,
-  SIDE_LABEL_MIN_FIELD_WIDTH,
-} from '../constants';
 
 /** Room between a field and the edge of the tint that marks its findings. */
 const fieldFindingTintInset = 1.5;
-
-/** How far the icons beside a read-only label rise from its centre line. */
-const labelIconLift = '-2px';
 
 export type ResolvedValue = {
   value: unknown;
@@ -115,32 +101,20 @@ export const ValueField = ({
     </Stack>
   );
   const lockIndicator = lock && <FieldLockIndicator reason={lock} />;
-  // An editor lays out its own row; a field it leaves read-only is a row too,
-  // so the layout reads alike throughout.
-  const field =
-    editor ??
-    (renderEditor ? (
-      <RecordFieldRow
-        attribute={attribute}
-        editor={editorReference}
-        readOnly
-        recordId={recordId}
-        resolved={resolved}
-        trailing={lockIndicator}
-      >
-        {value}
-      </RecordFieldRow>
-    ) : (
-      <ReadOnlyField
-        attribute={attribute}
-        editor={editorReference}
-        lockIndicator={lockIndicator}
-        recordId={recordId}
-        resolved={resolved}
-      >
-        {value}
-      </ReadOnlyField>
-    ));
+  // An editor lays out its own row; a value shown, not edited, is a row
+  // too, so a record reads alike wherever it is shown.
+  const field = editor ?? (
+    <RecordFieldRow
+      attribute={attribute}
+      editor={editorReference}
+      readOnly
+      recordId={recordId}
+      resolved={resolved}
+      trailing={lockIndicator}
+    >
+      {value}
+    </RecordFieldRow>
+  );
   return (
     <FieldErrorBoundary
       fallbackMessage={t('views.unableToRenderAttribute', { attribute: label })}
@@ -166,90 +140,5 @@ export const ValueField = ({
         <FieldNotesRow attributeCode={attribute.code} />
       </Stack>
     </FieldErrorBoundary>
-  );
-};
-
-/**
- * A field of a read-only view: its label beside its value when there is
- * room, so values line up in one column to read down, with the field's lock
- * and details after the label.
- */
-const ReadOnlyField = ({
-  attribute,
-  children,
-  editor,
-  lockIndicator,
-  recordId,
-  resolved,
-}: {
-  attribute: Attribute;
-  children: ReactNode;
-  editor?: EditorReference | null;
-  lockIndicator: ReactNode;
-  recordId?: string;
-  resolved?: ResolvedValue;
-}) => {
-  // File and relationship labels lead with what the field holds.
-  const labelIcon =
-    attribute.value_type === attributeValueTypes.file
-      ? fileAttributeIcon(attribute)
-      : attribute.value_type === attributeValueTypes.relationship
-        ? RelationshipIcon
-        : undefined;
-  const label = attributeLabel(attribute);
-  return (
-    <Box sx={{ containerType: 'inline-size' }}>
-      <Box
-        sx={{
-          display: 'grid',
-          rowGap: 0.5,
-          [`@container (min-width: ${SIDE_LABEL_MIN_FIELD_WIDTH}px)`]: {
-            alignItems: 'baseline',
-            columnGap: SIDE_LABEL_GAP,
-            gridTemplateColumns: `${SIDE_LABEL_COLUMN} minmax(0, 1fr)`,
-          },
-        }}
-      >
-        <Box
-          {...{ [fieldLabelAttribute]: attribute.code }}
-          sx={{
-            alignItems: 'center',
-            display: 'flex',
-            gap: 0.5,
-            minWidth: 0,
-          }}
-        >
-          <Typography
-            sx={{ color: 'text.secondary', fontWeight: 'fontWeightBold' }}
-            variant="body2"
-          >
-            {labelIcon ? (
-              <IconLabel icon={labelIcon}>{label}</IconLabel>
-            ) : (
-              label
-            )}
-          </Typography>
-          {/* Centred on the line box, the icons sit low against the
-              label's letters; lifted, they end near its baseline. */}
-          <Box
-            sx={{
-              alignItems: 'center',
-              display: 'flex',
-              gap: 0.5,
-              transform: `translateY(${labelIconLift})`,
-            }}
-          >
-            {lockIndicator}
-            <FieldDiagnosticsButton
-              attribute={attribute}
-              editor={editor}
-              recordId={recordId}
-              resolved={resolved}
-            />
-          </Box>
-        </Box>
-        {children}
-      </Box>
-    </Box>
   );
 };

@@ -66,26 +66,35 @@ views:
     await expect(page).toHaveURL(/\/records\/[0-9a-f-]{36}$/);
     const recordUrl = page.url();
     const recordId = recordUrl.split('/').at(-1)!;
-    // The record page edits the value in place; the table displays it.
-    await expect(input).toHaveValue(number);
+    // At rest the record page shows the number as a link to call; its edit
+    // button opens the input. The table displays it too.
+    const call = page.getByRole('link', { name: `Call ${number}` });
+    const edit = page.getByRole('button', { name: 'Edit phone' });
+    await expect(call).toHaveAttribute('href', 'tel:+12025550123;ext=0042');
     await page.reload();
-    await expect(input).toHaveValue(number);
+    await expect(call).toBeVisible();
     await page.goto(`/explore?blueprint=${code}`);
     await expect(
       page.getByRole('link', { name: `Call ${number}` }),
     ).toHaveAttribute('href', 'tel:+12025550123;ext=0042');
     await page.goto(recordUrl);
+    await edit.click();
     await expect(input).toHaveValue(number);
     await input.fill('020 7946 0958');
     await commitField(page, recordId, input, 'Enter');
     await page.reload();
-    await expect(input).toHaveValue('020 7946 0958');
+    // A number that cannot be dialled as written shows as text.
+    await expect(
+      page.getByText('020 7946 0958', { exact: true }),
+    ).toBeVisible();
+    await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
     await page.goto(`/explore?blueprint=${code}`);
     await expect(
       page.getByText('020 7946 0958', { exact: true }),
     ).toBeVisible();
     await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
     await page.goto(recordUrl);
+    await edit.click();
     await input.clear();
     await commitField(page, recordId, input);
     await page.reload();

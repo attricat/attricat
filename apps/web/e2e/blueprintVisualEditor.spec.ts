@@ -310,14 +310,15 @@ test('lays out the record page with blocks', async ({ page }) => {
   await expect(block('Record heading')).toContainText('Name');
   await expect(block('Price')).toBeVisible();
 
-  // Clicking a field in the preview opens its block here.
+  // Clicking a field's label in the preview opens its block here, and a
+  // second click lets go of it.
   const priceTitle = block('Price').getByRole('button', { name: /^Price/ });
-  await page
+  const priceLabel = page
     .getByRole('region', { name: 'Preview' })
-    .locator('[data-field-code="price"]')
-    .click();
+    .locator('[data-field-label="price"]');
+  await priceLabel.click();
   await expect(priceTitle).toHaveAttribute('aria-expanded', 'true');
-  await priceTitle.click();
+  await priceLabel.click();
   await expect(priceTitle).toHaveAttribute('aria-expanded', 'false');
 
   // Notes goes into tabs, and Price follows it there.

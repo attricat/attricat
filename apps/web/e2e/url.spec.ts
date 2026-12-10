@@ -54,7 +54,15 @@ views:
     ).toBeVisible();
     await expect(page.locator('a[href^="javascript:"]')).toHaveCount(0);
     await page.goto(`/records/${record.id}`);
+    // At rest the record page shows the address, as text where it is unsafe
+    // to open; its edit button opens the input.
     const input = page.getByRole('textbox', { name: 'website' });
+    const edit = page.getByRole('button', { name: 'Edit website' });
+    await expect(
+      page.getByText('javascript:alert(1)', { exact: true }),
+    ).toBeVisible();
+    await expect(page.locator('a[href^="javascript:"]')).toHaveCount(0);
+    await edit.click();
     await expect(input).toHaveAttribute('type', 'url');
     await expect(input).toHaveValue('javascript:alert(1)');
     await expect(page.locator('a[href^="javascript:"]')).toHaveCount(0);
@@ -71,7 +79,9 @@ views:
     await input.fill('https://example.com/a?query=1#section');
     await commitField(page, record.id, input, 'Enter');
     await page.reload();
-    await expect(input).toHaveValue('https://example.com/a?query=1#section');
+    await expect(
+      page.getByRole('link', { name: /https:\/\/example.com\/a/ }),
+    ).toBeVisible();
     await page.goto(`/explore?blueprint=${code}`);
     const link = page.getByRole('link', { name: /https:\/\/example.com\/a/ });
     await expect(link).toHaveAttribute('target', '_blank');
@@ -82,6 +92,7 @@ views:
       await expect(link).toBeFocused({ timeout: 1_000 });
     }).toPass();
     await page.goto(`/records/${record.id}`);
+    await edit.click();
     await input.clear();
     await commitField(page, record.id, input);
     await page.reload();

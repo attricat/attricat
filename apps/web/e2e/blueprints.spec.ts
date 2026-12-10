@@ -27,12 +27,11 @@ test('previews blueprint views and inspects revision metadata', async ({
   await page.goto(`/manage/blueprints/${blueprint.blueprint.id}`);
   await page.getByRole('tab', { name: 'Views' }).click();
   await page.getByRole('tab', { name: 'Edit', exact: true }).click();
-  await fieldByLabel(page, 'title').fill('Sandbox title');
-  await page.getByRole('tab', { name: 'Record page', exact: true }).click();
+  // The sandbox lays the record out as its page does, detail view and all.
   await expect(
     page.getByRole('heading', { name: 'Preview detail' }),
   ).toBeVisible();
-  await expect(page.getByText('Sandbox title')).toBeVisible();
+  await fieldByLabel(page, 'title').fill('Sandbox title');
   await page.getByRole('tab', { name: 'Explorer table', exact: true }).click();
   await expect(
     page.getByRole('cell', { name: 'Sandbox title', exact: true }),
