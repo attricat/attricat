@@ -190,6 +190,27 @@ describe('ImageGalleryEditor', () => {
     expect(onChange).toHaveBeenCalledWith(ids([files[0], files[2]]));
   });
 
+  it('removes the image the preview shows from its actions', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn().mockResolvedValue(true);
+    renderEditor(
+      <ImageGalleryEditor
+        files={files}
+        ordered={false}
+        disabled={false}
+        onChange={onChange}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Preview back.png' }));
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(
+      screen.getByRole('menuitem', { name: 'Remove attachment' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Remove attachment' }));
+    expect(onChange).toHaveBeenCalledWith(ids([files[0], files[2]]));
+  });
+
   it('blocks every mutation while disabled, including an open removal', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn().mockResolvedValue(true);

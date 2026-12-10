@@ -93,6 +93,10 @@ export const useBlueprintFieldDiagnostics = ({
   return useMemo(
     () => ({
       attributes,
+      blueprint:
+        revisionId === undefined || revisionVersion === undefined
+          ? undefined
+          : { id: revisionId, version: revisionVersion },
       connections,
       contextCode,
       contextId,
@@ -113,6 +117,8 @@ export const useBlueprintFieldDiagnostics = ({
       findings.error,
       findingsStatus,
       readsFindings,
+      revisionId,
+      revisionVersion,
       showsRecord,
     ],
   );

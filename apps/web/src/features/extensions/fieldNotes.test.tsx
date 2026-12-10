@@ -127,12 +127,18 @@ beforeEach(() => {
 });
 
 describe('field notes', () => {
-  it("shows each field's badges and notes below it, and file notes below the file", async () => {
+  it("shows each field's badges and notes below it, and a file's notes from a button beside it", async () => {
+    const user = userEvent.setup();
     request.mockResolvedValue(notes());
     renderRecord();
 
     expect(await screen.findByText('price = net * 1.23')).toBeTruthy();
     expect(screen.getByText('Computed')).toBeTruthy();
+    // A file's notes wait behind its button, not to crowd the files.
+    expect(screen.queryByText('Last document: summary')).toBeNull();
+    await user.click(
+      screen.getByRole('button', { name: 'More about report.pdf' }),
+    );
     expect(screen.getByText('Last document: summary')).toBeTruthy();
     expect(request).toHaveBeenCalledWith(
       '/api/records/extension-field-notes',

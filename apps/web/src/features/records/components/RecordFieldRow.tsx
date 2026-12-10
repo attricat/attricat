@@ -1,12 +1,20 @@
 import { Box, Typography, type SxProps, type Theme } from '@mui/material';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { visuallyHiddenSx } from '../../../components/VisuallyHidden';
 import {
   SIDE_LABEL_COLUMN,
   SIDE_LABEL_GAP,
   SIDE_LABEL_MIN_FIELD_WIDTH,
 } from '../../views/constants';
-import { outlinedInputPadding, quietOutlines } from './recordFieldRowLayout';
+import type { ResolvedValue } from '../../views/components/ValueField';
+import { attributeKindIcon } from '../../visual-editor/fieldKindIcons';
+import type { Attribute, EditorReference } from '../api';
+import { attributeLabel } from '../recordDisplay';
+import { FieldDiagnosticsButton } from './FieldDiagnosticsButton';
+import {
+  fieldLabelAttribute,
+  outlinedInputPadding,
+} from './recordFieldRowLayout';
 
 /**
  * Hides each editor's own label: the row shows the field's label instead.
@@ -19,23 +27,8 @@ const editorLabelSx = {
   '& .MuiOutlinedInput-notchedOutline legend': { maxWidth: 0 },
 };
 
-/**
- * At rest an input shows no outline or dropdown arrow, so the row reads as
- * label and value. Pointing at the field, focusing it or an error gives back
- * the theme's own control, so every field stays one click or Tab away from
- * editing.
- */
-const restingSx = {
-  ...(quietOutlines && {
-    '&:not(:hover):not(:focus-within):not(:has(.Mui-error))': {
-      '& .MuiOutlinedInput-root .MuiOutlinedInput-notchedOutline': {
-        borderColor: 'transparent',
-      },
-      '& .MuiSelect-icon, & .MuiAutocomplete-endAdornment': {
-        visibility: 'hidden',
-      },
-    },
-  }),
+/** What every edited value does, quiet or not. */
+const editorStatesSx = {
   // A link, email address or phone number reads as something to open, as its
   // read-only display does, until the field is being edited.
   '&:not(:focus-within) input:is([type="url"], [type="email"], [type="tel"])': {
@@ -48,10 +41,25 @@ const restingSx = {
   },
 };
 
+/**
+ * A quiet input shows no outline or dropdown arrow at rest, so the row reads
+ * as label and value. Pointing at it, focusing it or an error gives back the
+ * theme's control; an empty field keeps it, so it still shows where to type.
+ */
+const quietSx = {
+  '&:not(:hover):not(:focus-within):not(:has(.Mui-error)):not([data-empty])': {
+    '& .MuiOutlinedInput-root .MuiOutlinedInput-notchedOutline': {
+      borderColor: 'transparent',
+    },
+    '& .MuiSelect-icon, & .MuiAutocomplete-endAdornment': {
+      visibility: 'hidden',
+    },
+  },
+};
+
 const rowSx: SxProps<Theme> = {
   containerType: 'inline-size',
-  // Read-only fields lay their labels out the same way, so all values line
-  // up in one column.
+  position: 'relative',
   [`@container (min-width: ${SIDE_LABEL_MIN_FIELD_WIDTH}px)`]: {
     '& > [data-field-row]': {
       columnGap: SIDE_LABEL_GAP,
@@ -64,66 +72,131 @@ const rowSx: SxProps<Theme> = {
       pt: `${outlinedInputPadding.block}px`,
     },
   },
+  // In a form saved with Save, a field the user changed carries a bar at its
+  // leading edge, outside the row; the Save action counts them, so colour is
+  // never the only sign.
+  '&[data-changed]::before': {
+    bgcolor: 'action.changed',
+    borderRadius: 0.5,
+    bottom: 6,
+    content: '""',
+    left: -12,
+    position: 'absolute',
+    top: 6,
+    width: 3,
+  },
 };
 
-const valueSx: SxProps<Theme> = [
-  editorLabelSx,
-  restingSx,
-  {
-    minWidth: 0,
-    position: 'relative',
-    // Values shown another way sit where an input's value does, so rows
-    // and the columns beside them line up whatever their fields are.
-    '&:not(:has(.MuiOutlinedInput-root, [data-field-at-rest]))': {
-      paddingBlock: `${outlinedInputPadding.block}px`,
-      paddingInlineStart: `${outlinedInputPadding.inline}px`,
-    },
+const labelSx = {
+  alignItems: 'center',
+  // Keeps to the top of its row, beside the value's first line, however tall
+  // the value runs.
+  alignSelf: 'start',
+  display: 'flex',
+  gap: 1,
+  minWidth: 0,
+};
+
+const valueBaseSx = {
+  minWidth: 0,
+  position: 'relative',
+  // Values shown another way sit where an input's value does, so rows and
+  // the columns beside them line up whatever their fields are.
+  '&:not(:has(.MuiOutlinedInput-root, [data-field-at-rest]))': {
+    paddingBlock: `${outlinedInputPadding.block}px`,
+    paddingInlineStart: `${outlinedInputPadding.inline}px`,
   },
+};
+
+const editorValueSx: SxProps<Theme> = [
+  valueBaseSx,
+  editorLabelSx,
+  editorStatesSx,
+];
+const quietEditorValueSx: SxProps<Theme> = [
+  valueBaseSx,
+  editorLabelSx,
+  editorStatesSx,
+  quietSx,
 ];
 
 /**
- * One field of a record as a row: its label, then its value, beside each
- * other where the row is wide enough and stacked where it is not.
+ * One field of a record as a row: its type icon, which opens the field's
+ * details, and label, then its value, beside each other where the row is
+ * wide enough and stacked where it is not. The record page, its blueprint
+ * preview and record forms all lay their fields out with it, so a field
+ * looks the same wherever it is read or edited.
  */
 export const RecordFieldRow = ({
-  leading,
-  label,
-  required,
+  attribute,
+  changed = false,
   children,
+  editor,
+  empty = false,
+  quiet = false,
+  readOnly = false,
+  recordId,
+  required = false,
+  resolved,
+  trailing,
 }: {
-  /** Shown before the label, such as the field's type icon. */
-  leading?: ReactNode;
-  label: string;
-  required?: boolean;
+  attribute: Attribute;
+  /** The user changed the field in a form saved with Save. */
+  changed?: boolean;
   children: ReactNode;
-}) => (
-  <Box sx={rowSx}>
-    <Box data-field-row>
-      <Box
-        data-field-label
-        // Keeps to the top of its row, beside the value's first line, however
-        // tall the value runs.
-        sx={{
-          alignItems: 'center',
-          alignSelf: 'start',
-          display: 'flex',
-          gap: 1,
-          minWidth: 0,
-        }}
-      >
-        {leading}
-        {/* The editor carries the accessible label; this one is only seen. */}
-        <Typography
-          aria-hidden
-          color="textSecondary"
-          sx={{ overflowWrap: 'anywhere' }}
-          variant="body2"
+  /** An extension's attribute editor the view names, for the details. */
+  editor?: EditorReference | null;
+  /** The field has no value, so a quiet field keeps its outline. */
+  empty?: boolean;
+  /**
+   * The field is read more than written, as on the record page: its input
+   * shows an outline only when pointed at, focused, empty or in error.
+   */
+  quiet?: boolean;
+  /**
+   * The value is shown, not edited, so the row's label names the field for
+   * assistive technology too; an editor otherwise carries the name.
+   */
+  readOnly?: boolean;
+  recordId?: string;
+  required?: boolean;
+  resolved?: ResolvedValue;
+  /** Shown after the label, such as why the field is locked. */
+  trailing?: ReactNode;
+}) => {
+  // Reading the kind can parse the attribute's schema text.
+  const icon = useMemo(() => attributeKindIcon(attribute), [attribute]);
+  return (
+    <Box data-changed={changed || undefined} sx={rowSx}>
+      <Box data-field-row>
+        <Box {...{ [fieldLabelAttribute]: attribute.code }} sx={labelSx}>
+          <FieldDiagnosticsButton
+            attribute={attribute}
+            editor={editor}
+            icon={icon}
+            recordId={recordId}
+            resolved={resolved}
+          />
+          <Typography
+            aria-hidden={readOnly ? undefined : true}
+            color="textSecondary"
+            sx={{ overflowWrap: 'anywhere' }}
+            variant="body2"
+          >
+            {attributeLabel(attribute)}
+            {required && <span> *</span>}
+          </Typography>
+          {trailing}
+        </Box>
+        <Box
+          data-empty={empty || undefined}
+          sx={
+            readOnly ? valueBaseSx : quiet ? quietEditorValueSx : editorValueSx
+          }
         >
-          {label}
-          {required && <span> *</span>}
-        </Typography>
+          {children}
+        </Box>
       </Box>
-      <Box sx={valueSx}>{children}</Box>
     </Box>
-  </Box>
-);
+  );
+};

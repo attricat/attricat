@@ -30,11 +30,12 @@ export const VIEW_SECTION_PADDING = 2.5;
 /** A tab's height without an icon; a marked tab keeps it despite its icon. */
 export const VIEW_TAB_MIN_HEIGHT = 48;
 export const VIEW_LAYOUT_SPACING = 2;
-/** Rows of editable fields need room for their floating labels and help text. */
+/** Between the columns and blocks of a layout that edits fields. */
 export const VIEW_EDIT_LAYOUT_SPACING = 8;
 /**
- * Rows of fields labelled beside their value need no room for a floating
- * label, and show their help text only while in use.
+ * Between the rows of a layout that edits fields: labelled beside their
+ * values, they need no room for a floating label, and show their help text
+ * only while in use.
  */
 export const VIEW_FIELD_ROW_SPACING = 2;
 /** Space between a tab strip and its panel, clear of a first floating label. */

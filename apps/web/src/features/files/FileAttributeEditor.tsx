@@ -5,13 +5,10 @@ import {
   FormControl,
   FormHelperText,
   FormLabel,
-  IconButton,
   Stack,
-  Tooltip,
 } from '@mui/material';
-import { CloudUploadIcon, InfoIcon } from 'lucide-react';
+import { CloudUploadIcon } from 'lucide-react';
 import { IconLabel } from '../../components/IconLabel';
-import { compactIconSize } from '../../components/iconSizes';
 import { useId, useRef, useState } from 'react';
 import { ImageGalleryEditor } from './ImageGalleryEditor';
 import { useTranslation } from 'react-i18next';
@@ -59,11 +56,11 @@ const FileAttributeEditorContent = (props: FileAttributeEditorProps) => {
     onRetry: () => uploads.retry(item),
     onRemove: () => uploads.removePending(item.id),
   });
+  // Why files wait to upload; that they otherwise save at once is in the
+  // field's details.
   const savingHelp = uploads.deferred
     ? t('files.uploadedOnCreate')
-    : !recordId
-      ? t('files.saveRecordBeforeUploading')
-      : !disabled && t('files.savedImmediately');
+    : !recordId && t('files.saveRecordBeforeUploading');
 
   return (
     // A fieldset names the drop zone, queue and gallery as one field, with
@@ -87,22 +84,18 @@ const FileAttributeEditorContent = (props: FileAttributeEditorProps) => {
       </FormLabel>
       <Stack spacing={1}>
         {(helperText || savingHelp) && (
-          <Box sx={{ alignItems: 'center', display: 'flex', gap: 0.5 }}>
+          <Stack spacing={0.5}>
             {helperText && (
               <FormHelperText error={false} id={helpId} sx={{ m: 0 }}>
                 <FieldHint>{helperText}</FieldHint>
               </FormHelperText>
             )}
             {savingHelp && (
-              // Focusable so keyboard users can read it; it also describes
-              // the button for assistive technology.
-              <Tooltip describeChild enterTouchDelay={0} title={savingHelp}>
-                <IconButton aria-label={t('files.savingHelp')} size="small">
-                  <InfoIcon size={compactIconSize} />
-                </IconButton>
-              </Tooltip>
+              <FormHelperText error={false} sx={{ m: 0 }}>
+                <FieldHint>{savingHelp}</FieldHint>
+              </FormHelperText>
             )}
-          </Box>
+          </Stack>
         )}
         {error && (
           <FormHelperText id={errorId} sx={{ m: 0 }}>

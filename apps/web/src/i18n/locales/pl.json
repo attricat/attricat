@@ -842,7 +842,9 @@
       "editorFailed": "Zatrzymany: {{reason}} Pole używa domyślnej kontrolki.",
       "editorUnavailable": "Niedostępny: rozszerzenie jest wyłączone, nie ma uprawnienia albo nie deklaruje już tego edytora. Pole używa domyślnej kontrolki.",
       "editorUndeclared": "Ten edytor nie obsługuje wartości typu tego pola. Pole używa domyślnej kontrolki.",
-      "openExtension": "Otwórz rozszerzenie"
+      "openExtension": "Otwórz rozszerzenie",
+      "files": "Pliki",
+      "showInBlueprint": "Pokaż w schemacie"
     },
     "loadingContexts": "Wczytywanie kontekstów...",
     "loadingFields": "Wczytywanie pól...",
@@ -2401,8 +2403,7 @@
     "confirmRemove": "Usuń załącznik",
     "removeImageExplanation": "Usunąć ten załącznik z bieżącego kontekstu? Inne użycia i zachowana historia nie zostaną usunięte.",
     "removeQueuedFile": "Usuń {{filename}} z kolejki przesyłania",
-    "savedImmediately": "Przesyłanie i zmiany załączników są zapisywane od razu, niezależnie od formularza rekordu.",
-    "savingHelp": "Jak zapisywane są pliki",
+    "savedImmediately": "Przesłane pliki i zmiany załączników są zapisywane od razu.",
     "fileEmpty": "Nie dodano {{filename}}: plik jest pusty.",
     "fileTooLarge": "Nie dodano {{filename}}: pliki mogą mieć maksymalnie {{size}}.",
     "fileTypeNotPermitted": "Nie dodano {{filename}}: to pole przyjmuje pliki {{types}}.",
@@ -2675,7 +2676,8 @@
         "eventsHint": "Tutaj pojawiają się zdarzenia wysyłane przez elementy."
       }
     },
-    "contributionHeading": "{{subject}} · {{extension}}"
+    "contributionHeading": "{{subject}} · {{extension}}",
+    "fileNotes": "Więcej o pliku {{filename}}"
   },
   "workspace": {
     "memberSummary": "{{email}} · {{state}}",

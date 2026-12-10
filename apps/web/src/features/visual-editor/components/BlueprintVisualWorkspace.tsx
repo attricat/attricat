@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react';
 import { rangeContains, scanYaml } from '../../../components/yamlOutline';
 import type { RevealDefinition } from '../../definition-editor/definitionReveal';
-import { viewDefinition } from '../../definition-editor/definitionNavigation';
+import {
+  viewDefinition,
+  type DefinitionTarget,
+} from '../../definition-editor/definitionNavigation';
 import { definitionKeys, isVisualViewName } from '../constants';
 import { blueprintEditorTabs, useBlueprintEditorPlace } from '../editorPlace';
 import {
@@ -29,6 +32,22 @@ const fieldBlockPath = (definition: string, code: string) => {
         found = block.path;
     });
   return found;
+};
+
+/** The code of the attribute whose declaration `target` points at. */
+const declaredAttributeCode = (
+  definition: string,
+  target: DefinitionTarget,
+): string | undefined => {
+  const declared = scanYaml(definition).entries.find(
+    ({ path, valueRange }) =>
+      path.length === 3 &&
+      path[0] === definitionKeys.attributes &&
+      path[2] === definitionKeys.code &&
+      valueRange !== undefined &&
+      rangeContains(target.block, valueRange.start),
+  );
+  return typeof declared?.value === 'string' ? declared.value : undefined;
 };
 
 /** The visual blueprint editor in its workspace. */
@@ -75,16 +94,8 @@ export const BlueprintVisualWorkspace = ({
         showView(name);
         return;
       }
-      const declared = entries.find(
-        ({ path, valueRange }) =>
-          path.length === 3 &&
-          path[0] === definitionKeys.attributes &&
-          path[2] === definitionKeys.code &&
-          valueRange !== undefined &&
-          rangeContains(target.block, valueRange.start),
-      );
-      if (typeof declared?.value !== 'string') return;
-      const code = declared.value;
+      const code = declaredAttributeCode(definition, target);
+      if (code === undefined) return;
       // On the record page layout, a field leads to the block showing it.
       if (
         place.tab === blueprintEditorTabs.views &&
@@ -107,6 +118,22 @@ export const BlueprintVisualWorkspace = ({
     },
     [definition, place.tab, place.view, setTab, showView],
   );
+  // A second click in the preview lets go of the field: its layout block, or
+  // the settings it opened.
+  const deselect = useMemo<RevealDefinition>(
+    () => (target) => {
+      setFocused(undefined);
+      const code = declaredAttributeCode(definition, target);
+      if (code === undefined) return;
+      setExpanded((current) => {
+        if (!current.has(code)) return current;
+        const next = new Set(current);
+        next.delete(code);
+        return next;
+      });
+    },
+    [definition],
+  );
   // The preview shows the view the Views tab edits, at the block being set
   // up in the record page layout.
   const cursor = useMemo(() => {
@@ -126,6 +153,7 @@ export const BlueprintVisualWorkspace = ({
     <VisualDefinitionWorkspace
       check={check}
       cursor={cursor}
+      deselect={deselect}
       layout={layout}
       onSave={onSave}
       onShowYaml={onShowYaml}

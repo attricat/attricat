@@ -24,6 +24,7 @@ import {
   useFieldFindings,
   worstSeverity,
 } from '../fieldDiagnostics';
+import { fileAttributeHint } from '../attributeHints';
 import { attributeLabel } from '../recordDisplay';
 import { attributeValueTypes } from '../valueTypes';
 import { useRevealField } from '../../views/fieldReveal';
@@ -41,6 +42,7 @@ import {
   type AttributeEditorDiagnosis,
 } from '../../extensions/native/attributeEditorStatus';
 import { CopyIconButton } from '../../../components/CopyIconButton';
+import { RouterLink } from '../../../components/RouterLink';
 
 const diagnosticsPopoverMaxWidth = 360;
 /** Keeps a type icon button about as tall as a line of its label. */
@@ -95,8 +97,12 @@ const PlainTypeIcon = ({ icon: Icon }: { icon: LucideIcon }) => (
   </Box>
 );
 
+/** A field's code, in the monospace face, wrapping anywhere if long. */
+const codeSx = { fontFamily: monoFontFamily, overflowWrap: 'anywhere' };
+
 const FieldDiagnostics = ({
   attribute,
+  recordId,
   resolved,
   editorDiagnosis,
   icon: typeIcon,
@@ -187,13 +193,28 @@ const FieldDiagnostics = ({
           </Typography>
           <FieldDiagnosticSection title={t('records.fieldDiagnostics.code')}>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-              <Typography
-                component="code"
-                sx={{ fontFamily: monoFontFamily, overflowWrap: 'anywhere' }}
-                variant="body2"
-              >
-                {attribute.code}
-              </Typography>
+              {diagnostics.blueprint ? (
+                // The code leads to its blueprint, which points it out.
+                <Tooltip title={t('records.fieldDiagnostics.showInBlueprint')}>
+                  <RouterLink
+                    params={{ blueprintId: diagnostics.blueprint.id }}
+                    search={{
+                      attribute: attribute.code,
+                      version: diagnostics.blueprint.version,
+                    }}
+                    sx={codeSx}
+                    to="/manage/blueprints/$blueprintId"
+                    underline="hover"
+                    variant="body2"
+                  >
+                    <code>{attribute.code}</code>
+                  </RouterLink>
+                </Tooltip>
+              ) : (
+                <Typography component="code" sx={codeSx} variant="body2">
+                  {attribute.code}
+                </Typography>
+              )}
               <CopyIconButton
                 label={t('records.fieldDiagnostics.copyCode')}
                 value={attribute.code}
@@ -241,6 +262,19 @@ const FieldDiagnostics = ({
                 </Typography>
               )}
           </FieldDiagnosticSection>
+          {attribute.file_policy && (
+            <FieldDiagnosticSection title={t('records.fieldDiagnostics.files')}>
+              <Typography variant="body2">
+                {fileAttributeHint(attribute, t)}
+              </Typography>
+              {/* A new record's files wait for it; the editor says so. */}
+              {recordId && !attribute.readonly && (
+                <Typography color="textSecondary" variant="body2">
+                  {t('files.savedImmediately')}
+                </Typography>
+              )}
+            </FieldDiagnosticSection>
+          )}
           <FieldValueSource attribute={attribute} resolved={resolved} />
           {connections.length > 0 && (
             <FieldDiagnosticSection

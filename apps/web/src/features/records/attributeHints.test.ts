@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
 import type { Attribute } from './api';
-import { attributeHint, attributeMaxLength } from './attributeHints';
+import {
+  attributeHint,
+  attributeMaxLength,
+  fileAttributeHint,
+} from './attributeHints';
+
+const filePolicy = {
+  cardinality: 'one' as const,
+  ordered: false,
+  allowed_mime_groups: [],
+  allowed_extensions: ['.pdf'],
+  purposes: [],
+  image_only: false,
+};
 
 const t = i18n.t.bind(i18n);
 const attribute = (overrides: Partial<Attribute>) =>
@@ -110,7 +123,7 @@ describe('attributeHint', () => {
 
   it('summarizes a file policy', () => {
     expect(
-      attributeHint(
+      fileAttributeHint(
         attribute({
           value_type: 'file',
           file_policy: {
@@ -127,7 +140,7 @@ describe('attributeHint', () => {
       ),
     ).toBe('Images · up to 5.0 MB each · several files, in order.');
     expect(
-      attributeHint(
+      fileAttributeHint(
         attribute({
           value_type: 'file',
           file_policy: {
@@ -142,6 +155,13 @@ describe('attributeHint', () => {
         t,
       ),
     ).toBe('PDF · one file.');
+    // The field's details show the policy, not its helper text.
+    expect(
+      attributeHint(
+        attribute({ value_type: 'file', file_policy: filePolicy }),
+        t,
+      ),
+    ).toBe(undefined);
   });
 
   it('says nothing without a description or limits', () => {

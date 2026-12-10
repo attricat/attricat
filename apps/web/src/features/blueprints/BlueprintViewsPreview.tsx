@@ -10,7 +10,7 @@ import {
 } from '@mui/material';
 import { CodeXmlIcon, InfoIcon } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useRef, useState } from 'react';
+import { createElement, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { compactIconSize } from '../../components/iconSizes';
 import { scanYaml, type YamlOutline } from '../../components/yamlOutline';
@@ -23,6 +23,7 @@ import {
 } from '../definition-editor/definitionNavigation';
 import {
   useDefinitionCursor,
+  useDeselectDefinition,
   useRevealDefinition,
 } from '../definition-editor/definitionReveal';
 import type {
@@ -38,14 +39,19 @@ import { attributeLabel } from '../records/recordDisplay';
 import { useRecordContextSelection } from '../records/useRecordContexts';
 import { useBlueprintFieldDiagnostics } from '../records/useBlueprintFieldDiagnostics';
 import { EditableRecordLayout } from '../views/components/EditableRecordLayout';
-import { RecordView } from '../views/components/RecordView';
+import { AttributeValue } from '../views/components/values/AttributeValue';
+import { RecordFieldRow } from '../records/components/RecordFieldRow';
+import { fieldLabelAttribute } from '../records/components/recordFieldRowLayout';
 import { RecordWritesContext } from '../views/recordWrites';
 import {
   FieldRevealContext,
   RevealFieldContext,
   useFieldReveal,
 } from '../views/fieldReveal';
-import { resolveEditComponent } from '../views/components/registry';
+import {
+  resolveEditComponent,
+  resolveValueRenderer,
+} from '../views/components/registry';
 import {
   headingEditableAttributes,
   unplacedEditableAttributes,
@@ -62,19 +68,15 @@ import { RenderedBlueprintView } from './RenderedBlueprintView';
 import { SandboxAttributeEditor } from './SandboxAttributeEditor';
 import { sandboxValidation, sandboxValuesForFields } from './sandboxValues';
 
-/**
- * What a click in a field works rather than leading to the definition: a
- * label too, since it hands the click on to its input.
- */
-const interactiveSelector =
-  'a, button, input, label, select, textarea, [contenteditable], [role="button"], [role="combobox"], [role="checkbox"], [role="option"], [role="slider"], [role="switch"], [role="tab"]';
-
 type ViewTab = readonly [name: string, view: ViewDefinition | undefined];
 
-/** The sandbox editor, using the detail layout, always comes first. */
+/**
+ * The sandbox editor comes first. It lays fields out as the record page
+ * does, so it stands for the detail view, which has no tab of its own.
+ */
 const viewTabs = (views: Blueprint['views']): ViewTab[] => [
   [sandboxEditTab, views.detail],
-  ...Object.entries(views),
+  ...Object.entries(views).filter(([name]) => name !== sandboxEditView),
 ];
 
 export const BlueprintViewsPreview = ({
@@ -149,16 +151,17 @@ export const BlueprintViewsPreview = ({
     revision,
   });
   const revealDefinition = useRevealDefinition();
+  const deselectDefinition = useDeselectDefinition();
   // Field details buttons are on by default here, where blueprints are built.
   const [detailsHidden, setDetailsHidden] = useState(false);
   const fieldDiagnostics = useMemo(() => {
-    if (!revealDefinition || definition === undefined)
-      return { ...diagnostics, detailsHidden };
+    // Codes lead into the definition here, not to the blueprint's page.
+    const shown = { ...diagnostics, blueprint: undefined, detailsHidden };
+    if (!revealDefinition || definition === undefined) return shown;
     // Every field asks on each render, so the definition is scanned once.
     let outline: YamlOutline | undefined;
     return {
-      ...diagnostics,
-      detailsHidden,
+      ...shown,
       showInDefinition: (code: string) => {
         outline ??= scanYaml(definition);
         const target = attributeTarget(outline, code);
@@ -192,6 +195,13 @@ export const BlueprintViewsPreview = ({
       ? section.code
       : section?.field;
   const sectionKey = section && JSON.stringify(section);
+  // A second click on the selected field's label deselects it, until the
+  // cursor moves on or the label is clicked again.
+  const [deselectedSection, setDeselectedSection] = useState<string>();
+  const selectedCode =
+    sectionKey !== undefined && sectionKey === deselectedSection
+      ? undefined
+      : followedCode;
   const sectionView =
     section?.kind === definitionSectionKinds.view ? section.name : undefined;
   const [followedSection, setFollowedSection] = useState<string>();
@@ -201,50 +211,76 @@ export const BlueprintViewsPreview = ({
     setFollowedView(sectionView);
     if (section?.kind === definitionSectionKinds.attribute)
       setSelectedView(sandboxEditTab);
-    // Arriving at a view shows its tab. Within it, the sandbox editor counts
-    // as the record page, so moving between its blocks keeps the editor open.
-    else if (
-      sectionView !== undefined &&
-      (sectionView !== followedView || sectionView !== viewName) &&
-      tabs.some(([name]) => name === sectionView)
-    )
-      setSelectedView(sectionView);
+    // Arriving at a view shows its tab, the sandbox editor for the detail
+    // view.
+    else if (sectionView !== undefined) {
+      const tab =
+        sectionView === sandboxEditView ? sandboxEditTab : sectionView;
+      if (
+        (sectionView !== followedView || tab !== activeViewName) &&
+        tabs.some(([name]) => name === tab)
+      )
+        setSelectedView(tab);
+    }
     if (followedCode) revealField(followedCode, { focus: false });
   }
   const updateField = (code: string, value: string) =>
     setFields((current) => ({ ...current, [code]: value }));
-  // Display components on the detail layout edit with their paired editor.
+  // Display components on the detail layout edit with their paired editor,
+  // in rows like the record page's.
   const renderEditor = (
     attribute: Attribute,
     component?: ComponentReference | null,
-  ) => (
-    // Marks where the field is, to lead to it from a connected field.
-    <Box data-field-code={attribute.code}>
-      {previewRecordId && !isSandboxEditable(attribute) ? (
-        // The sandbox cannot edit links; it shows the chosen record's.
-        <RecordView
-          attributes={[attribute]}
-          contextId={contextId ?? undefined}
-          recordId={previewRecordId}
-          values={values}
-        />
-      ) : (
-        <SandboxAttributeEditor
+  ) => {
+    if (previewRecordId && !isSandboxEditable(attribute)) {
+      // The sandbox cannot edit links; it shows the chosen record's.
+      return (
+        <RecordFieldRow
           attribute={attribute}
-          component={resolveEditComponent(component) ?? component}
-          error={validation.fieldErrors[attribute.code]}
-          onChange={(value) => updateField(attribute.code, value)}
-          value={fields[attribute.code] ?? ''}
-        />
-      )}
-    </Box>
-  );
+          readOnly
+          recordId={previewRecordId}
+          resolved={values[attribute.code]}
+        >
+          {/* Marks where the field is, to lead to it from a connected field. */}
+          <Box data-field-code={attribute.code}>
+            {createElement(resolveValueRenderer(component) ?? AttributeValue, {
+              attribute,
+              component,
+              contextId: contextId ?? undefined,
+              recordId: previewRecordId,
+              value: values[attribute.code]?.value,
+            })}
+          </Box>
+        </RecordFieldRow>
+      );
+    }
+    const value = fields[attribute.code] ?? '';
+    return (
+      <RecordFieldRow
+        attribute={attribute}
+        empty={value === ''}
+        quiet
+        recordId={previewRecordId}
+        resolved={values[attribute.code]}
+      >
+        <Box data-field-code={attribute.code}>
+          <SandboxAttributeEditor
+            attribute={attribute}
+            component={resolveEditComponent(component) ?? component}
+            error={validation.fieldErrors[attribute.code]}
+            onChange={(next) => updateField(attribute.code, next)}
+            value={value}
+          />
+        </Box>
+      </RecordFieldRow>
+    );
+  };
   const editable = attributes.filter((attribute) => !attribute.readonly);
-  // Fields the definition declares, which a click shows there; one from a
-  // mixin, say, is declared elsewhere and so does not look clickable.
-  const revealableFields = attributes
+  // Labels of fields the definition declares, which a click shows there; one
+  // from a mixin, say, is declared elsewhere and so does not look clickable.
+  const revealableLabels = attributes
     .filter(({ code }) => fieldDiagnostics.showInDefinition?.(code))
-    .map(({ code }) => `& [data-field-code=${JSON.stringify(code)}]`)
+    .map(({ code }) => `& [${fieldLabelAttribute}=${JSON.stringify(code)}]`)
     .join(', ');
 
   return (
@@ -332,30 +368,41 @@ export const BlueprintViewsPreview = ({
       <Paper
         {...tabId.panel(activeViewIndex)}
         onClick={(event) => {
-          // A click on a field, but not on one of its controls, shows it in
-          // the definition, so typing a sandbox value stays in the preview.
+          // A click on a field's label shows it in the definition; one in
+          // its value works the field, as on the record page. The label's
+          // type icon opens the field's details instead.
           const target = event.target as HTMLElement;
-          if (target.closest(interactiveSelector)) return;
-          // Dragging to select a value's text is not a click on the field.
-          if (window.getSelection()?.isCollapsed === false) return;
+          if (target.closest('button')) return;
           const code = target
-            .closest('[data-field-code]')
-            ?.getAttribute('data-field-code');
-          if (code) fieldDiagnostics.showInDefinition?.(code)?.();
+            .closest(`[${fieldLabelAttribute}]`)
+            ?.getAttribute(fieldLabelAttribute);
+          if (!code) return;
+          if (code === selectedCode) {
+            setDeselectedSection(sectionKey);
+            // The editor that selected the field lets go of it too.
+            const target =
+              definition !== undefined &&
+              attributeTarget(scanYaml(definition), code);
+            if (target) deselectDefinition?.(target);
+            return;
+          }
+          setDeselectedSection(undefined);
+          fieldDiagnostics.showInDefinition?.(code)?.();
         }}
         ref={fieldsRef}
         sx={{
           mt: 2,
           p: 2.5,
-          ...(revealableFields && {
-            [revealableFields]: {
-              borderRadius: 1,
+          ...(revealableLabels && {
+            // Pointing at the label colours it as a link, leaving the field
+            // as it is.
+            [revealableLabels]: {
               cursor: 'pointer',
-              '&:hover': { bgcolor: 'action.hover' },
+              '&:hover .MuiTypography-root': { color: 'primary.main' },
             },
           }),
-          ...(followedCode && {
-            [`& [data-field-code=${JSON.stringify(followedCode)}]`]: {
+          ...(selectedCode && {
+            [`& [data-field-code=${JSON.stringify(selectedCode)}]`]: {
               bgcolor: 'action.selected',
               borderRadius: 1,
               // A tinted margin inside a primary ring, so the field stands out.

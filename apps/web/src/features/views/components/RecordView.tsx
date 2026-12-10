@@ -76,8 +76,6 @@ export type RecordViewProps = {
   readOnly?: boolean;
   /** Values of the layout's `suffix` paths, which fields show after a number. */
   suffixValues?: SuffixValues;
-  /** Each field is a row labelled beside its value, so rows sit closer. */
-  fieldRows?: boolean;
 };
 
 export const RecordView = ({
@@ -93,12 +91,13 @@ export const RecordView = ({
   singleColumn = false,
   readOnly = false,
   suffixValues,
-  fieldRows = false,
 }: RecordViewProps) => {
   const { t } = useTranslation();
   const staged = useContext(StagedIncomingContext);
+  // Edited fields are rows labelled beside their values, which sit closer
+  // than the layout's columns and sections.
   const spacing = renderEditor ? VIEW_EDIT_LAYOUT_SPACING : VIEW_LAYOUT_SPACING;
-  const rowSpacing = fieldRows ? VIEW_FIELD_ROW_SPACING : spacing;
+  const rowSpacing = renderEditor ? VIEW_FIELD_ROW_SPACING : spacing;
   const byCode = new Map(
     attributes.map((attribute) => [attribute.code, attribute]),
   );
@@ -292,7 +291,6 @@ export const RecordView = ({
           editor={node.type === viewBlockTypes.field ? node.editor : undefined}
           recordId={recordId}
           key={key}
-          fieldRows={fieldRows}
           renderEditor={renderEditor}
           resolved={values[attribute.code]}
           suffix={

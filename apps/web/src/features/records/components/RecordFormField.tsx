@@ -1,32 +1,14 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Box } from '@mui/material';
 import type { EditorReference } from '../api';
-import { type ReactNode } from 'react';
 import { NewRecordAttributeEditor } from '../../extensions/native/NewRecordAttributeEditor';
+import { RecordFieldRow } from './RecordFieldRow';
 
 /**
- * A field the user changed carries an `action.changed` bar at its leading
- * edge, outside the control; the action bar counts them, so color is never
- * the only sign.
- */
-const changedFieldSx = {
-  position: 'relative',
-  '&[data-changed]::before': {
-    bgcolor: 'action.changed',
-    borderRadius: 0.5,
-    bottom: 6,
-    content: '""',
-    left: -12,
-    position: 'absolute',
-    top: 6,
-    width: 3,
-  },
-} as const;
-
-/**
- * One field of the form, drawn by its extension editor when the view names
- * one. Marks where the field is, to focus it from an error, and that the user
- * changed it.
+ * One field of a form saved with Save, as a row drawn by its extension
+ * editor when the view names one. Its outline always shows, since a form is
+ * for writing. Marks where the field is, to focus it from an error, and that
+ * the user changed it.
  */
 export const RecordFormField = ({
   changed,
@@ -42,19 +24,22 @@ export const RecordFormField = ({
   ComponentProps<typeof NewRecordAttributeEditor>,
   'fallback' | 'reference'
 >) => (
-  <Box
-    data-changed={changed || undefined}
-    data-field-code={editorProps.attribute.code}
-    sx={changedFieldSx}
+  <RecordFieldRow
+    attribute={editorProps.attribute}
+    changed={changed}
+    editor={editor}
+    required={editorProps.required}
   >
-    {editor ? (
-      <NewRecordAttributeEditor
-        {...editorProps}
-        fallback={fallback}
-        reference={editor}
-      />
-    ) : (
-      fallback
-    )}
-  </Box>
+    <Box data-field-code={editorProps.attribute.code}>
+      {editor ? (
+        <NewRecordAttributeEditor
+          {...editorProps}
+          fallback={fallback}
+          reference={editor}
+        />
+      ) : (
+        fallback
+      )}
+    </Box>
+  </RecordFieldRow>
 );

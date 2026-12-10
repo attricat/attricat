@@ -14,9 +14,6 @@ import { FieldValueAtRest } from './FieldValueAtRest';
 import { InlineFieldEditor } from './InlineFieldEditor';
 import { RecordFieldRow } from './RecordFieldRow';
 import { RecordFormAttributeEditor } from './RecordFormAttributeEditor';
-import { attributeLabel } from '../recordDisplay';
-import { attributeKindIcon } from '../../visual-editor/fieldKindIcons';
-import { FieldDiagnosticsButton } from './FieldDiagnosticsButton';
 
 type EditorProps = ComponentProps<typeof RecordFormAttributeEditor>;
 
@@ -102,12 +99,7 @@ export const RecordInlineField = ({
       renderAtRest={
         AtRestDisplay &&
         (({ value, onEdit }) => (
-          <FieldValueAtRest
-            attribute={attribute}
-            labelHidden
-            onEdit={onEdit}
-            required={required}
-          >
+          <FieldValueAtRest attribute={attribute} onEdit={onEdit}>
             <AtRestDisplay
               attribute={attribute}
               component={component}
@@ -177,17 +169,13 @@ export const RecordInlineField = ({
   );
   return (
     <RecordFieldRow
-      leading={
-        <FieldDiagnosticsButton
-          attribute={attribute}
-          editor={editorReference}
-          icon={attributeKindIcon(attribute)}
-          recordId={recordId}
-          resolved={resolvedValues[attribute.code]}
-        />
-      }
-      label={attributeLabel(attribute)}
+      attribute={attribute}
+      editor={editorReference}
+      empty={(saves.fields[attribute.code] ?? '') === ''}
+      quiet
+      recordId={recordId}
       required={required}
+      resolved={resolvedValues[attribute.code]}
     >
       {KeptDisplay && (
         <KeptDisplay

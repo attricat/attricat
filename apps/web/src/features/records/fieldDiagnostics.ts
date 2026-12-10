@@ -30,6 +30,12 @@ export type FieldDiagnostics = {
    */
   findingsStatus?: FieldFindingsStatus;
   findingsError?: Error | null;
+  /**
+   * The blueprint revision that declares the fields, so a field's code leads
+   * to it. The blueprint's own preview has none: it leads into the
+   * definition instead.
+   */
+  blueprint?: { id: string; version: number };
   /** Every attribute of the record, to name connected fields. */
   attributes?: readonly Attribute[];
   /** What the blueprint and its rules tie attributes to. */
