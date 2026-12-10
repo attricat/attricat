@@ -1,5 +1,6 @@
 import { Box, Typography, type SxProps, type Theme } from '@mui/material';
 import { useMemo, type ReactNode } from 'react';
+import { compactIconSize } from '../../../components/iconSizes';
 import { visuallyHiddenSx } from '../../../components/VisuallyHidden';
 import {
   SIDE_LABEL_COLUMN,
@@ -13,9 +14,15 @@ import { attributeLabel } from '../recordDisplay';
 import { FieldDiagnosticsButton } from './FieldDiagnosticsButton';
 import {
   fieldLabelAttribute,
+  fieldLabelGap,
   fieldStatusAttribute,
+  fieldTypeIconPadding,
   outlinedInputPadding,
 } from './recordFieldRowLayout';
+
+/** Where the label's text starts, after the field's type icon. */
+const labelTextInset =
+  compactIconSize + 2 * fieldTypeIconPadding + fieldLabelGap;
 
 /**
  * Hides each editor's own label: the row shows the field's label instead.
@@ -81,6 +88,10 @@ const quietSx = {
 const rowSx: SxProps<Theme> = {
   containerType: 'inline-size',
   position: 'relative',
+  // Under its label, a value's text starts where the label's text does.
+  '& > [data-field-row] > [data-field-value]': {
+    marginInlineStart: `${labelTextInset - outlinedInputPadding.inline}px`,
+  },
   [`@container (min-width: ${SIDE_LABEL_MIN_FIELD_WIDTH}px)`]: {
     '& > [data-field-row]': {
       columnGap: SIDE_LABEL_GAP,
@@ -92,6 +103,7 @@ const rowSx: SxProps<Theme> = {
     '& > [data-field-row] > [data-field-label]': {
       pt: `${outlinedInputPadding.block}px`,
     },
+    '& > [data-field-row] > [data-field-value]': { marginInlineStart: 0 },
   },
   // In a form saved with Save, a field the user changed carries a bar at its
   // leading edge, outside the row; the Save action counts them, so colour is
@@ -114,7 +126,7 @@ const labelSx = {
   // the value runs.
   alignSelf: 'start',
   display: 'flex',
-  gap: 1,
+  gap: `${fieldLabelGap}px`,
   minWidth: 0,
 };
 
@@ -215,6 +227,7 @@ export const RecordFieldRow = ({
         </Box>
         <Box
           data-empty={empty || undefined}
+          data-field-value
           sx={
             readOnly ? valueBaseSx : quiet ? quietEditorValueSx : editorValueSx
           }

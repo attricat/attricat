@@ -12,3 +12,8 @@ export const fieldLabelAttribute = 'data-field-label';
  * cannot change, which shows at rest, unlike a hint.
  */
 export const fieldStatusAttribute = 'data-field-status';
+
+/** Padding around a field's type icon, in pixels, beside its label. */
+export const fieldTypeIconPadding = 2;
+/** Space between a field's type icon and its label text, in pixels. */
+export const fieldLabelGap = 8;

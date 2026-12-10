@@ -42,11 +42,12 @@ import {
   type AttributeEditorDiagnosis,
 } from '../../extensions/native/attributeEditorStatus';
 import { CopyIconButton } from '../../../components/CopyIconButton';
+import { fieldTypeIconPadding } from './recordFieldRowLayout';
 import { RouterLink } from '../../../components/RouterLink';
 
 const diagnosticsPopoverMaxWidth = 360;
 /** Keeps a type icon button about as tall as a line of its label. */
-const typeIconPadding = 0.25;
+const typeIconPadding = `${fieldTypeIconPadding}px`;
 
 type FieldDiagnosticsProps = {
   attribute: Attribute;
