@@ -1,27 +1,22 @@
-import { Box, Stack, Typography } from '@mui/material';
-import type { ReactNode } from 'react';
+import { Stack, Typography } from '@mui/material';
+import { createElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { defaultContextCode } from '../../contexts/constants';
-import { IconLabel } from '../../../components/IconLabel';
 import { FieldNotesRow } from '../../extensions/fieldNotes';
-import { RelationshipIcon } from '../../../components/systemIcons';
-import { fileAttributeIcon } from '../../files/fileAttributeIcon';
 import type {
   Attribute,
   ComponentReference,
   EditorReference,
 } from '../../records/api';
-import { FieldDiagnosticsButton } from '../../records/components/FieldDiagnosticsButton';
 import { FieldLockIndicator } from '../../records/components/FieldLockIndicator';
+import { RecordFieldRow } from '../../records/components/RecordFieldRow';
 import { useFieldLock } from '../../records/fieldLocks';
 import {
-  useFieldDiagnostics,
   useFieldFindings,
   worstSeverity,
 } from '../../records/fieldDiagnostics';
 import { findingSeverityColor } from '../../rules/findingSeverity';
 import { attributeLabel } from '../../records/recordDisplay';
-import { attributeValueTypes } from '../../records/valueTypes';
 import { FieldErrorBoundary } from './boundaries/FieldErrorBoundary';
 import { resolveValueRenderer } from './registry';
 import { AttributeValue } from './values/AttributeValue';
@@ -30,16 +25,6 @@ import { isShown, ValueSuffixContext } from '../suffixes';
 
 /** Room between a field and the edge of the tint that marks its findings. */
 const fieldFindingTintInset = 1.5;
-
-/**
- * The narrowest a read-only field gets before its label moves beside its
- * value, in pixels; narrower, the label stays above.
- */
-const SIDE_LABEL_MIN_FIELD_WIDTH = 480;
-/** How far the icons beside a read-only label rise from its centre line. */
-const labelIconLift = '-2px';
-/** The label column of a field with its label beside its value; longer labels wrap. */
-const SIDE_LABEL_COLUMN = '12rem';
 
 export type ResolvedValue = {
   value: unknown;
@@ -58,6 +43,10 @@ export const ValueField = ({
 }: {
   attribute: Attribute;
   resolved?: ResolvedValue;
+  /**
+   * Edits the field, in a layout where every field is a row labelled beside
+   * its value; it returns nothing for a value the user may not edit.
+   */
   renderEditor?: (
     attribute: Attribute,
     component?: ComponentReference | null,
@@ -73,14 +62,6 @@ export const ValueField = ({
 }) => {
   const { t } = useTranslation();
   const label = attributeLabel(attribute);
-  // File and relationship labels lead with what the field holds.
-  const labelIcon =
-    attribute.value_type === attributeValueTypes.file
-      ? fileAttributeIcon(attribute)
-      : attribute.value_type === attributeValueTypes.relationship
-        ? RelationshipIcon
-        : undefined;
-  // An editor host returns nothing for a value it does not let the user edit.
   const rendered =
     renderEditor?.(attribute, component, editorReference) ?? null;
   // A number input shows the unit at its end.
@@ -90,31 +71,50 @@ export const ValueField = ({
     ) : (
       rendered
     );
-  const showsSuffix = suffix !== undefined && isShown(resolved?.value);
-  // Beside editors a read-only field keeps its label above, as they do.
-  const sideLabels = renderEditor === undefined;
-  const diagnostics = useFieldDiagnostics();
   const findings = useFieldFindings(attribute.code);
   const lock = useFieldLock(attribute.code);
   const severity = findings && worstSeverity(findings);
-  // The diagnostics button keeps beside an editor, clear of its outline,
-  // label and save status.
-  const editorField =
-    editor !== null && diagnostics ? (
-      <Box sx={{ alignItems: 'flex-start', display: 'flex', gap: 0.5 }}>
-        <Box sx={{ flex: 1, minWidth: 0 }}>{editor}</Box>
-        <Box sx={{ flexShrink: 0, pt: 0.25 }}>
-          <FieldDiagnosticsButton
-            attribute={attribute}
-            editor={editorReference}
-            recordId={recordId}
-            resolved={resolved}
-          />
-        </Box>
-      </Box>
-    ) : (
-      editor
-    );
+  // The view's renderer for the value, or the plain one; a registered
+  // component, not one made while rendering.
+  const shownValue = createElement(
+    resolveValueRenderer(component) ?? AttributeValue,
+    { attribute, component, contextId, recordId, value: resolved?.value },
+  );
+  const value = (
+    <Stack spacing={0.5} sx={{ minWidth: 0 }}>
+      {suffix !== undefined && isShown(resolved?.value) ? (
+        <ValueWithSuffix suffix={suffix}>{shownValue}</ValueWithSuffix>
+      ) : (
+        shownValue
+      )}
+      {resolved?.source_context &&
+        contextId &&
+        resolved.source_context.id !== contextId && (
+          <Typography color="textSecondary" variant="caption">
+            {resolved.source_context.code === defaultContextCode
+              ? t('views.inheritedFromDefaultContext')
+              : t('views.inheritedFromContext', {
+                  context: resolved.source_context.code,
+                })}
+          </Typography>
+        )}
+    </Stack>
+  );
+  const lockIndicator = lock && <FieldLockIndicator reason={lock} />;
+  // An editor lays out its own row; a value shown, not edited, is a row
+  // too, so a record reads alike wherever it is shown.
+  const field = editor ?? (
+    <RecordFieldRow
+      attribute={attribute}
+      editor={editorReference}
+      readOnly
+      recordId={recordId}
+      resolved={resolved}
+      trailing={lockIndicator}
+    >
+      {value}
+    </RecordFieldRow>
+  );
   return (
     <FieldErrorBoundary
       fallbackMessage={t('views.unableToRenderAttribute', { attribute: label })}
@@ -125,9 +125,6 @@ export const ValueField = ({
         data-field-code={editor === null ? attribute.code : undefined}
         spacing={0.5}
         sx={{
-          // A read-only view lays each label beside its value when there is
-          // room, so values line up in one column to read down.
-          ...(sideLabels && { containerType: 'inline-size' }),
           // The tint reaches past the field by as much as it pads it, so
           // marking a field with data quality findings does not move the
           // layout.
@@ -139,92 +136,7 @@ export const ValueField = ({
           }),
         }}
       >
-        {editorField !== null ? (
-          editorField
-        ) : (
-          <Box
-            sx={{
-              display: 'grid',
-              rowGap: 0.5,
-              ...(sideLabels && {
-                [`@container (min-width: ${SIDE_LABEL_MIN_FIELD_WIDTH}px)`]: {
-                  alignItems: 'baseline',
-                  columnGap: 3,
-                  gridTemplateColumns: `${SIDE_LABEL_COLUMN} minmax(0, 1fr)`,
-                },
-              }),
-            }}
-          >
-            <Box
-              sx={{
-                alignItems: 'center',
-                display: 'flex',
-                gap: 0.5,
-                minWidth: 0,
-              }}
-            >
-              <Typography
-                sx={{ color: 'text.secondary', fontWeight: 'fontWeightBold' }}
-                variant="body2"
-              >
-                {labelIcon ? (
-                  <IconLabel icon={labelIcon}>{label}</IconLabel>
-                ) : (
-                  label
-                )}
-              </Typography>
-              {/* Centred on the line box, the icons sit low against the
-                  label's letters; lifted, they end near its baseline. */}
-              <Box
-                sx={{
-                  alignItems: 'center',
-                  display: 'flex',
-                  gap: 0.5,
-                  transform: `translateY(${labelIconLift})`,
-                }}
-              >
-                {lock && <FieldLockIndicator reason={lock} />}
-                <FieldDiagnosticsButton
-                  attribute={attribute}
-                  editor={editorReference}
-                  recordId={recordId}
-                  resolved={resolved}
-                />
-              </Box>
-            </Box>
-            <Stack spacing={0.5} sx={{ minWidth: 0 }}>
-              {(() => {
-                const ValueRenderer =
-                  resolveValueRenderer(component) ?? AttributeValue;
-                const value = (
-                  <ValueRenderer
-                    attribute={attribute}
-                    component={component}
-                    contextId={contextId}
-                    recordId={recordId}
-                    value={resolved?.value}
-                  />
-                );
-                return showsSuffix ? (
-                  <ValueWithSuffix suffix={suffix}>{value}</ValueWithSuffix>
-                ) : (
-                  value
-                );
-              })()}
-              {resolved?.source_context &&
-                contextId &&
-                resolved.source_context.id !== contextId && (
-                  <Typography color="textSecondary" variant="caption">
-                    {resolved.source_context.code === defaultContextCode
-                      ? t('views.inheritedFromDefaultContext')
-                      : t('views.inheritedFromContext', {
-                          context: resolved.source_context.code,
-                        })}
-                  </Typography>
-                )}
-            </Stack>
-          </Box>
-        )}
+        {field}
         <FieldNotesRow attributeCode={attribute.code} />
       </Stack>
     </FieldErrorBoundary>

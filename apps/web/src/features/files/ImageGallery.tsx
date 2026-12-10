@@ -15,6 +15,8 @@ export const ImageGallery = ({
   files,
   pendingTiles = [],
   renderActions,
+  renderCornerAction,
+  renderPreviewActions,
   renderItem = ({ file, children }) => (
     <Fragment key={file.id}>{children}</Fragment>
   ),
@@ -23,6 +25,13 @@ export const ImageGallery = ({
   /** Images picked but not attached yet, shown after the attached ones. */
   pendingTiles?: readonly ReactNode[];
   renderActions?: (file: GalleryFile, index: number) => ReactNode;
+  /** An action over the top right corner of each image, such as removal. */
+  renderCornerAction?: (file: GalleryFile) => ReactNode;
+  /** Menu items for the image open in the preview, such as removing it. */
+  renderPreviewActions?: (
+    file: GalleryFile,
+    closeMenu: () => void,
+  ) => ReactNode;
   /** Wraps each card, e.g. to make it sortable; must return a keyed element. */
   renderItem?: (item: {
     children: ReactNode;
@@ -64,7 +73,10 @@ export const ImageGallery = ({
             children: (
               <FileCard
                 actions={renderActions?.(file, start + index)}
+                cornerAction={renderCornerAction?.(file)}
                 filename={file.filename}
+                // With actions, the notes button sits among them instead.
+                info={renderActions ? undefined : <FileNotes file={file} />}
                 preview={
                   <ButtonBase
                     aria-label={t('files.previewImage', {
@@ -81,9 +93,7 @@ export const ImageGallery = ({
                     <FileThumbnail file={file} />
                   </ButtonBase>
                 }
-              >
-                <FileNotes fileId={file.id} />
-              </FileCard>
+              />
             ),
           }),
         )}
@@ -102,6 +112,7 @@ export const ImageGallery = ({
         selectedId={selectedId}
         onSelect={setSelectedId}
         onClose={() => setSelectedId(null)}
+        renderActions={renderPreviewActions}
       />
     </Stack>
   );

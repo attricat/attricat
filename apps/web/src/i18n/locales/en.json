@@ -28,7 +28,8 @@
   },
   "markdown": {
     "write": "Write",
-    "preview": "Preview"
+    "preview": "Preview",
+    "supported": "Supports Markdown: **bold**, _italic_, lists, links and tables."
   },
   "language": {
     "label": "Language",
@@ -755,7 +756,6 @@
     "viewRecordIdWithId": "View record ID {{recordId}}",
     "copyRecordId": "Copy record ID",
     "showFieldDetails": "Show field details",
-    "hideFieldDetails": "Hide field details",
     "fieldConnections": {
       "required": "Required by the record schema.",
       "schemaConditionSource": "The record schema's requirements for <fields/> depend on it.",
@@ -812,7 +812,9 @@
       "editorFailed": "Stopped: {{reason}} The field uses its default control.",
       "editorUnavailable": "Not available: its extension is disabled, lacks a permission, or no longer declares this editor. The field uses its default control.",
       "editorUndeclared": "This editor does not edit values of this field's type. The field uses its default control.",
-      "openExtension": "Open the extension"
+      "openExtension": "Open the extension",
+      "files": "Files",
+      "showInBlueprint": "Show in blueprint"
     },
     "loadingContexts": "Loading contexts...",
     "loadingFields": "Loading fields...",
@@ -2305,8 +2307,7 @@
     "confirmRemove": "Remove attachment",
     "removeImageExplanation": "Remove this attachment from the current context? Other uses and retained history will not be deleted.",
     "removeQueuedFile": "Remove {{filename}} from upload queue",
-    "savedImmediately": "Uploads and attachment changes save immediately, separately from the record form.",
-    "savingHelp": "About saving files",
+    "savedImmediately": "Uploads and changes to attachments save immediately.",
     "fileEmpty": "{{filename}} was not added: the file is empty.",
     "fileTooLarge": "{{filename}} was not added: files can be up to {{size}}.",
     "fileTypeNotPermitted": "{{filename}} was not added: this field accepts {{types}} files.",
@@ -2567,7 +2568,8 @@
         "eventsHint": "Events the elements send appear here."
       }
     },
-    "contributionHeading": "{{subject}} · {{extension}}"
+    "contributionHeading": "{{subject}} · {{extension}}",
+    "fileNotes": "More about {{filename}}"
   },
   "workspace": {
     "memberSummary": "{{email}} · {{state}}",

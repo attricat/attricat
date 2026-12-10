@@ -212,7 +212,10 @@ describe('BlueprintEditorPage', () => {
       undefined,
       expect.any(AbortSignal),
     );
-    expect(screen.getByRole('tab', { name: 'Record page' })).toBeTruthy();
+    // The sandbox editor lays fields out as the record page does, so the
+    // detail view has no tab of its own.
+    expect(screen.getByRole('tab', { name: 'Edit' })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Record page' })).toBeNull();
     const price = screen.getByRole('spinbutton', { name: 'Price' });
     fireEvent.change(price, { target: { value: '-1' } });
     expect(price.getAttribute('aria-invalid')).toBe('true');

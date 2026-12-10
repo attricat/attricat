@@ -108,7 +108,11 @@ const rangeHint = (attribute: Attribute, t: TFunction) => {
   return [range, steps].filter(Boolean).join(' ') || undefined;
 };
 
-const fileHint = (attribute: Attribute, t: TFunction) => {
+/**
+ * The files a field takes: their types, size and how many. The field's
+ * details show it, not its helper text, so the field stays short.
+ */
+export const fileAttributeHint = (attribute: Attribute, t: TFunction) => {
   const policy = attribute.file_policy;
   if (!policy) return undefined;
   const types = policy.allowed_extensions.map((extension) =>
@@ -136,12 +140,13 @@ const fileHint = (attribute: Attribute, t: TFunction) => {
 
 /**
  * What a field holds and accepts, for its helper text: the description its
- * blueprint gives it, then the limits of its value schema or file policy.
+ * blueprint gives it, then the limits of its value schema. A file field's
+ * policy is in its details instead (`fileAttributeHint`).
  */
 export const attributeHint = (attribute: Attribute, t: TFunction) => {
   const rules =
     attribute.value_type === attributeValueTypes.file
-      ? fileHint(attribute, t)
+      ? undefined
       : isNumericValueType(attribute.value_type)
         ? rangeHint(attribute, t)
         : [lengthHint(attribute, t), shapeHint(attribute, t)]

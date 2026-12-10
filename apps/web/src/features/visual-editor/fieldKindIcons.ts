@@ -7,6 +7,7 @@ import {
 import { valueTypeIcons } from '../records/valueTypeIcons';
 import { attributeValueTypes } from '../records/valueTypes';
 import { fieldKinds, type FieldKind } from './constants';
+import { recordAttributeKind } from './visualModel';
 
 /** Each field kind's icon, matching its value type's where it has one. */
 export const fieldKindIcons = {
@@ -31,3 +32,8 @@ export const fieldKindIcons = {
 
 export const fieldKindLabelKey = (kind: FieldKind) =>
   `blueprintVisual.kinds.${kind}` as const;
+
+/** The icon of a record attribute's field kind, as the visual editor shows it. */
+export const attributeKindIcon = (
+  attribute: Parameters<typeof recordAttributeKind>[0],
+): LucideIcon => fieldKindIcons[recordAttributeKind(attribute)];

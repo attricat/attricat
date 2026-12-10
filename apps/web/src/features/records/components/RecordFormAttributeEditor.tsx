@@ -18,6 +18,7 @@ import type { ResolvedValue } from '../../views/components/ValueField';
 import { attributeValueTypes } from '../valueTypes';
 import { attributeContextFallbacks } from '../constants';
 import { RecordAttributeEditor } from './RecordAttributeEditor';
+import { fieldStatusAttribute } from './recordFieldRowLayout';
 import { AttributeValue } from '../../views/components/values/AttributeValue';
 import type { MigrationFieldReview } from '../migrationReview';
 import { attributeHint } from '../attributeHints';
@@ -154,25 +155,22 @@ export const RecordFormAttributeEditor = ({
   };
   // Why the field cannot be changed here, or where its value comes from,
   // then what it holds and accepts.
+  const status = readonly
+    ? attribute.balance
+      ? t('records.balanceManagedByMovements')
+      : (attribute.generated || setByMovement) && recordId === undefined
+        ? t('records.assignedWhenSaved')
+        : setByMovement
+          ? t('records.setByMovement')
+          : t('records.managedBySystem')
+    : lockedBy !== undefined
+      ? t('records.lockedByStatus', { status: lockedBy })
+      : defaultOnly
+        ? t('records.managedInDefault')
+        : (suggestionNotes?.[attribute.code] ?? inheritedHelperText());
   const helperText =
-    [
-      readonly
-        ? attribute.balance
-          ? t('records.balanceManagedByMovements')
-          : (attribute.generated || setByMovement) && recordId === undefined
-            ? t('records.assignedWhenSaved')
-            : setByMovement
-              ? t('records.setByMovement')
-              : t('records.managedBySystem')
-        : lockedBy !== undefined
-          ? t('records.lockedByStatus', { status: lockedBy })
-          : defaultOnly
-            ? t('records.managedInDefault')
-            : (suggestionNotes?.[attribute.code] ?? inheritedHelperText()),
-      attributeHint(attribute, t),
-    ]
-      .filter(Boolean)
-      .join(' ') || undefined;
+    [status, attributeHint(attribute, t)].filter(Boolean).join(' ') ||
+    undefined;
 
   return (
     <>
@@ -181,7 +179,11 @@ export const RecordFormAttributeEditor = ({
           attribute.value_type === attributeValueTypes.relationship) && (
           <AttributeValue attribute={attribute} value={resolvedValue.value} />
         )}
-      <Box sx={protectedValue ? protectedValueSx : { display: 'contents' }}>
+      <Box
+        // A status, unlike a hint, shows while the field is not in use.
+        {...{ [fieldStatusAttribute]: status ? true : undefined }}
+        sx={protectedValue ? protectedValueSx : { display: 'contents' }}
+      >
         <RecordAttributeEditor
           attribute={attribute}
           component={component}

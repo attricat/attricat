@@ -30,6 +30,12 @@ export type FieldDiagnostics = {
    */
   findingsStatus?: FieldFindingsStatus;
   findingsError?: Error | null;
+  /**
+   * The blueprint revision that declares the fields, so a field's code leads
+   * to it. The blueprint's own preview has none: it leads into the
+   * definition instead.
+   */
+  blueprint?: { id: string; version: number };
   /** Every attribute of the record, to name connected fields. */
   attributes?: readonly Attribute[];
   /** What the blueprint and its rules tie attributes to. */
@@ -45,12 +51,6 @@ export type FieldDiagnostics = {
    * editor's preview supplies it.
    */
   showInDefinition?: (code: string) => (() => void) | undefined;
-  /**
-   * Whether the record Actions menu's field details switch decides if a
-   * field without problems shows its button. Only record pages, which have
-   * that menu, set it.
-   */
-  followsDetailsSwitch?: boolean;
   /**
    * Hides the button of every field without problems, as the switch beside
    * a blueprint preview's view tabs does.

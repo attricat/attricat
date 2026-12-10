@@ -9,7 +9,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ChevronLeftIcon,
@@ -28,9 +28,18 @@ import {
 } from './constants';
 import type { GalleryFile } from './ImageGallery';
 import { useFileVariant } from './useFileVariant';
+import { ActionsMenu } from '../../components/ActionsMenu';
+import { CloseIconButton } from '../../components/CloseIconButton';
 import { LoadingSpinner } from '../../components/LoadingState';
 
-const ImagePreview = ({ file }: { file: GalleryFile }) => {
+const ImagePreview = ({
+  actions,
+  file,
+}: {
+  /** Shown at the end of the zoom controls, such as a menu of actions. */
+  actions?: ReactNode;
+  file: GalleryFile;
+}) => {
   const { t } = useTranslation();
   const [zoom, setZoom] = useState(IMAGE_MIN_ZOOM);
   const [failed, setFailed] = useState(false);
@@ -64,7 +73,10 @@ const ImagePreview = ({ file }: { file: GalleryFile }) => {
   };
   return (
     <Stack spacing={2}>
-      <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
+      <Stack
+        direction="row"
+        sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}
+      >
         <Button
           disabled={!loaded || unavailable || zoom <= IMAGE_MIN_ZOOM}
           onClick={() => changeZoom(zoom - IMAGE_ZOOM_STEP)}
@@ -86,9 +98,10 @@ const ImagePreview = ({ file }: { file: GalleryFile }) => {
         >
           {t('files.fitImage')}
         </Button>
-        <Typography aria-live="polite" sx={{ alignSelf: 'center' }}>
+        <Typography aria-live="polite">
           {t('files.zoomLevel', { percent: zoom * 100 })}
         </Typography>
+        {actions && <Box sx={{ ml: 'auto' }}>{actions}</Box>}
       </Stack>
       <Box
         ref={viewport}
@@ -140,13 +153,21 @@ export const ImagePreviewDialog = ({
   selectedId,
   onSelect,
   onClose,
+  renderActions,
 }: {
   files: readonly GalleryFile[];
   selectedId: string | null;
   onSelect: (id: string) => void;
   onClose: () => void;
+  /**
+   * Menu items for the image shown, such as removing it; `closeMenu` closes
+   * their menu.
+   */
+  renderActions?: (file: GalleryFile, closeMenu: () => void) => ReactNode;
 }) => {
   const { t } = useTranslation();
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const closeMenu = () => setMenuAnchor(null);
   const titleId = useId();
   const title = useRef<HTMLHeadingElement>(null);
   const select = (id: string) => {
@@ -167,13 +188,39 @@ export const ImagePreviewDialog = ({
     >
       {file && (
         <>
-          <DialogTitle id={titleId} ref={title} tabIndex={-1}>
-            {file.filename}
-          </DialogTitle>
+          <Stack direction="row" sx={{ alignItems: 'center', gap: 1, pr: 2 }}>
+            <DialogTitle
+              id={titleId}
+              ref={title}
+              sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
+              tabIndex={-1}
+            >
+              {file.filename}
+            </DialogTitle>
+            <CloseIconButton
+              label={t('files.closePreview')}
+              onClick={onClose}
+            />
+          </Stack>
           <DialogContent>
-            <ImagePreview key={file.id} file={file} />
+            <ImagePreview
+              actions={
+                renderActions && (
+                  <ActionsMenu
+                    anchor={menuAnchor}
+                    label={t('common.actions')}
+                    onClose={closeMenu}
+                    onOpen={(event) => setMenuAnchor(event.currentTarget)}
+                  >
+                    {renderActions(file, closeMenu)}
+                  </ActionsMenu>
+                )
+              }
+              file={file}
+              key={file.id}
+            />
           </DialogContent>
-          <DialogActions sx={{ flexWrap: 'wrap' }}>
+          <DialogActions sx={{ flexWrap: 'wrap', justifyContent: 'center' }}>
             <Button
               disabled={index === 0}
               onClick={() => select(files[index - 1].id)}
@@ -194,7 +241,6 @@ export const ImagePreviewDialog = ({
             >
               {t('files.nextImage')}
             </Button>
-            <Button onClick={onClose}>{t('files.closePreview')}</Button>
           </DialogActions>
         </>
       )}

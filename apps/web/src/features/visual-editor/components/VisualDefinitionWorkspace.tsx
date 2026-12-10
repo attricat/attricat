@@ -25,6 +25,7 @@ export const VisualDefinitionWorkspace = ({
   check,
   children,
   cursor,
+  deselect,
   layout: sharedLayout,
   onSave,
   onShowYaml,
@@ -37,6 +38,8 @@ export const VisualDefinitionWorkspace = ({
   children: ReactNode;
   /** Where in the definition the visual editor is, for the preview. */
   cursor?: number;
+  /** Lets go of what `reveal` selected in the visual editor. */
+  deselect?: RevealDefinition;
   /** The layout of the editor this one switches with, to keep it. */
   layout?: DefinitionLayoutState;
   onSave: () => void;
@@ -99,6 +102,7 @@ export const VisualDefinitionWorkspace = ({
         <DefinitionPreviewPanel
           check={check}
           cursor={cursor}
+          deselect={deselect}
           errorAction={{
             label: t('blueprintVisual.showInYaml'),
             onClick: onShowYaml,

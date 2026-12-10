@@ -10,7 +10,11 @@ import {
 import { ChevronDownIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RecordView } from '../../views/components/RecordView';
-import { VIEW_LAYOUT_SPACING } from '../../views/constants';
+import {
+  VIEW_FIELD_ROW_SPACING,
+  VIEW_LAYOUT_SPACING,
+} from '../../views/constants';
+import { headingEditableAttributes } from '../recordFormAttributes';
 import { recordHeadingComponentId } from '../../views/components/blocks/RecordHeadingDefinition';
 import { compactIconSize } from '../../../components/iconSizes';
 import {
@@ -57,21 +61,37 @@ const LinkedRecordValues = ({
         ))}
       </Stack>
     );
+  const view = blueprint.data.blueprint.views.detail;
+  // The heading's fields, such as a name, lead as rows: a big heading would
+  // outweigh the field the preview opens from.
+  const headingAttributes = headingEditableAttributes(
+    blueprint.data.attributes,
+    view,
+  );
+  const shared = {
+    contextId,
+    readOnly: true,
+    recordId,
+    singleColumn: true,
+    suffixValues: resolved.data.suffix_values,
+    values: resolved.data.values,
+  };
   return (
     // Its own relationships show as links, so previews never nest.
     <RelatedRecordPreviewContext.Provider value={null}>
-      <RecordView
-        attributes={blueprint.data.attributes}
-        contextId={contextId}
-        fallbackVisibilityScope="detail"
-        readOnly
-        recordId={recordId}
-        singleColumn
-        skipComponentId={recordHeadingComponentId}
-        suffixValues={resolved.data.suffix_values}
-        values={resolved.data.values}
-        view={blueprint.data.blueprint.views.detail}
-      />
+      <Stack spacing={VIEW_FIELD_ROW_SPACING}>
+        {headingAttributes.length > 0 && (
+          <RecordView {...shared} attributes={headingAttributes} />
+        )}
+        <RecordView
+          {...shared}
+          attributes={blueprint.data.attributes}
+          contextId={contextId}
+          fallbackVisibilityScope="detail"
+          skipComponentId={recordHeadingComponentId}
+          view={view}
+        />
+      </Stack>
     </RelatedRecordPreviewContext.Provider>
   );
 };

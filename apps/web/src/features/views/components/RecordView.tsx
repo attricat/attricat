@@ -27,6 +27,7 @@ import {
 import {
   ROOT_NODE_KEY,
   VIEW_EDIT_LAYOUT_SPACING,
+  VIEW_FIELD_ROW_SPACING,
   VIEW_EDIT_TAB_PANEL_SPACING,
   VIEW_TAB_PANEL_SPACING,
   VIEW_LAYOUT_SPACING,
@@ -93,7 +94,10 @@ export const RecordView = ({
 }: RecordViewProps) => {
   const { t } = useTranslation();
   const staged = useContext(StagedIncomingContext);
+  // Fields are rows labelled beside their values, which sit closer than an
+  // editing layout's columns and sections.
   const spacing = renderEditor ? VIEW_EDIT_LAYOUT_SPACING : VIEW_LAYOUT_SPACING;
+  const rowSpacing = VIEW_FIELD_ROW_SPACING;
   const byCode = new Map(
     attributes.map((attribute) => [attribute.code, attribute]),
   );
@@ -141,7 +145,7 @@ export const RecordView = ({
     }
   };
   const renderNodes = (nodes: ViewNode[]): ReactNode => (
-    <Stack spacing={spacing}>
+    <Stack spacing={rowSpacing}>
       {nodes.map((node, index) => renderNode(node, `${node.type}-${index}`))}
     </Stack>
   );
@@ -181,8 +185,9 @@ export const RecordView = ({
         <Box
           key={key}
           sx={{
+            columnGap: spacing,
             display: 'grid',
-            gap: spacing,
+            rowGap: rowSpacing,
             gridTemplateColumns: singleColumn
               ? '1fr'
               : gridTemplateColumns(node.columns),
@@ -233,7 +238,7 @@ export const RecordView = ({
       );
     if (node.type === viewBlockTypes.stack)
       return (
-        <Stack key={key} spacing={spacing}>
+        <Stack key={key} spacing={rowSpacing}>
           {node.children.map((child, index) =>
             renderNode(child, `${key}-${index}`),
           )}

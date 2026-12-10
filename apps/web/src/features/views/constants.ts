@@ -30,8 +30,14 @@ export const VIEW_SECTION_PADDING = 2.5;
 /** A tab's height without an icon; a marked tab keeps it despite its icon. */
 export const VIEW_TAB_MIN_HEIGHT = 48;
 export const VIEW_LAYOUT_SPACING = 2;
-/** Rows of editable fields need room for their floating labels and help text. */
+/** Between the columns and blocks of a layout that edits fields. */
 export const VIEW_EDIT_LAYOUT_SPACING = 8;
+/**
+ * Between the rows of a layout that edits fields: labelled beside their
+ * values, they need no room for a floating label, and show their help text
+ * only while in use.
+ */
+export const VIEW_FIELD_ROW_SPACING = 2;
 /** Space between a tab strip and its panel, clear of a first floating label. */
 export const VIEW_TAB_PANEL_SPACING = 2;
 export const VIEW_EDIT_TAB_PANEL_SPACING = 5;
@@ -41,3 +47,13 @@ export const DEFAULT_GRID_COLUMNS = 2;
 export const MAX_GRID_COLUMNS = 4;
 /** Columns a wider grid keeps on medium screens before its full count. */
 export const MEDIUM_GRID_COLUMNS = 2;
+
+/**
+ * The narrowest a field gets before its label moves beside its value, in
+ * pixels; narrower, the label stays above.
+ */
+export const SIDE_LABEL_MIN_FIELD_WIDTH = 480;
+/** The label column of a field with its label beside its value; longer labels wrap. */
+export const SIDE_LABEL_COLUMN = '12rem';
+/** Room between a side label and its value. */
+export const SIDE_LABEL_GAP = 3;

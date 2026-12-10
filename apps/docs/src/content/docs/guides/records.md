@@ -32,7 +32,7 @@ Each field saves on its own:
 - Text, number, and date fields save when you leave the field. Single-line fields also save when you press Enter.
 - Selects, checkboxes, statuses, user and team fields, relationships, and files save as soon as you change them.
 - Escape puts back the saved value.
-- Markdown fields show their formatted text. To change it, select the pencil next to the field's label; the field shows formatted text again when you leave it.
+- Markdown fields show their formatted text, and websites, email addresses and phone numbers show as links that open them. To change one, click the field outside its links, or select its pencil; the field shows its value again when you leave it.
 
 Every saved field is a separate change, with its own entry in the history and audit log. If the record is published, the first saved field withdraws its publications, unless your role keeps them; see [Publishing](/guides/publishing/#what-withdraws-a-publication).
 
@@ -48,7 +48,9 @@ Each field tells you where its value comes from:
 
 A lock beside a field's label means you can't change the field here. Point at the lock, or move to it with Tab, to see why: the record's movement was posted, other records link to this one, or the record's status locks the field (see [Controlled records](#controlled-records)).
 
-**Show field details** in the record's **Actions** menu adds a details button beside each field, with its code, value type, where its value comes from, how the blueprint ties it to other fields, and its data quality findings. This browser remembers the choice for every record. A field with findings, or whose extension editor failed to load, shows its button even while details are hidden.
+Each field's label starts with an icon for its type. Select it for the field's details: its code, which leads to the blueprint that declares it, its value type, where its value comes from, how the blueprint ties it to other fields, and its data quality findings. A field with findings, or whose extension editor failed to load, shows an alert icon instead.
+
+Fields show their outline when you point at them or move to them with Tab, and a field's hints show while you edit it.
 
 Every save validates the whole record in every context. If a change would make any context invalid, it is not saved: it stays in the field with the error, and the page shows how many changes are not saved yet. Rejected changes are sent again with the next field you save, so you can fill several missing required values one after another. Escape in a field drops its rejected change. See [Validation](/builders/validation/).
 
@@ -90,11 +92,11 @@ Relationship values are contextual, like any other value: a product can have a d
 
 ## Files
 
-Choose or drop files; each one is checked against the attribute's rules for type, extension, and size. On a saved record, files upload and save at once. On the create form they upload when the record is created; if one fails, the record is not created, and you can retry or remove the file.
+Choose or drop files; each one is checked against the attribute's rules for type, extension, and size. The field's details, from the icon before its label, list the types and size it accepts and how many files. On a saved record, files upload and save at once. On the create form they upload when the record is created; if one fails, the record is not created, and you can retry or remove the file.
 
 A new file goes through these statuses: **Uploading**, **Queued**, **Processing**, and **Ready**. Images get a thumbnail and a display-sized version. A file can be downloaded once it is ready. If processing fails, the file shows **Failed**; an administrator can retry it.
 
-Image-only file fields show an image gallery. Select an image to open a larger preview with zoom and next/previous controls. If you can edit the record, you can add and remove images, and move them earlier or later when the attribute's file order is meaningful. Removing an image detaches it from the record.
+Image-only file fields show an image gallery. Select an image to open a larger preview with zoom and next/previous controls. If you can edit the record, you can add images, remove one with the button on its corner or **Actions** in its preview, and move them earlier or later when the attribute's file order is meaningful. Removing an image detaches it from the record. Notes an extension adds about an image are behind the **⋯** button beside it.
 
 ## Controlled records
 

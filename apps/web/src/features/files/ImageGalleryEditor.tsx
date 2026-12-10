@@ -18,6 +18,9 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FileNotes } from '../extensions/fieldNotes';
+import { ActionMenuItem } from '../../components/ActionMenuItem';
+import { smallIconSize } from '../../components/iconSizes';
 import { ImageGallery, type GalleryFile } from './ImageGallery';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { sortablePlugins } from '../../components/sortableAccessibility';
@@ -84,6 +87,13 @@ const DragHandle = ({
   );
 };
 
+/** A button over an image: on the card's surface, raised off the image. */
+const overlaySx = {
+  bgcolor: 'background.paper',
+  boxShadow: 1,
+  '&:hover': { bgcolor: 'background.paper' },
+};
+
 // Focus moves to the opposite arrow when the clicked one ends up disabled.
 const oppositeMove = { earlier: 'later', later: 'earlier' } as const;
 
@@ -93,6 +103,7 @@ const GalleryAction = ({
   disabled,
   move,
   onClick,
+  overlay = false,
   children,
 }: {
   label: string;
@@ -100,6 +111,8 @@ const GalleryAction = ({
   disabled: boolean;
   move?: keyof typeof oppositeMove;
   onClick: () => void;
+  /** Sits over an image, on a surface that keeps it visible there. */
+  overlay?: boolean;
   children: ReactNode;
 }) => (
   <Tooltip title={label}>
@@ -111,6 +124,8 @@ const GalleryAction = ({
         disabled={disabled}
         onClick={onClick}
         data-gallery-move={move}
+        size={overlay ? 'small' : undefined}
+        sx={overlay ? overlaySx : undefined}
       >
         {children}
       </IconButton>
@@ -222,6 +237,35 @@ export const ImageGalleryEditor = ({
             )
           : undefined
       }
+      // Removal sits on the image's corner, apart from the other actions,
+      // in the destructive colour.
+      renderCornerAction={(file) => (
+        <GalleryAction
+          color="error"
+          disabled={disabled || (keepsLastFile && count === 1)}
+          label={t('files.removeImage', { filename: file.filename })}
+          onClick={() => {
+            if (!disabled) setRemoveId(file.id);
+          }}
+          overlay
+        >
+          <Trash2Icon size={smallIconSize} />
+        </GalleryAction>
+      )}
+      // The preview offers removal too, for the image it shows.
+      renderPreviewActions={(file, closeMenu) => (
+        <ActionMenuItem
+          disabled={disabled || (keepsLastFile && count === 1)}
+          icon={Trash2Icon}
+          onClick={() => {
+            closeMenu();
+            setRemoveId(file.id);
+          }}
+          tone="destructive"
+        >
+          {t('files.confirmRemove')}
+        </ActionMenuItem>
+      )}
       renderActions={(file, index) => (
         <Stack
           data-gallery-actions
@@ -252,18 +296,8 @@ export const ImageGalleryEditor = ({
               </GalleryAction>
             </Stack>
           )}
-          {/* Removal sits apart at the end, in the destructive colour. */}
           <Box sx={{ ml: 'auto' }}>
-            <GalleryAction
-              label={t('files.removeImage', { filename: file.filename })}
-              color="error"
-              disabled={disabled || (keepsLastFile && count === 1)}
-              onClick={() => {
-                if (!disabled) setRemoveId(file.id);
-              }}
-            >
-              <Trash2Icon />
-            </GalleryAction>
+            <FileNotes file={file} />
           </Box>
         </Stack>
       )}

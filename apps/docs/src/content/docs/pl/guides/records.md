@@ -32,7 +32,7 @@ Każde pole zapisuje się osobno:
 - Pola tekstowe, liczbowe i daty zapisują się, gdy opuścisz pole. Pola jednowierszowe zapisują się też po naciśnięciu Enter.
 - Listy wyboru, pola wyboru, statusy, pola użytkowników i zespołów, relacje i pliki zapisują się od razu po zmianie.
 - Escape przywraca zapisaną wartość.
-- Pola Markdown pokazują sformatowany tekst. Aby go zmienić, wybierz ikonę ołówka obok etykiety pola; po opuszczeniu pola znów widać sformatowany tekst.
+- Pola Markdown pokazują sformatowany tekst, a adresy stron, e-mail i numery telefonów są linkami, które je otwierają. Aby zmienić takie pole, kliknij je poza linkami albo wybierz jego ikonę ołówka; po opuszczeniu pola znów widać jego wartość.
 
 Każde zapisane pole to osobna zmiana z własnym wpisem w historii i dzienniku audytu. Jeśli rekord jest opublikowany, pierwsze zapisane pole cofa jego publikacje, chyba że Twoja rola je zachowuje; zobacz [Publikowanie](/pl/guides/publishing/#co-cofa-publikację).
 
@@ -48,7 +48,9 @@ Każde pole informuje, skąd pochodzi jego wartość:
 
 Kłódka obok etykiety pola oznacza, że nie możesz go tu zmienić. Wskaż kłódkę albo przejdź do niej klawiszem Tab, aby zobaczyć powód: przesunięcie rekordu zostało zaksięgowane, inne rekordy wskazują na ten rekord albo status rekordu blokuje pole (zobacz [Rekordy kontrolowane](#rekordy-kontrolowane)).
 
-**Pokaż szczegóły pól** w menu **Akcje** rekordu dodaje obok każdego pola przycisk szczegółów z jego kodem, typem wartości, źródłem wartości, powiązaniami z innymi polami określonymi w schemacie i wynikami kontroli jakości danych. Ta przeglądarka zapamiętuje wybór dla wszystkich rekordów. Pole z wynikami kontroli albo takie, którego edytor z rozszerzenia się nie wczytał, pokazuje przycisk także wtedy, gdy szczegóły są ukryte.
+Etykieta każdego pola zaczyna się ikoną jego typu. Wybierz ją, aby zobaczyć szczegóły pola: kod, który prowadzi do deklarującego go schematu, typ wartości, źródło wartości, powiązania z innymi polami określone w schemacie i wyniki kontroli jakości danych. Pole z wynikami kontroli albo takie, którego edytor z rozszerzenia się nie wczytał, pokazuje zamiast niej ikonę ostrzeżenia.
+
+Pola pokazują obramowanie, gdy wskażesz je kursorem lub przejdziesz do nich klawiszem Tab, a wskazówki pola widać podczas jego edycji.
 
 Każdy zapis waliduje cały rekord w każdym kontekście. Jeśli zmiana unieważniłaby którykolwiek kontekst, nie zostaje zapisana: pozostaje w polu wraz z błędem, a strona pokazuje, ile zmian nie jest jeszcze zapisanych. Odrzucone zmiany są wysyłane ponownie z następnym zapisywanym polem, więc kilka brakujących wymaganych wartości możesz uzupełniać po kolei. Escape w polu porzuca jego odrzuconą zmianę. Zobacz [Walidacja](/pl/builders/validation/).
 
@@ -90,11 +92,11 @@ Wartości relacji są kontekstowe jak każda inna wartość: produkt może mieć
 
 ## Pliki
 
-Wybierz lub upuść pliki; każdy z nich jest sprawdzany pod kątem reguł atrybutu dotyczących typu, rozszerzenia i rozmiaru. W zapisanym rekordzie pliki są przesyłane i zapisywane od razu. W formularzu tworzenia są przesyłane podczas tworzenia rekordu; jeśli przesłanie się nie powiedzie, rekord nie powstaje, a plik możesz przesłać ponownie lub usunąć.
+Wybierz lub upuść pliki; każdy z nich jest sprawdzany pod kątem reguł atrybutu dotyczących typu, rozszerzenia i rozmiaru. Szczegóły pola, otwierane ikoną przed jego etykietą, podają przyjmowane typy i rozmiar oraz liczbę plików. W zapisanym rekordzie pliki są przesyłane i zapisywane od razu. W formularzu tworzenia są przesyłane podczas tworzenia rekordu; jeśli przesłanie się nie powiedzie, rekord nie powstaje, a plik możesz przesłać ponownie lub usunąć.
 
 Nowy plik przechodzi przez następujące stany: **Przesyłanie**, **W kolejce**, **Przetwarzanie** i **Gotowy**. Obrazy otrzymują miniaturę i wersję w rozmiarze do wyświetlania. Plik można pobrać, gdy jest gotowy. Jeśli przetwarzanie się nie powiedzie, plik pokazuje stan **Niepowodzenie**; administrator może ponowić próbę.
 
-Pola plików przyjmujące tylko obrazy wyświetlają galerię. Wybierz obraz, aby otworzyć większy podgląd z powiększaniem i przechodzeniem do poprzedniego lub następnego obrazu. Jeśli możesz edytować rekord, możesz dodawać i usuwać obrazy oraz przesuwać je wcześniej lub później, jeśli kolejność plików atrybutu ma znaczenie. Usunięcie obrazu odłącza go od rekordu.
+Pola plików przyjmujące tylko obrazy wyświetlają galerię. Wybierz obraz, aby otworzyć większy podgląd z powiększaniem i przechodzeniem do poprzedniego lub następnego obrazu. Jeśli możesz edytować rekord, możesz dodawać obrazy, usuwać je przyciskiem w ich rogu lub z menu **Akcje** w podglądzie oraz przesuwać je wcześniej lub później, jeśli kolejność plików atrybutu ma znaczenie. Usunięcie obrazu odłącza go od rekordu. Uwagi rozszerzenia o obrazie są pod przyciskiem **⋯** obok niego.
 
 ## Rekordy kontrolowane
 

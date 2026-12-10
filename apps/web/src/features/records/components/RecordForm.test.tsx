@@ -481,8 +481,11 @@ describe('RecordForm', () => {
       initialValues: { title: 'Lamp' },
     });
     const changed = () =>
+      // The row carries the mark; the field inside it, its code.
       [...document.querySelectorAll('[data-changed]')].map(
-        (element) => (element as HTMLElement).dataset.fieldCode,
+        (row) =>
+          row.querySelector<HTMLElement>('[data-field-code]')?.dataset
+            .fieldCode,
       );
     expect(changed()).toEqual([]);
     expect(screen.queryByText(/fields? changed/)).toBeNull();

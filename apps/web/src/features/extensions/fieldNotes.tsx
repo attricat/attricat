@@ -1,12 +1,21 @@
-import { Chip, Fade, Stack, Tooltip, Typography } from '@mui/material';
+import { Chip, Fade, Popover, Stack, Tooltip, Typography } from '@mui/material';
+import { EllipsisIcon } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { LabeledIconButton } from '../../components/LabeledIconButton';
 import {
   createContext,
   useContext,
   useMemo,
+  useState,
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { compactIconSize } from '../../components/iconSizes';
+import { compactIconSize, smallIconSize } from '../../components/iconSizes';
+
+/** Keeps the notes button within the file name's line. */
+const fileNotesButtonPadding = 0.25;
+/** A note reads as a paragraph, not one long line. */
+const fileNotesMaxWidth = 320;
 import { capabilities } from '../auth/capabilities';
 import { useCan } from '../auth/useCan';
 import { offeredBadgeAction } from './actionAvailability';
@@ -200,23 +209,49 @@ export const FieldNotesRow = ({ attributeCode }: { attributeCode: string }) => {
   );
 };
 
-/** Notes extensions gave for one file, below it. */
-export const FileNotes = ({ fileId }: { fileId: string }) => {
-  const entries = useContext(FieldNotesContext)?.file(fileId) ?? [];
+/**
+ * Notes extensions gave for one file, behind a button beside its name: a
+ * note on every file of a gallery would crowd it.
+ */
+export const FileNotes = ({
+  file,
+}: {
+  file: { id: string; filename: string };
+}) => {
+  const { t } = useTranslation();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const entries = useContext(FieldNotesContext)?.file(file.id) ?? [];
   if (!entries.length) return null;
   return (
     <Fade appear in>
-      <Stack spacing={0.5}>
-        {entries.map((entry) => (
-          <Typography
-            color="textSecondary"
-            key={entry.extensionId}
-            variant="caption"
-          >
-            {entry.note}
-          </Typography>
-        ))}
-      </Stack>
+      <span>
+        <LabeledIconButton
+          aria-expanded={Boolean(anchor)}
+          aria-haspopup="dialog"
+          label={t('extensions.fileNotes', { filename: file.filename })}
+          onClick={(event) => setAnchor(event.currentTarget)}
+          size="small"
+          sx={{ p: fileNotesButtonPadding }}
+        >
+          <EllipsisIcon size={smallIconSize} />
+        </LabeledIconButton>
+        <Popover
+          anchorEl={anchor}
+          anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
+          onClose={() => setAnchor(null)}
+          open={Boolean(anchor)}
+          slotProps={{ paper: { sx: { maxWidth: fileNotesMaxWidth, p: 2 } } }}
+          transformOrigin={{ horizontal: 'right', vertical: 'top' }}
+        >
+          <Stack spacing={1}>
+            {entries.map((entry) => (
+              <Typography key={entry.extensionId} variant="body2">
+                {entry.note}
+              </Typography>
+            ))}
+          </Stack>
+        </Popover>
+      </span>
     </Fade>
   );
 };

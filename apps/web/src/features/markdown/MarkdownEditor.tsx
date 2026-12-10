@@ -1,9 +1,17 @@
 import { Box, Tab, Tabs, TextField } from '@mui/material';
+import { EyeIcon, SquareMIcon, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
+import { compactIconSize } from '../../components/iconSizes';
 import { useTranslation } from 'react-i18next';
 import { MarkdownContent } from './MarkdownContent';
 import { FieldHint } from '../../components/FieldHint';
 import { useTabAccessibility } from '../../components/useTabAccessibility';
+
+/** Writing the Markdown source, then seeing it formatted. */
+const markdownTabs: readonly { labelKey: string; icon: LucideIcon }[] = [
+  { labelKey: 'markdown.write', icon: SquareMIcon },
+  { labelKey: 'markdown.preview', icon: EyeIcon },
+];
 
 export const MarkdownEditor = ({
   label,
@@ -32,8 +40,13 @@ export const MarkdownEditor = ({
         onChange={(_, next: number) => setTab(next)}
         aria-label={label}
       >
-        {[t('markdown.write'), t('markdown.preview')].map((title, index) => (
-          <Tab key={index} label={title} {...tabId.tab(index)} />
+        {markdownTabs.map(({ labelKey, icon: Icon }, index) => (
+          <Tab
+            icon={<Icon aria-hidden size={compactIconSize} />}
+            key={labelKey}
+            label={t(labelKey)}
+            {...tabId.tab(index)}
+          />
         ))}
       </Tabs>
       <Box hidden={tab !== 0} {...tabId.panel(0)} sx={{ pt: 2 }}>
@@ -47,7 +60,18 @@ export const MarkdownEditor = ({
           required={required}
           error={Boolean(error)}
           helperText={
-            error ?? (helperText && <FieldHint>{helperText}</FieldHint>)
+            error ?? (
+              // Spans: helper text renders inside a paragraph.
+              <Box
+                component="span"
+                sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}
+              >
+                {helperText && <FieldHint>{helperText}</FieldHint>}
+                <FieldHint icon={SquareMIcon}>
+                  {t('markdown.supported')}
+                </FieldHint>
+              </Box>
+            )
           }
           onChange={(event) => {
             if (!disabled) onChange(event.target.value);

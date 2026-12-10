@@ -128,6 +128,48 @@ describe('a single relationship value on the record page', () => {
     vi.clearAllMocks();
   });
 
+  it('leads with the fields of the linked record’s heading', async () => {
+    mockLinkedRecord();
+    vi.mocked(getBlueprintRevision).mockResolvedValue({
+      blueprint: {
+        views: {
+          detail: {
+            type: 'stack',
+            children: [
+              {
+                type: 'stack',
+                component: { id: 'attricat.record_heading', version: 1 },
+                children: [{ type: 'field', field: 'color' }],
+              },
+              { type: 'field', field: 'brand' },
+            ],
+          },
+        },
+      },
+      attributes: [
+        { code: 'color', value_type: 'string', label: 'Color' },
+        {
+          code: 'brand',
+          value_type: 'relationship',
+          cardinality: 'one',
+          label: 'Brand',
+        },
+      ],
+    } as never);
+    renderInContext(
+      <AttributeValue attribute={relationship('one')} value={linked} />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: details }));
+    const region = screen.getByRole('region', { name: details });
+    // The heading names the record, so its fields show as rows, first.
+    expect(await within(region).findByText('Red')).toBeTruthy();
+    const labels = [...region.querySelectorAll('[data-field-label]')].map(
+      (label) => label.getAttribute('data-field-label'),
+    );
+    expect(labels).toEqual(['color', 'brand']);
+  });
+
   it('opens the linked record on request, in the same context', async () => {
     mockLinkedRecord();
     renderInContext(
@@ -148,14 +190,16 @@ describe('a single relationship value on the record page', () => {
     ).toBeNull();
     expect(getResolvedRecordPreview).toHaveBeenCalledWith(productId, contextId);
     expect(getBlueprintRevision).toHaveBeenCalledWith(blueprintId, 2);
-    // The linked record's own relationship is only a link, labelled as one.
+    // The linked record's own relationship is only a link. Its fields are
+    // rows like the record page's, each label led by its type icon.
     expect(within(region).getByText('Acme')).toBeTruthy();
-    expect(
-      within(region).getByText('brand').parentElement?.querySelector('svg'),
-    ).toBeTruthy();
-    expect(
-      within(region).getByText('color').parentElement?.querySelector('svg'),
-    ).toBeNull();
+    for (const label of ['brand', 'color'])
+      expect(
+        within(region)
+          .getByText(label)
+          .closest('[data-field-label]')
+          ?.querySelector('svg'),
+      ).toBeTruthy();
     // Only this field toggles a preview: the linked record's own
     // relationships are plain links. Open, it offers to hide the details.
     expect(

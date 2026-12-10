@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { definitionEditorHeight, definitionSplitBreakpoint } from './constants';
 import {
   DefinitionCursorContext,
+  DefinitionDeselectContext,
   DefinitionRevealContext,
   type RevealDefinition,
 } from './definitionReveal';
@@ -17,6 +18,7 @@ export const DefinitionPreviewPanel = ({
   check,
   children,
   cursor,
+  deselect,
   errorAction,
   hidden,
   reveal,
@@ -26,6 +28,8 @@ export const DefinitionPreviewPanel = ({
   children: ReactNode;
   /** Where the editor's cursor is, for a preview that follows it. */
   cursor?: number;
+  /** Lets go of what `reveal` selected, when the preview deselects it. */
+  deselect?: RevealDefinition;
   /** Leads from the check's error to where it is, such as a line. */
   errorAction?: { label: string; onClick: () => void };
   hidden: boolean;
@@ -77,9 +81,11 @@ export const DefinitionPreviewPanel = ({
             </Typography>
           )}
           <DefinitionRevealContext value={reveal ?? null}>
-            <DefinitionCursorContext value={cursor}>
-              {children}
-            </DefinitionCursorContext>
+            <DefinitionDeselectContext value={deselect ?? null}>
+              <DefinitionCursorContext value={cursor}>
+                {children}
+              </DefinitionCursorContext>
+            </DefinitionDeselectContext>
           </DefinitionRevealContext>
         </>
       )}

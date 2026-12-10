@@ -21,6 +21,7 @@ import {
 } from '../records/api';
 import {
   DefinitionCursorContext,
+  DefinitionDeselectContext,
   DefinitionRevealContext,
 } from '../definition-editor/definitionReveal';
 import { BlueprintViewsPreview } from './BlueprintViewsPreview';
@@ -162,8 +163,19 @@ views:
       focus: { end: code + 'vin'.length, start: code },
     });
 
-    // A field the edited definition no longer declares has nowhere to lead.
+    // Its label leads there too; a click in its value only edits it.
     await user.keyboard('{Escape}');
+    reveal.mockClear();
+    await user.click(screen.getByRole('textbox', { name: 'VIN' }));
+    expect(reveal).not.toHaveBeenCalled();
+    await user.click(screen.getByText('VIN', { selector: 'p' }));
+    expect(reveal).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        focus: { end: code + 'vin'.length, start: code },
+      }),
+    );
+
+    // A field the edited definition no longer declares has nowhere to lead.
     await user.click(screen.getByRole('button', { name: 'Details of Make' }));
     expect(
       screen.getByRole('button', { name: 'Show in definition' }),
@@ -220,6 +232,48 @@ views:
       'ariaSelected',
       'true',
     );
+  });
+
+  it('deselects the selected field from a second click on its label', async () => {
+    const user = userEvent.setup();
+    const reveal = vi.fn();
+    const deselect = vi.fn();
+    const definition = `attributes:
+  - code: vin
+    value_type: string
+`;
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <DefinitionRevealContext value={reveal}>
+          <DefinitionDeselectContext value={deselect}>
+            <DefinitionCursorContext value={definition.indexOf('value_type')}>
+              <BlueprintViewsPreview
+                attributes={[
+                  { code: 'vin', name: 'VIN', value_type: 'string' },
+                ]}
+                definition={definition}
+                views={{}}
+              />
+            </DefinitionCursorContext>
+          </DefinitionDeselectContext>
+        </DefinitionRevealContext>
+      </QueryClientProvider>,
+    );
+    const label = screen.getByText('VIN', { selector: 'p' });
+
+    // The cursor is in VIN, so it is selected: the click deselects it, in
+    // the editor that selected it too.
+    await user.click(label);
+    expect(reveal).not.toHaveBeenCalled();
+    const code = definition.indexOf('vin');
+    expect(deselect).toHaveBeenCalledWith(
+      expect.objectContaining({
+        focus: { end: code + 'vin'.length, start: code },
+      }),
+    );
+    // Deselected, the next click selects it again.
+    await user.click(label);
+    expect(reveal).toHaveBeenCalledOnce();
   });
 
   it('previews the views with an existing record and its links', async () => {

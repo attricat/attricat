@@ -11,6 +11,7 @@ import {
 } from '../fieldDiagnostics';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { TypeIcon } from 'lucide-react';
 import type { ExtensionContribution } from '../../extensions/api';
 import {
   attributeEditorStates,
@@ -19,14 +20,27 @@ import {
 } from '../../extensions/native/attributeEditorStatus';
 import { nativeUiErrorCodes } from '../../extensions/native/constants';
 import { extensionQueryKeys } from '../../extensions/queryKeys';
-import { act } from '@testing-library/react';
-import { useFieldDetailsStore } from '../fieldDetails';
 import { FieldDiagnosticsButton } from './FieldDiagnosticsButton';
 
+// A link to where its route, parameters and search lead, without a router.
 vi.mock('../../../components/RouterLink', () => ({
-  RouterLink: ({ children }: { children: ReactNode }) => (
-    <a href="#extension">{children}</a>
-  ),
+  RouterLink: ({
+    children,
+    params = {},
+    search,
+    to,
+  }: {
+    children: ReactNode;
+    params?: Record<string, string>;
+    search?: Record<string, string | number>;
+    to: string;
+  }) => {
+    const path = to.replace(/\$(\w+)/g, (_, name: string) => params[name]);
+    const query = new URLSearchParams(
+      Object.entries(search ?? {}).map(([key, value]) => [key, String(value)]),
+    ).toString();
+    return <a href={query ? `${path}?${query}` : path}>{children}</a>;
+  },
 }));
 
 const editorRecordId = crypto.randomUUID();
@@ -94,36 +108,42 @@ describe('FieldDiagnosticsButton', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  it('hides a record field’s button until field details are switched on', () => {
-    const recordPage = (findings: Finding[]) => (
+  it('opens a record field’s details from its type icon', () => {
+    render(
       <FieldDiagnosticsContext
         value={{
           contextCode: 'cars_pl',
           contextId: polishContextId,
-          findings,
-          followsDetailsSwitch: true,
+          findings: [],
           showsValues: true,
         }}
       >
-        <FieldDiagnosticsButton attribute={metaDescription} />
-      </FieldDiagnosticsContext>
+        <FieldDiagnosticsButton attribute={metaDescription} icon={TypeIcon} />
+      </FieldDiagnosticsContext>,
     );
-    const { rerender } = render(recordPage([]));
+
+    const button = screen.getByRole('button', {
+      name: 'Details of Meta description',
+    });
+    expect(button.querySelector('.lucide-type')).toBeTruthy();
+  });
+
+  it('shows a type icon that opens nothing where details are hidden', () => {
+    const { container } = render(
+      <FieldDiagnosticsContext
+        value={{
+          contextCode: 'cars_pl',
+          detailsHidden: true,
+          findings: [],
+          showsValues: true,
+        }}
+      >
+        <FieldDiagnosticsButton attribute={metaDescription} icon={TypeIcon} />
+      </FieldDiagnosticsContext>,
+    );
+
     expect(screen.queryByRole('button')).toBeNull();
-    // A field with findings keeps its button: nothing else shows them.
-    rerender(recordPage([missingDescription]));
-    expect(
-      screen.getByRole('button', {
-        name: 'Details of Meta description, 1 data quality finding',
-      }),
-    ).toBeTruthy();
-    rerender(recordPage([]));
-    act(() => useFieldDetailsStore.getState().setShown(true));
-    expect(
-      screen.getByRole('button', { name: 'Details of Meta description' }),
-    ).toBeTruthy();
-    act(() => useFieldDetailsStore.getState().setShown(false));
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(container.querySelector('.lucide-type')).toBeTruthy();
   });
 
   it('shows the code, value source and findings of the field', async () => {
@@ -153,6 +173,31 @@ describe('FieldDiagnosticsButton', () => {
     expect(screen.getByText('meta_description')).toBeTruthy();
     expect(screen.getByText('Empty in this context.')).toBeTruthy();
     expect(screen.getByText('Meta description is required')).toBeTruthy();
+  });
+
+  it('links the code to the blueprint that declares the field', async () => {
+    const user = userEvent.setup();
+    const blueprintId = '123e4567-e89b-12d3-a456-426614174000';
+    render(
+      <FieldDiagnosticsContext
+        value={{ blueprint: { id: blueprintId, version: 3 } }}
+      >
+        <FieldDiagnosticsButton attribute={metaDescription} />
+      </FieldDiagnosticsContext>,
+    );
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Details of Meta description',
+      }),
+    );
+    expect(
+      screen
+        .getByRole('link', { name: 'meta_description' })
+        .getAttribute('href'),
+    ).toBe(
+      `/manage/blueprints/${blueprintId}?attribute=meta_description&version=3`,
+    );
   });
 
   it('says when findings could not be loaded instead of none', async () => {

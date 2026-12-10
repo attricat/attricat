@@ -1,4 +1,4 @@
-import { Box, Stack } from '@mui/material';
+import { Box } from '@mui/material';
 import type { ComponentProps } from 'react';
 import { resolveAttributeEditor } from '../../extensions/native/attributeEditors';
 import { ExtensionAttributeEditor } from '../../extensions/native/ExtensionAttributeEditor';
@@ -12,6 +12,7 @@ import type { useRecordFieldSaves } from '../useRecordFieldSaves';
 import { FieldSaveStatus } from './FieldSaveStatus';
 import { FieldValueAtRest } from './FieldValueAtRest';
 import { InlineFieldEditor } from './InlineFieldEditor';
+import { RecordFieldRow } from './RecordFieldRow';
 import { RecordFormAttributeEditor } from './RecordFormAttributeEditor';
 
 type EditorProps = ComponentProps<typeof RecordFormAttributeEditor>;
@@ -98,11 +99,7 @@ export const RecordInlineField = ({
       renderAtRest={
         AtRestDisplay &&
         (({ value, onEdit }) => (
-          <FieldValueAtRest
-            attribute={attribute}
-            onEdit={onEdit}
-            required={required}
-          >
+          <FieldValueAtRest attribute={attribute} onEdit={onEdit}>
             <AtRestDisplay
               attribute={attribute}
               component={component}
@@ -170,12 +167,17 @@ export const RecordInlineField = ({
       undoFields={undoFields}
     />
   );
-  return KeptDisplay ? (
-    // Leaves room for the editor's label, which rises above its outline.
-    <Stack spacing={4} useFlexGap>
-      {/* Sits closer to the field above than the layout's gap so it
-            reads as part of its own editor. */}
-      <Box sx={{ mt: -4 }}>
+  return (
+    <RecordFieldRow
+      attribute={attribute}
+      editor={editorReference}
+      empty={(saves.fields[attribute.code] ?? '') === ''}
+      quiet
+      recordId={recordId}
+      required={required}
+      resolved={resolvedValues[attribute.code]}
+    >
+      {KeptDisplay && (
         <KeptDisplay
           attribute={attribute}
           component={component}
@@ -183,17 +185,12 @@ export const RecordInlineField = ({
           recordId={recordId}
           value={resolvedValues[attribute.code]?.value}
         />
-      </Box>
+      )}
       {/* Marks where the field is, to lead to it from the status. */}
       <Box data-field-code={attribute.code} sx={{ position: 'relative' }}>
         {editor}
         {status}
       </Box>
-    </Stack>
-  ) : (
-    <Box data-field-code={attribute.code} sx={{ position: 'relative' }}>
-      {editor}
-      {status}
-    </Box>
+    </RecordFieldRow>
   );
 };

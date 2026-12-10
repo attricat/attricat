@@ -93,6 +93,10 @@ export const useBlueprintFieldDiagnostics = ({
   return useMemo(
     () => ({
       attributes,
+      blueprint:
+        revisionId === undefined || revisionVersion === undefined
+          ? undefined
+          : { id: revisionId, version: revisionVersion },
       connections,
       contextCode,
       contextId,
@@ -103,8 +107,6 @@ export const useBlueprintFieldDiagnostics = ({
       findingsStatus,
       findingsError: readsFindings ? findings.error : undefined,
       showsValues: showsRecord,
-      // A saved record's page has the Actions menu with the switch.
-      followsDetailsSwitch: showsRecord,
     }),
     [
       attributes,
@@ -115,6 +117,8 @@ export const useBlueprintFieldDiagnostics = ({
       findings.error,
       findingsStatus,
       readsFindings,
+      revisionId,
+      revisionVersion,
       showsRecord,
     ],
   );

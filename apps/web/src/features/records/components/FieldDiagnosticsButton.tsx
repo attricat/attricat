@@ -1,5 +1,17 @@
-import { IconButton, Popover, Stack, Tooltip, Typography } from '@mui/material';
-import { CircleAlertIcon, CodeXmlIcon, InfoIcon } from 'lucide-react';
+import {
+  Box,
+  IconButton,
+  Popover,
+  Stack,
+  Tooltip,
+  Typography,
+} from '@mui/material';
+import {
+  CircleAlertIcon,
+  CodeXmlIcon,
+  InfoIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { monoFontFamily } from '../../../app/theme';
@@ -12,7 +24,7 @@ import {
   useFieldFindings,
   worstSeverity,
 } from '../fieldDiagnostics';
-import { useFieldDetailsStore } from '../fieldDetails';
+import { fileAttributeHint } from '../attributeHints';
 import { attributeLabel } from '../recordDisplay';
 import { attributeValueTypes } from '../valueTypes';
 import { useRevealField } from '../../views/fieldReveal';
@@ -30,8 +42,11 @@ import {
   type AttributeEditorDiagnosis,
 } from '../../extensions/native/attributeEditorStatus';
 import { CopyIconButton } from '../../../components/CopyIconButton';
+import { RouterLink } from '../../../components/RouterLink';
 
 const diagnosticsPopoverMaxWidth = 360;
+/** Keeps a type icon button about as tall as a line of its label. */
+const typeIconPadding = 0.25;
 
 type FieldDiagnosticsProps = {
   attribute: Attribute;
@@ -39,6 +54,11 @@ type FieldDiagnosticsProps = {
   /** An extension's attribute editor the view names for this field. */
   editor?: EditorReference | null;
   recordId?: string;
+  /**
+   * The field's type icon, shown in place of the info icon. Where there are
+   * no details to open, it stays as a plain icon.
+   */
+  icon?: LucideIcon;
 };
 
 /** Reads the extension runtime only for a field that names an editor. */
@@ -66,10 +86,26 @@ export const FieldDiagnosticsButton = (props: FieldDiagnosticsProps) =>
     <FieldDiagnostics {...props} />
   );
 
+/** A type icon that opens nothing, sized like the button it stands for. */
+const PlainTypeIcon = ({ icon: Icon }: { icon: LucideIcon }) => (
+  <Box
+    aria-hidden
+    component="span"
+    sx={{ color: 'text.secondary', display: 'flex', p: typeIconPadding }}
+  >
+    <Icon size={compactIconSize} />
+  </Box>
+);
+
+/** A field's code, in the monospace face, wrapping anywhere if long. */
+const codeSx = { fontFamily: monoFontFamily, overflowWrap: 'anywhere' };
+
 const FieldDiagnostics = ({
   attribute,
+  recordId,
   resolved,
   editorDiagnosis,
+  icon: typeIcon,
 }: FieldDiagnosticsProps & {
   editorDiagnosis?: AttributeEditorDiagnosis;
 }) => {
@@ -87,8 +123,8 @@ const FieldDiagnostics = ({
   // Runs once the popover has closed, whose focus trap would take focus back.
   const afterClose = useRef<() => void>(undefined);
   const revealField = useRevealField();
-  const detailsShown = useFieldDetailsStore((state) => state.shown);
-  if (!diagnostics) return null;
+  const plain = typeIcon ? <PlainTypeIcon icon={typeIcon} /> : null;
+  if (!diagnostics) return plain;
   const showInDefinition = diagnostics.showInDefinition?.(attribute.code);
   const label = attributeLabel(attribute);
   const connections =
@@ -97,13 +133,11 @@ const FieldDiagnostics = ({
     ) ?? [];
   const severity = findings && worstSeverity(findings);
   const problem = Boolean(severity) || editorProblem;
-  // With field details switched off, only a field with something wrong
-  // keeps its button: nowhere else on the field does that show.
-  const hidden =
-    diagnostics.detailsHidden ||
-    (diagnostics.followsDetailsSwitch && !detailsShown);
-  if (hidden && !problem) return null;
-  const Icon = problem ? CircleAlertIcon : InfoIcon;
+  // A blueprint preview can hide details; a field with something wrong
+  // keeps its button there, since nowhere else on the field does that show.
+  const hidden = diagnostics.detailsHidden;
+  if (hidden && !problem) return plain;
+  const Icon = problem ? CircleAlertIcon : (typeIcon ?? InfoIcon);
   return (
     <>
       <Tooltip title={t('records.fieldDiagnostics.tooltip')}>
@@ -122,6 +156,7 @@ const FieldDiagnostics = ({
           }}
           size="small"
           sx={{
+            ...(typeIcon && { p: typeIconPadding }),
             color: severity
               ? `${findingSeverityColor(severity)}.main`
               : editorProblem
@@ -158,13 +193,28 @@ const FieldDiagnostics = ({
           </Typography>
           <FieldDiagnosticSection title={t('records.fieldDiagnostics.code')}>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-              <Typography
-                component="code"
-                sx={{ fontFamily: monoFontFamily, overflowWrap: 'anywhere' }}
-                variant="body2"
-              >
-                {attribute.code}
-              </Typography>
+              {diagnostics.blueprint ? (
+                // The code leads to its blueprint, which points it out.
+                <Tooltip title={t('records.fieldDiagnostics.showInBlueprint')}>
+                  <RouterLink
+                    params={{ blueprintId: diagnostics.blueprint.id }}
+                    search={{
+                      attribute: attribute.code,
+                      version: diagnostics.blueprint.version,
+                    }}
+                    sx={codeSx}
+                    to="/manage/blueprints/$blueprintId"
+                    underline="hover"
+                    variant="body2"
+                  >
+                    <code>{attribute.code}</code>
+                  </RouterLink>
+                </Tooltip>
+              ) : (
+                <Typography component="code" sx={codeSx} variant="body2">
+                  {attribute.code}
+                </Typography>
+              )}
               <CopyIconButton
                 label={t('records.fieldDiagnostics.copyCode')}
                 value={attribute.code}
@@ -212,6 +262,19 @@ const FieldDiagnostics = ({
                 </Typography>
               )}
           </FieldDiagnosticSection>
+          {attribute.file_policy && (
+            <FieldDiagnosticSection title={t('records.fieldDiagnostics.files')}>
+              <Typography variant="body2">
+                {fileAttributeHint(attribute, t)}
+              </Typography>
+              {/* A new record's files wait for it; the editor says so. */}
+              {recordId && !attribute.readonly && (
+                <Typography color="textSecondary" variant="body2">
+                  {t('files.savedImmediately')}
+                </Typography>
+              )}
+            </FieldDiagnosticSection>
+          )}
           <FieldValueSource attribute={attribute} resolved={resolved} />
           {connections.length > 0 && (
             <FieldDiagnosticSection

@@ -5,37 +5,34 @@ import { describe, expect, it, vi } from 'vitest';
 import '../../../i18n';
 import { FieldValueAtRest } from './FieldValueAtRest';
 
+const attribute = { code: 'care_notes', value_type: 'string' as const };
+
 describe('FieldValueAtRest', () => {
-  it('shows the value under its label and opens the editor on request', async () => {
+  it('opens the editor from a click on the value or its edit button', async () => {
     const user = userEvent.setup();
     const onEdit = vi.fn();
     render(
-      <FieldValueAtRest
-        attribute={{ code: 'care_notes', value_type: 'string' }}
-        onEdit={onEdit}
-      >
+      <FieldValueAtRest attribute={attribute} onEdit={onEdit}>
         <p>Wipe dry</p>
       </FieldValueAtRest>,
     );
 
-    expect(screen.getByText('care notes').textContent).toBe('care notes');
-    expect(screen.getByText('Wipe dry')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Edit care notes' }));
+    await user.click(screen.getByText('Wipe dry'));
     expect(onEdit).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole('button', { name: 'Edit care notes' }));
+    expect(onEdit).toHaveBeenCalledTimes(2);
   });
 
-  it('marks a required field visually without changing its name', () => {
+  it('leaves a link in the value to open what it points to', async () => {
+    const user = userEvent.setup();
+    const onEdit = vi.fn();
     render(
-      <FieldValueAtRest
-        attribute={{ code: 'notes', name: 'Notes', value_type: 'string' }}
-        onEdit={() => {}}
-        required
-      >
-        <p>Wipe dry</p>
+      <FieldValueAtRest attribute={attribute} onEdit={onEdit}>
+        <a href="#care">Care guide</a>
       </FieldValueAtRest>,
     );
 
-    expect(screen.getByText('Notes').textContent).toBe('Notes *');
-    expect(screen.getByRole('button', { name: 'Edit Notes' })).toBeTruthy();
+    await user.click(screen.getByRole('link', { name: 'Care guide' }));
+    expect(onEdit).not.toHaveBeenCalled();
   });
 });

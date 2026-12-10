@@ -81,7 +81,7 @@ const emailDisplayComponent = stringDisplay(
 const emailEditComponent = stringEdit(
   VIEW_COMPONENT_IDS.emailEdit,
   EmailEditor,
-  { validateValue: validateEmail },
+  { validateValue: validateEmail, editsOnRequest: true },
 );
 
 const urlDisplayComponent = stringDisplay(
@@ -92,7 +92,7 @@ const urlDisplayComponent = stringDisplay(
 export const urlEditComponent = stringEdit(
   VIEW_COMPONENT_IDS.urlEdit,
   UrlEditor,
-  { validateValue: validateUrl },
+  { validateValue: validateUrl, editsOnRequest: true },
 );
 
 const phoneDisplayComponent = stringDisplay(
@@ -103,6 +103,7 @@ const phoneDisplayComponent = stringDisplay(
 const phoneEditComponent = stringEdit(
   VIEW_COMPONENT_IDS.phoneEdit,
   PhoneEditor,
+  { editsOnRequest: true },
 );
 
 const markdownDisplayComponent = stringDisplay(
