@@ -22,6 +22,7 @@ import { CompactSideNavigation } from './CompactSideNavigation';
 import { MobileSideNavigation } from './MobileSideNavigation';
 
 let currentPathname = '/explore';
+let currentLocked = true;
 
 vi.mock('@tanstack/react-router', async () => {
   const { createElement, forwardRef } = await import('react');
@@ -77,7 +78,7 @@ vi.mock('@tanstack/react-router', async () => {
       select({
         location: {
           pathname: currentPathname,
-          search: { blueprint: 'products', locked: true },
+          search: { blueprint: 'products', locked: currentLocked },
         },
       }),
   };
@@ -150,6 +151,7 @@ const renderNavigation = (
 
 beforeEach(() => {
   currentPathname = '/explore';
+  currentLocked = true;
   vi.mocked(currentSession).mockResolvedValue(null);
   vi.mocked(listSidebarExploreNavigation).mockResolvedValue([
     { blueprint_code: 'products', blueprint_name: 'Products' },
@@ -238,7 +240,9 @@ describe('SideNavigation', () => {
     expect(
       screen.getByRole('navigation', { name: /record explorer/i }),
     ).toBeTruthy();
-    expect(screen.getByRole('link', { name: /record explorer/i })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /record explorer/i }),
+    ).toBeTruthy();
     const logo = screen.getByRole('link', { name: 'Attricat dashboard' });
     fireEvent.mouseOver(logo);
     expect(await screen.findByRole('tooltip')).toHaveProperty(
@@ -349,7 +353,7 @@ describe('SideNavigation', () => {
 
     fireEvent.click(screen.getByRole('link', { name: 'Manage' }));
     onManageOpenChange.mockClear();
-    fireEvent.click(screen.getByRole('link', { name: /record explorer/i }));
+    fireEvent.click(screen.getByRole('button', { name: /record explorer/i }));
 
     expect(onManageOpenChange).toHaveBeenCalledOnce();
     expect(onManageOpenChange).toHaveBeenCalledWith(false);
@@ -357,6 +361,34 @@ describe('SideNavigation', () => {
     expect(
       screen.getByRole('navigation', { name: /record explorer/i }),
     ).toBeTruthy();
+  });
+
+  it('keeps a locked blueprint when the compact Explore item opens its pane', () => {
+    const onExploreOpenChange = vi.fn();
+    // Collapsed by the user while the locked blueprint stays open.
+    renderNavigation(vi.fn(), {
+      compact: true,
+      exploreOpen: false,
+      onExploreOpenChange,
+    });
+
+    const explore = screen.getByRole('button', { name: /record explorer/i });
+    expect(explore.getAttribute('href')).toBeNull();
+    expect(explore.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(explore);
+
+    expect(onExploreOpenChange).toHaveBeenCalledWith(true);
+  });
+
+  it('opens all records from the compact Explore item without a locked blueprint', () => {
+    currentLocked = false;
+    renderNavigation(vi.fn(), { compact: true });
+
+    expect(
+      screen
+        .getByRole('link', { name: /record explorer/i })
+        .getAttribute('href'),
+    ).toBe('/explore');
   });
 
   it('follows route changes in the mobile drawer', () => {

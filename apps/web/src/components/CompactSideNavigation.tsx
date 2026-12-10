@@ -51,6 +51,7 @@ export const CompactSideNavigation = ({
   const {
     canBrowseExtensions,
     exploreLinkProps,
+    exploreLocked,
     managementItems,
     pathname,
     pinnedExplore,
@@ -96,6 +97,11 @@ export const CompactSideNavigation = ({
       >
         {primaryItems.map((item) => (
           <NavigationItem
+            ariaExpanded={
+              item.to === navigationRoutes.explore
+                ? panels.isOpen('explore')
+                : undefined
+            }
             compact
             disabledReason={
               item.to === navigationRoutes.agents
@@ -115,7 +121,12 @@ export const CompactSideNavigation = ({
                 ? exploreLinkProps.allRecordsSelected
                 : isWithinRoute(pathname, item.to)
             }
-            to={item.to}
+            // Leaving a locked blueprint would take its selection away.
+            to={
+              item.to === navigationRoutes.explore && exploreLocked
+                ? undefined
+                : item.to
+            }
           />
         ))}
         <Box sx={{ width: '100%' }}>

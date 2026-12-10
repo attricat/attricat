@@ -29,6 +29,11 @@ export const useSideNavigation = () => {
   const exploreActive = pathname === navigationRoutes.explore;
   return {
     canBrowseExtensions,
+    /**
+     * The Explorer is open on a shortcut's locked blueprint; the Explore
+     * item then only shows the pane, so that selection stays.
+     */
+    exploreLocked: exploreActive && Boolean(search.locked),
     exploreLinkProps: {
       allRecordsSelected: exploreActive && !search.locked,
       selectedBlueprintCode: exploreActive ? search.blueprint : undefined,
