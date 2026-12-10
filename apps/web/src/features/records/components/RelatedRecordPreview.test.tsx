@@ -306,4 +306,26 @@ describe('a single relationship field on the record page', () => {
     });
     expect(await within(region).findByText('Red')).toBeTruthy();
   });
+
+  it('opens the details without focusing the field’s input', async () => {
+    mockLinkedRecord();
+    vi.mocked(getRecordLabels).mockRejectedValue(new Error('offline'));
+    renderInContext(
+      <RelationshipField
+        attribute={{ ...relationship('one'), name: 'Product' }}
+        onChange={vi.fn()}
+        value={productId}
+      />,
+    );
+
+    const field = screen.getByRole('group', { name: 'Product' });
+    // Focusing the input would open the keyboard on a phone.
+    await userEvent.click(
+      within(field).getByRole('button', { name: `Details of ${productId}` }),
+    );
+    expect(document.activeElement?.tagName).not.toBe('INPUT');
+    expect(
+      within(field).getByRole('region', { name: `Details of ${productId}` }),
+    ).toBeTruthy();
+  });
 });

@@ -9,7 +9,7 @@ import {
   Stack,
   TextField,
 } from '@mui/material';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FieldHint } from '../../../components/FieldHint';
 import { smallIconSize } from '../../../components/iconSizes';
@@ -48,6 +48,8 @@ const actionGroup = '';
  * and on a desktop. */
 const optionsListMinWidth = 400;
 const desktopOptionsListMinWidth = 560;
+/** Keeps a press on an action in the input's box from reaching the input. */
+const stopPropagation = (event: SyntheticEvent) => event.stopPropagation();
 
 /**
  * Picks the records a relationship links to by typing part of their label.
@@ -411,7 +413,19 @@ export const RelationshipAutocomplete = ({
                   {isFetching && open && (
                     <CircularProgress color="inherit" size={smallIconSize} />
                   )}
-                  {previewAction}
+                  {previewAction && (
+                    // The input's box focuses and selects the input on a
+                    // press anywhere in it, which on a phone opens the
+                    // keyboard; showing details is not typing.
+                    <Box
+                      component="span"
+                      onClick={stopPropagation}
+                      onMouseDown={stopPropagation}
+                      sx={{ display: 'contents' }}
+                    >
+                      {previewAction}
+                    </Box>
+                  )}
                   {params.slotProps.input.endAdornment}
                 </>
               ),
