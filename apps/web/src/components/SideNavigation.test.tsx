@@ -17,12 +17,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n';
 import { currentSession } from '../features/auth/api';
 import { getUnreadCount } from '../features/notifications/api';
+import { recordQueryKeys } from '../features/records/queryKeys';
 import { listSidebarExploreNavigation } from '../features/workspace/api';
 import { CompactSideNavigation } from './CompactSideNavigation';
 import { MobileSideNavigation } from './MobileSideNavigation';
 
 let currentPathname = '/explore';
 let currentLocked = true;
+let currentRecordId: string | undefined;
 
 vi.mock('@tanstack/react-router', async () => {
   const { createElement, forwardRef } = await import('react');
@@ -65,6 +67,11 @@ vi.mock('@tanstack/react-router', async () => {
         }),
       ),
     Link,
+    useParams: ({
+      select,
+    }: {
+      select: (params: { recordId?: string }) => unknown;
+    }) => select({ recordId: currentRecordId }),
     useRouterState: ({
       select,
     }: {
@@ -152,6 +159,7 @@ const renderNavigation = (
 beforeEach(() => {
   currentPathname = '/explore';
   currentLocked = true;
+  currentRecordId = undefined;
   vi.mocked(currentSession).mockResolvedValue(null);
   vi.mocked(listSidebarExploreNavigation).mockResolvedValue([
     { blueprint_code: 'products', blueprint_name: 'Products' },
@@ -453,6 +461,30 @@ describe('SideNavigation', () => {
     fireEvent.click(productsLink);
 
     expect(onNavigate).toHaveBeenCalledOnce();
+  });
+
+  it("selects the shortcut to an open record's blueprint", async () => {
+    currentPathname = '/records/r1';
+    currentRecordId = 'r1';
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    // The record page has loaded the record's form.
+    client.setQueryData(recordQueryKeys.form('r1'), {
+      blueprint: { blueprint: { code: 'products' } },
+    } as never);
+    render(
+      <QueryClientProvider client={client}>
+        <MobileSideNavigation onNavigate={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Record explorer' }));
+
+    const productsLink = await screen.findByRole('link', { name: 'Products' });
+    expect(productsLink.className).toContain('Mui-selected');
+    expect(
+      screen.getByRole('link', { name: 'All records' }).className,
+    ).not.toContain('Mui-selected');
   });
 
   it('starts sections collapsed and opens one at a time', async () => {

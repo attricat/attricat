@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { useRouterState } from '@tanstack/react-router';
+import { useParams, useRouterState } from '@tanstack/react-router';
 import { useCan } from '../features/auth/useCan';
 import { sessionOptions } from '../features/auth/queryOptions';
 import { capabilities } from '../features/auth/capabilities';
+import { recordFormOptions } from '../features/records/queryOptions';
 import { sidebarExploreNavigationOptions } from '../features/workspace/queryOptions';
 import {
   getVisibleManagementNavigationItems,
@@ -23,6 +24,16 @@ export const useSideNavigation = () => {
     }),
     structuralSharing: true,
   });
+  const recordId = useParams({
+    select: (params) => params.recordId,
+    strict: false,
+  });
+  // The record page loads its form; the sidebar only reads that cache.
+  const recordBlueprintCode = useQuery({
+    ...recordFormOptions(recordId ?? ''),
+    enabled: false,
+    select: (form) => form.blueprint.blueprint.code,
+  }).data;
   const session = useQuery(sessionOptions());
   const pinnedExplore = useQuery(sidebarExploreNavigationOptions());
   const canBrowseExtensions = useCan(capabilities.extensionsRead);
@@ -36,7 +47,10 @@ export const useSideNavigation = () => {
     exploreLocked: exploreActive && Boolean(search.locked),
     exploreLinkProps: {
       allRecordsSelected: exploreActive && !search.locked,
-      selectedBlueprintCode: exploreActive ? search.blueprint : undefined,
+      // A record's page marks the shortcut to its blueprint, if any.
+      selectedBlueprintCode: exploreActive
+        ? search.blueprint
+        : recordBlueprintCode,
       shortcuts: pinnedExplore.data,
     },
     managementItems: getVisibleManagementNavigationItems(
