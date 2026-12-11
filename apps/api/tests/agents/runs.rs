@@ -435,12 +435,24 @@ async fn startup_recovery_only_interrupts_expired_agent_tasks(pool: PgPool) {
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn runs_stop_after_the_configured_tool_round_limit(pool: PgPool) {
+    run_until_the_tool_round_limit(pool, Some(2)).await;
+}
+
+/// Each round used to nest inside the one before it, so a run overflowed its
+/// thread's stack a few rounds in, long before the default limit.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn runs_reach_the_default_tool_round_limit(pool: PgPool) {
+    run_until_the_tool_round_limit(pool, None).await;
+}
+
+/// Runs a model that never stops asking for another read, with the given
+/// round limit or the default one, and expects the run to fail at the limit.
+async fn run_until_the_tool_round_limit(pool: PgPool, configured_rounds: Option<u16>) {
     let (_, api_server) = start_server(pool.clone()).await;
     let requests = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let provider_requests = requests.clone();
     let provider_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let provider_address = provider_listener.local_addr().unwrap();
-    // A model that never stops asking for another read.
     let provider = tokio::spawn(async move {
         axum::serve(
             provider_listener,
@@ -465,7 +477,7 @@ async fn runs_stop_after_the_configured_tool_round_limit(pool: PgPool) {
     let config = AgentProviderConfig::from_values(
         |name| match name {
             "LLM_BASE_URL" => Some(format!("http://{provider_address}/v1")),
-            "LLM_MAX_TOOL_ROUNDS" => Some("2".to_owned()),
+            "LLM_MAX_TOOL_ROUNDS" => configured_rounds.map(|rounds| rounds.to_string()),
             _ => None,
         },
         Some(secrecy::SecretString::from("test-key")),
@@ -495,7 +507,13 @@ async fn runs_stop_after_the_configured_tool_round_limit(pool: PgPool) {
     let run = repository.get_agent_run(run.id).await.unwrap();
     assert_eq!(run.status, AgentRunStatus::Failed);
     assert_eq!(run.error_code.as_deref(), Some("tool_limit"));
-    assert_eq!(requests.load(std::sync::atomic::Ordering::SeqCst), 2);
+    assert_eq!(
+        requests.load(std::sync::atomic::Ordering::SeqCst),
+        usize::from(config.max_tool_rounds)
+    );
+    if let Some(rounds) = configured_rounds {
+        assert_eq!(config.max_tool_rounds, rounds);
+    }
     api_server.abort();
     provider.abort();
 }

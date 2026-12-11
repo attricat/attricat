@@ -101,7 +101,6 @@ pub async fn run_claimed(
         object_store,
         run_id,
         conversation_id,
-        0,
         &mut RunMemo::default(),
     )
     .await
@@ -149,25 +148,58 @@ async fn run_record_form(
     }
 }
 
+/// What a provider round leaves the run to do next.
+enum Round {
+    /// Tool results were recorded, so the provider is asked again.
+    Continue,
+    /// The run completed, failed, or is waiting for an approval.
+    Finished,
+}
+
+/// Sends the conversation to the provider round after round until the run
+/// stops calling tools. The rounds run in a loop rather than by recursion, so
+/// a run with many tool calls uses no more stack than a run with one.
 async fn drive(
     repository: &AttricatRepository,
     provider: &OpenAiCompatibleClient,
     object_store: &Arc<dyn ObjectStore>,
     run_id: Uuid,
     conversation_id: Uuid,
-    rounds: u16,
     memo: &mut RunMemo,
 ) -> Result<(), RunError> {
-    if rounds >= provider.max_tool_rounds() {
-        fail_run(
+    for _ in 0..provider.max_tool_rounds() {
+        let round = drive_round(
             repository,
+            provider,
+            object_store,
             run_id,
-            "tool_limit",
-            "tool-call round limit exceeded",
-        )
-        .await?;
-        return Ok(());
+            conversation_id,
+            memo,
+        );
+        // Boxed so the round's state lives on the heap, not in this future.
+        match Box::pin(round).await? {
+            Round::Continue => {}
+            Round::Finished => return Ok(()),
+        }
     }
+    fail_run(
+        repository,
+        run_id,
+        "tool_limit",
+        "tool-call round limit exceeded",
+    )
+    .await?;
+    Ok(())
+}
+
+async fn drive_round(
+    repository: &AttricatRepository,
+    provider: &OpenAiCompatibleClient,
+    object_store: &Arc<dyn ObjectStore>,
+    run_id: Uuid,
+    conversation_id: Uuid,
+    memo: &mut RunMemo,
+) -> Result<Round, RunError> {
     let conversation = repository.get_conversation(conversation_id).await?;
     let messages = repository.conversation_messages(conversation_id).await?;
     if memo.record_form.is_none() {
@@ -298,7 +330,7 @@ async fn drive(
                 _ => PROVIDER_ERROR,
             };
             fail_run(repository, run_id, code, &error.to_string()).await?;
-            return Ok(());
+            return Ok(Round::Finished);
         }
     };
     let AssistantMessage {
@@ -351,7 +383,7 @@ async fn drive(
                     "provider supplied invalid tool arguments",
                 )
                 .await?;
-                return Ok(());
+                return Ok(Round::Finished);
             }
         };
         if call.function.name == record_form::PROPOSE_TOOL
@@ -374,7 +406,7 @@ async fn drive(
                     "provider requested a tool that was not offered",
                 )
                 .await?;
-                return Ok(());
+                return Ok(Round::Finished);
             }
             Ok(kind) => kind,
             Err(_) => {
@@ -385,7 +417,7 @@ async fn drive(
                     "provider requested an unknown tool",
                 )
                 .await?;
-                return Ok(());
+                return Ok(Round::Finished);
             }
         };
         if call.function.name == bulk_edits::TOOL {
@@ -451,7 +483,7 @@ async fn drive(
                             "provider supplied invalid mutation arguments",
                         )
                         .await?;
-                        return Ok(());
+                        return Ok(Round::Finished);
                     }
                 };
             if auto_approves(&conversation, actor, &call.function.name, &arguments) {
@@ -541,22 +573,13 @@ async fn drive(
         repository
             .transition_agent_run(run_id, AgentRunStatus::AwaitingApproval, None, None)
             .await?;
-        return Ok(());
+        return Ok(Round::Finished);
     }
     if auto_approved {
         execute_decided_calls(repository, provider, run_id).await?;
     }
     if executed_read || auto_approved {
-        return Box::pin(drive(
-            repository,
-            provider,
-            object_store,
-            run_id,
-            conversation_id,
-            rounds + 1,
-            memo,
-        ))
-        .await;
+        return Ok(Round::Continue);
     }
     repository
         .transition_agent_run(run_id, AgentRunStatus::Completed, None, None)
@@ -571,7 +594,7 @@ async fn drive(
         )
         .await;
     });
-    Ok(())
+    Ok(Round::Finished)
 }
 /// Records a proposal for the record form without approval, since it saves
 /// nothing: the tool result tells the agent which fields were proposed, and
