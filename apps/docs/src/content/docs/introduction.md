@@ -3,7 +3,9 @@ title: Introduction
 description: What Attricat is, what it is for, and how its parts fit together.
 ---
 
-Attricat is a catalog for structured product and reference data. You describe your records with versioned **blueprints**, keep values that differ by market, language, or channel in **contexts**, link records with typed **relationships**, and approve what goes out to each channel by **publishing** it.
+Attricat keeps parts, documents, suppliers and machines in one place, with their change history. It is a system that adapts to your company, not the other way around.
+
+Underneath, it is a catalog for structured product and reference data. You describe your records with versioned **blueprints**, keep values that differ by market, language, or channel in **contexts**, link records with typed **relationships**, and approve what goes out to each channel by **publishing** it.
 
 The server validates every change, records it in the audit log, and keeps the previous values. Integrations, workflows, and AI agents write through the same path as people and pass the same validation.
 

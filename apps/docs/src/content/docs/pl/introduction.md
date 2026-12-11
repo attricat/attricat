@@ -3,7 +3,9 @@ title: Wprowadzenie
 description: Czym jest Attricat, do czego służy i jak łączą się jego elementy.
 ---
 
-Attricat to katalog ustrukturyzowanych danych produktowych i referencyjnych. Opisujesz rekordy za pomocą wersjonowanych **schematów**, przechowujesz wartości różniące się zależnie od rynku, języka lub kanału w **kontekstach**, łączysz rekordy typowanymi **relacjami** i zatwierdzasz to, co trafia do każdego kanału, **publikując** to.
+Attricat trzyma części, dokumenty, dostawców i maszyny w jednym miejscu, z historią zmian. To system, który dopasowuje się do firmy, a nie odwrotnie.
+
+Pod spodem jest to katalog ustrukturyzowanych danych produktowych i referencyjnych. Opisujesz rekordy za pomocą wersjonowanych **schematów**, przechowujesz wartości różniące się zależnie od rynku, języka lub kanału w **kontekstach**, łączysz rekordy typowanymi **relacjami** i zatwierdzasz to, co trafia do każdego kanału, **publikując** to.
 
 Serwer waliduje każdą zmianę, zapisuje ją w dzienniku audytu i zachowuje poprzednie wartości. Integracje, przepływy pracy i agenci AI zapisują dane tą samą ścieżką co ludzie i przechodzą tę samą walidację.
 
