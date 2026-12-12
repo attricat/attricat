@@ -1647,12 +1647,20 @@ the live records those link to (which page-v2 expands), and interactive runs
 to their selection.
 
 `files.attach.v1` (`{record_id, attribute_code, context_id?, artifact_id,
-filename}`) stores a completed input artifact of the run (up to 16 MiB) as a
+filename}`) stores a completed artifact of the run (up to 16 MiB) as a
 new workspace file and writes it to a file attribute through the same seam as
 an upload: the type is detected from the bytes and checked against the
 attribute's file policy, cardinality one replaces and many appends, and the
-change is audited and emitted. A file already on the attribute with the same
-SHA-256 and name is returned with `replayed: true` instead. It is run-only
+change is audited and emitted. `artifact_id` names a completed input artifact,
+such as one `transfer.fetch-input` or `open-record-file` filled, or an output
+the run produced: the ID `artifacts.finalize-output(name)` returns. Inputs and
+outputs share one ID space, so the request carries no direction. An artifact
+of another run, release, extension or workspace is refused like an unknown ID,
+and one that is not complete (an output still being assembled, an aborted
+one) is refused too. The file is a copy with its own storage object, so it
+outlives the run's output, which expires after 30 days. A file already on the
+attribute with the same SHA-256 and name is returned with `replayed: true`
+instead. It is run-only
 (an `api.call` the unified host routes to the run, so the WIT is unchanged),
 needs `attricat.write` and `artifacts.read`, and writes a selection run's
 members only, as the initiator with `records.write`; connector and blueprint

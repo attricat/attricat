@@ -1,9 +1,11 @@
-//! `files.attach.v1`: stores a completed input artifact of an operation run,
-//! such as a document fetched with `transfer.fetch-input`, as a file of a
-//! record's file attribute. It is an `api.call` operation, so the WIT is
-//! unchanged, but it works only during a run, whose artifacts it reads.
+//! `files.attach.v1`: stores a completed artifact of an operation run as a
+//! file of a record's file attribute: an input, such as a document fetched
+//! with `transfer.fetch-input`, or an output the run produced, such as a
+//! document finalized with `artifacts.finalize-output`. It is an `api.call`
+//! operation, so the WIT is unchanged, but it works only during a run, whose
+//! artifacts it reads.
 
-use attricat_domain::permissions::Permission;
+use attricat_domain::{permissions::Permission, states::ArtifactState};
 use attricat_storage::StoredObject;
 use attricat_validation::files::{detect_mime, sanitize_supplied_filename};
 use bytes::Bytes;
@@ -36,9 +38,11 @@ struct FileAttach {
 }
 
 impl OperationState {
-    /// Attaches a completed input artifact of this run to a record's file
-    /// attribute. A file of the same content and name already there is
-    /// returned as `replayed`, so a retried batch attaches it once.
+    /// Attaches a completed artifact of this run, an input or a finalized
+    /// output, to a record's file attribute. The file gets its own storage
+    /// object, so it outlives the artifact. A file of the same content and
+    /// name already there is returned as `replayed`, so a retried batch
+    /// attaches it once.
     pub(super) async fn files_attach(&mut self, request: String) -> Result<String, String> {
         let input: FileAttach = parse_host_request(&request, "file attach request")?;
         let mut host = HostState::new(self.installation.clone(), self.repository.clone(), 0);
@@ -55,24 +59,27 @@ impl OperationState {
             .ok_or_else(|| "the file name is not usable".to_owned())?;
         let artifact = self
             .repository
-            .extension_operation_input_artifact(
+            .extension_operation_run_artifact(
                 self.run_id,
                 &self.installation.extension_id,
                 self.installation.installed_release_id,
-                &input.artifact_id.to_string(),
+                input.artifact_id,
             )
             .await
             .map_err(|error| error.to_string())?;
         let length = artifact.content_length;
-        let (Some(object_key), Some(sha256)) = (
+        // An output still being assembled, an input still being fetched and
+        // an aborted artifact have no final bytes to attach.
+        let (ArtifactState::Completed, Some(object_key), Some(sha256)) = (
+            artifact.state,
             artifact.object_key.as_deref(),
             artifact.checksum_sha256.as_deref(),
         ) else {
-            return Err("the input artifact is not complete".into());
+            return Err("the artifact is not complete".into());
         };
         if length <= 0 || length > MAX_ATTACHED_FILE_BYTES {
             return Err(format!(
-                "input artifacts up to {MAX_ATTACHED_FILE_BYTES} bytes can be attached"
+                "artifacts up to {MAX_ATTACHED_FILE_BYTES} bytes can be attached"
             ));
         }
         let (policy, current) = repository

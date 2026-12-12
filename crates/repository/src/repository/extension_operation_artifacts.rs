@@ -165,6 +165,24 @@ impl AttricatRepository {
          .ok_or_else(|| artifact_error("operation input artifact is not authorized"))
     }
 
+    /// An artifact of the active run, input or output, in whatever state it
+    /// is in; the caller decides which states it accepts. Both directions
+    /// share one table and its primary key, so an ID names one artifact and
+    /// needs no direction beside it. An artifact of another run, release,
+    /// extension or workspace is refused exactly like an unknown ID.
+    pub async fn extension_operation_run_artifact(
+        &self,
+        run_id: Uuid,
+        extension_id: &str,
+        release_id: Uuid,
+        artifact_id: Uuid,
+    ) -> Result<ExtensionOperationArtifact, RepositoryError> {
+        sqlx::query_as(
+            "SELECT a.id,a.workspace_id,a.extension_id,a.installed_release_id,a.operation_run_id,a.direction,a.state,a.content_length,a.media_type,a.checksum_sha256,a.object_key,a.created_at,a.completed_at FROM extension_operation_artifacts a JOIN extension_operation_runs r ON r.id=a.operation_run_id WHERE a.id=$1 AND a.workspace_id=$2 AND a.operation_run_id=$3 AND a.extension_id=$4 AND a.installed_release_id=$5 AND r.status='leased'",
+        ).bind(artifact_id).bind(self.workspace_id()).bind(run_id).bind(extension_id).bind(release_id).fetch_optional(&self.pool).await?
+         .ok_or_else(|| artifact_error("operation artifact is not authorized"))
+    }
+
     /// Advances a temporary artifact's persisted byte count after a bounded
     /// write.  The conditional quotas make simultaneous streams safe.
     pub async fn reserve_extension_operation_artifact_bytes(

@@ -8,7 +8,7 @@ wit_bindgen::generate!({
     world: "attricat-extension",
 });
 
-use attricat::host::{api, attricat_data, clock, selection, transfer};
+use attricat::host::{api, artifacts, attricat_data, clock, selection, transfer};
 use exports::attricat::host::{
     handler::{self, CommandRequest, CommandResponse},
     operations::{self, BatchResult, OperationRequest},
@@ -123,7 +123,8 @@ impl handler::Guest for Component {
 /// Reads and writes the catalog through the run-scoped `attricat-data`
 /// interface: the input's reads, then its intents, then its attachments
 /// (`files.attach.v1`), then the reads again. Each read and attachment keeps
-/// its error, if any. `inspect-selection` does the same in an interactive run.
+/// its error, if any. `inspect-selection` and `inspect-blueprint` do the same
+/// in an interactive run.
 fn inspect(request: &OperationRequest) -> Result<BatchResult, String> {
     let input = parse(&request.input)?;
     let read_all = || -> Vec<Value> {
@@ -150,19 +151,35 @@ fn inspect(request: &OperationRequest) -> Result<BatchResult, String> {
         )?)?,
         _ => json!([]),
     };
-    // Each attachment opens a record file into the run and attaches it,
-    // twice, so the second attachment shows the replay.
+    // Each attachment names an artifact of the run and attaches it, twice,
+    // so the second attachment shows the replay. The artifact is an output
+    // the run writes and finalizes here (`output`), an ID the test supplies
+    // (`artifact_id`), or a record file opened into the run (`open`).
     let attachments: Vec<Value> = input["attach"]
         .as_array()
         .into_iter()
         .flatten()
         .map(|attach| {
             let attached = || -> Result<Value, String> {
-                let opened = parse(&transfer::open_record_file(&attach["open"].to_string())?)?;
+                let artifact_id = if let Some(output) = attach.get("output") {
+                    let name = output["name"].as_str().unwrap_or_default();
+                    artifacts::append_output(
+                        name,
+                        output["media_type"].as_str().unwrap_or_default(),
+                        &request.batch_key,
+                        output["text"].as_str().unwrap_or_default().as_bytes(),
+                    )?;
+                    json!(artifacts::finalize_output(name)?)
+                } else if let Some(artifact_id) = attach.get("artifact_id") {
+                    artifact_id.clone()
+                } else {
+                    parse(&transfer::open_record_file(&attach["open"].to_string())?)?["artifact_id"]
+                        .clone()
+                };
                 let request = json!({
                     "record_id": attach["record_id"],
                     "attribute_code": attach["attribute_code"],
-                    "artifact_id": opened["artifact_id"],
+                    "artifact_id": artifact_id,
                     "filename": attach["filename"],
                 })
                 .to_string();
@@ -195,7 +212,7 @@ impl operations::Guest for Component {
     fn process_batch(request: OperationRequest) -> Result<BatchResult, String> {
         if matches!(
             request.operation_id.as_str(),
-            "inspect" | "inspect-selection"
+            "inspect" | "inspect-selection" | "inspect-blueprint"
         ) {
             return inspect(&request);
         }

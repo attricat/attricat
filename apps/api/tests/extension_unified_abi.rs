@@ -80,6 +80,7 @@ const PERMISSIONS: &[&str] = &[
     "client.operations.read",
     "attricat.files.read",
     "artifacts.read",
+    "artifacts.write",
 ];
 /// Records that link to each other: an order is selected, its lines point
 /// at it through `parent`, and `related` chains on to further records.
@@ -107,6 +108,32 @@ attributes:
   - code: document
     value_type: file
 "#;
+/// Records with a document of any type and an image.
+const ATTACH_BLUEPRINT: &str = r#"
+format_version: 1
+code: unified_attach
+name: Unified attach
+kind: record
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [title]
+  table:
+    type: table
+    extensions: [acme.unified/bulk-action]
+attributes:
+  - code: title
+    value_type: string
+  - code: document
+    value_type: file
+  - code: image
+    value_type: file
+    allowed_mime_groups: [image]
+"#;
+/// The largest artifact `files.attach.v1` attaches.
+const MAX_ATTACHED_FILE_BYTES: i64 = 16 * 1024 * 1024;
+/// What `files.attach.v1` answers for an artifact ID that is not the run's.
+const ARTIFACT_NOT_AUTHORIZED: &str = "invalid extension: operation artifact is not authorized";
 
 fn unified_component() -> Vec<u8> {
     build_test_component(
@@ -151,6 +178,11 @@ fn manifest() -> Value {
                 "id": "inspect", "handler": "inspect",
                 "request_schema": {"type": "object"},
                 "max_request_bytes": 8192, "max_checkpoint_bytes": 65536
+            }, {
+                "id": "inspect-blueprint", "handler": "inspect-blueprint",
+                "request_schema": {"type": "object"},
+                "max_request_bytes": 8192, "max_checkpoint_bytes": 65536,
+                "interactive": {"version": 1, "scope": "blueprint"}
             }]
         },
         "ui": [
@@ -468,6 +500,11 @@ async fn a_selection_run_reads_linked_records_and_attaches_files(pool: sqlx::PgP
         json!({"open": {"record_id": source, "file_id": file_id}, "record_id": record,
             "attribute_code": "document", "filename": "invoice.pdf"})
     };
+    // An output the run writes itself, attached like the opened file.
+    let attach_output = |record: Uuid| {
+        json!({"output": pdf_output("offer"), "record_id": record,
+            "attribute_code": "document", "filename": "offer.pdf"})
+    };
     let response = authenticated_client()
         .post(format!("{base}/extensions/{EXTENSION}/bulk/operations"))
         .json(&json!({
@@ -508,13 +545,7 @@ async fn a_selection_run_reads_linked_records_and_attaches_files(pool: sqlx::PgP
         .parse()
         .unwrap();
     drain_extension_operations(&repository, store.clone()).await;
-    let (status, checkpoint): (String, Value) =
-        sqlx::query_as("SELECT status, checkpoint FROM extension_operation_runs WHERE id=$1")
-            .bind(run_id)
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-    assert_eq!(status, "completed", "checkpoint: {checkpoint}");
+    let checkpoint = run_checkpoint(&pool, run_id).await;
     let before = &checkpoint["before"];
 
     // The selection, its lines and three hops on from them are readable.
@@ -567,6 +598,320 @@ async fn a_selection_run_reads_linked_records_and_attaches_files(pool: sqlx::PgP
     .unwrap();
     assert_eq!(files.len(), 1);
     assert_eq!(json!(files[0]), attached[0]["file"]["id"]);
+
+    // A second run attaches an output it writes itself: it replaces the
+    // selected source record's document, as the initiator, and a record
+    // outside the selection is refused.
+    let response = authenticated_client()
+        .post(format!("{base}/extensions/{EXTENSION}/bulk/operations"))
+        .json(&json!({
+            "release_id": release,
+            "operation_id": "inspect-selection",
+            "input": {"attach": [attach_output(source), attach_output(a)]},
+            "idempotency_key": "linked-2",
+            "selection": {
+                "blueprint_id": blueprint.0,
+                "blueprint_version": blueprint.1,
+                "context_id": null,
+                "record_ids": [order, source]
+            }
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::ACCEPTED);
+    let run_id: Uuid = response.json::<Value>().await.unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    drain_extension_operations(&repository, store.clone()).await;
+    let checkpoint = run_checkpoint(&pool, run_id).await;
+    let attached = &checkpoint["attachments"][0];
+    assert_eq!(attached[0]["replayed"], false, "{checkpoint}");
+    assert_eq!(attached[1]["replayed"], true, "{checkpoint}");
+    assert_eq!(attached[0]["file"]["filename"], "offer.pdf");
+    assert_eq!(
+        checkpoint["attachments"][1]["error"],
+        "the record is outside the run selection"
+    );
+    assert_eq!(record_files(&pool, source).await.len(), 1);
+    assert!(record_files(&pool, a).await.is_empty());
+    server.abort();
+}
+
+/// A PDF the fixture appends and finalizes as the run's output `name`.
+fn pdf_output(name: &str) -> Value {
+    json!({"name": name, "media_type": "application/pdf", "text": format!("%PDF-1.4 {name}")})
+}
+
+/// The file a record's file attributes reference: ID, name, media type,
+/// SHA-256 and storage key.
+async fn record_files(
+    pool: &sqlx::PgPool,
+    record: Uuid,
+) -> Vec<(Uuid, String, String, String, String)> {
+    sqlx::query_as(
+        "SELECT f.id, f.display_filename, f.mime_type, f.sha256, f.original_key FROM attribute_file_references r JOIN attribute_values v ON v.id=r.attribute_value_id JOIN files f ON f.id=r.file_id WHERE v.record_id=$1",
+    )
+    .bind(record)
+    .fetch_all(pool)
+    .await
+    .unwrap()
+}
+
+/// Starts an administrative `inspect` run that makes `attach`.
+async fn start_inspect(
+    repository: &AttricatRepository,
+    release: Uuid,
+    key: &str,
+    attach: Value,
+) -> Uuid {
+    repository
+        .start_extension_operation(StartExtensionOperation {
+            extension_id: EXTENSION.into(),
+            expected_release_id: release,
+            operation_id: "inspect".into(),
+            input: json!({"attach": attach}),
+            source_reference: json!({}),
+            destination_reference: json!({}),
+            idempotency_key: key.into(),
+            schedule_id: None,
+            configuration_snapshot: None,
+        })
+        .await
+        .unwrap()
+}
+
+async fn run_checkpoint(pool: &sqlx::PgPool, run: Uuid) -> Value {
+    let (status, checkpoint, error): (String, Value, Option<String>) = sqlx::query_as(
+        "SELECT status, checkpoint, last_error_message FROM extension_operation_runs WHERE id=$1",
+    )
+    .bind(run)
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        status, "completed",
+        "checkpoint: {checkpoint}, error: {error:?}"
+    );
+    checkpoint
+}
+
+/// Stores an output artifact row for `run` as the host would have left it.
+async fn insert_output_artifact(
+    pool: &sqlx::PgPool,
+    id: Uuid,
+    run: Uuid,
+    release: Uuid,
+    completed: bool,
+    content_length: i64,
+) {
+    sqlx::query(
+        "INSERT INTO extension_operation_artifacts(id,workspace_id,extension_id,installed_release_id,operation_run_id,direction,state,content_length,media_type,checksum_sha256,object_key,completed_at) VALUES($1,$2,$3,$4,$5,'output',CASE WHEN $6 THEN 'completed' ELSE 'incomplete' END,$7,'application/pdf',CASE WHEN $6 THEN repeat('a',64) END,'extension-operation-artifacts/v1/' || $1::text,CASE WHEN $6 THEN clock_timestamp() END)",
+    )
+    .bind(id)
+    .bind(bootstrap_workspace_id())
+    .bind(EXTENSION)
+    .bind(release)
+    .bind(run)
+    .bind(completed)
+    .bind(content_length)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_run_attaches_an_output_it_finalized(pool: sqlx::PgPool) {
+    use api::storage::ObjectStore as _;
+    let repository =
+        AttricatRepository::system(pool.clone()).for_workspace(bootstrap_workspace_id());
+    let store = Arc::new(FakeObjectStore::available());
+    let release = install_extension(
+        &repository,
+        store.clone(),
+        EXTENSION,
+        &archive(&unified_component()),
+        PERMISSIONS,
+    )
+    .await;
+    let blueprint = published_blueprint(&repository, ATTACH_BLUEPRINT).await;
+    let record = linked_record(&repository, blueprint, "Datasheet", &[]).await;
+
+    let [unfinalized, oversized, foreign, unknown] = [(); 4].map(|()| Uuid::new_v4());
+    let attach = |attribute: &str, artifact: Value| {
+        let mut attach = json!({"record_id": record, "attribute_code": attribute,
+            "filename": "datasheet.pdf"});
+        attach
+            .as_object_mut()
+            .unwrap()
+            .extend(artifact.as_object().unwrap().clone());
+        attach
+    };
+    let by_id = |id: Uuid| json!({"artifact_id": id});
+    let run = start_inspect(
+        &repository,
+        release,
+        "attach-output",
+        json!([
+            attach("document", json!({"output": pdf_output("datasheet")})),
+            attach("image", json!({"output": pdf_output("refused")})),
+            attach("document", by_id(unfinalized)),
+            attach("document", by_id(oversized)),
+            attach("document", by_id(foreign)),
+            attach("document", by_id(unknown)),
+        ]),
+    )
+    .await;
+    let other_run = start_inspect(&repository, release, "other-run", json!([])).await;
+    insert_output_artifact(&pool, unfinalized, run, release, false, 0).await;
+    insert_output_artifact(
+        &pool,
+        oversized,
+        run,
+        release,
+        true,
+        MAX_ATTACHED_FILE_BYTES + 1,
+    )
+    .await;
+    insert_output_artifact(&pool, foreign, other_run, release, true, 16).await;
+    drain_extension_operations(&repository, store.clone()).await;
+    let checkpoint = run_checkpoint(&pool, run).await;
+    let attachments = &checkpoint["attachments"];
+
+    // The finalized output is attached once; attaching it again is a replay.
+    let attached = &attachments[0];
+    assert_eq!(attached[0]["replayed"], false, "{checkpoint}");
+    assert_eq!(attached[1]["replayed"], true, "{checkpoint}");
+    assert_eq!(attached[1]["file"]["id"], attached[0]["file"]["id"]);
+    assert_eq!(attached[0]["file"]["filename"], "datasheet.pdf");
+    assert_eq!(attached[0]["file"]["mime_type"], "application/pdf");
+    // The type comes from the bytes and the attribute's policy decides.
+    assert_eq!(
+        attachments[1]["error"], "attribute image does not accept this file",
+        "{checkpoint}"
+    );
+    assert_eq!(attachments[2]["error"], "the artifact is not complete");
+    assert_eq!(
+        attachments[3]["error"],
+        format!("artifacts up to {MAX_ATTACHED_FILE_BYTES} bytes can be attached")
+    );
+    // Another run's output is refused exactly like an unknown ID.
+    assert_eq!(attachments[4]["error"], ARTIFACT_NOT_AUTHORIZED);
+    assert_eq!(attachments[5]["error"], ARTIFACT_NOT_AUTHORIZED);
+
+    // The record holds one file, with the output's content in a storage
+    // object of its own, so it outlives the run's output.
+    let files = record_files(&pool, record).await;
+    assert_eq!(files.len(), 1, "{files:?}");
+    let (id, filename, mime, sha256, key) = &files[0];
+    assert_eq!(json!(id), attached[0]["file"]["id"]);
+    assert_eq!(
+        (filename.as_str(), mime.as_str()),
+        ("datasheet.pdf", "application/pdf")
+    );
+    let (output_sha256, output_key): (String, String) = sqlx::query_as(
+        "SELECT checksum_sha256, object_key FROM extension_operation_artifacts WHERE operation_run_id=$1 AND direction='output' AND output_name='datasheet'",
+    )
+    .bind(run)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(sha256, &output_sha256);
+    assert!(key.starts_with("files/"), "{key}");
+    assert_ne!(key, &output_key);
+    store.delete(&output_key).await.unwrap();
+    assert_eq!(
+        store.get(key).await.unwrap().bytes.as_ref(),
+        b"%PDF-1.4 datasheet"
+    );
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn connector_and_blueprint_runs_cannot_attach_an_output(pool: sqlx::PgPool) {
+    let repository =
+        AttricatRepository::system(pool.clone()).for_workspace(bootstrap_workspace_id());
+    let store = Arc::new(FakeObjectStore::available());
+    let release = install_extension(
+        &repository,
+        store.clone(),
+        EXTENSION,
+        &archive(&unified_component()),
+        PERMISSIONS,
+    )
+    .await;
+    let blueprint = published_blueprint(&repository, ATTACH_BLUEPRINT).await;
+    let record = linked_record(&repository, blueprint, "Datasheet", &[]).await;
+    let attach = json!([{"output": pdf_output("datasheet"), "record_id": record,
+        "attribute_code": "document", "filename": "datasheet.pdf"}]);
+
+    // A run a connector job started.
+    let connector_run = start_inspect(&repository, release, "connector", attach.clone()).await;
+    let job = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO blueprint_connector_jobs(id,workspace_id,blueprint_id,direction,extension_id,operation_id) VALUES($1,$2,$3,'export',$4,'inspect')",
+    )
+    .bind(job)
+    .bind(bootstrap_workspace_id())
+    .bind(blueprint.0)
+    .bind(EXTENSION)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let default_context = repository
+        .get_context_by_code("default")
+        .await
+        .unwrap()
+        .unwrap()
+        .id;
+    sqlx::query(
+        "UPDATE extension_operation_runs SET connector_job_id=$2,connector_blueprint_id=$3,connector_blueprint_version=$4,connector_context_id=$5 WHERE id=$1",
+    )
+    .bind(connector_run)
+    .bind(job)
+    .bind(blueprint.0)
+    .bind(blueprint.1)
+    .bind(default_context)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    // A blueprint-scoped interactive run.
+    let (base, server) = start_server_with_object_store(pool.clone(), store.clone()).await;
+    let response = authenticated_client()
+        .post(format!("{base}/extensions/{EXTENSION}/bulk/operations"))
+        .json(&json!({
+            "release_id": release,
+            "operation_id": "inspect-blueprint",
+            "input": {"attach": attach},
+            "idempotency_key": "blueprint",
+            "selection": {
+                "blueprint_id": blueprint.0,
+                "blueprint_version": blueprint.1,
+                "context_id": null,
+                "record_ids": []
+            }
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::ACCEPTED);
+    let blueprint_run: Uuid = response.json::<Value>().await.unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+
+    drain_extension_operations(&repository, store.clone()).await;
+    for (run, error) in [
+        (connector_run, "connector runs cannot write record files"),
+        (blueprint_run, "blueprint runs cannot write record files"),
+    ] {
+        let checkpoint = run_checkpoint(&pool, run).await;
+        assert_eq!(checkpoint["attachments"][0]["error"], error, "{checkpoint}");
+    }
+    assert!(record_files(&pool, record).await.is_empty());
     server.abort();
 }
 
