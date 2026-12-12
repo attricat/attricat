@@ -15,6 +15,9 @@ import {
   type RecordSearchResponse,
 } from '../records/api';
 import { ExtensionRecordPickerHost } from './ExtensionRecordPickerHost';
+// Loaded up front: the host otherwise reaches the dialog through a dynamic
+// import, which can outlast findBy's timeout on a busy CI runner.
+import './ExtensionRecordPickerDialog';
 import {
   useRecordPickerStore,
   type RecordPick,
