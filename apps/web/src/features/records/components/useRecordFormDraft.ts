@@ -63,19 +63,24 @@ export const useRecordFormDraft = ({
   options: RecordFormDraft | undefined;
   ready: boolean;
 }) => {
-  const draftCodes = editableAttributes
+  const joinedCodes = editableAttributes
     .filter((attribute) => attribute.value_type !== attributeValueTypes.file)
     .map((attribute) => attribute.code)
     .join(draftFieldSeparator);
+  const draftCodes = useMemo(
+    () => joinedCodes.split(draftFieldSeparator),
+    [joinedCodes],
+  );
   const draftFields = useMemo(
-    () => pickDraftFields(fields, draftCodes.split(draftFieldSeparator)),
+    () => pickDraftFields(fields, draftCodes),
     [draftCodes, fields],
   );
   const initialDraftFields = JSON.stringify(
-    pickDraftFields(initialFields, draftCodes.split(draftFieldSeparator)),
+    pickDraftFields(initialFields, draftCodes),
   );
   const fieldsChanged = JSON.stringify(draftFields) !== initialDraftFields;
   const relatedChanged = Object.keys(related).length > 0;
+  const changed = fieldsChanged || relatedChanged;
   const value = useMemo(
     () => ({
       fields: draftFields,
@@ -84,7 +89,7 @@ export const useRecordFormDraft = ({
     [draftFields, related, relatedChanged],
   );
   const draft = useEditorDraft({
-    dirty: fieldsChanged || relatedChanged,
+    dirty: changed,
     // Unused without draft options; `ready` keeps the draft off.
     editor: options?.editor ?? draftEditors.recordCreate,
     ready: Boolean(options && ready),
@@ -101,13 +106,10 @@ export const useRecordFormDraft = ({
     const restored = draft.restore();
     return restored
       ? {
-          fields: pickDraftFields(
-            restored.fields,
-            draftCodes.split(draftFieldSeparator),
-          ),
+          fields: pickDraftFields(restored.fields, draftCodes),
           related: restored.related ?? noRelated,
         }
       : undefined;
   };
-  return { changed: fieldsChanged || relatedChanged, draft, restore };
+  return { changed, draft, restore };
 };

@@ -218,19 +218,12 @@ impl AttricatRepository {
         let mut changes = Self::audit_changes(record_id, before, after, false);
         mark_defaulted(&mut changes, &defaulted);
         let (tags_added, tags_removed) = tag_changes(&before_tags, &record.system_tags);
-        let event = self.core_event(
+        let event = self.record_mutation_event(
             RECORD_UPDATED_V1,
-            "record",
-            record.id,
-            serde_json::to_value(RecordMutationV1 {
-                record_id: record.id,
-                blueprint_id: record.blueprint_id,
-                blueprint_version: record.blueprint_version,
-                facts: Self::affected_facts(&changes),
-                tags_added,
-                tags_removed,
-            })
-            .expect("record-updated payload is serializable"),
+            &record,
+            Self::affected_facts(&changes),
+            tags_added,
+            tags_removed,
         );
         Ok((record, changes, event))
     }

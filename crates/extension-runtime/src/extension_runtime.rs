@@ -1,10 +1,10 @@
 //! Sandboxed execution of installed server extension components.
 //!
 //! Components get no WASI context, filesystem, environment, clocks, sockets, or
-//! pre-opened descriptors. The only imports are the versioned WIT functions in
-//! the `wit*/attricat-extension.wit` packages (`wit-host` is the unified,
-//! evolving ABI; the others are frozen legacy worlds). Every call is checked
-//! against the immutable release manifest and invocation-time grants.
+//! pre-opened descriptors. The only imports are the versioned WIT functions of
+//! the `attricat:host` package in `wit-host`, which evolves additively. Every
+//! call is checked against the immutable release manifest and invocation-time
+//! grants.
 
 use attricat_domain::states::ArtifactState;
 use attricat_domain::states::HandlerAttemptStatus;
@@ -106,6 +106,18 @@ pub use webhooks::{
     WEBHOOK_RECEIVE_TIMEOUT, WEBHOOK_ROUTE_PREFIX, WebhookOutcome, WebhookReply, WebhookRequest,
     allow_webhook_request, use_webhook_base_url, webhook_path, webhook_url,
 };
+
+/// Capability codes the host checks before it serves a call. The manifest's
+/// `CAPABILITIES` lists every code an extension may declare.
+const ATTRICAT_READ_CAPABILITY: &str = "attricat.read";
+const ATTRICAT_WRITE_CAPABILITY: &str = "attricat.write";
+const ANNOTATIONS_WRITE_CAPABILITY: &str = "attricat.annotations.write";
+const ARTIFACTS_READ_CAPABILITY: &str = "artifacts.read";
+const ARTIFACTS_WRITE_CAPABILITY: &str = "artifacts.write";
+const CONFIGURATION_WRITE_CAPABILITY: &str = "configuration.write";
+const CONNECTIONS_USE_CAPABILITY: &str = "connections.use";
+const EXPORT_MAPPINGS_CAPABILITY: &str = "exports.mappings";
+const NETWORK_REQUEST_CAPABILITY: &str = "network.request";
 
 const MAX_HOST_MESSAGE_BYTES: usize = 16 * 1024;
 /// Bounds JSON an extension sends the host: requests, stored values, results.
@@ -307,12 +319,6 @@ struct InvocationLimits {
     memory_refused: bool,
 }
 
-/// One linker per host world. Linking host functions depends only on the
-/// engine and the world, so it is done once per runtime, not per invocation.
-struct Linkers {
-    unified: Linker<unified::UnifiedState>,
-}
-
 /// Advances the engine's epoch on a thread of its own. Invocations run on the API's
 /// async workers and enough of them can occupy every worker, so a ticker among them
 /// would stop just when it is needed.
@@ -330,7 +336,9 @@ pub struct ExtensionRuntime {
     components: Arc<Mutex<ComponentCache>>,
     invocations: InvocationGate,
     compilations: Arc<Semaphore>,
-    linkers: Arc<Linkers>,
+    /// Linking host functions depends only on the engine and the world, so
+    /// it is done once per runtime, not per invocation.
+    linker: Arc<Linker<unified::UnifiedState>>,
     /// Pre-instantiated unified components by installed release and development
     /// build; linking and type-checking imports is done once for each.
     unified_instances: Arc<Mutex<HashMap<UnifiedInstanceKey, UnifiedInstancePre>>>,
@@ -342,7 +350,7 @@ impl ExtensionRuntime {
         config: ExtensionRuntimeConfig,
     ) -> Result<Self, ExtensionRuntimeError> {
         let engine = compilation::engine()?;
-        let linkers = Arc::new(Linkers::new(&engine)?);
+        let linker = Arc::new(unified::linker(&engine)?);
         let engine = Arc::new(engine);
         let epoch_ticker = ExtensionEpochTicker::start(engine.clone())?;
         Ok(Self {
@@ -351,7 +359,7 @@ impl ExtensionRuntime {
             engine,
             _epoch_ticker: Arc::new(epoch_ticker),
             components: Arc::new(Mutex::new(ComponentCache::default())),
-            linkers,
+            linker,
             invocations: InvocationGate::new(),
             compilations: Arc::new(Semaphore::new(MAX_CONCURRENT_COMPILATIONS)),
             unified_instances: Arc::new(Mutex::new(HashMap::new())),
@@ -521,76 +529,6 @@ impl ExtensionRuntime {
                 .clear();
         }
         component
-    }
-
-    /// Executes one bounded operation batch. The component and its ABI come
-    /// from the run's immutable release snapshot, so no current-installation
-    /// lookup can substitute upgraded code. The flag tells whether the 1.1
-    /// `deferrable-operations` export ran.
-    async fn invoke_operation_batch(
-        &self,
-        installation: &ExtensionRuntimeInstallation,
-        repository: AttricatRepository,
-        run: &ClaimedExtensionOperationRun,
-        cancelling: bool,
-    ) -> (bool, Result<BatchResult, BatchError>) {
-        self.invoke_unified_batch(installation, repository, run, cancelling)
-            .await
-    }
-
-    fn operation_state(
-        &self,
-        installation: &ExtensionRuntimeInstallation,
-        repository: AttricatRepository,
-        run_id: Uuid,
-    ) -> OperationState {
-        OperationState::new(
-            installation.clone(),
-            repository,
-            self.object_store.clone(),
-            run_id,
-        )
-    }
-
-    /// Invokes a component command after its HTTP broker has resolved a
-    /// locked enabled-release snapshot. `hook` names the feature the command
-    /// serves in metrics. `viewer` is how the invoking person reads the app:
-    /// a 1.3 `commands` export receives its language, and every component
-    /// can read all of it through the 1.4 `viewer` import. A 1.3 rejection
-    /// is [`ExtensionRuntimeError::CommandRejected`].
-    #[allow(clippy::too_many_arguments)]
-    pub async fn invoke_command(
-        &self,
-        installation: &ExtensionRuntimeInstallation,
-        repository: AttricatRepository,
-        hook: ExtensionHook,
-        handler: &str,
-        request: &str,
-        viewer: &Viewer,
-        max_response_bytes: u64,
-    ) -> Result<String, ExtensionRuntimeError> {
-        self.invoke_unified_command(
-            installation,
-            repository,
-            hook,
-            handler,
-            request,
-            viewer,
-            max_response_bytes,
-        )
-        .await
-    }
-
-    async fn invoke(
-        &self,
-        installation: &ExtensionRuntimeInstallation,
-        repository: AttricatRepository,
-        handler: &ManifestEventHandler,
-        event: &DomainEvent,
-        delivery: &EventDeliveryAttempt,
-    ) -> Result<Result<(), InvocationFailure>, ExtensionRuntimeError> {
-        self.invoke_unified_event(installation, repository, handler, event, delivery)
-            .await
     }
 }
 

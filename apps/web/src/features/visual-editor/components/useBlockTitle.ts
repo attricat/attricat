@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { lexiconText } from '../../lexicon/lexicon';
 import { viewBlockTypes } from '../../views/schemas';
 import { attributeLabel } from '../../records/recordDisplay';
-import { recordHeadingComponent } from '../layoutEdits';
+import { recordHeadingComponentId } from '../../views/components/blocks/RecordHeadingDefinition';
 import { blockTypeLabelKey } from '../layoutBlocks';
 import type { LayoutBlock } from '../layoutModel';
 import { useLayoutEditor } from './layoutEditorContext';
@@ -32,7 +32,7 @@ export const useBlockTitle = () => {
       const attribute = attributes.get(block.field);
       return attribute ? attributeLabel(attribute) : block.field;
     }
-    if (block.component === recordHeadingComponent)
+    if (block.component === recordHeadingComponentId)
       return t('blueprintVisual.layout.recordHeading');
     if (block.text) return lexiconText(block.text);
     if (block.label) return lexiconText(block.label);

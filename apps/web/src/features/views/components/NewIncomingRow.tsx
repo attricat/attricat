@@ -27,6 +27,7 @@ import { useSuffixValues } from '../../records/useSuffixValues';
 import { columnSuffixPaths, type ColumnSuffixes } from '../suffixes';
 import { incomingRowModel } from './incomingRowModel';
 import { IncomingRowCells } from './IncomingRowCells';
+import { focusFirstRowControl, isEnterInCell } from './incomingRowInput';
 
 const noValues: Readonly<Record<string, string>> = {};
 
@@ -111,11 +112,7 @@ export const NewIncomingRow = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [round]);
 
-  useLayoutEffect(() => {
-    row.current
-      ?.querySelector<HTMLElement>('input:not([type="hidden"]), button')
-      ?.focus();
-  }, [round]);
+  useLayoutEffect(() => focusFirstRowControl(row.current), [round]);
 
   const create = useMutation({
     meta: { toast: false },
@@ -157,11 +154,7 @@ export const NewIncomingRow = ({
     if (event.key === 'Escape') {
       event.preventDefault();
       onClose();
-    } else if (
-      event.key === 'Enter' &&
-      event.target instanceof HTMLInputElement &&
-      event.target.getAttribute('aria-expanded') !== 'true'
-    ) {
+    } else if (isEnterInCell(event)) {
       event.preventDefault();
       save();
     }

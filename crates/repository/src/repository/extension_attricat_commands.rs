@@ -155,7 +155,7 @@ impl AttricatRepository {
                     ExtensionAttricatIntentStatus::Applied
                 };
                 let outcome = ExtensionAttricatIntentOutcome {
-                    intent_key: key.clone(),
+                    intent_key: key,
                     status,
                     record_id: Some(record_id),
                     error: None,
@@ -167,24 +167,15 @@ impl AttricatRepository {
                 }
                 self.ensure_task_fence(&mut transaction).await?;
                 sqlx::query("INSERT INTO extension_attricat_batch_intents(workspace_id,extension_id,batch_key,intent_key,input_hash,outcome) VALUES($1,$2,$3,$4,$5,$6)")
-                    .bind(ws).bind(extension_id).bind(batch_key).bind(&key).bind(input_hash).bind(serde_json::to_value(&outcome).expect("outcome serializes")).execute(&mut *transaction).await?;
+                    .bind(ws).bind(extension_id).bind(batch_key).bind(&outcome.intent_key).bind(input_hash).bind(serde_json::to_value(&outcome).expect("outcome serializes")).execute(&mut *transaction).await?;
                 transaction.commit().await?;
                 repository.count_committed_record_mutations();
                 Ok(outcome)
             }
+            // The batch reports the error as this intent's rejection.
             Err(error) => {
                 transaction.rollback().await?;
-                if dry_run {
-                    Ok(ExtensionAttricatIntentOutcome {
-                        intent_key: key,
-                        status: ExtensionAttricatIntentStatus::Rejected,
-                        record_id: None,
-                        error: Some(error.to_string()),
-                        annotation_revision: None,
-                    })
-                } else {
-                    Err(error)
-                }
+                Err(error)
             }
         }
     }
@@ -463,14 +454,7 @@ impl AttricatRepository {
         let record_id = Uuid::new_v4();
         self.ensure_actor_may(transaction, Permission::RecordsWrite, &[record_id])
             .await?;
-        let targets: Vec<Uuid> = values
-            .iter()
-            .filter_map(|value| match value {
-                NewAttributeValue::Relationship {
-                    target_record_id, ..
-                } => Some(*target_record_id),
-                NewAttributeValue::Scalar { .. } => None,
-            })
+        let targets: Vec<Uuid> = relationship_value_targets(&values)
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect();
@@ -516,14 +500,7 @@ impl AttricatRepository {
             .await?;
         // A run bound to a user may link only to records that user can read,
         // whether or not they are in the run's selection.
-        let targets: Vec<Uuid> = values
-            .iter()
-            .filter_map(|value| match value {
-                NewAttributeValue::Relationship {
-                    target_record_id, ..
-                } => Some(*target_record_id),
-                NewAttributeValue::Scalar { .. } => None,
-            })
+        let targets: Vec<Uuid> = relationship_value_targets(&values)
             .chain(
                 relationships
                     .iter()
@@ -552,6 +529,16 @@ impl AttricatRepository {
             .await?;
         Ok(record.id)
     }
+}
+
+/// The records the relationship values among `values` link to.
+fn relationship_value_targets(values: &[NewAttributeValue]) -> impl Iterator<Item = Uuid> + '_ {
+    values.iter().filter_map(|value| match value {
+        NewAttributeValue::Relationship {
+            target_record_id, ..
+        } => Some(*target_record_id),
+        NewAttributeValue::Scalar { .. } => None,
+    })
 }
 
 /// One relationship value per distinct target of a set.

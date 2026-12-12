@@ -21,6 +21,8 @@ use std::{
 
 /// Histogram of statements per scope, including nested scopes.
 pub const ROUND_TRIPS_PER_OPERATION_METRIC: &str = "attricat_db_round_trips_per_operation";
+/// Counter of statements by the innermost scope that issued them.
+const ROUND_TRIPS_TOTAL_METRIC: &str = "attricat_db_round_trips_total";
 
 tokio::task_local! {
     static CURRENT: Arc<Scope>;
@@ -43,7 +45,7 @@ impl Drop for Report {
         let scope = &self.0;
         let own = scope.own.load(Ordering::Relaxed);
         let total = scope.total.load(Ordering::Relaxed);
-        metrics::counter!("attricat_db_round_trips_total", "scope" => scope.name.to_string())
+        metrics::counter!(ROUND_TRIPS_TOTAL_METRIC, "scope" => scope.name.to_string())
             .increment(own);
         metrics::histogram!(
             ROUND_TRIPS_PER_OPERATION_METRIC,
@@ -80,7 +82,7 @@ pub fn record_round_trip() {
         }
     });
     if scoped.is_err() {
-        metrics::counter!("attricat_db_round_trips_total", "scope" => "unscoped").increment(1);
+        metrics::counter!(ROUND_TRIPS_TOTAL_METRIC, "scope" => "unscoped").increment(1);
     }
 }
 

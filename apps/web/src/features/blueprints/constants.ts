@@ -1,5 +1,4 @@
 import type { TFunction } from 'i18next';
-import type { BlueprintMigrationBatchStatus } from './schemas';
 
 export const migrationBatchStatuses = {
   draft: 'draft',
@@ -8,7 +7,7 @@ export const migrationBatchStatuses = {
   completed: 'completed',
   failed: 'failed',
   superseded: 'superseded',
-} as const satisfies Record<string, BlueprintMigrationBatchStatus['status']>;
+} as const;
 
 /** A relationship setting that names attributes of its target blueprint. */
 export const targetReferenceSettings = {
@@ -36,8 +35,6 @@ export type RemovalDisposition = typeof archiveRemovalDisposition;
 
 /** Publication channel option that publishes to every enabled channel. */
 export const allPublicationChannels = 'all';
-
-/** Version of the context payload handed to blueprint extension outlets. */
 
 export const blueprintDetailTabs = {
   metadata: 0,

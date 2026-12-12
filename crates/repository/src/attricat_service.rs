@@ -277,16 +277,6 @@ impl<'a> AttricatMutationService<'a> {
             .await
     }
 
-    pub async fn migrate_record(
-        &self,
-        record_id: Uuid,
-        input: MigrateRecordRequest,
-    ) -> Result<Record, RepositoryError> {
-        self.repository
-            .migrate_record_to_latest(record_id, input)
-            .await
-    }
-
     pub async fn migrate_record_checked(
         &self,
         record_id: Uuid,
@@ -304,14 +294,6 @@ impl<'a> AttricatMutationService<'a> {
         input: AppendAttributeValues,
     ) -> Result<Vec<AttributeValue>, RepositoryError> {
         self.repository.append_values(record_id, input).await
-    }
-
-    pub async fn restore_value(
-        &self,
-        record_id: Uuid,
-        history_id: Uuid,
-    ) -> Result<AttributeValue, RepositoryError> {
-        self.repository.restore_value(record_id, history_id).await
     }
 
     pub async fn restore_value_checked(
@@ -354,17 +336,6 @@ impl<'a> AttricatMutationService<'a> {
     ) -> Result<Vec<AttributeValue>, RepositoryError> {
         self.repository
             .mutate_relationships(record_id, input, replace, expected_updated_at)
-            .await
-    }
-
-    pub async fn link_file(
-        &self,
-        record_id: Uuid,
-        attribute_code: &str,
-        context_id: Option<Uuid>,
-        file_id: Uuid,
-    ) -> Result<FileMetadata, RepositoryError> {
-        self.link_file_checked(record_id, attribute_code, context_id, file_id, None)
             .await
     }
 

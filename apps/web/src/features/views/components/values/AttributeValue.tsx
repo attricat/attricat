@@ -160,17 +160,20 @@ export const AttributeValue = ({
     return (
       <Stack spacing={1}>
         {value.map((file) => (
-          <Stack key={file.id} spacing={1}>
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-              <Typography
-                component="a"
-                href={fileDownloadUrl(file.id)}
-                variant="body2"
-              >
-                {file.filename}
-              </Typography>
-              <FileNotes file={file} />
-            </Stack>
+          <Stack
+            direction="row"
+            key={file.id}
+            spacing={1}
+            sx={{ alignItems: 'center' }}
+          >
+            <Typography
+              component="a"
+              href={fileDownloadUrl(file.id)}
+              variant="body2"
+            >
+              {file.filename}
+            </Typography>
+            <FileNotes file={file} />
           </Stack>
         ))}
       </Stack>

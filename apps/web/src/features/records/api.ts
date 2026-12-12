@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import { request, requestNoContent, jsonRequest } from '../../api/request';
 import type { DataQualityFilter } from '../rules/constants';
-import type { DefaultValuesRequest, NewAttributeValue } from './schemas';
+import type {
+  DefaultValuesRequest,
+  NewAttributeValue,
+  RecordSearchFilter,
+  RelationshipTreeFacetChildrenRequest,
+  SystemTagFacetRequest,
+} from './schemas';
 import {
   RECORD_CHANGES_PAGE_SIZE,
   RECORD_SEARCH_PAGE_SIZE,
@@ -13,7 +19,6 @@ import {
   defaultValuesResponseSchema,
   duplicatePreviewSchema,
   duplicatedRecordSchema,
-  incomingRelationshipBlueprintsSchema,
   recordLabelsResponseSchema,
   createRecordRequestSchema,
   recordHierarchySchema,
@@ -98,7 +103,7 @@ type SearchRecordsOptions = {
   /** Context whose values filters, sorting and table values resolve. */
   contextCode?: string;
   cursor?: string | null;
-  filters?: import('./schemas').RecordSearchFilter[];
+  filters?: RecordSearchFilter[];
   includeTotal?: boolean;
   /** Defaults to `RECORD_SEARCH_PAGE_SIZE`. */
   pageSize?: number;
@@ -206,7 +211,7 @@ export const searchRecordTablePage = (options: SearchRecordsOptions) =>
 
 /** One page of a relationship facet's root nodes or of one node's children. */
 export const getRelationshipTreeFacetChildren = (
-  input: import('./schemas').RelationshipTreeFacetChildrenRequest,
+  input: RelationshipTreeFacetChildrenRequest,
   signal?: AbortSignal,
 ) =>
   request(
@@ -223,7 +228,7 @@ export const getRelationshipTreeFacetChildren = (
 
 /** The system tags a blueprint's records carry, most used first. */
 export const getSystemTagFacet = (
-  input: import('./schemas').SystemTagFacetRequest,
+  input: SystemTagFacetRequest,
   signal?: AbortSignal,
 ) =>
   request('/api/v1/records/facets/system-tags', systemTagFacetResponseSchema, {
@@ -291,16 +296,6 @@ export const getBlueprintByCode = (
   const path = `/api/blueprints/by-code/${encodeURIComponent(input.code)}${input.version === undefined ? '' : `/versions/${input.version}`}`;
   return request(path, blueprintWithAttributesSchema, { signal });
 };
-/** The blueprints whose relationships target the blueprint `code`. */
-export const getIncomingRelationshipBlueprints = (
-  code: string,
-  signal?: AbortSignal,
-) =>
-  request(
-    `/api/blueprints/by-code/${encodeURIComponent(code)}/incoming-relationships`,
-    incomingRelationshipBlueprintsSchema,
-    { signal },
-  );
 export const getBlueprintRevision = (id: string, version: number) =>
   request(
     `/api/blueprints/${uuidSegment(id)}/versions/${versionSegment(version)}`,

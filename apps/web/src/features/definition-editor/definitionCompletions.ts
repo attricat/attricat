@@ -6,6 +6,7 @@ import {
   requiredSortPrefix,
   schemaExtensions,
   valueTypeKey,
+  yamlIndentUnit,
   type DefinitionKind,
 } from './constants';
 import type { DefinitionReferences } from './definitionReferences';
@@ -40,7 +41,6 @@ import {
   referenceCandidates,
   type Candidate,
 } from './definitionReferenceCandidates';
-import { yamlIndentUnit } from './constants';
 import {
   escapeSnippet,
   choiceList,

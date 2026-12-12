@@ -10,7 +10,7 @@ use super::{
     generations::{Generation, advance_generation},
 };
 
-use super::roles::OWNER_ROLE_ID;
+use super::roles::{GrantScope, OWNER_ROLE_ID};
 use super::tokens::TOKEN_DIGEST_BYTES;
 use attricat_domain::permissions::Permission;
 
@@ -402,19 +402,20 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         scope_type: &str,
         target: Uuid,
     ) -> Result<bool, RepositoryError> {
-        let role_ok: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM roles WHERE id = $1 AND (is_system OR workspace_id = $2))").bind(role_id).bind(workspace_id).fetch_one(&mut *connection).await?;
-        if !role_ok {
+        if !Self::role_in_workspace_on(&mut *connection, workspace_id, role_id).await? {
             return Ok(false);
         }
-        let target_ok: bool = match scope_type {
-            "workspace" => target == workspace_id,
-            "blueprint_family" => sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM blueprints WHERE id = $1 AND workspace_id = $2)").bind(target).bind(workspace_id).fetch_one(&mut *connection).await?,
-            "record" => sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM records WHERE id = $1 AND workspace_id = $2)").bind(target).bind(workspace_id).fetch_one(&mut *connection).await?,
-            "context_subtree" => sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM attribute_contexts WHERE id = $1 AND workspace_id = $2)").bind(target).bind(workspace_id).fetch_one(&mut *connection).await?,
-            _ => false,
+        let Some(scope) = GrantScope::parse(scope_type) else {
+            return Ok(false);
         };
-        Ok(target_ok
-            && (role_id != OWNER_ROLE_ID || scope_type == "workspace" && target == workspace_id))
+        let target_ok: bool = match scope {
+            GrantScope::Workspace => target == workspace_id,
+            GrantScope::BlueprintFamily => sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM blueprints WHERE id = $1 AND workspace_id = $2)").bind(target).bind(workspace_id).fetch_one(&mut *connection).await?,
+            GrantScope::Record => sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM records WHERE id = $1 AND workspace_id = $2)").bind(target).bind(workspace_id).fetch_one(&mut *connection).await?,
+            GrantScope::ContextSubtree => sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM attribute_contexts WHERE id = $1 AND workspace_id = $2)").bind(target).bind(workspace_id).fetch_one(&mut *connection).await?,
+        };
+        // The owner role is granted on the whole workspace only.
+        Ok(target_ok && (role_id != OWNER_ROLE_ID || scope == GrantScope::Workspace))
     }
     async fn revoke_user_access(
         &self,

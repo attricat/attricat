@@ -2,13 +2,14 @@
 //! Delivery is recorded *before* I/O. A crash after that point has an uncertain
 //! outcome and the host will never automatically send it again.
 use super::extension_operation_artifacts::{
-    MAX_ARTIFACT_MEDIA_TYPE_BYTES, MAX_OPERATION_RUN_ARTIFACT_BYTES,
-    MAX_OPERATION_WORKSPACE_ARTIFACT_BYTES,
+    ARTIFACT_COLUMNS, MAX_OPERATION_RUN_ARTIFACT_BYTES, MAX_OPERATION_WORKSPACE_ARTIFACT_BYTES,
+    valid_artifact_media_type,
 };
 use super::{AttricatRepository, ExtensionOperationArtifact, RepositoryError};
 use attricat_domain::states::HttpDeliveryState;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 const MAX_HTTP_INPUT_BYTES: i64 = 16 * 1024 * 1024;
@@ -78,33 +79,25 @@ impl AttricatRepository {
     ) -> Result<ExtensionOperationArtifact, RepositoryError> {
         if max_bytes <= 0
             || max_bytes > MAX_HTTP_INPUT_BYTES
-            || media_type.len() > MAX_ARTIFACT_MEDIA_TYPE_BYTES
-            || media_type.is_empty()
-            || !media_type.is_ascii()
+            || !valid_artifact_media_type(media_type)
         {
             return Err(denied());
         }
         let mut tx = self.pool.begin().await?;
-        sqlx::query("SELECT id FROM workspaces WHERE id=$1 FOR UPDATE")
-            .bind(self.workspace_id())
-            .execute(&mut *tx)
-            .await?;
+        self.lock_artifact_quota(&mut tx).await?;
         self.ensure_task_fence(&mut tx).await?;
         let active: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM extension_operation_runs WHERE workspace_id=$1 AND id=$2 AND extension_id=$3 AND installed_release_id=$4 AND status='leased')")
             .bind(self.workspace_id()).bind(run).bind(extension).bind(release).fetch_one(&mut *tx).await?;
         if !active {
             return Err(denied());
         }
-        let workspace_bytes: i64 = sqlx::query_scalar("SELECT COALESCE(SUM(content_length),0)::bigint FROM extension_operation_artifacts WHERE workspace_id=$1 AND state IN ('incomplete','completed')")
-            .bind(self.workspace_id()).fetch_one(&mut *tx).await?;
-        let run_bytes: i64 = sqlx::query_scalar("SELECT COALESCE(SUM(content_length),0)::bigint FROM extension_operation_artifacts WHERE workspace_id=$1 AND operation_run_id=$2 AND state IN ('incomplete','completed')")
-            .bind(self.workspace_id()).bind(run).fetch_one(&mut *tx).await?;
+        let (workspace_bytes, run_bytes) = self.live_artifact_bytes(&mut tx, run).await?;
         if workspace_bytes + max_bytes > MAX_OPERATION_WORKSPACE_ARTIFACT_BYTES
             || run_bytes + max_bytes > MAX_OPERATION_RUN_ARTIFACT_BYTES
         {
             return Err(denied());
         }
-        let artifact: ExtensionOperationArtifact = sqlx::query_as("INSERT INTO extension_operation_artifacts(id,workspace_id,extension_id,installed_release_id,operation_run_id,direction,state,media_type,content_length,object_key) VALUES($1,$2,$3,$4,$5,'input','incomplete',$6,$7,$8) RETURNING id,workspace_id,extension_id,installed_release_id,operation_run_id,direction,state,content_length,media_type,checksum_sha256,object_key,created_at,completed_at")
+        let artifact: ExtensionOperationArtifact = sqlx::query_as(AssertSqlSafe(format!("INSERT INTO extension_operation_artifacts AS a(id,workspace_id,extension_id,installed_release_id,operation_run_id,direction,state,media_type,content_length,object_key) VALUES($1,$2,$3,$4,$5,'input','incomplete',$6,$7,$8) RETURNING {ARTIFACT_COLUMNS}")))
             .bind(Uuid::new_v4()).bind(self.workspace_id()).bind(extension).bind(release).bind(run).bind(media_type).bind(max_bytes)
             .bind(format!("extension-operation-http-inputs/v1/{}", Uuid::new_v4())).fetch_one(&mut *tx).await?;
         tx.commit().await?;

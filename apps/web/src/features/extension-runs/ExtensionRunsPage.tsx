@@ -6,7 +6,11 @@ import { QueryErrorNotice } from '../../components/QueryErrorNotice';
 import { smallIconSize } from '../../components/iconSizes';
 import { EmptyState } from '../../components/EmptyState';
 import { ExtensionRunIcon } from '../../components/systemIcons';
-import { runSkeletonCount, runSkeletonHeight } from './constants';
+import {
+  extensionRunPagePath,
+  runSkeletonCount,
+  runSkeletonHeight,
+} from './constants';
 import {
   ExtensionRunHeader,
   ExtensionRunProgress,
@@ -36,7 +40,7 @@ const RunCard = ({ run }: { run: ExtensionRun }) => {
         <RouterButton
           params={{ runId: run.id }}
           size="small"
-          to="/profile/extension-runs/$runId"
+          to={extensionRunPagePath}
           variant="outlined"
         >
           {t('extensionRuns.viewRun')}

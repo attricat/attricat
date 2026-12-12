@@ -150,6 +150,10 @@ export const findingSchema = z.object({
   created_at: z.string(),
   updated_at: z.string(),
 });
+/** How many findings a list holds. */
+export const findingCountSchema = z.object({
+  count: z.number().int().nonnegative(),
+});
 /** The evidence fields the record page shows; rules may add others. */
 export const findingEvidenceSchema = z.object({
   contexts: z.array(z.string()).optional(),

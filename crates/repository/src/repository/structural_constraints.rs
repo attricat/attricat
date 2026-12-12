@@ -23,6 +23,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
+use attricat_domain::attribute_options::ContextFallback;
 use attricat_validation::unique_key::normalize_key_component;
 use serde::Serialize;
 use serde_json::Value;
@@ -140,6 +141,31 @@ pub(crate) async fn enforced_unique_keys(
 ) -> Result<Vec<EnforcedUniqueKey>, RepositoryError> {
     serde_json::from_value(enforced_unique_keys_value(conn, workspace_id, blueprint_id).await?)
         .map_err(|error| RepositoryError::InvalidBlueprintDefinition(error.to_string()))
+}
+
+/// The hierarchy fields of the family's latest published revision, by
+/// attribute code.
+pub(super) async fn enforced_hierarchies(
+    conn: &mut PgConnection,
+    workspace_id: Uuid,
+    blueprint_id: Uuid,
+) -> Result<BTreeMap<String, Hierarchy>, RepositoryError> {
+    sqlx::query_as::<_, (String, String)>(
+        r#"SELECT a.code, a.hierarchy
+           FROM attributes a
+           WHERE a.workspace_id = $1 AND a.hierarchy IS NOT NULL AND a.deleted_at IS NULL
+             AND (a.blueprint_id, a.blueprint_version) = (
+                 SELECT b.id, b.version FROM blueprints b
+                 WHERE b.workspace_id = $1 AND b.id = $2 AND b.status = 'published' AND b.deleted_at IS NULL
+                 ORDER BY b.version DESC LIMIT 1)"#,
+    )
+    .bind(workspace_id)
+    .bind(blueprint_id)
+    .fetch_all(conn)
+    .await?
+    .into_iter()
+    .map(|(code, hierarchy)| Ok((code, Hierarchy::parse(&hierarchy)?)))
+    .collect()
 }
 
 fn key_codes(keys: &[EnforcedUniqueKey]) -> Vec<String> {
@@ -362,7 +388,8 @@ impl AttricatRepository {
         blueprint_id: Uuid,
         previous: &StructuralConstraints,
     ) -> Result<(), RepositoryError> {
-        let hierarchies = self.enforced_hierarchies(transaction, blueprint_id).await?;
+        let hierarchies =
+            enforced_hierarchies(transaction, self.workspace_id.0, blueprint_id).await?;
         let changed_hierarchies: Vec<_> = hierarchies
             .iter()
             .filter(|(code, hierarchy)| previous.hierarchies.get(*code) != Some(*hierarchy))
@@ -402,7 +429,8 @@ impl AttricatRepository {
         Ok(StructuralConstraints {
             unique_keys: enforced_unique_keys_value(transaction, self.workspace_id.0, blueprint_id)
                 .await?,
-            hierarchies: self.enforced_hierarchies(transaction, blueprint_id).await?,
+            hierarchies: enforced_hierarchies(transaction, self.workspace_id.0, blueprint_id)
+                .await?,
         })
     }
 
@@ -497,30 +525,7 @@ impl AttricatRepository {
         Ok(())
     }
 
-    async fn enforced_hierarchies(
-        &self,
-        transaction: &mut Transaction<'_, Postgres>,
-        blueprint_id: Uuid,
-    ) -> Result<BTreeMap<String, Hierarchy>, RepositoryError> {
-        sqlx::query_as::<_, (String, String)>(
-            r#"SELECT a.code, a.hierarchy
-               FROM attributes a
-               WHERE a.workspace_id = $1 AND a.hierarchy IS NOT NULL AND a.deleted_at IS NULL
-                 AND (a.blueprint_id, a.blueprint_version) = (
-                     SELECT b.id, b.version FROM blueprints b
-                     WHERE b.workspace_id = $1 AND b.id = $2 AND b.status = 'published' AND b.deleted_at IS NULL
-                     ORDER BY b.version DESC LIMIT 1)"#,
-        )
-        .bind(self.workspace_id.0)
-        .bind(blueprint_id)
-        .fetch_all(&mut **transaction)
-        .await?
-        .into_iter()
-        .map(|(code, hierarchy)| Ok((code, Hierarchy::parse(&hierarchy)?)))
-        .collect()
-    }
-
-    /// Rejects a new edge that would close a cycle in a hierarchy, or give an
+    /// Rejects a new edge that would close a cycle in a hierarchy, or give a
     /// record a second parent in a tree. Edges of every revision of the
     /// blueprint family's field count; the latest published revision decides
     /// whether the field is a hierarchy. The edge is checked in every context
@@ -675,7 +680,9 @@ impl AttricatRepository {
         .await?;
         let tree = ContextTree::load(transaction, self.workspace_id.0).await?;
         for blueprint_id in families {
-            for (code, hierarchy) in self.enforced_hierarchies(transaction, blueprint_id).await? {
+            for (code, hierarchy) in
+                enforced_hierarchies(transaction, self.workspace_id.0, blueprint_id).await?
+            {
                 self.validate_existing_hierarchy(
                     transaction,
                     &tree,
@@ -783,7 +790,7 @@ async fn hierarchy_edges(
     let mut edges: BTreeMap<Uuid, RecordEdges> = BTreeMap::new();
     for (source, context, target, fallback) in rows {
         let entry = edges.entry(source).or_default();
-        entry.inherit = fallback != "none";
+        entry.inherit = fallback != ContextFallback::None.as_str();
         entry.by_context.entry(context).or_default().push(target);
     }
     Ok(edges)

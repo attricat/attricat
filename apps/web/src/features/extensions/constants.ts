@@ -87,6 +87,11 @@ export const actionOutlets = [
   extensionOutlets.explorerBulkAction,
 ] as const;
 export type ActionOutlet = (typeof actionOutlets)[number];
+/** Action outlets on a record page, whose actions act on that one record. */
+export const recordPageActionOutlets: ReadonlySet<string> = new Set([
+  extensionOutlets.recordAction,
+  extensionOutlets.recordHeaderAction,
+]);
 
 /** Blueprint views whose `extensions` list places contributions. */
 export const contributionViews = {
@@ -172,7 +177,9 @@ export const lifecycleOperations = [
 export type LifecycleOperation = (typeof lifecycleOperations)[number];
 
 export const manualQuarantineDiagnosticCode = 'manual_quarantine';
-export const extensionArchiveAccept = '.tar.zst,application/zstd';
+/** The media type of an extension archive. */
+export const extensionArchiveMediaType = 'application/zstd';
+export const extensionArchiveAccept = `.tar.zst,${extensionArchiveMediaType}`;
 /** The sections of an installed extension's page, as its `tab` search value. */
 export const installedExtensionTabs = {
   overview: 'overview',

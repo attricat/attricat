@@ -220,12 +220,10 @@ async fn rule_routes_forward_definition_and_run_options() {
     let result = rule_command(
         &api,
         RuleCommand::Findings {
-            record_id: Some(id),
-            rule_id: None,
-            blueprint_id: None,
-            context_id: None,
-            severity: None,
-            state: None,
+            filter: FindingFilterArgs {
+                record_id: Some(id),
+                ..FindingFilterArgs::default()
+            },
             unresolved: false,
             page: PageArgs::default(),
         },

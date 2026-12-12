@@ -8,7 +8,7 @@ import {
   type VisualViewName,
 } from './constants';
 import { rootMap } from './definitionEdits';
-import { blueprintKeyOrder, placePair, type KeyOrder } from './keyOrder';
+import { blueprintKeyOrder, keyName, placePair } from './keyOrder';
 import { editYaml } from './preservingYamlEdit';
 import {
   flowList,
@@ -27,9 +27,6 @@ import {
  * View edits the Views tab makes. Like the attribute edits, each returns
  * the edited text and keeps every line it does not change.
  */
-
-/** The order in which new views are written into `views`. */
-const viewOrder: KeyOrder = viewDefinitionOrder;
 
 /** Field-list views whose empty list is invalid, so they go instead. */
 const droppedWhenEmpty: ReadonlySet<string> = new Set([
@@ -51,7 +48,8 @@ export const viewsMap = (document: Document) => {
   return created;
 };
 
-const existingView = (document: Document, name: string) => {
+/** The view `name`, if the definition has it as a mapping. */
+export const existingView = (document: Document, name: string) => {
   const views = rootMap(document).get(definitionKeys.views, true);
   if (!isMap(views)) return undefined;
   const view = views.get(name, true);
@@ -64,7 +62,11 @@ const viewAt = (document: Document, name: VisualViewName) => {
   if (found) return found;
   const created = new YAMLMap();
   created.set(keys.type, name);
-  placePair(viewsMap(document), document.createPair(name, created), viewOrder);
+  placePair(
+    viewsMap(document),
+    document.createPair(name, created),
+    viewDefinitionOrder,
+  );
   return created;
 };
 
@@ -78,10 +80,7 @@ const dropView = (document: Document, name: string) => {
 
 /** Whether `view` says nothing but its type. */
 const onlyType = (view: YAMLMap) =>
-  view.items.every((pair) => {
-    const key = isScalar(pair.key) ? pair.key.value : pair.key;
-    return key === keys.type;
-  });
+  view.items.every((pair) => keyName(pair) === keys.type);
 
 /** The list under `key`, created on one line when missing. */
 const listAt = (map: YAMLMap, key: string) => {

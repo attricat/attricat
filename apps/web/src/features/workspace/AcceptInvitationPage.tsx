@@ -10,7 +10,7 @@ import { useInitialFocus } from '../../components/initialFocus';
 import { PageHeader } from '../../components/PageHeader';
 import { InvitationIcon } from '../../components/systemIcons';
 import { RouterButton } from '../../components/RouterLink';
-import { getInvitationOptions, login } from '../auth/api';
+import { login } from '../auth/api';
 import { sessionOptions } from '../auth/queryOptions';
 import { authQueryKeys } from '../auth/queryKeys';
 import {
@@ -19,6 +19,7 @@ import {
 } from '../auth/CredentialFields';
 import { SingleSignOnButton } from '../auth/SingleSignOnButton';
 import { acceptInvitation } from './api';
+import { invitationSignInOptions } from './queryOptions';
 
 /** Accepts with an existing account's password, which also signs in. */
 const PasswordInvitationForm = ({
@@ -86,12 +87,7 @@ const PasswordInvitationForm = ({
 /** The ways to accept for someone who is not signed in. */
 const SignedOutInvitation = ({ secret }: { secret: string }) => {
   const { t } = useTranslation();
-  const options = useQuery({
-    queryKey: authQueryKeys.invitationOptions(secret),
-    queryFn: () => getInvitationOptions(secret),
-    enabled: Boolean(secret),
-    retry: false,
-  });
+  const options = useQuery(invitationSignInOptions(secret));
   const identifier = options.data?.login_identifier;
   return (
     <Stack spacing={2} sx={{ mt: 3 }}>

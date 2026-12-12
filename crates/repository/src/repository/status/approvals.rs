@@ -2,10 +2,10 @@
 
 use super::*;
 
-/// One recorded approval decision.
 /// Approvals or retention holds a record page lists at a time.
 pub const RECORD_CONTROL_PAGE_SIZE: i64 = 20;
 
+/// One recorded approval decision.
 #[derive(Debug, serde::Serialize, sqlx::FromRow)]
 pub struct RecordApproval {
     pub id: Uuid,

@@ -61,7 +61,7 @@ describe('extension outlet coverage', () => {
       sources.flatMap((source) =>
         [
           ...source.matchAll(
-            /\boutlet(?:=\{|\s*===\s*)extensionOutlets\.(\w+)\b/g,
+            /\boutlet(?:=\{|:\s*|\s*===\s*)extensionOutlets\.(\w+)\b/g,
           ),
         ].map(
           ([, name]) => extensionOutlets[name as keyof typeof extensionOutlets],

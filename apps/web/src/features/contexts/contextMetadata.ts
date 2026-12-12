@@ -1,3 +1,5 @@
+import { isJsonObject } from '../../api/jsonObject';
+
 type ContextMetadataResult =
   | { data: Record<string, unknown>; errorKey?: never }
   | { data?: never; errorKey: string };
@@ -10,7 +12,7 @@ export const parseContextMetadata = (value: string): ContextMetadataResult => {
   } catch {
     return { errorKey: 'contexts.invalidMetadataJson' };
   }
-  if (typeof data !== 'object' || data === null || Array.isArray(data))
-    return { errorKey: 'contexts.metadataMustBeObject' };
-  return { data: data as Record<string, unknown> };
+  return isJsonObject(data)
+    ? { data }
+    : { errorKey: 'contexts.metadataMustBeObject' };
 };

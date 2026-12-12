@@ -81,8 +81,7 @@ export const useBlueprintFieldDiagnostics = ({
   const contextCode = record?.contextCode;
   const contextId = record?.contextId;
   const showsRecord = record !== undefined;
-  const readsFindings = showsRecord;
-  const findingsStatus = !readsFindings
+  const findingsStatus = !showsRecord
     ? undefined
     : // Findings loaded before a failed refresh are still worth showing.
       findings.data !== undefined
@@ -105,7 +104,7 @@ export const useBlueprintFieldDiagnostics = ({
           ? findings.data
           : undefined,
       findingsStatus,
-      findingsError: readsFindings ? findings.error : undefined,
+      findingsError: showsRecord ? findings.error : undefined,
       showsValues: showsRecord,
     }),
     [
@@ -116,7 +115,6 @@ export const useBlueprintFieldDiagnostics = ({
       findings.data,
       findings.error,
       findingsStatus,
-      readsFindings,
       revisionId,
       revisionVersion,
       showsRecord,

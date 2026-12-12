@@ -1,13 +1,5 @@
 import { viewBlockTypes } from '../views/schemas';
-import {
-  isMap,
-  isScalar,
-  isSeq,
-  YAMLMap,
-  YAMLSeq,
-  type Document,
-  type Node,
-} from 'yaml';
+import { isMap, isScalar, isSeq, YAMLMap, YAMLSeq, type Document } from 'yaml';
 import { scanYaml } from '../../components/yamlOutline';
 import { definitionKinds } from '../definition-editor/constants';
 import i18n from '../../i18n';
@@ -48,8 +40,12 @@ import {
 } from './keyOrder';
 import { attributeDialect } from './attributeDialects';
 import { editYaml } from './preservingYamlEdit';
-import { flowList, moveItem } from './yamlLists';
-import { separatesNewItem } from '../definition-editor/listItemSpacing';
+import {
+  flowList,
+  moveItem,
+  removeItem,
+  separatesNewItemOf,
+} from './yamlLists';
 
 /**
  * Definition edits the visual editor makes. Each takes the definition text
@@ -444,10 +440,7 @@ export const addAttribute = (
     const list = attributeList(document);
     applyKind(document, attribute, kind, settings, list.items.length);
     // Separate the new item like the others, as the YAML editor's Insert does.
-    attribute.spaceBefore = separatesNewItem(
-      list.items.length,
-      list.items.some((item, index) => index > 0 && (item as Node).spaceBefore),
-    );
+    attribute.spaceBefore = separatesNewItemOf(list);
     list.items.push(attribute);
   });
   return required ? setRequired(added, code, true) : added;
@@ -515,13 +508,9 @@ const removeFromViews = (node: unknown, code: string) => {
 export const removeAttribute = (definition: string, index: number) =>
   editYaml(definition, (document) => {
     const root = rootMap(document);
-    const list = attributeList(document);
     const attribute = attributeAt(document, index);
     const code = String(attribute.get(keys.code) ?? '');
-    const spaceBefore = attribute.spaceBefore;
-    list.items.splice(index, 1);
-    const next = list.items[index] as Node | undefined;
-    if (index === 0 && next) next.spaceBefore = spaceBefore;
+    removeItem(attributeList(document), index);
     removeFromViews(root.get(keys.views, true), code);
     if (root.has(keys.recordSchema))
       changeEmbeddedSchema(

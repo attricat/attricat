@@ -205,14 +205,7 @@ impl AttricatRepository {
                 system_tags,
                 system_metadata,
             } => {
-                let files = match (files.is_empty(), uploaded_by) {
-                    (true, _) => CreateFileValues::None,
-                    (false, Some(uploaded_by)) => CreateFileValues::Staged {
-                        uploaded_by,
-                        values: files,
-                    },
-                    (false, None) => return Err(RepositoryError::InvalidFileReferences),
-                };
+                let files = CreateFileValues::staged(files, uploaded_by)?;
                 let record_id = record_id.unwrap_or_else(Uuid::new_v4);
                 let taken = sqlx::query_scalar::<_, bool>(
                     "SELECT EXISTS (SELECT 1 FROM records WHERE id = $1)",

@@ -16,6 +16,7 @@ import { PencilIcon, SendIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RouterButton } from '../../components/RouterLink';
 import type { ReusableAttribute } from './api';
+import { attachedReusableCode } from './attributeForReusable';
 import { ATTRIBUTES_TABLE_COLUMN_COUNT } from './constants';
 import { lexiconText } from '../lexicon/lexicon';
 import { ValueTypeLabel } from '../records/components/ValueTypeLabel';
@@ -60,7 +61,7 @@ export const ReusableAttributesTable = ({
                   >
                     <Typography>{lexiconText(attribute.name)}</Typography>
                     <Typography color="textSecondary" variant="caption">
-                      {attribute.namespace}:{attribute.code}
+                      {attachedReusableCode(attribute)}
                     </Typography>
                   </Link>
                 </TableCell>

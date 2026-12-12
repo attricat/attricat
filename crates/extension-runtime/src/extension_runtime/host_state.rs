@@ -63,10 +63,10 @@ impl HostState {
         }
         let required = match operation.as_str() {
             "configuration.get.v1" => "configuration.read",
-            "secrets.get.v1" => "secrets.read",
+            "secrets.get.v1" => crate::extensions::SECRETS_READ_CAPABILITY,
             "storage.get.v1" | "storage.set.v1" | "storage.put.v1" | "storage.delete.v1"
             | "storage.list.v1" => "storage.extension",
-            "attricat.read.v1" => "attricat.read",
+            "attricat.read.v1" => ATTRICAT_READ_CAPABILITY,
             // Annotation-only batches need only the separately granted
             // annotation capability; any value intent still needs attricat.write.
             "attricat.command.v1" => {
@@ -78,20 +78,20 @@ impl HostState {
                                 .iter()
                                 .all(ExtensionAttricatIntent::is_annotation) =>
                     {
-                        "attricat.annotations.write"
+                        ANNOTATIONS_WRITE_CAPABILITY
                     }
-                    _ => "attricat.write",
+                    _ => ATTRICAT_WRITE_CAPABILITY,
                 }
             }
             "events.emit.v1" => "events.emit",
-            "network.request.v1" | "network.request.v2" => "network.request",
+            "network.request.v1" | "network.request.v2" => NETWORK_REQUEST_CAPABILITY,
             "mappings.get.v1"
             | "mappings.list.v1"
             | "mappings.begin.v1"
             | "mappings.commit.v1"
             | "mappings.release.v1"
-            | "mappings.delete.v1" => "exports.mappings",
-            "connections.get.v1" | "connections.list.v1" => "connections.use",
+            | "mappings.delete.v1" => EXPORT_MAPPINGS_CAPABILITY,
+            "connections.get.v1" | "connections.list.v1" => CONNECTIONS_USE_CAPABILITY,
             "files.link.v1" => "attricat.files.public_links",
             "webhooks.receipt.get.v1" => crate::extensions::WEBHOOKS_RECEIVE_CAPABILITY,
             _ => return Err("unknown host operation".into()),
@@ -198,7 +198,7 @@ impl HostState {
         &mut self,
         request: wit::api::ReadRequest,
     ) -> Result<wit::api::ReadResponse, String> {
-        self.require_active("attricat.read").await?;
+        self.require_active(ATTRICAT_READ_CAPABILITY).await?;
         let (record_id, context_id) = match request {
             wit::api::ReadRequest::Record(input) | wit::api::ReadRequest::Values(input) => {
                 (parse_uuid(&input.record_id, "record ID")?, None)
@@ -268,7 +268,7 @@ impl HostState {
         &mut self,
         request: wit::api::WriteRequest,
     ) -> Result<wit::api::WriteResponse, String> {
-        self.require_active("attricat.write").await?;
+        self.require_active(ATTRICAT_WRITE_CAPABILITY).await?;
         if request.values.is_empty() || request.values.len() > MAX_WRITE_VALUES {
             return Err(format!("writes require 1-{MAX_WRITE_VALUES} scalar values"));
         }
@@ -315,7 +315,7 @@ impl HostState {
         &mut self,
         scope: wit::api::ConfigurationScope,
     ) -> Result<Option<String>, String> {
-        self.require_active("configuration.write").await?;
+        self.require_active(CONFIGURATION_WRITE_CAPABILITY).await?;
         let value = self
             .repository
             .extension_scoped_configuration_get(
@@ -332,7 +332,7 @@ impl HostState {
         &mut self,
         request: wit::api::ScopedConfigurationUpdate,
     ) -> Result<(), String> {
-        self.require_active("configuration.write").await?;
+        self.require_active(CONFIGURATION_WRITE_CAPABILITY).await?;
         let value = parse_bounded_json(&request.value, "scoped configuration value")?;
         self.repository
             .extension_scoped_configuration_set(
@@ -752,10 +752,10 @@ pub(super) fn batch_capabilities(batch: &ExtensionAttricatBatch) -> Vec<&'static
         .iter()
         .any(ExtensionAttricatIntent::is_annotation)
     {
-        capabilities.push("attricat.annotations.write");
+        capabilities.push(ANNOTATIONS_WRITE_CAPABILITY);
     }
     if batch.intents.iter().any(|intent| !intent.is_annotation()) {
-        capabilities.push("attricat.write");
+        capabilities.push(ATTRICAT_WRITE_CAPABILITY);
     }
     capabilities
 }

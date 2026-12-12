@@ -27,6 +27,26 @@ use super::{AttricatRepository, RepositoryError};
 /// layout whose field suffixes record reads return.
 const TABLE_VIEW: &str = attricat_blueprint::TABLE_VIEW;
 
+/// The columns of the table view among a revision's `views`, as stored.
+pub(super) fn table_view_columns(views: &Value) -> impl Iterator<Item = &Value> {
+    views
+        .get(TABLE_VIEW)
+        .and_then(|table| table.get("columns"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+}
+
+/// The paths a field block or table column lists as its `suffix`.
+pub(super) fn suffix_paths(node: &Value) -> impl Iterator<Item = String> + '_ {
+    node.get("suffix")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+}
+
 /// The `suffix` paths of the field blocks of a revision's layouts: every view
 /// but the table.
 pub(super) fn layout_suffix_paths(views: &Value) -> HashSet<String> {
@@ -45,18 +65,7 @@ pub(super) fn layout_suffix_paths(views: &Value) -> HashSet<String> {
 /// relationship table) show them while a row is edited.
 pub(super) fn view_suffix_paths(views: &Value) -> HashSet<String> {
     let mut found = layout_suffix_paths(views);
-    found.extend(
-        views
-            .get(TABLE_VIEW)
-            .and_then(|table| table.get("columns"))
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(|column| column.get("suffix").and_then(Value::as_array))
-            .flatten()
-            .filter_map(Value::as_str)
-            .map(str::to_owned),
-    );
+    found.extend(table_view_columns(views).flat_map(suffix_paths));
     found
 }
 
@@ -65,15 +74,7 @@ fn field_suffix_paths(node: &Value, found: &mut HashSet<String>) {
     match node {
         Value::Object(block) => {
             if block.get("type").and_then(Value::as_str) == Some("field") {
-                found.extend(
-                    block
-                        .get("suffix")
-                        .and_then(Value::as_array)
-                        .into_iter()
-                        .flatten()
-                        .filter_map(Value::as_str)
-                        .map(str::to_owned),
-                );
+                found.extend(suffix_paths(node));
             }
             for value in block.values() {
                 field_suffix_paths(value, found);

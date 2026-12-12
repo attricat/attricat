@@ -254,14 +254,10 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
     // The blueprint picker comes first; once a blueprint loads, its first
     // field, or in a migration the first field to review. A failed save
     // leaves focus where it is.
+    const revision =
+      blueprint && `${blueprint.blueprint.id}:${blueprint.blueprint.version}`;
     const formRef = useInitialFocus<HTMLFormElement>(
-      isLoadingBlueprint
-        ? null
-        : blueprint
-          ? `${blueprint.blueprint.id}:${blueprint.blueprint.version}`
-          : lockedBlueprint
-            ? null
-            : '',
+      isLoadingBlueprint ? null : (revision ?? (lockedBlueprint ? null : '')),
       migrationReviewSelector,
     );
     // Opens the tab or accordion holding a field and focuses it.
@@ -381,8 +377,6 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
     // a relationship picker; its defaults show once the blueprint loads.
     const startingDefaultsFor = useRef<string>(undefined);
     useEffect(() => {
-      const revision =
-        blueprint && `${blueprint.blueprint.id}:${blueprint.blueprint.version}`;
       if (!blueprint || startingDefaultsFor.current === revision) return;
       startingDefaultsFor.current = revision;
       for (const attribute of blueprint.attributes) {

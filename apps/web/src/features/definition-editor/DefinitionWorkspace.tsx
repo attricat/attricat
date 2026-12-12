@@ -35,15 +35,11 @@ import {
 import type { DefinitionTarget } from './definitionNavigation';
 import { updateServerDiagnostic } from './definitionLanguage';
 import { snippetEdit, type DefinitionSnippet } from './definitionSnippets';
+import { lineEnd } from './textLines';
 import type { DefinitionCheck } from './useDefinitionCheck';
 
 const lineOf = (text: string, offset: number) =>
   text.slice(0, offset).split('\n').length;
-
-const firstLineEnd = (text: string) => {
-  const end = text.indexOf('\n');
-  return end < 0 ? text.length : end;
-};
 
 /**
  * The shared editing surface for blueprint, reusable attribute and rule
@@ -116,7 +112,7 @@ export const DefinitionWorkspace = ({
         : {
             message: check.error,
             // An error that names no place marks the first line.
-            range: errorRange ?? { end: firstLineEnd(value), start: 0 },
+            range: errorRange ?? { end: lineEnd(value, 0), start: 0 },
           },
     );
   }, [check.error, errorRange, mounted, value]);

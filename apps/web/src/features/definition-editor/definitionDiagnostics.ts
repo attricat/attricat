@@ -27,6 +27,7 @@ import {
   type Located,
   resolveFix,
 } from './definitionFixes';
+import { lineEnd } from './textLines';
 
 export type DefinitionDiagnostic = {
   fix?: DefinitionFix;
@@ -180,21 +181,21 @@ const describeError = (
       };
     }
     case 'discriminator': {
-      const variants = parentSchema?.oneOf ?? [];
+      // Ajv reports either a missing tag or one that names no variant.
+      if (params.error === 'tag')
+        return {
+          message: t('definitionEditor.diagnostics.missingKey', {
+            key: discriminatorKey,
+          }),
+          path,
+        };
+      const tags = (parentSchema?.oneOf ?? []).map(variantTag);
       return {
-        message:
-          params.error === 'tag'
-            ? t('definitionEditor.diagnostics.missingKey', {
-                key: discriminatorKey,
-              })
-            : t('definitionEditor.diagnostics.expectedOneOf', {
-                values: listValues(variants.map(variantTag)),
-              }),
-        path: params.error === 'tag' ? path : [...path, discriminatorKey],
-        fix:
-          params.error === 'tag'
-            ? undefined
-            : { kind: 'replaceValue', choices: variants.map(variantTag) },
+        message: t('definitionEditor.diagnostics.expectedOneOf', {
+          values: listValues(tags),
+        }),
+        path: [...path, discriminatorKey],
+        fix: { kind: 'replaceValue', choices: tags },
       };
     }
     case 'oneOf': {
@@ -306,8 +307,7 @@ const lineRange = (text: string, line: number, column: number): TextRange => {
     if (next < 0) break;
     start = next + 1;
   }
-  const lineEnd = text.indexOf('\n', start);
-  const end = lineEnd < 0 ? text.length : lineEnd;
+  const end = lineEnd(text, start);
   return { end, start: Math.min(start + Math.max(column - 1, 0), end) };
 };
 

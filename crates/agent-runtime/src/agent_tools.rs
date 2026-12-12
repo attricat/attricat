@@ -77,10 +77,10 @@ pub(crate) const MAX_READ_FILE_CHARS: usize = 40_000;
 const MAX_READ_FILE_SECTION_BYTES: usize = 200;
 /// Tool error code of a document whose text could not be extracted.
 const DOCUMENT_TEXT_UNAVAILABLE: &str = "document_text_unavailable";
-/// Comments per page and characters per comment body the agent reads, so a
-/// page of maximum-length comments stays within the tool result bound.
 /// Newest approvals and retention holds `get_record_controls` reports.
 const MAX_RECORD_CONTROL_ITEMS: i64 = 200;
+/// Comments per page and characters per comment body the agent reads, so a
+/// page of maximum-length comments stays within the tool result bound.
 const MAX_COMMENT_PAGE: usize = 30;
 const MAX_COMMENT_BODY_CHARS: usize = 1_000;
 const DEFAULT_COMMENT_PAGE: usize = 10;
@@ -103,7 +103,6 @@ const DATA_HEALTH_SECTIONS: [&str; 5] = [
 ];
 /// Matches the HTTP record label route.
 const MAX_RECORD_LABEL_IDS: usize = 100;
-/// Search totals stop counting here, as the Explorer's do.
 const DEFAULT_FIND_RECORDS_LIMIT: usize = 10;
 const MAX_FIND_RECORDS_LIMIT: usize = 25;
 /// Matches considered before ranking, so a common word stays cheap to name.
@@ -487,18 +486,20 @@ struct ExtensionFailureInput {
 
 impl ExtensionFailureInput {
     fn limit(&self) -> Result<i64, ToolError> {
-        if self
-            .extension_id
-            .as_ref()
-            .is_some_and(|id| id.is_empty() || id.len() > MAX_EXTENSION_ID_BYTES)
-        {
-            return Err(ToolError::InvalidArguments(format!(
-                "extension_id must be 1-{MAX_EXTENSION_ID_BYTES} characters"
-            )));
-        }
+        check_extension_id(self.extension_id.as_deref())?;
         let (limit, _) = diagnostic_page_arguments(self.limit, None)?;
         Ok(limit)
     }
+}
+
+/// Bounds the optional extension filter of the extension diagnostics.
+fn check_extension_id(extension_id: Option<&str>) -> Result<(), ToolError> {
+    if extension_id.is_some_and(|id| id.is_empty() || id.len() > MAX_EXTENSION_ID_BYTES) {
+        return Err(ToolError::InvalidArguments(format!(
+            "extension_id must be 1-{MAX_EXTENSION_ID_BYTES} characters"
+        )));
+    }
+    Ok(())
 }
 
 /// Whether the blueprint's `views.explorer.listed` leaves it in the
@@ -517,19 +518,33 @@ fn safe_workflow_run(run: crate::repository::WorkflowRun) -> Value {
         "failed_at":run.failed_at,"has_error":run.last_error.is_some()})
 }
 
+/// The limit and offset of an offset-paginated tool, within its page bounds.
+fn page_arguments(
+    limit: Option<i64>,
+    offset: Option<i64>,
+    default_limit: i64,
+    max_limit: i64,
+) -> Result<(i64, i64), ToolError> {
+    let limit = limit.unwrap_or(default_limit);
+    let offset = offset.unwrap_or(0);
+    if !(1..=max_limit).contains(&limit) || !(0..=MAX_PAGE_OFFSET).contains(&offset) {
+        return Err(ToolError::InvalidArguments(format!(
+            "limit must be 1-{max_limit} and offset must be 0-{MAX_PAGE_OFFSET}"
+        )));
+    }
+    Ok((limit, offset))
+}
+
 fn diagnostic_page_arguments(
     limit: Option<i64>,
     offset: Option<i64>,
 ) -> Result<(i64, i64), ToolError> {
-    let limit = limit.unwrap_or(DEFAULT_DIAGNOSTIC_PAGE_LIMIT);
-    let offset = offset.unwrap_or(0);
-    if !(1..=MAX_DIAGNOSTIC_PAGE_LIMIT).contains(&limit) || !(0..=MAX_PAGE_OFFSET).contains(&offset)
-    {
-        return Err(ToolError::InvalidArguments(format!(
-            "limit must be 1-{MAX_DIAGNOSTIC_PAGE_LIMIT} and offset must be 0-{MAX_PAGE_OFFSET}"
-        )));
-    }
-    Ok((limit, offset))
+    page_arguments(
+        limit,
+        offset,
+        DEFAULT_DIAGNOSTIC_PAGE_LIMIT,
+        MAX_DIAGNOSTIC_PAGE_LIMIT,
+    )
 }
 
 fn history_page_arguments(arguments: Value) -> Result<(Uuid, i64, i64), ToolError> {
@@ -541,13 +556,12 @@ fn history_page_arguments(arguments: Value) -> Result<(Uuid, i64, i64), ToolErro
         offset: Option<i64>,
     }
     let input: Input = decode(arguments)?;
-    let limit = input.limit.unwrap_or(DEFAULT_HISTORY_PAGE_LIMIT);
-    let offset = input.offset.unwrap_or(0);
-    if !(1..=MAX_HISTORY_PAGE_LIMIT).contains(&limit) || !(0..=MAX_PAGE_OFFSET).contains(&offset) {
-        return Err(ToolError::InvalidArguments(format!(
-            "limit must be 1-{MAX_HISTORY_PAGE_LIMIT} and offset must be 0-{MAX_PAGE_OFFSET}"
-        )));
-    }
+    let (limit, offset) = page_arguments(
+        input.limit,
+        input.offset,
+        DEFAULT_HISTORY_PAGE_LIMIT,
+        MAX_HISTORY_PAGE_LIMIT,
+    )?;
     Ok((input.record_id, limit, offset))
 }
 

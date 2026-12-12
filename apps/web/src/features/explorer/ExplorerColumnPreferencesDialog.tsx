@@ -14,12 +14,12 @@ import {
   List,
   ListItem,
   ListItemText,
-  Tooltip,
 } from '@mui/material';
 import { ArrowDownIcon, ArrowUpIcon, GripVerticalIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { compactIconSize } from '../../components/iconSizes';
+import { LabeledIconButton } from '../../components/LabeledIconButton';
 import { ValueTypeIcon } from '../records/components/ValueTypeLabel';
 import type { AttributeValueType } from '../records/valueTypeIcons';
 import type { ExplorerColumnPreferences } from './columnPreferences';
@@ -64,30 +64,22 @@ const SortableColumn = ({
       ref={ref}
       secondaryAction={
         <>
-          <Tooltip title={t('explorer.moveColumnUp')}>
-            <span>
-              <IconButton
-                aria-label={t('explorer.moveColumnUp')}
-                disabled={index === 0}
-                onClick={() => onMove(-1)}
-                size="small"
-              >
-                <ArrowUpIcon />
-              </IconButton>
-            </span>
-          </Tooltip>
-          <Tooltip title={t('explorer.moveColumnDown')}>
-            <span>
-              <IconButton
-                aria-label={t('explorer.moveColumnDown')}
-                disabled={index === count - 1}
-                onClick={() => onMove(1)}
-                size="small"
-              >
-                <ArrowDownIcon />
-              </IconButton>
-            </span>
-          </Tooltip>
+          <LabeledIconButton
+            disabled={index === 0}
+            label={t('explorer.moveColumnUp')}
+            onClick={() => onMove(-1)}
+            size="small"
+          >
+            <ArrowUpIcon />
+          </LabeledIconButton>
+          <LabeledIconButton
+            disabled={index === count - 1}
+            label={t('explorer.moveColumnDown')}
+            onClick={() => onMove(1)}
+            size="small"
+          >
+            <ArrowDownIcon />
+          </LabeledIconButton>
         </>
       }
       sx={{

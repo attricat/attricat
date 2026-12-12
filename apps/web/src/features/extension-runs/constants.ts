@@ -1,5 +1,7 @@
 export const extensionRunsPath = '/api/extension-runs';
 export const extensionRunsPagePath = '/profile/extension-runs';
+/** The page of one run. */
+export const extensionRunPagePath = '/profile/extension-runs/$runId';
 
 /** Execution states; the extension's domain outcome is reported in progress. */
 export const extensionRunStatuses = {

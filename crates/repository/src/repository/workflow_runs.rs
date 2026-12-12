@@ -559,10 +559,10 @@ fn synthetic_trigger(
 ) -> DomainEvent {
     let mut metadata = serde_json::json!({"workflow_synthetic": true});
     if let Some(actor) = audit.and_then(|context| context.actor_user_id) {
-        metadata["initiating_actor_user_id"] = Value::String(actor.to_string());
+        metadata[super::INITIATING_ACTOR_USER_ID_METADATA_KEY] = Value::String(actor.to_string());
     }
     if let Some(token) = audit.and_then(|context| context.actor_token_id) {
-        metadata["initiating_actor_token_id"] = Value::String(token.to_string());
+        metadata[super::INITIATING_ACTOR_TOKEN_ID_METADATA_KEY] = Value::String(token.to_string());
     }
     DomainEvent {
         id,

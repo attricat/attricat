@@ -42,6 +42,8 @@ const MAX_GITHUB_REPOSITORY_BYTES: usize = 100;
 /// Redirects followed from a release download to its short-lived asset URL.
 const MAX_ASSET_REDIRECTS: usize = 5;
 const SHA256_DIGEST_PREFIX: &str = "sha256:";
+/// File name suffix of a release's extension archive.
+pub(crate) const EXTENSION_ARCHIVE_SUFFIX: &str = ".tar.zst";
 const REGISTRY_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const REGISTRY_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// Archives are far larger than catalogue responses.
@@ -476,6 +478,20 @@ impl GitHubRegistry {
             releases: catalogue_cache(),
         })
     }
+    /// Requests a catalogue document, which must be served successfully.
+    async fn fetch(&self, url: Url) -> Result<Response, RegistryError> {
+        let response = self
+            .client
+            .get(url)
+            .send()
+            .await
+            .map_err(|_| RegistryError::Unavailable)?;
+        if response.status().is_success() {
+            Ok(response)
+        } else {
+            Err(status_error(response.status()))
+        }
+    }
     pub async fn discover(
         &self,
         source: &GitHubRepository,
@@ -487,15 +503,7 @@ impl GitHubRegistry {
                 source.owner, source.repository
             ))
             .expect("validated repository path");
-        let response = self
-            .client
-            .get(url)
-            .send()
-            .await
-            .map_err(|_| RegistryError::Unavailable)?;
-        if !response.status().is_success() {
-            return Err(status_error(response.status()));
-        }
+        let response = self.fetch(url).await?;
         let bytes = read_capped(response, MAX_REGISTRY_INDEX_BYTES).await?;
         parse_index(source, &bytes)
     }
@@ -505,7 +513,7 @@ impl GitHubRegistry {
     ) -> Result<ExtensionDetails, RegistryError> {
         let repository = extension.github_repository()?;
         let readme = self.readme(&repository).await?;
-        let releases = self.listed_releases(&extension).await?;
+        let releases = self.extension_releases(&extension).await?;
         Ok(ExtensionDetails {
             extension,
             readme,
@@ -568,15 +576,7 @@ impl GitHubRegistry {
                 repository.owner, repository.repository
             ))
             .expect("validated repository and icon path");
-        let response = self
-            .client
-            .get(url)
-            .send()
-            .await
-            .map_err(|_| RegistryError::Unavailable)?;
-        if !response.status().is_success() {
-            return Err(status_error(response.status()));
-        }
+        let response = self.fetch(url).await?;
         let icon = ExtensionIcon {
             media_type,
             bytes: read_capped(response, MAX_ICON_BYTES).await?.into(),
@@ -590,7 +590,12 @@ impl GitHubRegistry {
         &self,
         extension: &DiscoveredExtension,
     ) -> Result<Vec<DiscoveredRelease>, RegistryError> {
-        self.listed_releases(extension).await
+        let repository = extension.github_repository()?;
+        let releases = self.releases(&repository, &extension.versions).await?;
+        Ok(releases
+            .into_iter()
+            .filter_map(|release| extension.reviewed_release(release))
+            .collect())
     }
     /// Downloads only an asset that was returned by this registry's trusted
     /// release resolution. Callers never provide a URL, preventing this API
@@ -630,18 +635,6 @@ impl GitHubRegistry {
         Ok(bytes)
     }
 
-    async fn listed_releases(
-        &self,
-        extension: &DiscoveredExtension,
-    ) -> Result<Vec<DiscoveredRelease>, RegistryError> {
-        let repository = extension.github_repository()?;
-        let releases = self.releases(&repository, &extension.versions).await?;
-        Ok(releases
-            .into_iter()
-            .filter_map(|release| extension.reviewed_release(release))
-            .collect())
-    }
-
     /// The repository's releases. A list is reused only while the index still
     /// reviews the same versions, so a version the index has just added is
     /// shown as soon as the index lists it, not when the cached list expires.
@@ -661,15 +654,7 @@ impl GitHubRegistry {
                 source.owner, source.repository
             ))
             .expect("validated repository path");
-        let response = self
-            .client
-            .get(url)
-            .send()
-            .await
-            .map_err(|_| RegistryError::Unavailable)?;
-        if !response.status().is_success() {
-            return Err(status_error(response.status()));
-        }
+        let response = self.fetch(url).await?;
         let bytes = read_capped(response, MAX_RELEASE_CATALOGUE_BYTES).await?;
         let releases: Vec<GitHubRelease> =
             serde_json::from_slice(&bytes).map_err(|_| RegistryError::InvalidResponse)?;
@@ -680,7 +665,7 @@ impl GitHubRegistry {
                 let asset = release
                     .assets
                     .into_iter()
-                    .find(|asset| asset.name.ends_with(".tar.zst"))?;
+                    .find(|asset| asset.name.ends_with(EXTENSION_ARCHIVE_SUFFIX))?;
                 let download_url = Url::parse(&asset.browser_download_url).ok()?;
                 if download_url.scheme() != "https"
                     || !asset
@@ -899,16 +884,7 @@ mod tests {
 
     /// A registry whose origin answers one request, then refuses connections.
     async fn registry_answering_once(response: &'static str) -> GitHubRegistry {
-        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let origin = Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap();
-        tokio::spawn(async move {
-            let (mut socket, _) = listener.accept().await.unwrap();
-            let mut request = [0; 1024];
-            let _ = socket.read(&mut request).await.unwrap();
-            let _ = socket.write_all(response.as_bytes()).await;
-        });
-        GitHubRegistry::with_origins(origin.clone(), origin).unwrap()
+        registry_answering(vec![response.to_owned()]).await
     }
     const EMPTY_LIST: &str = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n[]";
     const NOT_FOUND: &str =
@@ -983,16 +959,16 @@ mod tests {
         let before = listing(&[("1.0.0", "^1")]);
         let after = listing(&[("1.0.0", "^1"), ("1.1.0", "^1")]);
         assert_eq!(
-            tags(registry.listed_releases(&before).await.unwrap()),
+            tags(registry.extension_releases(&before).await.unwrap()),
             ["v1.0.0"]
         );
         assert_eq!(
-            tags(registry.listed_releases(&after).await.unwrap()),
+            tags(registry.extension_releases(&after).await.unwrap()),
             ["v1.0.0", "v1.1.0"]
         );
         // The same index is answered from the cache: the origin is gone.
         assert_eq!(
-            tags(registry.listed_releases(&after).await.unwrap()),
+            tags(registry.extension_releases(&after).await.unwrap()),
             ["v1.0.0", "v1.1.0"]
         );
     }

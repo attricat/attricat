@@ -40,7 +40,10 @@ import { lexiconText } from '../../lexicon/lexicon';
 import { gridTemplateColumns } from '../gridColumns';
 import { isLayoutView } from '../layoutView';
 import { suffixText, type SuffixValues } from '../suffixes';
-import { incomingDisplays } from '../schemas';
+import {
+  incomingDisplays,
+  type IncomingRelationshipListNode,
+} from '../schemas';
 import { StagedIncomingContext } from '../stagedIncoming';
 import { ownedRecordsNode } from '../ownedRecords';
 
@@ -111,6 +114,15 @@ export const RecordView = ({
       type: viewBlockTypes.field,
       field: attribute.code,
     }));
+  // A record being created can be given the records linking to it in its
+  // editable tables; they are created together with it.
+  const stagesRows = (node: IncomingRelationshipListNode) =>
+    Boolean(
+      !recordId &&
+      staged &&
+      node.display === incomingDisplays.table &&
+      node.editable,
+    );
   // Whether a block shows anything: a layout whose fields are all left out,
   // such as those a new record cannot fill yet, would be an empty frame.
   // Headings, text and dividers only decorate what is around them.
@@ -133,10 +145,7 @@ export const RecordView = ({
           section.children.some(rendersContent),
         );
       case viewBlockTypes.incomingRelationshipList:
-        return Boolean(
-          recordId ||
-          (staged && node.display === incomingDisplays.table && node.editable),
-        );
+        return Boolean(recordId) || stagesRows(node);
       case viewBlockTypes.field:
       case viewBlockTypes.relationshipList:
         return byCode.has(node.field);
@@ -245,14 +254,7 @@ export const RecordView = ({
         </Stack>
       );
     if (node.type === viewBlockTypes.incomingRelationshipList) {
-      // A record being created can be given the records linking to it in
-      // its editable tables; they are created together with it.
-      if (
-        !recordId &&
-        staged &&
-        node.display === incomingDisplays.table &&
-        node.editable
-      )
+      if (stagesRows(node))
         return (
           <Suspense fallback={null} key={key}>
             <StagedIncomingTable node={node} />

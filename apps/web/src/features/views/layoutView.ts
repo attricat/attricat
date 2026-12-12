@@ -1,5 +1,20 @@
 import { viewBlockTypes, type ViewDefinition, type ViewNode } from './schemas';
 
+/** Every node of a view, depth first, including the containers. */
+export const viewNodes = (view?: ViewDefinition | ViewNode) => {
+  const nodes: (ViewNode | ViewDefinition)[] = [];
+  const visit = (node: ViewNode | ViewDefinition) => {
+    nodes.push(node);
+    if ('children' in node) node.children.forEach(visit);
+    if (node.type === viewBlockTypes.tabs)
+      node.tabs.forEach((tab) => tab.children.forEach(visit));
+    if (node.type === viewBlockTypes.accordion)
+      node.sections.forEach((section) => section.children.forEach(visit));
+  };
+  if (view) visit(view);
+  return nodes;
+};
+
 /**
  * A `detail` stack without children only lists the extensions placed on the
  * record page; the page keeps its default layout.

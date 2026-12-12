@@ -194,32 +194,28 @@ export const RecordPreview = ({
     record: resolvedRecord,
     recordId,
   });
-  const headerTarget = blueprint.data
+  // Where the header's extension actions run, in the menu and the palette.
+  const headerSurface = blueprint.data
     ? {
-        blueprintId: blueprint.data.blueprint.id,
-        blueprintVersion: blueprint.data.blueprint.version,
-        blueprintCode: blueprint.data.blueprint.code,
-        contextId: selectedContextId ?? null,
-        recordIds: [recordId],
-        canWrite: recordForm.data?.can_write,
-        recordTags: recordForm.data
-          ? [recordForm.data.record.system_tags ?? []]
-          : undefined,
+        outlet: extensionOutlets.recordHeaderAction,
+        runtimeScope: {
+          blueprintId: blueprint.data.blueprint.id,
+          blueprintVersion: blueprint.data.blueprint.version,
+        },
+        target: {
+          blueprintId: blueprint.data.blueprint.id,
+          blueprintVersion: blueprint.data.blueprint.version,
+          blueprintCode: blueprint.data.blueprint.code,
+          contextId: selectedContextId ?? null,
+          recordIds: [recordId],
+          canWrite: recordForm.data?.can_write,
+          recordTags: recordForm.data
+            ? [recordForm.data.record.system_tags ?? []]
+            : undefined,
+        },
       }
     : undefined;
-  usePaletteSurface(
-    'record-header',
-    blueprint.data && headerTarget
-      ? {
-          outlet: extensionOutlets.recordHeaderAction,
-          runtimeScope: {
-            blueprintId: blueprint.data.blueprint.id,
-            blueprintVersion: blueprint.data.blueprint.version,
-          },
-          target: headerTarget,
-        }
-      : undefined,
-  );
+  usePaletteSurface('record-header', headerSurface);
   const systemTags = recordForm.data?.record.system_tags ?? [];
   const knownLabels = useMemo(
     () =>
@@ -239,7 +235,6 @@ export const RecordPreview = ({
       ? currentBlueprint.data.blueprint.version >
         resolvedRecord.blueprint_version
       : undefined;
-  const actionError = publications.error;
   const openAgent = (conversationId: string | null) => {
     setAgentConversationId(conversationId);
     setAgentPanelOpen(true);
@@ -300,16 +295,9 @@ export const RecordPreview = ({
                 canPublish={canPublish}
                 publications={publications}
                 extensionActions={
-                  blueprint.data &&
+                  headerSurface &&
                   resolved.data && (
-                    <ExtensionActionMenuItems
-                      outlet={extensionOutlets.recordHeaderAction}
-                      runtimeScope={{
-                        blueprintId: blueprint.data.blueprint.id,
-                        blueprintVersion: blueprint.data.blueprint.version,
-                      }}
-                      target={headerTarget!}
-                    />
+                    <ExtensionActionMenuItems {...headerSurface} />
                   )
                 }
               />
@@ -351,7 +339,7 @@ export const RecordPreview = ({
                   values={resolved.data.values}
                 />
               )}
-              <ApiErrorAlert error={actionError} sx={{ mt: 3 }} />
+              <ApiErrorAlert error={publications.error} sx={{ mt: 3 }} />
               {contexts.isPending && (
                 <LoadingSpinner
                   label={t('records.loadingContexts')}

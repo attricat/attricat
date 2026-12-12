@@ -1,6 +1,78 @@
 //! Tools that count, find and search records, and manage saved searches.
 
 use super::*;
+use crate::repository::SavedView;
+use attricat_blueprint::BlueprintKind;
+
+/// The saved Explorer search `id` of the actor's own.
+async fn owned_saved_search(
+    repository: &AttricatRepository,
+    actor: Uuid,
+    id: Uuid,
+) -> Result<SavedView, ToolError> {
+    Ok(repository
+        .get_saved_view(actor, id, false)
+        .await?
+        .filter(|view| view.owner_user_id == actor && view.kind == EXPLORER_SEARCH_KIND)
+        .ok_or(RepositoryError::NotFound("saved search"))?)
+}
+
+/// Attribute filters as saved search state stores them.
+fn attribute_filters_state(filters: &[crate::model::SearchFilter]) -> Value {
+    filters
+        .iter()
+        .map(|filter| json!({"field":filter.field,"operator":filter.operator,"value":filter.value}))
+        .collect()
+}
+
+/// Relationship facets as saved search state stores them.
+fn relationship_facets_state(facets: &[SavedSearchRelationshipFacet]) -> Value {
+    facets
+        .iter()
+        .map(SavedSearchRelationshipFacet::state)
+        .collect()
+}
+
+/// Resolves a saved search's filters and facets against the revision it
+/// searches: the published `version`, or the blueprint's latest one.
+async fn check_saved_search_filters(
+    repository: &AttricatRepository,
+    actor: Uuid,
+    blueprint: &str,
+    version: Option<i64>,
+    filters: &[crate::model::SearchFilter],
+    facets: &[SavedSearchRelationshipFacet],
+) -> Result<(), ToolError> {
+    let Some(current) = repository.get_blueprint_by_code(blueprint).await? else {
+        return Err(unknown_blueprint(repository, blueprint).await);
+    };
+    let source = if let Some(version) = version {
+        repository
+            .get_published_blueprint_by_code_and_version(blueprint, version)
+            .await?
+            .ok_or(RepositoryError::NotFound("published blueprint version"))?
+    } else {
+        current
+    };
+    for filter in filters {
+        repository
+            .resolve_search_filter(&source, filter, actor)
+            .await?;
+    }
+    for facet in facets {
+        resolve_agent_relationship_filter(
+            repository,
+            &source,
+            &crate::model::RelationshipFilter {
+                field: facet.field.clone(),
+                selected_target_ids: facet.selected_ids.clone(),
+                match_mode: facet.match_mode.clone(),
+            },
+        )
+        .await?;
+    }
+    Ok(())
+}
 
 pub(super) async fn list_saved_searches(
     repository: &AttricatRepository,
@@ -18,11 +90,7 @@ pub(super) async fn get_saved_search(
     arguments: Value,
 ) -> Result<Value, ToolError> {
     let id = parse_uuid(&arguments, "saved_view_id")?;
-    let view = repository
-        .get_saved_view(actor, id, false)
-        .await?
-        .filter(|view| view.owner_user_id == actor && view.kind == EXPLORER_SEARCH_KIND)
-        .ok_or(RepositoryError::NotFound("saved search"))?;
+    let view = owned_saved_search(repository, actor, id).await?;
     Ok(serde_json::to_value(view).expect("saved view serializes"))
 }
 
@@ -118,7 +186,7 @@ pub(super) async fn count_records(
             .list_blueprints()
             .await?
             .into_iter()
-            .filter(|blueprint| blueprint.kind == "record")
+            .filter(|blueprint| blueprint.kind == BlueprintKind::Record.as_str())
             .map(|blueprint| blueprint.code)
             .collect()
     } else {
@@ -211,7 +279,7 @@ pub(super) async fn find_records(
     let mut candidates = Vec::new();
     let mut truncated = false;
     for summary in repository.list_blueprints().await? {
-        if summary.kind != "record" {
+        if summary.kind != BlueprintKind::Record.as_str() {
             continue;
         }
         // Searches run on a blueprint's latest published revision.
@@ -391,34 +459,15 @@ pub(super) async fn create_saved_search(
             "invalid saved search input".to_owned(),
         ));
     }
-    let Some(current) = repository.get_blueprint_by_code(blueprint).await? else {
-        return Err(unknown_blueprint(repository, blueprint).await);
-    };
-    let source = if let Some(version) = input.version {
-        repository
-            .get_published_blueprint_by_code_and_version(blueprint, version)
-            .await?
-            .ok_or(RepositoryError::NotFound("published blueprint version"))?
-    } else {
-        current
-    };
-    for filter in &input.attribute_filters {
-        repository
-            .resolve_search_filter(&source, filter, actor)
-            .await?;
-    }
-    for facet in &input.relationship_facets {
-        resolve_agent_relationship_filter(
-            repository,
-            &source,
-            &crate::model::RelationshipFilter {
-                field: facet.field.clone(),
-                selected_target_ids: facet.selected_ids.clone(),
-                match_mode: facet.match_mode.clone(),
-            },
-        )
-        .await?;
-    }
+    check_saved_search_filters(
+        repository,
+        actor,
+        blueprint,
+        input.version,
+        &input.attribute_filters,
+        &input.relationship_facets,
+    )
+    .await?;
     let mut state = json!({"blueprint": blueprint});
     if let Some(version) = input.version {
         state["version"] = json!(version);
@@ -435,16 +484,10 @@ pub(super) async fn create_saved_search(
         state["query"] = json!(query);
     }
     if !input.attribute_filters.is_empty() {
-        state["attributeFilters"] = json!(input.attribute_filters.iter().map(|filter| json!({"field":filter.field,"operator":filter.operator,"value":filter.value})).collect::<Vec<_>>());
+        state["attributeFilters"] = attribute_filters_state(&input.attribute_filters);
     }
     if !input.relationship_facets.is_empty() {
-        state["relationshipFacets"] = json!(
-            input
-                .relationship_facets
-                .iter()
-                .map(SavedSearchRelationshipFacet::state)
-                .collect::<Vec<_>>()
-        );
+        state["relationshipFacets"] = relationship_facets_state(&input.relationship_facets);
     }
     check_saved_search_state_size(&state)?;
     let view = repository
@@ -488,11 +531,7 @@ pub(super) async fn update_saved_search(
         ));
     }
     let input: Input = decode(arguments)?;
-    let existing = repository
-        .get_saved_view(actor, input.saved_view_id, false)
-        .await?
-        .filter(|view| view.owner_user_id == actor && view.kind == EXPLORER_SEARCH_KIND)
-        .ok_or(RepositoryError::NotFound("saved search"))?;
+    let existing = owned_saved_search(repository, actor, input.saved_view_id).await?;
     let name = input
         .name
         .as_deref()
@@ -559,53 +598,25 @@ pub(super) async fn update_saved_search(
         if filters.is_empty() {
             state.as_object_mut().unwrap().remove("attributeFilters");
         } else {
-            state["attributeFilters"] = json!(filters.iter().map(|filter| json!({"field":filter.field,"operator":filter.operator,"value":filter.value})).collect::<Vec<_>>());
+            state["attributeFilters"] = attribute_filters_state(filters);
         }
     }
     if let Some(facets) = input.relationship_facets.as_ref() {
         if facets.is_empty() {
             state.as_object_mut().unwrap().remove("relationshipFacets");
         } else {
-            state["relationshipFacets"] = json!(
-                facets
-                    .iter()
-                    .map(SavedSearchRelationshipFacet::state)
-                    .collect::<Vec<_>>()
-            );
+            state["relationshipFacets"] = relationship_facets_state(facets);
         }
     }
-    let Some(current) = repository.get_blueprint_by_code(&blueprint).await? else {
-        return Err(unknown_blueprint(repository, &blueprint).await);
-    };
-    let source = if let Some(version) = state.get("version").and_then(Value::as_i64) {
-        repository
-            .get_published_blueprint_by_code_and_version(&blueprint, version)
-            .await?
-            .ok_or(RepositoryError::NotFound("published blueprint version"))?
-    } else {
-        current
-    };
-    if let Some(filters) = input.attribute_filters.as_ref() {
-        for filter in filters {
-            repository
-                .resolve_search_filter(&source, filter, actor)
-                .await?;
-        }
-    }
-    if let Some(facets) = input.relationship_facets.as_ref() {
-        for facet in facets {
-            resolve_agent_relationship_filter(
-                repository,
-                &source,
-                &crate::model::RelationshipFilter {
-                    field: facet.field.clone(),
-                    selected_target_ids: facet.selected_ids.clone(),
-                    match_mode: facet.match_mode.clone(),
-                },
-            )
-            .await?;
-        }
-    }
+    check_saved_search_filters(
+        repository,
+        actor,
+        &blueprint,
+        state.get("version").and_then(Value::as_i64),
+        input.attribute_filters.as_deref().unwrap_or_default(),
+        input.relationship_facets.as_deref().unwrap_or_default(),
+    )
+    .await?;
     check_saved_search_state_size(&state)?;
     let view = repository
         .update_saved_view(

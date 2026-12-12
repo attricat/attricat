@@ -13,8 +13,13 @@ use attricat_domain::states::RevisionStatus;
 use chrono::{DateTime, Utc};
 use futures_util::{StreamExt, stream};
 use serde_json::json;
+use sqlx::AssertSqlSafe;
 use std::collections::BTreeSet;
 use uuid::Uuid;
+
+/// The removal disposition that archives the values of removed attributes;
+/// the only one a batch accepts.
+const ARCHIVE_DISPOSITION: &str = "archive";
 
 #[derive(sqlx::FromRow)]
 struct BatchMigration {
@@ -122,13 +127,15 @@ impl AttricatRepository {
             .safe_blueprint_migration_impact_for(blueprint_id, target_version, &compatibility)
             .await?;
         let removal_policy = match (impact.requires_removal_disposition, removal_disposition) {
-            (true, Some("archive")) => serde_json::to_value(BlueprintMigrationRemovalPolicy {
-                disposition: "archive".to_owned(),
-                attribute_codes: compatibility.removed_attribute_codes,
-            })
-            .expect("removal policy serializes"),
+            (true, Some(ARCHIVE_DISPOSITION)) => {
+                serde_json::to_value(BlueprintMigrationRemovalPolicy {
+                    disposition: ARCHIVE_DISPOSITION.to_owned(),
+                    attribute_codes: compatibility.removed_attribute_codes,
+                })
+                .expect("removal policy serializes")
+            }
             (true, _) => return Err(RepositoryError::BlueprintMigrationNotSafe),
-            (false, Some(disposition)) if disposition != "archive" => {
+            (false, Some(disposition)) if disposition != ARCHIVE_DISPOSITION => {
                 return Err(RepositoryError::BlueprintMigrationNotSafe);
             }
             (false, _) => json!({}),
@@ -296,72 +303,47 @@ impl AttricatRepository {
         };
         // A crash can come between a policy-covered preview, which commits
         // `needs_input`, and its migration, so a retry looks at those again.
-        let retry_needs_input =
-            serde_json::from_value::<BlueprintMigrationRemovalPolicy>(batch.removal_policy.clone())
-                .is_ok();
+        let removal_policy: Option<BlueprintMigrationRemovalPolicy> =
+            serde_json::from_value(batch.removal_policy.clone()).ok();
+        let removal_policy = removal_policy.as_ref();
+        let retry_needs_input = removal_policy.is_some();
         let mut cursor: Option<(DateTime<Utc>, Uuid)> = None;
         // Read on the first candidate page; see `preview_record_migration_against`.
         let mut target = None;
         loop {
-            let candidates = match cursor {
-                Some((created_at, id)) => {
-                    sqlx::query_as::<_, BatchCandidate>(
-                        r#"SELECT e.id, e.created_at
-                           FROM records e
-                           WHERE e.blueprint_id = $1
-                             AND e.blueprint_version < $2
-                             AND e.workspace_id = $3
-                             AND e.deleted_at IS NULL
-                             AND (e.created_at, e.id) < ($4, $5)
-                             AND NOT EXISTS (
-                                 SELECT 1 FROM record_blueprint_migrations m
-                                 WHERE m.batch_id = $6 AND m.record_id = e.id
-                                   AND m.workspace_id = $3
-                                   AND m.status IN ('migrated', 'needs_input', 'blocked', 'failed', 'skipped', 'superseded')
-                                   AND NOT (m.status = 'needs_input' AND $8)
-                             )
-                           ORDER BY e.created_at DESC, e.id DESC
-                           LIMIT $7"#,
-                    )
-                    .bind(batch.blueprint_id)
-                    .bind(batch.target_version)
-                    .bind(workspace_id)
-                    .bind(created_at)
-                    .bind(id)
-                    .bind(batch.id)
-                    .bind(page_size as i64)
-                    .bind(retry_needs_input)
-                    .fetch_all(&self.pool)
-                    .await?
-                }
-                None => {
-                    sqlx::query_as::<_, BatchCandidate>(
-                        r#"SELECT e.id, e.created_at
-                           FROM records e
-                           WHERE e.blueprint_id = $1
-                             AND e.blueprint_version < $2
-                             AND e.workspace_id = $3
-                             AND e.deleted_at IS NULL
-                             AND NOT EXISTS (
-                                 SELECT 1 FROM record_blueprint_migrations m
-                                 WHERE m.batch_id = $4 AND m.record_id = e.id
-                                   AND m.workspace_id = $3
-                                   AND m.status IN ('migrated', 'needs_input', 'blocked', 'failed', 'skipped', 'superseded')
-                                   AND NOT (m.status = 'needs_input' AND $6)
-                             )
-                           ORDER BY e.created_at DESC, e.id DESC
-                           LIMIT $5"#,
-                    )
-                    .bind(batch.blueprint_id)
-                    .bind(batch.target_version)
-                    .bind(workspace_id)
-                    .bind(batch.id)
-                    .bind(page_size as i64)
-                    .bind(retry_needs_input)
-                    .fetch_all(&self.pool)
-                    .await?
-                }
+            let after_cursor = if cursor.is_some() {
+                "AND (e.created_at, e.id) < ($7, $8)"
+            } else {
+                ""
             };
+            let mut candidates_query = sqlx::query_as::<_, BatchCandidate>(AssertSqlSafe(format!(
+                r#"SELECT e.id, e.created_at
+                   FROM records e
+                   WHERE e.blueprint_id = $1
+                     AND e.blueprint_version < $2
+                     AND e.workspace_id = $3
+                     AND e.deleted_at IS NULL
+                     {after_cursor}
+                     AND NOT EXISTS (
+                         SELECT 1 FROM record_blueprint_migrations m
+                         WHERE m.batch_id = $4 AND m.record_id = e.id
+                           AND m.workspace_id = $3
+                           AND m.status IN ('migrated', 'needs_input', 'blocked', 'failed', 'skipped', 'superseded')
+                           AND NOT (m.status = 'needs_input' AND $6)
+                     )
+                   ORDER BY e.created_at DESC, e.id DESC
+                   LIMIT $5"#
+            )))
+            .bind(batch.blueprint_id)
+            .bind(batch.target_version)
+            .bind(workspace_id)
+            .bind(batch.id)
+            .bind(page_size as i64)
+            .bind(retry_needs_input);
+            if let Some((created_at, id)) = cursor {
+                candidates_query = candidates_query.bind(created_at).bind(id);
+            }
+            let candidates = candidates_query.fetch_all(&self.pool).await?;
             if candidates.is_empty() {
                 if cursor.take().is_some() {
                     // The eligible set shrinks while rows migrate. Rechecking
@@ -380,7 +362,9 @@ impl AttricatRepository {
             }
             let preloaded = target.as_ref().and_then(Option::as_ref);
             let results = stream::iter(candidate_ids)
-                .map(|record_id| self.process_batch_candidate(&batch, preloaded, record_id))
+                .map(|record_id| {
+                    self.process_batch_candidate(&batch, removal_policy, preloaded, record_id)
+                })
                 .buffer_unordered(concurrency)
                 .collect::<Vec<_>>()
                 .await;
@@ -419,6 +403,7 @@ impl AttricatRepository {
     async fn process_batch_candidate(
         &self,
         batch: &BlueprintMigrationBatch,
+        removal_policy: Option<&BlueprintMigrationRemovalPolicy>,
         target: Option<&super::record_migration::MigrationTarget>,
         record_id: Uuid,
     ) -> Result<&'static str, RepositoryError> {
@@ -429,10 +414,7 @@ impl AttricatRepository {
             status
                 if status == RecordMigrationStatus::Pending
                     || (status == RecordMigrationStatus::NeedsInput
-                        && serde_json::from_value::<BlueprintMigrationRemovalPolicy>(
-                            batch.removal_policy.clone(),
-                        )
-                        .is_ok()) =>
+                        && removal_policy.is_some()) =>
             {
                 match self
                     .preview_record_migration_against(record_id, Some(migration.id), target)
@@ -440,10 +422,9 @@ impl AttricatRepository {
                 {
                     Ok(preview)
                         if preview.status == RecordMigrationStatus::Ready
-                            || removal_policy_covers_preview(
-                                &batch.removal_policy,
-                                &preview.issues,
-                            ) => {}
+                            || removal_policy.is_some_and(|policy| {
+                                removal_policy_covers_preview(policy, &preview.issues)
+                            }) => {}
                     Ok(_) => return Ok("needs_input"),
                     Err(error) => {
                         if retryable_batch_error(&error) {
@@ -469,18 +450,12 @@ impl AttricatRepository {
                     expected_target_version: batch.target_version,
                     values: Vec::new(),
                     relationships: Vec::new(),
-                    discard_attributes: batch
-                        .removal_policy
-                        .get("attribute_codes")
-                        .and_then(serde_json::Value::as_array)
-                        .into_iter()
-                        .flatten()
-                        .filter_map(serde_json::Value::as_str)
-                        .map(str::to_owned)
-                        .collect(),
+                    discard_attributes: removal_policy
+                        .map(|policy| policy.attribute_codes.clone())
+                        .unwrap_or_default(),
                     remove_values: Vec::new(),
                     files: Vec::new(),
-                    removal_policy: serde::Deserialize::deserialize(&batch.removal_policy).ok(),
+                    removal_policy: removal_policy.cloned(),
                 },
             )
             .await
@@ -583,15 +558,10 @@ fn retryable_batch_error(error: &RepositoryError) -> bool {
 }
 
 fn removal_policy_covers_preview(
-    removal_policy: &serde_json::Value,
+    policy: &BlueprintMigrationRemovalPolicy,
     issues: &[crate::model::MigrationIssue],
 ) -> bool {
-    let Some(policy) =
-        serde_json::from_value::<BlueprintMigrationRemovalPolicy>(removal_policy.clone()).ok()
-    else {
-        return false;
-    };
-    policy.disposition == "archive"
+    policy.disposition == ARCHIVE_DISPOSITION
         && !issues.is_empty()
         && issues.iter().all(|issue| {
             issue.kind == "removed"

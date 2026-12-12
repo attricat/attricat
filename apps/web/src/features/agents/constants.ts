@@ -31,22 +31,17 @@ export const agentRunStatuses = {
 } as const;
 type AgentRunStatus = (typeof agentRunStatuses)[keyof typeof agentRunStatuses];
 
-/** Runs that have not finished, including those waiting for an approval. */
-export const activeRunStatuses: readonly AgentRunStatus[] = [
-  agentRunStatuses.queued,
-  agentRunStatuses.running,
-  agentRunStatuses.awaitingApproval,
-];
 /** Runs the agent is working on, shown with a thinking indicator. */
 export const thinkingRunStatuses: readonly AgentRunStatus[] = [
   agentRunStatuses.queued,
   agentRunStatuses.running,
 ];
 /**
- * Runs that still need the conversation as it is: a message sent meanwhile
- * would land between a tool call and its result.
+ * Runs that have not finished, including those waiting for an approval. They
+ * still need the conversation as it is: a message sent meanwhile would land
+ * between a tool call and its result.
  */
-export const unfinishedRunStatuses: readonly AgentRunStatus[] = [
+export const activeRunStatuses: readonly AgentRunStatus[] = [
   ...thinkingRunStatuses,
   agentRunStatuses.awaitingApproval,
 ];

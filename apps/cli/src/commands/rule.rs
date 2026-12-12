@@ -1,4 +1,4 @@
-use clap::{Subcommand, ValueEnum};
+use clap::{Args, Subcommand, ValueEnum};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -94,18 +94,8 @@ pub(crate) enum RuleCommand {
         run_id: Uuid,
     },
     Findings {
-        #[arg(long)]
-        record_id: Option<Uuid>,
-        #[arg(long)]
-        rule_id: Option<Uuid>,
-        #[arg(long)]
-        blueprint_id: Option<Uuid>,
-        #[arg(long)]
-        context_id: Option<Uuid>,
-        #[arg(long, value_enum)]
-        severity: Option<FindingSeverity>,
-        #[arg(long, value_enum)]
-        state: Option<FindingState>,
+        #[command(flatten)]
+        filter: FindingFilterArgs,
         /// Leave out resolved findings.
         #[arg(long)]
         unresolved: bool,
@@ -115,18 +105,8 @@ pub(crate) enum RuleCommand {
     /// Count the findings the filters match: unresolved ones unless a state
     /// is chosen or --include-resolved is given.
     FindingCount {
-        #[arg(long)]
-        record_id: Option<Uuid>,
-        #[arg(long)]
-        rule_id: Option<Uuid>,
-        #[arg(long)]
-        blueprint_id: Option<Uuid>,
-        #[arg(long)]
-        context_id: Option<Uuid>,
-        #[arg(long, value_enum)]
-        severity: Option<FindingSeverity>,
-        #[arg(long, value_enum)]
-        state: Option<FindingState>,
+        #[command(flatten)]
+        filter: FindingFilterArgs,
         /// Count findings in every state.
         #[arg(long, conflicts_with = "state")]
         include_resolved: bool,
@@ -282,60 +262,30 @@ pub(crate) async fn rule_command(api: &Api, command: RuleCommand) -> Result<Stri
                 .await
         }
         RuleCommand::Findings {
-            record_id,
-            rule_id,
-            blueprint_id,
-            context_id,
-            severity,
-            state,
+            filter,
             unresolved,
             page,
         } => {
-            let id = |id: Option<Uuid>| id.map(|id| id.to_string());
-            let [limit, offset] = page.query();
             api.get(&with_query(
                 FINDINGS_PATH,
-                [
-                    ("record_id", id(record_id)),
-                    ("rule_id", id(rule_id)),
-                    ("blueprint_id", id(blueprint_id)),
-                    ("context_id", id(context_id)),
-                    (
-                        "severity",
-                        severity.map(|severity| severity.as_str().to_owned()),
-                    ),
-                    ("state", state.map(|state| state.as_str().to_owned())),
-                    ("unresolved", flag(unresolved)),
-                    limit,
-                    offset,
-                ],
+                filter
+                    .query()
+                    .into_iter()
+                    .chain([("unresolved", flag(unresolved))])
+                    .chain(page.query()),
             ))
             .await
         }
         RuleCommand::FindingCount {
-            record_id,
-            rule_id,
-            blueprint_id,
-            context_id,
-            severity,
-            state,
+            filter,
             include_resolved,
         } => {
-            let id = |id: Option<Uuid>| id.map(|id| id.to_string());
             api.get(&with_query(
                 &format!("{FINDINGS_PATH}/count"),
-                [
-                    ("record_id", id(record_id)),
-                    ("rule_id", id(rule_id)),
-                    ("blueprint_id", id(blueprint_id)),
-                    ("context_id", id(context_id)),
-                    (
-                        "severity",
-                        severity.map(|severity| severity.as_str().to_owned()),
-                    ),
-                    ("state", state.map(|state| state.as_str().to_owned())),
-                    ("unresolved", include_resolved.then(|| "false".to_owned())),
-                ],
+                filter
+                    .query()
+                    .into_iter()
+                    .chain([("unresolved", include_resolved.then(|| "false".to_owned()))]),
             ))
             .await
         }
@@ -379,6 +329,40 @@ pub(crate) async fn rule_command(api: &Api, command: RuleCommand) -> Result<Stri
             api.post_json(&format!("{FINDINGS_PATH}/acknowledge"), body)
                 .await
         }
+    }
+}
+
+/// The filters `findings` and `finding-count` share.
+#[derive(Args, Clone, Copy, Default)]
+pub(crate) struct FindingFilterArgs {
+    #[arg(long)]
+    pub(crate) record_id: Option<Uuid>,
+    #[arg(long)]
+    pub(crate) rule_id: Option<Uuid>,
+    #[arg(long)]
+    pub(crate) blueprint_id: Option<Uuid>,
+    #[arg(long)]
+    pub(crate) context_id: Option<Uuid>,
+    #[arg(long, value_enum)]
+    pub(crate) severity: Option<FindingSeverity>,
+    #[arg(long, value_enum)]
+    pub(crate) state: Option<FindingState>,
+}
+
+impl FindingFilterArgs {
+    fn query(self) -> [(&'static str, Option<String>); 6] {
+        let id = |id: Option<Uuid>| id.map(|id| id.to_string());
+        [
+            ("record_id", id(self.record_id)),
+            ("rule_id", id(self.rule_id)),
+            ("blueprint_id", id(self.blueprint_id)),
+            ("context_id", id(self.context_id)),
+            (
+                "severity",
+                self.severity.map(|severity| severity.as_str().to_owned()),
+            ),
+            ("state", self.state.map(|state| state.as_str().to_owned())),
+        ]
     }
 }
 

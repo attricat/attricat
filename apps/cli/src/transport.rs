@@ -238,22 +238,30 @@ pub(crate) async fn send(request: reqwest::RequestBuilder) -> Result<reqwest::Re
         .map_err(|error| CliError::Transport(error.to_string()))
 }
 
-/// A streamed multipart file part named after the file, with a guessed type.
-pub(crate) async fn file_part(path: &Path) -> Result<reqwest::multipart::Part, CliError> {
+/// A multipart part that streams a local file, without a name or type.
+pub(crate) async fn streamed_part(path: &Path) -> Result<reqwest::multipart::Part, CliError> {
     let length = fs::metadata(path)
         .map_err(|error| CliError::Input(format!("cannot read {}: {error}", path.display())))?
         .len();
+    let stream =
+        tokio_util::io::ReaderStream::new(tokio::fs::File::open(path).await.map_err(|error| {
+            CliError::Input(format!("cannot read {}: {error}", path.display()))
+        })?);
+    Ok(reqwest::multipart::Part::stream_with_length(
+        reqwest::Body::wrap_stream(stream),
+        length,
+    ))
+}
+
+/// A streamed multipart file part named after the file, with a guessed type.
+pub(crate) async fn file_part(path: &Path) -> Result<reqwest::multipart::Part, CliError> {
+    let part = streamed_part(path).await?;
     let filename = path
         .file_name()
         .and_then(|name| name.to_str())
         .ok_or_else(|| CliError::Input("file name must be UTF-8".to_owned()))?
         .to_owned();
-    let stream =
-        tokio_util::io::ReaderStream::new(tokio::fs::File::open(path).await.map_err(|error| {
-            CliError::Input(format!("cannot read {}: {error}", path.display()))
-        })?);
-    reqwest::multipart::Part::stream_with_length(reqwest::Body::wrap_stream(stream), length)
-        .file_name(filename)
+    part.file_name(filename)
         .mime_str(mime_guess::from_path(path).first_or_octet_stream().as_ref())
         .map_err(|error| CliError::Input(format!("invalid file MIME type: {error}")))
 }

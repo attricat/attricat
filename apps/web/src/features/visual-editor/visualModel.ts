@@ -22,6 +22,7 @@ import { isJsonObject } from '../../api/jsonObject';
 import { attributeDialect } from './attributeDialects';
 import type { ChoiceOption } from '../records/choices';
 import { readEmbeddedSchema, type JsonObject } from './embeddedSchema';
+import { strings, text } from './jsonValues';
 import { parseVisualViews, type VisualViews } from './viewModel';
 
 /** One attribute as the visual editor shows it. */
@@ -88,14 +89,8 @@ type BlueprintParseResult =
 type ReusableAttributeParseResult =
   { attribute: VisualAttribute } | DefinitionParseError;
 
-const text = (value: unknown) =>
-  typeof value === 'string' ? value : undefined;
 const finite = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;
-const strings = (value: unknown) =>
-  Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === 'string')
-    : [];
 
 /** Schema keywords each kind shows; any other makes it custom validation. */
 const shownKeywords: Partial<Record<FieldKind, readonly string[]>> = {

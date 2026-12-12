@@ -489,7 +489,7 @@ pub(crate) fn validate_movement_attributes(
             }
         }
         let target = single_relationship(&movement.target.relationship, "target relationship")?;
-        if target.target_blueprints != [movement.target.blueprint.clone()] {
+        if target.target_blueprints != [movement.target.blueprint.as_str()] {
             return Err(invalid(format!(
                 "target relationship '{}' must target exactly blueprint '{}'",
                 movement.target.relationship, movement.target.blueprint
@@ -562,7 +562,7 @@ pub(crate) fn validate_movement_attributes(
             }
             let relationship =
                 single_relationship(&reversal.relationship, "reversal relationship")?;
-            if relationship.target_blueprints != [blueprint_code.to_owned()] {
+            if relationship.target_blueprints != [blueprint_code] {
                 return Err(invalid(format!(
                     "reversal relationship '{}' must target exactly this blueprint '{blueprint_code}'",
                     reversal.relationship

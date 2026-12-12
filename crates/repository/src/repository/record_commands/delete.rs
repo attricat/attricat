@@ -128,19 +128,12 @@ impl AttricatRepository {
         self.delete_record_unique_keys(transaction, record_id)
             .await?;
         let changes = Self::audit_changes(record_id, before, Vec::new(), false);
-        let event = self.core_event(
+        let event = self.record_mutation_event(
             RECORD_DELETED_V1,
-            "record",
-            record_id,
-            serde_json::to_value(RecordMutationV1 {
-                record_id,
-                blueprint_id: record.blueprint_id,
-                blueprint_version: record.blueprint_version,
-                facts: Vec::new(),
-                tags_added: Vec::new(),
-                tags_removed: Vec::new(),
-            })
-            .expect("record-deleted payload is serializable"),
+            &record,
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
         );
         Ok((changes, event))
     }

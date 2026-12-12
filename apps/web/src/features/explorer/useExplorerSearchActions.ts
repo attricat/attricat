@@ -8,12 +8,10 @@ import { maximumSystemTagFilters } from './constants';
 import type { DataQualityFilter } from '../rules/constants';
 import {
   explorerResultsQueryKey,
-  requestSort,
   submittedExplorerSearch,
   toggledSort,
   updateRelationshipFacets,
   withoutRelationshipPathScope,
-  type RelationshipFilter,
 } from './explorerSearchState';
 import type { RelationshipFacetUpdate } from './relationshipFilterTypes';
 import type {
@@ -27,13 +25,7 @@ import type {
 /** URL-backed Explorer search transitions. */
 export const useExplorerSearchActions = (
   search: ExplorerSearch,
-  {
-    currentVersion,
-    relationshipFilters,
-  }: {
-    currentVersion: number | undefined;
-    relationshipFilters: RelationshipFilter[];
-  },
+  currentVersion: number | undefined,
 ) => {
   const navigate = useNavigate({ from: navigationRoutes.explore });
   const queryClient = useQueryClient();
@@ -144,21 +136,19 @@ export const useExplorerSearchActions = (
     toggleSort: (field: string) =>
       go({ ...search, sort: toggledSort(search.sort, field) }),
     submit: (value: ExplorerSearch) => {
-      const { keepsBlueprint, nextSearch, scopeChanged } =
-        submittedExplorerSearch(search, value, currentVersion);
+      const { nextSearch } = submittedExplorerSearch(
+        search,
+        value,
+        currentVersion,
+      );
       // Resubmitting an unchanged search refreshes its first page.
       void queryClient.invalidateQueries({
         exact: true,
         queryKey: explorerResultsQueryKey(
           nextSearch,
-          keepsBlueprint && !scopeChanged ? relationshipFilters : [],
           nextSearch.allVersions
             ? undefined
             : (nextSearch.version ?? currentVersion),
-          requestSort(
-            nextSearch.sort,
-            nextSearch.context ?? defaultContextCode,
-          ),
           nextSearch.context ?? defaultContextCode,
           canReadRules,
         ),

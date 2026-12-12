@@ -1,10 +1,10 @@
 use chrono::{DateTime, Utc};
-use sqlx::{Postgres, Row, Transaction};
+use sqlx::{AssertSqlSafe, Postgres, Row, Transaction};
 use uuid::Uuid;
 
 use attricat_domain::{constants::SESSION_MAX_AGE_HOURS, states::SessionAuthMethod};
 
-use crate::account::{ActionTokenDigest, PasswordHash, SessionDigest};
+use crate::account::{ActionTokenDigest, LifecycleActionPurpose, PasswordHash, SessionDigest};
 
 use crate::{activity_metrics::RateLimiterKind, constants::LOGIN_ATTEMPTS_PER_WINDOW};
 
@@ -18,6 +18,31 @@ pub const STALE_PASSWORD_CREDENTIAL: &str = "active credential";
 /// Sign-on starts per client in a window. A whole office can share one address,
 /// so this only stops a flood from pushing out other people's sign-ins.
 const OIDC_START_ATTEMPTS_PER_WINDOW: i32 = 300;
+/// Workspace lookups per client in a window.
+const WORKSPACE_DISCOVERY_ATTEMPTS_PER_WINDOW: i32 = 20;
+/// Password-reset requests per key in a window.
+const PASSWORD_RESET_ATTEMPTS_PER_WINDOW: i32 = 5;
+
+/// A table of per-key attempt counters in 15-minute windows, which
+/// `purge_rate_limit_windows_batch` empties of ended windows.
+#[derive(Clone, Copy)]
+enum RateLimitTable {
+    Login,
+    PasswordReset,
+    /// Workspace discovery and single sign-on starts, kept apart by key.
+    WorkspaceDiscovery,
+}
+
+impl RateLimitTable {
+    /// The table and its counter column.
+    const fn names(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Login => ("browser_login_rate_limits", "failures"),
+            Self::PasswordReset => ("password_reset_rate_limits", "attempts"),
+            Self::WorkspaceDiscovery => ("workspace_discovery_rate_limits", "attempts"),
+        }
+    }
+}
 
 /// Passes a limiter's decision through, counting a rejection.
 fn admitted(allowed: bool, limiter: RateLimiterKind) -> bool {
@@ -97,16 +122,37 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         )
     }
 
+    /// Counts one attempt by `key` and returns how many its current window
+    /// holds, starting a new window when the last one has ended.
+    async fn count_attempt(
+        &self,
+        table: RateLimitTable,
+        key: &SessionDigest,
+    ) -> Result<i32, RepositoryError> {
+        let (table, counter) = table.names();
+        let sql = format!(
+            "INSERT INTO {table} AS l (key_digest, window_started_at, {counter}) VALUES ($1, clock_timestamp(), 1) ON CONFLICT (key_digest) DO UPDATE SET {counter} = CASE WHEN l.window_started_at <= clock_timestamp() - interval '15 minutes' THEN 1 ELSE l.{counter} + 1 END, window_started_at = CASE WHEN l.window_started_at <= clock_timestamp() - interval '15 minutes' THEN clock_timestamp() ELSE l.window_started_at END RETURNING {counter}"
+        );
+        let mut tx = self.pool.begin().await?;
+        let attempts = sqlx::query_scalar(AssertSqlSafe(sql))
+            .bind(key.as_ref())
+            .fetch_one(&mut *tx)
+            .await?;
+        self.commit_mutation(tx).await?;
+        Ok(attempts)
+    }
+
     pub async fn reserve_workspace_discovery_attempt(
         &self,
         key: &SessionDigest,
     ) -> Result<bool, RepositoryError> {
-        let mut tx = self.pool.begin().await?;
-        let allowed = sqlx::query_scalar::<_, bool>(
-            "INSERT INTO workspace_discovery_rate_limits (key_digest, window_started_at, attempts) VALUES ($1, clock_timestamp(), 1) ON CONFLICT (key_digest) DO UPDATE SET attempts = CASE WHEN workspace_discovery_rate_limits.window_started_at <= clock_timestamp() - interval '15 minutes' THEN 1 ELSE workspace_discovery_rate_limits.attempts + 1 END, window_started_at = CASE WHEN workspace_discovery_rate_limits.window_started_at <= clock_timestamp() - interval '15 minutes' THEN clock_timestamp() ELSE workspace_discovery_rate_limits.window_started_at END RETURNING attempts <= 20",
-        ).bind(key.as_ref()).fetch_one(&mut *tx).await?;
-        self.commit_mutation(tx).await?;
-        Ok(admitted(allowed, RateLimiterKind::WorkspaceDiscovery))
+        let attempts = self
+            .count_attempt(RateLimitTable::WorkspaceDiscovery, key)
+            .await?;
+        Ok(admitted(
+            attempts <= WORKSPACE_DISCOVERY_ATTEMPTS_PER_WINDOW,
+            RateLimiterKind::WorkspaceDiscovery,
+        ))
     }
 
     /// Counts a single sign-on start from one client, in the window that
@@ -115,14 +161,9 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         &self,
         key: &SessionDigest,
     ) -> Result<bool, RepositoryError> {
-        let mut tx = self.pool.begin().await?;
-        let attempts = sqlx::query_scalar::<_, i32>(
-            "INSERT INTO workspace_discovery_rate_limits AS l (key_digest, window_started_at, attempts) VALUES ($1, clock_timestamp(), 1) ON CONFLICT (key_digest) DO UPDATE SET attempts = CASE WHEN l.window_started_at <= clock_timestamp() - interval '15 minutes' THEN 1 ELSE l.attempts + 1 END, window_started_at = CASE WHEN l.window_started_at <= clock_timestamp() - interval '15 minutes' THEN clock_timestamp() ELSE l.window_started_at END RETURNING attempts",
-        )
-        .bind(key.as_ref())
-        .fetch_one(&mut *tx)
-        .await?;
-        self.commit_mutation(tx).await?;
+        let attempts = self
+            .count_attempt(RateLimitTable::WorkspaceDiscovery, key)
+            .await?;
         Ok(admitted(
             attempts <= OIDC_START_ATTEMPTS_PER_WINDOW,
             RateLimiterKind::OidcStart,
@@ -133,15 +174,13 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         &self,
         key: &SessionDigest,
     ) -> Result<bool, RepositoryError> {
-        let mut tx = self.pool.begin().await?;
-        let allowed = sqlx::query_scalar::<_, bool>(
-            "INSERT INTO password_reset_rate_limits (key_digest, window_started_at, attempts) VALUES ($1, clock_timestamp(), 1) ON CONFLICT (key_digest) DO UPDATE SET attempts = CASE WHEN password_reset_rate_limits.window_started_at <= clock_timestamp() - interval '15 minutes' THEN 1 ELSE password_reset_rate_limits.attempts + 1 END, window_started_at = CASE WHEN password_reset_rate_limits.window_started_at <= clock_timestamp() - interval '15 minutes' THEN clock_timestamp() ELSE password_reset_rate_limits.window_started_at END RETURNING attempts <= 5",
-        )
-        .bind(key.as_ref())
-        .fetch_one(&mut *tx)
-        .await?;
-        self.commit_mutation(tx).await?;
-        Ok(admitted(allowed, RateLimiterKind::PasswordReset))
+        let attempts = self
+            .count_attempt(RateLimitTable::PasswordReset, key)
+            .await?;
+        Ok(admitted(
+            attempts <= PASSWORD_RESET_ATTEMPTS_PER_WINDOW,
+            RateLimiterKind::PasswordReset,
+        ))
     }
 
     pub async fn local_login_credential(
@@ -251,10 +290,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             .bind(token_user_id)
             .execute(&mut *tx)
             .await?;
-        sqlx::query("UPDATE user_lifecycle_action_tokens SET revoked_at = clock_timestamp() WHERE user_id = $1 AND consumed_at IS NULL AND revoked_at IS NULL")
-            .bind(token_user_id)
-            .execute(&mut *tx)
-            .await?;
+        Self::revoke_outstanding_lifecycle_tokens(&mut tx, token_user_id, None).await?;
         // Recovering an account must also lock out a token an attacker made.
         sqlx::query("UPDATE personal_api_tokens SET revoked_at = clock_timestamp() WHERE user_id = $1 AND revoked_at IS NULL")
             .bind(token_user_id)
@@ -323,10 +359,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             .bind(credential.user_id)
             .execute(&mut *tx)
             .await?;
-        sqlx::query("UPDATE user_lifecycle_action_tokens SET revoked_at = clock_timestamp() WHERE user_id = $1 AND consumed_at IS NULL AND revoked_at IS NULL")
-            .bind(credential.user_id)
-            .execute(&mut *tx)
-            .await?;
+        Self::revoke_outstanding_lifecycle_tokens(&mut tx, credential.user_id, None).await?;
         let changed = LocalLoginCredential {
             user_id: credential.user_id,
             password_hash: password_hash.clone(),
@@ -352,12 +385,11 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         &self,
         key: &SessionDigest,
     ) -> Result<bool, RepositoryError> {
-        let mut tx = self.pool.begin().await?;
-        let allowed = sqlx::query_scalar::<_, bool>(
-            "INSERT INTO browser_login_rate_limits (key_digest, window_started_at, failures) VALUES ($1, clock_timestamp(), 1) ON CONFLICT (key_digest) DO UPDATE SET failures = CASE WHEN browser_login_rate_limits.window_started_at <= clock_timestamp() - interval '15 minutes' THEN 1 ELSE browser_login_rate_limits.failures + 1 END, window_started_at = CASE WHEN browser_login_rate_limits.window_started_at <= clock_timestamp() - interval '15 minutes' THEN clock_timestamp() ELSE browser_login_rate_limits.window_started_at END RETURNING failures <= $2",
-        ).bind(key.as_ref()).bind(LOGIN_ATTEMPTS_PER_WINDOW).fetch_one(&mut *tx).await?;
-        self.commit_mutation(tx).await?;
-        Ok(admitted(allowed, RateLimiterKind::Login))
+        let failures = self.count_attempt(RateLimitTable::Login, key).await?;
+        Ok(admitted(
+            failures <= LOGIN_ATTEMPTS_PER_WINDOW,
+            RateLimiterKind::Login,
+        ))
     }
 
     pub async fn clear_login_failures(&self, key: &SessionDigest) -> Result<(), RepositoryError> {
@@ -630,12 +662,10 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         digest: &[u8],
         expires_at: DateTime<Utc>,
     ) -> Result<(), RepositoryError> {
-        if !matches!(
-            purpose,
-            "email_verification" | "password_setup" | "password_reset"
-        ) || digest.len() != super::tokens::TOKEN_DIGEST_BYTES
-            || expires_at <= Utc::now()
-        {
+        let Ok(purpose) = purpose.parse::<LifecycleActionPurpose>() else {
+            return Err(RepositoryError::NotFound("lifecycle token"));
+        };
+        if digest.len() != super::tokens::TOKEN_DIGEST_BYTES || expires_at <= Utc::now() {
             return Err(RepositoryError::NotFound("lifecycle token"));
         }
         let mut tx = self.pool.begin().await?;
@@ -647,7 +677,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         .await?
         .ok_or(RepositoryError::NotFound("active user"))?;
         if user.try_get::<String, _>("state")? != "active"
-            || (matches!(purpose, "password_setup" | "password_reset")
+            || (purpose != LifecycleActionPurpose::EmailVerification
                 && user
                     .try_get::<Option<DateTime<Utc>>, _>("email_verified_at")?
                     .is_none())
@@ -661,13 +691,13 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         .fetch_optional(&mut *tx)
         .await?
         .unwrap_or(0);
-        if (purpose == "password_setup" && credential_version != 0)
-            || (purpose == "password_reset" && credential_version == 0)
+        if (purpose == LifecycleActionPurpose::PasswordSetup && credential_version != 0)
+            || (purpose == LifecycleActionPurpose::PasswordReset && credential_version == 0)
         {
             return Err(RepositoryError::NotFound("lifecycle token"));
         }
-        Self::revoke_outstanding_lifecycle_tokens(&mut tx, user_id, Some(purpose)).await?;
-        sqlx::query("INSERT INTO user_lifecycle_action_tokens (id, user_id, purpose, token_digest, issued_security_version, issued_credential_version, expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7)").bind(id).bind(user_id).bind(purpose).bind(digest).bind(user.try_get::<i32,_>("security_version")?).bind(credential_version).bind(expires_at).execute(&mut *tx).await?;
+        Self::revoke_outstanding_lifecycle_tokens(&mut tx, user_id, Some(purpose.as_str())).await?;
+        sqlx::query("INSERT INTO user_lifecycle_action_tokens (id, user_id, purpose, token_digest, issued_security_version, issued_credential_version, expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7)").bind(id).bind(user_id).bind(purpose.as_str()).bind(digest).bind(user.try_get::<i32,_>("security_version")?).bind(credential_version).bind(expires_at).execute(&mut *tx).await?;
         self.commit_mutation(tx).await?;
         Ok(())
     }
@@ -693,12 +723,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         user_id: Uuid,
         purpose: Option<&str>,
     ) -> Result<(), RepositoryError> {
-        if purpose.is_some_and(|p| {
-            !matches!(
-                p,
-                "email_verification" | "password_setup" | "password_reset"
-            )
-        }) {
+        if purpose.is_some_and(|purpose| purpose.parse::<LifecycleActionPurpose>().is_err()) {
             return Err(RepositoryError::NotFound("lifecycle purpose"));
         }
         let mut tx = self.pool.begin().await?;

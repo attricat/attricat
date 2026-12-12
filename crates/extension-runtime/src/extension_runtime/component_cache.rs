@@ -1,4 +1,4 @@
-//! Compiled component cache, invocation gates and resource limits, linkers and the epoch ticker.
+//! Compiled component cache, invocation gates and resource limits, and the epoch ticker.
 
 use super::*;
 
@@ -133,14 +133,6 @@ impl wasmtime::ResourceLimiter for InvocationLimits {
 
     fn memories(&self) -> usize {
         MAX_MEMORIES
-    }
-}
-
-impl Linkers {
-    pub(super) fn new(engine: &Engine) -> Result<Self, ExtensionRuntimeError> {
-        Ok(Self {
-            unified: unified::linker(engine)?,
-        })
     }
 }
 

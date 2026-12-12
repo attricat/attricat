@@ -3,10 +3,57 @@ use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
 use serde_json::Value;
-use sqlx::{Postgres, Transaction};
+use sqlx::{AssertSqlSafe, Postgres, Transaction};
 use uuid::Uuid;
 
 use super::{AttricatRepository, RepositoryError, stored_code};
+
+/// The `conversations` columns a [`Conversation`] row is read from.
+const CONVERSATION_COLUMNS: &str = "id, workspace_id, created_by_user_id, title, title_source, record_id, context_id, language, created_at, updated_at, archived_at, auto_approve_user_id, auto_approve_enabled_at";
+
+/// The `agent_runs` columns an [`AgentRun`] row is read from.
+const AGENT_RUN_COLUMNS: &str = "id, conversation_id, origin, status, provider_api, provider_base_url, model, started_at, finished_at, error_code, error_message, created_at";
+
+/// The `agent_tool_calls` columns an [`AgentToolCall`] row is read from, with
+/// the table aliased `call`.
+const TOOL_CALL_COLUMNS: &str = "call.id, call.run_id, call.sequence, call.provider_call_id, call.tool_name, call.arguments, call.change_summary, call.result, call.error, call.state, call.decided_by_user_id, call.decided_at, call.created_at, call.completed_at, call.auto_approved";
+
+/// The error code of a run whose worker stopped while it was running.
+const INTERRUPTED_RUN_CODE: &str = "interrupted";
+
+/// The next number in a run's event sequence. The caller holds the run's row
+/// lock, so events are numbered in turn.
+async fn next_agent_run_event_sequence(
+    tx: &mut Transaction<'_, Postgres>,
+    run_id: Uuid,
+) -> Result<i64, RepositoryError> {
+    Ok(sqlx::query_scalar(
+        "SELECT COALESCE(MAX(sequence) + 1, 0) FROM agent_run_events WHERE run_id = $1",
+    )
+    .bind(run_id)
+    .fetch_one(&mut **tx)
+    .await?)
+}
+
+/// Fails a running run whose worker stopped mid-execution, and records its
+/// status and terminal events. The caller holds the run's row lock and
+/// notifies the initiator.
+async fn fail_interrupted_agent_run(
+    tx: &mut Transaction<'_, Postgres>,
+    workspace_id: Uuid,
+    run_id: Uuid,
+    error_message: &str,
+) -> Result<(), RepositoryError> {
+    let sequence = next_agent_run_event_sequence(tx, run_id).await?;
+    sqlx::query("UPDATE agent_runs SET status='failed',finished_at=now(),error_code=$3,error_message=$4 WHERE id=$1 AND workspace_id=$2 AND status='running'")
+        .bind(run_id).bind(workspace_id).bind(INTERRUPTED_RUN_CODE).bind(error_message).execute(&mut **tx).await?;
+    sqlx::query("INSERT INTO agent_run_events (id,run_id,sequence,event_type,payload) VALUES ($1,$2,$3,'status',$5),($4,$2,$3+1,'terminal',$6)")
+        .bind(Uuid::new_v4()).bind(run_id).bind(sequence).bind(Uuid::new_v4())
+        .bind(serde_json::json!({"status": AgentRunStatus::Failed}))
+        .bind(serde_json::json!({"status": AgentRunStatus::Failed, "code": INTERRUPTED_RUN_CODE}))
+        .execute(&mut **tx).await?;
+    Ok(())
+}
 
 #[derive(Clone, Debug, serde::Serialize, sqlx::FromRow)]
 pub struct Conversation {
@@ -200,7 +247,7 @@ impl AttricatRepository {
         title: &str,
     ) -> Result<Conversation, RepositoryError> {
         let workspace_id = self.workspace_id.0;
-        Ok(sqlx::query_as("INSERT INTO conversations (id, workspace_id, created_by_user_id, title, title_source) VALUES ($1, $2, $3, $4, 'pending') RETURNING id, workspace_id, created_by_user_id, title, title_source, record_id, context_id, language, created_at, updated_at, archived_at, auto_approve_user_id, auto_approve_enabled_at")
+        Ok(sqlx::query_as(AssertSqlSafe(format!("INSERT INTO conversations (id, workspace_id, created_by_user_id, title, title_source) VALUES ($1, $2, $3, $4, 'pending') RETURNING {CONVERSATION_COLUMNS}")))
             .bind(Uuid::new_v4()).bind(workspace_id).bind(created_by_user_id).bind(title)
             .fetch_one(&self.pool).await?)
     }
@@ -213,7 +260,7 @@ impl AttricatRepository {
         context_id: Option<Uuid>,
     ) -> Result<Conversation, RepositoryError> {
         let workspace = self.workspace_id.0;
-        Ok(sqlx::query_as("INSERT INTO conversations (id, workspace_id, created_by_user_id, title, record_id, context_id, title_source) VALUES ($1, $2, $3, $4, $5, $6, 'pending') RETURNING id, workspace_id, created_by_user_id, title, title_source, record_id, context_id, language, created_at, updated_at, archived_at, auto_approve_user_id, auto_approve_enabled_at")
+        Ok(sqlx::query_as(AssertSqlSafe(format!("INSERT INTO conversations (id, workspace_id, created_by_user_id, title, record_id, context_id, title_source) VALUES ($1, $2, $3, $4, $5, $6, 'pending') RETURNING {CONVERSATION_COLUMNS}")))
             .bind(Uuid::new_v4()).bind(workspace).bind(actor).bind(title).bind(record_id).bind(context_id)
             .fetch_one(&self.pool).await?)
     }
@@ -514,22 +561,10 @@ impl AttricatRepository {
             .authorization_actor
             .filter(|principal| principal.user_id == actor)
             .and_then(|principal| principal.token_id);
-        let run: AgentRun = sqlx::query_as("INSERT INTO agent_runs (id, workspace_id, conversation_id, origin, status, provider_api, provider_base_url, model, initiated_by_user_id, initiated_by_token_id, authority_recorded, record_form_draft) SELECT $1, $2, $3, 'interactive', 'queued', $9, $4, $5, $6, $7, true, $8 WHERE EXISTS (SELECT 1 FROM conversations WHERE id = $3 AND workspace_id = $2) RETURNING id, conversation_id, origin, status, provider_api, provider_base_url, model, started_at, finished_at, error_code, error_message, created_at")
+        let run: AgentRun = sqlx::query_as(AssertSqlSafe(format!("INSERT INTO agent_runs (id, workspace_id, conversation_id, origin, status, provider_api, provider_base_url, model, initiated_by_user_id, initiated_by_token_id, authority_recorded, record_form_draft) SELECT $1, $2, $3, 'interactive', 'queued', $9, $4, $5, $6, $7, true, $8 WHERE EXISTS (SELECT 1 FROM conversations WHERE id = $3 AND workspace_id = $2) RETURNING {AGENT_RUN_COLUMNS}")))
             .bind(Uuid::new_v4()).bind(workspace_id).bind(conversation_id).bind(provider.base_url).bind(provider.model).bind(actor).bind(token_id).bind(record_form_draft).bind(provider.api.as_str())
             .fetch_optional(&mut **tx).await?.ok_or(RepositoryError::NotFound("conversation"))?;
-        self.enqueue_task(
-            tx,
-            crate::task_queue::TaskInsert {
-                workspace_id,
-                kind: crate::task_queue::TaskKind::AgentRunV1,
-                subject_id: run.id,
-                generation: 0,
-                payload: serde_json::json!({"agent_run_id": run.id.to_string()}),
-                correlation_id: None,
-                causation_id: None,
-            },
-        )
-        .await?;
+        self.enqueue_agent_run_task(tx, run.id, 0).await?;
         Ok(run)
     }
 
@@ -544,7 +579,7 @@ impl AttricatRepository {
     ) -> Result<AgentRun, RepositoryError> {
         let mut tx = self.pool.begin().await?;
         self.ensure_task_fence(&mut tx).await?;
-        let current: AgentRun = sqlx::query_as("SELECT id, conversation_id, origin, status, provider_api, provider_base_url, model, started_at, finished_at, error_code, error_message, created_at FROM agent_runs WHERE id = $1 AND workspace_id = $2 FOR UPDATE")
+        let current: AgentRun = sqlx::query_as(AssertSqlSafe(format!("SELECT {AGENT_RUN_COLUMNS} FROM agent_runs WHERE id = $1 AND workspace_id = $2 FOR UPDATE")))
             .bind(run_id).bind(self.workspace_id.0).fetch_optional(&mut *tx).await?.ok_or(RepositoryError::NotFound("agent run"))?;
         let valid = matches!(
             (current.status, next_status),
@@ -579,14 +614,9 @@ impl AttricatRepository {
             self.enqueue_agent_resume(&mut tx, run_id).await?;
         }
         let terminal = next_status.is_terminal();
-        let run = sqlx::query_as("UPDATE agent_runs SET status = $2, started_at = CASE WHEN $2 = 'running' THEN COALESCE(started_at, now()) ELSE started_at END, finished_at = CASE WHEN $3 THEN now() ELSE NULL END, error_code = $4, error_message = $5 WHERE id = $1 RETURNING id, conversation_id, origin, status, provider_api, provider_base_url, model, started_at, finished_at, error_code, error_message, created_at")
+        let run = sqlx::query_as(AssertSqlSafe(format!("UPDATE agent_runs SET status = $2, started_at = CASE WHEN $2 = 'running' THEN COALESCE(started_at, now()) ELSE started_at END, finished_at = CASE WHEN $3 THEN now() ELSE NULL END, error_code = $4, error_message = $5 WHERE id = $1 RETURNING {AGENT_RUN_COLUMNS}")))
             .bind(run_id).bind(next_status.as_str()).bind(terminal).bind(error_code).bind(error_message).fetch_one(&mut *tx).await?;
-        let sequence: i64 = sqlx::query_scalar(
-            "SELECT COALESCE(MAX(sequence) + 1, 0) FROM agent_run_events WHERE run_id = $1",
-        )
-        .bind(run_id)
-        .fetch_one(&mut *tx)
-        .await?;
+        let sequence = next_agent_run_event_sequence(&mut tx, run_id).await?;
         sqlx::query("INSERT INTO agent_run_events (id, run_id, sequence, event_type, payload) VALUES ($1, $2, $3, 'status', $4)")
             .bind(Uuid::new_v4()).bind(run_id).bind(sequence).bind(serde_json::json!({"status": next_status})).execute(&mut *tx).await?;
         if terminal {
@@ -609,21 +639,23 @@ impl AttricatRepository {
         let ws = self.workspace_id.0;
         let mut tx = self.pool.begin().await?;
         self.ensure_task_fence(&mut tx).await?;
-        let current: AgentRun = sqlx::query_as("SELECT id, conversation_id, origin, status, provider_api, provider_base_url, model, started_at, finished_at, error_code, error_message, created_at FROM agent_runs WHERE id = $1 AND workspace_id = $2 FOR UPDATE")
+        let current: AgentRun = sqlx::query_as(AssertSqlSafe(format!("SELECT {AGENT_RUN_COLUMNS} FROM agent_runs WHERE id = $1 AND workspace_id = $2 FOR UPDATE")))
             .bind(run_id).bind(ws).fetch_optional(&mut *tx).await?.ok_or(RepositoryError::NotFound("agent run"))?;
         if current.status == AgentRunStatus::Running {
-            let sequence: i64 = sqlx::query_scalar(
-                "SELECT COALESCE(MAX(sequence) + 1, 0) FROM agent_run_events WHERE run_id = $1",
+            fail_interrupted_agent_run(
+                &mut tx,
+                ws,
+                run_id,
+                "agent task lease expired during provider execution",
             )
-            .bind(run_id)
-            .fetch_one(&mut *tx)
             .await?;
-            sqlx::query("UPDATE agent_runs SET status='failed',finished_at=now(),error_code='interrupted',error_message='agent task lease expired during provider execution' WHERE id=$1 AND workspace_id=$2 AND status='running'")
-                .bind(run_id).bind(ws).execute(&mut *tx).await?;
-            sqlx::query("INSERT INTO agent_run_events (id,run_id,sequence,event_type,payload) VALUES ($1,$2,$3,'status','{\"status\":\"failed\"}'::jsonb),($4,$2,$3+1,'terminal','{\"status\":\"failed\",\"code\":\"interrupted\"}'::jsonb)")
-                .bind(Uuid::new_v4()).bind(run_id).bind(sequence).bind(Uuid::new_v4()).execute(&mut *tx).await?;
-            self.notify_agent_run_on(&mut tx, run_id, AgentRunStatus::Failed, Some("interrupted"))
-                .await?;
+            self.notify_agent_run_on(
+                &mut tx,
+                run_id,
+                AgentRunStatus::Failed,
+                Some(INTERRUPTED_RUN_CODE),
+            )
+            .await?;
             tx.commit().await?;
             return Ok(None);
         }
@@ -631,14 +663,9 @@ impl AttricatRepository {
             tx.commit().await?;
             return Ok(None);
         }
-        let run = sqlx::query_as("UPDATE agent_runs SET status='running',started_at=COALESCE(started_at,now()) WHERE id=$1 AND workspace_id=$2 AND status='queued' RETURNING id, conversation_id, origin, status, provider_api, provider_base_url, model, started_at, finished_at, error_code, error_message, created_at")
+        let run = sqlx::query_as(AssertSqlSafe(format!("UPDATE agent_runs SET status='running',started_at=COALESCE(started_at,now()) WHERE id=$1 AND workspace_id=$2 AND status='queued' RETURNING {AGENT_RUN_COLUMNS}")))
             .bind(run_id).bind(ws).fetch_one(&mut *tx).await?;
-        let sequence: i64 = sqlx::query_scalar(
-            "SELECT COALESCE(MAX(sequence) + 1, 0) FROM agent_run_events WHERE run_id = $1",
-        )
-        .bind(run_id)
-        .fetch_one(&mut *tx)
-        .await?;
+        let sequence = next_agent_run_event_sequence(&mut tx, run_id).await?;
         sqlx::query("INSERT INTO agent_run_events (id,run_id,sequence,event_type,payload) VALUES ($1,$2,$3,'status','{\"status\":\"running\"}'::jsonb)")
             .bind(Uuid::new_v4()).bind(run_id).bind(sequence).execute(&mut *tx).await?;
         tx.commit().await?;
@@ -693,15 +720,21 @@ impl AttricatRepository {
     }
 
     pub async fn get_agent_run(&self, run_id: Uuid) -> Result<AgentRun, RepositoryError> {
-        sqlx::query_as("SELECT id, conversation_id, origin, status, provider_api, provider_base_url, model, started_at, finished_at, error_code, error_message, created_at FROM agent_runs WHERE id = $1 AND workspace_id = $2")
-            .bind(run_id).bind(self.workspace_id.0).fetch_optional(&self.pool).await?.ok_or(RepositoryError::NotFound("agent run"))
+        sqlx::query_as(AssertSqlSafe(format!(
+            "SELECT {AGENT_RUN_COLUMNS} FROM agent_runs WHERE id = $1 AND workspace_id = $2"
+        )))
+        .bind(run_id)
+        .bind(self.workspace_id.0)
+        .fetch_optional(&self.pool)
+        .await?
+        .ok_or(RepositoryError::NotFound("agent run"))
     }
 
     pub async fn decided_agent_tool_calls(
         &self,
         run_id: Uuid,
     ) -> Result<Vec<AgentToolCall>, RepositoryError> {
-        Ok(sqlx::query_as("SELECT call.id, call.run_id, call.sequence, call.provider_call_id, call.tool_name, call.arguments, call.change_summary, call.result, call.error, call.state, call.decided_by_user_id, call.decided_at, call.created_at, call.completed_at, call.auto_approved FROM agent_tool_calls call JOIN agent_runs run ON run.id = call.run_id WHERE call.run_id = $1 AND run.workspace_id = $2 AND call.state IN ('approved', 'rejected') AND call.completed_at IS NULL ORDER BY call.sequence")
+        Ok(sqlx::query_as(AssertSqlSafe(format!("SELECT {TOOL_CALL_COLUMNS} FROM agent_tool_calls call JOIN agent_runs run ON run.id = call.run_id WHERE call.run_id = $1 AND run.workspace_id = $2 AND call.state IN ('approved', 'rejected') AND call.completed_at IS NULL ORDER BY call.sequence")))
             .bind(run_id).bind(self.workspace_id.0).fetch_all(&self.pool).await?)
     }
 
@@ -802,7 +835,7 @@ impl AttricatRepository {
         // Every newly proposed or automatically executed call starts undecided.
         // Only `decide_tool_call`, or the conversation's auto-approval on
         // behalf of the person who switched it on, sets a decision.
-        let call = sqlx::query_as("INSERT INTO agent_tool_calls (id, run_id, sequence, provider_call_id, tool_name, arguments, change_summary, state, decided_by_user_id, decided_at, auto_approved) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CASE WHEN $9::uuid IS NULL THEN NULL ELSE now() END, $9::uuid IS NOT NULL) RETURNING id, run_id, sequence, provider_call_id, tool_name, arguments, change_summary, result, error, state, decided_by_user_id, decided_at, created_at, completed_at, auto_approved")
+        let call = sqlx::query_as(AssertSqlSafe(format!("INSERT INTO agent_tool_calls AS call (id, run_id, sequence, provider_call_id, tool_name, arguments, change_summary, state, decided_by_user_id, decided_at, auto_approved) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CASE WHEN $9::uuid IS NULL THEN NULL ELSE now() END, $9::uuid IS NOT NULL) RETURNING {TOOL_CALL_COLUMNS}")))
             .bind(Uuid::new_v4()).bind(run_id).bind(sequence).bind(provider_call_id).bind(tool_name).bind(arguments).bind(change_summary).bind(state.as_str()).bind(auto_approver).fetch_one(&mut *tx).await?;
         tx.commit().await?;
         Ok(call)
@@ -834,7 +867,7 @@ impl AttricatRepository {
             Ok(value) => (Some(value), None, AgentToolCallState::Completed),
             Err(value) => (None, Some(value), AgentToolCallState::Failed),
         };
-        sqlx::query_as("UPDATE agent_tool_calls call SET result = $3, error = $4, state = CASE WHEN call.state = 'rejected' THEN 'rejected' ELSE $5 END, completed_at = now() FROM agent_runs run WHERE call.id = $1 AND call.run_id = run.id AND run.workspace_id = $2 AND call.state IN ('approved', 'pending_approval', 'rejected') RETURNING call.id, call.run_id, call.sequence, call.provider_call_id, call.tool_name, call.arguments, call.change_summary, call.result, call.error, call.state, call.decided_by_user_id, call.decided_at, call.created_at, call.completed_at, call.auto_approved")
+        sqlx::query_as(AssertSqlSafe(format!("UPDATE agent_tool_calls call SET result = $3, error = $4, state = CASE WHEN call.state = 'rejected' THEN 'rejected' ELSE $5 END, completed_at = now() FROM agent_runs run WHERE call.id = $1 AND call.run_id = run.id AND run.workspace_id = $2 AND call.state IN ('approved', 'pending_approval', 'rejected') RETURNING {TOOL_CALL_COLUMNS}")))
             .bind(tool_call_id).bind(self.workspace_id.0).bind(result).bind(error).bind(state.as_str()).fetch_optional(&mut **tx).await?.ok_or(RepositoryError::InvalidAgentState("tool call cannot be completed"))
     }
 
@@ -879,12 +912,7 @@ impl AttricatRepository {
         let mut tx = self.pool.begin().await?;
         self.ensure_task_fence(&mut tx).await?;
         self.lock_agent_run(&mut tx, run_id).await?;
-        let sequence: i64 = sqlx::query_scalar(
-            "SELECT COALESCE(MAX(sequence) + 1, 0) FROM agent_run_events WHERE run_id = $1",
-        )
-        .bind(run_id)
-        .fetch_one(&mut *tx)
-        .await?;
+        let sequence = next_agent_run_event_sequence(&mut tx, run_id).await?;
         let event = sqlx::query_as("INSERT INTO agent_run_events (id, run_id, sequence, event_type, payload) VALUES ($1, $2, $3, $4, $5) RETURNING id, run_id, sequence, event_type, payload, created_at")
             .bind(Uuid::new_v4()).bind(run_id).bind(sequence).bind(event_type).bind(payload).fetch_one(&mut *tx).await?;
         tx.commit().await?;
@@ -908,7 +936,7 @@ impl AttricatRepository {
             .bind(tool_call_id).bind(self.workspace_id.0).fetch_optional(&mut *tx).await?
             .ok_or(RepositoryError::NotFound("agent tool call"))
             .and_then(stored_code)?;
-        let call: AgentToolCall = sqlx::query_as("SELECT id, run_id, sequence, provider_call_id, tool_name, arguments, change_summary, result, error, state, decided_by_user_id, decided_at, created_at, completed_at, auto_approved FROM agent_tool_calls WHERE id = $1 AND EXISTS (SELECT 1 FROM agent_runs run WHERE run.id = agent_tool_calls.run_id AND run.workspace_id = $2) FOR UPDATE")
+        let call: AgentToolCall = sqlx::query_as(AssertSqlSafe(format!("SELECT {TOOL_CALL_COLUMNS} FROM agent_tool_calls call WHERE call.id = $1 AND EXISTS (SELECT 1 FROM agent_runs run WHERE run.id = call.run_id AND run.workspace_id = $2) FOR UPDATE")))
             .bind(tool_call_id).bind(self.workspace_id.0).fetch_optional(&mut *tx).await?.ok_or(RepositoryError::NotFound("agent tool call"))?;
         if call.state != AgentToolCallState::PendingApproval {
             return Err(RepositoryError::ApprovalAlreadyDecided);
@@ -922,7 +950,7 @@ impl AttricatRepository {
             ApprovalDecision::Approve => AgentToolCallState::Approved,
             ApprovalDecision::Reject => AgentToolCallState::Rejected,
         };
-        let call: AgentToolCall = sqlx::query_as("UPDATE agent_tool_calls SET state = $2, decided_by_user_id = $3, decided_at = now() WHERE id = $1 RETURNING id, run_id, sequence, provider_call_id, tool_name, arguments, change_summary, result, error, state, decided_by_user_id, decided_at, created_at, completed_at, auto_approved")
+        let call: AgentToolCall = sqlx::query_as(AssertSqlSafe(format!("UPDATE agent_tool_calls call SET state = $2, decided_by_user_id = $3, decided_at = now() WHERE call.id = $1 RETURNING {TOOL_CALL_COLUMNS}")))
             .bind(tool_call_id).bind(state.as_str()).bind(actor).fetch_one(&mut *tx).await?;
         if run_status == AgentRunStatus::AwaitingApproval
             && Self::agent_decisions_ready(&mut tx, call.run_id).await?
@@ -933,12 +961,7 @@ impl AttricatRepository {
                 .await?;
             self.enqueue_agent_resume(&mut tx, call.run_id).await?;
         }
-        let sequence: i64 = sqlx::query_scalar(
-            "SELECT COALESCE(MAX(sequence) + 1, 0) FROM agent_run_events WHERE run_id = $1",
-        )
-        .bind(call.run_id)
-        .fetch_one(&mut *tx)
-        .await?;
+        let sequence = next_agent_run_event_sequence(&mut tx, call.run_id).await?;
         sqlx::query("INSERT INTO agent_run_events (id, run_id, sequence, event_type, payload) VALUES ($1, $2, $3, 'status', $4)")
             .bind(Uuid::new_v4()).bind(call.run_id).bind(sequence).bind(serde_json::json!({"tool_call_id": tool_call_id, "decision": state})).execute(&mut *tx).await?;
         tx.commit().await?;
@@ -962,6 +985,17 @@ impl AttricatRepository {
     ) -> Result<(), RepositoryError> {
         let generation: i32 = sqlx::query_scalar("SELECT COALESCE(MAX(generation) + 1, 0) FROM tasks WHERE workspace_id = $1 AND kind = 'agent_run.v1' AND subject_id = $2")
             .bind(self.workspace_id.0).bind(run_id).fetch_one(&mut **tx).await?;
+        self.enqueue_agent_run_task(tx, run_id, generation).await
+    }
+
+    /// Queues the task that executes a run, or resumes it with a later
+    /// `generation`.
+    async fn enqueue_agent_run_task(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        run_id: Uuid,
+        generation: i32,
+    ) -> Result<(), RepositoryError> {
         self.enqueue_task(
             tx,
             crate::task_queue::TaskInsert {
@@ -997,7 +1031,7 @@ impl AttricatRepository {
                 context_id,
             } => (false, Some(record_id), context_id),
         };
-        Ok(sqlx::query_as("SELECT c.id, c.workspace_id, c.created_by_user_id, c.title, c.title_source, c.record_id, c.context_id, c.language, c.created_at, c.updated_at, c.archived_at, c.auto_approve_user_id, c.auto_approve_enabled_at FROM conversations c WHERE c.workspace_id = $1 AND c.archived_at IS NULL AND ($2 = '' OR position(lower($2) in lower(c.title)) > 0 OR EXISTS (SELECT 1 FROM conversation_messages m WHERE m.conversation_id = c.id AND m.role = 'user' AND position(lower($2) in lower(m.content::text)) > 0)) AND ($3::timestamptz IS NULL OR (c.updated_at, c.id) < ($3, $4)) AND (NOT $6 OR c.record_id IS NULL) AND ($7::uuid IS NULL OR c.record_id = $7) AND ($8::uuid IS NULL OR c.context_id = $8) ORDER BY c.updated_at DESC, c.id DESC LIMIT $5")
+        Ok(sqlx::query_as(AssertSqlSafe(format!("SELECT {CONVERSATION_COLUMNS} FROM conversations c WHERE c.workspace_id = $1 AND c.archived_at IS NULL AND ($2 = '' OR position(lower($2) in lower(c.title)) > 0 OR EXISTS (SELECT 1 FROM conversation_messages m WHERE m.conversation_id = c.id AND m.role = 'user' AND position(lower($2) in lower(m.content::text)) > 0)) AND ($3::timestamptz IS NULL OR (c.updated_at, c.id) < ($3, $4)) AND (NOT $6 OR c.record_id IS NULL) AND ($7::uuid IS NULL OR c.record_id = $7) AND ($8::uuid IS NULL OR c.context_id = $8) ORDER BY c.updated_at DESC, c.id DESC LIMIT $5")))
             .bind(self.workspace_id.0)
             .bind(query).bind(before_date).bind(before_id).bind(limit)
             .bind(unattached_only).bind(record_id).bind(context_id)
@@ -1008,7 +1042,7 @@ impl AttricatRepository {
         &self,
         conversation_id: Uuid,
     ) -> Result<Conversation, RepositoryError> {
-        sqlx::query_as("SELECT id, workspace_id, created_by_user_id, title, title_source, record_id, context_id, language, created_at, updated_at, archived_at, auto_approve_user_id, auto_approve_enabled_at FROM conversations WHERE id = $1 AND workspace_id = $2 AND archived_at IS NULL")
+        sqlx::query_as(AssertSqlSafe(format!("SELECT {CONVERSATION_COLUMNS} FROM conversations WHERE id = $1 AND workspace_id = $2 AND archived_at IS NULL")))
             .bind(conversation_id).bind(self.workspace_id.0).fetch_optional(&self.pool).await?
             .ok_or(RepositoryError::NotFound("conversation"))
     }
@@ -1022,7 +1056,7 @@ impl AttricatRepository {
         user: Option<Uuid>,
     ) -> Result<Conversation, RepositoryError> {
         let mut tx = self.pool.begin().await?;
-        let conversation: Conversation = sqlx::query_as("UPDATE conversations SET auto_approve_user_id = $3, auto_approve_enabled_at = CASE WHEN $3::uuid IS NULL THEN NULL ELSE now() END, updated_at = now() WHERE id = $1 AND workspace_id = $2 AND archived_at IS NULL AND record_id IS NOT NULL RETURNING id, workspace_id, created_by_user_id, title, title_source, record_id, context_id, language, created_at, updated_at, archived_at, auto_approve_user_id, auto_approve_enabled_at")
+        let conversation: Conversation = sqlx::query_as(AssertSqlSafe(format!("UPDATE conversations SET auto_approve_user_id = $3, auto_approve_enabled_at = CASE WHEN $3::uuid IS NULL THEN NULL ELSE now() END, updated_at = now() WHERE id = $1 AND workspace_id = $2 AND archived_at IS NULL AND record_id IS NOT NULL RETURNING {CONVERSATION_COLUMNS}")))
             .bind(conversation_id).bind(self.workspace_id.0).bind(user).fetch_optional(&mut *tx).await?
             .ok_or(RepositoryError::NotFound("conversation"))?;
         self.write_audit_event_with_metadata(
@@ -1042,7 +1076,7 @@ impl AttricatRepository {
         conversation_id: Uuid,
         title: &str,
     ) -> Result<Conversation, RepositoryError> {
-        sqlx::query_as("UPDATE conversations SET title = $3, title_source = 'manual', updated_at = now() WHERE id = $1 AND workspace_id = $2 AND archived_at IS NULL RETURNING id, workspace_id, created_by_user_id, title, title_source, record_id, context_id, language, created_at, updated_at, archived_at, auto_approve_user_id, auto_approve_enabled_at")
+        sqlx::query_as(AssertSqlSafe(format!("UPDATE conversations SET title = $3, title_source = 'manual', updated_at = now() WHERE id = $1 AND workspace_id = $2 AND archived_at IS NULL RETURNING {CONVERSATION_COLUMNS}")))
             .bind(conversation_id).bind(self.workspace_id.0).bind(title).fetch_optional(&self.pool).await?
             .ok_or(RepositoryError::NotFound("conversation"))
     }
@@ -1082,7 +1116,7 @@ impl AttricatRepository {
     }
 
     pub async fn get_agent_tool_call(&self, id: Uuid) -> Result<AgentToolCall, RepositoryError> {
-        sqlx::query_as("SELECT call.id, call.run_id, call.sequence, call.provider_call_id, call.tool_name, call.arguments, call.change_summary, call.result, call.error, call.state, call.decided_by_user_id, call.decided_at, call.created_at, call.completed_at, call.auto_approved FROM agent_tool_calls call JOIN agent_runs run ON run.id = call.run_id WHERE call.id = $1 AND run.workspace_id = $2")
+        sqlx::query_as(AssertSqlSafe(format!("SELECT {TOOL_CALL_COLUMNS} FROM agent_tool_calls call JOIN agent_runs run ON run.id = call.run_id WHERE call.id = $1 AND run.workspace_id = $2")))
             .bind(id).bind(self.workspace_id.0)
             .fetch_optional(&self.pool).await?
             .ok_or(RepositoryError::NotFound("agent tool call"))
@@ -1092,7 +1126,7 @@ impl AttricatRepository {
         &self,
         conversation_id: Option<Uuid>,
     ) -> Result<Vec<AgentToolCall>, RepositoryError> {
-        Ok(sqlx::query_as("SELECT call.id, call.run_id, call.sequence, call.provider_call_id, call.tool_name, call.arguments, call.change_summary, call.result, call.error, call.state, call.decided_by_user_id, call.decided_at, call.created_at, call.completed_at, call.auto_approved FROM agent_tool_calls call JOIN agent_runs run ON run.id = call.run_id WHERE run.workspace_id = $1 AND run.status IN ('running','awaiting_approval','queued') AND call.state = 'pending_approval' AND ($2::uuid IS NULL OR run.conversation_id = $2) ORDER BY call.created_at")
+        Ok(sqlx::query_as(AssertSqlSafe(format!("SELECT {TOOL_CALL_COLUMNS} FROM agent_tool_calls call JOIN agent_runs run ON run.id = call.run_id WHERE run.workspace_id = $1 AND run.status IN ('running','awaiting_approval','queued') AND call.state = 'pending_approval' AND ($2::uuid IS NULL OR run.conversation_id = $2) ORDER BY call.created_at")))
             .bind(self.workspace_id.0).bind(conversation_id).fetch_all(&self.pool).await?)
     }
 
@@ -1101,7 +1135,7 @@ impl AttricatRepository {
     pub async fn run_conversation_records(
         &self,
         run_ids: &[Uuid],
-    ) -> Result<std::collections::HashMap<Uuid, Option<Uuid>>, RepositoryError> {
+    ) -> Result<HashMap<Uuid, Option<Uuid>>, RepositoryError> {
         let rows: Vec<(Uuid, Option<Uuid>)> = sqlx::query_as("SELECT run.id, conversation.record_id FROM agent_runs run JOIN conversations conversation ON conversation.id = run.conversation_id AND conversation.workspace_id = run.workspace_id WHERE run.id = ANY($1) AND run.workspace_id = $2 AND conversation.archived_at IS NULL")
             .bind(run_ids).bind(self.workspace_id.0).fetch_all(&self.pool).await?;
         Ok(rows.into_iter().collect())
@@ -1156,18 +1190,20 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
                 tx.rollback().await?;
                 continue;
             }
-            let sequence: i64 = sqlx::query_scalar(
-                "SELECT COALESCE(MAX(sequence) + 1, 0) FROM agent_run_events WHERE run_id=$1",
+            fail_interrupted_agent_run(
+                &mut tx,
+                workspace_id,
+                run_id,
+                "agent process restarted during execution",
             )
-            .bind(run_id)
-            .fetch_one(&mut *tx)
             .await?;
-            sqlx::query("UPDATE agent_runs SET status='failed',finished_at=now(),error_code='interrupted',error_message='agent process restarted during execution' WHERE id=$1 AND workspace_id=$2 AND status='running'")
-                .bind(run_id).bind(workspace_id).execute(&mut *tx).await?;
-            sqlx::query("INSERT INTO agent_run_events (id,run_id,sequence,event_type,payload) VALUES ($1,$2,$3,'status','{\"status\":\"failed\"}'::jsonb),($4,$2,$3+1,'terminal','{\"status\":\"failed\",\"code\":\"interrupted\"}'::jsonb)")
-                .bind(Uuid::new_v4()).bind(run_id).bind(sequence).bind(Uuid::new_v4()).execute(&mut *tx).await?;
             self.for_workspace(workspace_id)
-                .notify_agent_run_on(&mut tx, run_id, AgentRunStatus::Failed, Some("interrupted"))
+                .notify_agent_run_on(
+                    &mut tx,
+                    run_id,
+                    AgentRunStatus::Failed,
+                    Some(INTERRUPTED_RUN_CODE),
+                )
                 .await?;
             self.complete_task_in_transaction(&mut tx, task_id, &owner, token)
                 .await?;

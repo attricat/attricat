@@ -1,5 +1,6 @@
 import { createContext } from 'react';
 import type { ResolvedRecordPreview } from './api';
+import { isRelationshipValue } from './linkedRecord';
 
 /**
  * Display labels of related records that a page already has, by record ID.
@@ -35,12 +36,8 @@ export const relationshipTargetLabels = (
     ...Object.values(preview.values),
     ...Object.values(preview.reusable_values),
   ]) {
-    const items =
-      typeof value === 'object' && value !== null && 'items' in value
-        ? value.items
-        : undefined;
-    if (!Array.isArray(items)) continue;
-    for (const item of items)
+    if (!isRelationshipValue(value) || !Array.isArray(value.items)) continue;
+    for (const item of value.items)
       if (isLabelledItem(item)) labels.set(item.id, item.display);
   }
   return labels;

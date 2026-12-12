@@ -7,7 +7,7 @@ export const allTokenPermissions = 'all';
  * promoting accounts, changing sign-in, or installing extensions that keep
  * running.
  */
-export const supportAccessExcludedPermissions = [
+const supportAccessExcludedPermissions = [
   'tokens.manage',
   'members.manage',
   'roles.manage',
@@ -18,7 +18,7 @@ export const supportAccessExcludedPermissions = [
 ] as const;
 
 /** How long a support token lasts unless its creator picks another expiry. */
-export const supportAccessTokenDays = 7;
+const supportAccessTokenDays = 7;
 
 export type TokenPermissionPreset = {
   nameKey: string;

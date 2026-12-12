@@ -2,10 +2,11 @@
 //! crashes cannot create untracked objects. Batch keys are the current run's
 //! lease-fenced checkpoint key, not caller-chosen idempotency namespaces.
 use super::extension_operation_artifacts::{
-    MAX_ARTIFACT_MEDIA_TYPE_BYTES, MAX_OPERATION_ARTIFACT_BYTES, MAX_OPERATION_RUN_ARTIFACT_BYTES,
-    MAX_OPERATION_WORKSPACE_ARTIFACT_BYTES, SHA256_HEX_LEN,
+    ARTIFACT_COLUMNS, MAX_OPERATION_ARTIFACT_BYTES, MAX_OPERATION_RUN_ARTIFACT_BYTES,
+    MAX_OPERATION_WORKSPACE_ARTIFACT_BYTES, SHA256_HEX_LEN, valid_artifact_media_type,
 };
 use super::{AttricatRepository, ExtensionOperationArtifact, RepositoryError};
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 #[derive(Debug)]
@@ -50,9 +51,7 @@ impl AttricatRepository {
         checksum: &str,
     ) -> Result<OutputChunk, RepositoryError> {
         if !valid_name(name)
-            || media_type.is_empty()
-            || media_type.len() > MAX_ARTIFACT_MEDIA_TYPE_BYTES
-            || !media_type.is_ascii()
+            || !valid_artifact_media_type(media_type)
             || length == 0
             || length > MAX_OUTPUT_CHUNK_BYTES
             || checksum.len() != SHA256_HEX_LEN
@@ -60,10 +59,7 @@ impl AttricatRepository {
             return Err(invalid("invalid bounded output chunk"));
         }
         let mut tx = self.pool.begin().await?;
-        sqlx::query("SELECT id FROM workspaces WHERE id=$1 FOR UPDATE")
-            .bind(self.workspace_id())
-            .execute(&mut *tx)
-            .await?;
+        self.lock_artifact_quota(&mut tx).await?;
         let batch_number: Option<i32> = sqlx::query_scalar("SELECT batch_number FROM extension_operation_runs WHERE id=$1 AND workspace_id=$2 AND status='leased'")
             .bind(run).bind(self.workspace_id()).fetch_optional(&mut *tx).await?;
         let Some(batch_number) = batch_number else {
@@ -100,10 +96,7 @@ impl AttricatRepository {
             .bind(run).fetch_one(&mut *tx).await?;
         let staged_workspace: i64 = sqlx::query_scalar("SELECT COALESCE(SUM(c.content_length),0)::bigint FROM extension_operation_output_chunks c JOIN extension_operation_output_staging s ON s.operation_run_id=c.operation_run_id AND s.name=c.name WHERE c.workspace_id=$1 AND s.artifact_id IS NULL")
             .bind(self.workspace_id()).fetch_one(&mut *tx).await?;
-        let artifact_run: i64 = sqlx::query_scalar("SELECT COALESCE(SUM(content_length),0)::bigint FROM extension_operation_artifacts WHERE operation_run_id=$1 AND state IN ('incomplete','completed')")
-            .bind(run).fetch_one(&mut *tx).await?;
-        let artifact_workspace: i64 = sqlx::query_scalar("SELECT COALESCE(SUM(content_length),0)::bigint FROM extension_operation_artifacts WHERE workspace_id=$1 AND state IN ('incomplete','completed')")
-            .bind(self.workspace_id()).fetch_one(&mut *tx).await?;
+        let (artifact_workspace, artifact_run) = self.live_artifact_bytes(&mut tx, run).await?;
         let size = length as i64;
         if staged_run + size > MAX_OPERATION_ARTIFACT_BYTES
             || staged_run + artifact_run + size > MAX_OPERATION_RUN_ARTIFACT_BYTES
@@ -165,7 +158,7 @@ impl AttricatRepository {
         run: Uuid,
         id: Uuid,
     ) -> Result<ExtensionOperationArtifact, RepositoryError> {
-        sqlx::query_as("SELECT id,workspace_id,extension_id,installed_release_id,operation_run_id,direction,state,content_length,media_type,checksum_sha256,object_key,created_at,completed_at FROM extension_operation_artifacts WHERE id=$1 AND workspace_id=$2 AND operation_run_id=$3 AND direction='output'")
+        sqlx::query_as(AssertSqlSafe(format!("SELECT {ARTIFACT_COLUMNS} FROM extension_operation_artifacts a WHERE id=$1 AND workspace_id=$2 AND operation_run_id=$3 AND direction='output'")))
             .bind(id).bind(self.workspace_id()).bind(run).fetch_optional(&self.pool).await?
             .ok_or_else(|| invalid("staged output artifact is missing"))
     }
@@ -177,7 +170,7 @@ impl AttricatRepository {
         run: Uuid,
         id: Uuid,
     ) -> Result<ExtensionOperationArtifact, RepositoryError> {
-        sqlx::query_as("SELECT id,workspace_id,extension_id,installed_release_id,operation_run_id,direction,state,content_length,media_type,checksum_sha256,object_key,created_at,completed_at FROM extension_operation_artifacts WHERE id=$1 AND workspace_id=$2 AND operation_run_id=$3")
+        sqlx::query_as(AssertSqlSafe(format!("SELECT {ARTIFACT_COLUMNS} FROM extension_operation_artifacts a WHERE id=$1 AND workspace_id=$2 AND operation_run_id=$3")))
             .bind(id).bind(self.workspace_id()).bind(run).fetch_optional(&self.pool).await?
             .ok_or_else(|| invalid("run artifact is missing"))
     }

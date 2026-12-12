@@ -38,6 +38,8 @@ const TRIGGER_FAILURE_BACKOFF_SECONDS: i64 = 300;
 /// A triggered job runs once its oldest pending change has waited this many
 /// debounces, even while newer changes keep arriving.
 const TRIGGER_MAX_WAIT_FACTOR: i32 = 10;
+/// The `direction` of a job that exports records to publication channels.
+const EXPORT_DIRECTION: &str = "export";
 /// The most records a resync or a triggered run may select by ID.
 pub const MAX_CONNECTOR_RECORD_FILTER: usize = 10_000;
 
@@ -60,6 +62,15 @@ impl ConnectorRunMode {
             Self::Incremental => "incremental",
             Self::Resync => "resync",
             Self::Triggered => "triggered",
+        }
+    }
+
+    /// What the idempotency keys of this mode's runs start with.
+    fn run_key_prefix(self) -> &'static str {
+        match self {
+            Self::Incremental => "job",
+            Self::Resync => "resync",
+            Self::Triggered => "trigger",
         }
     }
 }
@@ -156,7 +167,7 @@ impl AttricatRepository {
             // An import writes into its context; an export's context is the
             // publication channel it exports.
             let context_id: Option<Uuid> = match job.context.as_deref() {
-                Some(code) if job.direction == "export" => Some(
+                Some(code) if job.direction == EXPORT_DIRECTION => Some(
                     sqlx::query_scalar(
                         "SELECT c.id FROM attribute_contexts c JOIN publication_channels p ON p.workspace_id=c.workspace_id AND p.context_id=c.id WHERE c.workspace_id=$1 AND c.code=$2",
                     )
@@ -327,7 +338,7 @@ impl AttricatRepository {
         let job: BlueprintConnectorJob = sqlx::query_as(AssertSqlSafe(format!("SELECT {FIELDS} FROM blueprint_connector_jobs WHERE workspace_id=$1 AND id=$2 AND enabled AND code IS NOT NULL")))
             .bind(self.workspace_id()).bind(id).fetch_optional(&self.pool).await?
             .ok_or_else(|| RepositoryError::NotFound("blueprint connector job"))?;
-        if mode != ConnectorRunMode::Incremental && job.direction != "export" {
+        if mode != ConnectorRunMode::Incremental && job.direction != EXPORT_DIRECTION {
             return Err(invalid("only export jobs can resync or be triggered"));
         }
         let release = self
@@ -360,7 +371,7 @@ impl AttricatRepository {
         let version: i64 = sqlx::query_scalar("SELECT max(version) FROM blueprints WHERE workspace_id=$1 AND id=$2 AND kind='record' AND status='published' AND deleted_at IS NULL")
             .bind(self.workspace_id()).bind(job.blueprint_id).fetch_optional(&self.pool).await?
             .flatten().ok_or_else(|| invalid("blueprint is no longer published"))?;
-        let channels: Vec<Uuid> = if job.direction == "export" {
+        let channels: Vec<Uuid> = if job.direction == EXPORT_DIRECTION {
             let enabled: Vec<Uuid> = sqlx::query_scalar("SELECT context_id FROM publication_channels WHERE workspace_id=$1 AND enabled ORDER BY context_id")
                 .bind(self.workspace_id()).fetch_all(&self.pool).await?;
             match job.context_id {
@@ -396,11 +407,7 @@ impl AttricatRepository {
             }
             attricat_extension_manifest::validate_schema(&operation.request_schema, &input)
                 .map_err(|_| invalid("scoped input does not match connector schema"))?;
-            let prefix = match mode {
-                ConnectorRunMode::Incremental => "job",
-                ConnectorRunMode::Resync => "resync",
-                ConnectorRunMode::Triggered => "trigger",
-            };
+            let prefix = mode.run_key_prefix();
             let run = self
                 .start_extension_operation_scoped(
                     StartExtensionOperation {
@@ -421,7 +428,7 @@ impl AttricatRepository {
                         blueprint_id: job.blueprint_id,
                         context_id: context,
                         blueprint_version: version,
-                        channel_id: (job.direction == "export").then_some(context),
+                        channel_id: (job.direction == EXPORT_DIRECTION).then_some(context),
                         connection: job.connection.clone(),
                         mode,
                         record_ids: record_ids.clone(),
@@ -443,7 +450,10 @@ impl AttricatRepository {
             let occurrence = tick.timestamp_micros().to_string();
             let other_active: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM extension_operation_runs WHERE workspace_id=$1 AND connector_job_id=$2 AND status IN ('pending','leased') AND idempotency_key NOT LIKE $3)")
                 .bind(self.workspace_id()).bind(id)
-                .bind(format!("job:{id}:{occurrence}:%"))
+                .bind(format!(
+                    "{}:{id}:{occurrence}:%",
+                    ConnectorRunMode::Incremental.run_key_prefix()
+                ))
                 .fetch_one(&self.pool).await?;
             if !other_active
                 && let Err(error) = self.run_blueprint_connector_job(*id, &occurrence).await

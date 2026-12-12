@@ -118,10 +118,10 @@ impl BackLinkShape {
             value_type: attribute.value_type,
             cardinality: attribute.cardinality,
             context_editable: attribute.context_editable,
-            target_codes: match &attribute.target_blueprint {
-                Some(target) => vec![target.clone()],
-                None => attribute.target_blueprints.clone(),
-            },
+            target_codes: attricat_domain::model::declared_target_codes(
+                attribute.target_blueprint.as_ref(),
+                &attribute.target_blueprints,
+            ),
             required: blueprint
                 .record_schema
                 .as_ref()

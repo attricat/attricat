@@ -120,9 +120,7 @@ export const RecordExportStatusPanel = ({ recordId }: { recordId: string }) => {
     destination: ExportDestination;
     connection: string | null;
   }>();
-  const status = useQuery({
-    ...recordExportStatusOptions(recordId),
-  });
+  const status = useQuery(recordExportStatusOptions(recordId));
   const retry = useRetryExports();
   if (status.isPending) {
     return <LoadingState>{t('extensionExports.loading')}</LoadingState>;

@@ -37,6 +37,7 @@ import {
 } from '../suffixes';
 import { rowActionsCellSx } from './cellEditorSx';
 import { IncomingRowCells } from './IncomingRowCells';
+import { focusFirstRowControl, isEnterInCell } from './incomingRowInput';
 import { AddIncomingRowButton, IncomingRowsTable } from './IncomingRowsTable';
 
 /** One staged record's cells, kept in the new record's form state. */
@@ -99,20 +100,12 @@ const StagedRow = ({
   const fieldErrors = { ...server.fieldErrors, ...problem?.fieldErrors };
 
   useLayoutEffect(() => {
-    if (!focusOnMount) return;
-    element.current
-      ?.querySelector<HTMLElement>('input:not([type="hidden"]), button')
-      ?.focus();
+    if (focusOnMount) focusFirstRowControl(element.current);
   }, [focusOnMount]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLTableRowElement>) => {
     if (event.defaultPrevented) return;
-    if (
-      event.key === 'Enter' &&
-      !(event.ctrlKey || event.metaKey) &&
-      event.target instanceof HTMLInputElement &&
-      event.target.getAttribute('aria-expanded') !== 'true'
-    ) {
+    if (isEnterInCell(event) && !(event.ctrlKey || event.metaKey)) {
       event.preventDefault();
       onEnter();
     }

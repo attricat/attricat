@@ -134,11 +134,11 @@ export const lexiconBackend: BackendModule = {
       );
       return;
     }
-    const workspaceId = lexiconWorkspaceId;
     if (namespace !== LEXICON_NAMESPACE) {
       callback(null, {});
       return;
     }
+    const workspaceId = lexiconWorkspaceId;
     if (!workspaceId) {
       // Signed out: drop the previous workspace's translations.
       i18n.removeResourceBundle(language, namespace);

@@ -268,9 +268,8 @@ export const RecordCreateForm = forwardRef<
               onBlueprintCodeChange &&
               (() => {
                 // The values and files chosen for the old blueprint are discarded.
-                queuedFiles.clear();
                 stagedIncoming.reset();
-                setFormKey((key) => key + 1);
+                reset();
                 onBlueprintCodeChange(undefined);
               })
             }

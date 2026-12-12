@@ -15,15 +15,13 @@ use attricat_domain::constants::DEFAULT_CONTEXT_CODE;
 use attricat_domain::value_type::ValueType;
 use std::{
     collections::{BTreeMap, HashSet},
-    sync::Arc,
+    sync::{Arc, Mutex},
 };
 
 use serde_json::Value;
 use sqlx::{PgConnection, Postgres, Transaction};
 use tokio::sync::OnceCell;
 use uuid::Uuid;
-
-use std::sync::Mutex;
 
 use super::{
     AttricatRepository, Record, RepositoryError,
@@ -243,24 +241,12 @@ impl WriteContext {
     ) -> Result<&FamilyConstraints, RepositoryError> {
         self.family
             .get_or_try_init(|| async {
-                let hierarchies = sqlx::query_as::<_, (String, String)>(
-                    r#"SELECT a.code, a.hierarchy
-                       FROM attributes a
-                       WHERE a.workspace_id = $1 AND a.hierarchy IS NOT NULL AND a.deleted_at IS NULL
-                         AND (a.blueprint_id, a.blueprint_version) = (
-                             SELECT b.id, b.version FROM blueprints b
-                             WHERE b.workspace_id = $1 AND b.id = $2 AND b.status = 'published' AND b.deleted_at IS NULL
-                             ORDER BY b.version DESC LIMIT 1)"#,
+                let hierarchies = super::structural_constraints::enforced_hierarchies(
+                    &mut *connection,
+                    workspace_id,
+                    blueprint_id,
                 )
-                .bind(workspace_id)
-                .bind(blueprint_id)
-                .fetch_all(&mut *connection)
-                .await?
-                .into_iter()
-                .map(|(code, hierarchy)| {
-                    Ok((code, super::structural_constraints::Hierarchy::parse(&hierarchy)?))
-                })
-                .collect::<Result<_, RepositoryError>>()?;
+                .await?;
                 let target_one_codes = sqlx::query_scalar::<_, String>(
                     "SELECT DISTINCT a.code FROM attributes a JOIN blueprints b ON b.id = a.blueprint_id AND b.version = a.blueprint_version WHERE a.blueprint_id = $1 AND a.target_cardinality = 'one' AND a.workspace_id = $2 AND a.deleted_at IS NULL AND b.status = 'published' AND b.deleted_at IS NULL",
                 )
@@ -348,7 +334,7 @@ impl WriteContext {
         attribute_code: Option<&str>,
     ) -> Result<&WriteAttribute, RepositoryError> {
         match (attribute_id, attribute_code) {
-            (Some(id), None) => self.attributes.iter().find(|attribute| attribute.id == id),
+            (Some(id), None) => self.by_id(id),
             (None, Some(code)) => {
                 validate_attribute_selector_code(code)?;
                 self.by_code(code)

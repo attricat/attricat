@@ -249,7 +249,7 @@ impl ExtensionRuntime {
     ) -> Result<WebhookOutcome, ExtensionRuntimeError> {
         let outcome = tokio::time::timeout(
             WEBHOOK_RECEIVE_TIMEOUT,
-            self.invoke_unified_webhook(
+            self.invoke_webhook(
                 installation,
                 repository,
                 request,

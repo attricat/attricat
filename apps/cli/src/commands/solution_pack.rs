@@ -1,7 +1,4 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 use clap::{Subcommand, ValueEnum};
 use reqwest::Method;
@@ -10,7 +7,7 @@ use uuid::Uuid;
 
 use crate::cli::PageArgs;
 use crate::error::CliError;
-use crate::transport::{Api, ZSTD_MEDIA_TYPE, flag, segment, with_query};
+use crate::transport::{Api, ZSTD_MEDIA_TYPE, flag, segment, streamed_part, with_query};
 
 /// Longest solution-pack logical key or existing stable code a mapping accepts.
 pub(crate) const MAX_PACK_MAPPING_KEY_BYTES: usize = 128;
@@ -254,18 +251,11 @@ pub(crate) async fn solution_pack_plan_upload(
         },
     )?;
 
-    let length = fs::metadata(archive)
-        .map_err(|error| CliError::Input(format!("cannot read {}: {error}", archive.display())))?
-        .len();
-    let stream =
-        tokio_util::io::ReaderStream::new(tokio::fs::File::open(archive).await.map_err(
-            |error| CliError::Input(format!("cannot read {}: {error}", archive.display())),
-        )?);
-    let archive_part =
-        reqwest::multipart::Part::stream_with_length(reqwest::Body::wrap_stream(stream), length)
-            .file_name("solution-pack.tar.zst")
-            .mime_str(ZSTD_MEDIA_TYPE)
-            .map_err(|error| CliError::Input(error.to_string()))?;
+    let archive_part = streamed_part(archive)
+        .await?
+        .file_name("solution-pack.tar.zst")
+        .mime_str(ZSTD_MEDIA_TYPE)
+        .map_err(|error| CliError::Input(error.to_string()))?;
     let mut form = reqwest::multipart::Form::new().part("archive", archive_part);
     for (field, mappings) in [
         ("blueprint_map", blueprint_maps),

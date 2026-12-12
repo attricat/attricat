@@ -123,10 +123,8 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             "automatic migrations disabled; expecting the migrate role to have completed"
         );
     }
-    AttricatRepository::system(maintenance_pool.clone())
-        .ensure_builtin_permissions()
-        .await?;
     let bootstrap_repository = AttricatRepository::system(maintenance_pool.clone());
+    bootstrap_repository.ensure_builtin_permissions().await?;
     // Give every workspace its default context and system user at startup,
     // including the bootstrap workspace a migration inserts. Scope derivation
     // and request reads never provision data.

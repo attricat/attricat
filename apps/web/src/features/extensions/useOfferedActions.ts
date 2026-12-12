@@ -8,7 +8,7 @@ import type { ActionTarget } from './actions';
 import type { ExtensionContribution, ExtensionRuntimeScope } from './api';
 import {
   contributionKinds,
-  extensionOutlets,
+  recordPageActionOutlets,
   type ActionOutlet,
 } from './constants';
 import {
@@ -31,12 +31,6 @@ export type OfferedAction = {
   availability: Extract<ActionAvailability, { offered: true }>;
 };
 
-/** Record-page outlets, whose actions read their record's field notes. */
-const recordOutlets = new Set<ActionOutlet>([
-  extensionOutlets.recordAction,
-  extensionOutlets.recordHeaderAction,
-]);
-
 /**
  * The actions an outlet offers for a target, in host-computed order, with
  * any disabled reason. Record-page actions read the states their extensions
@@ -51,7 +45,7 @@ export const useOfferedActions = ({
   const runtime = useExtensionRuntime(runtimeScope);
   const canRunCommands = useCan(capabilities.recordsWrite);
   const recordId =
-    recordOutlets.has(outlet) && target.recordIds.length === 1
+    recordPageActionOutlets.has(outlet) && target.recordIds.length === 1
       ? target.recordIds[0]
       : undefined;
   const notes = useRecordFieldNotes(recordId, target.contextId);

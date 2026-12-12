@@ -4,14 +4,12 @@ import {
   ExtensionActionMenuItems,
   ExtensionActionsMenuButton,
 } from '../extensions/ExtensionActions';
-import { extensionOutlets } from '../extensions/constants';
+import {
+  explorerActionSurface,
+  explorerBulkActionSurface,
+} from './explorerActionSurfaces';
 
 type Blueprint = BlueprintWithAttributes['blueprint'];
-
-const runtimeScope = (blueprint: Blueprint) => ({
-  blueprintId: blueprint.id,
-  blueprintVersion: blueprint.version,
-});
 
 /**
  * Revision-scoped Explorer actions behind one toolbar button, which appears
@@ -29,15 +27,7 @@ export const ExplorerExtensionActions = ({
   return (
     <ExtensionActionsMenuButton
       label={t('explorer.extensionToolbarActions')}
-      outlet={extensionOutlets.explorerAction}
-      runtimeScope={runtimeScope(blueprint)}
-      target={{
-        blueprintId: blueprint.id,
-        blueprintVersion: blueprint.version,
-        blueprintCode: blueprint.code,
-        contextId: contextId ?? null,
-        recordIds: [],
-      }}
+      {...explorerActionSurface(blueprint, contextId)}
     />
   );
 };
@@ -56,23 +46,10 @@ export const ExplorerBulkExtensionActions = ({
   contextId: string | undefined;
   selectedItems: RecordItem[];
 }) => {
-  if (
-    selectedItems.length === 0 ||
-    selectedItems.some((item) => item.blueprint_version !== blueprint.version)
-  )
-    return null;
-  return (
-    <ExtensionActionMenuItems
-      outlet={extensionOutlets.explorerBulkAction}
-      runtimeScope={runtimeScope(blueprint)}
-      target={{
-        blueprintId: blueprint.id,
-        blueprintVersion: blueprint.version,
-        blueprintCode: blueprint.code,
-        contextId: contextId ?? null,
-        recordIds: selectedItems.map((item) => item.id),
-        recordTags: selectedItems.map((item) => item.system_tags),
-      }}
-    />
+  const surface = explorerBulkActionSurface(
+    blueprint,
+    contextId,
+    selectedItems,
   );
+  return surface ? <ExtensionActionMenuItems {...surface} /> : null;
 };

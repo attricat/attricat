@@ -200,15 +200,7 @@ pub(super) async fn list_extension_operation_runs(
     }
     let input: Input = decode(arguments)?;
     let (limit, offset) = diagnostic_page_arguments(input.limit, input.offset)?;
-    if input
-        .extension_id
-        .as_ref()
-        .is_some_and(|id| id.is_empty() || id.len() > MAX_EXTENSION_ID_BYTES)
-    {
-        return Err(ToolError::InvalidArguments(format!(
-            "extension_id must be 1-{MAX_EXTENSION_ID_BYTES} characters"
-        )));
-    }
+    check_extension_id(input.extension_id.as_deref())?;
     let (items, has_more) = repository
         .extension_operation_runs_page(
             input.extension_id.as_deref(),

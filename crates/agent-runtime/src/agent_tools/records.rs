@@ -64,17 +64,18 @@ pub(super) async fn get_record_changes(
         .get_record(record_id)
         .await?
         .ok_or(RepositoryError::NotFound("record"))?;
-    Ok(if name == "get_record_changes" {
+    let (items, has_more) = if name == "get_record_changes" {
         let (items, has_more) = repository
             .record_audit_changes_page(record_id, limit, offset)
             .await?;
-        json!({"items":items,"next_offset":next_history_offset(has_more, offset, limit)})
+        (json!(items), has_more)
     } else {
         let (items, has_more) = repository
             .value_history_page(record_id, limit, offset)
             .await?;
-        json!({"items":items,"next_offset":next_history_offset(has_more, offset, limit)})
-    })
+        (json!(items), has_more)
+    };
+    Ok(json!({"items":items,"next_offset":next_history_offset(has_more, offset, limit)}))
 }
 
 pub(super) async fn get_record_preview_link(

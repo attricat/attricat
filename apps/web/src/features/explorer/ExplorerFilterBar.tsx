@@ -167,19 +167,23 @@ export const ExplorerFilterBar = ({
     removedPosition.current = position;
     remove();
   };
+  const openEditor = (
+    editingIndex: number | null,
+    draft: AttributeFilterDraft,
+  ) => {
+    setEditor((current) => ({
+      session: current.session + 1,
+      editingIndex,
+      draft,
+    }));
+    setOpen(true);
+  };
   // Open for each new external request while rendering, so the dialog starts
   // from the requested draft without an extra effect pass.
   const [handledRequest, setHandledRequest] = useState(filterRequest);
   if (filterRequest !== handledRequest) {
     setHandledRequest(filterRequest);
-    if (filterRequest) {
-      setEditor((current) => ({
-        session: current.session + 1,
-        editingIndex: null,
-        draft: filterRequest.draft,
-      }));
-      setOpen(true);
-    }
+    if (filterRequest) openEditor(null, filterRequest.draft);
   }
   const { containsFilters, filterableAttributes, relationshipPaths } =
     useExplorerFilterFields({
@@ -210,17 +214,6 @@ export const ExplorerFilterBar = ({
   const findAttribute = (code: string) =>
     filterableAttributes.find((item) => item.code === code) ??
     attributes.find((item) => item.code === code);
-  const openEditor = (
-    editingIndex: number | null,
-    draft: AttributeFilterDraft,
-  ) => {
-    setEditor((current) => ({
-      session: current.session + 1,
-      editingIndex,
-      draft,
-    }));
-    setOpen(true);
-  };
   const openFilter = (filter: AttributeFilter, index: number) =>
     openEditor(index, {
       field: filter.field,

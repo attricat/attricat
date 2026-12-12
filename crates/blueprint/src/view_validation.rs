@@ -3,8 +3,9 @@ use std::collections::HashSet;
 use attricat_domain::value_type::ValueType;
 use attricat_validation::saved_search::{MAX_RELATIONSHIP_HOPS, browse_hop};
 
+use crate::ast::{DROPDOWN_OPTION_VIEW, EXPLORER_VIEW, IncomingDisplay, PAGE_TITLE_VIEW};
 use crate::{
-    BlueprintError, BlueprintKind, BrowseBy, ComponentReference, EditorReference,
+    BlueprintError, BlueprintKind, BrowseBy, ComponentReference, DETAIL_VIEW, EditorReference,
     EffectiveAttribute, LINKED_CREATE_VIEW, LinkedCreateAction, MAX_GRID_COLUMNS,
     MAX_LINKED_CREATE_ACTIONS, MAX_SUFFIX_PATHS, MAX_VIEW_EXTENSIONS, QUICK_CREATE_VIEW,
     TABLE_VIEW, TableColumn, ViewDefinition, ViewNode, component_manifest::validate_component,
@@ -37,7 +38,7 @@ pub(crate) fn validate_view(
             }
         }
         ViewDefinition::PageTitle { fields, .. } => {
-            if view != "page_title" || *blueprint_kind != BlueprintKind::Record {
+            if view != PAGE_TITLE_VIEW || *blueprint_kind != BlueprintKind::Record {
                 return Err(BlueprintError::InvalidPageTitleView);
             }
             if fields.is_empty() {
@@ -63,20 +64,18 @@ pub(crate) fn validate_view(
             extensions,
         } => {
             // A table that only places extensions keeps the default columns.
-            let Some(columns) = columns else {
-                if extensions.is_empty() {
-                    return Err(BlueprintError::EmptyTableColumns);
-                }
-                validate_component(component.as_ref(), view, "table", None)?;
-                return Ok(());
-            };
+            if columns.is_none() && extensions.is_empty() {
+                return Err(BlueprintError::EmptyTableColumns);
+            }
             // Validate the table component's identity, placement and
             // capability before resolving column paths.
             validate_component(component.as_ref(), view, "table", None)?;
-            validate_table_columns(columns, attributes, component.as_ref())?;
+            if let Some(columns) = columns {
+                validate_table_columns(columns, attributes, component.as_ref())?;
+            }
         }
         ViewDefinition::Explorer { browse_by, .. } => {
-            if view != "explorer" || *blueprint_kind != BlueprintKind::Record {
+            if view != EXPLORER_VIEW || *blueprint_kind != BlueprintKind::Record {
                 return Err(BlueprintError::InvalidExplorerView);
             }
             match browse_by {
@@ -224,8 +223,8 @@ fn validate_view_extensions(
     }
     let invalid = |message: String| Err(BlueprintError::InvalidViewExtensions(message));
     let placed = match view {
-        crate::TABLE_VIEW => matches!(definition, ViewDefinition::Table { .. }),
-        crate::DETAIL_VIEW => !matches!(definition, ViewDefinition::Table { .. }),
+        TABLE_VIEW => matches!(definition, ViewDefinition::Table { .. }),
+        DETAIL_VIEW => !matches!(definition, ViewDefinition::Table { .. }),
         _ => false,
     };
     if !placed || *blueprint_kind != BlueprintKind::Record {
@@ -369,7 +368,7 @@ fn validate_view_nodes(
                 create,
                 component,
             } => {
-                if view != "detail" {
+                if view != DETAIL_VIEW {
                     return Err(BlueprintError::IncomingRelationshipListOutsideDetail);
                 }
                 if label.trim().is_empty() {
@@ -391,15 +390,13 @@ fn validate_view_nodes(
                     validate_code(&relationship.source_blueprint, "source_blueprint")?;
                     validate_code(&relationship.field, "field")?;
                 }
-                if *display == crate::ast::IncomingDisplay::Table && relationships.len() != 1 {
+                if *display == IncomingDisplay::Table && relationships.len() != 1 {
                     return Err(BlueprintError::InvalidIncomingRelationshipTable {
                         view: view.to_owned(),
                         message: "display: table lists exactly one relationship".to_owned(),
                     });
                 }
-                if (*editable || !columns.is_empty())
-                    && *display != crate::ast::IncomingDisplay::Table
-                {
+                if (*editable || !columns.is_empty()) && *display != IncomingDisplay::Table {
                     return Err(BlueprintError::InvalidIncomingRelationshipTable {
                         view: view.to_owned(),
                         message: "editable and columns need display: table".to_owned(),
@@ -409,7 +406,7 @@ fn validate_view_nodes(
                     || relationships
                         .iter()
                         .any(|relationship| !relationship.create))
-                    && *display == crate::ast::IncomingDisplay::Table
+                    && *display == IncomingDisplay::Table
                 {
                     return Err(BlueprintError::InvalidIncomingRelationshipTable {
                         view: view.to_owned(),
@@ -434,20 +431,14 @@ fn validate_field_editor(
     field: &str,
     editor: &EditorReference,
 ) -> Result<(), BlueprintError> {
-    if view != "detail" {
+    if view != DETAIL_VIEW {
         return Err(BlueprintError::FieldEditorOutsideDetail {
             view: view.to_owned(),
             field: field.to_owned(),
         });
     }
-    let valid_id = |id: &str| {
-        !id.is_empty()
-            && id
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
-    };
-    if !valid_id(&editor.extension_id)
-        || !valid_id(&editor.id)
+    if !is_contribution_id(&editor.extension_id)
+        || !is_contribution_id(&editor.id)
         || editor.version == 0
         || (!editor.props.is_null() && !editor.props.is_object())
     {
@@ -457,6 +448,15 @@ fn validate_field_editor(
         });
     }
     Ok(())
+}
+
+/// Whether `id` is written like an extension or contribution identifier:
+/// ASCII letters, digits, `.`, `_` and `-`.
+fn is_contribution_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
 }
 
 fn validate_table_columns(
@@ -490,20 +490,14 @@ fn validate_table_columns(
             // Extension renderers are resolved while saving/publishing. The
             // compiler can still reject malformed references without knowing
             // the workspace's installed extensions.
-            if renderer.id.is_empty()
-                || !renderer
-                    .id
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
-                || renderer.version == 0
-            {
+            if !is_contribution_id(&renderer.id) || renderer.version == 0 {
                 return Err(BlueprintError::InvalidTableColumnPath {
                     field: column.field.clone(),
                 });
             }
         }
         let parts: Vec<_> = column.field.split('.').collect();
-        if parts.is_empty() || parts.len() > MAX_RELATIONSHIP_HOPS + 1 {
+        if parts.len() > MAX_RELATIONSHIP_HOPS + 1 {
             return Err(BlueprintError::InvalidTableColumnPath {
                 field: column.field.clone(),
             });
@@ -532,7 +526,7 @@ fn validate_table_columns(
                 )?;
                 continue;
             }
-            let attribute = validate_view_field("table", parts[0], attributes, false)?;
+            let attribute = validate_view_field(TABLE_VIEW, parts[0], attributes, false)?;
             validate_suffix(
                 TABLE_VIEW,
                 &column.field,
@@ -549,7 +543,7 @@ fn validate_table_columns(
             // A local scalar column also checks the component's value type.
             validate_component(
                 table_component,
-                "table",
+                TABLE_VIEW,
                 "table",
                 Some(attribute.value_type),
             )?;
@@ -559,7 +553,7 @@ fn validate_table_columns(
                 .iter()
                 .find(|attribute| attribute.code == relationship)
                 .ok_or_else(|| BlueprintError::UnknownViewField {
-                    view: "table".to_owned(),
+                    view: TABLE_VIEW.to_owned(),
                     field: relationship.to_owned(),
                 })?;
             if attribute.value_type != ValueType::Relationship {
@@ -593,7 +587,7 @@ fn validate_label_path(
 ) -> Result<(), BlueprintError> {
     single_valued_path_start(path, attributes).map_err(|error| match error {
         PathStartError::UnknownField(field) => BlueprintError::UnknownViewField {
-            view: "dropdown_option".to_owned(),
+            view: DROPDOWN_OPTION_VIEW.to_owned(),
             field,
         },
         PathStartError::Invalid => BlueprintError::InvalidDropdownOptionPath(path.to_owned()),
@@ -762,7 +756,7 @@ fn validate_view_field<'a>(
         });
     }
     // The owned records are listed in a table on the record's page.
-    if attribute.value_type == ValueType::OwnedRecords && view != crate::DETAIL_VIEW {
+    if attribute.value_type == ValueType::OwnedRecords && view != DETAIL_VIEW {
         return Err(BlueprintError::OwnedRecordsOutsideDetail {
             view: view.to_owned(),
             field: field.to_owned(),
@@ -790,7 +784,7 @@ fn validate_stack_component(
     if component.is_none() {
         return Ok(());
     }
-    if view != "detail" {
+    if view != DETAIL_VIEW {
         return Err(BlueprintError::StackComponentOutsideDetail {
             view: view.to_owned(),
         });

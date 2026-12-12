@@ -32,7 +32,6 @@ type RecordSearchKeyOptions = {
 export const recordQueryKeys = {
   searches: () => ['records'] as const,
   blueprints: () => ['record-blueprints'] as const,
-  contexts: () => ['attribute-contexts'] as const,
   /**
    * A blueprint revision as records parse it. It is kept apart from the
    * blueprint pages' entry for the same revision, which a different schema
@@ -44,8 +43,6 @@ export const recordQueryKeys = {
   blueprintByCode: (code: string | undefined, version: number | undefined) =>
     [...recordQueryKeys.blueprintsByCode(), code, version] as const,
   currentBlueprint: (id: string) => ['current-blueprint', id] as const,
-  incomingRelationshipBlueprints: (code: string) =>
-    ['incoming-relationship-blueprints', code] as const,
   relationshipTreeFacetChildren: (
     input: Omit<RelationshipTreeFacetChildrenRequest, 'cursor'>,
   ) => ['relationship-tree-facet-children', input] as const,

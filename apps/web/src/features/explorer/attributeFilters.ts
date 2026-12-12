@@ -118,20 +118,20 @@ export const attributeFilterLabel = (
   filter: AttributeFilter,
   attribute?: Attribute,
   directory?: Directory,
-) =>
-  filter.operator === isSet
+) => {
+  const field = attributeLabel(attribute ?? { code: filter.field });
+  return filter.operator === isSet
     ? t(
         filter.value
           ? 'explorer.attributeFilterIsSet'
           : 'explorer.attributeFilterIsNotSet',
-        {
-          field: attributeLabel(attribute ?? { code: filter.field }),
-        },
+        { field },
       )
     : t('explorer.attributeFilterPill', {
-        field: attributeLabel(attribute ?? { code: filter.field }),
+        field,
         operator: t(`explorer.filterOperatorSymbols.${filter.operator}`),
         value: JSON.stringify(
           attributeFilterValueLabel(t, filter, attribute, directory),
         ),
       });
+};

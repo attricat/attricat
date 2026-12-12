@@ -1,4 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
+import { getInvitationOptions } from '../auth/api';
+import { authQueryKeys } from '../auth/queryKeys';
 import {
   listAssignableRoles,
   listRoles,
@@ -25,4 +27,13 @@ export const sidebarExploreNavigationOptions = () =>
   queryOptions({
     queryKey: workspaceQueryKeys.sidebarExploreNavigation(),
     queryFn: listSidebarExploreNavigation,
+  });
+
+/** How the invitation with this secret can be accepted; not asked without one. */
+export const invitationSignInOptions = (secret: string) =>
+  queryOptions({
+    queryKey: authQueryKeys.invitationOptions(secret),
+    queryFn: () => getInvitationOptions(secret),
+    enabled: Boolean(secret),
+    retry: false,
   });

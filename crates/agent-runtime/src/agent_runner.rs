@@ -185,7 +185,7 @@ async fn drive(
     fail_run(
         repository,
         run_id,
-        "tool_limit",
+        TOOL_LIMIT,
         "tool-call round limit exceeded",
     )
     .await?;
@@ -379,7 +379,7 @@ async fn drive_round(
                 fail_run(
                     repository,
                     run_id,
-                    "invalid_tool_arguments",
+                    INVALID_TOOL_ARGUMENTS,
                     "provider supplied invalid tool arguments",
                 )
                 .await?;
@@ -402,7 +402,7 @@ async fn drive_round(
                 fail_run(
                     repository,
                     run_id,
-                    "unknown_tool",
+                    UNKNOWN_TOOL,
                     "provider requested a tool that was not offered",
                 )
                 .await?;
@@ -413,7 +413,7 @@ async fn drive_round(
                 fail_run(
                     repository,
                     run_id,
-                    "unknown_tool",
+                    UNKNOWN_TOOL,
                     "provider requested an unknown tool",
                 )
                 .await?;
@@ -435,27 +435,15 @@ async fn drive_round(
             {
                 Ok(resolved) => arguments = resolved,
                 Err(error) => {
-                    let payload = agent_tools::tool_error_payload(&error);
-                    let tool = repository
-                        .create_agent_tool_call(
-                            run_id,
-                            Some(&call.id),
-                            &call.function.name,
-                            arguments,
-                            None,
-                            AgentToolCallState::PendingApproval,
-                        )
-                        .await?;
-                    repository
-                        .complete_agent_tool_call_with_message(
-                            tool.id,
-                            Err(payload.clone()),
-                            conversation_id,
-                            run_id,
-                            json!({"tool_call_id":call.id,"name":call.function.name,"result":payload}),
-                            &[],
-                        )
-                        .await?;
+                    record_tool_result(
+                        repository,
+                        conversation_id,
+                        run_id,
+                        &call,
+                        arguments,
+                        Err(agent_tools::tool_error_payload(&error)),
+                    )
+                    .await?;
                     executed_read = true;
                     continue;
                 }
@@ -479,7 +467,7 @@ async fn drive_round(
                         fail_run(
                             repository,
                             run_id,
-                            "invalid_tool_arguments",
+                            INVALID_TOOL_ARGUMENTS,
                             "provider supplied invalid mutation arguments",
                         )
                         .await?;
@@ -497,7 +485,7 @@ async fn drive_round(
                         actor,
                     )
                     .await?;
-                repository.append_run_event(run_id, "tool_call", json!({"tool_call_id":tool.id,"name":tool.tool_name,"state":"approved","auto_approved":true})).await?;
+                repository.append_run_event(run_id, "tool_call", json!({"tool_call_id":tool.id,"name":tool.tool_name,"state":AgentToolCallState::Approved,"auto_approved":true})).await?;
                 auto_approved = true;
                 continue;
             }
@@ -511,7 +499,7 @@ async fn drive_round(
                     AgentToolCallState::PendingApproval,
                 )
                 .await?;
-            repository.append_run_event(run_id, "tool_call", json!({"tool_call_id":tool.id,"name":tool.tool_name,"state":"pending_approval"})).await?;
+            repository.append_run_event(run_id, "tool_call", json!({"tool_call_id":tool.id,"name":tool.tool_name,"state":AgentToolCallState::PendingApproval})).await?;
             repository
                 .append_run_event(
                     run_id,
@@ -548,24 +536,20 @@ async fn drive_round(
             agent_tools::execute_read(repository, actor, workspace, &call.function.name, arguments)
                 .await
                 .map_err(|error| agent_tools::tool_error_payload(&error));
-        let result_message = match &result {
-            Ok(value) => value.clone(),
-            Err(value) => value.clone(),
+        let attached = match &result {
+            Ok(value) | Err(value) if value.get("code").is_some() => &[][..],
+            _ => &file_attachments,
         };
-        repository
-            .complete_agent_tool_call_with_message(
-                tool.id,
-                result,
-                conversation_id,
-                run_id,
-                json!({"tool_call_id":call.id,"name":call.function.name,"result":result_message}),
-                if result_message.get("code").is_some() {
-                    &[]
-                } else {
-                    &file_attachments
-                },
-            )
-            .await?;
+        finish_tool_call(
+            repository,
+            tool.id,
+            conversation_id,
+            run_id,
+            &call,
+            result,
+            attached,
+        )
+        .await?;
     }
     // Auto-approved calls wait with any call that needs a person, and run
     // together once it is decided.
@@ -620,29 +604,7 @@ async fn propose_form_values(
             ),
         )),
     };
-    let message = match &result {
-        Ok(value) | Err(value) => value.clone(),
-    };
-    let tool = repository
-        .create_agent_tool_call(
-            run_id,
-            Some(&call.id),
-            &call.function.name,
-            arguments,
-            None,
-            AgentToolCallState::PendingApproval,
-        )
-        .await?;
-    repository
-        .complete_agent_tool_call_with_message(
-            tool.id,
-            result,
-            conversation_id,
-            run_id,
-            json!({"tool_call_id": call.id, "name": call.function.name, "result": message}),
-            &[],
-        )
-        .await?;
+    record_tool_result(repository, conversation_id, run_id, call, arguments, result).await?;
     if let Some(proposal) = proposal.filter(|proposal| !proposal.fields.is_empty()) {
         repository
             .append_conversation_message(
@@ -653,6 +615,65 @@ async fn propose_form_values(
             )
             .await?;
     }
+    Ok(())
+}
+
+/// Records a call that needs no approval and whose result is already known.
+async fn record_tool_result(
+    repository: &AttricatRepository,
+    conversation_id: Uuid,
+    run_id: Uuid,
+    call: &ToolCall,
+    arguments: Value,
+    result: Result<Value, Value>,
+) -> Result<(), RepositoryError> {
+    let tool = repository
+        .create_agent_tool_call(
+            run_id,
+            Some(&call.id),
+            &call.function.name,
+            arguments,
+            None,
+            AgentToolCallState::PendingApproval,
+        )
+        .await?;
+    finish_tool_call(
+        repository,
+        tool.id,
+        conversation_id,
+        run_id,
+        call,
+        result,
+        &[],
+    )
+    .await
+}
+
+/// Completes a recorded call with its result, and appends the tool message
+/// that carries the result (and any attached files) back to the provider.
+async fn finish_tool_call(
+    repository: &AttricatRepository,
+    tool_call_id: Uuid,
+    conversation_id: Uuid,
+    run_id: Uuid,
+    call: &ToolCall,
+    result: Result<Value, Value>,
+    file_attachments: &[Uuid],
+) -> Result<(), RepositoryError> {
+    let payload = match &result {
+        Ok(value) | Err(value) => value,
+    };
+    let message = json!({"tool_call_id": call.id, "name": call.function.name, "result": payload});
+    repository
+        .complete_agent_tool_call_with_message(
+            tool_call_id,
+            result,
+            conversation_id,
+            run_id,
+            message,
+            file_attachments,
+        )
+        .await?;
     Ok(())
 }
 
@@ -791,6 +812,11 @@ const CONVERSATION_TOO_LONG: &str = "conversation_too_long";
 /// the length of one tool call's arguments. Asking for less at a time helps.
 const PROVIDER_RESPONSE_TOO_LARGE: &str = "provider_response_too_large";
 const PROVIDER_ERROR: &str = "provider_error";
+/// The run used every tool-call round its provider configuration allows.
+const TOOL_LIMIT: &str = "tool_limit";
+const INVALID_TOOL_ARGUMENTS: &str = "invalid_tool_arguments";
+/// The provider named a tool that does not exist or was not offered.
+const UNKNOWN_TOOL: &str = "unknown_tool";
 
 pub(crate) async fn fail_run(
     repository: &AttricatRepository,

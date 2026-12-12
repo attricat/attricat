@@ -77,11 +77,7 @@ where
     T: TryFrom<String>,
     T::Error: std::error::Error + Send + Sync + 'static,
 {
-    let code: String = row.try_get(column)?;
-    T::try_from(code).map_err(|error| sqlx::Error::ColumnDecode {
-        index: column.to_owned(),
-        source: Box::new(error),
-    })
+    parse_code(column, row.try_get(column)?)
 }
 
 /// Decodes a nullable text column holding a stored code.
@@ -91,13 +87,18 @@ where
     T::Error: std::error::Error + Send + Sync + 'static,
 {
     let code: Option<String> = row.try_get(column)?;
-    code.map(|code| {
-        T::try_from(code).map_err(|error| sqlx::Error::ColumnDecode {
-            index: column.to_owned(),
-            source: Box::new(error),
-        })
+    code.map(|code| parse_code(column, code)).transpose()
+}
+
+fn parse_code<T>(column: &str, code: String) -> Result<T, sqlx::Error>
+where
+    T: TryFrom<String>,
+    T::Error: std::error::Error + Send + Sync + 'static,
+{
+    T::try_from(code).map_err(|error| sqlx::Error::ColumnDecode {
+        index: column.to_owned(),
+        source: Box::new(error),
     })
-    .transpose()
 }
 
 /// Implements [`DomainRow`] by reading each field from the column of the same

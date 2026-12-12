@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { activeRunStatuses } from '../../api/runStatus';
+import { useLatestCallback } from '../../components/useLatestCallback';
 import type { RuleRun } from './api';
 import { ruleQueryKeys } from './queryKeys';
 
@@ -28,16 +29,13 @@ export const useOnRunsFinished = (
 ) => {
   const finishedAt = latestCompletion(runs);
   const seenFinish = useRef<string | null | undefined>(undefined);
-  const callback = useRef(onFinished);
-  useEffect(() => {
-    callback.current = onFinished;
-  });
+  const finished = useLatestCallback(onFinished);
   useEffect(() => {
     if (!loaded) return;
     if (seenFinish.current !== undefined && seenFinish.current !== finishedAt)
-      callback.current();
+      finished();
     seenFinish.current = finishedAt;
-  }, [finishedAt, loaded]);
+  }, [finishedAt, finished, loaded]);
 };
 
 /**

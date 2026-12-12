@@ -1,22 +1,11 @@
 import { z } from 'zod';
 import { ruleWarningSchema } from '../rules/schemas';
-import { targetReferenceSettings } from './constants';
+import { migrationBatchStatuses, targetReferenceSettings } from './constants';
 import { revisionStatusSchema } from '../../api/revisionStatus';
 import {
   attributeSchema as recordAttributeSchema,
   blueprintSchema as recordBlueprintSchema,
 } from '../records/schemas';
-
-const jsonValueSchema: z.ZodType<unknown> = z.lazy(() =>
-  z.union([
-    z.string(),
-    z.number(),
-    z.boolean(),
-    z.null(),
-    z.array(jsonValueSchema),
-    z.record(z.string(), jsonValueSchema),
-  ]),
-);
 
 export const blueprintSchema = z.object({
   id: z.uuid(),
@@ -24,7 +13,7 @@ export const blueprintSchema = z.object({
   name: z.string(),
   kind: z.string(),
   version: z.number().int().positive(),
-  includes: jsonValueSchema,
+  includes: z.json(),
   views: recordBlueprintSchema.shape.views,
   record_schema: recordBlueprintSchema.shape.record_schema,
   status: revisionStatusSchema,
@@ -99,14 +88,7 @@ export const blueprintMigrationBatchSchema = z.object({
   id: z.uuid(),
   blueprint_id: z.uuid(),
   target_version: z.number().int().positive(),
-  status: z.enum([
-    'draft',
-    'queued',
-    'running',
-    'completed',
-    'failed',
-    'superseded',
-  ]),
+  status: z.enum(migrationBatchStatuses),
   removal_policy: z.record(z.string(), z.unknown()).default({}),
   created_at: z.string(),
   started_at: z.string().nullable(),

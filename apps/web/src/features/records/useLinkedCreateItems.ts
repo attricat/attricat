@@ -7,7 +7,7 @@ import {
   type LinkedCreateAction,
   type ViewDefinition,
 } from '../views/schemas';
-import { viewNodes } from '../views/viewFieldComponents';
+import { viewNodes } from '../views/layoutView';
 import { useLinkedCreatable } from './creatable';
 import { linkedCreateActions, linkedCreateSearch } from './linkedCreate';
 import { recordBlueprintsOptions } from './queryOptions';

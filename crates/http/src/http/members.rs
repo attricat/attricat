@@ -29,16 +29,6 @@ pub(super) struct CreateInvitationRequest {
     scope_target_id: Uuid,
     expires_at: DateTime<Utc>,
 }
-#[derive(Serialize)]
-pub(super) struct CreatedInvitation {
-    #[serde(flatten)]
-    invitation: InvitationResponse,
-}
-#[derive(Serialize)]
-pub(super) struct InvitationResponse {
-    #[serde(flatten)]
-    invitation: WorkspaceInvitation,
-}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct AcceptInvitationRequest {
@@ -77,7 +67,7 @@ pub(super) struct CreateWorkspaceUserRequest {
 #[derive(Serialize)]
 pub(super) struct CreatedWorkspaceUser {
     user_id: Uuid,
-    invitation: Option<InvitationResponse>,
+    invitation: Option<WorkspaceInvitation>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -169,10 +159,11 @@ pub(super) async fn create_workspace_user(
     let invitation = repository
         .workspace_invitation(actor, workspace, invitation_id)
         .await?;
-    if let Err(error) =
-        deliver_invitation(&state, &email, user.needs_password_setup, &secrets).await
+    // `deliver_invitation` has logged why.
+    if deliver_invitation(&state, &email, user.needs_password_setup, &secrets)
+        .await
+        .is_err()
     {
-        tracing::error!(?error, "workspace user invitation email delivery failed");
         return Err(
             withdraw_undelivered_invitation(&repository, actor, workspace, invitation_id).await,
         );
@@ -181,7 +172,7 @@ pub(super) async fn create_workspace_user(
         StatusCode::CREATED,
         Json(CreatedWorkspaceUser {
             user_id: user.user_id,
-            invitation: Some(InvitationResponse { invitation }),
+            invitation: Some(invitation),
         }),
     ))
 }
@@ -225,8 +216,6 @@ pub(super) async fn complete_onboarding(
         onboarding.membership_id,
         &session,
         &csrf,
-        state.session_cookie_secure,
-        crate::constants::SESSION_LIFETIME_HOURS,
     )
     .await
 }
@@ -425,7 +414,7 @@ pub(super) async fn create_invitation(
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiJson(input): ApiJson<CreateInvitationRequest>,
-) -> Result<(StatusCode, Json<CreatedInvitation>), ApiError> {
+) -> Result<(StatusCode, Json<WorkspaceInvitation>), ApiError> {
     reject_in_demo(&state)?;
     let email = deliverable_email(&input.email)?;
     let secret = opaque_secret(INVITATION_SECRET_PREFIX);
@@ -456,12 +445,7 @@ pub(super) async fn create_invitation(
         tracing::error!(%error, "workspace invitation email delivery failed");
         return Err(withdraw_undelivered_invitation(&repository, actor, workspace, id).await);
     }
-    Ok((
-        StatusCode::CREATED,
-        Json(CreatedInvitation {
-            invitation: InvitationResponse { invitation },
-        }),
-    ))
+    Ok((StatusCode::CREATED, Json(invitation)))
 }
 
 pub(super) async fn list_invitations(

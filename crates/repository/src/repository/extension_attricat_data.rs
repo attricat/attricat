@@ -255,10 +255,10 @@ impl AttricatRepository {
             )));
         }
         let workspace_id = self.workspace_id.0;
-        let cursor = request
+        let cursor: Option<ExtensionAttricatCursor> = request
             .cursor
             .as_deref()
-            .map(decode_extension_cursor)
+            .map(|cursor| decode_cursor(cursor, INVALID_PAGE_CURSOR))
             .transpose()?;
         let (snapshot_at, created_at, record_id) = if let Some(cursor) = cursor {
             if cursor.snapshot_at < Utc::now() - EXTENSION_CURSOR_SNAPSHOT_TTL
@@ -334,7 +334,7 @@ impl AttricatRepository {
         let next_cursor = if records.len() > request.limit as usize {
             records.pop();
             records.last().map(|record| {
-                encode_extension_cursor(&ExtensionAttricatCursor {
+                encode_cursor(&ExtensionAttricatCursor {
                     workspace_id,
                     blueprint_id: request.blueprint_id,
                     blueprint_version: request.blueprint_version,
@@ -371,9 +371,9 @@ impl AttricatRepository {
             )));
         }
         let workspace_id = self.workspace_id.0;
-        let cursor = cursor
+        let cursor: Option<ExtensionAttricatChangeCursor> = cursor
             .as_deref()
-            .map(decode_extension_change_cursor)
+            .map(|cursor| decode_cursor(cursor, INVALID_CHANGE_CURSOR))
             .transpose()?;
         let purged_through: i64 = sqlx::query_scalar(
             "SELECT COALESCE((SELECT purged_through_sequence FROM domain_event_retention WHERE workspace_id=$1), 0)",
@@ -412,18 +412,17 @@ impl AttricatRepository {
             .await?;
             (high_water_sequence, 0, purged_through)
         };
-        let events = sqlx::query_as::<_, crate::persistence_rows::Db<crate::domain_events::DomainEvent>>(
+        let events = sqlx::query_as::<_, Db<crate::domain_events::DomainEvent>>(
             "SELECT id,sequence,workspace_id,occurred_at,event_type,aggregate_kind,aggregate_id,correlation_id,causation_id,source_kind,source_name,metadata,payload \
              FROM domain_events WHERE workspace_id=$1 AND aggregate_kind='record' AND sequence > $2 AND sequence <= $3 \
                AND payload->>'blueprint_id'=$4 AND (payload->>'blueprint_version')::bigint=$5 \
              ORDER BY sequence LIMIT $6",
         ).bind(workspace_id).bind(after_sequence).bind(high_water_sequence).bind(blueprint_id.to_string()).bind(blueprint_version).bind(i64::from(limit) + 1).fetch_all(&self.pool).await?;
-        let mut events: Vec<crate::domain_events::DomainEvent> =
-            crate::persistence_rows::IntoDomain::into_domain(events);
+        let mut events = events.into_domain();
         let next_cursor = if events.len() > limit as usize {
             events.pop();
             events.last().map(|event| {
-                encode_extension_change_cursor(&ExtensionAttricatChangeCursor {
+                encode_cursor(&ExtensionAttricatChangeCursor {
                     workspace_id,
                     blueprint_id,
                     blueprint_version,
@@ -485,37 +484,26 @@ impl AttricatRepository {
     }
 }
 
-fn decode_extension_cursor(value: &str) -> Result<ExtensionAttricatCursor, RepositoryError> {
-    if value.len() > MAX_EXTENSION_CURSOR_BYTES {
-        return Err(RepositoryError::InvalidExtension(
-            "catalog cursor is invalid".into(),
-        ));
-    }
-    let bytes = URL_SAFE_NO_PAD
-        .decode(value)
-        .map_err(|_| RepositoryError::InvalidExtension("catalog cursor is invalid".into()))?;
-    serde_json::from_slice(&bytes)
-        .map_err(|_| RepositoryError::InvalidExtension("catalog cursor is invalid".into()))
-}
-fn encode_extension_cursor(cursor: &ExtensionAttricatCursor) -> String {
-    URL_SAFE_NO_PAD.encode(serde_json::to_vec(cursor).expect("extension cursor serializes"))
-}
-fn decode_extension_change_cursor(
+const INVALID_PAGE_CURSOR: &str = "catalog cursor is invalid";
+const INVALID_CHANGE_CURSOR: &str = "catalog change cursor is invalid";
+
+/// Decodes an opaque cursor; `invalid` is the error a malformed one gets.
+fn decode_cursor<T: serde::de::DeserializeOwned>(
     value: &str,
-) -> Result<ExtensionAttricatChangeCursor, RepositoryError> {
+    invalid: &'static str,
+) -> Result<T, RepositoryError> {
     if value.len() > MAX_EXTENSION_CURSOR_BYTES {
-        return Err(RepositoryError::InvalidExtension(
-            "catalog change cursor is invalid".into(),
-        ));
+        return Err(RepositoryError::InvalidExtension(invalid.into()));
     }
-    let bytes = URL_SAFE_NO_PAD.decode(value).map_err(|_| {
-        RepositoryError::InvalidExtension("catalog change cursor is invalid".into())
-    })?;
-    serde_json::from_slice(&bytes)
-        .map_err(|_| RepositoryError::InvalidExtension("catalog change cursor is invalid".into()))
+    URL_SAFE_NO_PAD
+        .decode(value)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .ok_or_else(|| RepositoryError::InvalidExtension(invalid.into()))
 }
-fn encode_extension_change_cursor(cursor: &ExtensionAttricatChangeCursor) -> String {
-    URL_SAFE_NO_PAD.encode(serde_json::to_vec(cursor).expect("extension change cursor serializes"))
+
+fn encode_cursor(cursor: &impl Serialize) -> String {
+    URL_SAFE_NO_PAD.encode(serde_json::to_vec(cursor).expect("extension cursor serializes"))
 }
 
 #[cfg(test)]
@@ -533,12 +521,10 @@ mod tests {
             created_at: Utc::now(),
             record_id: Uuid::nil(),
         };
-        assert_eq!(
-            decode_extension_cursor(&encode_extension_cursor(&cursor))
-                .unwrap()
-                .workspace_id,
-            Uuid::nil()
-        );
-        assert!(decode_extension_cursor(&"x".repeat(2049)).is_err());
+        let decoded: ExtensionAttricatCursor =
+            decode_cursor(&encode_cursor(&cursor), INVALID_PAGE_CURSOR).unwrap();
+        assert_eq!(decoded.workspace_id, Uuid::nil());
+        let oversized = "x".repeat(MAX_EXTENSION_CURSOR_BYTES + 1);
+        assert!(decode_cursor::<ExtensionAttricatCursor>(&oversized, INVALID_PAGE_CURSOR).is_err());
     }
 }

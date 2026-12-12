@@ -25,6 +25,16 @@ export const moveItem = (list: YAMLSeq, from: number, to: number) => {
   });
 };
 
+/**
+ * Whether a new multi-line item of `list` gets a blank line before it, as
+ * the YAML editor's Insert decides.
+ */
+export const separatesNewItemOf = (list: YAMLSeq) =>
+  separatesNewItem(
+    list.items.length,
+    list.items.some((item, index) => index > 0 && (item as Node).spaceBefore),
+  );
+
 /** Removes the item at `index`; the next item takes over its blank line. */
 export const removeItem = (list: YAMLSeq, index: number) => {
   const removed = list.items[index] as Node | undefined;
@@ -44,11 +54,7 @@ export const newListMap = (list: YAMLSeq, flow: boolean) => {
   const map = new YAMLMap();
   const previous = [...list.items].reverse().find((item) => isMap(item));
   map.flow = previous ? previous.flow === true : flow;
-  if (!map.flow)
-    map.spaceBefore = separatesNewItem(
-      list.items.length,
-      list.items.some((item, index) => index > 0 && (item as Node).spaceBefore),
-    );
+  if (!map.flow) map.spaceBefore = separatesNewItemOf(list);
   return map;
 };
 

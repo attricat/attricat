@@ -76,7 +76,8 @@ export const yamlValue = (value: unknown): string => {
   return value === null || value === undefined ? 'null' : String(value);
 };
 
-const yamlTag = (name: string) => `tag:yaml.org,2002:${name}`;
+const coreTagPrefix = 'tag:yaml.org,2002:';
+const yamlTag = (name: string) => `${coreTagPrefix}${name}`;
 
 /** Digits with single underscores between them, as in `1_000`. */
 const digitGroups = (digit: string) => `${digit}+(?:_${digit}+)*`;
@@ -179,7 +180,6 @@ export type YamlSyntaxError = {
   policy?: { code: YamlPolicyError; value: string };
 };
 
-const coreTagPrefix = 'tag:yaml.org,2002:';
 /** The non-specific tag `!`, which keeps a scalar a string. */
 const nonSpecificTag = '!';
 /** Core-schema tags a definition may name, as the API accepts them. */

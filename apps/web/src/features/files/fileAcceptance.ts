@@ -45,10 +45,6 @@ export const permittedFileTypes = (policy: FilePolicy) =>
           .join(', ')
       : undefined;
 
-/** Whether a file satisfies the attribute's file policy. */
-export const acceptsFile = (file: File, attribute: Attribute) =>
-  fileRejection(file, attribute) === undefined;
-
 const acceptsFileType = (file: File, policy: FilePolicy) => {
   const extension = file.name.split('.').pop()?.toLowerCase();
   const mimeAllowed = policy.allowed_mime_groups.some((group) =>

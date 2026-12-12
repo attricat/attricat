@@ -46,6 +46,18 @@ type ResolvedPrincipal =
   | { kind: 'user'; user: DirectoryUser; label: string }
   | { kind: 'team'; team: DirectoryTeam; label: string };
 
+const userPrincipal = (user: DirectoryUser): ResolvedPrincipal => ({
+  kind: principalKinds.user,
+  user,
+  label: userLabel(user),
+});
+
+const teamPrincipal = (team: DirectoryTeam): ResolvedPrincipal => ({
+  kind: principalKinds.team,
+  team,
+  label: team.name,
+});
+
 /** Looks up a stored reference; `undefined` when the directory lacks it. */
 export const resolvePrincipal = (
   directory: Directory | undefined,
@@ -55,10 +67,10 @@ export const resolvePrincipal = (
   if (!reference || !directory) return undefined;
   if (reference.kind === principalKinds.user) {
     const user = directory.users.find((item) => item.id === reference.id);
-    return user && { kind: principalKinds.user, user, label: userLabel(user) };
+    return user && userPrincipal(user);
   }
   const team = directory.teams.find((item) => item.id === reference.id);
-  return team && { kind: principalKinds.team, team, label: team.name };
+  return team && teamPrincipal(team);
 };
 
 /** Whether a directory entry can be newly assigned. */
@@ -81,13 +93,13 @@ export const directoryOptions = (
   const users = config.kinds.includes(principalKinds.user)
     ? directory.users.map((user) => ({
         value: principalReference(principalKinds.user, user.id),
-        principal: { kind: principalKinds.user, user, label: userLabel(user) },
+        principal: userPrincipal(user),
       }))
     : [];
   const teams = config.kinds.includes(principalKinds.team)
     ? directory.teams.map((team) => ({
         value: principalReference(principalKinds.team, team.id),
-        principal: { kind: principalKinds.team, team, label: team.name },
+        principal: teamPrincipal(team),
       }))
     : [];
   return [...users, ...teams];

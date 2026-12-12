@@ -11,7 +11,8 @@ use tracing::Instrument;
 
 use super::{
     AttricatRepository, RecordMatching, RecordSearchScope, RepositoryError, SearchScope,
-    SearchScopeError, decode_search_cursor, search_scope::has_extension_table_renderer,
+    SearchScopeError, decode_search_cursor,
+    search_scope::{has_extension_table_renderer, invalid},
     table_linked_paths, table_relationship_targets, table_suffix_paths, table_value_paths,
 };
 use crate::model::{
@@ -75,10 +76,9 @@ impl AttricatRepository {
     ) -> Result<RecordSearchResponse, SearchScopeError> {
         // Each tag is its own condition on every candidate record.
         if request.system_tags.len() > MAX_SYSTEM_TAG_FILTERS {
-            return Err(SearchScopeError::Invalid {
-                message: format!("system_tags must contain at most {MAX_SYSTEM_TAG_FILTERS} items"),
-                blueprint: None,
-            });
+            return Err(invalid(format!(
+                "system_tags must contain at most {MAX_SYSTEM_TAG_FILTERS} items"
+            )));
         }
         let SearchScope {
             current,
@@ -207,14 +207,9 @@ impl AttricatRepository {
             .await?;
         let cursor = match (sort.is_some(), request.cursor) {
             (true, _) | (false, None) => None,
-            (false, Some(cursor)) => {
-                Some(
-                    decode_search_cursor(cursor).ok_or_else(|| SearchScopeError::Invalid {
-                        message: "page.cursor is invalid".to_owned(),
-                        blueprint: None,
-                    })?,
-                )
-            }
+            (false, Some(cursor)) => Some(
+                decode_search_cursor(cursor).ok_or_else(|| invalid("page.cursor is invalid"))?,
+            ),
         };
         on_phase(SearchPhase::Candidates);
         let page_started = Instant::now();

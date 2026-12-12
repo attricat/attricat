@@ -2,8 +2,10 @@
 //!
 //! Handlers authorize the request and resolve the entity tag from database
 //! metadata first; a matching `If-None-Match` then returns `304 Not Modified`
-//! without touching object storage.
+//! without touching object storage. Redirects that must never be stored are
+//! built here too.
 
+use super::error::ApiError;
 use axum::{
     body::Body,
     http::{HeaderMap, HeaderValue, StatusCode, header},
@@ -34,6 +36,19 @@ pub(super) fn not_modified(request: &HeaderMap, etag: &HeaderValue) -> bool {
         .filter_map(|value| value.to_str().ok())
         .flat_map(|value| value.split(','))
         .any(|candidate| candidate.trim() == "*" || opaque(candidate) == opaque(etag))
+}
+
+/// Sends the browser to `location` after a sign-in or authorization step.
+/// The response is never stored and the next page learns nothing of this URL,
+/// which may carry a single-use code.
+pub(super) fn see_other(location: &str) -> Result<Response, ApiError> {
+    Response::builder()
+        .status(StatusCode::SEE_OTHER)
+        .header(header::LOCATION, location)
+        .header(header::CACHE_CONTROL, "no-store")
+        .header(header::REFERRER_POLICY, "no-referrer")
+        .body(Body::empty())
+        .map_err(|_| ApiError::internal("redirect location is invalid"))
 }
 
 pub(super) fn not_modified_response(etag: HeaderValue, cache_control: &'static str) -> Response {

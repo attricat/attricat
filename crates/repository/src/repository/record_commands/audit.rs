@@ -15,6 +15,32 @@ pub(super) fn tag_changes(before: &[String], after: &[String]) -> (Vec<String>, 
 }
 
 impl AttricatRepository {
+    /// A `record.created`, `record.updated` or `record.deleted` event for
+    /// `record`.
+    pub(super) fn record_mutation_event(
+        &self,
+        event_type: &str,
+        record: &Record,
+        facts: Vec<AffectedFactV1>,
+        tags_added: Vec<String>,
+        tags_removed: Vec<String>,
+    ) -> NewDomainEvent {
+        self.core_event(
+            event_type,
+            "record",
+            record.id,
+            serde_json::to_value(RecordMutationV1 {
+                record_id: record.id,
+                blueprint_id: record.blueprint_id,
+                blueprint_version: record.blueprint_version,
+                facts,
+                tags_added,
+                tags_removed,
+            })
+            .expect("record mutation payload is serializable"),
+        )
+    }
+
     pub(in super::super) async fn record_audit_snapshot(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
@@ -71,8 +97,7 @@ impl AttricatRepository {
         };
         let before = index(before);
         let after = index(after);
-        let keys: std::collections::BTreeSet<_> =
-            before.keys().chain(after.keys()).copied().collect();
+        let keys: BTreeSet<_> = before.keys().chain(after.keys()).copied().collect();
         keys.into_iter()
             .filter_map(|key| {
                 let old = before.get(&key);
@@ -119,7 +144,7 @@ impl AttricatRepository {
         mut before: Vec<AuditValueSnapshot>,
         after: Vec<AuditValueSnapshot>,
     ) -> Vec<AuditEventChange> {
-        let target_ids: std::collections::HashMap<_, _> = after
+        let target_ids: HashMap<_, _> = after
             .iter()
             .map(|value| (value.attribute_code.clone(), value.attribute_id))
             .collect();

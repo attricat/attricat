@@ -99,13 +99,17 @@ pub(crate) fn json_array_argument(input: Option<&str>, label: &str) -> Result<Va
         .map(|value| value.unwrap_or_else(|| json!([])))
 }
 
-/// Reads exactly one non-empty standard-input line per label, in order.
-pub(crate) fn read_stdin_lines<const N: usize>(labels: [&str; N]) -> Result<[String; N], CliError> {
+fn read_stdin() -> Result<String, CliError> {
     let mut input = String::new();
     io::stdin()
         .read_to_string(&mut input)
         .map_err(|error| CliError::Input(error.to_string()))?;
-    parse_stdin_lines(&input, labels)
+    Ok(input)
+}
+
+/// Reads exactly one non-empty standard-input line per label, in order.
+pub(crate) fn read_stdin_lines<const N: usize>(labels: [&str; N]) -> Result<[String; N], CliError> {
+    parse_stdin_lines(&read_stdin()?, labels)
 }
 
 pub(crate) fn parse_stdin_lines<const N: usize>(
@@ -135,10 +139,7 @@ pub(crate) fn parse_stdin_lines<const N: usize>(
 }
 
 pub(crate) fn read_secret_stdin(label: &str) -> Result<String, CliError> {
-    let mut secret = String::new();
-    io::stdin()
-        .read_to_string(&mut secret)
-        .map_err(|error| CliError::Input(error.to_string()))?;
+    let secret = read_stdin()?;
     let secret = secret.trim_end_matches(['\r', '\n']);
     if secret.is_empty() {
         return Err(CliError::Input(format!("{label} must not be empty")));
@@ -151,13 +152,7 @@ pub(crate) fn read_source(input: SourceInput) -> Result<String, CliError> {
         (Some(file), false) => {
             fs::read_to_string(file).map_err(|error| CliError::Input(error.to_string()))
         }
-        (None, true) => {
-            let mut source = String::new();
-            io::stdin()
-                .read_to_string(&mut source)
-                .map_err(|error| CliError::Input(error.to_string()))?;
-            Ok(source)
-        }
+        (None, true) => read_stdin(),
         _ => Err(CliError::Input(
             "provide exactly one of --file or --stdin".to_owned(),
         )),
@@ -181,6 +176,20 @@ pub(crate) fn values_body_from_file(
     values_body(input, context_id)
 }
 
+/// The body key and value naming an attribute by exactly one of its id or code.
+fn attribute_reference(
+    attribute_id: Option<Uuid>,
+    attribute_code: Option<String>,
+) -> Result<(&'static str, Value), CliError> {
+    match (attribute_id, attribute_code) {
+        (Some(attribute_id), None) => Ok(("attribute_id", json!(attribute_id))),
+        (None, Some(attribute_code)) => Ok(("attribute_code", json!(attribute_code))),
+        _ => Err(CliError::Input(
+            "provide exactly one of attribute_id or attribute_code".to_owned(),
+        )),
+    }
+}
+
 pub(crate) fn values_body(
     input: ValueFile,
     default_context_id: Option<Uuid>,
@@ -189,16 +198,8 @@ pub(crate) fn values_body(
         .values
         .into_iter()
         .map(|value| {
-            let (attribute_key, attribute_value) = match (value.attribute_id, value.attribute_code)
-            {
-                (Some(attribute_id), None) => ("attribute_id", json!(attribute_id)),
-                (None, Some(attribute_code)) => ("attribute_code", json!(attribute_code)),
-                _ => {
-                    return Err(CliError::Input(
-                        "provide exactly one of attribute_id or attribute_code".to_owned(),
-                    ));
-                }
-            };
+            let (attribute_key, attribute_value) =
+                attribute_reference(value.attribute_id, value.attribute_code)?;
 
             match value.kind.as_str() {
                 "scalar" => {
@@ -261,15 +262,7 @@ pub(crate) fn relationships_body(
         .into_iter()
         .map(|relationship| {
             let (attribute_key, attribute_value) =
-                match (relationship.attribute_id, relationship.attribute_code) {
-                    (Some(attribute_id), None) => ("attribute_id", json!(attribute_id)),
-                    (None, Some(attribute_code)) => ("attribute_code", json!(attribute_code)),
-                    _ => {
-                        return Err(CliError::Input(
-                            "provide exactly one of attribute_id or attribute_code".to_owned(),
-                        ));
-                    }
-                };
+                attribute_reference(relationship.attribute_id, relationship.attribute_code)?;
             let mut output = json!({
                 "context_id": relationship.context_id.or(default_context_id),
                 "target_record_ids": relationship.target_record_ids,
@@ -311,7 +304,7 @@ pub(crate) fn form_update_body(
     context_id: Option<Uuid>,
 ) -> Result<Value, CliError> {
     let values = match values_path {
-        Some(path) => values_body_from_file(path, context_id)?["values"].clone(),
+        Some(path) => values_body_from_file(path, context_id)?["values"].take(),
         None => Value::Array(Vec::new()),
     };
     if values
@@ -324,7 +317,7 @@ pub(crate) fn form_update_body(
         ));
     }
     let relationships = match relationships_path {
-        Some(path) => relationships_body_from_file(path, context_id)?["relationships"].clone(),
+        Some(path) => relationships_body_from_file(path, context_id)?["relationships"].take(),
         None => Value::Array(Vec::new()),
     };
     let remove_values = match remove_values_path {

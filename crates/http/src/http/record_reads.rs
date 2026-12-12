@@ -204,19 +204,14 @@ pub(super) async fn search_record_previews(
         }
     }
     // Export status is data health: only principals who may read it filter by it.
-    if input.export_status.is_some()
-        && !state
-            .repository
-            .principal_may(
-                principal.actor(),
+    if input.export_status.is_some() {
+        principal
+            .require_workspace_permission(
+                &state.repository,
                 workspace.0,
                 Permission::DataHealthRead,
-                None,
-                None,
             )
-            .await?
-    {
-        return Err(ApiError::forbidden());
+            .await?;
     }
     // Findings belong to rules: only principals who may read rules filter by
     // them.
@@ -582,6 +577,21 @@ pub(super) async fn system_tag_facet(
     ))
 }
 
+/// The distinct IDs of a lookup that names between 1 and `max` records, sorted.
+pub(super) fn distinct_record_ids(
+    mut record_ids: Vec<Uuid>,
+    max: usize,
+) -> Result<Vec<Uuid>, ApiError> {
+    record_ids.sort_unstable();
+    record_ids.dedup();
+    if record_ids.is_empty() || record_ids.len() > max {
+        return Err(ApiError::invalid_input(format!(
+            "record_ids must contain between 1 and {max} distinct IDs"
+        )));
+    }
+    Ok(record_ids)
+}
+
 /// Most records one publication status lookup may name.
 const MAX_RECORD_PUBLICATION_IDS: usize = 100;
 
@@ -610,14 +620,7 @@ pub(super) async fn record_publications(
     super::auth::ActiveWorkspace(workspace): super::auth::ActiveWorkspace,
     ApiJson(input): ApiJson<RecordPublicationsRequest>,
 ) -> Result<Json<RecordPublicationsResponse>, ApiError> {
-    let mut record_ids = input.record_ids;
-    record_ids.sort_unstable();
-    record_ids.dedup();
-    if record_ids.is_empty() || record_ids.len() > MAX_RECORD_PUBLICATION_IDS {
-        return Err(ApiError::invalid_input(format!(
-            "record_ids must contain between 1 and {MAX_RECORD_PUBLICATION_IDS} distinct IDs"
-        )));
-    }
+    let mut record_ids = distinct_record_ids(input.record_ids, MAX_RECORD_PUBLICATION_IDS)?;
     let readable = repository
         .authorized_record_ids(caller, workspace, Permission::RecordsRead, &record_ids)
         .await?;
@@ -719,14 +722,7 @@ pub(super) async fn record_labels(
 ) -> Result<Json<RecordLabelsResponse>, ApiError> {
     // Labels show linked records' values only to readers of those records.
     let repository = repository.with_authorization_actor(principal.actor());
-    let mut record_ids = input.record_ids;
-    record_ids.sort_unstable();
-    record_ids.dedup();
-    if record_ids.is_empty() || record_ids.len() > MAX_RECORD_LABEL_IDS {
-        return Err(ApiError::invalid_input(format!(
-            "record_ids must contain between 1 and {MAX_RECORD_LABEL_IDS} distinct IDs"
-        )));
-    }
+    let mut record_ids = distinct_record_ids(input.record_ids, MAX_RECORD_LABEL_IDS)?;
     let readable = repository
         .authorized_record_ids(caller, workspace, Permission::RecordsRead, &record_ids)
         .await?;

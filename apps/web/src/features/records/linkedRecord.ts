@@ -34,9 +34,7 @@ export const singleLinkedRecord = (
   if (
     attribute.value_type !== attributeValueTypes.relationship ||
     attribute.cardinality !== attributeCardinalities.one ||
-    typeof value !== 'object' ||
-    value === null ||
-    !('items' in value) ||
+    !isRelationshipValue(value) ||
     !Array.isArray(value.items) ||
     value.items.length !== 1
   )

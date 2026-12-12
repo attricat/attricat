@@ -51,6 +51,14 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
         permission: Permission::RecordsWrite,
         target,
     };
+    // A permission held across the workspace, with no target in the path.
+    let workspace = |permission| Policy {
+        permission,
+        target: TargetKind::None,
+    };
+    let by_method = |read, change| {
+        if method == Method::GET { read } else { change }
+    };
     let blueprint = if method == Method::GET {
         Permission::BlueprintsRead
     } else if path.ends_with("/publish")
@@ -97,10 +105,7 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
         return Some(if method == Method::GET {
             read(TargetKind::None)
         } else {
-            Policy {
-                permission: Permission::TagColorsManage,
-                target: TargetKind::None,
-            }
+            workspace(Permission::TagColorsManage)
         });
     }
     // Assignment pickers and renderers resolve users and teams for every
@@ -110,14 +115,10 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
         return Some(read(TargetKind::None));
     }
     if path.starts_with("/lexicon/") {
-        return Some(Policy {
-            permission: if method == Method::GET {
-                Permission::BlueprintsRead
-            } else {
-                Permission::BlueprintsWrite
-            },
-            target: TargetKind::None,
-        });
+        return Some(workspace(by_method(
+            Permission::BlueprintsRead,
+            Permission::BlueprintsWrite,
+        )));
     }
     if path == "/saved-views"
         || path == "/saved-views/{id}"
@@ -141,41 +142,26 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
         || (method == Method::GET
             && path == "/solution-packs/applications/{application_id}/checks/{run_id}")
     {
-        return Some(Policy {
-            permission: Permission::SolutionPacksManage,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::SolutionPacksManage));
     }
     if path == "/extension-registries/discover"
         || path == "/extension-registries/updates"
         || path.starts_with("/extension-registries/extensions/")
     {
-        return Some(Policy {
-            permission: Permission::ExtensionsRead,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::ExtensionsRead));
     }
     if path == "/extension-registries" || path.starts_with("/extension-registries/") {
-        return Some(Policy {
-            permission: Permission::ExtensionsManage,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::ExtensionsManage));
     }
     // The preview runs an extension command, which needs `records.write` like
     // the command route. The handler also requires a workspace-wide
     // `records.read` grant because the command reads with the extension's
     // catalog access.
     if path == "/extensions/{extension_id}/exports/{export_id}/preview" {
-        return Some(Policy {
-            permission: Permission::RecordsWrite,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::RecordsWrite));
     }
     if path == "/export-status" {
-        return Some(Policy {
-            permission: Permission::DataHealthRead,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::DataHealthRead));
     }
     if path == "/blueprints/{blueprint_id}/connector-jobs"
         || path.starts_with("/blueprint-connector-jobs/")
@@ -186,10 +172,7 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
         || path == "/extensions/{extension_id}/operation-schedules"
         || path == "/extensions/{extension_id}/operations"
     {
-        return Some(Policy {
-            permission: Permission::ExtensionsManage,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::ExtensionsManage));
     }
     // Interactive runs are user-scoped. Handlers additionally authorize every
     // selected record and restrict run access to the initiator or operators.
@@ -207,10 +190,7 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
     if path == "/extensions/{extension_id}/{contribution_id}/command"
         || path == "/extensions/{extension_id}/{contribution_id}/input-uploads"
     {
-        return Some(Policy {
-            permission: Permission::RecordsWrite,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::RecordsWrite));
     }
     if path == "/extensions/runtime"
         || path == "/extensions/{extension_id}/field-notes-source"
@@ -218,34 +198,24 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
         || path == "/extensions/{extension_id}/{contribution_id}/frame-failures"
         || path == "/extensions/{extension_id}/{contribution_id}/storage/{release_id}"
     {
-        return Some(Policy {
-            permission: Permission::RecordsRead,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::RecordsRead));
     }
     // Even secret names are management data, as they were when secrets
     // belonged to the workspace.
     if path == "/extensions/{extension_id}/secrets"
         || path == "/extensions/{extension_id}/secrets/{name}"
     {
-        return Some(Policy {
-            permission: Permission::ExtensionsManage,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::ExtensionsManage));
     }
     if path == "/extensions"
         || path == "/extensions/sideload"
         || path.starts_with("/extensions/{extension_id}")
         || path.starts_with("/extension-failures/")
     {
-        return Some(Policy {
-            permission: if method == Method::GET {
-                Permission::ExtensionsRead
-            } else {
-                Permission::ExtensionsManage
-            },
-            target: TargetKind::None,
-        });
+        return Some(workspace(by_method(
+            Permission::ExtensionsRead,
+            Permission::ExtensionsManage,
+        )));
     }
     if path == "/rules"
         || path == "/rules/validate"
@@ -255,14 +225,10 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
         || path == "/rule-findings"
         || path.starts_with("/rule-findings/")
     {
-        return Some(Policy {
-            permission: if method == Method::GET {
-                Permission::RulesRead
-            } else {
-                Permission::RulesManage
-            },
-            target: TargetKind::None,
-        });
+        return Some(workspace(by_method(
+            Permission::RulesRead,
+            Permission::RulesManage,
+        )));
     }
     if path == "/workflows"
         || path == "/workflows/validate"
@@ -270,55 +236,30 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
         || path == "/workflow-runs"
         || path.starts_with("/workflow-runs/")
     {
-        return Some(Policy {
-            permission: if method == Method::GET {
-                Permission::WorkflowsRead
-            } else {
-                Permission::WorkflowsManage
-            },
-            target: TargetKind::None,
-        });
+        return Some(workspace(by_method(
+            Permission::WorkflowsRead,
+            Permission::WorkflowsManage,
+        )));
     }
     if path.starts_with("/agent/") {
-        return Some(Policy {
-            permission: Permission::AgentsRun,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::AgentsRun));
     }
-    if path == "/workspace/invitations/accept" {
+    if path == super::ACCEPT_INVITATION_ROUTE {
         return None;
     }
     // A failed delivery's error can quote the record values it was handling,
     // which `data_health.read` alone, held by viewers, does not cover.
     if path.starts_with("/event-deliveries/") {
-        return Some(Policy {
-            permission: Permission::RolesManage,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::RolesManage));
     }
     if path == "/audit-events" {
-        return Some(Policy {
-            permission: Permission::AuditRead,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::AuditRead));
     }
-    if path == "/workspace/extension-layout" {
-        return Some(Policy {
-            permission: Permission::ExtensionsManage,
-            target: TargetKind::None,
-        });
-    }
-    if path == "/workspace/extensions-mode" {
-        return Some(Policy {
-            permission: Permission::ExtensionsManage,
-            target: TargetKind::None,
-        });
+    if path == "/workspace/extension-layout" || path == "/workspace/extensions-mode" {
+        return Some(workspace(Permission::ExtensionsManage));
     }
     if path == "/workspace/assignable-roles" || path.starts_with("/workspace/grant-targets/") {
-        return Some(Policy {
-            permission: Permission::MembersManage,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::MembersManage));
     }
     if path == "/workspace/navigation/sidebar" {
         return Some(Policy {
@@ -327,40 +268,25 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
         });
     }
     if path == "/workspace/navigation" {
-        return Some(Policy {
-            permission: Permission::WorkspaceNavigationManage,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::WorkspaceNavigationManage));
     }
     if path == "/workspace/identity-provider"
         || path == "/workspace/members/{member_id}/identity"
         || path == "/workspace/catalog-reset"
     {
-        return Some(Policy {
-            permission: Permission::WorkspaceManage,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::WorkspaceManage));
     }
     if path == "/workspace/agent-settings" {
-        return Some(Policy {
-            permission: Permission::AgentsManage,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::AgentsManage));
     }
     if path == "/workspace/token-permissions" {
-        return Some(Policy {
-            permission: Permission::TokensManage,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::TokensManage));
     }
     if path == "/workspace/roles"
         || path == "/workspace/permissions"
         || path.starts_with("/workspace/roles/")
     {
-        return Some(Policy {
-            permission: Permission::RolesManage,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::RolesManage));
     }
     if path == "/workspace/users"
         || path == "/workspace/members"
@@ -370,22 +296,13 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
         || path == "/workspace/teams"
         || path.starts_with("/workspace/teams/")
     {
-        return Some(Policy {
-            permission: Permission::MembersManage,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::MembersManage));
     }
     if path == "/personal-access-tokens" || path.starts_with("/personal-access-tokens/") {
-        return Some(Policy {
-            permission: Permission::TokensManage,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::TokensManage));
     }
     if path == "/system/health" || path.starts_with("/data-health/") {
-        return Some(Policy {
-            permission: Permission::DataHealthRead,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::DataHealthRead));
     }
     if path == "/reusable-attributes"
         || path.starts_with("/reusable-attributes/")
@@ -393,14 +310,10 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
         || path == "/reusable-attribute-groups"
         || path == "/reusable-attribute-groups/{group_id}"
     {
-        return Some(Policy {
-            permission: if method == Method::GET {
-                Permission::BlueprintsRead
-            } else {
-                Permission::BlueprintsWrite
-            },
-            target: TargetKind::None,
-        });
+        return Some(workspace(by_method(
+            Permission::BlueprintsRead,
+            Permission::BlueprintsWrite,
+        )));
     }
     if path == "/v1/records/{record_id}/reusable-attributes"
         || path == "/v1/records/{record_id}/reusable-attribute-groups/{group_id}"
@@ -433,16 +346,10 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
         });
     }
     if path == "/blueprints" || path == "/blueprints/catalogue" || path == "/blueprints/validate" {
-        return Some(Policy {
-            permission: blueprint,
-            target: TargetKind::None,
-        });
+        return Some(workspace(blueprint));
     }
     if path == "/publication-channels" {
-        return Some(Policy {
-            permission: Permission::ContextsRead,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::ContextsRead));
     }
     if path == "/publication-channels/{context_id}" {
         return Some(Policy {
@@ -452,31 +359,19 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
     }
     if path == "/contexts/{code}" {
         return Some(Policy {
-            permission: if method == Method::GET {
-                Permission::ContextsRead
-            } else {
-                Permission::ContextsWrite
-            },
+            permission: by_method(Permission::ContextsRead, Permission::ContextsWrite),
             target: TargetKind::ContextCode,
         });
     }
     if path == "/contexts/id/{id}" {
         return Some(Policy {
-            permission: if method == Method::GET {
-                Permission::ContextsRead
-            } else {
-                Permission::ContextsWrite
-            },
+            permission: by_method(Permission::ContextsRead, Permission::ContextsWrite),
             target: TargetKind::ContextId,
         });
     }
     if path == "/contexts" {
         return Some(Policy {
-            permission: if method == Method::GET {
-                Permission::ContextsRead
-            } else {
-                Permission::ContextsWrite
-            },
+            permission: by_method(Permission::ContextsRead, Permission::ContextsWrite),
             target: if method == Method::GET {
                 TargetKind::ContextList
             } else {
@@ -487,10 +382,7 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
     // Placing or releasing a hold changes retention for every referencing
     // record, so it is a workspace-level permission rather than record write.
     if path.starts_with("/files/{file_id}/retention-holds") && method != Method::GET {
-        return Some(Policy {
-            permission: Permission::FilesHold,
-            target: TargetKind::None,
-        });
+        return Some(workspace(Permission::FilesHold));
     }
     if path.starts_with("/files/{file_id}") {
         return Some(read(TargetKind::FileRead));

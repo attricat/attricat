@@ -16,9 +16,7 @@ export const RecordExportStatusChip = ({
   onOpen: () => void;
 }) => {
   const { t } = useTranslation();
-  const status = useQuery({
-    ...recordExportStatusOptions(recordId),
-  });
+  const status = useQuery(recordExportStatusOptions(recordId));
   const problems =
     status.data?.statuses.filter((mapping) =>
       exportProblemStatuses.includes(mapping.status),

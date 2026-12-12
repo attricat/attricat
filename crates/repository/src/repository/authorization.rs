@@ -4,8 +4,6 @@ use super::*;
 use sqlx::AssertSqlSafe;
 
 impl<S: RepositoryScope> AttricatRepository<S> {
-    /// Checks the durable membership/grant graph in one database operation so
-    /// callers cannot learn whether an out-of-scope target exists.
     /// Returns which of `permissions` the user holds workspace-wide, in one
     /// query. Equivalent to calling [`Self::is_authorized`] with no target for
     /// each permission: only active, workspace-scoped grants count.
@@ -346,6 +344,8 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         Ok(rows.into_iter().collect())
     }
 
+    /// Checks the durable membership/grant graph in one database operation so
+    /// callers cannot learn whether an out-of-scope target exists.
     pub async fn is_authorized(
         &self,
         user_id: Uuid,

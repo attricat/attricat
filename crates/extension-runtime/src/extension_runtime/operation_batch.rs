@@ -12,7 +12,7 @@ use wasmtime::Store;
 use super::{
     CallEnd, ExtensionRuntimeError, MAX_HOST_JSON_BYTES,
     outcomes::{InvocationFailure, component_delay},
-    unified::host_unified::exports::attricat::host as v16,
+    unified::host_unified::exports::attricat::host as exports,
 };
 use crate::repository::ClaimedExtensionOperationRun;
 
@@ -157,7 +157,7 @@ macro_rules! impl_operations_export {
 }
 
 impl_operations_export!(
-    v16::operations => |result: Result<v16::operations::BatchResult, String>| result
+    exports::operations => |result: Result<exports::operations::BatchResult, String>| result
         .map(|result| BatchOutput {
             checkpoint: result.checkpoint,
             progress: result.progress,
@@ -165,8 +165,8 @@ impl_operations_export!(
             resume_after_ms: None,
         })
         .map_err(|error| BatchError::Runtime(ExtensionRuntimeError::Runtime(error))),
-    v16::deferrable_operations => |result: Result<
-        v16::deferrable_operations::BatchOutcome,
+    exports::deferrable_operations => |result: Result<
+        exports::deferrable_operations::BatchOutcome,
         super::unified::host_unified::attricat::host::outcomes::Failure,
     >| result
         .map(|result| BatchOutput {

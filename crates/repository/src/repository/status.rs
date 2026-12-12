@@ -33,6 +33,20 @@ struct StatusAttribute {
     inherit: bool,
 }
 
+impl StatusAttribute {
+    /// This attribute's effective change from `before` to `after` in `context`.
+    fn change(&self, context: &ContextNode, before: Value, after: Value) -> StatusChange {
+        StatusChange {
+            attribute_code: self.code.clone(),
+            schema: self.schema.clone(),
+            context_id: context.id,
+            context_code: context.code.clone(),
+            before,
+            after,
+        }
+    }
+}
+
 /// One effective status change in one context.
 pub(super) struct StatusChange {
     pub(super) attribute_code: String,
@@ -163,6 +177,11 @@ pub struct UnlockRecordStatus {
     pub expected_updated_at: DateTime<Utc>,
 }
 
+/// The record's saved preview projection, keyed by context code.
+fn saved_preview(record: &Record) -> &Value {
+    record.projections.get("preview").unwrap_or(&Value::Null)
+}
+
 /// Every context with the path its values are inherited along.
 fn context_paths(tree: &ContextTree) -> Result<Vec<(&ContextNode, Vec<Uuid>)>, RepositoryError> {
     tree.nodes()
@@ -201,15 +220,7 @@ fn previewed_status_changes(
     current: &Value,
     after: &Value,
 ) -> Vec<StatusChange> {
-    let change = |node: &ContextNode, before: Value, after: Value| StatusChange {
-        attribute_code: attribute.code.clone(),
-        schema: attribute.schema.clone(),
-        context_id: node.id,
-        context_code: node.code.clone(),
-        before,
-        after,
-    };
-    let mut changes = vec![change(context, current.clone(), after.clone())];
+    let mut changes = vec![attribute.change(context, current.clone(), after.clone())];
     if !attribute.inherit {
         return changes;
     }
@@ -238,7 +249,7 @@ fn previewed_status_changes(
         };
         let (before, after) = (resolve(projection), resolve(&written));
         if before != after {
-            changes.push(change(node, before, after));
+            changes.push(attribute.change(node, before, after));
         }
     }
     changes
@@ -316,6 +327,21 @@ impl AttricatRepository {
         )
     }
 
+    /// The record's values as the write leaves them; empty without values.
+    async fn written_values(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        record: &Record,
+        write: &WriteContext,
+    ) -> Result<RecordValues, RepositoryError> {
+        Ok(write
+            .after_record(transaction, self.workspace_id.0, record.id)
+            .await?
+            .unwrap_or_else(|| {
+                RecordValues::empty(record.id, record.blueprint_id, record.blueprint_version)
+            }))
+    }
+
     pub(super) fn has_status_writes(
         write: &WriteContext,
         values: &[NewAttributeValue],
@@ -357,7 +383,7 @@ impl AttricatRepository {
     ) -> Result<Vec<StatusChange>, RepositoryError> {
         let tree = &write.tree;
         let after = write.preview(transaction, record.id).await?;
-        let before = record.projections.get("preview").unwrap_or(&Value::Null);
+        let before = saved_preview(record);
         let paths = context_paths(tree)?;
         let mut changes = Vec::new();
         for attribute in attributes {
@@ -377,14 +403,7 @@ impl AttricatRepository {
                     message: format!("{message} (context: {})", context.code),
                 })?;
                 if before != after {
-                    changes.push(StatusChange {
-                        attribute_code: attribute.code.clone(),
-                        schema: attribute.schema.clone(),
-                        context_id: context.id,
-                        context_code: context.code.clone(),
-                        before,
-                        after,
-                    });
+                    changes.push(attribute.change(context, before, after));
                 }
             }
         }
@@ -427,10 +446,10 @@ impl AttricatRepository {
         let (unlocks, changes): (Vec<_>, Vec<_>) = changes
             .into_iter()
             .partition(|change| self.unlocks_change(change));
-        if !unlocks.is_empty() && self.acting_principal().is_none() {
+        let actor = self.acting_principal();
+        if !unlocks.is_empty() && actor.is_none() {
             return Err(RepositoryError::ActorNotAuthorized);
         }
-        let actor = self.acting_principal();
         for change in &changes {
             let requirements =
                 transition_requirements(&change.schema, &change.before, &change.after);
@@ -537,17 +556,13 @@ impl AttricatRepository {
                     "the transition requires an unknown permission '{code}'"
                 ))));
             };
-            match self
-                .ensure_principal_may(transaction, actor, permission, &[record.id])
-                .await
+            if !self
+                .principal_holds(transaction, record, actor, permission)
+                .await?
             {
-                Ok(()) => {}
-                Err(RepositoryError::ActorNotAuthorized) => {
-                    return Ok(Some(forbidden(format!(
-                        "requires the '{permission}' permission"
-                    ))));
-                }
-                Err(error) => return Err(error),
+                return Ok(Some(forbidden(format!(
+                    "requires the '{permission}' permission"
+                ))));
             }
         }
         if !requirements.roles.is_empty() {
@@ -572,11 +587,14 @@ impl AttricatRepository {
                 ))));
             }
         }
+        // Owners and administrators (`records.unlock`) may take an edge whose
+        // separation of duties they would otherwise fail, so a sole user is
+        // never stuck waiting for a second person.
         if let Some(edge) = self
             .separation_conflict(transaction, record, change, requirements, actor)
             .await?
             && !self
-                .may_waive_separation(transaction, record, actor)
+                .principal_holds(transaction, record, actor, Permission::RecordsUnlock)
                 .await?
         {
             return Ok(Some(RepositoryError::StatusSeparationOfDuties {
@@ -617,17 +635,16 @@ impl AttricatRepository {
         Ok(None)
     }
 
-    /// Owners and administrators (`records.unlock`) may take an edge whose
-    /// separation of duties they would otherwise fail, so a sole user is
-    /// never stuck waiting for a second person.
-    async fn may_waive_separation(
+    /// Whether `actor` holds `permission` on the record.
+    async fn principal_holds(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
         record: &Record,
         actor: AuthorizationActor,
+        permission: Permission,
     ) -> Result<bool, RepositoryError> {
         match self
-            .ensure_principal_may(transaction, actor, Permission::RecordsUnlock, &[record.id])
+            .ensure_principal_may(transaction, actor, permission, &[record.id])
             .await
         {
             Ok(()) => Ok(true),
@@ -689,12 +706,7 @@ impl AttricatRepository {
         if !needs_content {
             return Ok(());
         }
-        let content = write
-            .after_record(transaction, self.workspace_id.0, record.id)
-            .await?
-            .unwrap_or_else(|| {
-                RecordValues::empty(record.id, record.blueprint_id, record.blueprint_version)
-            });
+        let content = self.written_values(transaction, record, write).await?;
         self.store_approvals(
             transaction,
             record,
@@ -950,7 +962,7 @@ impl AttricatRepository {
         }
         let path = tree.path(context.id, true)?;
         let paths = context_paths(&tree)?;
-        let projection = record.projections.get("preview").unwrap_or(&Value::Null);
+        let projection = saved_preview(&record);
         // Every edge is evaluated against the same saved state and rules.
         let rules = enabled_rules(
             &mut transaction,
@@ -1093,7 +1105,7 @@ impl AttricatRepository {
             Some(id) => tree.get(id).ok_or(RepositoryError::InvalidContext)?,
             None => tree.default_context()?,
         };
-        let projection = record.projections.get("preview").unwrap_or(&Value::Null);
+        let projection = saved_preview(&record);
         let path = tree.path(context.id, true)?;
         let current =
             effective_projection(projection, &tree, &path, attribute.inherit, &attribute.code);

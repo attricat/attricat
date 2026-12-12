@@ -16,8 +16,6 @@ import {
 import { uuidSegment, versionSegment } from '../../api/pathSegments';
 import { maximumRunIdempotencyKeyLength } from './constants';
 
-export type { Workflow } from './schemas';
-
 const definitionRequest = (definition: string) =>
   jsonRequest('POST', { definition });
 

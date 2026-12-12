@@ -41,6 +41,7 @@ import { ActionMenuItem } from '../../../components/ActionMenuItem';
 import { compactIconSize } from '../../../components/iconSizes';
 import { LabeledIconButton } from '../../../components/LabeledIconButton';
 import { lexiconText } from '../../lexicon/lexicon';
+import { recordHeadingComponentId } from '../../views/components/blocks/RecordHeadingDefinition';
 import { DEFAULT_GRID_COLUMNS, MAX_GRID_COLUMNS } from '../../views/constants';
 import { namedViews, viewBlockTypes } from '../../views/schemas';
 import { definitionKeys } from '../constants';
@@ -49,7 +50,6 @@ import {
   insertBlock,
   moveBlock,
   moveGroup,
-  recordHeadingComponent,
   removeBlock,
   removeGroup,
   renameGroup,
@@ -515,17 +515,19 @@ export const BlockSettings = ({
     block.type === viewBlockTypes.stack &&
     !isRoot &&
     (block.component === undefined ||
-      block.component === recordHeadingComponent)
+      block.component === recordHeadingComponentId)
   )
     settings.push(
       <FormControlLabel
         control={
           <Checkbox
-            checked={block.component === recordHeadingComponent}
+            checked={block.component === recordHeadingComponentId}
             disabled={disabled}
             onChange={(event) =>
               change({
-                component: event.target.checked ? recordHeadingComponent : null,
+                component: event.target.checked
+                  ? recordHeadingComponentId
+                  : null,
               })
             }
             size="small"

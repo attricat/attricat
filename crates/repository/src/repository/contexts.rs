@@ -182,8 +182,8 @@ impl AttricatRepository {
             .await?;
         lock_record_writes(&mut transaction, self.workspace_id.0, true).await?;
         let key_families = self.lock_context_unique_keys(&mut transaction).await?;
-        let context_code = sqlx::query_scalar::<_, String>(
-            "SELECT code FROM attribute_contexts WHERE id = $1 AND workspace_id = $2",
+        let (context_code, current_parent_id) = sqlx::query_as::<_, (String, Option<Uuid>)>(
+            "SELECT code, parent_id FROM attribute_contexts WHERE id = $1 AND workspace_id = $2",
         )
         .bind(id)
         .bind(self.workspace_id.0)
@@ -205,28 +205,19 @@ impl AttricatRepository {
         }
         // A move changes values resolved under the destination too, so a
         // subtree grant on the moved context alone doesn't cover it.
-        if let Some(actor) = self.authorization_actor {
-            let moved = sqlx::query_scalar::<_, Option<Uuid>>(
-                "SELECT parent_id FROM attribute_contexts WHERE id = $1 AND workspace_id = $2",
+        if let Some(actor) = self.authorization_actor
+            && current_parent_id != Some(input.parent_id)
+            && !Self::principal_may_on(
+                &mut transaction,
+                actor,
+                self.workspace_id.0,
+                Permission::ContextsWrite,
+                Some(input.parent_id),
+                None,
             )
-            .bind(id)
-            .bind(self.workspace_id.0)
-            .fetch_one(&mut *transaction)
             .await?
-                != Some(input.parent_id);
-            if moved
-                && !Self::principal_may_on(
-                    &mut transaction,
-                    actor,
-                    self.workspace_id.0,
-                    Permission::ContextsWrite,
-                    Some(input.parent_id),
-                    None,
-                )
-                .await?
-            {
-                return Err(RepositoryError::ActorNotAuthorized);
-            }
+        {
+            return Err(RepositoryError::ActorNotAuthorized);
         }
         let result = query_as::<_, Db<AttributeContext>>(r#"WITH RECURSIVE descendants AS (
                 SELECT id FROM attribute_contexts WHERE id = $1 AND workspace_id = $4

@@ -6,11 +6,11 @@ import workflowContract from '../../../../../contracts/workflow-definition-v1.sc
 import {
   definitionKinds,
   discriminatorKey,
+  schemaDefinitionsRefPrefix,
   schemaExtensions,
   type DefinitionKind,
 } from './constants';
 import type { YamlPath } from '../../components/yamlOutline';
-import { schemaDefinitionsRefPrefix } from './constants';
 
 /**
  * The subset of JSON Schema that the Rust definition types generate. Unused

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RecordItem } from '../records/api';
 import { lexiconCountNoun } from '../lexicon/lexicon';
-import { maximumAgentSelection } from './agentSelection';
+import { maximumAgentSelection } from './constants';
 import { ExplorerSelectionActionsMenu } from './ExplorerSelectionActionsMenu';
 import { ExplorerSelectionSummary } from './ExplorerSelectionSummary';
 import { LabeledIconButton } from '../../components/LabeledIconButton';

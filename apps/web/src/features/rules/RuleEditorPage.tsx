@@ -63,8 +63,9 @@ const ruleScopeDraftSchema: z.ZodType<RuleScope> = z.object({
 /** Stands in for a blueprint or context name that is still loading. */
 const loadingName = '…';
 
-/** Error codes of a save that an enforcing change's dry run resolves. */
+/** A save of a revision that is no longer the rule's current one. */
 const STALE_RULE_CODE = 'stale_rule' satisfies ApiErrorCode;
+/** Error codes of a save that an enforcing change's dry run resolves. */
 const dryRunGateCodes: readonly string[] = [
   RULE_DRY_RUN_REQUIRED,
   RULE_HAS_EXISTING_VIOLATIONS,

@@ -20,9 +20,8 @@ import {
   type StagedIncomingRows,
   type StagedRowProblem,
 } from '../views/stagedIncoming';
-import { viewNodes } from '../views/viewFieldComponents';
 import { ownedRecordsNode } from '../views/ownedRecords';
-import { isLayoutView } from '../views/layoutView';
+import { isLayoutView, viewNodes } from '../views/layoutView';
 import type {
   Attribute,
   BlueprintWithAttributes,

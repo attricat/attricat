@@ -16,29 +16,42 @@ type RuleRunTaskRow = (
     serde_json::Value,
 );
 
+/// The columns of a [`RuleRun`].
+const RUN_FIELDS: &str = "id,rule_id,rule_version,definition_hash,source,dry_run,scope_record_id,status,candidate_cursor,candidates_evaluated,candidates_skipped,findings_created,findings_resolved,attempts,last_error,truncated,completed_at,created_at";
+
 /// A durable run to create: `(rule, rule version, definition hash, scope
 /// record, idempotency key)`.
 type NewRuleRun = (Uuid, i64, String, Uuid, String);
+
+/// A manual run to create, identified by its rule revision and idempotency
+/// key.
+struct ManualRuleRun<'a> {
+    rule_id: Uuid,
+    version: i64,
+    definition_hash: &'a str,
+    /// The compiled definition a dry run checks instead of the revision's.
+    unsaved_plan: Option<serde_json::Value>,
+    dry_run: bool,
+    record_id: Option<Uuid>,
+    idempotency_key: &'a str,
+}
 
 impl AttricatRepository {
     pub(super) async fn enqueue_rule_task(
         &self,
         tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-        workspace_id: Uuid,
         run_id: Uuid,
-        correlation_id: Option<Uuid>,
-        causation_id: Option<Uuid>,
     ) -> Result<(), RepositoryError> {
         self.enqueue_task(
             tx,
             TaskInsert {
-                workspace_id,
+                workspace_id: self.workspace_id.0,
                 kind: TaskKind::RuleRunV1,
                 subject_id: run_id,
                 generation: 0,
                 payload: serde_json::json!({}),
-                correlation_id,
-                causation_id,
+                correlation_id: None,
+                causation_id: None,
             },
         )
         .await?;
@@ -55,11 +68,7 @@ impl AttricatRepository {
         rule_id: Uuid,
         input: CreateManualRuleRun,
     ) -> Result<Uuid, RepositoryError> {
-        if !super::super::workflow_runs::valid_manual_idempotency_key(&input.idempotency_key) {
-            return Err(RepositoryError::InvalidRuleDefinition(
-                "manual idempotency_key must be 1-128 ASCII bytes".into(),
-            ));
-        }
+        check_manual_idempotency_key(&input.idempotency_key)?;
         let ws = self.workspace_id.0;
         let mut tx = self.pool.begin().await?;
         let current: Option<(i64, String, Uuid, String, bool)> = sqlx::query_as(AssertSqlSafe(format!(
@@ -86,8 +95,7 @@ impl AttricatRepository {
                     ));
                 }
                 check_rule_fits(&mut tx, ws, blueprint_id, &compiled).await?;
-                let plan = serde_json::to_value(&compiled)
-                    .map_err(|e| RepositoryError::InvalidRuleDefinition(e.to_string()))?;
+                let plan = compiled_plan(&compiled)?;
                 (compiled.raw_definition_hash, Some(plan))
             }
             None => (current_hash, None),
@@ -102,18 +110,60 @@ impl AttricatRepository {
                 return Err(RepositoryError::NotFound("record in rule blueprint"));
             }
         }
-        let id = Uuid::new_v4();
-        let inserted: Option<Uuid> = sqlx::query_scalar("INSERT INTO rule_runs(id,workspace_id,rule_id,rule_version,definition_hash,compiled_plan,source,dry_run,scope_record_id,idempotency_key) VALUES($1,$2,$3,$4,$5,$6,'manual',$7,$8,$9) ON CONFLICT(workspace_id,rule_id,rule_version,source,idempotency_key) DO NOTHING RETURNING id")
-            .bind(id).bind(ws).bind(rule_id).bind(version).bind(&definition_hash).bind(plan).bind(input.dry_run).bind(input.record_id).bind(&input.idempotency_key).fetch_optional(&mut *tx).await?;
-        if let Some(id) = inserted {
-            self.enqueue_rule_task(&mut tx, ws, id, None, None).await?;
+        let (id, created) = self
+            .ensure_manual_rule_run(
+                &mut tx,
+                ManualRuleRun {
+                    rule_id,
+                    version,
+                    definition_hash: &definition_hash,
+                    unsaved_plan: plan,
+                    dry_run: input.dry_run,
+                    record_id: input.record_id,
+                    idempotency_key: &input.idempotency_key,
+                },
+            )
+            .await?;
+        if created {
             self.commit_mutation(tx).await?;
-            Ok(id)
         } else {
-            let existing: Uuid = sqlx::query_scalar("SELECT id FROM rule_runs WHERE workspace_id=$1 AND rule_id=$2 AND rule_version=$3 AND source='manual' AND idempotency_key=$4").bind(ws).bind(rule_id).bind(version).bind(&input.idempotency_key).fetch_one(&mut *tx).await?;
             tx.commit().await?;
-            Ok(existing)
         }
+        Ok(id)
+    }
+
+    /// Creates and queues a manual run unless one with its idempotency key
+    /// exists. Returns the run and whether it is new.
+    async fn ensure_manual_rule_run(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        run: ManualRuleRun<'_>,
+    ) -> Result<(Uuid, bool), RepositoryError> {
+        let ws = self.workspace_id.0;
+        let inserted: Option<Uuid> = sqlx::query_scalar("INSERT INTO rule_runs(id,workspace_id,rule_id,rule_version,definition_hash,compiled_plan,source,dry_run,scope_record_id,idempotency_key) VALUES($1,$2,$3,$4,$5,$6,'manual',$7,$8,$9) ON CONFLICT(workspace_id,rule_id,rule_version,source,idempotency_key) DO NOTHING RETURNING id")
+            .bind(Uuid::new_v4())
+            .bind(ws)
+            .bind(run.rule_id)
+            .bind(run.version)
+            .bind(run.definition_hash)
+            .bind(run.unsaved_plan)
+            .bind(run.dry_run)
+            .bind(run.record_id)
+            .bind(run.idempotency_key)
+            .fetch_optional(&mut **tx)
+            .await?;
+        if let Some(id) = inserted {
+            self.enqueue_rule_task(tx, id).await?;
+            return Ok((id, true));
+        }
+        let existing = sqlx::query_scalar("SELECT id FROM rule_runs WHERE workspace_id=$1 AND rule_id=$2 AND rule_version=$3 AND source='manual' AND idempotency_key=$4")
+            .bind(ws)
+            .bind(run.rule_id)
+            .bind(run.version)
+            .bind(run.idempotency_key)
+            .fetch_one(&mut **tx)
+            .await?;
+        Ok((existing, false))
     }
 
     /// Re-checks one record against every enabled rule of its blueprint
@@ -124,11 +174,7 @@ impl AttricatRepository {
         record_id: Uuid,
         idempotency_key: &str,
     ) -> Result<Vec<Uuid>, RepositoryError> {
-        if !super::super::workflow_runs::valid_manual_idempotency_key(idempotency_key) {
-            return Err(RepositoryError::InvalidRuleDefinition(
-                "manual idempotency_key must be 1-128 ASCII bytes".into(),
-            ));
-        }
+        check_manual_idempotency_key(idempotency_key)?;
         let ws = self.workspace_id.0;
         let mut tx = self.pool.begin().await?;
         let exists: bool = sqlx::query_scalar(
@@ -146,17 +192,22 @@ impl AttricatRepository {
         let mut ids = Vec::with_capacity(rules.len());
         let mut created = false;
         for (rule_id, version, definition_hash) in rules {
-            let id = Uuid::new_v4();
-            let inserted: Option<Uuid> = sqlx::query_scalar("INSERT INTO rule_runs(id,workspace_id,rule_id,rule_version,definition_hash,source,scope_record_id,idempotency_key) VALUES($1,$2,$3,$4,$5,'manual',$6,$7) ON CONFLICT(workspace_id,rule_id,rule_version,source,idempotency_key) DO NOTHING RETURNING id")
-                .bind(id).bind(ws).bind(rule_id).bind(version).bind(&definition_hash).bind(record_id).bind(idempotency_key).fetch_optional(&mut *tx).await?;
-            match inserted {
-                Some(id) => {
-                    self.enqueue_rule_task(&mut tx, ws, id, None, None).await?;
-                    created = true;
-                    ids.push(id);
-                }
-                None => ids.push(sqlx::query_scalar("SELECT id FROM rule_runs WHERE workspace_id=$1 AND rule_id=$2 AND rule_version=$3 AND source='manual' AND idempotency_key=$4").bind(ws).bind(rule_id).bind(version).bind(idempotency_key).fetch_one(&mut *tx).await?),
-            }
+            let (id, new) = self
+                .ensure_manual_rule_run(
+                    &mut tx,
+                    ManualRuleRun {
+                        rule_id,
+                        version,
+                        definition_hash: &definition_hash,
+                        unsaved_plan: None,
+                        dry_run: false,
+                        record_id: Some(record_id),
+                        idempotency_key,
+                    },
+                )
+                .await?;
+            created |= new;
+            ids.push(id);
         }
         if created {
             self.commit_mutation(tx).await?;
@@ -367,8 +418,7 @@ impl AttricatRepository {
                     let run_id: Option<Uuid> = sqlx::query_scalar("INSERT INTO rule_runs(id,workspace_id,rule_id,rule_version,definition_hash,source,idempotency_key) VALUES($1,$2,$3,$4,$5,'schedule',$6) ON CONFLICT(workspace_id,rule_id,rule_version,source,idempotency_key) DO NOTHING RETURNING id")
                         .bind(Uuid::new_v4()).bind(ws).bind(rule_id).bind(version).bind(&definition_hash).bind(key).fetch_optional(&mut *tx).await?;
                     if let Some(run_id) = run_id {
-                        self.enqueue_rule_task(&mut tx, ws, run_id, None, None)
-                            .await?;
+                        self.enqueue_rule_task(&mut tx, run_id).await?;
                         created += 1;
                         active = Some(true);
                     }
@@ -380,11 +430,6 @@ impl AttricatRepository {
         Ok(created)
     }
 
-    pub async fn list_rule_runs(&self) -> Result<Vec<RuleRun>, RepositoryError> {
-        let ws = self.workspace_id.0;
-        Ok(sqlx::query_as::<_, Db<RuleRun>>("SELECT id,rule_id,rule_version,definition_hash,source,dry_run,scope_record_id,status,candidate_cursor,candidates_evaluated,candidates_skipped,findings_created,findings_resolved,attempts,last_error,truncated,completed_at,created_at FROM rule_runs WHERE workspace_id=$1 ORDER BY created_at DESC").bind(ws).fetch_all(&self.pool).await?.into_domain())
-    }
-
     /// Runs matching `filter`, newest first.
     pub async fn rule_runs_page(
         &self,
@@ -393,11 +438,21 @@ impl AttricatRepository {
         offset: i64,
     ) -> Result<(Vec<RuleRun>, bool), RepositoryError> {
         let ws = self.workspace_id.0;
-        let mut rows = sqlx::query_as::<_, Db<RuleRun>>("SELECT id,rule_id,rule_version,definition_hash,source,dry_run,scope_record_id,status,candidate_cursor,candidates_evaluated,candidates_skipped,findings_created,findings_resolved,attempts,last_error,truncated,completed_at,created_at FROM rule_runs WHERE workspace_id=$1 AND ($2::uuid IS NULL OR rule_id=$2) AND ($5::uuid IS NULL OR scope_record_id=$5) AND ($6::boolean IS NULL OR (scope_record_id IS NOT NULL)=$6) ORDER BY created_at DESC,id DESC LIMIT $3 OFFSET $4")
+        let mut rows = sqlx::query_as::<_, Db<RuleRun>>(AssertSqlSafe(format!("SELECT {RUN_FIELDS} FROM rule_runs WHERE workspace_id=$1 AND ($2::uuid IS NULL OR rule_id=$2) AND ($5::uuid IS NULL OR scope_record_id=$5) AND ($6::boolean IS NULL OR (scope_record_id IS NOT NULL)=$6) ORDER BY created_at DESC,id DESC LIMIT $3 OFFSET $4")))
             .bind(ws).bind(filter.rule_id).bind(limit + 1).bind(offset).bind(filter.record_id).bind(filter.record_scoped).fetch_all(&self.pool).await?;
         let has_more = rows.len() as i64 > limit;
         rows.truncate(limit as usize);
         Ok((rows.into_domain(), has_more))
+    }
+
+    /// Refuses a task that is not a rule run of this workspace.
+    fn check_rule_task(&self, task: &super::super::ClaimedTask) -> Result<(), RepositoryError> {
+        if task.kind != TaskKind::RuleRunV1 || task.workspace_id != self.workspace_id.0 {
+            return Err(RepositoryError::InvalidRuleDefinition(
+                "rule task workspace or kind mismatch".into(),
+            ));
+        }
+        Ok(())
     }
 
     /// Claims the domain row only while the shared task token remains current.
@@ -408,11 +463,7 @@ impl AttricatRepository {
         task: &super::super::ClaimedTask,
     ) -> Result<Option<ClaimedRuleRun>, RepositoryError> {
         let ws = self.workspace_id.0;
-        if task.kind != TaskKind::RuleRunV1 || task.workspace_id != ws {
-            return Err(RepositoryError::InvalidRuleDefinition(
-                "rule task workspace or kind mismatch".into(),
-            ));
-        }
+        self.check_rule_task(task)?;
         let mut tx = self.pool.begin().await?;
         let fenced = self.for_task(task);
         fenced.ensure_task_fence(&mut tx).await?;
@@ -463,11 +514,7 @@ impl AttricatRepository {
         task: &super::super::ClaimedTask,
     ) -> Result<bool, RepositoryError> {
         let ws = self.workspace_id.0;
-        if task.kind != TaskKind::RuleRunV1 || task.workspace_id != ws {
-            return Err(RepositoryError::InvalidRuleDefinition(
-                "rule task workspace or kind mismatch".into(),
-            ));
-        }
+        self.check_rule_task(task)?;
         Ok(sqlx::query_scalar(
             "SELECT status='dead_letter' FROM rule_runs WHERE id=$1 AND workspace_id=$2",
         )
@@ -641,11 +688,13 @@ impl AttricatRepository {
         id: Uuid,
     ) -> Result<Option<RuleRunDetails>, RepositoryError> {
         let ws = self.workspace_id.0;
-        let Some(run) = sqlx::query_as::<_, Db<RuleRun>>("SELECT id,rule_id,rule_version,definition_hash,source,dry_run,scope_record_id,status,candidate_cursor,candidates_evaluated,candidates_skipped,findings_created,findings_resolved,attempts,last_error,truncated,completed_at,created_at FROM rule_runs WHERE workspace_id=$1 AND id=$2")
-            .bind(ws)
-            .bind(id)
-            .fetch_optional(&self.pool)
-            .await?
+        let Some(run) = sqlx::query_as::<_, Db<RuleRun>>(AssertSqlSafe(format!(
+            "SELECT {RUN_FIELDS} FROM rule_runs WHERE workspace_id=$1 AND id=$2"
+        )))
+        .bind(ws)
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await?
         else {
             return Ok(None);
         };
@@ -705,6 +754,16 @@ impl AttricatRepository {
         self.replay_task(&mut tx, task_id).await?;
         tx.commit().await?;
         Ok(true)
+    }
+}
+
+fn check_manual_idempotency_key(key: &str) -> Result<(), RepositoryError> {
+    if super::super::workflow_runs::valid_manual_idempotency_key(key) {
+        Ok(())
+    } else {
+        Err(RepositoryError::InvalidRuleDefinition(
+            "manual idempotency_key must be 1-128 ASCII bytes".into(),
+        ))
     }
 }
 

@@ -17,8 +17,6 @@ use attricat_domain::states::ArtifactState;
 use attricat_domain::states::FileStatus;
 use reqwest::StatusCode;
 
-/// Headers a caller may not set on a v2 transfer: the host owns them.
-const HOST_TRANSFER_HEADERS: [&str; 2] = ["range", "if-match"];
 const MAX_TRANSFER_HEADERS: usize = 32;
 const MAX_MULTIPART_FIELDS: usize = 32;
 const MAX_MULTIPART_VALUE_BYTES: usize = 8 * 1024;
@@ -175,8 +173,7 @@ fn caller_headers(
         let name = reqwest::header::HeaderName::from_bytes(name.as_bytes())
             .map_err(|_| "invalid transfer header")?;
         if RESERVED_REQUEST_HEADERS.contains(&name.as_str())
-            || HOST_TRANSFER_HEADERS.contains(&name.as_str())
-            || name.as_str() == "idempotency-key"
+            || RESERVED_TRANSFER_HEADERS.contains(&name.as_str())
             || value.len() > MAX_REQUEST_HEADER_VALUE_BYTES
             || headers.contains_key(&name)
         {
@@ -593,10 +590,8 @@ impl OperationState {
             input.max_bytes,
             input.etag.as_deref(),
         )?;
-        let mut host = HostState::new(self.installation.clone(), self.repository.clone(), 0);
-        host.run_id = Some(self.run_id);
-        host.run_facts = self.run_facts.clone();
-        host.require_active("network.request").await?;
+        let mut host = self.host();
+        host.require_active(NETWORK_REQUEST_CAPABILITY).await?;
         let url = transfer_url(&input.url)?;
         let digest = hex::encode(Sha256::digest(request.as_bytes()));
         if let Some(replayed) =
@@ -638,10 +633,8 @@ impl OperationState {
             input.max_bytes,
             input.etag.as_deref(),
         )?;
-        let mut host = HostState::new(self.installation.clone(), self.repository.clone(), 0);
-        host.run_id = Some(self.run_id);
-        host.run_facts = self.run_facts.clone();
-        host.require_active("network.request").await?;
+        let mut host = self.host();
+        host.require_active(NETWORK_REQUEST_CAPABILITY).await?;
         let url = https_url(&input.url)?;
         let caller = checked_caller_headers(
             token_header(
@@ -792,10 +785,8 @@ impl OperationState {
         {
             return Err("invalid multipart form".into());
         }
-        let mut host = HostState::new(self.installation.clone(), self.repository.clone(), 0);
-        host.run_id = Some(self.run_id);
-        host.run_facts = self.run_facts.clone();
-        host.require_active("network.request").await?;
+        let mut host = self.host();
+        host.require_active(NETWORK_REQUEST_CAPABILITY).await?;
         // A replay of a recorded delivery returns its outcome before it
         // spends a request budget, resolves DNS or refreshes a token.
         if let Some(state) = self
@@ -973,11 +964,13 @@ impl OperationState {
         request: String,
     ) -> Result<String, String> {
         let input: OpenRecordFile = parse_host_request(&request, "record file request")?;
-        let mut host = HostState::new(self.installation.clone(), self.repository.clone(), 0);
-        host.run_id = Some(self.run_id);
-        host.run_facts = self.run_facts.clone();
-        host.require_all_active(["attricat.read", "attricat.files.read", "artifacts.read"])
-            .await?;
+        let mut host = self.host();
+        host.require_all_active([
+            ATTRICAT_READ_CAPABILITY,
+            "attricat.files.read",
+            ARTIFACTS_READ_CAPABILITY,
+        ])
+        .await?;
         let targets = self
             .repository
             .file_read_targets(input.file_id)
@@ -989,13 +982,14 @@ impl OperationState {
         {
             return Err("the record does not reference that file".into());
         }
-        // The run's scope is loaded once per invocation.
-        let (repository, run_id) = (self.repository.clone(), self.run_id);
-        self.run_facts
-            .clone()
-            .get_or_try_init(|| RunFacts::load(&repository, run_id))
+        host.run_facts(self.run_id)
             .await?
-            .ensure_reaches(&repository, run_id, input.record_id, RunReach::Read)
+            .ensure_reaches(
+                &host.repository,
+                self.run_id,
+                input.record_id,
+                RunReach::Read,
+            )
             .await?;
         let file = self
             .repository

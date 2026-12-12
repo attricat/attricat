@@ -34,8 +34,7 @@ export const RecordHeading = ({
 }) => {
   const { t } = useTranslation();
   const heading = findRecordHeading(view);
-  const title =
-    heading?.type === viewBlockTypes.stack ? heading.children[0] : undefined;
+  const title = heading?.children[0];
   const titleAttribute =
     title?.type === viewBlockTypes.field
       ? attributes.find((attribute) => attribute.code === title.field)
@@ -63,52 +62,51 @@ export const RecordHeading = ({
           <AttributeValueText attribute={titleAttribute} value={titleValue} />
         </PageTitle>
       </FieldErrorBoundary>
-      {heading?.type === viewBlockTypes.stack &&
-        heading.children.slice(1).map((child, index) => {
-          if (child.type === viewBlockTypes.text)
+      {heading?.children.slice(1).map((child, index) => {
+        if (child.type === viewBlockTypes.text)
+          return (
+            <Typography color="textSecondary" key={index}>
+              {child.text}
+            </Typography>
+          );
+        if (child.type === viewBlockTypes.field) {
+          const attribute = attributes.find(
+            (item) => item.code === child.field,
+          );
+          const value = attribute ? values[attribute.code]?.value : undefined;
+          if (!attribute || value === undefined) return null;
+          // Fields with their own read-only control render as they do in
+          // the view body; everything else stays secondary heading text.
+          const Renderer = resolveValueRenderer(child.component);
+          if (Renderer)
             return (
-              <Typography color="textSecondary" key={index}>
-                {child.text}
-              </Typography>
+              <FieldErrorBoundary
+                fallbackMessage={t('views.unableToRenderAttribute', {
+                  attribute: attributeLabel(attribute),
+                })}
+                key={index}
+                logLabel={attributeLabel(attribute)}
+              >
+                <Renderer
+                  attribute={attribute}
+                  component={child.component}
+                  contextId={contextId}
+                  recordId={recordId}
+                  value={value}
+                />
+              </FieldErrorBoundary>
             );
-          if (child.type === viewBlockTypes.field) {
-            const attribute = attributes.find(
-              (item) => item.code === child.field,
-            );
-            const value = attribute ? values[attribute.code]?.value : undefined;
-            if (!attribute || value === undefined) return null;
-            // Fields with their own read-only control render as they do in
-            // the view body; everything else stays secondary heading text.
-            const Renderer = resolveValueRenderer(child.component);
-            if (Renderer)
-              return (
-                <FieldErrorBoundary
-                  fallbackMessage={t('views.unableToRenderAttribute', {
-                    attribute: attributeLabel(attribute),
-                  })}
-                  key={index}
-                  logLabel={attributeLabel(attribute)}
-                >
-                  <Renderer
-                    attribute={attribute}
-                    component={child.component}
-                    contextId={contextId}
-                    recordId={recordId}
-                    value={value}
-                  />
-                </FieldErrorBoundary>
-              );
-            const status = statusConfiguration(attribute);
-            if (status)
-              return <StatusValue config={status} key={index} value={value} />;
-            return (
-              <Typography color="textSecondary" key={index}>
-                <AttributeValueText attribute={attribute} value={value} />
-              </Typography>
-            );
-          }
-          return null;
-        })}
+          const status = statusConfiguration(attribute);
+          if (status)
+            return <StatusValue config={status} key={index} value={value} />;
+          return (
+            <Typography color="textSecondary" key={index}>
+              <AttributeValueText attribute={attribute} value={value} />
+            </Typography>
+          );
+        }
+        return null;
+      })}
     </Box>
   );
 };

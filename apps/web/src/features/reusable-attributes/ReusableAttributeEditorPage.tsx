@@ -114,7 +114,7 @@ const ReusableAttributeEditor = ({
       await queryClient.invalidateQueries({
         queryKey: reusableAttributeQueryKeys.root(),
       });
-      navigate({ to: '/manage/reusable-attributes' });
+      leaveEditor();
     },
   });
   const canSave = !save.isPending && (!definitionId || isDirty);
@@ -135,15 +135,11 @@ const ReusableAttributeEditor = ({
       reusable={check.result}
     />
   );
-  const toolbar = (
-    <>
-      {editor.creating && (
-        <DefinitionTemplatesButton
-          disabled={save.isPending}
-          onClick={editor.openTemplates}
-        />
-      )}
-    </>
+  const toolbar = editor.creating && (
+    <DefinitionTemplatesButton
+      disabled={save.isPending}
+      onClick={editor.openTemplates}
+    />
   );
 
   if (definitionId && !attribute) {

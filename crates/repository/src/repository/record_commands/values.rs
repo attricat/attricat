@@ -304,7 +304,7 @@ impl AttricatRepository {
             time_zone.push(columns.time_zone);
             json.push(columns.json);
         }
-        let rows = sqlx::query_as::<_, Db<AttributeValue>>(
+        let mut rows = sqlx::query_as::<_, Db<AttributeValue>>(
             r#"INSERT INTO attribute_values (
                     id, workspace_id, record_id, attribute_id, context_id, relationship_target_record_id, active,
                     value_text, value_number, value_integer, value_boolean, value_date, value_datetime,
@@ -345,7 +345,6 @@ impl AttricatRepository {
             (value.id, value)
         })
         .collect::<HashMap<_, _>>();
-        let mut rows = rows;
         Ok(ids
             .iter()
             .map(|id| rows.remove(id).expect("every inserted value is returned"))

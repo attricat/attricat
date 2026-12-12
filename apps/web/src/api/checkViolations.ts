@@ -49,6 +49,5 @@ export const checkViolationError = (
   )
     return undefined;
   const details = checkViolationDetailsSchema.safeParse(error.details);
-  if (!details.success) return undefined;
-  return { violations: details.data.violations };
+  return details.success ? details.data : undefined;
 };

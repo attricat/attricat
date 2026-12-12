@@ -488,6 +488,9 @@ const SOURCE_BLUEPRINT_SELECTOR_LISTS: &[(&str, &str)] = &[
     (attricat_blueprint::LINKED_CREATE_VIEW, "actions"),
 ];
 
+/// Keys under which a view or view block nests further blocks.
+pub(super) const VIEW_NODE_COLLECTIONS: [&str; 3] = ["children", "tabs", "sections"];
+
 /// The `source_blueprint` selectors of a view or view block, if it has any.
 pub(super) fn source_blueprint_selectors(
     node: &mut serde_json::Map<String, Value>,
@@ -520,7 +523,7 @@ fn rewrite_view_references(
         }
     }
 
-    for collection in ["children", "tabs", "sections"] {
+    for collection in VIEW_NODE_COLLECTIONS {
         if let Some(children) = node.get_mut(collection).and_then(Value::as_array_mut) {
             for child in children {
                 if let Some(child) = child.as_object_mut() {

@@ -11,6 +11,7 @@ import {
   valueForField,
 } from './attributeValues';
 import {
+  firstPointerSegment,
   jsonSchemaErrorMessage,
   jsonSchemaValidationErrors,
 } from './jsonSchema';
@@ -327,8 +328,7 @@ const attributeCodeForSchemaError = (error: {
     typeof error.params.missingProperty === 'string'
   )
     return error.params.missingProperty;
-  const [segment] = error.instancePath.split('/').filter(Boolean);
-  return segment?.replaceAll('~1', '/').replaceAll('~0', '~');
+  return firstPointerSegment(error.instancePath);
 };
 
 // Kept apart from the form code, so the Explorer can use it without loading

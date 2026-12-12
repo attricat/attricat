@@ -4,7 +4,7 @@ import {
   writePickerSelection,
 } from './relationshipPickerStorage';
 import type { RecordItem } from '../records/api';
-import { maximumAgentSelection } from './agentSelection';
+import { maximumAgentSelection } from './constants';
 
 type SelectionState = {
   scope: string | undefined;

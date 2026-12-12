@@ -210,13 +210,16 @@ fn installation_fingerprint(installation: &ExtensionRuntimeInstallation) -> u64 
     hasher.finish()
 }
 
-fn has_source(installation: &ExtensionRuntimeInstallation, client: bool) -> bool {
-    match installation
+fn source(installation: &ExtensionRuntimeInstallation) -> Option<&FieldNotesSource> {
+    installation
         .manifest
         .record_field_notes
         .as_ref()
         .map(|notes| &notes.source)
-    {
+}
+
+fn has_source(installation: &ExtensionRuntimeInstallation, client: bool) -> bool {
+    match source(installation) {
         Some(FieldNotesSource::Client(_)) => client,
         Some(FieldNotesSource::Command(_)) => !client,
         None => false,
@@ -236,14 +239,8 @@ pub(super) async fn post(
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiJson(input): ApiJson<FieldNotesRequest>,
 ) -> Result<Json<FieldNotesResponse>, ApiError> {
-    let mut record_ids = input.record_ids;
-    record_ids.sort_unstable();
-    record_ids.dedup();
-    if record_ids.is_empty() || record_ids.len() > MAX_FIELD_NOTE_RECORDS {
-        return Err(ApiError::invalid_input(format!(
-            "record_ids must contain between 1 and {MAX_FIELD_NOTE_RECORDS} distinct IDs"
-        )));
-    }
+    let mut record_ids =
+        super::record_reads::distinct_record_ids(input.record_ids, MAX_FIELD_NOTE_RECORDS)?;
     let locale = input.locale.unwrap_or_default();
     if !valid_locale(&locale) {
         return Err(ApiError::invalid_input("locale is invalid".into()));
@@ -536,12 +533,7 @@ async fn ask(
     installation: Arc<ExtensionRuntimeInstallation>,
     request: Value,
 ) -> Result<Answer, String> {
-    let Some(FieldNotesSource::Command(command_id)) = installation
-        .manifest
-        .record_field_notes
-        .as_ref()
-        .map(|notes| &notes.source)
-    else {
+    let Some(FieldNotesSource::Command(command_id)) = source(&installation) else {
         return Err("no server field notes source".into());
     };
     let locale = request
@@ -633,12 +625,7 @@ pub(super) async fn client_source(
         .into_iter()
         .find(|installation| installation.extension_id == extension_id)
         .ok_or_else(|| ApiError::not_found("field notes source"))?;
-    let Some(FieldNotesSource::Client(artifact)) = installation
-        .manifest
-        .record_field_notes
-        .as_ref()
-        .map(|notes| &notes.source)
-    else {
+    let Some(FieldNotesSource::Client(artifact)) = source(&installation) else {
         return Err(ApiError::not_found("field notes source"));
     };
     super::extensions::client_module_response(

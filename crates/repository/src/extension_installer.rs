@@ -60,17 +60,11 @@ impl ExtensionInstaller {
     ) -> Result<ExtensionInstallation, ExtensionInstallError> {
         let installed_release_id = Uuid::new_v4();
         let keys = self.stage_artifacts(&package, installed_release_id).await?;
-        match self
+        let result = self
             .repository
             .install_extension(package.manifest(), source, installed_release_id)
-            .await
-        {
-            Ok(installation) => Ok(installation),
-            Err(error) => {
-                self.cleanup_after_rejection(&error, &keys).await;
-                Err(error.into())
-            }
-        }
+            .await;
+        self.cleanup_if_rejected(result, &keys).await
     }
 
     /// Installs a package under an installed-release ID the caller reserved,
@@ -111,28 +105,30 @@ impl ExtensionInstaller {
     ) -> Result<ExtensionInstallation, ExtensionInstallError> {
         let installed_release_id = Uuid::new_v4();
         let keys = self.stage_artifacts(&package, installed_release_id).await?;
-        match self
+        let result = self
             .repository
             .upgrade_extension(package.manifest(), source, installed_release_id)
-            .await
-        {
-            Ok(installation) => Ok(installation),
-            Err(error) => {
-                self.cleanup_after_rejection(&error, &keys).await;
-                Err(error.into())
-            }
-        }
+            .await;
+        self.cleanup_if_rejected(result, &keys).await
     }
 
-    /// Deletes staged objects unless the database failed, in which case the
-    /// transaction may have committed and the installation may need them. A
-    /// leftover object only costs storage; a missing one breaks the extension.
-    async fn cleanup_after_rejection(&self, error: &RepositoryError, keys: &[String]) {
-        if matches!(error, RepositoryError::Database(_)) {
-            tracing::warn!(%error, ?keys, "keeping staged extension artifacts after a database error");
-        } else {
-            self.cleanup(keys).await;
+    /// Deletes the objects staged for an installation the repository refused,
+    /// unless the database failed, in which case the transaction may have
+    /// committed and the installation may need them. A leftover object only
+    /// costs storage; a missing one breaks the extension.
+    async fn cleanup_if_rejected(
+        &self,
+        result: Result<ExtensionInstallation, RepositoryError>,
+        keys: &[String],
+    ) -> Result<ExtensionInstallation, ExtensionInstallError> {
+        if let Err(error) = &result {
+            if matches!(error, RepositoryError::Database(_)) {
+                tracing::warn!(%error, ?keys, "keeping staged extension artifacts after a database error");
+            } else {
+                self.cleanup(keys).await;
+            }
         }
+        Ok(result?)
     }
 
     async fn stage_artifacts(

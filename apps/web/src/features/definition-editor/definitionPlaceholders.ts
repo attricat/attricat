@@ -1,4 +1,4 @@
-import { discriminatorKey } from './constants';
+import { discriminatorKey, yamlIndentUnit } from './constants';
 import {
   choicesOf,
   primaryType,
@@ -12,7 +12,6 @@ import {
   yamlString,
   yamlValue,
 } from '../../components/yamlSyntax';
-import { yamlIndentUnit } from './constants';
 
 export const escapeSnippet = (value: string) =>
   value.replace(/[$}\\]/g, '\\$&');

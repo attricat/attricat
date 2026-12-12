@@ -5,6 +5,7 @@ import { relationshipTargetsForForm } from './relationshipFormValues';
 import { RECORD_SCHEMA_MISMATCH_ERROR_CODE } from './constants';
 import { attributeValueTypes } from './valueTypes';
 import { schemaMismatchDetailsSchema } from './schemas';
+import { firstPointerSegment } from './jsonSchema';
 
 type FieldSaveRequest = Omit<
   Parameters<typeof updateRecord>[1],
@@ -66,11 +67,11 @@ export const schemaMismatchField = (
     return undefined;
   const details = schemaMismatchDetailsSchema.safeParse(error.details);
   if (!details.success) return undefined;
-  const [segment] = details.data.instance_path.split('/').filter(Boolean);
+  const segment = firstPointerSegment(details.data.instance_path);
   const missing = segment
     ? undefined
     : requiredPropertyPattern.exec(error.message)?.[1];
-  const code = segment?.replaceAll('~1', '/').replaceAll('~0', '~') ?? missing;
+  const code = segment ?? missing;
   const reason =
     missing !== undefined
       ? 'missing'

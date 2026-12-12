@@ -7,7 +7,11 @@ import {
   requestText,
 } from '../../api/request';
 import { keysetQuery, type KeysetCursor } from '../../api/keysetCursor';
-import { manualQuarantineDiagnosticCode, type GrantKind } from './constants';
+import {
+  extensionArchiveMediaType,
+  manualQuarantineDiagnosticCode,
+  type GrantKind,
+} from './constants';
 import {
   detailSchema,
   lifecyclePageSchema,
@@ -95,7 +99,7 @@ export const installExtension = (input: ExtensionReleaseReference) =>
 export const sideloadExtension = (archive: File) =>
   request(`${extensionsApiPath}/sideload`, installationSchema, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/zstd' },
+    headers: { 'Content-Type': extensionArchiveMediaType },
     body: archive,
   });
 export type ExtensionReleaseReference = {
@@ -118,7 +122,7 @@ export const upgradeExtension = (
 export const upgradeExtensionFromArchive = (id: string, archive: File) =>
   request(`${extensionPath(id)}/upgrade-archive`, installationSchema, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/zstd' },
+    headers: { 'Content-Type': extensionArchiveMediaType },
     body: archive,
   });
 /** The installation's configuration editor, or null when it has none. */

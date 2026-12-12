@@ -13,13 +13,14 @@ import {
 } from '../../components/systemIcons';
 import { RouterTab } from '../../components/RouterLink';
 import { useTabAccessibility } from '../../components/useTabAccessibility';
+import { tokensPath } from './constants';
 
 const profileTabs = [
   { icon: ProfileIcon, label: 'profile.account', to: '/profile' },
   {
     icon: PersonalTokenIcon,
     label: 'profile.tokenList',
-    to: '/profile/personal-access-tokens',
+    to: tokensPath,
   },
   {
     icon: ExtensionRunIcon,

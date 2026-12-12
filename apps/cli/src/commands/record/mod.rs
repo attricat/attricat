@@ -3,9 +3,6 @@ mod rule;
 
 use std::path::PathBuf;
 
-/// What `record get --include` adds: the records that are part of it.
-const OWNED_RECORDS_INCLUDE: &str = "owned_records";
-
 use clap::{Subcommand, ValueEnum};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -21,6 +18,16 @@ use crate::input::{
 use crate::transport::{Api, segment, with_query};
 use comment::{CommentCommand, comment_command};
 use rule::{RecordRuleCommand, record_rule_command};
+
+/// What `record get --include` adds: the records that are part of it.
+const OWNED_RECORDS_INCLUDE: &str = "owned_records";
+
+/// A migration preview's status when the record can migrate as it is.
+const MIGRATION_READY: &str = "ready";
+/// A migration preview's status when the caller must supply remediation.
+const MIGRATION_NEEDS_INPUT: &str = "needs_input";
+/// A migration preview's status when the record cannot migrate.
+const MIGRATION_BLOCKED: &str = "blocked";
 
 /// Records `migrate-bulk` reads per search page.
 const MIGRATE_BULK_PAGE_SIZE: u32 = 100;
@@ -957,7 +964,10 @@ pub(crate) async fn migrate_record(
     // Bulk migration supplies no remediation input, so a needs-input preview is
     // a classification result, not a migration request. Manual migration may
     // submit the caller's explicit remediation arrays.
-    if status == "blocked" || dry_run || (status == "needs_input" && remediation.is_empty()) {
+    if status == MIGRATION_BLOCKED
+        || dry_run
+        || (status == MIGRATION_NEEDS_INPUT && remediation.is_empty())
+    {
         return Ok(json!({
             "record_id": record_id,
             "status": status,
@@ -1039,9 +1049,9 @@ pub(crate) async fn migrate_records(
                 .map_err(|_| CliError::InvalidResponse)?;
             match migrate_record(api, record_id, dry_run, MigrationRemediation::default()).await {
                 Ok(result) => match result["status"].as_str() {
-                    Some("ready") => ready += 1,
-                    Some("needs_input") => needs_input.push(result),
-                    Some("blocked") => blocked.push(result),
+                    Some(MIGRATION_READY) => ready += 1,
+                    Some(MIGRATION_NEEDS_INPUT) => needs_input.push(result),
+                    Some(MIGRATION_BLOCKED) => blocked.push(result),
                     _ => migrated += 1,
                 },
                 Err(error) => failed.push(json!({

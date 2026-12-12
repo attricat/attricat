@@ -6,7 +6,9 @@ use super::*;
 /// a record is that record's export status. Other extensions' rejections stay
 /// handler outcomes only.
 pub(super) fn exports_mappings(installation: &ExtensionRuntimeInstallation) -> bool {
-    installation.capability_grants.contains("exports.mappings")
+    installation
+        .capability_grants
+        .contains(EXPORT_MAPPINGS_CAPABILITY)
 }
 
 impl ExtensionOperationTaskHandler {

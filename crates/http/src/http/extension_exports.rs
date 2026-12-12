@@ -24,7 +24,8 @@ use super::{
 use crate::{
     extension_runtime::connections::{self, TokenError},
     extensions::{
-        MAX_RATE_LIMIT_REQUESTS, MAX_RATE_LIMIT_SECONDS, Manifest, RateLimit, validate_schema,
+        GrantType, MAX_RATE_LIMIT_REQUESTS, MAX_RATE_LIMIT_SECONDS, Manifest, RateLimit,
+        validate_schema,
     },
     repository::{
         AttricatRepository, AuthorizationActor, ExportConnectionLabel, ExportDestinationDescriptor,
@@ -333,7 +334,7 @@ fn bounded_secret(value: Option<&String>, label: &str) -> Result<(), ApiError> {
 /// visits it, so it needs no host permission, but it must be a plain HTTPS
 /// URL: Attricat appends the request's query itself.
 fn check_authorization_url(grant_type: &str, url: &str) -> Result<(), ApiError> {
-    if grant_type != "authorization_code" {
+    if grant_type != GrantType::AuthorizationCode.as_str() {
         return Err(ApiError::invalid_input(
             "authorization_url applies only to the authorization code grant".into(),
         ));
@@ -362,7 +363,7 @@ fn check_authorization_url(grant_type: &str, url: &str) -> Result<(), ApiError> 
 /// Adds the redirect URI an operator registers with the provider to an
 /// authorization-code connection, when browser authorization is configured.
 fn with_redirect_uri(mut connection: ExtensionConnection) -> ExtensionConnection {
-    if connection.grant_type == "authorization_code" {
+    if connection.grant_type == GrantType::AuthorizationCode.as_str() {
         connection.redirect_uri =
             connections::oauth_callback().map(|callback| callback.redirect_uri.to_string());
     }
@@ -425,24 +426,25 @@ pub(super) async fn create_connection(
     bounded_secret(input.client_secret.as_ref(), "client_secret")?;
     bounded_secret(input.refresh_token.as_ref(), "refresh_token")?;
     check_endpoint(&manifest, &kind.host_permission, &input.token_url)?;
-    match (&input.device_authorization_url, input.grant_type.as_str()) {
-        (Some(url), "device_code") => check_endpoint(&manifest, &kind.host_permission, url)?,
-        (None, "device_code") => {
+    let device_code = input.grant_type == GrantType::DeviceCode.as_str();
+    match (&input.device_authorization_url, device_code) {
+        (Some(url), true) => check_endpoint(&manifest, &kind.host_permission, url)?,
+        (None, true) => {
             return Err(ApiError::invalid_input(
                 "the device code grant needs device_authorization_url".into(),
             ));
         }
-        (Some(_), _) => {
+        (Some(_), false) => {
             return Err(ApiError::invalid_input(
                 "device_authorization_url applies only to the device code grant".into(),
             ));
         }
-        (None, _) => {}
+        (None, false) => {}
     }
     if let Some(url) = &input.authorization_url {
         check_authorization_url(&input.grant_type, url)?;
     }
-    if input.grant_type == "client_credentials" && input.client_secret.is_none() {
+    if input.grant_type == GrantType::ClientCredentials.as_str() && input.client_secret.is_none() {
         return Err(ApiError::invalid_input(
             "the client credentials grant needs client_secret".into(),
         ));
@@ -533,7 +535,7 @@ pub(super) async fn update_connection(
         check_endpoint(&manifest, &current.host_permission_id, url)?;
     }
     if let Some(url) = &input.device_authorization_url {
-        if current.grant_type != "device_code" {
+        if current.grant_type != GrantType::DeviceCode.as_str() {
             return Err(ApiError::invalid_input(
                 "device_authorization_url applies only to the device code grant".into(),
             ));
@@ -690,6 +692,14 @@ pub(super) async fn start_browser_authorization(
     }))
 }
 
+/// The `authorization` outcomes the OAuth callback reports to the web app.
+const AUTHORIZATION_CONNECTED: &str = "connected";
+const AUTHORIZATION_FAILED: &str = "failed";
+/// The state is unknown, used, expired or another session's.
+const AUTHORIZATION_EXPIRED: &str = "expired";
+/// The browser carries no session valid for the workspace.
+const AUTHORIZATION_SIGNED_OUT: &str = "signed_out";
+
 /// The provider's redirect after an operator approved or declined an app.
 /// Providers may add parameters of their own, such as `iss` or `scope`.
 #[derive(Deserialize)]
@@ -731,20 +741,14 @@ pub(super) async fn oauth_callback(
             }
             pairs.append_pair("authorization", outcome);
         }
-        Response::builder()
-            .status(StatusCode::SEE_OTHER)
-            .header(axum::http::header::LOCATION, url.as_str())
-            .header(axum::http::header::CACHE_CONTROL, "no-store")
-            .header("referrer-policy", "no-referrer")
-            .body(axum::body::Body::empty())
-            .map_err(|_| ApiError::internal("OAuth callback redirect"))
+        super::conditional::see_other(url.as_str())
     };
     let Some(oauth_state) = query
         .state
         .as_deref()
         .filter(|value| !value.is_empty() && value.len() <= MAX_OPAQUE_TOKEN_BYTES)
     else {
-        return redirect(None, None, "expired");
+        return redirect(None, None, AUTHORIZATION_EXPIRED);
     };
     let digest = connections::authorization_state_digest(oauth_state);
     let Some((workspace_id, extension_id, connection)) = state
@@ -752,17 +756,17 @@ pub(super) async fn oauth_callback(
         .resolve_extension_authorization_state(&digest)
         .await?
     else {
-        return redirect(None, None, "expired");
+        return redirect(None, None, AUTHORIZATION_EXPIRED);
     };
     // The callback is public, so the session is checked here as the
     // authorization layer would: live, for this workspace, and still allowed
     // to manage extensions. Nothing is changed for a browser without one.
     let Some(session) = auth::session_cookie_digest(&headers) else {
-        return redirect(None, None, "signed_out");
+        return redirect(None, None, AUTHORIZATION_SIGNED_OUT);
     };
     let operator = match state.repository.validate_browser_session(&session).await? {
         Some(operator) if operator.workspace_id == workspace_id => operator,
-        _ => return redirect(None, None, "signed_out"),
+        _ => return redirect(None, None, AUTHORIZATION_SIGNED_OUT),
     };
     if !state
         .repository
@@ -778,7 +782,7 @@ pub(super) async fn oauth_callback(
         )
         .await?
     {
-        return redirect(None, None, "signed_out");
+        return redirect(None, None, AUTHORIZATION_SIGNED_OUT);
     }
     let binding = connections::authorization_session_binding(session.as_bytes());
     let repository = state.repository.for_workspace(workspace_id);
@@ -799,10 +803,14 @@ pub(super) async fn oauth_callback(
             .await
             {
                 Ok(Some(_)) => {
-                    return redirect(Some(&extension_id), Some(&connection), "connected");
+                    return redirect(
+                        Some(&extension_id),
+                        Some(&connection),
+                        AUTHORIZATION_CONNECTED,
+                    );
                 }
                 // Not pending for this session: change nothing.
-                Ok(None) => return redirect(None, None, "expired"),
+                Ok(None) => return redirect(None, None, AUTHORIZATION_EXPIRED),
                 Err(error) => error.to_string(),
             },
             Err(_) => "the extension must be enabled and fully granted".to_owned(),
@@ -815,7 +823,7 @@ pub(super) async fn oauth_callback(
                 .await?
                 .is_none()
             {
-                return redirect(None, None, "expired");
+                return redirect(None, None, AUTHORIZATION_EXPIRED);
             }
             // Only a short, plain error code from the provider is kept.
             let reason = error
@@ -832,7 +840,7 @@ pub(super) async fn oauth_callback(
     repository
         .fail_extension_authorization(&extension_id, &connection, &failure)
         .await?;
-    redirect(Some(&extension_id), Some(&connection), "failed")
+    redirect(Some(&extension_id), Some(&connection), AUTHORIZATION_FAILED)
 }
 
 /// Obtains (or reuses) an access token, to check a connection.

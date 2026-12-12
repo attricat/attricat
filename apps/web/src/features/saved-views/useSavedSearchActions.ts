@@ -46,7 +46,9 @@ export const useSavedSearchActions = ({
   const sourceView = search.sourceView
     ? (savedView ?? originalView.data)
     : undefined;
-  const canEdit = Boolean(userId && sourceView?.owner_user_id === userId);
+  const canDelete = (view: SavedView) =>
+    Boolean(userId && view.owner_user_id === userId);
+  const canEdit = Boolean(sourceView && canDelete(sourceView));
   const isDraft = Boolean(
     search.sourceView &&
     new URLSearchParams(window.location.search).has(SOURCE_VIEW_PARAM),
@@ -90,8 +92,6 @@ export const useSavedSearchActions = ({
       });
     });
   };
-  const canDelete = (view: SavedView) =>
-    Boolean(userId && view.owner_user_id === userId);
   // The caller confirms first; failures are reported as a toast.
   const remove = (id: string) =>
     runBusy(async () => {

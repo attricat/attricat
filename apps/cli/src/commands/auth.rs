@@ -8,7 +8,7 @@ use uuid::Uuid;
 use crate::error::CliError;
 use crate::input::{read_secret_stdin, read_stdin_lines};
 use crate::session::save_session_response;
-use crate::transport::{Api, file_part, raw_response};
+use crate::transport::{Api, file_part};
 
 #[derive(Subcommand)]
 pub(crate) enum AuthCommand {
@@ -236,8 +236,7 @@ pub(crate) async fn auth_command(
         }
         AuthCommand::SampleLogins => api.get("/auth/sample-logins").await,
         AuthCommand::Logout => {
-            let response = api.send_raw(Method::POST, "/auth/logout", None).await?;
-            let output = raw_response(response).await?;
+            let output = api.post("/auth/logout").await?;
             if let Some(path) = session_file {
                 match fs::remove_file(path) {
                     Ok(()) => {}

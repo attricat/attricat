@@ -18,7 +18,7 @@ use super::{
     conditional,
     error::ApiError,
     extension_field_notes::valid_locale,
-    extractors::{ApiJson, ApiPath, ApiQuery},
+    extractors::{ApiJson, ApiPath, ApiQuery, ZSTD_MEDIA_TYPE, media_type},
     page_cursor::{Page, PageQuery},
     sessions::{validate_format_locale, validate_time_zone},
 };
@@ -393,7 +393,7 @@ pub(super) async fn sideload(
     require_zstd_archive(&headers)?;
     let package = unpack_extension(archive).await?;
     let installation = ExtensionInstaller::new(repository.clone(), state.object_store.clone())
-        .install_package("sideload", package)
+        .install_package(SIDELOAD_SOURCE, package)
         .await
         .map_err(install_error)?;
     let response = installation_response(&repository, &installation.extension_id).await?;
@@ -401,12 +401,7 @@ pub(super) async fn sideload(
 }
 
 fn require_zstd_archive(headers: &HeaderMap) -> Result<(), ApiError> {
-    let media_type = headers
-        .get(header::CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.split(';').next())
-        .map(str::trim);
-    if media_type != Some("application/zstd") {
+    if media_type(headers) != Some(ZSTD_MEDIA_TYPE) {
         return Err(ApiError::invalid_input(
             "extension archives must use application/zstd".into(),
         ));
@@ -484,7 +479,7 @@ pub(super) async fn upgrade_archive(
         ));
     }
     ExtensionInstaller::new(repository.clone(), state.object_store.clone())
-        .upgrade_package("sideload", package)
+        .upgrade_package(SIDELOAD_SOURCE, package)
         .await
         .map_err(install_error)?;
     installation_response(&repository, &extension_id).await
@@ -625,5 +620,7 @@ pub(super) fn runtime_contribution(item: ClientExtensionContribution) -> Runtime
     }
 }
 
+/// The recorded source of an installation from a locally supplied archive.
+const SIDELOAD_SOURCE: &str = "sideload";
 /// How many lifecycle records one page lists.
 const LIFECYCLE_PAGE_SIZE: usize = 50;

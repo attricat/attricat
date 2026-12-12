@@ -6,18 +6,14 @@ import { accessTargetKinds, capabilities } from '../auth/capabilities';
 import { useAccess, useCan } from '../auth/useCan';
 import type { ExtensionRuntimeScope } from './api';
 import type { ActionTarget } from './actions';
-import {
-  explorerFieldNotesChunkSize,
-  extensionOutlets,
-  fieldNotesRetryInterval,
-  maximumFieldNotesAttempts,
-} from './constants';
+import { explorerFieldNotesChunkSize, extensionOutlets } from './constants';
 import { offeredBadgeAction } from './actionAvailability';
 import { NoteBadge } from './fieldNotes';
 import {
   actionStates,
   fetchFieldNotes,
   fieldNoteLookups,
+  fieldNotesRefetchInterval,
   type FieldNotesResponse,
 } from './fieldNotesData';
 import {
@@ -68,13 +64,7 @@ export const ExplorerFieldNotesProvider = ({
       ),
       queryFn: () =>
         fetchFieldNotes(ids, contextId, i18n.language, queryClient),
-      refetchInterval: (query: {
-        state: { data?: FieldNotesResponse; dataUpdateCount: number };
-      }) =>
-        query.state.data?.incomplete &&
-        query.state.dataUpdateCount < maximumFieldNotesAttempts
-          ? fieldNotesRetryInterval
-          : false,
+      refetchInterval: fieldNotesRefetchInterval,
     })),
     // One record map for every chunk, stable while no chunk changes.
     combine: (results) =>

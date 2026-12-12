@@ -92,7 +92,7 @@ export const RulesSection = ({
                 </TableRow>
               </TableHead>
               <TableBody>
-                {(rules ?? []).map((rule) => {
+                {rules.map((rule) => {
                   const lifecycle = <RuleLifecycleChip rule={rule} />;
                   const severity = ruleSeverity(rule);
                   return (

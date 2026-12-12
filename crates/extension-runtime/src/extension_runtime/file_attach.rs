@@ -24,7 +24,7 @@ const ATTACH_CLEANUP_HOURS: i64 = 1;
 const FILE_OBJECT_PREFIX: &str = "files/";
 /// The capabilities an attachment needs: it writes a value and reads an
 /// artifact of the run.
-const ATTACH_GRANTS: [&str; 2] = ["attricat.write", "artifacts.read"];
+const ATTACH_GRANTS: [&str; 2] = [ATTRICAT_WRITE_CAPABILITY, ARTIFACTS_READ_CAPABILITY];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -45,9 +45,7 @@ impl OperationState {
     /// attaches it once.
     pub(super) async fn files_attach(&mut self, request: String) -> Result<String, String> {
         let input: FileAttach = parse_host_request(&request, "file attach request")?;
-        let mut host = HostState::new(self.installation.clone(), self.repository.clone(), 0);
-        host.run_id = Some(self.run_id);
-        host.require_all_active(ATTACH_GRANTS).await?;
+        self.host().require_all_active(ATTACH_GRANTS).await?;
         let repository = attach_repository(
             &self.repository,
             self.run_id,

@@ -3,32 +3,23 @@ import {
   type ViewDefinition,
   type ViewNode,
 } from '../../../records/api';
-import { isLayoutView } from '../../layoutView';
+import { isLayoutView, viewNodes } from '../../layoutView';
 
 export const recordHeadingComponentId = 'attricat.record_heading';
 
+type StackNode = Extract<
+  ViewNode,
+  { type: typeof viewBlockTypes.stack | typeof viewBlockTypes.section }
+>;
+
+/** The first stack of a layout that the record heading component renders. */
 export const findRecordHeading = (
   view: ViewDefinition | undefined,
-): ViewNode | undefined => {
-  if (!isLayoutView(view)) return undefined;
-  const visit = (node: ViewNode): ViewNode | undefined => {
-    if (
-      node.type === viewBlockTypes.stack &&
-      node.component?.id === recordHeadingComponentId
-    )
-      return node;
-    if ('children' in node) return node.children.map(visit).find(Boolean);
-    if (node.type === viewBlockTypes.tabs)
-      return node.tabs
-        .flatMap((tab) => tab.children)
-        .map(visit)
-        .find(Boolean);
-    if (node.type === viewBlockTypes.accordion)
-      return node.sections
-        .flatMap((section) => section.children)
-        .map(visit)
-        .find(Boolean);
-    return undefined;
-  };
-  return visit(view);
-};
+): StackNode | undefined =>
+  isLayoutView(view)
+    ? viewNodes(view).find(
+        (node): node is StackNode =>
+          node.type === viewBlockTypes.stack &&
+          node.component?.id === recordHeadingComponentId,
+      )
+    : undefined;

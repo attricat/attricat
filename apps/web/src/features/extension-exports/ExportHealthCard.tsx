@@ -13,9 +13,7 @@ import { installedExtensionTabs } from '../extensions/constants';
  */
 export const ExportHealthCard = () => {
   const { t } = useTranslation();
-  const overview = useQuery({
-    ...workspaceExportStatusOptions(),
-  });
+  const overview = useQuery(workspaceExportStatusOptions());
   const destinations = overview.data?.destinations ?? [];
   const extensions = [
     ...new Set([

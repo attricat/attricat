@@ -1,5 +1,5 @@
 import { blueprintMigrationBatchesOptions } from './queryOptions';
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { getSafeBlueprintMigrationImpact } from './api';
 import { revisionStatuses } from '../../api/revisionStatus';
 import { hasActiveMigrationForVersion } from './migrationBatches';
@@ -37,9 +37,10 @@ export const useSafeBlueprintMigration = (
       blueprintId,
       targetVersion ?? 0,
     ),
-    queryFn: () => getSafeBlueprintMigrationImpact(blueprintId, targetVersion!),
-    enabled:
-      enabled && targetVersion !== undefined && sourceVersion !== undefined,
+    queryFn:
+      enabled && targetVersion !== undefined && sourceVersion !== undefined
+        ? () => getSafeBlueprintMigrationImpact(blueprintId, targetVersion)
+        : skipToken,
   });
 
   return {

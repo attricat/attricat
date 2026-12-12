@@ -51,11 +51,6 @@ export const useTimingStore = create<TimingStore>((set) => ({
   clear: () => set({ entries: [] }),
 }));
 
-const addEntry = (phases: TimingPhase[]) => {
-  if (!__ATTRICAT_DEVTOOLS__ || phases.length === 0) return;
-  useTimingStore.getState().add(phases);
-};
-
 /** Accept only the fixed, aggregate names emitted by the API. */
 export const recordServerTiming = (header: string | null) => {
   if (!__ATTRICAT_DEVTOOLS__ || !header) return;
@@ -84,7 +79,7 @@ export const recordServerTiming = (header: string | null) => {
       },
     ];
   });
-  addEntry(phases);
+  if (phases.length > 0) useTimingStore.getState().add(phases);
 };
 
 export const recentTimings = () => [...useTimingStore.getState().entries];

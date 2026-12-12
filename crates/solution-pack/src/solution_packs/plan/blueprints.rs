@@ -14,23 +14,17 @@ pub fn validate_blueprint_mapping_requests(
         .resources
         .blueprints
         .iter()
-        .map(|resource| resource.key.as_str())
-        .collect::<HashSet<_>>();
+        .map(|resource| (resource.key.as_str(), resource))
+        .collect::<HashMap<_, _>>();
     let mut seen = HashSet::new();
     for mapping in mappings {
-        if !declared.contains(mapping.key.as_str()) {
+        let Some(resource) = declared.get(mapping.key.as_str()) else {
             return invalid(format!("unknown blueprint mapping key '{}'", mapping.key));
-        }
+        };
         if !seen.insert(mapping.key.as_str()) {
             return invalid(format!("duplicate blueprint mapping key '{}'", mapping.key));
         }
-        if pack
-            .manifest()
-            .resources
-            .blueprints
-            .iter()
-            .any(|resource| resource.key == mapping.key && resource.reuse.is_some())
-        {
+        if resource.reuse.is_some() {
             return invalid(format!(
                 "blueprint '{}' is reused from a prerequisite and cannot be mapped explicitly",
                 mapping.key
@@ -191,7 +185,7 @@ pub(super) fn plan_blueprint_outcomes(
         let mapping_compatible = explicitly_mapped && {
             let existing = &workspace.existing_blueprints[logical_key];
             existing.canonical_definition_hash == canonical_definition_hash
-                && existing.kind == blueprint_kind_name(blueprint.kind())
+                && existing.kind == blueprint.kind().as_str()
         };
         planned
             .canonical_definition_hashes
@@ -348,11 +342,7 @@ pub(super) fn plan_blueprint_actions(
         } else if matches!(action, PlanActionKind::Create | PlanActionKind::Conflict)
             && mapping.mapping_kind == MappingKind::Create
         {
-            serde_json::json!([{
-                "kind": "target_absent",
-                "resource_kind": PlanResourceKind::Blueprint,
-                "code": mapping.target_code,
-            }])
+            target_absent(PlanResourceKind::Blueprint, &mapping.target_code)
         } else {
             serde_json::json!([])
         };
@@ -377,13 +367,6 @@ pub(super) fn plan_blueprint_actions(
         });
     }
     Ok(actions)
-}
-
-fn blueprint_kind_name(kind: BlueprintKind) -> &'static str {
-    match kind {
-        BlueprintKind::Record => "record",
-        BlueprintKind::Mixin => "mixin",
-    }
 }
 
 pub(in super::super) fn normalized_blueprint_payload(
@@ -434,11 +417,7 @@ pub(in super::super) fn normalized_blueprint_payload(
                     .and_then(Value::as_array_mut)
                 {
                     for target in targets {
-                        let key = target
-                            .as_str()
-                            .expect("validated reference is a string")
-                            .to_owned();
-                        *target = Value::String(mappings[&key].target_code.clone());
+                        normalize_reference_value(target, mappings);
                     }
                 }
             }
@@ -483,12 +462,14 @@ fn normalize_reference(
     mappings: &BTreeMap<String, PlannedMapping>,
 ) {
     if let Some(reference) = table.get_mut(field) {
-        let key = reference
-            .as_str()
-            .expect("validated reference is a string")
-            .to_owned();
-        *reference = Value::String(mappings[&key].target_code.clone());
+        normalize_reference_value(reference, mappings);
     }
+}
+
+/// Replaces a pack blueprint's logical key with the code its mapping targets.
+fn normalize_reference_value(reference: &mut Value, mappings: &BTreeMap<String, PlannedMapping>) {
+    let key = reference.as_str().expect("validated reference is a string");
+    *reference = Value::String(mappings[key].target_code.clone());
 }
 
 fn normalize_view_references(
@@ -502,7 +483,7 @@ fn normalize_view_references(
             }
         }
     }
-    for collection in ["children", "tabs", "sections"] {
+    for collection in VIEW_NODE_COLLECTIONS {
         if let Some(children) = node.get_mut(collection).and_then(Value::as_array_mut) {
             for child in children {
                 if let Some(child) = child.as_object_mut() {

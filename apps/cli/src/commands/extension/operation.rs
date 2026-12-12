@@ -4,6 +4,7 @@ use clap::Subcommand;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+use crate::commands::extension::extension_path;
 use crate::error::CliError;
 use crate::input::{json_input, json_object_input};
 use crate::transport::{Api, segment};
@@ -73,11 +74,8 @@ pub(crate) async fn extension_operation_command(
                 "source_reference": operation_source(input_file_id),
                 "destination_reference": destination_reference(destination.as_deref())?,
             });
-            api.post_json(
-                &format!("/extensions/{}/operations", segment(extension_id)),
-                body,
-            )
-            .await
+            api.post_json(&extension_path(&extension_id, "/operations"), body)
+                .await
         }
         ExtensionOperationCommand::List => api.get(OPERATION_RUNS_PATH).await,
         ExtensionOperationCommand::Get { run_id } => {

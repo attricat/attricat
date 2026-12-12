@@ -37,14 +37,7 @@ impl AttricatRepository {
         system_tags: Vec<String>,
         system_metadata: Value,
     ) -> Result<Record, RepositoryError> {
-        let files = match (files.is_empty(), uploaded_by) {
-            (true, _) => CreateFileValues::None,
-            (false, Some(uploaded_by)) => CreateFileValues::Staged {
-                uploaded_by,
-                values: files,
-            },
-            (false, None) => return Err(RepositoryError::InvalidFileReferences),
-        };
+        let files = CreateFileValues::staged(files, uploaded_by)?;
         // Movements the create applies update other records in its transaction.
         let repository = self.tracking_record_mutations();
         let mut transaction = self.pool.begin().await?;
@@ -236,19 +229,12 @@ impl AttricatRepository {
         let mut changes = Self::audit_changes(record.id, Vec::new(), after, false);
         mark_defaulted(&mut changes, &defaulted);
         changes.extend(file_changes);
-        let event = self.core_event(
+        let event = self.record_mutation_event(
             RECORD_CREATED_V1,
-            "record",
-            record.id,
-            serde_json::to_value(RecordMutationV1 {
-                record_id: record.id,
-                blueprint_id: record.blueprint_id,
-                blueprint_version: record.blueprint_version,
-                facts: Self::affected_facts(&changes),
-                tags_added: record.system_tags.clone(),
-                tags_removed: Vec::new(),
-            })
-            .expect("record-created payload is serializable"),
+            &record,
+            Self::affected_facts(&changes),
+            record.system_tags.clone(),
+            Vec::new(),
         );
         Ok((record, changes, event))
     }

@@ -48,8 +48,8 @@ const AVATAR_MAX_BYTES: u64 = 10 * 1024 * 1024;
 /// An avatar request's whole body: the file and its multipart framing.
 pub(super) const AVATAR_MAX_BODY_BYTES: usize = AVATAR_MAX_BYTES as usize + 64 * 1024;
 
-/// Owns the staged path even if a multipart stream fails or the request is
-/// cancelled before the handlers reach their explicit cleanup path.
+/// Owns the staged path: dropping it removes the file, whether the upload
+/// finished, a multipart stream failed or the request was cancelled.
 struct TempUpload(PathBuf);
 
 impl Deref for TempUpload {
@@ -140,9 +140,7 @@ pub(super) async fn upload(
         let records = store_uploads(&state, &repository, &staged, mimes).await?;
         let result = repository
             .persist_uploaded_files(record_id, &attribute_code, context_id, records)
-            .await;
-        cleanup(&staged).await;
-        let result = result?;
+            .await?;
         count_upload("success");
         invalidate_data_health(&state, &repository);
         Ok((StatusCode::CREATED, Json(result)))
@@ -185,9 +183,7 @@ pub(super) async fn upload_staged(
                 Some(context_id),
                 records,
             )
-            .await;
-        cleanup(&staged).await;
-        let result = result?;
+            .await?;
         count_upload("success");
         invalidate_data_health(&state, &repository);
         Ok((StatusCode::CREATED, Json(result)))
@@ -250,11 +246,9 @@ pub(super) async fn upload_conversation(
     let (_, staged) = read_upload_parts(&state, &mut multipart, false).await?;
     let mimes = accepted_upload_mimes(&staged, None)?;
     let records = store_uploads(&state, &repository, &staged, mimes).await?;
-    let result = repository
+    let files = repository
         .persist_conversation_uploads(conversation_id, user_id, records)
-        .await;
-    cleanup(&staged).await;
-    let files = result?;
+        .await?;
     count_upload("success");
     invalidate_data_health(&state, &repository);
     Ok((
@@ -294,15 +288,10 @@ pub(super) async fn upload_extension_input(
     let mime = detect_input_mime(&file.signature, &file.display_filename, file.valid_text)
         .filter(|mime| contribution.accepts.iter().any(|accepted| accepted == mime))
         .ok_or_else(ApiError::unsupported_media_type)?;
-    let mut records = store_uploads(&state, &repository, &staged, vec![mime.to_owned()]).await?;
-    let record = records
-        .pop()
-        .ok_or_else(|| ApiError::internal("stored upload is missing"))?;
+    let record = store_upload(&state, &repository, file, mime).await?;
     let uploaded = repository
         .persist_extension_input_upload(&extension_id, user_id, record)
-        .await;
-    cleanup(&staged).await;
-    let uploaded = uploaded?;
+        .await?;
     count_upload("success");
     Ok((
         StatusCode::CREATED,
@@ -342,23 +331,7 @@ async fn read_upload_parts(
         if staged.len() >= state.max_upload_files {
             return Err(ApiError::file_count_exceeded());
         }
-        let original_filename = field
-            .file_name()
-            .ok_or_else(|| ApiError::invalid_file("file name is required"))?
-            .to_owned();
-        let display_filename = sanitize_filename(&original_filename)
-            .ok_or_else(|| ApiError::invalid_file("file name is invalid"))?;
-        let declared_mime = field.content_type().map(ToString::to_string);
-        staged.push(
-            stage_field(
-                field,
-                original_filename,
-                display_filename,
-                declared_mime,
-                state.max_upload_file_bytes,
-            )
-            .await?,
-        );
+        staged.push(stage_field(field, state.max_upload_file_bytes).await?);
     }
     if staged.is_empty() {
         return Err(ApiError::invalid_file("at least one file is required"));
@@ -416,9 +389,7 @@ fn accepted_upload_mimes(
                 return Err(ApiError::file_too_large());
             }
             let allowed = match policy {
-                Some(policy) => {
-                    allowed_by_policy(policy, mime, &file.display_filename, file.byte_size)
-                }
+                Some(policy) => policy.allows(mime, &file.display_filename, file.byte_size),
                 None => is_supported_upload_mime(mime),
             };
             if !declared_mime_matches(file.declared_mime.as_deref(), mime) || !allowed {
@@ -469,6 +440,24 @@ async fn store_uploads(
         .collect())
 }
 
+/// [`store_uploads`] for a single file.
+async fn store_upload(
+    state: &AppState,
+    repository: &AttricatRepository,
+    file: &StagedFile,
+    mime: &str,
+) -> Result<NewUploadedFile, ApiError> {
+    store_uploads(
+        state,
+        repository,
+        std::slice::from_ref(file),
+        vec![mime.to_owned()],
+    )
+    .await?
+    .pop()
+    .ok_or_else(|| ApiError::internal("stored upload is missing"))
+}
+
 /// Replaces the caller's avatar in the active workspace. The upload shares the
 /// streaming, signature validation, object-store and processing pipeline used
 /// by other uploads; the file worker produces the square `avatar` variant.
@@ -491,23 +480,7 @@ pub(super) async fn upload_avatar(
         if staged.is_some() {
             return Err(ApiError::invalid_file("an avatar is exactly one file"));
         }
-        let original_filename = field
-            .file_name()
-            .ok_or_else(|| ApiError::invalid_file("file name is required"))?
-            .to_owned();
-        let display_filename = sanitize_filename(&original_filename)
-            .ok_or_else(|| ApiError::invalid_file("file name is invalid"))?;
-        let declared_mime = field.content_type().map(ToString::to_string);
-        staged = Some(
-            stage_field(
-                field,
-                original_filename,
-                display_filename,
-                declared_mime,
-                state.max_upload_file_bytes.min(AVATAR_MAX_BYTES),
-            )
-            .await?,
-        );
+        staged = Some(stage_field(field, state.max_upload_file_bytes.min(AVATAR_MAX_BYTES)).await?);
     }
     // Dropping `staged` removes its temporary file on every return path.
     let file = staged.ok_or_else(|| ApiError::invalid_file("a file is required"))?;
@@ -515,34 +488,11 @@ pub(super) async fn upload_avatar(
         .filter(|mime| AVATAR_MIME_TYPES.contains(mime))
         .filter(|mime| declared_mime_matches(file.declared_mime.as_deref(), mime))
         .ok_or_else(ApiError::unsupported_media_type)?;
-    let key = format!("files/{}", Uuid::new_v4());
-    reserve_upload_keys(&state, &repository, vec![key.clone()]).await?;
-    state
-        .object_store
-        .put_file(&key, &file.path, Some(mime))
-        .await
-        .map_err(storage_error)?;
-    let result = repository
-        .persist_avatar_upload(
-            user_id,
-            NewUploadedFile {
-                original_filename: file.original_filename.clone(),
-                display_filename: file.display_filename.clone(),
-                mime_type: mime.to_owned(),
-                byte_size: file.byte_size,
-                sha256: file.sha256.clone(),
-                object_key: key.clone(),
-            },
-        )
-        .await;
-    match result {
-        Ok(avatar) => {
-            count_upload("success");
-            invalidate_data_health(&state, &repository);
-            Ok((StatusCode::CREATED, Json(avatar)))
-        }
-        Err(error) => Err(error.into()),
-    }
+    let record = store_upload(&state, &repository, &file, mime).await?;
+    let avatar = repository.persist_avatar_upload(user_id, record).await?;
+    count_upload("success");
+    invalidate_data_health(&state, &repository);
+    Ok((StatusCode::CREATED, Json(avatar)))
 }
 
 pub(super) async fn delete_avatar(
@@ -617,26 +567,21 @@ pub(super) async fn download_variant(
     // never served this way: it may carry EXIF metadata such as location.
     if kind == AVATAR_VARIANT_KIND && repository.is_member_avatar(file_id).await? {
         authorize(&state, FileAccessOperation::AvatarRead { file_id }).await?;
-        return download(
+    } else {
+        authorize_read(
             &state,
-            repository.file_object(file_id, Some(&kind)).await?,
-            &headers,
-        )
-        .await;
-    }
-    authorize_read(
-        &state,
-        &repository,
-        principal,
-        workspace,
-        file_id,
-        |file_id, record_id, blueprint_id| FileAccessOperation::DownloadVariant {
+            &repository,
+            principal,
+            workspace,
             file_id,
-            record_id,
-            blueprint_id,
-        },
-    )
-    .await?;
+            |file_id, record_id, blueprint_id| FileAccessOperation::DownloadVariant {
+                file_id,
+                record_id,
+                blueprint_id,
+            },
+        )
+        .await?;
+    }
     download(
         &state,
         repository.file_object(file_id, Some(&kind)).await?,
@@ -832,13 +777,19 @@ fn safe_download_name(filename: &str) -> String {
     }
 }
 
+/// Streams one file part to a temporary file, which is removed when the
+/// returned file, or this call on failure, is dropped.
 async fn stage_field(
     mut field: axum::extract::multipart::Field<'_>,
-    original_filename: String,
-    display_filename: String,
-    declared_mime: Option<String>,
     max_bytes: u64,
 ) -> Result<StagedFile, ApiError> {
+    let original_filename = field
+        .file_name()
+        .ok_or_else(|| ApiError::invalid_file("file name is required"))?
+        .to_owned();
+    let display_filename = sanitize_filename(&original_filename)
+        .ok_or_else(|| ApiError::invalid_file("file name is invalid"))?;
+    let declared_mime = field.content_type().map(ToString::to_string);
     let path = TempUpload(std::env::temp_dir().join(format!("attricat-upload-{}", Uuid::new_v4())));
     let mut output = fs::File::create(&path)
         .await
@@ -854,7 +805,6 @@ async fn stage_field(
     {
         size = size.saturating_add(chunk.len() as u64);
         if size > max_bytes {
-            let _ = fs::remove_file(&path).await;
             return Err(ApiError::file_too_large());
         }
         if signature.len() < SIGNATURE_SNIFF_BYTES {
@@ -874,7 +824,6 @@ async fn stage_field(
         .await
         .map_err(|_| ApiError::internal("temporary upload could not be written"))?;
     if size == 0 {
-        let _ = fs::remove_file(&path).await;
         return Err(ApiError::invalid_file("file must not be empty"));
     }
     Ok(StagedFile {
@@ -905,16 +854,8 @@ fn declared_mime_matches(declared: Option<&str>, detected: &str) -> bool {
         || (detected == "text/plain"
             && declared.is_some_and(|value| DELIMITED_TEXT_DECLARED_TYPES.contains(&value)))
 }
-fn allowed_by_policy(policy: &FilePolicy, mime: &str, filename: &str, size: u64) -> bool {
-    policy.allows(mime, filename, size)
-}
 fn count_upload(outcome: &'static str) {
     metrics::counter!("attricat_file_uploads_total", "outcome" => outcome).increment(1);
-}
-async fn cleanup(files: &[StagedFile]) {
-    for file in files {
-        let _ = fs::remove_file(&file.path).await;
-    }
 }
 async fn reserve_upload_keys(
     state: &AppState,
@@ -1029,9 +970,9 @@ mod tests {
     #[test]
     fn policy_constrains_type_extension_and_size() {
         let policy = policy();
-        assert!(allowed_by_policy(&policy, "image/png", "photo.PNG", 1024));
-        assert!(!allowed_by_policy(&policy, "image/jpeg", "photo.jpg", 1));
-        assert!(!allowed_by_policy(&policy, "image/png", "photo.png", 1025));
+        assert!(policy.allows("image/png", "photo.PNG", 1024));
+        assert!(!policy.allows("image/jpeg", "photo.jpg", 1));
+        assert!(!policy.allows("image/png", "photo.png", 1025));
     }
     #[test]
     fn delimited_text_may_declare_its_own_type_but_nothing_else_may() {
@@ -1065,7 +1006,7 @@ mod tests {
         for mime in SUPPORTED_UPLOAD_MIME_TYPES {
             assert!(is_supported_upload_mime(mime), "{mime} should be accepted");
             assert!(
-                allowed_by_policy(&unrestricted, mime, "upload.bin", 1),
+                unrestricted.allows(mime, "upload.bin", 1),
                 "{mime} should be accepted by an unrestricted attribute"
             );
         }
@@ -1076,7 +1017,7 @@ mod tests {
         ] {
             assert!(!is_supported_upload_mime(mime), "{mime} should be rejected");
             assert!(
-                !allowed_by_policy(&unrestricted, mime, "upload.bin", 1),
+                !unrestricted.allows(mime, "upload.bin", 1),
                 "{mime} should be rejected by an unrestricted attribute"
             );
         }

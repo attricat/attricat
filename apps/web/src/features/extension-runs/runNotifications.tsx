@@ -4,7 +4,7 @@ import { toast } from '../../components/toast';
 import i18n from '../../i18n';
 import { failedRunCount, failedRunResults, type ExtensionRun } from './schemas';
 import { useRunWatchStore } from './runWatchStore';
-import { extensionRunStatuses } from './constants';
+import { extensionRunPagePath, extensionRunStatuses } from './constants';
 
 type Navigate = UseNavigateResult<string>;
 
@@ -15,7 +15,7 @@ const viewRunAction = (runId: string, navigate: Navigate) => (
     color="inherit"
     onClick={() =>
       void navigate({
-        to: '/profile/extension-runs/$runId',
+        to: extensionRunPagePath,
         params: { runId },
       })
     }

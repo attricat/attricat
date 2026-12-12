@@ -85,17 +85,9 @@ export const updateFileReferences = (
 export const uploadConversationFiles = async (
   conversationId: string,
   files: File[],
-) => {
-  const data = new FormData();
-  files.forEach((file) =>
-    data.append(
-      files.length === 1 ? uploadFormFields.file : uploadFormFields.files,
-      file,
-    ),
-  );
-  return request(
+) =>
+  request(
     `/api/agent/conversations/${uuidSegment(conversationId)}/uploads`,
     conversationUploadResultSchema,
-    { method: 'POST', body: data },
+    { method: 'POST', body: uploadFormData(files) },
   );
-};

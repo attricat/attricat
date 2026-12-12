@@ -30,8 +30,6 @@ export const useRecordReadAhead = (
   useEffect(() => {
     void client.prefetchInfiniteQuery(recordApprovalsOptions(recordId));
     void client.prefetchInfiniteQuery(recordRetentionHoldsOptions(recordId));
-  }, [client, recordId]);
-  useEffect(() => {
     void client.prefetchInfiniteQuery(recordFindingsOptions(recordId));
     void client.prefetchQuery(recordFindingCountOptions(recordId));
     void client.prefetchQuery(recordRuleRunsOptions(recordId));

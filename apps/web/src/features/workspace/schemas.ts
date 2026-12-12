@@ -4,6 +4,7 @@ import {
   bulkEditPolicies,
   exploreNavigationSectionMaxLength,
   maxBulkEditMaxRecords,
+  roleCodePattern,
   scopeTypes,
 } from './constants';
 
@@ -86,7 +87,7 @@ export const invitationInputSchema = grantInputSchema.extend({
   email: z.string(),
   expires_at: z.string().datetime({ offset: true }),
 });
-export const roleCodeSchema = z.string().regex(/^[a-z][a-z0-9_-]*$/);
+export const roleCodeSchema = z.string().regex(roleCodePattern);
 export const roleInputSchema = z.object({
   code: roleCodeSchema,
   permissions: permissionCodesSchema,

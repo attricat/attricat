@@ -16,10 +16,7 @@ export const attributeForReusable = (
   tags: reusable.tags,
   target_blueprint_code: reusable.target_blueprint_code,
   target_cardinality: reusable.target_cardinality,
-  value_schema:
-    reusable.value_schema === null
-      ? null
-      : (reusable.value_schema as Attribute['value_schema']),
+  value_schema: reusable.value_schema as Attribute['value_schema'],
   value_type: reusable.value_type,
 });
 

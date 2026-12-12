@@ -9,7 +9,11 @@ use attricat_validation::{CODE_PATTERN, is_valid_code, validate_json_schema_defi
 use schemars::{JsonSchema, generate::SchemaSettings};
 use serde::Deserialize;
 
-use crate::ast::{MAX_CONNECTOR_INTERVAL_SECONDS, MIN_CONNECTOR_INTERVAL_SECONDS};
+use crate::ast::{
+    ACYCLIC_HIERARCHY, CONNECTOR_EXPORT, CONNECTOR_IMPORT, MAX_CONNECTOR_INTERVAL_SECONDS,
+    MAX_TRIGGER_DEBOUNCE_SECONDS, MIN_CONNECTOR_INTERVAL_SECONDS, MIN_TRIGGER_DEBOUNCE_SECONDS,
+    TREE_HIERARCHY,
+};
 use crate::{
     AttributeDeclaration, BlueprintDefinition, BlueprintError, BlueprintKind,
     CONNECTOR_JOB_DIRECTIONS, CONNECTOR_TRIGGER_EVENTS, ConnectorJobDefinition, FilePolicy,
@@ -18,7 +22,6 @@ use crate::{
 };
 use crate::{GeneratedValue, MAX_GENERATED_FORMAT_CHARS, MAX_GENERATED_NUMBER};
 
-/// `one_to_one` is relationship shorthand for both directions set to `one`.
 /// Relationship shorthand for both directions set to `one`. Parsing expands
 /// it, so it is never stored.
 pub const ONE_TO_ONE_CARDINALITY: &str = "one_to_one";
@@ -479,8 +482,8 @@ fn validate_connector_jobs(
             )));
         }
         if !CONNECTOR_JOB_DIRECTIONS.contains(&job.direction.as_str())
-            || (job.direction == "import" && job.context.is_none())
-            || (job.direction == "export" && job.input_file_id.is_some())
+            || (job.direction == CONNECTOR_IMPORT && job.context.is_none())
+            || (job.direction == CONNECTOR_EXPORT && job.input_file_id.is_some())
             || job.interval_seconds.is_some_and(|seconds| {
                 !(MIN_CONNECTOR_INTERVAL_SECONDS..=MAX_CONNECTOR_INTERVAL_SECONDS)
                     .contains(&seconds)
@@ -496,11 +499,13 @@ fn validate_connector_jobs(
             validate_code(context, "connector job context")?;
         }
         if job.connection.as_deref().is_some_and(|connection| {
-            job.direction != "export" || !attricat_validation::is_valid_connection_key(connection)
+            job.direction != CONNECTOR_EXPORT
+                || !attricat_validation::is_valid_connection_key(connection)
         }) || job.trigger.as_ref().is_some_and(|trigger| {
-            job.direction != "export"
+            job.direction != CONNECTOR_EXPORT
                 || trigger.events.is_empty()
-                || !(1..=3600).contains(&trigger.debounce_seconds)
+                || !(MIN_TRIGGER_DEBOUNCE_SECONDS..=MAX_TRIGGER_DEBOUNCE_SECONDS)
+                    .contains(&trigger.debounce_seconds)
                 || trigger
                     .events
                     .iter()
@@ -554,12 +559,7 @@ fn parse_local_attribute(
     }
     let has_file_policy = (attribute.cardinality.is_some()
         && value_type != ValueType::Relationship)
-        || attribute.ordered.is_some()
-        || !attribute.allowed_mime_groups.is_empty()
-        || !attribute.allowed_extensions.is_empty()
-        || attribute.max_bytes.is_some()
-        || !attribute.purposes.is_empty()
-        || attribute.image_only.is_some();
+        || attribute.declares_file_options();
     if value_type != ValueType::File && has_file_policy {
         return Err(BlueprintError::InvalidAttributeDeclaration(attribute.code));
     }
@@ -577,7 +577,7 @@ fn parse_local_attribute(
             let declared =
                 |code: Option<&str>, default| code.map_or(Some(default), Cardinality::parse);
             // A tree gives every record at most one parent.
-            let default = if hierarchy.as_deref() == Some("tree") {
+            let default = if hierarchy == Some(TREE_HIERARCHY) {
                 Cardinality::One
             } else {
                 Cardinality::Many
@@ -594,7 +594,7 @@ fn parse_local_attribute(
                 }
             }
         };
-        if hierarchy.as_deref() == Some("tree") && cardinality != Cardinality::One {
+        if hierarchy == Some(TREE_HIERARCHY) && cardinality != Cardinality::One {
             return Err(BlueprintError::InvalidRelationshipHierarchy {
                 code: attribute.code,
                 message: "a tree allows at most one target per record; use cardinality: one".into(),
@@ -737,7 +737,7 @@ fn parse_local_attribute(
             target_blueprints,
             cardinality,
             target_cardinality,
-            hierarchy,
+            hierarchy: hierarchy.map(str::to_owned),
             tags: attribute.tags,
             context_fallback,
             context_editable,
@@ -763,12 +763,7 @@ fn parse_extension_attribute(
         || attribute.declares_relationship_targets()
         || attribute.cardinality.is_some()
         || attribute.target_cardinality.is_some()
-        || attribute.ordered.is_some()
-        || !attribute.allowed_mime_groups.is_empty()
-        || !attribute.allowed_extensions.is_empty()
-        || attribute.max_bytes.is_some()
-        || !attribute.purposes.is_empty()
-        || attribute.image_only.is_some()
+        || attribute.declares_file_options()
     {
         return Err(BlueprintError::InvalidAttributeDeclaration(attribute.code));
     }
@@ -844,8 +839,20 @@ impl RawAttributeDeclaration {
             || self.tree.is_some()
     }
 
+    /// Whether the declaration sets upload options, which only file
+    /// attributes take. `cardinality` is not one: relationships declare it too.
+    fn declares_file_options(&self) -> bool {
+        self.ordered.is_some()
+            || !self.allowed_mime_groups.is_empty()
+            || !self.allowed_extensions.is_empty()
+            || self.max_bytes.is_some()
+            || !self.purposes.is_empty()
+            || self.image_only.is_some()
+    }
+
     /// Whether the declaration sets options only a local attribute may have:
-    /// a generated value, a balance, a target scope or owned records.
+    /// owned records, a generated value, a balance, a target scope, a picker
+    /// filter or a default from a related record.
     fn declares_local_only_options(&self) -> bool {
         self.blueprint.is_some()
             || self.back_link.is_some()
@@ -1019,7 +1026,7 @@ fn parse_relationship_hierarchy(
     blueprint_code: &str,
     kind: &BlueprintKind,
     targets: &[String],
-) -> Result<Option<String>, BlueprintError> {
+) -> Result<Option<&'static str>, BlueprintError> {
     let invalid = |message: &str| BlueprintError::InvalidRelationshipHierarchy {
         code: attribute.code.clone(),
         message: message.to_owned(),
@@ -1028,8 +1035,8 @@ fn parse_relationship_hierarchy(
         (_, Some(true)) if attribute.acyclic == Some(false) => {
             return Err(invalid("a tree is always acyclic; remove acyclic = false"));
         }
-        (_, Some(true)) => "tree",
-        (Some(true), _) => "acyclic",
+        (_, Some(true)) => TREE_HIERARCHY,
+        (Some(true), _) => ACYCLIC_HIERARCHY,
         _ => return Ok(None),
     };
     // Cycle checks follow direct default-context edges. Contextual overrides
@@ -1047,7 +1054,7 @@ fn parse_relationship_hierarchy(
             "a hierarchy must be able to target its own blueprint '{blueprint_code}'"
         )));
     }
-    Ok(Some(hierarchy.to_owned()))
+    Ok(Some(hierarchy))
 }
 
 fn validate_unique_keys(
@@ -1274,21 +1281,16 @@ fn parse_json_schema(
     source: Option<String>,
     field: &str,
 ) -> Result<Option<serde_json::Value>, BlueprintError> {
-    let Some(source) = source else {
-        return Ok(None);
-    };
-    let schema =
-        serde_json::from_str(&source).map_err(|error| BlueprintError::InvalidJsonSchema {
-            field: field.to_owned(),
-            message: error.to_string(),
+    let schema = parse_json_value(source, field)?;
+    if let Some(schema) = &schema {
+        validate_json_schema_definition(schema).map_err(|message| {
+            BlueprintError::InvalidJsonSchema {
+                field: field.to_owned(),
+                message,
+            }
         })?;
-    validate_json_schema_definition(&schema).map_err(|message| {
-        BlueprintError::InvalidJsonSchema {
-            field: field.to_owned(),
-            message,
-        }
-    })?;
-    Ok(Some(schema))
+    }
+    Ok(schema)
 }
 
 pub(crate) fn validate_code(value: &str, field: &'static str) -> Result<(), BlueprintError> {
@@ -1317,24 +1319,16 @@ fn validate_description(value: &str, field: &'static str) -> Result<(), Blueprin
 }
 
 fn parse_selection(code: &str, source: &str) -> Result<(String, String), BlueprintError> {
-    let Some((include_alias, attribute_code)) = source.split_once('.') else {
-        return Err(BlueprintError::InvalidSelection {
+    match source.split_once('.') {
+        // The selected attribute keeps its code, which is never empty or dotted.
+        Some((include_alias, attribute_code))
+            if !include_alias.is_empty() && attribute_code == code =>
+        {
+            Ok((include_alias.to_owned(), attribute_code.to_owned()))
+        }
+        _ => Err(BlueprintError::InvalidSelection {
             code: code.to_owned(),
             selection: source.to_owned(),
-        });
-    };
-    if include_alias.is_empty() || attribute_code.is_empty() || attribute_code.contains('.') {
-        return Err(BlueprintError::InvalidSelection {
-            code: code.to_owned(),
-            selection: source.to_owned(),
-        });
+        }),
     }
-    if code != attribute_code {
-        return Err(BlueprintError::InvalidSelection {
-            code: code.to_owned(),
-            selection: source.to_owned(),
-        });
-    }
-
-    Ok((include_alias.to_owned(), attribute_code.to_owned()))
 }

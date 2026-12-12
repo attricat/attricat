@@ -99,8 +99,13 @@ export const RecordFormAttributeEditor = ({
   const resolvedValue = resolvedValues[attribute.code];
   // The context a shown value comes from; a value without one is not inherited.
   const sourceContext = resolvedValue?.source_context;
+  const hasLocalValue = hasLocalFormValue(
+    existingValues,
+    attribute.code,
+    contextId,
+  );
   const inherited =
-    !hasLocalFormValue(existingValues, attribute.code, contextId) &&
+    !hasLocalValue &&
     sourceContext !== undefined &&
     sourceContext.id !== contextId;
   const defaultOnly = isDefaultContextOnly(
@@ -121,7 +126,7 @@ export const RecordFormAttributeEditor = ({
     attribute.context_fallback !== attributeContextFallbacks.none &&
     attribute.value_type !== attributeValueTypes.relationship &&
     attribute.value_type !== attributeValueTypes.file &&
-    hasLocalFormValue(existingValues, attribute.code, contextId);
+    hasLocalValue;
   const savedStatus = savedStatusState(
     attribute,
     statusSavedValues,

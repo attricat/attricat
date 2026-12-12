@@ -42,13 +42,12 @@ export const relationshipTargetsForForm = (
       const targetRecordIds = relationshipIdsForField(
         fields[attribute.code] ?? '',
       );
-      const result = z.array(z.uuid()).safeParse(targetRecordIds);
-      return result.success
+      return relationshipIdsAreValid(targetRecordIds)
         ? [
             {
               attribute_code: attribute.code,
               context_id: contextId,
-              target_record_ids: result.data,
+              target_record_ids: targetRecordIds,
             },
           ]
         : [];

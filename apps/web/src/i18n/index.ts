@@ -2,6 +2,11 @@ import i18n, { type BackendModule, type FormatterModule } from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import { initReactI18next } from 'react-i18next';
 import {
+  readStored,
+  storageAreas,
+  writeStored,
+} from '../components/browserStorage';
+import {
   isLexiconNamespace,
   lexiconBackend,
 } from '../features/lexicon/lexicon';
@@ -71,24 +76,13 @@ export const i18nReady = i18n
     },
   });
 
-const storedLanguage = () => {
-  try {
-    return localStorage.getItem(languageStorageKey);
-  } catch {
-    return null;
-  }
-};
-
 /**
  * Shows the app in a language and remembers it in this browser, so the
  * sign-in page keeps it. `useChooseLanguage` also saves it to the account.
  */
 export const chooseLanguage = async (language: SupportedLanguage) => {
-  try {
-    localStorage.setItem(languageStorageKey, language);
-  } catch {
-    // Without storage the pick lasts until the page reloads.
-  }
+  // Without storage the pick lasts until the page reloads.
+  writeStored(storageAreas.local, languageStorageKey, language);
   await i18n.changeLanguage(language);
 };
 
@@ -99,7 +93,7 @@ export const chooseLanguage = async (language: SupportedLanguage) => {
 export const applyInstallationLanguage = async (
   language: SupportedLanguage | null,
 ) => {
-  if (!language || storedLanguage()) return;
+  if (!language || readStored(storageAreas.local, languageStorageKey)) return;
   await i18n.changeLanguage(language);
 };
 

@@ -17,7 +17,7 @@ use crate::commands::extension::schedule::{ExtensionScheduleCommand, extension_s
 use crate::commands::lexicon::lexicon_request;
 use crate::commands::notification::notification_request;
 use crate::commands::record::migrate_records;
-use crate::commands::rule::{RuleCommand, rule_command};
+use crate::commands::rule::{FindingFilterArgs, RuleCommand, rule_command};
 use crate::commands::saved_view::{changed_saved_view, explorer_link};
 use crate::commands::solution_pack::{
     BlueprintPublicationArgument, SolutionPackApplicationsCommand, SolutionPackChecksCommand,

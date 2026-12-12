@@ -6,6 +6,7 @@ import {
   extensionCapabilities,
   extensionProtocolErrors,
   extensionOutlets,
+  recordPageActionOutlets,
 } from './constants';
 import { recordQueryKeys } from '../records/queryKeys';
 import { ruleQueryKeys } from '../rules/queryKeys';
@@ -18,12 +19,6 @@ const recordRefreshOutlets = new Set<ExtensionContribution['outlet']>([
   extensionOutlets.recordTab,
 ]);
 
-/** Action outlets on a record page, whose dialogs act on that one record. */
-const recordActionOutlets = new Set<string>([
-  extensionOutlets.recordAction,
-  extensionOutlets.recordHeaderAction,
-]);
-
 /**
  * The record a host-supplied context describes. A dialog receives its
  * action's context instead, which names the current record only when the
@@ -34,7 +29,7 @@ const contextRecordId = (context: Record<string, unknown>) => {
   const action = parseActionContext(context);
   if (
     action &&
-    recordActionOutlets.has(action.outlet) &&
+    recordPageActionOutlets.has(action.outlet) &&
     action.record_ids.length === 1
   )
     return action.record_ids[0];

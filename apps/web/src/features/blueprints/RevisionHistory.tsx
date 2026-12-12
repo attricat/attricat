@@ -1,8 +1,6 @@
-import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import {
   Box,
-  Button,
   Table,
   TableBody,
   TableCell,
@@ -13,6 +11,7 @@ import {
 import type { Blueprint } from './api';
 import { ActionsHeaderCell } from '../../components/ActionsHeaderCell';
 import { RevisionStatusChip } from '../../components/RevisionStatusChip';
+import { RouterButton } from '../../components/RouterLink';
 import { Timestamp } from '../../time/Timestamp';
 import { useCanOn } from '../auth/useCan';
 import { capabilities, accessTargetKinds } from '../auth/capabilities';
@@ -77,15 +76,16 @@ export const RevisionHistory = ({
                 </TableCell>
                 <TableCell align="right">
                   {canEdit && (
-                    <Link
+                    <RouterButton
                       params={{
                         blueprintId,
                         version: String(revision.version),
                       }}
+                      size="small"
                       to="/manage/blueprints/$blueprintId/revisions/$version/new"
                     >
-                      <Button size="small">{t('blueprints.edit')}</Button>
-                    </Link>
+                      {t('blueprints.edit')}
+                    </RouterButton>
                   )}
                 </TableCell>
               </TableRow>

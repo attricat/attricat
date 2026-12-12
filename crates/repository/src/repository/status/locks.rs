@@ -30,12 +30,7 @@ impl AttricatRepository {
         let before = self
             .record_values(transaction, record, RecordState::Before)
             .await?;
-        let after = write
-            .after_record(transaction, self.workspace_id.0, record.id)
-            .await?
-            .unwrap_or_else(|| {
-                RecordValues::empty(record.id, record.blueprint_id, record.blueprint_version)
-            });
+        let after = self.written_values(transaction, record, write).await?;
         let all_codes = attribute_codes(&[&before, &after]);
         for lock in locks {
             let path = tree.path(lock.context.id, true)?;
@@ -63,7 +58,7 @@ impl AttricatRepository {
         attributes: &'a [StatusAttribute],
         tree: &'a ContextTree,
     ) -> Result<Vec<ActiveLock<'a>>, RepositoryError> {
-        let projection = record.projections.get("preview").unwrap_or(&Value::Null);
+        let projection = saved_preview(record);
         let mut locks = Vec::new();
         let controlled: Vec<&StatusAttribute> = attributes
             .iter()

@@ -7,7 +7,7 @@ import {
 } from '../../components/yamlOutline';
 import { yamlKey } from '../../components/yamlSyntax';
 import { lineEnd, lineStart } from './textLines';
-import { yamlIndentUnit } from './constants';
+import { indented, itemLines } from './definitionPlaceholders';
 import { separatesNewItem } from './listItemSpacing';
 
 const snippetPlacements = {
@@ -327,13 +327,9 @@ const blockAt = (outline: YamlOutline, path: YamlPath) =>
     (collection) => !collection.flow && samePath(collection.path, path),
   );
 
-/** How many children a block collection has. */
-const childCount = (outline: YamlOutline, block: YamlCollection) =>
-  outline.entries.filter(
-    ({ path }) =>
-      path.length === block.path.length + 1 &&
-      samePath(path.slice(0, -1), block.path),
-  ).length;
+/** A block collection's children: its keys or its items. */
+const childrenOf = (outline: YamlOutline, block: YamlCollection) =>
+  outline.entries.filter(({ path }) => samePath(path.slice(0, -1), block.path));
 
 /** The column of a block collection's children: its keys or its dashes. */
 const childIndent = (
@@ -341,11 +337,7 @@ const childIndent = (
   outline: YamlOutline,
   block: YamlCollection,
 ) => {
-  const first = outline.entries.find(
-    ({ path }) =>
-      path.length === block.path.length + 1 &&
-      samePath(path.slice(0, -1), block.path),
-  );
+  const [first] = childrenOf(outline, block);
   if (!first) return 0;
   const column = first.range.start - lineStart(text, first.range.start);
   // A sequence item's content follows its `- `.
@@ -386,14 +378,9 @@ export const snippetEdit = (text: string, snippet: DefinitionSnippet) => {
   while (depth > 0 && !host) host = blockAt(outline, parent.slice(0, --depth));
 
   let body =
-    snippet.placement === snippetPlacements.item
-      ? lines.map((line, index) => (index ? yamlIndentUnit : '- ') + line)
-      : lines;
+    snippet.placement === snippetPlacements.item ? itemLines(lines) : lines;
   for (const key of parent.slice(depth).reverse())
-    body = [
-      `${yamlKey(String(key))}:`,
-      ...body.map((line) => yamlIndentUnit + line),
-    ];
+    body = [`${yamlKey(String(key))}:`, ...indented(body)];
 
   if (!host) {
     const trimmed = text.trimEnd();
@@ -418,7 +405,7 @@ export const snippetEdit = (text: string, snippet: DefinitionSnippet) => {
     snippet.placement === snippetPlacements.item &&
     depth === parent.length &&
     body.length > 1
-      ? separatesNewItem(childCount(outline, host), separated)
+      ? separatesNewItem(childrenOf(outline, host).length, separated)
       : separated;
   const spacing = spaced ? '\n' : '';
   return {

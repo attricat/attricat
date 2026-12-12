@@ -89,13 +89,15 @@ export const LexiconPage = ({
   ].sort();
   const term = filter.trim().toLowerCase();
   const languageEntries = (entries.data ?? []).filter(
-    (entry) =>
-      entry.language === language &&
-      (!term ||
+    (entry) => entry.language === language,
+  );
+  const shownEntries = term
+    ? languageEntries.filter((entry) =>
         [entry.key, entry.context ?? '', entry.text].some((value) =>
           value.toLowerCase().includes(term),
-        )),
-  );
+        ),
+      )
+    : languageEntries;
   const unusedReferences = new Set(
     (report.data?.orphaned ?? [])
       .filter((orphan) => orphan.languages.includes(language))
@@ -197,14 +199,14 @@ export const LexiconPage = ({
             </Typography>
             <Typography color="textSecondary" variant="body2">
               {t('lexicon.translationCount', {
-                count: languageEntries.length,
+                count: shownEntries.length,
               })}
             </Typography>
           </Box>
-          {languageEntries.length > 0 ? (
+          {shownEntries.length > 0 ? (
             <LexiconEntriesTable
               canEdit={canEdit}
-              entries={languageEntries}
+              entries={shownEntries}
               onDelete={(entry) => setDialog({ kind: 'delete', entry })}
               onEdit={(entry) => setDialog({ kind: 'edit', entry })}
               unusedReferences={unusedReferences}
@@ -225,11 +227,7 @@ export const LexiconPage = ({
         <LexiconEntryDialog
           existingIds={
             // Every entry of the language, not only those the filter shows.
-            new Set(
-              (entries.data ?? [])
-                .filter((entry) => entry.language === language)
-                .map((entry) => lexiconEntryId(entry)),
-            )
+            new Set(languageEntries.map(lexiconEntryId))
           }
           initial={dialog.draft}
           language={language}

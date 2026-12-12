@@ -490,8 +490,6 @@ pub struct AuditContext {
     pub agent: Option<AgentAuditAttribution>,
 }
 
-/// Durable executor and approval provenance for an agent mutation. This is
-/// stored in normalized audit columns, not reconstructed from metadata.
 #[derive(Clone)]
 pub struct AuditEventChange {
     pub record_id: Uuid,
@@ -508,6 +506,8 @@ pub struct AuditEventChange {
     pub origin: Option<&'static str>,
 }
 
+/// Durable executor and approval provenance for an agent mutation. This is
+/// stored in normalized audit columns, not reconstructed from metadata.
 #[derive(Clone)]
 pub struct AgentAuditAttribution {
     pub run_id: Uuid,
@@ -590,13 +590,17 @@ impl AttricatRepository {
         event: &crate::domain_events::DomainEvent,
         handler_name: &str,
     ) -> Self {
+        let initiating_actor_user_id =
+            event_metadata_uuid(event, INITIATING_ACTOR_USER_ID_METADATA_KEY);
+        let initiating_actor_token_id =
+            event_metadata_uuid(event, INITIATING_ACTOR_TOKEN_ID_METADATA_KEY);
         let mut repository = self.clone();
         repository.event_context = Some(EventCommandContext {
             correlation_id: event.correlation_id,
             causation_id: event.id,
             handler_name: handler_name.to_owned(),
-            initiating_actor_user_id: event_metadata_uuid(event, "initiating_actor_user_id"),
-            initiating_actor_token_id: event_metadata_uuid(event, "initiating_actor_token_id"),
+            initiating_actor_user_id,
+            initiating_actor_token_id,
             workflow_causal_depth: event
                 .metadata
                 .get(workflow_runs::CAUSAL_DEPTH_METADATA_KEY)
@@ -615,8 +619,8 @@ impl AttricatRepository {
         // recovered from the durable event envelope, never supplied by a worker.
         if repository.audit_context.is_none() {
             repository.audit_context = Some(AuditContext {
-                actor_user_id: event_metadata_uuid(event, "initiating_actor_user_id"),
-                actor_token_id: event_metadata_uuid(event, "initiating_actor_token_id"),
+                actor_user_id: initiating_actor_user_id,
+                actor_token_id: initiating_actor_token_id,
                 request_id: Uuid::new_v4(),
                 correlation_id: event.correlation_id,
                 action: format!("{}.execute", handler_name),
@@ -732,21 +736,25 @@ impl AttricatRepository {
     }
 }
 
+/// Why a record's publications are reconciled when one of its mutations is
+/// staged, and the reason recorded when that withdraws them.
+const RECORD_CHANGED_REASON: &str = "record_changed";
+
 /// The audit action of every workflow action's mutation.
 pub(super) const WORKFLOW_AUDIT_ACTION: &str = "workflow.execute";
+
+/// Event metadata keys naming the user, and the personal API token, whose
+/// request started the chain of events a handler is reacting to.
+pub(super) const INITIATING_ACTOR_USER_ID_METADATA_KEY: &str = "initiating_actor_user_id";
+pub(super) const INITIATING_ACTOR_TOKEN_ID_METADATA_KEY: &str = "initiating_actor_token_id";
 
 fn event_metadata_uuid(event: &crate::domain_events::DomainEvent, key: &str) -> Option<Uuid> {
     event.metadata.get(key)?.as_str()?.parse().ok()
 }
 
-fn initiating_actor_metadata(audit: Option<&AuditContext>) -> Value {
-    let mut metadata = Value::Object(serde_json::Map::new());
-    add_initiating_actor_metadata(&mut metadata, audit);
-    metadata
-}
-
 fn event_metadata(audit: Option<&AuditContext>, is_worker: bool) -> Value {
-    let mut metadata = initiating_actor_metadata(audit);
+    let mut metadata = Value::Object(Map::new());
+    add_initiating_actor_metadata(&mut metadata, audit);
     if is_worker
         && let (Some(target), Some(source)) = (
             metadata.as_object_mut(),
@@ -765,13 +773,13 @@ fn add_initiating_actor_metadata(metadata: &mut Value, audit: Option<&AuditConte
     };
     if let Some(actor_user_id) = audit.and_then(|context| context.actor_user_id) {
         metadata.insert(
-            "initiating_actor_user_id".to_owned(),
+            INITIATING_ACTOR_USER_ID_METADATA_KEY.to_owned(),
             Value::String(actor_user_id.to_string()),
         );
     }
     if let Some(actor_token_id) = audit.and_then(|context| context.actor_token_id) {
         metadata.insert(
-            "initiating_actor_token_id".to_owned(),
+            INITIATING_ACTOR_TOKEN_ID_METADATA_KEY.to_owned(),
             Value::String(actor_token_id.to_string()),
         );
     }
@@ -874,8 +882,6 @@ impl AttricatRepository {
         self.authorization_actor
     }
 
-    /// Filters related-record hydration without changing unrestricted system
-    /// reads. The caller still authorizes the root record separately.
     /// Whether `record_id` is in a set [`Self::actor_readable_record_ids`]
     /// returned; without an actor (`None`) every record is.
     pub(crate) fn actor_may_read(readable: &Option<HashSet<Uuid>>, record_id: &Uuid) -> bool {
@@ -884,6 +890,8 @@ impl AttricatRepository {
             .is_none_or(|readable| readable.contains(record_id))
     }
 
+    /// Filters related-record hydration without changing unrestricted system
+    /// reads. The caller still authorizes the root record separately.
     pub(crate) async fn actor_readable_record_ids(
         &self,
         record_ids: &[Uuid],
@@ -993,15 +1001,13 @@ impl AttricatRepository {
         crate::extensions::validate_schema(&contract.schema, &payload)
             .map_err(|error| RepositoryError::InvalidExtension(error.to_string()))?;
         let repository = self.for_extension(extension_id);
-        let mut transaction = repository.pool.begin().await?;
-        repository.ensure_task_fence(&mut transaction).await?;
         let mut event =
             repository.core_event(&contract.event_type, aggregate_kind, aggregate_id, payload);
         event.metadata = serde_json::json!({"event_contract": contract_id, "event_contract_version": contract.version});
-        repository.write_audit_event(&mut transaction).await?;
-        repository.enqueue_event(&mut transaction, event).await?;
-        transaction.commit().await?;
-        Ok(())
+        let transaction = repository.pool.begin().await?;
+        repository
+            .commit_mutation_with_event(transaction, event)
+            .await
     }
 
     pub(crate) fn core_event(
@@ -1150,7 +1156,7 @@ impl AttricatRepository {
         }
         self.ensure_task_fence(transaction).await?;
         let retained = self
-            .reconcile_record_publication(transaction, event.aggregate_id, "record_changed")
+            .reconcile_record_publication(transaction, event.aggregate_id, RECORD_CHANGED_REASON)
             .await?;
         let publication_metadata = match retained {
             Some(retained) => serde_json::json!({
@@ -1160,7 +1166,7 @@ impl AttricatRepository {
             }),
             None => serde_json::json!({
                 "disposition": "withdrawn",
-                "reason": "record_changed",
+                "reason": RECORD_CHANGED_REASON,
             }),
         };
         event.metadata["publication"] = publication_metadata.clone();
@@ -1257,7 +1263,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         .await?;
         self.ensure_workspace_system_user(workspace_id).await?;
         self.reconcile_needs_attention_tags(workspace_id).await?;
-        let scoped = AttricatRepository::system(self.pool.clone()).for_workspace(workspace_id);
+        let scoped = AttricatRepository::new(self.pool.clone(), workspace_id);
         for consumer in [
             attricat_events::RULES_EVENT_CONSUMER,
             attricat_events::WORKFLOWS_EVENT_CONSUMER,

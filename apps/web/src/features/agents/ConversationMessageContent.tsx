@@ -9,6 +9,7 @@ import { JsonBlock } from '../../components/JsonValue';
 import { messageRoles } from './constants';
 import { isAppLink } from './appLinks';
 import { DetailsAccordion } from './DetailsAccordion';
+import { callName } from './toolActivity';
 import {
   githubMarkdownPlugins,
   githubMarkdownStyles,
@@ -28,12 +29,7 @@ const JsonDetails = ({
 
 const ToolCall = ({ call }: { call: unknown }) => {
   const { t } = useTranslation();
-  const functionCall =
-    isRecord(call) && isRecord(call.function) ? call.function : null;
-  const name =
-    typeof functionCall?.name === 'string'
-      ? functionCall.name
-      : t('agents.unknownTool');
+  const name = callName(call) ?? t('agents.unknownTool');
 
   return (
     <Stack spacing={1}>

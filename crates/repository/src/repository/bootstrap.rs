@@ -9,6 +9,50 @@ use super::{
 
 use super::roles::OWNER_ROLE_ID;
 
+/// Ensures the user with `email` exists, belongs to the workspace and holds
+/// the role across it. Existing users, memberships and grants are left
+/// unchanged; the ids name only the rows this creates.
+async fn ensure_workspace_role_grant(
+    transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    workspace_id: Uuid,
+    email: &str,
+    role_id: Uuid,
+    user_id: Uuid,
+    membership_id: Uuid,
+    grant_id: Uuid,
+) -> Result<(), RepositoryError> {
+    sqlx::query("INSERT INTO users (id, email) VALUES ($1, $2) ON CONFLICT (email) DO NOTHING")
+        .bind(user_id)
+        .bind(email)
+        .execute(&mut **transaction)
+        .await?;
+    let user_id: Uuid = sqlx::query_scalar("SELECT id FROM users WHERE email = $1 FOR UPDATE")
+        .bind(email)
+        .fetch_one(&mut **transaction)
+        .await?;
+    sqlx::query("INSERT INTO workspace_memberships (id, workspace_id, user_id) VALUES ($1, $2, $3) ON CONFLICT (workspace_id, user_id) DO NOTHING")
+        .bind(membership_id)
+        .bind(workspace_id)
+        .bind(user_id)
+        .execute(&mut **transaction)
+        .await?;
+    let membership_id: Uuid = sqlx::query_scalar(
+        "SELECT id FROM workspace_memberships WHERE workspace_id = $1 AND user_id = $2",
+    )
+    .bind(workspace_id)
+    .bind(user_id)
+    .fetch_one(&mut **transaction)
+    .await?;
+    sqlx::query("INSERT INTO role_grants (id, workspace_id, membership_id, role_id, scope_type, scope_target_id) VALUES ($1, $2, $3, $4, 'workspace', $2) ON CONFLICT DO NOTHING")
+        .bind(grant_id)
+        .bind(workspace_id)
+        .bind(membership_id)
+        .bind(role_id)
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
 impl<S: super::RepositoryScope> AttricatRepository<S> {
     /// Applies deployment-provided metadata to the workspace selected for bootstrap.
     pub async fn configure_bootstrap_workspace(
@@ -84,38 +128,16 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         .fetch_one(&mut *transaction)
         .await?;
         if !owner_exists {
-            sqlx::query(
-                "INSERT INTO users (id, email) VALUES ($1, $2) ON CONFLICT (email) DO NOTHING",
+            ensure_workspace_role_grant(
+                &mut transaction,
+                workspace_id,
+                &email,
+                OWNER_ROLE_ID,
+                user_id,
+                membership_id,
+                grant_id,
             )
-            .bind(user_id)
-            .bind(&email)
-            .execute(&mut *transaction)
             .await?;
-            let persisted_user: Uuid =
-                sqlx::query_scalar("SELECT id FROM users WHERE email = $1 FOR UPDATE")
-                    .bind(&email)
-                    .fetch_one(&mut *transaction)
-                    .await?;
-            sqlx::query("INSERT INTO workspace_memberships (id, workspace_id, user_id) VALUES ($1, $2, $3) ON CONFLICT (workspace_id, user_id) DO NOTHING")
-                .bind(membership_id)
-                .bind(workspace_id)
-                .bind(persisted_user)
-                .execute(&mut *transaction)
-                .await?;
-            let membership: Uuid = sqlx::query_scalar(
-                "SELECT id FROM workspace_memberships WHERE workspace_id = $1 AND user_id = $2",
-            )
-            .bind(workspace_id)
-            .bind(persisted_user)
-            .fetch_one(&mut *transaction)
-            .await?;
-            sqlx::query("INSERT INTO role_grants (id, workspace_id, membership_id, role_id, scope_type, scope_target_id) VALUES ($1, $2, $3, $4, 'workspace', $2) ON CONFLICT DO NOTHING")
-                .bind(grant_id)
-                .bind(workspace_id)
-                .bind(membership)
-                .bind(OWNER_ROLE_ID)
-                .execute(&mut *transaction)
-                .await?;
         }
         advance_generation(&mut transaction, workspace_id, Generation::Access).await?;
         transaction.commit().await?;
@@ -136,46 +158,26 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             .bind(workspace_id)
             .execute(&mut *transaction)
             .await?;
-        sqlx::query("INSERT INTO users (id, email) VALUES ($1, $2) ON CONFLICT (email) DO NOTHING")
-            .bind(Uuid::new_v4())
-            .bind(&email)
-            .execute(&mut *transaction)
-            .await?;
-        let user_id: Uuid = sqlx::query_scalar("SELECT id FROM users WHERE email = $1 FOR UPDATE")
-            .bind(&email)
-            .fetch_one(&mut *transaction)
-            .await?;
-        sqlx::query("INSERT INTO workspace_memberships (id, workspace_id, user_id) VALUES ($1, $2, $3) ON CONFLICT (workspace_id, user_id) DO NOTHING")
-            .bind(Uuid::new_v4())
-            .bind(workspace_id)
-            .bind(user_id)
-            .execute(&mut *transaction)
-            .await?;
-        let membership_id: Uuid = sqlx::query_scalar(
-            "SELECT id FROM workspace_memberships WHERE workspace_id = $1 AND user_id = $2",
-        )
-        .bind(workspace_id)
-        .bind(user_id)
-        .fetch_one(&mut *transaction)
-        .await?;
         let role_id: Uuid =
             sqlx::query_scalar("SELECT id FROM roles WHERE code = $1 AND is_system")
                 .bind(role_code)
                 .fetch_one(&mut *transaction)
                 .await?;
-        sqlx::query("INSERT INTO role_grants (id, workspace_id, membership_id, role_id, scope_type, scope_target_id) VALUES ($1, $2, $3, $4, 'workspace', $2) ON CONFLICT DO NOTHING")
-            .bind(Uuid::new_v4())
-            .bind(workspace_id)
-            .bind(membership_id)
-            .bind(role_id)
-            .execute(&mut *transaction)
-            .await?;
+        ensure_workspace_role_grant(
+            &mut transaction,
+            workspace_id,
+            &email,
+            role_id,
+            Uuid::new_v4(),
+            Uuid::new_v4(),
+            Uuid::new_v4(),
+        )
+        .await?;
         advance_generation(&mut transaction, workspace_id, Generation::Access).await?;
         transaction.commit().await?;
         Ok(())
     }
 
-    /// Adds a configured local credential without replacing an existing password.
     /// Leaves the bootstrap owner without a password, session or token. A demo
     /// runs this at every start, which also ends access a visitor already has.
     pub async fn revoke_bootstrap_owner_access(
@@ -202,6 +204,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         Ok(())
     }
 
+    /// Adds a configured local credential without replacing an existing password.
     pub async fn ensure_bootstrap_local_password(
         &self,
         email: &str,

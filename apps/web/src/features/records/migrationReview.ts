@@ -99,18 +99,24 @@ export const contextValueAnswered = (
   Boolean(answer?.remove) ||
   (value.replaceable && Boolean(answer?.text.trim()));
 
+/** Whether the migration points the relationship `attributeCode` at another blueprint. */
+const isRetargeted = (
+  issues: readonly MigrationIssue[],
+  attributeCode: string | null | undefined,
+) =>
+  issues.some(
+    (issue) =>
+      issue.kind === migrationIssueKinds.relationshipTargetChanged &&
+      issue.attribute_code === attributeCode,
+  );
+
 /** Values carried into the migration form, excluding retargeted relationships. */
 export const migrationFormValues = (
   preview: RecordMigrationPreview | undefined,
   inlineIssues: readonly MigrationIssue[],
 ) =>
   (preview?.values ?? []).filter(
-    (value) =>
-      !inlineIssues.some(
-        (issue) =>
-          issue.kind === migrationIssueKinds.relationshipTargetChanged &&
-          issue.attribute_code === value.attribute_code,
-      ),
+    (value) => !isRetargeted(inlineIssues, value.attribute_code),
   );
 
 /**
@@ -130,11 +136,7 @@ export const answeredMigrationRelationships = <
   relationships.filter(
     (relationship) =>
       relationship.target_record_ids.length > 0 ||
-      !issues.some(
-        (issue) =>
-          issue.kind === migrationIssueKinds.relationshipTargetChanged &&
-          issue.attribute_code === relationship.attribute_code,
-      ),
+      !isRetargeted(issues, relationship.attribute_code),
   );
 
 /**

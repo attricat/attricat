@@ -264,9 +264,6 @@ export const CONTEXT_MENU_WIDTH = 180;
 
 export const RELATIONSHIP_PICKER_ACTION_MIN_WIDTH = 300;
 
-/** Blueprint version assumed by the extension drawer before data loads. */
-export const FALLBACK_BLUEPRINT_VERSION = 1;
-
 /** Why the server refuses a status transition (`denial_code`). */
 export const statusTransitionDenialCodes = {
   forbidden: 'status_transition_forbidden',

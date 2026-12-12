@@ -97,7 +97,6 @@ export const useBrowseBy = ({
     /** The field the rail reopens on after the person hides it. */
     defaultField: defaultBrowseByField(fields, blueprintDefault) ?? fields[0],
     fields,
-    pending,
     change: (browseBy: BrowseBy) => {
       if (blueprintId !== undefined) setStoredBrowseBy(blueprintId, browseBy);
       onChange(browseBy);

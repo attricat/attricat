@@ -87,16 +87,12 @@ export const Explorer = ({ search: urlSearch, savedView }: Props) => {
     contexts,
     currentBlueprint,
     relationshipFields,
-    relationshipFilters,
     results,
     revisions,
     selectedBlueprint,
     session,
   } = data;
-  const actions = useExplorerSearchActions(search, {
-    currentVersion: currentBlueprint?.version,
-    relationshipFilters,
-  });
+  const actions = useExplorerSearchActions(search, currentBlueprint?.version);
   const savedSearchActions = useSavedSearchActions({
     savedView,
     search,

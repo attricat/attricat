@@ -61,7 +61,7 @@ pub struct DirectoryUserTeam {
 }
 
 /// A workspace member as shown on their profile to every catalog reader.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, sqlx::FromRow)]
 pub struct DirectoryUserProfile {
     pub id: Uuid,
     pub display_name: Option<String>,
@@ -70,18 +70,9 @@ pub struct DirectoryUserProfile {
     pub avatar_file_id: Option<Uuid>,
     pub active: bool,
     pub member_since: DateTime<Utc>,
-    /// The member's existing teams.
+    /// The member's existing teams, read separately.
+    #[sqlx(skip)]
     pub teams: Vec<DirectoryUserTeam>,
-}
-
-#[derive(sqlx::FromRow)]
-struct DirectoryUserProfileRow {
-    id: Uuid,
-    display_name: Option<String>,
-    email: String,
-    avatar_file_id: Option<Uuid>,
-    active: bool,
-    member_since: DateTime<Utc>,
 }
 
 #[derive(Debug, Serialize)]
@@ -339,7 +330,7 @@ impl AttricatRepository {
         &self,
         user_id: Uuid,
     ) -> Result<DirectoryUserProfile, RepositoryError> {
-        let row = sqlx::query_as::<_, DirectoryUserProfileRow>(
+        let mut profile = sqlx::query_as::<_, DirectoryUserProfile>(
             "SELECT u.id, u.display_name, u.email, avatar.id AS avatar_file_id,
                     (m.state = 'active' AND u.state = 'active') AS active, m.created_at AS member_since
              FROM workspace_memberships m JOIN users u ON u.id = m.user_id
@@ -351,7 +342,7 @@ impl AttricatRepository {
         .fetch_optional(&self.pool)
         .await?
         .ok_or(RepositoryError::NotFound("user"))?;
-        let teams = sqlx::query_as::<_, DirectoryUserTeam>(
+        profile.teams = sqlx::query_as::<_, DirectoryUserTeam>(
             "SELECT t.id, t.code, t.name FROM teams t
              JOIN team_members tm ON tm.team_id = t.id
              JOIN workspace_memberships m ON m.id = tm.membership_id
@@ -362,15 +353,7 @@ impl AttricatRepository {
         .bind(user_id)
         .fetch_all(&self.pool)
         .await?;
-        Ok(DirectoryUserProfile {
-            id: row.id,
-            display_name: row.display_name,
-            email: row.email,
-            avatar_file_id: row.avatar_file_id,
-            active: row.active,
-            member_since: row.member_since,
-            teams,
-        })
+        Ok(profile)
     }
 
     /// The non-deleted teams `user_id` belongs to through an active membership

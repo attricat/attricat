@@ -88,6 +88,15 @@ export const fetchFieldNotes = async (
   return withClientNotes(response, body, queryClient);
 };
 
+/** Asks again, a bounded number of times, while a provider is still starting. */
+export const fieldNotesRefetchInterval = (query: {
+  state: { data?: FieldNotesResponse; dataUpdateCount: number };
+}) =>
+  query.state.data?.incomplete &&
+  query.state.dataUpdateCount < maximumFieldNotesAttempts
+    ? fieldNotesRetryInterval
+    : false;
+
 /**
  * Every provider's notes for `recordIds` in one context and the viewer's
  * language. While a provider is still starting the query asks again.
@@ -109,11 +118,7 @@ export const useFieldNotesQuery = ({
     queryFn: () =>
       fetchFieldNotes(recordIds, contextId, i18n.language, queryClient),
     enabled: recordIds.length > 0,
-    refetchInterval: (query) =>
-      query.state.data?.incomplete &&
-      query.state.dataUpdateCount < maximumFieldNotesAttempts
-        ? fieldNotesRetryInterval
-        : false,
+    refetchInterval: fieldNotesRefetchInterval,
   });
 };
 

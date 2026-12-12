@@ -3,6 +3,7 @@ import { VIEW_COMPONENT_IDS } from '../views/constants';
 import { namedViews, viewBlockTypes } from '../views/schemas';
 import { isVisualViewName, viewKeys as keys } from './constants';
 import type { JsonObject } from './embeddedSchema';
+import { strings, text } from './jsonValues';
 import { parseLayout, type LayoutBlock } from './layoutModel';
 
 /** A view that joins field values into one label, such as the picker label. */
@@ -66,12 +67,6 @@ export type VisualViews = {
   linkedCreate?: { actions: LinkedCreateAction[]; otherKeys: string[] };
 };
 
-const text = (value: unknown) =>
-  typeof value === 'string' ? value : undefined;
-const strings = (value: unknown) =>
-  Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === 'string')
-    : [];
 const otherKeys = (view: JsonObject, known: readonly string[]) =>
   Object.keys(view).filter((key) => key !== keys.type && !known.includes(key));
 
@@ -121,7 +116,7 @@ const tableView = (view: JsonObject): TableView => {
 const explorerView = (view: JsonObject): ExplorerView => {
   const browseBy = view[keys.browseBy];
   return {
-    browseBy: browseBy === false ? false : (text(browseBy) ?? undefined),
+    browseBy: browseBy === false ? false : text(browseBy),
     listed: view[keys.listed] !== false,
     otherKeys: otherKeys(view, [keys.browseBy, keys.listed]),
   };

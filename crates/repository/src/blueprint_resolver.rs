@@ -68,7 +68,7 @@ async fn compile_source(
             ))
         })?;
 
-        if included_source.kind != "mixin" {
+        if included_source.kind != BlueprintKind::Mixin.as_str() {
             return Err(RepositoryError::InvalidBlueprintDefinition(format!(
                 "include '{}@{}' is not a mixin",
                 include.code, include.version
@@ -202,16 +202,15 @@ async fn resolve_extension_attribute_types(
         let declaration = manifest
             .attribute_types
             .iter()
-            .filter(|item| {
-                item.id == type_id
-                    && requirement.matches(
-                        &semver::Version::parse(&item.version)
-                            .expect("manifest validated at install"),
-                    )
+            .filter(|item| item.id == type_id)
+            .map(|item| {
+                let version =
+                    semver::Version::parse(&item.version).expect("manifest validated at install");
+                (version, item)
             })
-            .max_by_key(|item| {
-                semver::Version::parse(&item.version).expect("manifest validated at install")
-            })
+            .filter(|(version, _)| requirement.matches(version))
+            .max_by(|(left, _), (right, _)| left.cmp(right))
+            .map(|(_, item)| item)
             .ok_or_else(|| {
                 RepositoryError::InvalidBlueprintDefinition(format!(
                     "extension attribute type '{reference}' has no compatible declaration"
@@ -270,21 +269,18 @@ async fn resolve_extension_attribute_types(
 fn parse_extension_type_reference(
     reference: &str,
 ) -> Result<(&str, &str, VersionReq), RepositoryError> {
-    let Some((provider, type_and_requirement)) = reference.split_once(':') else {
-        return Err(RepositoryError::InvalidBlueprintDefinition(format!(
-            "extension_type '{reference}' must use provider:type@semver-range"
-        )));
-    };
-    let Some((type_id, requirement)) = type_and_requirement.rsplit_once('@') else {
-        return Err(RepositoryError::InvalidBlueprintDefinition(format!(
-            "extension_type '{reference}' must use provider:type@semver-range"
-        )));
-    };
-    if provider.is_empty() || type_id.is_empty() || requirement.is_empty() {
-        return Err(RepositoryError::InvalidBlueprintDefinition(format!(
-            "extension_type '{reference}' must use provider:type@semver-range"
-        )));
-    }
+    let (provider, type_id, requirement) = reference
+        .split_once(':')
+        .and_then(|(provider, type_and_requirement)| {
+            let (type_id, requirement) = type_and_requirement.rsplit_once('@')?;
+            Some((provider, type_id, requirement))
+        })
+        .filter(|parts| ![parts.0, parts.1, parts.2].contains(&""))
+        .ok_or_else(|| {
+            RepositoryError::InvalidBlueprintDefinition(format!(
+                "extension_type '{reference}' must use provider:type@semver-range"
+            ))
+        })?;
     let requirement = VersionReq::parse(requirement).map_err(|_| {
         RepositoryError::InvalidBlueprintDefinition(format!(
             "extension_type '{reference}' has an invalid SemVer range"
@@ -530,10 +526,7 @@ async fn validate_default_from_paths(
     {
         return Ok(());
     }
-    // A path back to this blueprint, such as a variant's `base.price`, sees
-    // the revision being saved rather than the last published one.
-    let mut loaded =
-        LoadedBlueprints::from([(compiled.code.clone(), Some(draft_path_blueprint(compiled)))]);
+    let mut loaded = loaded_with_draft(compiled);
     for attribute in &compiled.attributes {
         let Some(path) = &attribute.default_from else {
             continue;
@@ -580,10 +573,7 @@ async fn validate_dropdown_option_paths(
     if !fields.iter().any(|field| field.contains('.')) {
         return Ok(());
     }
-    // A path back to this blueprint, such as a parent's name, sees the
-    // revision being saved.
-    let mut loaded =
-        LoadedBlueprints::from([(compiled.code.clone(), Some(draft_path_blueprint(compiled)))]);
+    let mut loaded = loaded_with_draft(compiled);
     for path in fields.iter().filter(|field| field.contains('.')) {
         let invalid = |message: String| {
             RepositoryError::InvalidBlueprintDefinition(format!(
@@ -633,9 +623,7 @@ async fn validate_suffix_paths(
     }
     // Views are a map; report the first invalid path the same way each time.
     suffixes.sort_unstable();
-    // A path back to this blueprint sees the revision being saved.
-    let mut loaded =
-        LoadedBlueprints::from([(compiled.code.clone(), Some(draft_path_blueprint(compiled)))]);
+    let mut loaded = loaded_with_draft(compiled);
     for (view, field, paths) in suffixes {
         for path in paths.iter().filter(|path| path.contains('.')) {
             let invalid = |message: String| {
@@ -691,6 +679,13 @@ async fn single_valued_leaf(
         ));
     }
     Ok(resolved.leaf.value_type)
+}
+
+/// The blueprints a path walk starts with: a path back to the blueprint being
+/// saved, such as a variant's `base.price`, sees that revision rather than
+/// the last published one.
+fn loaded_with_draft(compiled: &CompiledBlueprint) -> LoadedBlueprints {
+    LoadedBlueprints::from([(compiled.code.clone(), Some(draft_path_blueprint(compiled)))])
 }
 
 /// The blueprint being saved as a path walk sees it: only the fields a walk

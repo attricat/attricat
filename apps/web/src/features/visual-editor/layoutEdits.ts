@@ -1,11 +1,7 @@
 import { isMap, isSeq, YAMLMap, YAMLSeq, type Document, type Node } from 'yaml';
+import { recordHeadingComponentId } from '../views/components/blocks/RecordHeadingDefinition';
 import { incomingDisplays, namedViews, viewBlockTypes } from '../views/schemas';
-import {
-  defaultIncomingPageSize,
-  definitionKeys,
-  viewDefinitionOrder,
-} from './constants';
-import { rootMap } from './definitionEdits';
+import { defaultIncomingPageSize, viewDefinitionOrder } from './constants';
 import { placePair, setInOrder, type KeyOrder } from './keyOrder';
 import { editYaml } from './preservingYamlEdit';
 import {
@@ -21,7 +17,7 @@ import {
   type IncomingRelationship,
   type LayoutPath,
 } from './layoutModel';
-import { componentNode, viewsMap } from './viewEdits';
+import { componentNode, existingView, viewsMap } from './viewEdits';
 import {
   flowList,
   insertItem,
@@ -35,9 +31,6 @@ import {
  * found by their paths from the view; like the other edits, each keeps
  * every line it does not change.
  */
-
-/** The component that makes a stack the record page's heading. */
-export const recordHeadingComponent = 'attricat.record_heading';
 
 /** The order in which the editor writes a block's keys. */
 const blockKeyOrder: KeyOrder = [
@@ -95,9 +88,8 @@ export type BlockSettings = {
 };
 
 const detailView = (document: Document) => {
-  const views = rootMap(document).get(definitionKeys.views, true);
-  const detail = isMap(views) ? views.get(namedViews.detail, true) : undefined;
-  if (!isMap(detail)) throw new Error('no record page layout');
+  const detail = existingView(document, namedViews.detail);
+  if (!detail) throw new Error('no record page layout');
   return detail;
 };
 
@@ -222,7 +214,7 @@ export const createLayout = (
         heading,
         document.createPair(
           keys.component,
-          componentNode(recordHeadingComponent),
+          componentNode(recordHeadingComponentId),
         ),
         blockKeyOrder,
       );

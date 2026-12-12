@@ -3,13 +3,6 @@ import { supportedOutletContextVersion } from './constants';
 
 const contextVersion = z.literal(supportedOutletContextVersion);
 
-/** A selection of one to `maximum` distinct records. */
-export const uniqueRecordIdsSchema = (maximum: number) =>
-  z
-    .array(z.uuid())
-    .min(1)
-    .max(maximum)
-    .refine((ids) => new Set(ids).size === ids.length);
 const blueprintVersion = z.number().int().positive();
 /** An extension's export id, as its manifest declares it. */
 const exportIdPattern = /^[A-Za-z0-9._-]{1,128}$/;

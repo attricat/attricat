@@ -20,7 +20,6 @@ use attricat_domain::states::SessionAuthMethod;
 use attricat_extension_manifest::extensions::is_public_destination;
 use axum::{
     Json,
-    body::Body,
     extract::State,
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
@@ -46,6 +45,7 @@ use super::{
         ActiveWorkspace, AuthenticatedPrincipal, AuthenticatedSession, cookie_value,
         session_cookie_digest,
     },
+    conditional::see_other,
     error::ApiError,
     extractors::{ApiJson, ApiPath, ApiQuery},
     members::opaque_secret,
@@ -402,7 +402,7 @@ async fn begin(
 /// the provider of the workspace an identifier names.
 pub(super) async fn start(
     State(state): State<AppState>,
-    headers: axum::http::HeaderMap,
+    headers: HeaderMap,
     ApiJson(input): ApiJson<StartRequest>,
 ) -> Result<Response, ApiError> {
     let started = start_sign_in(&state, &headers, input).await;
@@ -415,7 +415,7 @@ pub(super) async fn start(
 
 async fn start_sign_in(
     state: &AppState,
-    headers: &axum::http::HeaderMap,
+    headers: &HeaderMap,
     input: StartRequest,
 ) -> Result<Response, ApiError> {
     if state.demo_mode {
@@ -646,27 +646,15 @@ async fn verify_identity(
     Ok(VerifiedIdentity { subject, email })
 }
 
-fn completion(
-    settings: &OidcSettings,
-    parameter: Option<(&str, &str)>,
-) -> Result<String, ApiError> {
+/// The web page a callback sends the browser to, with what it should report.
+fn completion(settings: &OidcSettings, parameter: Option<(&str, &str)>) -> String {
     let mut url = settings.callback_url.clone();
     url.set_path(COMPLETION_PATH);
     url.set_query(None);
     if let Some((name, value)) = parameter {
         url.query_pairs_mut().append_pair(name, value);
     }
-    Ok(url.to_string())
-}
-
-fn redirect_response(location: &str) -> Result<Response, ApiError> {
-    Response::builder()
-        .status(StatusCode::SEE_OTHER)
-        .header(header::LOCATION, location)
-        .header(header::CACHE_CONTROL, "no-store")
-        .header("referrer-policy", "no-referrer")
-        .body(Body::empty())
-        .map_err(|_| ApiError::internal("single sign-on redirect"))
+    url.into()
 }
 
 /// What a finished callback did.
@@ -799,7 +787,7 @@ async fn complete(
                 .ok_or_else(ApiError::oidc_identity_not_linked)?;
         }
     }
-    let location = completion(settings(state)?, None)?;
+    let location = completion(settings(state)?, None);
     Ok(CallbackOutcome::SignedIn(session_redirect(
         &location,
         &session,
@@ -835,14 +823,14 @@ pub(super) async fn callback(
     }
     let mut response = match outcome {
         Ok(CallbackOutcome::SignedIn(response)) => response,
-        Ok(CallbackOutcome::Linked) => redirect_response(&completion(
+        Ok(CallbackOutcome::Linked) => see_other(&completion(
             &settings,
             Some((COMPLETION_LINKED_PARAMETER, "true")),
-        )?)?,
-        Err(error) => redirect_response(&completion(
+        ))?,
+        Err(error) => see_other(&completion(
             &settings,
             Some((COMPLETION_ERROR_PARAMETER, error.code().as_str())),
-        )?)?,
+        ))?,
     };
     if spent {
         response.headers_mut().append(

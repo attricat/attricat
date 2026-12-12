@@ -23,6 +23,7 @@ import { Timestamp } from '../../time/Timestamp';
 import { RouterLink } from '../../components/RouterLink';
 import { useCan } from '../auth/useCan';
 import { capabilities } from '../auth/capabilities';
+import { extensionRunPagePath } from '../extension-runs/constants';
 import { HandlerFailuresTable } from '../extension-exports/HandlerFailuresTable';
 import { formatPushError } from '../extension-exports/pushErrors';
 import { deliveryFailuresOptions, runFailuresOptions } from './queryOptions';
@@ -97,7 +98,7 @@ const RunFailuresTable = ({
                   {canOpenRuns ? (
                     <RouterLink
                       params={{ runId: failure.id }}
-                      to="/profile/extension-runs/$runId"
+                      to={extensionRunPagePath}
                     >
                       {failure.operation_id}
                     </RouterLink>

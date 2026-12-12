@@ -201,9 +201,10 @@ export const ImageGalleryEditor = ({
     [ids[index], ids[index + offset]] = [ids[index + offset], ids[index]];
     void reorder(ids);
   };
+  const count = shown.length;
+  const removalDisabled = disabled || (keepsLastFile && count === 1);
   // dnd-kit announces IDs in English by default; announce file names and
   // positions in the user's language instead.
-  const count = shown.length;
   const plugins = useMemo(() => {
     const names = new Map(shown.map((file) => [file.id, file.filename]));
     return sortablePlugins({
@@ -242,7 +243,7 @@ export const ImageGalleryEditor = ({
       renderCornerAction={(file) => (
         <GalleryAction
           color="error"
-          disabled={disabled || (keepsLastFile && count === 1)}
+          disabled={removalDisabled}
           label={t('files.removeImage', { filename: file.filename })}
           onClick={() => {
             if (!disabled) setRemoveId(file.id);
@@ -255,7 +256,7 @@ export const ImageGalleryEditor = ({
       // The preview offers removal too, for the image it shows.
       renderPreviewActions={(file, closeMenu) => (
         <ActionMenuItem
-          disabled={disabled || (keepsLastFile && count === 1)}
+          disabled={removalDisabled}
           icon={Trash2Icon}
           onClick={() => {
             closeMenu();

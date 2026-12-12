@@ -528,8 +528,6 @@ pub(super) fn parse_datetime(text: &str) -> Option<DateTime<Utc>> {
         .map(|value| value.with_timezone(&Utc))
 }
 
-/// Compares two present values. `None` means the values are not comparable
-/// with the operator.
 /// Whether two stored values are the same value: `1` and `1.0` are one number
 /// in JSON Schema and to a person, although they serialize differently.
 pub(super) fn same_value(left: &Value, right: &Value) -> bool {
@@ -542,6 +540,8 @@ pub(super) fn same_value(left: &Value, right: &Value) -> bool {
     }
 }
 
+/// Compares two present values. `None` means the values are not comparable
+/// with the operator.
 fn compare(op: CompareOp, left: &Value, right: &Value) -> Option<bool> {
     match (left, right) {
         (Value::Array(left), Value::Array(right)) => {

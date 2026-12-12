@@ -29,7 +29,7 @@ pub fn validate_table_renderer(
     renderer: &ComponentReference,
     value_type: ValueType,
 ) -> Result<(), BlueprintError> {
-    validate_component(Some(renderer), "table", "table", Some(value_type))
+    validate_component(Some(renderer), crate::TABLE_VIEW, "table", Some(value_type))
 }
 
 pub(crate) fn validate_component(
@@ -106,7 +106,7 @@ pub(crate) fn validate_component(
 
 fn required_view_capability(view: &str) -> Option<&'static str> {
     match view {
-        "detail" | "table" => Some("display"),
+        crate::DETAIL_VIEW | crate::TABLE_VIEW => Some("display"),
         _ => None,
     }
 }

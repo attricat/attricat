@@ -102,6 +102,10 @@ export const makeTheme = (mode: DesignMode) => {
   const shrunkLabelScale = 1;
   const border = `1px solid ${c.border.default}`;
   const subtleBorder = `1px solid ${c.border.subtle}`;
+  const focusOutline = {
+    outline: `2px solid ${c.action.focus}`,
+    outlineOffset: 2,
+  };
 
   return createTheme({
     palette: {
@@ -207,10 +211,7 @@ export const makeTheme = (mode: DesignMode) => {
             paddingInline: 14,
             // The focus ripple is too faint on text buttons, so outline them
             // as IconButton does.
-            '&:focus-visible': {
-              outline: `2px solid ${c.action.focus}`,
-              outlineOffset: 2,
-            },
+            '&:focus-visible': focusOutline,
             // The warning color is a fill: as text it is too faint to read.
             variants: [
               {
@@ -233,10 +234,7 @@ export const makeTheme = (mode: DesignMode) => {
         styleOverrides: {
           root: {
             borderRadius: radius.control,
-            '&:focus-visible': {
-              outline: `2px solid ${c.action.focus}`,
-              outlineOffset: 2,
-            },
+            '&:focus-visible': focusOutline,
           },
         },
       },

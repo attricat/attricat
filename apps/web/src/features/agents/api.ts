@@ -92,18 +92,12 @@ export const sendMessage = (
       ...(draftValues && { draft_values: draftValues }),
     }),
   );
-export const listApprovals = (
-  conversationId?: string,
-  signal?: AbortSignal,
-) => {
-  const params = new URLSearchParams();
-  if (conversationId) params.set('conversation_id', conversationId);
-  return request(
-    `/api/agent/approvals${conversationId ? `?${params}` : ''}`,
+export const listApprovals = (conversationId: string, signal?: AbortSignal) =>
+  request(
+    `/api/agent/approvals?${new URLSearchParams({ conversation_id: conversationId })}`,
     z.array(toolCallSchema),
     { signal },
   );
-};
 export const decideApproval = (id: string, approved: boolean) =>
   request(
     `/api/agent/tool-calls/${uuidSegment(id)}/${approved ? 'approve' : 'reject'}`,

@@ -362,8 +362,6 @@ pub(super) async fn change_password(
             .await?,
         &session,
         &csrf,
-        state.session_cookie_secure,
-        SESSION_LIFETIME_HOURS,
     )
     .await
 }
@@ -451,8 +449,6 @@ async fn password_sign_in(state: &AppState, request: LoginRequest) -> Result<Res
         workspace.login_identifier,
         &session,
         &csrf,
-        state.session_cookie_secure,
-        SESSION_LIFETIME_HOURS,
     )
     .await
 }
@@ -607,8 +603,6 @@ pub(super) async fn renew(
             .await?,
         &session,
         &csrf,
-        state.session_cookie_secure,
-        SESSION_LIFETIME_HOURS,
     )
     .await
 }

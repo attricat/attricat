@@ -1,7 +1,11 @@
 import i18n from '../../i18n';
 import principalContract from '../../../../../contracts/principal-attribute-v1.schema.json';
 import statusContract from '../../../../../contracts/status-control-v1.schema.json';
-import { definitionKinds, schemaAnnotations } from './constants';
+import {
+  definitionKinds,
+  schemaAnnotations,
+  schemaDefinitionsRefPrefix,
+} from './constants';
 import {
   embeddedJsonKinds,
   type EmbeddedJsonKind,
@@ -11,7 +15,6 @@ import {
   parseSchemaNode,
   type SchemaNode,
 } from './definitionSchema';
-import { schemaDefinitionsRefPrefix } from './constants';
 
 const definitions = {
   jsonSchema: 'JsonSchema',

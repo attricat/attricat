@@ -6,9 +6,13 @@ import { ApiRequestError } from '../../api/request';
 import { useToast } from '../../components/useToast';
 import { updateRecord, type Attribute } from './api';
 import {
+  conflictResolutions,
+  fieldSaveStates,
   MAX_AUTOMATIC_REBASES,
   RECENT_SAVE_DURATION_MS,
   STALE_RECORD_ERROR_CODE,
+  type ConflictResolution,
+  type FieldSaveState,
 } from './constants';
 import type { FieldEditRules } from './recordForm';
 import {
@@ -19,12 +23,6 @@ import {
 import { fieldSaveRequest } from './recordFieldSaves';
 import { invalidateRecord } from './invalidateRecord';
 import { useLatestCallback } from '../../components/useLatestCallback';
-import {
-  conflictResolutions,
-  fieldSaveStates,
-  type ConflictResolution,
-  type FieldSaveState,
-} from './constants';
 
 type Options = {
   recordId: string;

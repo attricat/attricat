@@ -122,8 +122,9 @@ export const BlueprintDetailPage = ({
   )
     ? requestedVersion
     : undefined;
-  const metadataVersion =
-    requested ?? (publishedRevision ?? blueprint)?.version;
+  // Records are on published revisions, not on a newer draft.
+  const recordsRevision = publishedRevision ?? blueprint;
+  const metadataVersion = requested ?? recordsRevision?.version;
   const metadata = useQuery(
     blueprintRevisionOptions(blueprintId, metadataVersion),
   );
@@ -268,14 +269,13 @@ export const BlueprintDetailPage = ({
             </Box>
           )}
           <PublishBlueprintRecordsDialog
-            // Records are on published revisions, not on a newer draft.
-            blueprint={publishedRevision ?? blueprint}
+            blueprint={recordsRevision}
             error={publishRecords.error}
             isPending={publishRecords.isPending}
             onClose={closeDialog}
             onConfirm={(contextId) =>
               publishRecords.mutate({
-                version: (publishedRevision ?? blueprint).version,
+                version: recordsRevision.version,
                 contextId,
               })
             }

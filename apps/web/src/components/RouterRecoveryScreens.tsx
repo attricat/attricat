@@ -2,6 +2,7 @@ import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HouseIcon, RotateCcwIcon } from 'lucide-react';
+import { startRoute } from './navigation';
 
 const recoveryScreenMaxWidth = 560;
 
@@ -50,7 +51,11 @@ export const RouterErrorScreen = ({ onRetry }: { onRetry: () => void }) => {
           >
             {t('errors.retry')}
           </Button>
-          <Button href="/" startIcon={<HouseIcon />} variant="outlined">
+          <Button
+            href={startRoute}
+            startIcon={<HouseIcon />}
+            variant="outlined"
+          >
             {t('errors.goHome')}
           </Button>
         </>
@@ -67,7 +72,7 @@ export const NotFoundScreen = () => {
   return (
     <RecoveryScreen
       actions={
-        <Button href="/" startIcon={<HouseIcon />} variant="contained">
+        <Button href={startRoute} startIcon={<HouseIcon />} variant="contained">
           {t('errors.goHome')}
         </Button>
       }

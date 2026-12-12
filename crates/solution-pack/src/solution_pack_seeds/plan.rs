@@ -13,7 +13,7 @@ use super::SeedSavedSearch;
 use crate::solution_packs::{
     BlueprintPublication, MappingKind, Outcome, PlanActionKind, PlanResourceKind, PlannedAction,
     PlannedMapping, SolutionPackError, TargetIdScope, ValidatedSolutionPack,
-    deterministic_target_id, physical_code, resource_code,
+    deterministic_target_id, physical_code, resource_code, target_absent,
 };
 
 /// Saved searches a pack installs are shared with the whole workspace.
@@ -95,10 +95,6 @@ fn available(outcome: Option<&Outcome>) -> bool {
     outcome.is_some_and(|(action, _)| action.provides_target())
 }
 
-fn target_absent(resource_kind: PlanResourceKind, code: &str) -> Value {
-    serde_json::json!([{"kind": "target_absent", "resource_kind": resource_kind, "code": code}])
-}
-
 /// Plans prerequisite seeds. These actions are evidence that the reused
 /// blueprints come from a reviewed, completed application.
 pub(crate) fn plan_prerequisites(
@@ -119,9 +115,8 @@ pub(crate) fn plan_prerequisites(
         let resolution = seed
             .prerequisites
             .get(&prerequisite.key)
-            .cloned()
-            .unwrap_or(PrerequisiteResolution::Missing);
-        let (target_id, snapshot, outcome, preconditions) = match &resolution {
+            .unwrap_or(&PrerequisiteResolution::Missing);
+        let (target_id, snapshot, outcome, preconditions) = match resolution {
             PrerequisiteResolution::Satisfied {
                 application_id,
                 pack_version,
@@ -351,23 +346,6 @@ impl DependentPlanInput<'_> {
     }
 }
 
-/// Visits the blueprint codes named by a definition predicate, rewriting it only
-/// when a code changes so the authored definition is otherwise preserved.
-pub(crate) fn visit_definition_predicate_blueprint_codes(
-    predicate: &mut Value,
-    visit: &mut dyn FnMut(&mut String) -> Result<(), SolutionPackError>,
-) -> Result<(), SolutionPackError> {
-    let original = serde_json::to_value(&*predicate)
-        .map_err(|_| SolutionPackError::Invalid("predicate is not valid YAML".into()))?;
-    let mut rewritten = original.clone();
-    attricat_validation::predicate::visit_predicate_blueprint_codes(&mut rewritten, visit)?;
-    if rewritten != original {
-        *predicate = serde_json::to_value(rewritten)
-            .map_err(|_| SolutionPackError::Invalid("predicate is not valid YAML".into()))?;
-    }
-    Ok(())
-}
-
 /// The plan's physical code for a pack blueprint named by its pack-local code.
 pub(crate) fn physical_blueprint_code(
     mappings: &BTreeMap<String, PlannedMapping>,
@@ -398,7 +376,7 @@ fn replace_codes(
     if let Some(blueprints) = blueprints
         && let Some(predicate) = table.get_mut("predicate")
     {
-        visit_definition_predicate_blueprint_codes(predicate, &mut |code| {
+        attricat_validation::predicate::visit_predicate_blueprint_codes(predicate, &mut |code| {
             *code = physical_blueprint_code(blueprints, code)?;
             Ok(())
         })?;

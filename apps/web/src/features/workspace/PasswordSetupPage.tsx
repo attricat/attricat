@@ -9,10 +9,10 @@ import { ApiRequestError } from '../../api/request';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { RouterButton } from '../../components/RouterLink';
 import { AuthFormShell, AuthFormTitle } from '../auth/AuthFormShell';
-import { getInvitationOptions } from '../auth/api';
 import { authQueryKeys } from '../auth/queryKeys';
 import { SingleSignOnButton } from '../auth/SingleSignOnButton';
 import { completeOnboarding } from './api';
+import { invitationSignInOptions } from './queryOptions';
 
 const minimumPasswordLength = 5;
 const invitationInvalidCode = 'invitation_invalid' satisfies ApiErrorCode;
@@ -34,12 +34,7 @@ export const PasswordSetupPage = ({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const options = useQuery({
-    queryKey: authQueryKeys.invitationOptions(initialInvitationSecret),
-    queryFn: () => getInvitationOptions(initialInvitationSecret),
-    enabled: Boolean(initialInvitationSecret),
-    retry: false,
-  });
+  const options = useQuery(invitationSignInOptions(initialInvitationSecret));
   const setup = useMutation({
     meta: { toast: false },
     mutationFn: async (value: PasswordSetupValues) => {

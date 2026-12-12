@@ -2,8 +2,12 @@ use super::{AttricatRepository, RepositoryError};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::Value;
-use sqlx::FromRow;
+use sqlx::{AssertSqlSafe, FromRow};
 use uuid::Uuid;
+
+/// The `WHERE` condition of an [`AuditEventFilter`] over `audit_events e`,
+/// binding the workspace as `$1` and the filter's fields as `$2` to `$9`.
+const AUDIT_EVENT_FILTER: &str = "e.workspace_id = $1 AND ($2::timestamptz IS NULL OR e.occurred_at >= $2) AND ($3::timestamptz IS NULL OR e.occurred_at <= $3) AND ($4::uuid IS NULL OR e.actor_user_id = $4) AND ($5::text IS NULL OR e.action LIKE $5) AND ($6::text IS NULL OR e.target->>'type' = $6) AND ($7::text IS NULL OR e.executor_type = $7) AND ($8::uuid IS NULL OR e.agent_run_id = $8) AND ($9::uuid IS NULL OR e.agent_tool_call_id = $9)";
 
 #[derive(Clone, Debug, Default)]
 pub struct AuditEventFilter {
@@ -65,14 +69,14 @@ impl AttricatRepository {
             .action_category
             .as_deref()
             .map(|value| format!("{value}.%"));
-        let rows = sqlx::query_as::<_, AuditEvent>(
-            "SELECT e.id, e.occurred_at, e.actor_user_id, actor.display_name AS actor_display_name, actor.email AS actor_email, actor_avatar.id AS actor_avatar_file_id, e.request_id, e.correlation_id, e.action, e.authorization_scope, e.target, e.outcome, e.metadata, e.executor_type, e.agent_run_id, e.agent_conversation_id, e.agent_tool_call_id, e.agent_tool_name, e.approval_decision, e.approved_by_user_id, approver.display_name AS approved_by_display_name, approver.email AS approved_by_email, approver_avatar.id AS approved_by_avatar_file_id FROM audit_events e LEFT JOIN users actor ON actor.id = e.actor_user_id LEFT JOIN users approver ON approver.id = e.approved_by_user_id LEFT JOIN workspace_memberships actor_m ON actor_m.workspace_id = e.workspace_id AND actor_m.user_id = e.actor_user_id AND actor_m.state = 'active' LEFT JOIN files actor_avatar ON actor_avatar.workspace_id = actor_m.workspace_id AND actor_avatar.id = actor_m.avatar_file_id AND actor_avatar.purpose = 'avatar' AND actor_avatar.status = 'ready' AND actor_avatar.deleted_at IS NULL LEFT JOIN workspace_memberships approver_m ON approver_m.workspace_id = e.workspace_id AND approver_m.user_id = e.approved_by_user_id AND approver_m.state = 'active' LEFT JOIN files approver_avatar ON approver_avatar.workspace_id = approver_m.workspace_id AND approver_avatar.id = approver_m.avatar_file_id AND approver_avatar.purpose = 'avatar' AND approver_avatar.status = 'ready' AND approver_avatar.deleted_at IS NULL WHERE e.workspace_id = $1 AND ($2::timestamptz IS NULL OR e.occurred_at >= $2) AND ($3::timestamptz IS NULL OR e.occurred_at <= $3) AND ($4::uuid IS NULL OR e.actor_user_id = $4) AND ($5::text IS NULL OR e.action LIKE $5) AND ($6::text IS NULL OR e.target->>'type' = $6) AND ($7::text IS NULL OR e.executor_type = $7) AND ($8::uuid IS NULL OR e.agent_run_id = $8) AND ($9::uuid IS NULL OR e.agent_tool_call_id = $9) ORDER BY e.occurred_at DESC, e.id DESC LIMIT $10 OFFSET $11",
-        )
+        let rows = sqlx::query_as::<_, AuditEvent>(AssertSqlSafe(format!(
+            "SELECT e.id, e.occurred_at, e.actor_user_id, actor.display_name AS actor_display_name, actor.email AS actor_email, actor_avatar.id AS actor_avatar_file_id, e.request_id, e.correlation_id, e.action, e.authorization_scope, e.target, e.outcome, e.metadata, e.executor_type, e.agent_run_id, e.agent_conversation_id, e.agent_tool_call_id, e.agent_tool_name, e.approval_decision, e.approved_by_user_id, approver.display_name AS approved_by_display_name, approver.email AS approved_by_email, approver_avatar.id AS approved_by_avatar_file_id FROM audit_events e LEFT JOIN users actor ON actor.id = e.actor_user_id LEFT JOIN users approver ON approver.id = e.approved_by_user_id LEFT JOIN workspace_memberships actor_m ON actor_m.workspace_id = e.workspace_id AND actor_m.user_id = e.actor_user_id AND actor_m.state = 'active' LEFT JOIN files actor_avatar ON actor_avatar.workspace_id = actor_m.workspace_id AND actor_avatar.id = actor_m.avatar_file_id AND actor_avatar.purpose = 'avatar' AND actor_avatar.status = 'ready' AND actor_avatar.deleted_at IS NULL LEFT JOIN workspace_memberships approver_m ON approver_m.workspace_id = e.workspace_id AND approver_m.user_id = e.approved_by_user_id AND approver_m.state = 'active' LEFT JOIN files approver_avatar ON approver_avatar.workspace_id = approver_m.workspace_id AND approver_avatar.id = approver_m.avatar_file_id AND approver_avatar.purpose = 'avatar' AND approver_avatar.status = 'ready' AND approver_avatar.deleted_at IS NULL WHERE {AUDIT_EVENT_FILTER} ORDER BY e.occurred_at DESC, e.id DESC LIMIT $10 OFFSET $11"
+        )))
         .bind(workspace_id)
         .bind(filter.occurred_after)
         .bind(filter.occurred_before)
         .bind(filter.actor_user_id)
-        .bind(category)
+        .bind(&category)
         .bind(&filter.target_type)
         .bind(&filter.executor_type)
         .bind(filter.agent_run_id)
@@ -81,14 +85,14 @@ impl AttricatRepository {
         .bind(filter.offset)
         .fetch_all(&self.pool)
         .await?;
-        let total = sqlx::query_scalar(
-            "SELECT count(*) FROM audit_events e WHERE e.workspace_id = $1 AND ($2::timestamptz IS NULL OR e.occurred_at >= $2) AND ($3::timestamptz IS NULL OR e.occurred_at <= $3) AND ($4::uuid IS NULL OR e.actor_user_id = $4) AND ($5::text IS NULL OR e.action LIKE $5) AND ($6::text IS NULL OR e.target->>'type' = $6) AND ($7::text IS NULL OR e.executor_type = $7) AND ($8::uuid IS NULL OR e.agent_run_id = $8) AND ($9::uuid IS NULL OR e.agent_tool_call_id = $9)",
-        )
+        let total = sqlx::query_scalar(AssertSqlSafe(format!(
+            "SELECT count(*) FROM audit_events e WHERE {AUDIT_EVENT_FILTER}"
+        )))
         .bind(workspace_id)
         .bind(filter.occurred_after)
         .bind(filter.occurred_before)
         .bind(filter.actor_user_id)
-        .bind(filter.action_category.as_deref().map(|value| format!("{value}.%")))
+        .bind(&category)
         .bind(&filter.target_type)
         .bind(&filter.executor_type)
         .bind(filter.agent_run_id)

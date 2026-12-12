@@ -7,6 +7,18 @@ use serde::de::DeserializeOwned;
 
 use super::error::ApiError;
 
+/// The media type of compressed extension and solution-pack archives.
+pub(super) const ZSTD_MEDIA_TYPE: &str = "application/zstd";
+
+/// A request's `Content-Type` without its parameters.
+pub(super) fn media_type(headers: &axum::http::HeaderMap) -> Option<&str> {
+    headers
+        .get(axum::http::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .map(str::trim)
+}
+
 pub(super) struct ApiJson<T>(pub T);
 pub(super) struct ApiPath<T>(pub T);
 pub(super) struct ApiQuery<T>(pub T);

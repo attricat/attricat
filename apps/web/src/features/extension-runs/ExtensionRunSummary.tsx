@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Timestamp } from '../../time/Timestamp';
 import {
+  extensionRunResultOutcomes,
   extensionRunSelectionScopes,
   type ExtensionRunStatus,
 } from './constants';
@@ -104,7 +105,7 @@ export const ExtensionRunProgress = ({ run }: { run: ExtensionRun }) => {
   const outcome = runOutcomeSchema.safeParse(run.progress.outcome);
   const active = isActiveExtensionRun(run);
   const outcomeParts = outcome.success
-    ? (['succeeded', 'failed', 'skipped'] as const).flatMap((key) =>
+    ? Object.values(extensionRunResultOutcomes).flatMap((key) =>
         outcome.data[key] === undefined
           ? []
           : [t(`extensionRuns.outcome.${key}`, { count: outcome.data[key] })],

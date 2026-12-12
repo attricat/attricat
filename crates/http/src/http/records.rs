@@ -41,22 +41,15 @@ pub(super) async fn smart_fill_record_form(
         .as_deref()
         .map(super::agents::conversation_language)
         .transpose()?;
-    if !repository
-        .principal_may(
-            principal.actor(),
+    principal
+        .require_permission_on(
+            &repository,
             workspace_id,
             Permission::RecordsRead,
             Some(input.record_id),
-            None,
         )
-        .await?
-    {
-        return Err(ApiError::forbidden());
-    }
-    let config = state
-        .agent_provider
-        .as_ref()
-        .ok_or_else(|| ApiError::service_unavailable("agents are not configured"))?;
+        .await?;
+    let config = super::agents::configured(&state)?;
     propose_record_form_values(
         &repository,
         state.object_store.as_ref(),

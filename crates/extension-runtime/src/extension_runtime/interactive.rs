@@ -212,7 +212,7 @@ impl OperationState {
         batch: ExtensionAttricatBatch,
     ) -> Result<String, String> {
         check_batch_scope(&scope, &batch)?;
-        let mut host = HostState::new(self.installation.clone(), self.repository.clone(), 0);
+        let mut host = self.host();
         host.require_all_active(batch_capabilities(&batch)).await?;
         let repository = self.repository.for_interactive_run(
             &self.installation.extension_id,
@@ -259,8 +259,8 @@ impl wit::selection::Host for OperationState {
         let scope = load_scope(&self.repository, self.run_id)
             .await?
             .ok_or_else(|| "this run has no interactive selection".to_owned())?;
-        let mut host = HostState::new(self.installation.clone(), self.repository.clone(), 0);
-        host.require_active("attricat.read").await?;
+        let mut host = self.host();
+        host.require_active(ATTRICAT_READ_CAPABILITY).await?;
         let page = self
             .repository
             .interactive_selection_page(&self.installation.extension_id, &scope, &cursor, limit)
@@ -383,94 +383,5 @@ impl wit::transfer::Host for OperationState {
 
     async fn open_record_file(&mut self, request: String) -> Result<String, String> {
         self.transfer_open_record_file(request).await
-    }
-}
-
-impl wit::artifacts::Host for OperationState {
-    async fn open_input(
-        &mut self,
-        artifact_id: String,
-    ) -> Result<Resource<InputArtifactStream>, String> {
-        self.artifacts_open_input(artifact_id).await
-    }
-
-    async fn describe_input(
-        &mut self,
-        handle: Resource<InputArtifactStream>,
-    ) -> Result<wit::artifacts::InputMetadata, String> {
-        let metadata = self.artifacts_describe_input(handle).await?;
-        Ok(wit::artifacts::InputMetadata {
-            content_length: metadata.content_length,
-            media_type: metadata.media_type,
-            checksum_sha256: metadata.checksum_sha256,
-        })
-    }
-
-    async fn read(
-        &mut self,
-        handle: Resource<InputArtifactStream>,
-        max_bytes: u32,
-    ) -> Result<Vec<u8>, String> {
-        self.artifacts_read(handle, max_bytes).await
-    }
-
-    async fn create_output(
-        &mut self,
-        media_type: String,
-    ) -> Result<Resource<OutputArtifactStream>, String> {
-        self.artifacts_create_output(media_type).await
-    }
-
-    async fn write(
-        &mut self,
-        handle: Resource<OutputArtifactStream>,
-        bytes: Vec<u8>,
-    ) -> Result<(), String> {
-        self.artifacts_write(handle, bytes).await
-    }
-
-    async fn complete(
-        &mut self,
-        handle: Resource<OutputArtifactStream>,
-        checksum_sha256: String,
-    ) -> Result<wit::artifacts::OutputMetadata, String> {
-        let metadata = self.artifacts_complete(handle, checksum_sha256).await?;
-        Ok(wit::artifacts::OutputMetadata {
-            artifact_id: metadata.artifact_id,
-            content_length: metadata.content_length,
-            media_type: metadata.media_type,
-            checksum_sha256: metadata.checksum_sha256,
-        })
-    }
-
-    async fn abort(&mut self, handle: Resource<OutputArtifactStream>) -> Result<(), String> {
-        self.artifacts_abort(handle).await
-    }
-
-    async fn append_output(
-        &mut self,
-        name: String,
-        media_type: String,
-        batch_key: String,
-        bytes: Vec<u8>,
-    ) -> Result<(), String> {
-        self.artifacts_append_output(name, media_type, batch_key, bytes)
-            .await
-    }
-
-    async fn finalize_output(&mut self, name: String) -> Result<String, String> {
-        self.artifacts_finalize_output(name).await
-    }
-}
-
-impl wit::artifacts::HostInputArtifact for OperationState {
-    async fn drop(&mut self, handle: Resource<InputArtifactStream>) -> wasmtime::Result<()> {
-        self.artifacts_drop_input(handle).await
-    }
-}
-
-impl wit::artifacts::HostOutputArtifact for OperationState {
-    async fn drop(&mut self, handle: Resource<OutputArtifactStream>) -> wasmtime::Result<()> {
-        self.artifacts_drop_output(handle).await
     }
 }

@@ -1,6 +1,5 @@
 //! The authenticated user's own account fields.
 use super::*;
-use sqlx::AssertSqlSafe;
 
 #[derive(Debug, sqlx::FromRow)]
 pub struct UserAccount {
@@ -113,32 +112,29 @@ impl AttricatRepository {
         user_id: Uuid,
         display_name: &str,
     ) -> Result<(), RepositoryError> {
-        self.update_active_user(user_id, "display_name", Some(display_name))
+        self.set_user_display_name(user_id, Some(display_name))
             .await
     }
 
     /// Removes a user's display name, so they are shown by their email.
     pub async fn clear_user_display_name(&self, user_id: Uuid) -> Result<(), RepositoryError> {
-        self.update_active_user(user_id, "display_name", None).await
+        self.set_user_display_name(user_id, None).await
     }
 
-    /// Sets one text `users` column for an active user, in an audited
-    /// mutation.
-    async fn update_active_user(
+    /// Sets an active user's display name, in an audited mutation.
+    async fn set_user_display_name(
         &self,
         user_id: Uuid,
-        column: &'static str,
-        value: Option<&str>,
+        display_name: Option<&str>,
     ) -> Result<(), RepositoryError> {
         let mut transaction = self.pool.begin().await?;
-        let sql = format!(
-            "UPDATE users SET {column} = $2, updated_at = clock_timestamp() WHERE id = $1 AND state = 'active'"
-        );
-        let updated = sqlx::query(AssertSqlSafe(sql.as_str()))
-            .bind(user_id)
-            .bind(value)
-            .execute(&mut *transaction)
-            .await?;
+        let updated = sqlx::query(
+            "UPDATE users SET display_name = $2, updated_at = clock_timestamp() WHERE id = $1 AND state = 'active'",
+        )
+        .bind(user_id)
+        .bind(display_name)
+        .execute(&mut *transaction)
+        .await?;
         if updated.rows_affected() == 0 {
             return Err(RepositoryError::NotFound("user"));
         }

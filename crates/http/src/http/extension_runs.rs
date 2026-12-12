@@ -474,19 +474,14 @@ pub(super) async fn repair_annotations(
     ApiPath((extension_id, record_id)): ApiPath<(String, Uuid)>,
     ApiJson(patch): ApiJson<ExtensionAnnotationPatch>,
 ) -> Result<Json<ExtensionAnnotations>, ApiError> {
-    let may_write = state
-        .repository
-        .principal_may(
-            principal.actor(),
+    principal
+        .require_permission_on(
+            &state.repository,
             workspace.0,
             Permission::RecordsWrite,
             Some(record_id),
-            None,
         )
         .await?;
-    if !may_write {
-        return Err(ApiError::forbidden());
-    }
     Ok(Json(
         repository
             .repair_extension_annotations(&extension_id, record_id, patch)

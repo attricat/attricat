@@ -107,7 +107,7 @@ pub struct ConnectorJobTrigger {
     /// Record event types that start a run, such as `record.updated.v1`.
     pub events: Vec<String>,
     /// Quiet period before a triggered run, from 1 to 3600 seconds.
-    #[schemars(range(min = 1, max = 3600))]
+    #[schemars(range(min = MIN_TRIGGER_DEBOUNCE_SECONDS, max = MAX_TRIGGER_DEBOUNCE_SECONDS))]
     pub debounce_seconds: i32,
 }
 
@@ -132,18 +132,30 @@ pub const QUICK_CREATE_VIEW: &str = "quick_create";
 pub const LINKED_CREATE_VIEW: &str = "linked_create";
 /// The most actions one `linked_create` view may declare.
 pub const MAX_LINKED_CREATE_ACTIONS: usize = 8;
+/// The view that labels the blueprint's records in relationship dropdowns.
+pub(crate) const DROPDOWN_OPTION_VIEW: &str = "dropdown_option";
+/// The view that titles the record page.
+pub(crate) const PAGE_TITLE_VIEW: &str = "page_title";
+/// The view that sets Explorer defaults.
+pub(crate) const EXPLORER_VIEW: &str = "explorer";
+/// The removed edit layout; `detail` drives editing.
+pub(crate) const REMOVED_EDIT_VIEW: &str = "edit";
 /// View names with platform meaning, offered to editors as suggestions.
 pub const KNOWN_VIEW_NAMES: &[&str] = &[
-    "dropdown_option",
-    "page_title",
-    "detail",
-    "table",
-    "explorer",
+    DROPDOWN_OPTION_VIEW,
+    PAGE_TITLE_VIEW,
+    DETAIL_VIEW,
+    TABLE_VIEW,
+    EXPLORER_VIEW,
     QUICK_CREATE_VIEW,
     LINKED_CREATE_VIEW,
 ];
 
-pub const CONNECTOR_JOB_DIRECTIONS: &[&str] = &["import", "export"];
+/// A connector job that reads records in from an extension.
+pub(crate) const CONNECTOR_IMPORT: &str = "import";
+/// A connector job that pushes records out through an extension.
+pub(crate) const CONNECTOR_EXPORT: &str = "export";
+pub const CONNECTOR_JOB_DIRECTIONS: &[&str] = &[CONNECTOR_IMPORT, CONNECTOR_EXPORT];
 /// Record events that may trigger an export connector job: every event
 /// that changes a record's content revision.
 pub const CONNECTOR_TRIGGER_EVENTS: &[&str] = attricat_events::RECORD_CONTENT_EVENT_TYPES_V1;
@@ -151,6 +163,14 @@ pub const CONNECTOR_TRIGGER_EVENTS: &[&str] = attricat_events::RECORD_CONTENT_EV
 pub(crate) const MIN_CONNECTOR_INTERVAL_SECONDS: i32 = 60;
 /// Longest connector job run interval, in seconds (30 days).
 pub(crate) const MAX_CONNECTOR_INTERVAL_SECONDS: i32 = 30 * 24 * 60 * 60;
+/// Shortest quiet period before a triggered connector job run, in seconds.
+pub(crate) const MIN_TRIGGER_DEBOUNCE_SECONDS: i32 = 1;
+/// Longest quiet period before a triggered connector job run, in seconds.
+pub(crate) const MAX_TRIGGER_DEBOUNCE_SECONDS: i32 = 60 * 60;
+/// `hierarchy` of a relationship that rejects cycles.
+pub(crate) const ACYCLIC_HIERARCHY: &str = "acyclic";
+/// `hierarchy` of an acyclic relationship with at most one target per record.
+pub(crate) const TREE_HIERARCHY: &str = "tree";
 
 fn default_connector_enabled() -> bool {
     true

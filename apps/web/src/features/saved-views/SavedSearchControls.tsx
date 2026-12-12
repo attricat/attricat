@@ -1,4 +1,3 @@
-import { IconButton, Tooltip } from '@mui/material';
 import { Share2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -67,16 +66,12 @@ export const ShareSearchButton = ({ actions, search }: Props) => {
   const disabled = !search.blueprint || actions.busy;
 
   return (
-    <Tooltip title={t('explorer.shareSearch')}>
-      <span>
-        <IconButton
-          aria-label={t('explorer.shareSearch')}
-          disabled={disabled}
-          onClick={() => void actions.copyLink()}
-        >
-          <Share2Icon size={smallIconSize} />
-        </IconButton>
-      </span>
-    </Tooltip>
+    <LabeledIconButton
+      disabled={disabled}
+      label={t('explorer.shareSearch')}
+      onClick={() => void actions.copyLink()}
+    >
+      <Share2Icon size={smallIconSize} />
+    </LabeledIconButton>
   );
 };

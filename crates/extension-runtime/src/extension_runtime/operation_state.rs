@@ -8,13 +8,14 @@ impl OperationState {
         repository: AttricatRepository,
         object_store: Arc<dyn ObjectStore>,
         run_id: Uuid,
+        batch_key: &str,
     ) -> Self {
         Self {
             installation,
             repository,
             object_store,
             run_id,
-            batch_key: String::new(),
+            batch_key: batch_key.to_owned(),
             artifacts: ResourceTable::new(),
             run_facts: Arc::default(),
             network_wait: NetworkWait::default(),
@@ -22,47 +23,49 @@ impl OperationState {
         }
     }
 
-    pub(super) fn with_batch_key(mut self, batch_key: &str) -> Self {
-        self.batch_key = batch_key.to_owned();
-        self
+    /// Host state for one of the run's own calls: the run's installation and
+    /// repository, bounded by the run's scope.
+    pub(super) fn host(&self) -> HostState {
+        let mut host = HostState::new(self.installation.clone(), self.repository.clone(), 0);
+        host.run_id = Some(self.run_id);
+        host.run_facts = self.run_facts.clone();
+        host
     }
 
-    pub(super) fn require(&self, capability: &str) -> Result<(), String> {
-        if self.installation.capability_grants.contains(capability) {
-            Ok(())
-        } else {
-            Err(format!("missing capability '{capability}'"))
-        }
-    }
-
-    pub(super) fn artifact_access(
+    /// Requires `capability` of the snapshot the run began with and of the
+    /// installation as it is now. The future borrows nothing of this state,
+    /// which holds a resource table and is not Sync.
+    fn require_artifact_access(
         &self,
-        capability: &str,
-    ) -> Result<(AttricatRepository, String, Uuid), String> {
-        self.require(capability)?;
-        Ok((
-            self.repository.clone(),
-            self.installation.extension_id.clone(),
-            self.installation.installed_release_id,
-        ))
+        capability: &'static str,
+    ) -> impl Future<Output = Result<(), String>> + use<> {
+        let granted = self.installation.capability_grants.contains(capability);
+        let repository = self.repository.clone();
+        let extension_id = self.installation.extension_id.clone();
+        let release_id = self.installation.installed_release_id;
+        async move {
+            let missing = || format!("missing capability '{capability}'");
+            if !granted {
+                return Err(missing());
+            }
+            let installation = repository
+                .runtime_extension_installation(&extension_id, release_id)
+                .await
+                .map_err(|_| "extension authorization could not be checked")?
+                .ok_or_else(|| "extension invocation is no longer authorized".to_owned())?;
+            if !installation.capability_grants.contains(capability) {
+                return Err(missing());
+            }
+            Ok(())
+        }
     }
 }
 
-pub(super) async fn ensure_operation_artifact_access(
-    repository: AttricatRepository,
-    extension_id: String,
-    release_id: Uuid,
-    capability: &str,
-) -> Result<(), String> {
-    let installation = repository
-        .runtime_extension_installation(&extension_id, release_id)
-        .await
-        .map_err(|_| "extension authorization could not be checked")?
-        .ok_or_else(|| "extension invocation is no longer authorized".to_owned())?;
-    if !installation.capability_grants.contains(capability) {
-        return Err(format!("missing capability '{capability}'"));
-    }
-    Ok(())
+/// Where a completed operation artifact is stored. The prefix is an immutable
+/// storage format contract: future artifact layouts get a new version rather
+/// than changing how v1 objects read.
+fn operation_artifact_key(artifact_id: Uuid) -> String {
+    format!("extension-operation-artifacts/v1/{artifact_id}")
 }
 
 pub(super) fn require_operation_batch_key(supplied: &str, current: &str) -> Result<(), String> {
@@ -79,8 +82,8 @@ impl OperationState {
         blueprint_version: u64,
         context_id: String,
     ) -> Result<String, String> {
-        let mut host = HostState::new(self.installation.clone(), self.repository.clone(), 0);
-        host.require_active("attricat.read").await?;
+        let mut host = self.host();
+        host.require_active(ATTRICAT_READ_CAPABILITY).await?;
         let blueprint = parse_uuid(&blueprint_id, "blueprint ID")?;
         let version = i64::try_from(blueprint_version).map_err(|_| "invalid blueprint version")?;
         let context = parse_uuid(&context_id, "context ID")?;
@@ -122,8 +125,8 @@ impl OperationState {
         cursor: String,
         limit: u32,
     ) -> Result<String, String> {
-        let mut host = HostState::new(self.installation.clone(), self.repository.clone(), 0);
-        host.require_active("attricat.read").await?;
+        let mut host = self.host();
+        host.require_active(ATTRICAT_READ_CAPABILITY).await?;
         if limit == 0 || limit > MAX_CONNECTOR_PAGE_LIMIT {
             return Err(format!(
                 "connector page limit must be 1-{MAX_CONNECTOR_PAGE_LIMIT}"
@@ -207,8 +210,8 @@ impl OperationState {
                 "batch must contain 1-{MAX_EXTENSION_BATCH_INTENTS} intents"
             ));
         }
-        let mut host = HostState::new(self.installation.clone(), self.repository.clone(), 0);
-        host.require_active("attricat.write").await?;
+        let mut host = self.host();
+        host.require_active(ATTRICAT_WRITE_CAPABILITY).await?;
         let version =
             i64::try_from(input.blueprint_version).map_err(|_| "invalid blueprint version")?;
         if let Some((selected_blueprint, selected_context, selected_version, _, direction)) = self
@@ -299,8 +302,8 @@ impl OperationState {
         {
             return Err("scoped jobs must use host-filtered connector catalog calls".into());
         }
-        let mut host = HostState::new(self.installation.clone(), self.repository.clone(), 0);
-        host.require_active("attricat.read").await?;
+        let mut host = self.host();
+        host.require_active(ATTRICAT_READ_CAPABILITY).await?;
         host.attricat_read_call(&request).await
     }
 
@@ -331,8 +334,7 @@ impl OperationState {
         batch_key: String,
         bytes: Vec<u8>,
     ) -> Result<(), String> {
-        let (repository, extension_id, release_id) = self.artifact_access("artifacts.write")?;
-        ensure_operation_artifact_access(repository, extension_id, release_id, "artifacts.write")
+        self.require_artifact_access(ARTIFACTS_WRITE_CAPABILITY)
             .await?;
         require_operation_batch_key(&batch_key, &self.batch_key)?;
         let hash = hex::encode(Sha256::digest(&bytes));
@@ -371,8 +373,7 @@ impl OperationState {
         &mut self,
         name: String,
     ) -> Result<String, String> {
-        let (repository, extension_id, release_id) = self.artifact_access("artifacts.write")?;
-        ensure_operation_artifact_access(repository, extension_id, release_id, "artifacts.write")
+        self.require_artifact_access(ARTIFACTS_WRITE_CAPABILITY)
             .await?;
         let (media_type, existing, chunks) = self
             .repository
@@ -457,7 +458,7 @@ impl OperationState {
             } else if artifact.content_length != length {
                 return Err("output length changed across finalize retry".into());
             }
-            let key = format!("extension-operation-artifacts/v1/{}", artifact.id);
+            let key = operation_artifact_key(artifact.id);
             self.object_store
                 .put_file(&key, &path, Some(&media_type))
                 .await
@@ -476,8 +477,7 @@ impl OperationState {
         &mut self,
         artifact_id: String,
     ) -> Result<Resource<InputArtifactStream>, String> {
-        let (repository, extension_id, release_id) = self.artifact_access("artifacts.read")?;
-        ensure_operation_artifact_access(repository, extension_id, release_id, "artifacts.read")
+        self.require_artifact_access(ARTIFACTS_READ_CAPABILITY)
             .await?;
         let artifact = self
             .repository
@@ -501,8 +501,7 @@ impl OperationState {
         &mut self,
         handle: Resource<InputArtifactStream>,
     ) -> Result<wit::artifacts::InputMetadata, String> {
-        let (repository, extension_id, release_id) = self.artifact_access("artifacts.read")?;
-        ensure_operation_artifact_access(repository, extension_id, release_id, "artifacts.read")
+        self.require_artifact_access(ARTIFACTS_READ_CAPABILITY)
             .await?;
         let artifact = self
             .artifacts
@@ -524,8 +523,7 @@ impl OperationState {
         handle: Resource<InputArtifactStream>,
         max_bytes: u32,
     ) -> Result<Vec<u8>, String> {
-        let (repository, extension_id, release_id) = self.artifact_access("artifacts.read")?;
-        ensure_operation_artifact_access(repository, extension_id, release_id, "artifacts.read")
+        self.require_artifact_access(ARTIFACTS_READ_CAPABILITY)
             .await?;
         let max_bytes =
             usize::try_from(max_bytes).map_err(|_| "invalid artifact chunk".to_owned())?;
@@ -571,8 +569,7 @@ impl OperationState {
         &mut self,
         media_type: String,
     ) -> Result<Resource<OutputArtifactStream>, String> {
-        let (repository, extension_id, release_id) = self.artifact_access("artifacts.write")?;
-        ensure_operation_artifact_access(repository, extension_id, release_id, "artifacts.write")
+        self.require_artifact_access(ARTIFACTS_WRITE_CAPABILITY)
             .await?;
         let artifact = self
             .repository
@@ -601,8 +598,7 @@ impl OperationState {
         handle: Resource<OutputArtifactStream>,
         bytes: Vec<u8>,
     ) -> Result<(), String> {
-        let (repository, extension_id, release_id) = self.artifact_access("artifacts.write")?;
-        ensure_operation_artifact_access(repository, extension_id, release_id, "artifacts.write")
+        self.require_artifact_access(ARTIFACTS_WRITE_CAPABILITY)
             .await?;
         if bytes.is_empty() || bytes.len() > MAX_ARTIFACT_CHUNK_BYTES {
             return Err("artifact write chunk exceeds limit".into());
@@ -639,8 +635,7 @@ impl OperationState {
         handle: Resource<OutputArtifactStream>,
         checksum_sha256: String,
     ) -> Result<wit::artifacts::OutputMetadata, String> {
-        let (repository, extension_id, release_id) = self.artifact_access("artifacts.write")?;
-        ensure_operation_artifact_access(repository, extension_id, release_id, "artifacts.write")
+        self.require_artifact_access(ARTIFACTS_WRITE_CAPABILITY)
             .await?;
         let output = self
             .artifacts
@@ -652,12 +647,9 @@ impl OperationState {
                 .repository
                 .abort_extension_operation_artifact(output.artifact.id, self.run_id)
                 .await;
-            let _ = std::fs::remove_file(&output.path);
             return Err("artifact checksum mismatch".into());
         }
-        // The prefix is an immutable storage format contract. Future artifact
-        // layouts get a new version rather than changing how v1 objects read.
-        let key = format!("extension-operation-artifacts/v1/{}", output.artifact.id);
+        let key = operation_artifact_key(output.artifact.id);
         if self
             .object_store
             .put_file(&key, &output.path, Some(&output.artifact.media_type))
@@ -668,7 +660,6 @@ impl OperationState {
                 .repository
                 .abort_extension_operation_artifact(output.artifact.id, self.run_id)
                 .await;
-            let _ = std::fs::remove_file(&output.path);
             return Err("artifact storage is unavailable".into());
         }
         let artifact = match self
@@ -686,11 +677,9 @@ impl OperationState {
                     .repository
                     .abort_extension_operation_artifact(output.artifact.id, self.run_id)
                     .await;
-                let _ = std::fs::remove_file(&output.path);
                 return Err("operation output artifact is not completable".into());
             }
         };
-        let _ = std::fs::remove_file(&output.path);
         Ok(wit::artifacts::OutputMetadata {
             artifact_id: artifact.id.to_string(),
             content_length: artifact.content_length as u64,
@@ -703,8 +692,7 @@ impl OperationState {
         &mut self,
         handle: Resource<OutputArtifactStream>,
     ) -> Result<(), String> {
-        let (repository, extension_id, release_id) = self.artifact_access("artifacts.write")?;
-        ensure_operation_artifact_access(repository, extension_id, release_id, "artifacts.write")
+        self.require_artifact_access(ARTIFACTS_WRITE_CAPABILITY)
             .await?;
         let output = self
             .artifacts
@@ -714,7 +702,6 @@ impl OperationState {
             .abort_extension_operation_artifact(output.artifact.id, self.run_id)
             .await
             .map_err(|_| "operation output artifact could not be aborted".to_owned())?;
-        let _ = std::fs::remove_file(&output.path);
         Ok(())
     }
 }
@@ -742,7 +729,6 @@ impl OperationState {
                 .repository
                 .abort_extension_operation_artifact(output.artifact.id, self.run_id)
                 .await;
-            let _ = std::fs::remove_file(&output.path);
         }
         Ok(())
     }

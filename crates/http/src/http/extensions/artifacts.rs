@@ -84,22 +84,33 @@ pub(in super::super) async fn dev_artifact(
         )));
     }
     let (release_id, _) = repository.extension_native_artifact(&extension_id).await?;
-    let revision = hex::encode(Sha256::digest(&bundle));
+    let revision = store_dev_artifact(&state, release_id, bundle).await?;
+    repository
+        .record_extension_dev_artifact(release_id, &revision)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Stores a development build beside its release and returns its revision,
+/// the digest of its bytes.
+async fn store_dev_artifact(
+    state: &AppState,
+    release_id: Uuid,
+    bytes: Bytes,
+) -> Result<String, ApiError> {
+    let revision = hex::encode(Sha256::digest(&bytes));
     state
         .object_store
         .put(
             &dev_artifact_key(release_id, &revision),
             StoredObject {
-                bytes: bundle,
+                bytes,
                 content_type: None,
             },
         )
         .await
         .map_err(|_| ApiError::service_unavailable("extension artifact storage is unavailable"))?;
-    repository
-        .record_extension_dev_artifact(release_id, &revision)
-        .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(revision)
 }
 
 /// How a WebAssembly component begins: the magic number, then the version and
@@ -124,18 +135,7 @@ pub(in super::super) async fn dev_server_artifact(
         ));
     }
     let release_id = repository.extension_server_release(&extension_id).await?;
-    let revision = hex::encode(Sha256::digest(&component));
-    state
-        .object_store
-        .put(
-            &dev_artifact_key(release_id, &revision),
-            StoredObject {
-                bytes: component,
-                content_type: None,
-            },
-        )
-        .await
-        .map_err(|_| ApiError::service_unavailable("extension artifact storage is unavailable"))?;
+    let revision = store_dev_artifact(&state, release_id, component).await?;
     repository
         .record_extension_dev_server_artifact(release_id, &revision)
         .await?;
@@ -152,6 +152,15 @@ pub(in super::super) async fn artifact(
         .client_extension_contribution(&extension_id, &contribution_id)
         .await
         .map_err(ApiError::from)?;
+    contribution_module_response(&state, &request_headers, contribution).await
+}
+
+/// A contribution's stored client module.
+async fn contribution_module_response(
+    state: &AppState,
+    request_headers: &HeaderMap,
+    contribution: ClientExtensionContribution,
+) -> Result<Response, ApiError> {
     let artifact_key = contribution
         .artifact_key
         .ok_or_else(|| ApiError::not_found("extension artifact"))?;
@@ -166,8 +175,8 @@ pub(in super::super) async fn artifact(
         None => format!("{}/{}", contribution.installed_release_id, contribution.id),
     };
     client_module_response(
-        &state,
-        &request_headers,
+        state,
+        request_headers,
         &tag,
         "extension artifact tag is invalid",
         &artifact_key,
@@ -199,21 +208,7 @@ pub(in super::super) async fn configuration_editor_artifact(
         .extension_configuration_editor(&extension_id)
         .await?
         .ok_or_else(|| ApiError::not_found("extension configuration editor"))?;
-    let artifact_key = editor
-        .artifact_key
-        .ok_or_else(|| ApiError::not_found("extension artifact"))?;
-    let tag = match &editor.dev_revision {
-        Some(revision) => format!("{}/{}/{revision}", editor.installed_release_id, editor.id),
-        None => format!("{}/{}", editor.installed_release_id, editor.id),
-    };
-    client_module_response(
-        &state,
-        &request_headers,
-        &tag,
-        "extension artifact tag is invalid",
-        &artifact_key,
-    )
-    .await
+    contribution_module_response(&state, &request_headers, editor).await
 }
 
 /// A stored client module, revalidated against its release-scoped `tag`.

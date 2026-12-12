@@ -62,6 +62,21 @@ pub struct SolutionPackSetupChecklistItem {
     pub check: Option<String>,
 }
 
+/// Resource keys of the workspace settings a pack may declare. Each one's file
+/// is its key with [`WORKSPACE_SETTING_FILE_EXTENSION`].
+pub const EXPLORE_NAVIGATION_KEY: &str = "workspace/explore-navigation";
+pub const LEXICON_KEY: &str = "workspace/lexicon";
+pub const EXTENSION_LAYOUT_KEY: &str = "workspace/extension-layout";
+pub(super) const WORKSPACE_SETTING_KEYS: [&str; 3] =
+    [EXPLORE_NAVIGATION_KEY, LEXICON_KEY, EXTENSION_LAYOUT_KEY];
+pub(super) const WORKSPACE_SETTING_FILE_EXTENSION: &str = ".json";
+
+/// Names of the workspace settings: the `kind` of each one's file, and the
+/// setting a plan mapping or action reports.
+pub const EXPLORE_NAVIGATION_SETTING: &str = "explore_navigation";
+pub const LEXICON_SETTING: &str = "lexicon";
+pub const EXTENSION_LAYOUT_SETTING: &str = "extension_layout";
+
 fn deserialize_optional_non_null<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
 where
     D: Deserializer<'de>,

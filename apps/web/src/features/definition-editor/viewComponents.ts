@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import contract from '../../../../../contracts/view-components.json';
 import type { YamlPath } from '../../components/yamlOutline';
-import { viewsKey } from './constants';
+import { discriminatorKey, fieldKey, viewsKey } from './constants';
 
 const viewComponentSchema = z.object({
   capabilities: z.array(z.string()),
@@ -43,7 +43,7 @@ export const viewComponentPlacement = (
       : typeof view === 'string'
         ? viewCapabilities[view]
         : undefined,
-    field: valueAt([...owner, 'field']),
-    placement: column ? tablePlacement : valueAt([...owner, 'type']),
+    field: valueAt([...owner, fieldKey]),
+    placement: column ? tablePlacement : valueAt([...owner, discriminatorKey]),
   };
 };

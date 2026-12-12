@@ -2,12 +2,6 @@
 
 use super::*;
 
-pub(super) const EXPLORE_NAVIGATION_KEY: &str = "workspace/explore-navigation";
-
-pub(super) const LEXICON_KEY: &str = "workspace/lexicon";
-
-pub(super) const EXTENSION_LAYOUT_KEY: &str = "workspace/extension-layout";
-
 pub(super) fn workspace_setting_resource<'a>(
     manifest: &'a SolutionPackManifest,
     key: &str,
@@ -191,7 +185,7 @@ pub(super) fn plan_explore_navigation_action(
     };
     let mut action = workspace_setting_action(
         resource,
-        "explore_navigation",
+        EXPLORE_NAVIGATION_SETTING,
         outcome,
         evidence,
         payload_entries,
@@ -223,7 +217,7 @@ pub(super) fn plan_lexicon_action(
         action: PlanActionKind::Append,
         reason_code: "workspace_entries_preserved",
         summary: serde_json::json!({
-            "setting": "lexicon",
+            "setting": LEXICON_SETTING,
             "required": resource.required,
             "languages": languages,
             "entry_count": entries.len(),
@@ -320,7 +314,7 @@ pub(super) fn plan_extension_layout_action(
     };
     workspace_setting_action(
         resource,
-        "extension_layout",
+        EXTENSION_LAYOUT_SETTING,
         outcome,
         evidence,
         payload_entries,

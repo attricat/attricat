@@ -45,6 +45,22 @@ const FORM_VALUES_SQL: &str = r#"SELECT a.code AS attribute_code, av.context_id,
              AND (av.relationship_target_record_id IS NULL OR av.active)
            ORDER BY a.position, av.relationship_target_record_id"#;
 
+/// Selects [`CurrentNativeValueRow`]s; callers add the `WHERE` clause.
+const CURRENT_VALUES_SELECT: &str = r#"SELECT av.id, av.record_id, av.attribute_id, av.relationship_target_record_id,
+                  av.context_id, av.active, av.created_at, a.value_type, av.value_text,
+                  av.value_number, av.value_integer, av.value_boolean, av.value_date,
+                  av.value_datetime, av.value_time, av.value_time_zone, av.value_json
+           FROM attribute_values av
+           JOIN attributes a ON a.id = av.attribute_id"#;
+
+/// Selects [`HistoryNativeValueRow`]s; callers add the `WHERE` clause.
+const HISTORY_VALUES_SELECT: &str = r#"SELECT h.id, h.record_id, h.attribute_id, h.relationship_target_record_id,
+                  h.active, h.context_id, h.created_at, h.archived_at, a.value_type,
+                  h.value_text, h.value_number, h.value_integer, h.value_boolean,
+                  h.value_date, h.value_datetime, h.value_time, h.value_time_zone, h.value_json
+           FROM attribute_value_history h
+           JOIN attributes a ON a.id = h.attribute_id"#;
+
 #[derive(sqlx::FromRow)]
 struct FileFormValueRow {
     attribute_code: String,
@@ -431,16 +447,11 @@ impl AttricatRepository {
         blueprint_id: Uuid,
         blueprint_version: i64,
     ) -> Result<Vec<AttributeValue>, RepositoryError> {
-        let rows = sqlx::query_as::<_, CurrentNativeValueRow>(
-            r#"SELECT av.id, av.record_id, av.attribute_id, av.relationship_target_record_id,
-                      av.context_id, av.active, av.created_at, a.value_type, av.value_text,
-                      av.value_number, av.value_integer, av.value_boolean, av.value_date,
-                      av.value_datetime, av.value_time, av.value_time_zone, av.value_json
-               FROM attribute_values av
-               JOIN attributes a ON a.id = av.attribute_id
-               WHERE av.record_id = $1 AND av.workspace_id = $2
-                 AND a.blueprint_id = $3 AND a.blueprint_version = $4"#,
-        )
+        let rows = sqlx::query_as::<_, CurrentNativeValueRow>(AssertSqlSafe(format!(
+            "{CURRENT_VALUES_SELECT}
+             WHERE av.record_id = $1 AND av.workspace_id = $2
+               AND a.blueprint_id = $3 AND a.blueprint_version = $4"
+        )))
         .bind(record_id)
         .bind(self.workspace_id.0)
         .bind(blueprint_id)
@@ -474,17 +485,12 @@ impl AttricatRepository {
         &self,
         record_id: Uuid,
     ) -> Result<Vec<AttributeValue>, RepositoryError> {
-        let rows = sqlx::query_as::<_, CurrentNativeValueRow>(
-            r#"SELECT av.id, av.record_id, av.attribute_id, av.relationship_target_record_id,
-                      av.context_id, av.active, av.created_at, a.value_type, av.value_text,
-                      av.value_number, av.value_integer, av.value_boolean, av.value_date,
-                      av.value_datetime, av.value_time, av.value_time_zone, av.value_json
-                FROM attribute_values av
-                JOIN attributes a ON a.id = av.attribute_id
-                WHERE av.record_id = $1
-                  AND av.workspace_id = $2
-                  AND (av.relationship_target_record_id IS NULL OR av.active)"#,
-        )
+        let rows = sqlx::query_as::<_, CurrentNativeValueRow>(AssertSqlSafe(format!(
+            "{CURRENT_VALUES_SELECT}
+             WHERE av.record_id = $1
+               AND av.workspace_id = $2
+               AND (av.relationship_target_record_id IS NULL OR av.active)"
+        )))
         .bind(record_id)
         .bind(self.workspace_id.0)
         .fetch_all(&self.pool)
@@ -542,16 +548,11 @@ impl AttricatRepository {
         &self,
         record_id: Uuid,
     ) -> Result<Vec<AttributeValueHistory>, RepositoryError> {
-        let rows = sqlx::query_as::<_, HistoryNativeValueRow>(
-            r#"SELECT h.id, h.record_id, h.attribute_id, h.relationship_target_record_id,
-                      h.active, h.context_id, h.created_at, h.archived_at, a.value_type,
-                      h.value_text, h.value_number, h.value_integer, h.value_boolean,
-                      h.value_date, h.value_datetime, h.value_time, h.value_time_zone, h.value_json
-               FROM attribute_value_history h
-               JOIN attributes a ON a.id = h.attribute_id
-               WHERE h.record_id = $1
-               ORDER BY h.archived_at DESC, h.id DESC"#,
-        )
+        let rows = sqlx::query_as::<_, HistoryNativeValueRow>(AssertSqlSafe(format!(
+            "{HISTORY_VALUES_SELECT}
+             WHERE h.record_id = $1
+             ORDER BY h.archived_at DESC, h.id DESC"
+        )))
         .bind(record_id)
         .fetch_all(&self.pool)
         .await?;
@@ -564,17 +565,12 @@ impl AttricatRepository {
         limit: i64,
         offset: i64,
     ) -> Result<(Vec<AttributeValueHistory>, bool), RepositoryError> {
-        let rows = sqlx::query_as::<_, HistoryNativeValueRow>(
-            r#"SELECT h.id, h.record_id, h.attribute_id, h.relationship_target_record_id,
-                      h.active, h.context_id, h.created_at, h.archived_at, a.value_type,
-                      h.value_text, h.value_number, h.value_integer, h.value_boolean,
-                      h.value_date, h.value_datetime, h.value_time, h.value_time_zone, h.value_json
-               FROM attribute_value_history h
-               JOIN attributes a ON a.id = h.attribute_id
-               WHERE h.record_id = $1
-               ORDER BY h.created_at DESC, h.id DESC
-               LIMIT $2 OFFSET $3"#,
-        )
+        let rows = sqlx::query_as::<_, HistoryNativeValueRow>(AssertSqlSafe(format!(
+            "{HISTORY_VALUES_SELECT}
+             WHERE h.record_id = $1
+             ORDER BY h.created_at DESC, h.id DESC
+             LIMIT $2 OFFSET $3"
+        )))
         .bind(record_id)
         .bind(limit + 1)
         .bind(offset)
@@ -587,15 +583,6 @@ impl AttricatRepository {
             .map(history_attribute_value)
             .collect::<Result<Vec<_>, _>>()?;
         Ok((items, has_more))
-    }
-
-    pub async fn restore_value(
-        &self,
-        record_id: Uuid,
-        history_id: Uuid,
-    ) -> Result<AttributeValue, RepositoryError> {
-        self.restore_value_checked(record_id, history_id, None)
-            .await
     }
 
     pub async fn restore_value_checked(
@@ -622,16 +609,11 @@ impl AttricatRepository {
         let before = self
             .record_audit_snapshot(&mut transaction, record_id)
             .await?;
-        let history = sqlx::query_as::<_, HistoryNativeValueRow>(
-            r#"SELECT h.id, h.record_id, h.attribute_id, h.relationship_target_record_id,
-                      h.active, h.context_id, h.created_at, h.archived_at, a.value_type,
-                      h.value_text, h.value_number, h.value_integer, h.value_boolean,
-                      h.value_date, h.value_datetime, h.value_time, h.value_time_zone, h.value_json
-               FROM attribute_value_history h
-               JOIN attributes a ON a.id = h.attribute_id
-               WHERE h.id = $1 AND h.record_id = $2
-               FOR UPDATE"#,
-        )
+        let history = sqlx::query_as::<_, HistoryNativeValueRow>(AssertSqlSafe(format!(
+            "{HISTORY_VALUES_SELECT}
+             WHERE h.id = $1 AND h.record_id = $2
+             FOR UPDATE"
+        )))
         .bind(history_id)
         .bind(record_id)
         .fetch_optional(&mut *transaction)

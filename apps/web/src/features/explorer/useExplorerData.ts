@@ -126,9 +126,7 @@ export const useExplorerData = (search: ExplorerSearch) => {
   const results = useInfiniteQuery({
     queryKey: explorerResultsQueryKey(
       search,
-      relationshipFilters,
       effectiveVersion,
-      sort,
       contextCode,
       canReadRules,
     ),

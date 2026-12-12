@@ -32,12 +32,15 @@ export type ExtensionRuntimeScope = {
   blueprintVersion: number;
 };
 
-export const getExtensionRuntime = (scope?: ExtensionRuntimeScope) => {
-  const query = scope
-    ? `?blueprint_id=${encodeURIComponent(scope.blueprintId)}&blueprint_version=${scope.blueprintVersion}`
-    : '';
-  return request(`${extensionsApiPath}/runtime${query}`, runtimeSchema);
-};
+/** The query naming a blueprint revision. */
+const scopeQuery = (scope: ExtensionRuntimeScope) =>
+  `?blueprint_id=${encodeURIComponent(scope.blueprintId)}&blueprint_version=${scope.blueprintVersion}`;
+
+export const getExtensionRuntime = (scope?: ExtensionRuntimeScope) =>
+  request(
+    `${extensionsApiPath}/runtime${scope ? scopeQuery(scope) : ''}`,
+    runtimeSchema,
+  );
 
 /** The form assists a blueprint revision's record form runs. */
 export const getFormAssists = (
@@ -45,7 +48,7 @@ export const getFormAssists = (
   signal?: AbortSignal,
 ) =>
   request(
-    `/api/v1/records/form-assists?blueprint_id=${encodeURIComponent(scope.blueprintId)}&blueprint_version=${scope.blueprintVersion}`,
+    `/api/v1/records/form-assists${scopeQuery(scope)}`,
     formAssistsResponseSchema,
     signal === undefined ? {} : { signal },
   );

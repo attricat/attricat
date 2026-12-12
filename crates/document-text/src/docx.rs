@@ -43,9 +43,7 @@ pub(crate) fn extract(
         .ok_or(ExtractError::Malformed)?;
     let (directory, file_name) = document_part
         .rsplit_once('/')
-        .map_or(("", document_part.as_str()), |(directory, name)| {
-            (directory, name)
-        });
+        .unwrap_or(("", document_part.as_str()));
     let styles_part = relationship_target(
         &mut archive,
         &join_part(directory, &format!("_rels/{file_name}.rels")),
@@ -255,37 +253,18 @@ fn body_text(
                 "t" => in_text = false,
                 "p" => {
                     let paragraph = paragraphs.pop().unwrap_or_default();
-                    let cell = tables
-                        .last_mut()
-                        .and_then(|table| table.last_mut())
-                        .and_then(|row| row.last_mut());
-                    match cell {
-                        Some(cell) => {
-                            let text = paragraph.text.trim();
-                            if !text.is_empty() {
-                                if !cell.is_empty() {
-                                    cell.push(' ');
-                                }
-                                cell.push_str(text);
-                            }
-                        }
+                    match innermost_cell(&mut tables) {
+                        Some(cell) => append_to_cell(cell, paragraph.text.trim()),
                         None => blocks.push(paragraph_block(paragraph, headings)),
                     }
                 }
                 "tbl" => {
                     let table = tables.pop().unwrap_or_default();
-                    let cell = tables
-                        .last_mut()
-                        .and_then(|table| table.last_mut())
-                        .and_then(|row| row.last_mut());
-                    match cell {
+                    match innermost_cell(&mut tables) {
                         // A nested table reads as its cells in order.
                         Some(cell) => {
-                            for text in table.iter().flatten().filter(|text| !text.is_empty()) {
-                                if !cell.is_empty() {
-                                    cell.push(' ');
-                                }
-                                cell.push_str(text);
+                            for text in table.iter().flatten() {
+                                append_to_cell(cell, text);
                             }
                         }
                         None => blocks.push(markdown_table(&table)),
@@ -299,6 +278,25 @@ fn body_text(
         buffer.clear();
     }
     Ok((blocks.text, blocks.full))
+}
+
+/// The cell being read in the innermost open table, if any.
+fn innermost_cell(tables: &mut [Table]) -> Option<&mut String> {
+    tables
+        .last_mut()
+        .and_then(|table| table.last_mut())
+        .and_then(|row| row.last_mut())
+}
+
+/// Adds non-empty text to a cell, separated from what it already holds.
+fn append_to_cell(cell: &mut String, text: &str) {
+    if text.is_empty() {
+        return;
+    }
+    if !cell.is_empty() {
+        cell.push(' ');
+    }
+    cell.push_str(text);
 }
 
 fn set_list_item(paragraphs: &mut [Paragraph]) {

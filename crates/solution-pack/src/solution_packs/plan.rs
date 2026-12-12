@@ -5,18 +5,21 @@
 use attricat_domain::states::ExtensionState;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use attricat_blueprint::BlueprintKind;
 use semver::Version;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::{
-    MAX_IDENTIFIER_BYTES, MAX_SOLUTION_PACK_BLUEPRINTS, MAX_SOLUTION_PACK_PREFIX_BYTES,
+    EXPLORE_NAVIGATION_KEY, EXPLORE_NAVIGATION_SETTING, EXTENSION_LAYOUT_KEY,
+    EXTENSION_LAYOUT_SETTING, LEXICON_KEY, LEXICON_SETTING, MAX_IDENTIFIER_BYTES,
+    MAX_SOLUTION_PACK_BLUEPRINTS, MAX_SOLUTION_PACK_PREFIX_BYTES,
     MAX_SOLUTION_PACK_PRESENTATION_ASSETS, SolutionPackBlueprint, SolutionPackError,
     SolutionPackExploreNavigation, SolutionPackExtensionLayout, SolutionPackExtensionRequirement,
     SolutionPackManifest, SolutionPackResource, ValidatedSolutionPack,
-    blueprints::{source_blueprint_selectors, visit_embedded_predicate_blueprint_codes},
+    blueprints::{
+        VIEW_NODE_COLLECTIONS, source_blueprint_selectors, visit_embedded_predicate_blueprint_codes,
+    },
     guidance::{json_deep_contains, resolve_configuration_template},
     invalid, is_valid_stable_code, parse_version_req, resource_code,
 };
@@ -38,13 +41,15 @@ pub(super) use blueprints::normalized_blueprint_payload;
 
 pub use blueprints::validate_blueprint_mapping_requests;
 use blueprints::{plan_blueprint_actions, plan_blueprint_outcomes, plan_view_extensions};
-pub use kinds::{MappingKind, PlanActionKind, PlanResourceKind, UnknownPlanValue};
+pub use kinds::{
+    MappingKind, PlanActionKind, PlanResourceKind, UnknownMappingKind, UnknownPlanActionKind,
+    UnknownPlanResourceKind,
+};
 pub use requirements::evaluate_extension_requirement;
 use requirements::{contribution_availability_reason, extension_requirement_for_contribution};
 use workspace_settings::{
-    EXPLORE_NAVIGATION_KEY, EXTENSION_LAYOUT_KEY, LEXICON_KEY, invalid_workspace_setting_action,
-    plan_explore_navigation_action, plan_extension_layout_action, plan_lexicon_action,
-    workspace_setting_resource,
+    invalid_workspace_setting_action, plan_explore_navigation_action, plan_extension_layout_action,
+    plan_lexicon_action, workspace_setting_resource,
 };
 
 attricat_domain::code_enum! {
@@ -170,6 +175,16 @@ attricat_domain::code_enum! {
 
 /// A planned action and its reason code.
 pub(crate) type Outcome = (PlanActionKind, &'static str);
+
+/// The target code of every presentation asset mapping; assets have no code
+/// of their own.
+const PRESENTATION_ASSET_CODE: &str = "presentation_asset";
+
+/// The precondition that no workspace resource has taken a created
+/// resource's code.
+pub(crate) fn target_absent(resource_kind: PlanResourceKind, code: &str) -> Value {
+    serde_json::json!([{"kind": "target_absent", "resource_kind": resource_kind, "code": code}])
+}
 
 #[derive(Clone, Debug)]
 pub struct PlannedMapping {
@@ -377,7 +392,7 @@ pub fn build_solution_pack_plan(
             // about workspace settings can be planned.
             actions.push(invalid_workspace_setting_action(
                 resource,
-                "explore_navigation",
+                EXPLORE_NAVIGATION_SETTING,
                 "invalid_current_navigation",
             ));
             actions.extend(dependent_actions);
@@ -411,7 +426,7 @@ pub fn build_solution_pack_plan(
         } else {
             invalid_workspace_setting_action(
                 resource,
-                "extension_layout",
+                EXTENSION_LAYOUT_SETTING,
                 "invalid_current_extension_layout",
             )
         });
@@ -519,7 +534,7 @@ fn plan_resource_mappings(
                 resource_kind: PlanResourceKind::PresentationAsset,
                 logical_key: resource.key.clone(),
                 target_id,
-                target_code: "presentation_asset".to_owned(),
+                target_code: PRESENTATION_ASSET_CODE.to_owned(),
                 target_version: None,
                 mapping_kind,
                 snapshot,
@@ -530,13 +545,13 @@ fn plan_resource_mappings(
         (
             pack.explore_navigation().is_some(),
             EXPLORE_NAVIGATION_KEY,
-            "explore_navigation",
+            EXPLORE_NAVIGATION_SETTING,
         ),
-        (pack.lexicon().is_some(), LEXICON_KEY, "lexicon"),
+        (pack.lexicon().is_some(), LEXICON_KEY, LEXICON_SETTING),
         (
             pack.extension_layout().is_some(),
             EXTENSION_LAYOUT_KEY,
-            "extension_layout",
+            EXTENSION_LAYOUT_SETTING,
         ),
     ];
     for (_, key, setting) in settings.into_iter().filter(|(declared, ..)| *declared) {
@@ -603,11 +618,9 @@ fn plan_presentation_asset_actions(
                 "sha256": existing.sha256,
                 "source_sha256": asset.source_sha256,
             }]),
-            (PlanActionKind::Create | PlanActionKind::Conflict, _) => serde_json::json!([{
-                "kind": "target_absent",
-                "resource_kind": PlanResourceKind::PresentationAsset,
-                "code": "presentation_asset",
-            }]),
+            (PlanActionKind::Create | PlanActionKind::Conflict, _) => {
+                target_absent(PlanResourceKind::PresentationAsset, PRESENTATION_ASSET_CODE)
+            }
             _ => serde_json::json!([]),
         };
         actions.push(PlannedAction {

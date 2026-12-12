@@ -52,10 +52,15 @@ pub fn validate_json_schema_definition(schema: &serde_json::Value) -> Result<(),
     pattern_hint::validate_pattern_hint_definition(schema)?;
     predicate::record_checks(schema)?;
     principal::validate_principal_definition(schema)?;
+    build_validator(schema).map(|_| ())
+}
+
+/// Compiles a Draft 2020-12 schema the way every value is validated: with
+/// `format` assertions on.
+fn build_validator(schema: &serde_json::Value) -> Result<jsonschema::Validator, String> {
     jsonschema::draft202012::options()
         .should_validate_formats(true)
         .build(schema)
-        .map(|_| ())
         .map_err(|error| error.to_string())
 }
 
@@ -106,12 +111,7 @@ fn validator(schema: &serde_json::Value) -> Result<Arc<jsonschema::Validator>, S
         return Ok(compiled.validator.clone());
     }
     // Concurrent misses may compile twice; the result is the same.
-    let validator = Arc::new(
-        jsonschema::draft202012::options()
-            .should_validate_formats(true)
-            .build(schema)
-            .map_err(|error| error.to_string())?,
-    );
+    let validator = Arc::new(build_validator(schema)?);
     metrics::counter!("attricat_json_schema_validator_cache_total", "outcome" => "miss")
         .increment(1);
     VALIDATORS.insert(

@@ -149,7 +149,7 @@ pub(super) async fn insert_access_token(
     rule_id: &str,
     headers: &mut reqwest::header::HeaderMap,
 ) -> Result<String, TokenError> {
-    host.require("connections.use")
+    host.require(CONNECTIONS_USE_CAPABILITY)
         .map_err(|error| TokenError::Invalid(error.to_string()))?;
     // A connector run sends only its own connection's token.
     if let Some(run_id) = host.run_id {

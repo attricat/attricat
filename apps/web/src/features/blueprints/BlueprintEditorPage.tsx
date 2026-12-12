@@ -54,18 +54,17 @@ export const BlueprintEditorPage = ({
     ...blueprintCatalogueOptions(),
     enabled: !blueprintId,
   });
-  const takenCodes = catalogue.data;
-  const takenCodeSet = useMemo(
-    () => new Set(takenCodes?.map((blueprint) => blueprint.code)),
-    [takenCodes],
+  const takenCodes = useMemo(
+    () => new Set(catalogue.data?.map((blueprint) => blueprint.code)),
+    [catalogue.data],
   );
   const templates = useMemo(
     () =>
       blueprintTemplates.map((template) => ({
         ...template,
-        definition: withUnusedCode(template.definition, takenCodeSet),
+        definition: withUnusedCode(template.definition, takenCodes),
       })),
-    [takenCodeSet],
+    [takenCodes],
   );
   if (!blueprintId && catalogue.isPending)
     return (
@@ -77,7 +76,7 @@ export const BlueprintEditorPage = ({
     <BlueprintEditor
       blueprintId={blueprintId}
       sourceVersion={sourceVersion}
-      takenCodes={takenCodeSet}
+      takenCodes={takenCodes}
       templates={templates}
     />
   );
@@ -125,10 +124,10 @@ const BlueprintEditor = ({
   );
 
   const save = useMutation({
-    mutationFn: ({ definition }: { definition: string }) =>
+    mutationFn: (submitted: string) =>
       blueprintId
-        ? createBlueprintRevision(blueprintId, definition)
-        : createBlueprint(definition),
+        ? createBlueprintRevision(blueprintId, submitted)
+        : createBlueprint(submitted),
     onSuccess: async ({ blueprint }) => {
       editor.clearDraft();
       await invalidateBlueprintLists(queryClient, blueprint.id);
@@ -138,15 +137,19 @@ const BlueprintEditor = ({
       });
     },
   });
-  const canSave = !save.isPending && (!blueprintId || isDirty);
+  const canSave =
+    !save.isPending && !source.isError && (!blueprintId || isDirty);
   const saveDefinition = () => {
-    if (canSave && !source.isError) save.mutate({ definition });
+    if (canSave) save.mutate(definition);
   };
+  const saveLabel = save.isPending
+    ? t('blueprints.saving')
+    : t('blueprints.saveDraft');
   const check = useDefinitionCheck({
     definition,
     kind: definitionKinds.blueprint,
     resourceId: blueprintId,
-    validate: (value, id, signal) => validateBlueprint(value, id, signal),
+    validate: validateBlueprint,
   });
 
   const preview = check.result && (
@@ -158,25 +161,19 @@ const BlueprintEditor = ({
       views={check.result.blueprint.views}
     />
   );
-  const toolbar = (
-    <>
-      {editor.creating ? (
-        <DefinitionTemplatesButton
-          disabled={save.isPending}
-          onClick={editor.openTemplates}
-        />
-      ) : (
-        <Button
-          disabled={!isDirty || !sourceRevision}
-          onClick={() => setReviewOpen(true)}
-          startIcon={
-            <GitCompareArrowsIcon aria-hidden size={compactIconSize} />
-          }
-        >
-          {t('blueprints.review.button')}
-        </Button>
-      )}
-    </>
+  const toolbar = editor.creating ? (
+    <DefinitionTemplatesButton
+      disabled={save.isPending}
+      onClick={editor.openTemplates}
+    />
+  ) : (
+    <Button
+      disabled={!isDirty || !sourceRevision}
+      onClick={() => setReviewOpen(true)}
+      startIcon={<GitCompareArrowsIcon aria-hidden size={compactIconSize} />}
+    >
+      {t('blueprints.review.button')}
+    </Button>
   );
 
   if (blueprintId && source.isPending) {
@@ -192,16 +189,12 @@ const BlueprintEditor = ({
       <PageHeader
         actions={
           <DefinitionEditorActions
-            canSave={canSave && !source.isError}
+            canSave={canSave}
             isDirty={isDirty}
             isSaving={save.isPending}
             onCancel={editor.cancel}
             onSave={saveDefinition}
-            saveLabel={
-              save.isPending
-                ? t('blueprints.saving')
-                : t('blueprints.saveDraft')
-            }
+            saveLabel={saveLabel}
           />
         }
         description={
@@ -279,9 +272,7 @@ const BlueprintEditor = ({
           onClose={() => setReviewOpen(false)}
           onSave={saveDefinition}
           open={reviewOpen}
-          saveLabel={
-            save.isPending ? t('blueprints.saving') : t('blueprints.saveDraft')
-          }
+          saveLabel={saveLabel}
           source={{
             attributeCodes: savedAttributeCodes,
             definition: sourceRevision.blueprint.definition,

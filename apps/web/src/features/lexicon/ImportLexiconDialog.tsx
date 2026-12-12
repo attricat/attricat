@@ -32,26 +32,29 @@ export const ImportLexiconDialog = ({
 }) => {
   const { i18n, t } = useTranslation(LEXICON_MANAGEMENT_NAMESPACES);
   const { importFile } = useLexiconMutations();
+  /** The chosen file, its language in canonical form. */
   const [file, setFile] = useState<{ name: string; content: LexiconFile }>();
   const [fileError, setFileError] = useState<string>();
   const [mode, setMode] = useState<LexiconImportMode>(lexiconImportModes.merge);
-  const language = file && canonicalLanguage(file.content.language);
   const readFile = async (selected: File | undefined) => {
     setFile(undefined);
     setFileError(undefined);
     if (!selected) return;
+    let content: LexiconFile;
     try {
-      const content = parseLexiconFile(selected.name, await selected.text());
-      if (!canonicalLanguage(content.language))
-        throw new Error(t('lexicon.invalidLanguage'));
-      setFile({ name: selected.name, content });
+      content = parseLexiconFile(selected.name, await selected.text());
     } catch {
       setFileError(t('lexicon.invalidFile'));
+      return;
     }
+    const language = canonicalLanguage(content.language);
+    if (language)
+      setFile({ name: selected.name, content: { ...content, language } });
+    else setFileError(t('lexicon.invalidLanguage'));
   };
   return (
     <ConfirmDialog
-      confirmDisabled={!file || !language}
+      confirmDisabled={!file}
       confirmLabel={t('lexicon.import')}
       destructive={mode === lexiconImportModes.replace}
       error={importFile.error}
@@ -59,12 +62,12 @@ export const ImportLexiconDialog = ({
       maxWidth="sm"
       onClose={onClose}
       onConfirm={() => {
-        if (!file || !language) return;
+        if (!file) return;
         importFile.mutate(
-          { file: { ...file.content, language }, mode },
+          { file: file.content, mode },
           {
             onSuccess: () => {
-              onImported(language);
+              onImported(file.content.language);
               onClose();
             },
           },
@@ -93,12 +96,12 @@ export const ImportLexiconDialog = ({
               type="file"
             />
           </Button>
-          {file && language && (
+          {file && (
             <Typography variant="body2">
               {t('lexicon.selectedFile', {
                 name: file.name,
                 count: file.content.entries.length,
-                language: languageLabel(language, i18n.language),
+                language: languageLabel(file.content.language, i18n.language),
               })}
             </Typography>
           )}

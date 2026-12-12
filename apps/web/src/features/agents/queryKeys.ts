@@ -13,6 +13,6 @@ export const agentQueryKeys = {
   messages: (id: string) =>
     ['agents', 'conversations', id, 'messages'] as const,
   runs: (id: string) => ['agents', 'conversations', id, 'runs'] as const,
-  approvals: (conversationId?: string) =>
-    ['agents', 'approvals', conversationId ?? 'all'] as const,
+  approvals: (conversationId: string) =>
+    ['agents', 'approvals', conversationId] as const,
 };

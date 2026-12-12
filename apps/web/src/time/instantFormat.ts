@@ -4,6 +4,13 @@
  * use `<Timestamp>` or `useInstantFormat`, which resolve locale and zone.
  */
 
+import {
+  millisecondsPerDay,
+  millisecondsPerHour,
+  millisecondsPerMinute,
+  millisecondsPerSecond,
+} from './durations';
+
 /** Named presentation styles; add a style here rather than ad-hoc options. */
 export const instantStyles = {
   dateTime: { dateStyle: 'medium', timeStyle: 'short' },
@@ -35,8 +42,6 @@ const utcSecondsLength = 19;
 // `YYYY-MM-DDTHH:mm`, the value a `datetime-local` input edits.
 const localDateTimeMinutesLength = 16;
 const millisecondDigits = 3;
-const secondMilliseconds = 1000;
-const dayMilliseconds = 86_400_000;
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
@@ -134,13 +139,13 @@ export const formatInstant = (
 // Units from largest to smallest; an instant is described in the largest
 // unit that fits into its distance from now.
 const relativeUnits = [
-  ['year', 365 * dayMilliseconds],
-  ['month', 30 * dayMilliseconds],
-  ['week', 7 * dayMilliseconds],
-  ['day', dayMilliseconds],
-  ['hour', 3_600_000],
-  ['minute', 60_000],
-  ['second', secondMilliseconds],
+  ['year', 365 * millisecondsPerDay],
+  ['month', 30 * millisecondsPerDay],
+  ['week', 7 * millisecondsPerDay],
+  ['day', millisecondsPerDay],
+  ['hour', millisecondsPerHour],
+  ['minute', millisecondsPerMinute],
+  ['second', millisecondsPerSecond],
 ] as const satisfies readonly (readonly [
   Intl.RelativeTimeFormatUnit,
   number,
@@ -212,7 +217,8 @@ const zoneOffsetMilliseconds = (epoch: number, timeZone: string) => {
     parts.second,
   );
   return (
-    wallClock - Math.floor(epoch / secondMilliseconds) * secondMilliseconds
+    wallClock -
+    Math.floor(epoch / millisecondsPerSecond) * millisecondsPerSecond
   );
 };
 
@@ -240,11 +246,11 @@ export const zonedDateTimeToIso = (value: string, timeZone: string) => {
   );
   // Offsets a day either side bracket any transition affecting this time.
   const offsetBefore = zoneOffsetMilliseconds(
-    wallClock - dayMilliseconds,
+    wallClock - millisecondsPerDay,
     timeZone,
   );
   const offsetAfter = zoneOffsetMilliseconds(
-    wallClock + dayMilliseconds,
+    wallClock + millisecondsPerDay,
     timeZone,
   );
   const valid = [wallClock - offsetBefore, wallClock - offsetAfter].filter(

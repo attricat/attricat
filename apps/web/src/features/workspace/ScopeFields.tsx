@@ -47,17 +47,17 @@ export const ScopeFields = ({
             {t('workspace.entireWorkspace')}
           </IconLabel>
         </MenuItem>
-        <MenuItem value="blueprint_family">
+        <MenuItem value={scopeTypes.blueprintFamily}>
           <IconLabel icon={BlueprintIcon}>
             {t('workspace.blueprintFamily')}
           </IconLabel>
         </MenuItem>
-        <MenuItem value="context_subtree">
+        <MenuItem value={scopeTypes.contextSubtree}>
           <IconLabel icon={ContextIcon}>
             {t('workspace.contextSubtree')}
           </IconLabel>
         </MenuItem>
-        <MenuItem value="record">
+        <MenuItem value={scopeTypes.record}>
           <IconLabel icon={RecordIcon}>{t('workspace.record')}</IconLabel>
         </MenuItem>
       </TextField>

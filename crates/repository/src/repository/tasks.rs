@@ -43,6 +43,24 @@ fn lease_seconds(duration: Duration) -> Result<i64, TaskError> {
     seconds.try_into().map_err(|_| TaskError::ValueTooLong)
 }
 
+/// The outcome of a statement that changes a task only while its lease is
+/// held: it changed the one row, or the lease was lost.
+fn lease_held(changed: u64) -> Result<(), TaskError> {
+    if changed == 1 {
+        Ok(())
+    } else {
+        Err(TaskError::LeaseLost)
+    }
+}
+
+/// Checks a recorded failure against the stored columns' byte limits.
+fn check_error_bounds(error_code: &str, error_message: &str) -> Result<(), TaskError> {
+    if error_code.len() > MAX_ERROR_CODE_BYTES || error_message.len() > MAX_ERROR_MESSAGE_BYTES {
+        return Err(TaskError::ValueTooLong);
+    }
+    Ok(())
+}
+
 #[derive(Debug, Error)]
 pub enum TaskError {
     #[error(transparent)]
@@ -293,11 +311,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         .execute(&self.pool)
         .await?
         .rows_affected();
-        if changed == 1 {
-            Ok(())
-        } else {
-            Err(TaskError::LeaseLost)
-        }
+        lease_held(changed)
     }
 
     pub async fn complete_task(
@@ -324,11 +338,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
     ) -> Result<(), TaskError> {
         let changed = sqlx::query("UPDATE tasks SET status = 'succeeded', lease_owner = NULL, lease_token = NULL, lease_until = NULL, completed_at = now(), updated_at = now() WHERE id = $1 AND status = 'leased' AND lease_until > clock_timestamp() AND lease_owner = $2 AND lease_token = $3")
             .bind(task_id).bind(lease_owner).bind(lease_token).execute(&mut **transaction).await?.rows_affected();
-        if changed == 1 {
-            Ok(())
-        } else {
-            Err(TaskError::LeaseLost)
-        }
+        lease_held(changed)
     }
 
     /// Returns this task to the queue without increasing its failure budget;
@@ -342,11 +352,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
     ) -> Result<(), TaskError> {
         let changed = sqlx::query("UPDATE tasks SET status = 'queued', available_at = $4, lease_owner = NULL, lease_token = NULL, lease_until = NULL, updated_at = now() WHERE id = $1 AND status = 'leased' AND lease_until > now() AND lease_owner = $2 AND lease_token = $3")
             .bind(task_id).bind(lease_owner).bind(lease_token).bind(available_at).execute(&self.pool).await?.rows_affected();
-        if changed == 1 {
-            Ok(())
-        } else {
-            Err(TaskError::LeaseLost)
-        }
+        lease_held(changed)
     }
 
     /// Records one failed attempt. Reaching the per-kind budget is terminal.
@@ -389,10 +395,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         error_code: &str,
         error_message: &str,
     ) -> Result<TaskStatus, TaskError> {
-        if error_code.len() > MAX_ERROR_CODE_BYTES || error_message.len() > MAX_ERROR_MESSAGE_BYTES
-        {
-            return Err(TaskError::ValueTooLong);
-        }
+        check_error_bounds(error_code, error_message)?;
         let status: Option<String> = sqlx::query_scalar("UPDATE tasks SET status = CASE WHEN failures + 1 >= max_failures THEN 'dead_letter' ELSE 'queued' END, failures = failures + 1, available_at = CASE WHEN failures + 1 >= max_failures THEN available_at ELSE $4 END, lease_owner = NULL, lease_token = NULL, lease_until = NULL, last_error_code = $5, last_error_message = $6, failed_at = CASE WHEN failures + 1 >= max_failures THEN now() ELSE failed_at END, updated_at = now() WHERE id = $1 AND status = 'leased' AND lease_until > clock_timestamp() AND lease_owner = $2 AND lease_token = $3 RETURNING status")
             .bind(task_id).bind(lease_owner).bind(lease_token).bind(available_at).bind(error_code).bind(error_message).fetch_optional(&mut **transaction).await?;
         match status.as_deref() {
@@ -428,17 +431,10 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         error_code: &str,
         error_message: &str,
     ) -> Result<(), TaskError> {
-        if error_code.len() > MAX_ERROR_CODE_BYTES || error_message.len() > MAX_ERROR_MESSAGE_BYTES
-        {
-            return Err(TaskError::ValueTooLong);
-        }
+        check_error_bounds(error_code, error_message)?;
         let changed = sqlx::query("UPDATE tasks SET status='dead_letter',failures=max_failures,lease_owner=NULL,lease_token=NULL,lease_until=NULL,last_error_code=$4,last_error_message=$5,failed_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=$1 AND status='leased' AND lease_owner=$2 AND lease_token=$3 AND lease_until>clock_timestamp()")
             .bind(task.id).bind(&task.lease_owner).bind(task.lease_token).bind(error_code).bind(error_message).execute(&mut **transaction).await?.rows_affected();
-        if changed == 1 {
-            Ok(())
-        } else {
-            Err(TaskError::LeaseLost)
-        }
+        lease_held(changed)
     }
 
     /// Cancels every queued envelope of `kind` for the given subjects in the

@@ -23,8 +23,6 @@ import { AddIncomingRowButton, IncomingRowsTable } from './IncomingRowsTable';
 import { incomingTableColumns } from './incomingTableColumns';
 import { tableColumnSuffixes } from '../suffixes';
 
-type Relationship = IncomingRelationshipListNode['relationships'][number];
-
 /** Opens a linked record in the side panel, or deletes it. */
 const RowActions = ({
   editable,
@@ -75,7 +73,7 @@ export const IncomingRelationshipTable = ({
 }) => {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const relationship: Relationship = node.relationships[0];
+  const relationship = node.relationships[0];
   const [adding, setAdding] = useState(false);
   const [opened, setOpened] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);

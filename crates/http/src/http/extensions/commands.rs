@@ -69,9 +69,6 @@ fn storage_error(error: ExtensionStorageError) -> ApiError {
     }
 }
 
-/// The frame broker is the only client storage path. Resolving the contribution
-/// on every request ties storage to an enabled current release, not IDs supplied
-/// by the opaque-origin frame.
 /// Resolves a manifest-declared command through the same enabled-release gate
 /// as artifacts and storage. The command request is intentionally mediated;
 /// components never receive browser credentials or a direct endpoint.
@@ -148,19 +145,14 @@ pub(in super::super) async fn command(
         )
         .await?;
     }
-    if mapping_editor
-        && !state
-            .repository
-            .principal_may(
-                principal.actor(),
+    if mapping_editor {
+        principal
+            .require_workspace_permission(
+                &state.repository,
                 workspace.0,
                 Permission::ExtensionsManage,
-                None,
-                None,
             )
-            .await?
-    {
-        return Err(ApiError::forbidden());
+            .await?;
     }
     let command = installation
         .manifest
@@ -358,6 +350,9 @@ pub(in super::super) async fn ensure_action_may_write(
     Ok(())
 }
 
+/// The frame broker is the only client storage path. Resolving the contribution
+/// on every request ties storage to an enabled current release, not IDs supplied
+/// by the opaque-origin frame.
 pub(in super::super) async fn storage(
     ScopedRepository(repository): ScopedRepository,
     principal: AuthenticatedPrincipal,

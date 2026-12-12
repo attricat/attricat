@@ -26,8 +26,8 @@ use crate::repository::ExtensionState;
 use crate::{
     extension_installer::{ExtensionInstallError, ExtensionInstaller},
     extension_registry::{
-        DiscoveredRelease, GitHubRegistry, GitHubRepository, RegistryError, ReleaseAsset,
-        release_version,
+        DiscoveredRelease, EXTENSION_ARCHIVE_SUFFIX, GitHubRegistry, GitHubRepository,
+        RegistryError, ReleaseAsset, release_version,
     },
     extensions::{ExtensionPackage, Manifest},
     repository::{
@@ -78,6 +78,9 @@ impl OfficialExtensionReleases for OfficialExtensionRegistry {
     }
 }
 
+/// Scheme prefix of the sources and download URLs of local releases.
+const LOCAL_SOURCE_PREFIX: &str = "local:";
+
 /// Development stand-in for the official registry: serves
 /// `<root>/<extension-id>/<version>.tar.zst` as release `v<version>`, so packs
 /// can be tried against locally built extensions. Never use it in production.
@@ -93,7 +96,7 @@ impl LocalExtensionReleases {
     fn archive_path(&self, extension_id: &str, version: &str) -> std::path::PathBuf {
         self.root
             .join(extension_id)
-            .join(format!("{version}.tar.zst"))
+            .join(format!("{version}{EXTENSION_ARCHIVE_SUFFIX}"))
     }
 }
 
@@ -120,7 +123,7 @@ impl OfficialExtensionReleases for LocalExtensionReleases {
         {
             let file_name = entry.file_name().to_string_lossy().into_owned();
             let Some(version) = file_name
-                .strip_suffix(".tar.zst")
+                .strip_suffix(EXTENSION_ARCHIVE_SUFFIX)
                 .filter(|version| Version::parse(version).is_ok())
                 .map(str::to_owned)
             else {
@@ -128,15 +131,15 @@ impl OfficialExtensionReleases for LocalExtensionReleases {
             };
             let id = releases.len() as u64 + 1;
             releases.push(DiscoveredRelease {
-                source: format!("local:{extension_id}"),
+                source: format!("{LOCAL_SOURCE_PREFIX}{extension_id}"),
                 release_id: id,
                 tag_name: format!("v{version}"),
                 name: file_name.clone(),
                 published_at: None,
                 asset: ReleaseAsset {
                     id,
+                    download_url: format!("{LOCAL_SOURCE_PREFIX}{extension_id}/{file_name}"),
                     name: file_name,
-                    download_url: format!("local:{extension_id}/{version}.tar.zst"),
                     digest: None,
                 },
             });
@@ -147,7 +150,7 @@ impl OfficialExtensionReleases for LocalExtensionReleases {
     async fn download(&self, release: &DiscoveredRelease) -> Result<Vec<u8>, RegistryError> {
         let extension_id = release
             .source
-            .strip_prefix("local:")
+            .strip_prefix(LOCAL_SOURCE_PREFIX)
             .ok_or(RegistryError::InvalidResponse)?;
         let version = release
             .tag_name

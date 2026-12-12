@@ -47,9 +47,9 @@ export const BlueprintsPage = () => {
     accessTargetKinds.blueprint,
     (blueprints.data ?? []).map((blueprint) => blueprint.id),
   );
+  const term = query.toLowerCase();
   const matchingBlueprints = (blueprints.data ?? []).filter((blueprint) => {
     if (!showArchived && isArchivedBlueprint(blueprint)) return false;
-    const term = query.toLowerCase();
     return (
       blueprint.code.toLowerCase().includes(term) ||
       blueprint.name.toLowerCase().includes(term) ||

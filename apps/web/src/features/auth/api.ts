@@ -18,8 +18,8 @@ import {
   identityLinkStatusSchema,
   passwordResetAccountSchema,
   type UserPreferences,
+  accessSchema,
 } from './schemas';
-import { accessSchema } from './schemas';
 export type { Session, SampleLogins } from './schemas';
 
 export const fetchSampleLogins = async () =>

@@ -62,6 +62,7 @@ export const MigrateRecordPage = ({ recordId }: { recordId: string }) => {
     enabled: sourceCode !== undefined && sourceVersion !== undefined,
   });
   const values = preview.data?.values ?? [];
+  const targetAttributes = preview.data?.target.attributes ?? [];
   const recordLabels = useRecordLabels(
     values.flatMap((value) =>
       value.kind === attributeValueKinds.relationship
@@ -90,12 +91,12 @@ export const MigrateRecordPage = ({ recordId }: { recordId: string }) => {
   const sourceAttributeLabel = (attributeCode: string) => {
     const attribute = [
       ...(source.data?.attributes ?? []),
-      ...(preview.data?.target.attributes ?? []),
+      ...targetAttributes,
     ].find((candidate) => candidate.code === attributeCode);
     return attribute ? attributeLabel(attribute) : attributeCode;
   };
   const initialFields = valuesForForm(
-    preview.data?.target.attributes ?? [],
+    targetAttributes,
     migrationValues,
     defaultContextId,
   );
@@ -128,7 +129,7 @@ export const MigrateRecordPage = ({ recordId }: { recordId: string }) => {
   // Discarding an attribute archives its values in every context too.
   const contextValues = migrationContextValues(
     contextIssues,
-    preview.data?.target.attributes ?? [],
+    targetAttributes,
     t,
   ).filter((value) => !discardAttributes.includes(value.attributeCode));
   const contextName = (contextId: string) => {
@@ -168,7 +169,7 @@ export const MigrateRecordPage = ({ recordId }: { recordId: string }) => {
         });
         continue;
       }
-      const attribute = preview.data?.target.attributes.find(
+      const attribute = targetAttributes.find(
         (candidate) => candidate.code === value.attributeCode,
       );
       const scalar =
@@ -233,7 +234,6 @@ export const MigrateRecordPage = ({ recordId }: { recordId: string }) => {
       await invalidateRecord(client, record.id);
     },
   });
-  const targetAttributes = preview.data?.target.attributes ?? [];
   const otherCount = targetAttributes.length - reviewCodes.size;
   const summary = [
     reviewCodes.size > 0 &&

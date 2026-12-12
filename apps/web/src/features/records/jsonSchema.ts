@@ -13,12 +13,11 @@ const PATTERN_HINT_SCHEMA_KEY = 'x-attricat-pattern-hint';
 const ajv = new Ajv({ strict: false, verbose: true });
 ajv.addFormat('email', isEmailAddress);
 
+/** Whether the value meets the schema; a schema that cannot be checked fails. */
 export const validatesJsonSchema = (
   value: unknown,
   schema: JsonSchema | null | undefined,
-) => {
-  return jsonSchemaValidationMessage(value, schema) === undefined;
-};
+) => jsonSchemaValidationErrors(value, schema)?.length === 0;
 
 export const jsonSchemaValidationErrors = (
   value: unknown,
@@ -34,13 +33,13 @@ export const jsonSchemaValidationErrors = (
   }
 };
 
-const jsonSchemaValidationMessage = (
-  value: unknown,
-  schema: JsonSchema | null | undefined,
-): string | undefined => {
-  const errors = jsonSchemaValidationErrors(value, schema);
-  if (errors === undefined) return i18n.t('records.schemaValidationFailed');
-  return errors[0]?.message;
+/**
+ * The first segment of a JSON Pointer such as an error's instance path: the
+ * record's attribute it is about. `undefined` for the root.
+ */
+export const firstPointerSegment = (pointer: string): string | undefined => {
+  const [segment] = pointer.split('/').filter(Boolean);
+  return segment?.replaceAll('~1', '/').replaceAll('~0', '~');
 };
 
 /** The text of a schema's pattern hint, with lexicon references resolved. */

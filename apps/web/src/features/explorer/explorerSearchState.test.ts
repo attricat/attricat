@@ -281,14 +281,7 @@ describe('data quality filter', () => {
     dataQuality: 'open',
   };
   const key = (canReadRules: boolean) =>
-    explorerResultsQueryKey(
-      filtered,
-      [],
-      1,
-      undefined,
-      'default',
-      canReadRules,
-    );
+    explorerResultsQueryKey(filtered, 1, 'default', canReadRules);
 
   it('is sent and cached apart for viewers who may read rules', () => {
     expect(dataQualityRequest(filtered, true)).toBe('open');
@@ -300,14 +293,7 @@ describe('data quality filter', () => {
     // and these viewers have no chip to remove it.
     expect(dataQualityRequest(filtered, false)).toBeUndefined();
     expect(key(false)).toEqual(
-      explorerResultsQueryKey(
-        { blueprint: 'product' },
-        [],
-        1,
-        undefined,
-        'default',
-        false,
-      ),
+      explorerResultsQueryKey({ blueprint: 'product' }, 1, 'default', false),
     );
   });
 });

@@ -1,6 +1,7 @@
 import { isJsonObject } from '../../api/jsonObject';
 import { incomingDisplays, viewBlockTypes } from '../views/schemas';
 import type { JsonObject } from './embeddedSchema';
+import { strings, text } from './jsonValues';
 
 /**
  * The record page layout (`views.detail`) as the visual editor shows it: a
@@ -13,7 +14,6 @@ export const layoutKeys = {
   columns: 'columns',
   component: 'component',
   componentId: 'id',
-  componentVersion: 'version',
   create: 'create',
   display: 'display',
   editable: 'editable',
@@ -168,17 +168,11 @@ export const isGroupContainerType = (
 ): type is (typeof groupContainerTypes)[number] =>
   (groupContainerTypes as readonly string[]).includes(type);
 
-const text = (value: unknown) =>
-  typeof value === 'string' ? value : undefined;
-
 const readIncoming = (block: JsonObject): IncomingList => {
   const relationships = block[layoutKeys.relationships];
-  const columns = block[layoutKeys.columns];
   const pageSize = block[layoutKeys.pageSize];
   return {
-    columns: Array.isArray(columns)
-      ? columns.filter((code): code is string => typeof code === 'string')
-      : [],
+    columns: strings(block[layoutKeys.columns]),
     create: block[layoutKeys.create] !== false,
     display:
       block[layoutKeys.display] === incomingDisplays.table

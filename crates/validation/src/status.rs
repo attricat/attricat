@@ -67,11 +67,19 @@ impl TransitionRequirements {
     }
 }
 
+/// The options a status annotation declares.
+fn status_options(schema: &Value) -> Option<&Vec<Value>> {
+    schema.get(STATUS_KEY)?.get("options")?.as_array()
+}
+
+/// The transition edges a status annotation declares, as written; `None`
+/// when transitions are unrestricted.
+fn declared_transitions(schema: &Value) -> Option<&Vec<Value>> {
+    schema.get(STATUS_KEY)?.get("transitions")?.as_array()
+}
+
 fn status_option<'a>(schema: &'a Value, code: &Value) -> Option<&'a Value> {
-    schema
-        .get(STATUS_KEY)?
-        .get("options")?
-        .as_array()?
+    status_options(schema)?
         .iter()
         .find(|option| &option["code"] == code)
 }
@@ -95,17 +103,13 @@ pub fn status_retention_days(schema: &Value, code: &Value) -> Option<i64> {
 
 /// Whether any option declares a lock, an approval or a retention period.
 pub fn has_record_controls(schema: &Value) -> bool {
-    schema
-        .get(STATUS_KEY)
-        .and_then(|config| config.get("options"))
-        .and_then(Value::as_array)
-        .is_some_and(|options| {
-            options.iter().any(|option| {
-                option.get("lock").is_some()
-                    || option.get("approval").is_some()
-                    || option.get("retention_days").is_some()
-            })
+    status_options(schema).is_some_and(|options| {
+        options.iter().any(|option| {
+            option.get("lock").is_some()
+                || option.get("approval").is_some()
+                || option.get("retention_days").is_some()
         })
+    })
 }
 
 /// The restrictions of the declared edge for a change. Unchanged values,
@@ -386,7 +390,7 @@ fn edge_conditions(edge: &Value) -> Result<Vec<Check>, String> {
 
 /// Declared transition edges, or `None` when transitions are unrestricted.
 pub fn transition_edges(schema: &Value) -> Option<Vec<TransitionEdge>> {
-    let edges = schema.get(STATUS_KEY)?.get("transitions")?.as_array()?;
+    let edges = declared_transitions(schema)?;
     Some(edges.iter().map(TransitionEdge::parse).collect())
 }
 
@@ -396,10 +400,7 @@ pub(crate) fn find_edge(schema: &Value, before: &Value, after: &Value) -> Option
     if before == after {
         return None;
     }
-    schema
-        .get(STATUS_KEY)?
-        .get("transitions")?
-        .as_array()?
+    declared_transitions(schema)?
         .iter()
         .find(|edge| &edge["from"] == before && &edge["to"] == after)
         .map(TransitionEdge::parse)
@@ -421,22 +422,16 @@ pub fn transition_conditions(
 /// may reference the workspace lexicon (`{{key}}`), like other catalog labels.
 /// Malformed configurations, which definition validation rejects, yield none.
 pub fn status_option_labels(schema: &Value) -> Vec<(&str, &str)> {
-    schema
-        .get(STATUS_KEY)
-        .and_then(|config| config.get("options"))
-        .and_then(Value::as_array)
-        .map(|options| {
-            options
-                .iter()
-                .filter_map(|option| {
-                    Some((
-                        option.get("code")?.as_str()?,
-                        option.get("label")?.as_str()?,
-                    ))
-                })
-                .collect()
+    status_options(schema)
+        .into_iter()
+        .flatten()
+        .filter_map(|option| {
+            Some((
+                option.get("code")?.as_str()?,
+                option.get("label")?.as_str()?,
+            ))
         })
-        .unwrap_or_default()
+        .collect()
 }
 
 /// Missing values are represented by null; clearing requires an explicit edge.
@@ -448,9 +443,9 @@ pub fn validate_status_transition(
     after: &Value,
 ) -> Result<(), String> {
     validate_status_definition(schema)?;
-    let Some(config) = schema.get(STATUS_KEY) else {
+    if schema.get(STATUS_KEY).is_none() {
         return Ok(());
-    };
+    }
     if !after.is_null()
         && !schema["enum"]
             .as_array()
@@ -461,11 +456,7 @@ pub fn validate_status_transition(
     if before == after {
         return Ok(());
     }
-    if config
-        .get("transitions")
-        .and_then(Value::as_array)
-        .is_some()
-    {
+    if declared_transitions(schema).is_some() {
         if find_edge(schema, before, after).is_some() {
             return Ok(());
         }

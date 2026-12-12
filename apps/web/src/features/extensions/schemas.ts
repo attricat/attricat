@@ -59,8 +59,6 @@ const actionConditionSchema = z
     missing_tags: z.array(z.string()).optional(),
   })
   .strict();
-export type ActionCondition = z.infer<typeof actionConditionSchema>;
-export type ActionInvocation = z.infer<typeof actionInvocationSchema>;
 
 /** A display setting: a literal, or the value of a prop the column passes. */
 const cellSettingSchema = <T extends z.ZodType>(value: T) =>
@@ -95,7 +93,6 @@ const editorSchema = z
     props: z.record(z.string(), z.unknown()).default({}),
   })
   .strict();
-export type EditorDeclaration = z.infer<typeof editorSchema>;
 
 const contributionSchema = z
   .object({

@@ -1,6 +1,6 @@
 import { createContext } from 'react';
-import { isLayoutView } from './layoutView';
-import { viewBlockTypes, type ViewDefinition, type ViewNode } from './schemas';
+import { viewNodes } from './layoutView';
+import { viewBlockTypes, type ViewDefinition } from './schemas';
 
 /**
  * The value of each `suffix` path that has one for the reader, by path, as
@@ -25,31 +25,16 @@ export const suffixText = (
   return path === undefined ? undefined : String(values[path]);
 };
 
-/** Adds the `suffix` paths of `node` and the blocks it holds to `found`. */
-const addNodeSuffixPaths = (node: ViewNode, found: Set<string>) => {
-  if (node.type === viewBlockTypes.field)
-    node.suffix?.forEach((path) => found.add(path));
-  const children =
-    node.type === viewBlockTypes.stack ||
-    node.type === viewBlockTypes.grid ||
-    node.type === viewBlockTypes.section
-      ? node.children
-      : node.type === viewBlockTypes.tabs
-        ? node.tabs.flatMap((tab) => tab.children)
-        : node.type === viewBlockTypes.accordion
-          ? node.sections.flatMap((section) => section.children)
-          : [];
-  children.forEach((child) => addNodeSuffixPaths(child, found));
-};
-
-/** Every `suffix` path of a layout's field blocks. */
+/** Every `suffix` path of a layout's field blocks, once. */
 export const layoutSuffixPaths = (
   view: ViewDefinition | undefined,
-): string[] => {
-  const found = new Set<string>();
-  if (isLayoutView(view)) addNodeSuffixPaths(view, found);
-  return [...found];
-};
+): string[] => [
+  ...new Set(
+    viewNodes(view).flatMap((node) =>
+      node.type === viewBlockTypes.field ? (node.suffix ?? []) : [],
+    ),
+  ),
+];
 
 /**
  * The unit the field being edited shows after its number, which a number

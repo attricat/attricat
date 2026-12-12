@@ -9,6 +9,7 @@ use std::{
 
 use serde_json::json;
 
+use crate::commands::extension::extension_path;
 use crate::error::CliError;
 use crate::output::print_line;
 use crate::transport::{Api, JAVASCRIPT_MEDIA_TYPE, WASM_MEDIA_TYPE};
@@ -70,12 +71,11 @@ async fn swap(api: &Api, options: &DevOptions) -> Result<(), CliError> {
     if let Some(command) = &options.build {
         build(command).await?;
     }
-    let segment = crate::transport::segment(&options.extension_id);
     if let Some(bundle) = &options.bundle {
         let size = put(
             api,
             bundle,
-            &format!("/extensions/{segment}/dev-artifact"),
+            &extension_path(&options.extension_id, "/dev-artifact"),
             JAVASCRIPT_MEDIA_TYPE,
         )
         .await?;
@@ -87,7 +87,7 @@ async fn swap(api: &Api, options: &DevOptions) -> Result<(), CliError> {
         let size = put(
             api,
             server,
-            &format!("/extensions/{segment}/dev-server-artifact"),
+            &extension_path(&options.extension_id, "/dev-server-artifact"),
             WASM_MEDIA_TYPE,
         )
         .await?;

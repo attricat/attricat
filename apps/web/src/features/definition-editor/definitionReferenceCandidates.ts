@@ -4,6 +4,7 @@ import {
   attributePathSeparator,
   attributesKey,
   codeKey,
+  fieldKey,
   fromKey,
   includesKey,
   maxAttributePathHops,
@@ -130,16 +131,14 @@ const pathTargetAttributes = async (
 };
 
 const includes = (outline: YamlOutline) =>
-  includeAliases(outline).flatMap(({ alias, index }) => {
+  includeAliases(outline).map(({ alias, index }) => {
     const code = outline.valueAt([includesKey, index, codeKey]);
     const version = outline.valueAt([includesKey, index, versionKey]);
-    return [
-      {
-        alias,
-        code: typeof code === 'string' ? code : undefined,
-        version: typeof version === 'number' ? version : undefined,
-      },
-    ];
+    return {
+      alias,
+      code: typeof code === 'string' ? code : undefined,
+      version: typeof version === 'number' ? version : undefined,
+    };
   });
 
 const pathSegments = (prefix: string) => prefix.split(attributePathSeparator);
@@ -333,7 +332,7 @@ export const editorCandidates = async (
   references: DefinitionReferences,
   editorPath: YamlPath,
 ) => {
-  const field = outline.valueAt([...editorPath.slice(0, -1), 'field']);
+  const field = outline.valueAt([...editorPath.slice(0, -1), fieldKey]);
   const valueType = documentAttributes(outline).find(
     (attribute) => attribute.code === field,
   )?.valueType;

@@ -94,10 +94,10 @@ const Punctuation = ({ children }: { children: ReactNode }) => (
 );
 
 const Key = ({ name, array }: { name: string; array: boolean }) => (
-  <Box component="span" sx={{ color: 'text.secondary' }}>
+  <Punctuation>
     {array ? name : JSON.stringify(name)}
     {': '}
-  </Box>
+  </Punctuation>
 );
 
 /** Lines up rows whose value has no disclosure button with those that do. */

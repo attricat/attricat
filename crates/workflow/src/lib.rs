@@ -203,12 +203,12 @@ struct RawEventTrigger {
     /// Match only events that added one of these system tags. Allowed with
     /// `record.created.v1` and `record.updated.v1`.
     #[serde(default)]
-    #[schemars(schema_with = "trigger_tags_schema")]
+    #[schemars(schema_with = "system_tags_schema")]
     tags_added: Option<Vec<String>>,
     /// Match only events that removed one of these system tags. Allowed with
     /// `record.updated.v1`.
     #[serde(default)]
-    #[schemars(schema_with = "trigger_tags_schema")]
+    #[schemars(schema_with = "system_tags_schema")]
     tags_removed: Option<Vec<String>>,
 }
 /// Schema of the typed (`format_version: 2`) triggers. [`RawTrigger::V2`]
@@ -337,7 +337,10 @@ enum RawAction {
     },
 }
 
-const FORMAT_VERSIONS: [u32; 2] = [1, 2];
+/// The format version that added typed (`manual`, `schedule` and
+/// `extension_event`) triggers.
+const TYPED_TRIGGER_FORMAT_VERSION: u32 = 2;
+const FORMAT_VERSIONS: [u32; 2] = [1, TYPED_TRIGGER_FORMAT_VERSION];
 const MANUAL_TRIGGER: &str = "manual";
 const SCHEDULE_TRIGGER: &str = "schedule";
 const EXTENSION_EVENT_TRIGGER: &str = "extension_event";
@@ -417,9 +420,6 @@ fn trigger_change_kinds_schema(_: &mut SchemaGenerator) -> Schema {
         "uniqueItems": true,
         "items": { "enum": attricat_events::CHANGE_KINDS_V1 },
     })
-}
-fn trigger_tags_schema(generator: &mut SchemaGenerator) -> Schema {
-    system_tags_schema(generator)
 }
 /// The parser limits a tag to [`MAX_TAG_LENGTH`] UTF-8 bytes, which JSON
 /// Schema cannot express: `maxLength` counts characters. A string within the
@@ -568,7 +568,7 @@ const CRON_FIELDS: usize = 6;
 
 pub fn parse(source: &str) -> Result<WorkflowDefinition, WorkflowError> {
     let raw: Raw = attricat_yaml::from_str(source)?;
-    if !(raw.format_version == 1 || raw.format_version == 2) {
+    if !FORMAT_VERSIONS.contains(&raw.format_version) {
         return Err(WorkflowError::UnsupportedFormatVersion(raw.format_version));
     }
     valid_code(&raw.code, "workflow code")?;
@@ -647,24 +647,12 @@ fn trigger(raw: RawTrigger, version: u32) -> Result<Trigger, WorkflowError> {
                             "record.migrated.v1 carries no attribute facts, so it cannot filter on attributes".into(),
                         ));
                     }
-                    let codes =
-                        limited_strings(codes, "trigger attribute", MAX_TRIGGER_ATTRIBUTES)?;
-                    for code in &codes {
-                        valid_code(code, "trigger attribute code")?;
-                    }
-                    codes
+                    limited_codes(codes, "trigger attribute", MAX_TRIGGER_ATTRIBUTES)?
                 }
             };
             let blueprints = match blueprints {
                 None => Vec::new(),
-                Some(codes) => {
-                    let codes =
-                        limited_strings(codes, "trigger blueprint", MAX_TRIGGER_BLUEPRINTS)?;
-                    for code in &codes {
-                        valid_code(code, "trigger blueprint code")?;
-                    }
-                    codes
-                }
+                Some(codes) => limited_codes(codes, "trigger blueprint", MAX_TRIGGER_BLUEPRINTS)?,
             };
             let change_kinds = match change_kinds {
                 None => Vec::new(),
@@ -718,7 +706,7 @@ fn trigger(raw: RawTrigger, version: u32) -> Result<Trigger, WorkflowError> {
             event_type,
             contract_version,
         } => {
-            if version != 2 {
+            if version != TYPED_TRIGGER_FORMAT_VERSION {
                 return Err(WorkflowError::Invalid(
                     "typed triggers require format_version = 2".into(),
                 ));
@@ -1053,14 +1041,18 @@ fn envelope_map(m: &BTreeMap<String, Value>) -> Result<(), WorkflowError> {
     }
     Ok(())
 }
+/// Whether `path` is `facts.<index>.<field>`: an event fact by position and
+/// a field of it, which may be nested.
+fn is_fact_path(path: &str) -> bool {
+    let parts: Vec<_> = path.split('.').collect();
+    parts.len() >= 3
+        && parts[0] == "facts"
+        && parts[1].parse::<usize>().is_ok()
+        && parts[2..].iter().all(|part| is_valid_code(part))
+}
 fn facts_map(m: &BTreeMap<String, Value>) -> Result<(), WorkflowError> {
     for (key, value) in m {
-        let parts: Vec<_> = key.split('.').collect();
-        if parts.len() < 3
-            || parts[0] != "facts"
-            || parts[1].parse::<usize>().is_err()
-            || !parts[2..].iter().all(|p| is_valid_code(p))
-        {
+        if !is_fact_path(key) {
             return Err(WorkflowError::Invalid(format!(
                 "unsupported trigger fact path '{key}'"
             )));
@@ -1070,12 +1062,7 @@ fn facts_map(m: &BTreeMap<String, Value>) -> Result<(), WorkflowError> {
     Ok(())
 }
 fn valid_event_field(v: &str) -> Result<(), WorkflowError> {
-    let p: Vec<_> = v.split('.').collect();
-    if p.len() >= 3
-        && p[0] == "facts"
-        && p[1].parse::<usize>().is_ok()
-        && p[2..].iter().all(|p| is_valid_code(p))
-    {
+    if is_fact_path(v) {
         Ok(())
     } else {
         Err(WorkflowError::Invalid(
@@ -1104,6 +1091,14 @@ fn limited_strings(
         }
     }
     Ok(values)
+}
+/// A non-empty list of at most `max` distinct codes.
+fn limited_codes(codes: Vec<String>, name: &str, max: usize) -> Result<Vec<String>, WorkflowError> {
+    let codes = limited_strings(codes, name, max)?;
+    for code in &codes {
+        valid_code(code, &format!("{name} code"))?;
+    }
+    Ok(codes)
 }
 /// A tag action's tags: no more than a record may carry, each within the
 /// stored system-tag length.

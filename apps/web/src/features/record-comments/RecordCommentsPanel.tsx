@@ -69,6 +69,9 @@ const CommentItem = ({
     restoreFocus.current = false;
     editButton.current?.focus();
   }, [editing]);
+  const fromSystem = comment.author_kind === systemAuthorKind;
+  const author = personName(comment.author_display_name, comment.author_email);
+  const own = comment.author_user_id === userId;
   return (
     <Box component="li" sx={{ py: 2, borderBottom: 1, borderColor: 'divider' }}>
       <Stack
@@ -76,24 +79,21 @@ const CommentItem = ({
         spacing={1}
         sx={{ alignItems: 'baseline', flexWrap: 'wrap', mb: 1 }}
       >
-        {comment.author_kind === systemAuthorKind ? (
+        {fromSystem ? (
           <BrandIcon />
         ) : (
-          <UserAvatar
-            name={personName(comment.author_display_name, comment.author_email)}
-            size={userAvatarSizes.message}
-          />
+          <UserAvatar name={author} size={userAvatarSizes.message} />
         )}
         <Typography variant="subtitle2">
-          {comment.author_kind === systemAuthorKind ? (
-            personName(comment.author_display_name, comment.author_email)
+          {fromSystem ? (
+            author
           ) : (
             <UserProfileLink userId={comment.author_user_id}>
-              {personName(comment.author_display_name, comment.author_email)}
+              {author}
             </UserProfileLink>
           )}
         </Typography>
-        {comment.author_kind === systemAuthorKind && (
+        {fromSystem && (
           <Chip
             label={t('comments.systemAuthor')}
             size="small"
@@ -108,7 +108,7 @@ const CommentItem = ({
             {t('comments.edited')} <Timestamp value={comment.updated_at} />
           </Typography>
         )}
-        {comment.author_user_id === userId && !editing && (
+        {own && !editing && (
           <Button
             ref={editButton}
             disabled={disabled}
@@ -118,7 +118,7 @@ const CommentItem = ({
             {t('comments.edit')}
           </Button>
         )}
-        {comment.author_user_id === userId && !editing && (
+        {own && !editing && (
           <Button
             color="error"
             disabled={disabled}
@@ -183,10 +183,12 @@ export const RecordCommentsPanel = ({ recordId }: { recordId: string }) => {
   );
   const key = commentsOptions.queryKey;
   const comments = useInfiniteQuery(commentsOptions);
-  const saved = () => {
-    setNotice(t('comments.saved'));
+  // Announces a change to the comments and reloads them.
+  const changed = (announcement: string) => {
+    setNotice(announcement);
     void client.invalidateQueries({ queryKey: key });
   };
+  const saved = () => changed(t('comments.saved'));
   // Pages arrive newest first; the oldest loaded comment leads.
   const items = (comments.data?.pages.flatMap((page) => page.items) ?? [])
     .slice()
@@ -229,10 +231,7 @@ export const RecordCommentsPanel = ({ recordId }: { recordId: string }) => {
             disabled={comments.isError}
             onSaved={saved}
             onReload={() => comments.refetch()}
-            onDeleted={() => {
-              setNotice(t('comments.deleted'));
-              void client.invalidateQueries({ queryKey: key });
-            }}
+            onDeleted={() => changed(t('comments.deleted'))}
           />
         ))}
       </Box>

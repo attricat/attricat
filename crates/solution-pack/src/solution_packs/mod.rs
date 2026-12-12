@@ -84,14 +84,17 @@ pub use limits::{
     SOLUTION_PACK_RESOURCE_FORMAT_VERSION,
 };
 pub use manifest::{
-    SolutionPackAttricat, SolutionPackCheckDefinition, SolutionPackCheckPredicate,
-    SolutionPackChecksFile, SolutionPackConfigurationTemplateRef, SolutionPackDocumentation,
-    SolutionPackExploreNavigation, SolutionPackExploreNavigationEntry, SolutionPackExtensionLayout,
+    EXPLORE_NAVIGATION_KEY, EXPLORE_NAVIGATION_SETTING, EXTENSION_LAYOUT_KEY,
+    EXTENSION_LAYOUT_SETTING, LEXICON_KEY, LEXICON_SETTING, SolutionPackAttricat,
+    SolutionPackCheckDefinition, SolutionPackCheckPredicate, SolutionPackChecksFile,
+    SolutionPackConfigurationTemplateRef, SolutionPackDocumentation, SolutionPackExploreNavigation,
+    SolutionPackExploreNavigationEntry, SolutionPackExtensionLayout,
     SolutionPackExtensionLayoutEntry, SolutionPackExtensionRequirement, SolutionPackFileRef,
     SolutionPackLexicon, SolutionPackLexiconLanguage, SolutionPackManifest,
     SolutionPackPresentationAssetResource, SolutionPackResource, SolutionPackResources,
     SolutionPackSampleDataResource, SolutionPackSetupChecklist, SolutionPackSetupChecklistItem,
 };
+use manifest::{WORKSPACE_SETTING_FILE_EXTENSION, WORKSPACE_SETTING_KEYS};
 use sample_facts::validate_sample_resource;
 use validation::{
     validate_declared_files, validate_explore_navigation, validate_extension_layout,

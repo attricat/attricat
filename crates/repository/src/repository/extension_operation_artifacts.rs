@@ -7,7 +7,7 @@
 use attricat_domain::states::ArtifactState;
 use chrono::{DateTime, Utc};
 use serde_json::Value;
-use sqlx::{FromRow, Postgres, Transaction};
+use sqlx::{AssertSqlSafe, FromRow, Postgres, Transaction};
 use uuid::Uuid;
 
 use super::{AttricatRepository, RepositoryError};
@@ -15,7 +15,7 @@ use super::{AttricatRepository, RepositoryError};
 pub const MAX_OPERATION_ARTIFACT_BYTES: i64 = 1024 * 1024 * 1024;
 pub const MAX_OPERATION_RUN_ARTIFACT_BYTES: i64 = 2 * 1024 * 1024 * 1024;
 pub const MAX_OPERATION_WORKSPACE_ARTIFACT_BYTES: i64 = 8 * 1024 * 1024 * 1024;
-pub(super) const MAX_ARTIFACT_MEDIA_TYPE_BYTES: usize = 255;
+const MAX_ARTIFACT_MEDIA_TYPE_BYTES: usize = 255;
 /// Length of a lowercase hex-encoded SHA-256 checksum.
 pub(super) const SHA256_HEX_LEN: usize = 64;
 
@@ -37,11 +37,51 @@ pub struct ExtensionOperationArtifact {
     pub completed_at: Option<DateTime<Utc>>,
 }
 
+/// The `extension_operation_artifacts` columns an
+/// [`ExtensionOperationArtifact`] row is read from, with the table aliased `a`.
+pub(super) const ARTIFACT_COLUMNS: &str = "a.id,a.workspace_id,a.extension_id,a.installed_release_id,a.operation_run_id,a.direction,a.state,a.content_length,a.media_type,a.checksum_sha256,a.object_key,a.created_at,a.completed_at";
+
 fn artifact_error(message: &str) -> RepositoryError {
     RepositoryError::InvalidExtension(message.into())
 }
 
+/// Whether `media_type` fits the artifact table's media type column.
+pub(super) fn valid_artifact_media_type(media_type: &str) -> bool {
+    !media_type.is_empty()
+        && media_type.len() <= MAX_ARTIFACT_MEDIA_TYPE_BYTES
+        && media_type.is_ascii()
+}
+
 impl AttricatRepository {
+    /// Serializes artifact quota accounting for this workspace; aggregate
+    /// reads alone would permit concurrent streams to over-reserve the shared
+    /// budget.
+    pub(super) async fn lock_artifact_quota(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+    ) -> Result<(), RepositoryError> {
+        sqlx::query("SELECT id FROM workspaces WHERE id=$1 FOR UPDATE")
+            .bind(self.workspace_id())
+            .execute(&mut **transaction)
+            .await?;
+        Ok(())
+    }
+
+    /// The bytes that count against the artifact quotas, of the whole
+    /// workspace and of one of its runs: those of incomplete and completed
+    /// artifacts.
+    pub(super) async fn live_artifact_bytes(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        run_id: Uuid,
+    ) -> Result<(i64, i64), RepositoryError> {
+        let workspace_bytes = sqlx::query_scalar("SELECT COALESCE(SUM(content_length),0)::bigint FROM extension_operation_artifacts WHERE workspace_id=$1 AND state IN ('incomplete','completed')")
+            .bind(self.workspace_id()).fetch_one(&mut **transaction).await?;
+        let run_bytes = sqlx::query_scalar("SELECT COALESCE(SUM(content_length),0)::bigint FROM extension_operation_artifacts WHERE workspace_id=$1 AND operation_run_id=$2 AND state IN ('incomplete','completed')")
+            .bind(self.workspace_id()).bind(run_id).fetch_one(&mut **transaction).await?;
+        Ok((workspace_bytes, run_bytes))
+    }
+
     /// Attaches a ready, workspace-owned Attricat file as this run's approved
     /// input. `source_reference.input_file_id` is the only supported public
     /// attachment shape; callers cannot supply an object key, checksum, or
@@ -90,20 +130,12 @@ impl AttricatRepository {
         release_id: Uuid,
         media_type: &str,
     ) -> Result<ExtensionOperationArtifact, RepositoryError> {
-        if media_type.is_empty()
-            || media_type.len() > MAX_ARTIFACT_MEDIA_TYPE_BYTES
-            || !media_type.is_ascii()
-        {
+        if !valid_artifact_media_type(media_type) {
             return Err(artifact_error("invalid artifact media type"));
         }
         let mut tx = self.pool.begin().await?;
         self.ensure_task_fence(&mut tx).await?;
-        // Serialize quota accounting for this workspace; aggregate reads alone
-        // would permit concurrent streams to over-reserve the shared budget.
-        sqlx::query("SELECT id FROM workspaces WHERE id=$1 FOR UPDATE")
-            .bind(self.workspace_id())
-            .execute(&mut *tx)
-            .await?;
+        self.lock_artifact_quota(&mut tx).await?;
         let valid: bool = sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM extension_operation_runs WHERE id=$1 AND workspace_id=$2 AND extension_id=$3 AND installed_release_id=$4 AND status='leased')",
         )
@@ -112,12 +144,7 @@ impl AttricatRepository {
         if !valid {
             return Err(artifact_error("operation artifact is not authorized"));
         }
-        let workspace_bytes: i64 = sqlx::query_scalar(
-            "SELECT COALESCE(SUM(content_length),0)::bigint FROM extension_operation_artifacts WHERE workspace_id=$1 AND state IN ('incomplete','completed')",
-        ).bind(self.workspace_id()).fetch_one(&mut *tx).await?;
-        let run_bytes: i64 = sqlx::query_scalar(
-            "SELECT COALESCE(SUM(content_length),0)::bigint FROM extension_operation_artifacts WHERE workspace_id=$1 AND operation_run_id=$2 AND state IN ('incomplete','completed')",
-        ).bind(self.workspace_id()).bind(run_id).fetch_one(&mut *tx).await?;
+        let (workspace_bytes, run_bytes) = self.live_artifact_bytes(&mut tx, run_id).await?;
         // Reserve no bytes at allocation; writes reserve their exact committed
         // length below. These checks make zero-byte handle floods bounded by
         // the component fuel/operation timeout, while byte quotas stay exact.
@@ -132,7 +159,7 @@ impl AttricatRepository {
         // the tracked orphan; incomplete keys never leave this repository.
         let key = format!("extension-operation-artifacts/v1/{id}");
         let row = sqlx::query_as::<_, ExtensionOperationArtifact>(
-            "INSERT INTO extension_operation_artifacts(id,workspace_id,extension_id,installed_release_id,operation_run_id,direction,state,media_type,object_key) VALUES($1,$2,$3,$4,$5,'output','incomplete',$6,$7) RETURNING id,workspace_id,extension_id,installed_release_id,operation_run_id,direction,state,content_length,media_type,checksum_sha256,object_key,created_at,completed_at",
+            AssertSqlSafe(format!("INSERT INTO extension_operation_artifacts AS a(id,workspace_id,extension_id,installed_release_id,operation_run_id,direction,state,media_type,object_key) VALUES($1,$2,$3,$4,$5,'output','incomplete',$6,$7) RETURNING {ARTIFACT_COLUMNS}")),
         ).bind(id).bind(self.workspace_id()).bind(extension_id).bind(release_id).bind(run_id).bind(media_type).bind(key).fetch_one(&mut *tx).await?;
         tx.commit().await?;
         Ok(row)
@@ -160,7 +187,7 @@ impl AttricatRepository {
             )
         };
         sqlx::query_as(
-            "SELECT a.id,a.workspace_id,a.extension_id,a.installed_release_id,a.operation_run_id,a.direction,a.state,a.content_length,a.media_type,a.checksum_sha256,a.object_key,a.created_at,a.completed_at FROM extension_operation_artifacts a JOIN extension_operation_runs r ON r.id=a.operation_run_id WHERE ($1::uuid IS NULL OR a.id=$1) AND a.workspace_id=$2 AND a.operation_run_id=$3 AND a.extension_id=$4 AND a.installed_release_id=$5 AND a.direction='input' AND a.state='completed' AND r.status='leased' ORDER BY a.created_at LIMIT 1",
+            AssertSqlSafe(format!("SELECT {ARTIFACT_COLUMNS} FROM extension_operation_artifacts a JOIN extension_operation_runs r ON r.id=a.operation_run_id WHERE ($1::uuid IS NULL OR a.id=$1) AND a.workspace_id=$2 AND a.operation_run_id=$3 AND a.extension_id=$4 AND a.installed_release_id=$5 AND a.direction='input' AND a.state='completed' AND r.status='leased' ORDER BY a.created_at LIMIT 1")),
         ).bind(artifact_id).bind(self.workspace_id()).bind(run_id).bind(extension_id).bind(release_id).fetch_optional(&self.pool).await?
          .ok_or_else(|| artifact_error("operation input artifact is not authorized"))
     }
@@ -178,7 +205,7 @@ impl AttricatRepository {
         artifact_id: Uuid,
     ) -> Result<ExtensionOperationArtifact, RepositoryError> {
         sqlx::query_as(
-            "SELECT a.id,a.workspace_id,a.extension_id,a.installed_release_id,a.operation_run_id,a.direction,a.state,a.content_length,a.media_type,a.checksum_sha256,a.object_key,a.created_at,a.completed_at FROM extension_operation_artifacts a JOIN extension_operation_runs r ON r.id=a.operation_run_id WHERE a.id=$1 AND a.workspace_id=$2 AND a.operation_run_id=$3 AND a.extension_id=$4 AND a.installed_release_id=$5 AND r.status='leased'",
+            AssertSqlSafe(format!("SELECT {ARTIFACT_COLUMNS} FROM extension_operation_artifacts a JOIN extension_operation_runs r ON r.id=a.operation_run_id WHERE a.id=$1 AND a.workspace_id=$2 AND a.operation_run_id=$3 AND a.extension_id=$4 AND a.installed_release_id=$5 AND r.status='leased'")),
         ).bind(artifact_id).bind(self.workspace_id()).bind(run_id).bind(extension_id).bind(release_id).fetch_optional(&self.pool).await?
          .ok_or_else(|| artifact_error("operation artifact is not authorized"))
     }
@@ -196,10 +223,7 @@ impl AttricatRepository {
         }
         let mut tx = self.pool.begin().await?;
         self.ensure_task_fence(&mut tx).await?;
-        sqlx::query("SELECT id FROM workspaces WHERE id=$1 FOR UPDATE")
-            .bind(self.workspace_id())
-            .execute(&mut *tx)
-            .await?;
+        self.lock_artifact_quota(&mut tx).await?;
         let row: Option<(i64,)> = sqlx::query_as("SELECT content_length FROM extension_operation_artifacts WHERE id=$1 AND workspace_id=$2 AND operation_run_id=$3 AND direction='output' AND state='incomplete' AND EXISTS(SELECT 1 FROM extension_operation_runs WHERE id=$3 AND workspace_id=$2 AND status='leased') FOR UPDATE")
             .bind(artifact_id).bind(self.workspace_id()).bind(run_id).fetch_optional(&mut *tx).await?;
         let Some((length,)) = row else {
@@ -208,10 +232,7 @@ impl AttricatRepository {
         let next = length
             .checked_add(bytes)
             .ok_or_else(|| artifact_error("artifact quota exhausted"))?;
-        let run_total: i64 = sqlx::query_scalar("SELECT COALESCE(SUM(content_length),0)::bigint FROM extension_operation_artifacts WHERE workspace_id=$1 AND operation_run_id=$2 AND state IN ('incomplete','completed')")
-            .bind(self.workspace_id()).bind(run_id).fetch_one(&mut *tx).await?;
-        let workspace_total: i64 = sqlx::query_scalar("SELECT COALESCE(SUM(content_length),0)::bigint FROM extension_operation_artifacts WHERE workspace_id=$1 AND state IN ('incomplete','completed')")
-            .bind(self.workspace_id()).fetch_one(&mut *tx).await?;
+        let (workspace_total, run_total) = self.live_artifact_bytes(&mut tx, run_id).await?;
         if next > MAX_OPERATION_ARTIFACT_BYTES
             || run_total
                 .checked_add(bytes)
@@ -246,7 +267,7 @@ impl AttricatRepository {
         }
         let mut tx = self.pool.begin().await?;
         self.ensure_task_fence(&mut tx).await?;
-        let artifact = sqlx::query_as("UPDATE extension_operation_artifacts SET state='completed',checksum_sha256=$3,object_key=$4,completed_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=$1 AND workspace_id=$2 AND operation_run_id=$5 AND direction='output' AND state='incomplete' AND EXISTS(SELECT 1 FROM extension_operation_runs WHERE id=$5 AND workspace_id=$2 AND status='leased') RETURNING id,workspace_id,extension_id,installed_release_id,operation_run_id,direction,state,content_length,media_type,checksum_sha256,object_key,created_at,completed_at")
+        let artifact = sqlx::query_as(AssertSqlSafe(format!("UPDATE extension_operation_artifacts a SET state='completed',checksum_sha256=$3,object_key=$4,completed_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=$1 AND workspace_id=$2 AND operation_run_id=$5 AND direction='output' AND state='incomplete' AND EXISTS(SELECT 1 FROM extension_operation_runs WHERE id=$5 AND workspace_id=$2 AND status='leased') RETURNING {ARTIFACT_COLUMNS}")))
             .bind(artifact_id).bind(self.workspace_id()).bind(checksum).bind(object_key).bind(run_id).fetch_optional(&mut *tx).await?
             .ok_or_else(|| artifact_error("operation output artifact is not completable"))?;
         tx.commit().await?;
@@ -276,7 +297,7 @@ impl AttricatRepository {
         &self,
         run_id: Uuid,
     ) -> Result<Vec<ExtensionOperationArtifact>, RepositoryError> {
-        sqlx::query_as("SELECT a.id,a.workspace_id,a.extension_id,a.installed_release_id,a.operation_run_id,a.direction,a.state,a.content_length,a.media_type,a.checksum_sha256,a.object_key,a.created_at,a.completed_at FROM extension_operation_artifacts a JOIN extension_operation_runs r ON r.id=a.operation_run_id WHERE a.operation_run_id=$1 AND a.workspace_id=$2 AND a.direction='output' AND a.state='completed' AND r.status='completed' ORDER BY a.created_at,a.id LIMIT 100")
+        sqlx::query_as(AssertSqlSafe(format!("SELECT {ARTIFACT_COLUMNS} FROM extension_operation_artifacts a JOIN extension_operation_runs r ON r.id=a.operation_run_id WHERE a.operation_run_id=$1 AND a.workspace_id=$2 AND a.direction='output' AND a.state='completed' AND r.status='completed' ORDER BY a.created_at,a.id LIMIT 100")))
             .bind(run_id).bind(self.workspace_id()).fetch_all(&self.pool).await.map_err(Into::into)
     }
 
@@ -285,7 +306,7 @@ impl AttricatRepository {
         run_id: Uuid,
         artifact_id: Uuid,
     ) -> Result<ExtensionOperationArtifact, RepositoryError> {
-        sqlx::query_as("SELECT a.id,a.workspace_id,a.extension_id,a.installed_release_id,a.operation_run_id,a.direction,a.state,a.content_length,a.media_type,a.checksum_sha256,a.object_key,a.created_at,a.completed_at FROM extension_operation_artifacts a JOIN extension_operation_runs r ON r.id=a.operation_run_id WHERE a.id=$1 AND a.operation_run_id=$2 AND a.workspace_id=$3 AND a.state='completed' AND a.direction='output' AND r.status='completed'")
+        sqlx::query_as(AssertSqlSafe(format!("SELECT {ARTIFACT_COLUMNS} FROM extension_operation_artifacts a JOIN extension_operation_runs r ON r.id=a.operation_run_id WHERE a.id=$1 AND a.operation_run_id=$2 AND a.workspace_id=$3 AND a.state='completed' AND a.direction='output' AND r.status='completed'")))
             .bind(artifact_id).bind(run_id).bind(self.workspace_id()).fetch_optional(&self.pool).await?
             .ok_or(RepositoryError::NotFound("completed operation artifact"))
     }

@@ -14,6 +14,7 @@ import {
   compactNavigationWidth,
   isWithinRoute,
   navigationHeaderSx,
+  navigationSx,
 } from './sideNavigationLayout';
 import { AppsIcon, ManagementIcon } from './systemIcons';
 import { useCompactNavigationPanels } from './useCompactNavigationPanels';
@@ -22,7 +23,6 @@ import { useSideNavigation } from './useSideNavigation';
 import { extensionOutlets } from '../features/extensions/constants';
 
 import { NavigationBrand } from './NavigationBrand';
-import { navigationSx } from './sideNavigationLayout';
 
 /**
  * The desktop icon rail. Explore, Apps and Manage open their links in a pane

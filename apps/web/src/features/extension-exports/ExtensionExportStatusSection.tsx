@@ -108,6 +108,8 @@ export const ExtensionExportStatusSection = ({
       : (overview.data?.counts.find((count) => count.connection)?.connection ??
         null);
   const filter = { connection, status };
+  const countedStatuses =
+    overview.data?.counts.map((count) => count.status) ?? [];
   const page = useInfiniteQuery({
     queryKey: extensionExportQueryKeys.extensionPages(extensionId, filter),
     queryFn: ({ pageParam }) =>
@@ -117,18 +119,12 @@ export const ExtensionExportStatusSection = ({
     enabled: exports.length > 0 && overview.isSuccess,
     // A retried row can come back to this list once its push has finished.
     refetchInterval: ({ state: { error } }) =>
-      exportStatusRefetchInterval(
-        overview.data?.counts.map((count) => count.status) ?? [],
-        error,
-      ),
+      exportStatusRefetchInterval(countedStatuses, error),
   });
   // The timer stops with the overview's last poll, which may be the first to
   // see a push finish, so the list takes one more look.
   const pushesRunning =
-    exportStatusRefetchInterval(
-      overview.data?.counts.map((count) => count.status) ?? [],
-      overview.error,
-    ) !== false;
+    exportStatusRefetchInterval(countedStatuses, overview.error) !== false;
   const wasRunning = useRef(false);
   const { refetch: refetchPage } = page;
   useEffect(() => {

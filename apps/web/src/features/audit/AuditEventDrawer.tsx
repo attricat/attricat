@@ -13,6 +13,7 @@ import {
   supportedOutletContextVersion,
 } from '../extensions/constants';
 import { personName } from '../../components/personName';
+import { agentRoutes } from '../agents/constants';
 
 const Detail = ({ label, value }: { label: string; value: unknown }) => (
   <Box>
@@ -87,7 +88,7 @@ export const AuditEventDrawer = ({
             {event.agent_conversation_id && (
               <RouterButton
                 params={{ conversationId: event.agent_conversation_id }}
-                to="/agents/$conversationId"
+                to={agentRoutes.detail}
               >
                 {t('audit.openConversation')}
               </RouterButton>

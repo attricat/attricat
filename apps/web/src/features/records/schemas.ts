@@ -582,22 +582,6 @@ export const searchRecordsRequestSchema = z.object({
     cursor: z.string().nullable(),
   }),
 });
-/** The blueprints whose relationships target a blueprint: its reverse hops. */
-export const incomingRelationshipBlueprintsSchema = z.object({
-  items: z.array(
-    z.object({
-      blueprint: z.string(),
-      /** Its relationships to the blueprint; a reverse hop needs exactly one. */
-      fields: z.array(z.string()),
-      /**
-       * The one of `fields` through which its records are part of the
-       * blueprint's (an `owned_records` attribute's `back_link`), which a
-       * reverse hop follows.
-       */
-      owned_by: z.string().nullable(),
-    }),
-  ),
-});
 export const relationshipTreeFacetChildrenRequestSchema = z.object({
   blueprint: blueprintSelectorSchema,
   query: z.string().optional(),

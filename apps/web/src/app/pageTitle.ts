@@ -7,7 +7,8 @@ const newResourceSegment = 'new';
 /** The URL segment of a page that starts a new revision of a resource. */
 const revisionsSegment = 'revisions';
 
-const joinTitle = (...parts: string[]) => parts.join(titleSeparator);
+/** A page title from its parts, the most specific first. */
+export const joinTitle = (...parts: string[]) => parts.join(titleSeparator);
 
 type Segments = (string | undefined)[];
 

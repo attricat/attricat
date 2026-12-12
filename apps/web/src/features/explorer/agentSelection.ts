@@ -3,8 +3,6 @@ import type { RecordItem } from '../records/api';
 import { displayLabel } from '../records/recordDisplay';
 import { maximumAgentRecordLabelLength } from './constants';
 
-export { maximumAgentSelection } from './constants';
-
 export const selectedRecordsMessage = (
   t: TFunction,
   instructions: string,

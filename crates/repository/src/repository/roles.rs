@@ -30,6 +30,17 @@ pub struct WorkspaceGrantTarget {
     pub label: String,
 }
 
+attricat_domain::code_enum! {
+    /// What a role grant or invitation covers; its target is the workspace,
+    /// a blueprint, a record or a context.
+    pub enum GrantScope (UnknownGrantScope: "grant scope") {
+        Workspace => "workspace",
+        BlueprintFamily => "blueprint_family",
+        Record => "record",
+        ContextSubtree => "context_subtree",
+    }
+}
+
 /// Built-in `owner` system role.
 pub(super) const OWNER_ROLE_ID: Uuid = Uuid::from_u128(0x00000000000040008000000000000101);
 /// Built-in `admin` system role.
@@ -119,6 +130,9 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         Ok(())
     }
 }
+
+/// Roles a workspace can grant, system roles first, each with its permissions.
+const WORKSPACE_ROLES_SQL: &str = "SELECT r.id, r.code, r.is_system, coalesce(array_agg(rp.permission_code ORDER BY rp.permission_code) FILTER (WHERE rp.permission_code IS NOT NULL), ARRAY[]::text[]) AS permissions, r.created_at FROM roles r LEFT JOIN role_permissions rp ON rp.role_id = r.id WHERE r.is_system OR r.workspace_id = $1 GROUP BY r.id ORDER BY r.is_system DESC, r.code";
 
 impl<S: super::RepositoryScope> AttricatRepository<S> {
     async fn require_permission(
@@ -210,12 +224,42 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             .bind(actor_id).bind(workspace_id).bind(role_id).fetch_one(connection).await?)
     }
 
-    async fn workspace_role(
-        &self,
+    /// Whether `role_id` is a system role or one of the workspace's own.
+    pub(super) async fn role_in_workspace_on(
+        executor: impl sqlx::PgExecutor<'_>,
         workspace_id: Uuid,
         role_id: Uuid,
     ) -> Result<bool, RepositoryError> {
-        Ok(sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM roles WHERE id = $1 AND (is_system OR workspace_id = $2))").bind(role_id).bind(workspace_id).fetch_one(&self.pool).await?)
+        Ok(sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM roles WHERE id = $1 AND (is_system OR workspace_id = $2))").bind(role_id).bind(workspace_id).fetch_one(executor).await?)
+    }
+
+    async fn insert_role_permissions_on(
+        connection: &mut sqlx::PgConnection,
+        role_id: Uuid,
+        permissions: &[String],
+    ) -> Result<(), RepositoryError> {
+        sqlx::query("INSERT INTO role_permissions (role_id, permission_code) SELECT $1, code FROM unnest($2::text[]) code")
+            .bind(role_id)
+            .bind(permissions)
+            .execute(connection)
+            .await?;
+        Ok(())
+    }
+
+    /// Deletes a role that no grant or invitation refers to any more.
+    async fn delete_role_on(
+        connection: &mut sqlx::PgConnection,
+        role_id: Uuid,
+    ) -> Result<(), RepositoryError> {
+        sqlx::query("DELETE FROM role_permissions WHERE role_id = $1")
+            .bind(role_id)
+            .execute(&mut *connection)
+            .await?;
+        sqlx::query("DELETE FROM roles WHERE id = $1")
+            .bind(role_id)
+            .execute(connection)
+            .await?;
+        Ok(())
     }
 
     pub async fn list_workspace_roles(
@@ -225,7 +269,10 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
     ) -> Result<Vec<WorkspaceRole>, RepositoryError> {
         self.require_permission(actor_id, workspace_id, Permission::RolesManage)
             .await?;
-        Ok(sqlx::query_as("SELECT r.id, r.code, r.is_system, coalesce(array_agg(rp.permission_code ORDER BY rp.permission_code) FILTER (WHERE rp.permission_code IS NOT NULL), ARRAY[]::text[]) AS permissions, r.created_at FROM roles r LEFT JOIN role_permissions rp ON rp.role_id = r.id WHERE r.is_system OR r.workspace_id = $1 GROUP BY r.id ORDER BY r.is_system DESC, r.code").bind(workspace_id).fetch_all(&self.pool).await?)
+        Ok(sqlx::query_as(WORKSPACE_ROLES_SQL)
+            .bind(workspace_id)
+            .fetch_all(&self.pool)
+            .await?)
     }
 
     pub async fn list_workspace_assignable_roles(
@@ -235,7 +282,10 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
     ) -> Result<Vec<WorkspaceRole>, RepositoryError> {
         self.require_permission(actor_id, workspace_id, Permission::MembersManage)
             .await?;
-        Ok(sqlx::query_as("SELECT r.id, r.code, r.is_system, coalesce(array_agg(rp.permission_code ORDER BY rp.permission_code) FILTER (WHERE rp.permission_code IS NOT NULL), ARRAY[]::text[]) AS permissions, r.created_at FROM roles r LEFT JOIN role_permissions rp ON rp.role_id = r.id WHERE r.is_system OR r.workspace_id = $1 GROUP BY r.id ORDER BY r.is_system DESC, r.code").bind(workspace_id).fetch_all(&self.pool).await?)
+        Ok(sqlx::query_as(WORKSPACE_ROLES_SQL)
+            .bind(workspace_id)
+            .fetch_all(&self.pool)
+            .await?)
     }
 
     pub async fn list_workspace_permissions(
@@ -270,18 +320,19 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
     ) -> Result<Vec<WorkspaceGrantTarget>, RepositoryError> {
         self.require_permission(actor_id, workspace_id, Permission::MembersManage)
             .await?;
-        let query = match scope_type {
-            "workspace" => "SELECT id, name AS label FROM workspaces WHERE id = $1",
-            "blueprint_family" => {
+        let scope =
+            GrantScope::parse(scope_type).ok_or(RepositoryError::NotFound("grant scope"))?;
+        let query = match scope {
+            GrantScope::Workspace => "SELECT id, name AS label FROM workspaces WHERE id = $1",
+            GrantScope::BlueprintFamily => {
                 "SELECT id, code AS label FROM blueprints WHERE workspace_id = $1 ORDER BY code"
             }
-            "context_subtree" => {
+            GrantScope::ContextSubtree => {
                 "SELECT id, code AS label FROM attribute_contexts WHERE workspace_id = $1 ORDER BY code"
             }
-            "record" => {
+            GrantScope::Record => {
                 "SELECT id, id::text AS label FROM records WHERE workspace_id = $1 ORDER BY id"
             }
-            _ => return Err(RepositoryError::NotFound("grant scope")),
         };
         Ok(sqlx::query_as(query)
             .bind(workspace_id)
@@ -318,13 +369,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         .bind(workspace_id)
         .execute(&mut *tx)
         .await?;
-        for permission in permissions {
-            sqlx::query("INSERT INTO role_permissions (role_id, permission_code) VALUES ($1, $2)")
-                .bind(id)
-                .bind(permission)
-                .execute(&mut *tx)
-                .await?;
-        }
+        Self::insert_role_permissions_on(&mut tx, id, permissions).await?;
         self.commit_mutation(tx).await?;
         Ok(id)
     }
@@ -367,13 +412,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             .bind(role_id)
             .execute(&mut *tx)
             .await?;
-        for permission in permissions {
-            sqlx::query("INSERT INTO role_permissions (role_id, permission_code) VALUES ($1, $2)")
-                .bind(role_id)
-                .bind(permission)
-                .execute(&mut *tx)
-                .await?;
-        }
+        Self::insert_role_permissions_on(&mut tx, role_id, permissions).await?;
         advance_generation(&mut tx, workspace_id, Generation::Access).await?;
         self.commit_mutation(tx).await?;
         Ok(())
@@ -386,7 +425,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         source_role_id: Uuid,
         code: &str,
     ) -> Result<Uuid, RepositoryError> {
-        if !self.workspace_role(workspace_id, source_role_id).await? {
+        if !Self::role_in_workspace_on(&self.pool, workspace_id, source_role_id).await? {
             return Err(RepositoryError::NotFound("source role"));
         }
         let permissions: Vec<String> = sqlx::query_scalar("SELECT permission_code FROM role_permissions WHERE role_id = $1 ORDER BY permission_code").bind(source_role_id).fetch_all(&self.pool).await?;
@@ -438,27 +477,14 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             if grants > 0 || invitations > 0 {
                 return Err(RepositoryError::NotFound("replacement role"));
             };
-            sqlx::query("DELETE FROM role_permissions WHERE role_id = $1")
-                .bind(role_id)
-                .execute(&mut *tx)
-                .await?;
-            sqlx::query("DELETE FROM roles WHERE id = $1")
-                .bind(role_id)
-                .execute(&mut *tx)
-                .await?;
+            Self::delete_role_on(&mut tx, role_id).await?;
             advance_generation(&mut tx, workspace_id, Generation::Access).await?;
             self.commit_mutation(tx).await?;
             return Ok(());
         };
         self.ensure_token_can_delegate_role_on(&mut tx, actor_id, workspace_id, replacement)
             .await?;
-        let valid: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM roles WHERE id=$1 AND (is_system OR workspace_id=$2))",
-        )
-        .bind(replacement)
-        .bind(workspace_id)
-        .fetch_one(&mut *tx)
-        .await?;
+        let valid = Self::role_in_workspace_on(&mut *tx, workspace_id, replacement).await?;
         if !valid || !Self::roles_delegable_on(&mut tx, actor_id, workspace_id, replacement).await?
         {
             return Err(RepositoryError::NotFound("replacement role"));
@@ -500,14 +526,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         .bind(workspace_id)
         .execute(&mut *tx)
         .await?;
-        sqlx::query("DELETE FROM role_permissions WHERE role_id = $1")
-            .bind(role_id)
-            .execute(&mut *tx)
-            .await?;
-        sqlx::query("DELETE FROM roles WHERE id = $1")
-            .bind(role_id)
-            .execute(&mut *tx)
-            .await?;
+        Self::delete_role_on(&mut tx, role_id).await?;
         advance_generation(&mut tx, workspace_id, Generation::Access).await?;
         self.commit_mutation(tx).await?;
         Ok(())

@@ -8,7 +8,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box } from '@mui/material';
 import { decideApproval, sendMessage } from './api';
-import { thinkingRunStatuses, unfinishedRunStatuses } from './constants';
+import { activeRunStatuses, thinkingRunStatuses } from './constants';
 import { ConversationComposer } from './ConversationComposer';
 import { ConversationTranscript } from './ConversationTranscript';
 import {
@@ -119,7 +119,7 @@ export const ConversationPanel = ({
         conversationId={conversationId}
         onSendingChange={setIsSending}
         sendBlocked={runs.data?.some((run) =>
-          unfinishedRunStatuses.includes(run.status),
+          activeRunStatuses.includes(run.status),
         )}
         sendDraft={draftSender(draft)}
         settings={settings}

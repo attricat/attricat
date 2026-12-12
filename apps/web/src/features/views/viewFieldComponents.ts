@@ -4,26 +4,12 @@ import type {
   ViewDefinition,
   ViewNode,
 } from '../records/api';
+import { viewNodes } from './layoutView';
 import { viewBlockTypes } from './schemas';
 import {
   resolveEditComponent,
   resolveValueEditor,
 } from './components/registry';
-
-/** Every node of a view, depth first, including the containers. */
-export const viewNodes = (view?: ViewDefinition | ViewNode) => {
-  const nodes: (ViewNode | ViewDefinition)[] = [];
-  const visit = (node: ViewNode | ViewDefinition) => {
-    nodes.push(node);
-    if ('children' in node) node.children.forEach(visit);
-    if (node.type === viewBlockTypes.tabs)
-      node.tabs.forEach((tab) => tab.children.forEach(visit));
-    if (node.type === viewBlockTypes.accordion)
-      node.sections.forEach((section) => section.children.forEach(visit));
-  };
-  if (view) visit(view);
-  return nodes;
-};
 
 /** Retain configured field editors even when the form shows all attributes. */
 const viewFieldComponents = (view?: ViewDefinition) => {

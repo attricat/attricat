@@ -5,7 +5,10 @@ import { valueForField } from '../records/attributeValues';
 import { SandboxAttributeEditor } from '../blueprints/SandboxAttributeEditor';
 import { sandboxValidation } from '../blueprints/sandboxValues';
 import type { ReusableAttribute } from './api';
-import { attributeForReusable } from './attributeForReusable';
+import {
+  attachedReusableCode,
+  attributeForReusable,
+} from './attributeForReusable';
 
 /**
  * Shows a reusable attribute as records will: its field, in the same sandbox
@@ -41,7 +44,7 @@ export const ReusableAttributePreview = ({
   return (
     <>
       <Typography color="textSecondary" sx={{ mt: 1 }} variant="body2">
-        {reusable.value_type} · {reusable.namespace}:{reusable.code}
+        {reusable.value_type} · {attachedReusableCode(reusable)}
       </Typography>
       {flags.length > 0 && (
         <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1, mt: 1 }}>

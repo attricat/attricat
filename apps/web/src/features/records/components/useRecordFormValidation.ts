@@ -19,11 +19,6 @@ import {
 } from '../status';
 import { useStatusTransitionDenialText } from '../useStatusTransitionDenialText';
 
-// Creating and migrating a record have no saved status edges or parent
-// contexts.
-const noStatusParentContextIds: readonly string[] = [];
-const noStatusTransitions: readonly [] = [];
-
 /**
  * Checks a new or migrated record's fields: values, the record schema in the
  * default context, and status changes from the saved status.
@@ -91,18 +86,14 @@ export const useRecordFormValidation = ({
     for (const attribute of editableAttributes) {
       const config = statusConfiguration(attribute);
       if (!config) continue;
-      const saved = savedStatusState(
-        attribute,
-        savedValues,
-        contextId,
-        noStatusParentContextIds,
-      );
+      // Creating and migrating a record have no parent contexts or saved
+      // status edges.
+      const saved = savedStatusState(attribute, savedValues, contextId, []);
       const denial = statusTransitionDenial(config, {
         attributeCode: attribute.code,
         baseline: saved.current,
         inherited: saved.inherited,
         selected: fields[attribute.code] ?? '',
-        transitions: noStatusTransitions,
       });
       if (denial) validation.fieldErrors[attribute.code] = denialText(denial);
     }

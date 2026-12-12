@@ -21,6 +21,9 @@ const USER_HEADER: &str = "x-attricat-user-id";
 const WORKSPACE_HEADER: &str = "x-attricat-workspace-id";
 const AUTHORIZATION_HEADER: &str = "authorization";
 const CSRF_HEADER: &str = "x-attricat-csrf";
+/// Accepting an invitation: the one route an authenticated caller without a
+/// membership may use.
+const ACCEPT_INVITATION_ROUTE: &str = "/workspace/invitations/accept";
 
 /// Verified request identity. It is inserted only after membership and policy
 /// evaluation, never constructed from an unvalidated handler argument.
@@ -174,17 +177,8 @@ pub(super) async fn authorize(
         }
         (user_id, workspace_id, None, None, None, None, generations)
     } else {
-        let raw_session = cookie_value(
-            request
-                .headers()
-                .get("cookie")
-                .and_then(|value| value.to_str().ok()),
-            SESSION_COOKIE,
-        )
-        .ok_or_else(ApiError::unauthenticated)?;
-        let session_secret = SessionSecret::from_delivery_value(raw_session)
-            .map_err(|_| ApiError::unauthenticated())?;
-        let session_digest = session_secret.digest();
+        let session_digest =
+            session_cookie_digest(request.headers()).ok_or_else(ApiError::unauthenticated)?;
         let session = state
             .repository
             .validate_browser_session(&session_digest)
@@ -242,7 +236,7 @@ pub(super) async fn authorize(
         .unwrap_or(path);
     // An invitee can have no membership yet, so acceptance deliberately skips
     // the active-membership policy while retaining normal credential validation.
-    let accepting_invitation = matched == "/workspace/invitations/accept";
+    let accepting_invitation = matched == ACCEPT_INVITATION_ROUTE;
     if let Some(policy) = policy::policy(request.method(), matched) {
         let (target_id, target_code) = policy::target(matched, path, policy.target);
         // File reads are authorized in their handlers after resolving active
@@ -362,26 +356,20 @@ fn is_self_service_route(route: &str) -> bool {
 }
 
 fn is_public_route(path: &str) -> bool {
-    // Extension-issued public file links carry their own unguessable token.
-    if path
-        .strip_prefix("/public/extension-files/")
-        .is_some_and(|token| !token.is_empty() && !token.contains('/'))
-    {
-        return true;
-    }
-    // Webhook senders are authenticated by the extension's component; the
-    // endpoint is named by its unguessable URL token.
-    if path
-        .strip_prefix("/public/extension-webhooks/")
-        .is_some_and(|token| !token.is_empty() && !token.contains('/'))
-    {
-        return true;
-    }
-    // Provider redirects carry a single-use state and a browser-bound secret.
-    if path
-        .strip_prefix("/auth/oidc/callback/")
-        .is_some_and(|workspace| !workspace.is_empty() && !workspace.contains('/'))
-    {
+    // Routes whose one trailing path segment names what they serve.
+    let segment_routes = [
+        // Extension-issued public file links carry their own unguessable token.
+        "/public/extension-files/",
+        // Webhook senders are authenticated by the extension's component; the
+        // endpoint is named by its unguessable URL token.
+        "/public/extension-webhooks/",
+        // Provider redirects carry a single-use state and a browser-bound secret.
+        "/auth/oidc/callback/",
+    ];
+    if segment_routes.iter().any(|prefix| {
+        path.strip_prefix(prefix)
+            .is_some_and(|segment| !segment.is_empty() && !segment.contains('/'))
+    }) {
         return true;
     }
     matches!(
@@ -406,7 +394,9 @@ fn is_public_route(path: &str) -> bool {
 /// authorizing the request; callers validate the session themselves.
 pub(super) fn session_cookie_digest(headers: &axum::http::HeaderMap) -> Option<SessionDigest> {
     let raw = cookie_value(
-        headers.get("cookie").and_then(|value| value.to_str().ok()),
+        headers
+            .get(axum::http::header::COOKIE)
+            .and_then(|value| value.to_str().ok()),
         SESSION_COOKIE,
     )?;
     SessionSecret::from_delivery_value(raw)
@@ -483,7 +473,7 @@ mod route_tests {
                     && route != "/metrics"
                     && !is_public_route(route)
                     && !is_self_service_route(route)
-                    && route != "/workspace/invitations/accept"
+                    && route != ACCEPT_INVITATION_ROUTE
                     && policy::policy(method, route).is_none()
             })
             .collect();

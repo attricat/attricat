@@ -35,12 +35,42 @@ pub(super) fn credential_key() -> Result<&'static [u8; 32], RepositoryError> {
         .ok_or(RepositoryError::ExtensionCredentialKeyMissing)
 }
 
-/// The additional data that binds a ciphertext to its connection and field.
-fn associated_data(connection_id: Uuid, field: &str) -> String {
-    format!("attricat.extension_connection:{connection_id}:{field}")
+/// A secret column of a connection. Its name is part of the additional data
+/// a ciphertext is bound to, so it must never change.
+#[derive(Clone, Copy)]
+enum SecretField {
+    ClientSecret,
+    RefreshToken,
+    AccessToken,
+    DeviceCode,
+    AuthorizationVerifier,
 }
 
-fn seal(connection_id: Uuid, field: &str, plaintext: &str) -> Result<Vec<u8>, RepositoryError> {
+impl SecretField {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::ClientSecret => "client_secret",
+            Self::RefreshToken => "refresh_token",
+            Self::AccessToken => "access_token",
+            Self::DeviceCode => "device_code",
+            Self::AuthorizationVerifier => "authorization_verifier",
+        }
+    }
+}
+
+/// The additional data that binds a ciphertext to its connection and field.
+fn associated_data(connection_id: Uuid, field: SecretField) -> String {
+    format!(
+        "attricat.extension_connection:{connection_id}:{}",
+        field.as_str()
+    )
+}
+
+fn seal(
+    connection_id: Uuid,
+    field: SecretField,
+    plaintext: &str,
+) -> Result<Vec<u8>, RepositoryError> {
     super::sealing::seal(
         credential_key()?,
         &associated_data(connection_id, field),
@@ -49,7 +79,21 @@ fn seal(connection_id: Uuid, field: &str, plaintext: &str) -> Result<Vec<u8>, Re
     .ok_or_else(|| RepositoryError::InvalidExtension("credential encryption failed".into()))
 }
 
-fn open(connection_id: Uuid, field: &str, ciphertext: &[u8]) -> Result<String, RepositoryError> {
+fn seal_optional(
+    connection_id: Uuid,
+    field: SecretField,
+    plaintext: Option<&str>,
+) -> Result<Option<Vec<u8>>, RepositoryError> {
+    plaintext
+        .map(|plaintext| seal(connection_id, field, plaintext))
+        .transpose()
+}
+
+fn open(
+    connection_id: Uuid,
+    field: SecretField,
+    ciphertext: &[u8],
+) -> Result<String, RepositoryError> {
     super::sealing::open(
         credential_key()?,
         &associated_data(connection_id, field),
@@ -62,7 +106,7 @@ fn open(connection_id: Uuid, field: &str, ciphertext: &[u8]) -> Result<String, R
 
 fn open_optional(
     connection_id: Uuid,
-    field: &str,
+    field: SecretField,
     ciphertext: Option<Vec<u8>>,
 ) -> Result<Option<String>, RepositoryError> {
     ciphertext
@@ -222,11 +266,23 @@ impl CredentialRow {
             client_id: self.client_id,
             scope: self.scope,
             status: self.status,
-            client_secret: open_optional(id, "client_secret", self.client_secret_ciphertext)?,
-            refresh_token: open_optional(id, "refresh_token", self.refresh_token_ciphertext)?,
-            access_token: open_optional(id, "access_token", self.access_token_ciphertext)?,
+            client_secret: open_optional(
+                id,
+                SecretField::ClientSecret,
+                self.client_secret_ciphertext,
+            )?,
+            refresh_token: open_optional(
+                id,
+                SecretField::RefreshToken,
+                self.refresh_token_ciphertext,
+            )?,
+            access_token: open_optional(
+                id,
+                SecretField::AccessToken,
+                self.access_token_ciphertext,
+            )?,
             access_token_expires_at: self.access_token_expires_at,
-            device_code: open_optional(id, "device_code", self.device_code_ciphertext)?,
+            device_code: open_optional(id, SecretField::DeviceCode, self.device_code_ciphertext)?,
             device_expires_at: self.device_expires_at,
             device_interval_seconds: self.device_interval_seconds,
             device_polled_at: self.device_polled_at,
@@ -356,18 +412,16 @@ impl ConnectionRefresh {
         ends_device_authorization: bool,
     ) -> Result<(), RepositoryError> {
         let id = self.credentials.id;
-        let access = seal(id, "access_token", &tokens.access_token)?;
-        let refresh = tokens
-            .refresh_token
-            .as_deref()
-            .map(|token| seal(id, "refresh_token", token))
-            .transpose()?;
+        let access = seal(id, SecretField::AccessToken, &tokens.access_token)?;
+        let refresh = seal_optional(
+            id,
+            SecretField::RefreshToken,
+            tokens.refresh_token.as_deref(),
+        )?;
         let (workspace_id, claim) = (self.workspace_id, self.claim);
         let basis = std::mem::take(&mut self.basis);
         // Tokens from an endpoint that has since moved to another origin
-        // belong to the old provider and are dropped. Origins are compared
-        // as the connection update compares them.
-        let origin = |url: &str| url::Url::parse(url).ok().map(|url| url.origin());
+        // belong to the old provider and are dropped.
         // The row is locked while it is checked and changed, so an update
         // moving the endpoint cannot slip in between.
         let changed = || {
@@ -413,7 +467,7 @@ impl ConnectionRefresh {
     /// (`revoked`) needs an operator to reconnect; other failures keep the
     /// connection usable for a later attempt.
     pub async fn fail(mut self, message: &str, revoked: bool) -> Result<(), RepositoryError> {
-        let message: String = message.chars().take(MAX_CONNECTION_ERROR_CHARS).collect();
+        let message = stored_error(message);
         let (workspace_id, id, claim) = (self.workspace_id, self.credentials.id, self.claim);
         // A failure only says something about the credentials it started with.
         let basis = std::mem::take(&mut self.basis);
@@ -431,7 +485,7 @@ impl ConnectionRefresh {
         mut self,
         message: &str,
     ) -> Result<(), RepositoryError> {
-        let message: String = message.chars().take(MAX_CONNECTION_ERROR_CHARS).collect();
+        let message = stored_error(message);
         let (workspace_id, id, claim) = (self.workspace_id, self.credentials.id, self.claim);
         self.settle(sqlx::query("UPDATE extension_connections SET device_code_ciphertext=NULL,device_user_code=NULL,device_verification_uri=NULL,device_expires_at=NULL,device_interval_seconds=NULL,device_polled_at=NULL,status=CASE WHEN status IN ('active','revoked') THEN status ELSE 'failed' END,last_error=$3,refresh_claim=NULL,refresh_claimed_until=NULL,updated_at=clock_timestamp() WHERE workspace_id=$1 AND id=$2 AND refresh_claim=$4")
             .bind(workspace_id).bind(id).bind(message).bind(claim))
@@ -444,6 +498,16 @@ impl ConnectionRefresh {
         let _ = self.settle(release_claim(workspace_id, id, claim)).await;
         Ok(())
     }
+}
+
+/// The origin of a URL, by which endpoints are told apart as providers.
+fn origin(url: &str) -> Option<url::Origin> {
+    url::Url::parse(url).ok().map(|url| url.origin())
+}
+
+/// A connection error cut to what the `last_error` column allows.
+fn stored_error(message: &str) -> String {
+    message.chars().take(MAX_CONNECTION_ERROR_CHARS).collect()
 }
 
 fn release_claim(
@@ -531,16 +595,16 @@ impl AttricatRepository {
     ) -> Result<ExtensionConnection, RepositoryError> {
         check_connection_name(&input.connection)?;
         let id = Uuid::new_v4();
-        let client_secret = input
-            .client_secret
-            .as_deref()
-            .map(|secret| seal(id, "client_secret", secret))
-            .transpose()?;
-        let refresh_token = input
-            .refresh_token
-            .as_deref()
-            .map(|token| seal(id, "refresh_token", token))
-            .transpose()?;
+        let client_secret = seal_optional(
+            id,
+            SecretField::ClientSecret,
+            input.client_secret.as_deref(),
+        )?;
+        let refresh_token = seal_optional(
+            id,
+            SecretField::RefreshToken,
+            input.refresh_token.as_deref(),
+        )?;
         let status = match input.grant_type.as_str() {
             "client_credentials" => ConnectionStatus::Active,
             "refresh_token" if refresh_token.is_some() => ConnectionStatus::Active,
@@ -581,16 +645,16 @@ impl AttricatRepository {
             .fetch_optional(&mut *transaction).await?
             .ok_or(RepositoryError::NotFound("extension connection"))?;
         let id = current.id;
-        let client_secret = patch
-            .client_secret
-            .as_deref()
-            .map(|secret| seal(id, "client_secret", secret))
-            .transpose()?;
-        let refresh_token = patch
-            .refresh_token
-            .as_deref()
-            .map(|token| seal(id, "refresh_token", token))
-            .transpose()?;
+        let client_secret = seal_optional(
+            id,
+            SecretField::ClientSecret,
+            patch.client_secret.as_deref(),
+        )?;
+        let refresh_token = seal_optional(
+            id,
+            SecretField::RefreshToken,
+            patch.refresh_token.as_deref(),
+        )?;
         // New credentials, a new token endpoint or a new scope make the
         // cached access token stale, and give a failed connection another
         // try when it still has something to obtain a token with.
@@ -616,7 +680,6 @@ impl AttricatRepository {
         // stored secret must be entered again and the stored tokens are not
         // sent there, so the connection waits for a new authorization unless
         // a refresh token comes with the change.
-        let origin = |url: &str| url::Url::parse(url).ok().map(|url| url.origin());
         let token_origin = origin(patch.token_url.as_deref().unwrap_or(&current.token_url));
         // A device endpoint moves when it is set to an origin that neither
         // it nor the token endpoint had; adding one at the token endpoint's
@@ -727,7 +790,11 @@ impl AttricatRepository {
         Ok(ConnectionAccessToken {
             kind: row.kind,
             status: row.status,
-            access_token: open_optional(row.id, "access_token", row.access_token_ciphertext)?,
+            access_token: open_optional(
+                row.id,
+                SecretField::AccessToken,
+                row.access_token_ciphertext,
+            )?,
             access_token_expires_at: row.access_token_expires_at,
             last_refreshed_at: row.last_refreshed_at,
         })
@@ -791,7 +858,7 @@ impl AttricatRepository {
         let Some((id, ciphertext)) = row else {
             return Ok(());
         };
-        if open_optional(id, "access_token", ciphertext)?.as_deref() == Some(rejected) {
+        if open_optional(id, SecretField::AccessToken, ciphertext)?.as_deref() == Some(rejected) {
             sqlx::query("UPDATE extension_connections SET access_token_ciphertext=NULL,access_token_expires_at=NULL,updated_at=clock_timestamp() WHERE workspace_id=$1 AND id=$2")
                 .bind(self.workspace_id()).bind(id)
                 .execute(&mut *transaction).await?;
@@ -810,7 +877,11 @@ impl AttricatRepository {
         authorization: &DeviceAuthorization,
     ) -> Result<ExtensionConnection, RepositoryError> {
         let current = self.extension_connection(extension_id, connection).await?;
-        let device_code = seal(current.id, "device_code", &authorization.device_code)?;
+        let device_code = seal(
+            current.id,
+            SecretField::DeviceCode,
+            &authorization.device_code,
+        )?;
         let mut transaction = self.pool.begin().await?;
         let updated = sqlx::query_as(AssertSqlSafe(format!("UPDATE extension_connections SET device_code_ciphertext=$3,device_user_code=$4,device_verification_uri=$5,device_expires_at=$6,device_interval_seconds=$7,device_polled_at=NULL,status=CASE WHEN status='active' AND (access_token_ciphertext IS NOT NULL OR refresh_token_ciphertext IS NOT NULL) THEN 'active' ELSE 'pending_authorization' END,last_error=NULL,updated_at=clock_timestamp() WHERE workspace_id=$1 AND id=$2 RETURNING {CONNECTION_FIELDS}")))
             .bind(self.workspace_id()).bind(current.id).bind(device_code)
@@ -838,7 +909,11 @@ impl AttricatRepository {
         expires_at: DateTime<Utc>,
     ) -> Result<ExtensionConnection, RepositoryError> {
         let current = self.extension_connection(extension_id, connection).await?;
-        let verifier = seal(current.id, "authorization_verifier", code_verifier)?;
+        let verifier = seal(
+            current.id,
+            SecretField::AuthorizationVerifier,
+            code_verifier,
+        )?;
         let mut transaction = self.pool.begin().await?;
         let updated = sqlx::query_as(AssertSqlSafe(format!("UPDATE extension_connections SET authorization_state_sha256=$3,authorization_verifier_ciphertext=$4,authorization_expires_at=$5,authorization_session_sha256=$6,status=CASE WHEN status='active' AND (access_token_ciphertext IS NOT NULL OR refresh_token_ciphertext IS NOT NULL) THEN 'active' ELSE 'pending_authorization' END,last_error=NULL,updated_at=clock_timestamp() WHERE workspace_id=$1 AND id=$2 RETURNING {CONNECTION_FIELDS}")))
             .bind(self.workspace_id()).bind(current.id).bind(state_sha256).bind(verifier).bind(expires_at)
@@ -867,7 +942,11 @@ impl AttricatRepository {
             .bind(session_sha256.as_slice())
             .fetch_optional(&self.pool).await?;
         match taken {
-            Some((id, verifier, true)) => Ok(Some(open(id, "authorization_verifier", &verifier)?)),
+            Some((id, verifier, true)) => Ok(Some(open(
+                id,
+                SecretField::AuthorizationVerifier,
+                &verifier,
+            )?)),
             _ => Ok(None),
         }
     }
@@ -881,7 +960,7 @@ impl AttricatRepository {
         connection: &str,
         message: &str,
     ) -> Result<(), RepositoryError> {
-        let message: String = message.chars().take(MAX_CONNECTION_ERROR_CHARS).collect();
+        let message = stored_error(message);
         sqlx::query("UPDATE extension_connections SET status=CASE WHEN status IN ('active','revoked') THEN status ELSE 'failed' END,last_error=$4,updated_at=clock_timestamp() WHERE workspace_id=$1 AND extension_id=$2 AND connection=$3")
             .bind(self.workspace_id()).bind(extension_id).bind(connection).bind(message)
             .execute(&self.pool).await?;
@@ -912,13 +991,16 @@ mod tests {
     fn ciphertexts_are_bound_to_their_connection_and_field() {
         use_extension_credential_key([7u8; 32]);
         let id = Uuid::new_v4();
-        let sealed = seal(id, "refresh_token", "secret-value").unwrap();
+        let sealed = seal(id, SecretField::RefreshToken, "secret-value").unwrap();
         assert!(!sealed.windows(12).any(|window| window == b"secret-value"));
-        assert_eq!(open(id, "refresh_token", &sealed).unwrap(), "secret-value");
-        assert!(open(id, "access_token", &sealed).is_err());
-        assert!(open(Uuid::new_v4(), "refresh_token", &sealed).is_err());
+        assert_eq!(
+            open(id, SecretField::RefreshToken, &sealed).unwrap(),
+            "secret-value"
+        );
+        assert!(open(id, SecretField::AccessToken, &sealed).is_err());
+        assert!(open(Uuid::new_v4(), SecretField::RefreshToken, &sealed).is_err());
         let mut tampered = sealed;
         *tampered.last_mut().unwrap() ^= 1;
-        assert!(open(id, "refresh_token", &tampered).is_err());
+        assert!(open(id, SecretField::RefreshToken, &tampered).is_err());
     }
 }

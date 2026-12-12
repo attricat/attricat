@@ -37,8 +37,8 @@ async fn export_scope(
 impl OperationState {
     pub(super) async fn attricat_page_v2(&mut self, request: String) -> Result<String, String> {
         let input: PageV2Request = parse_host_request(&request, "page request")?;
-        let mut host = HostState::new(self.installation.clone(), self.repository.clone(), 0);
-        host.require_active("attricat.read").await?;
+        let mut host = self.host();
+        host.require_active(ATTRICAT_READ_CAPABILITY).await?;
         if input.limit == 0 || input.limit > MAX_CONNECTOR_PAGE_LIMIT {
             return Err(format!(
                 "connector page limit must be 1-{MAX_CONNECTOR_PAGE_LIMIT}"
@@ -81,8 +81,8 @@ impl OperationState {
         cursor: String,
         limit: u32,
     ) -> Result<String, String> {
-        let mut host = HostState::new(self.installation.clone(), self.repository.clone(), 0);
-        host.require_active("attricat.read").await?;
+        let mut host = self.host();
+        host.require_active(ATTRICAT_READ_CAPABILITY).await?;
         let scope = export_scope(&self.repository, self.run_id).await?;
         let page = self
             .repository
@@ -152,7 +152,7 @@ impl OperationState {
         &mut self,
         batch: ExtensionAttricatBatch,
     ) -> Result<String, String> {
-        let mut host = HostState::new(self.installation.clone(), self.repository.clone(), 0);
+        let mut host = self.host();
         host.require_all_active(batch_capabilities(&batch)).await?;
         let repository = host
             .repository

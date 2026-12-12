@@ -92,7 +92,10 @@ export const NotificationListItem = ({
       <Stack component="span" spacing={0.5} sx={{ minWidth: 0 }}>
         <Typography
           component="span"
-          sx={{ fontWeight: unread ? 600 : 400, overflowWrap: 'anywhere' }}
+          sx={{
+            fontWeight: unread ? 'fontWeightBold' : 'fontWeightRegular',
+            overflowWrap: 'anywhere',
+          }}
         >
           {message}
         </Typography>

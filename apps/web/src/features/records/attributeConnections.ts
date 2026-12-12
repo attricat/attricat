@@ -55,6 +55,9 @@ const strings = (value: unknown) =>
   Array.isArray(value)
     ? value.filter((item): item is string => typeof item === 'string')
     : [];
+/** The objects of a list; nothing for any other value. */
+const objects = (value: unknown) =>
+  Array.isArray(value) ? value.filter(isJsonObject) : [];
 const unique = (codes: readonly string[]) => [...new Set(codes)];
 
 /**
@@ -132,9 +135,7 @@ const conditionalSchemas = (schema: JsonObject): AttributeConnection[] => [
       )
     : []),
   ...['allOf', 'anyOf', 'oneOf'].flatMap((keyword) =>
-    Array.isArray(schema[keyword])
-      ? schema[keyword].filter(isJsonObject).flatMap(conditionalSchemas)
-      : [],
+    objects(schema[keyword]).flatMap(conditionalSchemas),
   ),
 ];
 
@@ -148,10 +149,7 @@ const recordSchemaConnections = (
   const dependentSchemas = isJsonObject(recordSchema.dependentSchemas)
     ? recordSchema.dependentSchemas
     : {};
-  const declaredChecks = recordSchema[recordSchemaChecksKeyword];
-  const checks = Array.isArray(declaredChecks)
-    ? declaredChecks.filter(isJsonObject)
-    : [];
+  const checks = objects(recordSchema[recordSchemaChecksKeyword]);
   return [
     ...strings(recordSchema.required).map((code) => ({
       kind: attributeConnectionKinds.required,
@@ -244,9 +242,7 @@ const ruleConnections = (rules: readonly Rule[]): AttributeConnection[] =>
   rules.flatMap((rule) => {
     const plan = isJsonObject(rule.compiled_plan) ? rule.compiled_plan : {};
     const enforcement = isJsonObject(plan.enforcement) ? plan.enforcement : {};
-    const transitions = Array.isArray(enforcement.transitions)
-      ? enforcement.transitions.filter(isJsonObject)
-      : [];
+    const transitions = objects(enforcement.transitions);
     const codes = unique([
       ...predicateAttributeCodes(plan.predicate),
       ...transitions.flatMap((transition) =>
@@ -270,36 +266,30 @@ const definitionConnections = (definition: string): AttributeConnection[] => {
   if ('error' in parsed || !isJsonObject(parsed.data)) return [];
   const source = parsed.data;
   const includes = new Map(
-    (Array.isArray(source.includes) ? source.includes : [])
-      .filter(isJsonObject)
-      .map((include) => [include.alias, include]),
+    objects(source.includes).map((include) => [include.alias, include]),
   );
   const views = isJsonObject(source.views) ? source.views : {};
   // A path such as `product.name` connects the label to its relationship.
   const dropdown = isJsonObject(views.dropdown_option)
-    ? [
-        ...new Set(
-          strings(views.dropdown_option.fields).map(
-            (field) => field.split(relationshipPathSeparator)[0],
-          ),
+    ? unique(
+        strings(views.dropdown_option.fields).map(
+          (field) => field.split(relationshipPathSeparator)[0],
         ),
-      ]
+      )
     : [];
   return [
-    ...(Array.isArray(source.unique_keys) ? source.unique_keys : [])
-      .filter(isJsonObject)
-      .flatMap((key) => {
-        const codes = strings(key.attributes);
-        return codes.length > 0 && typeof key.code === 'string'
-          ? [
-              {
-                kind: attributeConnectionKinds.uniqueKey,
-                attributeCodes: codes,
-                name: key.code,
-              },
-            ]
-          : [];
-      }),
+    ...objects(source.unique_keys).flatMap((key) => {
+      const codes = strings(key.attributes);
+      return codes.length > 0 && typeof key.code === 'string'
+        ? [
+            {
+              kind: attributeConnectionKinds.uniqueKey,
+              attributeCodes: codes,
+              name: key.code,
+            },
+          ]
+        : [];
+    }),
     ...(dropdown.length > 0
       ? [
           {
@@ -308,31 +298,29 @@ const definitionConnections = (definition: string): AttributeConnection[] => {
           },
         ]
       : []),
-    ...(Array.isArray(source.attributes) ? source.attributes : [])
-      .filter(isJsonObject)
-      .flatMap((attribute) => {
-        if (
-          typeof attribute.code !== 'string' ||
-          typeof attribute.from !== 'string'
-        )
-          return [];
-        const include = includes.get(attribute.from.split('.')[0]);
-        return [
-          {
-            kind: attributeConnectionKinds.include,
-            attributeCodes: [attribute.code],
-            ...(include && typeof include.code === 'string'
-              ? {
-                  name: include.code,
-                  ...(typeof include.version === 'number' && {
-                    version: include.version,
-                  }),
-                }
-              : { name: attribute.from }),
-            detail: attribute.from,
-          },
-        ];
-      }),
+    ...objects(source.attributes).flatMap((attribute) => {
+      if (
+        typeof attribute.code !== 'string' ||
+        typeof attribute.from !== 'string'
+      )
+        return [];
+      const include = includes.get(attribute.from.split('.')[0]);
+      return [
+        {
+          kind: attributeConnectionKinds.include,
+          attributeCodes: [attribute.code],
+          ...(include && typeof include.code === 'string'
+            ? {
+                name: include.code,
+                ...(typeof include.version === 'number' && {
+                  version: include.version,
+                }),
+              }
+            : { name: attribute.from }),
+          detail: attribute.from,
+        },
+      ];
+    }),
   ];
 };
 

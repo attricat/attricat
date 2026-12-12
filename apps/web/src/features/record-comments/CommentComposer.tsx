@@ -136,11 +136,8 @@ export const CommentComposer = ({
           <Button
             type="submit"
             variant="contained"
-            disabled={
-              locked ||
-              !valid ||
-              (Boolean(comment) && value.body === comment?.body)
-            }
+            // An edit that changes nothing has nothing to save.
+            disabled={locked || !valid || value.body === comment?.body}
           >
             {t(comment ? 'comments.save' : 'comments.post')}
           </Button>

@@ -51,71 +51,73 @@ struct OnboardingSessionResponse {
     membership_id: Uuid,
 }
 
-#[derive(Serialize)]
-pub(super) struct SessionCapabilities {
-    audit_read: bool,
-    data_health_read: bool,
-    members_manage: bool,
-    roles_manage: bool,
-    roles_grant: bool,
-    tokens_manage: bool,
-    workspace_navigation_manage: bool,
-    tag_colors_manage: bool,
-    agents_manage: bool,
-    workspace_manage: bool,
-    extensions_read: bool,
-    extensions_manage: bool,
-    workflows_read: bool,
-    workflows_manage: bool,
-    rules_read: bool,
-    rules_manage: bool,
-    records_publish: bool,
-    records_unlock: bool,
-    records_delete: bool,
-    blueprints_write: bool,
-    records_write: bool,
+/// Declares the session's capability flags, each reporting the workspace-wide
+/// permission beside it, so the flags, the permissions read for them and a
+/// token's restriction of them cannot drift apart.
+macro_rules! session_capabilities {
+    ($($(#[$doc:meta])* $flag:ident => $permission:ident,)+) => {
+        #[derive(Serialize)]
+        pub(super) struct SessionCapabilities {
+            $($(#[$doc])* $flag: bool,)+
+        }
+
+        /// Workspace-wide permissions reported as session capability flags.
+        const CAPABILITY_PERMISSIONS: &[Permission] = &[$(Permission::$permission),+];
+
+        impl SessionCapabilities {
+            /// The flags of the permissions `holds` accepts.
+            fn of(holds: impl Fn(Permission) -> bool) -> Self {
+                Self {
+                    $($flag: holds(Permission::$permission),)+
+                }
+            }
+
+            /// Clears the flags of the permissions `permits` refuses.
+            fn restrict(&mut self, permits: impl Fn(Permission) -> bool) {
+                $(self.$flag &= permits(Permission::$permission);)+
+            }
+        }
+    };
+}
+
+session_capabilities! {
+    audit_read => AuditRead,
+    data_health_read => DataHealthRead,
+    members_manage => MembersManage,
+    roles_manage => RolesManage,
+    roles_grant => RolesGrant,
+    tokens_manage => TokensManage,
+    workspace_navigation_manage => WorkspaceNavigationManage,
+    tag_colors_manage => TagColorsManage,
+    agents_manage => AgentsManage,
+    workspace_manage => WorkspaceManage,
+    extensions_read => ExtensionsRead,
+    extensions_manage => ExtensionsManage,
+    workflows_read => WorkflowsRead,
+    workflows_manage => WorkflowsManage,
+    rules_read => RulesRead,
+    rules_manage => RulesManage,
+    records_publish => RecordsPublish,
+    records_unlock => RecordsUnlock,
+    records_delete => RecordsDelete,
+    blueprints_write => BlueprintsWrite,
+    records_write => RecordsWrite,
     /// Workspace-wide read access, which an export preview needs.
-    records_read: bool,
-    blueprints_publish: bool,
-    contexts_write: bool,
-    agents_run: bool,
+    records_read => RecordsRead,
+    blueprints_publish => BlueprintsPublish,
+    contexts_write => ContextsWrite,
+    agents_run => AgentsRun,
 }
 
 impl SessionResponse {
+    /// Limits the capabilities to those an API token's own permissions allow.
     pub(super) fn restrict_to_permissions(&mut self, permissions: &[String]) {
-        let permits =
-            |permission: Permission| permissions.iter().any(|value| value == permission.as_str());
-        let c = &mut self.capabilities;
-        c.audit_read &= permits(Permission::AuditRead);
-        c.data_health_read &= permits(Permission::DataHealthRead);
-        c.members_manage &= permits(Permission::MembersManage);
-        c.roles_manage &= permits(Permission::RolesManage);
-        c.roles_grant &= permits(Permission::RolesGrant);
-        c.tokens_manage &= permits(Permission::TokensManage);
-        c.workspace_navigation_manage &= permits(Permission::WorkspaceNavigationManage);
-        c.tag_colors_manage &= permits(Permission::TagColorsManage);
-        c.agents_manage &= permits(Permission::AgentsManage);
-        c.workspace_manage &= permits(Permission::WorkspaceManage);
-        c.extensions_read &= permits(Permission::ExtensionsRead);
-        c.extensions_manage &= permits(Permission::ExtensionsManage);
-        c.workflows_read &= permits(Permission::WorkflowsRead);
-        c.workflows_manage &= permits(Permission::WorkflowsManage);
-        c.rules_read &= permits(Permission::RulesRead);
-        c.rules_manage &= permits(Permission::RulesManage);
-        c.records_publish &= permits(Permission::RecordsPublish);
-        c.records_unlock &= permits(Permission::RecordsUnlock);
-        c.records_delete &= permits(Permission::RecordsDelete);
-        c.blueprints_write &= permits(Permission::BlueprintsWrite);
-        c.records_write &= permits(Permission::RecordsWrite);
-        c.records_read &= permits(Permission::RecordsRead);
-        c.blueprints_publish &= permits(Permission::BlueprintsPublish);
-        c.contexts_write &= permits(Permission::ContextsWrite);
-        c.agents_run &= permits(Permission::AgentsRun);
+        self.capabilities
+            .restrict(|permission| permissions.iter().any(|value| value == permission.as_str()));
     }
 }
 
-// Cookie issuance intentionally keeps the response inputs explicit at this boundary.
-#[allow(clippy::too_many_arguments)]
+/// The session's description, with the cookies that carry a new session.
 pub(super) async fn session_response(
     state: &AppState,
     user_id: Uuid,
@@ -123,8 +125,6 @@ pub(super) async fn session_response(
     login_identifier: String,
     session: &SessionSecret,
     csrf: &SessionSecret,
-    secure: bool,
-    lifetime_hours: i64,
 ) -> Result<Response, ApiError> {
     let mut response = Json(
         session_response_payload_with_identifier(
@@ -136,12 +136,10 @@ pub(super) async fn session_response(
         .await?,
     )
     .into_response();
-    append_session_cookies(&mut response, session, csrf, secure, lifetime_hours);
+    append_session_cookies(&mut response, session, csrf, state.session_cookie_secure);
     Ok(response)
 }
 
-// Cookie issuance intentionally keeps the response inputs explicit at this boundary.
-#[allow(clippy::too_many_arguments)]
 pub(crate) async fn onboarding_session_response(
     state: &AppState,
     user_id: Uuid,
@@ -149,15 +147,13 @@ pub(crate) async fn onboarding_session_response(
     membership_id: Uuid,
     session: &SessionSecret,
     csrf: &SessionSecret,
-    secure: bool,
-    lifetime_hours: i64,
 ) -> Result<Response, ApiError> {
     let mut response = Json(OnboardingSessionResponse {
         session: session_response_payload(state, user_id, workspace_id).await?,
         membership_id,
     })
     .into_response();
-    append_session_cookies(&mut response, session, csrf, secure, lifetime_hours);
+    append_session_cookies(&mut response, session, csrf, state.session_cookie_secure);
     Ok(response)
 }
 
@@ -227,35 +223,6 @@ async fn password_change_available(
             .await?)
 }
 
-/// Workspace-wide permissions reported as session capability flags.
-const CAPABILITY_PERMISSIONS: [Permission; 25] = [
-    Permission::AuditRead,
-    Permission::DataHealthRead,
-    Permission::MembersManage,
-    Permission::RolesManage,
-    Permission::RolesGrant,
-    Permission::TokensManage,
-    Permission::WorkspaceNavigationManage,
-    Permission::TagColorsManage,
-    Permission::AgentsManage,
-    Permission::WorkspaceManage,
-    Permission::ExtensionsRead,
-    Permission::ExtensionsManage,
-    Permission::WorkflowsRead,
-    Permission::WorkflowsManage,
-    Permission::RulesRead,
-    Permission::RulesManage,
-    Permission::RecordsPublish,
-    Permission::RecordsUnlock,
-    Permission::RecordsDelete,
-    Permission::BlueprintsWrite,
-    Permission::RecordsWrite,
-    Permission::RecordsRead,
-    Permission::BlueprintsPublish,
-    Permission::ContextsWrite,
-    Permission::AgentsRun,
-];
-
 async fn session_capabilities(
     state: &AppState,
     user_id: Uuid,
@@ -265,36 +232,11 @@ async fn session_capabilities(
     // session read.
     let granted = state
         .repository
-        .workspace_permissions(user_id, workspace_id, &CAPABILITY_PERMISSIONS)
+        .workspace_permissions(user_id, workspace_id, CAPABILITY_PERMISSIONS)
         .await?;
-    let has = |permission: Permission| granted.contains(permission.as_str());
-    Ok(SessionCapabilities {
-        audit_read: has(Permission::AuditRead),
-        data_health_read: has(Permission::DataHealthRead),
-        members_manage: has(Permission::MembersManage),
-        roles_manage: has(Permission::RolesManage),
-        roles_grant: has(Permission::RolesGrant),
-        tokens_manage: has(Permission::TokensManage),
-        workspace_navigation_manage: has(Permission::WorkspaceNavigationManage),
-        tag_colors_manage: has(Permission::TagColorsManage),
-        agents_manage: has(Permission::AgentsManage),
-        workspace_manage: has(Permission::WorkspaceManage),
-        extensions_read: has(Permission::ExtensionsRead),
-        extensions_manage: has(Permission::ExtensionsManage),
-        workflows_read: has(Permission::WorkflowsRead),
-        workflows_manage: has(Permission::WorkflowsManage),
-        rules_read: has(Permission::RulesRead),
-        rules_manage: has(Permission::RulesManage),
-        records_publish: has(Permission::RecordsPublish),
-        records_unlock: has(Permission::RecordsUnlock),
-        records_delete: has(Permission::RecordsDelete),
-        blueprints_write: has(Permission::BlueprintsWrite),
-        records_write: has(Permission::RecordsWrite),
-        records_read: has(Permission::RecordsRead),
-        blueprints_publish: has(Permission::BlueprintsPublish),
-        contexts_write: has(Permission::ContextsWrite),
-        agents_run: has(Permission::AgentsRun),
-    })
+    Ok(SessionCapabilities::of(|permission| {
+        granted.contains(permission.as_str())
+    }))
 }
 
 /// Sends the browser to `location` with a new session's cookies, for a sign-in
@@ -305,14 +247,8 @@ pub(in crate::http) fn session_redirect(
     csrf: &SessionSecret,
     secure: bool,
 ) -> Result<Response, ApiError> {
-    let mut response = Response::builder()
-        .status(axum::http::StatusCode::SEE_OTHER)
-        .header(axum::http::header::LOCATION, location)
-        .header(axum::http::header::CACHE_CONTROL, "no-store")
-        .header("referrer-policy", "no-referrer")
-        .body(axum::body::Body::empty())
-        .map_err(|_| ApiError::internal("single sign-on redirect"))?;
-    append_session_cookies(&mut response, session, csrf, secure, SESSION_LIFETIME_HOURS);
+    let mut response = crate::http::conditional::see_other(location)?;
+    append_session_cookies(&mut response, session, csrf, secure);
     Ok(response)
 }
 
@@ -332,7 +268,6 @@ fn append_session_cookies(
     session: &SessionSecret,
     csrf: &SessionSecret,
     secure: bool,
-    lifetime_hours: i64,
 ) {
     response.headers_mut().append(
         SET_COOKIE,
@@ -341,7 +276,7 @@ fn append_session_cookies(
             session.expose_for_delivery(),
             true,
             secure,
-            lifetime_hours,
+            SESSION_LIFETIME_HOURS,
         ),
     );
     response.headers_mut().append(
@@ -351,7 +286,7 @@ fn append_session_cookies(
             csrf.expose_for_delivery(),
             false,
             secure,
-            lifetime_hours,
+            SESSION_LIFETIME_HOURS,
         ),
     );
 }

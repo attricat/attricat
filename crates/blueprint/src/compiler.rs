@@ -37,61 +37,39 @@ pub fn compile(
 
     let mut attributes = Vec::with_capacity(definition.attributes.len());
     for (position, declaration) in definition.attributes.iter().enumerate() {
-        let (
-            code,
-            name,
-            value_type,
-            value_schema,
-            extension_type,
-            default_value,
-            default_from,
-            file_policy,
-            target_blueprint,
-            target_blueprints,
-            cardinality,
-            target_cardinality,
-            hierarchy,
-            tags,
-            context_fallback,
-            context_editable,
-            readonly,
-            lock_when_referenced,
-            owned_records,
-            generated,
-            balance,
-            target_scope,
-            picker_filter,
-        ) = match declaration {
-            AttributeDeclaration::Local(local) => (
-                local.code.clone(),
-                local.name.clone(),
-                local.value_type,
-                local.value_schema.clone(),
-                local.extension_type.as_ref().map(|reference| {
+        let position = position as i64;
+        attributes.push(match declaration {
+            AttributeDeclaration::Local(local) => EffectiveAttribute {
+                code: local.code.clone(),
+                name: local.name.clone(),
+                value_type: local.value_type,
+                value_schema: local.value_schema.clone(),
+                extension_type: local.extension_type.as_ref().map(|reference| {
                     serde_json::json!({
                         "reference": reference,
                         "configuration": local.extension_configuration,
                     })
                 }),
-                local.default_value.clone(),
-                local.default_from.clone(),
-                local.file_policy.clone(),
-                local.target_blueprint.clone(),
-                local.target_blueprints.clone(),
-                local.cardinality,
-                local.target_cardinality,
-                local.hierarchy.clone(),
-                local.tags.clone(),
-                local.context_fallback,
-                local.context_editable,
-                local.readonly,
-                local.lock_when_referenced,
-                local.owned_records.clone(),
-                local.generated.clone(),
-                local.balance.clone(),
-                local.target_scope.clone(),
-                local.picker_filter.clone(),
-            ),
+                default_value: local.default_value.clone(),
+                default_from: local.default_from.clone(),
+                file_policy: local.file_policy.clone(),
+                target_blueprint: local.target_blueprint.clone(),
+                target_blueprints: local.target_blueprints.clone(),
+                cardinality: local.cardinality,
+                target_cardinality: local.target_cardinality,
+                hierarchy: local.hierarchy.clone(),
+                tags: local.tags.clone(),
+                context_fallback: local.context_fallback,
+                context_editable: local.context_editable,
+                readonly: local.readonly,
+                lock_when_referenced: local.lock_when_referenced,
+                owned_records: local.owned_records.clone(),
+                generated: local.generated.clone(),
+                balance: local.balance.clone(),
+                target_scope: local.target_scope.clone(),
+                picker_filter: local.picker_filter.clone(),
+                position,
+            },
             AttributeDeclaration::Selection {
                 code,
                 include_alias,
@@ -109,58 +87,19 @@ pub fn compile(
                         alias: include_alias.clone(),
                         attribute: attribute_code.clone(),
                     })?;
-                (
-                    code.clone(),
-                    attribute.name.clone(),
-                    attribute.value_type,
-                    attribute.value_schema.clone(),
-                    attribute.extension_type.clone(),
-                    attribute.default_value.clone(),
-                    None,
-                    attribute.file_policy.clone(),
-                    attribute.target_blueprint.clone(),
-                    attribute.target_blueprints.clone(),
-                    attribute.cardinality,
-                    attribute.target_cardinality,
-                    attribute.hierarchy.clone(),
-                    attribute.tags.clone(),
-                    attribute.context_fallback,
-                    attribute.context_editable,
-                    attribute.readonly,
-                    attribute.lock_when_referenced || *lock_when_referenced,
-                    attribute.owned_records.clone(),
-                    None,
-                    None,
-                    attribute.target_scope.clone(),
-                    attribute.picker_filter.clone(),
-                )
+                // The mixin's attribute under the selecting blueprint's code
+                // and position. `default_from`, `generated` and `balance`
+                // belong to the blueprint that declares them.
+                EffectiveAttribute {
+                    code: code.clone(),
+                    lock_when_referenced: attribute.lock_when_referenced || *lock_when_referenced,
+                    default_from: None,
+                    generated: None,
+                    balance: None,
+                    position,
+                    ..attribute.clone()
+                }
             }
-        };
-        attributes.push(EffectiveAttribute {
-            code,
-            name,
-            value_type,
-            value_schema,
-            extension_type,
-            default_value,
-            default_from,
-            file_policy,
-            target_blueprint,
-            target_blueprints,
-            cardinality,
-            target_cardinality,
-            hierarchy,
-            tags,
-            context_fallback,
-            context_editable,
-            readonly,
-            lock_when_referenced,
-            owned_records,
-            generated,
-            balance,
-            target_scope,
-            picker_filter,
-            position: position as i64,
         });
     }
     if definition.kind == BlueprintKind::Record
@@ -183,11 +122,14 @@ pub fn compile(
         &attributes,
     )?;
     crate::movements::protect_managed_attributes(&definition.movements, &mut attributes);
-    if definition.kind == BlueprintKind::Record && !definition.views.contains_key("dropdown_option")
+    if definition.kind == BlueprintKind::Record
+        && !definition
+            .views
+            .contains_key(crate::ast::DROPDOWN_OPTION_VIEW)
     {
         return Err(BlueprintError::MissingDropdownOptionView);
     }
-    if definition.views.contains_key("edit") {
+    if definition.views.contains_key(crate::ast::REMOVED_EDIT_VIEW) {
         return Err(BlueprintError::EditViewRemoved);
     }
     for (name, view) in &definition.views {

@@ -11,28 +11,22 @@ export type ToastOptions = {
   severity?: AlertColor;
 };
 
+/** Shows `message` with one severity. */
+const withSeverity =
+  (severity: AlertColor) =>
+  (message: string, options: Omit<ToastOptions, 'message' | 'severity'> = {}) =>
+    toast.show({ ...options, message, severity });
+
 /**
  * Imperative notification API for code that cannot use React hooks, including
  * extension bridges. React components should prefer useToast(). Notifications
  * emitted before the UI mounts remain queued.
  */
 export const toast = {
-  error: (
-    message: string,
-    options: Omit<ToastOptions, 'message' | 'severity'> = {},
-  ) => toast.show({ ...options, message, severity: 'error' }),
-  info: (
-    message: string,
-    options: Omit<ToastOptions, 'message' | 'severity'> = {},
-  ) => toast.show({ ...options, message, severity: 'info' }),
+  error: withSeverity('error'),
+  info: withSeverity('info'),
   show: (options: ToastOptions) => useToastStore.getState().show(options),
   dismiss: (id: number) => useToastStore.getState().dismiss(id),
-  success: (
-    message: string,
-    options: Omit<ToastOptions, 'message' | 'severity'> = {},
-  ) => toast.show({ ...options, message, severity: 'success' }),
-  warning: (
-    message: string,
-    options: Omit<ToastOptions, 'message' | 'severity'> = {},
-  ) => toast.show({ ...options, message, severity: 'warning' }),
+  success: withSeverity('success'),
+  warning: withSeverity('warning'),
 };

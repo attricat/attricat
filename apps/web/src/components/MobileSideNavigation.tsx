@@ -15,6 +15,7 @@ import {
   isWithinRoute,
   mobileExplorePanelId,
   navigationHeaderSx,
+  navigationSx,
 } from './sideNavigationLayout';
 import { AppsIcon, ExplorerIcon, ManagementIcon } from './systemIcons';
 import { compactNavigationPanels } from './useCompactNavigationPanels';
@@ -27,7 +28,6 @@ import { useSideNavigation } from './useSideNavigation';
 import { extensionOutlets } from '../features/extensions/constants';
 
 import { NavigationBrand } from './NavigationBrand';
-import { navigationSx } from './sideNavigationLayout';
 
 /**
  * The mobile drawer: the primary links, with Explore, Apps and Manage each
@@ -108,7 +108,7 @@ export const MobileSideNavigation = ({
               compact={false}
               icon={<NavigationIcon icon={ExplorerIcon} />}
               label={t('navigation.recordExplorer')}
-              onClick={() => setSection('explore')}
+              onClick={() => setSection(compactNavigationPanels.explore)}
               trailing={<ChevronRightIcon />}
             />
             {primaryItems
@@ -133,7 +133,7 @@ export const MobileSideNavigation = ({
               compact={false}
               icon={<NavigationIcon icon={AppsIcon} />}
               label={t('navigation.apps')}
-              onClick={() => setSection('extensions')}
+              onClick={() => setSection(compactNavigationPanels.extensions)}
               sx={{ mt: 1 }}
               to={navigationRoutes.extensionContributions}
               trailing={<ChevronRightIcon />}
@@ -142,7 +142,7 @@ export const MobileSideNavigation = ({
               compact={false}
               icon={<NavigationIcon icon={ManagementIcon} />}
               label={t('navigation.manage')}
-              onClick={() => setSection('manage')}
+              onClick={() => setSection(compactNavigationPanels.manage)}
               sx={{ mt: 1 }}
               trailing={<ChevronRightIcon />}
             />

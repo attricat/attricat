@@ -15,6 +15,7 @@ import {
   textKey,
   viewsKey,
 } from './constants';
+import { lineStart } from './textLines';
 
 /** A place in a definition to show: what to select, inside which block. */
 export type DefinitionTarget = {
@@ -130,7 +131,7 @@ export type DefinitionSection =
  * that ends with a line break is where the next line starts.
  */
 const blockContains = (text: string, range: TextRange, offset: number) =>
-  offset >= text.lastIndexOf('\n', range.start - 1) + 1 &&
+  offset >= lineStart(text, range.start) &&
   (text[range.end - 1] === '\n' ? offset < range.end : offset <= range.end);
 
 /** The attribute or view declared around `offset`, if any. */

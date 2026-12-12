@@ -13,7 +13,7 @@ use super::{
     AppState,
     auth::ScopedRepository,
     error::ApiError,
-    extractors::{ApiBytes, ApiPath, ApiQuery},
+    extractors::{ApiBytes, ApiPath, ApiQuery, ZSTD_MEDIA_TYPE, media_type},
     pagination::page_bounds,
 };
 use crate::{
@@ -353,13 +353,8 @@ async fn parse_plan_request(
     ),
     ApiError,
 > {
-    let media_type = request
-        .headers()
-        .get(header::CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.split(';').next())
-        .map(str::trim);
-    if media_type.is_some_and(|value| value.eq_ignore_ascii_case("application/zstd")) {
+    let media_type = media_type(request.headers());
+    if media_type.is_some_and(|value| value.eq_ignore_ascii_case(ZSTD_MEDIA_TYPE)) {
         let bytes = to_bytes(request.into_body(), MAX_SOLUTION_PACK_ARCHIVE_BYTES)
             .await
             .map_err(|_| ApiError::payload_too_large())?;
@@ -395,7 +390,7 @@ async fn parse_plan_request(
                         "multipart request contains duplicate archive parts".into(),
                     ));
                 }
-                if field.content_type() != Some("application/zstd") {
+                if field.content_type() != Some(ZSTD_MEDIA_TYPE) {
                     return Err(ApiError::unsupported_media_type());
                 }
                 let mut bytes = Vec::new();
@@ -675,12 +670,7 @@ pub(super) async fn get_plan(
 }
 
 fn require_zstd(headers: &HeaderMap) -> Result<(), ApiError> {
-    let media_type = headers
-        .get(header::CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.split(';').next())
-        .map(str::trim);
-    if !media_type.is_some_and(|value| value.eq_ignore_ascii_case("application/zstd")) {
+    if !media_type(headers).is_some_and(|value| value.eq_ignore_ascii_case(ZSTD_MEDIA_TYPE)) {
         return Err(ApiError::unsupported_media_type());
     }
     Ok(())

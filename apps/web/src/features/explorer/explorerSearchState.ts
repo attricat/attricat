@@ -18,7 +18,7 @@ import {
 } from '../records/constants';
 import { attributeValueTypes } from '../records/valueTypes';
 
-export type RelationshipFilter = {
+type RelationshipFilter = {
   field: string;
   selected_target_ids: string[];
   /** Omitted for `any`, the API's default. */
@@ -226,11 +226,13 @@ export const dataQualityRequest = (
   canReadRules: boolean,
 ) => (canReadRules ? search.dataQuality : undefined);
 
+/**
+ * The cache key of a search's results: `version` is the revision searched,
+ * unless every version is, and `contextCode` the context it resolves in.
+ */
 export const explorerResultsQueryKey = (
   search: ExplorerSearch,
-  relationshipFilters: RelationshipFilter[],
   version: number | undefined,
-  sort: ReturnType<typeof requestSort>,
   contextCode: string,
   canReadRules: boolean,
 ) =>
@@ -240,9 +242,9 @@ export const explorerResultsQueryKey = (
     contextCode,
     filters: search.attributeFilters,
     query: search.query,
-    relationshipFilters,
+    relationshipFilters: relationshipFiltersFromSearch(search),
     relationshipTreeFacets: relationshipTreeSelectionsFromSearch(search),
-    sort,
+    sort: requestSort(search.sort, contextCode),
     version,
     exportStatus: search.exportStatus,
     systemTags: search.systemTags,
@@ -287,5 +289,5 @@ export const submittedExplorerSearch = (
     (nextSearch.version ?? currentVersion) === currentVersion
   )
     nextSearch.outdated = undefined;
-  return { keepsBlueprint, nextSearch, scopeChanged };
+  return { nextSearch, scopeChanged };
 };

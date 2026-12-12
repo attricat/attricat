@@ -251,16 +251,9 @@ fn validate_resource(kind: &str, resource: &SolutionPackResource) -> Result<(), 
         ));
     }
     if kind == "workspace_settings" {
-        let fixed_pair = matches!(
-            (resource.key.as_str(), resource.path.as_str()),
-            (
-                "workspace/explore-navigation",
-                "workspace/explore-navigation.json"
-            ) | (
-                "workspace/extension-layout",
-                "workspace/extension-layout.json"
-            ) | ("workspace/lexicon", "workspace/lexicon.json")
-        );
+        let fixed_pair = WORKSPACE_SETTING_KEYS.contains(&resource.key.as_str())
+            && resource.path.strip_suffix(WORKSPACE_SETTING_FILE_EXTENSION)
+                == Some(resource.key.as_str());
         if !fixed_pair {
             return invalid("workspace setting must use a supported fixed workspace key and path");
         }
@@ -442,7 +435,7 @@ pub(super) fn validate_explore_navigation(
         .resources
         .workspace_settings
         .iter()
-        .find(|resource| resource.key == "workspace/explore-navigation")
+        .find(|resource| resource.key == EXPLORE_NAVIGATION_KEY)
     else {
         return Ok(None);
     };
@@ -458,7 +451,7 @@ pub(super) fn validate_explore_navigation(
             navigation.format_version
         ));
     }
-    if navigation.kind != "explore_navigation" {
+    if navigation.kind != EXPLORE_NAVIGATION_SETTING {
         return invalid("workspace Explore navigation kind must be 'explore_navigation'");
     }
     if navigation.entries.is_empty()
@@ -564,7 +557,7 @@ pub(super) fn validate_lexicon(
         .resources
         .workspace_settings
         .iter()
-        .find(|resource| resource.key == "workspace/lexicon")
+        .find(|resource| resource.key == LEXICON_KEY)
     else {
         return Ok(None);
     };
@@ -578,7 +571,7 @@ pub(super) fn validate_lexicon(
             lexicon.format_version
         ));
     }
-    if lexicon.kind != "lexicon" {
+    if lexicon.kind != LEXICON_SETTING {
         return invalid("workspace lexicon kind must be 'lexicon'");
     }
     if lexicon.languages.is_empty() {
@@ -631,7 +624,7 @@ pub(super) fn validate_extension_layout(
         .resources
         .workspace_settings
         .iter()
-        .find(|resource| resource.key == "workspace/extension-layout")
+        .find(|resource| resource.key == EXTENSION_LAYOUT_KEY)
     else {
         return Ok(None);
     };
@@ -645,7 +638,7 @@ pub(super) fn validate_extension_layout(
             layout.format_version
         ));
     }
-    if layout.kind != "extension_layout" {
+    if layout.kind != EXTENSION_LAYOUT_SETTING {
         return invalid("workspace extension layout kind must be 'extension_layout'");
     }
     if layout.entries.is_empty()

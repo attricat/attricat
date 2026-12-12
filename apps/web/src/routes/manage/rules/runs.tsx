@@ -4,6 +4,7 @@ import {
   runsSearchSchema,
   type RunsSearch,
 } from '../../../features/rules/schemas';
+import { RULE_SECTION_RUNS } from '../../../features/rules/constants';
 import { RequireCapability } from '../../../features/auth/RequireCapability';
 import { capabilities } from '../../../features/auth/capabilities';
 
@@ -12,7 +13,10 @@ const parseRunsSearch = (input: Record<string, unknown>): RunsSearch =>
 
 const RunsRoute = () => (
   <RequireCapability capability={capabilities.rulesRead}>
-    <RuleInspectionPage runsSearch={Route.useSearch()} section="runs" />
+    <RuleInspectionPage
+      runsSearch={Route.useSearch()}
+      section={RULE_SECTION_RUNS}
+    />
   </RequireCapability>
 );
 

@@ -113,6 +113,14 @@ export const RuleInspectionPage = ({
   );
   const acknowledge = useAcknowledgeFinding();
   const acknowledgeMany = useAcknowledgeFindings();
+  /** Resolves to whether the findings were acknowledged. */
+  const acknowledgeBulk = (
+    selection: Parameters<typeof acknowledgeMany.mutateAsync>[0],
+  ) =>
+    acknowledgeMany.mutateAsync(selection).then(
+      () => true,
+      () => false,
+    );
   const findingsTotal = useQuery({
     ...findingsCountOptions(findingsSearch),
     enabled: findingsShown,
@@ -226,15 +234,9 @@ export const RuleInspectionPage = ({
             openMatching={listsOpen ? openMatching.data?.count : undefined}
             bulk={{
               acknowledgeSelected: (ids) =>
-                acknowledgeMany.mutateAsync({ findingIds: ids }).then(
-                  () => true,
-                  () => false,
-                ),
+                acknowledgeBulk({ findingIds: ids }),
               acknowledgeMatching: () =>
-                acknowledgeMany.mutateAsync({ matching: findingsSearch }).then(
-                  () => true,
-                  () => false,
-                ),
+                acknowledgeBulk({ matching: findingsSearch }),
               isPending: acknowledgeMany.isPending,
               error: acknowledgeMany.error,
             }}

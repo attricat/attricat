@@ -123,6 +123,13 @@ impl AttricatRepository {
         .into_domain())
     }
 
+    /// The rule a mutation just committed.
+    async fn saved_rule(&self, id: Uuid) -> Result<Rule, RepositoryError> {
+        self.get_rule(id)
+            .await?
+            .ok_or(RepositoryError::NotFound("rule"))
+    }
+
     /// A rule with the revisions of its blueprint it skips.
     pub async fn get_rule_details(&self, id: Uuid) -> Result<Option<RuleDetails>, RepositoryError> {
         let Some(rule) = self.get_rule(id).await? else {
@@ -177,9 +184,7 @@ impl AttricatRepository {
             .create_rule_in_transaction(&mut tx, Uuid::new_v4(), input)
             .await?;
         self.commit_mutation(tx).await?;
-        self.get_rule(id)
-            .await?
-            .ok_or(RepositoryError::NotFound("rule"))
+        self.saved_rule(id).await
     }
 
     /// Runs the checks `create_rule` applies to a definition and its blueprint
@@ -252,8 +257,7 @@ impl AttricatRepository {
         if !self.lock_rule_code(tx, &compiled.code).await?.is_empty() {
             return Err(RepositoryError::CodeTaken(CodedResource::Rule));
         }
-        let plan = serde_json::to_value(&compiled)
-            .map_err(|e| RepositoryError::InvalidRuleDefinition(e.to_string()))?;
+        let plan = compiled_plan(&compiled)?;
         sqlx::query("INSERT INTO rules(id,workspace_id,blueprint_id,context_id,code,name,version,definition,definition_hash,compiled_plan,created_by_user_id) VALUES($1,$2,$3,$4,$5,$6,1,$7,$8,$9,$10)").bind(id).bind(ws).bind(input.blueprint_id).bind(input.context_id).bind(&compiled.code).bind(&compiled.name).bind(input.definition).bind(&compiled.raw_definition_hash).bind(plan).bind(self.actor_user_id()).execute(&mut **tx).await?;
         sqlx::query(
             "INSERT INTO rule_lifecycles(rule_id,workspace_id,current_version) VALUES($1,$2,1)",
@@ -316,8 +320,7 @@ impl AttricatRepository {
                 .bind(id)
                 .fetch_one(&mut *tx)
                 .await?;
-        let plan = serde_json::to_value(&compiled)
-            .map_err(|e| RepositoryError::InvalidRuleDefinition(e.to_string()))?;
+        let plan = compiled_plan(&compiled)?;
         sqlx::query("INSERT INTO rules(id,workspace_id,blueprint_id,context_id,code,name,version,definition,definition_hash,compiled_plan,created_by_user_id) SELECT id,workspace_id,blueprint_id,context_id,$3,$4,$5,$6,$7,$8,$9 FROM rules WHERE workspace_id=$1 AND id=$2 AND version=$10").bind(ws).bind(id).bind(&compiled.code).bind(&compiled.name).bind(next).bind(&input.definition).bind(&compiled.raw_definition_hash).bind(plan).bind(self.actor_user_id()).bind(version).execute(&mut *tx).await?;
         sqlx::query("UPDATE rule_lifecycles SET current_version=$3,updated_at=now() WHERE workspace_id=$1 AND rule_id=$2")
             .bind(ws).bind(id).bind(next).execute(&mut *tx).await?;
@@ -337,16 +340,18 @@ impl AttricatRepository {
                 .await?;
             self.start_rule_schedules(&mut tx, id, next, &compiled)
                 .await?;
-            let run_id = Uuid::new_v4();
-            sqlx::query("INSERT INTO rule_runs(id,workspace_id,rule_id,rule_version,definition_hash,source,idempotency_key) VALUES($1,$2,$3,$4,$5,'manual',$6)")
-                .bind(run_id).bind(ws).bind(id).bind(next).bind(&compiled.raw_definition_hash).bind(format!("revision:{next}")).execute(&mut *tx).await?;
-            self.enqueue_rule_task(&mut tx, ws, run_id, None, None)
-                .await?;
+            self.start_full_rule_run(
+                &mut tx,
+                Uuid::new_v4(),
+                id,
+                next,
+                &compiled.raw_definition_hash,
+                format!("revision:{next}"),
+            )
+            .await?;
         }
         self.commit_mutation(tx).await?;
-        self.get_rule(id)
-            .await?
-            .ok_or(RepositoryError::NotFound("rule"))
+        self.saved_rule(id).await
     }
 
     /// Enables a rule's current revision. An enforcing rule first needs a
@@ -361,9 +366,7 @@ impl AttricatRepository {
         self.enable_rule_in_transaction(&mut tx, id, options.accept_existing_violations)
             .await?;
         self.commit_mutation(tx).await?;
-        self.get_rule(id)
-            .await?
-            .ok_or(RepositoryError::NotFound("rule"))
+        self.saved_rule(id).await
     }
 
     /// The enable path shared by every caller, gate included.
@@ -413,11 +416,39 @@ impl AttricatRepository {
         // rule waits for its triggers.
         if re_enabling {
             let run_id = Uuid::new_v4();
-            sqlx::query("INSERT INTO rule_runs(id,workspace_id,rule_id,rule_version,definition_hash,source,idempotency_key) VALUES($1,$2,$3,$4,$5,'manual',$6)")
-                .bind(run_id).bind(ws).bind(id).bind(version).bind(&compiled.raw_definition_hash).bind(format!("enable:{run_id}")).execute(&mut **tx).await?;
-            self.enqueue_rule_task(tx, ws, run_id, None, None).await?;
+            self.start_full_rule_run(
+                tx,
+                run_id,
+                id,
+                version,
+                &compiled.raw_definition_hash,
+                format!("enable:{run_id}"),
+            )
+            .await?;
         }
         Ok(())
+    }
+
+    /// Queues a manual run that checks every record against a rule revision.
+    async fn start_full_rule_run(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        run_id: Uuid,
+        rule_id: Uuid,
+        version: i64,
+        definition_hash: &str,
+        idempotency_key: String,
+    ) -> Result<(), RepositoryError> {
+        sqlx::query("INSERT INTO rule_runs(id,workspace_id,rule_id,rule_version,definition_hash,source,idempotency_key) VALUES($1,$2,$3,$4,$5,'manual',$6)")
+            .bind(run_id)
+            .bind(self.workspace_id.0)
+            .bind(rule_id)
+            .bind(version)
+            .bind(definition_hash)
+            .bind(idempotency_key)
+            .execute(&mut **tx)
+            .await?;
+        self.enqueue_rule_task(tx, run_id).await
     }
 
     /// The dry-run gate for an enforcing definition, by its hash. A blueprint
@@ -473,16 +504,13 @@ impl AttricatRepository {
         self.cancel_unfinished_rule_runs(&mut tx, id, true).await?;
         // A disabled rule reports nothing, so its findings no longer count
         // against records. Enabling it checks every record again.
-        let released: Vec<Uuid> = sqlx::query_scalar("UPDATE rule_findings SET state=$3,resolved_at=clock_timestamp(),resolved_by_run_id=NULL,updated_at=clock_timestamp() WHERE workspace_id=$1 AND rule_id=$2 AND state<>$3 RETURNING record_id")
+        let mut released: Vec<Uuid> = sqlx::query_scalar("UPDATE rule_findings SET state=$3,resolved_at=clock_timestamp(),resolved_by_run_id=NULL,updated_at=clock_timestamp() WHERE workspace_id=$1 AND rule_id=$2 AND state<>$3 RETURNING record_id")
             .bind(ws).bind(id).bind(RuleFindingState::Resolved.as_str()).fetch_all(&mut *tx).await?;
-        let mut released = released;
         released.sort();
         released.dedup();
         sync_needs_attention_tags(&mut tx, ws, &released).await?;
         self.commit_mutation(tx).await?;
-        self.get_rule(id)
-            .await?
-            .ok_or(RepositoryError::NotFound("rule"))
+        self.saved_rule(id).await
     }
 
     /// Cancels a rule's pending and leased runs, and their queued tasks.
@@ -581,8 +609,6 @@ impl AttricatRepository {
     }
 }
 
-impl AttricatRepository {}
-
 /// Decides the dry-run gate from the latest completed full dry run, given as
 /// its violation count and whether it stopped at the candidate cap. A
 /// truncated dry run missed candidates, so it counts only when existing
@@ -605,6 +631,12 @@ fn dry_run_verdict(
 
 fn compile_rule(definition: &str) -> Result<CompiledRule, RepositoryError> {
     attricat_rules::compile(definition)
+        .map_err(|error| RepositoryError::InvalidRuleDefinition(error.to_string()))
+}
+
+/// The compiled plan stored with a rule revision or an unsaved dry run.
+fn compiled_plan(compiled: &CompiledRule) -> Result<serde_json::Value, RepositoryError> {
+    serde_json::to_value(compiled)
         .map_err(|error| RepositoryError::InvalidRuleDefinition(error.to_string()))
 }
 
@@ -735,8 +767,6 @@ pub struct RuleRunFilter {
     /// `false` keeps runs over every record.
     pub record_scoped: Option<bool>,
 }
-
-impl<S: super::RepositoryScope> AttricatRepository<S> {}
 
 #[cfg(test)]
 mod tests {

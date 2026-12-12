@@ -4,6 +4,7 @@ import { DocumentationButton } from '../../components/DocumentationButton';
 import { navigationRoutes } from '../../components/navigation';
 import { PageContainer } from '../../components/PageContainer';
 import { PageHeader } from '../../components/PageHeader';
+import { personName } from '../../components/personName';
 import { RouterLink } from '../../components/RouterLink';
 import { DashboardIcon } from '../../components/systemIcons';
 import { useTimeZone } from '../../time/useInstantFormat';
@@ -18,7 +19,7 @@ export const DashboardPage = () => {
   const timeZone = useTimeZone();
   const greeting = t(`dashboard.greeting.${dayPeriod(new Date(), timeZone)}`);
   // Members without a display name are known by their email.
-  const name = session.data?.display_name?.trim() || session.data?.email;
+  const name = personName(session.data?.display_name, session.data?.email);
   return (
     <PageContainer>
       <PageHeader

@@ -41,11 +41,10 @@ pub(super) mod host_unified {
     });
 }
 
-use host_unified::attricat::host as v16;
 use host_unified::exports::attricat::host::{
     command_handler as v11_command_handler, commands as v13_commands,
     deferrable_operations as v11_operations, event_handler as v11_event_handler,
-    handler as v16_handler, operations as v16_operations, webhook_receiver as v12_webhook_receiver,
+    handler as v10_handler, operations as v10_operations, webhook_receiver as v12_webhook_receiver,
 };
 
 const RUN_ONLY_ERROR: &str = "this interface is available only during an operation run";
@@ -85,33 +84,33 @@ impl UnifiedState {
     }
 }
 
-impl v16::api::Host for UnifiedState {
+impl wit::api::Host for UnifiedState {
     async fn read(
         &mut self,
-        request: v16::api::ReadRequest,
-    ) -> Result<v16::api::ReadResponse, String> {
+        request: wit::api::ReadRequest,
+    ) -> Result<wit::api::ReadResponse, String> {
         self.deny_in_run()?;
         self.host.read(request).await
     }
 
     async fn write(
         &mut self,
-        request: v16::api::WriteRequest,
-    ) -> Result<v16::api::WriteResponse, String> {
+        request: wit::api::WriteRequest,
+    ) -> Result<wit::api::WriteResponse, String> {
         self.deny_in_run()?;
         self.host.write(request).await
     }
 
     async fn scoped_configuration_get(
         &mut self,
-        scope: v16::api::ConfigurationScope,
+        scope: wit::api::ConfigurationScope,
     ) -> Result<Option<String>, String> {
         self.host.scoped_configuration_get(scope).await
     }
 
     async fn scoped_configuration_set(
         &mut self,
-        request: v16::api::ScopedConfigurationUpdate,
+        request: wit::api::ScopedConfigurationUpdate,
     ) -> Result<(), String> {
         self.deny_in_receive()?;
         self.host.scoped_configuration_set(request).await
@@ -142,34 +141,34 @@ impl v16::api::Host for UnifiedState {
     }
 }
 
-impl v16::selection::Host for UnifiedState {
+impl wit::selection::Host for UnifiedState {
     async fn describe(&mut self) -> Result<String, String> {
-        <OperationState as v16::selection::Host>::describe(self.run()?).await
+        <OperationState as wit::selection::Host>::describe(self.run()?).await
     }
 
     async fn page(&mut self, cursor: String, limit: u32) -> Result<String, String> {
-        <OperationState as v16::selection::Host>::page(self.run()?, cursor, limit).await
+        <OperationState as wit::selection::Host>::page(self.run()?, cursor, limit).await
     }
 }
 
-impl v16::attricat_data::Host for UnifiedState {
+impl wit::attricat_data::Host for UnifiedState {
     async fn read(&mut self, request: String) -> Result<String, String> {
-        <OperationState as v16::attricat_data::Host>::read(self.run()?, request).await
+        <OperationState as wit::attricat_data::Host>::read(self.run()?, request).await
     }
 
     async fn batch(&mut self, request: String) -> Result<String, String> {
-        <OperationState as v16::attricat_data::Host>::batch(self.run()?, request).await
+        <OperationState as wit::attricat_data::Host>::batch(self.run()?, request).await
     }
 }
 
-impl v16::attricat::Host for UnifiedState {
+impl wit::attricat::Host for UnifiedState {
     async fn schema(
         &mut self,
         blueprint_id: String,
         blueprint_version: u64,
         context_id: String,
     ) -> Result<String, String> {
-        <OperationState as v16::attricat::Host>::schema(
+        <OperationState as wit::attricat::Host>::schema(
             self.run()?,
             blueprint_id,
             blueprint_version,
@@ -186,7 +185,7 @@ impl v16::attricat::Host for UnifiedState {
         cursor: String,
         limit: u32,
     ) -> Result<String, String> {
-        <OperationState as v16::attricat::Host>::page(
+        <OperationState as wit::attricat::Host>::page(
             self.run()?,
             blueprint_id,
             blueprint_version,
@@ -198,58 +197,58 @@ impl v16::attricat::Host for UnifiedState {
     }
 
     async fn upsert_batch(&mut self, request: String) -> Result<(), String> {
-        <OperationState as v16::attricat::Host>::upsert_batch(self.run()?, request).await
+        <OperationState as wit::attricat::Host>::upsert_batch(self.run()?, request).await
     }
 
     async fn page_v2(&mut self, request: String) -> Result<String, String> {
-        <OperationState as v16::attricat::Host>::page_v2(self.run()?, request).await
+        <OperationState as wit::attricat::Host>::page_v2(self.run()?, request).await
     }
 
     async fn withdrawn(&mut self, cursor: String, limit: u32) -> Result<String, String> {
-        <OperationState as v16::attricat::Host>::withdrawn(self.run()?, cursor, limit).await
+        <OperationState as wit::attricat::Host>::withdrawn(self.run()?, cursor, limit).await
     }
 }
 
-impl v16::transfer::Host for UnifiedState {
+impl wit::transfer::Host for UnifiedState {
     async fn fetch_input(&mut self, request: String) -> Result<String, String> {
-        <OperationState as v16::transfer::Host>::fetch_input(self.run()?, request).await
+        <OperationState as wit::transfer::Host>::fetch_input(self.run()?, request).await
     }
 
     async fn deliver_output(&mut self, request: String) -> Result<String, String> {
-        <OperationState as v16::transfer::Host>::deliver_output(self.run()?, request).await
+        <OperationState as wit::transfer::Host>::deliver_output(self.run()?, request).await
     }
 
     async fn fetch_input_v2(&mut self, request: String) -> Result<String, String> {
-        <OperationState as v16::transfer::Host>::fetch_input_v2(self.run()?, request).await
+        <OperationState as wit::transfer::Host>::fetch_input_v2(self.run()?, request).await
     }
 
     async fn deliver_output_v2(&mut self, request: String) -> Result<String, String> {
-        <OperationState as v16::transfer::Host>::deliver_output_v2(self.run()?, request).await
+        <OperationState as wit::transfer::Host>::deliver_output_v2(self.run()?, request).await
     }
 
     async fn open_record_file(&mut self, request: String) -> Result<String, String> {
-        <OperationState as v16::transfer::Host>::open_record_file(self.run()?, request).await
+        <OperationState as wit::transfer::Host>::open_record_file(self.run()?, request).await
     }
 }
 
-impl v16::clock::Host for UnifiedState {
-    async fn now(&mut self) -> v16::clock::Instant {
+impl wit::clock::Host for UnifiedState {
+    async fn now(&mut self) -> wit::clock::Instant {
         let elapsed = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default();
-        v16::clock::Instant {
+        wit::clock::Instant {
             seconds: elapsed.as_secs(),
             nanoseconds: elapsed.subsec_nanos(),
         }
     }
 }
 
-impl v16::viewer::Host for UnifiedState {
-    async fn locale(&mut self) -> Option<v16::viewer::ViewerLocale> {
+impl wit::viewer::Host for UnifiedState {
+    async fn locale(&mut self) -> Option<wit::viewer::ViewerLocale> {
         self.host
             .viewer
             .as_ref()
-            .map(|viewer| v16::viewer::ViewerLocale {
+            .map(|viewer| wit::viewer::ViewerLocale {
                 language: viewer.language.clone(),
                 format_locale: viewer.format_locale.clone(),
                 time_zone: viewer.time_zone.clone(),
@@ -258,27 +257,21 @@ impl v16::viewer::Host for UnifiedState {
 }
 
 // Types-only interfaces still get a (method-less) host trait.
-impl v16::outcomes::Host for UnifiedState {}
+impl wit::outcomes::Host for UnifiedState {}
 
-impl v16::artifacts::Host for UnifiedState {
+impl wit::artifacts::Host for UnifiedState {
     async fn open_input(
         &mut self,
         artifact_id: String,
     ) -> Result<Resource<InputArtifactStream>, String> {
-        <OperationState as v16::artifacts::Host>::open_input(self.run()?, artifact_id).await
+        self.run()?.artifacts_open_input(artifact_id).await
     }
 
     async fn describe_input(
         &mut self,
         handle: Resource<InputArtifactStream>,
-    ) -> Result<v16::artifacts::InputMetadata, String> {
-        let metadata =
-            <OperationState as v16::artifacts::Host>::describe_input(self.run()?, handle).await?;
-        Ok(v16::artifacts::InputMetadata {
-            content_length: metadata.content_length,
-            media_type: metadata.media_type,
-            checksum_sha256: metadata.checksum_sha256,
-        })
+    ) -> Result<wit::artifacts::InputMetadata, String> {
+        self.run()?.artifacts_describe_input(handle).await
     }
 
     async fn read(
@@ -286,14 +279,14 @@ impl v16::artifacts::Host for UnifiedState {
         handle: Resource<InputArtifactStream>,
         max_bytes: u32,
     ) -> Result<Vec<u8>, String> {
-        <OperationState as v16::artifacts::Host>::read(self.run()?, handle, max_bytes).await
+        self.run()?.artifacts_read(handle, max_bytes).await
     }
 
     async fn create_output(
         &mut self,
         media_type: String,
     ) -> Result<Resource<OutputArtifactStream>, String> {
-        <OperationState as v16::artifacts::Host>::create_output(self.run()?, media_type).await
+        self.run()?.artifacts_create_output(media_type).await
     }
 
     async fn write(
@@ -301,30 +294,21 @@ impl v16::artifacts::Host for UnifiedState {
         handle: Resource<OutputArtifactStream>,
         bytes: Vec<u8>,
     ) -> Result<(), String> {
-        <OperationState as v16::artifacts::Host>::write(self.run()?, handle, bytes).await
+        self.run()?.artifacts_write(handle, bytes).await
     }
 
     async fn complete(
         &mut self,
         handle: Resource<OutputArtifactStream>,
         checksum_sha256: String,
-    ) -> Result<v16::artifacts::OutputMetadata, String> {
-        let metadata = <OperationState as v16::artifacts::Host>::complete(
-            self.run()?,
-            handle,
-            checksum_sha256,
-        )
-        .await?;
-        Ok(v16::artifacts::OutputMetadata {
-            artifact_id: metadata.artifact_id,
-            content_length: metadata.content_length,
-            media_type: metadata.media_type,
-            checksum_sha256: metadata.checksum_sha256,
-        })
+    ) -> Result<wit::artifacts::OutputMetadata, String> {
+        self.run()?
+            .artifacts_complete(handle, checksum_sha256)
+            .await
     }
 
     async fn abort(&mut self, handle: Resource<OutputArtifactStream>) -> Result<(), String> {
-        <OperationState as v16::artifacts::Host>::abort(self.run()?, handle).await
+        self.run()?.artifacts_abort(handle).await
     }
 
     async fn append_output(
@@ -334,47 +318,38 @@ impl v16::artifacts::Host for UnifiedState {
         batch_key: String,
         bytes: Vec<u8>,
     ) -> Result<(), String> {
-        <OperationState as v16::artifacts::Host>::append_output(
-            self.run()?,
-            name,
-            media_type,
-            batch_key,
-            bytes,
-        )
-        .await
+        self.run()?
+            .artifacts_append_output(name, media_type, batch_key, bytes)
+            .await
     }
 
     async fn finalize_output(&mut self, name: String) -> Result<String, String> {
-        <OperationState as v16::artifacts::Host>::finalize_output(self.run()?, name).await
+        self.run()?.artifacts_finalize_output(name).await
     }
 }
 
 // Artifact resources can only be created through a run, so outside one there
 // is never a handle to drop.
-impl v16::artifacts::HostInputArtifact for UnifiedState {
+impl wit::artifacts::HostInputArtifact for UnifiedState {
     async fn drop(&mut self, handle: Resource<InputArtifactStream>) -> wasmtime::Result<()> {
         match self.operation.as_mut() {
-            Some(run) => {
-                <OperationState as v16::artifacts::HostInputArtifact>::drop(run, handle).await
-            }
+            Some(run) => run.artifacts_drop_input(handle).await,
             None => Ok(()),
         }
     }
 }
 
-impl v16::artifacts::HostOutputArtifact for UnifiedState {
+impl wit::artifacts::HostOutputArtifact for UnifiedState {
     async fn drop(&mut self, handle: Resource<OutputArtifactStream>) -> wasmtime::Result<()> {
         match self.operation.as_mut() {
-            Some(run) => {
-                <OperationState as v16::artifacts::HostOutputArtifact>::drop(run, handle).await
-            }
+            Some(run) => run.artifacts_drop_output(handle).await,
             None => Ok(()),
         }
     }
 }
 
-fn to_wit_v16_event(event: &DomainEvent) -> v16::api::Event {
-    v16::api::Event {
+fn to_wit_event(event: &DomainEvent) -> wit::api::Event {
+    wit::api::Event {
         id: event.id.to_string(),
         event_type: event.event_type.clone(),
         aggregate_kind: event.aggregate_kind.clone(),
@@ -460,8 +435,7 @@ impl ExtensionRuntime {
             return Ok(pre.clone());
         }
         let pre = self
-            .linkers
-            .unified
+            .linker
             .instantiate_pre(component)
             .map_err(runtime_error)?;
         let mut instances = self
@@ -504,7 +478,7 @@ impl ExtensionRuntime {
     /// Invokes an event handler. `Ok` carries the handler's outcome; a 1.0
     /// handler's error, a trap, fuel or memory exhaustion and a timeout are
     /// all faults.
-    pub(super) async fn invoke_unified_event(
+    pub(super) async fn invoke_event_handler(
         &self,
         installation: &ExtensionRuntimeInstallation,
         repository: AttricatRepository,
@@ -526,10 +500,10 @@ impl ExtensionRuntime {
             &pre,
             &instance,
             |pre, store, instance| v11_event_handler::GuestIndices::new(pre)?.load(store, instance),
-            |pre, store, instance| v16_handler::GuestIndices::new(pre)?.load(store, instance),
+            |pre, store, instance| v10_handler::GuestIndices::new(pre)?.load(store, instance),
             "attricat:host/event-handler or attricat:host/handler",
         )?;
-        let wit_event = to_wit_v16_event(event);
+        let wit_event = to_wit_event(event);
         let probe = start_probe(&store, self.config.invocation_timeout);
         Ok(match export {
             Export::V11(guest) => {
@@ -565,8 +539,14 @@ impl ExtensionRuntime {
         })
     }
 
+    /// Invokes a component command after its HTTP broker has resolved a
+    /// locked enabled-release snapshot. `hook` names the feature the command
+    /// serves in metrics. `viewer` is how the invoking person reads the app:
+    /// a 1.3 `commands` export receives its language, and every component
+    /// can read all of it through the 1.4 `viewer` import. A 1.3 rejection
+    /// is [`ExtensionRuntimeError::CommandRejected`].
     #[allow(clippy::too_many_arguments)]
-    pub(super) async fn invoke_unified_command(
+    pub async fn invoke_command(
         &self,
         installation: &ExtensionRuntimeInstallation,
         repository: AttricatRepository,
@@ -626,7 +606,7 @@ impl ExtensionRuntime {
             |pre, store, instance| {
                 v11_command_handler::GuestIndices::new(pre)?.load(store, instance)
             },
-            |pre, store, instance| v16_handler::GuestIndices::new(pre)?.load(store, instance),
+            |pre, store, instance| v10_handler::GuestIndices::new(pre)?.load(store, instance),
             "attricat:host/command-handler or attricat:host/handler",
         )?;
         let probe = start_probe(&store, self.config.invocation_timeout);
@@ -644,7 +624,7 @@ impl ExtensionRuntime {
             Export::V10(guest) => guest
                 .call_handle_command(
                     &mut store,
-                    &v16_handler::CommandRequest {
+                    &v10_handler::CommandRequest {
                         handler: handler.to_owned(),
                         payload: request.to_owned(),
                     },
@@ -660,19 +640,26 @@ impl ExtensionRuntime {
         }
     }
 
-    /// Executes one batch through the 1.1 `deferrable-operations` export when
-    /// the component has it, otherwise through the 1.0 `operations` export.
-    /// Returns whether the 1.1 export ran, because only its faults quarantine.
-    pub(super) async fn invoke_unified_batch(
+    /// Executes one bounded operation batch through the 1.1
+    /// `deferrable-operations` export when the component has it, otherwise
+    /// through the 1.0 `operations` export. The component and its ABI come
+    /// from the run's immutable release snapshot, so no current-installation
+    /// lookup can substitute upgraded code. Returns whether the 1.1 export
+    /// ran, because only its faults quarantine.
+    pub(super) async fn invoke_operation_batch(
         &self,
         installation: &ExtensionRuntimeInstallation,
         repository: AttricatRepository,
         run: &ClaimedExtensionOperationRun,
         cancelling: bool,
     ) -> (bool, Result<BatchResult, BatchError>) {
-        let operation = self
-            .operation_state(installation, repository.clone(), run.id)
-            .with_batch_key(&run.batch_key);
+        let operation = OperationState::new(
+            installation.clone(),
+            repository.clone(),
+            self.object_store.clone(),
+            run.id,
+            &run.batch_key,
+        );
         let (mut store, pre, instance) = match self
             .instantiate_unified(
                 installation,
@@ -691,7 +678,7 @@ impl ExtensionRuntime {
             &pre,
             &instance,
             |pre, store, instance| v11_operations::GuestIndices::new(pre)?.load(store, instance),
-            |pre, store, instance| v16_operations::GuestIndices::new(pre)?.load(store, instance),
+            |pre, store, instance| v10_operations::GuestIndices::new(pre)?.load(store, instance),
             "attricat:host/deferrable-operations or attricat:host/operations",
         ) {
             Ok(export) => export,
@@ -738,7 +725,7 @@ impl ExtensionRuntime {
     /// Calls the 1.2 `webhook-receiver` export with tighter fuel and time
     /// than other invocations. Every failure is the component's, answered by
     /// the caller with a 500; none quarantines.
-    pub(super) async fn invoke_unified_webhook(
+    pub(super) async fn invoke_webhook(
         &self,
         installation: &ExtensionRuntimeInstallation,
         repository: AttricatRepository,

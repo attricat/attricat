@@ -11,6 +11,7 @@ import {
 import {
   compiledRuleSchema,
   createRuleSchema,
+  findingCountSchema,
   findingSchema,
   ruleDetailsSchema,
   ruleRevisionSchema,
@@ -150,7 +151,7 @@ export const listFindingsPage = (search: FindingsSearch, offset = 0) => {
 export const countFindings = (search: FindingsSearch) =>
   request(
     `/api/rule-findings/count?${findingParams(search)}`,
-    z.object({ count: z.number().int().nonnegative() }),
+    findingCountSchema,
   );
 /**
  * Acknowledges the listed findings, or every open finding that matches the
@@ -180,10 +181,7 @@ export const listUnresolvedRecordFindings = (recordId: string, offset = 0) =>
   );
 /** How many of a record's findings are open or acknowledged. */
 export const getUnresolvedRecordFindingCount = (recordId: string) =>
-  request(
-    `${recordPath(recordId)}/rule-findings/count`,
-    z.object({ count: z.number().int().nonnegative() }),
-  );
+  request(`${recordPath(recordId)}/rule-findings/count`, findingCountSchema);
 export const acknowledgeFinding = (findingId: string) =>
   request(
     `/api/rule-findings/${uuidSegment(findingId)}/acknowledge`,

@@ -95,7 +95,9 @@ pub(super) fn conversation_language(language: &str) -> Result<String, ApiError> 
         .ok_or_else(|| ApiError::invalid_input(format!("unsupported language '{language}'")))
 }
 
-fn configured(state: &AppState) -> Result<&crate::agents::AgentProviderConfig, ApiError> {
+pub(super) fn configured(
+    state: &AppState,
+) -> Result<&crate::agents::AgentProviderConfig, ApiError> {
     state
         .agent_provider
         .as_ref()
@@ -115,18 +117,14 @@ pub(super) async fn create_conversation(
         ));
     }
     let conversation = if let Some(record_id) = input.record_id {
-        if !repository
-            .principal_may(
-                request_actor(&repository, user),
-                workspace,
-                Permission::RecordsRead,
-                Some(record_id),
-                None,
-            )
-            .await?
-        {
-            return Err(ApiError::forbidden());
-        }
+        require_record_permission(
+            &repository,
+            user,
+            workspace,
+            Permission::RecordsRead,
+            record_id,
+        )
+        .await?;
         repository
             .get_record(record_id)
             .await?
@@ -166,6 +164,30 @@ fn request_actor(
         })
 }
 
+/// Fails with `403` unless the request's actor holds `permission` on the record.
+async fn require_record_permission(
+    repository: &crate::repository::AttricatRepository,
+    user: Uuid,
+    workspace: Uuid,
+    permission: Permission,
+    record_id: Uuid,
+) -> Result<(), ApiError> {
+    if repository
+        .principal_may(
+            request_actor(repository, user),
+            workspace,
+            permission,
+            Some(record_id),
+            None,
+        )
+        .await?
+    {
+        Ok(())
+    } else {
+        Err(ApiError::forbidden())
+    }
+}
+
 pub(super) async fn readable_conversation(
     repository: &crate::repository::AttricatRepository,
     user: Uuid,
@@ -173,18 +195,15 @@ pub(super) async fn readable_conversation(
     id: Uuid,
 ) -> Result<crate::repository::Conversation, ApiError> {
     let conversation = repository.get_conversation(id).await?;
-    if let Some(record_id) = conversation.record_id
-        && !repository
-            .principal_may(
-                request_actor(repository, user),
-                workspace,
-                Permission::RecordsRead,
-                Some(record_id),
-                None,
-            )
-            .await?
-    {
-        return Err(ApiError::forbidden());
+    if let Some(record_id) = conversation.record_id {
+        require_record_permission(
+            repository,
+            user,
+            workspace,
+            Permission::RecordsRead,
+            record_id,
+        )
+        .await?;
     }
     Ok(conversation)
 }
@@ -286,18 +305,14 @@ pub(super) async fn search_conversations(
         .transpose()?;
     let scope = match (query.record_id, query.context_id) {
         (Some(record_id), context_id) => {
-            if !repository
-                .principal_may(
-                    request_actor(&repository, user),
-                    workspace,
-                    Permission::RecordsRead,
-                    Some(record_id),
-                    None,
-                )
-                .await?
-            {
-                return Err(ApiError::forbidden());
-            }
+            require_record_permission(
+                &repository,
+                user,
+                workspace,
+                Permission::RecordsRead,
+                record_id,
+            )
+            .await?;
             ConversationScope::Record {
                 record_id,
                 context_id,
@@ -388,18 +403,15 @@ pub(super) async fn set_auto_approval(
             "auto-approval needs a conversation about a record".into(),
         ));
     };
-    if input.enabled
-        && !repository
-            .principal_may(
-                request_actor(&repository, user),
-                workspace,
-                Permission::RecordsWrite,
-                Some(record_id),
-                None,
-            )
-            .await?
-    {
-        return Err(ApiError::forbidden());
+    if input.enabled {
+        require_record_permission(
+            &repository,
+            user,
+            workspace,
+            Permission::RecordsWrite,
+            record_id,
+        )
+        .await?;
     }
     Ok(Json(
         repository

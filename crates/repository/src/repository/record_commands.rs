@@ -63,7 +63,6 @@ pub(super) fn snapshot_relationship_targets(snapshot: &[AuditValueSnapshot]) -> 
     targets
 }
 
-/// How [`AttricatRepository::validate_record_schema_with`] treats status.
 /// A value resolved against its [`WriteContext`] and validated in memory.
 struct PreparedValue {
     attribute_id: Uuid,
@@ -90,6 +89,7 @@ pub(super) enum ValueOrigin {
     Movement,
 }
 
+/// How [`AttricatRepository::validate_record_schema_with`] treats status.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Revalidation {
     /// A record write: status transitions are checked (edges, permissions,
@@ -104,7 +104,7 @@ pub(super) enum Revalidation {
     Structural,
 }
 
-/// File values a create writes before it validates the new record, so that an
+/// File values a create writes before it validates the new record, so that a
 /// record schema requiring a file attribute can be satisfied.
 pub(super) enum CreateFileValues {
     None,
@@ -116,6 +116,24 @@ pub(super) enum CreateFileValues {
         uploaded_by: Uuid,
         values: Vec<NewFileAttributeValue>,
     },
+}
+
+impl CreateFileValues {
+    /// `files` that `uploaded_by` staged for a create to claim. Files require
+    /// the uploader.
+    pub(super) fn staged(
+        files: Vec<NewFileAttributeValue>,
+        uploaded_by: Option<Uuid>,
+    ) -> Result<Self, RepositoryError> {
+        match (files.is_empty(), uploaded_by) {
+            (true, _) => Ok(Self::None),
+            (false, Some(uploaded_by)) => Ok(Self::Staged {
+                uploaded_by,
+                values: files,
+            }),
+            (false, None) => Err(RepositoryError::InvalidFileReferences),
+        }
+    }
 }
 
 pub(super) struct ChosenIdRecordCreate {

@@ -15,12 +15,15 @@ use uuid::Uuid;
 
 use super::relationship_paths::{PathWalkError, ResolvedPath};
 use super::reverse_hops::{OwnedLink, ResolvedReverseHop, contained_relationships};
+use super::suffixes::{suffix_paths, table_view_columns};
 use super::{
     AttricatRepository, RecordMatching, RecordRelationshipFilter, RecordSearchFilter,
     RecordSearchSort, RelationshipFilterPath, RepositoryError, ResolvedRecordFilters,
     SEARCH_FILTER_EQ_ANY, SearchContext,
 };
-use crate::model::{BlueprintWithAttributes, RelationshipFilter, SearchBlueprint, SearchFilter};
+use crate::model::{
+    BlueprintWithAttributes, RelationshipFilter, SearchBlueprint, SearchFilter, SearchSort,
+};
 use attricat_domain::model::Attribute;
 use attricat_domain::states::RelationshipMatch;
 use attricat_validation::relationship_path::PathError;
@@ -70,7 +73,7 @@ fn invalid_sort(message: impl Into<String>) -> SearchScopeError {
     SearchScopeError::InvalidSort(message.into())
 }
 
-fn invalid(message: impl Into<String>) -> SearchScopeError {
+pub(super) fn invalid(message: impl Into<String>) -> SearchScopeError {
     SearchScopeError::Invalid {
         message: message.into(),
         blueprint: None,
@@ -472,7 +475,7 @@ impl AttricatRepository {
             )
         };
         // "Assigned to me" matches the actor and each of the actor's teams.
-        if let Some(value) = self
+        let (operator, value) = match self
             .current_user_filter_value(
                 value_schema.as_ref(),
                 &filter.operator,
@@ -481,36 +484,30 @@ impl AttricatRepository {
             )
             .await?
         {
-            return Ok(RecordSearchFilter {
-                field: filter.field.clone(),
-                reverse: reverse.map(|resolved| resolved.hop),
-                relationship_path,
-                leaf_field: attribute_code,
-                reusable,
-                operator: SEARCH_FILTER_EQ_ANY.to_owned(),
-                value_type,
-                value,
-            });
-        }
-        let value = filter_condition_value(value_type, &filter.operator, &filter.value).map_err(
-            |error| match error {
-                FilterConditionError::Operator => invalid(format!(
-                    "operator '{}' is not supported for {} attribute '{}'",
-                    filter.operator, value_type, filter.field
-                )),
-                FilterConditionError::Value => invalid(format!(
-                    "filters.value is invalid for {} attribute '{}'",
-                    value_type, filter.field
-                )),
-            },
-        )?;
+            Some(value) => (SEARCH_FILTER_EQ_ANY.to_owned(), value),
+            None => (
+                filter.operator.clone(),
+                filter_condition_value(value_type, &filter.operator, &filter.value).map_err(
+                    |error| match error {
+                        FilterConditionError::Operator => invalid(format!(
+                            "operator '{}' is not supported for {} attribute '{}'",
+                            filter.operator, value_type, filter.field
+                        )),
+                        FilterConditionError::Value => invalid(format!(
+                            "filters.value is invalid for {} attribute '{}'",
+                            value_type, filter.field
+                        )),
+                    },
+                )?,
+            ),
+        };
         Ok(RecordSearchFilter {
             field: filter.field.clone(),
             reverse: reverse.map(|resolved| resolved.hop),
             relationship_path,
             leaf_field: attribute_code,
             reusable,
-            operator: filter.operator.clone(),
+            operator,
             value_type,
             value,
         })
@@ -615,21 +612,7 @@ impl AttricatRepository {
                         PathUse::Filter,
                     )
                     .await?;
-                if resolved.leaf.value_type != ValueType::Relationship {
-                    let codes: Vec<String> = resolved
-                        .hops
-                        .targets()
-                        .iter()
-                        .map(|target| target.code.clone())
-                        .collect();
-                    return Err(SearchScopeError::Invalid {
-                        message: not_relationship(),
-                        blueprint: self.fields_hint(&codes).await?.map(Box::new),
-                    });
-                }
-                let mut relationship_path = resolved.hops.relationships;
-                relationship_path.push(resolved.leaf.code);
-                relationship_path
+                self.relationship_hops(resolved, not_relationship).await?
             }
         } else if path.len() == 1 {
             if !blueprint.attributes.iter().any(|attribute| {
@@ -648,17 +631,7 @@ impl AttricatRepository {
                     PathUse::Filter,
                 )
                 .await?;
-            let targets = resolved.hops.targets();
-            if resolved.leaf.value_type != ValueType::Relationship {
-                let codes: Vec<String> = targets.iter().map(|target| target.code.clone()).collect();
-                return Err(SearchScopeError::Invalid {
-                    message: not_relationship(),
-                    blueprint: self.fields_hint(&codes).await?.map(Box::new),
-                });
-            }
-            let mut relationship_path = resolved.hops.relationships;
-            relationship_path.push(resolved.leaf.code);
-            relationship_path
+            self.relationship_hops(resolved, not_relationship).await?
         };
         Ok(RecordRelationshipFilter {
             field: filter.field.clone(),
@@ -671,13 +644,38 @@ impl AttricatRepository {
         })
     }
 
+    /// The hops of a relationship filter's resolved path, whose leaf must be
+    /// a relationship too. Otherwise the error offers the fields of the
+    /// blueprint the leaf resolved against.
+    async fn relationship_hops(
+        &self,
+        resolved: ResolvedPath,
+        not_relationship: impl Fn() -> String,
+    ) -> Result<Vec<String>, SearchScopeError> {
+        if resolved.leaf.value_type != ValueType::Relationship {
+            let codes: Vec<String> = resolved
+                .hops
+                .targets()
+                .iter()
+                .map(|target| target.code.clone())
+                .collect();
+            return Err(SearchScopeError::Invalid {
+                message: not_relationship(),
+                blueprint: self.fields_hint(&codes).await?.map(Box::new),
+            });
+        }
+        let mut relationship_path = resolved.hops.relationships;
+        relationship_path.push(resolved.leaf.code);
+        Ok(relationship_path)
+    }
+
     /// Resolves a table sort against `blueprint`: a configured table column
     /// (through single-valued relationship hops), `blueprint_version`,
     /// `system_tag:<tag>`, or `publication_status` in an enabled channel.
     pub async fn resolve_search_sort(
         &self,
-        blueprint: &crate::model::BlueprintWithAttributes,
-        sort: Option<&crate::model::SearchSort>,
+        blueprint: &BlueprintWithAttributes,
+        sort: Option<&SearchSort>,
         effective_source_version: Option<i64>,
         context: &SearchContext,
     ) -> Result<Option<RecordSearchSort>, SearchScopeError> {
@@ -685,15 +683,11 @@ impl AttricatRepository {
         let descending = match sort.direction.as_str() {
             "asc" => false,
             "desc" => true,
-            _ => {
-                return Err(invalid_sort(
-                    "sort.direction must be asc or desc".to_owned(),
-                ));
-            }
+            _ => return Err(invalid_sort("sort.direction must be asc or desc")),
         };
         if sort.field == "publication_status" {
             let code = sort.context_code.as_deref().ok_or_else(|| {
-                invalid_sort("sort.context_code is required for publication_status".to_owned())
+                invalid_sort("sort.context_code is required for publication_status")
             })?;
             let channel = self
                 .list_publication_channels()
@@ -701,9 +695,7 @@ impl AttricatRepository {
                 .into_iter()
                 .find(|channel| channel.context_code == code && channel.enabled)
                 .ok_or_else(|| {
-                    invalid_sort(
-                        "sort.context_code must be an enabled publication channel".to_owned(),
-                    )
+                    invalid_sort("sort.context_code must be an enabled publication channel")
                 })?;
             return Ok(Some(RecordSearchSort {
                 field: sort.field.clone(),
@@ -720,7 +712,7 @@ impl AttricatRepository {
         }
         if sort.context_code.is_some() {
             return Err(invalid_sort(
-                "sort.context_code is only valid for publication_status".to_owned(),
+                "sort.context_code is only valid for publication_status",
             ));
         }
         let system_tag = system_tag_sort(&sort.field);
@@ -743,19 +735,9 @@ impl AttricatRepository {
                 context: context.clone(),
             }));
         }
-        let columns = blueprint
-            .blueprint
-            .views
-            .get("table")
-            .and_then(|table| table.get("columns"))
-            .and_then(serde_json::Value::as_array)
-            .map(|columns| {
-                columns
-                    .iter()
-                    .filter_map(|column| column.get("field").and_then(serde_json::Value::as_str))
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_default();
+        let columns: Vec<&str> = table_columns(blueprint)
+            .filter_map(|column| column.get("field").and_then(serde_json::Value::as_str))
+            .collect();
         if !columns.contains(&sort.field.as_str()) {
             return Err(invalid_sort(format!(
                 "sort.field must be a configured table column, blueprint_version, system_tag:<tag> or publication_status; {} table columns: {}",
@@ -768,10 +750,9 @@ impl AttricatRepository {
             )));
         }
         let parts: Vec<_> = sort.field.split('.').collect();
-        if parts.is_empty() || parts.len() > MAX_RELATIONSHIP_HOPS + 1 {
+        if parts.len() > MAX_RELATIONSHIP_HOPS + 1 {
             return Err(invalid_sort(
-                "sort.field may contain at most three relationship hops and a scalar leaf"
-                    .to_owned(),
+                "sort.field may contain at most three relationship hops and a scalar leaf",
             ));
         }
         let (relationship_path, leaf_field, leaf_blueprint_ids, value_type) = if parts.len() == 1 {
@@ -780,9 +761,7 @@ impl AttricatRepository {
                 .iter()
                 .find(|attribute| attribute.code == parts[0])
                 .map(|attribute| attribute.value_type)
-                .ok_or_else(|| {
-                    invalid_sort("sort.field must resolve to a scalar table column".to_owned())
-                })?;
+                .ok_or_else(|| invalid_sort("sort.field must resolve to a scalar table column"))?;
             (
                 Vec::new(),
                 parts[0].to_owned(),
@@ -795,7 +774,7 @@ impl AttricatRepository {
                 .await?;
             if !resolved.hops.single_valued {
                 return Err(invalid_sort(
-                    "sort.field relationship path must be single-valued".to_owned(),
+                    "sort.field relationship path must be single-valued",
                 ));
             }
             // Every blueprint the path may end in, whether or not it has the
@@ -814,7 +793,7 @@ impl AttricatRepository {
         };
         if !value_type.is_scalar() {
             return Err(invalid_sort(
-                "sort.field must resolve to a scalar table column".to_owned(),
+                "sort.field must resolve to a scalar table column",
             ));
         }
         Ok(Some(RecordSearchSort {
@@ -843,14 +822,7 @@ pub fn table_value_paths(blueprint: &BlueprintWithAttributes) -> HashMap<String,
 
 /// The columns of the blueprint's table view, as stored.
 fn table_columns(blueprint: &BlueprintWithAttributes) -> impl Iterator<Item = &serde_json::Value> {
-    blueprint
-        .blueprint
-        .views
-        .get("table")
-        .and_then(|table| table.get("columns"))
-        .and_then(serde_json::Value::as_array)
-        .into_iter()
-        .flatten()
+    table_view_columns(&blueprint.blueprint.views)
 }
 
 /// The relationship-path table columns whose values link to the records that
@@ -872,12 +844,7 @@ pub fn table_linked_paths(blueprint: &BlueprintWithAttributes) -> HashSet<String
 
 /// The `suffix` paths of the blueprint's table columns.
 pub fn table_suffix_paths(blueprint: &BlueprintWithAttributes) -> HashSet<String> {
-    table_columns(blueprint)
-        .filter_map(|column| column.get("suffix").and_then(serde_json::Value::as_array))
-        .flatten()
-        .filter_map(serde_json::Value::as_str)
-        .map(str::to_owned)
-        .collect()
+    table_columns(blueprint).flat_map(suffix_paths).collect()
 }
 
 /// The direct relationships table columns traverse, with their target

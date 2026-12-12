@@ -19,19 +19,14 @@ macro_rules! bind_finding_filter {
     }};
 }
 
+/// The columns of a [`RuleFinding`], over `rule_findings f`.
+const FINDING_FIELDS: &str = "f.id,f.rule_id,f.rule_version,f.record_id,f.context_id,f.severity,f.message,f.evidence,f.state,f.acknowledged_at,f.resolved_at,f.created_at,f.updated_at";
+
 /// The findings [`RuleFindingFilter`] matches, over `rule_findings f` with
 /// binds `$1` to `$9` from [`bind_finding_filter`].
 const FINDING_FILTER: &str = "f.workspace_id=$1 AND ($2::uuid IS NULL OR f.record_id=$2) AND (NOT $3 OR f.state <> $4) AND ($5::uuid IS NULL OR f.rule_id=$5) AND ($6::uuid IS NULL OR f.context_id=$6) AND ($7::text IS NULL OR f.severity=$7) AND ($8::text IS NULL OR f.state=$8) AND ($9::uuid IS NULL OR EXISTS (SELECT 1 FROM records r WHERE r.workspace_id=f.workspace_id AND r.id=f.record_id AND r.blueprint_id=$9))";
 
 impl AttricatRepository {
-    pub async fn list_rule_findings(
-        &self,
-        record_id: Option<Uuid>,
-    ) -> Result<Vec<RuleFinding>, RepositoryError> {
-        let ws = self.workspace_id.0;
-        Ok(sqlx::query_as::<_, Db<RuleFinding>>("SELECT id,rule_id,rule_version,record_id,context_id,severity,message,evidence,state,acknowledged_at,resolved_at,created_at,updated_at FROM rule_findings WHERE workspace_id=$1 AND ($2::uuid IS NULL OR record_id=$2) ORDER BY updated_at DESC").bind(ws).bind(record_id).fetch_all(&self.pool).await?.into_domain())
-    }
-
     /// Findings matching `filter`, most severe first and then newest first.
     /// The order does not depend on re-checks, so offset pages stay stable
     /// while rules run again.
@@ -43,7 +38,7 @@ impl AttricatRepository {
     ) -> Result<(Vec<RuleFinding>, bool), RepositoryError> {
         let ws = self.workspace_id.0;
         let query = format!(
-            "SELECT f.id,f.rule_id,f.rule_version,f.record_id,f.context_id,f.severity,f.message,f.evidence,f.state,f.acknowledged_at,f.resolved_at,f.created_at,f.updated_at FROM rule_findings f WHERE {FINDING_FILTER} ORDER BY array_position($12::text[],f.severity),f.created_at DESC,f.id DESC LIMIT $10 OFFSET $11"
+            "SELECT {FINDING_FIELDS} FROM rule_findings f WHERE {FINDING_FILTER} ORDER BY array_position($12::text[],f.severity),f.created_at DESC,f.id DESC LIMIT $10 OFFSET $11"
         );
         let mut rows = bind_finding_filter!(
             sqlx::query_as::<_, Db<RuleFinding>>(AssertSqlSafe(query.as_str())),
@@ -149,7 +144,14 @@ impl AttricatRepository {
                 return Err(RepositoryError::NotFound("rule finding"));
             }
         }
-        let finding = sqlx::query_as::<_, Db<RuleFinding>>("SELECT id,rule_id,rule_version,record_id,context_id,severity,message,evidence,state,acknowledged_at,resolved_at,created_at,updated_at FROM rule_findings WHERE workspace_id=$1 AND id=$2").bind(ws).bind(id).fetch_one(&mut *tx).await?.into_domain();
+        let finding = sqlx::query_as::<_, Db<RuleFinding>>(AssertSqlSafe(format!(
+            "SELECT {FINDING_FIELDS} FROM rule_findings f WHERE f.workspace_id=$1 AND f.id=$2"
+        )))
+        .bind(ws)
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?
+        .into_domain();
         sync_needs_attention_tags(&mut tx, ws, &[finding.record_id]).await?;
         self.commit_mutation(tx).await?;
         Ok(finding)

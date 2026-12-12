@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
+use attricat_extension_manifest::extensions::MAX_EXTENSION_IDENTIFIER_BYTES;
 use serde_json::json;
 
 use crate::error::CliError;
@@ -35,11 +36,11 @@ pub(crate) fn scaffold(
         .bytes()
         .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
         || extension_id.is_empty()
-        || extension_id.len() > 128
+        || extension_id.len() > MAX_EXTENSION_IDENTIFIER_BYTES
     {
-        return Err(CliError::Input(
-            "extension ids use 1-128 letters, digits, '.', '_' or '-'".into(),
-        ));
+        return Err(CliError::Input(format!(
+            "extension ids use 1-{MAX_EXTENSION_IDENTIFIER_BYTES} letters, digits, '.', '_' or '-'"
+        )));
     }
     if directory
         .read_dir()

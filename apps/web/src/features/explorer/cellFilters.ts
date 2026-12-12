@@ -4,7 +4,8 @@ import {
   attributeFilterInputValue,
   type AttributeFilterDraft,
 } from './attributeFilterValues';
-import { cellFilterOperator, relationshipPathSeparator } from './constants';
+import { cellFilterOperator } from './constants';
+import { isRelationshipPath } from './explorerTableColumns';
 import type { AttributeFilter } from './search';
 import { attributeValueTypes, isNumericValueType } from '../records/valueTypes';
 
@@ -22,7 +23,7 @@ export const cellFilterValueType = (
   attribute: Attribute,
   pathAttributes: { code: string; value_type: ValueType }[],
 ): ValueType | undefined => {
-  const valueType = field.includes(relationshipPathSeparator)
+  const valueType = isRelationshipPath(field)
     ? pathAttributes.find((path) => path.code === field)?.value_type
     : attribute.value_type;
   return isFilterableValueType(valueType) ? valueType : undefined;

@@ -299,7 +299,7 @@ impl WasmExtensionTaskHandler {
         };
         let outcome = self
             .runtime
-            .invoke(
+            .invoke_event_handler(
                 installation,
                 repository.for_extension(&installation.extension_id),
                 handler,
