@@ -21,7 +21,7 @@ import {
   type ExtensionGrant,
   type RequestedGrant,
 } from './extensionGrants';
-import { grantKindLabelKey } from './extensionPageUtils';
+import { grantDescriptionKey, grantKindLabelKey } from './extensionPageUtils';
 import { grantExtension, revokeExtensionGrant } from './managementApi';
 import { ActionsHeaderCell } from '../../components/ActionsHeaderCell';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
@@ -66,6 +66,20 @@ export const ExtensionPermissionsSection = ({
   });
   const [confirmingGrantAll, setConfirmingGrantAll] = useState(false);
   const pending = pendingGrants(manifest, grants);
+  // The ID, with what granting it allows when the list explains it.
+  const permissionCell = (kind: RequestedGrant['kind'], id: string) => {
+    const description = grantDescriptionKey(kind, id);
+    return (
+      <TableCell sx={{ overflowWrap: 'break-word' }}>
+        {id}
+        {description && (
+          <Typography color="text.secondary" variant="body2">
+            {t(description)}
+          </Typography>
+        )}
+      </TableCell>
+    );
+  };
   const permissionName = (kind: RequestedGrant['kind'], id: string) =>
     t('extensions.grantedPermission', {
       kind: t(grantKindLabelKey(kind)),
@@ -112,9 +126,7 @@ export const ExtensionPermissionsSection = ({
             <TableBody>
               {pending.map((item) => (
                 <TableRow key={grantKey(item.kind, item.id)}>
-                  <TableCell sx={{ overflowWrap: 'break-word' }}>
-                    {item.id}
-                  </TableCell>
+                  {permissionCell(item.kind, item.id)}
                   <TableCell>{t(grantKindLabelKey(item.kind))}</TableCell>
                   <TableCell>
                     <Chip
@@ -140,9 +152,7 @@ export const ExtensionPermissionsSection = ({
               ))}
               {grants.map((item) => (
                 <TableRow key={grantKey(item.grant_kind, item.grant_id)}>
-                  <TableCell sx={{ overflowWrap: 'break-word' }}>
-                    {item.grant_id}
-                  </TableCell>
+                  {permissionCell(item.grant_kind, item.grant_id)}
                   <TableCell>{t(grantKindLabelKey(item.grant_kind))}</TableCell>
                   <TableCell>
                     <Chip

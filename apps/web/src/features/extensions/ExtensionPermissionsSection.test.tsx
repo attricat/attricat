@@ -34,6 +34,26 @@ const renderSection = ({
 beforeEach(() => vi.mocked(grantExtension).mockReset());
 
 describe('ExtensionPermissionsSection', () => {
+  it('explains that picking a record reveals only the chosen record', () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ExtensionPermissionsSection
+          enabled
+          extensionId="example"
+          grants={[]}
+          manifest={{ permissions: ['client.records.pick'] }}
+          onChanged={() => undefined}
+        />
+      </QueryClientProvider>,
+    );
+    const row = screen.getByText('client.records.pick').closest('tr')!;
+    expect(
+      within(row).getByText(
+        'Asks the person to choose a record in an Attricat dialog. The extension learns only the record the person chose, and only one they may read.',
+      ),
+    ).toBeTruthy();
+  });
+
   it('names the permission each button grants or revokes', () => {
     renderSection();
     expect(

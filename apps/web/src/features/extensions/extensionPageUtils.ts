@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import {
+  extensionCapabilities,
   githubRepositoryPrefix,
   githubWebOrigin,
   installationStates,
@@ -70,6 +71,16 @@ export const installationStateLabelKey = (state: InstallationState) =>
 
 export const grantKindLabelKey = (kind: GrantKind) =>
   `extensions.grantKinds.${kind}`;
+
+/** What granting a capability allows, for capabilities the list explains. */
+const capabilityDescriptionKeys: Readonly<Record<string, string>> = {
+  [extensionCapabilities.recordsPick]:
+    'extensions.capabilityDescriptions.recordsPick',
+};
+
+/** The translation key explaining a grant, when the list explains it. */
+export const grantDescriptionKey = (kind: GrantKind, id: string) =>
+  kind === 'capability' ? capabilityDescriptionKeys[id] : undefined;
 
 const isLifecycleOperation = (
   operation: string,

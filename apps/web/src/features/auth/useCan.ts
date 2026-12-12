@@ -1,4 +1,4 @@
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery, type QueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { checkAccess, maxAccessTargets, type Session } from './api';
 import { authQueryKeys } from './queryKeys';
@@ -64,6 +64,28 @@ export const useAccess = (
       workspace.isPending ||
       (workspace.data === false && scoped.some((query) => query.isPending)),
   };
+};
+
+/**
+ * Whether the caller holds `capability` on one target, outside React: the
+ * same session and access checks `useAccess` makes, through the same cache.
+ */
+export const fetchCanOn = async (
+  queryClient: QueryClient,
+  capability: Capability,
+  kind: AccessTargetKind,
+  id: string,
+) => {
+  const session = await queryClient.fetchQuery(sessionOptions());
+  if (session?.capabilities?.[capability] === true) return true;
+  if (!session) return false;
+  const permission = permissionCode(capability);
+  const ids = [id];
+  const { granted } = await queryClient.fetchQuery({
+    queryKey: authQueryKeys.access(permission, kind, ids),
+    queryFn: () => checkAccess(permission, kind, ids),
+  });
+  return granted.includes(id);
 };
 
 /** Whether the caller holds `capability` on one target; see `useAccess`. */

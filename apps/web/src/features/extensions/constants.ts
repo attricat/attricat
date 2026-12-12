@@ -28,6 +28,12 @@ export const notificationSeverities = [
 ] as const;
 /** Upper bound for extension-supplied notification text. */
 export const maximumNotificationMessageLength = 512;
+/** Upper bound for an extension-supplied record picker title, in characters. */
+export const maximumRecordPickerTitleLength = 120;
+/** Upper bound for the blueprint code a record picker is restricted to. */
+export const maximumRecordPickerBlueprintCodeLength = 128;
+/** Blueprint codes, as the blueprint definition contract allows them. */
+export const blueprintCodePattern = /^[A-Za-z0-9_-]+$/;
 export const maximumExtensionStorageListLimit = 100;
 export const supportedWorkspaceLayoutVersion = 1;
 export const supportedOutletContextVersion = 1;
@@ -213,6 +219,8 @@ export const extensionCapabilities = {
   navigation: 'client.navigation',
   notification: 'client.notification',
   recordTab: 'client.record_tab',
+  /** Asks the person to choose one record in a host-drawn dialog. */
+  recordsPick: 'client.records.pick',
   refresh: 'client.refresh',
   storage: 'storage.extension',
 } as const;
@@ -251,6 +259,8 @@ export const extensionBrokerMethods = {
   operationsStart: 'operations.start',
   navigate: 'navigate',
   notify: 'notify',
+  /** Opens the host's record picker; answers with the chosen record or null. */
+  recordsPick: 'records.pick',
   refresh: 'refresh',
   /** Native attribute editors only: proposes the field's next value. */
   editorPropose: 'editor.propose',
@@ -286,6 +296,8 @@ export const extensionProtocolErrors = {
   invalidStorageKey: 'Invalid storage key',
   operationInputTooLarge: 'Operation input is too large',
   selectionUnavailable: 'This contribution has no selection context',
+  recordPickerOpen: 'A record picker is already open',
+  recordPickerBlueprintUnavailable: 'Blueprint is unknown or unreadable',
   refreshDenied: 'Refresh denied',
   requestDenied: 'Request denied',
   storageRequestDenied: 'Storage request denied',

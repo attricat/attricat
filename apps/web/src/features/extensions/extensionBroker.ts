@@ -10,6 +10,9 @@ import {
   startExtensionRun,
 } from '../extension-runs/api';
 import { extensionRunScopes } from '../extension-runs/constants';
+import { accessTargetKinds, capabilities } from '../auth/capabilities';
+import { fetchCanOn } from '../auth/useCan';
+import { blueprintByCodeOptions } from '../records/queryOptions';
 import { parseActionContext } from './actions';
 import {
   extensionCommand,
@@ -40,7 +43,11 @@ import {
   operationMethodPrefix,
   contributionKinds,
   extensionOutlets,
+  blueprintCodePattern,
+  maximumRecordPickerBlueprintCodeLength,
+  maximumRecordPickerTitleLength,
 } from './constants';
+import { useRecordPickerStore } from './recordPickerStore';
 import { refreshCurrentRecord } from './refreshRecord';
 import { recordTabKey, type ExtensionRecordTabKey } from './recordTabs';
 import { jsonByteLength, utf8ByteLength } from './utf8';
@@ -77,6 +84,23 @@ const startOperationSchema = z
   .strict();
 const attricatReadSchema = z
   .object({ path: z.string().regex(attricatReadPathPattern) })
+  .strict();
+
+const recordPickSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(1)
+      .max(maximumRecordPickerTitleLength)
+      .optional(),
+    blueprint: z
+      .string()
+      .max(maximumRecordPickerBlueprintCodeLength)
+      .regex(blueprintCodePattern)
+      .optional(),
+    context: z.boolean().optional(),
+  })
   .strict();
 
 const isControlCharacter = (character: string) => {
@@ -185,6 +209,47 @@ const handleAttricatRead = async (
   if (utf8ByteLength(text) > maximumExtensionResponseBytes)
     throw new Error(extensionProtocolErrors.attricatResponseTooLarge);
   return JSON.parse(text) as unknown;
+};
+
+/**
+ * Asks the person to choose one record in the host's picker. A named
+ * blueprint must exist and be one whose records the person may read, so the
+ * call is refused instead of opening an empty picker. Everything the picker
+ * shows is read in the person's own session.
+ */
+const handleRecordPick = (
+  payload: unknown,
+  { queryClient }: BrokerDependencies,
+) => {
+  const request = recordPickSchema.parse(payload ?? {});
+  return useRecordPickerStore.getState().pick(async () => {
+    const blueprint = request.blueprint
+      ? await queryClient
+          .fetchQuery(blueprintByCodeOptions(request.blueprint))
+          .then(({ blueprint }) => blueprint)
+          .catch(() => undefined)
+      : undefined;
+    if (
+      request.blueprint &&
+      (!blueprint ||
+        !(await fetchCanOn(
+          queryClient,
+          capabilities.recordsRead,
+          accessTargetKinds.blueprint,
+          blueprint.id,
+        )))
+    )
+      throw new Error(extensionProtocolErrors.recordPickerBlueprintUnavailable);
+    return {
+      title: request.title,
+      blueprint: blueprint && {
+        id: blueprint.id,
+        code: blueprint.code,
+        name: blueprint.name,
+      },
+      context: request.context ?? false,
+    };
+  });
 };
 
 /**
@@ -331,6 +396,11 @@ export const handleBrokerRequest = async (
     toast.show(notificationSchema.parse(payload));
     return null;
   }
+  if (
+    method === extensionBrokerMethods.recordsPick &&
+    can(extensionCapabilities.recordsPick)
+  )
+    return handleRecordPick(payload, dependencies);
   if (
     method.startsWith(extensionStorageMethodPrefix) &&
     can(extensionCapabilities.storage)

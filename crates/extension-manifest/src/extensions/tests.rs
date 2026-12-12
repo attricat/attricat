@@ -12,11 +12,12 @@ fn host_api_ranges_must_accept_the_supported_abi() {
         "^1.2",
         "^1.3",
         "^1.4",
+        "^1.5",
     ] {
         value.attricat.host_api = range.into();
         assert!(value.validate(SUPPORTED_HOST_API).is_ok(), "{range}");
     }
-    for range in [">=1.5.0, <2.0.0", "^2", "<1.0.0"] {
+    for range in [">=1.6.0, <2.0.0", "^2", "<1.0.0"] {
         value.attricat.host_api = range.into();
         assert!(value.validate(SUPPORTED_HOST_API).is_err(), "{range}");
     }
@@ -1895,4 +1896,16 @@ fn debounced_handlers_have_bounded_windows() {
             .is_err()
     );
     assert!(handler(None, Some(10)).validate(&permissions).is_err());
+}
+
+#[test]
+fn accepts_the_record_picker_capability_and_rejects_unknown_ones() {
+    let mut value = manifest();
+    value.permissions.push(RECORDS_PICK_CAPABILITY.into());
+    assert!(value.validate(SUPPORTED_HOST_API).is_ok());
+    value.permissions.pop();
+    value.optional_permissions = vec![RECORDS_PICK_CAPABILITY.into()];
+    assert!(value.validate(SUPPORTED_HOST_API).is_ok());
+    value.optional_permissions = vec!["client.records.list".into()];
+    assert!(value.validate(SUPPORTED_HOST_API).is_err());
 }

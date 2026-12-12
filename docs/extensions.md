@@ -181,7 +181,9 @@ host ABI 1.2 adds `webhooks.receive` (see
 [Inbound webhooks](#inbound-webhooks-attricathost-12)), record forms add
 `client.form_assist` (see [Form assists](#form-assists)), and the workspace
 agent adds `agent.actions` (see
-[Actions the agent runs](#actions-the-agent-runs)).
+[Actions the agent runs](#actions-the-agent-runs)), and host ABI 1.5 adds
+`client.records.pick` (see `attricat.records.pick` under
+[Client API](#client-api)).
 
 Required `permissions` and `host_permissions` must be granted before an
 extension can be enabled. Optional variants are independently grantable and
@@ -244,9 +246,10 @@ implemented. Attricat does not send outbound webhooks.
 
 The host ABI is the single WIT package `attricat:host` at
 `crates/extension-runtime/wit-host/attricat-extension.wit`, currently
-`attricat:host@1.4.0` (`SUPPORTED_HOST_API` in `crates/extension-manifest`). A
+`attricat:host@1.5.0` (`SUPPORTED_HOST_API` in `crates/extension-manifest`). A
 release's `attricat.host_api` range must accept that version, for example
-`">=1.0.0, <2.0.0"`, `"^1.0"`, `"^1.1"`, `"^1.2"`, `"^1.3"` or `"^1.4"`. A release whose range accepts it may use every
+`">=1.0.0, <2.0.0"`, `"^1.0"`, `"^1.1"`, `"^1.2"`, `"^1.3"`, `"^1.4"` or `"^1.5"`.
+1.5 adds the client method `records.pick` and leaves the WIT unchanged. A release whose range accepts it may use every
 server and client feature in one component: event handlers, client commands,
 typed reads and writes, scoped configuration, scheduled, connector and
 interactive operations, artifacts, transfer, connector jobs, inbound webhooks,
@@ -2415,6 +2418,28 @@ passes that same object to `mount`. It may use only granted operations:
 - `attricat.notify({ message, severity? })` requires `client.notification`;
   messages are trimmed and limited to 512 characters and are displayed through
   a host-owned accessible notification surface.
+- `attricat.records.pick({ title?, blueprint?, context? })` requires
+  `client.records.pick` and works in frames (routes, panels, dialogs) and
+  native UI alike. Attricat opens its own record picker and answers with the
+  record the person chose, so a contribution can let someone choose a record
+  without listing or searching the catalog itself. Everything the picker shows
+  is read in the person's session: only blueprints whose records they may
+  read, and only records they may read. The grant is low-risk: it reveals one
+  record ID, and only one the person chose and may read.
+  `title` (1–120 characters) replaces the dialog's "Choose a record".
+  `blueprint` is a blueprint code that restricts the picker; without it the
+  person picks a blueprint first. An unknown blueprint, or one the person may
+  not read, rejects the call without opening the picker. `context: true` also
+  asks for a context. Unknown keys are rejected. Only one picker is open at a
+  time: a call while one is open rejects. The call resolves to
+  `{ record_id, blueprint: { id, code, version, name }, label, context_id? }`,
+  where `version` is the record's blueprint revision, `label` is the record's
+  display label as Attricat shows it, and `context_id` is present only when
+  `context` was `true`. It resolves to `null` when the person cancels, presses
+  Escape or clicks outside the dialog; focus then returns to the caller. To
+  read the chosen record, call
+  `attricat.request('/api/v1/records/' + record_id)` (needs `attricat.read`).
+  Values resolved in a context are not available through `request` yet.
 - `attricat.request(path)` requires `attricat.read` and is limited to `GET`
   reads of `/api/records`, `/api/v1/records/:uuid`, or the exact revision
   route `/api/blueprints/:uuid/versions/:positive-version`. Responses are

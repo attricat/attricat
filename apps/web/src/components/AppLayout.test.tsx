@@ -52,6 +52,9 @@ vi.mock('../features/auth/api', () => ({
 vi.mock('../features/extensions/ExtensionActionDialogHost', () => ({
   ExtensionActionDialogHost: () => null,
 }));
+vi.mock('../features/extensions/ExtensionRecordPickerHost', () => ({
+  ExtensionRecordPickerHost: () => null,
+}));
 vi.mock('../features/extension-runs/ExtensionRunWatcher', () => ({
   ExtensionRunWatcher: () => null,
 }));

@@ -2554,6 +2554,16 @@
     "paletteSearch": "Search actions",
     "paletteEmpty": "This page offers no extension actions.",
     "actionConfirm": "Continue",
+    "recordPicker": {
+      "title": "Choose a record",
+      "choose": "Choose",
+      "blueprint": "Blueprint",
+      "record": "Record",
+      "noBlueprints": "You can’t read records of any blueprint."
+    },
+    "capabilityDescriptions": {
+      "recordsPick": "Asks the person to choose a record in an Attricat dialog. The extension learns only the record the person chose, and only one they may read."
+    },
     "actionRunning": "Running “{{action}}”…",
     "actionDialogRecord": "Applies to this record.",
     "actionDialogSelection_one": "Applies to {{count}} selected record.",

@@ -1,4 +1,4 @@
-//! Host implementation of the `attricat:host` ABI, currently 1.4.0.
+//! Host implementation of the `attricat:host` ABI, currently 1.5.0.
 //!
 //! Every import is linked for every invocation; the host instantiates the
 //! component once and loads only the export the invocation needs, so a
@@ -26,9 +26,9 @@ pub(super) mod host_unified {
         inline: "
             package attricat:host-bindings;
             world host {
-                include attricat:host/attricat-extension@1.4.0;
-                include attricat:host/webhook-extension@1.4.0;
-                include attricat:host/command-extension@1.4.0;
+                include attricat:host/attricat-extension@1.5.0;
+                include attricat:host/webhook-extension@1.5.0;
+                include attricat:host/command-extension@1.5.0;
             }
         ",
         world: "attricat:host-bindings/host",

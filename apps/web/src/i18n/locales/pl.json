@@ -2660,6 +2660,16 @@
     "paletteSearch": "Szukaj akcji",
     "paletteEmpty": "Ta strona nie oferuje akcji rozszerzeń.",
     "actionConfirm": "Kontynuuj",
+    "recordPicker": {
+      "title": "Wybierz rekord",
+      "choose": "Wybierz",
+      "blueprint": "Schemat",
+      "record": "Rekord",
+      "noBlueprints": "Nie możesz odczytywać rekordów żadnego schematu."
+    },
+    "capabilityDescriptions": {
+      "recordsPick": "Prosi o wybranie rekordu w oknie Attricat. Rozszerzenie poznaje tylko wybrany rekord i tylko taki, który ta osoba może odczytać."
+    },
     "actionRunning": "Trwa „{{action}}”…",
     "actionDialogRecord": "Dotyczy tego rekordu.",
     "actionDialogSelection_one": "Dotyczy {{count}} zaznaczonego rekordu.",
