@@ -5,8 +5,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { makeTheme } from '../../../app/theme';
 import '../../../i18n';
 import type { StatusConfiguration } from '../../records/status';
-import { StatusEditor } from './editors';
-import { StatusValue } from './values';
+import { StatusEditor, StatusValue } from './statusControl';
 
 const attribute = { code: 'Status', value_type: 'string' as const };
 

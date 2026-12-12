@@ -13,7 +13,7 @@ import { AttributeValueText } from './AttributeValueText';
 import { formatAttributeValue } from './formatAttributeValue';
 import { attributeValueTypes } from '../../../records/valueTypes';
 import { statusConfiguration } from '../../../records/status';
-import { StatusValue } from '../../controls/values';
+import { StatusValue } from '../../controls/statusControl';
 import { principalConfiguration } from '../../../principals/principal';
 import { PrincipalValue } from '../../../principals/PrincipalValue';
 import {

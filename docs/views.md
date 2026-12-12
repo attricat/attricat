@@ -493,8 +493,8 @@ See [Attribute editors](extensions.md#attribute-editors).
 
 Component IDs use dot-delimited lowercase, underscore-separated segments. The frontend registry lives at
 `apps/web/src/features/views/components/registry.ts`. Layout and
-relationship components have their own modules in that directory; the string
-field controls below live together in `apps/web/src/features/views/controls`.
+relationship components have their own modules in that directory; the field
+controls below live together in `apps/web/src/features/views/controls`.
 `RecordView` resolves a blueprint reference through this registry and isolates
 field renderers with an error boundary.
 
@@ -504,20 +504,21 @@ component's version, props, placement, value type, and required `display` or
 `edit` capability. Keep this contract synchronized with the TypeScript
 definition. `registry.test.ts` verifies that their metadata is identical.
 
-### String field controls
+### Field controls
 
-These controls change how a `string` attribute is shown and edited. They are
-opt-in per detail field or table column: unconfigured string fields keep the standard text input and
-plain-text display. None of them accepts props, and none changes what is
-stored.
+These controls change how an attribute of one value type is shown and edited.
+They are opt-in per detail field or table column: unconfigured fields keep the
+standard input and display for their value type. None of them accepts props,
+and none changes what is stored.
 
-| Control | Display (detail field, table column) | Paired editor |
-| --- | --- | --- |
-| Color | `attricat.color_display@1` | `attricat.color_edit@1` |
-| Email | `attricat.email_display@1` | `attricat.email_edit@1` |
-| URL | `attricat.url_display@1` | `attricat.url_edit@1` |
-| Phone | `attricat.phone_display@1` | `attricat.phone_edit@1` |
-| Markdown | `attricat.markdown_display@1` (detail field only) | `attricat.markdown_edit@1` |
+| Control | Value type | Display (detail field, table column) | Paired editor |
+| --- | --- | --- | --- |
+| Color | `string` | `attricat.color_display@1` | `attricat.color_edit@1` |
+| Email | `string` | `attricat.email_display@1` | `attricat.email_edit@1` |
+| URL | `string` | `attricat.url_display@1` | `attricat.url_edit@1` |
+| Phone | `string` | `attricat.phone_display@1` | `attricat.phone_edit@1` |
+| Markdown | `string` | `attricat.markdown_display@1` (detail field only) | `attricat.markdown_edit@1` |
+| Star rating | `integer` | `attricat.star_rating_display@1` | `attricat.star_rating_edit@1` |
 
 ```yaml
 views:
@@ -536,16 +537,19 @@ views:
 
 Shared behavior:
 
-- The color, email and URL editors validate in the web app only, as the user
-  types and again before the field is saved (on Save in the create form).
+- The color, email, URL and star rating editors validate in the web app only,
+  as the value changes and again before the field is saved (on Save in the
+  create form).
   Choosing a component does not constrain API, CLI or agent writes; add an
   attribute `value_schema` or the blueprint `record_schema` for that.
-- Values are trimmed before saving, except Markdown, which is stored verbatim.
+- String values are trimmed before saving, except Markdown, which is stored
+  verbatim.
   Clearing an optional value unsets it; required, readonly, context and draft
   behavior is the same as for other fields.
 - Display controls never hide data. A stored value the control cannot use
-  (for example a malformed URL) is shown as plain text without a link or
-  swatch. Links do not trigger the surrounding table row.
+  (for example a malformed URL, or a rating of 42) is shown as plain text
+  without a link, swatch or stars. Links do not trigger the surrounding table
+  row.
 
 #### Color
 
@@ -586,6 +590,16 @@ links are limited to HTTP(S), `mailto:`, relative paths and fragments. The
 source is stored exactly as typed, including indentation and trailing spaces;
 whitespace-only input counts as unset. Record comments use the same renderer
 and link policy.
+
+#### Star rating
+
+A whole number from 0 to 10 (`STAR_RATING_MAX`) shown as ten stars with the
+number beside them, since ten stars are slow to count. The editor is changed
+with clicks: a star sets that many, and the last filled star clicked again
+sets 0. Because 0 is a rating, unsetting is separate: an optional rating has a
+clear button, a required one has none. On the record page every click saves at
+once, like other choices. The arrow keys move the rating too. For API-wide
+enforcement add `value_schema: '{"type":"integer","minimum":0,"maximum":10}'`.
 
 ### Status attributes
 

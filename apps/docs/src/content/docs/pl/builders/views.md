@@ -356,7 +356,7 @@ Schemat znika wtedy z listy schematów **Przeglądarki rekordów**, z przeglądu
 
 ## Kontrolki pól
 
-Atrybut `string` jest domyślnie zwykłym tekstem. Aby pokazać go jako kolor, adres e-mail, URL, numer telefonu lub Markdown, wskaż komponent wyświetlania w jego polu szczegółów (lub kolumnie tabeli). Tam, gdzie pole jest edytowalne, aplikacja internetowa używa kontrolki powiązanej z tym komponentem wyświetlania:
+Atrybut `string` jest domyślnie zwykłym tekstem, a atrybut `integer` liczbą. Aby pokazać tekst jako kolor, adres e-mail, URL, numer telefonu lub Markdown albo liczbę całkowitą jako ocenę w gwiazdkach, wskaż komponent wyświetlania w polu szczegółów (lub kolumnie tabeli). Tam, gdzie pole jest edytowalne, aplikacja internetowa używa kontrolki powiązanej z tym komponentem wyświetlania:
 
 ```yaml
 views:
@@ -383,8 +383,9 @@ views:
 | URL | `attricat.url_display` | Tylko bezwzględne adresy `http://` lub `https://`. Linki otwierają się w nowej karcie. |
 | Telefon | `attricat.phone_display` | Zapisywany tak, jak go wpisano. Numery zaczynające się od `+` i numeru kierunkowego kraju stają się linkami `tel:`; numer wewnętrzny można poprzedzić `ext.` lub `x`. |
 | Markdown | `attricat.markdown_display` | CommonMark z kartami **Edytuj** i **Podgląd**. Na stronie rekordu ustawiona wartość jest pokazywana sformatowana, dopóki nie zdecydujesz się jej edytować. Surowy HTML jest pomijany, obrazy pokazują tekst alternatywny, a linki są ograniczone do HTTP(S), `mailto:`, ścieżek względnych i fragmentów. Tekst jest zapisywany dokładnie tak, jak go wpisano, łącznie z białymi znakami. Niedostępny w kolumnach tabeli. |
+| Ocena w gwiazdkach | `attricat.star_rating_display` | Dla atrybutów `integer`: liczba całkowita od 0 do 10, pokazywana jako dziesięć gwiazdek z liczbą obok. Kliknij gwiazdkę, aby ustawić tyle gwiazdek; kliknij ponownie ostatnią wypełnioną gwiazdkę, aby ustawić 0. Ocena opcjonalna ma przycisk, który ją czyści. |
 
-Wartości, które nie pasują do kontrolki, np. starsze dane, nadal są widoczne jako zwykły tekst bez linku i próbki. Pola bez komponentu korzystają ze standardowego edytora dla swojego typu wartości.
+Wartości, które nie pasują do kontrolki, np. starsze dane, nadal są widoczne jako zwykły tekst bez linku, próbki i gwiazdek. Pola bez komponentu korzystają ze standardowego edytora dla swojego typu wartości.
 
 Kontrolki edycji walidują wartości tylko w aplikacji internetowej. Aby odrzucać błędne wartości również z API, CLI i importów, dodaj `value_schema` lub `record_schema`; zobacz [Walidacja](/pl/builders/validation/).
 

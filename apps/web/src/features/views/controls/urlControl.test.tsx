@@ -4,8 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ThemeProvider } from '@mui/material';
 import { makeTheme } from '../../../app/theme';
 import '../../../i18n';
-import { UrlEditor } from './editors';
-import { UrlValue } from './values';
+import { UrlEditor, UrlValue } from './linkControls';
 
 const attribute = {
   code: 'website',

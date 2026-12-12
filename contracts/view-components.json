@@ -81,6 +81,22 @@
       "allowed_props": []
     },
     {
+      "id": "attricat.star_rating_display",
+      "version": 1,
+      "capabilities": ["display"],
+      "placements": ["field", "table"],
+      "value_types": ["integer"],
+      "allowed_props": []
+    },
+    {
+      "id": "attricat.star_rating_edit",
+      "version": 1,
+      "capabilities": ["edit"],
+      "placements": ["field"],
+      "value_types": ["integer"],
+      "allowed_props": []
+    },
+    {
       "id": "attricat.field_display",
       "version": 1,
       "capabilities": ["display"],

@@ -356,7 +356,7 @@ The blueprint then no longer appears in the Explorer's blueprint list, in the **
 
 ## Field controls
 
-A `string` attribute is plain text by default. To show it as a color, email address, URL, phone number, or Markdown, name a display component on its detail field (or table column). Where the field is editable, the web app uses the input that goes with that display component:
+A `string` attribute is plain text by default, and an `integer` attribute a number. To show a string as a color, email address, URL, phone number, or Markdown, or an integer as a star rating, name a display component on its detail field (or table column). Where the field is editable, the web app uses the input that goes with that display component:
 
 ```yaml
 views:
@@ -383,8 +383,9 @@ views:
 | URL | `attricat.url_display` | Absolute `http://` or `https://` URLs only. Links open in a new tab. |
 | Phone | `attricat.phone_display` | Stored as typed. Numbers starting with `+` and a country code become `tel:` links; extensions can use `ext.` or `x`. |
 | Markdown | `attricat.markdown_display` | CommonMark with **Write** and **Preview** tabs. On the record page a set value shows formatted until you choose to edit it. Raw HTML is ignored, images show their alt text, and links are limited to HTTP(S), `mailto:`, relative paths, and fragments. Text is stored exactly as typed, including whitespace. Not available for table columns. |
+| Star rating | `attricat.star_rating_display` | For `integer` attributes: a whole number from 0 to 10, shown as ten stars with the number beside them. Click a star to set that many; click the last filled star again for 0. An optional rating has a button that clears it. |
 
-Values that do not fit the control, such as older data, are still shown, as plain text without a link or swatch. Fields without a component use the standard editor for their value type.
+Values that do not fit the control, such as older data, are still shown, as plain text without a link, swatch, or stars. Fields without a component use the standard editor for their value type.
 
 The edit controls validate only in the web app. To reject bad values from the API, CLI, and imports too, add a `value_schema` or `record_schema`; see [Validation](/builders/validation/).
 

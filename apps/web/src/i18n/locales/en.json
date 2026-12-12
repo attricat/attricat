@@ -1500,7 +1500,9 @@
         "email": "Email address",
         "url": "Web address (URL)",
         "phone": "Phone number",
-        "markdown": "Markdown"
+        "markdown": "Markdown",
+        "defaultNumber": "Number",
+        "starRating": "Star rating"
       },
       "text": "Text",
       "label": "Label",
@@ -2834,6 +2836,11 @@
     "urlOpenNewTab": "{{url}} (opens in a new tab)",
     "callPhone": "Call {{number}}",
     "emailTo": "Email {{address}}",
+    "starRatingStars": "{{value}} out of {{max}} stars",
+    "starRatingValue": "{{value}} / {{max}}",
+    "starRatingInvalid": "Choose a whole number of stars from 0 to {{max}}.",
+    "starRatingClear": "Clear rating",
+    "starRatingClearFor": "Clear rating of {{attribute}}",
     "notSet": "Not set",
     "yes": "Yes",
     "no": "No",

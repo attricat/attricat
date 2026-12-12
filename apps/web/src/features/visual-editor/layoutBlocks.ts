@@ -85,16 +85,29 @@ export const blockIcon = (
     ? fieldKindIcons[attribute.kind]
     : (blockIcons[block.type] ?? SquareDashedIcon);
 
-/** Display controls a text field can use: their component IDs by name. */
-export const textDisplays = {
-  color: VIEW_COMPONENT_IDS.colorDisplay,
-  email: VIEW_COMPONENT_IDS.emailDisplay,
-  url: VIEW_COMPONENT_IDS.urlDisplay,
-  phone: VIEW_COMPONENT_IDS.phoneDisplay,
-  markdown: VIEW_COMPONENT_IDS.markdownDisplay,
-} as const;
-export const textDisplayComponents: readonly string[] =
-  Object.values(textDisplays);
+/**
+ * Display controls a field can use, by what it holds: the name of the
+ * built-in display and each control's component ID by name. The names are
+ * keys of `blueprintVisual.layout.displays`.
+ */
+export const fieldDisplays: Partial<
+  Record<FieldKind, { default: string; controls: Record<string, string> }>
+> = {
+  [fieldKinds.text]: {
+    default: 'default',
+    controls: {
+      color: VIEW_COMPONENT_IDS.colorDisplay,
+      email: VIEW_COMPONENT_IDS.emailDisplay,
+      url: VIEW_COMPONENT_IDS.urlDisplay,
+      phone: VIEW_COMPONENT_IDS.phoneDisplay,
+      markdown: VIEW_COMPONENT_IDS.markdownDisplay,
+    },
+  },
+  [fieldKinds.integer]: {
+    default: 'defaultNumber',
+    controls: { starRating: VIEW_COMPONENT_IDS.starRatingDisplay },
+  },
+};
 
 /** The path of the list holding a container's blocks, or a group's. */
 export const childListPath = (path: LayoutPath): LayoutPath => [

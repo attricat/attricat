@@ -43,7 +43,7 @@ import { LabeledIconButton } from '../../../components/LabeledIconButton';
 import { lexiconText } from '../../lexicon/lexicon';
 import { DEFAULT_GRID_COLUMNS, MAX_GRID_COLUMNS } from '../../views/constants';
 import { namedViews, viewBlockTypes } from '../../views/schemas';
-import { definitionKeys, fieldKinds } from '../constants';
+import { definitionKeys } from '../constants';
 import {
   addGroup,
   insertBlock,
@@ -63,8 +63,7 @@ import {
   blockTypeLabelKey,
   childListPath,
   firstListOf,
-  textDisplayComponents,
-  textDisplays,
+  fieldDisplays,
   wrappingTypes,
 } from '../layoutBlocks';
 import {
@@ -411,11 +410,15 @@ export const BlockSettings = ({
   const attribute =
     block.field === undefined ? undefined : attributes.get(block.field);
   const settings: ReactNode[] = [];
+  const displays =
+    block.type === viewBlockTypes.field && attribute
+      ? fieldDisplays[attribute.kind]
+      : undefined;
+  // A component the menu does not offer was set in YAML and stays there.
   if (
-    block.type === viewBlockTypes.field &&
-    attribute?.kind === fieldKinds.text &&
+    displays &&
     (block.component === undefined ||
-      textDisplayComponents.includes(block.component))
+      Object.values(displays.controls).includes(block.component))
   )
     settings.push(
       <TextField
@@ -433,9 +436,9 @@ export const BlockSettings = ({
         value={block.component ?? defaultDisplay}
       >
         <MenuItem value={defaultDisplay}>
-          {t('blueprintVisual.layout.displays.default')}
+          {t(`blueprintVisual.layout.displays.${displays.default}`)}
         </MenuItem>
-        {Object.entries(textDisplays).map(([name, id]) => (
+        {Object.entries(displays.controls).map(([name, id]) => (
           <MenuItem key={id} value={id}>
             {t(`blueprintVisual.layout.displays.${name}`)}
           </MenuItem>

@@ -6,7 +6,7 @@ import type { Attribute, ComponentReference } from '../../records/api';
 import { RecordAttributeEditor } from '../../records/components/RecordAttributeEditor';
 import { RecordFormAttributeEditor } from '../../records/components/RecordFormAttributeEditor';
 import { RecordView } from '../components/RecordView';
-import { PhoneValue } from './values';
+import { PhoneValue } from './linkControls';
 
 const attribute: Attribute = { code: 'phone', value_type: 'string' };
 const component: ComponentReference = {

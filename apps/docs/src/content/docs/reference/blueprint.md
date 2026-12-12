@@ -634,7 +634,7 @@ views:
 | `columns` | list of mappings | Column definitions. Must be non-empty with unique `field` values. |
 | `columns[].field` | string | A local scalar attribute, a local relationship (the linked records' labels, up to five, of any target blueprint), a local file attribute with a compatible renderer, or a path of up to three relationship hops ending in a scalar attribute, such as `family.product_type.name`. A hop may link to several blueprints; the next attribute must then have one value type on every blueprint that declares it. |
 | `columns[].label` | string | Column header. Defaults to the attribute name; for a relationship path, to the related blueprint's name and the field's name, such as "Customer: Name" (only the field's name when several linked blueprints declare it). |
-| `columns[].renderer` | component reference | `attricat.table_image@1`, a string display component (`attricat.color_display@1`, `attricat.email_display@1`, `attricat.url_display@1`, or `attricat.phone_display@1`), or an extension's table cell. |
+| `columns[].renderer` | component reference | `attricat.table_image@1`, a field control's display component (`attricat.color_display@1`, `attricat.email_display@1`, `attricat.url_display@1`, `attricat.phone_display@1`, or `attricat.star_rating_display@1`), or an extension's table cell. |
 | `columns[].link` | boolean | Default `false`. On a relationship column or a relationship path, each value links to the record it comes from. Not allowed on local scalar or file columns, or with `renderer`. |
 | `columns[].suffix` | list of paths | On a `number` or `integer` column, one to four paths whose first value is shown after each number as its unit. See [Units after numbers](/builders/views/#units-after-numbers). |
 | `component` | component reference | Optional table component. |
@@ -713,6 +713,7 @@ Built-in components:
 | `attricat.url_display` | 1 | `field` (detail), table column `renderer` | `string` | |
 | `attricat.phone_display` | 1 | `field` (detail), table column `renderer` | `string` | |
 | `attricat.markdown_display` | 1 | `field` (detail) | `string` | |
+| `attricat.star_rating_display` | 1 | `field` (detail), table column `renderer` | `integer` | |
 
 Where a `detail` field is editable, the web app uses the input that goes with its display component, or the standard editor for the value type. See [Field controls](/builders/views/#field-controls) for how these behave.
 

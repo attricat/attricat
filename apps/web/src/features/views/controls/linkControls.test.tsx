@@ -2,7 +2,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import '../../../i18n';
-import { EmailEditor, PhoneEditor, UrlEditor } from './editors';
+import { EmailEditor, PhoneEditor, UrlEditor } from './linkControls';
 
 const attribute = (code: string) => ({
   code,

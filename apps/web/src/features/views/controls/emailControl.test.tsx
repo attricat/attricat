@@ -5,8 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ThemeProvider } from '@mui/material';
 import { makeTheme } from '../../../app/theme';
 import '../../../i18n';
-import { EmailEditor } from './editors';
-import { EmailValue } from './values';
+import { EmailEditor, EmailValue } from './linkControls';
 import { RecordView } from '../components/RecordView';
 import { BlueprintViewsPreview } from '../../blueprints/BlueprintViewsPreview';
 

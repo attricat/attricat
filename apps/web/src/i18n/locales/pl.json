@@ -1568,7 +1568,9 @@
         "email": "Adres e-mail",
         "url": "Adres internetowy (URL)",
         "phone": "Numer telefonu",
-        "markdown": "Markdown"
+        "markdown": "Markdown",
+        "defaultNumber": "Liczba",
+        "starRating": "Ocena w gwiazdkach"
       },
       "text": "Tekst",
       "label": "Etykieta",
@@ -2944,6 +2946,11 @@
     "urlOpenNewTab": "{{url}} (otwiera się w nowej karcie)",
     "callPhone": "Zadzwoń pod {{number}}",
     "emailTo": "Napisz do {{address}}",
+    "starRatingStars": "{{value}} z {{max}} gwiazdek",
+    "starRatingValue": "{{value}} / {{max}}",
+    "starRatingInvalid": "Wybierz całkowitą liczbę gwiazdek od 0 do {{max}}.",
+    "starRatingClear": "Wyczyść ocenę",
+    "starRatingClearFor": "Wyczyść ocenę: {{attribute}}",
     "notSet": "Nie ustawiono",
     "yes": "Tak",
     "no": "Nie",

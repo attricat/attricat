@@ -13,6 +13,8 @@ export const VIEW_COMPONENT_IDS = {
   fieldEdit: 'attricat.field_edit',
   phoneDisplay: 'attricat.phone_display',
   phoneEdit: 'attricat.phone_edit',
+  starRatingDisplay: 'attricat.star_rating_display',
+  starRatingEdit: 'attricat.star_rating_edit',
   incomingRelationshipListDisplay:
     'attricat.incoming_relationship_list_display',
   relationshipHierarchy: 'attricat.relationship_hierarchy',

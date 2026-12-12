@@ -1,5 +1,5 @@
 import type { Attribute, ComponentReference } from '../../records/api';
-import { stringControlComponents } from '../controls/definitions';
+import { fieldControlComponents } from '../controls/definitions';
 import { fieldDisplayComponent } from './FieldDisplay';
 import { fieldEditComponent } from './FieldEdit';
 import { relationshipListDisplayComponent } from './RelationshipListDisplay';
@@ -18,7 +18,7 @@ import type {
 } from './componentTypes';
 
 export const viewComponents: readonly ViewComponentDefinition[] = [
-  ...stringControlComponents,
+  ...fieldControlComponents,
   fieldDisplayComponent,
   fieldEditComponent,
   relationshipListDisplayComponent,

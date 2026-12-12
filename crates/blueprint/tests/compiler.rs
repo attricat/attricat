@@ -936,6 +936,44 @@ views:
 }
 
 #[test]
+fn validates_star_rating_components() {
+    let source = r#"
+format_version: 1
+code: review
+name: Review
+kind: record
+attributes:
+  - code: score
+    value_type: integer
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [score]
+  detail:
+    type: stack
+    children:
+      - type: field
+        field: score
+        component: {id: attricat.star_rating_display, version: 1}
+  table:
+    type: table
+    columns:
+      - field: score
+        renderer: {id: attricat.star_rating_display, version: 1}
+"#;
+    assert!(compile(parse(source).unwrap(), &[], source).is_ok());
+    for invalid in [
+        source.replace("value_type: integer", "value_type: number"),
+        source.replace("value_type: integer", "value_type: string"),
+        source.replace("attricat.star_rating_display", "attricat.star_rating_edit"),
+        source.replace("version: 1}", "version: 2}"),
+        source.replace("version: 1}", "version: 1, props: {max: 5}}"),
+    ] {
+        assert!(compile(parse(&invalid).unwrap(), &[], &invalid).is_err());
+    }
+}
+
+#[test]
 fn compiles_json_schema_contracts() {
     let source = r#"
 format_version: 1

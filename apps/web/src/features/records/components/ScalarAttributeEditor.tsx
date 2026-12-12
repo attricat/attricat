@@ -8,7 +8,7 @@ import type {
 } from '../api';
 import { resolveValueEditor } from '../../views/components/registry';
 import type { ValueEditorProps } from '../../views/components/componentTypes';
-import { StatusEditor } from '../../views/controls/editors';
+import { StatusEditor } from '../../views/controls/statusControl';
 import {
   BooleanEditor,
   ChoiceEditor,

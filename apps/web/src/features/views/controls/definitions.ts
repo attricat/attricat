@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { attributeValueTypes } from '../../records/valueTypes';
 import { VIEW_COMPONENT_IDS, VIEW_COMPONENT_VERSION } from '../constants';
 import type {
   ValueEditorProps,
@@ -6,45 +7,52 @@ import type {
   ViewComponentDefinition,
 } from '../components/componentTypes';
 import { validateColor } from './color';
-import {
-  ColorEditor,
-  EmailEditor,
-  MarkdownFieldEditor,
-  PhoneEditor,
-  UrlEditor,
-} from './editors';
+import { ColorEditor, ColorValue } from './colorControl';
 import { validateEmail } from './email';
-import { validateUrl } from './url';
 import {
-  ColorValue,
+  EmailEditor,
   EmailValue,
-  MarkdownValue,
+  PhoneEditor,
   PhoneValue,
+  UrlEditor,
   UrlValue,
-} from './values';
+} from './linkControls';
+import { MarkdownFieldEditor, MarkdownValue } from './markdownControl';
+import { validateStarRating } from './starRating';
+import { StarRatingEditor, StarRatingValue } from './starRatingControl';
+import { validateUrl } from './url';
 
 /*
- * Opt-in controls for plain `string` attributes. They change presentation and
- * web-form validation only; persisted constraints belong in JSON Schema.
+ * Opt-in controls for a field of one value type: a display component and the
+ * edit component it is paired with. They change presentation and web-form
+ * validation only; persisted constraints belong in JSON Schema.
  */
 
-const stringDisplay = (
+type ValueType = ViewComponentDefinition['value_types'][number];
+type Placements = ViewComponentDefinition['placements'];
+
+const detailAndTable: Placements = ['field', 'table'];
+const detailOnly: Placements = ['field'];
+
+const controlDisplay = (
+  valueType: ValueType,
   id: string,
   editComponentId: string,
   valueRenderer: ValueRenderer,
-  placements: ViewComponentDefinition['placements'] = ['field', 'table'],
+  placements: Placements = detailAndTable,
 ): ViewComponentDefinition => ({
   id,
   editComponentId,
   version: VIEW_COMPONENT_VERSION,
   capabilities: ['display'],
   placements,
-  value_types: ['string'],
+  value_types: [valueType],
   allowed_props: [],
   valueRenderer,
 });
 
-const stringEdit = (
+const controlEdit = (
+  valueType: ValueType,
   id: string,
   valueEditor: ComponentType<ValueEditorProps>,
   behavior: Pick<
@@ -55,12 +63,15 @@ const stringEdit = (
   id,
   version: VIEW_COMPONENT_VERSION,
   capabilities: ['edit'],
-  placements: ['field'],
-  value_types: ['string'],
+  placements: detailOnly,
+  value_types: [valueType],
   allowed_props: [],
   valueEditor,
   ...behavior,
 });
+
+const stringDisplay = controlDisplay.bind(null, attributeValueTypes.string);
+const stringEdit = controlEdit.bind(null, attributeValueTypes.string);
 
 const colorDisplayComponent = stringDisplay(
   VIEW_COMPONENT_IDS.colorDisplay,
@@ -110,7 +121,7 @@ const markdownDisplayComponent = stringDisplay(
   VIEW_COMPONENT_IDS.markdownDisplay,
   VIEW_COMPONENT_IDS.markdownEdit,
   MarkdownValue,
-  ['field'],
+  detailOnly,
 );
 const markdownEditComponent = stringEdit(
   VIEW_COMPONENT_IDS.markdownEdit,
@@ -118,8 +129,21 @@ const markdownEditComponent = stringEdit(
   { preservesWhitespace: true, editsOnRequest: true },
 );
 
+const starRatingDisplayComponent = controlDisplay(
+  attributeValueTypes.integer,
+  VIEW_COMPONENT_IDS.starRatingDisplay,
+  VIEW_COMPONENT_IDS.starRatingEdit,
+  StarRatingValue,
+);
+const starRatingEditComponent = controlEdit(
+  attributeValueTypes.integer,
+  VIEW_COMPONENT_IDS.starRatingEdit,
+  StarRatingEditor,
+  { validateValue: validateStarRating },
+);
+
 /** Registered in this order; `contracts/view-components.json` must match. */
-export const stringControlComponents = [
+export const fieldControlComponents = [
   colorDisplayComponent,
   colorEditComponent,
   emailDisplayComponent,
@@ -130,4 +154,6 @@ export const stringControlComponents = [
   phoneEditComponent,
   markdownDisplayComponent,
   markdownEditComponent,
+  starRatingDisplayComponent,
+  starRatingEditComponent,
 ];

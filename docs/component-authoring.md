@@ -12,19 +12,25 @@ applicability metadata, and any renderer or editor it implements. The central
 definition and exposes the runtime lookup map.
 
 Layout, relationship and table components have one module each in
-`views/components`. The string field controls (color, email, URL, phone,
-Markdown) share `apps/web/src/features/views/controls`:
+`views/components`. The field controls (color, email, URL, phone, Markdown,
+star rating) share `apps/web/src/features/views/controls`:
 
 | File | Contents |
 | --- | --- |
-| `color.ts`, `email.ts`, `phone.ts`, `url.ts` | Pure value policies (parsing, link targets) and form validators. |
-| `TextControl.tsx` | `TextControlEditor` (single-line input) and `LinkedTextValue` (text that links when its policy allows). |
-| `editors.tsx`, `values.tsx` | One editor and one renderer per control, plus the status editor and status chip. |
-| `definitions.ts` | The registered display/edit definitions, built with `stringDisplay` and `stringEdit`. |
+| `color.ts`, `email.ts`, `phone.ts`, `url.ts`, `starRating.ts` | Pure value policies (parsing, link targets, limits) and form validators. |
+| `colorControl.tsx`, `linkControls.tsx`, `markdownControl.tsx`, `starRatingControl.tsx` | Each control's editor and value renderer. `linkControls.tsx` holds email, URL and phone. |
+| `TextControl.tsx` | `TextControlEditor` (single-line input) and `LinkedTextValue` (text that links when its policy allows), which the link controls build on. |
+| `definitions.ts` | The registered display/edit definitions, built with `controlDisplay` and `controlEdit`. |
+| `statusControl.tsx`, `choiceControls.tsx` | Editors and displays selected by the attribute, not by a component: status, `enum` choices and yes/no. |
 
-A new string control usually needs a policy function, a few lines in
-`editors.tsx` and `values.tsx`, and two `definitions.ts` entries. The display
-entry names its edit counterpart (`stringDisplay(id, editComponentId, …)`).
+A new control needs a policy module, a control module with its editor and
+renderer, and two `definitions.ts` entries: `controlDisplay(valueType, id,
+editComponentId, renderer)` names its edit counterpart, and
+`controlEdit(valueType, id, editor, behavior)` carries the form behavior.
+`stringDisplay` and `stringEdit` are the two with `string` filled in. To offer
+the control in the Views tab, add it to `fieldDisplays` in
+`features/visual-editor/layoutBlocks.ts` under the field kind it applies to,
+with a label under `blueprintVisual.layout.displays` in both locales.
 
 The Rust blueprint compiler uses `contracts/view-components.json` to validate
 blueprint references before they reach the client. The TypeScript registry is
@@ -38,11 +44,11 @@ See [JSON Schema Validation](json-schema-validation.md) for that contract.
 ## Add A Component
 
 1. Create a component module under
-   `apps/web/src/features/views/components` (or add a string control
+   `apps/web/src/features/views/components` (or add a field control
    to `views/controls`, as above).
 2. Export a definition that `satisfies ViewComponentDefinition`.
-3. Add that definition to `viewComponents` in `registry.ts` (string controls
-   are registered through `stringControlComponents`).
+3. Add that definition to `viewComponents` in `registry.ts` (field controls
+   are registered through `fieldControlComponents`).
 4. Add equivalent metadata to `contracts/view-components.json` in the same
    order.
 5. Add the component reference to a blueprint view where it is applicable.
@@ -120,7 +126,11 @@ On the record page, `RecordInlineFields` hosts each editor in an
 `InlineFieldEditor` and saves it through `useRecordFieldSaves`; the create and
 migration forms keep their state in `RecordForm`. An edit component may supply
 a `valueEditor` that receives `ValueEditorProps` (attribute, string value,
-disabled, required, error, helper text and `onChange`).
+disabled, required, error, helper text and `onChange`). The value is the
+field's text whatever the attribute's type: an integer control reads and
+reports `"7"`, and the form converts it when saving. A change made without
+typing, such as a click on a star or a picked color, saves at once on the
+record page; typing saves when focus leaves the field.
 
 `ScalarAttributeEditor` (`features/records/components`) picks the editor for
 a scalar attribute on the record page, in the record form and in the blueprint

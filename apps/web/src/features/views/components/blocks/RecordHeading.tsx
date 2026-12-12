@@ -8,7 +8,7 @@ import {
   type ViewDefinition,
 } from '../../../records/api';
 import { statusConfiguration } from '../../../records/status';
-import { StatusValue } from '../../controls/values';
+import { StatusValue } from '../../controls/statusControl';
 import { FieldErrorBoundary } from '../boundaries/FieldErrorBoundary';
 import { resolveValueRenderer } from '../registry';
 import { attributeLabel } from '../../../records/recordDisplay';
