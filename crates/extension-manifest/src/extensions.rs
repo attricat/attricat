@@ -202,6 +202,7 @@ pub const CAPABILITIES: &[&str] = &[
     // 1.2 inbound webhooks (#279).
     WEBHOOKS_RECEIVE_CAPABILITY,
     FORM_ASSIST_CAPABILITY,
+    AGENT_ACTIONS_CAPABILITY,
 ];
 
 /// Reads the extension's own secrets at run time (`secrets.get.v1`) and names
@@ -282,6 +283,11 @@ pub const RECORD_FIELD_NOTES_VERSION: u32 = 1;
 pub const RECORD_FIELD_NOTES_CAPABILITY: &str = "client.record_field_notes";
 /// Lets a `form_assist` contribution propose values in record forms.
 pub const FORM_ASSIST_CAPABILITY: &str = "client.form_assist";
+
+/// Lets the workspace agent run the extension's command and operation
+/// actions for records, as the user it works for and after their approval.
+pub const AGENT_ACTIONS_CAPABILITY: &str = "agent.actions";
+
 /// The most fields one form assist may watch, and the most it may propose.
 pub const MAX_FORM_ASSIST_FIELDS: usize = 16;
 

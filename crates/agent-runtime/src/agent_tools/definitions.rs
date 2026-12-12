@@ -165,6 +165,16 @@ pub fn definitions() -> Vec<ToolDefinition> {
             json!({"type":"object","required":["blueprint_id"],"properties":{"blueprint_id":{"type":"string","format":"uuid"},"limit":{"type":"integer","minimum":1,"maximum":MAX_DIAGNOSTIC_PAGE_LIMIT},"offset":{"type":"integer","minimum":0,"maximum":MAX_PAGE_OFFSET}},"additionalProperties":false}),
         ),
         definition(
+            crate::extension_actions::LIST_TOOL,
+            "List the actions installed extensions offer for these records, as the record page and Explorer menus would: each has extension_id, extension_name, action_id, title, invokes (command, operation or dialog) and runnable. An action you cannot run says why in not_runnable_because (a dialog or a file only a person can use in the app); tell the user where to find it instead. confirmation is the extension's own question before it runs. All records must be of one blueprint revision. Only extensions granted agent.actions appear. Requires records.read on every record.",
+            json!({"type":"object","required":["record_ids"],"properties":{"record_ids":{"type":"array","minItems":1,"maxItems":crate::extension_actions::MAX_ACTION_RECORDS,"items":{"type":"string","format":"uuid"}}},"additionalProperties":false}),
+        ),
+        definition(
+            crate::extension_actions::RUN_STATUS_TOOL,
+            "Read a background run that run_extension_action started for the initiating user: status (queued, running, cancelling, cancelled, completed or failed), failure and failure_message when it failed, the extension's progress report (which may count succeeded, failed and skipped records and list per-record results) and the names of its outputs. A completed run can still report failed records. The user downloads outputs under Profile → Extension runs.",
+            json!({"type":"object","required":["run_id"],"properties":{"run_id":{"type":"string","format":"uuid"}},"additionalProperties":false}),
+        ),
+        definition(
             "get_record_preview_link",
             "Get a navigable link to an existing record's preview page. Use this for each record you cite; return the link in your answer. The link is relative to the Attricat web app.",
             json!({"type":"object","required":["record_id"],"properties":{"record_id":{"type":"string","format":"uuid"}},"additionalProperties":false}),
@@ -415,6 +425,11 @@ pub fn definitions() -> Vec<ToolDefinition> {
             json!({"type":"object","required":["record_id"],"properties":{"record_id":{"type":"string","format":"uuid"}},"additionalProperties":false}),
         ),
         definition(
+            crate::extension_actions::RUN_TOOL,
+            "Run an extension's action for records, exactly as choosing it in the app would: pass extension_id and action_id from list_extension_actions and the same record_ids. context_id is the attribute context the action reads values in (null for the workspace default). A command action answers at once with the extension's notification; an operation action starts a background run and returns its run_id for get_extension_action_run. What the action does is the extension's own behaviour: say what its title says, not more. This change requires approval.",
+            json!({"type":"object","required":["extension_id","action_id","record_ids"],"properties":{"extension_id":{"type":"string"},"action_id":{"type":"string"},"record_ids":{"type":"array","minItems":1,"maxItems":crate::extension_actions::MAX_ACTION_RECORDS,"items":{"type":"string","format":"uuid"}},"context_id":{"type":["string","null"],"format":"uuid"}},"additionalProperties":false}),
+        ),
+        definition(
             "link_file",
             concat!(
                 "Attach an existing workspace file to a record file attribute. Conversation attachments include their file IDs. This change requires approval.",
@@ -576,6 +591,8 @@ pub fn kind(name: &str) -> Result<ToolKind, ToolError> {
         | "list_extension_run_failures"
         | "list_extension_delivery_failures"
         | "list_blueprint_connector_jobs"
+        | crate::extension_actions::LIST_TOOL
+        | crate::extension_actions::RUN_STATUS_TOOL
         | "get_record_preview_link"
         | "get_record_labels"
         | "get_incoming_relationships"
@@ -611,6 +628,7 @@ pub fn kind(name: &str) -> Result<ToolKind, ToolError> {
         | "apply_record_batch"
         | "set_record_values"
         | crate::bulk_edits::TOOL
+        | crate::extension_actions::RUN_TOOL
         | "remove_record_values"
         | "restore_record_value"
         | "replace_record_relationships"

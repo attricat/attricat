@@ -8,7 +8,7 @@ use api::{
     extension_runtime::{ExtensionOperationTaskHandler, ExtensionRuntime, ExtensionRuntimeConfig},
     model::{CreateBlueprint, NewAttributeValue},
     repository::AttricatRepository,
-    storage::FakeObjectStore,
+    storage::{FakeObjectStore, ObjectStore},
     task_queue::TaskKind,
     task_worker::{TaskHandler, TaskOutcome},
 };
@@ -21,6 +21,11 @@ pub fn append_file(tar: &mut tar::Builder<&mut Vec<u8>>, path: &str, bytes: &[u8
     header.set_mode(0o644);
     header.set_cksum();
     tar.append_data(&mut header, path, bytes).unwrap();
+}
+
+/// An extension runtime over `store`, as a resumed agent run needs one.
+pub fn extension_runtime(store: &Arc<dyn ObjectStore>) -> ExtensionRuntime {
+    ExtensionRuntime::new(store.clone(), ExtensionRuntimeConfig::default()).unwrap()
 }
 
 /// A zstd-compressed tar archive of `files` in order.

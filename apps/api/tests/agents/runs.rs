@@ -194,10 +194,12 @@ async fn agent_run_timeout_is_durably_failed_without_provider_details(pool: PgPo
     let repository = AttricatRepository::system(pool.clone()).for_workspace(workspace_id);
     let task_repository =
         AttricatRepository::new(pool, support::BOOTSTRAP_WORKSPACE_ID.parse().unwrap());
+    let store: Arc<dyn api::storage::ObjectStore> = Arc::new(FakeObjectStore::available());
     let handler = agent_worker::AgentTaskHandler::new(
         task_repository.clone(),
         config.clone(),
-        Arc::new(FakeObjectStore::available()),
+        store.clone(),
+        extension_runtime(&store),
     );
     let run = repository
         .create_agent_run_for_user(

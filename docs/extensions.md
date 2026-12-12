@@ -178,8 +178,10 @@ The v1 capability catalogue is: `attricat.read`, `attricat.write`,
 `client.export_mapping` (see [Export platform](#export-platform-attricathost-11)),
 native UI adds `client.attribute_editor` (see [Attribute editors](#attribute-editors)),
 host ABI 1.2 adds `webhooks.receive` (see
-[Inbound webhooks](#inbound-webhooks-attricathost-12)), and record forms add
-`client.form_assist` (see [Form assists](#form-assists)).
+[Inbound webhooks](#inbound-webhooks-attricathost-12)), record forms add
+`client.form_assist` (see [Form assists](#form-assists)), and the workspace
+agent adds `agent.actions` (see
+[Actions the agent runs](#actions-the-agent-runs)).
 
 Required `permissions` and `host_permissions` must be granted before an
 extension can be enabled. Optional variants are independently grantable and
@@ -971,6 +973,56 @@ shows that its run started and, when the run ends, reports its outcome and
 reloads the records it ran on; runs a dialog starts do the same. A dialog
 receives the context as `attricat.context`; its frame may start interactive
 runs for those records and close itself with `attricat.dialog.close()`.
+
+### Actions the agent runs
+
+A release granted `agent.actions` lets the workspace [agent](api.md#agents)
+run its command and operation actions. The capability adds no contribution:
+the agent reaches the actions the extension already places on record pages and
+in the Explorer, for the user it works for and after that user's approval.
+Declare it under `optional_permissions` so that a workspace can withdraw the
+agent without disabling the extension.
+
+The agent's `list_extension_actions` tool takes 1-50 records the initiating
+user can read, all of one blueprint revision, and returns the actions the app
+would offer for them:
+
+- the action's outlet is `record_action`, `record_header_action` or
+  `explorer_row_action` and there is one record, or it is
+  `explorer_bulk_action`;
+- a view of the records' blueprint revision lists it;
+- its `when` holds for every record. The host knows each record's blueprint,
+  system tags and whether the user may change it, so here every condition is
+  judged.
+
+Toolbar actions (`explorer_action`) and field-note badge actions
+(`record_attribute_action`) are never offered: the first names no records and
+the second needs the badge's field. A dialog action and an operation action
+that `accepts` a file are listed as not runnable, so the agent can tell the
+user where to find them. Field-note action states are not consulted.
+
+`run_extension_action` is a change the user approves. The approval names the
+action's title, the extension and the records, and quotes the action's
+`confirm.message`. Approved, the host checks all of the above again, and
+that the installed release and the records' blueprint revision are still the
+ones proposed, then:
+
+- for `{"command": "<id>"}`, calls the command with the
+  [action context](#action-context) of the action's own outlet, with `locale`
+  set to the conversation's language. The initiating user needs a
+  workspace-wide `records.write` grant, as the command endpoint requires. Of
+  the response the agent receives `notification` (its message cut to 500
+  characters) and `navigate.record_id`; `refresh`, `download`, `open_dialog`
+  and a `navigate.route` drive the app's views and are ignored. A rejection
+  reaches the agent with its code and reason, with secrets removed.
+- for `{"operation": {"id", "input"}}`, starts the interactive run with the
+  manifest's `input`, exactly as the action would. The run belongs to the
+  initiating user, appears under **Profile → Extension runs**, and the agent
+  reads its status, progress and output names with `get_extension_action_run`.
+
+Writes a command makes are audited as `attricat.agent.run_extension_action`
+with the agent run, tool call and approver, and published with the extension
+as event source. Auto-approval never covers an extension action.
 
 ### Field notes
 

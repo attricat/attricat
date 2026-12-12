@@ -315,7 +315,7 @@ pub use extension_webhooks::{
 pub use extensions::{
     ClientExtensionContribution, ExportDestinationDescriptor, ExtensionGrant,
     ExtensionInstallation, ExtensionLifecycleRecord, ExtensionRuntimeInstallation, ExtensionState,
-    InstalledExtension, extension_manifest_sha256, required_extension_grants,
+    InstalledExtension, RecordActionTarget, extension_manifest_sha256, required_extension_grants,
 };
 pub use files::{
     FileObject, FilePolicy, FileTextExtraction, FileTextOutcome, FileUploadResult, NewUploadedFile,

@@ -30,6 +30,25 @@ impl AttricatRepository {
         ))
     }
 
+    /// The blueprint revision and system tags of each live record among
+    /// `record_ids`, for judging which actions apply to them. Records
+    /// missing from the workspace are left out.
+    pub async fn record_action_targets(
+        &self,
+        record_ids: &[Uuid],
+    ) -> Result<Vec<RecordActionTarget>, RepositoryError> {
+        if record_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        Ok(sqlx::query_as(
+            "SELECT id AS record_id, blueprint_id, blueprint_version, system_tags FROM records WHERE workspace_id = $1 AND id = ANY($2) AND deleted_at IS NULL",
+        )
+        .bind(self.workspace_id())
+        .bind(record_ids)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
     /// Whether every published record blueprint revision's `view` lists the
     /// contribution under `extensions`. A revision that is missing, not
     /// published or not a record blueprint lists nothing.

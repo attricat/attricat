@@ -13,7 +13,7 @@ use crate::{
     },
     agent_tools::{self, ToolKind},
     agents::MAX_INLINE_ATTACHMENT_BYTES,
-    bulk_edits, documents,
+    bulk_edits, documents, extension_actions,
     record_form::{self, RecordForm},
     repository::{
         AgentAuditAttribution, AgentSettings, AttricatRepository, AuditContext, BulkEditPolicy,
@@ -22,6 +22,7 @@ use crate::{
     storage::ObjectStore,
 };
 use attricat_domain::permissions::Permission;
+use attricat_extension_runtime::ExtensionRuntime;
 use attricat_validation::files::is_text_extraction_mime;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
@@ -420,45 +421,53 @@ async fn drive_round(
                 return Ok(Round::Finished);
             }
         };
-        if call.function.name == bulk_edits::TOOL {
-            // The selection resolves to the explicit record list that is
-            // approved. A selection that cannot be proposed returns to the
-            // agent as the tool's result, so it can narrow or correct it.
-            match bulk_edits::resolve(
-                repository,
-                actor,
-                workspace,
-                arguments.clone(),
-                settings.bulk_edit_max_records,
+        // A bulk edit's selection resolves to the explicit record list that
+        // is approved, and an extension action to the action its extension
+        // offers for the records. A proposal that cannot be resolved returns
+        // to the agent as the tool's result, so it can narrow or correct it.
+        let resolved = if call.function.name == bulk_edits::TOOL {
+            Some(
+                bulk_edits::resolve(
+                    repository,
+                    actor,
+                    workspace,
+                    arguments.clone(),
+                    settings.bulk_edit_max_records,
+                )
+                .await,
             )
-            .await
-            {
-                Ok(resolved) => arguments = resolved,
-                Err(error) => {
-                    let payload = agent_tools::tool_error_payload(&error);
-                    let tool = repository
-                        .create_agent_tool_call(
-                            run_id,
-                            Some(&call.id),
-                            &call.function.name,
-                            arguments,
-                            None,
-                            AgentToolCallState::PendingApproval,
-                        )
-                        .await?;
-                    repository
-                        .complete_agent_tool_call_with_message(
-                            tool.id,
-                            Err(payload.clone()),
-                            conversation_id,
-                            run_id,
-                            json!({"tool_call_id":call.id,"name":call.function.name,"result":payload}),
-                            &[],
-                        )
-                        .await?;
-                    executed_read = true;
-                    continue;
-                }
+        } else if call.function.name == extension_actions::RUN_TOOL {
+            Some(extension_actions::resolve(repository, actor, workspace, arguments.clone()).await)
+        } else {
+            None
+        };
+        match resolved {
+            None => {}
+            Some(Ok(resolved)) => arguments = resolved,
+            Some(Err(error)) => {
+                let payload = agent_tools::tool_error_payload(&error);
+                let tool = repository
+                    .create_agent_tool_call(
+                        run_id,
+                        Some(&call.id),
+                        &call.function.name,
+                        arguments,
+                        None,
+                        AgentToolCallState::PendingApproval,
+                    )
+                    .await?;
+                repository
+                    .complete_agent_tool_call_with_message(
+                        tool.id,
+                        Err(payload.clone()),
+                        conversation_id,
+                        run_id,
+                        json!({"tool_call_id":call.id,"name":call.function.name,"result":payload}),
+                        &[],
+                    )
+                    .await?;
+                executed_read = true;
+                continue;
             }
         }
         if kind == ToolKind::Mutation {
@@ -576,7 +585,9 @@ async fn drive_round(
         return Ok(Round::Finished);
     }
     if auto_approved {
-        execute_decided_calls(repository, provider, run_id).await?;
+        // Auto-approval never covers an extension action, so nothing here
+        // needs the extension runtime.
+        execute_decided_calls(repository, provider, None, run_id).await?;
     }
     if executed_read || auto_approved {
         return Ok(Round::Continue);
@@ -677,19 +688,22 @@ pub async fn resume(
     repository: &AttricatRepository,
     provider: &OpenAiCompatibleClient,
     object_store: &Arc<dyn ObjectStore>,
+    extensions: &ExtensionRuntime,
     run_id: Uuid,
 ) -> Result<(), RunError> {
     repository
         .transition_agent_run(run_id, AgentRunStatus::Running, None, None)
         .await?;
-    resume_claimed(repository, provider, object_store, run_id).await
+    resume_claimed(repository, provider, object_store, extensions, run_id).await
 }
 
 /// Resumes a decision-bearing run after the dispatcher claimed it.
+/// `extensions` runs the commands of approved extension actions.
 pub async fn resume_claimed(
     repository: &AttricatRepository,
     provider: &OpenAiCompatibleClient,
     object_store: &Arc<dyn ObjectStore>,
+    extensions: &ExtensionRuntime,
     run_id: Uuid,
 ) -> Result<(), RunError> {
     let scoped = repository
@@ -697,7 +711,7 @@ pub async fn resume_claimed(
         .with_authorization_actor(repository.agent_run_actor(run_id).await?);
     let repository = &scoped;
     let agent_run = repository.get_agent_run(run_id).await?;
-    execute_decided_calls(repository, provider, run_id).await?;
+    execute_decided_calls(repository, provider, Some(extensions), run_id).await?;
     // Normal resumes are queued only after every sibling decision. Keep this
     // guard for legacy partial resumes as well: the provider must never see
     // an incomplete tool-result set.
@@ -719,9 +733,11 @@ pub async fn resume_claimed(
 
 /// Executes a run's decided calls, approved ones after re-authorizing the
 /// initiating user, and records each result. `repository` acts as that user.
+/// `extensions` runs approved extension actions, which only a resumed run has.
 async fn execute_decided_calls(
     repository: &AttricatRepository,
     provider: &OpenAiCompatibleClient,
+    extensions: Option<&ExtensionRuntime>,
     run_id: Uuid,
 ) -> Result<(), RunError> {
     let agent_run = repository.get_agent_run(run_id).await?;
@@ -753,6 +769,28 @@ async fn execute_decided_calls(
                         ..agent_audit_context(audit_actor, &agent_run, &call)
                     }
                 })
+                .await
+            } else if call.tool_name == extension_actions::RUN_TOOL
+                && let Some(extensions) = extensions
+            {
+                let audited_repository =
+                    repository.clone().with_audit_context(agent_audit_context(
+                        agent_tools::tool_actor(repository, actor),
+                        &agent_run,
+                        &call,
+                    ));
+                let language = repository
+                    .get_conversation(agent_run.conversation_id)
+                    .await?
+                    .language;
+                extension_actions::execute(
+                    &audited_repository,
+                    extensions,
+                    actor,
+                    workspace,
+                    &call,
+                    language.as_deref(),
+                )
                 .await
             } else {
                 let audited_repository =

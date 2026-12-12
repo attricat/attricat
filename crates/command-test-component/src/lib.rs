@@ -1,7 +1,8 @@
 //! Fixture for 1.3 client commands (`attricat:host@1.3.0` `commands`).
 //!
 //! A command answers with its handler, the request's locale and what the 1.4
-//! `viewer` import says of the person who invoked it. A payload
+//! `viewer` import says of the person who invoked it, and with a notification
+//! when the payload names records, as an action context does. A payload
 //! with `"reject": true` refuses with a message in that locale, and one with
 //! `"fault": true` faults. The other exports are unused and fault.
 
@@ -40,17 +41,27 @@ impl commands::Guest for Component {
                 },
             }));
         }
+        let mut answer = json!({
+            "handler": request.handler,
+            "locale": request.locale,
+            "viewer": attricat::host::viewer::locale().map(|viewer| json!({
+                "language": viewer.language,
+                "format_locale": viewer.format_locale,
+                "time_zone": viewer.time_zone,
+            })),
+        });
+        // An action context that names records is answered as an action is.
+        if let Some(records) = payload["record_ids"]
+            .as_array()
+            .filter(|ids| !ids.is_empty())
+        {
+            answer["notification"] = json!({
+                "message": format!("Checked {} via {}", records.len(), payload["outlet"].as_str().unwrap_or("no outlet")),
+                "severity": "success",
+            });
+        }
         Ok(CommandResponse {
-            payload: json!({
-                "handler": request.handler,
-                "locale": request.locale,
-                "viewer": attricat::host::viewer::locale().map(|viewer| json!({
-                    "language": viewer.language,
-                    "format_locale": viewer.format_locale,
-                    "time_zone": viewer.time_zone,
-                })),
-            })
-            .to_string(),
+            payload: answer.to_string(),
         })
     }
 }

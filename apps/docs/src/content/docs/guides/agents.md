@@ -38,6 +38,7 @@ The agent acts as you. It can only see and change what your role allows.
 - view images and read text, PDF, Word and Excel files in the workspace;
 - explain why extension work failed, from failed runs and rejected event deliveries (with `extensions.read` and `records.read`);
 - read extension operation runs and connector jobs (with `extensions.manage`);
+- list the [actions extensions offer](#extension-actions) for records, and follow the runs it started for you;
 - explain a record's status transitions, approvals, and retention holds;
 - read a record's comments;
 - read your [inbox](/guides/inbox/).
@@ -55,6 +56,7 @@ The agent acts as you. It can only see and change what your role allows.
 - duplicate records;
 - add comments to records, and mention people in them, which notifies them;
 - acknowledge rule findings (with `rules.manage`);
+- run an [extension's action](#extension-actions) on records;
 - create and update saved searches;
 - mark notifications in your inbox as read or unread, or delete them.
 
@@ -97,6 +99,18 @@ Unlike a batch, a bulk edit is not all-or-nothing:
 Bulk edits cannot change status attributes, relationships, or files. A proposal that selects more records than the workspace allows (500 by default) is not offered for approval; the agent narrows it or splits it instead.
 
 Use a batch when the changes must succeed or fail together, and a bulk edit when you want the same change on many records and can fix a failed record afterwards.
+
+### Extension actions
+
+Installed extensions add [actions](/guides/explore/#extension-actions-and-runs) to record pages and the Explorer, such as checking or exporting records. An administrator can let the agent run an extension's actions by granting that extension the `agent.actions` permission in **Manage → Extensions**. Ask for an action by what it does, for example *check the formulas on this record*.
+
+The agent only sees actions the app would offer you for those records, and running one always needs your approval, even with auto-approval on. The approval names the action, its extension and the records, and shows the extension's own confirmation question when it has one.
+
+- An action that answers at once reports the extension's message in the conversation. It needs permission to edit records across the workspace, as it does in the app.
+- An action that works in the background starts a run under **Profile → Extension runs**. The agent can read the run's status and report records that failed, and you download its results there.
+- The agent cannot run an action that opens a dialog or asks for a file. It tells you where to find it instead.
+
+What an action does is up to its extension. The agent runs it as you, so it changes only what you could change by choosing the action yourself.
 
 ## When a change is refused
 

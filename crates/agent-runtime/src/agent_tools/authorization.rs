@@ -151,6 +151,17 @@ pub(super) async fn read_authorized(
             }
             return Ok(true);
         }
+        // Each record, and a run's whole selection, is authorized when the
+        // tool runs; the run itself needs a token that may read records.
+        crate::extension_actions::LIST_TOOL | crate::extension_actions::RUN_STATUS_TOOL => {
+            return Ok(repository
+                .principal_token_permits(
+                    tool_actor(repository, actor),
+                    workspace,
+                    Permission::RecordsRead,
+                )
+                .await?);
+        }
         "list_contexts" => (Permission::ContextsRead, None, Some("__context_list__")),
         "get_workspace_directory" => (Permission::RecordsRead, None, None),
         "get_context" => (

@@ -77,6 +77,17 @@ pub(super) fn mutation_authorization(name: &str, arguments: &Value) -> Option<To
         "apply_record_batch" => (Permission::RecordsWrite, None),
         // Every record is authorized as it is changed; see `bulk_edits`.
         bulk_edits::TOOL => (Permission::RecordsWrite, None),
+        // Like the HTTP routes: a command takes a workspace records.write
+        // grant and starting an operation records.read. The records and the
+        // action's own conditions are checked when the action is resolved
+        // and again when it runs; see `extension_actions`.
+        extension_actions::RUN_TOOL => (
+            match extension_actions::invokes(arguments) {
+                Some(extension_actions::Invokes::Operation) => Permission::RecordsRead,
+                _ => Permission::RecordsWrite,
+            },
+            None,
+        ),
         "publish_record" | "unpublish_record" | "publish_record_to_all_channels" => (
             Permission::RecordsPublish,
             arguments

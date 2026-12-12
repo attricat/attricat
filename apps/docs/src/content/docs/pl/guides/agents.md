@@ -38,6 +38,7 @@ Agent działa w Twoim imieniu. Widzi i zmienia tylko to, na co pozwala Twoja rol
 - oglądać obrazy i odczytywać pliki tekstowe, PDF, Word i Excel w obszarze roboczym;
 - wyjaśniać, dlaczego praca rozszerzenia się nie powiodła, na podstawie nieudanych wykonań i odrzuconych dostarczeń zdarzeń (z uprawnieniami `extensions.read` i `records.read`);
 - odczytywać wykonania operacji rozszerzeń i zadania konektorów (z uprawnieniem `extensions.manage`);
+- wyświetlać [akcje rozszerzeń](#akcje-rozszerzeń) dostępne dla rekordów i śledzić wykonania, które dla Ciebie uruchomił;
 - wyjaśniać przejścia statusów encji, jej zatwierdzenia i blokady retencji;
 - odczytywać komentarze rekordu;
 - odczytywać Twoje [powiadomienia](/pl/guides/inbox/).
@@ -55,6 +56,7 @@ Agent działa w Twoim imieniu. Widzi i zmienia tylko to, na co pozwala Twoja rol
 - duplikować rekordy;
 - dodawać komentarze do rekordów i wspominać w nich osoby, co je powiadamia;
 - potwierdzać ustalenia reguł (z uprawnieniem `rules.manage`);
+- wykonywać [akcję rozszerzenia](#akcje-rozszerzeń) na rekordach;
 - tworzyć i aktualizować zapisane wyszukiwania;
 - oznaczać Twoje powiadomienia jako przeczytane lub nieprzeczytane i je usuwać.
 
@@ -97,6 +99,18 @@ W przeciwieństwie do wsadu edycja zbiorcza nie działa na zasadzie „wszystko 
 Edycja zbiorcza nie zmienia atrybutów statusu, relacji ani plików. Propozycja obejmująca więcej rekordów, niż pozwala obszar roboczy (domyślnie 500), nie trafia do zatwierdzenia; agent zawęża ją albo dzieli.
 
 Wybierz wsad, gdy zmiany muszą się udać albo nie udać razem, a edycję zbiorczą, gdy chcesz wprowadzić tę samą zmianę w wielu rekordach i możesz później poprawić rekord, którego nie udało się zmienić.
+
+### Akcje rozszerzeń
+
+Zainstalowane rozszerzenia dodają [akcje](/pl/guides/explore/#akcje-i-wykonania-rozszerzeń) do stron rekordów i Przeglądarki, na przykład sprawdzanie lub eksport rekordów. Administrator może pozwolić agentowi wykonywać akcje rozszerzenia, przyznając temu rozszerzeniu uprawnienie `agent.actions` w **Zarządzanie → Rozszerzenia**. Poproś o akcję, opisując, co ma zrobić, na przykład *sprawdź formuły w tym rekordzie*.
+
+Agent widzi tylko te akcje, które aplikacja pokazałaby Tobie dla tych rekordów, a wykonanie akcji zawsze wymaga Twojego zatwierdzenia, także przy włączonym automatycznym zatwierdzaniu. Zatwierdzenie podaje akcję, jej rozszerzenie i rekordy oraz pokazuje pytanie potwierdzające rozszerzenia, jeśli je ma.
+
+- Akcja, która odpowiada od razu, przekazuje w rozmowie komunikat rozszerzenia. Wymaga uprawnienia do edycji rekordów w całym obszarze roboczym, tak jak w aplikacji.
+- Akcja działająca w tle uruchamia wykonanie widoczne w **Profil → Wykonania rozszerzeń**. Agent może odczytać status wykonania i wskazać rekordy, których nie udało się przetworzyć, a wyniki pobierasz właśnie tam.
+- Agent nie może wykonać akcji, która otwiera okno dialogowe albo prosi o plik. Zamiast tego wskaże, gdzie ją znajdziesz.
+
+To, co robi akcja, zależy od jej rozszerzenia. Agent wykonuje ją jako Ty, więc zmienia tylko to, co możesz zmienić, wybierając tę akcję samodzielnie.
 
 ## Gdy zmiana zostaje odrzucona
 

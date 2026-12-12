@@ -13,7 +13,7 @@ use api::{
 use axum::{Router, routing::post};
 use support::{
     BOOTSTRAP_OWNER_ID, BOOTSTRAP_WORKSPACE_ID, TestMailDelivery, authenticated_client,
-    start_server, start_server_with_test_mail,
+    extension_runtime, start_server, start_server_with_test_mail,
 };
 use tokio::net::TcpListener;
 use uuid::Uuid;
@@ -126,6 +126,7 @@ async fn approved_agent_mutation_has_explicit_redacted_provenance(pool: sqlx::Pg
         &repository,
         &OpenAiCompatibleClient::new(&config).unwrap(),
         &object_store,
+        &extension_runtime(&object_store),
         run.id,
     )
     .await
@@ -199,6 +200,7 @@ async fn approved_agent_mutation_has_explicit_redacted_provenance(pool: sqlx::Pg
         &repository,
         &OpenAiCompatibleClient::new(&config).unwrap(),
         &object_store,
+        &extension_runtime(&object_store),
         rollback_run.id,
     )
     .await
