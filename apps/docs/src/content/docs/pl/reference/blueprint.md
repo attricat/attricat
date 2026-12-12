@@ -737,6 +737,9 @@ views:
 | --- | --- |
 | `views.detail.extensions` | Akcje rekordu, akcje nagłówka, karty rekordu i asystenci formularza w postaci `<extension-id>/<contribution-id>`, w kolejności wyświetlania. Najwyżej 32. |
 | `views.table.extensions` | Akcje wiersza, zaznaczenia i paska narzędzi Przeglądarki rekordów, w tej samej postaci. Najwyżej 32. |
+| `views.detail.record_tabs.default` | Jeden z wpisów `views.detail.extensions`: karta rekordu, na której otwiera się strona rekordu. Karta rozszerzeń, która zawiera karty rekordu wszystkich rozszerzeń jako podkarty, jest pierwsza. |
+| `views.detail.record_tabs.label` | Nazwa karty rozszerzeń zamiast „Rozszerzenia”. Odwołania do leksykonu są rozwiązywane. |
+| `views.detail.record_tabs.data` | `shown` (domyślnie) lub `hidden`: pomija kartę Dane, a z nią edycję na stronie rekordu, dopóki karta `default` jest dostępna. Wymaga `default`. |
 
 W widoku pojawiają się tylko kontrybucje, które deklarują ten widok. Stos `detail` bez `children` i `table` bez `columns` zachowują domyślny układ i kolumny. Wpisy dla rozszerzeń, które nie są zainstalowane lub włączone, są zachowywane i ignorowane. Zapis sprawdza obserwowane i proponowane pola włączonego asystenta formularza względem schematu; asystent włączony później, którego pola nie pasują, nigdy się nie uruchamia. Formularz rekordu uruchamia najwyżej 8 pierwszych wymienionych asystentów formularza. Tylko schematy rekordów.
 

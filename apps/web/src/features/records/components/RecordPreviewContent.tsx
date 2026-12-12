@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type Ref,
+  type RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DiscardChangesDialog } from '../../drafts/DiscardChangesDialog';
@@ -51,6 +52,11 @@ type Props = {
   resolved: Awaited<ReturnType<typeof getResolvedRecordPreview>>;
   /** Lays the view out in one column, as in a narrow panel. */
   singleColumn?: boolean;
+  /**
+   * Leaves out the fields, for a blueprint whose extension tab replaces its
+   * Data tab; the context picker and record actions stay.
+   */
+  fieldsHidden?: boolean;
 };
 
 /** Resolved attribute values of a record for the selected context. */
@@ -70,6 +76,7 @@ export const RecordPreviewContent = ({
   changeContextRef,
   resolved,
   singleColumn,
+  fieldsHidden = false,
 }: Props) => {
   const { t } = useTranslation();
   // Switching context would drop changes that are not saved yet, and
@@ -156,79 +163,141 @@ export const RecordPreviewContent = ({
             onChange={changeContext}
             value={contextId ?? ''}
           />
-          {form && contextId && contextId !== defaultContextId && (
-            // Says whose values the fields change, and where the rest come from.
-            <Alert severity="info" sx={{ mt: 2 }}>
-              {t('records.editingContext', {
-                context:
-                  contexts.find((context) => context.id === contextId)?.code ??
-                  contextId,
-              })}
-            </Alert>
-          )}
-          {form ? (
-            <RecordInlineFields
-              key={`${recordId}:${contextId ?? ''}`}
-              attributes={blueprint.attributes}
-              contextId={contextId ?? null}
+          {fieldsHidden ? null : (
+            <RecordFields
+              blueprint={blueprint}
+              contextId={contextId}
+              contexts={contexts}
               defaultContextId={defaultContextId}
-              recordId={recordId}
               form={form}
-              ref={inlineFieldsRef}
-              onHeldDraftsChange={(held) => {
-                hasHeldDrafts.current = held;
-              }}
+              formPending={formPending}
+              formRefreshing={formRefreshing}
+              hasHeldDraftsRef={hasHeldDrafts}
+              inlineFieldsRef={inlineFieldsRef}
               onPendingChange={pendingChanged}
-              refreshing={formRefreshing}
-              resolvedValues={resolved.values}
-              reusableResolvedValues={resolved.reusable_values ?? {}}
-              suffixValues={resolved.suffix_values}
+              recordId={recordId}
+              resolved={resolved}
               singleColumn={singleColumn}
               statusParentContextIds={statusParentContextIds}
               statusTransitions={statusTransitions}
-              view={blueprint.blueprint.views.detail}
             />
-          ) : formPending ? (
-            <LoadingSpinner label={t('records.loadingFields')} sx={{ mt: 3 }} />
-          ) : (
-            <>
-              <RecordView
-                attributes={blueprint.attributes}
-                fallbackVisibilityScope="detail"
-                contextId={contextId}
-                recordId={recordId}
-                values={resolved.values}
-                view={blueprint.blueprint.views.detail}
-                singleColumn={singleColumn}
-                skipComponentId={recordHeadingComponentId}
-                suffixValues={resolved.suffix_values}
-              />
-              {(resolved.reusable_attributes?.length ?? 0) > 0 && (
-                <Box component="section" sx={{ mt: 4 }}>
-                  <Typography component="h2" variant="h6">
-                    {t('records.additionalAttributes')}
-                  </Typography>
-                  <RecordView
-                    attributes={resolved.reusable_attributes}
-                    contextId={contextId}
-                    recordId={recordId}
-                    singleColumn={singleColumn}
-                    values={resolved.reusable_values ?? {}}
-                  />
-                </Box>
-              )}
-            </>
           )}
         </FieldNotesProvider>
       </FieldDiagnosticsContext>
       {/* Set apart from the fields above; collapses without contributions. */}
-      <Box sx={{ mt: 6, '&:empty': { display: 'none' } }}>
+      <Box sx={{ mt: fieldsHidden ? 2 : 6, '&:empty': { display: 'none' } }}>
         <ExtensionActionButtons
           outlet={extensionOutlets.recordAction}
           runtimeScope={runtimeScope}
           target={recordActionTarget}
         />
       </Box>
+    </>
+  );
+};
+
+/** The record's fields for the selected context, editable once its form loads. */
+const RecordFields = ({
+  blueprint,
+  contextId,
+  contexts,
+  defaultContextId,
+  form,
+  formPending = false,
+  formRefreshing = false,
+  hasHeldDraftsRef,
+  inlineFieldsRef,
+  onPendingChange,
+  recordId,
+  resolved,
+  singleColumn,
+  statusParentContextIds,
+  statusTransitions,
+}: Pick<
+  Props,
+  | 'blueprint'
+  | 'contextId'
+  | 'contexts'
+  | 'defaultContextId'
+  | 'form'
+  | 'formPending'
+  | 'formRefreshing'
+  | 'inlineFieldsRef'
+  | 'recordId'
+  | 'resolved'
+  | 'singleColumn'
+  | 'statusParentContextIds'
+  | 'statusTransitions'
+> & {
+  hasHeldDraftsRef: RefObject<boolean>;
+  onPendingChange: (pending: boolean) => void;
+}) => {
+  const { t } = useTranslation();
+  return (
+    <>
+      {form && contextId && contextId !== defaultContextId && (
+        // Says whose values the fields change, and where the rest come from.
+        <Alert severity="info" sx={{ mt: 2 }}>
+          {t('records.editingContext', {
+            context:
+              contexts.find((context) => context.id === contextId)?.code ??
+              contextId,
+          })}
+        </Alert>
+      )}
+      {form ? (
+        <RecordInlineFields
+          key={`${recordId}:${contextId ?? ''}`}
+          attributes={blueprint.attributes}
+          contextId={contextId ?? null}
+          defaultContextId={defaultContextId}
+          recordId={recordId}
+          form={form}
+          ref={inlineFieldsRef}
+          onHeldDraftsChange={(held) => {
+            hasHeldDraftsRef.current = held;
+          }}
+          onPendingChange={onPendingChange}
+          refreshing={formRefreshing}
+          resolvedValues={resolved.values}
+          reusableResolvedValues={resolved.reusable_values ?? {}}
+          suffixValues={resolved.suffix_values}
+          singleColumn={singleColumn}
+          statusParentContextIds={statusParentContextIds}
+          statusTransitions={statusTransitions}
+          view={blueprint.blueprint.views.detail}
+        />
+      ) : formPending ? (
+        <LoadingSpinner label={t('records.loadingFields')} sx={{ mt: 3 }} />
+      ) : (
+        <>
+          <RecordView
+            attributes={blueprint.attributes}
+            fallbackVisibilityScope="detail"
+            contextId={contextId}
+            recordId={recordId}
+            values={resolved.values}
+            view={blueprint.blueprint.views.detail}
+            singleColumn={singleColumn}
+            skipComponentId={recordHeadingComponentId}
+            suffixValues={resolved.suffix_values}
+          />
+          {(resolved.reusable_attributes?.length ?? 0) > 0 && (
+            <Box component="section" sx={{ mt: 4 }}>
+              <Typography component="h2" variant="h6">
+                {t('records.additionalAttributes')}
+              </Typography>
+              <RecordView
+                attributes={resolved.reusable_attributes}
+                contextId={contextId}
+                recordId={recordId}
+                singleColumn={singleColumn}
+                values={resolved.reusable_values ?? {}}
+              />
+            </Box>
+          )}
+        </>
+      )}
     </>
   );
 };

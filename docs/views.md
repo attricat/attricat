@@ -75,6 +75,15 @@ none, is accepted with a warning. The workspace extension layout keeps
 arranging the shared outlets (navigation, panels) only. See
 [Extensions](extensions.md#where-record-and-explorer-contributions-appear).
 
+The record page shows every placed record tab as a subtab of one extensions
+tab. `views.detail.record_tabs` arranges it: `default` names one of the
+view's `extensions` that the page opens on, with the extensions tab first;
+`label` renames that tab (lexicon references resolve); and `data: hidden`,
+which requires `default`, leaves out the Data tab and with it editing on the
+record page, keeping the context picker and record actions above the tabs.
+While the `default` tab is unavailable the page opens on the data as usual.
+Presentation only: changing it never blocks record migration.
+
 ```yaml
 views:
   table:

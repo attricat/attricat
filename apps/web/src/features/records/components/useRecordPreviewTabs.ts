@@ -1,21 +1,31 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isExtensionRecordTabKey } from '../../extensions/recordTabs';
+import {
+  isExtensionRecordTabKey,
+  type ExtensionRecordTabKey,
+} from '../../extensions/recordTabs';
 import { commentsSectionId } from '../../record-comments/constants';
 import { useFieldReveal } from '../../views/fieldReveal';
 import { recordPreviewTabs, type RecordPreviewTabKey } from '../constants';
 import { refreshRecordTab } from '../refreshRecordTab';
 
 /**
- * The record preview's selected tab: one a link or the page asks for, the
- * Data tab when a field is revealed, and extension tabs mounted once opened.
+ * The record preview's selected tab: one a link or the page asks for, else
+ * the blueprint's default tab; the Data tab when a field is revealed, and
+ * extension tabs mounted once opened.
  */
 export const useRecordPreviewTabs = ({
+  dataShown,
+  defaultTab,
   onTabChange,
   recordId,
   requestedTab,
   showComments,
 }: {
+  /** The record page shows its Data tab, where fields are revealed. */
+  dataShown: boolean;
+  /** The tab shown until a link or person picks another. */
+  defaultTab: RecordPreviewTabKey;
   onTabChange: ((key: RecordPreviewTabKey) => void) | undefined;
   recordId: string;
   requestedTab: RecordPreviewTabKey | undefined;
@@ -26,43 +36,56 @@ export const useRecordPreviewTabs = ({
   const fieldsRef = useRef<HTMLDivElement>(null);
   const { request: revealRequest, reveal: revealFieldInForm } =
     useFieldReveal(fieldsRef);
-  // A link to the comments opens their tab.
-  const [tab, setTab] = useState<RecordPreviewTabKey>(() =>
+  // A link to the comments opens their tab; no choice yet means the default.
+  const [chosenTab, setTab] = useState<RecordPreviewTabKey | undefined>(() =>
     showComments && window.location.hash === `#${commentsSectionId}`
       ? recordPreviewTabs.comments
-      : (requestedTab ?? recordPreviewTabs.data),
+      : requestedTab,
   );
   // A new request, such as an extension leading to its tab, opens that tab.
   const [shownRequest, setShownRequest] = useState(requestedTab);
   if (requestedTab !== shownRequest) {
     setShownRequest(requestedTab);
-    setTab(requestedTab ?? recordPreviewTabs.data);
+    setTab(requestedTab);
   }
+  // Without the Data tab, asking for it opens the default instead.
+  const tab =
+    chosenTab === undefined ||
+    (chosenTab === recordPreviewTabs.data && !dataShown)
+      ? defaultTab
+      : chosenTab;
   // Extension tabs mount their frame once first opened, then stay mounted
-  // like every other tab.
+  // like every other tab. The last one opened is where their tab reopens.
   const [openedExtensionTabs, setOpenedExtensionTabs] = useState<
     ReadonlySet<RecordPreviewTabKey>
   >(() => new Set());
-  if (isExtensionRecordTabKey(tab) && !openedExtensionTabs.has(tab))
-    setOpenedExtensionTabs(new Set(openedExtensionTabs).add(tab));
-  // Fields live in the Data tab, whichever tab leads to one.
+  const [lastExtensionTab, setLastExtensionTab] =
+    useState<ExtensionRecordTabKey>();
+  if (isExtensionRecordTabKey(tab)) {
+    if (!openedExtensionTabs.has(tab))
+      setOpenedExtensionTabs(new Set(openedExtensionTabs).add(tab));
+    if (lastExtensionTab !== tab) setLastExtensionTab(tab);
+  }
+  // Fields live in the Data tab, whichever tab leads to one; without it
+  // there is nothing to reveal.
   const revealField = useCallback(
     (code: string) => {
+      if (!dataShown) return;
       setTab(recordPreviewTabs.data);
       revealFieldInForm(code);
     },
-    [revealFieldInForm],
+    [dataShown, revealFieldInForm],
   );
   // Revealing a field, which can happen while rendering, opens Data without
   // going through openTab, so the address catches up here.
   useEffect(() => {
     if (
-      tab === recordPreviewTabs.data &&
+      chosenTab === recordPreviewTabs.data &&
       requestedTab !== undefined &&
       requestedTab !== recordPreviewTabs.data
     )
-      onTabChange?.(tab);
-  }, [onTabChange, requestedTab, tab]);
+      onTabChange?.(chosenTab);
+  }, [onTabChange, requestedTab, chosenTab]);
   const tabPanelRef = useRef<HTMLDivElement>(null);
   // Counts requests to bring the selected tab into view once it renders.
   const [tabReveal, setTabReveal] = useState(0);
@@ -86,6 +109,7 @@ export const useRecordPreviewTabs = ({
   return {
     fieldsRef,
     openTab,
+    lastExtensionTab,
     openedExtensionTabs,
     revealField,
     revealRequest,

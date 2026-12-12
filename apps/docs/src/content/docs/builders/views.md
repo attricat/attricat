@@ -412,3 +412,21 @@ views:
 - The order decides which record actions show before **More**, and the order of tabs and form assists.
 - Entries for extensions that aren't installed or enabled are ignored until they are, so you can list an extension before installing it. The definition editor warns about an entry that belongs to the other view.
 - The list belongs to the blueprint revision. Records follow the revision they are on, and Attricat refuses an extension's action for records whose revision doesn't list it.
+
+The record tabs extensions add share one **Extensions** tab on the record page, with a subtab for each. `record_tabs` on the `detail` view can make an extension's tab the record's main view:
+
+```yaml
+views:
+  detail:
+    type: stack
+    extensions: [acme.stock/history, acme.pricing/prices]
+    record_tabs:
+      default: acme.stock/history
+      label: Stock
+      data: hidden
+```
+
+- `default` names one of the view's `extensions`. The extensions tab comes first and the record page opens on this subtab, unless a link asks for another tab.
+- `label` renames the extensions tab. It can use lexicon references.
+- `data: hidden` leaves out the **Data** tab, and with it editing on the record page; the extension's tab can offer editing instead. The context picker and record actions stay above the tabs. It requires `default`.
+- While the `default` tab isn't available, for example because its extension isn't enabled, the record page opens on its data as usual, even with `data: hidden`.

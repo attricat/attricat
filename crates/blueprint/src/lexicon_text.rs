@@ -56,6 +56,16 @@ pub fn lexicon_texts(definition: &BlueprintDefinition) -> Vec<LexiconText<'_>> {
     views.sort_by_key(|(name, _)| *name);
     for (view, definition) in views {
         let location = format!("views.{view}");
+        if let Some(label) = definition
+            .record_tabs()
+            .and_then(|tabs| tabs.label.as_deref())
+        {
+            texts.push(LexiconText {
+                location: format!("{location} record_tabs label"),
+                text: label,
+                counted: false,
+            });
+        }
         match definition {
             ViewDefinition::Table {
                 columns: Some(columns),

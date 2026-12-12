@@ -60,6 +60,8 @@ export const recordPreviewTabs = {
   recordControl: 'record-control',
   systemAnnotations: 'system-annotations',
   exports: 'exports',
+  /** Holds the tabs extensions add, one subtab each. */
+  extensions: 'extensions',
 } as const;
 /** A built-in tab, or a tab an extension adds to the record. */
 export type RecordPreviewTabKey =
@@ -73,8 +75,6 @@ export const recordPreviewDialogs = {
 } as const;
 export type RecordPreviewDialog =
   (typeof recordPreviewDialogs)[keyof typeof recordPreviewDialogs];
-/** The tab bar's menu of tabs that do not fit; never a selectable tab. */
-export const recordPreviewMoreTab = 'more';
 
 export const RECORD_DRAWER_WIDTH = 480;
 

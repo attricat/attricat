@@ -395,6 +395,17 @@
               "description": "Extension contributions placed in this view, as\n`<extension-id>/<contribution-id>`, in display order. Only listed\ncontributions that target the view appear on its records.",
               "maxItems": 32,
               "x-attricat-reference": "view_extension"
+            },
+            "record_tabs": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RecordTabs"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "In `views.detail`, how the record page arranges the tabs that\n`extensions` places."
             }
           },
           "required": [
@@ -447,6 +458,17 @@
               "description": "Extension contributions placed in this view, as\n`<extension-id>/<contribution-id>`, in display order. Only listed\ncontributions that target the view appear on its records.",
               "maxItems": 32,
               "x-attricat-reference": "view_extension"
+            },
+            "record_tabs": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RecordTabs"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "In `views.detail`, how the record page arranges the tabs that\n`extensions` places."
             }
           },
           "required": [
@@ -490,6 +512,17 @@
               "description": "Extension contributions placed in this view, as\n`<extension-id>/<contribution-id>`, in display order. Only listed\ncontributions that target the view appear on its records.",
               "maxItems": 32,
               "x-attricat-reference": "view_extension"
+            },
+            "record_tabs": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RecordTabs"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "In `views.detail`, how the record page arranges the tabs that\n`extensions` places."
             }
           },
           "required": [
@@ -533,6 +566,17 @@
               "description": "Extension contributions placed in this view, as\n`<extension-id>/<contribution-id>`, in display order. Only listed\ncontributions that target the view appear on its records.",
               "maxItems": 32,
               "x-attricat-reference": "view_extension"
+            },
+            "record_tabs": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RecordTabs"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "In `views.detail`, how the record page arranges the tabs that\n`extensions` places."
             }
           },
           "required": [
@@ -576,6 +620,17 @@
               "description": "Extension contributions placed in this view, as\n`<extension-id>/<contribution-id>`, in display order. Only listed\ncontributions that target the view appear on its records.",
               "maxItems": 32,
               "x-attricat-reference": "view_extension"
+            },
+            "record_tabs": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RecordTabs"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "In `views.detail`, how the record page arranges the tabs that\n`extensions` places."
             }
           },
           "required": [
@@ -1238,6 +1293,40 @@
         }
       ],
       "description": "How an `incoming_relationship_list` shows the records linking to a record."
+    },
+    "RecordTabs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A `record_tab` contribution from `extensions` that the record page\nopens on: the extensions tab moves first, showing this subtab. While\nit is unavailable the page opens on its data as usual.",
+          "x-attricat-reference": "view_extension"
+        },
+        "data": {
+          "$ref": "#/$defs/DataTab",
+          "description": "`hidden` leaves out the Data tab, and with it editing on the record\npage, while the `default` tab is available. Requires `default`."
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Label of the extensions tab, instead of \"Extensions\". `{{…}}`\nreferences resolve from the workspace lexicon."
+        }
+      },
+      "description": "How a record page arranges the tabs its `views.detail` places through\n`extensions`. They always share one tab, with a subtab per contribution."
+    },
+    "DataTab": {
+      "type": "string",
+      "enum": [
+        "shown",
+        "hidden"
+      ],
+      "description": "Whether a record page shows its Data tab."
     },
     "PublicationPolicy": {
       "type": "object",

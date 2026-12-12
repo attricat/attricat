@@ -608,7 +608,6 @@
     "duplicateRecord": "Duplikuj rekord",
     "createAnother": "Utwórz kolejny rekord: {{blueprint}}",
     "deleteRecord": "Usuń rekord",
-    "moreTabs": "Więcej",
     "tabWithCount": "{{label}} ({{count}})",
     "extensionActions": "Więcej akcji…",
     "recordActions": "Akcje",
@@ -1070,6 +1069,8 @@
     "fieldsChanged_other": "{{count}} pola zmienionego",
     "recordTabs": "Sekcje rekordu",
     "recordDataTab": "Dane",
+    "recordExtensionsTab": "Rozszerzenia",
+    "loadingExtensionTabs": "Wczytywanie kart rozszerzeń...",
     "agentConversations": {
       "title": "Agenci",
       "showAll": "Wszystkie rozmowy o tym rekordzie",

@@ -1,7 +1,7 @@
 use attricat_blueprint::{
-    BlueprintError, BrowseBy, EffectiveAttribute, LinkedCreateAction, MAX_GRID_COLUMNS,
-    MAX_LINKED_CREATE_ACTIONS, MAX_VIEW_EXTENSIONS, ResolvedInclude, ViewDefinition, compile,
-    parse, raw_hash,
+    BlueprintError, BrowseBy, DataTab, EffectiveAttribute, LinkedCreateAction, MAX_GRID_COLUMNS,
+    MAX_LINKED_CREATE_ACTIONS, MAX_VIEW_EXTENSIONS, RecordTabs, ResolvedInclude, ViewDefinition,
+    compile, parse, raw_hash,
 };
 use attricat_domain::attribute_options::Cardinality;
 use attricat_domain::attribute_options::ContextEditable;
@@ -1288,6 +1288,67 @@ attributes:
         compile(parse(&bare).unwrap(), &[], &bare),
         Err(BlueprintError::EmptyTableColumns)
     ));
+}
+
+#[test]
+fn detail_record_tabs_open_on_a_listed_extension_tab() {
+    let source = r#"
+format_version: 1
+code: product
+name: Product
+kind: record
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [title]
+  detail:
+    type: stack
+    extensions: [acme.stock/history, acme.stock/recalculate]
+    record_tabs:
+      default: acme.stock/history
+      data: hidden
+      label: "{{stock}}"
+attributes:
+  - code: title
+    value_type: string
+"#;
+    let compiled = compile(parse(source).unwrap(), &[], source).unwrap();
+    assert_eq!(
+        compiled.views["detail"].record_tabs(),
+        Some(&RecordTabs {
+            default: Some("acme.stock/history".to_owned()),
+            data: DataTab::Hidden,
+            label: Some("{{stock}}".to_owned()),
+        })
+    );
+    // Data stays shown unless the view hides it, and is stored that way.
+    let shown = source.replace("      data: hidden\n", "");
+    let compiled = compile(parse(&shown).unwrap(), &[], &shown).unwrap();
+    let tabs = compiled.views["detail"].record_tabs().unwrap();
+    assert_eq!(tabs.data, DataTab::Shown);
+    assert!(
+        serde_json::to_value(tabs).unwrap().get("data").is_none(),
+        "shown is the default"
+    );
+
+    for invalid in [
+        // The default tab must be one the view places.
+        source.replace("default: acme.stock/history", "default: acme.other/history"),
+        // Hiding the data needs a tab that replaces it.
+        source.replace("      default: acme.stock/history\n", ""),
+        // Only the detail view of a record arranges record tabs.
+        source.replace(
+            "    extensions: [acme.stock/history, acme.stock/recalculate]\n",
+            "",
+        ),
+        source.replace("  detail:", "  summary:"),
+    ] {
+        let result = parse(&invalid).and_then(|definition| compile(definition, &[], &invalid));
+        assert!(
+            matches!(result, Err(BlueprintError::InvalidViewExtensions(_))),
+            "{invalid}: {result:?}"
+        );
+    }
 }
 
 #[test]

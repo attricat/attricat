@@ -506,41 +506,31 @@ describe('RecordPreviewPage', () => {
     );
   });
 
-  it('adds extension tabs for the record, mounting each frame once opened', async () => {
-    const user = userEvent.setup();
+  const extensionTab = (extension: string, id: string, title: string) => ({
+    contribution_key: `${extension}:${id}`,
+    extension_id: extension,
+    id,
+    kind: 'tab',
+    outlet: 'record_tab',
+    release_id: '44444444-4444-4444-8444-444444444444',
+    title,
+    translations: {},
+    icon: null,
+    when: null,
+    capabilities: ['client.record_tab'],
+  });
+  const blueprintId = '22222222-2222-4222-8222-222222222222';
+  const defaultContextId = '33333333-3333-4333-8333-333333333333';
+  /** A product record whose detail view is `detail`, with these tabs. */
+  const mockProductWithTabs = async (
+    tabs: unknown[],
+    detail: Record<string, unknown> = { type: 'stack', children: [] },
+  ) => {
     const api = await import('./api');
     const { getExtensionRuntime } = await import('../extensions/api');
-    const tab = (extension: string, id: string, title: string) => ({
-      contribution_key: `${extension}:${id}`,
-      extension_id: extension,
-      id,
-      kind: 'tab',
-      outlet: 'record_tab',
-      release_id: '44444444-4444-4444-8444-444444444444',
-      title,
-      translations: {},
-      icon: null,
-      when: null,
-      capabilities: ['client.record_tab'],
-    });
-    vi.mocked(getExtensionRuntime).mockResolvedValue([
-      tab('acme.inventory', 'stock', 'Stock'),
-      {
-        ...tab('acme.inventory', 'variants', 'Variants'),
-        when: { blueprints: ['variant'] },
-      },
-      {
-        ...tab('acme.pricing', 'prices', 'Prices'),
-        when: { blueprints: ['product'] },
-      },
-      tab('acme.reviews', 'reviews', 'Reviews'),
-      tab('acme.shipping', 'rates', 'Rates'),
-      { ...tab('acme.notes', 'notes', 'Notes'), capabilities: [] },
-    ] as never);
-    const blueprintId = '22222222-2222-4222-8222-222222222222';
-    const contextId = '33333333-3333-4333-8333-333333333333';
+    vi.mocked(getExtensionRuntime).mockResolvedValue(tabs as never);
     vi.mocked(listContexts).mockResolvedValue([
-      { id: contextId, code: 'default', data: {}, parent_id: null },
+      { id: defaultContextId, code: 'default', data: {}, parent_id: null },
     ]);
     vi.mocked(api.getResolvedRecordPreview).mockResolvedValue({
       record: {
@@ -558,7 +548,7 @@ describe('RecordPreviewPage', () => {
         name: 'Product',
         version: 7,
         status: 'published',
-        views: { detail: { type: 'stack', children: [] } },
+        views: { detail },
       },
       attributes: [],
       table_path_attributes: [],
@@ -567,33 +557,52 @@ describe('RecordPreviewPage', () => {
     vi.mocked(api.getCurrentBlueprint).mockResolvedValue(blueprint as never);
     frameRender.mockClear();
     navigate.mockClear();
+  };
+  const selected = (name: string) =>
+    screen.getByRole('tab', { name }).getAttribute('aria-selected');
+
+  it('groups extension tabs under one tab, mounting each frame once opened', async () => {
+    const user = userEvent.setup();
+    await mockProductWithTabs([
+      extensionTab('acme.inventory', 'stock', 'Stock'),
+      {
+        ...extensionTab('acme.inventory', 'variants', 'Variants'),
+        when: { blueprints: ['variant'] },
+      },
+      {
+        ...extensionTab('acme.pricing', 'prices', 'Prices'),
+        when: { blueprints: ['product'] },
+      },
+      extensionTab('acme.reviews', 'reviews', 'Reviews'),
+      { ...extensionTab('acme.notes', 'notes', 'Notes'), capabilities: [] },
+    ]);
 
     renderPage();
 
-    await screen.findByRole('tab', { name: 'Stock' });
+    // The page opens on the record's data; its extensions share one tab,
+    // after the built-in ones.
+    await user.click(await screen.findByRole('tab', { name: 'Extensions' }));
+    expect(selected('Extensions')).toBe('true');
     // A tab for another blueprint, or whose capability is not granted, is
-    // left out; the fourth waits in More.
+    // left out; the rest are subtabs, the first one open.
     expect(screen.queryByRole('tab', { name: 'Variants' })).toBeNull();
     expect(screen.queryByRole('tab', { name: 'Notes' })).toBeNull();
+    expect(selected('Stock')).toBe('true');
     expect(screen.getByRole('tab', { name: 'Prices' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Reviews' })).toBeTruthy();
-    expect(screen.queryByRole('tab', { name: 'Rates' })).toBeNull();
-    expect(frameRender).not.toHaveBeenCalled();
-
-    await user.click(screen.getByRole('tab', { name: 'Stock' }));
     expect(await screen.findByText('frame:stock')).toBeTruthy();
+    expect(screen.queryByText('frame:prices')).toBeNull();
     expect(frameRender).toHaveBeenLastCalledWith(
       expect.objectContaining({
         context: {
           context_version: 1,
           record_id: '00000000-0000-4000-8000-000000000001',
-          context_id: contextId,
+          context_id: defaultContextId,
           blueprint_id: blueprintId,
           blueprint_version: 7,
         },
       }),
     );
-    // The open tab is kept in the address so a link can return to it.
+    // The open subtab is kept in the address so a link can return to it.
     expect(navigate).toHaveBeenLastCalledWith(
       expect.objectContaining({ replace: true }),
     );
@@ -601,73 +610,93 @@ describe('RecordPreviewPage', () => {
       navigate.mock.lastCall?.[0].search({ relationshipPicker: 'x' }),
     ).toEqual({ relationshipPicker: 'x', tab: 'acme.inventory:stock' });
 
-    await user.click(screen.getByRole('tab', { name: 'More' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Rates' }));
-    expect(await screen.findByText('frame:rates')).toBeTruthy();
-    // The More tab stands in for the open overflow tab.
-    expect(
-      screen.getByRole('tab', { name: 'Rates' }).getAttribute('aria-selected'),
-    ).toBe('true');
+    await user.click(screen.getByRole('tab', { name: 'Reviews' }));
+    expect(await screen.findByText('frame:reviews')).toBeTruthy();
     // Opened frames stay mounted when another tab is shown.
     expect(screen.getByText('frame:stock')).toBeTruthy();
+
+    // Returning to the extensions reopens the subtab last shown.
+    await user.click(screen.getByRole('tab', { name: 'Data' }));
+    await user.click(screen.getByRole('tab', { name: 'Extensions' }));
+    expect(selected('Reviews')).toBe('true');
   });
 
   it('opens the extension tab a link names', async () => {
-    const api = await import('./api');
-    const { getExtensionRuntime } = await import('../extensions/api');
-    vi.mocked(getExtensionRuntime).mockResolvedValue([
+    await mockProductWithTabs([
       {
-        contribution_key: 'acme.inventory:stock',
-        extension_id: 'acme.inventory',
-        id: 'stock',
-        kind: 'tab',
-        outlet: 'record_tab',
-        release_id: '44444444-4444-4444-8444-444444444444',
-        title: 'Stock',
+        ...extensionTab('acme.inventory', 'stock', 'Stock'),
         translations: { pl: { title: 'Stany' } },
         icon: 'tag',
-        when: null,
-        capabilities: ['client.record_tab'],
-      },
-    ] as never);
-    vi.mocked(listContexts).mockResolvedValue([
-      {
-        id: '33333333-3333-4333-8333-333333333333',
-        code: 'default',
-        data: {},
-        parent_id: null,
       },
     ]);
-    vi.mocked(api.getResolvedRecordPreview).mockResolvedValue({
-      record: {
-        id: '00000000-0000-4000-8000-000000000001',
-        blueprint_id: '22222222-2222-4222-8222-222222222222',
-        blueprint_version: 7,
-      },
-      values: {},
-      reusable_values: {},
-    } as never);
-    const blueprint = {
-      blueprint: {
-        id: '22222222-2222-4222-8222-222222222222',
-        code: 'product',
-        name: 'Product',
-        version: 7,
-        status: 'published',
-        views: { detail: { type: 'stack', children: [] } },
-      },
-      attributes: [],
-      table_path_attributes: [],
-    };
-    vi.mocked(api.getBlueprintRevision).mockResolvedValue(blueprint as never);
-    vi.mocked(api.getCurrentBlueprint).mockResolvedValue(blueprint as never);
 
     renderPage(undefined, 'acme.inventory:stock');
 
     expect(await screen.findByText('frame:stock')).toBeTruthy();
-    expect(
-      screen.getByRole('tab', { name: 'Stock' }).getAttribute('aria-selected'),
-    ).toBe('true');
+    expect(selected('Extensions')).toBe('true');
+    // A single extension tab needs no subtabs.
+    expect(screen.queryByRole('tab', { name: 'Stock' })).toBeNull();
+  });
+
+  it('opens on the extension tab the blueprint names, before the data', async () => {
+    await mockProductWithTabs(
+      [
+        extensionTab('acme.inventory', 'stock', 'Stock'),
+        extensionTab('acme.pricing', 'prices', 'Prices'),
+      ],
+      {
+        type: 'stack',
+        children: [],
+        record_tabs: { default: 'acme.pricing/prices', label: 'Pricing' },
+      },
+    );
+
+    renderPage();
+
+    expect(await screen.findByText('frame:prices')).toBeTruthy();
+    const tabs = within(
+      screen.getByRole('region', { name: 'Record sections' }),
+    ).getAllByRole('tab');
+    expect(tabs[0].textContent).toBe('Pricing');
+    expect(tabs[1].textContent).toBe('Data');
+    expect(selected('Pricing')).toBe('true');
+    expect(selected('Prices')).toBe('true');
+  });
+
+  it('leaves out the Data tab when the blueprint hides it, keeping record actions', async () => {
+    await mockProductWithTabs(
+      [extensionTab('acme.inventory', 'stock', 'Stock')],
+      {
+        type: 'stack',
+        children: [],
+        record_tabs: { default: 'acme.inventory/stock', data: 'hidden' },
+      },
+    );
+    actionsRender.mockClear();
+
+    renderPage(undefined, 'data');
+
+    // Asking for the data opens the tab that replaces it.
+    expect(await screen.findByText('frame:stock')).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Data' })).toBeNull();
+    expect(screen.queryByLabelText('Title value')).toBeNull();
+    expect(actionsRender).toHaveBeenCalledWith(
+      expect.objectContaining({ outlet: 'record_action' }),
+    );
+  });
+
+  it('shows the data when the extension tab the blueprint names is unavailable', async () => {
+    await mockProductWithTabs([], {
+      type: 'stack',
+      children: [],
+      record_tabs: { default: 'acme.inventory/stock', data: 'hidden' },
+    });
+
+    renderPage();
+
+    expect(await screen.findByLabelText('Title value')).toBeTruthy();
+    expect(selected('Data')).toBe('true');
+    expect(screen.queryByRole('tab', { name: 'Extensions' })).toBeNull();
   });
 
   it('shows the data, comments, data quality, record control and exports in tabs, one at a time', async () => {
