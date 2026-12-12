@@ -29,7 +29,18 @@
   "markdown": {
     "write": "Write",
     "preview": "Preview",
-    "supported": "Supports Markdown: **bold**, _italic_, lists, links and tables."
+    "supported": "Supports Markdown: **bold**, _italic_, lists, links and tables.",
+    "formatting": "Formatting",
+    "format": {
+      "bold": "Bold",
+      "italic": "Italic",
+      "heading": "Heading",
+      "link": "Link",
+      "bulletList": "Bulleted list",
+      "orderedList": "Numbered list",
+      "quote": "Quote",
+      "code": "Code"
+    }
   },
   "language": {
     "label": "Language",

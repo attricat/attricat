@@ -5,6 +5,12 @@ import i18n from 'i18next';
 // Monaco's browser/worker runtime is covered by Playwright, not jsdom.
 vi.mock('../components/monacoRuntime', () => ({}));
 
+// CodeMirror measures layout, which jsdom lacks; Markdown fields keep the
+// textarea they start with, and Playwright covers the source editor.
+vi.mock('../features/markdown/markdownSourceEditorLoader', () => ({
+  useMarkdownSourceEditor: () => undefined,
+}));
+
 // jsdom has no ResizeObserver, which dnd-kit needs at import time. Pointer
 // dragging has no layout in jsdom either and is covered by Playwright.
 if (!('ResizeObserver' in globalThis)) {

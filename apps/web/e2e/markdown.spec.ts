@@ -56,7 +56,10 @@ views:
 
     await edit.click();
     await expect(notes).toBeFocused();
-    await expect(notes).toHaveValue('## Care\n\nWipe with a **dry** cloth.');
+    // The textarea the field opens with gives way to the source editor.
+    await expect(notes).toHaveAttribute('contenteditable', 'true');
+    await expect(notes).toBeFocused();
+    await expect(notes).toContainText('Wipe with a **dry** cloth.');
     await notes.pressSequentially(' Avoid *water*.');
     await page.screenshot({
       path: testInfo.outputPath(`markdown-editing-${mode}.png`),
@@ -70,7 +73,10 @@ views:
 
     // Escape drops the edit and returns to the formatted value.
     await edit.click();
-    await notes.pressSequentially(' Draft');
+    await page.getByRole('button', { name: 'Bold' }).click();
+    await expect(notes).toBeFocused();
+    await notes.pressSequentially('Draft');
+    await expect(notes).toContainText('**Draft**');
     await notes.press('Escape');
     await expect(notes).toHaveCount(0);
     await expect(edit).toBeFocused();

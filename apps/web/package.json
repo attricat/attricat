@@ -19,6 +19,10 @@
     "verify:native-sandbox": "node scripts/verify-native-sandbox.mjs"
   },
   "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
     "@dnd-kit/abstract": "0.5.3",
     "@dnd-kit/dom": "0.5.3",
     "@dnd-kit/helpers": "0.5.3",
@@ -26,6 +30,8 @@
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@grafana/faro-web-sdk": "^2.15.0",
+    "@lezer/highlight": "^1.2.5",
+    "@lezer/markdown": "^1.8.3",
     "@monaco-editor/react": "^4.7.0",
     "@mui/material": "^9.5.0",
     "@quilted/threads": "4.1.0",

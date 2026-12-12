@@ -31,7 +31,18 @@
   "markdown": {
     "write": "Edytuj",
     "preview": "Podgląd",
-    "supported": "Obsługuje Markdown: **pogrubienie**, _kursywa_, listy, linki i tabele."
+    "supported": "Obsługuje Markdown: **pogrubienie**, _kursywa_, listy, linki i tabele.",
+    "formatting": "Formatowanie",
+    "format": {
+      "bold": "Pogrubienie",
+      "italic": "Kursywa",
+      "heading": "Nagłówek",
+      "link": "Link",
+      "bulletList": "Lista punktowana",
+      "orderedList": "Lista numerowana",
+      "quote": "Cytat",
+      "code": "Kod"
+    }
   },
   "language": {
     "label": "Język",

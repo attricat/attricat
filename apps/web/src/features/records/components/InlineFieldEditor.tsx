@@ -113,8 +113,10 @@ export const InlineFieldEditor = ({
   useLayoutEffect(() => {
     const root = container.current;
     if (editing) {
-      const field = root?.querySelector<HTMLTextAreaElement | HTMLInputElement>(
-        'textarea:not([aria-hidden]), input:not([type="hidden"])',
+      // A Markdown field's source editor is editable content, which opens
+      // with its cursor after the text by itself.
+      const field = root?.querySelector<HTMLElement>(
+        'textarea:not([aria-hidden]), input:not([type="hidden"]), [contenteditable="true"]',
       );
       field?.focus();
       // Continue after the existing text, as when clicking below it.
