@@ -385,6 +385,15 @@ pub struct ExtensionRuntimeInstallation {
     pub dev_server_revision: Option<String>,
 }
 
+/// What the host knows of a record when it judges an action's `when`.
+#[derive(Clone, Debug, FromRow)]
+pub struct RecordActionTarget {
+    pub record_id: Uuid,
+    pub blueprint_id: Uuid,
+    pub blueprint_version: i64,
+    pub system_tags: Vec<String>,
+}
+
 /// Client-safe descriptor for an enabled contribution. It deliberately omits
 /// source identity, grants, server components, and secrets.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]

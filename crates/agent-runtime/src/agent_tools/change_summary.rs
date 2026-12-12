@@ -152,6 +152,7 @@ pub fn change_summary_named(
             named("record_id")?
         )),
         crate::bulk_edits::TOOL => crate::bulk_edits::change_summary(arguments),
+        crate::extension_actions::RUN_TOOL => crate::extension_actions::change_summary(arguments),
         "update_record_annotations" => Ok(format!(
             "{} on record {}.",
             AnnotationEdit::from_arguments(arguments)?.summary(),

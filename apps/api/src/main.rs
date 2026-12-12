@@ -336,6 +336,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 task_repository.clone(),
                 config,
                 object_store.clone(),
+                extension_runtime.clone(),
             )) as Arc<dyn api::task_worker::TaskHandler>
         })
         .into_iter()

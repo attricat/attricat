@@ -364,9 +364,15 @@ impl Run {
             .decide_tool_call(pending[0].id, owner(), ApprovalDecision::Approve)
             .await
             .unwrap();
-        api::agent_runner::resume(&self.repository, &self.client, &self.store, self.run)
-            .await
-            .unwrap();
+        api::agent_runner::resume(
+            &self.repository,
+            &self.client,
+            &self.store,
+            &extension_runtime(&self.store),
+            self.run,
+        )
+        .await
+        .unwrap();
         pending[0].id
     }
 }

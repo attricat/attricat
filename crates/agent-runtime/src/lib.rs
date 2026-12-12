@@ -19,6 +19,7 @@ pub mod agent_worker;
 pub mod bulk_edits;
 pub mod conversation_title;
 mod documents;
+pub mod extension_actions;
 pub mod provider_config;
 pub mod record_form;
 mod search_filters;

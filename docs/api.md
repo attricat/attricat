@@ -1492,8 +1492,29 @@ annotation fields remain unchanged, and context deletion is rejected when the
 context is in use. All writes use the same audited mutation services as the API. Read-only
 extension-operation and blueprint connector-job tools require
 `extensions.manage`; run lists are paged and omit inputs, checkpoints, progress
-objects, and internal storage references. No operation start, replay, cancel,
-or schedule mutation is exposed to agents.
+objects, and internal storage references. No administrative operation start,
+replay, cancel, or schedule mutation is exposed to agents.
+
+The agent can run the actions of extensions granted `agent.actions`, as the
+initiating user (see
+[Actions the agent runs](extensions.md#actions-the-agent-runs)).
+`list_extension_actions` lists the actions the record page and Explorer menus
+would offer for 1-50 readable records of one blueprint revision, with
+`runnable` and, when it is false, `not_runnable_because`. The approved
+`run_extension_action` runs a command action (workspace-wide `records.write`,
+like `POST /extensions/{extension_id}/{contribution_id}/command`) or starts an
+operation action's interactive run (`records.read`, like
+`POST /extensions/{extension_id}/{contribution_id}/operations`). At proposal
+time the call resolves to the action's title, extension, records, blueprint
+revision and installed release, which are stored as its arguments and
+approved; a proposal that cannot run returns to the agent as
+`extension_action_unavailable` or `extension_action_not_runnable` instead of
+an approval. An approved action whose extension release or records' revision
+has since changed fails with `extension_action_changed`. A command's refusal
+returns `extension_command_rejected` with the same `details` as the API error,
+and any other command failure `extension_command_failed`.
+`get_extension_action_run` reads an interactive run the initiating user
+started, while they can still read every record it selected.
 
 ## Workflow run operations
 

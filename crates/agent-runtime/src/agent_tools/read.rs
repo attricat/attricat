@@ -65,6 +65,12 @@ pub async fn execute_read(
         "list_blueprint_connector_jobs" => {
             automation::list_blueprint_connector_jobs(repository, arguments).await?
         }
+        crate::extension_actions::LIST_TOOL => {
+            crate::extension_actions::list(repository, actor, workspace, arguments).await?
+        }
+        crate::extension_actions::RUN_STATUS_TOOL => {
+            crate::extension_actions::run_status(repository, actor, arguments).await?
+        }
         "get_record_preview_link" => {
             records::get_record_preview_link(repository, arguments).await?
         }

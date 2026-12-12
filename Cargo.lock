@@ -334,6 +334,7 @@ dependencies = [
  "attricat-blueprint",
  "attricat-document-text",
  "attricat-domain",
+ "attricat-extension-runtime",
  "attricat-repository",
  "attricat-rules",
  "attricat-storage",

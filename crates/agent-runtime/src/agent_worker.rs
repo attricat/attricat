@@ -1,5 +1,6 @@
 //! Shared-task handler for durable agent runs.
 use attricat_domain::states::AgentRunStatus;
+use attricat_extension_runtime::ExtensionRuntime;
 use std::sync::Arc;
 
 use crate::{
@@ -18,6 +19,8 @@ pub struct AgentTaskHandler {
     repository: SystemRepository,
     config: AgentProviderConfig,
     object_store: Arc<dyn ObjectStore>,
+    /// Runs the commands of extension actions the agent was approved to run.
+    extensions: ExtensionRuntime,
 }
 
 impl AgentTaskHandler {
@@ -25,11 +28,13 @@ impl AgentTaskHandler {
         repository: impl Into<SystemRepository>,
         config: AgentProviderConfig,
         object_store: Arc<dyn ObjectStore>,
+        extensions: ExtensionRuntime,
     ) -> Self {
         Self {
             repository: repository.into(),
             config,
             object_store,
+            extensions,
         }
     }
 }
@@ -75,6 +80,7 @@ impl TaskHandler for AgentTaskHandler {
                         &repository,
                         &provider,
                         &self.object_store,
+                        &self.extensions,
                         task.subject_id,
                     )
                     .await
