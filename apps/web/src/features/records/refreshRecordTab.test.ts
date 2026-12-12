@@ -11,9 +11,17 @@ import { refreshRecordTab } from './refreshRecordTab';
 const recordId = 'record-1';
 const otherRecordId = 'record-2';
 
-/** Built-in tabs, whose content the host caches; extension tabs load their own. */
-type CachedTab = (typeof recordPreviewTabs)[keyof typeof recordPreviewTabs];
-const cachedTabs = Object.values(recordPreviewTabs);
+/**
+ * Built-in tabs, whose content the host caches; extension tabs, opened
+ * through the tab that holds them, load their own.
+ */
+type CachedTab = Exclude<
+  (typeof recordPreviewTabs)[keyof typeof recordPreviewTabs],
+  typeof recordPreviewTabs.extensions
+>;
+const cachedTabs = Object.values(recordPreviewTabs).filter(
+  (tab): tab is CachedTab => tab !== recordPreviewTabs.extensions,
+);
 
 /** One query each tab shows, for this record and for another. */
 const tabQueries = (record: string): Record<CachedTab, QueryKey> => ({

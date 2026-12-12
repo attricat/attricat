@@ -47,3 +47,16 @@ export const recordTabContributions = (
       (!item.when?.blueprints?.length ||
         item.when.blueprints.includes(blueprintCode)),
   ) ?? [];
+
+/**
+ * The tab key of a view `extensions` entry, `<extension-id>/<contribution-id>`,
+ * or `undefined` for an entry of another shape.
+ */
+export const viewEntryRecordTabKey = (
+  entry: string,
+): ExtensionRecordTabKey | undefined => {
+  const [extensionId, contributionId, ...rest] = entry.split('/');
+  return extensionId && contributionId && rest.length === 0
+    ? recordTabKey(extensionId, contributionId)
+    : undefined;
+};

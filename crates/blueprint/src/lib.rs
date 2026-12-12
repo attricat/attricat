@@ -14,12 +14,12 @@ mod view_validation;
 pub use ast::{
     AttributeDeclaration, BlueprintDefinition, BlueprintKind, BrowseBy, CONNECTOR_JOB_DIRECTIONS,
     CONNECTOR_TRIGGER_EVENTS, CompiledBlueprint, ComponentReference, ConnectorJobDefinition,
-    ConnectorJobTrigger, DETAIL_VIEW, EXTENSION_VIEWS, EditorReference, EffectiveAttribute,
-    FilePolicy, IncludeRef, IncomingDisplay, IncomingRelationship, KNOWN_VIEW_NAMES,
-    LINKED_CREATE_VIEW, LinkedCreateAction, LocalAttributeDeclaration, MAX_GRID_COLUMNS,
-    MAX_LINKED_CREATE_ACTIONS, MAX_SUFFIX_PATHS, MAX_UNIQUE_KEY_ATTRIBUTES,
+    ConnectorJobTrigger, DETAIL_VIEW, DataTab, EXTENSION_VIEWS, EditorReference,
+    EffectiveAttribute, FilePolicy, IncludeRef, IncomingDisplay, IncomingRelationship,
+    KNOWN_VIEW_NAMES, LINKED_CREATE_VIEW, LinkedCreateAction, LocalAttributeDeclaration,
+    MAX_GRID_COLUMNS, MAX_LINKED_CREATE_ACTIONS, MAX_SUFFIX_PATHS, MAX_UNIQUE_KEY_ATTRIBUTES,
     MAX_VIEW_EXTENSION_ID_BYTES, MAX_VIEW_EXTENSIONS, OwnedRecords, PublicationPolicy,
-    QUICK_CREATE_VIEW, ResolvedInclude, TABLE_VIEW, TableColumn, UNIQUE_KEY_SCOPES,
+    QUICK_CREATE_VIEW, RecordTabs, ResolvedInclude, TABLE_VIEW, TableColumn, UNIQUE_KEY_SCOPES,
     UniqueKeyDefinition, ViewDefinition, ViewNode, ViewSection, ViewTab, view_extension_key,
 };
 pub use compiler::{canonical_definition_hash, compile, raw_hash};

@@ -408,6 +408,4 @@ export const outletCapacities = {
   actionBarSecondary: 3,
   navigationPromoted: 3,
   visibleContent: 3,
-  /** Extension tabs in a record's tab bar before the rest move to More. */
-  recordTabs: 3,
 } as const;

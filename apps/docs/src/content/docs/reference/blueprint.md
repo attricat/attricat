@@ -737,6 +737,9 @@ views:
 | --- | --- |
 | `views.detail.extensions` | Record actions, header actions, record tabs and form assists, as `<extension-id>/<contribution-id>`, in display order. Up to 32. |
 | `views.table.extensions` | Explorer row, selection and toolbar actions, in the same form. Up to 32. |
+| `views.detail.record_tabs.default` | One of `views.detail.extensions`: a record tab the record page opens on. The extensions tab, which holds every extension's record tab as a subtab, comes first. |
+| `views.detail.record_tabs.label` | Label of the extensions tab instead of "Extensions". Lexicon references resolve. |
+| `views.detail.record_tabs.data` | `shown` (default) or `hidden`: leaves out the Data tab, and editing on the record page, while the `default` tab is available. Requires `default`. |
 
 Only contributions that declare the view appear in it. A `detail` stack without `children` and a `table` without `columns` keep the default layout and columns. Entries for extensions that are not installed or enabled are kept and ignored. Saving checks an enabled form assist's watched and proposed fields against the blueprint; an assist enabled later whose fields do not fit never runs. A record form runs at most the first 8 form assists listed. Record blueprints only.
 

@@ -412,3 +412,21 @@ views:
 - Kolejność decyduje o tym, które akcje rekordu są widoczne przed **Więcej**, oraz o kolejności kart i asystentów formularza.
 - Wpisy dla rozszerzeń, które nie są zainstalowane lub włączone, są ignorowane do czasu ich włączenia, więc możesz wymienić rozszerzenie przed jego instalacją. Edytor definicji ostrzega o wpisie należącym do drugiego widoku.
 - Lista należy do wersji schematu. Rekordy korzystają z wersji, na której są, a Attricat odrzuca akcję rozszerzenia dla rekordów, których wersja jej nie wymienia.
+
+Karty rekordu dodane przez rozszerzenia dzielą na stronie rekordu jedną kartę **Rozszerzenia**, z podkartą dla każdej z nich. `record_tabs` w widoku `detail` może uczynić kartę rozszerzenia głównym widokiem rekordu:
+
+```yaml
+views:
+  detail:
+    type: stack
+    extensions: [acme.stock/history, acme.pricing/prices]
+    record_tabs:
+      default: acme.stock/history
+      label: Stany
+      data: hidden
+```
+
+- `default` wskazuje jeden z wpisów `extensions` widoku. Karta rozszerzeń jest pierwsza, a strona rekordu otwiera się na tej podkarcie, chyba że link prosi o inną kartę.
+- `label` zmienia nazwę karty rozszerzeń. Może używać odwołań do leksykonu.
+- `data: hidden` pomija kartę **Dane**, a z nią edycję na stronie rekordu; zamiast tego edycję może oferować karta rozszerzenia. Wybór kontekstu i akcje rekordu pozostają nad kartami. Wymaga `default`.
+- Dopóki karta `default` jest niedostępna, na przykład dlatego, że jej rozszerzenie nie jest włączone, strona rekordu otwiera się jak zwykle na danych, nawet z `data: hidden`.

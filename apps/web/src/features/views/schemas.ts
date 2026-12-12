@@ -35,6 +35,22 @@ export const incomingDisplays = {
   table: 'table',
 } as const;
 
+/** Whether a record page shows its Data tab (`record_tabs.data`). */
+export const recordDataTabs = {
+  shown: 'shown',
+  hidden: 'hidden',
+} as const;
+
+/** How a record page arranges the tabs `views.detail.extensions` places. */
+export type RecordTabs = {
+  /** The `<extension-id>/<contribution-id>` tab the page opens on, first. */
+  default?: string;
+  /** `hidden` leaves out the Data tab while the default tab is available. */
+  data?: (typeof recordDataTabs)[keyof typeof recordDataTabs];
+  /** The extensions tab's label; `{{…}}` references use the lexicon. */
+  label?: string;
+};
+
 export type ComponentReference = {
   id: string;
   version: number;
@@ -131,7 +147,7 @@ export type ViewDefinition =
   | { type: 'explorer'; browse_by?: string | false | null; listed?: boolean }
   | QuickCreateView
   | LinkedCreateView
-  | Exclude<
+  | (Exclude<
       ViewNode,
       {
         type:
@@ -142,7 +158,7 @@ export type ViewDefinition =
           | 'relationship_list'
           | 'incoming_relationship_list';
       }
-    >;
+    > & { record_tabs?: RecordTabs });
 
 /** The fields a record's quick-create form shows (`views.quick_create`). */
 export type QuickCreateView = { type: 'quick_create'; fields: string[] };
@@ -260,6 +276,11 @@ const viewNodeSchema: z.ZodType<ViewNode> = z.lazy(() =>
     }),
   ]),
 );
+const recordTabsSchema = z.object({
+  default: z.string().optional(),
+  data: z.enum([recordDataTabs.shown, recordDataTabs.hidden]).optional(),
+  label: z.string().optional(),
+});
 /** A `dropdown_option` or `page_title` view: field values joined into one label. */
 export const fieldListViewSchema = z.object({
   fields: z.array(z.string()),
@@ -306,7 +327,10 @@ const viewDefinitionSchema: z.ZodType<ViewDefinition> = z.lazy(() =>
         z.object({ source_blueprint: z.string(), field: z.string() }),
       ),
     }),
-    ...containerBlockSchemas(),
+    // A layout view's root also arranges the record page's extension tabs.
+    ...containerBlockSchemas().map((schema) =>
+      schema.extend({ record_tabs: recordTabsSchema.optional() }),
+    ),
   ]),
 );
 export const viewsSchema = z.record(z.string(), viewDefinitionSchema);

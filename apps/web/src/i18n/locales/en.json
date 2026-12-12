@@ -590,7 +590,6 @@
     "duplicateRecord": "Duplicate record",
     "createAnother": "Create another {{blueprint}}",
     "deleteRecord": "Delete record",
-    "moreTabs": "More",
     "tabWithCount": "{{label}} ({{count}})",
     "extensionActions": "More actions…",
     "recordActions": "Actions",
@@ -1012,6 +1011,8 @@
     "fieldsChanged_other": "{{count}} fields changed",
     "recordTabs": "Record sections",
     "recordDataTab": "Data",
+    "recordExtensionsTab": "Extensions",
+    "loadingExtensionTabs": "Loading extension tabs...",
     "agentConversations": {
       "title": "Agents",
       "showAll": "All conversations about this record",

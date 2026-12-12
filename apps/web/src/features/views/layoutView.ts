@@ -1,4 +1,9 @@
-import { viewBlockTypes, type ViewDefinition, type ViewNode } from './schemas';
+import {
+  viewBlockTypes,
+  type RecordTabs,
+  type ViewDefinition,
+  type ViewNode,
+} from './schemas';
 
 /** Every node of a view, depth first, including the containers. */
 export const viewNodes = (view?: ViewDefinition | ViewNode) => {
@@ -34,3 +39,9 @@ export const isLayoutView = (
     view.type === viewBlockTypes.explorer ||
     placesOnlyExtensions(view)
   );
+
+/** How a `detail` view arranges the record page's extension tabs. */
+export const viewRecordTabs = (
+  view: ViewDefinition | undefined,
+): RecordTabs | undefined =>
+  view && 'record_tabs' in view ? view.record_tabs : undefined;

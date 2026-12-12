@@ -2237,15 +2237,18 @@ contextual actions—not an application-wide navigation tree.
   focused workflow. The host renders the `title` (1-24 characters, as is every
   translation) and optional host `icon`; `when` may only list `blueprints`,
   matched against the record's blueprint code. An extension may declare up to
-  two tabs. Three extension tabs fit in the tab bar and the rest are listed in
-  its host-owned **More** menu; a tab declares `"view": "detail"` and appears,
-  in list order, on blueprints whose `views.detail.extensions` lists it. A
-  frame mounts when its tab is
+  two tabs. A tab declares `"view": "detail"` and appears, in list order, on
+  blueprints whose `views.detail.extensions` lists it, as a subtab of the
+  record page's one host-owned extensions tab. The blueprint's
+  `views.detail.record_tabs` may open the page on a tab (`default`), putting
+  the extensions tab first, and hide the Data tab (`data: hidden`), so the
+  tab becomes the record's main view and editor; see
+  [Views](views.md). A frame mounts when its tab is
   first opened and stays mounted, like the built-in tabs, while the record is
   open. Its strict v1 context is `{ "context_version": 1, "record_id",
   "context_id"?, "blueprint_id", "blueprint_version" }`. The open tab is kept in
   the record address as `?tab=<extension-id>:<contribution-id>`; an unavailable
-  tab shows the record's data instead.
+  tab shows the record's default tab instead.
 - **`blueprint_attribute_configuration`** (`embedded`, requiring
   `client.blueprint_configuration`) is rendered for an attribute in the
   blueprint editor. Use it to configure extension-owned behavior for that

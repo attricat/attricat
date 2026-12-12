@@ -20,6 +20,7 @@ pub(crate) fn validate_view(
     blueprint_kind: &BlueprintKind,
 ) -> Result<(), BlueprintError> {
     validate_view_extensions(view, definition, blueprint_kind)?;
+    validate_record_tabs(view, definition)?;
     match definition {
         ViewDefinition::DropdownOption { fields, .. } => {
             if fields.is_empty() {
@@ -249,6 +250,30 @@ fn validate_view_extensions(
         }
     }
     Ok(())
+}
+
+/// `record_tabs` arranges the record page's extension tabs, so only
+/// `views.detail` sets it; its `default` is one of the view's `extensions`.
+fn validate_record_tabs(view: &str, definition: &ViewDefinition) -> Result<(), BlueprintError> {
+    let Some(record_tabs) = definition.record_tabs() else {
+        return Ok(());
+    };
+    let invalid = |message: String| Err(BlueprintError::InvalidViewExtensions(message));
+    // A detail view that lists extensions was checked to be a record's.
+    if view != DETAIL_VIEW || definition.extensions().is_empty() {
+        return invalid(format!(
+            "only views.detail can set record_tabs, for the tabs its extensions list, not views.{view}"
+        ));
+    }
+    match &record_tabs.default {
+        Some(default) if !definition.extensions().contains(default) => invalid(format!(
+            "views.detail record_tabs.default '{default}' must be one of its extensions"
+        )),
+        None if !record_tabs.data.is_shown() => invalid(
+            "views.detail record_tabs.data: hidden needs a record_tabs.default tab".to_owned(),
+        ),
+        _ => Ok(()),
+    }
 }
 
 fn validate_view_nodes(

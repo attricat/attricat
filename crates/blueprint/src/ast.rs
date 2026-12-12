@@ -216,6 +216,42 @@ pub struct ComponentReference {
     pub props: serde_json::Value,
 }
 
+/// How a record page arranges the tabs its `views.detail` places through
+/// `extensions`. They always share one tab, with a subtab per contribution.
+#[derive(Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RecordTabs {
+    /// A `record_tab` contribution from `extensions` that the record page
+    /// opens on: the extensions tab moves first, showing this subtab. While
+    /// it is unavailable the page opens on its data as usual.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-attricat-reference" = "view_extension"))]
+    pub default: Option<String>,
+    /// `hidden` leaves out the Data tab, and with it editing on the record
+    /// page, while the `default` tab is available. Requires `default`.
+    #[serde(default, skip_serializing_if = "DataTab::is_shown")]
+    pub data: DataTab,
+    /// Label of the extensions tab, instead of "Extensions". `{{…}}`
+    /// references resolve from the workspace lexicon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+}
+
+/// Whether a record page shows its Data tab.
+#[derive(Clone, Copy, Debug, Default, Deserialize, JsonSchema, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DataTab {
+    #[default]
+    Shown,
+    Hidden,
+}
+
+impl DataTab {
+    pub fn is_shown(&self) -> bool {
+        *self == Self::Shown
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ViewTab {
@@ -357,6 +393,10 @@ pub enum ViewDefinition {
         #[schemars(length(max = MAX_VIEW_EXTENSIONS))]
         #[schemars(extend("x-attricat-reference" = "view_extension"))]
         extensions: Vec<String>,
+        /// In `views.detail`, how the record page arranges the tabs that
+        /// `extensions` places.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        record_tabs: Option<RecordTabs>,
     },
     /// Blocks arranged in a responsive grid: one column on narrow screens,
     /// `columns` side by side on wide ones.
@@ -378,6 +418,10 @@ pub enum ViewDefinition {
         #[schemars(length(max = MAX_VIEW_EXTENSIONS))]
         #[schemars(extend("x-attricat-reference" = "view_extension"))]
         extensions: Vec<String>,
+        /// In `views.detail`, how the record page arranges the tabs that
+        /// `extensions` places.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        record_tabs: Option<RecordTabs>,
     },
     /// Blocks grouped in a section.
     Section {
@@ -393,6 +437,10 @@ pub enum ViewDefinition {
         #[schemars(length(max = MAX_VIEW_EXTENSIONS))]
         #[schemars(extend("x-attricat-reference" = "view_extension"))]
         extensions: Vec<String>,
+        /// In `views.detail`, how the record page arranges the tabs that
+        /// `extensions` places.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        record_tabs: Option<RecordTabs>,
     },
     /// Blocks split into tabs.
     Tabs {
@@ -408,6 +456,10 @@ pub enum ViewDefinition {
         #[schemars(length(max = MAX_VIEW_EXTENSIONS))]
         #[schemars(extend("x-attricat-reference" = "view_extension"))]
         extensions: Vec<String>,
+        /// In `views.detail`, how the record page arranges the tabs that
+        /// `extensions` places.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        record_tabs: Option<RecordTabs>,
     },
     /// Blocks split into collapsible sections.
     Accordion {
@@ -423,6 +475,10 @@ pub enum ViewDefinition {
         #[schemars(length(max = MAX_VIEW_EXTENSIONS))]
         #[schemars(extend("x-attricat-reference" = "view_extension"))]
         extensions: Vec<String>,
+        /// In `views.detail`, how the record page arranges the tabs that
+        /// `extensions` places.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        record_tabs: Option<RecordTabs>,
     },
 }
 
@@ -441,6 +497,23 @@ impl ViewDefinition {
             | Self::QuickCreate { .. }
             | Self::LinkedCreate { .. }
             | Self::Explorer { .. } => &[],
+        }
+    }
+
+    /// How the record page arranges the view's extension tabs.
+    pub fn record_tabs(&self) -> Option<&RecordTabs> {
+        match self {
+            Self::Stack { record_tabs, .. }
+            | Self::Grid { record_tabs, .. }
+            | Self::Section { record_tabs, .. }
+            | Self::Tabs { record_tabs, .. }
+            | Self::Accordion { record_tabs, .. } => record_tabs.as_ref(),
+            Self::Table { .. }
+            | Self::DropdownOption { .. }
+            | Self::PageTitle { .. }
+            | Self::QuickCreate { .. }
+            | Self::LinkedCreate { .. }
+            | Self::Explorer { .. } => None,
         }
     }
 

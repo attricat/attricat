@@ -2,7 +2,15 @@ import { useQuery } from '@tanstack/react-query';
 import { Box } from '@mui/material';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RecordIcon } from '../../../components/systemIcons';
+import { ExtensionIcon, RecordIcon } from '../../../components/systemIcons';
+import {
+  isExtensionRecordTabKey,
+  viewEntryRecordTabKey,
+} from '../../extensions/recordTabs';
+import { lexiconText } from '../../lexicon/lexicon';
+import { viewRecordTabs } from '../../views/layoutView';
+import { recordDataTabs } from '../../views/schemas';
+import { RecordExtensionTabs } from './RecordExtensionTabs';
 import { QueryErrorNotice } from '../../../components/QueryErrorNotice';
 import { ApiErrorAlert } from '../../../components/ApiErrorAlert';
 import { ExtensionActionMenuItems } from '../../extensions/ExtensionActions';
@@ -118,21 +126,6 @@ export const RecordPreview = ({
     null,
   );
   const inlineFieldsRef = useRef<RecordInlineFieldsHandle>(null);
-  const {
-    fieldsRef,
-    openTab,
-    openedExtensionTabs,
-    revealField,
-    revealRequest,
-    showTab,
-    tab,
-    tabPanelRef,
-  } = useRecordPreviewTabs({
-    onTabChange,
-    recordId,
-    requestedTab,
-    showComments,
-  });
   const { contextId, contexts, defaultContextId, setSelectedContext } =
     useRecordContextSelection(initialContextId);
   const selectContext = (id: string) => {
@@ -179,20 +172,61 @@ export const RecordPreview = ({
       blueprint.data?.attributes ?? recordForm.data?.blueprint.attributes,
     ),
   );
+  const resolvedRecord = resolved.data?.record;
+  const extensionTabs = useRecordExtensionTabs({
+    blueprintCode: blueprint.data?.blueprint.code,
+    contextId: selectedContextId,
+    record: resolvedRecord,
+    recordId,
+  });
+  // The blueprint may open the page on an extension's tab, which then comes
+  // first, and leave out the Data tab; while that tab is unavailable the
+  // page opens on the record's data as usual.
+  const recordTabs = viewRecordTabs(blueprint.data?.blueprint.views.detail);
+  const defaultEntryKey =
+    recordTabs?.default === undefined
+      ? undefined
+      : viewEntryRecordTabKey(recordTabs.default);
+  const defaultExtensionTab = extensionTabs.tabs.find(
+    (item) => item.key === defaultEntryKey,
+  )?.key;
+  const dataShown = !(
+    defaultExtensionTab && recordTabs?.data === recordDataTabs.hidden
+  );
+  const {
+    fieldsRef,
+    lastExtensionTab,
+    openTab,
+    openedExtensionTabs,
+    revealField,
+    revealRequest,
+    showTab,
+    tab,
+    tabPanelRef,
+  } = useRecordPreviewTabs({
+    dataShown,
+    defaultTab: defaultExtensionTab ?? recordPreviewTabs.data,
+    onTabChange,
+    recordId,
+    requestedTab,
+    showComments,
+  });
+  // An extension tab a link names that the record lacks shows the default.
+  const shownTab =
+    isExtensionRecordTabKey(tab) &&
+    !extensionTabs.pending &&
+    !extensionTabs.tabs.some((item) => item.key === tab)
+      ? (defaultExtensionTab ?? recordPreviewTabs.data)
+      : tab;
+  // The page waits for the tab it opens on rather than switching to it.
+  const awaitingDefaultTab =
+    recordTabs?.default !== undefined && extensionTabs.pending;
   const { changeContextRef, revealFindingField } = useFindingFieldReveal({
     contextId,
     contexts: contexts.data,
     resolved,
     revealField,
     selectContext,
-  });
-  const resolvedRecord = resolved.data?.record;
-  const extensionTabs = useRecordExtensionTabs({
-    blueprintCode: blueprint.data?.blueprint.code,
-    contextId: selectedContextId,
-    openedTabs: openedExtensionTabs,
-    record: resolvedRecord,
-    recordId,
   });
   // Where the header's extension actions run, in the menu and the palette.
   const headerSurface = blueprint.data
@@ -252,6 +286,70 @@ export const RecordPreview = ({
     systemTags,
   });
   const loaded = resolved.data && blueprint.data;
+  // The record's fields, or, when an extension tab replaces the Data tab,
+  // only the context picker and record actions above the tabs.
+  const dataContent = (fieldsHidden: boolean) =>
+    resolved.data &&
+    blueprint.data &&
+    contexts.data && (
+      // A single relationship shows its record within the
+      // field, on the record page and in the Explorer panel.
+      <Box ref={fieldsRef} sx={fieldsHidden ? { mt: 3 } : undefined}>
+        <KnownRecordLabelsContext value={knownLabels}>
+          <RelatedRecordPreviewContext.Provider value={contextId ?? null}>
+            <RecordPreviewContent
+              changeContextRef={changeContextRef}
+              blueprint={blueprint.data}
+              contextId={selectedContextId}
+              contexts={contexts.data}
+              defaultContextId={defaultContextId}
+              recordId={recordId}
+              // A cached form keeps the fields in place while the
+              // opening refresh runs, but stays locked until it
+              // completes so it never becomes a save baseline.
+              form={recordForm.data}
+              formPending={recordForm.isPending}
+              formRefreshing={!recordForm.isFetchedAfterMount}
+              statusParentContextIds={statusParentContexts(
+                contexts.data,
+                contextId,
+              )}
+              statusTransitions={statusTransitions.data}
+              inlineFieldsRef={inlineFieldsRef}
+              onContextChange={selectContext}
+              resolved={resolved.data}
+              singleColumn={compact}
+              fieldsHidden={fieldsHidden}
+            />
+          </RelatedRecordPreviewContext.Provider>
+        </KnownRecordLabelsContext>
+      </Box>
+    );
+  const dataTab = {
+    key: recordPreviewTabs.data,
+    icon: RecordIcon,
+    label: t('records.recordDataTab'),
+    content: dataContent(false),
+  };
+  const extensionGroup = extensionTabs.context &&
+    extensionTabs.tabs.length > 0 && {
+      key: recordPreviewTabs.extensions,
+      icon: ExtensionIcon,
+      label: recordTabs?.label
+        ? lexiconText(recordTabs.label)
+        : t('records.recordExtensionsTab'),
+      content: (
+        <RecordExtensionTabs
+          context={extensionTabs.context}
+          onChange={openTab}
+          opened={openedExtensionTabs}
+          tabs={extensionTabs.tabs}
+          value={
+            isExtensionRecordTabKey(shownTab) ? shownTab : lastExtensionTab
+          }
+        />
+      ),
+    };
 
   return (
     <>
@@ -363,61 +461,47 @@ export const RecordPreview = ({
                   <ApiErrorAlert error={blueprint.error} sx={{ mt: 3 }} />
                 </>
               )}
-              {resolvedRecord && (
-                <RecordPreviewTabs
-                  onChange={openTab}
-                  panelRef={tabPanelRef}
-                  tabs={[
-                    {
-                      key: recordPreviewTabs.data,
-                      icon: RecordIcon,
-                      label: t('records.recordDataTab'),
-                      content: resolved.data &&
-                        blueprint.data &&
-                        contexts.data && (
-                          // A single relationship shows its record within the
-                          // field, on the record page and in the Explorer panel.
-                          <Box ref={fieldsRef}>
-                            <KnownRecordLabelsContext value={knownLabels}>
-                              <RelatedRecordPreviewContext.Provider
-                                value={contextId ?? null}
-                              >
-                                <RecordPreviewContent
-                                  changeContextRef={changeContextRef}
-                                  blueprint={blueprint.data}
-                                  contextId={selectedContextId}
-                                  contexts={contexts.data}
-                                  defaultContextId={defaultContextId}
-                                  recordId={recordId}
-                                  // A cached form keeps the fields in place while the
-                                  // opening refresh runs, but stays locked until it
-                                  // completes so it never becomes a save baseline.
-                                  form={recordForm.data}
-                                  formPending={recordForm.isPending}
-                                  formRefreshing={
-                                    !recordForm.isFetchedAfterMount
-                                  }
-                                  statusParentContextIds={statusParentContexts(
-                                    contexts.data,
-                                    contextId,
-                                  )}
-                                  statusTransitions={statusTransitions.data}
-                                  inlineFieldsRef={inlineFieldsRef}
-                                  onContextChange={selectContext}
-                                  resolved={resolved.data}
-                                  singleColumn={compact}
-                                />
-                              </RelatedRecordPreviewContext.Provider>
-                            </KnownRecordLabelsContext>
-                          </Box>
-                        ),
-                    },
-                    ...sideTabs,
-                    ...extensionTabs,
-                  ]}
-                  value={tab}
-                />
-              )}
+              {resolvedRecord &&
+                (awaitingDefaultTab ? (
+                  <LoadingSpinner
+                    label={t('records.loadingExtensionTabs')}
+                    sx={{ mt: 3 }}
+                  />
+                ) : (
+                  <>
+                    {!dataShown && dataContent(true)}
+                    <RecordPreviewTabs
+                      onChange={(key) =>
+                        openTab(
+                          key === recordPreviewTabs.extensions
+                            ? (lastExtensionTab ??
+                                defaultExtensionTab ??
+                                extensionTabs.tabs[0].key)
+                            : key,
+                        )
+                      }
+                      panelRef={tabPanelRef}
+                      tabs={
+                        extensionGroup && defaultExtensionTab
+                          ? [
+                              extensionGroup,
+                              ...(dataShown ? [dataTab] : []),
+                              ...sideTabs,
+                            ]
+                          : [
+                              dataTab,
+                              ...sideTabs,
+                              ...(extensionGroup ? [extensionGroup] : []),
+                            ]
+                      }
+                      value={
+                        isExtensionRecordTabKey(shownTab)
+                          ? recordPreviewTabs.extensions
+                          : shownTab
+                      }
+                    />
+                  </>
+                ))}
             </FieldRevealContext>
           </RevealFieldContext>
         ),
