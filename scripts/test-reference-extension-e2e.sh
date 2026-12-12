@@ -3,7 +3,7 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-example_extension=$(cd "$root/../../attricat-extension-example" && pwd)
+example_extension=$(cd "$root/../../extensions/attricat-extension-example" && pwd)
 : "${ATTRICAT_TOKEN:?Set a workspace-owner personal API token before running this test.}"
 if [[ -z "${ATTRICAT_API_URL:-}" && -n "${API_PORT:-}" ]]; then
   ATTRICAT_API_URL="http://127.0.0.1:$API_PORT/api"

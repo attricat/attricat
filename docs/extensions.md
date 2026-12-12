@@ -2799,12 +2799,12 @@ next invocation.
 
 ### Local extension integration testing
 
-The sibling [`attricat-extension-example`](../../attricat-extension-example)
+The sibling [`attricat-extension-example`](../../extensions/attricat-extension-example)
 checkout is the host's end-to-end test extension. From an Attricat worktree,
 it is two levels above the main checkout, and three above a worktree:
 
 ```sh
-example_extension="$(cd ../../attricat-extension-example && pwd)" # ../../.. from a worktree
+example_extension="$(cd ../../extensions/attricat-extension-example && pwd)" # ../../.. from a worktree
 (cd "$example_extension" && just check && just pack)
 ```
 
@@ -2880,13 +2880,13 @@ a local TLS mock without the dev stack.
 
 ### Reference extension and connector compatibility suites
 
-When the sibling `../../attricat-connector-csv` checkout is available, the
+When the sibling `../../extensions/attricat-connector-csv` checkout is available, the
 packaged CSV connector can be exercised against this host from the repository
 root:
 
 ```sh
-(cd ../../attricat-connector-csv && just pack)
-ATTRICAT_CONNECTOR_CSV_ARCHIVE="$(pwd)/../../attricat-connector-csv/dist/attricat-connector-csv-0.1.0.tar.zst" \
+(cd ../../extensions/attricat-connector-csv && just pack)
+ATTRICAT_CONNECTOR_CSV_ARCHIVE="$(pwd)/../../extensions/attricat-connector-csv/dist/attricat-connector-csv-0.1.0.tar.zst" \
   cargo test -p api --test integration extensions::packaged_csv_connector_exports_through_the_real_host
 ```
 
@@ -2932,7 +2932,7 @@ messages, beside rejected and exhausted handler deliveries. Reject with a
 specific code and a message a person can act on, and never put a secret in
 either.
 
-When available, the sibling checkout at `../../attricat-extension-example`
+When available, the sibling checkout at `../../extensions/attricat-extension-example`
 contains the packaged `attricat-extension-example` formula component using the
 `attricat:host` ABI and sandboxed client contributions. It
 responds to `record.updated.v1` by writing a calculated numeric attribute.
