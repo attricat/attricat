@@ -1,5 +1,10 @@
 import { Alert, MenuItem, Stack, TextField } from '@mui/material';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -45,10 +50,7 @@ const useReadableBlueprints = (enabled: boolean) => {
 };
 
 /** The Default-context label Attricat shows for a record, or its ID. */
-const fetchRecordLabel = async (
-  queryClient: ReturnType<typeof useQueryClient>,
-  recordId: string,
-) => {
+const fetchRecordLabel = async (queryClient: QueryClient, recordId: string) => {
   const { items } = await queryClient.fetchQuery(recordLabelOptions(recordId));
   return (
     items.find((item) => item.id === recordId)?.display[defaultContextCode] ??

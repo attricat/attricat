@@ -11,6 +11,16 @@ export type Capability = keyof NonNullable<Session['capabilities']>;
 const permissionCode = (capability: Capability) =>
   capability.replace(/_([a-z]+)$/, '.$1');
 
+/** The server's answer to which of `ids` the caller holds `permission` on. */
+const accessQuery = (
+  permission: string,
+  kind: AccessTargetKind,
+  ids: readonly string[],
+) => ({
+  queryKey: authQueryKeys.access(permission, kind, ids),
+  queryFn: () => checkAccess(permission, kind, ids),
+});
+
 const useWorkspaceCapability = (capability: Capability) =>
   useQuery({
     ...sessionOptions(),
@@ -51,8 +61,7 @@ export const useAccess = (
   const permission = permissionCode(capability);
   const scoped = useQueries({
     queries: chunks.map((chunk) => ({
-      queryKey: authQueryKeys.access(permission, kind, chunk),
-      queryFn: () => checkAccess(permission, kind, chunk),
+      ...accessQuery(permission, kind, chunk),
       enabled: workspace.data === false,
     })),
   });
@@ -79,12 +88,9 @@ export const fetchCanOn = async (
   const session = await queryClient.fetchQuery(sessionOptions());
   if (session?.capabilities?.[capability] === true) return true;
   if (!session) return false;
-  const permission = permissionCode(capability);
-  const ids = [id];
-  const { granted } = await queryClient.fetchQuery({
-    queryKey: authQueryKeys.access(permission, kind, ids),
-    queryFn: () => checkAccess(permission, kind, ids),
-  });
+  const { granted } = await queryClient.fetchQuery(
+    accessQuery(permissionCode(capability), kind, [id]),
+  );
   return granted.includes(id);
 };
 

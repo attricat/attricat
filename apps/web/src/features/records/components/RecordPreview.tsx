@@ -193,6 +193,7 @@ export const RecordPreview = ({
   const dataShown = !(
     defaultExtensionTab && recordTabs?.data === recordDataTabs.hidden
   );
+  const defaultTab = defaultExtensionTab ?? recordPreviewTabs.data;
   const {
     fieldsRef,
     lastExtensionTab,
@@ -205,7 +206,7 @@ export const RecordPreview = ({
     tabPanelRef,
   } = useRecordPreviewTabs({
     dataShown,
-    defaultTab: defaultExtensionTab ?? recordPreviewTabs.data,
+    defaultTab,
     onTabChange,
     recordId,
     requestedTab,
@@ -216,7 +217,7 @@ export const RecordPreview = ({
     isExtensionRecordTabKey(tab) &&
     !extensionTabs.pending &&
     !extensionTabs.tabs.some((item) => item.key === tab)
-      ? (defaultExtensionTab ?? recordPreviewTabs.data)
+      ? defaultTab
       : tab;
   // The page waits for the tab it opens on rather than switching to it.
   const awaitingDefaultTab =

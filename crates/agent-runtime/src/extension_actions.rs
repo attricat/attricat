@@ -26,8 +26,8 @@ use crate::{
     agent_tools::{ToolError, tool_actor},
     constants::DEFAULT_CONTEXT_CODE,
     repository::{
-        AgentToolCall, AttricatRepository, ClientExtensionContribution, RecordActionTarget,
-        RepositoryError, StartInteractiveOperation,
+        AgentToolCall, AttricatRepository, ClientExtensionContribution, ErrorCode,
+        RecordActionTarget, RepositoryError, StartInteractiveOperation,
     },
 };
 
@@ -51,11 +51,12 @@ const MAX_NOTIFICATION_CHARS: usize = 500;
 /// report is left out.
 const MAX_RUN_PROGRESS_BYTES: usize = 16 * 1024;
 
-/// An action that cannot run, with a code the agent can act on.
+/// Why an action did not run, as codes the agent can act on.
 const ACTION_UNAVAILABLE: &str = "extension_action_unavailable";
 const ACTION_NOT_RUNNABLE: &str = "extension_action_not_runnable";
 const ACTION_CHANGED: &str = "extension_action_changed";
-const COMMAND_REJECTED: &str = "extension_command_rejected";
+/// The same refusal the HTTP command route reports.
+const COMMAND_REJECTED: &str = ErrorCode::ExtensionCommandRejected.as_str();
 const COMMAND_FAILED: &str = "extension_command_failed";
 
 /// What an action invokes, as the agent sees it.
@@ -217,24 +218,24 @@ fn outlet_takes(outlet: &UiOutlet, count: usize) -> bool {
     }
 }
 
+/// Whether the contribution's extension was granted `capability`.
+fn granted(contribution: &ClientExtensionContribution, capability: &str) -> bool {
+    contribution
+        .capabilities
+        .iter()
+        .any(|item| item == capability)
+}
+
 /// Whether the agent may be offered a contribution at all: an action of an
 /// extension granted [`AGENT_ACTIONS_CAPABILITY`].
 fn agent_action(contribution: &ClientExtensionContribution) -> bool {
     contribution.kind == UiContributionKind::Action
-        && contribution
-            .capabilities
-            .iter()
-            .any(|capability| capability == AGENT_ACTIONS_CAPABILITY)
+        && granted(contribution, AGENT_ACTIONS_CAPABILITY)
 }
 
 /// What the action invokes, and why the agent cannot run it if it cannot.
 fn invocation(contribution: &ClientExtensionContribution) -> (Invokes, Option<&'static str>) {
-    let granted = |capability: &str| {
-        contribution
-            .capabilities
-            .iter()
-            .any(|item| item == capability)
-    };
+    let granted = |capability| granted(contribution, capability);
     match &contribution.invoke {
         Some(ActionInvocation::Command(_)) => (
             Invokes::Command,

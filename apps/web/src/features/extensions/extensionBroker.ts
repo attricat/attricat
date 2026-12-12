@@ -212,44 +212,47 @@ const handleAttricatRead = async (
 };
 
 /**
- * Asks the person to choose one record in the host's picker. A named
- * blueprint must exist and be one whose records the person may read, so the
- * call is refused instead of opening an empty picker. Everything the picker
- * shows is read in the person's own session.
+ * The blueprint a record picker is restricted to. It must exist and be one
+ * whose records the person may read, so the call is refused instead of
+ * opening an empty picker.
+ */
+const readablePickerBlueprint = async (
+  queryClient: QueryClient,
+  code: string,
+) => {
+  const blueprint = await queryClient
+    .fetchQuery(blueprintByCodeOptions(code))
+    .then(({ blueprint }) => blueprint)
+    .catch(() => undefined);
+  if (
+    !blueprint ||
+    !(await fetchCanOn(
+      queryClient,
+      capabilities.recordsRead,
+      accessTargetKinds.blueprint,
+      blueprint.id,
+    ))
+  )
+    throw new Error(extensionProtocolErrors.recordPickerBlueprintUnavailable);
+  return { id: blueprint.id, code: blueprint.code, name: blueprint.name };
+};
+
+/**
+ * Asks the person to choose one record in the host's picker. Everything the
+ * picker shows is read in the person's own session.
  */
 const handleRecordPick = (
   payload: unknown,
   { queryClient }: BrokerDependencies,
 ) => {
   const request = recordPickSchema.parse(payload ?? {});
-  return useRecordPickerStore.getState().pick(async () => {
-    const blueprint = request.blueprint
-      ? await queryClient
-          .fetchQuery(blueprintByCodeOptions(request.blueprint))
-          .then(({ blueprint }) => blueprint)
-          .catch(() => undefined)
-      : undefined;
-    if (
-      request.blueprint &&
-      (!blueprint ||
-        !(await fetchCanOn(
-          queryClient,
-          capabilities.recordsRead,
-          accessTargetKinds.blueprint,
-          blueprint.id,
-        )))
-    )
-      throw new Error(extensionProtocolErrors.recordPickerBlueprintUnavailable);
-    return {
-      title: request.title,
-      blueprint: blueprint && {
-        id: blueprint.id,
-        code: blueprint.code,
-        name: blueprint.name,
-      },
-      context: request.context ?? false,
-    };
-  });
+  return useRecordPickerStore.getState().pick(async () => ({
+    title: request.title,
+    blueprint: request.blueprint
+      ? await readablePickerBlueprint(queryClient, request.blueprint)
+      : undefined,
+    context: request.context ?? false,
+  }));
 };
 
 /**

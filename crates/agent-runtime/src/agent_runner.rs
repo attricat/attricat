@@ -770,6 +770,13 @@ async fn execute_decided_calls(
                 json!({"code":"disabled_in_demo","message":"Agent changes are turned off in this deployment."}),
             )
         } else if call.state == AgentToolCallState::Approved {
+            let audited_repository = || {
+                repository.clone().with_audit_context(agent_audit_context(
+                    agent_tools::tool_actor(repository, actor),
+                    &agent_run,
+                    &call,
+                ))
+            };
             if !mutation_authorized(
                 repository,
                 actor,
@@ -794,18 +801,12 @@ async fn execute_decided_calls(
             } else if call.tool_name == extension_actions::RUN_TOOL
                 && let Some(extensions) = extensions
             {
-                let audited_repository =
-                    repository.clone().with_audit_context(agent_audit_context(
-                        agent_tools::tool_actor(repository, actor),
-                        &agent_run,
-                        &call,
-                    ));
                 let language = repository
                     .get_conversation(agent_run.conversation_id)
                     .await?
                     .language;
                 extension_actions::execute(
-                    &audited_repository,
+                    &audited_repository(),
                     extensions,
                     actor,
                     workspace,
@@ -814,14 +815,8 @@ async fn execute_decided_calls(
                 )
                 .await
             } else {
-                let audited_repository =
-                    repository.clone().with_audit_context(agent_audit_context(
-                        agent_tools::tool_actor(repository, actor),
-                        &agent_run,
-                        &call,
-                    ));
                 agent_tools::execute_mutation(
-                    &audited_repository,
+                    &audited_repository(),
                     actor,
                     &call.tool_name,
                     call.arguments.clone(),

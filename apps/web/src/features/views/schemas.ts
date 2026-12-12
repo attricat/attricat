@@ -278,7 +278,7 @@ const viewNodeSchema: z.ZodType<ViewNode> = z.lazy(() =>
 );
 const recordTabsSchema = z.object({
   default: z.string().optional(),
-  data: z.enum([recordDataTabs.shown, recordDataTabs.hidden]).optional(),
+  data: z.enum(Object.values(recordDataTabs)).optional(),
   label: z.string().optional(),
 });
 /** A `dropdown_option` or `page_title` view: field values joined into one label. */
