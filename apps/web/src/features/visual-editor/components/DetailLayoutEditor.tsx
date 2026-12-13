@@ -53,7 +53,8 @@ import type { CatalogueBlueprint } from '../fieldPaths';
 import type { VisualBlueprint } from '../visualModel';
 import { AddFieldPicker } from './AddFieldPicker';
 import { IncomingRelationshipPicker } from './IncomingRelationshipPicker';
-import { BlockSettings, ContainerBody } from './LayoutBlockItem';
+import { ContainerBody } from './LayoutBlockItem';
+import { BlockSettings } from './LayoutBlockSettings';
 import {
   LayoutEditorContext,
   type BlockAnnouncement,
