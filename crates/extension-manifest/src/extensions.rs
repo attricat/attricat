@@ -32,7 +32,7 @@ pub const MANIFEST_VERSION: u32 = 1;
 /// The host ABI accepted by manifests: the `attricat:host` WIT package version.
 /// It evolves additively, so a manifest whose `attricat.host_api` range accepts
 /// it may use every server and client feature.
-pub const SUPPORTED_HOST_API: &str = "1.5.0";
+pub const SUPPORTED_HOST_API: &str = "1.6.0";
 pub const MAX_EXTENSION_ARCHIVE_BYTES: usize = 32 * 1024 * 1024;
 pub const MAX_EXTENSION_UNPACKED_BYTES: usize = 128 * 1024 * 1024;
 /// A server component, which leaves room for a debug build. This bounds what is
@@ -205,12 +205,20 @@ pub const CAPABILITIES: &[&str] = &[
     AGENT_ACTIONS_CAPABILITY,
     // 1.5 host record picker.
     RECORDS_PICK_CAPABILITY,
+    // 1.6 host blueprint picker.
+    BLUEPRINTS_PICK_CAPABILITY,
 ];
 
 /// Asks the person to choose one record in a host-drawn picker
 /// (`records.pick`). The contribution learns only the chosen record's ID,
 /// blueprint and label, and only for a record the person may read.
 pub const RECORDS_PICK_CAPABILITY: &str = "client.records.pick";
+
+/// Asks the person to choose one blueprint in a host-drawn picker
+/// (`blueprints.pick`). The contribution learns only the chosen blueprint's
+/// ID, code, name and current version, and only for a blueprint whose records
+/// the person may read.
+pub const BLUEPRINTS_PICK_CAPABILITY: &str = "client.blueprints.pick";
 
 /// Reads the extension's own secrets at run time (`secrets.get.v1`) and names
 /// them in mediated requests (`secret_headers`, `secret_body`).

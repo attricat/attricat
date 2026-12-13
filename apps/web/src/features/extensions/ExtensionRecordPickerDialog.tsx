@@ -8,45 +8,19 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { accessTargetKinds, capabilities } from '../auth/capabilities';
-import { useAccess } from '../auth/useCan';
-import { offeredBlueprints } from '../blueprints/archivedBlueprints';
 import { defaultContextCode } from '../contexts/constants';
 import { findDefaultContextId } from '../contexts/defaultContext';
 import { contextListOptions } from '../contexts/queryOptions';
 import { RecordContextPicker } from '../records/components/RecordContextPicker';
 import { RelationshipAutocomplete } from '../records/components/RelationshipAutocomplete';
 import { useRelationshipSelectionLabels } from '../records/components/useRelationshipSelectionLabels';
-import {
-  recordBlueprintsOptions,
-  recordFormOptions,
-  recordLabelOptions,
-} from '../records/queryOptions';
+import { recordFormOptions, recordLabelOptions } from '../records/queryOptions';
 import {
   type RecordPick,
   type RecordPickerBlueprint,
   type RecordPickerRequest,
-} from './recordPickerStore';
-
-/**
- * The blueprints the person may read records of, by name, leaving archived
- * ones out. Pending until both the list and the access check answer.
- */
-const useReadableBlueprints = (enabled: boolean) => {
-  const blueprints = useQuery({ ...recordBlueprintsOptions(), enabled });
-  const offered = offeredBlueprints(blueprints.data ?? []);
-  const access = useAccess(
-    capabilities.recordsRead,
-    accessTargetKinds.blueprint,
-    offered.map((blueprint) => blueprint.id),
-  );
-  return {
-    blueprints: offered
-      .filter((blueprint) => access.can(blueprint.id))
-      .sort((a, b) => a.name.localeCompare(b.name)),
-    isPending: blueprints.isPending || access.isPending,
-  };
-};
+} from './pickerStore';
+import { useReadableBlueprints } from './readableBlueprints';
 
 /** The Default-context label Attricat shows for a record, or its ID. */
 const fetchRecordLabel = async (queryClient: QueryClient, recordId: string) => {

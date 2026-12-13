@@ -2668,8 +2668,12 @@
       "record": "Rekord",
       "noBlueprints": "Nie możesz odczytywać rekordów żadnego schematu."
     },
+    "blueprintPicker": {
+      "title": "Wybierz schemat"
+    },
     "capabilityDescriptions": {
-      "recordsPick": "Prosi o wybranie rekordu w oknie Attricat. Rozszerzenie poznaje tylko wybrany rekord i tylko taki, który ta osoba może odczytać."
+      "recordsPick": "Prosi o wybranie rekordu w oknie Attricat. Rozszerzenie poznaje tylko wybrany rekord i tylko taki, który ta osoba może odczytać.",
+      "blueprintsPick": "Prosi o wybranie schematu w oknie Attricat. Rozszerzenie poznaje tylko wybrany schemat i tylko taki, którego rekordy ta osoba może odczytać."
     },
     "actionRunning": "Trwa „{{action}}”…",
     "actionDialogRecord": "Dotyczy tego rekordu.",

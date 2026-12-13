@@ -11,9 +11,9 @@ import {
 import {
   extensionCapabilities,
   maximumExtensionResponseBytes,
-  maximumRecordPickerTitleLength,
+  maximumPickerTitleLength,
 } from './constants';
-import { useRecordPickerStore, type RecordPick } from './recordPickerStore';
+import { usePickerStore, type RecordPick } from './pickerStore';
 import { authQueryKeys } from '../auth/queryKeys';
 import { recordQueryKeys } from '../records/queryKeys';
 
@@ -437,26 +437,24 @@ describe('records.pick', () => {
     handleBrokerRequest({ method: 'records.pick', payload }, deps);
   const opened = () =>
     vi.waitFor(() => {
-      const { pending } = useRecordPickerStore.getState();
+      const { pending } = usePickerStore.getState();
       if (!pending) throw new Error('The picker is not open');
       return pending;
     });
 
-  beforeEach(() =>
-    useRecordPickerStore.setState({ busy: false, pending: null }),
-  );
+  beforeEach(() => usePickerStore.setState({ busy: false, pending: null }));
 
   it('needs the client.records.pick capability', async () => {
     await expect(
       request({}, pickDependencies({ capabilities: [] })),
     ).rejects.toThrow('Request denied');
-    expect(useRecordPickerStore.getState().busy).toBe(false);
+    expect(usePickerStore.getState().busy).toBe(false);
   });
 
   it.each([
     [
       'a title that is too long',
-      { title: 'x'.repeat(maximumRecordPickerTitleLength + 1) },
+      { title: 'x'.repeat(maximumPickerTitleLength + 1) },
     ],
     ['an empty title', { title: '  ' }],
     ['a malformed blueprint code', { blueprint: 'product code' }],
@@ -464,7 +462,7 @@ describe('records.pick', () => {
     ['an extra key', { blueprint: 'product', record_ids: [] }],
   ])('rejects %s', async (_, payload) => {
     await expect(request(payload)).rejects.toThrow();
-    expect(useRecordPickerStore.getState().busy).toBe(false);
+    expect(usePickerStore.getState().busy).toBe(false);
   });
 
   it('answers the calling contribution with the chosen record', async () => {
@@ -475,9 +473,9 @@ describe('records.pick', () => {
       blueprint: { id: blueprintId, code: 'product', name: 'Product' },
       context: false,
     });
-    useRecordPickerStore.getState().answer(pick);
+    usePickerStore.getState().answer(pick);
     await expect(answer).resolves.toEqual(pick);
-    expect(useRecordPickerStore.getState()).toMatchObject({
+    expect(usePickerStore.getState()).toMatchObject({
       busy: false,
       pending: null,
     });
@@ -489,20 +487,16 @@ describe('records.pick', () => {
       blueprint: undefined,
       context: false,
     });
-    useRecordPickerStore.getState().answer(null);
+    usePickerStore.getState().answer(null);
     await expect(answer).resolves.toBeNull();
   });
 
   it('refuses a second picker while one is open', async () => {
     const first = request({ context: true });
-    await expect(request({})).rejects.toThrow(
-      'A record picker is already open',
-    );
+    await expect(request({})).rejects.toThrow('A picker is already open');
     await opened();
-    await expect(request({})).rejects.toThrow(
-      'A record picker is already open',
-    );
-    useRecordPickerStore.getState().answer(null);
+    await expect(request({})).rejects.toThrow('A picker is already open');
+    usePickerStore.getState().answer(null);
     await expect(first).resolves.toBeNull();
   });
 
@@ -510,7 +504,7 @@ describe('records.pick', () => {
     await expect(request({ blueprint: 'unknown' })).rejects.toThrow(
       'Blueprint is unknown or unreadable',
     );
-    expect(useRecordPickerStore.getState()).toMatchObject({
+    expect(usePickerStore.getState()).toMatchObject({
       busy: false,
       pending: null,
     });
@@ -523,7 +517,7 @@ describe('records.pick', () => {
         pickDependencies({ readsEverything: false }),
       ),
     ).rejects.toThrow('Blueprint is unknown or unreadable');
-    expect(useRecordPickerStore.getState().pending).toBeNull();
+    expect(usePickerStore.getState().pending).toBeNull();
   });
 
   it('opens for a blueprint the person reads through a scoped grant', async () => {
@@ -532,7 +526,218 @@ describe('records.pick', () => {
       pickDependencies({ readsEverything: false, readableIds: [blueprintId] }),
     );
     await opened();
-    useRecordPickerStore.getState().answer(null);
+    usePickerStore.getState().answer(null);
     await expect(answer).resolves.toBeNull();
+  });
+});
+
+describe('blueprints.pick', () => {
+  const request = (payload: unknown, capabilities: string[]) =>
+    handleBrokerRequest(
+      { method: 'blueprints.pick', payload },
+      dependencies(capabilities),
+    );
+  const opened = () =>
+    vi.waitFor(() => {
+      const { pending } = usePickerStore.getState();
+      if (!pending) throw new Error('The picker is not open');
+      return pending;
+    });
+
+  beforeEach(() => usePickerStore.setState({ busy: false, pending: null }));
+
+  it('needs the client.blueprints.pick capability', async () => {
+    await expect(
+      request({}, [extensionCapabilities.recordsPick]),
+    ).rejects.toThrow('Request denied');
+    expect(usePickerStore.getState().busy).toBe(false);
+  });
+
+  it.each([
+    [
+      'a title that is too long',
+      { title: 'x'.repeat(maximumPickerTitleLength + 1) },
+    ],
+    ['an empty title', { title: ' ' }],
+    ['an extra key', { blueprint: 'product' }],
+  ])('rejects %s', async (_, payload) => {
+    await expect(
+      request(payload, [extensionCapabilities.blueprintsPick]),
+    ).rejects.toThrow();
+    expect(usePickerStore.getState().busy).toBe(false);
+  });
+
+  it('answers the calling contribution with the chosen blueprint', async () => {
+    const answer = request({ title: 'Blueprint for suggestions' }, [
+      extensionCapabilities.blueprintsPick,
+    ]);
+    expect(await opened()).toMatchObject({
+      kind: 'blueprint',
+      title: 'Blueprint for suggestions',
+    });
+    const pick = {
+      id: '55555555-5555-4555-8555-555555555555',
+      code: 'product',
+      name: 'Product',
+      version: 4,
+    };
+    usePickerStore.getState().answer(pick);
+    await expect(answer).resolves.toEqual(pick);
+  });
+
+  it('shares the one picker with records.pick', async () => {
+    const capabilities = [
+      extensionCapabilities.blueprintsPick,
+      extensionCapabilities.recordsPick,
+    ];
+    const first = request(undefined, capabilities);
+    await opened();
+    await expect(
+      handleBrokerRequest(
+        { method: 'records.pick', payload: {} },
+        dependencies(capabilities),
+      ),
+    ).rejects.toThrow('A picker is already open');
+    usePickerStore.getState().answer(null);
+    await expect(first).resolves.toBeNull();
+  });
+});
+
+describe('blueprints.get', () => {
+  const blueprintId = '55555555-5555-4555-8555-555555555555';
+  const current = {
+    blueprint: {
+      id: blueprintId,
+      code: 'product',
+      name: 'Product',
+      version: 4,
+      status: 'published',
+      views: { detail: { type: 'stack' } },
+      record_schema: { type: 'object' },
+    },
+    attributes: [
+      {
+        code: 'name',
+        name: 'Product name',
+        description: 'What customers see',
+        value_type: 'string',
+        context_editable: 'all',
+      },
+      {
+        code: 'unit_price',
+        value_type: 'number',
+        cardinality: 'one',
+        tags: ['hidden:form'],
+      },
+      {
+        code: 'datasheet',
+        name: 'Datasheet',
+        value_type: 'file',
+        cardinality: 'many',
+      },
+    ],
+    table_path_attributes: [],
+  };
+
+  /** A signed-in person who reads every record, or those of `readableIds`. */
+  const getDependencies = ({
+    capabilities = [extensionCapabilities.attricatRead],
+    readsEverything = true,
+    readableIds = [] as string[],
+    blueprint = current as unknown,
+  } = {}) => {
+    const deps = {
+      ...dependencies(capabilities),
+      queryClient: new QueryClient({
+        defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+      }),
+    };
+    deps.queryClient.setQueryData(authQueryKeys.session(), {
+      user_id: '77777777-7777-4777-8777-777777777777',
+      capabilities: { records_read: readsEverything },
+    });
+    deps.queryClient.setQueryData(
+      authQueryKeys.access('records.read', 'blueprint', [blueprintId]),
+      { granted: readableIds },
+    );
+    if (blueprint)
+      deps.queryClient.setQueryData(
+        recordQueryKeys.currentBlueprint(blueprintId),
+        blueprint,
+      );
+    return deps;
+  };
+  const request = (payload: unknown, deps = getDependencies()) =>
+    handleBrokerRequest({ method: 'blueprints.get', payload }, deps);
+
+  it('needs attricat.read', async () => {
+    await expect(
+      request({ id: blueprintId }, getDependencies({ capabilities: [] })),
+    ).rejects.toThrow('Request denied');
+  });
+
+  it.each([
+    ['a malformed ID', { id: 'product' }],
+    ['no ID', {}],
+    ['an extra key', { id: blueprintId, version: 4 }],
+  ])('rejects %s', async (_, payload) => {
+    await expect(request(payload)).rejects.toThrow();
+  });
+
+  it('answers with the current revision’s attributes and nothing else', async () => {
+    const answer = await request({ id: blueprintId });
+    expect(answer).toEqual({
+      id: blueprintId,
+      code: 'product',
+      name: 'Product',
+      version: 4,
+      attributes: [
+        {
+          code: 'name',
+          name: 'Product name',
+          description: 'What customers see',
+          value_type: 'string',
+          cardinality: null,
+          context_editable: 'all',
+        },
+        {
+          code: 'unit_price',
+          name: 'unit price',
+          description: null,
+          value_type: 'number',
+          cardinality: 'one',
+          context_editable: null,
+        },
+        {
+          code: 'datasheet',
+          name: 'Datasheet',
+          description: null,
+          value_type: 'file',
+          cardinality: 'many',
+          context_editable: null,
+        },
+      ],
+    });
+  });
+
+  it('refuses a blueprint the person may not read', async () => {
+    await expect(
+      request({ id: blueprintId }, getDependencies({ readsEverything: false })),
+    ).rejects.toThrow('Blueprint is unknown or unreadable');
+  });
+
+  it('answers for a blueprint the person reads through a scoped grant', async () => {
+    await expect(
+      request(
+        { id: blueprintId },
+        getDependencies({ readsEverything: false, readableIds: [blueprintId] }),
+      ),
+    ).resolves.toMatchObject({ id: blueprintId });
+  });
+
+  it('refuses a blueprint the server does not return', async () => {
+    await expect(
+      request({ id: blueprintId }, getDependencies({ blueprint: null })),
+    ).rejects.toThrow('Blueprint is unknown or unreadable');
   });
 });

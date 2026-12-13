@@ -15,7 +15,7 @@
 // catalog, transfer, selection) fail outside an operation run, and direct
 // catalog reads/writes through `api` fail inside one, because operation runs
 // access catalog data only through their run-scoped interfaces.
-package attricat:host@1.5.0;
+package attricat:host@1.6.0;
 
 interface api {
   record event {

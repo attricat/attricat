@@ -2562,8 +2562,12 @@
       "record": "Record",
       "noBlueprints": "You can’t read records of any blueprint."
     },
+    "blueprintPicker": {
+      "title": "Choose a blueprint"
+    },
     "capabilityDescriptions": {
-      "recordsPick": "Asks the person to choose a record in an Attricat dialog. The extension learns only the record the person chose, and only one they may read."
+      "recordsPick": "Asks the person to choose a record in an Attricat dialog. The extension learns only the record the person chose, and only one they may read.",
+      "blueprintsPick": "Asks the person to choose a blueprint in an Attricat dialog. The extension learns only the blueprint the person chose, and only one whose records they may read."
     },
     "actionRunning": "Running “{{action}}”…",
     "actionDialogRecord": "Applies to this record.",

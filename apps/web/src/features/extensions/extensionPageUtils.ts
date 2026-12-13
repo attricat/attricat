@@ -76,6 +76,8 @@ export const grantKindLabelKey = (kind: GrantKind) =>
 const capabilityDescriptionKeys: Readonly<Record<string, string>> = {
   [extensionCapabilities.recordsPick]:
     'extensions.capabilityDescriptions.recordsPick',
+  [extensionCapabilities.blueprintsPick]:
+    'extensions.capabilityDescriptions.blueprintsPick',
 };
 
 /** The translation key explaining a grant, when the list explains it. */

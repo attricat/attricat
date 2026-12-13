@@ -18,11 +18,14 @@ import { ExtensionRecordPickerHost } from './ExtensionRecordPickerHost';
 // Loaded up front: the host otherwise reaches the dialog through a dynamic
 // import, which can outlast findBy's timeout on a busy CI runner.
 import './ExtensionRecordPickerDialog';
+import './ExtensionBlueprintPickerDialog';
 import {
-  useRecordPickerStore,
+  pickerKinds,
+  usePickerStore,
+  type BlueprintPick,
   type RecordPick,
   type RecordPickerRequest,
-} from './recordPickerStore';
+} from './pickerStore';
 
 vi.mock('../records/api', () => ({
   getBlueprintByCode: vi.fn(),
@@ -91,7 +94,7 @@ const signInRestricted = () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useRecordPickerStore.setState({ busy: false, pending: null });
+  usePickerStore.setState({ busy: false, pending: null });
   signInRestricted();
   vi.mocked(listRecordBlueprints).mockResolvedValue([
     blueprint(salaryId, 'salary', 'Salary'),
@@ -139,10 +142,23 @@ const renderHost = () =>
   );
 
 /** Opens the picker as the broker does, once it checked the request. */
-const openPicker = (request: RecordPickerRequest) => {
+const openPicker = (request: Omit<RecordPickerRequest, 'kind'>) => {
   let answer!: Promise<RecordPick | null>;
   act(() => {
-    answer = useRecordPickerStore.getState().pick(async () => request);
+    answer = usePickerStore
+      .getState()
+      .pick(async () => ({ kind: pickerKinds.record, ...request }));
+  });
+  return answer;
+};
+
+/** Opens the blueprint picker as the broker does. */
+const openBlueprintPicker = (title?: string) => {
+  let answer!: Promise<BlueprintPick | null>;
+  act(() => {
+    answer = usePickerStore
+      .getState()
+      .pick(async () => ({ kind: pickerKinds.blueprint, title }));
   });
   return answer;
 };
@@ -300,5 +316,64 @@ describe('ExtensionRecordPickerHost', () => {
     expect(document.activeElement).toBe(choose);
     await user.keyboard('{Enter}');
     await expect(answer).resolves.toEqual(chair);
+  });
+});
+
+describe('ExtensionRecordPickerHost with a blueprint picker', () => {
+  it('offers only readable, unarchived blueprints and answers with the current revision', async () => {
+    const user = userEvent.setup();
+    renderHost();
+    const answer = openBlueprintPicker();
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Choose a blueprint',
+    });
+    expect(screen.queryByRole('combobox', { name: 'Record' })).toBeNull();
+    const choose = screen.getByRole('button', { name: 'Choose' });
+    expect((choose as HTMLButtonElement).disabled).toBe(true);
+    await user.click(
+      within(dialog).getByRole('combobox', { name: 'Blueprint' }),
+    );
+    const listbox = await screen.findByRole('listbox');
+    await waitFor(() =>
+      expect(
+        within(listbox)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual(['Product']),
+    );
+    await user.click(within(listbox).getByRole('option', { name: 'Product' }));
+    await user.click(choose);
+    await expect(answer).resolves.toEqual({
+      id: productId,
+      code: 'product',
+      name: 'Product',
+      version: 3,
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('uses the extension’s title', async () => {
+    renderHost();
+    void openBlueprintPicker('Blueprint for suggestions');
+    await screen.findByRole('dialog', { name: 'Blueprint for suggestions' });
+  });
+
+  it('says so when the person reads no blueprint', async () => {
+    vi.mocked(checkAccess).mockResolvedValue({ granted: [] });
+    renderHost();
+    void openBlueprintPicker();
+    await screen.findByText('You can’t read records of any blueprint.');
+  });
+
+  it('answers null on Escape and returns focus to the caller', async () => {
+    const user = userEvent.setup();
+    renderHost();
+    const caller = screen.getByRole('button', { name: 'Extension frame' });
+    caller.focus();
+    const answer = openBlueprintPicker();
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+    await expect(answer).resolves.toBeNull();
+    expect(document.activeElement).toBe(caller);
   });
 });

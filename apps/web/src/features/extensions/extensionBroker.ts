@@ -12,7 +12,13 @@ import {
 import { extensionRunScopes } from '../extension-runs/constants';
 import { accessTargetKinds, capabilities } from '../auth/capabilities';
 import { fetchCanOn } from '../auth/useCan';
-import { blueprintByCodeOptions } from '../records/queryOptions';
+import { lexiconText } from '../lexicon/lexicon';
+import { attributeLabel } from '../records/recordDisplay';
+import {
+  blueprintByCodeOptions,
+  currentBlueprintOptions,
+} from '../records/queryOptions';
+import type { BlueprintWithAttributes } from '../records/schemas';
 import { parseActionContext } from './actions';
 import {
   extensionCommand,
@@ -45,9 +51,9 @@ import {
   extensionOutlets,
   blueprintCodePattern,
   maximumRecordPickerBlueprintCodeLength,
-  maximumRecordPickerTitleLength,
+  maximumPickerTitleLength,
 } from './constants';
-import { useRecordPickerStore } from './recordPickerStore';
+import { pickerKinds, usePickerStore } from './pickerStore';
 import { refreshCurrentRecord } from './refreshRecord';
 import { recordTabKey, type ExtensionRecordTabKey } from './recordTabs';
 import { jsonByteLength, utf8ByteLength } from './utf8';
@@ -88,12 +94,7 @@ const attricatReadSchema = z
 
 const recordPickSchema = z
   .object({
-    title: z
-      .string()
-      .trim()
-      .min(1)
-      .max(maximumRecordPickerTitleLength)
-      .optional(),
+    title: z.string().trim().min(1).max(maximumPickerTitleLength).optional(),
     blueprint: z
       .string()
       .max(maximumRecordPickerBlueprintCodeLength)
@@ -102,6 +103,14 @@ const recordPickSchema = z
     context: z.boolean().optional(),
   })
   .strict();
+
+const blueprintPickSchema = z
+  .object({
+    title: z.string().trim().min(1).max(maximumPickerTitleLength).optional(),
+  })
+  .strict();
+
+const blueprintGetSchema = z.object({ id: z.uuid() }).strict();
 
 const isControlCharacter = (character: string) => {
   const code = character.charCodeAt(0);
@@ -233,7 +242,7 @@ const readablePickerBlueprint = async (
       blueprint.id,
     ))
   )
-    throw new Error(extensionProtocolErrors.recordPickerBlueprintUnavailable);
+    throw new Error(extensionProtocolErrors.blueprintUnavailable);
   return { id: blueprint.id, code: blueprint.code, name: blueprint.name };
 };
 
@@ -246,13 +255,79 @@ const handleRecordPick = (
   { queryClient }: BrokerDependencies,
 ) => {
   const request = recordPickSchema.parse(payload ?? {});
-  return useRecordPickerStore.getState().pick(async () => ({
+  return usePickerStore.getState().pick(async () => ({
+    kind: pickerKinds.record,
     title: request.title,
     blueprint: request.blueprint
       ? await readablePickerBlueprint(queryClient, request.blueprint)
       : undefined,
     context: request.context ?? false,
   }));
+};
+
+/**
+ * Asks the person to choose one blueprint in the host's picker. It offers
+ * only blueprints whose records the person may read, read in their session.
+ */
+const handleBlueprintPick = (payload: unknown) => {
+  const request = blueprintPickSchema.parse(payload ?? {});
+  return usePickerStore.getState().pick(async () => ({
+    kind: pickerKinds.blueprint,
+    title: request.title,
+  }));
+};
+
+/**
+ * What `blueprints.get` tells an extension about a blueprint: who it is and
+ * the attributes a record of its current revision can hold, with names and
+ * descriptions as Attricat shows them to this person. The definition, views
+ * and rules stay with the host.
+ */
+const blueprintSummary = ({
+  blueprint,
+  attributes,
+}: BlueprintWithAttributes) => ({
+  id: blueprint.id,
+  code: blueprint.code,
+  name: lexiconText(blueprint.name),
+  version: blueprint.version,
+  attributes: attributes.map((attribute) => ({
+    code: attribute.code,
+    name: attributeLabel(attribute),
+    description: attribute.description
+      ? lexiconText(attribute.description)
+      : null,
+    value_type: attribute.value_type,
+    cardinality: attribute.cardinality ?? null,
+    context_editable: attribute.context_editable ?? null,
+  })),
+});
+
+/**
+ * A blueprint's current published revision, for one whose records the person
+ * may read. The ID is one the extension was given: by a picker, in a record
+ * it read, or kept from before. It cannot list blueprints.
+ */
+const handleBlueprintGet = async (
+  payload: unknown,
+  { queryClient }: BrokerDependencies,
+) => {
+  const { id } = blueprintGetSchema.parse(payload);
+  if (
+    !(await fetchCanOn(
+      queryClient,
+      capabilities.recordsRead,
+      accessTargetKinds.blueprint,
+      id,
+    ))
+  )
+    throw new Error(extensionProtocolErrors.blueprintUnavailable);
+  // The server also needs `blueprints.read` on it, and has no unpublished one.
+  const current = await queryClient
+    .fetchQuery(currentBlueprintOptions(id))
+    .catch(() => undefined);
+  if (!current) throw new Error(extensionProtocolErrors.blueprintUnavailable);
+  return blueprintSummary(current);
 };
 
 /**
@@ -404,6 +479,16 @@ export const handleBrokerRequest = async (
     can(extensionCapabilities.recordsPick)
   )
     return handleRecordPick(payload, dependencies);
+  if (
+    method === extensionBrokerMethods.blueprintsPick &&
+    can(extensionCapabilities.blueprintsPick)
+  )
+    return handleBlueprintPick(payload);
+  if (
+    method === extensionBrokerMethods.blueprintsGet &&
+    can(extensionCapabilities.attricatRead)
+  )
+    return handleBlueprintGet(payload, dependencies);
   if (
     method.startsWith(extensionStorageMethodPrefix) &&
     can(extensionCapabilities.storage)
