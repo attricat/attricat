@@ -6,11 +6,11 @@ import { fileMetadataSchema } from '../files/schemas';
 import { attributeValueKinds, attributeValueTypes } from './valueTypes';
 import { jsonObjectSchema, viewsSchema } from '../views/schemas';
 import { revisionStatusSchema } from '../../api/revisionStatus';
+import { recordSearchFilterSchema } from './searchFilterSchema';
 import {
   attributeCardinalities,
   attributeContextEditability,
   attributeContextFallbacks,
-  attributeFilterOperators,
   attributeHierarchies,
   generatedSequenceResets,
   movementDirections,
@@ -513,22 +513,6 @@ export const recordMigrationPreviewSchema = z.object({
   status: z.enum(['ready', 'needs_input', 'blocked']),
   issues: z.array(migrationIssueSchema),
 });
-const attributeFilterOperatorSchema = z.enum(attributeFilterOperators);
-export const recordSearchFilterSchema = z
-  .object({
-    field: z.string().min(1),
-    operator: attributeFilterOperatorSchema,
-    value: z.union([z.string(), z.number().finite(), z.boolean()]),
-  })
-  .refine(
-    (filter) =>
-      filter.operator !== attributeFilterOperators.isSet ||
-      typeof filter.value === 'boolean',
-    {
-      message: 'Presence filters require a boolean value',
-      path: ['value'],
-    },
-  );
 export const searchRecordsRequestSchema = z.object({
   blueprint: blueprintSelectorSchema,
   query: z.string(),
@@ -721,6 +705,7 @@ export type RecordMigrationPreview = z.infer<
 
 export {
   recordFormResponseSchema,
+  recordSearchFilterSchema,
   recordSearchResponseSchema,
   recordSearchPageSchema,
   blueprintSelectorSchema,
