@@ -5,11 +5,16 @@ import {
   extensionFramePlaceholders,
   renderingModes,
 } from './constants';
-import { ExtensionFrame } from './ExtensionFrame';
+import type { ExtensionFrame as ExtensionFrameComponent } from './ExtensionFrame';
 import { ExtensionFrameLoading } from './ExtensionFrameLoading';
 
-// Loaded on demand so native UI and its Worker runtime stay out of the app's
-// initial JavaScript.
+// Loaded on demand so the frame broker, native UI and its Worker runtime stay
+// out of the app's initial JavaScript.
+const ExtensionFrame = lazy(() =>
+  import('./ExtensionFrame').then(({ ExtensionFrame }) => ({
+    default: ExtensionFrame,
+  })),
+);
 const NativeUi = lazy(() =>
   import('./native/NativeUi').then(({ NativeUi }) => ({ default: NativeUi })),
 );
@@ -18,18 +23,20 @@ const NativeUi = lazy(() =>
  * A contribution's UI as its artifact declares: native UI drawn by the host
  * from the extension's Worker, or the extension's own HTML in a frame.
  */
-export const ExtensionUi = (props: ComponentProps<typeof ExtensionFrame>) =>
-  props.contribution.rendering === renderingModes.native ? (
-    <Suspense
-      fallback={
-        // Holds the same space NativeUi does until it is ready.
-        props.placeholder === extensionFramePlaceholders.none ? null : (
-          <Box sx={{ minHeight: defaultExtensionFrameHeight }}>
-            <ExtensionFrameLoading />
-          </Box>
-        )
-      }
-    >
+export const ExtensionUi = (
+  props: ComponentProps<typeof ExtensionFrameComponent>,
+) => (
+  <Suspense
+    fallback={
+      // Holds the same space the UI does until it is ready.
+      props.placeholder === extensionFramePlaceholders.none ? null : (
+        <Box sx={{ minHeight: defaultExtensionFrameHeight }}>
+          <ExtensionFrameLoading />
+        </Box>
+      )
+    }
+  >
+    {props.contribution.rendering === renderingModes.native ? (
       <NativeUi
         context={props.context}
         contribution={props.contribution}
@@ -38,7 +45,8 @@ export const ExtensionUi = (props: ComponentProps<typeof ExtensionFrame>) =>
         placeholder={props.placeholder}
         heading={props.heading}
       />
-    </Suspense>
-  ) : (
-    <ExtensionFrame {...props} />
-  );
+    ) : (
+      <ExtensionFrame {...props} />
+    )}
+  </Suspense>
+);
