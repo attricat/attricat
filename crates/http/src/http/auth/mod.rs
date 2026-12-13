@@ -346,6 +346,11 @@ fn is_self_service_route(route: &str) -> bool {
             | "/auth/renew"
             | "/auth/password"
             | "/auth/oidc/link"
+            // A browser session deciding a command-line login; approving
+            // also needs `tokens.manage`, which the handler checks.
+            | "/auth/cli-login/requests/{user_code}"
+            | "/auth/cli-login/requests/{user_code}/approve"
+            | "/auth/cli-login/requests/{user_code}/deny"
             // Each member's own inbox: handlers only ever read and change
             // the caller's notifications, so no catalog permission applies.
             | "/notifications"
@@ -380,6 +385,9 @@ fn is_public_route(path: &str) -> bool {
             | "/auth/discover"
             | "/auth/oidc/start"
             | "/auth/oidc/invitation"
+            // A command-line login proves itself with its secret verifier.
+            | "/auth/cli-login/requests"
+            | "/auth/cli-login/token"
             | "/auth/sample-logins"
             | "/client-config"
             | "/auth/password-reset"

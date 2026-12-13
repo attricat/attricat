@@ -28,6 +28,7 @@ docker run --rm -e ATTRICAT_API_URL -e ATTRICAT_TOKEN ghcr.io/attricat/attricat@
 | Adres serwera | `--server` | `ATTRICAT_API_URL` | Bazowy adres URL API razem z `/api`. Domyślnie `http://127.0.0.1:3000/api`. |
 | Token | `--token`, `--token-stdin` | `ATTRICAT_TOKEN` | Osobisty token API. |
 | Plik sesji | `--session-file` | `ATTRICAT_SESSION_FILE` | Przechowuje sesję przeglądarki między poleceniami. |
+| Plik danych logowania | `--credentials-file` | `ATTRICAT_CREDENTIALS_FILE` | Miejsce, w którym `acli login` przechowuje tokeny. Domyślnie `$XDG_CONFIG_HOME/attricat/credentials.json` lub `~/.config/attricat/credentials.json`. |
 | Adres aplikacji webowej | | `ATTRICAT_WEB_URL` | Adres główny (origin) aplikacji webowej, np. `https://attricat.example.com`, bez ścieżki. Gdy jest ustawiony, polecenia zapisanych wyszukiwań wypisują też krótki link do przeglądarki rekordów. |
 | Pominięcie `.env` | `--no-env` | | Nie odczytuje `.env` z bieżącego katalogu. |
 
@@ -36,6 +37,19 @@ Domyślnie `acli` odczytuje `.env` z bieżącego katalogu, nie nadpisując zmien
 Dane uwierzytelniające są wysyłane tylko przez HTTPS lub na adres loopback w lokalnym środowisku deweloperskim.
 
 ## Uwierzytelnianie
+
+**W przeglądarce** (zalecane przy pracy w terminalu). Zaloguj się raz:
+
+```sh
+acli login
+acli blueprint list
+```
+
+`acli login` otwiera aplikację webową w przeglądarce. Zaloguj się tam jak zwykle, hasłem lub przez dostawcę tożsamości obszaru roboczego, sprawdź, czy strona pokazuje ten sam kod co terminal, i zatwierdź. `acli` zachowuje wtedy osobisty token API dla tego serwera i wysyła go z każdym poleceniem, które nie dostało innych danych uwierzytelniających. Token ma Twoje uprawnienia w obszarze roboczym, jest ważny 30 dni i pojawia się w **Profil → Osobiste tokeny API** jako `acli on <host>`; zatwierdzenie wymaga uprawnienia `tokens.manage`. Uruchom ponownie `acli login`, aby zastąpić token przed jego wygaśnięciem.
+
+Gdy przeglądarka działa na innym komputerze, na przykład przy pracy przez SSH, użyj `acli login --device`: polecenie wypisuje adres i kod do wpisania w dowolnej przeglądarce, a następnie czeka na zatwierdzenie. `--no-browser` wypisuje adres zamiast go otwierać, gdy przeglądarka jest na tym samym komputerze.
+
+`acli logout` unieważnia zapisany token i go usuwa. Plik danych logowania jest tworzony z trybem `0600`; nie dodawaj go do repozytorium ani go nie udostępniaj.
 
 **Tokenem** (zalecane w automatyzacji). Utwórz osobisty token API w aplikacji webowej w **Profil → Osobiste tokeny API**, a następnie:
 
@@ -56,7 +70,7 @@ printf '%s' "$PASSWORD" | acli --session-file ~/.acli-session auth login acme.ex
 acli --session-file ~/.acli-session blueprint list
 ```
 
-Plik sesji zawiera tylko pliki cookie sesji i CSRF, jest tworzony z trybem `0600` i usuwany przy `auth logout`. Nie dodawaj go do repozytorium ani go nie udostępniaj. Podany token zawsze ma pierwszeństwo przed plikiem sesji.
+Plik sesji zawiera tylko pliki cookie sesji i CSRF, jest tworzony z trybem `0600` i usuwany przy `auth logout`. Nie dodawaj go do repozytorium ani go nie udostępniaj. Podany token zawsze ma pierwszeństwo przed plikiem sesji, a każde z nich ma pierwszeństwo przed tokenem zapisanym przez `acli login`.
 
 ## Wyjście i kody wyjścia
 
@@ -138,6 +152,8 @@ data:
 
 ```sh
 acli health [live | ready | system]
+acli login [--device | --no-browser]
+acli logout
 acli auth discover <workspace-identifier>
 acli auth login <workspace-identifier> --email <email> --password-stdin
 acli auth session | renew | logout
@@ -518,7 +534,7 @@ acli workspace identity-provider delete
 
 `acli operator workspace identity-provider <id> …` przyjmuje te same podpolecenia dla dowolnego obszaru roboczego. `acli workspace member unlink-identity <id-członka>` usuwa połączenie członka z dostawcą.
 
-`acli` nie loguje się przez dostawcę. Jeśli używasz logowania jednokrotnego, utwórz osobisty token API w aplikacji internetowej.
+Przy logowaniu jednokrotnym zaloguj `acli` poleceniem `acli login`, które loguje się przez aplikację webową.
 
 ### Operator
 

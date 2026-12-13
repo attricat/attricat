@@ -232,6 +232,7 @@ Attricat sends password-reset, invitation, and onboarding email over SMTP.
 | `MAIL_FROM` | `Attricat <no-reply@attricat.local>` | Sender address. |
 | `PASSWORD_RESET_URL` | Local URL | Absolute URL of the web app's password-reset confirmation page, for example `https://attricat.example.com/password-reset/confirm`. |
 | `WORKSPACE_INVITATION_URL` | Local URL | Absolute URL used in invitations to existing users, for example `https://attricat.example.com/invitations/accept`. |
+| `CLI_LOGIN_URL` | `/cli-login` beside `WORKSPACE_INVITATION_URL` | The web app page where `acli login` is approved, for example `https://attricat.example.com/cli-login`. Set it only when the web app serves that page elsewhere. |
 | `WORKSPACE_ONBOARDING_URL` | Local URL | Absolute URL used in onboarding links for new users, for example `https://attricat.example.com/onboarding`. |
 
 ## Agents

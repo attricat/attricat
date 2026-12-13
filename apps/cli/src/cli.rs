@@ -145,6 +145,15 @@ pub(crate) struct Cli {
         value_name = "PATH"
     )]
     pub(crate) session_file: Option<PathBuf>,
+    /// Where `acli login` keeps its tokens. Defaults to
+    /// `$XDG_CONFIG_HOME/attricat/credentials.json`.
+    #[arg(
+        long,
+        global = true,
+        env = "ATTRICAT_CREDENTIALS_FILE",
+        value_name = "PATH"
+    )]
+    pub(crate) credentials_file: Option<PathBuf>,
     /// Do not load environment variables from a .env file in the current directory.
     #[arg(long, global = true)]
     pub(crate) no_env: bool,
@@ -159,6 +168,19 @@ pub(crate) enum Command {
         #[command(subcommand)]
         command: Option<HealthCommand>,
     },
+    /// Sign in through the browser. Later commands use the saved token
+    /// whenever no --token or --session-file is given.
+    Login {
+        /// Show a code to enter in any browser, for a machine whose browser
+        /// cannot reach this one, such as over SSH.
+        #[arg(long)]
+        device: bool,
+        /// Print the address to open instead of opening the browser.
+        #[arg(long, conflicts_with = "device")]
+        no_browser: bool,
+    },
+    /// Revoke and forget the token `acli login` saved for this server.
+    Logout,
     /// Browser-session authentication. Use --session-file to reuse a login across commands.
     Auth {
         #[command(subcommand)]

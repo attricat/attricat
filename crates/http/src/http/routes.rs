@@ -501,6 +501,17 @@ fn account_routes() -> Router<AppState> {
         .route("/auth/oidc/callback/{workspace_id}", get(oidc::callback))
         .route("/auth/oidc/invitation", post(oidc::invitation_options))
         .route("/auth/oidc/link", get(oidc::link_status).post(oidc::link))
+        .route("/auth/cli-login/requests", post(cli_login::start))
+        .route("/auth/cli-login/token", post(cli_login::redeem))
+        .route("/auth/cli-login/requests/{user_code}", get(cli_login::show))
+        .route(
+            "/auth/cli-login/requests/{user_code}/approve",
+            post(cli_login::approve),
+        )
+        .route(
+            "/auth/cli-login/requests/{user_code}/deny",
+            post(cli_login::deny),
+        )
         .route("/auth/logout", post(sessions::logout))
         .route("/auth/renew", post(sessions::renew))
         .route("/auth/password", post(sessions::change_password))

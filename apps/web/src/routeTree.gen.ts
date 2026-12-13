@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CliLoginRouteImport } from './routes/cli-login'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as LoginRouteImport } from './routes/login'
@@ -88,6 +89,11 @@ import { Route as ManageWorkflowsWorkflowIdRevisionsVersionNewRouteImport } from
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CliLoginRoute = CliLoginRouteImport.update({
+  id: '/cli-login',
+  path: '/cli-login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExploreRoute = ExploreRouteImport.update({
@@ -488,6 +494,7 @@ const ManageWorkflowsWorkflowIdRevisionsVersionNewRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/cli-login': typeof CliLoginRoute
   '/explore': typeof ExploreRoute
   '/inbox': typeof InboxRoute
   '/login': typeof LoginRouteWithChildren
@@ -565,6 +572,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/cli-login': typeof CliLoginRoute
   '/explore': typeof ExploreRoute
   '/inbox': typeof InboxRoute
   '/onboarding': typeof OnboardingRoute
@@ -638,6 +646,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/cli-login': typeof CliLoginRoute
   '/explore': typeof ExploreRoute
   '/inbox': typeof InboxRoute
   '/login': typeof LoginRouteWithChildren
@@ -717,6 +726,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/cli-login'
     | '/explore'
     | '/inbox'
     | '/login'
@@ -794,6 +804,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/cli-login'
     | '/explore'
     | '/inbox'
     | '/onboarding'
@@ -866,6 +877,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/cli-login'
     | '/explore'
     | '/inbox'
     | '/login'
@@ -944,6 +956,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CliLoginRoute: typeof CliLoginRoute
   ExploreRoute: typeof ExploreRoute
   InboxRoute: typeof InboxRoute
   LoginRoute: typeof LoginRouteWithChildren
@@ -1013,6 +1026,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cli-login': {
+      id: '/cli-login'
+      path: '/cli-login'
+      fullPath: '/cli-login'
+      preLoaderRoute: typeof CliLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/explore': {
@@ -1620,6 +1640,7 @@ const ManageWorkflowsWorkflowIdRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CliLoginRoute: CliLoginRoute,
   ExploreRoute: ExploreRoute,
   InboxRoute: InboxRoute,
   LoginRoute: LoginRouteWithChildren,

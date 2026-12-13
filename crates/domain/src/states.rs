@@ -10,6 +10,14 @@ crate::code_enum! {
 }
 
 crate::code_enum! {
+    /// What the person in the browser decided about a command-line login.
+    pub enum CliLoginDecision (UnknownCliLoginDecision: "CLI login decision") {
+        Approved => "approved",
+        Denied => "denied",
+    }
+}
+
+crate::code_enum! {
     /// Who may sign in to a workspace with a password once it has a provider.
     pub enum PasswordSignIn (UnknownPasswordSignIn: "password sign-in") {
         All => "all",

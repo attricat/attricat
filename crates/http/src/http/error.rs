@@ -168,6 +168,27 @@ impl ApiError {
             "this sign-in expired or was started in another browser",
         )
     }
+    pub(super) fn cli_login_pending() -> Self {
+        Self::new(
+            StatusCode::BAD_REQUEST,
+            ErrorCode::CliLoginPending,
+            "the login is waiting for approval in the browser",
+        )
+    }
+    pub(super) fn cli_login_denied() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            ErrorCode::CliLoginDenied,
+            "the login was denied in the browser",
+        )
+    }
+    pub(super) fn cli_login_expired() -> Self {
+        Self::new(
+            StatusCode::GONE,
+            ErrorCode::CliLoginExpired,
+            "this login expired or was already used; start again",
+        )
+    }
     pub(super) fn oidc_email_missing() -> Self {
         Self::new(
             StatusCode::UNPROCESSABLE_ENTITY,

@@ -5,6 +5,7 @@ mod audit_events;
 mod auth;
 mod blueprints;
 mod catalog_reset;
+mod cli_login;
 mod client_config;
 mod conditional;
 mod contexts;
@@ -113,6 +114,8 @@ pub struct AppState {
     pub password_reset_url: String,
     pub workspace_invitation_url: String,
     pub workspace_onboarding_url: String,
+    /// The web page where a signed-in person approves a command-line login.
+    pub cli_login_url: url::Url,
     pub metrics: PrometheusHandle,
     // Preview expansion is request-controlled, so these limits keep cyclic or
     // high-cardinality relationship graphs from turning one read into an

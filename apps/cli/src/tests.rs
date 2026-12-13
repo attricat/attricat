@@ -49,9 +49,16 @@ mod automation;
 mod blueprints;
 mod extension_dev;
 mod input_files;
+mod login;
 mod records;
 mod solution_packs;
 mod transport;
 mod workspace;
 
 use transport::*;
+
+/// A credentials file that does not exist, so a test never picks up a login
+/// saved on the machine running it.
+fn no_saved_login() -> PathBuf {
+    tempfile::tempdir().unwrap().path().join("credentials.json")
+}

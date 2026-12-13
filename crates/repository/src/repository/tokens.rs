@@ -33,6 +33,37 @@ impl AttricatRepository {
         expires_at: Option<DateTime<Utc>>,
         issuer_token_id: Option<Uuid>,
     ) -> Result<(), RepositoryError> {
+        let mut tx = self.pool.begin().await?;
+        Self::insert_personal_api_token_on(
+            &mut tx,
+            token_id,
+            user_id,
+            workspace_id,
+            label,
+            digest,
+            permissions,
+            expires_at,
+            issuer_token_id,
+        )
+        .await?;
+        self.commit_mutation(tx).await?;
+        Ok(())
+    }
+
+    /// Issues a token inside `tx`, holding the same checks as
+    /// [`Self::issue_personal_api_token`].
+    #[allow(clippy::too_many_arguments)]
+    pub(super) async fn insert_personal_api_token_on(
+        tx: &mut sqlx::PgConnection,
+        token_id: Uuid,
+        user_id: Uuid,
+        workspace_id: Uuid,
+        label: &str,
+        digest: &[u8],
+        permissions: &[String],
+        expires_at: Option<DateTime<Utc>>,
+        issuer_token_id: Option<Uuid>,
+    ) -> Result<(), RepositoryError> {
         if label.trim() != label
             || label.is_empty()
             || label.len() > MAX_TOKEN_LABEL_BYTES
@@ -41,11 +72,10 @@ impl AttricatRepository {
         {
             return Err(RepositoryError::NotFound("valid token input"));
         }
-        let mut tx = self.pool.begin().await?;
         // The workspace lock orders issuance with deactivation, which revokes
         // tokens: a token is either seen and revoked, or refused here.
         Self::lock_workspace_permission_on(
-            &mut tx,
+            &mut *tx,
             user_id,
             workspace_id,
             Permission::TokensManage,
@@ -93,7 +123,6 @@ impl AttricatRepository {
         // The count check above rejects duplicate permissions, so the token
         // and its permission rows are inserted by one statement.
         sqlx::query("WITH token AS (INSERT INTO personal_api_tokens (id, user_id, workspace_id, label, token_digest, expires_at, issuer_token_id) VALUES ($1, $2, $3, $4, $5, $6, $8) RETURNING id) INSERT INTO personal_api_token_permissions (token_id, permission_code) SELECT token.id, permission FROM token CROSS JOIN unnest($7::text[]) AS permission").bind(token_id).bind(user_id).bind(workspace_id).bind(label).bind(digest).bind(expires_at).bind(permissions).bind(issuer_token_id).execute(&mut *tx).await?;
-        self.commit_mutation(tx).await?;
         Ok(())
     }
 

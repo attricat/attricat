@@ -930,6 +930,18 @@ targets its record and records `metadata.batch` with `operation_index` and
 
 See [OpenID Connect sign-in](authentication.md#openid-connect-sign-in).
 
+## Command-line login
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `POST` | `/auth/cli-login/requests` | Public. Start an `acli login` from `client_name`, `code_challenge` (base64url SHA-256 of the client's verifier) and an optional loopback `callback_port`. Returns `user_code`, `verification_url`, `expires_at` and the polling `interval` in seconds. |
+| `POST` | `/auth/cli-login/token` | Public. Redeem an approved request with `code_verifier` and, for a listening client, `approval_code`. Returns `token_id`, `secret`, `expires_at`, `user_id` and `workspace_id`. Fails with `cli_login_pending` (400) before a decision, `cli_login_denied` (403) once, and `cli_login_expired` (410) otherwise. |
+| `GET` | `/auth/cli-login/requests/{user_code}` | A live request's `client_name`, `listening`, `decision` and `expires_at`. Needs a browser session. |
+| `POST` | `/auth/cli-login/requests/{user_code}/approve` | Approve; needs a browser session and `tokens.manage`. Returns `redirect_url`, the loopback address to send a listening client to, or `null`. |
+| `POST` | `/auth/cli-login/requests/{user_code}/deny` | Deny; needs a browser session. Returns `redirect_url` like approval. |
+
+See [Command-line login](authentication.md#command-line-login).
+
 ## Identity provider
 
 `GET`, `PUT`, `PATCH` and `DELETE /workspace/identity-provider` manage the

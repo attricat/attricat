@@ -100,6 +100,7 @@ pub(crate) use blueprints::{ATTRIBUTE_COLUMNS, LATEST_PUBLISHED_BY_CODE};
 mod bootstrap;
 mod catalog_reset;
 mod checks;
+mod cli_logins;
 mod contexts;
 mod default_from;
 mod path_values;
@@ -214,6 +215,7 @@ pub use catalog_reset::{
 pub use checks::{
     CheckSource, CheckTransition, CheckViolation, MAX_REPORTED_VIOLATIONS, PublicationReadiness,
 };
+pub use cli_logins::{CliLoginRedemption, CliLoginRequest, NewCliLoginRequest, NewCliLoginToken};
 pub use error_codes::{ErrorClass, ErrorCode, ErrorDescription};
 pub use identity_providers::{
     IdentityProvider, IdentityProviderInput, IdentityProviderSignIn, SignInOptions,

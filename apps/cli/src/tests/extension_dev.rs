@@ -185,6 +185,7 @@ async fn extension_dev_swaps_the_built_bundle() {
         token: None,
         token_stdin: false,
         session_file: None,
+        credentials_file: Some(no_saved_login()),
         no_env: false,
         command: Command::Extension {
             command: crate::commands::extension::ExtensionCommand::Dev {

@@ -340,7 +340,51 @@ created before credential binding was introduced fail closed when next executed;
 resubmit those requests after upgrading. Their missing token provenance cannot
 safely be treated as browser-session authority.
 
-The CLI reads the bearer secret from `ATTRICAT_TOKEN` (or `--token`).
+The CLI reads the bearer secret from `ATTRICAT_TOKEN` (or `--token`), or
+uses the token `acli login` saved.
+
+## Command-line login
+
+`acli login` gets a personal API token approved in a signed-in browser, so
+every sign-in method, single sign-on included, also signs in the CLI. It
+follows the shape of OAuth's loopback and device flows without making
+Attricat an OAuth server:
+
+1. The CLI keeps a random verifier and calls the public
+   `POST /auth/cli-login/requests` with its base64url SHA-256 digest, a client
+   name (the host name) and, when it listens on a loopback port, that port.
+   The request lives `CLI_LOGIN_REQUEST_LIFETIME_MINUTES` (10) and has an
+   eight-digit Crockford base32 user code. The response's `verification_url`
+   is `CLI_LOGIN_URL` with the code filled in; it defaults to `/cli-login`
+   beside `WORKSPACE_INVITATION_URL`.
+2. The web page shows the client name and code. Approving and denying
+   (`POST /auth/cli-login/requests/{user_code}/approve|deny`) need a browser
+   session, not a token, so one credential cannot mint the next; approving
+   also needs `tokens.manage`. Both are audited (`auth.cli_login.approve`,
+   `auth.cli_login.deny`).
+3. A listening client gets the browser back at
+   `http://127.0.0.1:<port>/callback` with a single-use approval code, or with
+   `error=access_denied`. Redeeming a listening request needs that code as
+   well as the verifier, so approving a request someone else started and sent
+   you a link to does not give them a token: the code only goes to the
+   approver's own machine. A client without a listener (`acli login
+   --device`) polls instead and is told `cli_login_pending` until a decision;
+   its page warns the approver to check that they started it.
+4. `POST /auth/cli-login/token` takes the request once and, in the same
+   transaction, issues a token labelled `acli on <client name>` that expires
+   after `CLI_LOGIN_TOKEN_LIFETIME_DAYS` (30). Its permission set is every
+   permission the person holds in the workspace at that moment; requests still
+   check live grants, so a later demotion applies at once, and a later
+   promotion needs a new login. The issue is audited as `auth.cli_login.token`.
+
+Only the verifier's and approval code's digests are stored, and requests that
+expire unredeemed are purged with the other short-lived sign-in rows. Up to
+10,000 requests are kept; past that the oldest are dropped, as for OIDC sign-in
+requests, since no client address is available to rate-limit by. The CLI
+stores the token per API URL in `$XDG_CONFIG_HOME/attricat/credentials.json`
+(mode `0600`, overridable with `ATTRICAT_CREDENTIALS_FILE`) and uses it only
+when no `--token`, `ATTRICAT_TOKEN` or `--session-file` is given. `acli logout`
+revokes it.
 
 ## Attribute visibility
 

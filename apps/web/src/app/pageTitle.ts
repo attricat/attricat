@@ -135,6 +135,8 @@ const sectionTitle = (t: TFunction, [section, ...rest]: Segments) => {
       return t('navigation.workspaceManagement');
     case 'invitations':
       return t('workspace.invitations');
+    case 'cli-login':
+      return t('cliLogin.title');
     case 'profile':
       if (group === 'extension-runs') return t('profile.extensionRuns');
       if (group !== 'personal-access-tokens') return t('navigation.profile');
