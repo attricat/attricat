@@ -463,6 +463,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             password_reset_url: mail.password_reset_url,
             workspace_invitation_url: mail.workspace_invitation_url,
             workspace_onboarding_url: mail.workspace_onboarding_url,
+            cli_login_url: http.cli_login_url,
             metrics,
             max_preview_relationship_depth: http.max_preview_relationship_depth,
             max_preview_relationship_items: http.max_preview_relationship_items,

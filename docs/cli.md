@@ -15,7 +15,8 @@ By default, `acli` loads `.env` from the current directory without replacing
 variables already exported by the shell. In a worktree, its `ATTRICAT_API_URL`
 therefore supplies the API URL. The precedence is `--server`, `ATTRICAT_API_URL`,
 then `http://127.0.0.1:3000/api`. Each is the API base URL, including its `/api`
-path. `--server`, `--token`, `--token-stdin` and `--session-file` may appear
+path. `--server`, `--token`, `--token-stdin`, `--session-file` and
+`--credentials-file` may appear
 before or after the subcommand. Pass `--no-env` to skip loading that file.
 
 ```sh
@@ -40,6 +41,8 @@ successful transfer they print JSON `null`.
 
 ```sh
 acli health [live|ready|system]
+acli login [--device|--no-browser]
+acli logout
 acli auth discover <workspace-login-identifier>
 acli auth login <workspace-login-identifier> --email <email> --password-stdin
 acli auth password-reset --email <email>
@@ -436,6 +439,23 @@ that definition completes (`rule run-now --dry-run --definition-file` checks an
 unsaved one), and with `rule_has_existing_violations` when that dry run found
 violations. `--accept-existing-violations` goes ahead anyway; the violating
 records cannot be saved until they are fixed.
+
+## Login through the browser
+
+`acli login` opens the web app's `/cli-login` page and waits on a loopback
+port for the browser to come back with the approval; `--no-browser` prints the
+address instead of opening it, and `--device` shows a code to enter in a
+browser on another machine and polls. Interactive instructions go to stderr;
+stdout gets one JSON object with the signed-in email, workspace, `token_id`,
+`expires_at` and `credentials_file`. The issued personal API token is saved
+per API URL in `$XDG_CONFIG_HOME/attricat/credentials.json` (or
+`~/.config/attricat/credentials.json`; override with `--credentials-file` or
+`ATTRICAT_CREDENTIALS_FILE`), mode `0600`. Every command given no `--token`,
+`--token-stdin`, `ATTRICAT_TOKEN` or `--session-file` sends it; operator
+commands never do. A saved token past its expiry is not sent, and the
+resulting `401` says to run `acli login` again. A new login revokes the token
+it replaces, and `acli logout` revokes and forgets it. See
+[Command-line login](authentication.md#command-line-login) for the protocol.
 
 ## Browser authentication
 

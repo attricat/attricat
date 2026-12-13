@@ -22,6 +22,13 @@ pub const DEFAULT_CONTEXT_CODE: &str = "default";
 pub const SESSION_COOKIE: &str = "attricat_session";
 pub const CSRF_COOKIE: &str = "attricat_csrf";
 pub const SESSION_LIFETIME_HOURS: i64 = 8;
+/// How long a command-line login waits for its browser approval.
+pub const CLI_LOGIN_REQUEST_LIFETIME_MINUTES: i64 = 10;
+/// Seconds a command-line client waits between checks of a pending login.
+pub const CLI_LOGIN_POLL_INTERVAL_SECONDS: u64 = 5;
+/// Lifetime of the API token a command-line login issues. Signing in again
+/// replaces it.
+pub const CLI_LOGIN_TOKEN_LIFETIME_DAYS: i64 = 30;
 /// How long renewal can keep a session alive after its user last signed in.
 /// It bounds how long access outlives an account disabled at an external
 /// identity provider, which Attricat is not told about.

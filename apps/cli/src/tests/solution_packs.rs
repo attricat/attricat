@@ -106,6 +106,7 @@ async fn solution_pack_inspect_streams_the_archive_to_the_server() {
         token: None,
         token_stdin: false,
         session_file: None,
+        credentials_file: Some(no_saved_login()),
         no_env: false,
         command: Command::SolutionPack {
             command: SolutionPackCommand::Inspect {

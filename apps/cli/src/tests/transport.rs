@@ -218,6 +218,7 @@ async fn bearer_token_skips_a_saved_browser_session() {
         token: Some("personal-token".to_owned()),
         token_stdin: false,
         session_file: Some(session_file.path().to_path_buf()),
+        credentials_file: Some(no_saved_login()),
         no_env: false,
         command: Command::Health { command: None },
     })
@@ -248,6 +249,7 @@ async fn forwards_http_json_without_reformatting() {
         token: None,
         token_stdin: false,
         session_file: None,
+        credentials_file: Some(no_saved_login()),
         no_env: false,
         command: Command::Health { command: None },
     })

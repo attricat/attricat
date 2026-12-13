@@ -28,6 +28,7 @@ docker run --rm -e ATTRICAT_API_URL -e ATTRICAT_TOKEN ghcr.io/attricat/attricat@
 | Server URL | `--server` | `ATTRICAT_API_URL` | API base URL, including `/api`. Defaults to `http://127.0.0.1:3000/api`. |
 | Token | `--token`, `--token-stdin` | `ATTRICAT_TOKEN` | Personal API token. |
 | Session file | `--session-file` | `ATTRICAT_SESSION_FILE` | Stores a browser session between commands. |
+| Credentials file | `--credentials-file` | `ATTRICAT_CREDENTIALS_FILE` | Where `acli login` keeps its tokens. Defaults to `$XDG_CONFIG_HOME/attricat/credentials.json`, or `~/.config/attricat/credentials.json`. |
 | Web URL | | `ATTRICAT_WEB_URL` | The web app's origin, such as `https://attricat.example.com`, with no path. When set, saved-search commands also print a short Explorer link. |
 | Skip `.env` | `--no-env` | | Do not read `.env` from the current directory. |
 
@@ -36,6 +37,19 @@ By default, `acli` reads `.env` from the current directory without overriding va
 Credentials are only sent over HTTPS, or to a loopback address for local development.
 
 ## Authenticate
+
+**In the browser** (recommended for working at a terminal). Sign in once:
+
+```sh
+acli login
+acli blueprint list
+```
+
+`acli login` opens the web app in your browser. Sign in there as usual, with a password or through your workspace's identity provider, check that the page shows the code your terminal shows, and approve. `acli` then keeps a personal API token for that server and sends it with every command that is given no other credential. The token carries your permissions in the workspace, lasts 30 days, and is listed under **Profile → Personal API tokens** as `acli on <host>`; approving needs the `tokens.manage` permission. Run `acli login` again to replace it before it expires.
+
+When the browser runs on another machine, for example over SSH, use `acli login --device`: it prints the address and a code to enter in any browser, then waits until you approve. `--no-browser` prints the address instead of opening it, for a browser on the same machine.
+
+`acli logout` revokes the saved token and forgets it. The credentials file is created with mode `0600`; don't commit or share it.
 
 **With a token** (recommended for automation). Create a personal API token in the web app under **Profile → Personal API tokens**, then:
 
@@ -56,7 +70,7 @@ printf '%s' "$PASSWORD" | acli --session-file ~/.acli-session auth login acme.ex
 acli --session-file ~/.acli-session blueprint list
 ```
 
-The session file holds only the session and CSRF cookies, is created with mode `0600`, and is deleted on `auth logout`. Don't commit or share it. A token, when given, always takes precedence over a session file.
+The session file holds only the session and CSRF cookies, is created with mode `0600`, and is deleted on `auth logout`. Don't commit or share it. A token, when given, always takes precedence over a session file, and either takes precedence over the token `acli login` saved.
 
 ## Output and exit codes
 
@@ -138,6 +152,8 @@ data:
 
 ```sh
 acli health [live | ready | system]
+acli login [--device | --no-browser]
+acli logout
 acli auth discover <workspace-identifier>
 acli auth login <workspace-identifier> --email <email> --password-stdin
 acli auth session | renew | logout
@@ -518,7 +534,7 @@ acli workspace identity-provider delete
 
 `acli operator workspace identity-provider <id> …` takes the same subcommands for any workspace. `acli workspace member unlink-identity <member-id>` removes a member's link to the provider.
 
-`acli` cannot sign in through a provider. If you use single sign-on, create a personal API token in the web app.
+With single sign-on, sign `acli` in with `acli login`, which signs in through the web app.
 
 ### Operator
 

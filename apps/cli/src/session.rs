@@ -46,33 +46,31 @@ impl SessionFile {
     pub(crate) fn save(path: &Path, session: String, csrf: String) -> Result<(), CliError> {
         let contents =
             serde_json::to_vec(&Self { session, csrf }).map_err(|_| CliError::InvalidResponse)?;
-        let mut temporary = temporary_file(path, "session file")?;
-        std::io::Write::write_all(temporary.as_file_mut(), &contents).map_err(|error| {
-            CliError::Input(format!(
-                "cannot write session file {}: {error}",
-                path.display()
-            ))
-        })?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(temporary.path(), fs::Permissions::from_mode(0o600)).map_err(
-                |error| {
-                    CliError::Input(format!(
-                        "cannot secure session file {}: {error}",
-                        path.display()
-                    ))
-                },
-            )?;
-        }
-        temporary.as_file_mut().sync_all().map_err(|error| {
-            CliError::Input(format!(
-                "cannot sync session file {}: {error}",
-                path.display()
-            ))
-        })?;
-        persist_temporary_file(temporary, path, "session file")
+        write_private_file(path, &contents, "session file")
     }
+}
+
+/// Replaces `path` with `contents` that only its owner can read.
+pub(crate) fn write_private_file(
+    path: &Path,
+    contents: &[u8],
+    label: &str,
+) -> Result<(), CliError> {
+    let mut temporary = temporary_file(path, label)?;
+    std::io::Write::write_all(temporary.as_file_mut(), contents).map_err(|error| {
+        CliError::Input(format!("cannot write {label} {}: {error}", path.display()))
+    })?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(temporary.path(), fs::Permissions::from_mode(0o600)).map_err(
+            |error| CliError::Input(format!("cannot secure {label} {}: {error}", path.display())),
+        )?;
+    }
+    temporary.as_file_mut().sync_all().map_err(|error| {
+        CliError::Input(format!("cannot sync {label} {}: {error}", path.display()))
+    })?;
+    persist_temporary_file(temporary, path, label)
 }
 
 pub(crate) async fn save_session_response(

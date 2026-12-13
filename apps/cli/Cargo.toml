@@ -13,6 +13,8 @@ path = "src/main.rs"
 
 [dependencies]
 attricat-extension-manifest = { path = "../../crates/extension-manifest" }
+base64 = "0.23"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 clap = { version = "4", features = ["derive", "env"] }
 dotenvy = "0.15"
 futures-util = "0.3"
@@ -26,6 +28,8 @@ mime_guess = "2"
 attricat-yaml = { path = "../../crates/yaml" }
 url = "2"
 percent-encoding = "2"
+rand = "0.10"
+sha2 = "0.11"
 uuid = { version = "1", features = ["serde"] }
 tempfile = "3"
 

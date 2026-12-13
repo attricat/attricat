@@ -38,6 +38,7 @@ export { TagIcon as SystemTagIcon } from 'lucide-react';
 export { SlidersHorizontalIcon as SearchScopeIcon } from 'lucide-react';
 export { BookOpenIcon as DocumentationIcon } from 'lucide-react';
 export { KeyRoundIcon as PersonalTokenIcon } from 'lucide-react';
+export { SquareTerminalIcon as CommandLineIcon } from 'lucide-react';
 export { LanguagesIcon as LexiconIcon } from 'lucide-react';
 export { SpeechIcon as LanguageIcon } from 'lucide-react';
 export { EarthIcon as TimeZoneIcon } from 'lucide-react';

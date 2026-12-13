@@ -29,6 +29,7 @@ mod blueprints;
 mod browser_sessions;
 mod cardinality;
 mod catalog_reset;
+mod cli_login;
 mod context_search;
 mod contexts;
 mod controlled_records;

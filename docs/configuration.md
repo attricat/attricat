@@ -102,6 +102,7 @@ or inaccessible configured bucket.
 | `MAIL_FROM` | `Attricat <no-reply@attricat.local>` | API local development | Sender address for lifecycle email. |
 | `PASSWORD_RESET_URL` | Local web confirmation URL | API local development | Absolute web URL used in reset email; `just setup` uses the worktree's `WEB_PORT`. |
 | `WORKSPACE_INVITATION_URL` | Local invitation URL | API local development | Absolute web URL used for delivered existing-user workspace invitations. |
+| `CLI_LOGIN_URL` | `/cli-login` beside `WORKSPACE_INVITATION_URL` | API | The web page that approves `acli login`. See [Command-line login](authentication.md#command-line-login). |
 | `WORKSPACE_ONBOARDING_URL` | Local onboarding URL | API local development | Absolute web URL used for delivered new-user onboarding links. |
 | `MAILPIT_SMTP_PORT` | `1025` | Docker Compose | Worktree-specific host port mapped to Mailpit SMTP. |
 | `MAILPIT_UI_PORT` | `8025` | Docker Compose | Worktree-specific host port for Mailpit's UI and REST API. |

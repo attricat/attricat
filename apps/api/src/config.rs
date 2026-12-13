@@ -70,6 +70,8 @@ const DEFAULT_MAIL_FROM: &str = "Attricat <no-reply@attricat.local>";
 const DEFAULT_PASSWORD_RESET_URL: &str = "http://127.0.0.1:5173/password-reset/confirm";
 const DEFAULT_WORKSPACE_INVITATION_URL: &str = "http://127.0.0.1:5173/invitations/accept";
 const DEFAULT_WORKSPACE_ONBOARDING_URL: &str = "http://127.0.0.1:5173/onboarding";
+/// The web app's page that approves a command-line login.
+const CLI_LOGIN_PATH: &str = "/cli-login";
 /// Settings whose development defaults can't deliver a real email.
 const REQUIRED_MAIL_SETTINGS: [&str; 5] = [
     "SMTP_HOST",
@@ -186,6 +188,9 @@ pub struct HttpConfig {
     /// `None` keeps browser telemetry off.
     pub faro: Option<FaroConfig>,
     pub session_cookie_secure: bool,
+    /// `CLI_LOGIN_URL`: the web page that approves `acli login`. Defaults to
+    /// `/cli-login` beside `WORKSPACE_INVITATION_URL`.
+    pub cli_login_url: url::Url,
     pub devtools_enabled: bool,
     /// `ATTRICAT_SETUP_MODE`: allows setup-only operations, such as the
     /// catalog reset, for a deployment that holds no data worth keeping yet.
@@ -402,6 +407,7 @@ impl Config {
                 default_language: default_language(source)?,
                 faro: faro(source)?,
                 session_cookie_secure: source.boolean("SESSION_COOKIE_SECURE", true)?,
+                cli_login_url: cli_login_url(source)?,
                 devtools_enabled,
                 setup_mode: source.boolean("ATTRICAT_SETUP_MODE", false)?,
                 operator_api_token: operator_api_token(source)?,
@@ -782,6 +788,23 @@ fn credential_key(source: &Source) -> Result<Option<[u8; 32]>, ConfigError> {
 }
 
 /// A base URL for links sent by email.
+/// Where `acli login` sends the browser. The web app serves it beside the
+/// invitation page unless `CLI_LOGIN_URL` says otherwise.
+fn cli_login_url(source: &Source) -> Result<url::Url, ConfigError> {
+    if let Some(value) = source.var("CLI_LOGIN_URL") {
+        return url::Url::parse(value)
+            .ok()
+            .filter(|url| matches!(url.scheme(), "http" | "https"))
+            .ok_or_else(|| "CLI_LOGIN_URL must be an HTTP(S) URL".into());
+    }
+    let invitation = source
+        .var("WORKSPACE_INVITATION_URL")
+        .unwrap_or(DEFAULT_WORKSPACE_INVITATION_URL);
+    url::Url::parse(invitation)
+        .and_then(|url| url.join(CLI_LOGIN_PATH))
+        .map_err(|_| "WORKSPACE_INVITATION_URL must be an absolute URL".into())
+}
+
 fn mail_url(source: &Source, name: &str, default: &str) -> Result<String, ConfigError> {
     let value = source.var(name).unwrap_or(default);
     url::Url::parse(value)

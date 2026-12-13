@@ -232,6 +232,7 @@ Attricat wysyła przez SMTP wiadomości z resetowaniem hasła, zaproszeniami i l
 | `MAIL_FROM` | `Attricat <no-reply@attricat.local>` | Adres nadawcy. |
 | `PASSWORD_RESET_URL` | Lokalny URL | Bezwzględny adres URL strony potwierdzenia resetowania hasła w aplikacji webowej, np. `https://attricat.example.com/password-reset/confirm`. |
 | `WORKSPACE_INVITATION_URL` | Lokalny URL | Bezwzględny adres URL używany w zaproszeniach dla istniejących użytkowników, np. `https://attricat.example.com/invitations/accept`. |
+| `CLI_LOGIN_URL` | `/cli-login` obok `WORKSPACE_INVITATION_URL` | Strona aplikacji webowej, na której zatwierdza się `acli login`, np. `https://attricat.example.com/cli-login`. Ustaw ją tylko wtedy, gdy aplikacja webowa udostępnia tę stronę pod innym adresem. |
 | `WORKSPACE_ONBOARDING_URL` | Lokalny URL | Bezwzględny adres URL używany w linkach wdrożeniowych dla nowych użytkowników, np. `https://attricat.example.com/onboarding`. |
 
 ## Agenci

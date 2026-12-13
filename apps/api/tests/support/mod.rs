@@ -520,6 +520,7 @@ async fn start_configured_server(
         password_reset_url: "http://127.0.0.1/password-reset/confirm".to_owned(),
         workspace_invitation_url: "http://127.0.0.1/invitations/accept".to_owned(),
         workspace_onboarding_url: "http://127.0.0.1/onboarding".to_owned(),
+        cli_login_url: "http://127.0.0.1/cli-login".parse().unwrap(),
         metrics: init_metrics().unwrap(),
         max_preview_relationship_depth: 3,
         max_preview_relationship_items: 10,

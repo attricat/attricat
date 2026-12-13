@@ -73,7 +73,7 @@ pub struct OidcLoginRequest {
     pub intent: OidcIntent,
 }
 
-fn user_audit_context(action: &str, user_id: Uuid, metadata: Value) -> AuditContext {
+pub(super) fn user_audit_context(action: &str, user_id: Uuid, metadata: Value) -> AuditContext {
     AuditContext {
         actor_user_id: Some(user_id),
         actor_token_id: None,

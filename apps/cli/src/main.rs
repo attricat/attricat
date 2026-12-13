@@ -15,6 +15,7 @@ use crate::commands::event::event_command;
 use crate::commands::extension::extension_command;
 use crate::commands::file::file_command;
 use crate::commands::lexicon::lexicon_command;
+use crate::commands::login::{login, logout};
 use crate::commands::notification::notification_command;
 use crate::commands::operator::{OPERATOR_TOKEN_VARIABLE, operator_command};
 use crate::commands::presentation_asset::presentation_asset_command;
@@ -28,6 +29,7 @@ use crate::commands::token::token_command;
 use crate::commands::value::value_command;
 use crate::commands::workflow::workflow_command;
 use crate::commands::workspace::workspace_command;
+use crate::credentials::{Credentials, default_credentials_path};
 use crate::error::CliError;
 use crate::input::read_secret_stdin;
 use crate::output::print_line;
@@ -36,6 +38,7 @@ use crate::transport::{Api, CONNECT_TIMEOUT, is_secure_credential_transport};
 
 mod cli;
 mod commands;
+mod credentials;
 mod error;
 mod events;
 mod input;
@@ -119,6 +122,30 @@ fn load_dotenv() -> Result<(), CliError> {
 async fn run(cli: Cli) -> Result<String, CliError> {
     let server = cli.server;
     let session_file = cli.session_file;
+    let credentials_file = cli.credentials_file.or_else(default_credentials_path);
+    if let Command::Login { .. } | Command::Logout = cli.command {
+        let credentials_file = credentials_file.ok_or_else(|| {
+            CliError::Input(
+                "cannot find a home directory; set ATTRICAT_CREDENTIALS_FILE".to_owned(),
+            )
+        })?;
+        if !is_secure_credential_transport(&server) {
+            return Err(CliError::Input(
+                "refusing to send credentials over insecure HTTP to a non-loopback host".to_owned(),
+            ));
+        }
+        return match cli.command {
+            Command::Login { device, no_browser } => {
+                let client = Client::builder()
+                    .connect_timeout(CONNECT_TIMEOUT)
+                    .build()
+                    .map_err(|error| CliError::Transport(error.to_string()))?;
+                let api = Api::new(client, server.clone());
+                login(&api, &server, &credentials_file, device, !no_browser).await
+            }
+            _ => logout(&server, &credentials_file).await,
+        };
+    }
     // A personal token is the explicit automation credential. Do not even
     // read a saved browser session when one is supplied: it takes precedence
     // and avoids accidentally combining two identities on a request.
@@ -140,6 +167,21 @@ async fn run(cli: Cli) -> Result<String, CliError> {
         None
     } else {
         SessionFile::load(session_file.as_ref())?
+    };
+    // Without another credential, use the token `acli login` saved. One past
+    // its expiry is left out, so the server's answer says to sign in again.
+    let mut expired_login = None;
+    let token = match (token, &session, &credentials_file) {
+        (None, None, Some(path)) if !is_operator_command => {
+            match Credentials::load(path)?.get(&server).cloned() {
+                Some(login) if login.is_expired() => {
+                    expired_login = Some(login.expires_at);
+                    None
+                }
+                login => login.map(|login| login.token),
+            }
+        }
+        (token, ..) => token,
     };
     if (token.is_some() || session.is_some()) && !is_secure_credential_transport(&server) {
         return Err(CliError::Input(
@@ -179,9 +221,10 @@ async fn run(cli: Cli) -> Result<String, CliError> {
     let client = client
         .build()
         .map_err(|error| CliError::Transport(error.to_string()))?;
-    let api = Api::new(client, server);
+    let api = Api::new(client, server.clone());
 
-    match cli.command {
+    let result = match cli.command {
+        Command::Login { .. } | Command::Logout => unreachable!("handled before authenticating"),
         Command::Health { command } => api.get(health_path(command)).await,
         Command::Directory { command } => directory_command(&api, command).await,
         Command::Notification { command } => notification_command(&api, command).await,
@@ -210,5 +253,24 @@ async fn run(cli: Cli) -> Result<String, CliError> {
         Command::Metrics {
             command: MetricsCommand::Get { output },
         } => api.download("/metrics", &output, None).await,
+    };
+    match (result, expired_login) {
+        (
+            Err(CliError::Api {
+                status: UNAUTHORIZED,
+                code,
+                details,
+                ..
+            }),
+            Some(expired_at),
+        ) => Err(CliError::Api {
+            status: UNAUTHORIZED,
+            code,
+            message: format!("the acli login for {server} expired at {expired_at}; run acli login"),
+            details,
+        }),
+        (result, _) => result,
     }
 }
+
+const UNAUTHORIZED: u16 = 401;

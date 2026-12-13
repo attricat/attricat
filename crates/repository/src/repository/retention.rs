@@ -460,6 +460,14 @@ impl<S: RepositoryScope> AttricatRepository<S> {
                 limit,
             )
             .await?;
+        // As are command-line logins nobody redeemed.
+        deleted += self
+            .purge_with(
+                "WITH expired AS (SELECT id FROM cli_login_requests WHERE expires_at <= clock_timestamp() LIMIT $1 FOR UPDATE SKIP LOCKED) DELETE FROM cli_login_requests WHERE id IN (SELECT id FROM expired)",
+                None,
+                limit,
+            )
+            .await?;
         Ok(deleted)
     }
 
