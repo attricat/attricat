@@ -779,8 +779,6 @@ export type RetentionHold = z.infer<typeof retentionHoldSchema>;
 export const recordControlPageSchema = <T extends z.ZodType>(item: T) =>
   z.object({ items: z.array(item), has_more: z.boolean() });
 
-/** Continues a record control list before its last item. */
-
 /** Unwraps an `{ items: [...] }` collection response. */
 export const itemsResponseSchema = <T extends z.ZodType>(item: T) =>
   z.object({ items: z.array(item) }).transform(({ items }) => items);
