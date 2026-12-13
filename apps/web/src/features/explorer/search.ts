@@ -12,7 +12,7 @@ import {
   maximumSystemTagFilters,
   sortDirections,
 } from './constants';
-import { recordIdsQuery } from './queryLanguage';
+import { recordIdsQuery } from './querySyntax';
 
 const attributeFilterSearchSchema = recordSearchFilterSchema.safeExtend({
   field: z.string().trim().min(1),

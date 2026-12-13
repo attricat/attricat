@@ -4,16 +4,18 @@ import { relationshipPathSeparator } from './constants';
 import {
   findAttribute,
   isSearchableLeaf,
-  maximumQueryRelationshipHops,
   queryCursorContext,
-  queryIdSelector,
-  querySelectorSeparator,
-  queryWildcard,
   resolveRelationshipPath,
   schemaFrontier,
   type QueryCursorContext,
   type QuerySchema,
 } from './queryLanguage';
+import {
+  maximumQueryRelationshipHops,
+  queryIdSelector,
+  querySelectorSeparator,
+  queryWildcard,
+} from './querySyntax';
 import { allowedTargetBlueprints } from '../records/relationshipTargets';
 
 /** Keeps the dropdown scannable; typing narrows longer lists. */
