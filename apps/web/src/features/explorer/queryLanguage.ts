@@ -6,15 +6,14 @@ import {
   attributePathFields,
   frontierAttributes,
 } from '../records/relationshipTargets';
+import {
+  maximumQueryRelationshipHops,
+  queryIdSelector,
+  queryIdSeparator,
+  querySelectorSeparator,
+  queryWildcard,
+} from './querySyntax';
 
-// Explorer query syntax; see apps/docs/src/content/docs/guides/search-syntax.md.
-export const querySelectorSeparator = ':';
-export const queryWildcard = '*';
-/** A selector may name at most three relationships and a scalar leaf. */
-export const maximumQueryRelationshipHops = 3;
-/** Path leaf matching records by ID: `@id:id-1,id-2` or `rel.@id:id-1`. */
-export const queryIdSelector = '@id';
-const queryIdSeparator = ',';
 /** Mirrors `MAX_SEARCH_IDS` in the API's record search repository. */
 const maximumQueryIds = 100;
 const recordIdPattern =
@@ -470,7 +469,3 @@ export const queryCursorContext = (
           (afterCursor[selectorRest] === querySelectorSeparator ? 1 : 0),
   };
 };
-
-/** Query matching exactly the given records, e.g. `@id:id-1,id-2`. */
-export const recordIdsQuery = (ids: string[]) =>
-  `${queryIdSelector}${querySelectorSeparator}${ids.join(queryIdSeparator)}`;

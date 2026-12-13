@@ -1,9 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { useParams, useRouterState } from '@tanstack/react-router';
 import { useCan } from '../features/auth/useCan';
 import { sessionOptions } from '../features/auth/queryOptions';
 import { capabilities } from '../features/auth/capabilities';
-import { recordFormOptions } from '../features/records/queryOptions';
+import { recordQueryKeys } from '../features/records/queryKeys';
+import type { RecordFormResponse } from '../features/records/schemas';
 import { sidebarExploreNavigationOptions } from '../features/workspace/queryOptions';
 import {
   getVisibleManagementNavigationItems,
@@ -28,11 +29,12 @@ export const useSideNavigation = () => {
     select: (params) => params.recordId,
     strict: false,
   });
-  // The record page loads its form; the sidebar only reads that cache.
+  // The record page loads its form; the sidebar only reads that cache, by
+  // key, so the records API stays out of the navigation's start-up code.
   const recordBlueprintCode = useQuery({
-    ...recordFormOptions(recordId ?? ''),
-    enabled: false,
-    select: (form) => form.blueprint.blueprint.code,
+    queryKey: recordQueryKeys.form(recordId ?? ''),
+    queryFn: skipToken,
+    select: (form: RecordFormResponse) => form.blueprint.blueprint.code,
   }).data;
   const session = useQuery(sessionOptions());
   const pinnedExplore = useQuery(sidebarExploreNavigationOptions());

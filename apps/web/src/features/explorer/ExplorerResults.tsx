@@ -4,7 +4,7 @@ import { ApiRequestError } from '../../api/request';
 import { isClientErrorStatus } from '../../api/httpStatus';
 import { useEffect, useMemo, useState } from 'react';
 import { searchRecords } from '../records/api';
-import { recordIdsQuery } from './queryLanguage';
+import { recordIdsQuery } from './querySyntax';
 import {
   forgetPickerCreatedRecords,
   readPickerCreatedRecords,

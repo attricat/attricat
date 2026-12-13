@@ -19,9 +19,6 @@ import {
 import { progressSizes } from '../../components/iconSizes';
 import { LoadingSpinner } from '../../components/LoadingState';
 
-// Existing callers import every outlet surface from this module.
-export { ExtensionRoutePage } from './ExtensionRoutePage';
-
 type Props = {
   outlet: OutletName;
   context?: OutletContext;

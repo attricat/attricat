@@ -2,7 +2,7 @@ import { defaultStringifySearch } from '@tanstack/react-router';
 import { z } from 'zod';
 import { exportStatuses } from '../extension-exports/constants';
 import { dataQualityFilters } from '../rules/constants';
-import { recordSearchFilterSchema } from '../records/schemas';
+import { recordSearchFilterSchema } from '../records/searchFilterSchema';
 import {
   relationshipMatches,
   relationshipPickerModes,
@@ -12,7 +12,7 @@ import {
   maximumSystemTagFilters,
   sortDirections,
 } from './constants';
-import { recordIdsQuery } from './queryLanguage';
+import { recordIdsQuery } from './querySyntax';
 
 const attributeFilterSearchSchema = recordSearchFilterSchema.safeExtend({
   field: z.string().trim().min(1),

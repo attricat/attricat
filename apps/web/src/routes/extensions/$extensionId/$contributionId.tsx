@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { ExtensionRoutePage } from '../../../features/extensions/ExtensionOutlet';
+import { ExtensionRoutePage } from '../../../features/extensions/ExtensionRoutePage';
 
 const ExtensionRoute = () => {
   const { contributionId, extensionId } = Route.useParams();
