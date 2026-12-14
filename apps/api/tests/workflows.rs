@@ -1809,3 +1809,75 @@ async fn a_waiting_workflow_revision_takes_the_next_version(pool: PgPool) {
     assert_eq!(revision["version"], 3);
     server.abort();
 }
+
+/// A manual run that waits while another revision is enabled runs that
+/// revision instead of reporting the workflow as not enabled.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_manual_run_waiting_for_an_enable_runs_the_enabled_revision(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let blueprint = create_blueprint(
+        &client,
+        &base_url,
+        "format_version: 1\ncode: switching_item\nname: Switching item\nkind: record\nviews:\n  dropdown_option:\n    type: dropdown_option\n    fields: [title]\nattributes:\n  - code: title\n    value_type: string\n",
+    )
+    .await;
+    let record = create_record(&client, &base_url, &blueprint).await;
+    let definition = |name: &str| {
+        format!(
+            "format_version: 2\ncode: switching_manual\nname: {name}\ntriggers:\n  - type: manual\nactions:\n  - type: system_tags_add\n    tags: [ran]"
+        )
+    };
+    let workflow_id = enabled_workflow(&client, &base_url, &definition("First")).await;
+    client
+        .post(format!("{base_url}/workflows/{workflow_id}/versions"))
+        .json(&json!({ "definition": definition("Second") }))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap();
+    client
+        .post(format!(
+            "{base_url}/workflows/{workflow_id}/versions/2/publish"
+        ))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap();
+    // Hold the lifecycle as enabling version 2 would, and switch it once the
+    // run waits on it.
+    let mut concurrent = pool.begin().await.unwrap();
+    sqlx::query("SELECT 1 FROM workflow_lifecycles WHERE workflow_id = $1 FOR UPDATE")
+        .bind(workflow_id)
+        .execute(&mut *concurrent)
+        .await
+        .unwrap();
+    let run = tokio::spawn(
+        client
+            .post(format!("{base_url}/workflows/{workflow_id}/run-now"))
+            .json(&json!({"record_id": record["id"], "idempotency_key": "switching"}))
+            .send(),
+    );
+    loop {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        if waiting > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    sqlx::query("UPDATE workflow_lifecycles SET enabled_version = 2 WHERE workflow_id = $1")
+        .bind(workflow_id)
+        .execute(&mut *concurrent)
+        .await
+        .unwrap();
+    concurrent.commit().await.unwrap();
+    run.await.unwrap().unwrap().error_for_status().unwrap();
+    server.abort();
+}
