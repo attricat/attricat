@@ -87,6 +87,8 @@ impl AttricatRepository {
         if blueprint.kind != BlueprintKind::Record.as_str() {
             return Err(RepositoryError::NotFound("record blueprint"));
         }
+        self.lock_workspace_for_archive_checks(&mut transaction)
+            .await?;
         let users: Vec<String> = sqlx::query_scalar(
             r#"WITH latest AS (
                    SELECT DISTINCT ON (id) id, version, code FROM blueprints
@@ -180,6 +182,21 @@ impl AttricatRepository {
 
     /// The blueprint's latest revision, read after locking the blueprint
     /// against a concurrent archive, restore or new revision.
+    /// Publication checks that its targets are not archived, and archiving
+    /// that no published revision targets the blueprint. Each takes the
+    /// workspace row before its check, as its generation advance does later
+    /// anyway, so whichever runs second sees what the first committed.
+    async fn lock_workspace_for_archive_checks(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+    ) -> Result<(), RepositoryError> {
+        sqlx::query("SELECT 1 FROM workspaces WHERE id = $1 FOR NO KEY UPDATE")
+            .bind(self.workspace_id.0)
+            .execute(&mut **transaction)
+            .await?;
+        Ok(())
+    }
+
     async fn lock_current_blueprint(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
@@ -244,6 +261,7 @@ impl AttricatRepository {
         blueprint_id: Uuid,
         version: i64,
     ) -> Result<(), RepositoryError> {
+        self.lock_workspace_for_archive_checks(transaction).await?;
         let archived: Option<String> = sqlx::query_scalar(
             r#"SELECT b.code
                FROM attributes a

@@ -144,3 +144,62 @@ async fn archiving_needs_the_publish_permission(pool: PgPool) {
     );
     server.abort();
 }
+
+/// Publishing a relationship to a blueprint and archiving that blueprint at
+/// the same time cannot both succeed.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn publishing_a_relationship_and_archiving_its_target_exclude_each_other(pool: PgPool) {
+    let (base, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let target = create_blueprint(&client, &base, &record_blueprint("supplier", None)).await;
+    let target_id = target["blueprint"]["id"].as_str().unwrap().to_owned();
+    let draft: Value = client
+        .post(format!("{base}/blueprints"))
+        .json(&json!({ "definition": record_blueprint("purchase", Some("supplier")) }))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let publish_url = format!(
+        "{base}/blueprints/{}/versions/{}/publish",
+        draft["blueprint"]["id"].as_str().unwrap(),
+        draft["blueprint"]["version"].as_i64().unwrap(),
+    );
+    // Hold the workspace row so both requests are in flight together.
+    let mut held = pool.begin().await.unwrap();
+    sqlx::query("SELECT 1 FROM workspaces WHERE id = $1 FOR NO KEY UPDATE")
+        .bind(Uuid::parse_str(BOOTSTRAP_WORKSPACE_ID).unwrap())
+        .execute(&mut *held)
+        .await
+        .unwrap();
+    let publish = tokio::spawn(client.post(publish_url).send());
+    let archive = tokio::spawn(
+        client
+            .post(format!("{base}/blueprints/{target_id}/archive"))
+            .send(),
+    );
+    loop {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        if waiting >= 2 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    held.commit().await.unwrap();
+    let published = publish.await.unwrap().unwrap().status().is_success();
+    let archived = archive.await.unwrap().unwrap().status().is_success();
+    assert!(
+        published != archived,
+        "published: {published}, archived: {archived}"
+    );
+    server.abort();
+}
