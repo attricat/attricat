@@ -210,7 +210,14 @@ async fn old_invitation_cannot_restore_a_revoked_role_grant(pool: PgPool) {
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn acceptance_waiting_behind_deactivation_cannot_restore_membership(pool: PgPool) {
     let (_, server) = start_server(pool.clone()).await;
-    let repository = AttricatRepository::new(pool.clone(), bootstrap_workspace_id());
+    // The test pool is small and the server's workers share it; the racing
+    // requests get their own connections so they reach their locks in time.
+    let racers = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(2)
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .unwrap();
+    let repository = AttricatRepository::new(racers, bootstrap_workspace_id());
     let (user, membership, _) = member(&pool).await;
     let secret = invitation(&repository, user).await;
     let mut blocker = pool.begin().await.unwrap();

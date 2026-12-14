@@ -13,7 +13,14 @@ use support::*;
 
 async fn renewal_cannot_escape_revocation(pool: PgPool, deactivate: bool) {
     let (_, server) = start_server(pool.clone()).await;
-    let repository = AttricatRepository::system(pool.clone());
+    // The test pool is small and the server's workers share it; the racing
+    // requests get their own connections so they reach their locks in time.
+    let racers = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(2)
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .unwrap();
+    let repository = AttricatRepository::system(racers);
     let (user, membership) = add_workspace_user(&pool).await;
     let grant = grant_role(&pool, membership, VIEWER_ROLE_ID, GrantScope::Workspace).await;
     let hash = hash_password(&Password::new("session revocation regression password")).unwrap();
