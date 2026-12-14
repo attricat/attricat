@@ -1208,6 +1208,12 @@ pub fn is_private_destination(ip: IpAddr) -> bool {
     }
 }
 
+/// Whether a rule may reach `ip`: a public address, or for a private rule
+/// an approvable private one.
+pub fn is_allowed_destination(ip: IpAddr, private: bool) -> bool {
+    is_public_destination(ip) || private && is_private_destination(ip)
+}
+
 /// Rejects loopback, private, link-local, multicast, documentation, and other
 /// non-public addresses after DNS resolution as an SSRF boundary.
 pub fn is_public_destination(ip: IpAddr) -> bool {

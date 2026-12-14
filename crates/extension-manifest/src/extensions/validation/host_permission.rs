@@ -249,20 +249,14 @@ fn configured_destination(origin: &str, private: bool) -> Result<String, &'stati
         return Err("is not an HTTPS origin");
     };
     let allowed = match host {
-        url::Host::Ipv4(ip) => destination_ip_allowed(IpAddr::V4(ip), private),
-        url::Host::Ipv6(ip) => destination_ip_allowed(IpAddr::V6(ip), private),
+        url::Host::Ipv4(ip) => is_allowed_destination(IpAddr::V4(ip), private),
+        url::Host::Ipv6(ip) => is_allowed_destination(IpAddr::V6(ip), private),
         url::Host::Domain(name) => private || !name.eq_ignore_ascii_case("localhost"),
     };
     if !allowed {
         return Err("names an address this rule may not reach");
     }
     Ok(destination_name(url.host_str().unwrap_or_default(), port))
-}
-
-/// Whether a rule may name `ip` literally: a public address, or for a
-/// private rule an approvable private one.
-fn destination_ip_allowed(ip: IpAddr, private: bool) -> bool {
-    is_public_destination(ip) || private && is_private_destination(ip)
 }
 
 fn validate_path_prefix(path: &str) -> Result<(), ManifestError> {
@@ -320,7 +314,7 @@ pub(in super::super) fn validate_url_pattern(
         )));
     }
     if let Ok(ip) = host.parse::<IpAddr>()
-        && !destination_ip_allowed(ip, private)
+        && !is_allowed_destination(ip, private)
     {
         return Err(ManifestError::Invalid(format!(
             "URL pattern '{pattern}' targets an unsafe destination"

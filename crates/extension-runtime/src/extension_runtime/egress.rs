@@ -62,18 +62,13 @@ pub(super) async fn resolve_destination(
             .map_err(|_| "destination DNS lookup failed")?
             .collect();
     if addresses.is_empty()
-        || addresses
-            .iter()
-            .any(|address| !destination_address_allowed(address.ip(), private))
+        || addresses.iter().any(|address| {
+            !attricat_extension_manifest::extensions::is_allowed_destination(address.ip(), private)
+        })
     {
         return Err("destination resolves to an unsafe address".into());
     }
     Ok(addresses)
-}
-
-fn destination_address_allowed(ip: std::net::IpAddr, private: bool) -> bool {
-    use attricat_extension_manifest::extensions::{is_private_destination, is_public_destination};
-    is_public_destination(ip) || private && is_private_destination(ip)
 }
 
 /// An HTTPS-only client pinned to the checked `addresses`, without redirects.
@@ -136,7 +131,10 @@ mod tests {
             ("0.0.0.0", true, false),
         ] {
             assert_eq!(
-                destination_address_allowed(address.parse().unwrap(), private),
+                attricat_extension_manifest::extensions::is_allowed_destination(
+                    address.parse().unwrap(),
+                    private
+                ),
                 allowed,
                 "{address} private={private}"
             );
