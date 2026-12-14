@@ -17,7 +17,7 @@ test('navigates from the desktop rail and management panel', async ({
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/explore');
   await expect(
-    page.getByRole('navigation', { name: /record explorer/i }),
+    page.getByRole('navigation', { name: /^browse$/i }),
   ).toBeVisible();
   const blueprintSelector = page.getByRole('combobox', {
     name: /select a blueprint/i,

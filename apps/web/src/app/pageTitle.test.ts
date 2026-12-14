@@ -6,7 +6,7 @@ import { pageTitle } from './pageTitle';
 
 describe('pageTitle', () => {
   it('distinguishes routes and resources across browser tabs', () => {
-    expect(pageTitle('/explore', i18n.t)).toBe('Record explorer · Attricat');
+    expect(pageTitle('/explore', i18n.t)).toBe('Browse · Attricat');
     expect(pageTitle('/manage/workflows', i18n.t)).toBe('Workflows · Attricat');
     expect(pageTitle('/manage/workflows/new', i18n.t)).toBe(
       'New workflow · Attricat',

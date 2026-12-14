@@ -61,7 +61,7 @@ test('the app names the workspace over the logo and in the Explorer', async ({
   // The Explorer pane is open on the Explorer route.
   await expect(
     page
-      .getByRole('navigation', { name: 'Record explorer' })
+      .getByRole('navigation', { name: 'Browse' })
       .getByRole('heading', { name: 'Default workspace' }),
   ).toBeVisible();
 });

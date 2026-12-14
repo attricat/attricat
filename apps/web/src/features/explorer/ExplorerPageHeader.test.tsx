@@ -114,7 +114,7 @@ describe('ExplorerPageHeader', () => {
     );
     expect(createSearch()).toEqual({});
     expect(
-      screen.getByRole('heading', { name: 'Record explorer' }),
+      screen.getByRole('heading', { name: 'Browse' }),
     ).toBeTruthy();
   });
 });

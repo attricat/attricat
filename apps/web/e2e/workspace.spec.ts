@@ -145,7 +145,7 @@ test('creates a workspace user and completes onboarding', async ({
     .click();
   await expect(onboardingPage).toHaveURL(/\/$/);
   await expect(
-    onboardingPage.getByRole('link', { name: 'Record explorer' }),
+    onboardingPage.getByRole('link', { name: 'Browse' }),
   ).toBeVisible();
   await expect(
     onboardingPage.getByRole('link', { name: 'Workspace management' }),
@@ -237,7 +237,7 @@ test('groups shortcuts into collapsible sections by dragging', async ({
 
     await page.goto('/explore');
     const explorer = page.getByRole('navigation', {
-      name: /record explorer/i,
+      name: /^browse$/i,
     });
     const header = explorer.getByRole('button', { name: section });
     // Sections start collapsed; opening one is remembered.

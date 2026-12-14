@@ -195,7 +195,7 @@ describe('SideNavigation', () => {
     const onNavigate = renderNavigation();
 
     expect(
-      screen.getByRole('heading', { name: /record explorer/i }),
+      screen.getByRole('heading', { name: /^browse$/i }),
     ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'All records' })).toBeTruthy();
     expect(await screen.findByRole('link', { name: 'Products' })).toBeTruthy();
@@ -246,10 +246,10 @@ describe('SideNavigation', () => {
     ).toBeTruthy();
     // The pane and its entry point keep the Explorer's name.
     expect(
-      screen.getByRole('navigation', { name: /record explorer/i }),
+      screen.getByRole('navigation', { name: /^browse$/i }),
     ).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: /record explorer/i }),
+      screen.getByRole('button', { name: /^browse$/i }),
     ).toBeTruthy();
     const logo = screen.getByRole('link', { name: 'Attricat dashboard' });
     fireEvent.mouseOver(logo);
@@ -361,13 +361,13 @@ describe('SideNavigation', () => {
 
     fireEvent.click(screen.getByRole('link', { name: 'Manage' }));
     onManageOpenChange.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: /record explorer/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^browse$/i }));
 
     expect(onManageOpenChange).toHaveBeenCalledOnce();
     expect(onManageOpenChange).toHaveBeenCalledWith(false);
     expect(screen.queryByRole('navigation', { name: 'Manage' })).toBeNull();
     expect(
-      screen.getByRole('navigation', { name: /record explorer/i }),
+      screen.getByRole('navigation', { name: /^browse$/i }),
     ).toBeTruthy();
   });
 
@@ -380,7 +380,7 @@ describe('SideNavigation', () => {
       onExploreOpenChange,
     });
 
-    const explore = screen.getByRole('button', { name: /record explorer/i });
+    const explore = screen.getByRole('button', { name: /^browse$/i });
     expect(explore.getAttribute('href')).toBeNull();
     expect(explore.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(explore);
@@ -394,7 +394,7 @@ describe('SideNavigation', () => {
 
     expect(
       screen
-        .getByRole('link', { name: /record explorer/i })
+        .getByRole('link', { name: /^browse$/i })
         .getAttribute('href'),
     ).toBe('/explore');
   });
@@ -409,7 +409,7 @@ describe('SideNavigation', () => {
       </QueryClientProvider>,
     );
     expect(
-      screen.getByRole('heading', { name: /record explorer/i }),
+      screen.getByRole('heading', { name: /^browse$/i }),
     ).toBeTruthy();
 
     currentPathname = '/manage/extensions';
@@ -478,7 +478,7 @@ describe('SideNavigation', () => {
         <MobileSideNavigation onNavigate={vi.fn()} />
       </QueryClientProvider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Record explorer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Browse' }));
 
     const productsLink = await screen.findByRole('link', { name: 'Products' });
     expect(productsLink.className).toContain('Mui-selected');
