@@ -46,7 +46,17 @@ test('side-loads the example extension and recalculates a blueprint formula', as
   const confirm = page.getByRole('dialog');
   await confirm.getByRole('button', { name: 'Grant all', exact: true }).click();
   await expect(confirm).toBeHidden();
-  await expect(page.getByText('Requested', { exact: true })).toHaveCount(0);
+  // Grant all leaves out the render-service host permission: its destination
+  // is approved on its own, once render_url names one.
+  await expect(
+    page.getByRole('button', { name: 'Grant all', exact: true }),
+  ).toBeHidden();
+  await expect(page.getByText('Requested', { exact: true })).toHaveCount(1);
+  await expect(
+    page.getByRole('button', {
+      name: /^Approve the destination of .*: render-service$/,
+    }),
+  ).toBeDisabled();
   await page.getByRole('button', { name: 'Enable' }).click();
   await expect(page.getByText('Enabled', { exact: true })).toBeVisible();
   await expect

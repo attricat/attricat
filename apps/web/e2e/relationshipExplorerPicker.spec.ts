@@ -295,6 +295,14 @@ test('a record created for a scoped relationship starts in its scope', async ({
   await expect(explorer.getByText('Tools')).toBeVisible();
   await fieldByLabel(explorer, 'title').fill('Saw');
   await explorer.getByRole('button', { name: 'Create record' }).click();
+  // Hammer's selection already offers "Use 1 selected record"; wait for the
+  // new record to replace it.
+  await expect(
+    explorer.getByText('Record created and selected for the relationship.'),
+  ).toBeVisible();
+  await expect(
+    explorer.getByRole('complementary', { name: barName }),
+  ).toBeVisible();
 
   // A single-target field replaces its earlier choice with the new record.
   await Promise.all([
