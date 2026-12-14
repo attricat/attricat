@@ -581,13 +581,7 @@ impl OperationState {
         .await;
         drop(remove_on_drop);
         if result.is_err() {
-            let _ = self
-                .repository
-                .abort_extension_http_input(artifact.id, self.run_id)
-                .await;
-            if let Some(key) = &artifact.object_key {
-                let _ = self.object_store.delete(key).await;
-            }
+            self.abort_input(artifact.id, artifact.object_key).await;
         }
         result
     }
