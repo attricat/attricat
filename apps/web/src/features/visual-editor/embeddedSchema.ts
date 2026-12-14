@@ -1,27 +1,8 @@
 import { isMap, isScalar, Scalar, type Document, type YAMLMap } from 'yaml';
-import { isJsonObject } from '../../api/jsonObject';
+import { readEmbeddedSchema } from '../../domain/attributes/fieldKinds';
 import { setInOrder, type KeyOrder } from './keyOrder';
 
 export type JsonObject = Record<string, unknown>;
-
-/**
- * A JSON Schema a definition embeds (`value_schema`, `record_schema`), as
- * an object: written either as a JSON string or as a YAML mapping. `null`
- * when it is absent, `undefined` when it cannot be read.
- */
-export const readEmbeddedSchema = (
-  value: unknown,
-): JsonObject | null | undefined => {
-  if (value === undefined || value === null) return null;
-  if (isJsonObject(value)) return value;
-  if (typeof value !== 'string') return undefined;
-  try {
-    const parsed: unknown = JSON.parse(value);
-    return isJsonObject(parsed) ? parsed : undefined;
-  } catch {
-    return undefined;
-  }
-};
 
 const sameJson = (left: unknown, right: unknown) =>
   JSON.stringify(left) === JSON.stringify(right);

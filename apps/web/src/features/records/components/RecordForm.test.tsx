@@ -9,6 +9,7 @@ import { draftEditors } from '../../drafts/constants';
 import { draftStorageKey, writeDraft } from '../../drafts/draftStorage';
 import { ApiRequestError } from '../../../api/request';
 import type { BlueprintWithAttributes, Attribute } from '../api';
+import * as hints from '../attributeHints';
 import { recordQueryKeys } from '../queryKeys';
 import { RecordForm, type RecordFormHandle } from './RecordForm';
 import { recordHeadingComponentId } from '../../views/components/blocks/RecordHeadingDefinition';
@@ -126,6 +127,27 @@ afterEach(() => {
 });
 
 describe('RecordForm', () => {
+  it('only recomputes editor hints for the edited field on a large form', () => {
+    const fieldCount = 100;
+    const attributes = Array.from({ length: fieldCount }, (_, index) =>
+      attribute(`field_${index}`),
+    );
+    const hint = vi.spyOn(hints, 'attributeHint');
+    const { rerenderForm } = renderForm({ blueprint: blueprint(attributes) });
+    const inputs = screen.getAllByRole('textbox', { hidden: true });
+    expect(inputs).toHaveLength(fieldCount);
+    expect(hint).toHaveBeenCalled();
+    hint.mockClear();
+    fireEvent.change(inputs[0], { target: { value: 'first' } });
+    expect(hint.mock.calls.map(([field]) => field.code)).toEqual([
+      attributes[0].code,
+    ]);
+    fireEvent.change(inputs[1], { target: { value: 'second' } });
+    expect((inputs[0] as HTMLInputElement).value).toBe('first');
+    rerenderForm({ isSubmitting: true });
+    expect((inputs[1] as HTMLInputElement).disabled).toBe(true);
+  });
+
   it('focuses the blueprint picker, then the first field it can change', () => {
     const { rerenderForm } = renderForm({ blueprint: undefined });
     expect(document.activeElement).toBe(

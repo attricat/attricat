@@ -1,6 +1,5 @@
 import type { ComponentProps } from 'react';
 import { EditableRecordLayout } from '../../views/components/EditableRecordLayout';
-import { resolveEditComponent } from '../../views/components/registry';
 import {
   FieldRevealContext,
   RevealFieldContext,
@@ -14,7 +13,9 @@ import type {
 } from '../api';
 import { FieldDiagnosticsContext } from '../fieldDiagnostics';
 import { enterableOnCreate } from '../recordFormAttributes';
-import { RecordFormAttributeEditor } from './RecordFormAttributeEditor';
+import { useEventCallback } from '@mui/material/utils';
+import type { RecordFormAttributeEditor } from './RecordFormAttributeEditor';
+import { fieldEditorProps } from './fieldEditorProps';
 import { RecordFormField } from './RecordFormField';
 import { RelationshipScopeContext } from './relationshipScope';
 
@@ -67,8 +68,9 @@ export const RecordFormFields = ({
   values: Record<string, string>;
   view: ComponentProps<typeof EditableRecordLayout>['view'];
 }) => {
-  const { disabled, fieldErrors, lockedAttributes, movementManaged } =
-    editorContext;
+  const { fieldErrors, lockedAttributes, movementManaged } = editorContext;
+  // Rows retain this callback across renders, but must edit the latest form.
+  const changeField = useEventCallback(onFieldChange);
   const renderEditor = (
     attribute: Attribute,
     component?: ComponentReference | null,
@@ -77,32 +79,21 @@ export const RecordFormFields = ({
     const { code } = attribute;
     const required = requiredCodes.has(code);
     const value = values[code] ?? '';
-    const onChange = (next: string) => onFieldChange(attribute, next);
     return (
       <RecordFormField
-        attribute={attribute}
+        {...fieldEditorProps({
+          ...editorContext,
+          attribute,
+          component: fieldComponents.get(code),
+          required,
+          value,
+        })}
+        displayComponent={component}
         changed={changedCodes.has(code)}
-        contextId={editorContext.contextId}
         editor={
           lockedAttributes[code] === undefined ? editorReference : undefined
         }
-        error={fieldErrors[code]}
-        fallback={
-          <RecordFormAttributeEditor
-            {...editorContext}
-            attribute={attribute}
-            component={
-              resolveEditComponent(component) ?? fieldComponents.get(code)
-            }
-            required={required}
-            onChange={onChange}
-            value={value}
-          />
-        }
-        onChange={onChange}
-        readOnly={disabled}
-        required={required}
-        value={value}
+        onFieldChange={changeField}
       />
     );
   };

@@ -13,7 +13,7 @@ import {
 import { VIEW_COMPONENT_IDS } from '../views/constants';
 import { viewBlockTypes } from '../views/schemas';
 import { fieldKinds, type FieldKind } from './constants';
-import { fieldKindIcons } from './fieldKindIcons';
+import { fieldKindIcons } from '../records/fieldKindIcons';
 import type { NewBlock } from './layoutEdits';
 import {
   layoutKeys,

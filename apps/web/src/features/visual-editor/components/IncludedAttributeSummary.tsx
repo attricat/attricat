@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Detail, DetailList } from '../../../components/DetailList';
 import { RouterLink } from '../../../components/RouterLink';
 import { attributeLabel } from '../../records/recordDisplay';
-import { fieldKindLabelKey } from '../fieldKindIcons';
+import { fieldKindLabelKey } from '../../records/fieldKindIcons';
 import { useIncludedAttribute } from '../includedAttribute';
 import type { VisualAttribute } from '../visualModel';
 

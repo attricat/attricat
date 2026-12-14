@@ -15,35 +15,12 @@ import {
 import { attributeValueTypes } from '../records/valueTypes';
 import { namedViews, viewBlockTypes } from '../views/schemas';
 
-/**
- * What a field holds, in the words of the visual editor. Each kind is a
- * `value_type`, sometimes with a `value_schema` annotation that refines it.
- */
-export const fieldKinds = {
-  text: 'text',
-  choice: 'choice',
-  number: 'number',
-  integer: 'integer',
-  boolean: 'boolean',
-  date: 'date',
-  datetime: 'datetime',
-  time: 'time',
-  link: 'link',
-  file: 'file',
-  /** A file that takes one image, with `image_only`. */
-  photo: 'photo',
-  /** A file that takes several images in order, with `image_only`. */
-  gallery: 'gallery',
-  person: 'person',
-  /** A string with `x-attricat-status`; edited in YAML. */
-  status: 'status',
-  ownedRecords: 'owned_records',
-  /** An attribute selected from an included mixin with `from`. */
-  included: 'included',
-  /** A value type the visual editor does not know. */
-  other: 'other',
-} as const;
-export type FieldKind = (typeof fieldKinds)[keyof typeof fieldKinds];
+import {
+  ENUM_SCHEMA_KEY,
+  fieldKinds,
+  type FieldKind,
+} from '../../domain/attributes/fieldKinds';
+export { fieldKinds, type FieldKind };
 
 /** Kinds offered when adding a field or changing what it holds. */
 export const pickableFieldKinds = [
@@ -244,7 +221,7 @@ export const visualReusableAttributeKeys: ReadonlySet<string> = new Set([
 
 /** JSON Schema keywords the visual editor edits. */
 export const schemaKeywords = {
-  enum: 'enum',
+  enum: ENUM_SCHEMA_KEY,
   format: 'format',
   maxLength: 'maxLength',
   maximum: 'maximum',

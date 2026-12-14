@@ -203,6 +203,9 @@ jobs:
       - run: pnpm --dir apps/web typecheck
       - run: pnpm --dir apps/web test
       - run: pnpm --dir apps/web inspect:bundle
+      - run: pnpm --dir apps/web exec playwright install --with-deps chromium
+      # Exercise the production assets just built by inspect:bundle.
+      - run: pnpm --dir apps/web exec playwright test --config playwright.frontend.config.ts
       - run: pnpm --dir apps/docs build
 
   e2e:

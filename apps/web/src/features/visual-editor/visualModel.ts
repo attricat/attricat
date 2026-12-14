@@ -1,7 +1,10 @@
 import { parseStrictYaml } from '../../components/yamlSyntax';
 import { STATUS_SCHEMA_KEY } from '../records/status';
 import { ENUM_LABELS_SCHEMA_KEY } from '../records/enumLabels';
-import { attributeValueTypes } from '../records/valueTypes';
+import {
+  fieldKind,
+  readEmbeddedSchema,
+} from '../../domain/attributes/fieldKinds';
 import { attributeCardinalities } from '../records/constants';
 import { PRINCIPAL_SCHEMA_KEY } from '../principals/constants';
 import {
@@ -21,7 +24,7 @@ import {
 import { isJsonObject } from '../../api/jsonObject';
 import { attributeDialect } from './attributeDialects';
 import type { ChoiceOption } from '../records/choices';
-import { readEmbeddedSchema, type JsonObject } from './embeddedSchema';
+import type { JsonObject } from './embeddedSchema';
 import { strings, text } from './jsonValues';
 import { parseVisualViews, type VisualViews } from './viewModel';
 
@@ -123,18 +126,6 @@ const shownKeywords: Partial<Record<FieldKind, readonly string[]>> = {
   ],
 };
 
-const simpleKinds: Record<string, FieldKind> = {
-  [attributeValueTypes.number]: fieldKinds.number,
-  [attributeValueTypes.integer]: fieldKinds.integer,
-  [attributeValueTypes.boolean]: fieldKinds.boolean,
-  [attributeValueTypes.date]: fieldKinds.date,
-  [attributeValueTypes.datetime]: fieldKinds.datetime,
-  [attributeValueTypes.time]: fieldKinds.time,
-  [attributeValueTypes.relationship]: fieldKinds.link,
-  [attributeValueTypes.file]: fieldKinds.file,
-  [attributeValueTypes.ownedRecords]: fieldKinds.ownedRecords,
-};
-
 /**
  * A file's upload settings as the visual editor shows them, read from
  * `settings`: the attribute, or its `file_policy`.
@@ -143,53 +134,6 @@ const fileSettings = (settings: JsonObject): FileSettings => ({
   imageOnly: settings[keys.imageOnly] === true,
   many: settings[keys.cardinality] === attributeCardinalities.many,
 });
-
-/** The file kind that `settings` describe, when one of the presets does. */
-const fileKind = ({ imageOnly, many }: FileSettings): FieldKind =>
-  !imageOnly ? fieldKinds.file : many ? fieldKinds.gallery : fieldKinds.photo;
-
-const kindOf = (
-  attribute: JsonObject,
-  schema: JsonObject | null | undefined,
-  files: FileSettings,
-): FieldKind => {
-  if (attribute[keys.from] !== undefined) return fieldKinds.included;
-  const valueType = attribute[keys.valueType];
-  if (valueType === attributeValueTypes.file) return fileKind(files);
-  if (valueType === attributeValueTypes.string) {
-    if (schema && STATUS_SCHEMA_KEY in schema) return fieldKinds.status;
-    if (schema && PRINCIPAL_SCHEMA_KEY in schema) return fieldKinds.person;
-    if (schema && Array.isArray(schema[schemaKeywords.enum]))
-      return fieldKinds.choice;
-    return fieldKinds.text;
-  }
-  return (
-    (typeof valueType === 'string' && simpleKinds[valueType]) ||
-    fieldKinds.other
-  );
-};
-
-/**
- * The field kind of an attribute as a record's form describes it, the same
- * kind the visual editor shows for its definition.
- */
-export const recordAttributeKind = (attribute: {
-  value_type: string;
-  value_schema?: unknown;
-  file_policy?: { cardinality: string; image_only: boolean } | null;
-}): FieldKind =>
-  kindOf(
-    { [keys.valueType]: attribute.value_type },
-    readEmbeddedSchema(attribute.value_schema),
-    fileSettings(
-      attribute.file_policy
-        ? {
-            [keys.cardinality]: attribute.file_policy.cardinality,
-            [keys.imageOnly]: attribute.file_policy.image_only,
-          }
-        : {},
-    ),
-  );
 
 const choiceOptions = (schema: JsonObject): ChoiceOption[] => {
   const labels = isJsonObject(schema[ENUM_LABELS_SCHEMA_KEY])
@@ -226,7 +170,10 @@ const visualAttribute = (
     : attribute;
   const fileSettingsSource = isJsonObject(filePolicy) ? filePolicy : {};
   const files = fileSettings(fileSettingsSource);
-  const kind = kindOf(attribute, schema, files);
+  const kind =
+    attribute[keys.from] !== undefined
+      ? fieldKinds.included
+      : fieldKind(attribute[keys.valueType], schema, files);
   const shown = shownKeywords[kind] ?? [];
   const format = text(schema?.[schemaKeywords.format]);
   const principal = schema?.[PRINCIPAL_SCHEMA_KEY];

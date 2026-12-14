@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { checkStartup } from './startupBudget';
+
 const session = {
   user_id: '123e4567-e89b-12d3-a456-426614174000',
   workspace_id: '123e4567-e89b-12d3-a456-426614174001',
@@ -42,6 +44,47 @@ const mockApi = (page: Page, baseURL: string, externalScripts: string[] = []) =>
     return route.continue();
   });
 
+test('keeps Browse startup within budget', async ({ page, baseURL }) => {
+  await mockApi(page, baseURL!);
+  const timestamp = '2026-01-01T00:00:00Z';
+  const blueprint = {
+    id: '123e4567-e89b-12d3-a456-426614174002',
+    code: 'item',
+    name: 'Item',
+    kind: 'record',
+    version: 1,
+    includes: [],
+    views: {},
+    record_schema: null,
+    status: 'published',
+    published_at: timestamp,
+    created_at: timestamp,
+    updated_at: timestamp,
+    deleted_at: null,
+    definition: '',
+    definition_hash: '',
+  };
+  await page.route(
+    /\/api\/blueprints(?:\/catalogue|\?include_archived=true)$/,
+    (route) => route.fulfill({ json: [blueprint] }),
+  );
+  await page.route('**/api/v1/records/search', (route) =>
+    route.fulfill({
+      json: {
+        blueprint: { blueprint, attributes: [] },
+        items: [],
+        next_cursor: null,
+      },
+    }),
+  );
+  await page.goto('/explore');
+  await expect(
+    page.getByRole('heading', { name: 'Browse', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('No records matched this search.')).toBeVisible();
+  await checkStartup(page, { scriptKiB: 2900, scripts: 175, api: 15 });
+});
+
 /**
  * The modifier of Monaco's shortcuts. The tests emulate Desktop Chrome, whose
  * Windows user agent makes Monaco bind Ctrl even on a macOS host, where
@@ -62,9 +105,11 @@ test('loads Monaco and its worker without external network access', async ({
   await page.goto('/manage/blueprints/new');
   await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'YAML', exact: true }).click();
   const editor = page.locator('.monaco-editor').first();
   await expect(editor).toBeVisible();
   const input = editor.getByRole('textbox', { name: 'Editor content' });
+  await checkStartup(page, { scriptKiB: 7000, scripts: 145, api: 10 });
   await input.focus();
   await expect(input).toBeFocused();
   await page.keyboard.press(`${editorModifier}+a`);
@@ -101,6 +146,7 @@ test('loads Polish translations only after they are selected', async ({
   await expect(
     page.getByRole('button', { name: 'Continue', exact: true }),
   ).toBeVisible();
+  await checkStartup(page, { scriptKiB: 1400, scripts: 20, api: 5 });
   expect(localeRequests.some((url) => /\/en-/.test(url))).toBe(true);
   expect(localeRequests.some((url) => /\/pl-/.test(url))).toBe(false);
   await page.getByRole('combobox', { name: 'Language' }).click();
@@ -117,6 +163,7 @@ test('follows the dark theme and edits YAML with language features', async ({
   await mockApi(page, baseURL!);
   await page.goto('/manage/blueprints/new');
   await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
+  await page.getByRole('button', { name: 'YAML', exact: true }).click();
   const editor = page.locator('.monaco-editor').first();
   await expect(editor).toBeVisible();
   // The dark design token for surfaces.

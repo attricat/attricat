@@ -80,6 +80,7 @@ export type RecordFormHandle = {
 const noStatusParentContextIds: readonly string[] = [];
 const noStatusTransitions: readonly [] = [];
 const noResolvedValues = {};
+const noExistingValues: FormAttributeValue[] = [];
 const noAttributes: readonly Attribute[] = [];
 const noPendingConfirmations: readonly FormErrorSummaryItem[] = [];
 
@@ -151,7 +152,7 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
       initialValues = {},
       contextId = null,
       defaultContextId = null,
-      existingValues = [],
+      existingValues = noExistingValues,
       isLoadingBlueprint = false,
       isSubmitting = false,
       showAllAttributes: showAllProp = false,
@@ -210,7 +211,10 @@ export const RecordForm = forwardRef<RecordFormHandle, RecordFormProps>(
     // A given layout places every field itself, like showing them all.
     const showAllAttributes = showAllProp || layout !== undefined;
     const shownView = layout ?? (showAllAttributes ? undefined : detailView);
-    const fieldComponents = viewFieldEditComponents(detailView);
+    const fieldComponents = useMemo(
+      () => viewFieldEditComponents(detailView),
+      [detailView],
+    );
     const {
       editableAttributes,
       fieldOrder,

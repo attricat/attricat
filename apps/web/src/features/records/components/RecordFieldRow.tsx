@@ -8,7 +8,7 @@ import {
   SIDE_LABEL_MIN_FIELD_WIDTH,
 } from '../../views/constants';
 import type { ResolvedValue } from '../../views/components/ValueField';
-import { attributeKindIcon } from '../../visual-editor/fieldKindIcons';
+import { attributeKindIcon } from '../fieldKindIcons';
 import type { Attribute, EditorReference } from '../api';
 import { attributeLabel } from '../recordDisplay';
 import { FieldDiagnosticsButton } from './FieldDiagnosticsButton';

@@ -9,7 +9,8 @@ import { attributeContextFallbacks, statusCoverageAll } from './constants';
 import { attributeValueKinds } from './valueTypes';
 import { stringAttributeConfiguration } from './attributeConfiguration';
 
-export const STATUS_SCHEMA_KEY = 'x-attricat-status';
+import { STATUS_SCHEMA_KEY } from '../../domain/attributes/fieldKinds';
+export { STATUS_SCHEMA_KEY };
 const codeSchema = z
   .string()
   .min(1)

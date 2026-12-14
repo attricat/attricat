@@ -28,7 +28,10 @@ import { definitionKeys } from '../constants';
 import type { BlueprintAttribute } from '../visualModel';
 import { ExpandChevron } from '../../../components/ExpandChevron';
 import { SeeInYamlMenuItem } from './SeeInYamlChip';
-import { fieldKindIcons, fieldKindLabelKey } from '../fieldKindIcons';
+import {
+  fieldKindIcons,
+  fieldKindLabelKey,
+} from '../../records/fieldKindIcons';
 
 /** Marks a row with its attribute's code, so it can be scrolled to. */
 export const attributeRowAttribute = 'data-attribute-code';

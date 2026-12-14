@@ -24,6 +24,7 @@ import type { MigrationFieldReview } from '../migrationReview';
 import { attributeHint } from '../attributeHints';
 import { formatAttributeValue } from '../../views/components/values/formatAttributeValue';
 import { useInstantFormat } from '../../../time/useInstantFormat';
+import { fieldEditorProps } from './fieldEditorProps';
 
 /**
  * A value that cannot be changed here is still content: show it in secondary
@@ -39,8 +40,6 @@ const protectedValueSx: SxProps<Theme> = {
   },
   '& .MuiChip-root.Mui-disabled': { opacity: 1 },
 };
-
-const noCodes: ReadonlySet<string> = new Set();
 
 type RecordFormAttributeEditorContext = {
   contextId: string | null;
@@ -63,16 +62,24 @@ type RecordFormAttributeEditorContext = {
   onRecordUpdated?: (updatedAt: string) => void;
 };
 
-type Props = RecordFormAttributeEditorContext & {
-  attribute: Attribute;
-  component?: ComponentReference | null;
-  required?: boolean;
-  onChange: (value: string) => void;
-  value: string;
-};
+export type RecordFormAttributeEditorProps =
+  RecordFormAttributeEditorContext & {
+    attribute: Attribute;
+    component?: ComponentReference | null;
+    required?: boolean;
+    onChange: (value: string) => void;
+    value: string;
+  };
+
+export const RecordFormAttributeEditor = ({
+  onChange,
+  ...props
+}: RecordFormAttributeEditorProps) => (
+  <FieldEditor {...fieldEditorProps(props)} onChange={onChange} />
+);
 
 /** Renders one attribute editor with its context-aware helper text. */
-export const RecordFormAttributeEditor = ({
+export const FieldEditor = ({
   attribute,
   component,
   required,
@@ -83,20 +90,20 @@ export const RecordFormAttributeEditor = ({
   recordId,
   existingValues,
   statusSavedValues = existingValues,
-  lockedAttributes = {},
-  movementManaged = noCodes,
+  lockedBy,
+  setByMovement,
   statusTransitions = [],
-  fieldErrors,
-  migrationReviews = {},
+  error,
+  migrationReview,
   onChange,
   onRecordUpdated,
-  resolvedValues,
-  suggestionNotes,
+  resolvedValue,
+  suggestionNote,
   value,
-}: Props) => {
+}: ReturnType<typeof fieldEditorProps> &
+  Pick<RecordFormAttributeEditorProps, 'onChange'>) => {
   const { t } = useTranslation();
   const { format: formatInstant } = useInstantFormat();
-  const resolvedValue = resolvedValues[attribute.code];
   // The context a shown value comes from; a value without one is not inherited.
   const sourceContext = resolvedValue?.source_context;
   const hasLocalValue = hasLocalFormValue(
@@ -114,8 +121,6 @@ export const RecordFormAttributeEditor = ({
     defaultContextId,
   );
   const readonly = attribute.readonly === true;
-  const lockedBy = lockedAttributes[attribute.code];
-  const setByMovement = movementManaged.has(attribute.code);
   const protectedValue = readonly || defaultOnly || lockedBy !== undefined;
   // Clearing a scalar's own value in a context lets it inherit again; an
   // empty relationship or file list would replace the inherited one instead.
@@ -172,7 +177,7 @@ export const RecordFormAttributeEditor = ({
       ? t('records.lockedByStatus', { status: lockedBy })
       : defaultOnly
         ? t('records.managedInDefault')
-        : (suggestionNotes?.[attribute.code] ?? inheritedHelperText());
+        : (suggestionNote ?? inheritedHelperText());
   const helperText =
     [status, attributeHint(attribute, t)].filter(Boolean).join(' ') ||
     undefined;
@@ -205,9 +210,9 @@ export const RecordFormAttributeEditor = ({
           )}
           recordId={recordId}
           files={filesForAttribute(existingValues, attribute.code, contextId)}
-          error={fieldErrors[attribute.code]}
+          error={error}
           helperText={helperText}
-          migrationReview={migrationReviews[attribute.code]}
+          migrationReview={migrationReview}
           onChange={onChange}
           onRecordUpdated={onRecordUpdated}
           value={value}

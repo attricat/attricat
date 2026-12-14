@@ -18,6 +18,20 @@ light and dark modes.
   that name; this includes API codes, statuses, limits and durations.
 - Name non-component TypeScript files in camelCase (for example, `queryKeys.ts` and `latestRevisions.test.ts`); name React component files in PascalCase (for example, `RecordForm.tsx`). Keep file-based route filenames aligned with their URL segments, including kebab-case where appropriate, and retain tooling-required filenames such as `vite-env.d.ts`.
 
+## Feature dependencies
+
+Keep shared attribute interpretation in `src/domain/attributes`, independent of
+React, YAML and feature code. Normalize the record response or definition at
+its feature boundary, then call the same `fieldKind` classifier. Record rows
+must not import the visual editor to display a field.
+
+`pnpm --dir apps/web lint` runs `scripts/check-boundaries.mjs`. It checks
+static imports, re-exports and literal dynamic imports, including types, for
+direct dependencies between features. When you break a two-way dependency,
+remove the resolved pair from the script. Prefer extracting the shared concept
+or passing a callback to introducing a new pair. This is not a module cycle
+detector.
+
 ## Data Fetching
 
 - Keep API request functions in each feature's `api.ts` and their Zod request/response schemas in that feature's `schemas.ts`.
@@ -283,7 +297,15 @@ implementation. Follow it for any new drag interaction.
 
 ## Testing
 
-- Run unit tests with `pnpm --dir apps/web test`.
+- Run unit tests with `pnpm --dir apps/web test`. The 100-field `RecordForm`
+  regression test measures editor work on a single edit. Pass field-specific
+  inputs across the memo boundary, not form-wide maps or fresh callbacks.
+- Run `pnpm --dir apps/web test:frontend` with Playwright Chromium installed
+  to test production assets against a mocked API. Login, Browse and the YAML
+  editor have cold-start budgets for decoded script size, script requests and
+  API calls completed by the time the target UI appears. These include lazy
+  imports, unlike the entry budget. Elapsed time is diagnostic, not a gate.
+  Investigate new requests before adjusting a budget.
 - Run the Playwright suite with `pnpm --dir apps/web test:e2e`.
 - See [the documentation index](index.md#test-the-web-app) for E2E setup and
   Docker/Colima behavior. Do not point it at or seed the development database.

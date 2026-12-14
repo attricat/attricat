@@ -39,7 +39,10 @@ import {
   type PickableFieldKind,
   type TextFormat,
 } from '../constants';
-import { fieldKindIcons, fieldKindLabelKey } from '../fieldKindIcons';
+import {
+  fieldKindIcons,
+  fieldKindLabelKey,
+} from '../../records/fieldKindIcons';
 import { IncludedAttributeSummary } from './IncludedAttributeSummary';
 import { unusedCode } from '../../definition-editor/unusedCode';
 import { codeFromLabel, newChoiceOption } from '../codes';

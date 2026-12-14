@@ -1,4 +1,4 @@
-export const PRINCIPAL_SCHEMA_KEY = 'x-attricat-principal';
+export { PRINCIPAL_SCHEMA_KEY } from '../../domain/attributes/fieldKinds';
 export const DIRECTORY_PATH = '/api/directory';
 export const TEAMS_PATH = '/api/workspace/teams';
 /** Search filter value the server expands to the caller and their teams. */

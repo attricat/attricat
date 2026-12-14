@@ -19,7 +19,10 @@ import {
   pickableFieldKinds,
   type PickableFieldKind,
 } from '../constants';
-import { fieldKindIcons, fieldKindLabelKey } from '../fieldKindIcons';
+import {
+  fieldKindIcons,
+  fieldKindLabelKey,
+} from '../../records/fieldKindIcons';
 import { TargetBlueprintsField } from './TargetBlueprintsField';
 
 type NewAttribute = {
