@@ -8,6 +8,7 @@
 
 use std::{str::FromStr, time::Duration};
 
+use attricat_extension_manifest::extensions::{MAX_EXTENSION_ARCHIVE_BYTES, SUPPORTED_HOST_API};
 use reqwest::{Client, Response, Url, redirect::Policy};
 use semver::{Version, VersionReq};
 use serde::{Deserialize, Serialize};
@@ -43,7 +44,7 @@ const MAX_GITHUB_REPOSITORY_BYTES: usize = 100;
 const MAX_ASSET_REDIRECTS: usize = 5;
 const SHA256_DIGEST_PREFIX: &str = "sha256:";
 /// File name suffix of a release's extension archive.
-pub(crate) const EXTENSION_ARCHIVE_SUFFIX: &str = ".tar.zst";
+pub const EXTENSION_ARCHIVE_SUFFIX: &str = ".tar.zst";
 const REGISTRY_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const REGISTRY_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// Archives are far larger than catalogue responses.
@@ -166,7 +167,7 @@ impl ReviewedVersion {
     }
     /// The version, when its `host_api` range accepts this host.
     fn compatible_version(&self) -> Option<Version> {
-        let host = Version::parse(crate::extensions::SUPPORTED_HOST_API).ok()?;
+        let host = Version::parse(SUPPORTED_HOST_API).ok()?;
         VersionReq::parse(&self.host_api)
             .ok()
             .filter(|range| range.matches(&host))?;
@@ -628,7 +629,7 @@ impl GitHubRegistry {
         if !response.status().is_success() {
             return Err(RegistryError::Unavailable);
         }
-        let bytes = read_capped(response, crate::extensions::MAX_EXTENSION_ARCHIVE_BYTES).await?;
+        let bytes = read_capped(response, MAX_EXTENSION_ARCHIVE_BYTES).await?;
         if !matches_digest(&bytes, release.asset.digest.as_deref()) {
             return Err(RegistryError::DigestMismatch);
         }

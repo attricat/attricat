@@ -1,0 +1,22 @@
+[package]
+name = "attricat-extension-registry"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+attricat-extension-manifest = { path = "../extension-manifest" }
+bytes.workspace = true
+hex.workspace = true
+moka = { workspace = true, features = ["future"] }
+reqwest.workspace = true
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true

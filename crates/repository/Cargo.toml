@@ -16,6 +16,7 @@ attricat-cache = { path = "../cache" }
 attricat-domain = { path = "../domain" }
 attricat-events = { path = "../events" }
 attricat-extension-manifest = { path = "../extension-manifest" }
+attricat-extension-registry = { path = "../extension-registry" }
 attricat-lexicon = { path = "../lexicon" }
 attricat-solution-pack = { path = "../solution-pack" }
 attricat-rules = { path = "../rules" }

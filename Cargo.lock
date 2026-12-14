@@ -487,6 +487,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "attricat-extension-registry"
+version = "1.45.0"
+dependencies = [
+ "attricat-extension-manifest",
+ "bytes",
+ "hex",
+ "moka",
+ "reqwest",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "attricat-extension-runtime"
 version = "1.45.0"
 dependencies = [
@@ -613,6 +630,7 @@ dependencies = [
  "attricat-domain",
  "attricat-events",
  "attricat-extension-manifest",
+ "attricat-extension-registry",
  "attricat-lexicon",
  "attricat-rules",
  "attricat-solution-pack",

@@ -13,6 +13,7 @@ attricat-workers → attricat-repository → attricat-solution-pack
                        ├→ attricat-storage         └→ attricat-extension-manifest
                        ├→ attricat-domain
                        ├→ attricat-events
+                       ├→ attricat-extension-registry → attricat-extension-manifest
                        └→ attricat-cache ←── attricat-extension-runtime
 ```
 
@@ -29,6 +30,7 @@ No library crate may depend on `api`. `apps/api` alone owns process startup, dat
 | `attricat-domain` | Domain DTOs, account value objects, agent/task contracts, and product safety limits | — |
 | `attricat-events` | Versioned event envelopes, names, and validation | SQLx row decoding only |
 | `attricat-extension-manifest` | Extension manifests, archive validation, and containment policy | archive codecs |
+| `attricat-extension-registry` | Trusted registry index discovery and release resolution from GitHub | Reqwest |
 | `attricat-solution-pack` | Solution-pack contracts, archive/sample-data validation, and pure planning | image/archive codecs |
 | `attricat-repository` | SQLx repository, transactional application services, registry and installer coordination | SQLx/Reqwest |
 | `attricat-storage` | Object-store interface, S3 adapter, storage configuration | rust-s3 |
