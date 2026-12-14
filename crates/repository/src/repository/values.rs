@@ -612,7 +612,7 @@ impl AttricatRepository {
         let history = sqlx::query_as::<_, HistoryNativeValueRow>(AssertSqlSafe(format!(
             "{HISTORY_VALUES_SELECT}
              WHERE h.id = $1 AND h.record_id = $2
-             FOR UPDATE"
+             FOR UPDATE OF h"
         )))
         .bind(history_id)
         .bind(record_id)
