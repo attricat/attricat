@@ -113,8 +113,6 @@ describe('ExplorerPageHeader', () => {
       />,
     );
     expect(createSearch()).toEqual({});
-    expect(
-      screen.getByRole('heading', { name: 'Browse' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Browse' })).toBeTruthy();
   });
 });

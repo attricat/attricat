@@ -194,9 +194,7 @@ describe('SideNavigation', () => {
     } as never);
     const onNavigate = renderNavigation();
 
-    expect(
-      screen.getByRole('heading', { name: /^browse$/i }),
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /^browse$/i })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'All records' })).toBeTruthy();
     expect(await screen.findByRole('link', { name: 'Products' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Agents' })).toBeNull();
@@ -245,12 +243,8 @@ describe('SideNavigation', () => {
       await screen.findByRole('heading', { name: 'Acme catalog' }),
     ).toBeTruthy();
     // The pane and its entry point keep the Explorer's name.
-    expect(
-      screen.getByRole('navigation', { name: /^browse$/i }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: /^browse$/i }),
-    ).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: /^browse$/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^browse$/i })).toBeTruthy();
     const logo = screen.getByRole('link', { name: 'Attricat dashboard' });
     fireEvent.mouseOver(logo);
     expect(await screen.findByRole('tooltip')).toHaveProperty(
@@ -366,9 +360,7 @@ describe('SideNavigation', () => {
     expect(onManageOpenChange).toHaveBeenCalledOnce();
     expect(onManageOpenChange).toHaveBeenCalledWith(false);
     expect(screen.queryByRole('navigation', { name: 'Manage' })).toBeNull();
-    expect(
-      screen.getByRole('navigation', { name: /^browse$/i }),
-    ).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: /^browse$/i })).toBeTruthy();
   });
 
   it('keeps a locked blueprint when the compact Explore item opens its pane', () => {
@@ -388,14 +380,28 @@ describe('SideNavigation', () => {
     expect(onExploreOpenChange).toHaveBeenCalledWith(true);
   });
 
+  it('keeps the compact Explore pane open when its item is clicked again', () => {
+    const onExploreOpenChange = vi.fn();
+    renderNavigation(vi.fn(), {
+      compact: true,
+      exploreOpen: true,
+      onExploreOpenChange,
+    });
+
+    const explore = screen.getByRole('button', { name: /^browse$/i });
+    expect(explore.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(explore);
+
+    expect(onExploreOpenChange).not.toHaveBeenCalledWith(false);
+    expect(explore.getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('opens all records from the compact Explore item without a locked blueprint', () => {
     currentLocked = false;
     renderNavigation(vi.fn(), { compact: true });
 
     expect(
-      screen
-        .getByRole('link', { name: /^browse$/i })
-        .getAttribute('href'),
+      screen.getByRole('link', { name: /^browse$/i }).getAttribute('href'),
     ).toBe('/explore');
   });
 
@@ -408,9 +414,7 @@ describe('SideNavigation', () => {
         <MobileSideNavigation />
       </QueryClientProvider>,
     );
-    expect(
-      screen.getByRole('heading', { name: /^browse$/i }),
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /^browse$/i })).toBeTruthy();
 
     currentPathname = '/manage/extensions';
     view.rerender(

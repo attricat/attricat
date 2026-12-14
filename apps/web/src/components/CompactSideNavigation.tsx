@@ -113,7 +113,7 @@ export const CompactSideNavigation = ({
             label={t(item.labelKey)}
             onClick={
               item.to === navigationRoutes.explore
-                ? () => panels.toggle('explore')
+                ? () => panels.openOnly('explore')
                 : panels.closeAll
             }
             selected={

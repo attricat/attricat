@@ -58,10 +58,6 @@ export const useCompactNavigationPanels = (
     Object.values(compactNavigationPanels).forEach((item) =>
       setOpen(item, false),
     );
-  const toggle = (panel: CompactNavigationPanel) => {
-    if (isOpen(panel)) setOpen(panel, false);
-    else openOnly(panel);
-  };
 
-  return { closeAll, isOpen, openOnly, toggle };
+  return { closeAll, isOpen, openOnly };
 };
