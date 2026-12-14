@@ -2,6 +2,23 @@
 
 use super::*;
 
+/// Share-locks an installation row on its own, so a disable, upgrade or
+/// removal of it waits for the transaction. A locking read joined with the
+/// installed release would, after waiting for an upgrade, recheck the new
+/// row against the old release and find no installation.
+async fn lock_installation_for_share(
+    transaction: &mut Transaction<'_, Postgres>,
+    workspace_id: Uuid,
+    extension_id: &str,
+) -> Result<(), RepositoryError> {
+    sqlx::query("SELECT 1 FROM extension_installations WHERE workspace_id = $1 AND extension_id = $2 FOR SHARE")
+        .bind(workspace_id)
+        .bind(extension_id)
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
 /// The lifecycle history details of a grant or revocation; an approved
 /// private or configured destination is named with its kind.
 fn grant_diagnostics(
@@ -279,10 +296,17 @@ impl AttricatRepository {
         extension_id: &str,
     ) -> Result<ExtensionInstallation, RepositoryError> {
         let workspace_id = self.workspace_id();
-        self.dependencies_enabled(workspace_id, extension_id, &mut HashSet::new())
-            .await?;
         let mut transaction = self.pool.begin().await?;
         let current = self.lock_extension(&mut transaction, extension_id).await?;
+        // Dependencies are checked and share-locked in this transaction, so
+        // one cannot be disabled, upgraded or removed before it commits.
+        self.dependencies_enabled(
+            &mut transaction,
+            workspace_id,
+            extension_id,
+            &mut HashSet::new(),
+        )
+        .await?;
         if current.state == ExtensionState::Quarantined {
             let manifest = self
                 .installed_release_manifest(&mut transaction, current.installed_release_id)
@@ -863,6 +887,7 @@ impl AttricatRepository {
 
     pub(super) async fn dependencies_enabled(
         &self,
+        transaction: &mut Transaction<'_, Postgres>,
         workspace_id: Uuid,
         extension_id: &str,
         visiting: &mut HashSet<String>,
@@ -870,19 +895,21 @@ impl AttricatRepository {
         if !visiting.insert(extension_id.to_owned()) {
             return Err(RepositoryError::InvalidExtension("dependency cycle".into()));
         }
-        let row: Option<Uuid> = sqlx::query_scalar("SELECT installed_release_id FROM extension_installations WHERE workspace_id = $1 AND extension_id = $2").bind(workspace_id).bind(extension_id).fetch_optional(&self.pool).await?;
+        lock_installation_for_share(transaction, workspace_id, extension_id).await?;
+        let row: Option<Uuid> = sqlx::query_scalar("SELECT installed_release_id FROM extension_installations WHERE workspace_id = $1 AND extension_id = $2").bind(workspace_id).bind(extension_id).fetch_optional(&mut **transaction).await?;
         let Some(installed_release_id) = row else {
             return Err(RepositoryError::NotFound("extension installation"));
         };
         let raw: Value =
             sqlx::query_scalar("SELECT manifest FROM installed_extension_releases WHERE id = $1")
                 .bind(installed_release_id)
-                .fetch_one(&self.pool)
+                .fetch_one(&mut **transaction)
                 .await?;
         let manifest: Manifest = serde_json::from_value(raw)
             .map_err(|_| RepositoryError::InvalidExtension("stored manifest is invalid".into()))?;
         for dependency in &manifest.dependencies {
-            let dependency_row: Option<(String, String, Uuid)> = sqlx::query_as("SELECT i.state, r.version, i.installed_release_id FROM extension_installations i JOIN installed_extension_releases r ON r.id = i.installed_release_id WHERE i.workspace_id = $1 AND i.extension_id = $2").bind(workspace_id).bind(&dependency.id).fetch_optional(&self.pool).await?;
+            lock_installation_for_share(transaction, workspace_id, &dependency.id).await?;
+            let dependency_row: Option<(String, String, Uuid)> = sqlx::query_as("SELECT i.state, r.version, i.installed_release_id FROM extension_installations i JOIN installed_extension_releases r ON r.id = i.installed_release_id WHERE i.workspace_id = $1 AND i.extension_id = $2").bind(workspace_id).bind(&dependency.id).fetch_optional(&mut **transaction).await?;
             let Some((dependency_state, version, _)) = dependency_row else {
                 return Err(RepositoryError::InvalidExtension(format!(
                     "dependency '{}' is not installed",
@@ -901,11 +928,18 @@ impl AttricatRepository {
                     dependency.id
                 )));
             }
-            Box::pin(self.dependencies_enabled(workspace_id, &dependency.id, visiting)).await?;
+            Box::pin(self.dependencies_enabled(
+                transaction,
+                workspace_id,
+                &dependency.id,
+                visiting,
+            ))
+            .await?;
         }
         for consumed in &manifest.event_contracts.consumes {
+            lock_installation_for_share(transaction, workspace_id, &consumed.provider).await?;
             let provider: Option<(String, Value)> = sqlx::query_as("SELECT i.state, r.manifest FROM extension_installations i JOIN installed_extension_releases r ON r.id = i.installed_release_id WHERE i.workspace_id = $1 AND i.extension_id = $2")
-                .bind(workspace_id).bind(&consumed.provider).fetch_optional(&self.pool).await?;
+                .bind(workspace_id).bind(&consumed.provider).fetch_optional(&mut **transaction).await?;
             let Some((state, raw_provider_manifest)) = provider else {
                 return Err(RepositoryError::InvalidExtension(format!(
                     "event provider '{}' is not installed",
@@ -945,7 +979,13 @@ impl AttricatRepository {
                     consumed.provider, consumed.contract
                 )));
             }
-            Box::pin(self.dependencies_enabled(workspace_id, &consumed.provider, visiting)).await?;
+            Box::pin(self.dependencies_enabled(
+                transaction,
+                workspace_id,
+                &consumed.provider,
+                visiting,
+            ))
+            .await?;
         }
         visiting.remove(extension_id);
         Ok(())

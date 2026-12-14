@@ -974,3 +974,79 @@ async fn an_unreadable_manifest_only_stops_its_own_extension(pool: sqlx::PgPool)
     repository.enable_extension(BROKEN).await.unwrap();
     assert!(repository.enabled_extension_event_types().await.is_ok());
 }
+
+/// Enabling an extension holds its dependencies until it commits, so one
+/// disabled meanwhile refuses the enable instead of leaving it enabled
+/// without its dependency.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn enabling_waits_for_a_concurrent_change_of_a_dependency(pool: sqlx::PgPool) {
+    let workspace = Uuid::from_u128(0x00000000000040008000000000000002);
+    let repository = AttricatRepository::system(pool.clone()).for_workspace(workspace);
+    let installer =
+        ExtensionInstaller::new(repository.clone(), Arc::new(FakeObjectStore::available()));
+    installer
+        .install(
+            "test",
+            &event_contract_release_archive("acme.producer", true),
+        )
+        .await
+        .unwrap();
+    for (kind, id) in [
+        ("capability", "events.emit"),
+        ("event_publish", "inventory"),
+    ] {
+        repository
+            .grant_extension("acme.producer", kind, id)
+            .await
+            .unwrap();
+    }
+    repository.enable_extension("acme.producer").await.unwrap();
+    installer
+        .install(
+            "test",
+            &event_contract_release_archive("acme.consumer", false),
+        )
+        .await
+        .unwrap();
+    for (kind, id) in [
+        ("capability", "events.subscribe"),
+        ("event_subscribe", "acme.producer:inventory"),
+    ] {
+        repository
+            .grant_extension("acme.consumer", kind, id)
+            .await
+            .unwrap();
+    }
+    // Hold the provider as a concurrent disable would, and disable it once
+    // the enable waits on it (or after a while, if it does not wait).
+    let mut concurrent = pool.begin().await.unwrap();
+    sqlx::query(
+        "SELECT 1 FROM extension_installations WHERE extension_id = 'acme.producer' FOR UPDATE",
+    )
+    .execute(&mut *concurrent)
+    .await
+    .unwrap();
+    let enable = tokio::spawn({
+        let repository = repository.clone();
+        async move { repository.enable_extension("acme.consumer").await }
+    });
+    for _ in 0..200 {
+        let waiting: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        if waiting {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    sqlx::query("UPDATE extension_installations SET state = 'disabled' WHERE extension_id = 'acme.producer'")
+        .execute(&mut *concurrent)
+        .await
+        .unwrap();
+    concurrent.commit().await.unwrap();
+    let refused = enable.await.unwrap().unwrap_err().to_string();
+    assert!(refused.contains("is not enabled"), "{refused}");
+}
