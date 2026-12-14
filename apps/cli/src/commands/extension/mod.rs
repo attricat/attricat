@@ -133,6 +133,10 @@ pub(crate) enum ExtensionCommand {
         grant_kind: String,
         #[arg(long)]
         grant_id: String,
+        /// The exact `host:port` approved with a host permission that
+        /// targets a private network or takes its host from configuration.
+        #[arg(long)]
+        destination: Option<String>,
     },
     Revoke {
         extension_id: String,
@@ -423,10 +427,11 @@ pub(crate) async fn extension_command(
             extension_id,
             grant_kind,
             grant_id,
+            destination,
         } => {
             api.post_json(
                 &extension_path(&extension_id, "/grants"),
-                json!({ "grant_kind": grant_kind, "grant_id": grant_id }),
+                json!({ "grant_kind": grant_kind, "grant_id": grant_id, "destination": destination }),
             )
             .await
         }

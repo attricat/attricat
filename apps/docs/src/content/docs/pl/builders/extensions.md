@@ -164,6 +164,7 @@ acli extension upgrade acme.inventory --file inventory-1.3.0.tar.zst
 acli extension configure acme.inventory --configuration config.json
 acli extension grant acme.inventory --grant-kind capability --grant-id attricat.read
 acli extension grant acme.inventory --grant-kind host_permission --grant-id inventory-api
+acli extension grant acme.render --grant-kind host_permission --grant-id render-service --destination render.internal:8443
 acli extension enable acme.inventory
 acli extension disable acme.inventory
 acli extension webhook create acme.orders --webhook orders --endpoint shop-eu

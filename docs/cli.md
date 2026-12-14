@@ -246,7 +246,7 @@ acli extension dev <extension-id> [--bundle dist/ui.js] [--component dist/server
 acli extension upgrade <extension-id> --owner <owner> --repository <repository> --release-id <github-release-id>
 acli extension upgrade <extension-id> --file extension.tar.zst
 acli extension configure <extension-id> --configuration <json-or-file>
-acli extension grant <extension-id> --grant-kind <kind> --grant-id <id>
+acli extension grant <extension-id> --grant-kind <kind> --grant-id <id> [--destination <host:port>]
 acli extension revoke <extension-id> --grant-kind <grant-kind> --grant-id <grant-id>
 acli extension quarantine <extension-id> --diagnostic-code <code>
 acli extension artifact <extension-id> <contribution-id> --output contribution.js

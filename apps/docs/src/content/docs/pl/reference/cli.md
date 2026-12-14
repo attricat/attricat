@@ -455,7 +455,7 @@ acli extension dev <extension-id> [--bundle dist/ui.js] [--component dist/server
 acli extension upgrade <extension-id> --owner <o> --repository <r> --release-id <id>
 acli extension upgrade <extension-id> --file extension.tar.zst
 acli extension configure <extension-id> --configuration <json>
-acli extension grant <extension-id> --grant-kind capability|host_permission|event_publish|event_subscribe --grant-id <id>
+acli extension grant <extension-id> --grant-kind capability|host_permission|event_publish|event_subscribe --grant-id <id> [--destination <host:port>]
 acli extension revoke <extension-id> --grant-kind <grant-kind> --grant-id <grant-id>
 acli extension quarantine <extension-id> --diagnostic-code <code>
 acli extension workspace-mode --enabled true|false
