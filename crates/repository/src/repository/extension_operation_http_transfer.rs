@@ -226,11 +226,8 @@ impl AttricatRepository {
         let mut tx = self.pool.begin().await?;
         self.ensure_task_fence(&mut tx).await?;
         // Outputs and completed inputs (an opened record file) can be delivered.
-        let valid: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM extension_operation_runs r JOIN extension_operation_artifacts a ON a.operation_run_id=r.id WHERE r.id=$1 AND r.workspace_id=$2 AND r.status='leased' AND a.id=$3 AND a.state='completed')")
-            .bind(run).bind(self.workspace_id()).bind(artifact).fetch_one(&mut *tx).await?;
-        if !valid {
-            return Err(denied());
-        }
+        self.ensure_sendable_artifact(&mut tx, run, artifact)
+            .await?;
         let existing: Option<(String,String,Option<i32>)> = sqlx::query_as("SELECT destination_digest,state,http_status FROM extension_operation_http_deliveries WHERE operation_run_id=$1 AND workspace_id=$2 AND delivery_key=$3")
             .bind(run).bind(self.workspace_id()).bind(key).fetch_optional(&mut *tx).await?;
         if let Some((digest, state, status)) = existing {
@@ -265,6 +262,21 @@ impl AttricatRepository {
         sqlx::query("UPDATE extension_operation_http_deliveries SET state=$3,http_status=$4,updated_at=clock_timestamp() WHERE id=$1 AND workspace_id=$2 AND state='uncertain'")
             .bind(id).bind(self.workspace_id()).bind(if reqwest::StatusCode::from_u16(status).is_ok_and(|status| status.is_success()) { HttpDeliveryState::Succeeded } else { HttpDeliveryState::Failed }.as_str()).bind(i32::from(status)).execute(&mut *tx).await?;
         tx.commit().await?;
+        Ok(())
+    }
+
+    /// Refuses to send anything but a completed artifact of a leased run.
+    async fn ensure_sendable_artifact(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        run: Uuid,
+        artifact: Uuid,
+    ) -> Result<(), RepositoryError> {
+        let valid: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM extension_operation_runs r JOIN extension_operation_artifacts a ON a.operation_run_id=r.id WHERE r.id=$1 AND r.workspace_id=$2 AND r.status='leased' AND a.id=$3 AND a.state='completed')")
+            .bind(run).bind(self.workspace_id()).bind(artifact).fetch_one(&mut **tx).await?;
+        if !valid {
+            return Err(denied());
+        }
         Ok(())
     }
 
@@ -309,11 +321,8 @@ impl AttricatRepository {
     ) -> Result<ExchangeState, RepositoryError> {
         let mut tx = self.pool.begin().await?;
         self.ensure_task_fence(&mut tx).await?;
-        let valid: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM extension_operation_runs r JOIN extension_operation_artifacts a ON a.operation_run_id=r.id WHERE r.id=$1 AND r.workspace_id=$2 AND r.status='leased' AND a.id=$3 AND a.state='completed')")
-            .bind(run).bind(self.workspace_id()).bind(request_artifact).fetch_one(&mut *tx).await?;
-        if !valid {
-            return Err(denied());
-        }
+        self.ensure_sendable_artifact(&mut tx, run, request_artifact)
+            .await?;
         let existing: Option<ExchangeRow> = sqlx::query_as("SELECT request_digest,state,http_status,response_headers,response_artifact_id FROM extension_operation_http_exchanges WHERE operation_run_id=$1 AND workspace_id=$2 AND exchange_key=$3 FOR UPDATE")
             .bind(run).bind(self.workspace_id()).bind(key).fetch_optional(&mut *tx).await?;
         if let Some(row) = existing {
