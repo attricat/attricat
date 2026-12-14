@@ -94,6 +94,7 @@ pub const CATALOG_RESET_TABLES: &[(&str, CatalogResetHandling)] = {
         ("blueprints", Wiped),
         ("browser_login_rate_limits", Kept),
         ("browser_sessions", Kept),
+        ("cli_login_requests", Kept),
         ("conversation_message_attachments", Kept),
         ("conversation_messages", Kept),
         ("conversations", Partial),
