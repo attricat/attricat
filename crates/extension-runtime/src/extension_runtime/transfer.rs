@@ -989,6 +989,18 @@ impl OperationState {
         )
     }
 
+    /// Records that an exchange's response was too large to keep.
+    async fn exchange_too_large(&mut self, id: Uuid, status: u16) -> Result<String, String> {
+        self.repository
+            .exchange_response_too_large(id, status)
+            .await
+            .map_err(|_| "exchange state could not be persisted".to_owned())?;
+        bounded_serialize(
+            &exchange_outcome(&ExchangeState::TooLarge(status), false)
+                .expect("a too large exchange has an outcome"),
+        )
+    }
+
     /// Gives up an input the host was writing, and its object if stored.
     async fn abort_input(&mut self, artifact: Uuid, object_key: Option<String>) {
         let _ = self
@@ -1113,24 +1125,11 @@ impl OperationState {
             .collect();
         let headers = Value::Object(headers);
         let limit = upload.max_transfer_bytes;
-        let too_large = |repository: &AttricatRepository| {
-            let repository = repository.clone();
-            async move {
-                repository
-                    .exchange_response_too_large(id, status)
-                    .await
-                    .map_err(|_| "exchange state could not be persisted".to_owned())?;
-                bounded_serialize(
-                    &exchange_outcome(&ExchangeState::TooLarge(status), false)
-                        .expect("a too large exchange has an outcome"),
-                )
-            }
-        };
         if response
             .content_length()
             .is_some_and(|length| length > limit)
         {
-            return too_large(&self.repository).await;
+            return self.exchange_too_large(id, status).await;
         }
         if response
             .headers()
@@ -1210,7 +1209,7 @@ impl OperationState {
             Err(error) if error == EXCHANGE_TOO_LARGE => {
                 drop(remove_on_drop);
                 self.abort_input(artifact.id, None).await;
-                return too_large(&self.repository).await;
+                return self.exchange_too_large(id, status).await;
             }
             Err(error) => {
                 drop(remove_on_drop);
