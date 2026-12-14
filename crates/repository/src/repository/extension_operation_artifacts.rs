@@ -55,12 +55,13 @@ pub(super) fn valid_artifact_media_type(media_type: &str) -> bool {
 impl AttricatRepository {
     /// Serializes artifact quota accounting for this workspace; aggregate
     /// reads alone would permit concurrent streams to over-reserve the shared
-    /// budget.
+    /// budget. `NO KEY UPDATE` leaves inserts that reference the workspace
+    /// unblocked.
     pub(super) async fn lock_artifact_quota(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
     ) -> Result<(), RepositoryError> {
-        sqlx::query("SELECT id FROM workspaces WHERE id=$1 FOR UPDATE")
+        sqlx::query("SELECT id FROM workspaces WHERE id=$1 FOR NO KEY UPDATE")
             .bind(self.workspace_id())
             .execute(&mut **transaction)
             .await?;
