@@ -28,7 +28,7 @@ use super::{AttricatRepository, RepositoryError};
 /// The most lifecycle records one page returns.
 const MAX_LIFECYCLE_PAGE: i64 = 200;
 /// `extension_grants.grant_kind` values.
-const GRANT_KIND_CAPABILITY: &str = "capability";
+pub(super) const GRANT_KIND_CAPABILITY: &str = "capability";
 pub const GRANT_KIND_HOST_PERMISSION: &str = "host_permission";
 const GRANT_KIND_EVENT_PUBLISH: &str = "event_publish";
 const GRANT_KIND_EVENT_SUBSCRIBE: &str = "event_subscribe";

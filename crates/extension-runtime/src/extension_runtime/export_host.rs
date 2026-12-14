@@ -391,6 +391,7 @@ impl HostState {
         self.repository
             .create_extension_file_link(
                 &self.installation.extension_id,
+                self.installation.installed_release_id,
                 input.file_id,
                 input.record_id,
                 &hex::encode(Sha256::digest(token.as_bytes())),
