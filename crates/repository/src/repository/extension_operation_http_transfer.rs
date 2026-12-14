@@ -1,6 +1,7 @@
 //! Durable HTTP transfer records contain no URLs, headers or credentials.
-//! Delivery is recorded *before* I/O. A crash after that point has an uncertain
-//! outcome and the host will never automatically send it again.
+//! Deliveries and exchanges are recorded *before* I/O. A crash after that
+//! point has an uncertain outcome and the host will never automatically send
+//! it again.
 use super::extension_operation_artifacts::{
     ARTIFACT_COLUMNS, MAX_OPERATION_ARTIFACT_BYTES, MAX_OPERATION_RUN_ARTIFACT_BYTES,
     MAX_OPERATION_WORKSPACE_ARTIFACT_BYTES, valid_artifact_media_type,
