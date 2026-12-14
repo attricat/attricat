@@ -249,3 +249,28 @@ async fn saved_search_names_are_unique_among_visible_searches(pool: PgPool) {
     // Saving a search under its own name is not a conflict.
     assert_eq!(rename("Desktops").await.unwrap().status(), 200);
 }
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn concurrent_saves_of_one_name_keep_it_unique(pool: PgPool) {
+    let (base_url, _server) = start_server(pool).await;
+    let client = authenticated_client();
+    let state = json!({"blueprint":"asset","query":"laptop"});
+    let creates = (0..8).map(|_| {
+        client
+            .post(format!("{base_url}/saved-views"))
+            .json(
+                &json!({"kind":"explorer_search","name":"Laptops","visibility":"workspace","state":state}),
+            )
+            .send()
+    });
+    let statuses: Vec<u16> = futures_util::future::join_all(creates)
+        .await
+        .into_iter()
+        .map(|response| response.unwrap().status().as_u16())
+        .collect();
+    assert_eq!(
+        statuses.iter().filter(|status| **status == 201).count(),
+        1,
+        "{statuses:?}"
+    );
+}

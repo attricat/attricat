@@ -185,6 +185,16 @@ impl AttricatRepository {
         name: &str,
         except: Option<Uuid>,
     ) -> Result<(), RepositoryError> {
+        // Visibility differs by actor, so no unique index can hold this:
+        // saves of one name serialize here until they commit instead. The
+        // key folds the name exactly as the check below compares it.
+        sqlx::query(
+            "SELECT pg_advisory_xact_lock(hashtextextended($1::text || ':saved-view-name:' || lower(btrim($2)), 0))",
+        )
+        .bind(workspace)
+        .bind(name)
+        .execute(&mut **tx)
+        .await?;
         let taken: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM saved_views WHERE workspace_id=$1 AND deleted_at IS NULL AND visibility<>'link' AND (owner_user_id=$2 OR visibility='workspace') AND lower(btrim(name))=lower(btrim($3)) AND id IS DISTINCT FROM $4)",
         )
