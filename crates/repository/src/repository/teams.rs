@@ -138,6 +138,9 @@ impl AttricatRepository {
     ) -> Result<Team, RepositoryError> {
         validate_team_input(Some(code), name)?;
         let mut transaction = self.pool.begin().await?;
+        // Creates count and insert under one lock, so concurrent ones cannot
+        // both see room for one more team.
+        super::lock_workspace_resource_code(&mut transaction, self.workspace_id.0, "teams").await?;
         let count: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM teams WHERE workspace_id = $1 AND deleted_at IS NULL",
         )

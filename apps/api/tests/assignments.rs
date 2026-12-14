@@ -345,3 +345,38 @@ async fn assignment_definitions_are_validated(pool: PgPool) {
         );
     }
 }
+
+/// The repository's `MAX_TEAMS`, which it does not re-export.
+const MAX_TEAMS: i64 = 1000;
+
+/// Concurrent creates near the limit cannot take a workspace past it.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn concurrent_team_creates_respect_the_limit(pool: PgPool) {
+    sqlx::query(
+        "INSERT INTO teams (id, workspace_id, code, name) SELECT gen_random_uuid(), $1, 'team_' || n, 'Team ' || n FROM generate_series(1, $2) AS n",
+    )
+    .bind(Uuid::parse_str(BOOTSTRAP_WORKSPACE_ID).unwrap())
+    .bind(MAX_TEAMS - 1)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (base, _server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let creates = (0..8).map(|n| {
+        client
+            .post(format!("{base}/workspace/teams"))
+            .json(&json!({"code": format!("late_{n}"), "name": "Late", "member_user_ids": []}))
+            .send()
+    });
+    let created = futures_util::future::join_all(creates)
+        .await
+        .into_iter()
+        .filter(|response| response.as_ref().unwrap().status().is_success())
+        .count();
+    assert_eq!(created, 1);
+    let teams: i64 = sqlx::query_scalar("SELECT count(*) FROM teams WHERE deleted_at IS NULL")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(teams, MAX_TEAMS);
+}
