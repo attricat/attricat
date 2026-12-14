@@ -717,13 +717,7 @@ impl OperationState {
         let url = https_url(&input.url)?;
         // Query strings are presigned credentials; only their digest is kept.
         let digest = hex::encode(Sha256::digest(request.as_bytes()));
-        if input
-            .idempotency_key
-            .as_ref()
-            .is_some_and(|key| key.is_empty() || key.len() > MAX_IDEMPOTENCY_KEY_BYTES)
-        {
-            return Err("invalid idempotency key".into());
-        }
+        check_idempotency_key(input.idempotency_key.as_deref())?;
         self.deliver(Delivery {
             host_permission_id: input.host_permission_id,
             url,
@@ -1016,13 +1010,7 @@ impl OperationState {
         let url = https_url(&input.url)?;
         // Query strings are presigned credentials; only their digest is kept.
         let digest = hex::encode(Sha256::digest(request.as_bytes()));
-        if input
-            .idempotency_key
-            .as_ref()
-            .is_some_and(|key| key.is_empty() || key.len() > MAX_IDEMPOTENCY_KEY_BYTES)
-        {
-            return Err("invalid idempotency key".into());
-        }
+        check_idempotency_key(input.idempotency_key.as_deref())?;
         // Every exchange carries a stable idempotency key: the caller's, or
         // one derived from the run and the exchange key.
         let idempotency_key = input
@@ -1413,6 +1401,14 @@ fn exchange_outcome(state: &ExchangeState, replayed: bool) -> Option<Value> {
         ExchangeState::Uncertain => Some(json!({"outcome": "uncertain", "replayed": replayed})),
         ExchangeState::Send(_) => None,
     }
+}
+
+/// Refuses an empty or over-long caller idempotency key.
+fn check_idempotency_key(key: Option<&str>) -> Result<(), String> {
+    if key.is_some_and(|key| key.is_empty() || key.len() > MAX_IDEMPOTENCY_KEY_BYTES) {
+        return Err("invalid idempotency key".into());
+    }
+    Ok(())
 }
 
 /// A response's declared media type, or `application/octet-stream` when it
