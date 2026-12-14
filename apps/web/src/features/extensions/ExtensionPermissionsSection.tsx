@@ -177,36 +177,39 @@ export const ExtensionPermissionsSection = ({
               </TableRow>
             </TableHead>
             <TableBody>
-              {pending.map((item) => (
-                <TableRow key={grantKey(item.kind, item.id)}>
-                  {permissionCell(item.kind, item.id)}
-                  <TableCell>{t(grantKindLabelKey(item.kind))}</TableCell>
-                  <TableCell>
-                    <Chip
-                      color="warning"
-                      label={t('extensions.permissionRequested')}
-                      size="small"
-                    />
-                  </TableCell>
-                  <TableCell align="right">
-                    {destinationOf(item.kind, item.id) ? (
-                      approveButton(destinationOf(item.kind, item.id)!)
-                    ) : (
-                      <Button
-                        aria-label={t('extensions.grantNamed', {
-                          permission: permissionName(item.kind, item.id),
-                        })}
-                        disabled={!enabled || grant.isPending}
-                        onClick={() => grant.mutate(item)}
-                        startIcon={<LockKeyholeOpenIcon />}
-                        variant="outlined"
-                      >
-                        {t('extensions.grant')}
-                      </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
+              {pending.map((item) => {
+                const destination = destinationOf(item.kind, item.id);
+                return (
+                  <TableRow key={grantKey(item.kind, item.id)}>
+                    {permissionCell(item.kind, item.id)}
+                    <TableCell>{t(grantKindLabelKey(item.kind))}</TableCell>
+                    <TableCell>
+                      <Chip
+                        color="warning"
+                        label={t('extensions.permissionRequested')}
+                        size="small"
+                      />
+                    </TableCell>
+                    <TableCell align="right">
+                      {destination ? (
+                        approveButton(destination)
+                      ) : (
+                        <Button
+                          aria-label={t('extensions.grantNamed', {
+                            permission: permissionName(item.kind, item.id),
+                          })}
+                          disabled={!enabled || grant.isPending}
+                          onClick={() => grant.mutate(item)}
+                          startIcon={<LockKeyholeOpenIcon />}
+                          variant="outlined"
+                        >
+                          {t('extensions.grant')}
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
               {grants.map((item) => {
                 const destination = destinationOf(
                   item.grant_kind,
