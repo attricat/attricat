@@ -793,14 +793,10 @@ impl AttricatRepository {
             .filter(|(kind, _, _)| kind == GRANT_KIND_HOST_PERMISSION)
             .filter_map(|(_, id, destination)| Some((id.as_str(), destination.as_deref()?)))
             .collect();
-        let grants: Vec<(String, String)> = rows
-            .iter()
-            .map(|(kind, id, _)| (kind.clone(), id.clone()))
-            .collect();
         for id in &manifest.permissions {
-            if !grants
+            if !rows
                 .iter()
-                .any(|(kind, granted)| kind == GRANT_KIND_CAPABILITY && granted == id)
+                .any(|(kind, granted, _)| kind == GRANT_KIND_CAPABILITY && granted == id)
             {
                 return Err(RepositoryError::InvalidExtension(format!(
                     "required capability '{id}' has not been granted"
@@ -808,7 +804,7 @@ impl AttricatRepository {
             }
         }
         for permission in &manifest.host_permissions {
-            if !grants.iter().any(|(kind, granted)| {
+            if !rows.iter().any(|(kind, granted, _)| {
                 kind == GRANT_KIND_HOST_PERMISSION && granted == &permission.id
             }) {
                 return Err(RepositoryError::InvalidExtension(format!(
@@ -831,10 +827,9 @@ impl AttricatRepository {
             }
         }
         for contract in &manifest.event_contracts.exports {
-            if !grants
-                .iter()
-                .any(|(kind, granted)| kind == GRANT_KIND_EVENT_PUBLISH && granted == &contract.id)
-            {
+            if !rows.iter().any(|(kind, granted, _)| {
+                kind == GRANT_KIND_EVENT_PUBLISH && granted == &contract.id
+            }) {
                 return Err(RepositoryError::InvalidExtension(format!(
                     "event publish grant '{}' has not been granted",
                     contract.id
@@ -843,10 +838,9 @@ impl AttricatRepository {
         }
         for contract in &manifest.event_contracts.consumes {
             let grant_id = event_contract_grant_id(&contract.provider, &contract.contract);
-            if !grants
-                .iter()
-                .any(|(kind, granted)| kind == GRANT_KIND_EVENT_SUBSCRIBE && granted == &grant_id)
-            {
+            if !rows.iter().any(|(kind, granted, _)| {
+                kind == GRANT_KIND_EVENT_SUBSCRIBE && granted == &grant_id
+            }) {
                 return Err(RepositoryError::InvalidExtension(format!(
                     "event subscribe grant '{}' has not been granted",
                     grant_id
