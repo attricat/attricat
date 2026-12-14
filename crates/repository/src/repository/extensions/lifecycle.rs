@@ -2,6 +2,22 @@
 
 use super::*;
 
+/// The lifecycle history details of a grant or revocation; an approved
+/// private or configured destination is named with its kind.
+fn grant_diagnostics(
+    grant_id: &str,
+    destination: Option<&str>,
+    rule: Option<&HostPermission>,
+) -> Value {
+    let mut diagnostics = json!({"grant_id": grant_id});
+    if let Some(destination) = destination {
+        diagnostics["destination"] = json!(destination);
+        diagnostics["private"] = json!(rule.is_some_and(|rule| rule.private_destinations));
+        diagnostics["configured"] = json!(rule.is_some_and(|rule| rule.host_from.is_some()));
+    }
+    diagnostics
+}
+
 impl AttricatRepository {
     /// Persists an archive release whose extracted artifacts were already
     /// validated and uploaded by the application installer.
@@ -175,12 +191,7 @@ impl AttricatRepository {
         }
         sqlx::query("INSERT INTO extension_grants (id, installation_id, grant_kind, grant_id, destination) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (installation_id, grant_kind, grant_id) DO UPDATE SET destination = EXCLUDED.destination, granted_at = CASE WHEN extension_grants.destination IS DISTINCT FROM EXCLUDED.destination THEN clock_timestamp() ELSE extension_grants.granted_at END")
             .bind(Uuid::new_v4()).bind(current.id).bind(grant_kind).bind(grant_id).bind(destination).execute(&mut *transaction).await?;
-        let mut diagnostics = json!({"grant_id": grant_id});
-        if let (Some(rule), Some(destination)) = (rule, destination) {
-            diagnostics["destination"] = json!(destination);
-            diagnostics["private"] = json!(rule.private_destinations);
-            diagnostics["configured"] = json!(rule.host_from.is_some());
-        }
+        let diagnostics = grant_diagnostics(grant_id, destination, rule);
         self.write_extension_lifecycle(
             &mut transaction,
             &current,
@@ -235,14 +246,12 @@ impl AttricatRepository {
         }
         let revoked: Option<Option<String>> = sqlx::query_scalar("DELETE FROM extension_grants WHERE installation_id = $1 AND grant_kind = $2 AND grant_id = $3 RETURNING destination")
             .bind(current.id).bind(grant_kind).bind(grant_id).fetch_optional(&mut *transaction).await?;
-        let mut diagnostics = json!({"grant_id": grant_id});
         // Revoking an approved private or configured destination names it.
-        if let Some(Some(destination)) = revoked {
-            let rule = manifest.host_permission(grant_id);
-            diagnostics["destination"] = json!(destination);
-            diagnostics["private"] = json!(rule.is_some_and(|rule| rule.private_destinations));
-            diagnostics["configured"] = json!(rule.is_some_and(|rule| rule.host_from.is_some()));
-        }
+        let diagnostics = grant_diagnostics(
+            grant_id,
+            revoked.flatten().as_deref(),
+            manifest.host_permission(grant_id),
+        );
         // Links need every grant they were issued under; once one is
         // revoked they end, so granting it again never revives them.
         if grant_kind == GRANT_KIND_CAPABILITY
