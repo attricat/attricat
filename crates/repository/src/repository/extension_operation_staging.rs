@@ -7,6 +7,7 @@ use super::extension_operation_artifacts::{
 };
 use super::extension_operation_http_transfer::HTTP_INPUT_KEY_PREFIX;
 use super::{AttricatRepository, ExtensionOperationArtifact, RepositoryError};
+use attricat_domain::states::RunStatus;
 use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
@@ -281,7 +282,7 @@ impl AttricatRepository {
                 .bind(run)
                 .fetch_one(&mut *tx)
                 .await?
-                    == "cancelled"
+                    == RunStatus::Cancelled.as_str()
             {
                 sqlx::query("INSERT INTO extension_operation_object_cleanup(object_key,workspace_id) SELECT object_key,workspace_id FROM extension_operation_artifacts WHERE operation_run_id=$1 AND workspace_id=$2 AND object_key IS NOT NULL AND (object_key LIKE 'extension-operation-artifacts/v1/%' OR object_key LIKE 'extension-operation-http-inputs/v1/%') ON CONFLICT DO NOTHING")
                     .bind(run).bind(self.workspace_id()).execute(&mut *tx).await?;

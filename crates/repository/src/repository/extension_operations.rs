@@ -941,7 +941,7 @@ impl AttricatRepository {
         id: Uuid,
         status: &str,
     ) -> Result<bool, RepositoryError> {
-        let queued_task: Option<Uuid> = if status == "pending" {
+        let queued_task: Option<Uuid> = if status == RunStatus::Pending.as_str() {
             sqlx::query_scalar("SELECT id FROM tasks WHERE workspace_id=$1 AND kind='extension_operation_run.v1' AND subject_id=$2 AND status='queued' ORDER BY generation DESC LIMIT 1 FOR UPDATE")
                 .bind(self.workspace_id()).bind(id).fetch_optional(&mut **transaction).await?
         } else {
