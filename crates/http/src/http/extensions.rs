@@ -312,7 +312,7 @@ pub(super) async fn detail(
 ) -> Result<Json<ExtensionDetailResponse>, ApiError> {
     let installation = repository.installed_extension(&extension_id).await?;
     let grants = repository.extension_grants(&extension_id).await?;
-    let destinations = serde_json::from_value::<Manifest>(installation.manifest.clone())
+    let destinations = Manifest::deserialize(&installation.manifest)
         .map(|manifest| {
             manifest
                 .host_permissions
