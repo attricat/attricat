@@ -271,6 +271,12 @@ impl AttricatRepository {
         // so a record schema that requires a file attribute is satisfied.
         let repository = self.tracking_record_mutations().copying_owned_records();
         let mut transaction = self.pool.begin().await?;
+        // Owned copies link back to their owners, and the source check below
+        // needs the relationship lock too; taking it before the first record
+        // lock keeps the documented lock order.
+        repository
+            .lock_relationship_cardinality_writes(&mut transaction)
+            .await?;
         let (record, changes, event) = repository
             .create_record_in_transaction(&mut transaction, root.into_create(Uuid::new_v4(), None))
             .await?;
@@ -332,12 +338,9 @@ impl AttricatRepository {
             });
         }
         // The sources were read before the transaction. Under the relationship
-        // lock no line can be linked or unlinked; with the sources locked
-        // none can be deleted. If the set changed in between, the copy would
-        // not match its source.
-        repository
-            .lock_relationship_cardinality_writes(&mut transaction)
-            .await?;
+        // lock, held since the transaction began, no line can be linked or
+        // unlinked; with the sources locked none can be deleted. If the set
+        // changed in between, the copy would not match its source.
         let mut source_ids = levels
             .iter()
             .flatten()
