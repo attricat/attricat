@@ -787,12 +787,7 @@ impl AttricatRepository {
 
     /// The workspace's default attribute context.
     pub async fn default_attribute_context_id(&self) -> Result<Uuid, RepositoryError> {
-        Ok(sqlx::query_scalar(
-            "SELECT id FROM attribute_contexts WHERE workspace_id = $1 AND code = 'default'",
-        )
-        .bind(self.workspace_id.0)
-        .fetch_one(&self.pool)
-        .await?)
+        self.default_context_id(&self.pool).await
     }
 
     /// Whether the initiator is still an active workspace member and, for a
@@ -881,16 +876,10 @@ impl AttricatRepository {
                     RepositoryError::InvalidExtension("selection cursor is invalid".into())
                 })?
         };
-        let context_id =
-            match scope.context_id {
-                Some(context_id) => context_id,
-                None => sqlx::query_scalar(
-                    "SELECT id FROM attribute_contexts WHERE workspace_id=$1 AND code='default'",
-                )
-                .bind(self.workspace_id.0)
-                .fetch_one(&self.pool)
-                .await?,
-            };
+        let context_id = match scope.context_id {
+            Some(context_id) => context_id,
+            None => self.default_context_id(&self.pool).await?,
+        };
         let read_at: DateTime<Utc> = sqlx::query_scalar("SELECT clock_timestamp()")
             .fetch_one(&self.pool)
             .await?;

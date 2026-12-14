@@ -36,6 +36,22 @@ impl AttricatRepository {
         Ok(context)
     }
 
+    /// The workspace's default context ID. Inside a transaction, pass its
+    /// connection: a second pool connection can exhaust a bounded pool.
+    pub(super) async fn default_context_id(
+        &self,
+        executor: impl sqlx::PgExecutor<'_>,
+    ) -> Result<Uuid, RepositoryError> {
+        sqlx::query_scalar(
+            "SELECT id FROM attribute_contexts WHERE workspace_id = $1 AND code = $2",
+        )
+        .bind(self.workspace_id.0)
+        .bind(DEFAULT_CONTEXT_CODE)
+        .fetch_optional(executor)
+        .await?
+        .ok_or(RepositoryError::InvalidContext)
+    }
+
     /// Shared mutation seam for callers that must atomically persist additional
     /// evidence with an ordinary context creation.
     pub(super) async fn create_context_in_transaction(
@@ -61,13 +77,7 @@ impl AttricatRepository {
         }
         let parent_id = match input.parent_id {
             Some(parent_id) => parent_id,
-            None => sqlx::query_scalar::<_, Uuid>(
-                "SELECT id FROM attribute_contexts WHERE workspace_id = $1 AND code = 'default'",
-            )
-            .bind(workspace_id)
-            .fetch_optional(&mut **transaction)
-            .await?
-            .ok_or(RepositoryError::InvalidContext)?,
+            None => self.default_context_id(&mut **transaction).await?,
         };
         let parent_exists = sqlx::query_scalar::<_, bool>(
             "SELECT EXISTS (SELECT 1 FROM attribute_contexts WHERE id = $1 AND workspace_id = $2)",

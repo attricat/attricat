@@ -959,13 +959,7 @@ impl AttricatRepository {
         let workspace_id = self.workspace_id.0;
         let context_id = match context_id {
             Some(id) => id,
-            None => sqlx::query_scalar(
-                "SELECT id FROM attribute_contexts WHERE workspace_id = $1 AND code = 'default'",
-            )
-            .bind(workspace_id)
-            .fetch_optional(&mut **transaction)
-            .await?
-            .ok_or(RepositoryError::InvalidContext)?,
+            None => self.default_context_id(&mut **transaction).await?,
         };
         let exists = sqlx::query_scalar::<_, bool>(
             "SELECT EXISTS (SELECT 1 FROM attribute_contexts WHERE id = $1 AND workspace_id = $2)",

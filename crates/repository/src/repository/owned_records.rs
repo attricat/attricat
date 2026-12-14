@@ -147,22 +147,6 @@ impl AttricatRepository {
         Ok(levels)
     }
 
-    /// The default context's ID, which alone holds an owned record's link
-    /// to its owner. Inside a transaction, pass its connection: a second pool
-    /// connection can exhaust a bounded pool.
-    pub(super) async fn default_context_id(
-        &self,
-        executor: impl sqlx::PgExecutor<'_>,
-    ) -> Result<Uuid, RepositoryError> {
-        sqlx::query_scalar(
-            "SELECT id FROM attribute_contexts WHERE workspace_id = $1 AND code = 'default'",
-        )
-        .bind(self.workspace_id.0)
-        .fetch_optional(executor)
-        .await?
-        .ok_or(RepositoryError::InvalidContext)
-    }
-
     /// The records that are part of `record_id`, by `owned_records`
     /// attribute code, nested as deep as they go, in creation order. Only
     /// those the caller may read are listed, with what they own.
