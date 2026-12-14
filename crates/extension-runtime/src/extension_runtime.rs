@@ -1265,7 +1265,7 @@ static DEVELOPMENT_EGRESS: OnceLock<DevelopmentEgress> = OnceLock::new();
 
 /// PEM certificate authorities trusted for approved private destinations
 /// (`EXTENSION_PRIVATE_EGRESS_CA_FILE`), never for public hosts.
-static PRIVATE_EGRESS_ROOT_CERTIFICATES: OnceLock<Vec<u8>> = OnceLock::new();
+static PRIVATE_EGRESS_ROOT_CERTIFICATES: OnceLock<Vec<reqwest::Certificate>> = OnceLock::new();
 
 /// Installs the certificate authorities of private destinations, refusing
 /// a bundle without a valid certificate. Call before the runtime serves
@@ -1273,7 +1273,7 @@ static PRIVATE_EGRESS_ROOT_CERTIFICATES: OnceLock<Vec<u8>> = OnceLock::new();
 pub fn use_private_egress_certificates(pem: Vec<u8>) -> Result<(), String> {
     match reqwest::Certificate::from_pem_bundle(&pem) {
         Ok(certificates) if !certificates.is_empty() => {
-            let _ = PRIVATE_EGRESS_ROOT_CERTIFICATES.set(pem);
+            let _ = PRIVATE_EGRESS_ROOT_CERTIFICATES.set(certificates);
             Ok(())
         }
         _ => Err("expected a PEM bundle of one or more certificates".into()),

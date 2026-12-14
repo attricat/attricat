@@ -91,11 +91,9 @@ pub(super) fn pinned_client(
     let private = addresses.iter().any(|address| {
         !attricat_extension_manifest::extensions::is_public_destination(address.ip())
     });
-    if private && let Some(pem) = PRIVATE_EGRESS_ROOT_CERTIFICATES.get() {
-        for certificate in reqwest::Certificate::from_pem_bundle(pem)
-            .map_err(|_| "private egress root certificate is invalid")?
-        {
-            builder = builder.add_root_certificate(certificate);
+    if private && let Some(certificates) = PRIVATE_EGRESS_ROOT_CERTIFICATES.get() {
+        for certificate in certificates {
+            builder = builder.add_root_certificate(certificate.clone());
         }
     }
     if let Some(egress) = DEVELOPMENT_EGRESS.get()
