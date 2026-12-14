@@ -1,12 +1,12 @@
 import { parseStrictYaml } from '../../components/yamlSyntax';
-import { STATUS_SCHEMA_KEY } from '../records/status';
 import { ENUM_LABELS_SCHEMA_KEY } from '../records/enumLabels';
 import {
   fieldKind,
+  PRINCIPAL_SCHEMA_KEY,
   readEmbeddedSchema,
+  STATUS_SCHEMA_KEY,
 } from '../../domain/attributes/fieldKinds';
 import { attributeCardinalities } from '../records/constants';
-import { PRINCIPAL_SCHEMA_KEY } from '../principals/constants';
 import {
   definitionKeys as keys,
   fieldKinds,
