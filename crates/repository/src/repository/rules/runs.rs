@@ -189,8 +189,9 @@ impl AttricatRepository {
         if !exists {
             return Err(RepositoryError::NotFound("record"));
         }
-        let rules: Vec<(Uuid, i64, String)> = sqlx::query_as(AssertSqlSafe(format!("SELECT r.id,r.version,r.definition_hash FROM {CURRENT_RULES} JOIN records e ON e.id=$2 AND e.workspace_id=l.workspace_id AND e.blueprint_id=r.blueprint_id WHERE l.workspace_id=$1 AND l.enabled ORDER BY r.id FOR SHARE OF l")))
-            .bind(ws).bind(record_id).fetch_all(&mut *tx).await?;
+        let enabled = self.lock_enabled_rule_lifecycles(&mut tx).await?;
+        let rules: Vec<(Uuid, i64, String)> = sqlx::query_as(AssertSqlSafe(format!("SELECT r.id,r.version,r.definition_hash FROM {CURRENT_RULES} JOIN records e ON e.id=$2 AND e.workspace_id=l.workspace_id AND e.blueprint_id=r.blueprint_id WHERE l.workspace_id=$1 AND l.rule_id=ANY($3) ORDER BY r.id")))
+            .bind(ws).bind(record_id).bind(&enabled).fetch_all(&mut *tx).await?;
         let mut ids = Vec::with_capacity(rules.len());
         let mut created = false;
         for (rule_id, version, definition_hash) in rules {
@@ -228,7 +229,8 @@ impl AttricatRepository {
         let mut tx = self.pool.begin().await?;
         // Every enabled rule in one read: whether it is a rule of the event
         // record's blueprint, and that record's blueprint code.
-        let rows: Vec<EventRuleRow> = sqlx::query_as(AssertSqlSafe(format!("SELECT r.id, r.version, r.definition_hash, r.compiled_plan, r.blueprint_id, (e.id IS NOT NULL) AS direct, (SELECT b.code FROM records x JOIN blueprints b ON b.id=x.blueprint_id AND b.version=x.blueprint_version WHERE x.workspace_id=$1 AND x.id=$3) AS event_blueprint FROM {CURRENT_RULES} LEFT JOIN records e ON e.id=$3 AND e.workspace_id=l.workspace_id AND e.blueprint_id=r.blueprint_id AND e.deleted_at IS NULL WHERE l.workspace_id=$1 AND l.enabled AND $2 > COALESCE(l.activation_sequence,0) FOR SHARE OF l"))).bind(ws).bind(event.sequence).bind(event.aggregate_id).fetch_all(&mut *tx).await?;
+        let enabled = self.lock_enabled_rule_lifecycles(&mut tx).await?;
+        let rows: Vec<EventRuleRow> = sqlx::query_as(AssertSqlSafe(format!("SELECT r.id, r.version, r.definition_hash, r.compiled_plan, r.blueprint_id, (e.id IS NOT NULL) AS direct, (SELECT b.code FROM records x JOIN blueprints b ON b.id=x.blueprint_id AND b.version=x.blueprint_version WHERE x.workspace_id=$1 AND x.id=$3) AS event_blueprint FROM {CURRENT_RULES} LEFT JOIN records e ON e.id=$3 AND e.workspace_id=l.workspace_id AND e.blueprint_id=r.blueprint_id AND e.deleted_at IS NULL WHERE l.workspace_id=$1 AND l.rule_id=ANY($4) AND $2 > COALESCE(l.activation_sequence,0)"))).bind(ws).bind(event.sequence).bind(event.aggregate_id).bind(&enabled).fetch_all(&mut *tx).await?;
         // A change to the record re-evaluates it for every enabled rule of its
         // blueprint; dependents re-run only for rules triggered by the event.
         let record_changed = attricat_rules::is_record_change_event(&event.event_type);
@@ -381,7 +383,8 @@ impl AttricatRepository {
         let ws = self.workspace_id.0;
         let now = Utc::now();
         let mut tx = self.pool.begin().await?;
-        let rows: Vec<(Uuid, i64, String, serde_json::Value)> = sqlx::query_as(AssertSqlSafe(format!("SELECT r.id,r.version,r.definition_hash,r.compiled_plan FROM {CURRENT_RULES} WHERE l.workspace_id=$1 AND l.enabled FOR SHARE OF l"))).bind(ws).fetch_all(&mut *tx).await?;
+        let enabled = self.lock_enabled_rule_lifecycles(&mut tx).await?;
+        let rows: Vec<(Uuid, i64, String, serde_json::Value)> = sqlx::query_as(AssertSqlSafe(format!("SELECT r.id,r.version,r.definition_hash,r.compiled_plan FROM {CURRENT_RULES} WHERE l.workspace_id=$1 AND l.rule_id=ANY($2)"))).bind(ws).bind(&enabled).fetch_all(&mut *tx).await?;
         let mut created = 0;
         for (rule_id, version, definition_hash, plan) in rows {
             let compiled = stored_rule(plan)?;

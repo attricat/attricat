@@ -78,6 +78,22 @@ pub struct RuleCandidateResult {
 }
 
 impl AttricatRepository {
+    /// Locks every enabled rule's lifecycle row in share mode and returns
+    /// their IDs, for reading their current revisions afterwards (see
+    /// [`Self::lock_rule_lifecycle`]). A waiter rechecks `enabled` on the
+    /// new row, so a rule disabled meanwhile is left out.
+    pub(super) async fn lock_enabled_rule_lifecycles(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    ) -> Result<Vec<Uuid>, RepositoryError> {
+        Ok(sqlx::query_scalar(
+            "SELECT rule_id FROM rule_lifecycles WHERE workspace_id=$1 AND enabled ORDER BY rule_id FOR SHARE",
+        )
+        .bind(self.workspace_id.0)
+        .fetch_all(&mut **tx)
+        .await?)
+    }
+
     /// Locks a rule's lifecycle row on its own, before its current revision
     /// is read. A locking read over [`CURRENT_RULES`] would, after waiting
     /// for a concurrent revision, recheck the new lifecycle row against the

@@ -1986,3 +1986,64 @@ async fn a_save_waiting_for_a_concurrent_revision_is_refused_as_stale(pool: PgPo
     assert_eq!(stale["error"]["details"], json!({ "version": 2 }));
     server.abort();
 }
+
+/// An event that waits for a concurrent revision still runs the rule, at
+/// that revision, instead of skipping it.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn an_event_waiting_for_a_concurrent_revision_still_runs_the_rule(pool: PgPool) {
+    let (base_url, server, rule_id, blueprint) = setup_rule(&pool).await;
+    let client = authenticated_client();
+    let record = create_record(&client, &base_url, &blueprint).await;
+    let record_id: Uuid = record["id"].as_str().unwrap().parse().unwrap();
+    let repository = AttricatRepository::new(
+        pool.clone(),
+        support::BOOTSTRAP_WORKSPACE_ID.parse().unwrap(),
+    );
+    let event = support::latest_domain_event(&pool, record_id, None).await;
+    let mut concurrent = pool.begin().await.unwrap();
+    sqlx::query("SELECT 1 FROM rule_lifecycles WHERE rule_id = $1 FOR UPDATE")
+        .bind(rule_id)
+        .execute(&mut *concurrent)
+        .await
+        .unwrap();
+    let fan_out = tokio::spawn({
+        let repository = repository.clone();
+        async move { repository.fan_out_rule_runs(&event).await }
+    });
+    loop {
+        let waiting: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM pg_stat_activity
+                            WHERE datname = current_database() AND wait_event_type = 'Lock')",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        if waiting {
+            break;
+        }
+        sleep(Duration::from_millis(10)).await;
+    }
+    sqlx::query(
+        "INSERT INTO rules (id, workspace_id, blueprint_id, context_id, code, name, version, definition, definition_hash, compiled_plan, created_by_user_id)
+         SELECT id, workspace_id, blueprint_id, context_id, code, name, 2, definition, definition_hash, compiled_plan, created_by_user_id
+         FROM rules WHERE id = $1 AND version = 1",
+    )
+    .bind(rule_id)
+    .execute(&mut *concurrent)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE rule_lifecycles SET current_version = 2 WHERE rule_id = $1")
+        .bind(rule_id)
+        .execute(&mut *concurrent)
+        .await
+        .unwrap();
+    concurrent.commit().await.unwrap();
+    assert_eq!(fan_out.await.unwrap().unwrap(), 1);
+    let version: i64 = sqlx::query_scalar("SELECT rule_version FROM rule_runs WHERE rule_id = $1")
+        .bind(rule_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(version, 2);
+    server.abort();
+}
