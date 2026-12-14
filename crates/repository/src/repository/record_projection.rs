@@ -79,8 +79,6 @@ impl AttricatRepository {
         Ok(Some(preview))
     }
 
-    /// [`Self::resolved_preview`] for a record and attributes the caller
-    /// already loaded.
     /// The requested context and the workspace context tree, shared by every
     /// resolved preview of one read.
     pub(super) async fn preview_scope(
@@ -104,6 +102,8 @@ impl AttricatRepository {
         })
     }
 
+    /// [`Self::resolved_preview`] for a record and attributes the caller
+    /// already loaded.
     pub(super) async fn resolved_preview_for(
         &self,
         record: &Record,
