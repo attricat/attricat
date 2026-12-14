@@ -380,7 +380,13 @@ impl AttricatRepository {
         // locking read over the join would, after waiting for an enable,
         // recheck the new lifecycle against the previous revision and find
         // none.
-        sqlx::query("SELECT 1 FROM workflow_lifecycles WHERE workspace_id=$1 AND workflow_id=$2 FOR SHARE").bind(ws).bind(workflow_id).execute(&mut *tx).await?;
+        sqlx::query(
+            "SELECT 1 FROM workflow_lifecycles WHERE workspace_id=$1 AND workflow_id=$2 FOR SHARE",
+        )
+        .bind(ws)
+        .bind(workflow_id)
+        .execute(&mut *tx)
+        .await?;
         let row: Option<(i64, Value)> = sqlx::query_as("SELECT w.version,w.compiled_plan FROM workflows w JOIN workflow_lifecycles l ON l.workflow_id=w.id AND l.workspace_id=w.workspace_id WHERE w.workspace_id=$1 AND w.id=$2 AND w.status='published' AND l.enabled_version=w.version").bind(ws).bind(workflow_id).fetch_optional(&mut *tx).await?;
         let Some((version, plan)) = row else {
             // Only report a missing publication when there is no published
