@@ -1,5 +1,6 @@
 //! Mediated bulk transfer: `transfer.fetch-input`/`deliver-output` (1.0)
-//! and their 1.1 variants, plus `transfer.open-record-file`.
+//! and their 1.1 variants, `transfer.open-record-file` and
+//! `transfer.exchange-v1` (1.7).
 //!
 //! Every transfer uses the same DNS pinning, no-proxy, TLS and no-redirect
 //! policy as `network.request`, and never copies file bytes into JSON or
@@ -811,7 +812,7 @@ impl OperationState {
         .await
         {
             Ok(target) => target,
-            // Only the 1.1 delivery has retryable outcomes.
+            // Only the 1.1 delivery and the exchange have retryable outcomes.
             Err(refusal) if input.any_artifact => return refusal.into_outcome().map(Err),
             Err(refusal) => return Err(refusal.into_error()),
         };
@@ -1421,7 +1422,7 @@ fn response_media_type(response: &reqwest::Response) -> String {
         .to_owned()
 }
 
-/// A delivery of either released contract.
+/// A delivery of either released contract, or the request of an exchange.
 struct Delivery {
     host_permission_id: String,
     url: Url,
@@ -1434,7 +1435,7 @@ struct Delivery {
     multipart: Option<Multipart>,
     connection: Option<String>,
     digest: String,
-    /// Whether an input artifact may be delivered too (v2).
+    /// Whether an input artifact may be delivered too (v2 and exchanges).
     any_artifact: bool,
 }
 
