@@ -1201,20 +1201,17 @@ impl OperationState {
         let object_key = artifact.object_key.clone();
         let (length, sha256) = match received {
             Ok(Some(received)) => received,
-            Ok(None) => {
+            failed => {
                 drop(remove_on_drop);
                 self.abort_input(artifact.id, None).await;
-                return bounded_serialize(&json!({"outcome":"uncertain"}));
-            }
-            Err(error) if error == EXCHANGE_TOO_LARGE => {
-                drop(remove_on_drop);
-                self.abort_input(artifact.id, None).await;
-                return self.exchange_too_large(id, status).await;
-            }
-            Err(error) => {
-                drop(remove_on_drop);
-                self.abort_input(artifact.id, None).await;
-                return Err(error);
+                return match failed {
+                    Err(error) if error == EXCHANGE_TOO_LARGE => {
+                        self.exchange_too_large(id, status).await
+                    }
+                    Err(error) => Err(error),
+                    // The body was cut off after the response began.
+                    Ok(_) => bounded_serialize(&json!({"outcome":"uncertain"})),
+                };
             }
         };
         let stored = async {
