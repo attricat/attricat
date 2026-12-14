@@ -484,13 +484,7 @@ impl OperationState {
         {
             return Err("source range exceeds limit".into());
         }
-        let media = response
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
-            .filter(|v| !v.is_empty() && v.len() <= MAX_MEDIA_TYPE_BYTES && v.is_ascii())
-            .unwrap_or("application/octet-stream")
-            .to_owned();
+        let media = response_media_type(&response);
         let stream = response
             .bytes_stream()
             .map(|chunk| chunk.map_err(|_| "source transfer interrupted".to_owned()));
@@ -1159,15 +1153,7 @@ impl OperationState {
             // artifact the caller asked for, but the exchange still applied.
             return bounded_serialize(&json!({"outcome":"uncertain","reason":"encoded_response"}));
         }
-        let media = response
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|value| value.to_str().ok())
-            .filter(|value| {
-                !value.is_empty() && value.len() <= MAX_MEDIA_TYPE_BYTES && value.is_ascii()
-            })
-            .unwrap_or("application/octet-stream")
-            .to_owned();
+        let media = response_media_type(&response);
         // Reserve what the response announces, or the rule's whole limit.
         let reserved = response.content_length().unwrap_or(limit).min(limit);
         if reserved == 0 {
@@ -1427,6 +1413,20 @@ fn exchange_outcome(state: &ExchangeState, replayed: bool) -> Option<Value> {
         ExchangeState::Uncertain => Some(json!({"outcome": "uncertain", "replayed": replayed})),
         ExchangeState::Send(_) => None,
     }
+}
+
+/// A response's declared media type, or `application/octet-stream` when it
+/// is missing, too long or not ASCII.
+fn response_media_type(response: &reqwest::Response) -> String {
+    response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .filter(|value| {
+            !value.is_empty() && value.len() <= MAX_MEDIA_TYPE_BYTES && value.is_ascii()
+        })
+        .unwrap_or("application/octet-stream")
+        .to_owned()
 }
 
 /// A delivery of either released contract.
