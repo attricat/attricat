@@ -78,6 +78,6 @@ export const requestsCapability = (manifest: unknown, capability: string) =>
  * Host permissions whose destination must be approved and is not: requested
  * ones, and granted ones whose configured host changed since.
  */
-export const unapprovedDestinations = (
-  destinations: { approved: boolean }[],
+export const unapprovedDestinations = <T extends { approved: boolean }>(
+  destinations: T[],
 ) => destinations.filter((item) => !item.approved);
