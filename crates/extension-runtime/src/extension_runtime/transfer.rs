@@ -1426,7 +1426,7 @@ fn exchange_outcome(state: &ExchangeState, replayed: bool) -> Option<Value> {
         // was too large to keep, so this is uncertain for the caller.
         ExchangeState::TooLarge(status) => Some(json!({
             "outcome": "uncertain",
-            "reason": "response_too_large",
+            "reason": EXCHANGE_TOO_LARGE,
             "status": status,
             "replayed": replayed,
         })),
