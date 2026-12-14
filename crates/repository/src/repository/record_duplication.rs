@@ -163,7 +163,7 @@ impl AttricatRepository {
             &[source.id],
         )
         .await?;
-        let default_context_id = self.default_context_id().await?;
+        let default_context_id = self.default_context_id(&self.pool).await?;
         let mut rules: HashMap<(Uuid, i64, Option<String>), CopyRules> = HashMap::new();
         let root_rules = self
             .copy_rules(
@@ -393,7 +393,7 @@ impl AttricatRepository {
             &[source.id],
         )
         .await?;
-        let default_context_id = self.default_context_id().await?;
+        let default_context_id = self.default_context_id(&self.pool).await?;
         let rules = self
             .copy_rules(
                 source.blueprint_id,

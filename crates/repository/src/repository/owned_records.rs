@@ -148,13 +148,17 @@ impl AttricatRepository {
     }
 
     /// The default context's ID, which alone holds an owned record's link
-    /// to its owner.
-    pub(super) async fn default_context_id(&self) -> Result<Uuid, RepositoryError> {
+    /// to its owner. Inside a transaction, pass its connection: a second pool
+    /// connection can exhaust a bounded pool.
+    pub(super) async fn default_context_id(
+        &self,
+        executor: impl sqlx::PgExecutor<'_>,
+    ) -> Result<Uuid, RepositoryError> {
         sqlx::query_scalar(
             "SELECT id FROM attribute_contexts WHERE workspace_id = $1 AND code = 'default'",
         )
         .bind(self.workspace_id.0)
-        .fetch_optional(&self.pool)
+        .fetch_optional(executor)
         .await?
         .ok_or(RepositoryError::InvalidContext)
     }
@@ -166,7 +170,7 @@ impl AttricatRepository {
         &self,
         record_id: Uuid,
     ) -> Result<BTreeMap<String, Vec<OwnedRecord>>, RepositoryError> {
-        let default_context_id = self.default_context_id().await?;
+        let default_context_id = self.default_context_id(&self.pool).await?;
         let levels = self
             .owned_record_levels(
                 &mut *self.pool.acquire().await?,
@@ -330,7 +334,7 @@ impl AttricatRepository {
         if owners.is_empty() {
             return Ok(());
         }
-        let default_context_id = self.default_context_id().await?;
+        let default_context_id = self.default_context_id(&mut **transaction).await?;
         for (owner_id, attribute) in owners {
             let owner = sqlx::query_as::<_, Db<Record>>(
                 r#"SELECT id, blueprint_id, blueprint_version, projections, system_tags, system_metadata, ('attricat.sample'=ANY(system_tags)) AS is_sample, created_at, updated_at, deleted_at

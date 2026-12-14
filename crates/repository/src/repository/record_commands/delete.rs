@@ -60,7 +60,7 @@ impl AttricatRepository {
         }
         self.lock_relationship_cardinality_writes(transaction)
             .await?;
-        let default_context_id = self.default_context_id().await?;
+        let default_context_id = self.default_context_id(&mut **transaction).await?;
         let levels = self
             .owned_record_levels(
                 transaction,
