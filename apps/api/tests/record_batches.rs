@@ -374,3 +374,57 @@ async fn every_operation_is_authorized_against_its_own_record(pool: PgPool) {
 
     server.abort();
 }
+
+/// A chosen ID another writer takes while the batch runs is still reported
+/// as taken.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_chosen_id_taken_concurrently_is_reported_as_taken(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    create_blueprint(&client, &base_url, REVISION).await;
+    let existing = released(&client, &base_url, "A").await;
+    let chosen = Uuid::new_v4();
+    // Another writer inserts the ID but has not committed yet, so the batch's
+    // check cannot see it and its insert waits on the key.
+    let mut concurrent = pool.begin().await.unwrap();
+    sqlx::query(
+        "INSERT INTO records (id, workspace_id, blueprint_id, blueprint_version, projections, system_tags, system_metadata)
+         SELECT $1, workspace_id, blueprint_id, blueprint_version, projections, system_tags, system_metadata FROM records WHERE id = $2",
+    )
+    .bind(chosen)
+    .bind(Uuid::parse_str(existing["id"].as_str().unwrap()).unwrap())
+    .execute(&mut *concurrent)
+    .await
+    .unwrap();
+    let request = tokio::spawn({
+        let (client, base_url) = (client.clone(), base_url.clone());
+        async move {
+            batch(
+                &client,
+                &base_url,
+                json!([{"op": "create", "record_id": chosen, "blueprint": {"code": "eb_revision"}}]),
+            )
+            .await
+        }
+    });
+    loop {
+        let waiting: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        if waiting {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    concurrent.commit().await.unwrap();
+    let taken = request.await.unwrap();
+    assert_eq!(taken.status(), StatusCode::CONFLICT);
+    assert_eq!(
+        taken.json::<Value>().await.unwrap()["error"]["code"],
+        "record_id_taken"
+    );
+    server.abort();
+}

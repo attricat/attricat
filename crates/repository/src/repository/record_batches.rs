@@ -22,6 +22,9 @@ use crate::model::{
 
 /// How many times a batch runs when it keeps being chosen as a deadlock's victim.
 const MAX_BATCH_DEADLOCK_ATTEMPTS: u32 = 3;
+/// The records table's primary key, which a create with a chosen ID that a
+/// concurrent writer took violates.
+const RECORDS_PRIMARY_KEY: &str = "records_pkey";
 
 impl AttricatRepository {
     /// Checks every operation's permission for one principal, and for a
@@ -232,7 +235,16 @@ impl AttricatRepository {
                             host_sample_marker: false,
                         },
                     )
-                    .await?;
+                    .await
+                    // A concurrent writer can take the ID after the check.
+                    .map_err(|error| match error {
+                        RepositoryError::Database(sqlx::Error::Database(database))
+                            if database.constraint() == Some(RECORDS_PRIMARY_KEY) =>
+                        {
+                            RepositoryError::RecordIdTaken(record_id)
+                        }
+                        error => error,
+                    })?;
                 repository
                     .stage_record_mutation(transaction, changes, event)
                     .await?;
