@@ -172,7 +172,7 @@ impl AttricatRepository {
         only: Option<(&str, Uuid)>,
     ) -> Result<Vec<RuntimeInstallationRow>, RepositoryError> {
         Ok(sqlx::query_as::<_, RuntimeInstallationRow>(
-            "SELECT i.extension_id, i.installed_release_id, i.configuration, ARRAY(SELECT g.grant_kind FROM extension_grants g WHERE g.installation_id = i.id ORDER BY g.grant_kind, g.grant_id) AS grant_kinds, ARRAY(SELECT g.grant_id FROM extension_grants g WHERE g.installation_id = i.id ORDER BY g.grant_kind, g.grant_id) AS grant_ids, d.revision AS dev_server_revision FROM extension_installations i LEFT JOIN extension_dev_server_artifacts d ON d.installed_release_id = i.installed_release_id JOIN workspaces w ON w.id = i.workspace_id WHERE i.workspace_id = $1 AND i.state = 'enabled' AND w.extensions_enabled AND ($2::text IS NULL OR i.extension_id = $2) AND ($3::uuid IS NULL OR i.installed_release_id = $3) ORDER BY i.extension_id",
+            "SELECT i.extension_id, i.installed_release_id, i.configuration, ARRAY(SELECT g.grant_kind FROM extension_grants g WHERE g.installation_id = i.id ORDER BY g.grant_kind, g.grant_id) AS grant_kinds, ARRAY(SELECT g.grant_id FROM extension_grants g WHERE g.installation_id = i.id ORDER BY g.grant_kind, g.grant_id) AS grant_ids, ARRAY(SELECT g.destination FROM extension_grants g WHERE g.installation_id = i.id ORDER BY g.grant_kind, g.grant_id) AS grant_destinations, d.revision AS dev_server_revision FROM extension_installations i LEFT JOIN extension_dev_server_artifacts d ON d.installed_release_id = i.installed_release_id JOIN workspaces w ON w.id = i.workspace_id WHERE i.workspace_id = $1 AND i.state = 'enabled' AND w.extensions_enabled AND ($2::text IS NULL OR i.extension_id = $2) AND ($3::uuid IS NULL OR i.installed_release_id = $3) ORDER BY i.extension_id",
         )
         .bind(self.workspace_id())
         .bind(only.map(|(extension_id, _)| extension_id))
@@ -218,6 +218,14 @@ impl AttricatRepository {
         manifest
             .validate_configuration(&row.configuration)
             .map_err(|error| RepositoryError::InvalidExtension(error.to_string()))?;
+        let host_permission_destinations: HashMap<String, String> = row
+            .grant_kinds
+            .iter()
+            .zip(&row.grant_ids)
+            .zip(row.grant_destinations)
+            .filter(|((kind, _), _)| *kind == GRANT_KIND_HOST_PERMISSION)
+            .filter_map(|((_, id), destination)| Some((id.clone(), destination?)))
+            .collect();
         let grants: Vec<(String, String)> =
             row.grant_kinds.into_iter().zip(row.grant_ids).collect();
         let capability_grants: HashSet<String> = grants
@@ -259,6 +267,7 @@ impl AttricatRepository {
             manifest,
             capability_grants,
             host_permission_grants,
+            host_permission_destinations,
             dev_server_revision: row.dev_server_revision,
         }))
     }

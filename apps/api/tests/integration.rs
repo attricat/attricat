@@ -47,6 +47,7 @@ mod extension_export_platform;
 mod extension_export_scale;
 mod extension_field_notes;
 mod extension_interactive_operations;
+mod extension_private_destinations;
 mod extension_registries;
 mod extension_secrets;
 mod extension_unified_abi;

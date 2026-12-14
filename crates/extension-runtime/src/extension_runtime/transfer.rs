@@ -314,7 +314,8 @@ impl OperationState {
         if let Err(wait) = admit_request(&host.repository, &host.installation, rule).await {
             return Err(TargetRefusal::RateLimited(wait));
         }
-        let resolved = resolve_public_destination(&address, port, timeout).await?;
+        let resolved =
+            resolve_destination(&address, port, timeout, rule.private_destinations).await?;
         let mut headers = reqwest::header::HeaderMap::new();
         for (secret, name) in secrets.iter().zip(names) {
             let value = host

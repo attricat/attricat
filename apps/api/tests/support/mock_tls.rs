@@ -1,6 +1,9 @@
 //! A local HTTPS server for brokered-egress tests. Its certificate is issued
 //! by the fixture CA in `tests/fixtures/mock-tls` for `*.mock.test`; tests
-//! route those names here with the development egress override.
+//! route those names here with the development egress override. The
+//! `tests/fixtures/private-tls` CA instead issues one for `localhost` and
+//! `127.0.0.1`, reached as an approved private destination without any
+//! override.
 
 use std::{net::SocketAddr, path::PathBuf, sync::Arc};
 
@@ -14,24 +17,42 @@ use rustls::pki_types::{CertificateDer, PrivateKeyDer, pem::PemObject};
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
 
-fn fixture(name: &str) -> PathBuf {
+const MOCK_TLS: &str = "mock-tls";
+const PRIVATE_TLS: &str = "private-tls";
+
+fn fixture(set: &str, name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/mock-tls")
+        .join("tests/fixtures")
+        .join(set)
         .join(name)
 }
 
 /// The PEM of the CA that issued the mock's certificate.
 pub fn mock_ca_pem() -> Vec<u8> {
-    std::fs::read(fixture("ca.pem")).unwrap()
+    std::fs::read(fixture(MOCK_TLS, "ca.pem")).unwrap()
+}
+
+/// The PEM of the CA that issued the `localhost` certificate.
+pub fn private_ca_pem() -> Vec<u8> {
+    std::fs::read(fixture(PRIVATE_TLS, "ca.pem")).unwrap()
 }
 
 /// Serves `router` over TLS on a loopback port and returns its address.
 pub async fn serve_tls(router: Router) -> SocketAddr {
-    let certificates = CertificateDer::pem_file_iter(fixture("server.pem"))
+    serve_tls_with(router, MOCK_TLS).await
+}
+
+/// Serves `router` as `localhost` over TLS on a loopback port.
+pub async fn serve_private_tls(router: Router) -> SocketAddr {
+    serve_tls_with(router, PRIVATE_TLS).await
+}
+
+async fn serve_tls_with(router: Router, set: &str) -> SocketAddr {
+    let certificates = CertificateDer::pem_file_iter(fixture(set, "server.pem"))
         .unwrap()
         .collect::<Result<Vec<_>, _>>()
         .unwrap();
-    let key = PrivateKeyDer::from_pem_file(fixture("server.key")).unwrap();
+    let key = PrivateKeyDer::from_pem_file(fixture(set, "server.key")).unwrap();
     let config = rustls::ServerConfig::builder_with_provider(Arc::new(
         rustls::crypto::ring::default_provider(),
     ))

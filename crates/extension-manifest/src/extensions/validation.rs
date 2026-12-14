@@ -71,6 +71,17 @@ impl Manifest {
             .chain(&self.optional_host_permissions)
         {
             permission.validate()?;
+            if let Some(field) = &permission.host_from {
+                let declared = self.configuration.as_ref().is_some_and(|configuration| {
+                    configuration.schema["properties"][field]["type"] == "string"
+                });
+                if !declared {
+                    return Err(ManifestError::Invalid(format!(
+                        "host permission '{}' takes its host from '{field}', which the configuration schema must declare as a string",
+                        permission.id
+                    )));
+                }
+            }
         }
         unique(
             self.host_permissions

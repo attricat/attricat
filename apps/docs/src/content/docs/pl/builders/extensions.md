@@ -24,12 +24,24 @@ Przesłane archiwa przechodzą te same kontrole co instalacje z rejestru: limity
 Nowa instalacja startuje jako **wyłączona**. Przed jej włączeniem:
 
 1. **Przeczytaj żądane uprawnienia.** Każde z nich wskazuje możliwość, np. `attricat.write` (zmiana rekordów), `events.subscribe` (reagowanie na zmiany), `network.request` (wywoływanie usług zewnętrznych) lub `client.record_action` (dodanie przycisku na stronach rekordów). Wszystkie wymienia [dokumentacja manifestu](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/manifest.md#capabilities).
-2. **Sprawdź dostęp do sieci.** `network.request` pozwala wyłącznie na wywołania wzorców URL wymienionych jako uprawnienia hosta. Każdy wzorzec pokazuje swoje hosty, metody, limity rozmiaru i limit czasu oraz to, czy może wysyłać ciągi zapytania.
+2. **Sprawdź dostęp do sieci.** `network.request` pozwala wyłącznie na wywołania wzorców URL wymienionych jako uprawnienia hosta. Każdy wzorzec pokazuje swoje hosty, metody, limity rozmiaru i limit czasu oraz to, czy może wysyłać ciągi zapytania. Niektóre uprawnienia hosta pokazują zamiast tego **Miejsce docelowe**: usługę w Twojej sieci prywatnej albo taką, której adres ustawiasz w konfiguracji rozszerzenia, np. prowadzoną przez Ciebie usługę renderowania. Każde z nich zatwierdzasz dla dokładnego hosta i portu (zob. niżej).
 3. **Skonfiguruj** rozszerzenie, jeśli ma ustawienia, na jego karcie **Konfiguracja**. Rozszerzenie może mieć własny formularz ustawień; przełącz na **JSON**, aby zobaczyć lub edytować całą konfigurację jako tekst. Oba widoki edytują tę samą wersję roboczą i nic się nie zmienia, dopóki nie wybierzesz **Zapisz konfigurację**, co sprawdza ją względem ustawień zadeklarowanych przez rozszerzenie. Rozszerzenia bez formularza albo takie, których formularz się nie wczytał, pokazują tylko edytor JSON.
 4. **Przyznaj** wymagane uprawnienia. Uprawnienia opcjonalne można pominąć; rozszerzenie musi działać bez nich.
 5. **Włącz** je.
 
 Włączenie się nie powiedzie, jeśli wymagane uprawnienie nie zostało przyznane, konfiguracja jest nieprawidłowa albo brakuje zależności od innego rozszerzenia lub jest ona wyłączona.
+
+## Zatwierdzanie prywatnych i skonfigurowanych miejsc docelowych
+
+Uprawnienie hosta z miejscem docelowym się zatwierdza, a nie tylko przyznaje. Na karcie **Uprawnienia** przycisk **Zatwierdź** pokazuje dokładny host i port oraz to, czy jest w sieci prywatnej; **Przyznaj wszystkie** je pomija, żeby każde sprawdzić osobno. Jeśli rozszerzenie bierze adres z konfiguracji, najpierw go ustaw: wiersz podpowiada, którego ustawienia brakuje.
+
+Zatwierdzenie obejmuje tylko ten host i port:
+
+- Jeśli ktoś zmieni adres w konfiguracji, uprawnienie pokazuje **Wymaga zatwierdzenia**, a żądania pod nowy adres są odrzucane, dopóki go nie zatwierdzisz. Włączone rozszerzenie pozostaje włączone, ale po wyłączeniu nie da się go do tego czasu ponownie włączyć.
+- **Cofnij** usuwa zatwierdzenie. Zatwierdzenie i cofnięcie trafiają do historii cyklu życia rozszerzenia razem z miejscem docelowym.
+- Uaktualnienie, które zmienia uprawnienie hosta, usuwa zatwierdzenie, jak przy każdej zmienionej regule.
+
+Attricat nadal sprawdza każde żądanie: prywatne miejsce docelowe musi wskazywać adres w sieci prywatnej (adresy link-local i metadanych chmury nigdy nie są dozwolone), połączenie musi używać HTTPS z ważnym certyfikatem, a przekierowania nie są wykonywane. Jeśli certyfikat usługi wystawia Twój własny urząd certyfikacji, ustaw `EXTENSION_PRIVATE_EGRESS_CA_FILE` (zob. [Konfiguracja](/pl/reference/configuration/)).
 
 ## Uaktualnienia
 

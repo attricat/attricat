@@ -75,6 +75,7 @@ const release = (release_id: number, tag_name: string) => ({
 
 const detail = (manifest: Record<string, unknown>, source = 'sideload') => ({
   grants: [],
+  destinations: [],
   lifecycle: [],
   installation: {
     id: '00000000-0000-4000-8000-000000000001',

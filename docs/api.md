@@ -93,11 +93,11 @@ password, cookie, CSRF, expiry, and revocation contract is documented in
 | `GET` | `/extension-registries/extensions/{owner}/{repository}/icon` | The SVG or PNG `icon` a current trusted index names for that repository, read from its default branch, at most 64 KiB, and served sandboxed; `404` when the entry names none (`extensions.read`). |
 | `GET`, `POST` | `/extensions` | List installed extensions or install a validated release the trusted index lists (`extensions.read` / `extensions.manage`). |
 | `POST` | `/extensions/sideload` | Install a local `.tar.zst` archive supplied as an `application/zstd` request body. The 32 MiB archive limit and normal package validation apply; installations start disabled (`extensions.manage`). |
-| `GET`, `DELETE` | `/extensions/{extension_id}` | Read an installation and its grants, or remove it (`extensions.read` / `extensions.manage`). |
+| `GET`, `DELETE` | `/extensions/{extension_id}` | Read an installation and its grants, or remove it (`extensions.read` / `extensions.manage`). Each grant has `destination` (the `host:port` approved with a private or configured host permission, otherwise `null`); `destinations` lists every host permission that needs an approved destination as `{host_permission_id, destination, private, host_from, approved}`, with the destination it reaches under the current configuration (`null` while the configuration names no usable origin). |
 | `GET` | `/extensions/{extension_id}/lifecycle` | `?before_time=&before_id=`: the installation's lifecycle records, newest first, 50 a page, as `{items, has_more}`; continue before the last item's `created_at` and `id` (`extensions.read`). |
 | `POST` | `/extensions/{extension_id}/upgrade`, `/enable`, `/disable`, `/quarantine` | Change the installed release or lifecycle state (`extensions.manage`). Every install, upgrade, configuration and lifecycle response is the complete installation that `GET /extensions` lists. |
 | `PUT` | `/extensions/{extension_id}/configure` | Update validated installation configuration (`extensions.manage`). |
-| `POST`; `DELETE` | `/extensions/{extension_id}/grants`; `/grants/{grant_kind}/{grant_id}` | Grant or revoke a declared extension permission (`extensions.manage`). |
+| `POST`; `DELETE` | `/extensions/{extension_id}/grants`; `/grants/{grant_kind}/{grant_id}` | Grant or revoke a declared extension permission (`extensions.manage`). The body is `{grant_kind, grant_id, destination?}`; a host permission that targets a private network or takes its host from configuration needs `destination`, exactly the `host:port` it reaches now (otherwise `422 extension_destination_mismatch`). Granting again with a new destination replaces the approval. |
 | `GET` | `/extensions/{extension_id}/{contribution_id}/artifact` | Fetch a validated client artifact for an enabled release, with a release-scoped ETag and `Cache-Control: private, no-cache`. |
 | `POST` | `/extensions/{extension_id}/{contribution_id}/storage/{release_id}` | Perform a bounded client-mediated extension storage operation. |
 | `POST` | `/extensions/{extension_id}/{contribution_id}/frame-failures` | Count a frame that could not start or stopped working, `{"kind": "start_failed" \| "stopped_working"}`, in `attricat_extension_frame_failures_total`. Only enabled, installed contributions are counted, which keeps the labels bounded; others get `not_found`. Returns `204`. |
@@ -1037,6 +1037,8 @@ results report the same `code`, `message` and `details`.
 | `422` | `publication_checks_failed` | `violations` and `context` (the channel's context code) |
 | `422` | `attribute_value_schema_mismatch` | `attribute`, `instance_path` (JSON Pointer of the failing value) |
 | `422` | `record_schema_mismatch` | `context`, `instance_path` |
+| `422` | `extension_destination_mismatch` | `host_permission_id` and `destination`: the `host:port` the grant must approve, or `null` when the configuration names no usable origin |
+| `409` | `extension_destination_unapproved` | `host_permission_id` and `destination`: enabling needs this required rule's current destination approved first |
 | `422` | `extension_command_rejected` | `extension_id`, `rejection_code` and `reason`: a 1.3 extension command refused the request; `reason` is the extension's own message for the person |
 | `422` | `duplicate_needs_unique_values` | `attributes`: the required unique-key attribute codes a copy would leave out |
 | `422` | `duplicate_value_not_accepted` | `attribute_code`: a duplicate value for an attribute whose value the copy keeps |

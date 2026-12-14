@@ -24,12 +24,24 @@ Uploaded archives get the same checks as registry installs: size limits, safe fi
 A new installation starts **disabled**. Before enabling it:
 
 1. **Read the requested permissions.** Each one names a capability, such as `attricat.write` (change records), `events.subscribe` (react to changes), `network.request` (call external services), or `client.record_action` (add a button to record pages). The [manifest reference](https://github.com/attricat/attricat-extension-sdk/blob/main/docs/manifest.md#capabilities) lists them all.
-2. **Check network access.** `network.request` only allows calls to the URL patterns listed as host permissions. Each pattern shows its hosts, methods, size limits, and timeout, and whether it may send query strings.
+2. **Check network access.** `network.request` only allows calls to the URL patterns listed as host permissions. Each pattern shows its hosts, methods, size limits, and timeout, and whether it may send query strings. Some host permissions show a **Destination** instead: a service on your private network, or one whose address you set in the extension's configuration, such as a render service you run. You approve each of those for its exact host and port (see below).
 3. **Configure** the extension if it has settings, on its **Configuration** tab. An extension can bring its own form for them; switch to **JSON** to see or edit the whole configuration as text. Both edit the same draft, and nothing changes until you choose **Save configuration**, which checks it against the extension's declared settings. Extensions without a form, or whose form fails to load, show only the JSON editor.
 4. **Grant** the required permissions. Optional permissions can be left out; the extension must work without them.
 5. **Enable** it.
 
 Enabling fails if a required permission is not granted, the configuration is invalid, or a dependency on another extension is missing or disabled.
+
+## Approve private and configured destinations
+
+A host permission marked with a destination is approved, not just granted. On the **Permissions** tab, **Approve** shows the exact host and port, and whether it is on a private network; **Grant all** leaves these out so you review each one. If the extension takes the address from its configuration, set that first: the row tells you which setting is missing.
+
+An approval covers that host and port only:
+
+- If someone changes the address in the configuration, the permission shows **Approval needed** and requests to the new address are refused until you approve it. An enabled extension stays enabled, but can't be enabled again after you disable it until then.
+- **Revoke** removes the approval. Approving and revoking are recorded in the extension's lifecycle history with the destination.
+- An upgrade that changes the host permission drops the approval, like any changed rule.
+
+Attricat still checks every request: private destinations must resolve to a private-network address (link-local and cloud metadata addresses are never allowed), the connection must use HTTPS with a valid certificate, and redirects are not followed. If the service's certificate comes from your own certificate authority, set `EXTENSION_PRIVATE_EGRESS_CA_FILE` (see [Configuration](/reference/configuration/)).
 
 ## Upgrades
 

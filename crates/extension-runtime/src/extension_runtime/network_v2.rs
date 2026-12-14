@@ -209,10 +209,8 @@ pub(super) fn granted_rule<'a>(
     method: &str,
 ) -> Result<&'a HostPermission, String> {
     installation
-        .manifest
-        .host_permission(permission_id)
-        .filter(|rule| installation.host_permission_grants.contains(&rule.id))
-        .filter(|rule| rule.allows_request_with_query(url, method))
+        .granted_host_permission(permission_id)
+        .filter(|rule| rule.allows_request_with_query(url, method, &installation.configuration))
         .ok_or_else(|| "destination is not granted by a host permission".to_owned())
 }
 
@@ -450,7 +448,8 @@ impl HostState {
             .port_or_known_default()
             .ok_or_else(|| "HTTPS URL needs a port".to_owned())?;
         let timeout = Duration::from_millis(rule.timeout_ms);
-        let addresses = resolve_public_destination(&host, port, timeout).await?;
+        let addresses =
+            resolve_destination(&host, port, timeout, rule.private_destinations).await?;
         let client = pinned_client(&host, &addresses, timeout)?;
         let started = Instant::now();
         let response = match client

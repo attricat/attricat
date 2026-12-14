@@ -92,6 +92,22 @@ impl AttricatRepository {
         grant_kind: &str,
         grant_id: &str,
     ) -> Result<(), RepositoryError> {
+        self.grant_extension_destination(extension_id, grant_kind, grant_id, None)
+            .await
+    }
+
+    /// Grants like [`Self::grant_extension`], approving `destination` for a
+    /// host permission that targets a private network or takes its host
+    /// from configuration. It must be exactly the `host:port` the rule and
+    /// the current configuration resolve to; granting again with a new one
+    /// replaces the approval.
+    pub async fn grant_extension_destination(
+        &self,
+        extension_id: &str,
+        grant_kind: &str,
+        grant_id: &str,
+        destination: Option<&str>,
+    ) -> Result<(), RepositoryError> {
         if !matches!(
             grant_kind,
             GRANT_KIND_CAPABILITY
@@ -137,8 +153,34 @@ impl AttricatRepository {
                 "'{grant_id}' is not declared by this release"
             )));
         }
-        sqlx::query("INSERT INTO extension_grants (id, installation_id, grant_kind, grant_id) VALUES ($1, $2, $3, $4) ON CONFLICT (installation_id, grant_kind, grant_id) DO NOTHING")
-            .bind(Uuid::new_v4()).bind(current.id).bind(grant_kind).bind(grant_id).execute(&mut *transaction).await?;
+        let rule = (grant_kind == GRANT_KIND_HOST_PERMISSION)
+            .then(|| manifest.host_permission(grant_id))
+            .flatten();
+        match rule.filter(|rule| rule.needs_approval()) {
+            Some(rule) => {
+                let expected = rule.destination(&current.configuration).ok().flatten();
+                if expected.is_none() || destination != expected.as_deref() {
+                    return Err(RepositoryError::ExtensionDestinationMismatch {
+                        host_permission_id: grant_id.to_owned(),
+                        destination: expected,
+                    });
+                }
+            }
+            None if destination.is_some() => {
+                return Err(RepositoryError::InvalidExtension(format!(
+                    "'{grant_id}' takes no destination approval"
+                )));
+            }
+            None => {}
+        }
+        sqlx::query("INSERT INTO extension_grants (id, installation_id, grant_kind, grant_id, destination) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (installation_id, grant_kind, grant_id) DO UPDATE SET destination = EXCLUDED.destination, granted_at = CASE WHEN extension_grants.destination IS DISTINCT FROM EXCLUDED.destination THEN clock_timestamp() ELSE extension_grants.granted_at END")
+            .bind(Uuid::new_v4()).bind(current.id).bind(grant_kind).bind(grant_id).bind(destination).execute(&mut *transaction).await?;
+        let mut diagnostics = json!({"grant_id": grant_id});
+        if let (Some(rule), Some(destination)) = (rule, destination) {
+            diagnostics["destination"] = json!(destination);
+            diagnostics["private"] = json!(rule.private_destinations);
+            diagnostics["configured"] = json!(rule.host_from.is_some());
+        }
         self.write_extension_lifecycle(
             &mut transaction,
             &current,
@@ -146,7 +188,7 @@ impl AttricatRepository {
             Some(current.state),
             Some(current.state),
             grant_kind,
-            json!({"grant_id": grant_id}),
+            diagnostics,
         )
         .await?;
         self.commit_extension_mutation(transaction, "grant", &current.extension_id)
@@ -191,8 +233,16 @@ impl AttricatRepository {
                 "disable an extension before revoking a required grant",
             ));
         }
-        sqlx::query("DELETE FROM extension_grants WHERE installation_id = $1 AND grant_kind = $2 AND grant_id = $3")
-            .bind(current.id).bind(grant_kind).bind(grant_id).execute(&mut *transaction).await?;
+        let revoked: Option<Option<String>> = sqlx::query_scalar("DELETE FROM extension_grants WHERE installation_id = $1 AND grant_kind = $2 AND grant_id = $3 RETURNING destination")
+            .bind(current.id).bind(grant_kind).bind(grant_id).fetch_optional(&mut *transaction).await?;
+        let mut diagnostics = json!({"grant_id": grant_id});
+        // Revoking an approved private or configured destination names it.
+        if let Some(Some(destination)) = revoked {
+            let rule = manifest.host_permission(grant_id);
+            diagnostics["destination"] = json!(destination);
+            diagnostics["private"] = json!(rule.is_some_and(|rule| rule.private_destinations));
+            diagnostics["configured"] = json!(rule.is_some_and(|rule| rule.host_from.is_some()));
+        }
         // Links need every grant they were issued under; once one is
         // revoked they end, so granting it again never revives them.
         if grant_kind == GRANT_KIND_CAPABILITY
@@ -208,7 +258,7 @@ impl AttricatRepository {
             Some(current.state),
             Some(current.state),
             grant_kind,
-            json!({"grant_id": grant_id}),
+            diagnostics,
         )
         .await?;
         self.commit_extension_mutation(transaction, "revoke", &current.extension_id)
@@ -732,12 +782,21 @@ impl AttricatRepository {
         let manifest = self
             .installed_release_manifest(transaction, installation.installed_release_id)
             .await?;
-        let grants: Vec<(String, String)> = sqlx::query_as(
-            "SELECT grant_kind, grant_id FROM extension_grants WHERE installation_id = $1",
+        let rows: Vec<(String, String, Option<String>)> = sqlx::query_as(
+            "SELECT grant_kind, grant_id, destination FROM extension_grants WHERE installation_id = $1",
         )
         .bind(installation.id)
         .fetch_all(&mut **transaction)
         .await?;
+        let approved: HashMap<&str, &str> = rows
+            .iter()
+            .filter(|(kind, _, _)| kind == GRANT_KIND_HOST_PERMISSION)
+            .filter_map(|(_, id, destination)| Some((id.as_str(), destination.as_deref()?)))
+            .collect();
+        let grants: Vec<(String, String)> = rows
+            .iter()
+            .map(|(kind, id, _)| (kind.clone(), id.clone()))
+            .collect();
         for id in &manifest.permissions {
             if !grants
                 .iter()
@@ -756,6 +815,19 @@ impl AttricatRepository {
                     "required host permission '{}' has not been granted",
                     permission.id
                 )));
+            }
+            if !destination_approved(
+                permission,
+                &installation.configuration,
+                approved.get(permission.id.as_str()).copied(),
+            ) {
+                return Err(RepositoryError::ExtensionDestinationUnapproved {
+                    host_permission_id: permission.id.clone(),
+                    destination: permission
+                        .destination(&installation.configuration)
+                        .ok()
+                        .flatten(),
+                });
             }
         }
         for contract in &manifest.event_contracts.exports {

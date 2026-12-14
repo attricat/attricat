@@ -378,7 +378,24 @@ pub fn negotiated_ui_kit(range: &str) -> Option<Version> {
 #[serde(deny_unknown_fields)]
 pub struct HostPermission {
     pub id: String,
+    /// Fixed URL patterns. Empty exactly when the rule takes its host from
+    /// configuration (`host_from`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub matches: Vec<String>,
+    /// 1.7: the configuration field holding this rule's HTTPS origin, for a
+    /// service each installation picks. Requests reach only `paths` there,
+    /// and only once an administrator approved the configured host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_from: Option<String>,
+    /// 1.7: path prefixes ending in `/*` on the configured host
+    /// (`host_from` rules only).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub paths: Vec<String>,
+    /// 1.7: the destination may be on a private network (RFC 1918, unique
+    /// local, shared address space or loopback). Such a rule is usable only
+    /// once an administrator approved its exact host and port.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub private_destinations: bool,
     pub methods: Vec<String>,
     #[serde(default = "default_request_limit")]
     pub max_request_bytes: u64,
@@ -1173,6 +1190,22 @@ pub fn valid_id(value: &str, label: &str) -> Result<(), ManifestError> {
 pub struct ExtensionPackage {
     manifest: Manifest,
     artifacts: BTreeMap<String, Vec<u8>>,
+}
+
+/// Whether an approved private destination may resolve to `ip`: RFC 1918,
+/// shared address space (100.64/10), IPv6 unique local and loopback.
+/// Link-local (and with it cloud metadata endpoints), multicast, broadcast,
+/// unspecified and reserved addresses are never reachable.
+pub fn is_private_destination(ip: IpAddr) -> bool {
+    match ip.to_canonical() {
+        IpAddr::V4(ip) => {
+            let octets = ip.octets();
+            ip.is_private()
+                || ip.is_loopback()
+                || (octets[0] == 100 && (64..=127).contains(&octets[1]))
+        }
+        IpAddr::V6(ip) => ip.is_loopback() || ip.is_unique_local(),
+    }
 }
 
 /// Rejects loopback, private, link-local, multicast, documentation, and other

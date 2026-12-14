@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import type { GrantKind } from './constants';
 
-export type ExtensionGrant = { grant_kind: GrantKind; grant_id: string };
+export type ExtensionGrant = {
+  grant_kind: GrantKind;
+  grant_id: string;
+  destination?: string | null;
+};
 export type RequestedGrant = { kind: GrantKind; id: string };
 
 /** The parts of a manifest that request grants; the server validated the rest. */
@@ -69,3 +73,11 @@ export const requestsCapability = (manifest: unknown, capability: string) =>
   requestedGrants(manifest).some(
     (item) => item.kind === 'capability' && item.id === capability,
   );
+
+/**
+ * Host permissions whose destination must be approved and is not: requested
+ * ones, and granted ones whose configured host changed since.
+ */
+export const unapprovedDestinations = (
+  destinations: { approved: boolean }[],
+) => destinations.filter((item) => !item.approved);

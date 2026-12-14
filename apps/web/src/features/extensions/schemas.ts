@@ -339,7 +339,16 @@ const jsonValue: z.ZodType<unknown> = z.lazy(() =>
 const grantSchema = z.object({
   grant_kind: z.enum(grantKinds),
   grant_id: z.string(),
+  destination: z.string().nullable(),
   granted_at: z.string(),
+});
+/** A host permission an administrator approves for one exact destination. */
+const destinationSchema = z.object({
+  host_permission_id: z.string(),
+  destination: z.string().nullable(),
+  private: z.boolean(),
+  host_from: z.string().nullable(),
+  approved: z.boolean(),
 });
 const lifecycleSchema = z.object({
   id: z.uuid(),
@@ -396,6 +405,7 @@ export const installationSchema = z.object({
 const detailSchema = z.object({
   installation: installationSchema,
   grants: z.array(grantSchema),
+  destinations: z.array(destinationSchema),
 });
 export const discoveredSchema = z.object({
   registry_source: z.string(),
@@ -432,5 +442,6 @@ export const registryDetailsSchema = z.object({
 export { detailSchema };
 export type ExtensionInstallation = z.infer<typeof installationSchema>;
 export type ExtensionDetail = z.infer<typeof detailSchema>;
+export type HostPermissionDestination = z.infer<typeof destinationSchema>;
 export type ExtensionUpdate = z.infer<typeof extensionUpdateSchema>;
 export type DiscoveredRelease = z.infer<typeof releaseSchema>;

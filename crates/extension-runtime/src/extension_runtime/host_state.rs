@@ -566,14 +566,9 @@ impl HostState {
         }
         let rule = self
             .installation
-            .manifest
-            .host_permissions
-            .iter()
-            .chain(self.installation.manifest.optional_host_permissions.iter())
-            .find(|rule| {
-                rule.id == input.host_permission_id
-                    && self.installation.host_permission_grants.contains(&rule.id)
-                    && rule.allows_request(&url, method.as_str())
+            .granted_host_permission(&input.host_permission_id)
+            .filter(|rule| {
+                rule.allows_request(&url, method.as_str(), &self.installation.configuration)
             })
             .ok_or_else(|| "destination is not granted by a host permission".to_owned())?;
         let body = input.body.unwrap_or_default();
@@ -595,7 +590,7 @@ impl HostState {
             return Err("network request rate limit exceeded".into());
         }
         let timeout = Duration::from_millis(rule.timeout_ms);
-        let addresses = resolve_public_destination(host, port, timeout).await?;
+        let addresses = resolve_destination(host, port, timeout, rule.private_destinations).await?;
         let mut headers = network_v2::request_headers(
             input.headers.unwrap_or_default(),
             input.idempotency_key.as_deref(),

@@ -23,6 +23,7 @@ import {
 } from './extensionGrants';
 import { grantDescriptionKey, grantKindLabelKey } from './extensionPageUtils';
 import { grantExtension, revokeExtensionGrant } from './managementApi';
+import type { HostPermissionDestination } from './schemas';
 import { ActionsHeaderCell } from '../../components/ActionsHeaderCell';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -30,6 +31,8 @@ import { EmptyState } from '../../components/EmptyState';
 import { PermissionIcon } from '../../components/systemIcons';
 
 type ExtensionPermissionsSectionProps = {
+  /** Host permissions approved for one exact destination. */
+  destinations: HostPermissionDestination[];
   enabled: boolean;
   extensionId: string;
   grants: ExtensionGrant[];
@@ -38,6 +41,7 @@ type ExtensionPermissionsSectionProps = {
 };
 
 export const ExtensionPermissionsSection = ({
+  destinations,
   enabled,
   extensionId,
   grants,
@@ -46,10 +50,19 @@ export const ExtensionPermissionsSection = ({
 }: ExtensionPermissionsSectionProps) => {
   const { t } = useTranslation();
   const grant = useMutation({
-    mutationFn: ({ kind, id }: RequestedGrant) =>
-      grantExtension(extensionId, kind, id),
+    mutationFn: ({
+      kind,
+      id,
+      destination,
+    }: RequestedGrant & { destination?: string }) =>
+      grantExtension(extensionId, kind, id, destination),
     onSuccess: onChanged,
   });
+  const [approving, setApproving] = useState<HostPermissionDestination>();
+  const destinationOf = (kind: RequestedGrant['kind'], id: string) =>
+    kind === 'host_permission'
+      ? destinations.find((item) => item.host_permission_id === id)
+      : undefined;
   const revoke = useMutation({
     mutationFn: ({ kind, id }: RequestedGrant) =>
       revokeExtensionGrant(extensionId, kind, id),
@@ -66,9 +79,15 @@ export const ExtensionPermissionsSection = ({
   });
   const [confirmingGrantAll, setConfirmingGrantAll] = useState(false);
   const pending = pendingGrants(manifest, grants);
-  // The ID, with what granting it allows when the list explains it.
+  // A destination is approved one rule at a time, after reading it.
+  const grantable = pending.filter(
+    (item) => !destinationOf(item.kind, item.id),
+  );
+  // The ID, with what granting it allows when the list explains it, and
+  // the destination a private or configured rule reaches.
   const permissionCell = (kind: RequestedGrant['kind'], id: string) => {
     const description = grantDescriptionKey(kind, id);
+    const destination = destinationOf(kind, id);
     return (
       <TableCell sx={{ overflowWrap: 'break-word' }}>
         {id}
@@ -77,9 +96,43 @@ export const ExtensionPermissionsSection = ({
             {t(description)}
           </Typography>
         )}
+        {destination && (
+          <Typography color="text.secondary" variant="body2">
+            {destination.destination
+              ? t(
+                  destination.private
+                    ? 'extensions.destinationPrivate'
+                    : 'extensions.destination',
+                  { destination: destination.destination },
+                )
+              : t('extensions.destinationMissing', {
+                  field: destination.host_from,
+                })}
+          </Typography>
+        )}
       </TableCell>
     );
   };
+  // Opens the approval of a rule's destination, once there is one.
+  const approveButton = (destination: HostPermissionDestination) => (
+    <Button
+      aria-label={t('extensions.approveNamed', {
+        permission: permissionName(
+          'host_permission',
+          destination.host_permission_id,
+        ),
+      })}
+      disabled={!enabled || grant.isPending || !destination.destination}
+      onClick={() => {
+        grant.reset();
+        setApproving(destination);
+      }}
+      startIcon={<LockKeyholeOpenIcon />}
+      variant="outlined"
+    >
+      {t('extensions.approve')}
+    </Button>
+  );
   const permissionName = (kind: RequestedGrant['kind'], id: string) =>
     t('extensions.grantedPermission', {
       kind: t(grantKindLabelKey(kind)),
@@ -92,7 +145,7 @@ export const ExtensionPermissionsSection = ({
         <Typography component="h2" sx={{ flex: 1 }} variant="h6">
           {t('extensions.permissions')}
         </Typography>
-        {pending.length > 0 && (
+        {grantable.length > 0 && (
           <Button
             disabled={!enabled || grant.isPending}
             onClick={() => {
@@ -136,52 +189,78 @@ export const ExtensionPermissionsSection = ({
                     />
                   </TableCell>
                   <TableCell align="right">
-                    <Button
-                      aria-label={t('extensions.grantNamed', {
-                        permission: permissionName(item.kind, item.id),
-                      })}
-                      disabled={!enabled || grant.isPending}
-                      onClick={() => grant.mutate(item)}
-                      startIcon={<LockKeyholeOpenIcon />}
-                      variant="outlined"
-                    >
-                      {t('extensions.grant')}
-                    </Button>
+                    {destinationOf(item.kind, item.id) ? (
+                      approveButton(destinationOf(item.kind, item.id)!)
+                    ) : (
+                      <Button
+                        aria-label={t('extensions.grantNamed', {
+                          permission: permissionName(item.kind, item.id),
+                        })}
+                        disabled={!enabled || grant.isPending}
+                        onClick={() => grant.mutate(item)}
+                        startIcon={<LockKeyholeOpenIcon />}
+                        variant="outlined"
+                      >
+                        {t('extensions.grant')}
+                      </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
-              {grants.map((item) => (
-                <TableRow key={grantKey(item.grant_kind, item.grant_id)}>
-                  {permissionCell(item.grant_kind, item.grant_id)}
-                  <TableCell>{t(grantKindLabelKey(item.grant_kind))}</TableCell>
-                  <TableCell>
-                    <Chip
-                      color="success"
-                      label={t('extensions.permissionGranted')}
-                      size="small"
-                    />
-                  </TableCell>
-                  <TableCell align="right">
-                    <Button
-                      aria-label={t('extensions.revokeNamed', {
-                        permission: permissionName(
-                          item.grant_kind,
-                          item.grant_id,
-                        ),
-                      })}
-                      disabled={!enabled || revoke.isPending}
-                      onClick={() =>
-                        revoke.mutate({
-                          kind: item.grant_kind,
-                          id: item.grant_id,
-                        })
-                      }
-                    >
-                      {t('extensions.revoke')}
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {grants.map((item) => {
+                const destination = destinationOf(
+                  item.grant_kind,
+                  item.grant_id,
+                );
+                // A changed configured host needs approval again.
+                const unapproved = destination && !destination.approved;
+                return (
+                  <TableRow key={grantKey(item.grant_kind, item.grant_id)}>
+                    {permissionCell(item.grant_kind, item.grant_id)}
+                    <TableCell>
+                      {t(grantKindLabelKey(item.grant_kind))}
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        color={unapproved ? 'warning' : 'success'}
+                        label={t(
+                          unapproved
+                            ? 'extensions.permissionNeedsApproval'
+                            : 'extensions.permissionGranted',
+                        )}
+                        size="small"
+                      />
+                      {unapproved && item.destination && (
+                        <Typography color="text.secondary" variant="body2">
+                          {t('extensions.destinationPreviouslyApproved', {
+                            destination: item.destination,
+                          })}
+                        </Typography>
+                      )}
+                    </TableCell>
+                    <TableCell align="right">
+                      {unapproved && approveButton(destination)}
+                      <Button
+                        aria-label={t('extensions.revokeNamed', {
+                          permission: permissionName(
+                            item.grant_kind,
+                            item.grant_id,
+                          ),
+                        })}
+                        disabled={!enabled || revoke.isPending}
+                        onClick={() =>
+                          revoke.mutate({
+                            kind: item.grant_kind,
+                            id: item.grant_id,
+                          })
+                        }
+                      >
+                        {t('extensions.revoke')}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </TableContainer>
@@ -193,21 +272,56 @@ export const ExtensionPermissionsSection = ({
         maxWidth="sm"
         onClose={() => setConfirmingGrantAll(false)}
         onConfirm={() =>
-          grantAll.mutate(pending, {
+          grantAll.mutate(grantable, {
             onSuccess: () => setConfirmingGrantAll(false),
           })
         }
         open={confirmingGrantAll}
-        title={t('extensions.grantAllQuestion', { count: pending.length })}
+        title={t('extensions.grantAllQuestion', { count: grantable.length })}
       >
         {t('extensions.grantAllEffect')}
         <ul>
-          {pending.map((item) => (
+          {grantable.map((item) => (
             <li key={grantKey(item.kind, item.id)}>
               {permissionName(item.kind, item.id)}
             </li>
           ))}
         </ul>
+      </ConfirmDialog>
+      <ConfirmDialog
+        confirmLabel={t('extensions.approve')}
+        error={grant.error}
+        isPending={grant.isPending}
+        maxWidth="sm"
+        onClose={() => setApproving(undefined)}
+        onConfirm={() =>
+          approving?.destination &&
+          grant.mutate(
+            {
+              kind: 'host_permission',
+              id: approving.host_permission_id,
+              destination: approving.destination,
+            },
+            { onSuccess: () => setApproving(undefined) },
+          )
+        }
+        open={approving !== undefined}
+        title={t('extensions.approveQuestion', {
+          destination: approving?.destination,
+        })}
+      >
+        {approving?.private && (
+          <Typography sx={{ mb: 1 }}>
+            {t('extensions.approvePrivateEffect')}
+          </Typography>
+        )}
+        <Typography>
+          {approving?.host_from
+            ? t('extensions.approveConfiguredEffect', {
+                field: approving.host_from,
+              })
+            : t('extensions.approveFixedEffect')}
+        </Typography>
       </ConfirmDialog>
     </Paper>
   );

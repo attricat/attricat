@@ -17,7 +17,7 @@ use crate::{
     extensions::{
         ActionCondition, ActionConfirmation, ActionInvocation, CellDeclaration,
         ContributionTranslation, ContributionView, EditorDeclaration, FORM_ASSIST_CAPABILITY,
-        Manifest, RECORD_FIELD_NOTES_CAPABILITY, RenderingMode, SUPPORTED_HOST_API,
+        HostPermission, Manifest, RECORD_FIELD_NOTES_CAPABILITY, RenderingMode, SUPPORTED_HOST_API,
         UiContributionKind, UiOutlet, valid_contribution_key,
     },
 };
@@ -29,7 +29,7 @@ use super::{AttricatRepository, RepositoryError};
 const MAX_LIFECYCLE_PAGE: i64 = 200;
 /// `extension_grants.grant_kind` values.
 const GRANT_KIND_CAPABILITY: &str = "capability";
-const GRANT_KIND_HOST_PERMISSION: &str = "host_permission";
+pub const GRANT_KIND_HOST_PERMISSION: &str = "host_permission";
 const GRANT_KIND_EVENT_PUBLISH: &str = "event_publish";
 const GRANT_KIND_EVENT_SUBSCRIBE: &str = "event_subscribe";
 /// Longest diagnostic code a quarantine records, in bytes.
@@ -352,6 +352,9 @@ pub struct InstalledExtension {
 pub struct ExtensionGrant {
     pub grant_kind: String,
     pub grant_id: String,
+    /// The `host:port` approved with a private or configured host
+    /// permission.
+    pub destination: Option<String>,
     pub granted_at: DateTime<Utc>,
 }
 
@@ -380,9 +383,49 @@ pub struct ExtensionRuntimeInstallation {
     pub manifest: Arc<Manifest>,
     pub capability_grants: HashSet<String>,
     pub host_permission_grants: HashSet<String>,
+    /// The `host:port` approved with each private or configured host
+    /// permission grant.
+    pub host_permission_destinations: HashMap<String, String>,
     /// The development build of the server component that replaces the
     /// release's own, when `acli extension dev` stored one.
     pub dev_server_revision: Option<String>,
+}
+
+impl ExtensionRuntimeInstallation {
+    /// The host permission `id` when it is granted and, for a rule that
+    /// needs an approved destination, the approval still names the
+    /// destination the rule and configuration resolve to now.
+    pub fn granted_host_permission(&self, id: &str) -> Option<&HostPermission> {
+        self.manifest
+            .host_permission(id)
+            .filter(|rule| self.host_permission_grants.contains(&rule.id))
+            .filter(|rule| {
+                destination_approved(
+                    rule,
+                    &self.configuration,
+                    self.host_permission_destinations
+                        .get(&rule.id)
+                        .map(String::as_str),
+                )
+            })
+    }
+}
+
+/// Whether `approved` covers `rule` under `configuration`: always for a rule
+/// that needs no approval, otherwise only while it names the destination
+/// the rule resolves to now. A changed configured host needs approval again.
+pub fn destination_approved(
+    rule: &HostPermission,
+    configuration: &Value,
+    approved: Option<&str>,
+) -> bool {
+    if !rule.needs_approval() {
+        return true;
+    }
+    rule.destination(configuration)
+        .ok()
+        .flatten()
+        .is_some_and(|destination| approved == Some(destination.as_str()))
 }
 
 /// What the host knows of a record when it judges an action's `when`.
@@ -508,6 +551,7 @@ struct RuntimeInstallationRow {
     configuration: Value,
     grant_kinds: Vec<String>,
     grant_ids: Vec<String>,
+    grant_destinations: Vec<Option<String>>,
     dev_server_revision: Option<String>,
 }
 
@@ -554,7 +598,7 @@ impl AttricatRepository {
         extension_id: &str,
     ) -> Result<Vec<ExtensionGrant>, RepositoryError> {
         let installation = self.installed_extension(extension_id).await?;
-        Ok(sqlx::query_as("SELECT grant_kind, grant_id, granted_at FROM extension_grants WHERE installation_id = $1 ORDER BY grant_kind, grant_id")
+        Ok(sqlx::query_as("SELECT grant_kind, grant_id, destination, granted_at FROM extension_grants WHERE installation_id = $1 ORDER BY grant_kind, grant_id")
             .bind(installation.id).fetch_all(&self.pool).await?)
     }
 }

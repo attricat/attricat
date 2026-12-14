@@ -1700,6 +1700,9 @@ fn mediated_https_rules_reject_plaintext_and_match_only_granted_paths() {
     let rule = HostPermission {
         id: "api".into(),
         matches: vec!["https://*.example.com/v1/*".into()],
+        host_from: None,
+        paths: Vec::new(),
+        private_destinations: false,
         methods: vec!["POST".into()],
         max_request_bytes: 1,
         max_response_bytes: 1,
@@ -1713,20 +1716,28 @@ fn mediated_https_rules_reject_plaintext_and_match_only_granted_paths() {
     assert!(rule.validate().is_ok());
     assert!(rule.allows_request(
         &Url::parse("https://api.example.com/v1/items").unwrap(),
-        "POST"
+        "POST",
+        &serde_json::json!({})
     ));
-    assert!(!rule.allows_request(&Url::parse("https://example.com/v1/items").unwrap(), "POST"));
+    assert!(!rule.allows_request(
+        &Url::parse("https://example.com/v1/items").unwrap(),
+        "POST",
+        &serde_json::json!({})
+    ));
     assert!(!rule.allows_request(
         &Url::parse("https://api.example.com/v2/items").unwrap(),
-        "POST"
+        "POST",
+        &serde_json::json!({})
     ));
     assert!(!rule.allows_request(
         &Url::parse("http://api.example.com/v1/items").unwrap(),
-        "POST"
+        "POST",
+        &serde_json::json!({})
     ));
     assert!(!rule.allows_request(
         &Url::parse("https://api.example.com/v1/%2e%2e/admin").unwrap(),
-        "POST"
+        "POST",
+        &serde_json::json!({})
     ));
     let plaintext = HostPermission {
         matches: vec!["http://api.example.com/v1/*".into()],
@@ -1851,12 +1862,13 @@ fn host_permission_budgets_headers_and_queries_are_bounded() {
     let rule = manifest.host_permission("admin").unwrap();
     assert_eq!(rule.rate_limit.unwrap().burst(), 40);
     let signed = Url::parse("https://shop.example.com/admin/upload?X-Amz-Signature=abc").unwrap();
-    assert!(rule.allows_request_with_query(&signed, "POST"));
-    assert!(!rule.allows_request(&signed, "POST"));
+    assert!(rule.allows_request_with_query(&signed, "POST", &serde_json::json!({})));
+    assert!(!rule.allows_request(&signed, "POST", &serde_json::json!({})));
     let token = manifest.host_permission("token").unwrap();
     assert!(!token.allows_request_with_query(
         &Url::parse("https://shop.example.com/oauth/token?x=1").unwrap(),
-        "POST"
+        "POST",
+        &serde_json::json!({})
     ));
     for header in ["set-cookie", "X-Upper", ""] {
         let mut invalid = export_manifest();
@@ -1921,4 +1933,196 @@ fn accepts_the_blueprint_picker_capability() {
     assert!(value.validate(SUPPORTED_HOST_API).is_ok());
     value.optional_permissions = vec!["client.blueprints.list".into()];
     assert!(value.validate(SUPPORTED_HOST_API).is_err());
+}
+
+fn rule(value: serde_json::Value) -> HostPermission {
+    let mut base = serde_json::json!({"id": "render", "methods": ["POST"]});
+    base.as_object_mut()
+        .unwrap()
+        .extend(value.as_object().unwrap().clone());
+    serde_json::from_value(base).unwrap()
+}
+
+#[test]
+fn private_rules_name_one_exact_approvable_host() {
+    let private = rule(
+        serde_json::json!({"matches": ["https://render.internal:8443/v1/*"], "private_destinations": true}),
+    );
+    assert!(private.validate().is_ok());
+    assert!(private.needs_approval());
+    assert_eq!(
+        private
+            .destination(&serde_json::json!({}))
+            .unwrap()
+            .as_deref(),
+        Some("render.internal:8443")
+    );
+    for matches in [
+        serde_json::json!(["https://localhost/*"]),
+        serde_json::json!(["https://10.1.2.3/*"]),
+    ] {
+        assert!(
+            rule(serde_json::json!({"matches": matches, "private_destinations": true}))
+                .validate()
+                .is_ok(),
+            "{matches}"
+        );
+        // A public rule still refuses them.
+        assert!(
+            rule(serde_json::json!({"matches": matches}))
+                .validate()
+                .is_err()
+        );
+    }
+    for matches in [
+        // Link-local and cloud metadata stay unreachable even with approval.
+        serde_json::json!(["https://169.254.169.254/*"]),
+        serde_json::json!(["https://*.internal/*"]),
+        serde_json::json!(["https://a.internal/*", "https://b.internal/*"]),
+        serde_json::json!(["https://a.internal/*", "https://a.internal:8443/*"]),
+    ] {
+        assert!(
+            rule(serde_json::json!({"matches": matches, "private_destinations": true}))
+                .validate()
+                .is_err(),
+            "{matches}"
+        );
+    }
+    let public = rule(serde_json::json!({"matches": ["https://api.example.com/*"]}));
+    assert!(!public.needs_approval());
+    assert_eq!(public.destination(&serde_json::json!({})).unwrap(), None);
+}
+
+#[test]
+fn approvable_private_addresses_exclude_link_local_and_reserved_ranges() {
+    for value in [
+        "10.0.0.1",
+        "172.16.0.1",
+        "192.168.1.1",
+        "100.64.0.1",
+        "127.0.0.1",
+        "::1",
+        "fd12::1",
+        "::ffff:10.0.0.1",
+    ] {
+        assert!(is_private_destination(value.parse().unwrap()), "{value}");
+    }
+    for value in [
+        "169.254.169.254",
+        "fe80::1",
+        "0.0.0.0",
+        "224.0.0.1",
+        "255.255.255.255",
+        "192.0.2.1",
+        "8.8.8.8",
+        "::",
+    ] {
+        assert!(!is_private_destination(value.parse().unwrap()), "{value}");
+    }
+}
+
+#[test]
+fn configured_rules_reach_only_their_paths_on_the_configured_origin() {
+    let configured = rule(serde_json::json!({"host_from": "render_url", "paths": ["/render/*"]}));
+    assert!(configured.validate().is_ok());
+    assert!(configured.needs_approval());
+    let configuration = serde_json::json!({"render_url": "https://Render.Example.com"});
+    assert_eq!(
+        configured.destination(&configuration).unwrap().as_deref(),
+        Some("render.example.com:443")
+    );
+    let url = |raw: &str| Url::parse(raw).unwrap();
+    assert!(configured.allows_request(
+        &url("https://render.example.com/render/pdf"),
+        "POST",
+        &configuration
+    ));
+    for refused in [
+        "https://render.example.com/other/pdf",
+        "https://render.example.com:8443/render/pdf",
+        "https://other.example.com/render/pdf",
+        "https://render.example.com/render/%2e%2e/admin",
+    ] {
+        assert!(
+            !configured.allows_request(&url(refused), "POST", &configuration),
+            "{refused}"
+        );
+    }
+    assert!(!configured.allows_request(
+        &url("https://render.example.com/render/pdf"),
+        "POST",
+        &serde_json::json!({})
+    ));
+    for origin in [
+        "http://render.example.com",
+        "https://render.example.com/render",
+        "https://user@render.example.com",
+        "https://render.example.com?x=1",
+        "https://localhost",
+        "https://10.0.0.5",
+        "not a url",
+    ] {
+        assert!(
+            configured
+                .destination(&serde_json::json!({"render_url": origin}))
+                .is_err(),
+            "{origin}"
+        );
+    }
+    let private = rule(serde_json::json!({
+        "host_from": "render_url", "paths": ["/*"], "private_destinations": true
+    }));
+    assert!(private.validate().is_ok());
+    assert_eq!(
+        private
+            .destination(&serde_json::json!({"render_url": "https://10.0.0.5:9443/"}))
+            .unwrap()
+            .as_deref(),
+        Some("10.0.0.5:9443")
+    );
+    assert!(
+        private
+            .destination(&serde_json::json!({"render_url": "https://169.254.169.254"}))
+            .is_err()
+    );
+    assert_eq!(
+        private
+            .destination(&serde_json::json!({"render_url": "https://[fd00::1]"}))
+            .unwrap()
+            .as_deref(),
+        Some("[fd00::1]:443")
+    );
+    for invalid in [
+        serde_json::json!({"host_from": "render_url"}),
+        serde_json::json!({"host_from": "render_url", "paths": ["/a/*"], "matches": ["https://a.example.com/*"]}),
+        serde_json::json!({"paths": ["/a/*"], "matches": ["https://a.example.com/*"]}),
+        serde_json::json!({"host_from": "render_url", "paths": ["/a"]}),
+        serde_json::json!({"host_from": "render_url", "paths": ["/a/*/b/*"]}),
+        serde_json::json!({"host_from": "render_url", "paths": ["//a/*"]}),
+        serde_json::json!({"host_from": "bad field", "paths": ["/*"]}),
+    ] {
+        assert!(rule(invalid.clone()).validate().is_err(), "{invalid}");
+    }
+}
+
+#[test]
+fn a_configured_host_must_be_a_declared_string_field() {
+    let mut value = manifest();
+    value.host_permissions[0] = rule(serde_json::json!({"host_from": "url", "paths": ["/*"]}));
+    // The base manifest declares `url` as a string.
+    assert!(value.validate(SUPPORTED_HOST_API).is_ok());
+    value.host_permissions[0].host_from = Some("missing".into());
+    assert!(value.validate(SUPPORTED_HOST_API).is_err());
+    value.configuration = None;
+    value.host_permissions[0].host_from = Some("url".into());
+    assert!(value.validate(SUPPORTED_HOST_API).is_err());
+}
+
+#[test]
+fn rules_without_the_new_fields_serialize_as_before() {
+    let public = rule(serde_json::json!({"matches": ["https://api.example.com/*"]}));
+    let serialized = serde_json::to_value(&public).unwrap();
+    for field in ["host_from", "paths", "private_destinations"] {
+        assert!(serialized.get(field).is_none(), "{field}");
+    }
 }

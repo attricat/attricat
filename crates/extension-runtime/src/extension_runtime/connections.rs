@@ -647,10 +647,8 @@ async fn token_endpoint_call(
         return Err(TokenError::Invalid("token endpoints must be HTTPS".into()));
     }
     let rule = installation
-        .manifest
-        .host_permission(&kind.host_permission)
-        .filter(|rule| installation.host_permission_grants.contains(&rule.id))
-        .filter(|rule| rule.allows_request_with_query(&url, "POST"))
+        .granted_host_permission(&kind.host_permission)
+        .filter(|rule| rule.allows_request_with_query(&url, "POST", &installation.configuration))
         .ok_or_else(|| {
             TokenError::Invalid("the token endpoint is not granted to the connection kind".into())
         })?;
@@ -670,7 +668,7 @@ async fn token_endpoint_call(
         .port_or_known_default()
         .ok_or_else(|| TokenError::Invalid("token URL needs a port".into()))?;
     let timeout = Duration::from_millis(rule.timeout_ms);
-    let addresses = resolve_public_destination(&host, port, timeout)
+    let addresses = resolve_destination(&host, port, timeout, rule.private_destinations)
         .await
         .map_err(TokenError::Temporary)?;
     let client = pinned_client(&host, &addresses, timeout).map_err(TokenError::Temporary)?;

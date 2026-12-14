@@ -37,8 +37,8 @@ use crate::{
         BlueprintConnectorJob, ClientExtensionContribution, CreateExtensionOperationSchedule,
         ExtensionGrant, ExtensionHttpDelivery, ExtensionLifecycleRecord,
         ExtensionOperationArtifact, ExtensionOperationRun, ExtensionOperationSchedule,
-        ExtensionStorageEntry, ExtensionStorageError, InstalledExtension, RepositoryError,
-        StartExtensionOperation,
+        ExtensionStorageEntry, ExtensionStorageError, GRANT_KIND_HOST_PERMISSION,
+        InstalledExtension, RepositoryError, StartExtensionOperation,
     },
     storage::{ObjectStoreError, StoredObject},
 };
@@ -197,6 +197,21 @@ impl From<ExtensionLifecycleRecord> for LifecycleResponse {
 pub(super) struct ExtensionDetailResponse {
     installation: InstallationResponse,
     grants: Vec<ExtensionGrant>,
+    /// Every host permission that needs an approved destination, with the
+    /// destination it reaches under the current configuration.
+    destinations: Vec<HostPermissionDestination>,
+}
+
+#[derive(Serialize)]
+pub(super) struct HostPermissionDestination {
+    host_permission_id: String,
+    /// The `host:port` to approve; `None` while the configuration names no
+    /// usable origin.
+    destination: Option<String>,
+    private: bool,
+    host_from: Option<String>,
+    /// Whether the grant's approval names `destination`.
+    approved: bool,
 }
 
 #[derive(Deserialize)]
@@ -216,6 +231,9 @@ pub(super) struct ConfigurationRequest {
 pub(super) struct GrantRequest {
     grant_kind: String,
     grant_id: String,
+    /// The `host:port` approved with a private or configured host permission.
+    #[serde(default)]
+    destination: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -294,9 +312,36 @@ pub(super) async fn detail(
 ) -> Result<Json<ExtensionDetailResponse>, ApiError> {
     let installation = repository.installed_extension(&extension_id).await?;
     let grants = repository.extension_grants(&extension_id).await?;
+    let destinations = serde_json::from_value::<Manifest>(installation.manifest.clone())
+        .map(|manifest| {
+            manifest
+                .host_permissions
+                .iter()
+                .chain(&manifest.optional_host_permissions)
+                .filter(|rule| rule.needs_approval())
+                .map(|rule| {
+                    let destination = rule.destination(&installation.configuration).ok().flatten();
+                    let approved = grants.iter().any(|grant| {
+                        grant.grant_kind == GRANT_KIND_HOST_PERMISSION
+                            && grant.grant_id == rule.id
+                            && destination.is_some()
+                            && grant.destination == destination
+                    });
+                    HostPermissionDestination {
+                        host_permission_id: rule.id.clone(),
+                        destination,
+                        private: rule.private_destinations,
+                        host_from: rule.host_from.clone(),
+                        approved,
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     Ok(Json(ExtensionDetailResponse {
         installation: installation.into(),
         grants,
+        destinations,
     }))
 }
 
@@ -500,7 +545,12 @@ pub(super) async fn grant(
     ApiJson(input): ApiJson<GrantRequest>,
 ) -> Result<StatusCode, ApiError> {
     repository
-        .grant_extension(&extension_id, &input.grant_kind, &input.grant_id)
+        .grant_extension_destination(
+            &extension_id,
+            &input.grant_kind,
+            &input.grant_id,
+            input.destination.as_deref(),
+        )
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }

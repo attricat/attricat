@@ -31,8 +31,9 @@ use crate::{
     },
     extensions::{ExtensionPackage, Manifest},
     repository::{
-        AttricatRepository, InstalledExtension, PlannedExtensionInstall, RepositoryError,
-        extension_manifest_sha256, required_extension_grants,
+        AttricatRepository, GRANT_KIND_HOST_PERMISSION, InstalledExtension,
+        PlannedExtensionInstall, RepositoryError, extension_manifest_sha256,
+        required_extension_grants,
     },
     solution_packs::{ValidatedSolutionPack, parse_version_req},
     storage::ObjectStore,
@@ -471,14 +472,26 @@ async fn install_planned_extension(
         .into_iter()
         .map(|grant| (grant.grant_kind, grant.grant_id))
         .collect::<HashSet<_>>();
+    // A pack never approves a private or configured destination: an
+    // administrator approves the exact host, then enables the extension.
+    let mut awaits_approval = false;
     for (grant_kind, grant_id) in required_extension_grants(&manifest) {
+        if manifest
+            .host_permission(&grant_id)
+            .is_some_and(|rule| grant_kind == GRANT_KIND_HOST_PERMISSION && rule.needs_approval())
+        {
+            awaits_approval = true;
+            continue;
+        }
         if !granted.contains(&(grant_kind.to_owned(), grant_id.clone())) {
             repository
                 .grant_extension(&planned.extension_id, grant_kind, &grant_id)
                 .await?;
         }
     }
-    repository.enable_extension(&planned.extension_id).await?;
+    if !awaits_approval {
+        repository.enable_extension(&planned.extension_id).await?;
+    }
     Ok(())
 }
 

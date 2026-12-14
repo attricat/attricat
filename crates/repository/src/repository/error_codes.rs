@@ -81,6 +81,8 @@ error_codes! {
     // `job_errors`.
     ExportJobResyncFailed = "export_job_resync_failed",
     ExtensionAlreadyInstalled = "extension_already_installed",
+    ExtensionDestinationMismatch = "extension_destination_mismatch",
+    ExtensionDestinationUnapproved = "extension_destination_unapproved",
     ExtensionInputFileUnavailable = "extension_input_file_unavailable",
     FileAttributeReadonly = "file_attribute_readonly",
     FileCardinalityExceeded = "file_cardinality_exceeded",
@@ -772,6 +774,20 @@ impl RepositoryError {
             Self::ExtensionInputFileUnavailable => {
                 plain(Conflict, Code::ExtensionInputFileUnavailable)
             }
+            Self::ExtensionDestinationMismatch {
+                host_permission_id,
+                destination,
+            } => plain(Unprocessable, Code::ExtensionDestinationMismatch).with_details(json!({
+                "host_permission_id": host_permission_id,
+                "destination": destination,
+            })),
+            Self::ExtensionDestinationUnapproved {
+                host_permission_id,
+                destination,
+            } => plain(Conflict, Code::ExtensionDestinationUnapproved).with_details(json!({
+                "host_permission_id": host_permission_id,
+                "destination": destination,
+            })),
             Self::ExportMappingConflict(_) => plain(Conflict, Code::Conflict),
             Self::CodeTaken(resource) => {
                 plain(Conflict, Code::CodeTaken).with_details(json!({ "resource": resource }))

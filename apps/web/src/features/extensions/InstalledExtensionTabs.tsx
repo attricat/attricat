@@ -18,7 +18,11 @@ import {
   secretsReadCapability,
   type InstalledExtensionTab,
 } from './constants';
-import { pendingGrants, requestsCapability } from './extensionGrants';
+import {
+  pendingGrants,
+  requestsCapability,
+  unapprovedDestinations,
+} from './extensionGrants';
 import { extensionSecretsOptions } from './queryOptions';
 import { ExtensionSecretsSection } from './ExtensionSecretsSection';
 import { ExtensionConfigurationSection } from './ExtensionConfigurationSection';
@@ -83,8 +87,13 @@ export const InstalledExtensionTabs = ({
   // The export status lists records across the workspace, so it needs
   // workspace-wide read access.
   const canReadRecords = useCan(capabilities.recordsRead);
-  const { grants, installation } = detail;
-  const pending = pendingGrants(installation.manifest, grants).length;
+  const { destinations, grants, installation } = detail;
+  // A granted rule whose configured host changed needs approval again.
+  const pending =
+    pendingGrants(installation.manifest, grants).length +
+    unapprovedDestinations(destinations).filter((item) =>
+      grants.some((grant) => grant.grant_id === item.host_permission_id),
+    ).length;
   const manifest = manifestExportsSchema.safeParse(installation.manifest).data;
   const webhooks = manifestWebhooks(installation.manifest);
   // Listing secrets, even by name, needs extension management.
@@ -169,6 +178,7 @@ export const InstalledExtensionTabs = ({
           <ExtensionPermissionsSection
             enabled={canManage}
             extensionId={extensionId}
+            destinations={destinations}
             grants={grants}
             manifest={installation.manifest}
             onChanged={onChanged}

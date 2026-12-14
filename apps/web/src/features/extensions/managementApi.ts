@@ -142,14 +142,16 @@ export const configureExtension = (id: string, configuration: unknown) =>
     installationSchema,
     jsonRequest('PUT', { configuration }),
   );
+/** Grants a permission; `destination` approves a private or configured host. */
 export const grantExtension = (
   id: string,
   grant_kind: GrantKind,
   grant_id: string,
+  destination?: string,
 ) =>
   requestNoContent(
     `${extensionPath(id)}/grants`,
-    jsonRequest('POST', { grant_kind, grant_id }),
+    jsonRequest('POST', { grant_kind, grant_id, destination }),
   );
 export const revokeExtensionGrant = (
   id: string,

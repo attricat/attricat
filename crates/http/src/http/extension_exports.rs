@@ -370,8 +370,14 @@ fn with_redirect_uri(mut connection: ExtensionConnection) -> ExtensionConnection
     connection
 }
 
-/// Checks a token or device endpoint against the kind's host permission.
-fn check_endpoint(manifest: &Manifest, rule_id: &str, url: &str) -> Result<(), ApiError> {
+/// Checks a token or device endpoint against the kind's host permission,
+/// whose configured host the installation's `configuration` names.
+fn check_endpoint(
+    manifest: &Manifest,
+    configuration: &Value,
+    rule_id: &str,
+    url: &str,
+) -> Result<(), ApiError> {
     bounded_chars(url, "endpoint URL", MAX_CONNECTION_URL_CHARS)?;
     let parsed = url::Url::parse(url).map_err(|_| {
         ApiError::unprocessable(ErrorCode::HttpsRequired, "endpoint URLs must be HTTPS URLs")
@@ -379,7 +385,7 @@ fn check_endpoint(manifest: &Manifest, rule_id: &str, url: &str) -> Result<(), A
     })?;
     if !manifest
         .host_permission(rule_id)
-        .is_some_and(|rule| rule.allows_request_with_query(&parsed, "POST"))
+        .is_some_and(|rule| rule.allows_request_with_query(&parsed, "POST", configuration))
     {
         return Err(ApiError::invalid_input(
             "the endpoint is not covered by the connection kind's host permission".into(),
@@ -425,10 +431,20 @@ pub(super) async fn create_connection(
     }
     bounded_secret(input.client_secret.as_ref(), "client_secret")?;
     bounded_secret(input.refresh_token.as_ref(), "refresh_token")?;
-    check_endpoint(&manifest, &kind.host_permission, &input.token_url)?;
+    check_endpoint(
+        &manifest,
+        &installed.configuration,
+        &kind.host_permission,
+        &input.token_url,
+    )?;
     let device_code = input.grant_type == GrantType::DeviceCode.as_str();
     match (&input.device_authorization_url, device_code) {
-        (Some(url), true) => check_endpoint(&manifest, &kind.host_permission, url)?,
+        (Some(url), true) => check_endpoint(
+            &manifest,
+            &installed.configuration,
+            &kind.host_permission,
+            url,
+        )?,
         (None, true) => {
             return Err(ApiError::invalid_input(
                 "the device code grant needs device_authorization_url".into(),
@@ -532,7 +548,12 @@ pub(super) async fn update_connection(
         bounded_text(scope, "scope")?;
     }
     if let Some(url) = &input.token_url {
-        check_endpoint(&manifest, &current.host_permission_id, url)?;
+        check_endpoint(
+            &manifest,
+            &installed.configuration,
+            &current.host_permission_id,
+            url,
+        )?;
     }
     if let Some(url) = &input.device_authorization_url {
         if current.grant_type != GrantType::DeviceCode.as_str() {
@@ -540,7 +561,12 @@ pub(super) async fn update_connection(
                 "device_authorization_url applies only to the device code grant".into(),
             ));
         }
-        check_endpoint(&manifest, &current.host_permission_id, url)?;
+        check_endpoint(
+            &manifest,
+            &installed.configuration,
+            &current.host_permission_id,
+            url,
+        )?;
     }
     if let Some(url) = input
         .authorization_url

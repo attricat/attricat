@@ -300,6 +300,12 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             },
         );
     }
+    if let Some(path) = &extensions.private_egress_ca_file {
+        let pem = std::fs::read(path)
+            .map_err(|error| format!("cannot read EXTENSION_PRIVATE_EGRESS_CA_FILE: {error}"))?;
+        extension_runtime::use_private_egress_certificates(pem)
+            .map_err(|error| format!("EXTENSION_PRIVATE_EGRESS_CA_FILE: {error}"))?;
+    }
     if let Some(egress) = &extensions.development_egress {
         let extra_root_certificates_pem = match &egress.ca_file {
             Some(path) => std::fs::read(path)

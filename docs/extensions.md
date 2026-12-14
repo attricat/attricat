@@ -193,12 +193,53 @@ operation class: each outbound request must additionally be matched to a
 granted host-permission rule. Attricat capabilities remain separate from egress.
 
 A host-permission rule has a stable ID, one or more URL patterns, explicit
-methods, and non-zero request/response byte limits and timeout. V1 patterns
-allow only `http` or `https`, an exact host or leftmost `*.` subdomain wildcard,
+methods, and non-zero request/response byte limits and timeout. Patterns
+allow only `https`, an exact host or leftmost `*.` subdomain wildcard,
 an optional exact numeric port, and a path prefix ending in `/*`. They reject
-queries, fragments, userinfo, wildcard schemes/hosts, arbitrary ports,
-localhost, and loopback/private/link-local/unspecified IP destinations.
-Redirects are never followed. A rule may also declare `allow_query` (requests
+queries, fragments, userinfo, wildcard schemes/hosts, IPv6 literals, arbitrary
+ports, localhost, and loopback/private/link-local/unspecified IP destinations.
+Redirects are never followed.
+
+Since host API 1.7 a rule may reach two kinds of destination that an
+administrator approves for one installation, as an exact `host:port`:
+
+- **Private destinations.** `private_destinations: true` lets the rule's
+  destination resolve to a private address: RFC 1918, shared address space
+  (`100.64.0.0/10`), IPv6 unique local or loopback. Link-local (and with it
+  cloud metadata endpoints), multicast, broadcast, unspecified and reserved
+  addresses stay unreachable. Its patterns must name one exact host and port
+  (no wildcard), which may then be `localhost` or a private IPv4 literal.
+  Every resolved address must still be public or one of those private ones;
+  the connection stays pinned to them, TLS is verified, and redirects are
+  refused. Certificates of private services may come from the deployment's
+  `EXTENSION_PRIVATE_EGRESS_CA_FILE`, which is trusted only for connections
+  to private addresses.
+- **Configured hosts.** `host_from: "<field>"` with `paths: ["/prefix/*", …]`
+  replaces `matches`: the rule's HTTPS origin is the configuration field
+  `<field>`, which the configuration schema must declare as a string, and
+  requests reach only `paths` there. The value is an origin
+  (`https://host[:port]`, no path, query or credentials). Any public host is
+  allowed; `localhost` and private addresses only when the rule also has
+  `private_destinations`.
+
+Such a rule is granted with the destination it reaches now:
+`POST /extensions/{id}/grants` with `{grant_kind: "host_permission",
+grant_id, destination: "host:port"}`, refused with
+`422 extension_destination_mismatch` (whose `details.destination` names the
+expected one) otherwise. The broker checks the approval on every call, against
+the destination the rule and the current configuration resolve to. Changing a
+configured host therefore withdraws it at once: the installation stays
+enabled, but requests through that rule are refused as not granted until the
+new host is approved, and a disabled installation cannot be enabled
+(`409 extension_destination_unapproved`) while a required rule's approval is
+stale. Revoking the grant removes the approval. The management API returns
+each grant's approved `destination` and, under `destinations`, every such rule
+with its current destination and whether it is approved; the web app shows
+them on the **Permissions** tab, where each is approved on its own (never by
+**Grant all**). Approving and revoking write a lifecycle record whose
+diagnostics carry `destination`, `private` and `configured`, beside the
+generic audit event. A solution pack never approves one: it leaves the
+extension disabled for an administrator. A rule may also declare `allow_query` (requests
 through `network.request.v2` and transfer v2 may carry query strings),
 `response_headers` (extra response headers v2 returns) and a `rate_limit`
 budget; see [Export platform](#export-platform-attricathost-11).
@@ -217,7 +258,8 @@ host-permission grant. Quarantine may occur from any installed state; direct
 re-enablement revalidates the installed release and its configuration before
 handlers resume. Upgrade snapshots a newly selected installed release and keeps
 what still applies (`upgrade_extension`): grants the release still declares,
-except a host permission whose rule changed; configuration that validates
+except a host permission whose rule changed (with its approved destination,
+which an unchanged rule keeps); configuration that validates
 against the new schema; scoped configuration of the same version; and schedules
 whose operation, input and configuration snapshot still fit. A formerly enabled
 installation stays enabled unless a required grant is missing, its configuration
@@ -448,7 +490,8 @@ A component with `network.request` calls `network.request.v1` with
 `headers`, and optional `secret_headers` entries (`secret`, `header`, optional
 `prefix`). The host rechecks the exact enabled release, configuration,
 capabilities, grants, and matching host-permission rule on every call. It only
-allows query-free HTTPS, validates every DNS answer as public before connecting,
+allows query-free HTTPS, validates every DNS answer as public (or, for an
+approved private rule, as an approvable private address) before connecting,
 pins the connection to those checked addresses, verifies TLS, disables
 redirects, streams bounded request/response bodies, applies each rule's timeout
 and byte limits, and admits each request against its rule's request budget
@@ -692,7 +735,8 @@ POST is rejected unless the
 permission declares `idempotent_delivery: true`; only declare it for a target
 that documents support for that idempotency key. Both calls need
 `network.request`, a granted host permission with nonzero `max_transfer_bytes`
-(maximum 1 GiB), HTTPS, public DNS/IPs, and no redirects, proxies, URL query,
+(maximum 1 GiB), HTTPS, public DNS/IPs (or approved private ones), and no
+redirects, proxies, URL query,
 URL credentials or ambient sockets. Grants and secrets are resolved anew per
 call. The legacy `network.request.v1` remains capped at 1 MiB and is not a
 file-transfer API.

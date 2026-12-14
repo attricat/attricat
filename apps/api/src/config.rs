@@ -286,6 +286,9 @@ pub struct ExtensionsConfig {
     /// Development only: egress overrides that let the extension broker
     /// reach local marketplace mocks. Requires `ATTRICAT_DEVTOOLS`.
     pub development_egress: Option<DevelopmentEgressConfig>,
+    /// `EXTENSION_PRIVATE_EGRESS_CA_FILE`: a PEM bundle of certificate
+    /// authorities the broker trusts for approved private destinations only.
+    pub private_egress_ca_file: Option<String>,
 }
 
 /// `EXTENSION_DEV_EGRESS_RESOLVE` (`host=ip:port,*.suffix=ip:port`) and
@@ -535,6 +538,7 @@ impl Config {
                 oauth_callback_url: oauth_callback_url(source)?,
                 oauth_return_url: oauth_return_url(source)?,
                 development_egress: development_egress(source, devtools_enabled)?,
+                private_egress_ca_file: source.owned("EXTENSION_PRIVATE_EGRESS_CA_FILE"),
             },
             retention: RetentionConfig::from_values(get)
                 .map_err(|error| format!("invalid retention configuration: {error}"))?,

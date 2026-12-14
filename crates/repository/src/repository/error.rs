@@ -527,6 +527,23 @@ pub enum RepositoryError {
     ExtensionAlreadyInstalled,
     #[error("the file for this action is no longer available; choose it again")]
     ExtensionInputFileUnavailable,
+    /// A grant of a host permission named no destination, or not the one
+    /// its rule and the configuration resolve to now (`None` when the
+    /// configuration names no usable one).
+    #[error(
+        "host permission '{host_permission_id}' must be approved for the destination it reaches now"
+    )]
+    ExtensionDestinationMismatch {
+        host_permission_id: String,
+        destination: Option<String>,
+    },
+    /// A required host permission's approved destination is not the one it
+    /// reaches now, so the extension cannot be enabled.
+    #[error("host permission '{host_permission_id}' needs its destination approved again")]
+    ExtensionDestinationUnapproved {
+        host_permission_id: String,
+        destination: Option<String>,
+    },
     #[error("{0}")]
     ExportMappingConflict(String),
     #[error("invalid domain event: {0}")]
