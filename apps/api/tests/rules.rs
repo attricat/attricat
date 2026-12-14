@@ -1927,3 +1927,62 @@ async fn a_record_deleted_during_a_run_keeps_no_open_finding(pool: PgPool) {
     assert_eq!(open, 0);
     server.abort();
 }
+
+/// A save that waits for a concurrent revision sees that revision, so it is
+/// refused as stale instead of finding no rule.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_save_waiting_for_a_concurrent_revision_is_refused_as_stale(pool: PgPool) {
+    let (base_url, server, rule_id, _) = setup_rule(&pool).await;
+    let client = authenticated_client();
+    // Hold the rule as a concurrent save would, and save version 2 once the
+    // request waits on it.
+    let mut concurrent = pool.begin().await.unwrap();
+    sqlx::query("SELECT 1 FROM rule_lifecycles WHERE rule_id = $1 FOR UPDATE")
+        .bind(rule_id)
+        .execute(&mut *concurrent)
+        .await
+        .unwrap();
+    let warning = RULE.replace("severity: error", "severity: warning");
+    let request = tokio::spawn(
+        client
+            .put(format!("{base_url}/rules/{rule_id}"))
+            .json(&json!({ "definition": warning, "expected_version": 1 }))
+            .send(),
+    );
+    loop {
+        let waiting: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM pg_stat_activity
+                            WHERE datname = current_database() AND wait_event_type = 'Lock')",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        if waiting {
+            break;
+        }
+        sleep(Duration::from_millis(10)).await;
+    }
+    sqlx::query(
+        "INSERT INTO rules (id, workspace_id, blueprint_id, context_id, code, name, version, definition, definition_hash, compiled_plan, created_by_user_id)
+         SELECT id, workspace_id, blueprint_id, context_id, code, name, 2, definition, definition_hash, compiled_plan, created_by_user_id
+         FROM rules WHERE id = $1 AND version = 1",
+    )
+    .bind(rule_id)
+    .execute(&mut *concurrent)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE rule_lifecycles SET current_version = 2 WHERE rule_id = $1")
+        .bind(rule_id)
+        .execute(&mut *concurrent)
+        .await
+        .unwrap();
+    concurrent.commit().await.unwrap();
+    let stale = expect_error(
+        request.await.unwrap().unwrap(),
+        StatusCode::CONFLICT,
+        "stale_rule",
+    )
+    .await;
+    assert_eq!(stale["error"]["details"], json!({ "version": 2 }));
+    server.abort();
+}

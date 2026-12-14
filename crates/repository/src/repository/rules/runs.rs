@@ -71,8 +71,10 @@ impl AttricatRepository {
         check_manual_idempotency_key(&input.idempotency_key)?;
         let ws = self.workspace_id.0;
         let mut tx = self.pool.begin().await?;
+        self.lock_rule_lifecycle(&mut tx, rule_id, LifecycleLock::Share)
+            .await?;
         let current: Option<(i64, String, Uuid, String, bool)> = sqlx::query_as(AssertSqlSafe(format!(
-            "SELECT r.version,r.code,r.blueprint_id,r.definition_hash,l.enabled FROM {CURRENT_RULES} WHERE l.workspace_id=$1 AND l.rule_id=$2 FOR SHARE OF l"
+            "SELECT r.version,r.code,r.blueprint_id,r.definition_hash,l.enabled FROM {CURRENT_RULES} WHERE l.workspace_id=$1 AND l.rule_id=$2"
         )))
         .bind(ws)
         .bind(rule_id)

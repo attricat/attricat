@@ -33,6 +33,15 @@ pub const DRY_RUN_FAILURE_SAMPLE: i64 = 50;
 const RULE_FIELDS: &str = "r.id,r.blueprint_id,r.context_id,r.code,r.name,r.version,r.definition,r.definition_hash,r.compiled_plan,l.enabled,(SELECT min(x.created_at) FROM rules x WHERE x.workspace_id=r.workspace_id AND x.id=r.id) AS created_at,r.created_at AS updated_at";
 /// Each rule joined to its current revision.
 const CURRENT_RULES: &str = "rule_lifecycles l JOIN rules r ON r.workspace_id=l.workspace_id AND r.id=l.rule_id AND r.version=l.current_version";
+/// How [`AttricatRepository::lock_rule_lifecycle`] locks a rule.
+#[derive(Clone, Copy)]
+pub(super) enum LifecycleLock {
+    /// For changing the rule.
+    Update,
+    /// For reading its current revision while it must not change.
+    Share,
+}
+
 const REVISION_FIELDS: &str =
     "id AS rule_id,version,name,definition,definition_hash,created_by_user_id,created_at";
 
@@ -69,6 +78,32 @@ pub struct RuleCandidateResult {
 }
 
 impl AttricatRepository {
+    /// Locks a rule's lifecycle row on its own, before its current revision
+    /// is read. A locking read over [`CURRENT_RULES`] would, after waiting
+    /// for a concurrent revision, recheck the new lifecycle row against the
+    /// superseded revision row and find no rule at all.
+    pub(super) async fn lock_rule_lifecycle(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        id: Uuid,
+        lock: LifecycleLock,
+    ) -> Result<(), RepositoryError> {
+        let sql = match lock {
+            LifecycleLock::Update => {
+                "SELECT 1 FROM rule_lifecycles WHERE workspace_id=$1 AND rule_id=$2 FOR UPDATE"
+            }
+            LifecycleLock::Share => {
+                "SELECT 1 FROM rule_lifecycles WHERE workspace_id=$1 AND rule_id=$2 FOR SHARE"
+            }
+        };
+        sqlx::query(sql)
+            .bind(self.workspace_id.0)
+            .bind(id)
+            .execute(&mut **tx)
+            .await?;
+        Ok(())
+    }
+
     /// Rules, optionally of one blueprint, with the revisions they skip.
     pub async fn list_rules(
         &self,
@@ -277,8 +312,10 @@ impl AttricatRepository {
         let compiled = compile_rule(&input.definition)?;
         let ws = self.workspace_id.0;
         let mut tx = self.pool.begin().await?;
+        self.lock_rule_lifecycle(&mut tx, id, LifecycleLock::Update)
+            .await?;
         let current: Option<(i64, String, Uuid, String, bool)> = sqlx::query_as(AssertSqlSafe(format!(
-            "SELECT r.version,r.code,r.blueprint_id,r.definition_hash,l.enabled FROM {CURRENT_RULES} WHERE l.workspace_id=$1 AND l.rule_id=$2 FOR UPDATE OF l"
+            "SELECT r.version,r.code,r.blueprint_id,r.definition_hash,l.enabled FROM {CURRENT_RULES} WHERE l.workspace_id=$1 AND l.rule_id=$2"
         )))
         .bind(ws)
         .bind(id)
@@ -377,8 +414,10 @@ impl AttricatRepository {
         accept_existing_violations: bool,
     ) -> Result<(), RepositoryError> {
         let ws = self.workspace_id.0;
+        self.lock_rule_lifecycle(tx, id, LifecycleLock::Update)
+            .await?;
         let current: Option<(i64, Uuid, serde_json::Value, bool)> = sqlx::query_as(AssertSqlSafe(format!(
-            "SELECT r.version,r.blueprint_id,r.compiled_plan,(NOT l.enabled AND l.disabled_at IS NOT NULL) FROM {CURRENT_RULES} WHERE l.workspace_id=$1 AND l.rule_id=$2 FOR UPDATE OF l"
+            "SELECT r.version,r.blueprint_id,r.compiled_plan,(NOT l.enabled AND l.disabled_at IS NOT NULL) FROM {CURRENT_RULES} WHERE l.workspace_id=$1 AND l.rule_id=$2"
         )))
         .bind(ws)
         .bind(id)
