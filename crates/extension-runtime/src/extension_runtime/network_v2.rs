@@ -33,7 +33,7 @@ static LOWERED_BUDGETS: std::sync::LazyLock<std::sync::Mutex<BudgetCache>> =
 static BUDGET_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Response headers every request returns.
-const DEFAULT_RESPONSE_HEADERS: [&str; 3] = ["content-type", "etag", "retry-after"];
+pub(super) const DEFAULT_RESPONSE_HEADERS: [&str; 3] = ["content-type", "etag", "retry-after"];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

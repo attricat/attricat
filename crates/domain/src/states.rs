@@ -363,6 +363,18 @@ crate::code_enum! {
     }
 }
 
+crate::code_enum! {
+    /// Where an extension operation's brokered HTTP exchange stands.
+    pub enum HttpExchangeState (UnknownHttpExchangeState: "HTTP exchange state") {
+        /// Sent without a recorded response, so it may or may not have applied.
+        Uncertain => "uncertain",
+        /// Answered; the response body, if any, is an input artifact.
+        Completed => "completed",
+        /// Answered with a body larger than the rule allows, which was not kept.
+        TooLarge => "too_large",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -394,6 +406,11 @@ mod tests {
             HttpDeliveryState::ALL,
             HttpDeliveryState::as_str,
             HttpDeliveryState::parse,
+        );
+        crate::codes::assert_codes_round_trip(
+            HttpExchangeState::ALL,
+            HttpExchangeState::as_str,
+            HttpExchangeState::parse,
         );
         crate::codes::assert_codes_round_trip(
             HandlerAttemptStatus::ALL,

@@ -118,6 +118,7 @@ pub const CATALOG_RESET_TABLES: &[(&str, CatalogResetHandling)] = {
         ("extension_lifecycle_records", Kept),
         ("extension_operation_artifacts", Wiped),
         ("extension_operation_http_deliveries", Wiped),
+        ("extension_operation_http_exchanges", Wiped),
         ("extension_operation_http_inputs", Wiped),
         ("extension_operation_object_cleanup", Partial),
         ("extension_operation_output_chunks", Wiped),
@@ -215,6 +216,7 @@ pub const CATALOG_RESET_TABLES: &[(&str, CatalogResetHandling)] = {
 const WIPED_IN_ORDER: &[&str] = &[
     "extension_handler_attempts",
     "extension_operation_http_deliveries",
+    "extension_operation_http_exchanges",
     "extension_operation_http_inputs",
     "extension_operation_output_staging",
     "extension_operation_output_chunks",

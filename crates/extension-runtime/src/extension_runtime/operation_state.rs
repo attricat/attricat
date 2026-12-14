@@ -369,6 +369,34 @@ impl OperationState {
         Ok(())
     }
 
+    /// `artifacts.publish-input` (1.7): makes a completed input the host
+    /// wrote for this run the output `name`, without copying it through the
+    /// component. Reading the input and writing an output are both needed.
+    pub(super) async fn artifacts_publish_input(
+        &mut self,
+        artifact_id: String,
+        name: String,
+    ) -> Result<String, String> {
+        self.require_artifact_access(ARTIFACTS_READ_CAPABILITY)
+            .await?;
+        self.require_artifact_access(ARTIFACTS_WRITE_CAPABILITY)
+            .await?;
+        let artifact_id = artifact_id
+            .parse::<Uuid>()
+            .map_err(|_| "invalid input artifact handle")?;
+        self.repository
+            .publish_extension_input(
+                self.run_id,
+                &self.installation.extension_id,
+                self.installation.installed_release_id,
+                artifact_id,
+                &name,
+            )
+            .await
+            .map(|output| output.to_string())
+            .map_err(|error| error.to_string())
+    }
+
     pub(super) async fn artifacts_finalize_output(
         &mut self,
         name: String,

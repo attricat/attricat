@@ -1,4 +1,4 @@
-//! Host implementation of the `attricat:host` ABI, currently 1.6.0.
+//! Host implementation of the `attricat:host` ABI, currently 1.7.0.
 //!
 //! Every import is linked for every invocation; the host instantiates the
 //! component once and loads only the export the invocation needs, so a
@@ -26,9 +26,9 @@ pub(super) mod host_unified {
         inline: "
             package attricat:host-bindings;
             world host {
-                include attricat:host/attricat-extension@1.6.0;
-                include attricat:host/webhook-extension@1.6.0;
-                include attricat:host/command-extension@1.6.0;
+                include attricat:host/attricat-extension@1.7.0;
+                include attricat:host/webhook-extension@1.7.0;
+                include attricat:host/command-extension@1.7.0;
             }
         ",
         world: "attricat:host-bindings/host",
@@ -229,6 +229,10 @@ impl wit::transfer::Host for UnifiedState {
     async fn open_record_file(&mut self, request: String) -> Result<String, String> {
         <OperationState as wit::transfer::Host>::open_record_file(self.run()?, request).await
     }
+
+    async fn exchange_v1(&mut self, request: String) -> Result<String, String> {
+        <OperationState as wit::transfer::Host>::exchange_v1(self.run()?, request).await
+    }
 }
 
 impl wit::clock::Host for UnifiedState {
@@ -325,6 +329,10 @@ impl wit::artifacts::Host for UnifiedState {
 
     async fn finalize_output(&mut self, name: String) -> Result<String, String> {
         self.run()?.artifacts_finalize_output(name).await
+    }
+
+    async fn publish_input(&mut self, artifact_id: String, name: String) -> Result<String, String> {
+        self.run()?.artifacts_publish_input(artifact_id, name).await
     }
 }
 

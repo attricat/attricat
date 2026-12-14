@@ -27,16 +27,85 @@ async fn echo(request: Request) -> Json<Value> {
     Json(json!({"path": request.uri().path(), "method": request.method().as_str()}))
 }
 
+/// Every request the service received: path, `Idempotency-Key` and
+/// `Authorization`.
+pub(crate) static RECEIVED: std::sync::Mutex<Vec<Value>> = std::sync::Mutex::new(Vec::new());
+
+/// What `/svc/render` puts before the request body it echoes.
+pub(crate) const RENDERED_PREFIX: &[u8] = b"%PDF-1.4 rendered\n";
+/// The body size `/svc/large` and `/svc/large-stream` answer with.
+pub(crate) const LARGE_RESPONSE_BYTES: usize = 4096;
+
+/// Render-service endpoints for exchanges: an echo with a PDF prefix, a
+/// body that stalls after it began, oversized bodies with and without a
+/// length, and an empty answer.
+async fn render(request: Request) -> axum::response::Response {
+    use axum::response::IntoResponse as _;
+    let (parts, body) = request.into_parts();
+    let body = axum::body::to_bytes(body, 1 << 20).await.unwrap();
+    let header = |name: &str| {
+        parts
+            .headers
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned)
+    };
+    RECEIVED.lock().unwrap().push(json!({
+        "path": parts.uri.path(),
+        "idempotency_key": header("idempotency-key"),
+        "authorization": header("authorization"),
+    }));
+    // `/svc/<endpoint>/<key>`: each test run uses its own key.
+    match parts.uri.path().split('/').nth(2).unwrap_or_default() {
+        "render" => (
+            [
+                ("content-type", "application/pdf"),
+                ("x-render-id", "r-1"),
+                ("set-cookie", "session=leak"),
+            ],
+            [RENDERED_PREFIX, &body[..]].concat(),
+        )
+            .into_response(),
+        "slow" => {
+            let stream = async_stream::stream! {
+                yield Ok::<_, std::io::Error>(bytes::Bytes::from_static(b"%PDF-1.4 partial"));
+                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                yield Ok(bytes::Bytes::from_static(b" late"));
+            };
+            (
+                [("content-type", "application/pdf")],
+                axum::body::Body::from_stream(stream),
+            )
+                .into_response()
+        }
+        "large" => vec![b'x'; LARGE_RESPONSE_BYTES].into_response(),
+        "large-stream" => {
+            let stream = async_stream::stream! {
+                for _ in 0..LARGE_RESPONSE_BYTES / 512 {
+                    yield Ok::<_, std::io::Error>(bytes::Bytes::from(vec![b'x'; 512]));
+                }
+            };
+            axum::body::Body::from_stream(stream).into_response()
+        }
+        "empty" => axum::http::StatusCode::NO_CONTENT.into_response(),
+        _ => {
+            Json(json!({"path": parts.uri.path(), "method": parts.method.as_str()})).into_response()
+        }
+    }
+}
+
 /// One service for the whole test binary, like the brokered egress mock:
 /// the private CA is process-wide.
-fn private_service() -> u16 {
+pub(crate) fn private_service() -> u16 {
     static SERVICE: std::sync::OnceLock<u16> = std::sync::OnceLock::new();
     *SERVICE.get_or_init(|| {
         let (sender, receiver) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             let runtime = tokio::runtime::Runtime::new().unwrap();
             runtime.block_on(async move {
-                let router = Router::new().fallback(any(echo));
+                let router = Router::new()
+                    .route("/svc/{*path}", any(render))
+                    .fallback(any(echo));
                 sender.send(serve_private_tls(router).await).unwrap();
                 std::future::pending::<()>().await;
             });

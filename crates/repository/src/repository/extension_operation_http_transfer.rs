@@ -2,25 +2,37 @@
 //! Delivery is recorded *before* I/O. A crash after that point has an uncertain
 //! outcome and the host will never automatically send it again.
 use super::extension_operation_artifacts::{
-    ARTIFACT_COLUMNS, MAX_OPERATION_RUN_ARTIFACT_BYTES, MAX_OPERATION_WORKSPACE_ARTIFACT_BYTES,
-    valid_artifact_media_type,
+    ARTIFACT_COLUMNS, MAX_OPERATION_ARTIFACT_BYTES, MAX_OPERATION_RUN_ARTIFACT_BYTES,
+    MAX_OPERATION_WORKSPACE_ARTIFACT_BYTES, valid_artifact_media_type,
 };
 use super::{AttricatRepository, ExtensionOperationArtifact, RepositoryError};
-use attricat_domain::states::HttpDeliveryState;
+use attricat_domain::states::{HttpDeliveryState, HttpExchangeState};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
+use serde_json::Value;
 use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 const MAX_HTTP_INPUT_BYTES: i64 = 16 * 1024 * 1024;
+/// Where inputs the host writes for a run (transfers, exchanges, opened
+/// record files) are stored.
+pub(super) const HTTP_INPUT_KEY_PREFIX: &str = "extension-operation-http-inputs/v1/";
 
 fn denied() -> RepositoryError {
     RepositoryError::InvalidExtension("HTTP transfer is not authorized".into())
 }
 
+/// `ExtensionHttpDelivery::kind`: a `deliver-output` transfer.
+const DELIVERY_KIND: &str = "delivery";
+/// `ExtensionHttpDelivery::kind`: an `exchange-v1` transfer.
+const EXCHANGE_KIND: &str = "exchange";
+
 #[derive(Debug, Serialize, sqlx::FromRow)]
 pub struct ExtensionHttpDelivery {
     pub id: Uuid,
+    /// `delivery` or `exchange`.
+    pub kind: String,
+    /// The delivery or exchange key.
     pub delivery_key: String,
     #[sqlx(try_from = "String")]
     pub state: HttpDeliveryState,
@@ -37,6 +49,19 @@ pub struct CompletedHttpInput<'a> {
     pub sha256: &'a str,
 }
 
+/// A recorded exchange; `Send` is one this call starts.
+#[derive(Debug)]
+pub enum ExchangeState {
+    Send(Uuid),
+    Completed {
+        status: u16,
+        headers: Value,
+        artifact_id: Option<Uuid>,
+    },
+    TooLarge(u16),
+    Uncertain,
+}
+
 #[derive(Debug)]
 pub enum DeliveryState {
     Send(Uuid),
@@ -50,8 +75,12 @@ impl AttricatRepository {
         &self,
         run: Uuid,
     ) -> Result<Vec<ExtensionHttpDelivery>, RepositoryError> {
-        sqlx::query_as("SELECT d.id,d.delivery_key,d.state,d.http_status,d.created_at,d.updated_at FROM extension_operation_http_deliveries d JOIN extension_operation_runs r ON r.id=d.operation_run_id AND r.workspace_id=d.workspace_id WHERE d.operation_run_id=$1 AND d.workspace_id=$2 ORDER BY d.created_at DESC LIMIT 100")
-            .bind(run).bind(self.workspace_id()).fetch_all(&self.pool).await.map_err(Into::into)
+        // An answered exchange succeeded or failed by its status, whether or
+        // not its body was kept.
+        sqlx::query_as("SELECT * FROM (SELECT d.id,$3::text AS kind,d.delivery_key,d.state,d.http_status,d.created_at,d.updated_at FROM extension_operation_http_deliveries d JOIN extension_operation_runs r ON r.id=d.operation_run_id AND r.workspace_id=d.workspace_id WHERE d.operation_run_id=$1 AND d.workspace_id=$2 UNION ALL SELECT e.id,$4::text,e.exchange_key,CASE WHEN e.http_status IS NULL THEN $5 WHEN e.http_status BETWEEN 200 AND 299 THEN $6 ELSE $7 END,e.http_status,e.created_at,e.updated_at FROM extension_operation_http_exchanges e JOIN extension_operation_runs r ON r.id=e.operation_run_id AND r.workspace_id=e.workspace_id WHERE e.operation_run_id=$1 AND e.workspace_id=$2) history ORDER BY created_at DESC LIMIT 100")
+            .bind(run).bind(self.workspace_id()).bind(DELIVERY_KIND).bind(EXCHANGE_KIND)
+            .bind(HttpDeliveryState::Uncertain.as_str()).bind(HttpDeliveryState::Succeeded.as_str()).bind(HttpDeliveryState::Failed.as_str())
+            .fetch_all(&self.pool).await.map_err(Into::into)
     }
 
     pub async fn previous_extension_http_input(
@@ -77,10 +106,50 @@ impl AttricatRepository {
         max_bytes: i64,
         media_type: &str,
     ) -> Result<ExtensionOperationArtifact, RepositoryError> {
-        if max_bytes <= 0
-            || max_bytes > MAX_HTTP_INPUT_BYTES
-            || !valid_artifact_media_type(media_type)
-        {
+        self.begin_input_artifact(
+            run,
+            extension,
+            release,
+            max_bytes,
+            MAX_HTTP_INPUT_BYTES,
+            media_type,
+        )
+        .await
+    }
+
+    /// Reserves an input artifact for an exchange's response body, which may
+    /// be as large as one artifact's quota.
+    pub async fn begin_extension_exchange_response(
+        &self,
+        run: Uuid,
+        extension: &str,
+        release: Uuid,
+        max_bytes: i64,
+        media_type: &str,
+    ) -> Result<ExtensionOperationArtifact, RepositoryError> {
+        self.begin_input_artifact(
+            run,
+            extension,
+            release,
+            max_bytes,
+            MAX_OPERATION_ARTIFACT_BYTES,
+            media_type,
+        )
+        .await
+    }
+
+    /// Reserves `max_bytes` (at most `limit`) of the run's and workspace's
+    /// artifact quotas for an input the host is about to write.
+    async fn begin_input_artifact(
+        &self,
+        run: Uuid,
+        extension: &str,
+        release: Uuid,
+        max_bytes: i64,
+        limit: i64,
+        media_type: &str,
+    ) -> Result<ExtensionOperationArtifact, RepositoryError> {
+        if max_bytes <= 0 || max_bytes > limit || !valid_artifact_media_type(media_type) {
             return Err(denied());
         }
         let mut tx = self.pool.begin().await?;
@@ -99,7 +168,7 @@ impl AttricatRepository {
         }
         let artifact: ExtensionOperationArtifact = sqlx::query_as(AssertSqlSafe(format!("INSERT INTO extension_operation_artifacts AS a(id,workspace_id,extension_id,installed_release_id,operation_run_id,direction,state,media_type,content_length,object_key) VALUES($1,$2,$3,$4,$5,'input','incomplete',$6,$7,$8) RETURNING {ARTIFACT_COLUMNS}")))
             .bind(Uuid::new_v4()).bind(self.workspace_id()).bind(extension).bind(release).bind(run).bind(media_type).bind(max_bytes)
-            .bind(format!("extension-operation-http-inputs/v1/{}", Uuid::new_v4())).fetch_one(&mut *tx).await?;
+            .bind(format!("{HTTP_INPUT_KEY_PREFIX}{}", Uuid::new_v4())).fetch_one(&mut *tx).await?;
         tx.commit().await?;
         Ok(artifact)
     }
@@ -112,11 +181,8 @@ impl AttricatRepository {
     ) -> Result<(), RepositoryError> {
         let mut tx = self.pool.begin().await?;
         self.ensure_task_fence(&mut tx).await?;
-        let row: Option<Uuid> = sqlx::query_scalar("UPDATE extension_operation_artifacts SET state='completed',content_length=$4,checksum_sha256=$5,completed_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=$1 AND workspace_id=$2 AND operation_run_id=$3 AND direction='input' AND state='incomplete' AND content_length >= $4 AND EXISTS(SELECT 1 FROM extension_operation_runs WHERE id=$3 AND workspace_id=$2 AND status='leased') RETURNING id")
-            .bind(artifact).bind(self.workspace_id()).bind(run).bind(input.length).bind(input.sha256).fetch_optional(&mut *tx).await?;
-        if row.is_none() {
-            return Err(denied());
-        }
+        self.complete_input_artifact(&mut tx, artifact, run, input.length, input.sha256)
+            .await?;
         sqlx::query("INSERT INTO extension_operation_http_inputs(workspace_id,operation_run_id,transfer_key,artifact_id,source_etag,request_digest) VALUES($1,$2,$3,$4,$5,$6)")
             .bind(self.workspace_id()).bind(run).bind(input.transfer_key).bind(artifact).bind(input.source_etag).bind(input.request_digest).execute(&mut *tx).await?;
         tx.commit().await?;
@@ -200,6 +266,150 @@ impl AttricatRepository {
             .bind(id).bind(self.workspace_id()).bind(if reqwest::StatusCode::from_u16(status).is_ok_and(|status| status.is_success()) { HttpDeliveryState::Succeeded } else { HttpDeliveryState::Failed }.as_str()).bind(i32::from(status)).execute(&mut *tx).await?;
         tx.commit().await?;
         Ok(())
+    }
+}
+
+impl AttricatRepository {
+    /// Completes a reserved input with its final length and checksum; the
+    /// unused part of its reservation returns to the quotas.
+    async fn complete_input_artifact(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        artifact: Uuid,
+        run: Uuid,
+        length: i64,
+        sha256: &str,
+    ) -> Result<(), RepositoryError> {
+        let row: Option<Uuid> = sqlx::query_scalar("UPDATE extension_operation_artifacts SET state='completed',content_length=$4,checksum_sha256=$5,completed_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=$1 AND workspace_id=$2 AND operation_run_id=$3 AND direction='input' AND state='incomplete' AND content_length >= $4 AND EXISTS(SELECT 1 FROM extension_operation_runs WHERE id=$3 AND workspace_id=$2 AND status='leased') RETURNING id")
+            .bind(artifact).bind(self.workspace_id()).bind(run).bind(length).bind(sha256).fetch_optional(&mut **tx).await?;
+        row.map(|_| ()).ok_or_else(denied)
+    }
+
+    /// The recorded state of an exchange key, without starting one, so a
+    /// replay spends no request budget or token. The same key with another
+    /// request is refused.
+    pub async fn previous_extension_http_exchange(
+        &self,
+        run: Uuid,
+        key: &str,
+        digest: &str,
+    ) -> Result<Option<ExchangeState>, RepositoryError> {
+        let row: Option<ExchangeRow> = sqlx::query_as("SELECT request_digest,state,http_status,response_headers,response_artifact_id FROM extension_operation_http_exchanges WHERE operation_run_id=$1 AND workspace_id=$2 AND exchange_key=$3")
+            .bind(run).bind(self.workspace_id()).bind(key).fetch_optional(&self.pool).await?;
+        row.map(|row| row.state(digest)).transpose()
+    }
+
+    /// Records an exchange as uncertain before any network I/O; a crash
+    /// after this point never sends it again. Returns the recorded state
+    /// when the key was already used.
+    pub async fn begin_extension_http_exchange(
+        &self,
+        run: Uuid,
+        key: &str,
+        request_artifact: Uuid,
+        digest: &str,
+    ) -> Result<ExchangeState, RepositoryError> {
+        let mut tx = self.pool.begin().await?;
+        self.ensure_task_fence(&mut tx).await?;
+        let valid: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM extension_operation_runs r JOIN extension_operation_artifacts a ON a.operation_run_id=r.id WHERE r.id=$1 AND r.workspace_id=$2 AND r.status='leased' AND a.id=$3 AND a.state='completed')")
+            .bind(run).bind(self.workspace_id()).bind(request_artifact).fetch_one(&mut *tx).await?;
+        if !valid {
+            return Err(denied());
+        }
+        let existing: Option<ExchangeRow> = sqlx::query_as("SELECT request_digest,state,http_status,response_headers,response_artifact_id FROM extension_operation_http_exchanges WHERE operation_run_id=$1 AND workspace_id=$2 AND exchange_key=$3 FOR UPDATE")
+            .bind(run).bind(self.workspace_id()).bind(key).fetch_optional(&mut *tx).await?;
+        if let Some(row) = existing {
+            return row.state(digest);
+        }
+        let id = Uuid::new_v4();
+        sqlx::query("INSERT INTO extension_operation_http_exchanges(id,workspace_id,operation_run_id,exchange_key,request_artifact_id,request_digest) VALUES($1,$2,$3,$4,$5,$6)")
+            .bind(id).bind(self.workspace_id()).bind(run).bind(key).bind(request_artifact).bind(digest).execute(&mut *tx).await?;
+        tx.commit().await?;
+        Ok(ExchangeState::Send(id))
+    }
+
+    /// Forgets an exchange that provably applied nothing (the connection
+    /// failed, or a connection's token was refused), so it may be sent again.
+    pub async fn forget_extension_http_exchange(&self, id: Uuid) -> Result<(), RepositoryError> {
+        let mut tx = self.pool.begin().await?;
+        self.ensure_task_fence(&mut tx).await?;
+        sqlx::query("DELETE FROM extension_operation_http_exchanges WHERE id=$1 AND workspace_id=$2 AND state='uncertain'")
+            .bind(id).bind(self.workspace_id()).execute(&mut *tx).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    /// Records an answered exchange, completing the input that holds its
+    /// body (`response` = artifact, length and SHA-256) in the same
+    /// transaction.
+    pub async fn complete_extension_http_exchange(
+        &self,
+        id: Uuid,
+        run: Uuid,
+        status: u16,
+        headers: &Value,
+        response: Option<(Uuid, i64, &str)>,
+    ) -> Result<(), RepositoryError> {
+        let mut tx = self.pool.begin().await?;
+        self.ensure_task_fence(&mut tx).await?;
+        if let Some((artifact, length, sha256)) = response {
+            self.complete_input_artifact(&mut tx, artifact, run, length, sha256)
+                .await?;
+        }
+        let updated = sqlx::query("UPDATE extension_operation_http_exchanges SET state=$3,http_status=$4,response_headers=$5,response_artifact_id=$6,updated_at=clock_timestamp() WHERE id=$1 AND workspace_id=$2 AND state='uncertain'")
+            .bind(id).bind(self.workspace_id()).bind(HttpExchangeState::Completed.as_str()).bind(i32::from(status)).bind(headers).bind(response.map(|(artifact, _, _)| artifact))
+            .execute(&mut *tx).await?;
+        if updated.rows_affected() != 1 {
+            return Err(denied());
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+
+    /// Records an exchange answered with a body larger than its rule allows.
+    /// The request applied, so it is never sent again.
+    pub async fn exchange_response_too_large(
+        &self,
+        id: Uuid,
+        status: u16,
+    ) -> Result<(), RepositoryError> {
+        let mut tx = self.pool.begin().await?;
+        self.ensure_task_fence(&mut tx).await?;
+        sqlx::query("UPDATE extension_operation_http_exchanges SET state=$3,http_status=$4,updated_at=clock_timestamp() WHERE id=$1 AND workspace_id=$2 AND state='uncertain'")
+            .bind(id).bind(self.workspace_id()).bind(HttpExchangeState::TooLarge.as_str()).bind(i32::from(status))
+            .execute(&mut *tx).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+}
+
+#[derive(sqlx::FromRow)]
+struct ExchangeRow {
+    request_digest: String,
+    state: String,
+    http_status: Option<i32>,
+    response_headers: Value,
+    response_artifact_id: Option<Uuid>,
+}
+
+impl ExchangeRow {
+    fn state(self, digest: &str) -> Result<ExchangeState, RepositoryError> {
+        if self.request_digest != digest {
+            return Err(denied());
+        }
+        Ok(
+            match (HttpExchangeState::parse(&self.state), self.http_status) {
+                (Some(HttpExchangeState::Completed), Some(status)) => ExchangeState::Completed {
+                    status: status as u16,
+                    headers: self.response_headers,
+                    artifact_id: self.response_artifact_id,
+                },
+                (Some(HttpExchangeState::TooLarge), Some(status)) => {
+                    ExchangeState::TooLarge(status as u16)
+                }
+                _ => ExchangeState::Uncertain,
+            },
+        )
     }
 }
 

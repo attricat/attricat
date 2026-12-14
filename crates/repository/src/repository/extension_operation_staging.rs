@@ -5,6 +5,7 @@ use super::extension_operation_artifacts::{
     ARTIFACT_COLUMNS, MAX_OPERATION_ARTIFACT_BYTES, MAX_OPERATION_RUN_ARTIFACT_BYTES,
     MAX_OPERATION_WORKSPACE_ARTIFACT_BYTES, SHA256_HEX_LEN, valid_artifact_media_type,
 };
+use super::extension_operation_http_transfer::HTTP_INPUT_KEY_PREFIX;
 use super::{AttricatRepository, ExtensionOperationArtifact, RepositoryError};
 use sqlx::AssertSqlSafe;
 use uuid::Uuid;
@@ -173,6 +174,69 @@ impl AttricatRepository {
         sqlx::query_as(AssertSqlSafe(format!("SELECT {ARTIFACT_COLUMNS} FROM extension_operation_artifacts a WHERE id=$1 AND workspace_id=$2 AND operation_run_id=$3")))
             .bind(id).bind(self.workspace_id()).bind(run).fetch_optional(&self.pool).await?
             .ok_or_else(|| invalid("run artifact is missing"))
+    }
+
+    /// Makes a completed input the host wrote for this run (a transfer's or
+    /// exchange's response, an opened record file) the run's output `name`.
+    /// The output shares the input's stored object, which expires with the
+    /// run like both rows, and counts against the artifact quotas again.
+    /// Publishing the same input under the same name returns the same
+    /// output; a name already used for anything else is refused.
+    pub async fn publish_extension_input(
+        &self,
+        run: Uuid,
+        extension: &str,
+        release: Uuid,
+        input: Uuid,
+        name: &str,
+    ) -> Result<Uuid, RepositoryError> {
+        if !valid_name(name) {
+            return Err(invalid("invalid output name"));
+        }
+        let mut tx = self.pool.begin().await?;
+        self.ensure_task_fence(&mut tx).await?;
+        self.lock_artifact_quota(&mut tx).await?;
+        let source: Option<ExtensionOperationArtifact> = sqlx::query_as(AssertSqlSafe(format!("SELECT {ARTIFACT_COLUMNS} FROM extension_operation_artifacts a JOIN extension_operation_runs r ON r.id=a.operation_run_id WHERE a.id=$1 AND a.workspace_id=$2 AND a.operation_run_id=$3 AND a.extension_id=$4 AND a.installed_release_id=$5 AND a.direction='input' AND a.state='completed' AND r.status='leased'")))
+            .bind(input).bind(self.workspace_id()).bind(run).bind(extension).bind(release).fetch_optional(&mut *tx).await?;
+        let Some(source) = source else {
+            return Err(invalid("operation input artifact is not authorized"));
+        };
+        let Some(object_key) = source
+            .object_key
+            .as_deref()
+            .filter(|key| key.starts_with(HTTP_INPUT_KEY_PREFIX))
+        else {
+            return Err(invalid(
+                "only an input the host wrote for this run can be published",
+            ));
+        };
+        let staged: Option<Option<Uuid>> = sqlx::query_scalar("SELECT artifact_id FROM extension_operation_output_staging WHERE operation_run_id=$1 AND workspace_id=$2 AND name=$3 FOR UPDATE")
+            .bind(run).bind(self.workspace_id()).bind(name).fetch_optional(&mut *tx).await?;
+        if let Some(staged) = staged {
+            let replayed: Option<Uuid> = match staged {
+                Some(output) => sqlx::query_scalar("SELECT id FROM extension_operation_artifacts WHERE id=$1 AND workspace_id=$2 AND direction='output' AND state='completed' AND object_key=$3")
+                    .bind(output).bind(self.workspace_id()).bind(object_key).fetch_optional(&mut *tx).await?,
+                None => None,
+            };
+            return replayed.ok_or_else(|| invalid("the output name is already used"));
+        }
+        let (workspace_bytes, run_bytes) = self.live_artifact_bytes(&mut tx, run).await?;
+        if source.content_length > MAX_OPERATION_ARTIFACT_BYTES
+            || run_bytes + source.content_length > MAX_OPERATION_RUN_ARTIFACT_BYTES
+            || workspace_bytes + source.content_length > MAX_OPERATION_WORKSPACE_ARTIFACT_BYTES
+        {
+            return Err(invalid("operation artifact quota exhausted"));
+        }
+        let output = Uuid::new_v4();
+        sqlx::query("INSERT INTO extension_operation_artifacts(id,workspace_id,extension_id,installed_release_id,operation_run_id,direction,state,content_length,media_type,checksum_sha256,object_key,output_name,completed_at) VALUES($1,$2,$3,$4,$5,'output','completed',$6,$7,$8,$9,$10,clock_timestamp())")
+            .bind(output).bind(self.workspace_id()).bind(extension).bind(release).bind(run)
+            .bind(source.content_length).bind(&source.media_type).bind(&source.checksum_sha256).bind(object_key).bind(name)
+            .execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO extension_operation_output_staging(workspace_id,operation_run_id,name,media_type,artifact_id) VALUES($1,$2,$3,$4,$5)")
+            .bind(self.workspace_id()).bind(run).bind(name).bind(&source.media_type).bind(output)
+            .execute(&mut *tx).await?;
+        tx.commit().await?;
+        Ok(output)
     }
 
     pub async fn set_extension_output_artifact(

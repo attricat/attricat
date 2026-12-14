@@ -15,7 +15,7 @@
 // catalog, transfer, selection) fail outside an operation run, and direct
 // catalog reads/writes through `api` fail inside one, because operation runs
 // access catalog data only through their run-scoped interfaces.
-package attricat:host@1.6.0;
+package attricat:host@1.7.0;
 
 interface api {
   record event {
@@ -105,6 +105,11 @@ interface artifacts {
   // is accepted at most once per output name, with identical bytes on replay.
   append-output: func(name: string, media-type: string, batch-key: string, bytes: list<u8>) -> result<_, string>;
   finalize-output: func(name: string) -> result<string, string>;
+  /// 1.7: makes a completed input artifact of the run, such as a transfer's
+  /// response, the run output `name` without copying its bytes through the
+  /// component, and returns the output's artifact ID. Publishing the same
+  /// input under the same name again returns the same output.
+  publish-input: func(artifact-id: string, name: string) -> result<string, string>;
 }
 
 // Requests are bounded to 64 KiB and results to 1 MiB. Page limits and intent
@@ -145,6 +150,12 @@ interface transfer {
   /// 1.1: opens a file referenced by a record in the run's scope as a
   /// run-bound input artifact and returns its artifact ID.
   open-record-file: func(request: string) -> result<string, string>;
+  /// 1.7: sends a completed artifact of the run with POST or PUT and stores
+  /// the response body as a run-bound input artifact. Recorded before any
+  /// network I/O under a stable exchange key and never sent again
+  /// automatically; a replay with the same key and request returns the
+  /// recorded result.
+  exchange-v1: func(request: string) -> result<string, string>;
 }
 
 // Run-bound, immutable selection of an interactive operation. Pages contain

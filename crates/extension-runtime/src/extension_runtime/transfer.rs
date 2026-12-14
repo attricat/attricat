@@ -11,7 +11,7 @@
 use super::network_v2::{admit_request, granted_rule, https_url};
 use super::*;
 use crate::extension_runtime::connections;
-use crate::repository::AuthorizationActor;
+use crate::repository::{AuthorizationActor, ExchangeState};
 use attricat_domain::permissions::Permission;
 use attricat_domain::states::ArtifactState;
 use attricat_domain::states::FileStatus;
@@ -20,6 +20,8 @@ use reqwest::StatusCode;
 const MAX_TRANSFER_HEADERS: usize = 32;
 const MAX_MULTIPART_FIELDS: usize = 32;
 const MAX_MULTIPART_VALUE_BYTES: usize = 8 * 1024;
+/// Why an exchange's response was not kept: larger than its rule allows.
+const EXCHANGE_TOO_LARGE: &str = "response_too_large";
 /// The largest record file `open-record-file` copies into a run.
 const MAX_RECORD_FILE_BYTES: i64 = 16 * 1024 * 1024;
 
@@ -99,6 +101,8 @@ struct TransferTarget {
     url: Url,
     headers: reqwest::header::HeaderMap,
     max_transfer_bytes: u64,
+    /// The response headers the rule returns: the defaults and its own.
+    response_headers: Vec<String>,
     /// The connection and the access token sent with the transfer, so a 401
     /// discards exactly that token.
     connection: Option<(String, String)>,
@@ -348,6 +352,11 @@ impl OperationState {
             url,
             headers,
             max_transfer_bytes: rule.max_transfer_bytes,
+            response_headers: super::network_v2::DEFAULT_RESPONSE_HEADERS
+                .iter()
+                .map(|name| (*name).to_owned())
+                .chain(rule.response_headers.iter().cloned())
+                .collect(),
             connection: sent,
         })
     }
@@ -744,7 +753,15 @@ impl OperationState {
         .await
     }
 
-    async fn deliver(&mut self, input: Delivery) -> Result<String, String> {
+    /// Checks what a delivery or exchange asks for before it spends a
+    /// request budget or refreshes a token: its key, method, form and
+    /// caller headers. Returns the caller's `content-type`, if any, and the
+    /// other caller headers.
+    async fn check_upload(
+        repository: &AttricatRepository,
+        installation: &ExtensionRuntimeInstallation,
+        input: &Delivery,
+    ) -> Result<(Option<String>, reqwest::header::HeaderMap), String> {
         if !transfer_key_valid(&input.delivery_key)
             || !matches!(input.method.as_str(), "PUT" | "POST")
         {
@@ -753,25 +770,19 @@ impl OperationState {
         if input.multipart.is_some() && input.method != "POST" {
             return Err("multipart deliveries use POST".into());
         }
-        // The input is checked before the transfer spends its request budget
-        // or refreshes a token.
         let content_type = input
             .headers
             .iter()
             .find(|(name, _)| name.eq_ignore_ascii_case("content-type"))
             .map(|(_, value)| value.clone());
         let caller = checked_caller_headers(
-            token_header(
-                &self.repository,
-                &self.installation,
-                input.connection.as_deref(),
-            )
-            .await,
+            token_header(repository, installation, input.connection.as_deref()).await,
             &input.secret_headers,
             input
                 .headers
-                .into_iter()
+                .iter()
                 .filter(|(name, _)| !name.eq_ignore_ascii_case("content-type"))
+                .map(|(name, value)| (name.clone(), value.clone()))
                 .collect(),
         )?;
         if let Some(multipart) = &input.multipart
@@ -786,27 +797,29 @@ impl OperationState {
         {
             return Err("invalid multipart form".into());
         }
-        let mut host = self.host();
-        host.require_active(NETWORK_REQUEST_CAPABILITY).await?;
-        // A replay of a recorded delivery returns its outcome before it
-        // spends a request budget, resolves DNS or refreshes a token.
-        if let Some(state) = self
-            .repository
-            .previous_extension_http_delivery(self.run_id, &input.delivery_key, &input.digest)
-            .await
-            .map_err(|error| error.to_string())?
-            && let Some(outcome) = delivery_outcome(&state)
-        {
-            return bounded_serialize(&outcome);
-        }
+        Ok((content_type, caller))
+    }
+
+    /// Resolves an upload's destination and opens the artifact it sends.
+    /// Every check that could fail happens here, before the caller records
+    /// the attempt: what fails afterwards may have reached the destination.
+    /// `Ok(Err(outcome))` is a retryable 1.1 outcome to return as it is.
+    async fn prepare_upload(
+        &mut self,
+        host: &HostState,
+        input: Delivery,
+        content_type: Option<String>,
+        caller: reqwest::header::HeaderMap,
+    ) -> Result<Result<PreparedUpload, String>, String> {
         let TransferTarget {
             client,
             url,
             mut headers,
             max_transfer_bytes,
             connection,
+            response_headers,
         } = match Self::transfer_target(
-            &host,
+            host,
             &input.host_permission_id,
             &input.method,
             input.url,
@@ -817,7 +830,7 @@ impl OperationState {
         {
             Ok(target) => target,
             // Only the 1.1 delivery has retryable outcomes.
-            Err(refusal) if input.any_artifact => return refusal.into_outcome(),
+            Err(refusal) if input.any_artifact => return refusal.into_outcome().map(Err),
             Err(refusal) => return Err(refusal.into_error()),
         };
         merge_caller_headers(&mut headers, &caller)?;
@@ -873,26 +886,6 @@ impl OperationState {
             .map_err(|_| "output storage unavailable")?;
         let method =
             Method::from_bytes(input.method.as_bytes()).map_err(|_| "invalid delivery method")?;
-        let attempt = self
-            .repository
-            .begin_extension_http_delivery(
-                self.run_id,
-                &input.delivery_key,
-                input.artifact_id,
-                &input.digest,
-            )
-            .await
-            .map_err(|error| error.to_string())?;
-        let id = match attempt {
-            DeliveryState::Send(id) => id,
-            state => {
-                return bounded_serialize(
-                    &delivery_outcome(&state).expect("a recorded delivery has an outcome"),
-                );
-            }
-        };
-        // Once the durable uncertain marker exists we must not resend on any
-        // failure path, including a process crash before the HTTP request.
         let request = client.request(method, url).headers(headers);
         let request = match input.multipart {
             Some(multipart) => {
@@ -916,11 +909,67 @@ impl OperationState {
                 .header(reqwest::header::CONTENT_LENGTH, artifact.content_length)
                 .body(reqwest::Body::wrap_stream(stream.stream)),
         };
+        Ok(Ok(PreparedUpload {
+            request,
+            connection,
+            max_transfer_bytes,
+            response_headers,
+        }))
+    }
+
+    async fn deliver(&mut self, input: Delivery) -> Result<String, String> {
+        let (content_type, caller) =
+            Self::check_upload(&self.repository, &self.installation, &input).await?;
+        let mut host = self.host();
+        host.require_active(NETWORK_REQUEST_CAPABILITY).await?;
+        // A replay of a recorded delivery returns its outcome before it
+        // spends a request budget, resolves DNS or refreshes a token.
+        if let Some(state) = self
+            .repository
+            .previous_extension_http_delivery(self.run_id, &input.delivery_key, &input.digest)
+            .await
+            .map_err(|error| error.to_string())?
+            && let Some(outcome) = delivery_outcome(&state)
+        {
+            return bounded_serialize(&outcome);
+        }
+        let (any_artifact, key, artifact_id, digest) = (
+            input.any_artifact,
+            input.delivery_key.clone(),
+            input.artifact_id,
+            input.digest.clone(),
+        );
+        let PreparedUpload {
+            request,
+            connection,
+            ..
+        } = match self
+            .prepare_upload(&host, input, content_type, caller)
+            .await?
+        {
+            Ok(upload) => upload,
+            Err(outcome) => return Ok(outcome),
+        };
+        let attempt = self
+            .repository
+            .begin_extension_http_delivery(self.run_id, &key, artifact_id, &digest)
+            .await
+            .map_err(|error| error.to_string())?;
+        let id = match attempt {
+            DeliveryState::Send(id) => id,
+            state => {
+                return bounded_serialize(
+                    &delivery_outcome(&state).expect("a recorded delivery has an outcome"),
+                );
+            }
+        };
+        // Once the durable uncertain marker exists we must not resend on any
+        // failure path, including a process crash before the HTTP request.
         let response = match request.send().await {
             Ok(response) => response,
             // A v2 delivery whose connection failed sent nothing: the key is
             // forgotten, so the same delivery may be sent again.
-            Err(error) if error.is_connect() && input.any_artifact => {
+            Err(error) if error.is_connect() && any_artifact => {
                 self.repository
                     .forget_extension_http_delivery(id)
                     .await
@@ -956,6 +1005,290 @@ impl OperationState {
         bounded_serialize(
             &json!({"outcome": if (200..300).contains(&status) { "succeeded" } else { "failed" },"status":status}),
         )
+    }
+
+    /// Gives up an input the host was writing, and its object if stored.
+    async fn abort_input(&mut self, artifact: Uuid, object_key: Option<String>) {
+        let _ = self
+            .repository
+            .abort_extension_http_input(artifact, self.run_id)
+            .await;
+        if let Some(key) = object_key {
+            let _ = self.object_store.delete(&key).await;
+        }
+    }
+
+    /// `transfer.exchange-v1` (1.7): sends a completed artifact of the run
+    /// like a v2 delivery and stores the response body, up to the rule's
+    /// `max_transfer_bytes`, as a run-bound input artifact. The attempt is
+    /// recorded before any network I/O and never sent again by the host; a
+    /// replay of the same key and request returns the recorded result.
+    pub(super) async fn transfer_exchange_v1(&mut self, request: String) -> Result<String, String> {
+        let input: TransferExchange = parse_host_request(&request, "exchange request")?;
+        let url = https_url(&input.url)?;
+        // Query strings are presigned credentials; only their digest is kept.
+        let digest = hex::encode(Sha256::digest(request.as_bytes()));
+        if input
+            .idempotency_key
+            .as_ref()
+            .is_some_and(|key| key.is_empty() || key.len() > MAX_IDEMPOTENCY_KEY_BYTES)
+        {
+            return Err("invalid idempotency key".into());
+        }
+        // Every exchange carries a stable idempotency key: the caller's, or
+        // one derived from the run and the exchange key.
+        let idempotency_key = input
+            .idempotency_key
+            .unwrap_or_else(|| format!("{}:{}", self.run_id, input.exchange_key));
+        let delivery = Delivery {
+            host_permission_id: input.host_permission_id,
+            url,
+            method: input.method,
+            artifact_id: input.artifact_id,
+            delivery_key: input.exchange_key,
+            secret_headers: input.secret_headers,
+            headers: input.headers,
+            idempotency_key: Some(idempotency_key),
+            multipart: input.multipart,
+            connection: input.connection,
+            digest,
+            any_artifact: true,
+        };
+        let (content_type, caller) =
+            Self::check_upload(&self.repository, &self.installation, &delivery).await?;
+        let mut host = self.host();
+        host.require_all_active([NETWORK_REQUEST_CAPABILITY, ARTIFACTS_READ_CAPABILITY])
+            .await?;
+        if let Some(state) = self
+            .repository
+            .previous_extension_http_exchange(self.run_id, &delivery.delivery_key, &delivery.digest)
+            .await
+            .map_err(|error| error.to_string())?
+            && let Some(outcome) = exchange_outcome(&state, true)
+        {
+            return bounded_serialize(&outcome);
+        }
+        let (key, artifact_id, digest) = (
+            delivery.delivery_key.clone(),
+            delivery.artifact_id,
+            delivery.digest.clone(),
+        );
+        let upload = match self
+            .prepare_upload(&host, delivery, content_type, caller)
+            .await?
+        {
+            Ok(upload) => upload,
+            Err(outcome) => return Ok(outcome),
+        };
+        let id = match self
+            .repository
+            .begin_extension_http_exchange(self.run_id, &key, artifact_id, &digest)
+            .await
+            .map_err(|error| error.to_string())?
+        {
+            ExchangeState::Send(id) => id,
+            state => {
+                return bounded_serialize(
+                    &exchange_outcome(&state, true).expect("a recorded exchange has an outcome"),
+                );
+            }
+        };
+        // From here on the exchange may have reached the destination: no
+        // failure path sends it again.
+        let response = match upload.request.send().await {
+            Ok(response) => response,
+            Err(error) if error.is_connect() => {
+                self.repository
+                    .forget_extension_http_exchange(id)
+                    .await
+                    .map_err(|_| "exchange state could not be persisted")?;
+                return bounded_serialize(&json!({"outcome":"unreachable"}));
+            }
+            Err(_) => return bounded_serialize(&json!({"outcome":"uncertain"})),
+        };
+        if response.status().is_redirection() {
+            return bounded_serialize(&json!({"outcome":"uncertain"}));
+        }
+        let status = response.status().as_u16();
+        Self::discard_rejected_token(
+            &self.repository,
+            &self.installation.extension_id,
+            status,
+            upload.connection.as_ref(),
+        )
+        .await;
+        if status == StatusCode::UNAUTHORIZED.as_u16() && upload.connection.is_some() {
+            self.repository
+                .forget_extension_http_exchange(id)
+                .await
+                .map_err(|_| "exchange state could not be persisted")?;
+            return bounded_serialize(&json!({"outcome":"failed","status":status}));
+        }
+        let headers: serde_json::Map<String, Value> = response
+            .headers()
+            .iter()
+            .filter(|(name, _)| {
+                upload
+                    .response_headers
+                    .iter()
+                    .any(|allowed| allowed == name.as_str())
+            })
+            .filter_map(|(name, value)| Some((name.to_string(), json!(value.to_str().ok()?))))
+            .collect();
+        let headers = Value::Object(headers);
+        let limit = upload.max_transfer_bytes;
+        let too_large = |repository: &AttricatRepository| {
+            let repository = repository.clone();
+            async move {
+                repository
+                    .exchange_response_too_large(id, status)
+                    .await
+                    .map_err(|_| "exchange state could not be persisted".to_owned())?;
+                bounded_serialize(
+                    &exchange_outcome(&ExchangeState::TooLarge(status), false)
+                        .expect("a too large exchange has an outcome"),
+                )
+            }
+        };
+        if response
+            .content_length()
+            .is_some_and(|length| length > limit)
+        {
+            return too_large(&self.repository).await;
+        }
+        if response
+            .headers()
+            .get(reqwest::header::CONTENT_ENCODING)
+            .is_some_and(|value| value != "identity")
+        {
+            // reqwest never decodes bodies here; an encoded body is not the
+            // artifact the caller asked for, but the exchange still applied.
+            return bounded_serialize(&json!({"outcome":"uncertain","reason":"encoded_response"}));
+        }
+        let media = response
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .filter(|value| {
+                !value.is_empty() && value.len() <= MAX_MEDIA_TYPE_BYTES && value.is_ascii()
+            })
+            .unwrap_or("application/octet-stream")
+            .to_owned();
+        // Reserve what the response announces, or the rule's whole limit.
+        let reserved = response.content_length().unwrap_or(limit).min(limit);
+        if reserved == 0 {
+            self.repository
+                .complete_extension_http_exchange(id, self.run_id, status, &headers, None)
+                .await
+                .map_err(|_| "exchange state could not be persisted")?;
+            return bounded_serialize(
+                &exchange_outcome(
+                    &ExchangeState::Completed {
+                        status,
+                        headers,
+                        artifact_id: None,
+                    },
+                    false,
+                )
+                .expect("a completed exchange has an outcome"),
+            );
+        }
+        let artifact = self
+            .repository
+            .begin_extension_exchange_response(
+                self.run_id,
+                &host.installation.extension_id,
+                host.installation.installed_release_id,
+                reserved as i64,
+                &media,
+            )
+            .await
+            // The response is lost, but the exchange applied: never resend.
+            .map_err(|_| "operation artifact quota exhausted for the exchange response; the exchange stays uncertain")?;
+        let mut stream = response.bytes_stream();
+        let path = std::env::temp_dir().join(format!("attricat-exchange-{}", artifact.id));
+        let remove_on_drop = super::TempFile(path.clone());
+        let received: Result<Option<(i64, String)>, String> = async {
+            let mut file =
+                File::create(&path).map_err(|_| "temporary transfer unavailable".to_owned())?;
+            let mut hash = Sha256::new();
+            let mut length: u64 = 0;
+            while let Some(chunk) = stream.next().await {
+                // A failure after the response began, a timeout included,
+                // leaves the exchange uncertain.
+                let Ok(chunk) = chunk else {
+                    return Ok(None);
+                };
+                length += chunk.len() as u64;
+                if length > reserved {
+                    return Err(EXCHANGE_TOO_LARGE.to_owned());
+                }
+                file.write_all(&chunk)
+                    .map_err(|_| "temporary transfer unavailable".to_owned())?;
+                hash.update(&chunk);
+            }
+            drop(file);
+            Ok(Some((length as i64, hex::encode(hash.finalize()))))
+        }
+        .await;
+        let object_key = artifact.object_key.clone();
+        let (length, sha256) = match received {
+            Ok(Some(received)) => received,
+            Ok(None) => {
+                drop(remove_on_drop);
+                self.abort_input(artifact.id, None).await;
+                return bounded_serialize(&json!({"outcome":"uncertain"}));
+            }
+            Err(error) if error == EXCHANGE_TOO_LARGE => {
+                drop(remove_on_drop);
+                self.abort_input(artifact.id, None).await;
+                return too_large(&self.repository).await;
+            }
+            Err(error) => {
+                drop(remove_on_drop);
+                self.abort_input(artifact.id, None).await;
+                return Err(error);
+            }
+        };
+        let stored = async {
+            let key = object_key
+                .as_deref()
+                .ok_or("exchange artifact has no key")?;
+            self.object_store
+                .put_file(key, &path, Some(&media))
+                .await
+                .map_err(|_| "transfer storage unavailable")?;
+            self.repository
+                .complete_extension_http_exchange(
+                    id,
+                    self.run_id,
+                    status,
+                    &headers,
+                    (length > 0).then_some((artifact.id, length, sha256.as_str())),
+                )
+                .await
+                .map_err(|_| "exchange state could not be persisted")?;
+            Ok::<_, &str>(())
+        }
+        .await;
+        drop(remove_on_drop);
+        if let Err(error) = stored {
+            self.abort_input(artifact.id, object_key).await;
+            // The response arrived but could not be kept: the exchange
+            // stays uncertain and is not sent again.
+            return Err(format!("{error}; the exchange stays uncertain"));
+        }
+        if length == 0 {
+            self.abort_input(artifact.id, object_key).await;
+        }
+        bounded_serialize(&json!({
+            "outcome": "response",
+            "status": status,
+            "headers": headers,
+            "artifact_id": (length > 0).then_some(artifact.id),
+            "length": length,
+            "replayed": false,
+        }))
     }
 
     /// Copies a file referenced by a record in the run's scope into a
@@ -1040,6 +1373,65 @@ impl OperationState {
             0,
         )
         .await
+    }
+}
+
+/// An upload checked and ready to send once its attempt is recorded.
+struct PreparedUpload {
+    request: reqwest::RequestBuilder,
+    connection: Option<(String, String)>,
+    max_transfer_bytes: u64,
+    /// The response headers the rule returns to the component.
+    response_headers: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TransferExchange {
+    host_permission_id: String,
+    url: String,
+    method: String,
+    artifact_id: Uuid,
+    exchange_key: String,
+    #[serde(default)]
+    secret_headers: Vec<SecretHeader>,
+    /// Signed headers sent exactly; `content-type` replaces the artifact's
+    /// media type.
+    #[serde(default)]
+    headers: HashMap<String, String>,
+    /// Sent as `Idempotency-Key`; defaults to `<run_id>:<exchange_key>`.
+    #[serde(default)]
+    idempotency_key: Option<String>,
+    #[serde(default)]
+    multipart: Option<Multipart>,
+    #[serde(default)]
+    connection: Option<String>,
+}
+
+/// The outcome of a recorded exchange; `None` for one still to be sent.
+fn exchange_outcome(state: &ExchangeState, replayed: bool) -> Option<Value> {
+    match state {
+        ExchangeState::Completed {
+            status,
+            headers,
+            artifact_id,
+        } => Some(json!({
+            "outcome": "response",
+            "status": status,
+            "headers": headers,
+            "artifact_id": artifact_id,
+            "replayed": replayed,
+        })),
+        // The destination answered and applied the request; only its body
+        // was too large to keep, so this is uncertain for the caller.
+        ExchangeState::TooLarge(status) => Some(json!({
+            "outcome": "uncertain",
+            "reason": "response_too_large",
+            "status": status,
+            "replayed": replayed,
+        })),
+        ExchangeState::Uncertain => Some(json!({"outcome": "uncertain", "replayed": replayed})),
+        ExchangeState::Send(_) => None,
     }
 }
 

@@ -289,7 +289,7 @@ pub use extension_interactive_operations::{
 };
 pub use extension_operation_artifacts::{ExtensionOperationArtifact, MAX_OPERATION_ARTIFACT_BYTES};
 pub use extension_operation_http_transfer::{
-    CompletedHttpInput, DeliveryState, ExtensionHttpDelivery,
+    CompletedHttpInput, DeliveryState, ExchangeState, ExtensionHttpDelivery,
 };
 pub use extension_operation_schedules::{
     CreateExtensionOperationSchedule, ExtensionOperationSchedule,

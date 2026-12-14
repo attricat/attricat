@@ -384,4 +384,11 @@ impl wit::transfer::Host for OperationState {
     async fn open_record_file(&mut self, request: String) -> Result<String, String> {
         self.transfer_open_record_file(request).await
     }
+
+    async fn exchange_v1(&mut self, request: String) -> Result<String, String> {
+        let network_wait = self.network_wait.clone();
+        network_wait
+            .around(self.transfer_exchange_v1(request))
+            .await
+    }
 }

@@ -289,11 +289,15 @@ implemented. Attricat does not send outbound webhooks.
 
 The host ABI is the single WIT package `attricat:host` at
 `crates/extension-runtime/wit-host/attricat-extension.wit`, currently
-`attricat:host@1.6.0` (`SUPPORTED_HOST_API` in `crates/extension-manifest`). A
+`attricat:host@1.7.0` (`SUPPORTED_HOST_API` in `crates/extension-manifest`). A
 release's `attricat.host_api` range must accept that version, for example
-`">=1.0.0, <2.0.0"`, `"^1.0"`, `"^1.1"`, `"^1.2"`, `"^1.3"`, `"^1.4"`, `"^1.5"` or `"^1.6"`.
+`">=1.0.0, <2.0.0"`, `"^1.0"`, `"^1.1"`, `"^1.2"`, `"^1.3"`, `"^1.4"`, `"^1.5"`, `"^1.6"` or `"^1.7"`.
 1.5 adds the client method `records.pick` and 1.6 the client methods
-`blueprints.get` and `blueprints.pick`; both leave the WIT unchanged. A release whose range accepts it may use every
+`blueprints.get` and `blueprints.pick`; both leave the WIT unchanged. 1.7
+adds `transfer.exchange-v1` and `artifacts.publish-input` (see
+[Exchanges and published inputs](#exchanges-and-published-inputs)) and the
+host-permission fields `private_destinations`, `host_from` and `paths` (see
+[Capabilities and egress](#capabilities-and-egress)). A release whose range accepts it may use every
 server and client feature in one component: event handlers, client commands,
 typed reads and writes, scoped configuration, scheduled, connector and
 interactive operations, artifacts, transfer, connector jobs, inbound webhooks,
@@ -730,7 +734,9 @@ streams a completed output with a stable `Idempotency-Key` header. An uncertain
 attempt is recorded **before** network I/O: a timeout, redirect or crash must
 not trigger an automatic resend. The response distinguishes `succeeded`,
 `failed` with an HTTP status, and `uncertain`. Operators can inspect the
-redacted delivery history at `GET /extension-operation-runs/{run_id}/deliveries`.
+redacted delivery history at `GET /extension-operation-runs/{run_id}/deliveries`
+(each entry's `kind` is `delivery` or, for `exchange-v1`, `exchange`, whose
+`state` follows its status).
 POST is rejected unless the
 permission declares `idempotent_delivery: true`; only declare it for a target
 that documents support for that idempotency key. Both calls need
@@ -1782,6 +1788,61 @@ Deleting the record or replacing the file stops the link at once; disabling,
 quarantining or removing the extension, an upgrade that leaves it disabled or
 without one of the grants, or revoking one of the
 three grants, revokes its links for good.
+
+### Exchanges and published inputs
+
+`transfer.exchange-v1` (1.7) sends a completed artifact of the run and keeps
+the answer, for HTTP services that respond to a POST with the result itself
+(a render service answering with the PDF, for example). It takes the
+`deliver-output-v2` fields, with `exchange_key` in place of `delivery_key`:
+`{host_permission_id, url, method, artifact_id, exchange_key,
+secret_headers?, headers?, idempotency_key?, multipart?, connection?}`. It
+needs `network.request` and `artifacts.read`, a granted rule with nonzero
+`max_transfer_bytes` (and `idempotent_delivery` for POST), and the same
+HTTPS, DNS, TLS and redirect rules as every transfer. Every exchange sends
+`Idempotency-Key`: `idempotency_key` when given, otherwise
+`<run_id>:<exchange_key>`.
+
+The exchange is recorded under its key **before** any network I/O, and the
+host never sends it again on its own. The response body, whatever the
+status, is streamed into a run-bound input artifact of up to the rule's
+`max_transfer_bytes` (at most 1 GiB, within the run's and workspace's artifact
+quotas), and the call returns `{outcome: "response", status, headers,
+artifact_id, length, replayed}`: `headers` are the rule's safe response headers
+(`content-type`, `etag`, `retry-after` and its `response_headers`) and
+`artifact_id` is `null` for an empty body. Other outcomes:
+
+- `{outcome: "uncertain"}` after a transport failure or timeout, including
+  one after the response began, and for a redirect; the request may have
+  applied.
+- `{outcome: "uncertain", reason: "response_too_large", status}` when the
+  body is larger than `max_transfer_bytes` (announced or as it streams); the
+  request applied, but nothing of the body is kept.
+- `{outcome: "unreachable"}` when the connection failed (nothing was sent,
+  so the key is forgotten and the exchange may be sent again), and
+  `{outcome: "failed", status: 401}` when a connection's token was refused,
+  as for a v2 delivery.
+- `{outcome: "rate_limited", retry_after_ms}` and
+  `{outcome: "connection_unavailable", message}`, as for v2 transfers.
+
+Calling again with the same key and the same request returns the recorded
+result with `replayed: true` (the same artifact for a response) without
+sending anything; the same key with another request is an error. Exchanges
+appear in the run's delivery history with `kind: "exchange"`.
+
+`artifacts.publish-input(artifact-id, name)` (1.7) makes a completed input the
+host wrote for the run (a transfer's or exchange's response, an opened record
+file) the run output `name`, without its bytes passing through the
+component, and returns the output's artifact ID. It needs `artifacts.read`
+and `artifacts.write`. The output shares the input's stored object, which
+expires with the run, and counts against the per-output, per-run and
+per-workspace artifact quotas like any output. Publishing the same input
+under the same name again returns the same output; a name already used by
+another output, or by `append-output`, is refused, and `append-output` to a
+published name is refused too. An input attached when the run was created
+(`open-input("source")`) is already a workspace file and cannot be
+published. `files.attach.v1` already accepts a completed input of the run,
+such as an exchange's response, up to its 16 MiB limit.
 
 ### Credential connections
 

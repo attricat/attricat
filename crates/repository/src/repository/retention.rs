@@ -193,6 +193,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         // Children first: none of these foreign keys cascade.
         for table in [
             "extension_operation_http_deliveries",
+            "extension_operation_http_exchanges",
             "extension_operation_http_inputs",
             "extension_operation_output_staging",
             "extension_operation_artifacts",

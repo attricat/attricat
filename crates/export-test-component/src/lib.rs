@@ -143,6 +143,46 @@ fn run_transfer(steps: &Value, batch_key: &str) -> Result<Value, String> {
         )?;
         let artifact_id = artifacts::finalize_output("upload")?;
         results["artifact_id"] = json!(artifact_id);
+        // 1.7: send the output and keep the response, then publish and
+        // attach the response without reading it through the component.
+        for name in ["exchange", "exchange_again"] {
+            if let Some(template) = steps.get(name) {
+                let mut request = template.clone();
+                request["artifact_id"] = json!(artifact_id);
+                let exchanged = report(transfer::exchange_v1(&request.to_string()));
+                results[name] = match exchanged["artifact_id"].as_str() {
+                    Some(id) => {
+                        let handle = artifacts::open_input(id)?;
+                        let metadata = artifacts::describe_input(&handle)?;
+                        let bytes = artifacts::read(&handle, 65536)?;
+                        json!({
+                            "result": exchanged,
+                            "length": metadata.content_length,
+                            "media_type": metadata.media_type,
+                            "text": String::from_utf8_lossy(&bytes),
+                        })
+                    }
+                    None => json!({"result": exchanged}),
+                };
+            }
+        }
+        let response = results["exchange"]["result"]["artifact_id"]
+            .as_str()
+            .map(str::to_owned);
+        for name in ["publish", "publish_again"] {
+            if let (Some(step), Some(response)) = (steps.get(name), &response) {
+                let output = step["name"].as_str().unwrap_or_default();
+                results[name] = match artifacts::publish_input(response, output) {
+                    Ok(id) => json!({"artifact_id": id}),
+                    Err(error) => json!({"error": error}),
+                };
+            }
+        }
+        if let (Some(attach), Some(response)) = (steps.get("attach"), &response) {
+            let mut request = attach.clone();
+            request["artifact_id"] = json!(response);
+            results["attach"] = report(api::call("files.attach.v1", &request.to_string()));
+        }
         for name in ["deliver", "multipart", "deliver_v1"] {
             if let Some(template) = steps.get(name) {
                 let mut request = template.clone();
