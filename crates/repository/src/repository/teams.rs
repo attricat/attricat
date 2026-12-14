@@ -18,6 +18,9 @@ use super::{AttricatRepository, RepositoryError};
 use attricat_domain::model::Record;
 
 pub const MAX_TEAMS: i64 = 1000;
+/// The workspace resource lock team creation takes to count against
+/// [`MAX_TEAMS`]. Resource codes cannot contain `:`, so no code shares it.
+const TEAM_LIMIT_LOCK: &str = "limit:teams";
 pub const MAX_TEAM_MEMBERS: usize = 1000;
 const MAX_TEAM_CODE_BYTES: usize = 128;
 const MAX_TEAM_NAME_CHARS: usize = 200;
@@ -140,7 +143,8 @@ impl AttricatRepository {
         let mut transaction = self.pool.begin().await?;
         // Creates count and insert under one lock, so concurrent ones cannot
         // both see room for one more team.
-        super::lock_workspace_resource_code(&mut transaction, self.workspace_id.0, "teams").await?;
+        super::lock_workspace_resource_code(&mut transaction, self.workspace_id.0, TEAM_LIMIT_LOCK)
+            .await?;
         let count: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM teams WHERE workspace_id = $1 AND deleted_at IS NULL",
         )
