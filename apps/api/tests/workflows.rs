@@ -1744,3 +1744,68 @@ async fn runs_can_be_listed_and_summarized_per_workflow(pool: PgPool) {
     assert_eq!(of(busy)["latest_status"], "pending");
     server.abort();
 }
+
+/// A revision that waits for a concurrent one takes the next version after
+/// it, instead of reusing the version its predecessor took.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_waiting_workflow_revision_takes_the_next_version(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let created: Value = client
+        .post(format!("{base_url}/workflows"))
+        .json(&json!({"definition":DEFINITION}))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    // Hold the only revision locked, as a concurrent revision would, and
+    // add version 2 once the request waits on it.
+    let mut concurrent = pool.begin().await.unwrap();
+    sqlx::query("SELECT 1 FROM workflows WHERE id = $1 FOR UPDATE")
+        .bind(id)
+        .execute(&mut *concurrent)
+        .await
+        .unwrap();
+    let request = tokio::spawn(
+        client
+            .post(format!("{base_url}/workflows/{id}/versions"))
+            .json(&json!({"definition":DEFINITION.replace("Tag new products", "Tag products")}))
+            .send(),
+    );
+    loop {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        if waiting > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    sqlx::query(
+        "INSERT INTO workflows (id, workspace_id, code, name, version, definition, definition_hash, compiled_plan) SELECT id, workspace_id, code, name, 2, definition, 'concurrent', compiled_plan FROM workflows WHERE id = $1 AND version = 1",
+    )
+    .bind(id)
+    .execute(&mut *concurrent)
+    .await
+    .unwrap();
+    concurrent.commit().await.unwrap();
+    let revision: Value = request
+        .await
+        .unwrap()
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(revision["version"], 3);
+    server.abort();
+}

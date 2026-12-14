@@ -132,7 +132,11 @@ impl AttricatRepository {
             .map_err(|e| RepositoryError::InvalidWorkflowDefinition(e.to_string()))?;
         let ws = self.workspace_id.0;
         let mut tx = self.pool.begin().await?;
-        let previous:Option<(i64,String)>=sqlx::query_as("SELECT version,code FROM workflows WHERE id=$1 AND workspace_id=$2 ORDER BY version DESC LIMIT 1 FOR UPDATE").bind(id).bind(ws).fetch_optional(&mut *tx).await?;
+        // Serialize on the first revision, which never changes, then read the
+        // latest in its own statement: a waiter locking the latest would
+        // resume on a superseded revision and reuse its successor's version.
+        sqlx::query("SELECT 1 FROM workflows WHERE id=$1 AND workspace_id=$2 ORDER BY version LIMIT 1 FOR UPDATE").bind(id).bind(ws).execute(&mut *tx).await?;
+        let previous:Option<(i64,String)>=sqlx::query_as("SELECT version,code FROM workflows WHERE id=$1 AND workspace_id=$2 ORDER BY version DESC LIMIT 1").bind(id).bind(ws).fetch_optional(&mut *tx).await?;
         let Some((version, code)) = previous else {
             return Err(RepositoryError::NotFound("workflow"));
         };
