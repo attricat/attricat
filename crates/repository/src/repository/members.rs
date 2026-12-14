@@ -1,4 +1,4 @@
-use attricat_domain::states::MembershipState;
+use attricat_domain::states::{MembershipState, UserState};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::Value;
@@ -8,6 +8,7 @@ use uuid::Uuid;
 use super::{
     AttricatRepository, RepositoryError,
     generations::{Generation, advance_generation},
+    stored_code,
 };
 
 use super::roles::{GrantScope, OWNER_ROLE_ID};
@@ -185,7 +186,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         .await?;
         Ok(InvitedUser {
             user_id,
-            active: user.try_get::<String, _>("state")? == "active",
+            active: stored_code::<UserState>(user.try_get("state")?)? == UserState::Active,
             verified: user
                 .try_get::<Option<DateTime<Utc>>, _>("email_verified_at")?
                 .is_some(),

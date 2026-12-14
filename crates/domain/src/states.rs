@@ -163,6 +163,14 @@ crate::code_enum! {
 }
 
 crate::code_enum! {
+    /// Whether a user may sign in at all, in any workspace.
+    pub enum UserState (UnknownUserState: "user state") {
+        Active => "active",
+        Inactive => "inactive",
+    }
+}
+
+crate::code_enum! {
     /// Where an agent run stands.
     pub enum AgentRunStatus (UnknownAgentRunStatus: "agent run status") {
         Queued => "queued",

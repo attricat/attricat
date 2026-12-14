@@ -2,13 +2,16 @@ use chrono::{DateTime, Utc};
 use sqlx::{AssertSqlSafe, Postgres, Row, Transaction};
 use uuid::Uuid;
 
-use attricat_domain::{constants::SESSION_MAX_AGE_HOURS, states::SessionAuthMethod};
+use attricat_domain::{
+    constants::SESSION_MAX_AGE_HOURS,
+    states::{SessionAuthMethod, UserState},
+};
 
 use crate::account::{ActionTokenDigest, LifecycleActionPurpose, PasswordHash, SessionDigest};
 
 use crate::{activity_metrics::RateLimiterKind, constants::LOGIN_ATTEMPTS_PER_WINDOW};
 
-use super::{AttricatRepository, RepositoryError, oidc_sign_in::NewOidcSession};
+use super::{AttricatRepository, RepositoryError, oidc_sign_in::NewOidcSession, stored_code};
 
 /// The `NotFound` subject of a password change whose proven credential was
 /// changed by another request first, unlike a membership or workspace that
@@ -194,13 +197,13 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         .fetch_optional(&self.pool)
         .await?;
         row.map(|row| {
-            Ok::<LocalLoginCredential, sqlx::Error>(LocalLoginCredential {
+            Ok::<LocalLoginCredential, RepositoryError>(LocalLoginCredential {
                 user_id: row.try_get("user_id")?,
                 password_hash: PasswordHash::from_phc(row.try_get::<String, _>("password_hash")?)
                     .map_err(|_| {
                     sqlx::Error::Protocol("stored password hash is invalid".into())
                 })?,
-                active: row.try_get::<String, _>("user_state")? == "active",
+                active: stored_code::<UserState>(row.try_get("user_state")?)? == UserState::Active,
                 email_verified: row
                     .try_get::<Option<DateTime<Utc>>, _>("email_verified_at")?
                     .is_some(),
@@ -209,7 +212,6 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             })
         })
         .transpose()
-        .map_err(RepositoryError::from)
     }
 
     /// The email of the account a password-reset action would change, while
@@ -259,7 +261,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         .fetch_optional(&mut *tx)
         .await?
         .ok_or(RepositoryError::NotFound("lifecycle token"))?;
-        let valid = user.try_get::<String, _>("state")? == "active"
+        let valid = stored_code::<UserState>(user.try_get("state")?)? == UserState::Active
             && token
                 .try_get::<Option<DateTime<Utc>>, _>("consumed_at")?
                 .is_none()
@@ -676,7 +678,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         .fetch_optional(&mut *tx)
         .await?
         .ok_or(RepositoryError::NotFound("active user"))?;
-        if user.try_get::<String, _>("state")? != "active"
+        if stored_code::<UserState>(user.try_get("state")?)? != UserState::Active
             || (purpose != LifecycleActionPurpose::EmailVerification
                 && user
                     .try_get::<Option<DateTime<Utc>>, _>("email_verified_at")?
