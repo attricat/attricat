@@ -108,12 +108,11 @@ impl AttricatRepository {
         let mut transaction = self.pool.begin().await?;
         // Lock order matches single-record writes: the workspace relationship
         // lock first, then record rows in ID order, so concurrent batches that
-        // touch the same records cannot deadlock.
-        if request
-            .operations
-            .iter()
-            .any(RecordBatchOperation::writes_relationships)
-        {
+        // touch the same records cannot deadlock. Besides relationship
+        // values, a create or status write that applies movements and the
+        // delete of an owner take the relationship lock too, after their
+        // record rows, so every non-empty batch takes it up front.
+        if !request.operations.is_empty() {
             self.lock_relationship_cardinality_writes(&mut transaction)
                 .await?;
         }

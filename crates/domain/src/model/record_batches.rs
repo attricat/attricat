@@ -104,27 +104,6 @@ impl RecordBatchOperation {
             Self::Delete { .. } => 0,
         }
     }
-
-    pub fn writes_relationships(&self) -> bool {
-        match self {
-            Self::Create { values, .. } => values
-                .iter()
-                .any(|value| matches!(value, NewAttributeValue::Relationship { .. })),
-            Self::Update {
-                values,
-                relationships,
-                ..
-            } => {
-                !relationships.is_empty()
-                    || values
-                        .iter()
-                        .any(|value| matches!(value, NewAttributeValue::Relationship { .. }))
-            }
-            // Deleting a record deletes the records that are part of it,
-            // which takes the relationship lock before the record rows.
-            Self::Delete { .. } => true,
-        }
-    }
 }
 
 #[derive(Clone, Debug, Serialize)]
