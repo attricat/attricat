@@ -267,9 +267,7 @@ impl AttricatRepository {
         tx.commit().await?;
         Ok(())
     }
-}
 
-impl AttricatRepository {
     /// Completes a reserved input with its final length and checksum; the
     /// unused part of its reservation returns to the quotas.
     async fn complete_input_artifact(
