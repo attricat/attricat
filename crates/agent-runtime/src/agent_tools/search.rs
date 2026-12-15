@@ -495,7 +495,7 @@ pub(super) async fn create_saved_search(
             actor,
             Some(name),
             input.description.as_deref(),
-            visibility,
+            SavedViewVisibility::parse(visibility).expect("valid_saved_search_input checked it"),
             &state,
         )
         .await?;
@@ -541,7 +541,10 @@ pub(super) async fn update_saved_search(
         .description
         .as_deref()
         .or(existing.description.as_deref());
-    let visibility = input.visibility.as_deref().unwrap_or(&existing.visibility);
+    let visibility = input
+        .visibility
+        .as_deref()
+        .unwrap_or(existing.visibility.as_str());
     let mut state = existing.state.clone();
     let blueprint = input
         .blueprint
@@ -624,7 +627,7 @@ pub(super) async fn update_saved_search(
             input.saved_view_id,
             name,
             description,
-            visibility,
+            SavedViewVisibility::parse(visibility).expect("valid_saved_search_input checked it"),
             &state,
         )
         .await?

@@ -91,7 +91,13 @@ async fn reclaimed_agent_tasks_cannot_commit_comments_saved_views_or_publication
         .remove(0);
     let state = json!({"blueprint":"worker_record"});
     let view = repository
-        .create_saved_view(owner, Some("Original"), None, "private", &state)
+        .create_saved_view(
+            owner,
+            Some("Original"),
+            None,
+            attricat_domain::states::SavedViewVisibility::Private,
+            &state,
+        )
         .await
         .unwrap();
     let task = agent_task(&repository).await;
@@ -124,12 +130,25 @@ async fn reclaimed_agent_tasks_cannot_commit_comments_saved_views_or_publication
     );
     assert_lease_lost(
         stale
-            .create_saved_view(owner, Some("Stale"), None, "private", &state)
+            .create_saved_view(
+                owner,
+                Some("Stale"),
+                None,
+                attricat_domain::states::SavedViewVisibility::Private,
+                &state,
+            )
             .await,
     );
     assert_lease_lost(
         stale
-            .update_saved_view(owner, view.id, "Stale", None, "private", &state)
+            .update_saved_view(
+                owner,
+                view.id,
+                "Stale",
+                None,
+                attricat_domain::states::SavedViewVisibility::Private,
+                &state,
+            )
             .await,
     );
     assert_lease_lost(stale.delete_saved_view(owner, view.id).await);

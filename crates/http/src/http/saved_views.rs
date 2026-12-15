@@ -9,6 +9,7 @@ use super::{
     extractors::{ApiJson, ApiPath, ApiQuery},
 };
 use crate::repository::SavedView;
+use attricat_domain::states::SavedViewVisibility;
 use attricat_validation::saved_search;
 
 #[derive(Deserialize)]
@@ -46,7 +47,9 @@ fn normalized_state(state: &Value) -> Value {
     saved_search::normalize_state(state)
 }
 
-fn validate_named(input: &ViewInput) -> Result<(&str, Option<&str>), ApiError> {
+fn validate_named(
+    input: &ViewInput,
+) -> Result<(&str, Option<&str>, SavedViewVisibility), ApiError> {
     validate_state(&input.kind, &input.state)?;
     let name = input
         .name
@@ -54,17 +57,20 @@ fn validate_named(input: &ViewInput) -> Result<(&str, Option<&str>), ApiError> {
         .map(str::trim)
         .filter(|s| !s.is_empty() && s.len() <= MAX_NAME_BYTES)
         .ok_or_else(|| ApiError::text_length("name", 1, MAX_NAME_BYTES))?;
-    if !matches!(input.visibility.as_str(), "private" | "workspace")
-        || input
-            .description
-            .as_ref()
-            .is_some_and(|s| s.len() > MAX_DESCRIPTION_BYTES)
-    {
+    let Some(visibility) = SavedViewVisibility::parse(&input.visibility)
+        .filter(|visibility| SavedViewVisibility::NAMED.contains(visibility))
+        .filter(|_| {
+            input
+                .description
+                .as_ref()
+                .is_none_or(|s| s.len() <= MAX_DESCRIPTION_BYTES)
+        })
+    else {
         return Err(ApiError::invalid_input(
             "invalid visibility or description".to_owned(),
         ));
-    }
-    Ok((name, input.description.as_deref()))
+    };
+    Ok((name, input.description.as_deref(), visibility))
 }
 
 pub(super) async fn list(
@@ -107,7 +113,7 @@ pub(super) async fn create(
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ApiJson(input): ApiJson<ViewInput>,
 ) -> Result<(StatusCode, Json<SavedView>), ApiError> {
-    let (name, description) = validate_named(&input)?;
+    let (name, description, visibility) = validate_named(&input)?;
     Ok((
         StatusCode::CREATED,
         Json(
@@ -116,7 +122,7 @@ pub(super) async fn create(
                     actor,
                     Some(name),
                     description,
-                    &input.visibility,
+                    visibility,
                     &normalized_state(&input.state),
                 )
                 .await?,
@@ -133,7 +139,13 @@ pub(super) async fn create_link(
         StatusCode::CREATED,
         Json(
             repository
-                .create_saved_view(actor, None, None, "link", &normalized_state(&input.state))
+                .create_saved_view(
+                    actor,
+                    None,
+                    None,
+                    SavedViewVisibility::Link,
+                    &normalized_state(&input.state),
+                )
                 .await?,
         ),
     ))
@@ -144,7 +156,7 @@ pub(super) async fn update(
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<ViewInput>,
 ) -> Result<Json<SavedView>, ApiError> {
-    let (name, description) = validate_named(&input)?;
+    let (name, description, visibility) = validate_named(&input)?;
     Ok(Json(
         repository
             .update_saved_view(
@@ -152,7 +164,7 @@ pub(super) async fn update(
                 id,
                 name,
                 description,
-                &input.visibility,
+                visibility,
                 &normalized_state(&input.state),
             )
             .await?

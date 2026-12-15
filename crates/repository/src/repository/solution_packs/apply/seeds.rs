@@ -1,6 +1,7 @@
 //! Applying a pack's seeded definitions and workspace settings.
 
 use super::*;
+use attricat_domain::states::SavedViewVisibility;
 
 pub(in super::super) fn seed_payload<T: serde::de::DeserializeOwned>(
     payload: Option<&Value>,
@@ -351,7 +352,9 @@ impl AttricatRepository {
             }
             (PlanResourceKind::SavedSearch, PlanActionKind::Create) => {
                 let payload: SavedSearchPayload = seed_payload(payload, "saved search")?;
-                if payload.visibility != "workspace" || !payload.state.is_object() {
+                if payload.visibility != SavedViewVisibility::Workspace.as_str()
+                    || !payload.state.is_object()
+                {
                     return Err(RepositoryError::InvalidSolutionPackPlan(
                         "invalid persisted saved search payload".into(),
                     ));
@@ -385,13 +388,13 @@ impl AttricatRepository {
                         owner_user_id: owner,
                         name: Some(&payload.name),
                         description: payload.description.as_deref(),
-                        visibility: "workspace",
+                        visibility: SavedViewVisibility::Workspace,
                         state: &state,
                     },
                 )
                 .await?;
                 Ok((
-                    serde_json::json!({"id": step.target_id, "name": payload.name, "visibility": "workspace", "owner_user_id": owner}),
+                    serde_json::json!({"id": step.target_id, "name": payload.name, "visibility": SavedViewVisibility::Workspace, "owner_user_id": owner}),
                     Vec::new(),
                 ))
             }

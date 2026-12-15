@@ -300,7 +300,7 @@ attributes:
             saved_id,
             "Graphics SKUs",
             None,
-            "private",
+            attricat_domain::states::SavedViewVisibility::Private,
             &browser_state,
         )
         .await

@@ -163,6 +163,24 @@ crate::code_enum! {
 }
 
 crate::code_enum! {
+    /// Who sees a saved explorer search.
+    pub enum SavedViewVisibility (UnknownSavedViewVisibility: "saved view visibility") {
+        /// Only its owner.
+        Private => "private",
+        /// Every member of the workspace.
+        Workspace => "workspace",
+        /// Anyone given its link. Sharing a view state creates these; they
+        /// cannot be named, listed or edited.
+        Link => "link",
+    }
+}
+
+impl SavedViewVisibility {
+    /// The visibilities a person or agent chooses for a named saved search.
+    pub const NAMED: [Self; 2] = [Self::Private, Self::Workspace];
+}
+
+crate::code_enum! {
     /// Whether a user may sign in at all, in any workspace.
     pub enum UserState (UnknownUserState: "user state") {
         Active => "active",

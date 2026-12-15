@@ -1,5 +1,6 @@
 use super::{AttricatRepository, RepositoryError};
 use attricat_domain::canonical_json::canonical_json_sha256;
+use attricat_domain::states::SavedViewVisibility;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::Value;
@@ -14,7 +15,8 @@ pub struct SavedView {
     pub kind: String,
     pub name: Option<String>,
     pub description: Option<String>,
-    pub visibility: String,
+    #[sqlx(try_from = "String")]
+    pub visibility: SavedViewVisibility,
     pub state: Value,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -25,7 +27,7 @@ pub(super) struct NewSavedView<'a> {
     pub owner_user_id: Uuid,
     pub name: Option<&'a str>,
     pub description: Option<&'a str>,
-    pub visibility: &'a str,
+    pub visibility: SavedViewVisibility,
     pub state: &'a Value,
 }
 
@@ -78,12 +80,12 @@ impl AttricatRepository {
         actor: Uuid,
         name: Option<&str>,
         description: Option<&str>,
-        visibility: &str,
+        visibility: SavedViewVisibility,
         state: &Value,
     ) -> Result<SavedView, RepositoryError> {
         let hash = state_hash(state);
         let workspace = self.workspace_id();
-        if visibility == "link" {
+        if visibility == SavedViewVisibility::Link {
             let query = format!(
                 "SELECT {FIELDS} FROM saved_views WHERE workspace_id=$1 AND state_hash=$2 AND state=$3 AND visibility='link' AND deleted_at IS NULL LIMIT 1"
             );
@@ -136,7 +138,7 @@ impl AttricatRepository {
             .bind(view.owner_user_id)
             .bind(view.name)
             .bind(view.description)
-            .bind(view.visibility)
+            .bind(view.visibility.as_str())
             .bind(view.state)
             .bind(state_hash(view.state))
             .fetch_one(&mut **tx)
@@ -149,7 +151,7 @@ impl AttricatRepository {
         id: Uuid,
         name: &str,
         description: Option<&str>,
-        visibility: &str,
+        visibility: SavedViewVisibility,
         state: &Value,
     ) -> Result<Option<SavedView>, RepositoryError> {
         let hash = state_hash(state);
@@ -165,7 +167,7 @@ impl AttricatRepository {
             .bind(actor)
             .bind(name)
             .bind(description)
-            .bind(visibility)
+            .bind(visibility.as_str())
             .bind(state)
             .bind(hash)
             .fetch_optional(&mut *tx)

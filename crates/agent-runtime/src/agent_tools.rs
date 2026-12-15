@@ -5,7 +5,7 @@
 //! capability.
 
 use attricat_domain::constants::DEFAULT_CONTEXT_CODE;
-use attricat_domain::states::RecordMigrationStatus;
+use attricat_domain::states::{RecordMigrationStatus, SavedViewVisibility};
 use attricat_domain::value_type::ValueType;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -127,8 +127,11 @@ const MAX_RELATIONSHIP_TARGETS: usize = 100;
 const MAX_SAVED_SEARCH_NAME_BYTES: usize = 120;
 const MAX_SAVED_SEARCH_DESCRIPTION_BYTES: usize = 500;
 const MAX_SAVED_SEARCH_QUERY_BYTES: usize = 4_096;
-const SAVED_SEARCH_VISIBILITIES: [&str; 2] = ["private", "workspace"];
-const DEFAULT_SAVED_SEARCH_VISIBILITY: &str = "private";
+const SAVED_SEARCH_VISIBILITIES: [&str; 2] = [
+    SavedViewVisibility::NAMED[0].as_str(),
+    SavedViewVisibility::NAMED[1].as_str(),
+];
+const DEFAULT_SAVED_SEARCH_VISIBILITY: &str = SavedViewVisibility::Private.as_str();
 /// Single-record mutations whose approved write must apply to the record
 /// state the proposal was made against; see [`pin_record_versions`].
 const VERSION_PINNED_TOOLS: [&str; 9] = [
