@@ -1,6 +1,10 @@
 //! SQL fragments for record filters, text terms, relationship hops and tree facets.
 
 use super::*;
+use attricat_validation::saved_search::{
+    FILTER_OPERATOR_CONTAINS, FILTER_OPERATOR_EQ, FILTER_OPERATOR_GT, FILTER_OPERATOR_GTE,
+    FILTER_OPERATOR_LT, FILTER_OPERATOR_LTE, FILTER_OPERATOR_STARTS_WITH,
+};
 
 /// An `EXISTS` subquery over tables with their conditions. A semi-join needs every
 /// condition in `WHERE`, because PostgreSQL only considers one when outer references
@@ -114,17 +118,19 @@ pub(super) fn value_comparison(filter: &RecordSearchFilter, value: usize) -> Str
     let text = filter.value_type == ValueType::String;
     let ordered = !text && filter.value_type != ValueType::Boolean;
     match filter.operator.as_str() {
-        "eq" if text => format!("av.{column} = ${value}"),
-        "eq" => format!("av.{column} = ${value}::{column_type}"),
+        FILTER_OPERATOR_EQ if text => format!("av.{column} = ${value}"),
+        FILTER_OPERATOR_EQ => format!("av.{column} = ${value}::{column_type}"),
         SEARCH_FILTER_EQ_ANY if text => format!("${value}::jsonb ? av.{column}"),
-        "contains" if text => format!("strpos(lower(av.{column}), lower(${value})) > 0"),
-        "starts_with" if text => {
+        FILTER_OPERATOR_CONTAINS if text => {
+            format!("strpos(lower(av.{column}), lower(${value})) > 0")
+        }
+        FILTER_OPERATOR_STARTS_WITH if text => {
             format!("left(lower(av.{column}), char_length(${value})) = lower(${value})")
         }
-        "gt" if ordered => format!("av.{column} > ${value}::{column_type}"),
-        "gte" if ordered => format!("av.{column} >= ${value}::{column_type}"),
-        "lt" if ordered => format!("av.{column} < ${value}::{column_type}"),
-        "lte" if ordered => format!("av.{column} <= ${value}::{column_type}"),
+        FILTER_OPERATOR_GT if ordered => format!("av.{column} > ${value}::{column_type}"),
+        FILTER_OPERATOR_GTE if ordered => format!("av.{column} >= ${value}::{column_type}"),
+        FILTER_OPERATOR_LT if ordered => format!("av.{column} < ${value}::{column_type}"),
+        FILTER_OPERATOR_LTE if ordered => format!("av.{column} <= ${value}::{column_type}"),
         _ => NEVER.to_owned(),
     }
 }

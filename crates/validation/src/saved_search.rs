@@ -37,15 +37,22 @@ pub(crate) const STATE_KEYS: &[&str] = &[
     "dataQuality",
     "outdated",
 ];
+pub const FILTER_OPERATOR_EQ: &str = "eq";
+pub const FILTER_OPERATOR_CONTAINS: &str = "contains";
+pub const FILTER_OPERATOR_STARTS_WITH: &str = "starts_with";
+pub const FILTER_OPERATOR_GT: &str = "gt";
+pub const FILTER_OPERATOR_GTE: &str = "gte";
+pub const FILTER_OPERATOR_LT: &str = "lt";
+pub const FILTER_OPERATOR_LTE: &str = "lte";
 pub const FILTER_OPERATOR_IS_SET: &str = "is_set";
 pub const FILTER_OPERATORS: &[&str] = &[
-    "eq",
-    "contains",
-    "starts_with",
-    "gt",
-    "gte",
-    "lt",
-    "lte",
+    FILTER_OPERATOR_EQ,
+    FILTER_OPERATOR_CONTAINS,
+    FILTER_OPERATOR_STARTS_WITH,
+    FILTER_OPERATOR_GT,
+    FILTER_OPERATOR_GTE,
+    FILTER_OPERATOR_LT,
+    FILTER_OPERATOR_LTE,
     FILTER_OPERATOR_IS_SET,
 ];
 /// Sorts by the revision of each record's blueprint.
@@ -566,13 +573,29 @@ pub fn filter_condition_value(
 ) -> Result<String, FilterConditionError> {
     let presence = operator == FILTER_OPERATOR_IS_SET;
     let valid_operator = match value_type {
-        ValueType::String => presence || matches!(operator, "eq" | "contains" | "starts_with"),
+        ValueType::String => {
+            presence
+                || matches!(
+                    operator,
+                    FILTER_OPERATOR_EQ | FILTER_OPERATOR_CONTAINS | FILTER_OPERATOR_STARTS_WITH
+                )
+        }
         ValueType::Number
         | ValueType::Integer
         | ValueType::Date
         | ValueType::Datetime
-        | ValueType::Time => presence || matches!(operator, "eq" | "gt" | "gte" | "lt" | "lte"),
-        ValueType::Boolean => presence || operator == "eq",
+        | ValueType::Time => {
+            presence
+                || matches!(
+                    operator,
+                    FILTER_OPERATOR_EQ
+                        | FILTER_OPERATOR_GT
+                        | FILTER_OPERATOR_GTE
+                        | FILTER_OPERATOR_LT
+                        | FILTER_OPERATOR_LTE
+                )
+        }
+        ValueType::Boolean => presence || operator == FILTER_OPERATOR_EQ,
         // A file value has no comparable scalar, only attached files.
         ValueType::File => presence,
         _ => false,

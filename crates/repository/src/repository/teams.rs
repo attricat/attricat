@@ -406,7 +406,7 @@ impl AttricatRepository {
         value: &Value,
         caller: Uuid,
     ) -> Result<Option<String>, RepositoryError> {
-        if operator != "eq"
+        if operator != attricat_validation::saved_search::FILTER_OPERATOR_EQ
             || value.as_str() != Some(CURRENT_USER_FILTER_VALUE)
             || value_schema.and_then(principal_kinds).is_none()
         {
