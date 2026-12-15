@@ -441,9 +441,9 @@ impl AttricatRepository {
         context_id: Uuid,
     ) -> Result<RecordPublicationStatus, RepositoryError> {
         let mut tx = self.pool.begin().await?;
-        self.lock_record(&mut tx, record_id).await?;
+        let record = self.lock_record(&mut tx, record_id).await?;
         let status = self
-            .publish_to_channel(&mut tx, record_id, context_id)
+            .publish_to_channel(&mut tx, &record, context_id)
             .await?;
         self.commit_publication_mutation(
             tx,
@@ -466,7 +466,7 @@ impl AttricatRepository {
     ) -> Result<Vec<RecordPublicationStatus>, RepositoryError> {
         let workspace_id = self.workspace_id.0;
         let mut tx = self.pool.begin().await?;
-        self.lock_record(&mut tx, record_id).await?;
+        let record = self.lock_record(&mut tx, record_id).await?;
         let channels: Vec<Uuid> = sqlx::query_scalar(
             "SELECT context_id FROM publication_channels WHERE workspace_id = $1 AND enabled ORDER BY context_id FOR UPDATE",
         )
@@ -476,7 +476,7 @@ impl AttricatRepository {
         let mut statuses = Vec::with_capacity(channels.len());
         for context_id in channels {
             statuses.push(
-                self.publish_to_channel(&mut tx, record_id, context_id)
+                self.publish_to_channel(&mut tx, &record, context_id)
                     .await?,
             );
         }
@@ -806,12 +806,14 @@ impl AttricatRepository {
         Ok(())
     }
 
+    /// Publishes a record the transaction has locked to one enabled channel.
     async fn publish_to_channel(
         &self,
         tx: &mut Transaction<'_, Postgres>,
-        record_id: Uuid,
+        record: &Record,
         context_id: Uuid,
     ) -> Result<RecordPublicationStatus, RepositoryError> {
+        let record_id = record.id;
         let workspace_id = self.workspace_id.0;
         let channel = sqlx::query_as::<_, Db<PublicationChannel>>(AssertSqlSafe(format!(
             "{CHANNEL_SELECT} AND c.context_id = $2 FOR UPDATE OF c"
@@ -823,8 +825,7 @@ impl AttricatRepository {
         .filter(|channel| channel.enabled)
         .ok_or(RepositoryError::PublicationChannelDisabled)?
         .into_domain();
-        let record = self.lock_record(tx, record_id).await?;
-        let violations = self.publication_violations(tx, &record, &channel).await?;
+        let violations = self.publication_violations(tx, record, &channel).await?;
         if !violations.is_empty() {
             return Err(RepositoryError::PublicationChecksFailed {
                 context: channel.context_code,
