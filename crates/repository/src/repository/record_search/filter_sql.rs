@@ -642,7 +642,7 @@ pub(super) fn record_filters_clause(
     }
     for facet in &filters.tree_facets {
         conditions.push(tree_facet_sql(facet, next));
-        next += 6;
+        next += TREE_FACET_PARAMETERS;
     }
     conditions
         .iter()

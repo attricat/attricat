@@ -369,6 +369,9 @@ enum SimilarValues {
 /// similar values, the compared similar term, two typed bounds, the
 /// blueprints of each path level, then its reverse hop's.
 const TEXT_TERM_PARAMETERS: usize = 8 + MAX_RELATIONSHIP_HOPS + 1 + REVERSE_HOP_PARAMETERS;
+/// The parameters each tree facet binds: context, selected nodes, target
+/// blueprint, hierarchy field, hop blueprints and hop fields.
+const TREE_FACET_PARAMETERS: usize = 6;
 
 /// The parameters a reverse hop binds: its blueprint and relationship code.
 /// Every filter and term binds them, with or without a hop, so each has a
