@@ -101,12 +101,13 @@ async fn compile_source(
     let mut compiled = compile(definition, &resolved_includes, source)
         .map_err(RepositoryError::invalid_blueprint_definition)?;
     resolve_extension_attribute_types(transaction, workspace_id, &mut compiled).await?;
-    validate_table_columns(transaction, workspace_id, &compiled).await?;
+    let mut manifests = EnabledManifests::default();
+    validate_table_columns(transaction, workspace_id, &compiled, &mut manifests).await?;
     validate_default_from_paths(transaction, workspace_id, &compiled).await?;
     validate_dropdown_option_paths(transaction, workspace_id, &compiled).await?;
     validate_suffix_paths(transaction, workspace_id, &compiled).await?;
-    validate_field_editors(transaction, workspace_id, &compiled).await?;
-    validate_form_assists(transaction, workspace_id, &compiled).await?;
+    validate_field_editors(transaction, workspace_id, &compiled, &mut manifests).await?;
+    validate_form_assists(transaction, workspace_id, &compiled, &mut manifests).await?;
     validate_browse_by(transaction, workspace_id, &compiled).await?;
     validate_status_coverage(&compiled)?;
     Ok(compiled)
@@ -418,6 +419,7 @@ async fn validate_table_columns(
     transaction: &mut Transaction<'_, Postgres>,
     workspace_id: Uuid,
     compiled: &CompiledBlueprint,
+    manifests: &mut EnabledManifests,
 ) -> Result<(), RepositoryError> {
     // Columns through the same relationships share their targets' loads.
     let mut loaded = LoadedBlueprints::new();
@@ -501,7 +503,8 @@ async fn validate_table_columns(
                         )));
                     }
                 }
-                validate_renderer(transaction, workspace_id, renderer, value_type).await?;
+                validate_renderer(transaction, workspace_id, manifests, renderer, value_type)
+                    .await?;
             }
         }
     }
@@ -780,6 +783,7 @@ async fn validate_field_editors(
     transaction: &mut Transaction<'_, Postgres>,
     workspace_id: Uuid,
     compiled: &CompiledBlueprint,
+    manifests: &mut EnabledManifests,
 ) -> Result<(), RepositoryError> {
     let mut editors = Vec::new();
     match compiled.views.get("detail") {
@@ -803,15 +807,15 @@ async fn validate_field_editors(
     if editors.is_empty() {
         return Ok(());
     }
-    let declared = enabled_manifests(transaction, workspace_id)
+    let declared = manifests
+        .get(transaction, workspace_id)
         .await?
-        .into_iter()
+        .iter()
         .flat_map(|manifest| {
-            let extension_id = manifest.attricat.id;
             manifest
                 .ui
-                .into_iter()
-                .map(move |contribution| (extension_id.clone(), contribution))
+                .iter()
+                .map(|contribution| (&manifest.attricat.id, contribution))
         })
         .filter(|(_, contribution)| {
             contribution.kind == UiContributionKind::Editor
@@ -829,7 +833,7 @@ async fn validate_field_editors(
         let valid = declared
             .iter()
             .filter(|(extension_id, contribution)| {
-                *extension_id == editor.extension_id
+                **extension_id == editor.extension_id
                     && contribution.id == editor.id
                     && contribution.version == editor.version
             })
@@ -874,6 +878,7 @@ async fn validate_form_assists(
     transaction: &mut Transaction<'_, Postgres>,
     workspace_id: Uuid,
     compiled: &CompiledBlueprint,
+    manifests: &mut EnabledManifests,
 ) -> Result<(), RepositoryError> {
     let Some(detail) = compiled.views.get("detail") else {
         return Ok(());
@@ -881,7 +886,7 @@ async fn validate_form_assists(
     if detail.extensions().is_empty() {
         return Ok(());
     }
-    let manifests = enabled_manifests(transaction, workspace_id).await?;
+    let manifests = manifests.get(transaction, workspace_id).await?;
     for entry in detail.extensions() {
         let Some((extension_id, contribution_id)) = attricat_blueprint::view_extension_key(entry)
         else {
@@ -935,6 +940,24 @@ async fn validate_form_assists(
     Ok(())
 }
 
+/// The manifests of the workspace's enabled extension releases, read once
+/// per compile when a check first needs them.
+#[derive(Default)]
+struct EnabledManifests(Option<Vec<Manifest>>);
+
+impl EnabledManifests {
+    async fn get(
+        &mut self,
+        transaction: &mut Transaction<'_, Postgres>,
+        workspace_id: Uuid,
+    ) -> Result<&[Manifest], RepositoryError> {
+        if self.0.is_none() {
+            self.0 = Some(enabled_manifests(transaction, workspace_id).await?);
+        }
+        Ok(self.0.as_deref().unwrap_or_default())
+    }
+}
+
 /// The manifests of the workspace's enabled extension releases.
 async fn enabled_manifests(
     transaction: &mut Transaction<'_, Postgres>,
@@ -955,6 +978,7 @@ async fn enabled_manifests(
 async fn validate_renderer(
     transaction: &mut Transaction<'_, Postgres>,
     workspace_id: Uuid,
+    manifests: &mut EnabledManifests,
     renderer: &attricat_blueprint::ComponentReference,
     value_type: ValueType,
 ) -> Result<(), RepositoryError> {
@@ -965,17 +989,18 @@ async fn validate_renderer(
     // An enabled extension's cell with this id and version that shows the
     // column's value type, given props within their declared types.
     let mut problem = None;
-    let valid = enabled_manifests(transaction, workspace_id)
+    let valid = manifests
+        .get(transaction, workspace_id)
         .await?
-        .into_iter()
-        .flat_map(|manifest| manifest.ui)
+        .iter()
+        .flat_map(|manifest| &manifest.ui)
         .filter(|contribution| {
             contribution.kind == UiContributionKind::Cell
                 && contribution.outlet == Some(UiOutlet::ExplorerTableCell)
                 && contribution.id == renderer.id
                 && contribution.version == renderer.version
         })
-        .filter_map(|contribution| contribution.cell)
+        .filter_map(|contribution| contribution.cell.as_ref())
         .filter(|cell| {
             cell.value_types
                 .iter()
