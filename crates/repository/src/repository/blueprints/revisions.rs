@@ -344,119 +344,28 @@ impl AttricatRepository {
         version: i64,
     ) -> Result<PublishedBlueprint, RepositoryError> {
         let mut transaction = self.pool.begin().await?;
-        let blueprint = sqlx::query_as::<_, Db<Blueprint>>(AssertSqlSafe(format!(
-            r#"SELECT {BLUEPRINT_COLUMNS}
-               FROM blueprints
-               WHERE id = $1 AND version = $2 AND workspace_id = $3 AND deleted_at IS NULL
-               FOR UPDATE"#
-        )))
-        .bind(blueprint_id)
-        .bind(version)
-        .bind(self.workspace_id.0)
-        .fetch_optional(&mut *transaction)
-        .await?
-        .into_domain()
-        .ok_or(RepositoryError::NotFound("blueprint version"))?;
-        let (rule_warnings, reference_warnings) = if blueprint.status == RevisionStatus::Draft {
-            // Installed renderers and target revisions can change after a draft
-            // is saved, so repeat resolution at the publication boundary.
-            let compiled = crate::blueprint_resolver::compile_definition(
-                &mut transaction,
-                self.workspace_id.0,
-                &blueprint.definition,
-            )
+        let published = self
+            .publish_draft_on(&mut transaction, blueprint_id, version)
             .await?;
-            // A draft may sit while its provider is upgraded. Publication is
-            // the pinning boundary, so persist the freshly resolved immutable
-            // declaration rather than relying on the earlier draft snapshot.
-            for attribute in compiled
-                .attributes
-                .iter()
-                .filter(|attribute| attribute.extension_type.is_some())
-            {
-                validate_attribute_default_value(attribute)?;
-                sqlx::query(
-                    "UPDATE attributes SET value_type = $1, value_schema = $2, extension_type = $3, updated_at = now() WHERE blueprint_id = $4 AND blueprint_version = $5 AND code = $6 AND workspace_id = $7",
+        let (rule_warnings, reference_warnings) = match &published.compiled {
+            Some(compiled) => {
+                let rule_warnings = self
+                    .warn_about_rules_not_fitting(&mut transaction, &published.blueprint)
+                    .await?;
+                let reference_warnings = self
+                    .target_reference_warnings(&mut transaction, compiled)
+                    .await?;
+                self.commit_mutation_with_event(
+                    transaction,
+                    blueprint_event(self, BLUEPRINT_PUBLISHED_V1, &published.blueprint),
                 )
-                .bind(attribute.value_type.as_str())
-                .bind(&attribute.value_schema)
-                .bind(&attribute.extension_type)
-                .bind(blueprint_id)
-                .bind(version)
-                .bind(&attribute.code)
-                .bind(self.workspace_id.0)
-                .execute(&mut *transaction)
                 .await?;
+                (rule_warnings, reference_warnings)
             }
-            self.validate_publication_roles(&mut transaction, &blueprint.definition)
-                .await?;
-            self.ensure_targets_not_archived(&mut transaction, blueprint_id, version)
-                .await?;
-            self.validate_publication_movements(&mut transaction, &compiled)
-                .await?;
-            let includes_published = sqlx::query_scalar::<_, bool>(
-                r#"SELECT NOT EXISTS (
-                       SELECT 1
-                       FROM jsonb_array_elements($1) include
-                       WHERE NOT EXISTS (
-                           SELECT 1
-                           FROM blueprints included
-                           WHERE included.code = include ->> 'code'
-                             AND included.workspace_id = $2
-                             AND included.version = (include ->> 'version')::bigint
-                             AND included.kind = 'mixin'
-                             AND included.status = 'published'
-                             AND included.deleted_at IS NULL
-                       )
-                   )"#,
-            )
-            .bind(&blueprint.includes)
-            .bind(self.workspace_id.0)
-            .fetch_one(&mut *transaction)
-            .await?;
-            if !includes_published {
-                return Err(RepositoryError::BlueprintNotPublished);
+            None => {
+                self.commit_mutation(transaction).await?;
+                (Vec::new(), Vec::new())
             }
-            let previous_constraints = self
-                .enforced_structural_constraints(&mut transaction, blueprint_id)
-                .await?;
-            sqlx::query(
-                "UPDATE blueprints SET status = 'published', published_at = now(), updated_at = now() WHERE id = $1 AND version = $2 AND workspace_id = $3",
-            )
-            .bind(blueprint_id)
-            .bind(version)
-            .bind(self.workspace_id.0)
-            .execute(&mut *transaction)
-            .await?;
-            advance_generation(&mut transaction, self.workspace_id.0, Generation::Attricat).await?;
-            self.apply_published_structural_constraints(
-                &mut transaction,
-                blueprint_id,
-                &previous_constraints,
-            )
-            .await?;
-            self.sync_blueprint_connector_jobs(
-                &mut transaction,
-                blueprint_id,
-                version,
-                &blueprint.definition,
-            )
-            .await?;
-            let rule_warnings = self
-                .warn_about_rules_not_fitting(&mut transaction, &blueprint)
-                .await?;
-            let reference_warnings = self
-                .target_reference_warnings(&mut transaction, &compiled)
-                .await?;
-            self.commit_mutation_with_event(
-                transaction,
-                blueprint_event(self, BLUEPRINT_PUBLISHED_V1, &blueprint),
-            )
-            .await?;
-            (rule_warnings, reference_warnings)
-        } else {
-            self.commit_mutation(transaction).await?;
-            (Vec::new(), Vec::new())
         };
         Ok(PublishedBlueprint {
             blueprint: self
@@ -468,13 +377,30 @@ impl AttricatRepository {
         })
     }
 
+    /// Publishes a draft revision in the caller's transaction, which emits
+    /// its own events. A published revision is returned unchanged.
     pub(in super::super) async fn publish_blueprint_in_transaction(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
         blueprint_id: Uuid,
         version: i64,
     ) -> Result<Blueprint, RepositoryError> {
-        let mut blueprint = sqlx::query_as::<_, Db<Blueprint>>(AssertSqlSafe(format!(
+        Ok(self
+            .publish_draft_on(transaction, blueprint_id, version)
+            .await?
+            .blueprint)
+    }
+
+    /// Locks a revision and, when it is a draft, resolves it again and
+    /// publishes it. The compiled definition is returned only when this call
+    /// published it.
+    async fn publish_draft_on(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        blueprint_id: Uuid,
+        version: i64,
+    ) -> Result<PublishedDraft, RepositoryError> {
+        let blueprint = sqlx::query_as::<_, Db<Blueprint>>(AssertSqlSafe(format!(
             r#"SELECT {BLUEPRINT_COLUMNS}
                FROM blueprints
                WHERE id = $1 AND version = $2 AND workspace_id = $3 AND deleted_at IS NULL
@@ -487,64 +413,95 @@ impl AttricatRepository {
         .await?
         .into_domain()
         .ok_or(RepositoryError::NotFound("blueprint version"))?;
-        if blueprint.status == RevisionStatus::Draft {
-            let compiled =
-                compile_definition(transaction, self.workspace_id.0, &blueprint.definition).await?;
-            self.validate_publication_roles(transaction, &blueprint.definition)
-                .await?;
-            self.ensure_targets_not_archived(transaction, blueprint_id, version)
-                .await?;
-            self.validate_publication_movements(transaction, &compiled)
-                .await?;
-            let includes_published = sqlx::query_scalar::<_, bool>(
-                r#"SELECT NOT EXISTS (
-                       SELECT 1 FROM jsonb_array_elements($1) include
-                       WHERE NOT EXISTS (
-                           SELECT 1 FROM blueprints included
-                           WHERE included.code = include ->> 'code'
-                             AND included.workspace_id = $2
-                             AND included.version = (include ->> 'version')::bigint
-                             AND included.kind = 'mixin'
-                             AND included.status = 'published'
-                             AND included.deleted_at IS NULL))"#,
+        if blueprint.status != RevisionStatus::Draft {
+            return Ok(PublishedDraft {
+                blueprint,
+                compiled: None,
+            });
+        }
+        // Installed renderers and target revisions can change after a draft
+        // is saved, so repeat resolution at the publication boundary.
+        let compiled =
+            compile_definition(transaction, self.workspace_id.0, &blueprint.definition).await?;
+        // A draft may sit while its provider is upgraded. Publication is
+        // the pinning boundary, so persist the freshly resolved immutable
+        // declaration rather than relying on the earlier draft snapshot.
+        for attribute in compiled
+            .attributes
+            .iter()
+            .filter(|attribute| attribute.extension_type.is_some())
+        {
+            validate_attribute_default_value(attribute)?;
+            sqlx::query(
+                "UPDATE attributes SET value_type = $1, value_schema = $2, extension_type = $3, updated_at = now() WHERE blueprint_id = $4 AND blueprint_version = $5 AND code = $6 AND workspace_id = $7",
             )
-            .bind(&blueprint.includes)
-            .bind(self.workspace_id.0)
-            .fetch_one(&mut **transaction)
-            .await?;
-            if !includes_published {
-                return Err(RepositoryError::BlueprintNotPublished);
-            }
-            let previous_constraints = self
-                .enforced_structural_constraints(transaction, blueprint_id)
-                .await?;
-            blueprint = sqlx::query_as::<_, Db<Blueprint>>(
-                AssertSqlSafe(format!(r#"UPDATE blueprints SET status = 'published', published_at = now(), updated_at = now()
-                   WHERE id = $1 AND version = $2 AND workspace_id = $3
-                   RETURNING {BLUEPRINT_COLUMNS}"#)),
-            )
+            .bind(attribute.value_type.as_str())
+            .bind(&attribute.value_schema)
+            .bind(&attribute.extension_type)
             .bind(blueprint_id)
             .bind(version)
+            .bind(&attribute.code)
             .bind(self.workspace_id.0)
-            .fetch_one(&mut **transaction)
-            .await?
-            .into_domain();
-            advance_generation(transaction, self.workspace_id.0, Generation::Attricat).await?;
-            self.apply_published_structural_constraints(
-                transaction,
-                blueprint_id,
-                &previous_constraints,
-            )
-            .await?;
-            self.sync_blueprint_connector_jobs(
-                transaction,
-                blueprint_id,
-                version,
-                &blueprint.definition,
-            )
+            .execute(&mut **transaction)
             .await?;
         }
-        Ok(blueprint)
+        self.validate_publication_roles(transaction, &blueprint.definition)
+            .await?;
+        self.ensure_targets_not_archived(transaction, blueprint_id, version)
+            .await?;
+        self.validate_publication_movements(transaction, &compiled)
+            .await?;
+        let includes_published = sqlx::query_scalar::<_, bool>(
+            r#"SELECT NOT EXISTS (
+                   SELECT 1 FROM jsonb_array_elements($1) include
+                   WHERE NOT EXISTS (
+                       SELECT 1 FROM blueprints included
+                       WHERE included.code = include ->> 'code'
+                         AND included.workspace_id = $2
+                         AND included.version = (include ->> 'version')::bigint
+                         AND included.kind = 'mixin'
+                         AND included.status = 'published'
+                         AND included.deleted_at IS NULL))"#,
+        )
+        .bind(&blueprint.includes)
+        .bind(self.workspace_id.0)
+        .fetch_one(&mut **transaction)
+        .await?;
+        if !includes_published {
+            return Err(RepositoryError::BlueprintNotPublished);
+        }
+        let previous_constraints = self
+            .enforced_structural_constraints(transaction, blueprint_id)
+            .await?;
+        let blueprint = sqlx::query_as::<_, Db<Blueprint>>(AssertSqlSafe(format!(
+            r#"UPDATE blueprints SET status = 'published', published_at = now(), updated_at = now()
+               WHERE id = $1 AND version = $2 AND workspace_id = $3
+               RETURNING {BLUEPRINT_COLUMNS}"#
+        )))
+        .bind(blueprint_id)
+        .bind(version)
+        .bind(self.workspace_id.0)
+        .fetch_one(&mut **transaction)
+        .await?
+        .into_domain();
+        advance_generation(transaction, self.workspace_id.0, Generation::Attricat).await?;
+        self.apply_published_structural_constraints(
+            transaction,
+            blueprint_id,
+            &previous_constraints,
+        )
+        .await?;
+        self.sync_blueprint_connector_jobs(
+            transaction,
+            blueprint_id,
+            version,
+            &blueprint.definition,
+        )
+        .await?;
+        Ok(PublishedDraft {
+            blueprint,
+            compiled: Some(compiled),
+        })
     }
 
     async fn validate_publication_roles(
@@ -649,4 +606,11 @@ async fn compile_new_definition(
         ));
     }
     Ok(compiled)
+}
+
+/// A revision after [`AttricatRepository::publish_draft_on`].
+struct PublishedDraft {
+    blueprint: Blueprint,
+    /// The resolved definition, when this call published the draft.
+    compiled: Option<attricat_blueprint::CompiledBlueprint>,
 }
