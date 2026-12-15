@@ -99,10 +99,7 @@ impl AttricatRepository {
         check_trigger_scope(tx, ws, &compiled).await?;
         // A versioned primary key cannot express a unique workflow family code.
         // Serialize first revisions by workspace and code, as blueprint creation does.
-        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-            .bind(format!("workflow-code:{ws}:{}", compiled.code))
-            .execute(&mut **tx)
-            .await?;
+        lock_workflow_code(tx, ws, &compiled.code).await?;
         let exists: bool = sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM workflows WHERE workspace_id=$1 AND code=$2)",
         )
@@ -208,10 +205,7 @@ impl AttricatRepository {
         // allocating an outbox sequence. Holding it through the high-water read and
         // lifecycle update prevents a later-committing event from falling below the
         // activation boundary.
-        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-            .bind(format!("workflow-activation-boundary:{ws}"))
-            .execute(&mut **tx)
-            .await?;
+        super::domain_events::lock_outbox_boundary(tx, ws).await?;
         sqlx::query("UPDATE workflow_lifecycles SET enabled_version=$2, activation_sequence=(SELECT COALESCE(max(sequence), 0) FROM domain_events WHERE workspace_id=$3), enabled_at=now(), disabled_at=NULL, updated_at=now() WHERE workflow_id=$1 AND workspace_id=$3").bind(id).bind(version).bind(ws).execute(&mut **tx).await?;
         // Create schedule cursors in the enable transaction. A scheduler that starts
         // later observes a durable post-enable boundary instead of inventing one.
@@ -367,4 +361,18 @@ async fn check_trigger_scope(
         ))),
         None => Ok(()),
     }
+}
+
+/// Serializes the first revisions of one workflow code in a workspace, which
+/// a versioned primary key cannot keep unique.
+pub(super) async fn lock_workflow_code(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    workspace_id: Uuid,
+    code: &str,
+) -> Result<(), RepositoryError> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(format!("workflow-code:{workspace_id}:{code}"))
+        .execute(&mut **tx)
+        .await?;
+    Ok(())
 }

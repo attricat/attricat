@@ -803,16 +803,20 @@ impl AttricatRepository {
         ) {
             match step.resource_kind {
                 PlanResourceKind::Rule => {
-                    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))")
-                        .bind(format!("rule-code:{workspace_id}:{}", step.target_code))
-                        .execute(&mut **tx)
-                        .await?;
+                    super::super::rules::lock_rule_code_writers(
+                        tx,
+                        workspace_id,
+                        &step.target_code,
+                    )
+                    .await?;
                 }
                 PlanResourceKind::Workflow => {
-                    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-                        .bind(format!("workflow-code:{workspace_id}:{}", step.target_code))
-                        .execute(&mut **tx)
-                        .await?;
+                    super::super::workflows::lock_workflow_code(
+                        tx,
+                        workspace_id,
+                        &step.target_code,
+                    )
+                    .await?;
                 }
                 PlanResourceKind::PublicationChannel => {
                     sqlx::query("SELECT id FROM attribute_contexts WHERE workspace_id=$1 AND id=$2 FOR UPDATE")

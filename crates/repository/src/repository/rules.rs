@@ -281,10 +281,7 @@ impl AttricatRepository {
         code: &str,
     ) -> Result<Vec<Uuid>, RepositoryError> {
         let ws = self.workspace_id.0;
-        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))")
-            .bind(format!("rule-code:{ws}:{code}"))
-            .execute(&mut **tx)
-            .await?;
+        lock_rule_code_writers(tx, ws, code).await?;
         Ok(
             sqlx::query_scalar("SELECT DISTINCT id FROM rules WHERE workspace_id=$1 AND code=$2")
                 .bind(ws)
@@ -821,6 +818,19 @@ pub struct RuleRunFilter {
     /// `true` keeps runs that checked one record, such as after an edit;
     /// `false` keeps runs over every record.
     pub record_scoped: Option<bool>,
+}
+
+/// Serializes the revisions of one rule code in a workspace.
+pub(super) async fn lock_rule_code_writers(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    workspace_id: Uuid,
+    code: &str,
+) -> Result<(), RepositoryError> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(format!("rule-code:{workspace_id}:{code}"))
+        .execute(&mut **tx)
+        .await?;
+    Ok(())
 }
 
 #[cfg(test)]
