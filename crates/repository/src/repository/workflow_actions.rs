@@ -13,7 +13,9 @@ use std::collections::HashSet;
 /// Bound for an operator-visible per-target error message.
 const MAX_TARGET_ERROR_BYTES: usize = 1024;
 
-fn workflow_event_path<'a>(value: &'a Value, path: &str) -> Option<&'a Value> {
+/// The value at a dotted path of event JSON, where numeric segments index
+/// arrays, as workflow triggers and actions name event fields.
+pub(super) fn workflow_event_path<'a>(value: &'a Value, path: &str) -> Option<&'a Value> {
     path.split('.').try_fold(value, |value, key| match value {
         Value::Object(_) => value.get(key),
         Value::Array(values) => key

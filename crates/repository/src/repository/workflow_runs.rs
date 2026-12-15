@@ -625,22 +625,15 @@ fn workflow_trigger_matches(trigger: &attricat_workflow::Trigger, event: &Domain
             "source_name" => expected == &Value::String(event.source_name.clone()),
             _ => key
                 .strip_prefix("metadata.")
-                .and_then(|path| value_path(&event.metadata, path))
+                .and_then(|path| {
+                    super::workflow_actions::workflow_event_path(&event.metadata, path)
+                })
                 .is_some_and(|actual| actual == expected),
         })
         && facts.iter().all(|(key, expected)| {
-            value_path(&event.payload, key).is_some_and(|actual| actual == expected)
+            super::workflow_actions::workflow_event_path(&event.payload, key)
+                .is_some_and(|actual| actual == expected)
         })
-}
-fn value_path<'a>(value: &'a Value, path: &str) -> Option<&'a Value> {
-    path.split('.').try_fold(value, |v, key| match v {
-        Value::Object(_) => v.get(key),
-        Value::Array(values) => key
-            .parse::<usize>()
-            .ok()
-            .and_then(|index| values.get(index)),
-        _ => None,
-    })
 }
 
 #[cfg(test)]
