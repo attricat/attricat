@@ -591,6 +591,23 @@ async fn malformed_or_duplicate_existing_navigation_is_conflict_and_is_preserved
     server.abort();
 }
 
+/// Waits until `count` sessions of the test database wait on a lock, so a
+/// race starts its writers in a known order.
+async fn wait_for_lock_waiters(pool: &PgPool, count: i64) {
+    loop {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        if waiting >= count {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+}
+
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn concurrent_ordinary_navigation_replacement_and_pack_append_do_not_lose_updates(
     pool: PgPool,
@@ -638,12 +655,12 @@ async fn concurrent_ordinary_navigation_replacement_and_pack_append_do_not_lose_
             .await
             .unwrap()
     });
-    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    wait_for_lock_waiters(&pool, 1).await;
     let apply_client = client.clone();
     let apply_url = base_url.clone();
     let plan_id = plan["id"].as_str().unwrap().to_owned();
     let apply = tokio::spawn(async move { apply_plan(&apply_client, &apply_url, &plan_id).await });
-    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    wait_for_lock_waiters(&pool, 2).await;
     blocker.commit().await.unwrap();
 
     assert_eq!(ordinary.await.unwrap().status(), StatusCode::NO_CONTENT);
@@ -688,10 +705,14 @@ async fn concurrent_ordinary_layout_replacement_and_pack_append_do_not_lose_upda
         .fetch_one(&mut *blocker)
         .await
         .unwrap();
-    let ordinary_repository = AttricatRepository::new(
-        pool.clone(),
-        Uuid::from_u128(0x00000000000040008000000000000002),
-    );
+    // The test pool is small and the server's workers share it.
+    let racers = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(2)
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .unwrap();
+    let ordinary_repository =
+        AttricatRepository::new(racers, Uuid::from_u128(0x00000000000040008000000000000002));
     let ordinary = tokio::spawn(async move {
         ordinary_repository
             .update_workspace_extension_layout(json!({
@@ -705,12 +726,12 @@ async fn concurrent_ordinary_layout_replacement_and_pack_append_do_not_lose_upda
             }))
             .await
     });
-    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    wait_for_lock_waiters(&pool, 1).await;
     let apply_client = client.clone();
     let apply_url = base_url.clone();
     let plan_id = plan["id"].as_str().unwrap().to_owned();
     let apply = tokio::spawn(async move { apply_plan(&apply_client, &apply_url, &plan_id).await });
-    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    wait_for_lock_waiters(&pool, 2).await;
     blocker.commit().await.unwrap();
 
     ordinary.await.unwrap().unwrap();
