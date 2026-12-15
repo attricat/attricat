@@ -331,10 +331,7 @@ fn value_of(values: &[Value], code: &str, context_id: Option<&str>) -> Option<Va
         .iter()
         .find(|value| {
             value["attribute_code"] == code
-                && match context_id {
-                    Some(context) => value["context_id"] == context,
-                    None => true,
-                }
+                && value["context_id"] == context_id.unwrap_or(DEFAULT_CONTEXT_ID)
         })
         .map(|value| {
             if value["kind"] == "relationship" {
