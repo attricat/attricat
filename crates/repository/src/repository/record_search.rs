@@ -264,6 +264,10 @@ pub const SEARCH_FILTER_EQ_ANY: &str = "eq_any";
 /// with no statement timeout of its own.
 const SCOPE_STATEMENT_TIMEOUT: &str = "SET LOCAL statement_timeout = '30s'";
 
+/// Applied to the statements resolving one global search term; a term that
+/// takes longer fails as `RelationshipSearchTimedOut`.
+const GLOBAL_SEARCH_TERM_STATEMENT_TIMEOUT: &str = "SET LOCAL statement_timeout = '250ms'";
+
 /// Applied in a transaction to statements joining a whole relationship. PostgreSQL
 /// underestimates a resolved edge list as a single row and would pick nested loops
 /// over it, one comparison per pair of sources and nodes.

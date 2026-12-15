@@ -591,7 +591,7 @@ impl AttricatRepository {
         budget: &mut GlobalSearchBudget,
     ) -> Result<HashSet<Uuid>, RepositoryError> {
         let mut transaction = self.pool.begin().await?;
-        sqlx::query("SET LOCAL statement_timeout = '250ms'")
+        sqlx::query(GLOBAL_SEARCH_TERM_STATEMENT_TIMEOUT)
             .execute(&mut *transaction)
             .await
             .map_err(global_search_error)?;
