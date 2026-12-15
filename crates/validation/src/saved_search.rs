@@ -48,8 +48,12 @@ pub const FILTER_OPERATORS: &[&str] = &[
     "lte",
     FILTER_OPERATOR_IS_SET,
 ];
+/// Sorts by the revision of each record's blueprint.
+pub const SORT_BLUEPRINT_VERSION: &str = "blueprint_version";
+/// Sorts by publication status in a publication channel's context.
+pub const SORT_PUBLICATION_STATUS: &str = "publication_status";
 /// Explorer sort fields that are not attribute paths.
-pub const SYSTEM_SORT_FIELDS: &[&str] = &["blueprint_version", "publication_status"];
+pub const SYSTEM_SORT_FIELDS: &[&str] = &[SORT_BLUEPRINT_VERSION, SORT_PUBLICATION_STATUS];
 /// Sorts records that carry the system tag after this prefix apart from the
 /// rest, for example `system_tag:attricat.needs_attention`.
 pub const SYSTEM_TAG_SORT_PREFIX: &str = "system_tag:";

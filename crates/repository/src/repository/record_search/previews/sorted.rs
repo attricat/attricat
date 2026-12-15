@@ -1,6 +1,7 @@
 //! Previews ordered by a system field, an attribute or a relationship path.
 
 use super::*;
+use attricat_validation::saved_search::{SORT_PUBLICATION_STATUS, SYSTEM_SORT_FIELDS};
 
 pub(in super::super) fn relationship_sort_forward_joins(
     depth: usize,
@@ -158,12 +159,7 @@ impl AttricatRepository {
             .unwrap_or(false);
         let cursor_id = cursor.as_ref().map(|cursor| cursor.id);
         let cursor_target_id = cursor.as_ref().map(|cursor| cursor.target_id);
-        if sort.system_tag.is_some()
-            || matches!(
-                sort.field.as_str(),
-                "blueprint_version" | "publication_status"
-            )
-        {
+        if sort.system_tag.is_some() || SYSTEM_SORT_FIELDS.contains(&sort.field.as_str()) {
             return self
                 .search_record_previews_sorted_system(
                     RecordSearchScope {
@@ -340,7 +336,7 @@ impl AttricatRepository {
                 "CASE WHEN $12 = ANY(e.system_tags) THEN 1 ELSE 0 END",
                 String::new(),
             )
-        } else if sort.field == "publication_status" {
+        } else if sort.field == SORT_PUBLICATION_STATUS {
             (
                 "CASE WHEN p.published_at IS NULL THEN 0 ELSE 1 END",
                 "LEFT JOIN record_channel_publications p ON p.workspace_id = e.workspace_id AND p.record_id = e.id AND p.context_id = $12".to_owned(),
@@ -349,7 +345,8 @@ impl AttricatRepository {
             ("e.blueprint_version", String::new())
         };
         let export_status_sql = record_filter_clauses(11, export_status, data_quality);
-        let binds_sort_parameter = sort.system_tag.is_some() || sort.field == "publication_status";
+        let binds_sort_parameter =
+            sort.system_tag.is_some() || sort.field == SORT_PUBLICATION_STATUS;
         let filters_sql =
             record_filters_clause(matching, if binds_sort_parameter { 13 } else { 12 });
         let sql = format!(
@@ -388,7 +385,7 @@ impl AttricatRepository {
             bind_record_filters!(query.bind(tag), matching.filters, self.workspace_id.0)
                 .fetch_all(&self.pool)
                 .await?
-        } else if sort.field == "publication_status" {
+        } else if sort.field == SORT_PUBLICATION_STATUS {
             bind_record_filters!(
                 query.bind(sort.publication_context_id),
                 matching.filters,

@@ -7,7 +7,8 @@ use std::collections::{HashMap, HashSet};
 
 use attricat_validation::saved_search::{
     FIELD_PATH_SEPARATOR, FilterConditionError, MAX_RELATIONSHIP_HOPS, MAX_SELECTED_IDS,
-    SYSTEM_TAG_SORT_PREFIX, filter_condition_value, system_tag_sort,
+    SORT_BLUEPRINT_VERSION, SORT_PUBLICATION_STATUS, SYSTEM_TAG_SORT_PREFIX,
+    filter_condition_value, system_tag_sort,
 };
 use thiserror::Error;
 use tracing::Instrument;
@@ -685,7 +686,7 @@ impl AttricatRepository {
             "desc" => true,
             _ => return Err(invalid_sort("sort.direction must be asc or desc")),
         };
-        if sort.field == "publication_status" {
+        if sort.field == SORT_PUBLICATION_STATUS {
             let code = sort.context_code.as_deref().ok_or_else(|| {
                 invalid_sort("sort.context_code is required for publication_status")
             })?;
@@ -721,7 +722,7 @@ impl AttricatRepository {
                 "sort.field {SYSTEM_TAG_SORT_PREFIX} must name a tag of 1-{MAX_TAG_LENGTH} bytes"
             )));
         }
-        if sort.field == "blueprint_version" || system_tag.is_some() {
+        if sort.field == SORT_BLUEPRINT_VERSION || system_tag.is_some() {
             return Ok(Some(RecordSearchSort {
                 field: sort.field.clone(),
                 relationship_path: Vec::new(),
