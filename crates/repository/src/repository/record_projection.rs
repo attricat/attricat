@@ -535,11 +535,12 @@ impl AttricatRepository {
         Ok(sqlx::query_as::<_, Db<Record>>(
             r#"UPDATE records
                SET projections = jsonb_set(projections, '{preview}', $2, true), updated_at = now()
-               WHERE id = $1
+               WHERE id = $1 AND workspace_id = $3
                 RETURNING id, blueprint_id, blueprint_version, projections, system_tags, system_metadata, ('attricat.sample'=ANY(system_tags)) AS is_sample, created_at, updated_at, deleted_at"#,
         )
         .bind(record_id)
         .bind(preview)
+        .bind(self.workspace_id())
         .fetch_one(&mut **transaction)
         .await?
         .into_domain())

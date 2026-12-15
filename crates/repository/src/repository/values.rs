@@ -39,6 +39,7 @@ const FORM_VALUES_SQL: &str = r#"SELECT a.code AS attribute_code, av.context_id,
            JOIN attributes a ON a.id = av.attribute_id
            JOIN records e ON e.id = av.record_id
            WHERE av.record_id = $1
+             AND av.workspace_id = $2
              AND a.blueprint_id = e.blueprint_id
              AND a.blueprint_version = e.blueprint_version
              AND a.value_type <> 'file'
@@ -340,6 +341,7 @@ impl AttricatRepository {
     ) -> Result<Vec<FormAttributeValue>, RepositoryError> {
         let rows = sqlx::query_as::<_, FormNativeValueRow>(FORM_VALUES_SQL)
             .bind(record_id)
+            .bind(self.workspace_id.0)
             .fetch_all(&self.pool)
             .await?;
         let mut values = form_attribute_values(rows)?;
@@ -417,11 +419,12 @@ impl AttricatRepository {
                   av.value_time_zone, av.value_json
            FROM attribute_values av
            JOIN attributes a ON a.id = av.attribute_id
-           WHERE av.record_id = $1 AND a.record_id = $1 AND a.value_type <> 'file'
+           WHERE av.record_id = $1 AND av.workspace_id = $2 AND a.record_id = $1 AND a.value_type <> 'file'
              AND (av.relationship_target_record_id IS NULL OR av.active)
            ORDER BY a.position, av.relationship_target_record_id"#,
         )
         .bind(record_id)
+        .bind(self.workspace_id.0)
         .fetch_all(&self.pool)
         .await?;
         let mut values = form_attribute_values(rows)?;
@@ -430,10 +433,11 @@ impl AttricatRepository {
                FROM attribute_values av
                LEFT JOIN attribute_file_references r ON av.id = r.attribute_value_id
                JOIN attributes a ON a.id = av.attribute_id
-               WHERE av.record_id = $1 AND a.record_id = $1 AND a.value_type = 'file'
+               WHERE av.record_id = $1 AND av.workspace_id = $2 AND a.record_id = $1 AND a.value_type = 'file'
                ORDER BY a.position, av.context_id, r.position"#,
         )
         .bind(record_id)
+        .bind(self.workspace_id.0)
         .fetch_all(&self.pool)
         .await?;
         values.extend(self.file_attribute_values(file_rows).await?);
@@ -470,12 +474,13 @@ impl AttricatRepository {
         Ok(sqlx::query_as::<_, Db<Attribute>>(AssertSqlSafe(format!(
             r#"SELECT {}
                FROM attributes
-               WHERE blueprint_id = $1 AND blueprint_version = $2 AND deleted_at IS NULL
+               WHERE blueprint_id = $1 AND blueprint_version = $2 AND workspace_id = $3 AND deleted_at IS NULL
                ORDER BY position"#,
             super::ATTRIBUTE_COLUMNS
         )))
         .bind(blueprint_id)
         .bind(blueprint_version)
+        .bind(self.workspace_id.0)
         .fetch_all(&mut **transaction)
         .await?
         .into_domain())
@@ -550,10 +555,11 @@ impl AttricatRepository {
     ) -> Result<Vec<AttributeValueHistory>, RepositoryError> {
         let rows = sqlx::query_as::<_, HistoryNativeValueRow>(AssertSqlSafe(format!(
             "{HISTORY_VALUES_SELECT}
-             WHERE h.record_id = $1
+             WHERE h.record_id = $1 AND h.workspace_id = $2
              ORDER BY h.archived_at DESC, h.id DESC"
         )))
         .bind(record_id)
+        .bind(self.workspace_id.0)
         .fetch_all(&self.pool)
         .await?;
         rows.into_iter().map(history_attribute_value).collect()
@@ -567,13 +573,14 @@ impl AttricatRepository {
     ) -> Result<(Vec<AttributeValueHistory>, bool), RepositoryError> {
         let rows = sqlx::query_as::<_, HistoryNativeValueRow>(AssertSqlSafe(format!(
             "{HISTORY_VALUES_SELECT}
-             WHERE h.record_id = $1
+             WHERE h.record_id = $1 AND h.workspace_id = $4
              ORDER BY h.created_at DESC, h.id DESC
              LIMIT $2 OFFSET $3"
         )))
         .bind(record_id)
         .bind(limit + 1)
         .bind(offset)
+        .bind(self.workspace_id.0)
         .fetch_all(&self.pool)
         .await?;
         let has_more = rows.len() as i64 > limit;
