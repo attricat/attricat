@@ -17,19 +17,7 @@ impl AttricatRepository {
             self.lock_relationship_cardinality_writes(&mut transaction)
                 .await?;
         }
-        lock_record_writes(&mut transaction, self.workspace_id.0, false).await?;
-        let record = sqlx::query_as::<_, Db<Record>>(
-            r#"SELECT id, blueprint_id, blueprint_version, projections, system_tags, system_metadata, ('attricat.sample'=ANY(system_tags)) AS is_sample, created_at, updated_at, deleted_at
-               FROM records
-               WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL
-               FOR UPDATE"#,
-        )
-        .bind(record_id)
-        .bind(self.workspace_id.0)
-        .fetch_optional(&mut *transaction)
-        .await?
-        .into_domain()
-        .ok_or(RepositoryError::NotFound("record"))?;
+        let record = self.lock_record(&mut transaction, record_id).await?;
         let before = self
             .record_audit_snapshot(&mut transaction, record_id)
             .await?;
