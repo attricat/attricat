@@ -24,7 +24,7 @@ pub use migration::{
     AdvanceGeneratedSequence, BlueprintMigrationBatch, BlueprintMigrationBatchStatus,
     BlueprintMigrationBlocker, BlueprintMigrationImpact, BlueprintMigrationRemovalPolicy,
     GeneratedSequence, GeneratedSequenceAdvance, MigrateRecordRequest, MigrationIssue,
-    RecordMigrationPreview, StartBlueprintMigrationBatchRequest,
+    MigrationIssueKind, RecordMigrationPreview, StartBlueprintMigrationBatchRequest,
 };
 pub use previews::{
     IncomingRelationshipField, IncomingRelationshipItem, IncomingRelationshipSelector,

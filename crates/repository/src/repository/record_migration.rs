@@ -197,14 +197,14 @@ impl AttricatRepository {
                 None => issues.push(MigrationIssue {
                     attribute_code: Some(source.code.clone()),
                     context_id: None,
-                    kind: "removed".to_owned(),
+                    kind: MigrationIssueKind::Removed,
                     message: "The attribute was removed in the target revision".to_owned(),
                 }),
                 Some(target) if target.value_type != source.value_type => {
                     issues.push(MigrationIssue {
                         attribute_code: Some(source.code.clone()),
                         context_id: *context_id,
-                        kind: "value_type_changed".to_owned(),
+                        kind: MigrationIssueKind::ValueTypeChanged,
                         message: "The attribute value type changed in the target revision"
                             .to_owned(),
                     });
@@ -219,7 +219,7 @@ impl AttricatRepository {
                     issues.push(MigrationIssue {
                         attribute_code: Some(source.code.clone()),
                         context_id: *context_id,
-                        kind: "relationship_target_changed".to_owned(),
+                        kind: MigrationIssueKind::RelationshipTargetChanged,
                         message: "The relationship target blueprint changed in the target revision"
                             .to_owned(),
                     });
@@ -231,7 +231,7 @@ impl AttricatRepository {
                     issues.push(MigrationIssue {
                         attribute_code: Some(source.code.clone()),
                         context_id: *context_id,
-                        kind: "relationship_cardinality_changed".to_owned(),
+                        kind: MigrationIssueKind::RelationshipCardinalityChanged,
                         message: "The relationship cardinality changed in the target revision"
                             .to_owned(),
                     });
@@ -243,7 +243,7 @@ impl AttricatRepository {
                     issues.push(MigrationIssue {
                         attribute_code: Some(source.code.clone()),
                         context_id: *context_id,
-                        kind: "file_contract_changed".to_owned(),
+                        kind: MigrationIssueKind::FileContractChanged,
                         message: "The file policy or cardinality changed in the target revision"
                             .to_owned(),
                     });
@@ -255,7 +255,7 @@ impl AttricatRepository {
                     issues.push(MigrationIssue {
                         attribute_code: Some(source.code.clone()),
                         context_id: *context_id,
-                        kind: "context_not_editable".to_owned(),
+                        kind: MigrationIssueKind::ContextNotEditable,
                         message: "The stored value context is not editable in the target revision"
                             .to_owned(),
                     });
@@ -270,7 +270,7 @@ impl AttricatRepository {
                         issues.push(MigrationIssue {
                             attribute_code: Some(source.code.clone()),
                             context_id: *context_id,
-                            kind: "attribute_schema_mismatch".to_owned(),
+                            kind: MigrationIssueKind::AttributeSchemaMismatch,
                             message: "The stored value does not meet the target attribute schema"
                                 .to_owned(),
                         });
@@ -301,7 +301,7 @@ impl AttricatRepository {
                 issues.push(MigrationIssue {
                     attribute_code: Some(attribute_code),
                     context_id: None,
-                    kind: "relationship_cardinality_conflict".to_owned(),
+                    kind: MigrationIssueKind::RelationshipCardinalityConflict,
                     message:
                         "The target revision permits only one relationship target per source in each context"
                             .to_owned(),
@@ -357,14 +357,14 @@ impl AttricatRepository {
                 });
                 if let Some(field) = missing
                     && !issues.iter().any(|issue| {
-                        issue.kind == "missing_required"
+                        issue.kind == MigrationIssueKind::MissingRequired
                             && issue.attribute_code.as_deref() == Some(field.as_str())
                     })
                 {
                     issues.push(MigrationIssue {
                         attribute_code: Some(field),
                         context_id: None,
-                        kind: "missing_required".to_owned(),
+                        kind: MigrationIssueKind::MissingRequired,
                         message: "A value is required by the target record schema".to_owned(),
                     });
                 }

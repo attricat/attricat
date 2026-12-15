@@ -59,12 +59,28 @@ pub struct BlueprintMigrationImpact {
     pub blockers: Vec<BlueprintMigrationBlocker>,
 }
 
+crate::code_enum! {
+    /// Why a record cannot migrate to a revision as it stands.
+    pub enum MigrationIssueKind (UnknownMigrationIssueKind: "migration issue kind") {
+        /// The target revision no longer has the attribute.
+        Removed => "removed",
+        ValueTypeChanged => "value_type_changed",
+        RelationshipTargetChanged => "relationship_target_changed",
+        RelationshipCardinalityChanged => "relationship_cardinality_changed",
+        RelationshipCardinalityConflict => "relationship_cardinality_conflict",
+        FileContractChanged => "file_contract_changed",
+        ContextNotEditable => "context_not_editable",
+        AttributeSchemaMismatch => "attribute_schema_mismatch",
+        MissingRequired => "missing_required",
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct MigrationIssue {
     pub attribute_code: Option<String>,
     /// The context of the stored value at issue, for an incompatible value.
     pub context_id: Option<Uuid>,
-    pub kind: String,
+    pub kind: MigrationIssueKind,
     pub message: String,
 }
 

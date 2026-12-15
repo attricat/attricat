@@ -564,7 +564,7 @@ fn removal_policy_covers_preview(
     policy.disposition == ARCHIVE_DISPOSITION
         && !issues.is_empty()
         && issues.iter().all(|issue| {
-            issue.kind == "removed"
+            issue.kind == crate::model::MigrationIssueKind::Removed
                 && issue
                     .attribute_code
                     .as_ref()

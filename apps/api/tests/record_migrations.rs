@@ -872,7 +872,8 @@ attributes:
         .unwrap();
     assert_eq!(preview.status, RecordMigrationStatus::NeedsInput);
     assert!(preview.issues.iter().any(|issue| {
-        issue.attribute_code.as_deref() == Some("title") && issue.kind == "context_not_editable"
+        issue.attribute_code.as_deref() == Some("title")
+            && issue.kind.as_str() == "context_not_editable"
     }));
 
     let error = repository
@@ -1078,7 +1079,7 @@ async fn migration_reports_only_properties_the_target_schema_requires(pool: PgPo
     let missing: Vec<_> = preview
         .issues
         .iter()
-        .filter(|issue| issue.kind == "missing_required")
+        .filter(|issue| issue.kind.as_str() == "missing_required")
         .filter_map(|issue| issue.attribute_code.as_deref())
         .collect();
     assert_eq!(missing, ["sku"]);
