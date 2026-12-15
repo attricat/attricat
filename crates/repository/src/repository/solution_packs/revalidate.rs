@@ -1,6 +1,7 @@
 //! Rechecking a persisted plan against the workspace before each application step.
 
 use super::*;
+use attricat_blueprint::BlueprintKind;
 
 impl AttricatRepository {
     pub(super) async fn validate_persisted_solution_pack_resources(
@@ -164,7 +165,9 @@ impl AttricatRepository {
                 if snapshot.id != mapping.target_id
                     || snapshot.code != mapping.target_code
                     || Some(snapshot.version) != mapping.target_version
-                    || !matches!(snapshot.kind.as_str(), "record" | "mixin")
+                    || ![BlueprintKind::Record, BlueprintKind::Mixin]
+                        .iter()
+                        .any(|kind| snapshot.kind == kind.as_str())
                     || !is_lowercase_sha256_hex(&snapshot.definition_hash)
                     || !is_lowercase_sha256_hex(&snapshot.canonical_definition_hash)
                     || snapshot.status != RevisionStatus::Published.as_str()

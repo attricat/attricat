@@ -197,7 +197,9 @@ impl AttricatRepository {
             .get_current_blueprint(blueprint_id)
             .await?
             .ok_or(RepositoryError::NotFound("blueprint"))?;
-        if target.blueprint.version != target_version || target.blueprint.kind != "record" {
+        if target.blueprint.version != target_version
+            || target.blueprint.kind != attricat_blueprint::BlueprintKind::Record.as_str()
+        {
             return Err(RepositoryError::BlueprintMigrationNotSafe);
         }
         let revisions = self.list_blueprint_revisions(blueprint_id).await?;
