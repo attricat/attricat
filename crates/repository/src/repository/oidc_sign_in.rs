@@ -38,12 +38,17 @@ pub enum OidcIntent {
     Link { session_digest: SessionDigest },
 }
 
+/// The stored `oidc_login_requests.intent` codes of [`OidcIntent`].
+const INTENT_SIGN_IN: &str = "sign_in";
+const INTENT_INVITATION: &str = "invitation";
+const INTENT_LINK: &str = "link";
+
 impl OidcIntent {
     fn code(&self) -> &'static str {
         match self {
-            Self::SignIn => "sign_in",
-            Self::Invitation { .. } => "invitation",
-            Self::Link { .. } => "link",
+            Self::SignIn => INTENT_SIGN_IN,
+            Self::Invitation { .. } => INTENT_INVITATION,
+            Self::Link { .. } => INTENT_LINK,
         }
     }
 }
@@ -186,16 +191,19 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             return Ok(None);
         };
         let intent = match row.try_get::<String, _>("intent")?.as_str() {
-            "invitation" => OidcIntent::Invitation {
+            INTENT_SIGN_IN => OidcIntent::SignIn,
+            INTENT_INVITATION => OidcIntent::Invitation {
                 invitation_digest: row.try_get("invitation_digest")?,
             },
-            "link" => OidcIntent::Link {
+            INTENT_LINK => OidcIntent::Link {
                 session_digest: SessionDigest::from_slice(
                     &row.try_get::<Vec<u8>, _>("link_session_digest")?,
                 )
                 .map_err(|_| sqlx::Error::Protocol("stored session digest is invalid".into()))?,
             },
-            _ => OidcIntent::SignIn,
+            intent => {
+                return Err(sqlx::Error::Protocol(format!("unknown OIDC intent {intent}")).into());
+            }
         };
         Ok(Some(OidcLoginRequest {
             workspace_id: row.try_get("workspace_id")?,
