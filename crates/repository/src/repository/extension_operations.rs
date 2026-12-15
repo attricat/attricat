@@ -926,7 +926,7 @@ impl AttricatRepository {
             return Ok(false);
         };
         let changed = self
-            .cancel_locked_extension_operation(&mut transaction, id, &status)
+            .cancel_locked_extension_operation(&mut transaction, id, stored_code(status)?)
             .await?;
         transaction.commit().await?;
         Ok(changed)
@@ -939,24 +939,24 @@ impl AttricatRepository {
         &self,
         transaction: &mut Transaction<'_, Postgres>,
         id: Uuid,
-        status: &str,
+        status: RunStatus,
     ) -> Result<bool, RepositoryError> {
-        let queued_task: Option<Uuid> = if status == RunStatus::Pending.as_str() {
+        let queued_task: Option<Uuid> = if status == RunStatus::Pending {
             sqlx::query_scalar("SELECT id FROM tasks WHERE workspace_id=$1 AND kind='extension_operation_run.v1' AND subject_id=$2 AND status='queued' ORDER BY generation DESC LIMIT 1 FOR UPDATE")
                 .bind(self.workspace_id()).bind(id).fetch_optional(&mut **transaction).await?
         } else {
             None
         };
         let changed = match (status, queued_task) {
-            ("pending", Some(task_id)) => {
+            (RunStatus::Pending, Some(task_id)) => {
                 let changed = sqlx::query("UPDATE extension_operation_runs SET status='cancelled',cancelled_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=$1")
                     .bind(id).execute(&mut **transaction).await?.rows_affected();
                 self.cancel_queued_task(transaction, task_id).await?;
                 changed
             }
-            ("pending" | "leased", _) => sqlx::query("UPDATE extension_operation_runs SET cancellation_requested=true,updated_at=clock_timestamp() WHERE id=$1")
+            (RunStatus::Pending | RunStatus::Leased, _) => sqlx::query("UPDATE extension_operation_runs SET cancellation_requested=true,updated_at=clock_timestamp() WHERE id=$1")
                 .bind(id).execute(&mut **transaction).await?.rows_affected(),
-            _ => 0,
+            (RunStatus::Completed | RunStatus::DeadLetter | RunStatus::Cancelled, _) => 0,
         };
         Ok(changed == 1)
     }
@@ -978,7 +978,7 @@ impl AttricatRepository {
         .fetch_all(&mut **transaction)
         .await?;
         for (id, status) in runs {
-            self.cancel_locked_extension_operation(transaction, id, &status)
+            self.cancel_locked_extension_operation(transaction, id, stored_code(status)?)
                 .await?;
         }
         Ok(())
