@@ -11,7 +11,7 @@ Wybierz schemat z selektora, w którym wpisanie fragmentu nazwy lub kodu zawęż
 
 ### Pulpit
 
-**Pulpit** otwiera się po zalogowaniu, chyba że otwierano inną stronę, na przykład tę, na której wygasła sesja. Wybierz logo Attricat na górze nawigacji, aby do niego wrócić. Obszar **Skróty** wyświetla na nim te same skróty w postaci kart, po jednej dla każdej sekcji; skróty spoza sekcji są na końcu, na karcie **Poza sekcjami**. Wybierz skrót, aby otworzyć jego schemat w przeglądarce rekordów. Widzisz tylko skróty dostępne dla Twoich ról. Wpisz tekst w polu **Filtruj skróty**, aby zawęzić karty według nazwy schematu lub sekcji; pasująca sekcja zachowuje wszystkie swoje skróty.
+**Pulpit** otwiera się po zalogowaniu, chyba że otwierano inną stronę, na przykład tę, na której wygasła sesja. Wybierz logo Attricat na górze nawigacji, aby do niego wrócić. Obszar **Skróty** wyświetla na nim te same skróty w postaci kart pogrupowanych w sekcje; skróty spoza sekcji są na końcu, w grupie **Poza sekcjami**. Wybierz kartę, aby otworzyć jej schemat w przeglądarce rekordów. Karta pokazuje też, kiedy ostatnio wyświetlono tam jej schemat; ta informacja jest zapamiętywana dla Ciebie tylko w tej przeglądarce internetowej. Widzisz tylko skróty dostępne dla Twoich ról. Wpisz tekst w polu **Filtruj skróty**, aby zawęzić karty według nazwy schematu lub sekcji; pasująca sekcja zachowuje wszystkie swoje skróty.
 
 Wybierz **Wszystkie schematy**, aby zobaczyć osobną sekcję dla każdego schematu z pierwszymi pięcioma pasującymi rekordami. Zapytanie wyszukiwania dotyczy wszystkich schematów, a schematy bez dopasowań lub takie, do których pól zapytanie nie pasuje, są pomijane. Wybierz **Pokaż wszystkie** lub nagłówek kolumny, aby otworzyć dany schemat. Przeglądarka zapamiętuje w karcie przeglądarki ostatnio otwarty schemat, dopóki ponownie nie wybierzesz **Wszystkie schematy**.
 
@@ -66,7 +66,7 @@ Gdy rekordy innego schematu są [częścią](/pl/reference/blueprint/#rekordy-sk
 
 Lista obejmuje też [atrybuty wielokrotnego użytku](/pl/builders/modeling/#wielokrotne-użycie-atrybutów) dołączone do rekordów schematu, jeśli ich definicja ustawia zarówno `searchable`, jak i `facetable`.
 
-Filtr możesz również utworzyć z poziomu tabeli: najedź na komórkę i wybierz jej ikonę filtra, **Filtruj: *pole* = *wartość*…**. Okno **Dodaj filtr** otworzy się z wypełnionym polem i wartością.
+Filtr możesz również utworzyć z poziomu tabeli: najedź na komórkę i wybierz jej ikonę filtra, **Filtruj: _pole_ = _wartość_…**. Okno **Dodaj filtr** otworzy się z wypełnionym polem i wartością.
 
 Każdy aktywny filtr jest widoczny jako etykieta pod polem wyszukiwania. Wszystkie filtry, fasety i zapytanie wyszukiwania muszą pasować jednocześnie.
 
@@ -104,7 +104,7 @@ Selektor **Kontekst** w **Zakresie wyszukiwania** pokazuje wartości rozstrzygni
 
 Kolumny tabeli, etykieta rekordu, filtry i sortowanie korzystają z wybranego kontekstu. Na przykład po wybraniu kontekstu `pl` przetłumaczona nazwa jest wyświetlana, filtrowana i sortowana po polsku, a rekord bez polskiej nazwy pokazuje nazwę dziedziczoną. Wyszukiwanie tekstowe dopasowuje wartości we wszystkich kontekstach.
 
-Jeśli wybrany kontekst jest [kanałem publikacji](/pl/guides/publishing/), tabela zyskuje kolumnę **Publikacja (*kontekst*)**, która pokazuje, czy każdy rekord jest w nim opublikowany. Można ją posortować, aby nieopublikowane rekordy znalazły się na początku.
+Jeśli wybrany kontekst jest [kanałem publikacji](/pl/guides/publishing/), tabela zyskuje kolumnę **Publikacja (_kontekst_)**, która pokazuje, czy każdy rekord jest w nim opublikowany. Można ją posortować, aby nieopublikowane rekordy znalazły się na początku.
 
 ## Sortowanie i układ kolumn
 

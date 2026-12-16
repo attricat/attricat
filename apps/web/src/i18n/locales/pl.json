@@ -299,6 +299,7 @@
     "welcomeNamed": "{{greeting}}, <profile>{{name}}</profile>. Miło Cię widzieć.",
     "ungrouped": "Poza sekcjami",
     "shortcutsDescription": "Skróty do rekordów, z którymi pracujesz.",
+    "lastViewed": "Ostatnio wyświetlono: <time/>",
     "loading": "Wczytywanie skrótów…",
     "filter": "Filtruj skróty",
     "noMatches": "Żadne skróty nie pasują do filtra.",

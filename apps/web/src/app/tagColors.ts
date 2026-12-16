@@ -23,7 +23,8 @@ const { palette, light, dark } = colors;
 /**
  * Tag colors come from the design tokens where the system has a matching
  * tint and text pair. The design system has no categorical palette, so the
- * remaining values extend it for tags only and should move upstream:
+ * remaining values extend it, for tags and blueprint tiles
+ * only, and should move upstream:
  * purple and pink in both modes, the dark orange fill, and darker light-mode
  * orange and green text, since the token pairs fall short of 4.5:1 at chip
  * size.

@@ -248,13 +248,13 @@ test('groups shortcuts into collapsible sections by dragging', async ({
     await expect(header).toHaveAttribute('aria-expanded', 'true');
     await expect(
       explorer.getByRole('group', { name: section }).getByRole('link'),
-    ).toHaveText([invoices]);
+    ).toContainText([invoices]);
     await page.reload();
     await expect(
       explorer.getByRole('button', { name: section }),
     ).toHaveAttribute('aria-expanded', 'true');
 
-    // The logo opens the dashboard, with a card for each section.
+    // The logo opens the dashboard, with each section's shortcuts as cards.
     await page.getByRole('link', { name: 'Attricat dashboard' }).click();
     await expect(page).toHaveURL('/');
     const dashboard = page.getByRole('main');
@@ -262,13 +262,13 @@ test('groups shortcuts into collapsible sections by dragging', async ({
       dashboard
         .getByRole('region', { name: 'Not in a section' })
         .getByRole('link'),
-    ).toHaveText([orders]);
+    ).toContainText([orders]);
     await dashboard
       .getByRole('searchbox', { name: 'Filter shortcuts' })
       .fill(invoices);
     await expect(
       dashboard.getByRole('region', { name: 'Shortcuts' }).getByRole('link'),
-    ).toHaveText([invoices]);
+    ).toContainText([invoices]);
     await dashboard
       .getByRole('region', { name: section })
       .getByRole('link', { name: invoices })

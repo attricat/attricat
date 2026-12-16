@@ -297,6 +297,7 @@
     "welcomeNamed": "{{greeting}}, <profile>{{name}}</profile>. Good to see you.",
     "ungrouped": "Not in a section",
     "shortcutsDescription": "Shortcuts to the records you work with.",
+    "lastViewed": "Last viewed <time/>",
     "loading": "Loading shortcuts…",
     "filter": "Filter shortcuts",
     "noMatches": "No shortcuts match this filter.",

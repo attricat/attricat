@@ -1,50 +1,63 @@
-import { List, ListItem, ListItemText, Paper, Typography } from '@mui/material';
-import { useId } from 'react';
+import { Box, Card, Typography } from '@mui/material';
+import { Trans, useTranslation } from 'react-i18next';
+import { BlueprintTile } from '../../components/BlueprintTile';
 import { navigationRoutes } from '../../components/navigation';
-import { RouterListItemButton } from '../../components/RouterLink';
+import { RouterCardActionArea } from '../../components/RouterLink';
+import { Timestamp } from '../../time/Timestamp';
 import { lexiconText } from '../lexicon/lexicon';
 import { shortcutExploreSearch } from '../workspace/exploreNavigationSections';
 import type { ExploreNavigationItem } from '../workspace/schemas';
 
-/** One navigation section's shortcuts, each opening its blueprint in the Explorer. */
+/** A shortcut that opens its blueprint in the Explorer, as a grid's item. */
 export const ShortcutCard = ({
-  shortcuts,
-  title,
+  lastViewed,
+  shortcut,
 }: {
-  shortcuts: readonly ExploreNavigationItem[];
-  title: string;
+  /** When this person last viewed the blueprint, if this browser knows. */
+  lastViewed: string | undefined;
+  shortcut: ExploreNavigationItem;
 }) => {
-  const titleId = useId();
+  const { t } = useTranslation();
+  const name = lexiconText(shortcut.blueprint_name);
   return (
-    <Paper aria-labelledby={titleId} component="section" variant="outlined">
-      <Typography
-        component="h3"
-        id={titleId}
-        sx={{ overflowWrap: 'anywhere', pt: 4, px: 5 }}
-        variant="h6"
+    <Card component="li" sx={{ '&:hover': { borderColor: 'primary.main' } }}>
+      <RouterCardActionArea
+        search={shortcutExploreSearch(shortcut.blueprint_code)}
+        sx={{
+          alignItems: 'center',
+          display: 'flex',
+          gap: 4,
+          height: '100%',
+          p: 4,
+        }}
+        to={navigationRoutes.explore}
       >
-        {title}
-      </Typography>
-      <List sx={{ p: 1 }}>
-        {shortcuts.map((item) => (
-          <ListItem disablePadding key={item.blueprint_code}>
-            <RouterListItemButton
-              search={shortcutExploreSearch(item.blueprint_code)}
-              to={navigationRoutes.explore}
-            >
-              <ListItemText
-                primary={lexiconText(item.blueprint_name)}
-                slotProps={{
-                  primary: {
-                    color: 'primary',
-                    sx: { overflowWrap: 'anywhere' },
-                  },
+        <BlueprintTile code={shortcut.blueprint_code} name={name} size="card" />
+        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+          <Typography
+            sx={{ fontWeight: 'fontWeightBold', overflowWrap: 'anywhere' }}
+          >
+            {name}
+          </Typography>
+          {lastViewed && (
+            <Typography color="textSecondary" component="p" variant="caption">
+              <Trans
+                components={{
+                  time: (
+                    <Timestamp
+                      focusable={false}
+                      relative="only"
+                      value={lastViewed}
+                    />
+                  ),
                 }}
+                i18nKey="dashboard.lastViewed"
+                t={t}
               />
-            </RouterListItemButton>
-          </ListItem>
-        ))}
-      </List>
-    </Paper>
+            </Typography>
+          )}
+        </Box>
+      </RouterCardActionArea>
+    </Card>
   );
 };

@@ -19,8 +19,11 @@ type TimestampProps = {
    * nested tab stop; the tooltip remains available on hover.
    */
   focusable?: boolean;
-  /** Follows the instant with its distance from now, e.g. `(3 days ago)`. */
-  relative?: boolean;
+  /**
+   * Follows the instant with its distance from now, e.g. `(3 days ago)`, or
+   * shows `only` that distance, moving the instant into the tooltip.
+   */
+  relative?: boolean | 'only';
 };
 
 /**
@@ -34,13 +37,20 @@ export const Timestamp = ({
   focusable = true,
   relative = false,
 }: TimestampProps) => {
-  const { format, formatRelative } = useInstantFormat();
+  const { format, formatRelative, formatWithUtc } = useInstantFormat();
   if (value === null || value === undefined || value === '')
     return <>{fallback}</>;
   const date = parseInstant(value);
   if (!date) return <>{String(value)}</>;
   return (
-    <Tooltip describeChild title={formatUtcInstant(date)}>
+    <Tooltip
+      describeChild
+      title={
+        relative === 'only'
+          ? formatWithUtc(date, style)
+          : formatUtcInstant(date)
+      }
+    >
       <Box
         component="time"
         dateTime={date.toISOString()}
@@ -50,7 +60,9 @@ export const Timestamp = ({
           '&:focus-visible': focusRing,
         }}
       >
-        {relative ? (
+        {relative === 'only' ? (
+          formatRelative(date)
+        ) : relative ? (
           // Each part wraps as a whole, so a narrow cell breaks between them.
           <>
             <Box component="span" sx={{ whiteSpace: 'nowrap' }}>

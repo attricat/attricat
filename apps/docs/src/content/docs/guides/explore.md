@@ -11,7 +11,7 @@ Pick a blueprint from the selector, where typing part of a name or code narrows 
 
 ### Dashboard
 
-The **Dashboard** opens when you sign in, unless you were on your way to another page, such as one open when your session ended. Select the Attricat logo at the top of the navigation to return to it. Its **Shortcuts** area shows the same shortcuts as cards, one for each section, with the shortcuts outside any section last, under **Not in a section**. Select a shortcut to open its blueprint in the Record explorer. You see only the shortcuts available to your roles. Type in **Filter shortcuts** to narrow the cards by blueprint or section name; a matching section keeps all its shortcuts.
+The **Dashboard** opens when you sign in, unless you were on your way to another page, such as one open when your session ended. Select the Attricat logo at the top of the navigation to return to it. Its **Shortcuts** area shows the same shortcuts as cards, grouped by section, with the shortcuts outside any section last, under **Not in a section**. Select a card to open its blueprint in the Record explorer. A card also says when you last viewed its blueprint there; this is remembered for you in this browser only. You see only the shortcuts available to your roles. Type in **Filter shortcuts** to narrow the cards by blueprint or section name; a matching section keeps all its shortcuts.
 
 Choose **All blueprints** to see one section per blueprint with its first five matching records. A search query applies to every blueprint, and blueprints with no matches, or whose fields the query does not fit, are left out. Select **Show all** or a column header to open that blueprint. The Explorer remembers the last blueprint you opened in the browser tab until you choose **All blueprints** again.
 
@@ -66,7 +66,7 @@ The path can also pass through a relationship that links to several blueprints, 
 
 The list also offers [reusable attributes](/builders/modeling/#reuse-attributes) attached to the blueprint's records when their definition sets both `searchable` and `facetable`.
 
-You can also start a filter from the table: hover over a cell and select its filter icon, **Filter by *field* = *value*…**. **Add filter** opens with that field and value filled in.
+You can also start a filter from the table: hover over a cell and select its filter icon, **Filter by _field_ = _value_…**. **Add filter** opens with that field and value filled in.
 
 Every active filter shows as a pill under the search box. All filters, facets, and the search query must match together.
 
@@ -96,7 +96,7 @@ Pick another relationship attribute or path under **Browse by**, or hide the pan
 
 To select several targets of one attribute, use **Add filter** and pick the relationship attribute. Several selections in one attribute mean _any of these_ by default. Once more than one is selected, **Match** in the picker switches between **Any selected** and **All selected**; with all, a record must link to every selected target, and the pill reads "all of …". With a filter such as **Lines contain**, each target may be on a different line: all of Widget and Gadget finds orders with a widget line and a gadget line. Selections in different attributes must all match.
 
-When the relationship links to several blueprints, such as products and materials, **Target blueprint** in the picker switches between their records. **Browse** opens that blueprint in a new Explorer tab, where you can search, filter and select records in the table; **Use *N* selected records** adds them to the filter. **Browse by** also lists such a relationship, with the records of all its target blueprints together, but a path can't continue past it.
+When the relationship links to several blueprints, such as products and materials, **Target blueprint** in the picker switches between their records. **Browse** opens that blueprint in a new Explorer tab, where you can search, filter and select records in the table; **Use _N_ selected records** adds them to the filter. **Browse by** also lists such a relationship, with the records of all its target blueprints together, but a path can't continue past it.
 
 ## Context
 
@@ -104,7 +104,7 @@ The **Context** selector, under **Search scope**, shows values as they resolve i
 
 The table columns, the record label, filters, and sorting all use the selected context. For example, with a `pl` context selected, a translated name is shown, filtered, and sorted in Polish, and a record without a Polish name shows the inherited one. Text search matches values in every context.
 
-If the selected context is a [publication channel](/guides/publishing/), the table gains a **Publication (*context*)** column showing whether each record is published there. It can be sorted to put unpublished records first.
+If the selected context is a [publication channel](/guides/publishing/), the table gains a **Publication (_context_)** column showing whether each record is published there. It can be sorted to put unpublished records first.
 
 ## Sort and arrange columns
 

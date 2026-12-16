@@ -16,6 +16,7 @@ import {
   groupExploreNavigation,
   shortcutExploreSearch,
 } from '../features/workspace/exploreNavigationSections';
+import { BlueprintTile } from './BlueprintTile';
 import { navigationRoutes } from './navigation';
 import { NavigationIcon } from './NavigationIcon';
 import { RouterListItemButton } from './RouterLink';
@@ -36,29 +37,35 @@ type ShortcutLinksProps = Pick<
   'onNavigate' | 'selectedBlueprintCode'
 > & { shortcuts: readonly ExploreNavigationItem[] };
 
-/**
- * Shortcuts carry no icon: every one would show the same. They are indented
- * under their heading instead.
- */
+/** Each shortcut leads with its blueprint's tile, as on the dashboard. */
 const ShortcutLinks = ({
   onNavigate,
   selectedBlueprintCode,
   shortcuts,
 }: ShortcutLinksProps) =>
-  shortcuts.map((item) => (
-    <RouterListItemButton
-      aria-label={lexiconText(item.blueprint_name)}
-      key={item.blueprint_code}
-      onClick={onNavigate}
-      search={shortcutExploreSearch(item.blueprint_code)}
-      selected={selectedBlueprintCode === item.blueprint_code}
-      style={{ color: 'inherit', textDecoration: 'none' }}
-      to={navigationRoutes.explore}
-    >
-      {/* The link's own padding is the theme's; the label is indented. */}
-      <ListItemText primary={lexiconText(item.blueprint_name)} sx={{ pl: 2 }} />
-    </RouterListItemButton>
-  ));
+  shortcuts.map((item) => {
+    const name = lexiconText(item.blueprint_name);
+    return (
+      <RouterListItemButton
+        aria-label={name}
+        key={item.blueprint_code}
+        onClick={onNavigate}
+        search={shortcutExploreSearch(item.blueprint_code)}
+        selected={selectedBlueprintCode === item.blueprint_code}
+        style={{ color: 'inherit', textDecoration: 'none' }}
+        to={navigationRoutes.explore}
+      >
+        <ListItemIcon>
+          <BlueprintTile
+            code={item.blueprint_code}
+            name={name}
+            size="navigation"
+          />
+        </ListItemIcon>
+        <ListItemText primary={name} />
+      </RouterListItemButton>
+    );
+  });
 
 /**
  * A named group of shortcuts whose heading shows or hides them. Sections
