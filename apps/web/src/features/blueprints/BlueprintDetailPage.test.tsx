@@ -368,6 +368,19 @@ describe('after publishing', () => {
     await expectNoOffer();
   });
 
+  it('does not ask while a batch already migrates the records', async () => {
+    vi.mocked(listBlueprintMigrationBatches).mockResolvedValue([
+      { target_version: 2, status: 'queued' },
+    ] as unknown as Awaited<ReturnType<typeof listBlueprintMigrationBatches>>);
+    try {
+      await publishLatest(compatible);
+      await screen.findByRole('button', { name: 'Migration in progress' });
+      await expectNoOffer();
+    } finally {
+      vi.mocked(listBlueprintMigrationBatches).mockResolvedValue([]);
+    }
+  });
+
   it('does not ask on another blueprint opened afterwards', async () => {
     const { client, open } = await publishLatest({
       ...compatible,

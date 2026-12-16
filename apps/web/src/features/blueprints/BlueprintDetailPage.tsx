@@ -124,12 +124,14 @@ export const BlueprintDetailPage = ({
     revisions.isSuccess && holdsRecords,
   );
   // Asked once the server has judged the published revision, and only when
-  // records can follow it without input.
+  // records can follow it without input and no batch is migrating them yet.
   const offersMigration =
     openDialog === null &&
     migrationOffer?.id === blueprintId &&
     migrationOffer.version === migration.targetVersion &&
     migration.canStart &&
+    migration.migrationBatches.isSuccess &&
+    !migration.currentVersionMigrationActive &&
     (migration.impact?.eligible_records ?? 0) > 0;
   const safeMigrationDialogProps = {
     error: safeMigration.error,

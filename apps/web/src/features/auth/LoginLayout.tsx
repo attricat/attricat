@@ -55,6 +55,7 @@ export const LoginLayout = ({ children }: { children: ReactNode }) => {
           <LanguageSwitcher />
         </Box>
         <Box
+          component="main"
           sx={{
             alignItems: 'center',
             display: 'flex',

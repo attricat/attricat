@@ -78,7 +78,7 @@
   },
   "path": {
     "title": "Szukaj według powiązanych rekordów",
-    "description": "category.parent.name:lato znajduje produkty, których kategoria nadrzędna ma w nazwie „lato”. Ścieżka może prowadzić przez trzy relacje.",
+    "description": "category.parent.name:lato znajduje produkty, których kategoria nadrzędna ma w nazwie „lato”. Ścieżka może prowadzić przez maksymalnie trzy relacje.",
     "link": "Przeczytaj o wyszukiwaniu przez relacje",
     "diagram": "Zapytanie przechodzi przez kategorię produktu i jej kategorię nadrzędną i znajduje produkt, którego ścieżka kończy się właściwą nazwą.",
     "query": "category.parent.name:lato"
