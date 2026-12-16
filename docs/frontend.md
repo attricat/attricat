@@ -288,6 +288,20 @@ implementation. Follow it for any new drag interaction.
   pointer drags in Playwright, moving the mouse in steps so the pointer sensor
   activates.
 
+## Sign-in hints
+
+On wide windows, `LoginLayout` shows one random product hint beside the sign-in
+form. To add one, list it in `src/features/auth/hints/hints.ts` with the
+documentation page it links to, give it a diagram in `SignInHints.tsx`, and
+write its text in both `signInHints.*.json` locale files. Check the claim
+against that documentation page first.
+
+- Diagrams are an exception to the rule against motion on load: each plays once
+  and stops. Draw every part in its final state and animate only its entrance,
+  so people who prefer reduced motion see the finished diagram.
+- Hints and their strings load in their own chunks, and only in wide windows.
+  Keep them out of the main locale files and of anything the form needs.
+
 ## Bundle size
 
 - Run `pnpm --dir apps/web inspect:bundle` when changing dependencies

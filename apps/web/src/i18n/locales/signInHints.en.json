@@ -1,0 +1,130 @@
+{
+  "label": "Hint",
+  "contexts": {
+    "title": "One value can cover every market",
+    "description": "A context with no value of its own shows its parent's. Fill in only the markets, languages or channels that differ.",
+    "link": "Read about contexts",
+    "ownValue": "own value",
+    "inherited": "inherited",
+    "diagram": "A tree of contexts. DE and DE-web show the default value, PL-web shows the one from PL, and PL-shop has its own."
+  },
+  "revisions": {
+    "title": "Existing records keep their blueprint revision",
+    "description": "Publishing a new revision changes nothing for existing records until you migrate them. New records use it straight away.",
+    "link": "Read about revisions",
+    "revision": "Revision {{number}}",
+    "published": "published",
+    "current": "current",
+    "diagram": "Two existing records stay on revision 2 of a blueprint, while a new record uses revision 3."
+  },
+  "samples": {
+    "shirt": "Linen shirt",
+    "shirts": "Shirts",
+    "summer": "Summer",
+    "coat": "Wool coat",
+    "coats": "Coats",
+    "winter": "Winter",
+    "plainShirt": "Shirt",
+    "whiteShirt": "White linen shirt",
+    "linenTrousers": "Linen trousers",
+    "silkShirt": "Silk shirt",
+    "dress": "Cotton dress",
+    "orderLine": "Line 1",
+    "redScarf": "Red scarf",
+    "red": "Red",
+    "redSet": "Red gift set",
+    "blueScarf": "Blue scarf",
+    "green": "Green",
+    "winterSet": "Winter gift set"
+  },
+  "edited": "edited",
+  "ranges": {
+    "title": "Search for a range of numbers",
+    "description": "width_mm:40..60 finds widths from 40 to 60, including both ends. Use > or < when you only need one limit.",
+    "link": "Read about searching numbers",
+    "diagram": "A search for widths from 40 to 60 finds 40, 52 and 60, and leaves out 24, 64 and 140."
+  },
+  "publishing": {
+    "title": "Editing a published record unpublishes it",
+    "description": "By default, any change withdraws the record from every channel until someone publishes it again. A blueprint can exempt roles you trust.",
+    "link": "Read about publishing",
+    "published": "published",
+    "withdrawn": "not published",
+    "diagram": "A record published to PL-web gets a new title and is no longer published."
+  },
+  "rules": {
+    "title": "Findings close when you fix the record",
+    "description": "A data quality rule can flag every product without a title. Add the title and the finding resolves itself.",
+    "link": "Read about data quality rules",
+    "open": "open",
+    "resolved": "resolved",
+    "missingTitle": "Missing title",
+    "diagram": "A rule finds a product without a title. Someone adds the title, and the finding is resolved."
+  },
+  "workflows": {
+    "title": "Tag changed records for review",
+    "description": "A workflow can add a needs-review tag each time a product's title changes.",
+    "link": "Read about workflows",
+    "runs": "runs",
+    "tagged": "tagged",
+    "name": "Review title changes",
+    "diagram": "A product's title changes, a workflow runs, and the product gets the needs-review tag."
+  },
+  "history": {
+    "title": "See who changed a record",
+    "description": "Open Changes from a record's Actions menu. It lists what changed, when, in which context and by whom.",
+    "link": "Read about record history",
+    "diagram": "A title changes three times, set by an editor, an admin and an editor again."
+  },
+  "path": {
+    "title": "Search by linked records",
+    "description": "category.parent.name:summer finds products whose parent category has “summer” in its name. A path can follow up to three relationships.",
+    "link": "Read about searching by relationship",
+    "diagram": "A query follows a product's category and its parent category, and finds the product whose path ends at the right name.",
+    "query": "category.parent.name:summer"
+  },
+  "found": "found",
+  "words": {
+    "title": "Add words to narrow a search",
+    "description": "Searching for linen shirt finds records that contain both words, in any order.",
+    "link": "Read about search syntax",
+    "query": "linen shirt",
+    "diagram": "A search for linen shirt finds the linen shirt and the white linen shirt, and leaves out linen trousers and a silk shirt."
+  },
+  "wildcard": {
+    "title": "Search by the start of a code",
+    "description": "sku:ABC-12* finds every SKU that starts with ABC-12. The asterisk can only go at the end of a term.",
+    "link": "Read about wildcards",
+    "diagram": "A search for SKUs starting with ABC-12 finds ABC-120, ABC-125 and ABC-12-L."
+  },
+  "incoming": {
+    "title": "Find orders by what's on them",
+    "description": "order_line.item.name:shirt finds orders with a shirt on one of their lines. The order itself needs no link to the line.",
+    "link": "Read about searching linked records",
+    "query": "order_line.item.name:shirt",
+    "diagram": "A query goes from order SO-1042 through a line that belongs to it to a linen shirt, and finds the order. SO-1043 has a wool coat and is left out."
+  },
+  "global": {
+    "title": "Search linked records without knowing the field",
+    "description": "*:red finds red products, and products linked to anything red. It's the slowest kind of search, so name the field if you know it.",
+    "link": "Read about global search",
+    "query": "*:red",
+    "diagram": "A search for red finds products by their own name, by a linked color and by a linked family."
+  },
+  "extensions": {
+    "title": "Add features with extensions",
+    "description": "Import CSV files, calculate formulas or show stock from another system. An extension can only use the permissions you grant it.",
+    "link": "Read about extensions",
+    "name": "CSV import",
+    "installed": "installed",
+    "granted": "granted",
+    "enabled": "enabled",
+    "diagram": "A CSV import extension is installed, gets the attricat.write permission, and is enabled."
+  },
+  "permissions": {
+    "title": "Roles decide who can publish",
+    "description": "Viewers read records, editors change them, and admins can publish them too. If the built-in roles don't fit, create your own.",
+    "link": "Read about permissions",
+    "diagram": "A viewer can read records. An editor can read and write them. An admin can read, write and publish them."
+  }
+}

@@ -15,11 +15,9 @@ export const AuthFormTitle = ({ children }: { children: ReactNode }) => (
 
 export const AuthFormShell = ({
   children,
-  header,
   onSubmit,
 }: {
   children: ReactNode;
-  header?: ReactNode;
   onSubmit: () => void;
 }) => {
   const { t } = useTranslation();
@@ -35,7 +33,6 @@ export const AuthFormShell = ({
       <Box aria-label={t('app.attricat')} sx={{ mb: 6 }}>
         <BrandIcon variant="wordmark" />
       </Box>
-      {header}
       <Paper
         ref={formRef}
         component="form"

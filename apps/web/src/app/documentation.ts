@@ -7,8 +7,14 @@ const documentationSiteUrl = 'https://docs.attricat.com';
 const documentationPages = {
   home: '',
   blueprints: 'builders/blueprints/',
+  revisions: 'builders/revisions/',
   contexts: 'guides/contexts/',
+  records: 'guides/records/',
+  publishing: 'guides/publishing/',
+  rules: 'builders/rules/',
+  workflows: 'builders/workflows/',
   searchSyntax: 'guides/search-syntax/',
+  permissions: 'reference/permissions/',
   extensions: 'builders/extensions/',
   workspaces: 'operate/workspaces/',
 } as const;

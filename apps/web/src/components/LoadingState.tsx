@@ -62,9 +62,10 @@ const appLoadingEasing = `cubic-bezier(${motionTokens.easing.standard.join(', ')
 /**
  * Fills the window while the app starts or the session loads. It looks like
  * the boot screen in index.html and continues its animations from the page's
- * start, so replacing that screen does not show as a change.
+ * start, so replacing that screen does not show as a change. `contained` fills
+ * the surrounding frame instead of the window.
  */
-export const AppLoading = () => {
+export const AppLoading = ({ contained = false }: { contained?: boolean }) => {
   const { t } = useTranslation();
   // Both animations run on the page's timeline, as the boot screen's did.
   const [elapsedMs] = useState(() => performance.now());
@@ -79,12 +80,12 @@ export const AppLoading = () => {
         },
         alignItems: 'center',
         animation: `${appLoadingFadeAnimation} ${appLoadingFadeMs}ms ${appLoadingEasing} ${appLoadingFadeDelayMs - elapsedMs}ms forwards`,
-        bgcolor: 'background.default',
+        bgcolor: contained ? undefined : 'background.default',
         color: 'text.secondary',
         display: 'flex',
         flexDirection: 'column',
         gap: 3,
-        height: '100dvh',
+        height: contained ? undefined : '100dvh',
         justifyContent: 'center',
         opacity: 0,
         '& svg': {

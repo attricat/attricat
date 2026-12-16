@@ -1,0 +1,130 @@
+{
+  "label": "Wskazówka",
+  "contexts": {
+    "title": "Jedna wartość może wystarczyć na wszystkie rynki",
+    "description": "Kontekst bez własnej wartości pokazuje wartość z kontekstu nadrzędnego. Uzupełnij tylko rynki, języki lub kanały, które się różnią.",
+    "link": "Przeczytaj o kontekstach",
+    "ownValue": "własna",
+    "inherited": "dziedziczona",
+    "diagram": "Drzewo kontekstów. DE i DE-web pokazują wartość domyślną, PL-web wartość z PL, a PL-shop ma własną."
+  },
+  "revisions": {
+    "title": "Istniejące rekordy zachowują wersję schematu",
+    "description": "Opublikowanie nowej wersji niczego nie zmienia w istniejących rekordach, dopóki ich nie zmigrujesz. Nowe rekordy od razu z niej korzystają.",
+    "link": "Przeczytaj o wersjach",
+    "revision": "Wersja {{number}}",
+    "published": "opublikowana",
+    "current": "bieżąca",
+    "diagram": "Dwa istniejące rekordy pozostają przy wersji 2 schematu, a nowy rekord korzysta z wersji 3."
+  },
+  "samples": {
+    "shirt": "Lniana koszula",
+    "shirts": "Koszule",
+    "summer": "Lato",
+    "coat": "Kurtka puchowa",
+    "coats": "Kurtki",
+    "winter": "Zima",
+    "plainShirt": "Koszula",
+    "whiteShirt": "Biała lniana koszula",
+    "linenTrousers": "Lniane spodnie",
+    "silkShirt": "Jedwabna koszula",
+    "dress": "Letnia sukienka",
+    "orderLine": "Pozycja 1",
+    "redScarf": "Czerwony szal",
+    "red": "Czerwony",
+    "redSet": "Czerwony zestaw",
+    "blueScarf": "Niebieski szal",
+    "green": "Zielony",
+    "winterSet": "Zimowy zestaw"
+  },
+  "edited": "zmieniono",
+  "ranges": {
+    "title": "Szukaj liczb z przedziału",
+    "description": "width_mm:40..60 znajduje szerokości od 40 do 60, łącznie z oboma końcami. Jeśli wystarczy jedna granica, użyj > lub <.",
+    "link": "Przeczytaj o wyszukiwaniu liczb",
+    "diagram": "Wyszukiwanie szerokości od 40 do 60 znajduje 40, 52 i 60, a pomija 24, 64 i 140."
+  },
+  "publishing": {
+    "title": "Edycja cofa publikację rekordu",
+    "description": "Domyślnie każda zmiana wycofuje rekord ze wszystkich kanałów, dopóki ktoś nie opublikuje go ponownie. Schemat może wyłączyć z tego zaufane role.",
+    "link": "Przeczytaj o publikowaniu",
+    "published": "opublikowany",
+    "withdrawn": "wycofany",
+    "diagram": "Rekord opublikowany w PL-web dostaje nowy tytuł i przestaje być opublikowany."
+  },
+  "rules": {
+    "title": "Popraw rekord, a ustalenie się zamknie",
+    "description": "Reguła jakości danych może oznaczyć każdy produkt bez tytułu. Gdy dodasz tytuł, ustalenie rozwiąże się samo.",
+    "link": "Przeczytaj o regułach jakości danych",
+    "open": "otwarte",
+    "resolved": "rozwiązane",
+    "missingTitle": "Brak tytułu",
+    "diagram": "Reguła znajduje produkt bez tytułu. Ktoś dodaje tytuł i ustalenie zostaje rozwiązane."
+  },
+  "workflows": {
+    "title": "Oznaczaj zmienione rekordy do przeglądu",
+    "description": "Przepływ pracy może dodawać tag needs-review przy każdej zmianie tytułu produktu.",
+    "link": "Przeczytaj o przepływach pracy",
+    "runs": "działa",
+    "tagged": "otagowany",
+    "name": "Przegląd tytułów",
+    "diagram": "Tytuł produktu się zmienia, uruchamia się przepływ pracy i produkt dostaje tag needs-review."
+  },
+  "history": {
+    "title": "Sprawdź, kto zmienił rekord",
+    "description": "Otwórz Zmiany z menu Akcje rekordu. Zobaczysz, co się zmieniło, kiedy, w którym kontekście i kto to zrobił.",
+    "link": "Przeczytaj o historii rekordu",
+    "diagram": "Tytuł zmienia się trzy razy: ustawia go edytor, administrator i ponownie edytor."
+  },
+  "path": {
+    "title": "Szukaj według powiązanych rekordów",
+    "description": "category.parent.name:lato znajduje produkty, których kategoria nadrzędna ma w nazwie „lato”. Ścieżka może prowadzić przez trzy relacje.",
+    "link": "Przeczytaj o wyszukiwaniu przez relacje",
+    "diagram": "Zapytanie przechodzi przez kategorię produktu i jej kategorię nadrzędną i znajduje produkt, którego ścieżka kończy się właściwą nazwą.",
+    "query": "category.parent.name:lato"
+  },
+  "found": "pasuje",
+  "words": {
+    "title": "Dodaj słowa, aby zawęzić wyszukiwanie",
+    "description": "Zapytanie lniana koszula znajduje rekordy, które zawierają oba słowa w dowolnej kolejności.",
+    "link": "Przeczytaj o składni wyszukiwania",
+    "query": "lniana koszula",
+    "diagram": "Zapytanie lniana koszula znajduje lnianą koszulę i białą lnianą koszulę, a pomija lniane spodnie i jedwabną koszulę."
+  },
+  "wildcard": {
+    "title": "Szukaj po początku kodu",
+    "description": "sku:ABC-12* znajduje każde SKU, które zaczyna się od ABC-12. Gwiazdka może stać tylko na końcu terminu.",
+    "link": "Przeczytaj o symbolach wieloznacznych",
+    "diagram": "Wyszukiwanie SKU zaczynających się od ABC-12 znajduje ABC-120, ABC-125 i ABC-12-L."
+  },
+  "incoming": {
+    "title": "Znajdź zamówienia po ich zawartości",
+    "description": "order_line.item.name:koszula znajduje zamówienia z koszulą w jednej z pozycji. Samo zamówienie nie musi wskazywać pozycji.",
+    "link": "Przeczytaj o wyszukiwaniu powiązanych rekordów",
+    "query": "order_line.item.name:koszula",
+    "diagram": "Zapytanie prowadzi od zamówienia SO-1042 przez jego pozycję do lnianej koszuli i znajduje to zamówienie. SO-1043 zawiera kurtkę i zostaje pominięte."
+  },
+  "global": {
+    "title": "Szukaj w powiązanych rekordach bez podawania pola",
+    "description": "*:czerwony znajduje czerwone produkty oraz produkty powiązane z czymś czerwonym. To najwolniejszy rodzaj wyszukiwania, więc podaj pole, jeśli je znasz.",
+    "link": "Przeczytaj o wyszukiwaniu globalnym",
+    "query": "*:czerwony",
+    "diagram": "Zapytanie o czerwony znajduje produkty po ich nazwie, powiązanym kolorze i powiązanej rodzinie."
+  },
+  "extensions": {
+    "title": "Dodawaj funkcje za pomocą rozszerzeń",
+    "description": "Importuj pliki CSV, obliczaj formuły albo pokazuj stany magazynowe z innego systemu. Rozszerzenie korzysta tylko z przyznanych mu uprawnień.",
+    "link": "Przeczytaj o rozszerzeniach",
+    "name": "Import CSV",
+    "installed": "zainstalowane",
+    "granted": "przyznane",
+    "enabled": "włączone",
+    "diagram": "Rozszerzenie Import CSV zostaje zainstalowane, dostaje uprawnienie attricat.write i zostaje włączone."
+  },
+  "permissions": {
+    "title": "Role decydują, kto może publikować",
+    "description": "Przeglądający czytają rekordy, edytorzy je zmieniają, a administratorzy mogą je też publikować. Jeśli wbudowane role nie pasują, utwórz własne.",
+    "link": "Przeczytaj o uprawnieniach",
+    "diagram": "Przeglądający może czytać rekordy. Edytor może je czytać i zmieniać. Administrator może je czytać, zmieniać i publikować."
+  }
+}
