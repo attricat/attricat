@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { ThemeProvider } from '@mui/material';
+import { render as renderBare, screen } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { makeTheme } from '../../app/theme';
 import '../../i18n';
 import { ExplorerPageHeader } from './ExplorerPageHeader';
 import { RelationshipPickerSessionContext } from './relationshipPickerSession';
@@ -39,6 +41,9 @@ vi.mock('../records/creatable', () => ({
 vi.mock('../blueprints/BlueprintMigrationBadge', () => ({
   BlueprintMigrationBadge: () => null,
 }));
+
+const render = (ui: ReactElement) =>
+  renderBare(<ThemeProvider theme={makeTheme('light')}>{ui}</ThemeProvider>);
 
 const createSearch = () =>
   JSON.parse(screen.getByRole('button').getAttribute('data-search')!);
@@ -80,7 +85,9 @@ describe('ExplorerPageHeader', () => {
     );
     expect(createSearch()).toEqual({ blueprint: 'product' });
     // The selected blueprint titles the page, not only a locked one.
-    expect(screen.getByRole('heading', { name: 'Product' })).toBeTruthy();
+    const heading = screen.getByRole('heading', { name: 'Product' });
+    // Its tile leads the title, hidden from the heading's accessible name.
+    expect(heading.textContent).toBe('PrProduct');
   });
 
   it('offers the explored blueprint in its Actions menu', () => {
@@ -113,6 +120,8 @@ describe('ExplorerPageHeader', () => {
       />,
     );
     expect(createSearch()).toEqual({});
-    expect(screen.getByRole('heading', { name: 'Browse' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Browse' }).textContent).toBe(
+      'Browse',
+    );
   });
 });

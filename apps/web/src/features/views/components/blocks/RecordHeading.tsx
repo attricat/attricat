@@ -1,6 +1,9 @@
 import { Box, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { PageTitle } from '../../../../components/PageTitle';
+import {
+  PageTitle,
+  type PageTitleBlueprint,
+} from '../../../../components/PageTitle';
 import { RecordIcon } from '../../../../components/systemIcons';
 import {
   viewBlockTypes,
@@ -19,6 +22,7 @@ type ResolvedValue = { value: unknown };
 
 export const RecordHeading = ({
   attributes,
+  blueprint,
   compact = false,
   contextId,
   recordId,
@@ -26,6 +30,7 @@ export const RecordHeading = ({
   view,
 }: {
   attributes: readonly Attribute[];
+  blueprint?: PageTitleBlueprint;
   compact?: boolean;
   contextId?: string;
   recordId: string;
@@ -46,7 +51,7 @@ export const RecordHeading = ({
     ? ({ component: 'h2', variant: 'h4' } as const)
     : {};
   const fallback = (
-    <PageTitle icon={RecordIcon} {...titleProps}>
+    <PageTitle blueprint={blueprint} icon={RecordIcon} {...titleProps}>
       {recordId}
     </PageTitle>
   );
@@ -58,7 +63,7 @@ export const RecordHeading = ({
         fallbackMessage={t('views.unableToRenderRecordHeading')}
         logLabel="record heading"
       >
-        <PageTitle icon={RecordIcon} {...titleProps}>
+        <PageTitle blueprint={blueprint} icon={RecordIcon} {...titleProps}>
           <AttributeValueText attribute={titleAttribute} value={titleValue} />
         </PageTitle>
       </FieldErrorBoundary>

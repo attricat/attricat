@@ -5,7 +5,9 @@ import type { TagColor } from '../app/tagColors';
 export const blueprintTileSizes = {
   /** Leading a dashboard card. */
   card: { radius: radii.control, side: 48, typography: 'h5' },
-  /** Leading a navigation row, as large as its icons. */
+  /** Leading a page's title. */
+  title: { radius: radii.control, side: 32, typography: 'h6' },
+  /** Leading a navigation row, as large as its icons, or a panel's title. */
   navigation: { radius: radii.small, side: 24, typography: 'caption' },
 } as const;
 

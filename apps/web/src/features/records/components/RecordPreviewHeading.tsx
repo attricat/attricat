@@ -3,6 +3,7 @@ import type { BlueprintWithAttributes } from '../api';
 import { Box, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { BlueprintLink } from '../../blueprints/BlueprintLink';
+import { lexiconText } from '../../lexicon/lexicon';
 import { RecordHeading } from './RecordHeading';
 import { visibleSystemTags } from '../systemTags';
 import { SystemTagChips } from './SystemTagChips';
@@ -38,6 +39,10 @@ export const RecordPreviewHeading = ({
       )}
       <RecordHeading
         attributes={blueprint.attributes}
+        blueprint={{
+          code: blueprint.blueprint.code,
+          name: lexiconText(blueprint.blueprint.name),
+        }}
         compact={compact}
         contextId={contextId}
         recordId={recordId}

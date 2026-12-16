@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+import { ThemeProvider } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeTheme } from '../../app/theme';
 import '../../i18n';
 import { ToastProvider } from '../../components/ToastProvider';
 import { listContexts } from '../contexts/api';
@@ -141,15 +143,17 @@ const renderPage = (relationshipPickerToken?: string, tab?: string) => {
   });
 
   return render(
-    <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <RecordPreviewPage
-          recordId="00000000-0000-4000-8000-000000000001"
-          relationshipPickerToken={relationshipPickerToken}
-          tab={tab}
-        />
-      </ToastProvider>
-    </QueryClientProvider>,
+    <ThemeProvider theme={makeTheme('light')}>
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <RecordPreviewPage
+            recordId="00000000-0000-4000-8000-000000000001"
+            relationshipPickerToken={relationshipPickerToken}
+            tab={tab}
+          />
+        </ToastProvider>
+      </QueryClientProvider>
+    </ThemeProvider>,
   );
 };
 

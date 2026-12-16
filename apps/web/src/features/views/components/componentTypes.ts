@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import type { PageTitleBlueprint } from '../../../components/PageTitle';
 import type {
   Attribute,
   ComponentReference,
@@ -34,6 +35,8 @@ export type ValueEditorProps = {
 
 export type HeadingRenderer = ComponentType<{
   attributes: readonly Attribute[];
+  /** The record's blueprint, whose tile leads the title when given. */
+  blueprint?: PageTitleBlueprint;
   /** Renders a smaller section heading for a panel beside another page. */
   compact?: boolean;
   /** The context the record is shown in, for fields that resolve within it. */

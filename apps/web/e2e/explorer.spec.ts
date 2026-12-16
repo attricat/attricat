@@ -1157,7 +1157,9 @@ test('opens related records from linked relationship and path columns', async ({
 
   await links.last().click();
   await expect(page).toHaveURL(new RegExp(`/records/${shoes.id}$`));
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Shoes');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName(
+    'Shoes',
+  );
 });
 
 test('leaves unlisted blueprints out of browsing and the create form, but not out of search', async ({

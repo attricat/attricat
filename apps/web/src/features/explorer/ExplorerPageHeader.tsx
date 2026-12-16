@@ -54,6 +54,11 @@ export const ExplorerPageHeader = ({
       }
       // A blueprint's title already names what the list holds.
       description={blueprintName ? undefined : t('explorer.description')}
+      blueprint={
+        blueprint && blueprintName
+          ? { code: blueprint, name: blueprintName }
+          : undefined
+      }
       icon={ExplorerIcon}
       title={
         blueprintName

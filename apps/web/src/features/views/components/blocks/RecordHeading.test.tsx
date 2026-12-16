@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+import { ThemeProvider } from '@mui/material';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { makeTheme } from '../../../../app/theme';
 import '../../../../i18n';
 import { STATUS_SCHEMA_KEY } from '../../../records/status';
 import type { Attribute, ViewDefinition } from '../../../records/api';
@@ -33,6 +35,23 @@ describe('RecordHeading', () => {
     );
     expect(screen.getByText('Product 001')).toBeTruthy();
     expect(screen.getByText('Generated catalog product')).toBeTruthy();
+  });
+
+  it("leads the title with the blueprint's tile", () => {
+    render(
+      <ThemeProvider theme={makeTheme('light')}>
+        <RecordHeading
+          attributes={attributes}
+          blueprint={{ code: 'sales_order', name: 'Sales orders' }}
+          recordId="record-1"
+          values={{ title: { value: 'Product 001' } }}
+          view={view}
+        />
+      </ThemeProvider>,
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Product 001' }).textContent,
+    ).toBe('SOProduct 001');
   });
 
   it('renders a status field as its chip', () => {

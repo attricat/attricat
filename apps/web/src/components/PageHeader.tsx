@@ -1,7 +1,11 @@
 import { Box, Typography } from '@mui/material';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { PageTitle, type PageTitleVariant } from './PageTitle';
+import {
+  PageTitle,
+  type PageTitleBlueprint,
+  type PageTitleVariant,
+} from './PageTitle';
 
 // A titled header must name the icon of the system concept it presents; take
 // it from `systemIcons` so pages match navigation.
@@ -42,6 +46,7 @@ const headerAreas = (hasMenu: boolean, hasActions: boolean) => {
 
 export const PageHeader = ({
   actions,
+  blueprint,
   description,
   eyebrow,
   icon,
@@ -50,6 +55,8 @@ export const PageHeader = ({
   titleVariant = 'h3',
 }: PageHeaderTitleProps & {
   actions?: ReactNode;
+  /** The blueprint whose records the page shows; its tile replaces the icon. */
+  blueprint?: PageTitleBlueprint;
   description?: ReactNode;
   eyebrow?: ReactNode;
   /**
@@ -77,7 +84,7 @@ export const PageHeader = ({
           </Typography>
         )}
         {icon && (
-          <PageTitle icon={icon} variant={titleVariant}>
+          <PageTitle blueprint={blueprint} icon={icon} variant={titleVariant}>
             {title}
           </PageTitle>
         )}

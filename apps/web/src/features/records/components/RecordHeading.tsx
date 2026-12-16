@@ -15,15 +15,17 @@ type Props = ComponentProps<HeadingRenderer>;
  * name the Explorer lists it under, or its ID when it has none.
  */
 const FallbackRecordHeading = ({
+  blueprint,
   compact = false,
   recordId,
-}: Pick<Props, 'compact' | 'recordId'>) => {
+}: Pick<Props, 'blueprint' | 'compact' | 'recordId'>) => {
   const label = useQuery(recordLabelOptions(recordId));
   // Waits for the label rather than flashing the ID first.
   if (label.isPending) return null;
   const display = label.data?.items.find((item) => item.id === recordId);
   return (
     <PageTitle
+      blueprint={blueprint}
       icon={RecordIcon}
       {...(compact && ({ component: 'h2', variant: 'h4' } as const))}
     >
@@ -35,6 +37,7 @@ const FallbackRecordHeading = ({
 /** Renders the heading component configured in a record's detail view. */
 export const RecordHeading = ({
   attributes,
+  blueprint,
   compact,
   contextId,
   recordId,
@@ -45,6 +48,7 @@ export const RecordHeading = ({
   return renderer ? (
     createElement(renderer, {
       attributes,
+      blueprint,
       compact,
       contextId,
       recordId,
@@ -52,6 +56,10 @@ export const RecordHeading = ({
       view,
     })
   ) : (
-    <FallbackRecordHeading compact={compact} recordId={recordId} />
+    <FallbackRecordHeading
+      blueprint={blueprint}
+      compact={compact}
+      recordId={recordId}
+    />
   );
 };

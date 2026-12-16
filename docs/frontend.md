@@ -146,6 +146,9 @@ A record's fields look the same wherever they are read or edited: on the record 
   detail, and editor pages all use `BlueprintIcon`). Pages that present a
   different concept use that concept's icon (for example, creating a personal
   API token uses `PersonalTokenIcon` inside Profile).
+- A title about one blueprint's records, such as the Explorer with a blueprint
+  selected or a record's heading, also passes `blueprint`. Its `BlueprintTile`
+  then replaces the icon, as on shortcuts.
 - If the page presents a concept with no registry export yet, add a semantic
   export to `systemIcons.ts` first (see [Icons](#icons)) rather than importing
   a Lucide icon directly.
