@@ -829,6 +829,11 @@ batch for that blueprint. While a batch for the current target version is
 `queued` or `running`, the migration action is disabled so another batch cannot
 be started for that version.
 
+Publishing a revision from the blueprint page asks the same question right
+away when the revision has no migration blockers and records remain on older
+versions. Nothing migrates unless the user confirms; **Not now** leaves the
+records where they are and **Migrate compatible records** available.
+
 The table shows the target version, current status, processed/total progress,
 migrated, needs-review and failed counts, creation/start/completion timestamps,
 and batch ID. While any batch is `queued` or `running`, the page refreshes

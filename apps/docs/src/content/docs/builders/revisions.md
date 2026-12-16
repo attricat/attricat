@@ -58,6 +58,8 @@ acli record migrate <record-id>
 
 When existing records can follow a new revision without anyone entering data, the blueprint page offers **Migrate compatible records**. That holds when the revision only changes what records accept in ways every stored value still fits: it adds optional attributes, removes attributes, drops requirements, raises limits, adds allowed values, file types or relationship targets, or allows more links or files. Changes that only affect labels, views, defaults for new records, read-only display or locking (`readonly`, `lock_when_referenced`) never prevent it. When the revision narrows what records accept, for example by adding a requirement, lowering a limit changing a value type, or adding a hierarchy, the page lists each reason instead. It starts a background batch that looks at every record pinned to any older revision of the blueprint. Starting it archives the values of removed attributes; they stay in value history. Each record whose migration is `ready` is migrated. The rest are left for review.
 
+When you publish such a revision on the blueprint page and records remain on older ones, Attricat asks right away whether to migrate them. Choose **Start migration** to start the same batch, or **Not now** to leave the records as they are; **Migrate compatible records** stays available.
+
 The blueprint's **Migrations** tab lists every batch with its target revision, progress, and counts of migrated, needs-review, and failed records. While a batch for the current revision is queued or running, the action is disabled.
 
 | Batch status | Meaning |

@@ -46,6 +46,8 @@ test('authors, publishes, revises and migrates a blueprint in the browser', asyn
     page.getByRole('heading', { name: 'Authored product' }),
   ).toBeVisible();
   await publishDraft(page, 1);
+  // A first version has no earlier records to ask about.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await page.goto('/records/new');
   await page.getByLabel('Blueprint').click();
@@ -75,12 +77,10 @@ test('authors, publishes, revises and migrates a blueprint in the browser', asyn
   await expect(page).toHaveURL(blueprintUrl);
   await publishDraft(page, 2);
 
-  await page
-    .getByRole('button', { name: 'Migrate compatible records' })
-    .click();
   const migration = page.getByRole('dialog', {
-    name: 'Migrate compatible records',
+    name: 'Migrate existing records?',
   });
+  await expect(migration).toContainText('1 record still uses an older version');
   await migration.getByRole('button', { name: 'Start migration' }).click();
   await expect(migration).toBeHidden();
   const batches = page.getByRole('table', { name: 'Record migration batches' });

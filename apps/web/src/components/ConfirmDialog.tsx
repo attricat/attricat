@@ -16,6 +16,7 @@ import { ApiErrorAlert } from './ApiErrorAlert';
  * failure is shown above the buttons so the user can try again.
  */
 export const ConfirmDialog = ({
+  cancelLabel,
   children,
   confirmLabel,
   confirmDisabled = false,
@@ -29,6 +30,8 @@ export const ConfirmDialog = ({
   slotProps,
   title,
 }: {
+  /** Names declining, when that is more than cancelling, such as "Not now". */
+  cancelLabel?: ReactNode;
   /** The question; text is shown as dialog content text. */
   children: ReactNode;
   confirmLabel: ReactNode;
@@ -61,7 +64,7 @@ export const ConfirmDialog = ({
       </DialogContent>
       <DialogActions>
         <Button disabled={isPending} onClick={onClose}>
-          {t('common.cancel')}
+          {cancelLabel ?? t('common.cancel')}
         </Button>
         <Button
           color={destructive ? 'error' : 'primary'}

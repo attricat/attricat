@@ -35,6 +35,7 @@ import { PublishBlueprintDialog } from './PublishBlueprintDialog';
 import { PublishBlueprintRecordsDialog } from './PublishBlueprintRecordsDialog';
 import { RevisionHistory } from './RevisionHistory';
 import { SafeMigrationDialog } from './SafeMigrationDialog';
+import type { Blueprint } from './schemas';
 import { useBlueprintDetailActions } from './useBlueprintDetailActions';
 import { useBlueprintArchive } from './useBlueprintArchive';
 import { ArchiveBlueprintDialog } from './ArchiveBlueprintDialog';
@@ -76,7 +77,17 @@ export const BlueprintDetailPage = ({
   const [openDialog, setOpenDialog] = useState<BlueprintDetailDialog | null>(
     null,
   );
-  const closeDialog = () => setOpenDialog(null);
+  // The revision just published here, until the user answers whether to
+  // migrate existing records to it. It names its blueprint because the page
+  // stays mounted when the user opens another one.
+  const [migrationOffer, setMigrationOffer] = useState<Pick<
+    Blueprint,
+    'id' | 'version'
+  > | null>(null);
+  const closeDialog = () => {
+    setOpenDialog(null);
+    setMigrationOffer(null);
+  };
   const { publish, publishRecords, safeMigration } = useBlueprintDetailActions(
     blueprintId,
     {
@@ -85,7 +96,11 @@ export const BlueprintDetailPage = ({
         closeDialog();
         setPageTab(blueprintDetailTabs.migrations);
       },
-      onPublished: closeDialog,
+      onPublished: ({ id, version }) => {
+        closeDialog();
+        safeMigration.reset();
+        setMigrationOffer({ id, version });
+      },
     },
   );
   const archive = useBlueprintArchive(blueprintId, { onChanged: closeDialog });
@@ -94,6 +109,7 @@ export const BlueprintDetailPage = ({
     ({ archive: archive.toggle, publish, publishRecords, safeMigration })[
       dialog
     ].reset();
+    setMigrationOffer(null);
     setOpenDialog(dialog);
   };
   const revisions = useQuery(blueprintRevisionListOptions(blueprintId));
@@ -107,6 +123,30 @@ export const BlueprintDetailPage = ({
     holdsRecords ? revisionItems : [],
     revisions.isSuccess && holdsRecords,
   );
+  // Asked once the server has judged the published revision, and only when
+  // records can follow it without input.
+  const offersMigration =
+    openDialog === null &&
+    migrationOffer?.id === blueprintId &&
+    migrationOffer.version === migration.targetVersion &&
+    migration.canStart &&
+    (migration.impact?.eligible_records ?? 0) > 0;
+  const safeMigrationDialogProps = {
+    error: safeMigration.error,
+    impact: migration.impact,
+    isPending: safeMigration.isPending,
+    onClose: closeDialog,
+    onConfirm: () =>
+      migration.targetVersion !== undefined &&
+      safeMigration.mutate({
+        version: migration.targetVersion,
+        removalDisposition: migration.impact?.requires_removal_disposition
+          ? archiveRemovalDisposition
+          : undefined,
+      }),
+    sourceVersion: migration.sourceVersion,
+    targetVersion: migration.targetVersion,
+  };
   const shownTab =
     holdsRecords || pageTab !== blueprintDetailTabs.migrations
       ? pageTab
@@ -281,24 +321,15 @@ export const BlueprintDetailPage = ({
             }
             open={openDialog === 'publishRecords'}
           />
+          {/* Two dialogs, so neither changes its wording while it closes. */}
           <SafeMigrationDialog
-            error={safeMigration.error}
-            impact={migration.impact}
-            isPending={safeMigration.isPending}
-            onClose={closeDialog}
-            onConfirm={() =>
-              migration.targetVersion !== undefined &&
-              safeMigration.mutate({
-                version: migration.targetVersion,
-                removalDisposition: migration.impact
-                  ?.requires_removal_disposition
-                  ? archiveRemovalDisposition
-                  : undefined,
-              })
-            }
+            {...safeMigrationDialogProps}
             open={openDialog === 'safeMigration'}
-            sourceVersion={migration.sourceVersion}
-            targetVersion={migration.targetVersion}
+          />
+          <SafeMigrationDialog
+            {...safeMigrationDialogProps}
+            afterPublish
+            open={offersMigration}
           />
           <PublishBlueprintDialog
             blueprint={blueprint}

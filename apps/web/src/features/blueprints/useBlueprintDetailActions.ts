@@ -9,6 +9,7 @@ import {
 import { allPublicationChannels, type RemovalDisposition } from './constants';
 import { blueprintQueryKeys } from './queryKeys';
 import { invalidateBlueprintLists } from './invalidateBlueprints';
+import type { Blueprint } from './schemas';
 
 /** Mutations started from the blueprint detail page and its dialogs. */
 export const useBlueprintDetailActions = (
@@ -20,15 +21,15 @@ export const useBlueprintDetailActions = (
   }: {
     onRecordsPublished: () => void;
     onMigrationStarted: () => void;
-    onPublished: () => void;
+    onPublished: (published: Pick<Blueprint, 'id' | 'version'>) => void;
   },
 ) => {
   const queryClient = useQueryClient();
   const publish = useMutation({
     mutationFn: (version: number) =>
       publishBlueprintRevision(blueprintId, version),
-    onSuccess: async (_, version) => {
-      onPublished();
+    onSuccess: async ({ blueprint }, version) => {
+      onPublished(blueprint);
       await Promise.all([
         invalidateBlueprintLists(queryClient, blueprintId),
         queryClient.invalidateQueries({
