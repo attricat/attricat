@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import en from './locales/en.json';
 import pl from './locales/pl.json';
+import signInHintsEn from './locales/signInHints.en.json';
+import signInHintsPl from './locales/signInHints.pl.json';
 
 const leafKeys = (value: unknown, prefix = ''): string[] => {
   if (!value || typeof value !== 'object' || Array.isArray(value))
@@ -13,9 +15,12 @@ const leafKeys = (value: unknown, prefix = ''): string[] => {
 const pluralBase = (key: string) => key.replace(/_(one|few|many|other)$/, '');
 
 describe('translations', () => {
-  it('keeps English and Polish translation keys aligned', () => {
-    const english = new Set(leafKeys(en));
-    const polish = new Set(leafKeys(pl));
+  it.each([
+    ['app', en, pl],
+    ['sign-in hint', signInHintsEn, signInHintsPl],
+  ])('keeps English and Polish %s keys aligned', (_name, first, second) => {
+    const english = new Set(leafKeys(first));
+    const polish = new Set(leafKeys(second));
 
     expect([...english].filter((key) => !polish.has(key))).toEqual([]);
     const englishBases = new Set([...english].map(pluralBase));

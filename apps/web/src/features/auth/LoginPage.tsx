@@ -16,8 +16,8 @@ import { useTranslation } from 'react-i18next';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { AppLoading } from '../../components/LoadingState';
 import { useExclusiveMutation } from '../../components/useExclusiveMutation';
-import { LanguageSwitcher } from '../../components/LanguageSwitcher';
-import { AuthFormShell, AuthFormTitle, authFormWidth } from './AuthFormShell';
+import { useInitialFocus } from '../../components/initialFocus';
+import { authFormWidth } from './AuthFormShell';
 import {
   type SampleLogins,
   discoverWorkspace,
@@ -65,7 +65,7 @@ const defaultSampleRole = (samples: SampleLogins) =>
 export const WorkspaceLoginPage = () => {
   const { samples, pending } = useSampleLogins();
   const single = useSignInWorkspace();
-  if (pending || single.pending) return <AppLoading />;
+  if (pending || single.pending) return <AppLoading contained />;
   // Single-workspace deployments, demos included, start at the password step.
   if (single.identifier)
     return (
@@ -112,7 +112,7 @@ const WorkspaceLoginForm = ({
   });
   return (
     <LoginShell onSubmit={() => form.handleSubmit()}>
-      <AuthFormTitle>{t('auth.signIn')}</AuthFormTitle>
+      <LoginTitle>{t('auth.signIn')}</LoginTitle>
       <Typography>{t('auth.workspacePrompt')}</Typography>
       <form.Field name="loginIdentifier">
         {(field) => (
@@ -136,7 +136,7 @@ const WorkspaceLoginForm = ({
 export const PasswordLoginPage = ({ identifier }: { identifier: string }) => {
   const { samples, pending } = useSampleLogins();
   const single = useSignInWorkspace();
-  if (pending || single.pending) return <AppLoading />;
+  if (pending || single.pending) return <AppLoading contained />;
   return (
     <PasswordLoginForm
       identifier={identifier}
@@ -190,6 +190,7 @@ const PasswordLoginForm = ({
     },
   });
   const submitting = signIn.isPending;
+  const changeable = !samples?.demo && !singleWorkspace;
   const initialSample =
     samples?.accounts.find(({ role }) => role === defaultSampleRole(samples)) ??
     samples?.accounts[0];
@@ -201,25 +202,32 @@ const PasswordLoginForm = ({
   });
   return (
     <LoginShell onSubmit={() => form.handleSubmit()}>
-      <AuthFormTitle>
+      <LoginTitle>
         {t('auth.signInTo', { workspace: workspaceName ?? identifier })}
-      </AuthFormTitle>
-      {workspaceName && (
-        <Typography color="textSecondary" variant="body2">
-          {identifier}
-        </Typography>
+      </LoginTitle>
+      {(workspaceName || changeable) && (
+        <Stack
+          direction="row"
+          spacing={4}
+          sx={{ alignItems: 'center', justifyContent: 'space-between' }}
+        >
+          {workspaceName && (
+            <Typography
+              color="textSecondary"
+              sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
+              variant="body2"
+            >
+              {identifier}
+            </Typography>
+          )}
+          {changeable && (
+            <RouterButton sx={inlineActionSx} to="/login" variant="text">
+              {t('auth.changeWorkspace')}
+            </RouterButton>
+          )}
+        </Stack>
       )}
-      {samples?.demo ? (
-        <Alert severity="info" sx={{ mb: 2 }}>
-          {t('auth.demoNotice')}
-        </Alert>
-      ) : (
-        !singleWorkspace && (
-          <RouterButton to="/login" variant="text">
-            {t('auth.changeWorkspace')}
-          </RouterButton>
-        )
-      )}
+      {samples?.demo && <Alert severity="info">{t('auth.demoNotice')}</Alert>}
       {provider && (
         <>
           <SingleSignOnButton
@@ -283,7 +291,11 @@ const PasswordLoginForm = ({
           </form.Field>
           <ApiErrorAlert error={signIn.error} />
           {!samples?.demo && (
-            <RouterButton to="/password-reset" variant="text">
+            <RouterButton
+              sx={[inlineActionSx, { alignSelf: 'flex-end' }]}
+              to="/password-reset"
+              variant="text"
+            >
               {t('auth.forgotPassword')}
             </RouterButton>
           )}
@@ -296,21 +308,37 @@ const PasswordLoginForm = ({
   );
 };
 
+/** A text button that lines up with the edge of the fields around it. */
+const inlineActionSx = { flexShrink: 0, minWidth: 0, px: 0 } as const;
+
+const LoginTitle = ({ children }: { children: ReactNode }) => (
+  <Typography component="h1" sx={{ overflowWrap: 'anywhere' }} variant="h3">
+    {children}
+  </Typography>
+);
+
+/** The form of one sign-in step; `LoginLayout` frames it. */
 const LoginShell = ({
   children,
   onSubmit,
 }: {
   children: ReactNode;
   onSubmit: () => void;
-}) => (
-  <AuthFormShell
-    header={
-      <Stack sx={{ alignItems: 'flex-end', mb: 2, width: authFormWidth }}>
-        <LanguageSwitcher />
-      </Stack>
-    }
-    onSubmit={onSubmit}
-  >
-    {children}
-  </AuthFormShell>
-);
+}) => {
+  const formRef = useInitialFocus<HTMLFormElement>();
+  return (
+    <Stack
+      component="form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+      ref={formRef}
+      spacing={4}
+      sx={{ maxWidth: authFormWidth, width: '100%' }}
+      useFlexGap
+    >
+      {children}
+    </Stack>
+  );
+};
