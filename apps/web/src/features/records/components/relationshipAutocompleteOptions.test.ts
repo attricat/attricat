@@ -9,7 +9,7 @@ import {
 const matches = [{ id: 'r1', label: 'Oak table', blueprint: 'product' }];
 
 describe('recordAndActionOptions', () => {
-  it('lists matches, then create, then browse', () => {
+  it('lists browse, then matches, then create', () => {
     expect(
       recordAndActionOptions({
         canBrowse: true,
@@ -18,9 +18,9 @@ describe('recordAndActionOptions', () => {
         text: 'oak',
       }),
     ).toEqual([
+      { kind: optionKinds.browse },
       { kind: optionKinds.record, ...matches[0] },
       { kind: optionKinds.create, query: 'oak' },
-      { kind: optionKinds.browse },
     ]);
   });
 

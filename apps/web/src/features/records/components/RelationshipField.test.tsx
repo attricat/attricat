@@ -222,6 +222,17 @@ describe('RelationshipField with one target', () => {
     expect(onChange).toHaveBeenLastCalledWith(firstId);
   });
 
+  it('leads the list with Advanced selection and ends it with create', async () => {
+    renderField(one);
+    const user = userEvent.setup();
+    await user.type(combobox(), 'Ada');
+    await screen.findByRole('option', { name: 'Create “Ada”…' });
+    await screen.findByRole('option', { name: 'Kim Lee' });
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent),
+    ).toEqual(['Advanced selection…', 'Kim Lee', 'Create “Ada”…']);
+  });
+
   it('creates a record from what was typed and selects it', async () => {
     const onChange = renderField(one);
     const user = userEvent.setup();
@@ -463,7 +474,12 @@ describe('RelationshipField with several target blueprints', () => {
     expect(within(listbox).getByText('Oak chair')).toBeTruthy();
     expect(within(listbox).getByText('Product')).toBeTruthy();
     expect(within(listbox).getByText('Material')).toBeTruthy();
-    // One create and one Advanced selection, which ask for the blueprint.
+    // One Advanced selection first and one create last, which ask for the
+    // blueprint; the matches stay under their blueprints' names between them.
+    const options = within(listbox).getAllByRole('option');
+    expect(options[0].textContent).toBe('Advanced selection…');
+    expect(options.at(-1)?.textContent).toBe('Create “o”…');
+    expect(options).toHaveLength(4);
     await user.click(screen.getByRole('option', { name: 'Create “o”…' }));
     const which = screen.getByRole('menu', { name: 'Which blueprint?' });
     await user.click(within(which).getByRole('menuitem', { name: 'Material' }));

@@ -51,7 +51,10 @@ export const scopeOptions = (
     )
     .map((blueprint) => ({ kind: optionKinds.scope, blueprint }));
 
-/** The matching records, then what else the person can do. */
+/**
+ * Browsing first, so it stays in place while matches load, then the matching
+ * records, then creating one, for when none of them fits.
+ */
 export const recordAndActionOptions = ({
   canBrowse,
   canCreate,
@@ -63,8 +66,8 @@ export const recordAndActionOptions = ({
   matches: readonly Omit<RecordOption, 'kind'>[];
   text: string;
 }): (RecordOption | ActionOption)[] => [
+  ...(canBrowse ? [{ kind: optionKinds.browse }] : []),
   ...matches.map((match) => ({ kind: optionKinds.record, ...match })),
   // A record is created from the typed text, so there must be some.
   ...(canCreate && text ? [{ kind: optionKinds.create, query: text }] : []),
-  ...(canBrowse ? [{ kind: optionKinds.browse }] : []),
 ];

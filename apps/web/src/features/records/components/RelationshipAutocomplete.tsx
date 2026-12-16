@@ -3,11 +3,12 @@ import {
   Autocomplete,
   Box,
   CircularProgress,
-  Divider,
   InputAdornment,
   ListSubheader,
   Stack,
   TextField,
+  type SxProps,
+  type Theme,
 } from '@mui/material';
 import { useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -42,8 +43,22 @@ import { useRecentlyPreviewedRecords } from './useRecentlyPreviewedRecords';
 import { useRelationshipTargetSearch } from './useRelationshipTargetSearch';
 import { mayCreate, useCreatableBlueprints } from '../creatable';
 
-/** Groups the create and browse options apart from any blueprint's records. */
-const actionGroup = '';
+/**
+ * The list's groups that show no heading; any other is a blueprint's name,
+ * which never starts with a control character.
+ */
+const unnamedGroups = {
+  browse: '\u0000browse',
+  records: '\u0000records',
+  create: '\u0000create',
+} as const;
+const unnamedGroupValues: readonly string[] = Object.values(unnamedGroups);
+const groupDivider = { borderTop: 1, borderTopColor: 'divider' } as const;
+/** Lines set browsing apart from what follows and creating from the rest. */
+const groupDividers: Record<string, SxProps<Theme>> = {
+  [unnamedGroups.browse]: { '& + li': groupDivider },
+  [unnamedGroups.create]: { 'li + &': groupDivider },
+};
 /** The narrowest the list of options gets below a narrow field, on a phone
  * and on a desktop. */
 const optionsListMinWidth = 400;
@@ -53,9 +68,10 @@ const stopPropagation = (event: SyntheticEvent) => event.stopPropagation();
 
 /**
  * Picks the records a relationship links to by typing part of their label.
- * Several targets show as chips, which remove them. After the matches come
- * options to create a record from what was typed, when the person may, and
- * to choose in an Explorer tab, which sends its selection back here. A
+ * Several targets show as chips, which remove them. Before the matches comes
+ * an option to choose in an Explorer tab, which sends its selection back here,
+ * and after them one to create a record from what was typed, when the person
+ * may. A
  * relationship to a few blueprints searches each of them, and its actions
  * ask which blueprint they are for. One to more works in two steps in the
  * same list: it first offers the blueprints, then searches the chosen one,
@@ -229,6 +245,13 @@ export const RelationshipAutocomplete = ({
       });
     return t('records.quickCreate.browse');
   };
+  const groupOf = (option: RelationshipOption) => {
+    if (option.kind === optionKinds.browse) return unnamedGroups.browse;
+    if (option.kind === optionKinds.create) return unnamedGroups.create;
+    return (several || scoped) && isRecordOption(option) && option.blueprint
+      ? blueprintName(option.blueprint)
+      : unnamedGroups.records;
+  };
   const browse = (blueprint: string) => {
     // The tab sends its selection back to this window, so it keeps the opener.
     const tab = window.open(
@@ -285,14 +308,7 @@ export const RelationshipAutocomplete = ({
       getOptionKey={relationshipOptionKey}
       getOptionLabel={optionText}
       groupBy={
-        choosingScope
-          ? () => t('records.quickCreate.whichBlueprint')
-          : several || scoped
-            ? (option) =>
-                isRecordOption(option) && option.blueprint
-                  ? blueprintName(option.blueprint)
-                  : actionGroup
-            : undefined
+        choosingScope ? () => t('records.quickCreate.whichBlueprint') : groupOf
       }
       inputValue={open || multiple ? typed : (selected[0]?.label ?? '')}
       isOptionEqualToValue={(option, current) =>
@@ -374,15 +390,12 @@ export const RelationshipAutocomplete = ({
         },
       }}
       renderGroup={(params) => (
-        <li key={params.key}>
-          {params.group === actionGroup ? (
-            // Sets the actions apart from the last blueprint's records.
-            <Divider component="div" />
-          ) : (
+        <Box component="li" key={params.key} sx={groupDividers[params.group]}>
+          {!unnamedGroupValues.includes(params.group) && (
             <ListSubheader component="div">{params.group}</ListSubheader>
           )}
           {groupList(params.children)}
-        </li>
+        </Box>
       )}
       renderInput={(params) => (
         <TextField
