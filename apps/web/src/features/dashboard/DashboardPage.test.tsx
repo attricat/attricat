@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ThemeProvider } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createMemoryHistory,
@@ -8,7 +9,10 @@ import {
 } from '@tanstack/react-router';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeTheme } from '../../app/theme';
 import '../../i18n';
+import { millisecondsPerDay } from '../../time/durations';
+import { blueprintViewsStorageKeyPrefix } from '../explorer/constants';
 import { currentSession } from '../auth/api';
 import { listSidebarExploreNavigation } from '../workspace/api';
 import { DashboardPage } from './DashboardPage';
@@ -33,7 +37,9 @@ const renderPage = () => {
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
-      <RouterProvider router={router as never} />
+      <ThemeProvider theme={makeTheme('light')}>
+        <RouterProvider router={router as never} />
+      </ThemeProvider>
     </QueryClientProvider>,
   );
 };
@@ -42,7 +48,10 @@ const signInWith = (capabilities: Record<string, boolean>) =>
   vi.mocked(currentSession).mockResolvedValue({ capabilities } as never);
 
 describe('DashboardPage', () => {
-  beforeEach(() => signInWith({}));
+  beforeEach(() => {
+    localStorage.clear();
+    signInWith({});
+  });
 
   it('greets the member by a link to their profile under the workspace name', async () => {
     vi.useFakeTimers({
@@ -94,7 +103,7 @@ describe('DashboardPage', () => {
     vi.useRealTimers();
   });
 
-  it('shows a card for each section, then the ungrouped shortcuts', async () => {
+  it('groups cards by section, then the ungrouped shortcuts', async () => {
     vi.mocked(listSidebarExploreNavigation).mockResolvedValue([
       { blueprint_code: 'notes', blueprint_name: 'Notes' },
       { blueprint_code: 'orders', blueprint_name: 'Orders', section: 'Sales' },
@@ -116,6 +125,32 @@ describe('DashboardPage', () => {
     ).toBe('/explore?blueprint=orders&locked=true');
   });
 
+  it('says when a blueprint was last viewed in this browser', async () => {
+    const viewer = { user_id: 'ada', workspace_id: 'acme' };
+    vi.mocked(currentSession).mockResolvedValue({
+      ...viewer,
+      capabilities: {},
+    } as never);
+    localStorage.setItem(
+      `${blueprintViewsStorageKeyPrefix}acme.ada`,
+      JSON.stringify({
+        orders: new Date(Date.now() - 3 * millisecondsPerDay).toISOString(),
+      }),
+    );
+    vi.mocked(listSidebarExploreNavigation).mockResolvedValue([
+      { blueprint_code: 'orders', blueprint_name: 'Orders' },
+      { blueprint_code: 'items', blueprint_name: 'Items' },
+    ]);
+    renderPage();
+
+    expect(
+      await screen.findByRole('link', {
+        name: 'Orders Last viewed 3 days ago',
+      }),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Items' })).toBeTruthy();
+  });
+
   it('filters by blueprint or section name', async () => {
     vi.mocked(listSidebarExploreNavigation).mockResolvedValue([
       { blueprint_code: 'notes', blueprint_name: 'Notes' },
@@ -129,7 +164,10 @@ describe('DashboardPage', () => {
     const shown = () =>
       within(screen.getByRole('region', { name: 'Shortcuts' }))
         .queryAllByRole('link')
-        .map((link) => link.textContent);
+        .map(
+          (link) =>
+            within(link).getByText(/^(Orders|Leads|Notes)$/).textContent,
+        );
 
     fireEvent.change(filter, { target: { value: ' ORD ' } });
     expect(shown()).toEqual(['Orders']);

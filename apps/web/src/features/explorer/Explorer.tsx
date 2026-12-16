@@ -34,6 +34,8 @@ import {
 } from './lastBlueprint';
 import type { ExplorerSearch } from './search';
 import type { OpenRecordPanel } from './ExplorerTableCells';
+import { useRecordBlueprintView } from './blueprintViews';
+import { useRelationshipPickerSession } from './relationshipPickerSession';
 import { useBrowseBy } from './useBrowseBy';
 import { useExplorerData } from './useExplorerData';
 import { useSavedSearchActions } from '../saved-views/useSavedSearchActions';
@@ -92,6 +94,9 @@ export const Explorer = ({ search: urlSearch, savedView }: Props) => {
     selectedBlueprint,
     session,
   } = data;
+  // Choosing records for a relationship is not a visit to their blueprint.
+  const isPicker = Boolean(useRelationshipPickerSession());
+  useRecordBlueprintView(isPicker ? undefined : currentBlueprint?.code);
   const actions = useExplorerSearchActions(search, currentBlueprint?.version);
   const savedSearchActions = useSavedSearchActions({
     savedView,

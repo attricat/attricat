@@ -7,21 +7,19 @@ import { LoadingState } from '../../components/LoadingState';
 import { QueryErrorNotice } from '../../components/QueryErrorNotice';
 import { RouterButton } from '../../components/RouterLink';
 import { SearchField } from '../../components/SearchField';
-import { SectionPaper } from '../../components/SectionPaper';
 import { SidebarNavigationIcon } from '../../components/systemIcons';
 import { capabilities } from '../auth/capabilities';
 import { useCan } from '../auth/useCan';
 import { lexiconText } from '../lexicon/lexicon';
 import { groupExploreNavigation } from '../workspace/exploreNavigationSections';
 import { sidebarExploreNavigationOptions } from '../workspace/queryOptions';
-import { shortcutCardMinWidth, shortcutFilterWidth } from './constants';
+import { shortcutFilterWidth } from './constants';
 import { filterShortcuts } from './filterShortcuts';
-import { ShortcutCard } from './ShortcutCard';
+import { ShortcutGroup } from './ShortcutGroup';
 
 /**
- * The workspace's Explore shortcuts as a grid of cards: one for each
- * navigation section, then one for the shortcuts outside any, in the
- * sidebar's order.
+ * The workspace's Explore shortcuts as cards: a grid for each navigation
+ * section, then one for the shortcuts outside any, in the sidebar's order.
  */
 export const ShortcutsSection = () => {
   const { t } = useTranslation();
@@ -34,18 +32,18 @@ export const ShortcutsSection = () => {
   const { sections, ungrouped } = groupExploreNavigation(matching);
 
   return (
-    <SectionPaper aria-labelledby={titleId}>
+    <Box aria-labelledby={titleId} component="section" sx={{ mt: 6 }}>
       <Box
         sx={{
-          alignItems: 'flex-start',
+          alignItems: { sm: 'flex-end' },
           display: 'flex',
-          flexDirection: 'column',
+          flexDirection: { xs: 'column', sm: 'row' },
           gap: 4,
-          mb: 4,
+          justifyContent: 'space-between',
         }}
       >
         <Box>
-          <Typography component="h2" id={titleId} variant="h6">
+          <Typography component="h2" id={titleId} variant="h5">
             {t('navigation.shortcuts')}
           </Typography>
           <Typography color="textSecondary">
@@ -57,6 +55,7 @@ export const ShortcutsSection = () => {
             label={t('dashboard.filter')}
             onChange={(event) => setFilter(event.target.value)}
             sx={{
+              flexShrink: 0,
               width: { xs: '100%', sm: shortcutFilterWidth },
             }}
             type="search"
@@ -100,28 +99,12 @@ export const ShortcutsSection = () => {
           {matching.length ? null : t('dashboard.noMatches')}
         </Typography>
       )}
-      <Box
-        sx={{
-          display: 'grid',
-          gap: 4,
-          // As many equal columns as fit; one that never overflows a phone.
-          gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${shortcutCardMinWidth}px), 1fr))`,
-        }}
-      >
-        {sections.map(({ items, name }) => (
-          <ShortcutCard
-            key={name}
-            shortcuts={items}
-            title={lexiconText(name)}
-          />
-        ))}
-        {ungrouped.length > 0 && (
-          <ShortcutCard
-            shortcuts={ungrouped}
-            title={t('dashboard.ungrouped')}
-          />
-        )}
-      </Box>
-    </SectionPaper>
+      {sections.map(({ items, name }) => (
+        <ShortcutGroup key={name} shortcuts={items} title={lexiconText(name)} />
+      ))}
+      {ungrouped.length > 0 && (
+        <ShortcutGroup shortcuts={ungrouped} title={t('dashboard.ungrouped')} />
+      )}
+    </Box>
   );
 };

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ThemeProvider } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   fireEvent,
@@ -14,6 +15,7 @@ import type {
   ReactNode,
 } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeTheme } from '../app/theme';
 import '../i18n';
 import { currentSession } from '../features/auth/api';
 import { getUnreadCount } from '../features/notifications/api';
@@ -130,6 +132,18 @@ vi.mock('../features/extensions/ExtensionOutlet', () => ({
     ) : null,
 }));
 
+const Providers = ({
+  children,
+  client,
+}: {
+  children: ReactNode;
+  client: QueryClient;
+}) => (
+  <ThemeProvider theme={makeTheme('light')}>
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  </ThemeProvider>
+);
+
 const renderNavigation = (
   onNavigate = vi.fn(),
   {
@@ -144,13 +158,13 @@ const renderNavigation = (
   });
 
   render(
-    <QueryClientProvider client={client}>
+    <Providers client={client}>
       {compact ? (
         <CompactSideNavigation {...props} />
       ) : (
         <MobileSideNavigation onNavigate={onNavigate} />
       )}
-    </QueryClientProvider>,
+    </Providers>,
   );
 
   return onNavigate;
@@ -410,25 +424,25 @@ describe('SideNavigation', () => {
       defaultOptions: { queries: { retry: false } },
     });
     const view = render(
-      <QueryClientProvider client={client}>
+      <Providers client={client}>
         <MobileSideNavigation />
-      </QueryClientProvider>,
+      </Providers>,
     );
     expect(screen.getByRole('heading', { name: /^browse$/i })).toBeTruthy();
 
     currentPathname = '/manage/extensions';
     view.rerender(
-      <QueryClientProvider client={client}>
+      <Providers client={client}>
         <MobileSideNavigation />
-      </QueryClientProvider>,
+      </Providers>,
     );
     expect(screen.getByRole('heading', { name: 'Manage' })).toBeTruthy();
 
     currentPathname = '/extensions';
     view.rerender(
-      <QueryClientProvider client={client}>
+      <Providers client={client}>
         <MobileSideNavigation />
-      </QueryClientProvider>,
+      </Providers>,
     );
     expect(screen.getByRole('heading', { name: 'Apps' })).toBeTruthy();
   });
@@ -478,9 +492,9 @@ describe('SideNavigation', () => {
       blueprint: { blueprint: { code: 'products' } },
     } as never);
     render(
-      <QueryClientProvider client={client}>
+      <Providers client={client}>
         <MobileSideNavigation onNavigate={vi.fn()} />
-      </QueryClientProvider>,
+      </Providers>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Browse' }));
 
@@ -532,7 +546,7 @@ describe('SideNavigation', () => {
       expect(
         within(screen.getByRole('group', { name: 'Sales' }))
           .getAllByRole('link')
-          .map((link) => link.textContent),
+          .map((link) => link.getAttribute('aria-label')),
       ).toEqual(['Orders', 'Products']);
       expect(localStorage.getItem(key)).toBe('Sales');
 

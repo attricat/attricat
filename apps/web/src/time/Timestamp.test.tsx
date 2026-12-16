@@ -13,6 +13,7 @@ import {
   formatInstant,
   isBrowserTimeZone,
 } from './instantFormat';
+import { millisecondsPerDay } from './durations';
 import { Timestamp } from './Timestamp';
 
 const instant = '2026-09-29T14:03:12Z';
@@ -108,6 +109,15 @@ describe('Timestamp', () => {
   it('is not a separate tab stop inside interactive content', () => {
     renderWithSession(null, <Timestamp focusable={false} value={instant} />);
     expect(screen.getByText(/2026/).hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('can show only the distance, with the instant in the tooltip', async () => {
+    renderWithSession(
+      'UTC',
+      <Timestamp relative="only" value={Date.now() - 3 * millisecondsPerDay} />,
+    );
+    await userEvent.hover(screen.getByText('3 days ago'));
+    expect((await screen.findByRole('tooltip')).textContent).toMatch(/UTC\)$/);
   });
 
   it('renders the fallback when there is no value', () => {

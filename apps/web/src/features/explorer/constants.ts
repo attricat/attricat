@@ -21,6 +21,9 @@ export const maximumAgentRecordLabelLength = 60;
 export const lastBlueprintStorageKey = 'attricat.explorer.last-blueprint';
 export const columnPreferencesStorageKeyPrefix =
   'attricat.explorer.column-preferences.';
+/** Local storage of when each blueprint was viewed, by workspace and user. */
+export const blueprintViewsStorageKeyPrefix =
+  'attricat.explorer.blueprint-views.';
 export const browseByStorageKeyPrefix = 'attricat.explorer.browse-by.';
 /** Session storage of a relationship picker tab, followed by its token. */
 export const relationshipPickerStorageKeyPrefix =
