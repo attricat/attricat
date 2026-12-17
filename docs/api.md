@@ -953,7 +953,8 @@ is required for a new provider, issuer or client ID, otherwise leaving it out ke
 the stored one, and no response ever includes it. The issuer is an HTTPS URL compared exactly, so
 keep any trailing slash the provider uses. Each response adds `redirect_uri`, this
 workspace's address to register with the provider, which is `null` when
-`OIDC_CALLBACK_URL` is unset.
+provider sign-in is not configured (`OIDC_CALLBACK_URL`, or `ATTRICAT_WEB_URL` with
+the `identity_provider_credential_key` secret).
 
 A new provider is unverified and off. A test sign-in sets `verified_at`, and only
 then does `PATCH { "enabled": true }` succeed, or the call fails with

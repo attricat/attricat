@@ -48,6 +48,8 @@ x-environment: &environment
   SMTP_PORT: "1025"
   SMTP_TLS_MODE: disabled
   MAIL_FROM: Attricat <no-reply@example.com>
+  ATTRICAT_WEB_URL: http://localhost:${ATTRICAT_PORT:-3000}
+  # Releases before ATTRICAT_WEB_URL need each link.
   PASSWORD_RESET_URL: http://localhost:${ATTRICAT_PORT:-3000}/password-reset/confirm
   WORKSPACE_INVITATION_URL: http://localhost:${ATTRICAT_PORT:-3000}/invitations/accept
   WORKSPACE_ONBOARDING_URL: http://localhost:${ATTRICAT_PORT:-3000}/onboarding

@@ -321,6 +321,8 @@ export default async () => {
     SMTP_PORT: e2eMailpitSmtpPort,
     SMTP_TLS_MODE: 'disabled',
     HTTP_REQUEST_TIMEOUT_SECONDS: '120',
+    ATTRICAT_WEB_URL: e2eWebUrl,
+    // .env can set these, and they would win over ATTRICAT_WEB_URL.
     PASSWORD_RESET_URL: `${e2eWebUrl}/password-reset/confirm`,
     WORKSPACE_ONBOARDING_URL: `${e2eWebUrl}/onboarding`,
     OIDC_CALLBACK_URL: `${e2eWebUrl}/api/auth/oidc/callback`,

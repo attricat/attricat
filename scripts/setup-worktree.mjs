@@ -193,6 +193,7 @@ env = setEnvValue(env, "S3_FORCE_PATH_STYLE", "true");
 env = setEnvValue(env, "S3_UPLOAD_TIMEOUT_SECONDS", "30");
 env = setEnvValue(env, "S3_DOWNLOAD_TIMEOUT_SECONDS", "30");
 env = setEnvValue(env, "SMTP_PORT", ports.MAILPIT_SMTP_PORT);
+env = setEnvValue(env, "ATTRICAT_WEB_URL", webUrl);
 env = setEnvValue(
   env,
   "PASSWORD_RESET_URL",

@@ -36,10 +36,7 @@ x-environment: &environment
   SMTP_PORT: "1025"
   SMTP_TLS_MODE: disabled
   MAIL_FROM: Attricat <no-reply@example.test>
-  PASSWORD_RESET_URL: http://127.0.0.1:3000/password-reset/confirm
-  WORKSPACE_INVITATION_URL: http://127.0.0.1:3000/invitations/accept
-  WORKSPACE_ONBOARDING_URL: http://127.0.0.1:3000/onboarding
-  OIDC_CALLBACK_URL: http://127.0.0.1:3000/api/auth/oidc/callback
+  ATTRICAT_WEB_URL: http://127.0.0.1:3000
   OIDC_ALLOWED_PRIVATE_HOSTS: idp.test
   OIDC_CA_FILE: /run/idp-ca.pem
 

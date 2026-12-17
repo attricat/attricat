@@ -17,7 +17,7 @@ You provide and operate the rest:
 
 - **PostgreSQL 18**;
 - a private **S3-compatible** bucket;
-- an **SMTP** server with TLS. Outside `ATTRICAT_DEVTOOLS`, the API refuses to start until `SMTP_HOST`, `MAIL_FROM`, `PASSWORD_RESET_URL`, `WORKSPACE_INVITATION_URL`, and `WORKSPACE_ONBOARDING_URL` are set;
+- an **SMTP** server with TLS. Outside `ATTRICAT_DEVTOOLS`, the API refuses to start until `SMTP_HOST`, `MAIL_FROM`, and [`ATTRICAT_WEB_URL`](/reference/configuration/#server-and-database) are set;
 - optionally an **OTLP** trace collector and **Prometheus**;
 - optionally **Redis**, to share a cache between several API replicas.
 
@@ -175,7 +175,7 @@ Secrets are read at startup. To rotate: create the new credential, replace its s
 - `SESSION_COOKIE_SECURE=true` and HTTPS in front of the API.
 - `ATTRICAT_DEVTOOLS=false`.
 - `ATTRICAT_AUTO_MIGRATE=false`, with `migrate` run before each rollout.
-- `SMTP_TLS_MODE=starttls` or `implicit`, and `SMTP_HOST`, `MAIL_FROM`, `PASSWORD_RESET_URL`, `WORKSPACE_INVITATION_URL`, and `WORKSPACE_ONBOARDING_URL` set.
+- `SMTP_TLS_MODE=starttls` or `implicit`, and `SMTP_HOST`, `MAIL_FROM`, and `ATTRICAT_WEB_URL` set.
 - A real `ATTRICAT_BOOTSTRAP_OWNER_EMAIL`; the `bootstrap_owner_password` secret emptied after first start.
 - Secret files readable only by uid 10001, and no secrets in environment variables.
 - The `file_worker_metrics_token` and `api_metrics_token` secrets set, and `/metrics` reachable only from your monitoring network.

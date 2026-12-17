@@ -96,7 +96,7 @@ cannot accept a non-owner invitation to a restricted workspace from that session
 gets the same `403` and the invitation stays pending, to be accepted through the
 provider. Outside a restriction, someone with an account and no membership there
 accepts by sending `invitation_secret` with `POST /auth/login`, which accepts and
-signs in to the invited workspace in one transaction. Removing `OIDC_CALLBACK_URL` leaves a restriction in place with no provider
+signs in to the invited workspace in one transaction. Turning provider sign-in off for the deployment leaves a restriction in place with no provider
 to use, so an owner must lift it before anyone else can sign in.
 
 ### Account-wide changes
@@ -356,7 +356,7 @@ Attricat an OAuth server:
    The request lives `CLI_LOGIN_REQUEST_LIFETIME_MINUTES` (10) and has an
    eight-digit Crockford base32 user code. The response's `verification_url`
    is `CLI_LOGIN_URL` with the code filled in; it defaults to `/cli-login`
-   beside `WORKSPACE_INVITATION_URL`.
+   on `ATTRICAT_WEB_URL`, or beside `WORKSPACE_INVITATION_URL` without it.
 2. The web page shows the client name and code. Approving and denying
    (`POST /auth/cli-login/requests/{user_code}/approve|deny`) need a browser
    session, not a token, so one credential cannot mint the next; approving

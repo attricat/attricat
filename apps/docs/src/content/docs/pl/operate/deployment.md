@@ -17,7 +17,7 @@ Resztę zapewniasz i utrzymujesz samodzielnie:
 
 - **PostgreSQL 18**;
 - prywatny zasobnik (bucket) **zgodny z S3**;
-- serwer **SMTP** z TLS. Poza `ATTRICAT_DEVTOOLS` API nie uruchomi się, dopóki nie ustawisz `SMTP_HOST`, `MAIL_FROM`, `PASSWORD_RESET_URL`, `WORKSPACE_INVITATION_URL` i `WORKSPACE_ONBOARDING_URL`;
+- serwer **SMTP** z TLS. Poza `ATTRICAT_DEVTOOLS` API nie uruchomi się, dopóki nie ustawisz `SMTP_HOST`, `MAIL_FROM` i [`ATTRICAT_WEB_URL`](/pl/reference/configuration/#serwer-i-baza-danych);
 - opcjonalnie kolektor śladów **OTLP** i **Prometheus**;
 - opcjonalnie **Redis**, aby kilka replik API współdzieliło bufor.
 
@@ -175,7 +175,7 @@ Sekrety są odczytywane przy starcie. Aby przeprowadzić rotację: utwórz nowe 
 - `SESSION_COOKIE_SECURE=true` i HTTPS przed API.
 - `ATTRICAT_DEVTOOLS=false`.
 - `ATTRICAT_AUTO_MIGRATE=false`, z rolą `migrate` uruchamianą przed każdym wdrożeniem.
-- `SMTP_TLS_MODE=starttls` lub `implicit` oraz ustawione `SMTP_HOST`, `MAIL_FROM`, `PASSWORD_RESET_URL`, `WORKSPACE_INVITATION_URL` i `WORKSPACE_ONBOARDING_URL`.
+- `SMTP_TLS_MODE=starttls` lub `implicit` oraz ustawione `SMTP_HOST`, `MAIL_FROM` i `ATTRICAT_WEB_URL`.
 - Prawdziwy `ATTRICAT_BOOTSTRAP_OWNER_EMAIL`; sekret `bootstrap_owner_password` opróżniony po pierwszym uruchomieniu.
 - Pliki sekretów czytelne tylko dla uid 10001 i żadnych sekretów w zmiennych środowiskowych.
 - Ustawione sekrety `file_worker_metrics_token` i `api_metrics_token`, a `/metrics` osiągalne tylko z sieci monitoringu.

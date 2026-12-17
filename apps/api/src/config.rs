@@ -70,12 +70,26 @@ const DEFAULT_MAIL_FROM: &str = "Attricat <no-reply@attricat.local>";
 const DEFAULT_PASSWORD_RESET_URL: &str = "http://127.0.0.1:5173/password-reset/confirm";
 const DEFAULT_WORKSPACE_INVITATION_URL: &str = "http://127.0.0.1:5173/invitations/accept";
 const DEFAULT_WORKSPACE_ONBOARDING_URL: &str = "http://127.0.0.1:5173/onboarding";
+/// The web app's pages and public API routes, below `ATTRICAT_WEB_URL`.
+const PASSWORD_RESET_PATH: &str = "/password-reset/confirm";
+const WORKSPACE_INVITATION_PATH: &str = "/invitations/accept";
+const WORKSPACE_ONBOARDING_PATH: &str = "/onboarding";
 /// The web app's page that approves a command-line login.
 const CLI_LOGIN_PATH: &str = "/cli-login";
+const OIDC_CALLBACK_PATH: &str = "/api/auth/oidc/callback";
+const PUBLIC_FILE_PATH: &str = "/api/public/extension-files/";
+const WEBHOOK_PATH: &str = "/api/public/extension-webhooks/";
+const OAUTH_CALLBACK_PATH: &str = "/api/public/extension-oauth/callback";
 /// Settings whose development defaults can't deliver a real email.
 const REQUIRED_MAIL_SETTINGS: [&str; 5] = [
     "SMTP_HOST",
     "MAIL_FROM",
+    "PASSWORD_RESET_URL",
+    "WORKSPACE_INVITATION_URL",
+    "WORKSPACE_ONBOARDING_URL",
+];
+/// The [`REQUIRED_MAIL_SETTINGS`] that `ATTRICAT_WEB_URL` provides.
+const MAIL_LINK_SETTINGS: [&str; 3] = [
     "PASSWORD_RESET_URL",
     "WORKSPACE_INVITATION_URL",
     "WORKSPACE_ONBOARDING_URL",
@@ -188,8 +202,11 @@ pub struct HttpConfig {
     /// `None` keeps browser telemetry off.
     pub faro: Option<FaroConfig>,
     pub session_cookie_secure: bool,
+    /// `ATTRICAT_WEB_URL`: the origin people open the web app at. The other
+    /// public URLs default to their paths below it.
+    pub web_url: Option<String>,
     /// `CLI_LOGIN_URL`: the web page that approves `acli login`. Defaults to
-    /// `/cli-login` beside `WORKSPACE_INVITATION_URL`.
+    /// `/cli-login` on `ATTRICAT_WEB_URL`, or beside `WORKSPACE_INVITATION_URL`.
     pub cli_login_url: url::Url,
     pub devtools_enabled: bool,
     /// `ATTRICAT_SETUP_MODE`: allows setup-only operations, such as the
@@ -351,7 +368,7 @@ impl Config {
             return Ok(());
         }
         Err(format!(
-            "set {} to send email; only ATTRICAT_DEVTOOLS may use the development defaults",
+            "set {} to send email (ATTRICAT_WEB_URL provides every link); only ATTRICAT_DEVTOOLS may use the development defaults",
             self.mail.unset_settings.join(", ")
         )
         .into())
@@ -368,6 +385,8 @@ impl Config {
     fn from_source(source: &Source) -> Result<Self, ConfigError> {
         source.reject_secret_variables()?;
         let get = |name: &str| source.owned(name);
+        let web_url = web_url(source)?;
+        let web_url = web_url.as_ref();
 
         let devtools_enabled = source.boolean("ATTRICAT_DEVTOOLS", false)?;
         let demo_mode = source.boolean("ATTRICAT_DEMO_MODE", false)?;
@@ -410,12 +429,13 @@ impl Config {
                 default_language: default_language(source)?,
                 faro: faro(source)?,
                 session_cookie_secure: source.boolean("SESSION_COOKIE_SECURE", true)?,
-                cli_login_url: cli_login_url(source)?,
+                web_url: web_url.map(|url| url.origin().ascii_serialization()),
+                cli_login_url: cli_login_url(source, web_url)?,
                 devtools_enabled,
                 setup_mode: source.boolean("ATTRICAT_SETUP_MODE", false)?,
                 operator_api_token: operator_api_token(source)?,
                 api_metrics_token: source.secret(secret::API_METRICS_TOKEN)?,
-                oidc: oidc_config(source)?,
+                oidc: oidc_config(source, web_url)?,
                 request_timeout: Duration::from_secs(source.positive(
                     "HTTP_REQUEST_TIMEOUT_SECONDS",
                     DEFAULT_HTTP_REQUEST_TIMEOUT_SECONDS as u64,
@@ -475,9 +495,9 @@ impl Config {
             mail: MailConfig {
                 // Checked here, or the first email to use one fails after its
                 // token was already issued.
-                password_reset_url: mail_url(source, "PASSWORD_RESET_URL", DEFAULT_PASSWORD_RESET_URL)?,
-                workspace_invitation_url: mail_url(source, "WORKSPACE_INVITATION_URL", DEFAULT_WORKSPACE_INVITATION_URL)?,
-                workspace_onboarding_url: mail_url(source, "WORKSPACE_ONBOARDING_URL", DEFAULT_WORKSPACE_ONBOARDING_URL)?,
+                password_reset_url: mail_url(source, web_url, "PASSWORD_RESET_URL", PASSWORD_RESET_PATH, DEFAULT_PASSWORD_RESET_URL)?,
+                workspace_invitation_url: mail_url(source, web_url, "WORKSPACE_INVITATION_URL", WORKSPACE_INVITATION_PATH, DEFAULT_WORKSPACE_INVITATION_URL)?,
+                workspace_onboarding_url: mail_url(source, web_url, "WORKSPACE_ONBOARDING_URL", WORKSPACE_ONBOARDING_PATH, DEFAULT_WORKSPACE_ONBOARDING_URL)?,
                 smtp_host: source.var("SMTP_HOST").unwrap_or(DEFAULT_SMTP_HOST).to_owned(),
                 smtp_port: source.parsed("SMTP_PORT", DEFAULT_SMTP_PORT)?,
                 smtp_tls_mode: source.var("SMTP_TLS_MODE").unwrap_or(DEFAULT_SMTP_TLS_MODE).to_owned(),
@@ -487,6 +507,7 @@ impl Config {
                 unset_settings: REQUIRED_MAIL_SETTINGS
                     .into_iter()
                     .filter(|name| source.var(name).is_none())
+                    .filter(|name| web_url.is_none() || !MAIL_LINK_SETTINGS.contains(name))
                     .collect(),
             },
             cache: CacheConfig::parse(
@@ -511,10 +532,9 @@ impl Config {
                 )?,
                 local_extensions_dir,
                 credential_key: credential_key(source)?,
-                public_file_base_url: source
-                    .var("EXTENSION_PUBLIC_FILE_BASE_URL")
+                public_file_base_url: deployment_url(source, web_url, "EXTENSION_PUBLIC_FILE_BASE_URL", PUBLIC_FILE_PATH)
                     .map(|value| {
-                        plain_http_url(value)
+                        plain_http_url(&value)
                             .filter(|url| url.path().ends_with('/'))
                             .ok_or_else(|| {
                                 ConfigError::from(
@@ -523,10 +543,9 @@ impl Config {
                             })
                     })
                     .transpose()?,
-                webhook_base_url: source
-                    .var("EXTENSION_WEBHOOK_BASE_URL")
+                webhook_base_url: deployment_url(source, web_url, "EXTENSION_WEBHOOK_BASE_URL", WEBHOOK_PATH)
                     .map(|value| {
-                        plain_http_url(value)
+                        plain_http_url(&value)
                             .filter(|url| url.path().ends_with("/public/extension-webhooks/"))
                             .ok_or_else(|| {
                                 ConfigError::from(
@@ -535,7 +554,7 @@ impl Config {
                             })
                     })
                     .transpose()?,
-                oauth_callback_url: oauth_callback_url(source)?,
+                oauth_callback_url: oauth_callback_url(source, web_url)?,
                 oauth_return_url: oauth_return_url(source)?,
                 development_egress: development_egress(source, devtools_enabled)?,
                 private_egress_ca_file: source.owned("EXTENSION_PRIVATE_EGRESS_CA_FILE"),
@@ -693,11 +712,51 @@ fn plain_http_url(value: &str) -> Option<url::Url> {
     })
 }
 
-fn oauth_callback_url(source: &Source) -> Result<Option<url::Url>, ConfigError> {
+/// `ATTRICAT_WEB_URL`. The web app is served from its origin's root, so a
+/// path would be silently dropped from every derived URL; it is refused.
+fn web_url(source: &Source) -> Result<Option<url::Url>, ConfigError> {
     source
-        .var("EXTENSION_OAUTH_CALLBACK_URL")
+        .var("ATTRICAT_WEB_URL")
         .map(|value| {
             plain_http_url(value)
+                .filter(|url| url.path() == "/")
+                .ok_or_else(|| {
+                    ConfigError::from(
+                        "ATTRICAT_WEB_URL must be the web app's HTTP(S) origin, such as https://attricat.example.com",
+                    )
+                })
+        })
+        .transpose()
+}
+
+/// The setting `name`, or else `path` on `ATTRICAT_WEB_URL`.
+fn deployment_url(
+    source: &Source,
+    web_url: Option<&url::Url>,
+    name: &str,
+    path: &str,
+) -> Option<String> {
+    source.owned(name).or_else(|| {
+        web_url.map(|base| {
+            let mut url = base.clone();
+            url.set_path(path);
+            url.into()
+        })
+    })
+}
+
+fn oauth_callback_url(
+    source: &Source,
+    web_url: Option<&url::Url>,
+) -> Result<Option<url::Url>, ConfigError> {
+    deployment_url(
+        source,
+        web_url,
+        "EXTENSION_OAUTH_CALLBACK_URL",
+        OAUTH_CALLBACK_PATH,
+    )
+        .map(|value| {
+            plain_http_url(&value)
                 .filter(|url| url.path().ends_with("/public/extension-oauth/callback"))
                 .ok_or_else(|| {
                     ConfigError::from(
@@ -723,15 +782,22 @@ fn oauth_return_url(source: &Source) -> Result<Option<url::Url>, ConfigError> {
         .transpose()
 }
 
-fn oidc_config(source: &Source) -> Result<Option<OidcConfig>, ConfigError> {
-    let Some(callback) = source.var("OIDC_CALLBACK_URL") else {
+fn oidc_config(
+    source: &Source,
+    web_url: Option<&url::Url>,
+) -> Result<Option<OidcConfig>, ConfigError> {
+    let credential_key = source.secret(secret::IDENTITY_PROVIDER_CREDENTIAL_KEY)?;
+    // An explicit callback demands the key. A derived one must not: only the
+    // key then says that the deployment offers provider sign-in.
+    let web_url = web_url.filter(|_| credential_key.is_some());
+    let Some(callback) = deployment_url(source, web_url, "OIDC_CALLBACK_URL", OIDC_CALLBACK_PATH)
+    else {
         return Ok(None);
     };
-    let callback_url = plain_http_url(callback)
-        .filter(|url| url.path().ends_with("/api/auth/oidc/callback"))
+    let callback_url = plain_http_url(&callback)
+        .filter(|url| url.path().ends_with(OIDC_CALLBACK_PATH))
         .ok_or("OIDC_CALLBACK_URL must be an HTTP(S) URL ending in /api/auth/oidc/callback")?;
-    let credential_key = source
-        .secret(secret::IDENTITY_PROVIDER_CREDENTIAL_KEY)?
+    let credential_key = credential_key
         .ok_or("OIDC_CALLBACK_URL requires the identity_provider_credential_key secret")?;
     let credential_key = base64_key(&credential_key)
         .ok_or("the identity_provider_credential_key secret must be 32 base64-encoded bytes")?;
@@ -791,12 +857,11 @@ fn credential_key(source: &Source) -> Result<Option<[u8; 32]>, ConfigError> {
         .ok_or_else(|| "the extension_credential_key secret must be 32 base64-encoded bytes".into())
 }
 
-/// A base URL for links sent by email.
-/// Where `acli login` sends the browser. The web app serves it beside the
-/// invitation page unless `CLI_LOGIN_URL` says otherwise.
-fn cli_login_url(source: &Source) -> Result<url::Url, ConfigError> {
-    if let Some(value) = source.var("CLI_LOGIN_URL") {
-        return url::Url::parse(value)
+/// Where `acli login` sends the browser: `CLI_LOGIN_URL`, or the page on
+/// `ATTRICAT_WEB_URL`, or else beside the invitation page.
+fn cli_login_url(source: &Source, web_url: Option<&url::Url>) -> Result<url::Url, ConfigError> {
+    if let Some(value) = deployment_url(source, web_url, "CLI_LOGIN_URL", CLI_LOGIN_PATH) {
+        return url::Url::parse(&value)
             .ok()
             .filter(|url| matches!(url.scheme(), "http" | "https"))
             .ok_or_else(|| "CLI_LOGIN_URL must be an HTTP(S) URL".into());
@@ -809,11 +874,18 @@ fn cli_login_url(source: &Source) -> Result<url::Url, ConfigError> {
         .map_err(|_| "WORKSPACE_INVITATION_URL must be an absolute URL".into())
 }
 
-fn mail_url(source: &Source, name: &str, default: &str) -> Result<String, ConfigError> {
-    let value = source.var(name).unwrap_or(default);
-    url::Url::parse(value)
+/// A base URL for links sent by email.
+fn mail_url(
+    source: &Source,
+    web_url: Option<&url::Url>,
+    name: &str,
+    path: &str,
+    default: &str,
+) -> Result<String, ConfigError> {
+    let value = deployment_url(source, web_url, name, path).unwrap_or_else(|| default.to_owned());
+    url::Url::parse(&value)
         .map_err(|_| ConfigError::from(format!("{name} must be an absolute URL").as_str()))?;
-    Ok(value.to_owned())
+    Ok(value)
 }
 
 fn development_egress(

@@ -455,6 +455,97 @@ fn export_platform_settings_are_parsed() {
 }
 
 #[test]
+fn the_web_url_provides_every_public_url() {
+    let key = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
+    let secrets = Secrets::new(&[
+        (secret::DATABASE_URL, "postgres://db"),
+        (secret::S3_SECRET_ACCESS_KEY, "s3-secret"),
+        (secret::IDENTITY_PROVIDER_CREDENTIAL_KEY, key),
+    ]);
+    let config = load(
+        &secrets,
+        &[
+            ("ATTRICAT_WEB_URL", "https://attricat.test"),
+            ("SMTP_HOST", "smtp.example.com"),
+            ("MAIL_FROM", "no-reply@attricat.test"),
+        ],
+    )
+    .unwrap();
+    config.ensure_mail_configured().unwrap();
+    assert_eq!(
+        config.http.web_url.as_deref(),
+        Some("https://attricat.test")
+    );
+    let extensions = &config.extensions;
+    let derived = [
+        config.mail.password_reset_url.as_str(),
+        &config.mail.workspace_invitation_url,
+        &config.mail.workspace_onboarding_url,
+        config.http.cli_login_url.as_str(),
+        config.http.oidc.as_ref().unwrap().callback_url.as_str(),
+        extensions.public_file_base_url.as_ref().unwrap().as_str(),
+        extensions.webhook_base_url.as_ref().unwrap().as_str(),
+        extensions.oauth_callback_url.as_ref().unwrap().as_str(),
+    ];
+    assert_eq!(
+        derived,
+        [
+            "https://attricat.test/password-reset/confirm",
+            "https://attricat.test/invitations/accept",
+            "https://attricat.test/onboarding",
+            "https://attricat.test/cli-login",
+            "https://attricat.test/api/auth/oidc/callback",
+            "https://attricat.test/api/public/extension-files/",
+            "https://attricat.test/api/public/extension-webhooks/",
+            "https://attricat.test/api/public/extension-oauth/callback",
+        ]
+    );
+}
+
+#[test]
+fn explicit_urls_override_the_web_url() {
+    let secrets = required_secrets();
+    let webhooks = "https://hooks.attricat.test/api/public/extension-webhooks/";
+    let config = load(
+        &secrets,
+        &[
+            ("ATTRICAT_WEB_URL", "https://attricat.test/"),
+            ("EXTENSION_WEBHOOK_BASE_URL", webhooks),
+            ("PASSWORD_RESET_URL", "https://login.attricat.test/reset"),
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        config.extensions.webhook_base_url.unwrap().as_str(),
+        webhooks
+    );
+    assert_eq!(
+        config.mail.password_reset_url,
+        "https://login.attricat.test/reset"
+    );
+    // Without its key, provider sign-in stays off instead of stopping startup.
+    assert!(config.http.oidc.is_none());
+}
+
+#[test]
+fn the_web_url_is_a_bare_origin() {
+    let secrets = required_secrets();
+    assert!(load(&secrets, &[]).unwrap().http.web_url.is_none());
+    for value in [
+        "attricat.test",
+        "ftp://attricat.test",
+        "https://attricat.test/app",
+        "https://attricat.test/?x=1",
+        "https://user@attricat.test",
+    ] {
+        assert!(
+            load(&secrets, &[("ATTRICAT_WEB_URL", value)]).is_err(),
+            "{value}"
+        );
+    }
+}
+
+#[test]
 fn boolean_configuration_is_strict() {
     let secrets = required_secrets();
     assert!(

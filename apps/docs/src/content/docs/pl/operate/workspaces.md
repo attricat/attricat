@@ -17,7 +17,7 @@ Logować się można hasłem lub przez [logowanie jednokrotne](#logowanie-jednok
 
 ## Logowanie jednokrotne
 
-Obszar roboczy może pozwalać na logowanie przez jednego dostawcę tożsamości OpenID Connect, takiego jak Microsoft Entra ID, Okta, Google Workspace lub Keycloak. Wdrożenie wymaga ustawienia `OIDC_CALLBACK_URL` i sekretu `identity_provider_credential_key`; zobacz [opis konfiguracji](/pl/reference/configuration/). Skonfiguruj je w **Zarządzanie → Zarządzanie obszarem roboczym → Logowanie**, co wymaga uprawnienia `workspace.manage`:
+Obszar roboczy może pozwalać na logowanie przez jednego dostawcę tożsamości OpenID Connect, takiego jak Microsoft Entra ID, Okta, Google Workspace lub Keycloak. Wdrożenie wymaga ustawienia `ATTRICAT_WEB_URL` (lub `OIDC_CALLBACK_URL`) i sekretu `identity_provider_credential_key`; zobacz [opis konfiguracji](/pl/reference/configuration/). Skonfiguruj je w **Zarządzanie → Zarządzanie obszarem roboczym → Logowanie**, co wymaga uprawnienia `workspace.manage`:
 
 1. Zarejestruj u dostawcy aplikację używaną tylko przez ten obszar roboczy. Upewnij się, że dostawca udostępnia atrybut `email`.
 2. Wpisz adres URL wydawcy, identyfikator klienta, sekret klienta i nazwę przycisku logowania, a następnie zapisz. Sekcja **Logowanie** pokaże wtedy adres przekierowania obszaru roboczego.

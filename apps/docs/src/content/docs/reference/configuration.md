@@ -23,7 +23,7 @@ Attricat never reads a password, key or token from an environment variable. Each
 | `bootstrap_owner_password` | Unset | Optional first password for a newly created owner. It is hashed before storage and never changes an existing password. Supply it for the first start only, then empty the file. |
 | `file_worker_metrics_token` | Unset | Bearer token required on the file worker's `/metrics`. The file worker refuses a non-loopback operations listener without it. |
 | `api_metrics_token` | Unset | Bearer token required on the API's `/metrics`, which stays closed without it. |
-| `identity_provider_credential_key` | Unset | 32 random bytes, base64-encoded, that encrypt workspace identity provider client secrets. Required with `OIDC_CALLBACK_URL`. If you change it, workspaces must enter their secrets again. |
+| `identity_provider_credential_key` | Unset | 32 random bytes, base64-encoded, that encrypt workspace identity provider client secrets. With `ATTRICAT_WEB_URL` it turns on single sign-on; required with an explicit `OIDC_CALLBACK_URL`. If you change it, workspaces must enter their secrets again. |
 | `operator_api_token` | Unset | Bearer token, at least 32 bytes, of the [operator API](/reference/api/#operator-api), which creates workspaces. The API stays off without it, and startup stops on a shorter value. |
 | `extension_credential_key` | Unset | 32 random bytes, base64-encoded, that encrypt extension [connection](/builders/extensions/#connections) credentials (client secrets, refresh and access tokens, device codes) and extension [secrets](/builders/extensions/#secrets) with AES-256-GCM. Without it, connections and secrets cannot be created or used. Any other length stops startup. Keep it stable: a new key makes stored credentials and secrets unreadable, and every connection and secret must be set up again. Generate one with `openssl rand -base64 32`. |
 
@@ -51,9 +51,7 @@ SMTP_HOST=smtp.example.com
 SMTP_PORT=587
 SMTP_TLS_MODE=starttls
 MAIL_FROM="Attricat <no-reply@example.com>"
-PASSWORD_RESET_URL=https://attricat.example.com/password-reset/confirm
-WORKSPACE_INVITATION_URL=https://attricat.example.com/invitations/accept
-WORKSPACE_ONBOARDING_URL=https://attricat.example.com/onboarding
+ATTRICAT_WEB_URL=https://attricat.example.com
 ```
 
 The file worker reads the same configuration and also needs the `file_worker_metrics_token` secret when its operations listener binds outside loopback, as it does in `deploy/compose.yml`.
@@ -66,6 +64,7 @@ The file worker reads the same configuration and also needs the `file_worker_met
 | `DATABASE_TASK_POOL_CONNECTIONS` | `10` | Connections in the pool used by background workers, shared by all workspaces. Integer from 1 to 100. The API logs the total of the request, task, and maintenance pools at startup. Each API process may also hold up to three connections outside the pools for background coordinators, and these need session-mode connections: PgBouncer's transaction pooling is not supported. See [Run several API replicas](/operate/deployment/#run-several-api-replicas). |
 | `BIND_ADDR` | `127.0.0.1:3000` | Address the API listens on. The container image sets `0.0.0.0:3000`. |
 | `ATTRICAT_AUTO_MIGRATE` | `true` | Apply database migrations when the API starts. Set `false` in production and run the image's `migrate` role once before rolling out API replicas. |
+| `ATTRICAT_WEB_URL` | Unset | The address people open Attricat at, such as `https://attricat.example.com`, with no path. Email links, `CLI_LOGIN_URL`, `EXTENSION_PUBLIC_FILE_BASE_URL`, `EXTENSION_WEBHOOK_BASE_URL` and `EXTENSION_OAUTH_CALLBACK_URL` default to their paths on it, and so does `OIDC_CALLBACK_URL` when the `identity_provider_credential_key` secret exists. Set one of those only when it is served from another address. |
 | `WEB_DIST_DIR` | Unset | Directory containing the compiled web app. When set, the API serves the app for every path outside `/api` and the health probes. The container image sets `/srv/attricat/web`. |
 | `ATTRICAT_SECRETS_DIR` | `/run/secrets` | Directory holding the [secret files](#secrets). |
 | `RUST_LOG` | `info` | Log filter, for example `api=debug`. |
@@ -225,15 +224,15 @@ Attricat sends password-reset, invitation, and onboarding email over SMTP.
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `SMTP_HOST` | `127.0.0.1` | SMTP server host. Outside `ATTRICAT_DEVTOOLS`, the API refuses to start unless `SMTP_HOST`, `MAIL_FROM`, `PASSWORD_RESET_URL`, `WORKSPACE_INVITATION_URL` and `WORKSPACE_ONBOARDING_URL` are set. |
+| `SMTP_HOST` | `127.0.0.1` | SMTP server host. Outside `ATTRICAT_DEVTOOLS`, the API refuses to start unless `SMTP_HOST`, `MAIL_FROM` and either `ATTRICAT_WEB_URL` or all of `PASSWORD_RESET_URL`, `WORKSPACE_INVITATION_URL` and `WORKSPACE_ONBOARDING_URL` are set. |
 | `SMTP_PORT` | `1025` | SMTP server port. Normally `587` for `starttls` and `465` for `implicit`. |
 | `SMTP_TLS_MODE` | `starttls` | `starttls` or `implicit`. `disabled` is accepted only for an unauthenticated local relay such as Mailpit; startup rejects credentials combined with `disabled`. |
 | `SMTP_USERNAME` | Unset | SMTP username. Set both it and the `smtp_password` [secret](#secrets), or neither. |
 | `MAIL_FROM` | `Attricat <no-reply@attricat.local>` | Sender address. |
-| `PASSWORD_RESET_URL` | Local URL | Absolute URL of the web app's password-reset confirmation page, for example `https://attricat.example.com/password-reset/confirm`. |
-| `WORKSPACE_INVITATION_URL` | Local URL | Absolute URL used in invitations to existing users, for example `https://attricat.example.com/invitations/accept`. |
-| `CLI_LOGIN_URL` | `/cli-login` beside `WORKSPACE_INVITATION_URL` | The web app page where `acli login` is approved, for example `https://attricat.example.com/cli-login`. Set it only when the web app serves that page elsewhere. |
-| `WORKSPACE_ONBOARDING_URL` | Local URL | Absolute URL used in onboarding links for new users, for example `https://attricat.example.com/onboarding`. |
+| `PASSWORD_RESET_URL` | On `ATTRICAT_WEB_URL` | Absolute URL of the web app's password-reset confirmation page, for example `https://attricat.example.com/password-reset/confirm`. |
+| `WORKSPACE_INVITATION_URL` | On `ATTRICAT_WEB_URL` | Absolute URL used in invitations to existing users, for example `https://attricat.example.com/invitations/accept`. |
+| `CLI_LOGIN_URL` | `/cli-login` on `ATTRICAT_WEB_URL`, else beside `WORKSPACE_INVITATION_URL` | The web app page where `acli login` is approved, for example `https://attricat.example.com/cli-login`. Set it only when the web app serves that page elsewhere. |
+| `WORKSPACE_ONBOARDING_URL` | On `ATTRICAT_WEB_URL` | Absolute URL used in onboarding links for new users, for example `https://attricat.example.com/onboarding`. |
 
 ## Agents
 
@@ -264,13 +263,13 @@ With the Responses API, Attricat asks the provider not to store anything. With `
 | `EXTENSION_OFFICIAL_REGISTRY` | `attricat/attricat-extensions` | GitHub `owner/repository` used as every workspace's built-in extension registry. |
 | `EXTENSIONS_MODE` | `enabled` | Emergency switch. Set `disabled` to stop all extension execution, artifact delivery, commands, storage, host calls, and event delivery across the deployment. Installations and grants are left unchanged. Any other value stops startup. A change takes effect when the API restarts. |
 | `EXTENSION_DENYLIST` | Empty | Comma-separated list of extension IDs (`acme.inventory`) or exact releases (`acme.inventory@<release-uuid>`) to block. Read at startup and checked on every runtime call. |
-| `EXTENSION_PUBLIC_FILE_BASE_URL` | Unset | Externally reachable base URL of the public file links extensions issue, ending in `/api/public/extension-files/`, for example `https://attricat.example.com/api/public/extension-files/`. Marketplaces fetch listing images from it. It must be an HTTP(S) URL ending in `/`. Unset, extensions cannot issue file links. |
-| `EXTENSION_WEBHOOK_BASE_URL` | Unset | Externally reachable base URL of extension webhook endpoints, ending in `/api/public/extension-webhooks/`, for example `https://attricat.example.com/api/public/extension-webhooks/`. With it, creating or rotating an endpoint shows its full URL. Unset, operators get only the path and put the deployment's public address in front of it. Any other value stops startup. |
-| `OIDC_CALLBACK_URL` | Unset | Externally reachable URL ending in `/api/auth/oidc/callback`. Each workspace has its own redirect URI below it, shown in its sign-in settings. Single sign-on is unavailable without it. |
+| `EXTENSION_PUBLIC_FILE_BASE_URL` | On `ATTRICAT_WEB_URL` | Externally reachable base URL of the public file links extensions issue, ending in `/api/public/extension-files/`, for example `https://attricat.example.com/api/public/extension-files/`. Marketplaces fetch listing images from it. It must be an HTTP(S) URL ending in `/`. Unset, extensions cannot issue file links. |
+| `EXTENSION_WEBHOOK_BASE_URL` | On `ATTRICAT_WEB_URL` | Externally reachable base URL of extension webhook endpoints, ending in `/api/public/extension-webhooks/`, for example `https://attricat.example.com/api/public/extension-webhooks/`. With it, creating or rotating an endpoint shows its full URL. Unset, operators get only the path and put the deployment's public address in front of it. Any other value stops startup. |
+| `OIDC_CALLBACK_URL` | On `ATTRICAT_WEB_URL`, with the key secret | Externally reachable URL ending in `/api/auth/oidc/callback`. Each workspace has its own redirect URI below it, shown in its sign-in settings. Single sign-on is unavailable without it. |
 | `OIDC_ALLOWED_PRIVATE_HOSTS` | Unset | Comma-separated hosts of internal identity providers, exempt from the check that refuses non-public addresses. Workspace administrators supply provider addresses, so keep this empty on a shared deployment. |
 | `TRUSTED_CLIENT_IP_HEADER` | Unset | Header your reverse proxy sets to the client's address, such as `X-Forwarded-For`, whose last entry is read. With it, single sign-on starts are limited to 300 per client in 15 minutes. Without it there is no per-client limit. Set it only if the proxy overwrites or appends to that header. |
 | `OIDC_CA_FILE` | Unset | PEM file trusted for identity provider connections, for a provider behind a corporate CA. Every role loads the same configuration, so mount the file in all of them, including `migrate`, which otherwise fails at startup. `deploy/compose.yml` has no mount for it; add one. |
-| `EXTENSION_OAUTH_CALLBACK_URL` | Unset | Externally reachable URL of the OAuth callback, ending in `/api/public/extension-oauth/callback`, for example `https://attricat.example.com/api/public/extension-oauth/callback`. Operators register it as their apps' redirect URI so authorization-code connections can be authorized in the browser. It must be served from the host operators sign in to Attricat at, because the callback only completes in the browser session that started the authorization and the browser sends that session's cookie to its own host only. A URL with an empty port, such as `http://127.0.0.1:/…`, stops startup. Unset, operators paste authorization codes by hand. |
+| `EXTENSION_OAUTH_CALLBACK_URL` | On `ATTRICAT_WEB_URL` | Externally reachable URL of the OAuth callback, ending in `/api/public/extension-oauth/callback`, for example `https://attricat.example.com/api/public/extension-oauth/callback`. Operators register it as their apps' redirect URI so authorization-code connections can be authorized in the browser. It must be served from the host operators sign in to Attricat at, because the callback only completes in the browser session that started the authorization and the browser sends that session's cookie to its own host only. A URL with an empty port, such as `http://127.0.0.1:/…`, stops startup. Unset, operators paste authorization codes by hand. |
 | `EXTENSION_OAUTH_RETURN_URL` | `/manage/extensions/` on the callback's origin | Where the OAuth callback sends the browser afterwards: the web app's `/manage/extensions/`, ending in `/`. Set it when the web app is served from another origin than the API. |
 | `EXTENSION_PRIVATE_EGRESS_CA_FILE` | Unset | PEM file of certificate authorities that extension requests trust only when they reach a private-network service you approved, such as a render service behind your own CA. Public hosts never use it. Startup stops if the file can't be read or holds no certificate. |
 | `EXTENSION_DEV_EGRESS_RESOLVE` | Unset | Development only; requires `ATTRICAT_DEVTOOLS=true`, otherwise startup stops. Comma-separated `host=ip:port` or `*.suffix=ip:port` entries that send extension requests for those hosts to a local mock, such as `*.mock.test=127.0.0.1:9443`. They bypass the public-address check, so never set them in production. |
