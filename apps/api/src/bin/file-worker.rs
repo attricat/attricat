@@ -43,6 +43,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         config.telemetry.log_format,
         config.telemetry.otlp_traces_endpoint.as_deref(),
     )?;
+    config.unknown_settings.warn();
     let metrics = init_metrics()?;
     let file_worker = config.file_worker;
     clear_stale_temp_files().await;

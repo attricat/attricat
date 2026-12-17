@@ -45,6 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 #[tokio::main]
 async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let Config {
+        unknown_settings,
         telemetry,
         database,
         storage,
@@ -70,6 +71,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         telemetry.log_format,
         telemetry.otlp_traces_endpoint.as_deref(),
     )?;
+    unknown_settings.warn();
     let metrics = init_metrics()?;
     extension_policy::install(extensions.policy);
     if agent_provider.is_some() {

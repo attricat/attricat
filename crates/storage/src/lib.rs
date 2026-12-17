@@ -53,6 +53,11 @@ pub struct StorageConfig {
     download_timeout: Duration,
 }
 
+/// Virtual-hosted buckets, which AWS and most hosted services use.
+const DEFAULT_FORCE_PATH_STYLE: bool = false;
+/// How long one upload or download request may take.
+const DEFAULT_TRANSFER_TIMEOUT: Duration = Duration::from_secs(30);
+
 impl StorageConfig {
     pub fn from_values(
         get: impl Fn(&str) -> Option<String>,
@@ -69,8 +74,8 @@ impl StorageConfig {
         let access_key_id = required(&get, "S3_ACCESS_KEY_ID")?;
         let secret_access_key =
             secret_access_key.ok_or(StorageConfigError::MissingSecret("s3_secret_access_key"))?;
-        let force_path_style = required(&get, "S3_FORCE_PATH_STYLE")?
-            .parse()
+        let force_path_style = optional(&get, "S3_FORCE_PATH_STYLE")
+            .map_or(Ok(DEFAULT_FORCE_PATH_STYLE), |value| value.parse())
             .map_err(|_| StorageConfigError::InvalidBoolean("S3_FORCE_PATH_STYLE"))?;
         let upload_timeout = timeout_setting(&get, "S3_UPLOAD_TIMEOUT_SECONDS")?;
         let download_timeout = timeout_setting(&get, "S3_DOWNLOAD_TIMEOUT_SECONDS")?;
@@ -96,17 +101,24 @@ fn required(
     get: &impl Fn(&str) -> Option<String>,
     name: &'static str,
 ) -> Result<String, StorageConfigError> {
-    match get(name).map(|value| value.trim().to_owned()) {
-        Some(value) if !value.is_empty() => Ok(value),
-        _ => Err(StorageConfigError::Missing(name)),
-    }
+    optional(get, name).ok_or(StorageConfigError::Missing(name))
+}
+
+/// An empty value counts as unset.
+fn optional(get: &impl Fn(&str) -> Option<String>, name: &str) -> Option<String> {
+    get(name)
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
 }
 
 fn timeout_setting(
     get: &impl Fn(&str) -> Option<String>,
     name: &'static str,
 ) -> Result<Duration, StorageConfigError> {
-    let seconds = required(get, name)?
+    let Some(value) = optional(get, name) else {
+        return Ok(DEFAULT_TRANSFER_TIMEOUT);
+    };
+    let seconds = value
         .parse::<u64>()
         .map_err(|_| StorageConfigError::InvalidTimeout(name))?;
     if seconds == 0 {
@@ -941,6 +953,22 @@ mod tests {
             error,
             Err(StorageConfigError::MissingSecret("s3_secret_access_key"))
         ));
+    }
+
+    #[test]
+    fn path_style_and_timeouts_have_defaults() {
+        let config = StorageConfig::from_values(
+            |name| match name {
+                "S3_FORCE_PATH_STYLE" | "S3_UPLOAD_TIMEOUT_SECONDS" => None,
+                "S3_DOWNLOAD_TIMEOUT_SECONDS" => Some(String::new()),
+                _ => values(name),
+            },
+            Some(secret()),
+        )
+        .unwrap();
+        assert!(!config.force_path_style);
+        assert_eq!(config.upload_timeout, Duration::from_secs(30));
+        assert_eq!(config.download_timeout, Duration::from_secs(30));
     }
 
     #[test]

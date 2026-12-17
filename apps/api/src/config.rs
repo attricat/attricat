@@ -43,8 +43,10 @@ use crate::{
 };
 use attricat_cache::CacheConfig;
 
+mod settings;
 mod source;
 
+pub use settings::UnknownSettings;
 use source::Source;
 
 pub const DEFAULT_SECRETS_DIR: &str = "/run/secrets";
@@ -146,6 +148,8 @@ const SECRET_VARIABLES: [(&str, &str); 11] = [
 /// Every setting the binaries read. Each binary loads all of it, so one
 /// deployment environment configures and validates every role the same way.
 pub struct Config {
+    /// Variables that look like settings but are none, such as a misspelling.
+    pub unknown_settings: UnknownSettings,
     pub telemetry: TelemetryConfig,
     pub database: DatabaseConfig,
     pub storage: StorageConfig,
@@ -406,6 +410,7 @@ impl Config {
         }
 
         Ok(Self {
+            unknown_settings: UnknownSettings::among(&source.vars),
             telemetry: TelemetryConfig {
                 log_filter: source.owned("RUST_LOG"),
                 log_format: log_format(source)?,

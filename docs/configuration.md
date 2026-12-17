@@ -7,6 +7,11 @@ the same way, and an invalid setting stops startup. Plain settings come from
 the environment, after `.env` in the working directory is loaded. Secrets come
 only from files; see [Secrets](#secrets).
 
+The API and file worker log a warning for each variable that starts like a
+setting (`ATTRICAT_`, `S3_`, `EXTENSION_` and so on) but is none, such as a
+misspelling, and ignore it. Every name is listed in
+`apps/api/src/config/settings.rs`; a test keeps that list and this page the same.
+
 Run `just setup` once before `just dev`; it creates `.env` from `.env.example`,
 writes local secrets to the ignored `.secrets` directory and assigns
 persistent, worktree-specific ports. Those port assignments, plus ready-to-open
@@ -79,6 +84,7 @@ or inaccessible configured bucket.
 | `BLUEPRINT_MIGRATION_CONCURRENCY` | `4` | API | Maximum concurrent record attempts within one migration batch; must be between 1 and 64. |
 | `ATTRICAT_API_URL` | `http://127.0.0.1:3000/api` | Vite, CLI | API base URL, including `/api`. The web app's development proxy forwards `/api` to its origin. |
 | `EXTENSION_OFFICIAL_REGISTRY` | `attricat/attricat-extensions` | API | Canonical public GitHub `owner/repository` used as every workspace's immutable official extension source. |
+| `SOLUTION_PACK_LOCAL_EXTENSIONS_DIR` | Unset | API | Development only; requires `ATTRICAT_DEVTOOLS`, otherwise startup stops. Solution packs install locally built extensions from this directory. |
 | `EXTENSIONS_MODE` | `enabled` | API | Deployment emergency gate. Set `disabled` to block all new extension execution, artifacts, runtime descriptors, commands, storage, host calls, and event delivery without changing installations or grants. Any other value stops startup. Changing it takes a restart. |
 | `EXTENSION_DENYLIST` | Empty | API | Comma-separated targeted containment entries. Each entry is an extension ID (`acme.extension`) or exact release (`acme.extension@uuid`). Read at startup and applied at every runtime gate. |
 | `EXTENSION_PUBLIC_FILE_BASE_URL` | On `ATTRICAT_WEB_URL` | API | Externally reachable base URL of extension-issued public file links, ending in `/api/public/extension-files/`, for example `https://attricat.example.com/api/public/extension-files/`. Marketplaces fetch listing images from it. Unset, `files.link.v1` is unavailable. |
@@ -114,9 +120,9 @@ or inaccessible configured bucket.
 | `S3_REGION` | Required | API, file worker, migrate | S3 signing region. |
 | `S3_BUCKET` | Required | API, file worker, migrate | Existing bucket used for catalog objects. Local startup creates it. |
 | `S3_ACCESS_KEY_ID` | Required | API, file worker, migrate | S3 access key ID. Its secret half is the `s3_secret_access_key` secret. |
-| `S3_FORCE_PATH_STYLE` | Required | API, file worker, migrate | Strict `true`/`false` setting for S3 path-style addressing. Set `true` for local RustFS. |
-| `S3_UPLOAD_TIMEOUT_SECONDS` | Required | API, file worker, migrate | Positive timeout for object uploads and deletes. A multipart upload applies it to each request: initiation, every part, and completion. |
-| `S3_DOWNLOAD_TIMEOUT_SECONDS` | Required | API, file worker, migrate | Positive timeout for object downloads and bucket readiness. |
+| `S3_FORCE_PATH_STYLE` | `false` | API, file worker, migrate | Strict `true`/`false` setting for S3 path-style addressing. Set `true` for local RustFS. |
+| `S3_UPLOAD_TIMEOUT_SECONDS` | `30` | API, file worker, migrate | Positive timeout for object uploads and deletes. A multipart upload applies it to each request: initiation, every part, and completion. |
+| `S3_DOWNLOAD_TIMEOUT_SECONDS` | `30` | API, file worker, migrate | Positive timeout for object downloads and bucket readiness. |
 | `FILE_UPLOAD_MAX_BYTES` | `52428800` | API | Positive request-level byte limit for each streamed upload. A file attribute may set a lower `max_bytes` policy. |
 | `FILE_UPLOAD_MAX_FILES` | `10` | API | Positive request-level number of file parts. A `cardinality: one` attribute accepts exactly one. |
 | `FILE_WORKER_ID` | Random process UUID | File worker | Stable identifier written with claimed jobs. |

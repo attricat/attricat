@@ -2,7 +2,10 @@ use std::{collections::HashMap, fmt, fs, io, path::PathBuf, str::FromStr};
 
 use secrecy::SecretString;
 
-use super::{ConfigError, DEFAULT_SECRETS_DIR, MAX_GLOBAL_POOL_CONNECTIONS, SECRET_VARIABLES};
+use super::{
+    ConfigError, DEFAULT_SECRETS_DIR, MAX_GLOBAL_POOL_CONNECTIONS, SECRET_VARIABLES,
+    settings::SETTINGS,
+};
 
 /// The environment snapshot and secrets directory configuration is read from.
 pub(super) struct Source {
@@ -23,6 +26,13 @@ impl Source {
     /// An empty value counts as unset, so `.env` templates can list a
     /// setting without choosing a value.
     pub(super) fn var(&self, name: &str) -> Option<&str> {
+        debug_assert!(
+            SETTINGS.contains(&name)
+                || SECRET_VARIABLES
+                    .iter()
+                    .any(|(variable, _)| *variable == name),
+            "add {name} to SETTINGS and docs/configuration.md"
+        );
         self.vars
             .get(name)
             .map(String::as_str)

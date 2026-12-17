@@ -5,7 +5,7 @@ description: Every environment variable and secret read by the Attricat API, fil
 
 Attricat is configured with environment variables and secret files. The API, the file worker and the `migrate` role read them at startup; nothing on this page can be changed from the web app or the API.
 
-Every process reads and validates the whole configuration before it accepts work. An invalid value, a missing required value, or an S3 bucket they cannot reach stops startup with an error rather than running with a guessed default.
+Every process reads and validates the whole configuration before it accepts work. An invalid value, a missing required value, or an S3 bucket they cannot reach stops startup with an error rather than running with a guessed default. A variable that looks like a setting but isn't one, such as a misspelled name, is ignored with an `unknown setting` warning in the API and file worker logs.
 
 `deploy/.env.production.example` in the repository is a starting point for a deployment. Copy it and replace every `replace-me` value. It holds no secrets: those go in [secret files](#secrets).
 
@@ -43,9 +43,6 @@ S3_ENDPOINT=https://s3.example.com
 S3_REGION=us-east-1
 S3_BUCKET=attricat
 S3_ACCESS_KEY_ID=…
-S3_FORCE_PATH_STYLE=false
-S3_UPLOAD_TIMEOUT_SECONDS=30
-S3_DOWNLOAD_TIMEOUT_SECONDS=30
 
 SMTP_HOST=smtp.example.com
 SMTP_PORT=587
@@ -178,7 +175,7 @@ Day counts must be positive integers. An invalid value stops startup.
 
 ## Object storage
 
-Attricat stores uploaded files, generated image variants, extension artifacts, and presentation assets in one private S3-compatible bucket. All `S3_*` variables and the `s3_secret_access_key` [secret](#secrets) are required.
+Attricat stores uploaded files, generated image variants, extension artifacts, and presentation assets in one private S3-compatible bucket. The first four variables and the `s3_secret_access_key` [secret](#secrets) are required.
 
 | Variable | Description |
 | --- | --- |
@@ -186,9 +183,9 @@ Attricat stores uploaded files, generated image variants, extension artifacts, a
 | `S3_REGION` | Signing region. |
 | `S3_BUCKET` | Existing bucket name. Attricat does not create it in production. |
 | `S3_ACCESS_KEY_ID` | Access key ID. Its secret key is the `s3_secret_access_key` secret. |
-| `S3_FORCE_PATH_STYLE` | `true` or `false`. Use `true` for services without virtual-hosted buckets, or without the wildcard DNS those need, which is common with RustFS or MinIO. |
-| `S3_UPLOAD_TIMEOUT_SECONDS` | Timeout for uploads and deletes. A multipart upload applies it to each request: initiation, every part, and completion. |
-| `S3_DOWNLOAD_TIMEOUT_SECONDS` | Timeout for downloads and the startup bucket check. |
+| `S3_FORCE_PATH_STYLE` | `true` or `false`. Use `true` for services without virtual-hosted buckets, or without the wildcard DNS those need, which is common with RustFS or MinIO. Default `false`. |
+| `S3_UPLOAD_TIMEOUT_SECONDS` | Timeout for uploads and deletes. A multipart upload applies it to each request: initiation, every part, and completion. Default `30`. |
+| `S3_DOWNLOAD_TIMEOUT_SECONDS` | Timeout for downloads and the startup bucket check. Default `30`. |
 
 Grant the credentials only `PutObject`, `GetObject`, `DeleteObject`, `AbortMultipartUpload`, and `ListBucket` on that bucket, keep the bucket private, and use TLS. Clients never receive object keys or signed URLs; every download goes through the API.
 

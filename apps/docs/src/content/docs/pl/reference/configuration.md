@@ -5,7 +5,7 @@ description: Wszystkie zmienne środowiskowe i sekrety odczytywane przez API Att
 
 Attricat konfiguruje się zmiennymi środowiskowymi i plikami sekretów. API, proces roboczy plików i rola `migrate` odczytują je przy starcie; niczego z tej strony nie można zmienić z aplikacji webowej ani przez API.
 
-Każdy proces odczytuje i weryfikuje całą konfigurację, zanim zacznie przyjmować pracę. Nieprawidłowa wartość, brak wymaganej wartości lub nieosiągalny zasobnik (bucket) S3 przerywają start z błędem, zamiast uruchamiać proces ze zgadniętą wartością domyślną.
+Każdy proces odczytuje i weryfikuje całą konfigurację, zanim zacznie przyjmować pracę. Nieprawidłowa wartość, brak wymaganej wartości lub nieosiągalny zasobnik (bucket) S3 przerywają start z błędem, zamiast uruchamiać proces ze zgadniętą wartością domyślną. Zmienna, która wygląda jak ustawienie, ale nim nie jest, np. z literówką w nazwie, jest pomijana, a w logach API i procesu roboczego plików pojawia się ostrzeżenie `unknown setting`.
 
 Plik `deploy/.env.production.example` w repozytorium jest punktem wyjścia dla wdrożenia. Skopiuj go i zastąp każdą wartość `replace-me`. Nie zawiera on sekretów: te trafiają do [plików sekretów](#sekrety).
 
@@ -43,9 +43,6 @@ S3_ENDPOINT=https://s3.example.com
 S3_REGION=us-east-1
 S3_BUCKET=attricat
 S3_ACCESS_KEY_ID=…
-S3_FORCE_PATH_STYLE=false
-S3_UPLOAD_TIMEOUT_SECONDS=30
-S3_DOWNLOAD_TIMEOUT_SECONDS=30
 
 SMTP_HOST=smtp.example.com
 SMTP_PORT=587
@@ -178,7 +175,7 @@ Liczby dni muszą być dodatnimi liczbami całkowitymi. Nieprawidłowa wartość
 
 ## Magazyn obiektów
 
-Attricat przechowuje przesłane pliki, wygenerowane warianty obrazów, artefakty rozszerzeń i zasoby prezentacyjne w jednym prywatnym zasobniku zgodnym z S3. Wszystkie zmienne `S3_*` i [sekret](#sekrety) `s3_secret_access_key` są wymagane.
+Attricat przechowuje przesłane pliki, wygenerowane warianty obrazów, artefakty rozszerzeń i zasoby prezentacyjne w jednym prywatnym zasobniku zgodnym z S3. Pierwsze cztery zmienne i [sekret](#sekrety) `s3_secret_access_key` są wymagane.
 
 | Zmienna | Opis |
 | --- | --- |
@@ -186,9 +183,9 @@ Attricat przechowuje przesłane pliki, wygenerowane warianty obrazów, artefakty
 | `S3_REGION` | Region podpisywania. |
 | `S3_BUCKET` | Nazwa istniejącego zasobnika. W produkcji Attricat go nie tworzy. |
 | `S3_ACCESS_KEY_ID` | Identyfikator klucza dostępu. Jego klucz tajny to sekret `s3_secret_access_key`. |
-| `S3_FORCE_PATH_STYLE` | `true` lub `false`. Użyj `true` dla usług bez zasobników adresowanych przez host wirtualny lub bez potrzebnego do nich wieloznacznego DNS, co jest częste w przypadku RustFS czy MinIO. |
-| `S3_UPLOAD_TIMEOUT_SECONDS` | Limit czasu przesyłania i usuwania. Przesyłanie wieloczęściowe stosuje go do każdego żądania: rozpoczęcia, każdej części i zakończenia. |
-| `S3_DOWNLOAD_TIMEOUT_SECONDS` | Limit czasu pobierania i sprawdzania zasobnika przy starcie. |
+| `S3_FORCE_PATH_STYLE` | `true` lub `false`. Użyj `true` dla usług bez zasobników adresowanych przez host wirtualny lub bez potrzebnego do nich wieloznacznego DNS, co jest częste w przypadku RustFS czy MinIO. Domyślnie `false`. |
+| `S3_UPLOAD_TIMEOUT_SECONDS` | Limit czasu przesyłania i usuwania. Przesyłanie wieloczęściowe stosuje go do każdego żądania: rozpoczęcia, każdej części i zakończenia. Domyślnie `30`. |
+| `S3_DOWNLOAD_TIMEOUT_SECONDS` | Limit czasu pobierania i sprawdzania zasobnika przy starcie. Domyślnie `30`. |
 
 Przyznaj danym uwierzytelniającym tylko `PutObject`, `GetObject`, `DeleteObject`, `AbortMultipartUpload` i `ListBucket` na tym zasobniku, utrzymuj zasobnik jako prywatny i używaj TLS. Klienci nigdy nie otrzymują kluczy obiektów ani podpisanych adresów URL; każde pobranie przechodzi przez API.
 

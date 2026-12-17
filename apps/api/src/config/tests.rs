@@ -60,9 +60,6 @@ fn load(secrets: &Secrets, vars: &[(&str, &str)]) -> Result<Config, ConfigError>
         ("S3_REGION", "us-east-1"),
         ("S3_BUCKET", "attricat-files"),
         ("S3_ACCESS_KEY_ID", "attricat-dev"),
-        ("S3_FORCE_PATH_STYLE", "true"),
-        ("S3_UPLOAD_TIMEOUT_SECONDS", "30"),
-        ("S3_DOWNLOAD_TIMEOUT_SECONDS", "30"),
     ]
     .into_iter()
     .map(|(name, value)| (name.to_owned(), value.to_owned()))
@@ -541,6 +538,54 @@ fn the_web_url_is_a_bare_origin() {
         assert!(
             load(&secrets, &[("ATTRICAT_WEB_URL", value)]).is_err(),
             "{value}"
+        );
+    }
+}
+
+#[test]
+fn misspelled_settings_are_reported_but_do_not_stop_startup() {
+    let config = load(
+        &required_secrets(),
+        &[
+            ("ATTRICAT_WEB_ULR", "https://attricat.test"),
+            ("S3_REGOIN", "eu-central-1"),
+            // Known, empty, shared with other software, or a service link.
+            ("ATTRICAT_IMAGE", "attricat:local"),
+            ("ATTRICAT_OLD_SETTING", ""),
+            ("HTTP_PROXY", "http://proxy.test"),
+            ("ATTRICAT_SERVICE_HOST", "10.0.0.1"),
+            ("ATTRICAT_PORT_3000_TCP", "tcp://10.0.0.1:3000"),
+        ],
+    )
+    .unwrap();
+    assert_eq!(config.unknown_settings.0, ["ATTRICAT_WEB_ULR", "S3_REGOIN"]);
+}
+
+#[test]
+fn the_configuration_reference_lists_every_setting() {
+    let reference = fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../docs/configuration.md"
+    ))
+    .unwrap();
+    let documented: Vec<_> = reference
+        .lines()
+        .filter_map(|line| line.strip_prefix("| `")?.split_once('`'))
+        .map(|(name, _)| name)
+        .filter(|name| {
+            name.contains('_')
+                && name
+                    .chars()
+                    .all(|character| matches!(character, 'A'..='Z' | '0'..='9' | '_'))
+        })
+        .collect();
+    for name in settings::SETTINGS {
+        assert!(documented.contains(name), "{name} is not documented");
+    }
+    for name in documented {
+        assert!(
+            settings::SETTINGS.contains(&name) || settings::TOOLING_VARIABLES.contains(&name),
+            "{name} is documented but not a setting"
         );
     }
 }
