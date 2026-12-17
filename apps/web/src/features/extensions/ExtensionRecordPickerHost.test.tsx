@@ -302,7 +302,8 @@ describe('ExtensionRecordPickerHost', () => {
     expect(document.activeElement).toBe(record);
     await user.keyboard('cha');
     await screen.findByRole('option', { name: 'Chair' });
-    await user.keyboard('{ArrowDown}{Enter}');
+    // Advanced selection leads the list, so the match is the second option.
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     await waitFor(() =>
       expect(
         (screen.getByRole('button', { name: 'Choose' }) as HTMLButtonElement)
