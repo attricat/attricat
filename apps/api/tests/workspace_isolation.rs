@@ -369,6 +369,20 @@ async fn seed(
         create_record_with(&client, base, "isolated", json!([scalar("title", marker)])).await;
     let record = record_uuid(&record);
     ids.insert("record", record);
+    let target = create_record_with(
+        &client,
+        base,
+        "isolated",
+        json!([scalar("title", format!("{marker} target"))]),
+    )
+    .await;
+    let target = record_uuid(&target);
+    ids.insert("target", target);
+    post(
+        &format!("/records/{record}/values"),
+        json!({"values": [{"kind": "relationship", "attribute_code": "parent", "target_record_id": target}]}),
+    )
+    .await;
     for title in [format!("{marker} second"), format!("{marker} third")] {
         post(
             &format!("/records/{record}/values"),
@@ -534,6 +548,7 @@ async fn seed(
     )
     .await;
     ids.insert("release", release);
+    ids.insert("workspace", workspace);
 
     // State only background work or an outside service creates.
     let fresh = [
@@ -557,10 +572,13 @@ async fn seed(
         "notification",
         "consumer",
         "finding",
+        "finding_two",
         "rule_run",
         "failed_rule_run",
         "workflow_run",
         "file",
+        "staged_file",
+        "staged_file_two",
         "file_value",
         "hold",
     ];
@@ -623,9 +641,11 @@ async fn seed(
         "INSERT INTO rule_runs (id, workspace_id, rule_id, rule_version, definition_hash, source, status, idempotency_key, scope_record_id) SELECT '{rule_run}', $1, id, version, definition_hash, 'manual', 'completed', 'isolation', '{record}' FROM rules WHERE id = '{rule}'",
         "INSERT INTO rule_runs (id, workspace_id, rule_id, rule_version, definition_hash, source, status, idempotency_key, dry_run) SELECT '{failed_rule_run}', $1, id, version, definition_hash, 'manual', 'dead_letter', 'isolation-failed', true FROM rules WHERE id = '{rule}'",
         "INSERT INTO rule_findings (id, workspace_id, rule_id, rule_version, record_id, evaluation_key, severity, message) VALUES ('{finding}', $1, '{rule}', 1, '{record}', 'isolation', 'warning', $3)",
+        "INSERT INTO rule_findings (id, workspace_id, rule_id, rule_version, record_id, evaluation_key, severity, message) VALUES ('{finding_two}', $1, '{rule}', 1, '{record}', 'isolation-two', 'warning', $3)",
         "INSERT INTO workflow_runs (id, workspace_id, workflow_id, workflow_version, trigger_event, compiled_plan, status, failed_at) SELECT '{workflow_run}', $1, id, version, jsonb_build_object('note', $3::text), compiled_plan, 'dead_letter', now() FROM workflows WHERE id = '{workflow}'",
         "INSERT INTO tasks (id, workspace_id, kind, subject_id, generation, envelope_version, max_failures, status, failed_at) SELECT gen_random_uuid(), $1, kind, subject::uuid, 0, 1, 3, 'dead_letter', now() FROM (VALUES ('extension_operation_run.v1', '{failed_run}'), ('rule_run.v1', '{failed_rule_run}'), ('workflow_run.v1', '{workflow_run}')) failed (kind, subject)",
         "INSERT INTO files (id, workspace_id, original_filename, display_filename, mime_type, byte_size, sha256, original_key, status) VALUES ('{file}', $1, $3, $3, 'image/png', {object_size}, '{object_sha}', '{object_key}/file', 'ready')",
+        "INSERT INTO files (id, workspace_id, original_filename, display_filename, mime_type, byte_size, sha256, original_key, status, purpose, attachment_expires_at, staged_upload_user_id, staged_upload_blueprint_id, staged_upload_attribute_code, staged_upload_context_id) SELECT staged::uuid, $1, $3, $3, 'image/png', {object_size}, '{object_sha}', '{object_key}/file', 'ready', 'attachment', now() + interval '1 hour', $2, '{blueprint}', 'photos', c.id FROM attribute_contexts c, (VALUES ('{staged_file}'), ('{staged_file_two}')) s (staged) WHERE c.workspace_id = $1 AND c.code = 'default'",
         "INSERT INTO file_variants (id, workspace_id, file_id, kind, mime_type, byte_size, object_key, sha256) VALUES (gen_random_uuid(), $1, '{file}', 'thumbnail', 'image/webp', {object_size}, '{object_key}/variant', '{object_sha}')",
         "INSERT INTO file_retention_holds (id, workspace_id, file_id, source, reason, held_until) VALUES ('{hold}', $1, '{file}', 'explicit', $3, now() + interval '1 day')",
         "INSERT INTO attribute_values (id, workspace_id, record_id, attribute_id, context_id) SELECT '{file_value}', $1, '{record}', a.id, c.id FROM attributes a JOIN attribute_contexts c ON c.workspace_id = $1 AND c.code = 'default' WHERE a.blueprint_id = '{blueprint}' AND a.code = 'photos'",
@@ -1074,4 +1094,566 @@ async fn lists_and_codes_show_only_their_own_workspace(pool: PgPool) {
     // Lists that show the caller's own seed prove that the seed is visible
     // where the other workspace's would leak.
     assert!(shown > 0, "no list shows the caller's own seed");
+}
+
+/// A request whose body or query string carries IDs. In `path`, an `$key`
+/// before the `?` always names the caller's own row; every other `$key`
+/// names, one at a time, the other workspace's row, an unknown one and the
+/// caller's own.
+struct Carried {
+    method: Method,
+    path: &'static str,
+    body: Option<Value>,
+    /// Why the caller's own IDs cannot get a different answer here.
+    same_for_own: Option<&'static str>,
+}
+
+fn carried(method: Method, path: &'static str, body: Option<Value>) -> Carried {
+    Carried {
+        method,
+        path,
+        body,
+        same_for_own: None,
+    }
+}
+
+/// The requests to sweep, in order: the caller's own requests change its
+/// workspace, so those that delete or retire come last.
+fn carried_requests() -> Vec<Carried> {
+    let values = json!([
+        {"kind": "relationship", "attribute_code": "parent", "target_record_id": "$target"},
+        {"kind": "scalar", "attribute_code": "title", "context_id": "$context", "value": "Moved"},
+    ]);
+    let relationships = json!({"relationships": [
+        {"attribute_code": "parent", "target_record_ids": ["$target"]},
+    ]});
+    let key = "isolation-carried";
+    vec![
+        carried(
+            Method::POST,
+            "/v1/records",
+            Some(json!({
+                "blueprint": {"code": "isolated", "version": 1},
+                "values": values,
+                "files": [{"attribute_code": "photos", "file_ids": ["$staged_file"]}],
+            })),
+        ),
+        carried(
+            Method::POST,
+            "/records/$record/values",
+            Some(json!({"values": values})),
+        ),
+        carried(
+            Method::PUT,
+            "/v1/records/$record",
+            Some(json!({"values": values, "relationships": relationships["relationships"]})),
+        ),
+        carried(
+            Method::POST,
+            "/records/$record/relationships/replace",
+            Some(relationships.clone()),
+        ),
+        carried(
+            Method::POST,
+            "/v1/records/batch",
+            Some(json!({"operations": [
+                {"op": "update", "record_id": "$record", "values": values},
+                {
+                    "op": "create", "blueprint": {"code": "isolated"},
+                    "values": values,
+                    "files": [{"attribute_code": "photos", "file_ids": ["$staged_file_two"]}],
+                },
+            ]})),
+        ),
+        carried(
+            Method::POST,
+            "/v1/records/search",
+            Some(json!({
+                "blueprint": {"code": "isolated"},
+                "relationship_filters": [{"field": "parent", "selected_target_ids": ["$target"]}],
+            })),
+        ),
+        carried(
+            Method::POST,
+            "/v1/records/labels",
+            Some(json!({"record_ids": ["$record"]})),
+        ),
+        carried(
+            Method::POST,
+            "/v1/records/publications",
+            Some(json!({"record_ids": ["$record"]})),
+        ),
+        Carried {
+            same_for_own: Some("the blueprint takes no default from a relationship"),
+            ..carried(
+                Method::POST,
+                "/v1/records/default-values",
+                Some(json!({
+                    "blueprint_id": "$blueprint", "blueprint_version": 1,
+                    "relationship": "parent", "target_record_id": "$target",
+                })),
+            )
+        },
+        carried(
+            Method::POST,
+            "/v1/records/facets/relationship-tree/children",
+            Some(json!({
+                "blueprint": {"code": "isolated"},
+                "source_relationship_field": "parent", "hierarchy_field": "parent",
+                "context_id": "$context", "selected_target_ids": ["$target"],
+                "parent_id": "$target", "include_ids": ["$target"],
+            })),
+        ),
+        Carried {
+            same_for_own: Some("the test extension provides no field notes"),
+            ..carried(
+                Method::POST,
+                "/records/extension-field-notes",
+                Some(json!({"record_ids": ["$record"], "context_id": "$context", "locale": "pl"})),
+            )
+        },
+        carried(
+            Method::PUT,
+            "/records/$record/file-attributes/photos/references",
+            Some(
+                json!({"context_id": null, "expected_file_ids": ["$file"], "file_ids": ["$file"]}),
+            ),
+        ),
+        carried(
+            Method::GET,
+            "/records?blueprint=isolated&related_from=$record&relationship=parent",
+            None,
+        ),
+        carried(
+            Method::GET,
+            "/records/$record/resolved-preview?context_id=$context",
+            None,
+        ),
+        carried(
+            Method::GET,
+            "/v1/records/$record/status-transitions?context_id=$context",
+            None,
+        ),
+        carried(
+            Method::POST,
+            "/v1/records/$record/reusable-attributes",
+            Some(json!({"reusable_attribute_revision_id": "$reusable_revision"})),
+        ),
+        carried(
+            Method::POST,
+            "/v1/records/$record/publications",
+            Some(json!({"context_id": "$context"})),
+        ),
+        carried(
+            Method::POST,
+            "/v1/records/$record/publications/unpublish",
+            Some(json!({"context_id": "$context"})),
+        ),
+        carried(
+            Method::POST,
+            "/blueprints/$blueprint/versions/1/record-publications",
+            Some(json!({"context_id": "$context"})),
+        ),
+        carried(
+            Method::POST,
+            "/contexts",
+            Some(json!({"code": "child", "data": {}, "parent_id": "$context"})),
+        ),
+        carried(
+            Method::GET,
+            "/rule-findings?record_id=$record&rule_id=$rule&blueprint_id=$blueprint",
+            None,
+        ),
+        carried(
+            Method::GET,
+            "/rule-findings/count?record_id=$record&rule_id=$rule&blueprint_id=$blueprint",
+            None,
+        ),
+        carried(
+            Method::GET,
+            "/rule-runs?rule_id=$rule&record_id=$record",
+            None,
+        ),
+        carried(Method::GET, "/workflow-runs?workflow_id=$workflow", None),
+        carried(
+            Method::POST,
+            "/rule-findings/acknowledge",
+            Some(json!({"finding_ids": ["$finding_two"]})),
+        ),
+        carried(
+            Method::POST,
+            "/rule-findings/acknowledge",
+            Some(
+                json!({"matching": {"record_id": "$record", "rule_id": "$rule", "blueprint_id": "$blueprint"}}),
+            ),
+        ),
+        carried(
+            Method::POST,
+            "/rule-findings/recheck",
+            Some(json!({"record_id": "$record", "idempotency_key": key})),
+        ),
+        carried(
+            Method::POST,
+            "/rules/$rule/run-now",
+            Some(json!({"record_id": "$record", "dry_run": true, "idempotency_key": key})),
+        ),
+        carried(
+            Method::POST,
+            "/workflows/$workflow/run-now",
+            Some(json!({"record_id": "$record", "idempotency_key": key})),
+        ),
+        carried(
+            Method::POST,
+            "/agent/conversations",
+            Some(json!({"title": "Asked", "record_id": "$record", "context_id": "$context"})),
+        ),
+        carried(
+            Method::GET,
+            "/agent/conversations/search?record_id=$record&context_id=$context",
+            None,
+        ),
+        carried(
+            Method::GET,
+            "/agent/approvals?conversation_id=$conversation",
+            None,
+        ),
+        Carried {
+            same_for_own: Some("agents are off in this server"),
+            ..carried(
+                Method::POST,
+                "/agent/conversations/$conversation/messages",
+                Some(json!({"content": "Hello", "attachment_ids": ["$file"]})),
+            )
+        },
+        Carried {
+            same_for_own: Some("the seeded agent run has no audit events"),
+            ..carried(
+                Method::GET,
+                "/audit-events?agent_run_id=$agent_run&agent_tool_call_id=$tool_call",
+                None,
+            )
+        },
+        Carried {
+            same_for_own: Some("the user never acted, and the owner both share cannot tell"),
+            ..carried(Method::GET, "/audit-events?actor_user_id=$user", None)
+        },
+        Carried {
+            same_for_own: Some("the test extension exports nothing"),
+            ..carried(
+                Method::GET,
+                "/extensions/acme.isolation/export-status?after=$record",
+                None,
+            )
+        },
+        Carried {
+            same_for_own: Some("the test extension exports nothing"),
+            ..carried(
+                Method::POST,
+                "/extensions/acme.isolation/export-status/retry",
+                Some(json!({"record_ids": ["$record"]})),
+            )
+        },
+        Carried {
+            same_for_own: Some("the test extension has no connector operation"),
+            ..carried(
+                Method::POST,
+                "/blueprint-connector-jobs/$connector_job/resync",
+                Some(json!({"idempotency_key": key, "record_ids": ["$record"]})),
+            )
+        },
+        Carried {
+            same_for_own: Some("the test extension contributes nothing scoped to a blueprint"),
+            ..carried(
+                Method::GET,
+                "/extensions/runtime?blueprint_id=$blueprint&blueprint_version=1",
+                None,
+            )
+        },
+        Carried {
+            same_for_own: Some("a cursor is compared by position, not looked up"),
+            ..carried(
+                Method::GET,
+                "/notifications?before_time=2099-01-01T00:00:00Z&before_id=$notification",
+                None,
+            )
+        },
+        Carried {
+            same_for_own: Some("a cursor is compared by position, not looked up"),
+            ..carried(
+                Method::GET,
+                "/v1/records/$record/comments?before_time=2099-01-01T00:00:00Z&before_id=$comment",
+                None,
+            )
+        },
+        carried(
+            Method::POST,
+            "/workspace/teams",
+            Some(json!({"code": "packing", "name": "Packing", "member_user_ids": ["$user"]})),
+        ),
+        carried(
+            Method::PATCH,
+            "/workspace/teams/$team",
+            Some(json!({"member_user_ids": ["$user"]})),
+        ),
+        carried(
+            Method::POST,
+            "/workspace/invitations",
+            Some(json!({
+                "email": "invitee@example.test", "role_id": "$role", "scope_type": "workspace",
+                "scope_target_id": "$workspace", "expires_at": "2099-01-01T00:00:00Z",
+            })),
+        ),
+        carried(
+            Method::POST,
+            "/workspace/users",
+            Some(json!({
+                "email": "added@example.test", "role_id": "$role",
+                "scope_type": "record", "scope_target_id": "$record",
+                "expires_at": "2099-01-01T00:00:00Z",
+            })),
+        ),
+        carried(
+            Method::POST,
+            "/workspace/members/$member/grants",
+            Some(json!({"role_id": "$role", "scope_type": "record", "scope_target_id": "$record"})),
+        ),
+        carried(
+            Method::POST,
+            "/records/$record/relationships/remove",
+            Some(relationships),
+        ),
+        carried(
+            Method::POST,
+            "/workspace/roles/$retiring/retire",
+            Some(json!({"replacement_role_id": "$role"})),
+        ),
+        carried(
+            Method::POST,
+            "/v1/records/batch",
+            Some(json!({"operations": [{"op": "delete", "record_id": "$target"}]})),
+        ),
+    ]
+}
+
+/// `text` with its `$key` names replaced: those before `skip_before` and the
+/// own-only path part from `own`, the `foreign`th of the others from `seed`
+/// and the rest from `own`. Returns the text and how many names could vary.
+fn substitute(
+    text: &str,
+    fixed_until: usize,
+    own: &Seed,
+    seed: &Seed,
+    foreign: usize,
+) -> (String, usize) {
+    let mut result = String::new();
+    let mut varying = 0;
+    let mut rest = text;
+    let mut offset = 0;
+    while let Some(at) = rest.find('$') {
+        result.push_str(&rest[..at]);
+        let name_len = rest[at + 1..]
+            .find(|c: char| !(c.is_ascii_lowercase() || c == '_'))
+            .unwrap_or(rest.len() - at - 1);
+        let name = &rest[at + 1..at + 1 + name_len];
+        let source = if offset + at < fixed_until {
+            own
+        } else {
+            varying += 1;
+            if varying - 1 == foreign { seed } else { own }
+        };
+        result.push_str(&source.id(name).to_string());
+        offset += at + 1 + name_len;
+        rest = &rest[at + 1 + name_len..];
+    }
+    result.push_str(rest);
+    (result, varying)
+}
+
+/// The path and body of `request`, with the `foreign`th varying ID from
+/// `seed`, and how many IDs vary.
+fn carried_request(
+    request: &Carried,
+    own: &Seed,
+    seed: &Seed,
+    foreign: usize,
+) -> (String, Body, usize) {
+    let fixed = request.path.find('?').unwrap_or(request.path.len());
+    let (path, in_path) = substitute(request.path, fixed, own, seed, foreign);
+    let body = request.body.as_ref().map(|body| {
+        let (text, in_body) = substitute(
+            &body.to_string(),
+            0,
+            own,
+            seed,
+            foreign.wrapping_sub(in_path),
+        );
+        (serde_json::from_str(&text).unwrap(), in_body)
+    });
+    let in_body = body.as_ref().map_or(0, |(_, count)| *count);
+    let body = body.map_or(Body::Empty, |(body, _)| Body::Json(body));
+    (path, body, in_path + in_body)
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn no_request_carries_an_id_into_another_workspace(pool: PgPool) {
+    let store = Arc::new(FakeObjectStore::available());
+    let (base, server) = start_server_with_object_store(pool.clone(), store.clone()).await;
+    let workspace = bootstrap_workspace_id();
+    let other_workspace = second_workspace(&pool).await;
+    let mut own = seed(&pool, &base, &store, workspace, OWN_MARKER).await;
+    let other = seed(&pool, &base, &store, other_workspace, FOREIGN_MARKER).await;
+    let unknown = Seed {
+        ids: other.ids.keys().map(|key| (*key, Uuid::new_v4())).collect(),
+    };
+    let client = client(workspace);
+    let retiring = expect_success(
+        client
+            .post(format!("{base}/workspace/roles"))
+            .json(&json!({"code": "retiring", "permissions": ["records.read"]}))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    own.ids.insert(
+        "retiring",
+        retiring["id"].as_str().unwrap().parse().unwrap(),
+    );
+    let workflow = own.id("workflow");
+    for (method, path, body) in [
+        (
+            Method::PUT,
+            format!("/publication-channels/{}", own.id("context")),
+            json!({"enabled": true}),
+        ),
+        (
+            Method::POST,
+            format!("/workflows/{workflow}/versions/1/publish"),
+            json!({}),
+        ),
+        (
+            Method::POST,
+            format!("/workflows/{workflow}/versions/1/enable"),
+            json!({}),
+        ),
+    ] {
+        expect_success(
+            client
+                .request(method, format!("{base}{path}"))
+                .json(&body)
+                .send()
+                .await
+                .unwrap(),
+        )
+        .await;
+    }
+    let before = fingerprint(&pool, other_workspace).await;
+
+    let requests = carried_requests();
+    let mut failures = Vec::new();
+    let mut refusals = Vec::new();
+    for request in &requests {
+        let (_, _, varying) = carried_request(request, &own, &own, usize::MAX);
+        assert!(
+            varying > 0,
+            "{} {} carries no ID",
+            request.method,
+            request.path
+        );
+        let mut answers = Vec::new();
+        for foreign in 0..varying {
+            let mut pair = Vec::new();
+            for seed in [&other, &unknown] {
+                let (path, body, _) = carried_request(request, &own, seed, foreign);
+                let (status, mut text) = send(&client, &base, &request.method, &path, body).await;
+                for id in seed.ids.values() {
+                    text = text.replace(&id.to_string(), "{id}");
+                }
+                pair.push((status, text));
+            }
+            let label = format!("{} {} [ID {foreign}]", request.method, request.path);
+            if pair[0] != pair[1] {
+                failures.push(format!(
+                    "{label} tells a foreign ID from an unknown one: {:?} / {:?}",
+                    pair[0], pair[1]
+                ));
+            }
+            if pair[0].1.contains(FOREIGN_MARKER) {
+                failures.push(format!("{label} leaks: {:?}", pair[0]));
+            }
+            answers.push(pair.swap_remove(1));
+        }
+        refusals.push(answers);
+    }
+    let after = fingerprint(&pool, other_workspace).await;
+    for (table, digest) in &before {
+        if after[table] != *digest {
+            failures.push(format!("a request changed the other workspace's {table}"));
+        }
+    }
+    failures.extend(foreign_references(&pool, workspace, &own, &other).await);
+
+    for (request, answers) in requests.iter().zip(&refusals) {
+        let (path, body, _) = carried_request(request, &own, &own, usize::MAX);
+        let answer = send(&client, &base, &request.method, &path, body).await;
+        let broken = answer.0 == StatusCode::FORBIDDEN
+            || (answer.0.is_server_error() && answer.0 != StatusCode::SERVICE_UNAVAILABLE);
+        let same = answers.iter().position(|refusal| *refusal == answer);
+        if broken || (same.is_some() && request.same_for_own.is_none()) {
+            failures.push(format!(
+                "{} {} does not take the caller's own IDs (same as unknown ID {same:?}): {answer:?}",
+                request.method, request.path
+            ));
+        }
+    }
+    server.abort();
+    assert!(
+        failures.is_empty(),
+        "{} problems:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
+
+/// Rows of `workspace` that name one of the other workspace's seeded IDs.
+async fn foreign_references(
+    pool: &PgPool,
+    workspace: Uuid,
+    own: &Seed,
+    other: &Seed,
+) -> Vec<String> {
+    let mine: BTreeSet<_> = own.ids.values().collect();
+    let foreign: Vec<String> = other
+        .ids
+        .values()
+        .filter(|id| !mine.contains(id))
+        .map(Uuid::to_string)
+        .collect();
+    let tables: Vec<String> = sqlx::query_scalar(
+        "SELECT c.table_name::text FROM information_schema.columns c JOIN information_schema.tables t USING (table_schema, table_name) WHERE c.table_schema = 'public' AND c.column_name = 'workspace_id' AND t.table_type = 'BASE TABLE'",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    let mut found = Vec::new();
+    for table in tables {
+        let rows: Vec<String> = sqlx::query_scalar(AssertSqlSafe(format!(
+            "SELECT t::text FROM {table} t WHERE workspace_id = $1 AND t::text LIKE ANY($2)"
+        )))
+        .bind(workspace)
+        .bind(
+            foreign
+                .iter()
+                .map(|id| format!("%{id}%"))
+                .collect::<Vec<_>>(),
+        )
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        found.extend(
+            rows.into_iter()
+                .map(|row| format!("{table} names a foreign ID: {row}")),
+        );
+    }
+    found
 }
