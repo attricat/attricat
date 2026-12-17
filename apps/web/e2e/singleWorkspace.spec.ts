@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { e2eApiUrl } from './ports.ts';
+import { e2eApiUrl, e2eWebUrl } from './ports.ts';
 import { e2eLoginIdentifier } from './workspaceIdentity.ts';
 
 // The suite's API runs with one configuration, so the single-workspace and
@@ -36,6 +36,7 @@ test('the server publishes the defaults it was started with', async () => {
     default_language: null,
     sign_in_workspace: null,
     faro: null,
+    web_url: e2eWebUrl,
   });
 });
 

@@ -163,10 +163,9 @@ pub(super) const TOOLING_VARIABLES: &[&str] = &[
 ];
 
 /// Prefixes only Attricat's settings use. Shared ones, such as `HTTP_` (as in
-/// `HTTP_PROXY`), are left out: an unrelated variable must not be reported.
+/// `HTTP_PROXY`) and `CACHE_` (as in CI's `CACHE_ON_FAILURE`), are left out: an unrelated variable must not be reported.
 const SETTING_PREFIXES: &[&str] = &[
     "ATTRICAT_",
-    "CACHE_",
     "EVENT_DISPATCHER_",
     "EXTENSION_",
     "EXTENSIONS_",

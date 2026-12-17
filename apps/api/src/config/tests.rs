@@ -553,6 +553,7 @@ fn misspelled_settings_are_reported_but_do_not_stop_startup() {
             ("ATTRICAT_IMAGE", "attricat:local"),
             ("ATTRICAT_OLD_SETTING", ""),
             ("HTTP_PROXY", "http://proxy.test"),
+            ("CACHE_ON_FAILURE", "true"),
             ("ATTRICAT_SERVICE_HOST", "10.0.0.1"),
             ("ATTRICAT_PORT_3000_TCP", "tcp://10.0.0.1:3000"),
         ],
