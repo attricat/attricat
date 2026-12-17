@@ -1,4 +1,4 @@
-//! Host implementation of the `attricat:host` ABI, currently 1.7.0.
+//! Host implementation of the `attricat:host` ABI, currently 1.8.0.
 //!
 //! Every import is linked for every invocation; the host instantiates the
 //! component once and loads only the export the invocation needs, so a
@@ -26,9 +26,9 @@ pub(super) mod host_unified {
         inline: "
             package attricat:host-bindings;
             world host {
-                include attricat:host/attricat-extension@1.7.0;
-                include attricat:host/webhook-extension@1.7.0;
-                include attricat:host/command-extension@1.7.0;
+                include attricat:host/attricat-extension@1.8.0;
+                include attricat:host/webhook-extension@1.8.0;
+                include attricat:host/command-extension@1.8.0;
             }
         ",
         world: "attricat:host-bindings/host",
@@ -257,6 +257,12 @@ impl wit::viewer::Host for UnifiedState {
                 format_locale: viewer.format_locale.clone(),
                 time_zone: viewer.time_zone.clone(),
             })
+    }
+}
+
+impl wit::deployment::Host for UnifiedState {
+    async fn web_url(&mut self) -> Option<String> {
+        super::deployment::web_url().map(str::to_owned)
     }
 }
 

@@ -10,6 +10,7 @@ use std::sync::Arc;
 use api::{repository::AttricatRepository, storage::FakeObjectStore};
 use support::*;
 
+const WEB_URL: &str = "https://attricat.example.test";
 const EXTENSION: &str = "acme.commands";
 const BLUEPRINT: &str = r#"
 format_version: 1
@@ -93,12 +94,14 @@ async fn a_command_rejection_reaches_the_person_in_their_language(pool: sqlx::Pg
             .send()
     };
 
+    // The 1.8 `deployment` import. Set for the whole process, so once here.
+    api::extension_runtime::use_web_url(WEB_URL.to_owned());
     // The command receives the person's language.
     let answered = command(json!({}), Some("pl")).await.unwrap();
     assert_eq!(answered.status(), StatusCode::OK);
     assert_eq!(
         answered.json::<Value>().await.unwrap(),
-        json!({"handler": "probe", "locale": "pl", "viewer": {
+        json!({"handler": "probe", "locale": "pl", "web_url": WEB_URL, "viewer": {
             "language": "pl", "format_locale": "", "time_zone": ""
         }})
     );

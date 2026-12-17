@@ -44,6 +44,7 @@ impl commands::Guest for Component {
         let mut answer = json!({
             "handler": request.handler,
             "locale": request.locale,
+            "web_url": attricat::host::deployment::web_url(),
             "viewer": attricat::host::viewer::locale().map(|viewer| json!({
                 "language": viewer.language,
                 "format_locale": viewer.format_locale,

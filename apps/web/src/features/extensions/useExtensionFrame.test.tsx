@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { clientConfigQueryKey, seedClientConfig } from '../../app/clientConfig';
 import { reportExtensionFrameFailure, type ExtensionContribution } from './api';
 import { extensionMessageTypes, frameFailureKinds } from './constants';
 import { useExtensionFrame } from './useExtensionFrame';
@@ -99,6 +100,38 @@ describe('useExtensionFrame', () => {
       configuration: { mode: 'wide' },
     });
     expect(inits(first.postMessage)).toHaveLength(1);
+  });
+
+  it('sends the web URL of the deployment, or null when it is unknown', async () => {
+    const webUrl = 'https://attricat.test';
+    const configured = new QueryClient();
+    seedClientConfig(configured, {
+      default_language: null,
+      sign_in_workspace: null,
+      faro: null,
+      web_url: webUrl,
+    });
+    // Nothing observes the settings, and frames may open much later.
+    expect(
+      configured.getQueryCache().find({ queryKey: clientConfigQueryKey })
+        ?.gcTime,
+    ).toBe(Infinity);
+    for (const [client, expected] of [
+      [configured, webUrl],
+      [new QueryClient(), null],
+    ] as const) {
+      const { unmount } = render(
+        <QueryClientProvider client={client}>
+          <Frame contribution={contribution} />
+        </QueryClientProvider>,
+      );
+      const { postMessage } = loadFrame();
+      await waitFor(() => expect(inits(postMessage)).toHaveLength(1));
+      expect(inits(postMessage)[0][0]).toMatchObject({
+        deployment: { web_url: expected },
+      });
+      unmount();
+    }
   });
 
   it.each([

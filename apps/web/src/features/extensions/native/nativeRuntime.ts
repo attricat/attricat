@@ -24,6 +24,7 @@ import {
   type NativeMountState,
   type NativeUiErrorCode,
 } from './constants';
+import type { ExtensionDeployment } from '../extensionDeployment';
 import { NativeReceiver } from './receiver';
 import { type NativeIsolation, sandbox } from './nativeIsolation';
 
@@ -38,6 +39,7 @@ export type NativeMountInit = {
   format_locale: string;
   /** IANA time zone instants are shown in, such as `Europe/Warsaw`. */
   time_zone: string;
+  deployment: ExtensionDeployment;
   theme: { color_mode: 'light' | 'dark' };
   ui_kit: string;
 };

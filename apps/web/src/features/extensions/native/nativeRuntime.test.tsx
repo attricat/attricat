@@ -88,6 +88,7 @@ const init: NativeMountInit = {
   locale: 'en',
   format_locale: 'en',
   time_zone: 'UTC',
+  deployment: { web_url: null },
   theme: { color_mode: 'light' },
   ui_kit: '1.0.0',
 };

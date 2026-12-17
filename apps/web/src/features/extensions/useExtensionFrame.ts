@@ -23,6 +23,7 @@ import {
   extensionRunStates,
   recordRun,
 } from './diagnostics/extensionDiagnosticsStore';
+import { useExtensionDeployment } from './extensionDeployment';
 import { useExtensionLocale } from './extensionLocale';
 import { contributionKey } from './outletContributions';
 
@@ -89,6 +90,12 @@ export const useExtensionFrame = ({
   useEffect(() => {
     localeRef.current = locale;
   }, [locale]);
+  // Fixed for the page's lifetime: the app loads it before it renders.
+  const deployment = useExtensionDeployment();
+  const deploymentRef = useRef(deployment);
+  useEffect(() => {
+    deploymentRef.current = deployment;
+  }, [deployment]);
   // Another page's frame must load even though this one failed.
   const [failure, setFailure] = useState<{
     errorKey: FrameErrorKey;
@@ -231,6 +238,7 @@ export const useExtensionFrame = ({
             context: frameContext,
             theme: { color_mode: colorModeRef.current },
             locale: localeRef.current,
+            deployment: deploymentRef.current,
           },
           '*',
           [channel.port2],

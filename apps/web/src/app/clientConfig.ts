@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { request } from '../api/request';
 import { supportedLanguages } from '../i18n';
@@ -17,6 +17,8 @@ export const clientConfigSchema = z.object({
     })
     .nullable()
     .catch(null),
+  /** The deployment's own address; `null` when it has not set one. */
+  web_url: z.string().nullable().catch(null),
 });
 
 export type ClientConfig = z.infer<typeof clientConfigSchema>;
@@ -30,6 +32,18 @@ export const fetchClientConfig = () =>
 /** Settles to `null` when the lookup fails, which leaves today's defaults. */
 export const loadClientConfig = (): Promise<ClientConfig | null> =>
   fetchClientConfig().catch(() => null);
+
+/**
+ * Keeps the settings for the page's lifetime. Without an observer the cache
+ * would otherwise drop them after a few minutes.
+ */
+export const seedClientConfig = (
+  queryClient: QueryClient,
+  config: ClientConfig,
+) => {
+  queryClient.setQueryDefaults(clientConfigQueryKey, { gcTime: Infinity });
+  queryClient.setQueryData(clientConfigQueryKey, config);
+};
 
 /** Seeded before the app renders, so this reads from the cache there. */
 export const useClientConfig = () => {

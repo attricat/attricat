@@ -60,6 +60,12 @@ describe('extension frame bootstrap', () => {
     expect(frameDocument).toContain('attricat:locale-changed.v1');
   });
 
+  it('tells every contribution the web URL of its deployment', () => {
+    expect(frameDocument).toContain(
+      'deployment: {web_url: event.data.deployment?.web_url ?? null}',
+    );
+  });
+
   it('exposes storage only through the MessageChannel broker', () => {
     expect(frameDocument).toContain(
       "storage: { get: detail => call('storage.get'",

@@ -289,15 +289,16 @@ implemented. Attricat does not send outbound webhooks.
 
 The host ABI is the single WIT package `attricat:host` at
 `crates/extension-runtime/wit-host/attricat-extension.wit`, currently
-`attricat:host@1.7.0` (`SUPPORTED_HOST_API` in `crates/extension-manifest`). A
+`attricat:host@1.8.0` (`SUPPORTED_HOST_API` in `crates/extension-manifest`). A
 release's `attricat.host_api` range must accept that version, for example
-`">=1.0.0, <2.0.0"`, `"^1.0"`, `"^1.1"`, `"^1.2"`, `"^1.3"`, `"^1.4"`, `"^1.5"`, `"^1.6"` or `"^1.7"`.
+`">=1.0.0, <2.0.0"`, `"^1.0"`, `"^1.1"`, `"^1.2"`, `"^1.3"`, `"^1.4"`, `"^1.5"`, `"^1.6"`, `"^1.7"` or `"^1.8"`.
 1.5 adds the client method `records.pick` and 1.6 the client methods
 `blueprints.get` and `blueprints.pick`; both leave the WIT unchanged. 1.7
 adds `transfer.exchange-v1` and `artifacts.publish-input` (see
 [Exchanges and published inputs](#exchanges-and-published-inputs)) and the
 host-permission fields `private_destinations`, `host_from` and `paths` (see
-[Capabilities and egress](#capabilities-and-egress)). A release whose range accepts it may use every
+[Capabilities and egress](#capabilities-and-egress)). 1.8 adds the
+`deployment` interface and its client counterpart `attricat.deployment`. A release whose range accepts it may use every
 server and client feature in one component: event handlers, client commands,
 typed reads and writes, scoped configuration, scheduled, connector and
 interactive operations, artifacts, transfer, connector jobs, inbound webhooks,
@@ -309,7 +310,7 @@ The package defines the interfaces `api`, `handler`, `artifacts`,
 `operations`, and since
 1.1 `clock`, `outcomes`, `event-handler`, `command-handler` and
 `deferrable-operations`, since 1.2 `webhook-receiver`, since 1.3
-`commands`, and since 1.4 `viewer`. The `imports` world
+`commands`, since 1.4 `viewer`, and since 1.8 `deployment`. The `imports` world
 imports every host interface. A component targets the combined
 `attricat-extension` world (exports `handler` and `operations`), the narrower
 `handler-extension` or `operation-extension` world, the 1.1
@@ -343,7 +344,14 @@ their selection, reach catalog data only through their run-scoped interfaces.
 Other `api` calls (configuration, secrets, storage, events, network, logging)
 work in both, still checked against capabilities at each call. A webhook's
 `receive` reaches only configuration, secrets, storage reads, logging and the
-clock; see [Receiving a request](#receiving-a-request).
+clock and the deployment; see [Receiving a request](#receiving-a-request).
+
+The 1.8 `deployment` import works in every invocation and needs no capability:
+`web-url()` returns the origin people open the web app at, without a trailing
+slash, or `none` while [`ATTRICAT_WEB_URL`](configuration.md) is unset. A
+record's page is `<web-url>/records/<record-id>`. Extensions print that address
+in QR codes and documents, so keep the route stable and redirect it if it ever
+moves.
 
 ### Host ABI evolution
 
@@ -2656,6 +2664,11 @@ passes that same object to `mount`. It may use only granted operations:
   };
   ```
 
+- `attricat.deployment` (1.8) is always supplied, without any capability, and
+  contains `{ web_url }`: the web app's origin from `ATTRICAT_WEB_URL`, or
+  `null` while it is unset. It is never the browser's own address, which may be
+  internal. Native UI receives the same object in its mount init.
+
 ### Mediated interaction contracts
 
 The interaction and placement capabilities above are independent, narrow
@@ -2808,7 +2821,8 @@ field's suggestions) and host dialog chrome naming the extension are the only
 popups. Adapters build every event payload; inputs are host-owned and send
 debounced changes (flushed on blur and Enter). The mount init carries
 `locale` (the interface language), `format_locale` and `time_zone` with the
-same meaning as a frame's `attricat.locale`. Context, locale and theme
+same meaning as a frame's `attricat.locale`, and `deployment` with that of
+`attricat.deployment`. Context, locale and theme
 changes reach the Worker as `update`, so only the resulting diff is drawn and
 component state survives; unmount disposes the receiver and drops every
 function reference the extension handed over.

@@ -15,7 +15,7 @@
 // catalog, transfer, selection) fail outside an operation run, and direct
 // catalog reads/writes through `api` fail inside one, because operation runs
 // access catalog data only through their run-scoped interfaces.
-package attricat:host@1.7.0;
+package attricat:host@1.8.0;
 
 interface api {
   record event {
@@ -342,6 +342,16 @@ interface viewer {
   locale: func() -> option<viewer-locale>;
 }
 
+/// 1.8: the deployment a component runs in. Available in every invocation,
+/// without a capability.
+interface deployment {
+  /// The origin people open the web app at, such as
+  /// `https://attricat.example.com`, without a trailing slash; `none` when
+  /// the deployment has not set it. A record's page is
+  /// `<web-url>/records/<record-id>`.
+  web-url: func() -> option<string>;
+}
+
 /// Every host import. Worlds below differ only in exports.
 world imports {
   import api;
@@ -352,6 +362,7 @@ world imports {
   import selection;
   import clock;
   import viewer;
+  import deployment;
 }
 
 /// Event handlers and client commands.

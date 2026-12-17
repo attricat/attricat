@@ -48,6 +48,9 @@ pub struct ClientConfig {
     pub sign_in_workspace: Option<String>,
     /// Where the web app sends Grafana Faro telemetry; `null` keeps it off.
     pub faro: Option<FaroClientConfig>,
+    /// `ATTRICAT_WEB_URL`: the web app's origin, which extensions build links
+    /// from. The address a browser happens to use may be an internal one.
+    pub web_url: Option<String>,
 }
 
 /// The deployment's Grafana Faro collector, set by `ATTRICAT_FARO_URL`.

@@ -9,7 +9,7 @@ import { retryUnlessRefused } from './api/queryRetries';
 import { AppProviders } from './app/AppProviders';
 import { toast } from './components/toast';
 import i18n, { applyInstallationLanguage, i18nReady } from './i18n';
-import { clientConfigQueryKey, loadClientConfig } from './app/clientConfig';
+import { loadClientConfig, seedClientConfig } from './app/clientConfig';
 import { preventPageZoom } from './app/preventPageZoom';
 import { router } from './app/router';
 import { authQueryKeys } from './features/auth/queryKeys';
@@ -61,7 +61,7 @@ declare module '@tanstack/react-router' {
 // in the browser's language before the installation default replaces it.
 void Promise.all([i18nReady, loadClientConfig()]).then(async ([, config]) => {
   if (config) {
-    queryClient.setQueryData(clientConfigQueryKey, config);
+    seedClientConfig(queryClient, config);
     await applyInstallationLanguage(config.default_language);
   }
   // Loaded only where an operator set up Faro, and never in the way of the

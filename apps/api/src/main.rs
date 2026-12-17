@@ -284,6 +284,9 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if let Some(base) = extensions.public_file_base_url.clone() {
         extension_runtime::use_public_file_link_base(base);
     }
+    if let Some(origin) = http.web_url.clone() {
+        extension_runtime::use_web_url(origin);
+    }
     if let Some(base) = extensions.webhook_base_url.clone() {
         extension_runtime::use_webhook_base_url(base);
     }
@@ -506,6 +509,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 default_language: http.default_language,
                 sign_in_workspace: single_workspace.then(|| bootstrap_login_identifier.clone()),
                 faro: http.faro.clone().map(Into::into),
+                web_url: http.web_url.clone(),
             },
             build_info: BuildInfo {
                 version: env!("CARGO_PKG_VERSION"),

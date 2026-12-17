@@ -68,6 +68,7 @@ mod component_cache;
 mod component_metrics;
 pub mod connections;
 mod connector_v2;
+mod deployment;
 mod egress;
 mod event_handler;
 mod export_host;
@@ -88,6 +89,7 @@ pub use component_metrics::{
     COMPONENT_MEMORY_METRIC, COMPONENT_TERMINATIONS_METRIC, ExtensionHook,
 };
 use component_metrics::{CallEnd, ComponentProbe, ComponentUsage};
+pub use deployment::use_web_url;
 
 use unified::host_unified::attricat::host as wit;
 
