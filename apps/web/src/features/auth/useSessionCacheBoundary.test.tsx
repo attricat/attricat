@@ -7,6 +7,7 @@ import {
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Session } from './api';
+import { clientConfigQueryKey } from '../../app/clientConfig';
 import { authQueryKeys } from './queryKeys';
 import { useSessionCacheBoundary } from './useSessionCacheBoundary';
 
@@ -60,6 +61,25 @@ describe('session cache boundary', () => {
     expect(client.getQueryData(authQueryKeys.session())).toEqual(next);
     expect(reads).not.toContain('old account data');
     if (next === null) expect(screen.queryByText('Protected page')).toBeNull();
+  });
+
+  it('keeps what does not depend on who is signed in', async () => {
+    const client = new QueryClient();
+    client.setQueryData(authQueryKeys.session(), session);
+    client.setQueryData(clientConfigQueryKey, 'settings');
+    client.setQueryData(authQueryKeys.sampleLogins(), 'samples');
+    client.setQueryData(['protected'], 'old account data');
+    render(
+      <QueryClientProvider client={client}>
+        <Boundary>
+          <div>Protected page</div>
+        </Boundary>
+      </QueryClientProvider>,
+    );
+    await screen.findByText('Protected page');
+    expect(client.getQueryData(['protected'])).toBeUndefined();
+    expect(client.getQueryData(clientConfigQueryKey)).toBe('settings');
+    expect(client.getQueryData(authQueryKeys.sampleLogins())).toBe('samples');
   });
 
   it('does not clear data when only preferences change', async () => {

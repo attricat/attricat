@@ -14,6 +14,8 @@ import { logout } from '../features/auth/api';
 import { DiscardChangesDialog } from '../features/drafts/DiscardChangesDialog';
 import { relationshipPickerSearchParameter } from '../features/records/components/useRecentlyPreviewedRecords';
 import { hasUnsavedChangesGuard } from '../features/drafts/UnsavedChangesGuard';
+import { useClientConfig } from '../app/clientConfig';
+import { clearIdentityCache } from '../features/auth/identityCache';
 import { authQueryKeys } from '../features/auth/queryKeys';
 import { ExtensionRunWatcher } from '../features/extension-runs/ExtensionRunWatcher';
 import { ExtensionActionDialogHost } from '../features/extensions/ExtensionActionDialogHost';
@@ -21,6 +23,7 @@ import { ExtensionActionConfirmHost } from '../features/extensions/ExtensionActi
 import { ExtensionRecordPickerHost } from '../features/extensions/ExtensionRecordPickerHost';
 import { NativeWarmup } from '../features/extensions/native/NativeWarmup';
 import { useWorkspaceLexicon } from '../features/lexicon/lexicon';
+import { SignInGate } from '../features/auth/SignInGate';
 import { useSessionCacheBoundary } from '../features/auth/useSessionCacheBoundary';
 import { DesktopNavigation } from './DesktopNavigation';
 import { AppLoading } from './LoadingState';
@@ -64,6 +67,13 @@ export const AppLayout = () => {
       state.status === 'pending' &&
       isWithinRoute(state.resolvedLocation?.pathname ?? '', publicRoutes.login),
   });
+  // Likewise, being sent to sign in would show the page being left, without
+  // its navigation and unable to load anything.
+  const loginShown = useRouterState({
+    select: (state) =>
+      state.matches.some(({ routeId }) => routeId === publicRoutes.login),
+  });
+  const signInWorkspace = useClientConfig().config?.sign_in_workspace;
   useLayoutEffect(() => {
     document.title = pageTitle(pathname, t);
   }, [pathname, t]);
@@ -82,7 +92,7 @@ export const AppLayout = () => {
   const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
   const [signOutError, setSignOutError] = useState(false);
   const completeSignOut = async () => {
-    queryClient.clear();
+    clearIdentityCache(queryClient);
     queryClient.setQueryData(authQueryKeys.session(), null);
     await navigate({ to: publicRoutes.login, ignoreBlocker: true });
   };
@@ -126,8 +136,16 @@ export const AppLayout = () => {
     (session.data && leavingLogin)
   )
     return <AppLoading />;
-  if (isLoginRoute)
-    return session.data ? <Navigate replace to={startRoute} /> : <Outlet />;
+  if (isLoginRoute) {
+    if (session.data) return <Navigate replace to={startRoute} />;
+    return loginShown ? (
+      <SignInGate>
+        <Outlet />
+      </SignInGate>
+    ) : (
+      <AppLoading />
+    );
+  }
   // A failed refetch keeps the cached session, and with it any unsaved input;
   // being signed out is a successful `null`, not an error.
   if (session.isError && !session.data)
@@ -143,8 +161,18 @@ export const AppLayout = () => {
   if (!session.data)
     return (
       <>
+        <AppLoading />
         <RememberReturnLocation />
-        <Navigate replace to={publicRoutes.login} />
+        {signInWorkspace ? (
+          // Straight to the only workspace, rather than by way of choosing one.
+          <Navigate
+            params={{ identifier: signInWorkspace }}
+            replace
+            to="/login/$identifier"
+          />
+        ) : (
+          <Navigate replace to={publicRoutes.login} />
+        )}
       </>
     );
 

@@ -8,10 +8,13 @@ import '../i18n';
 import { AppLayout } from './AppLayout';
 import { SessionErrorState } from './SessionErrorStates';
 import { authQueryKeys } from '../features/auth/queryKeys';
+import { clientConfigQueryKey } from '../app/clientConfig';
 
 let pathname = '/attricat';
 let search: Record<string, unknown> = {};
 let isDesktop = true;
+/** The route the router still draws, while `pathname` is already the next. */
+let drawnRouteId = '/attricat';
 
 const {
   currentSessionMock,
@@ -26,13 +29,26 @@ const {
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-  Navigate: ({ to }: { to: string }) => (
-    <div data-testid="navigate" data-to={to} />
+  Navigate: ({
+    params,
+    to,
+  }: {
+    params?: { identifier: string };
+    to: string;
+  }) => (
+    <div
+      data-identifier={params?.identifier}
+      data-testid="navigate"
+      data-to={to}
+    />
   ),
-  Outlet: () => null,
+  Outlet: () => <div data-testid="page" />,
   useNavigate: () => navigateMock,
   useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
-    select({ location: { pathname, search } }),
+    select({
+      location: { pathname, search },
+      matches: [{ routeId: drawnRouteId }],
+    }),
 }));
 
 vi.mock('@mui/material', async (importOriginal) => ({
@@ -45,6 +61,7 @@ vi.mock('../features/drafts/UnsavedChangesGuard', () => ({
 }));
 vi.mock('../features/auth/api', () => ({
   currentSession: currentSessionMock,
+  fetchSampleLogins: async () => null,
   logout: logoutMock,
 }));
 
@@ -89,17 +106,24 @@ const session = {
   workspace_id: '223e4567-e89b-12d3-a456-426614174000',
 };
 
+const clientConfig = {
+  default_language: null,
+  sign_in_workspace: null as string | null,
+  faro: null,
+  web_url: null,
+};
+
 const renderAppLayout = () => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  const clear = vi.spyOn(queryClient, 'clear');
+  queryClient.setQueryData(clientConfigQueryKey, clientConfig);
   const view = render(
     <QueryClientProvider client={queryClient}>
       <AppLayout />
     </QueryClientProvider>,
   );
-  return { clear, queryClient, unmount: view.unmount };
+  return { queryClient, unmount: view.unmount };
 };
 
 describe('SessionErrorState', () => {
@@ -248,6 +272,43 @@ describe('AppLayout navigation', () => {
   });
 });
 
+describe('AppLayout signing in', () => {
+  it('shows loading, not the page being left, until the sign-in page is drawn', async () => {
+    pathname = '/login';
+    currentSessionMock.mockResolvedValue(null);
+    try {
+      const { queryClient, unmount } = renderAppLayout();
+      await waitFor(() =>
+        expect(queryClient.getQueryData(authQueryKeys.session())).toBeNull(),
+      );
+      expect(screen.getByRole('status')).toBeTruthy();
+      expect(screen.queryByTestId('page')).toBeNull();
+      unmount();
+
+      drawnRouteId = '/login';
+      renderAppLayout();
+      expect(await screen.findByTestId('page')).toBeTruthy();
+    } finally {
+      pathname = '/attricat';
+      drawnRouteId = '/attricat';
+    }
+  });
+
+  it('leads straight to the only workspace', async () => {
+    currentSessionMock.mockResolvedValue(null);
+    clientConfig.sign_in_workspace = 'acme.example';
+    try {
+      renderAppLayout();
+      const { dataset } = await screen.findByTestId('navigate');
+      expect(dataset.to).toBe('/login/$identifier');
+      expect(dataset.identifier).toBe('acme.example');
+      expect(screen.getByRole('status')).toBeTruthy();
+    } finally {
+      clientConfig.sign_in_workspace = null;
+    }
+  });
+});
+
 describe('AppLayout sign out', () => {
   it('redirects signed-in users away from login', async () => {
     pathname = '/login';
@@ -300,7 +361,7 @@ describe('AppLayout sign out', () => {
     currentSessionMock.mockResolvedValue(session);
     logoutMock.mockRejectedValueOnce(new Error('Service unavailable'));
     logoutMock.mockResolvedValueOnce(undefined);
-    const { clear, queryClient } = renderAppLayout();
+    const { queryClient } = renderAppLayout();
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole('button', { name: 'Sign out' }));
@@ -309,13 +370,15 @@ describe('AppLayout sign out', () => {
       "We couldn't sign you out. Check your connection and try again.",
     );
     expect(screen.getByRole('button', { name: 'Retry sign out' })).toBeTruthy();
-    expect(clear).not.toHaveBeenCalled();
     expect(queryClient.getQueryData(authQueryKeys.session())).toEqual(session);
+    queryClient.setQueryData(['protected'], 'account data');
     expect(navigateMock).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Retry sign out' }));
 
-    await waitFor(() => expect(clear).toHaveBeenCalledOnce());
+    await waitFor(() =>
+      expect(queryClient.getQueryData(['protected'])).toBeUndefined(),
+    );
     expect(navigateMock).toHaveBeenCalledWith({
       to: '/login',
       ignoreBlocker: true,

@@ -18,18 +18,14 @@ import { AppLoading } from '../../components/LoadingState';
 import { useExclusiveMutation } from '../../components/useExclusiveMutation';
 import { useInitialFocus } from '../../components/initialFocus';
 import { authFormWidth } from './AuthFormShell';
-import {
-  type SampleLogins,
-  discoverWorkspace,
-  fetchSampleLogins,
-  login,
-} from './api';
+import { type SampleLogins, discoverWorkspace, login } from './api';
+import { clearIdentityCache } from './identityCache';
 import { authQueryKeys } from './queryKeys';
 import { takeReturnLocation } from './returnLocation';
 import { SignInEmailField, SignInPasswordField } from './CredentialFields';
 import { SingleSignOnButton } from './SingleSignOnButton';
 import { RouterButton } from '../../components/RouterLink';
-import { useClientConfig } from '../../app/clientConfig';
+import { useSignInLookups } from './useSignInLookups';
 
 const devLoginDefaults = import.meta.env.DEV
   ? {
@@ -39,41 +35,25 @@ const devLoginDefaults = import.meta.env.DEV
     }
   : { email: '', loginIdentifier: '', password: '' };
 
-/** Settles to `null` without seeded accounts or when the lookup fails. */
-const useSampleLogins = () => {
-  const query = useQuery({
-    queryKey: authQueryKeys.sampleLogins(),
-    queryFn: fetchSampleLogins,
-    retry: false,
-    staleTime: Infinity,
-  });
-  return { samples: query.data ?? null, pending: query.isPending };
-};
-
-/** The identifier of the deployment's only workspace, or `null` when people
- * choose one. A failed lookup falls back to choosing. */
-const useSignInWorkspace = () => {
-  const { config, pending } = useClientConfig();
-  return { identifier: config?.sign_in_workspace ?? null, pending };
-};
-
 /** Demo visitors start as an editor, with owner and admin one pick away;
  * development starts as the owner. */
 const defaultSampleRole = (samples: SampleLogins) =>
   samples.demo ? 'editor' : 'owner';
 
 export const WorkspaceLoginPage = () => {
-  const { samples, pending } = useSampleLogins();
-  const single = useSignInWorkspace();
-  if (pending || single.pending) return <AppLoading contained />;
+  const { pending, samples, singleWorkspace } = useSignInLookups();
+  if (pending) return <AppLoading contained />;
   // Single-workspace deployments, demos included, start at the password step.
-  if (single.identifier)
+  if (singleWorkspace)
     return (
-      <Navigate
-        params={{ identifier: single.identifier }}
-        replace
-        to="/login/$identifier"
-      />
+      <>
+        <AppLoading contained />
+        <Navigate
+          params={{ identifier: singleWorkspace }}
+          replace
+          to="/login/$identifier"
+        />
+      </>
     );
   return (
     <WorkspaceLoginForm
@@ -134,14 +114,13 @@ const WorkspaceLoginForm = ({
 };
 
 export const PasswordLoginPage = ({ identifier }: { identifier: string }) => {
-  const { samples, pending } = useSampleLogins();
-  const single = useSignInWorkspace();
-  if (pending || single.pending) return <AppLoading contained />;
+  const { pending, samples, singleWorkspace } = useSignInLookups();
+  if (pending) return <AppLoading contained />;
   return (
     <PasswordLoginForm
       identifier={identifier}
       samples={samples?.login_identifier === identifier ? samples : null}
-      singleWorkspace={single.identifier === identifier}
+      singleWorkspace={singleWorkspace === identifier}
     />
   );
 };
@@ -184,7 +163,7 @@ const PasswordLoginForm = ({
       password: string;
     }) => {
       const session = await login(identifier, email, password);
-      queryClient.clear();
+      clearIdentityCache(queryClient);
       queryClient.setQueryData(authQueryKeys.session(), session);
       await navigate({ replace: true, to: takeReturnLocation() ?? startRoute });
     },

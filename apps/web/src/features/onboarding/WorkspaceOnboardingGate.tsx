@@ -32,7 +32,9 @@ export const WorkspaceOnboardingGate = ({
     enabled: !disabled,
   });
   if (disabled) return children;
-  const loading = <LoadingState>{t('onboarding.loading')}</LoadingState>;
+  const loading = (
+    <LoadingState delayed>{t('onboarding.loading')}</LoadingState>
+  );
   if (session.isPending || blueprints.isPending) return loading;
   if (session.isError || blueprints.isError || blueprints.data.length)
     return children;

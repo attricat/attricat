@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useState } from 'react';
 import type { Session } from './api';
+import { clearIdentityCache } from './identityCache';
 import { authQueryKeys } from './queryKeys';
 
 /** Hide protected children until caches from the previous identity are gone. */
@@ -23,8 +24,7 @@ export const useSessionCacheBoundary = (
       queryKey: authQueryKeys.session(),
       exact: true,
     });
-    client.removeQueries({ predicate: (query) => query !== sessionQuery });
-    client.getMutationCache().clear();
+    clearIdentityCache(client, sessionQuery);
     // This layout effect synchronizes an external cache before children mount.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCacheIdentity(identity);

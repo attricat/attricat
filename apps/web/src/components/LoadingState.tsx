@@ -11,15 +11,46 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import motionTokens from '../../design/tokens/motion.json';
 
-/** Says what is loading; screen readers announce it politely. */
+// The boot screen in index.html, which AppLoading takes over from, uses the same
+// timings: it fades in late so fast loads do not flash it, then pulses.
+const appLoadingFadeDelayMs = 300;
+const appLoadingFadeMs = motionTokens.duration.gesture;
+const appLoadingPulseMs = 1600;
+const appLoadingPulseOpacity = 0.45;
+// The boot screen draws the icon at 36px inside a 48px box.
+const appLoadingIconSize = 36;
+const appLoadingIconBoxSize = 48;
+const appLoadingFadeAnimation = 'app-loading-in';
+const appLoadingPulseAnimation = 'app-loading-pulse';
+const appLoadingEasing = `cubic-bezier(${motionTokens.easing.standard.join(', ')})`;
+
+/**
+ * Says what is loading; screen readers announce it politely. `delayed` fades
+ * it in late, as the app's loading screen does, so fast loads do not flash it.
+ */
 export const LoadingState = ({
   children,
+  delayed = false,
   sx,
 }: {
   children: ReactNode;
+  delayed?: boolean;
   sx?: SxProps<Theme>;
 }) => (
-  <Typography role="status" sx={sx}>
+  <Typography
+    role="status"
+    sx={[
+      delayed && {
+        [`@keyframes ${appLoadingFadeAnimation}`]: { to: { opacity: 1 } },
+        animation: `${appLoadingFadeAnimation} ${appLoadingFadeMs}ms ${appLoadingEasing} ${appLoadingFadeDelayMs}ms forwards`,
+        opacity: 0,
+        '@media (prefers-reduced-motion: reduce)': {
+          animation: `${appLoadingFadeAnimation} 0ms ${appLoadingFadeDelayMs}ms forwards`,
+        },
+      },
+      ...(Array.isArray(sx) ? sx : [sx]),
+    ]}
+  >
     {children}
   </Typography>
 );
@@ -45,19 +76,6 @@ export const LoadingSpinner = ({
     <CircularProgress aria-label={label} enableTrackSlot size={size} />
   </Box>
 );
-
-// The boot screen in index.html, which this takes over from, uses the same
-// timings: it fades in late so fast loads do not flash it, then pulses.
-const appLoadingFadeDelayMs = 300;
-const appLoadingFadeMs = motionTokens.duration.gesture;
-const appLoadingPulseMs = 1600;
-const appLoadingPulseOpacity = 0.45;
-// The boot screen draws the icon at 36px inside a 48px box.
-const appLoadingIconSize = 36;
-const appLoadingIconBoxSize = 48;
-const appLoadingFadeAnimation = 'app-loading-in';
-const appLoadingPulseAnimation = 'app-loading-pulse';
-const appLoadingEasing = `cubic-bezier(${motionTokens.easing.standard.join(', ')})`;
 
 /**
  * Fills the window while the app starts or the session loads. It looks like

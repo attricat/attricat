@@ -9,6 +9,7 @@ import { apiErrorText } from '../../api/errors';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { RouterButton } from '../../components/RouterLink';
 import { AuthFormShell, AuthFormTitle } from './AuthFormShell';
+import { clearIdentityCache } from './identityCache';
 import { takeReturnLocation } from './returnLocation';
 import { sessionOptions } from './queryOptions';
 
@@ -33,7 +34,7 @@ export const SingleSignOnCompletePage = ({ error }: { error?: string }) => {
     if (error || finishing) return;
     finishing = true;
     void (async () => {
-      queryClient.clear();
+      clearIdentityCache(queryClient);
       await queryClient.fetchQuery(sessionOptions());
       await navigate({ replace: true, to: takeReturnLocation() ?? startRoute });
     })()

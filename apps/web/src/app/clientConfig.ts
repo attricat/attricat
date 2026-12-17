@@ -45,12 +45,15 @@ export const seedClientConfig = (
   queryClient.setQueryData(clientConfigQueryKey, config);
 };
 
-/** Seeded before the app renders, so this reads from the cache there. */
+/**
+ * Seeded before the app renders, so this reads from the cache there. A failed
+ * lookup is cached as `null`: each component that mounts would otherwise ask
+ * again and report the settings as pending once more.
+ */
 export const useClientConfig = () => {
   const query = useQuery({
     queryKey: clientConfigQueryKey,
-    queryFn: fetchClientConfig,
-    retry: false,
+    queryFn: loadClientConfig,
     staleTime: Infinity,
   });
   return { config: query.data ?? null, pending: query.isPending };

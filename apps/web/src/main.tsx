@@ -12,6 +12,7 @@ import i18n, { applyInstallationLanguage, i18nReady } from './i18n';
 import { loadClientConfig, seedClientConfig } from './app/clientConfig';
 import { preventPageZoom } from './app/preventPageZoom';
 import { router } from './app/router';
+import { sessionOptions } from './features/auth/queryOptions';
 import { authQueryKeys } from './features/auth/queryKeys';
 import { signOutWhenUnauthenticated } from './features/auth/sessionExpiry';
 import { contextQueryKeys } from './features/contexts/queryKeys';
@@ -56,6 +57,10 @@ declare module '@tanstack/react-router' {
     router: typeof router;
   }
 }
+
+// Asked for alongside the settings below, so the first page drawn already
+// knows who is signed in. The layout asks again if this fails.
+void queryClient.prefetchQuery(sessionOptions());
 
 // Do not render untranslated keys while the selected locale chunk loads, or
 // in the browser's language before the installation default replaces it.
