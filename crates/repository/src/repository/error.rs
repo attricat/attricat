@@ -374,6 +374,14 @@ pub enum RepositoryError {
     InvalidRecordBatch(String),
     #[error("record {0} already exists")]
     RecordIdTaken(Uuid),
+    #[error("{0}")]
+    CsvUnreadable(super::record_imports::CsvProblem),
+    #[error("the search finds more than {max} records; narrow it to export them")]
+    CsvExportTooLarge { max: usize },
+    #[error("invalid record import: {0}")]
+    InvalidRecordImport(String),
+    #[error("the import is {0}, so it cannot do that now")]
+    RecordImportState(attricat_domain::model::RecordImportStatus),
     #[error(
         "a copy of a {blueprint_code} record leaves out unique key values that the record schema requires: {}; create the record instead",
         .attributes.join(", ")

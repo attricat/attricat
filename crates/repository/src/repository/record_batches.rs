@@ -26,6 +26,14 @@ const MAX_BATCH_DEADLOCK_ATTEMPTS: u32 = 3;
 /// concurrent writer took violates.
 const RECORDS_PRIMARY_KEY: &str = "records_pkey";
 
+/// What a lenient batch did: one result per operation, in order, and the
+/// repositories that staged the successful ones.
+#[derive(Default)]
+pub(super) struct LenientBatchOutcome {
+    pub results: Vec<Result<RecordBatchOperationResult, RepositoryError>>,
+    pub committed: Vec<AttricatRepository>,
+}
+
 impl AttricatRepository {
     /// Checks every operation's permission for one principal, and for a
     /// personal API token its live permissions, before a batch runs. Existing
@@ -108,55 +116,7 @@ impl AttricatRepository {
         uploaded_by: Option<Uuid>,
     ) -> Result<RecordBatchResponse, RepositoryError> {
         let operation_count = request.operations.len();
-        let mut transaction = self.pool.begin().await?;
-        // Lock order matches single-record writes: the workspace relationship
-        // lock first, then record rows in ID order, so concurrent batches that
-        // touch the same records cannot deadlock. Besides relationship
-        // values, a create or status write that applies movements and the
-        // delete of an owner take the relationship lock too, after their
-        // record rows, so every non-empty batch takes it up front.
-        if !request.operations.is_empty() {
-            self.lock_relationship_cardinality_writes(&mut transaction)
-                .await?;
-        }
-        let mut existing: Vec<_> = request
-            .operations
-            .iter()
-            .filter(|operation| !matches!(operation, RecordBatchOperation::Create { .. }))
-            .filter_map(RecordBatchOperation::record_id)
-            .collect();
-        existing.sort();
-        super::record_commands::lock_record_writes(&mut transaction, self.workspace_id.0, false)
-            .await?;
-        sqlx::query(
-            "SELECT id FROM records WHERE workspace_id = $1 AND id = ANY($2) ORDER BY id FOR UPDATE",
-        )
-        .bind(self.workspace_id.0)
-        .bind(&existing)
-        .execute(&mut *transaction)
-        .await?;
-        // Creates resolve their revision once, here, so the counters locked
-        // below are exactly the ones they number. A create on a missing
-        // revision fails when its turn comes, after the operations before it.
-        let mut revisions = Vec::with_capacity(operation_count);
-        for operation in &request.operations {
-            revisions.push(match operation {
-                RecordBatchOperation::Create { blueprint, .. } => Some(
-                    self.batch_blueprint_revision(&mut transaction, blueprint)
-                        .await,
-                ),
-                _ => None,
-            });
-        }
-        // Creates on several blueprints would otherwise lock their counters in
-        // operation order, and two batches in opposite orders would deadlock.
-        let created: Vec<_> = revisions
-            .iter()
-            .filter_map(|revision| revision.as_ref()?.as_ref().ok().copied())
-            .collect();
-        self.lock_generated_sequences_in(&mut transaction, &created)
-            .await?;
-
+        let (mut transaction, revisions) = self.begin_record_batch(&request.operations).await?;
         // Counts each record the batch writes, and those its movements update.
         let repository = self.tracking_record_mutations();
         let mut results = Vec::with_capacity(operation_count);
@@ -187,6 +147,118 @@ impl AttricatRepository {
         Ok(RecordBatchResponse {
             operations: results,
         })
+    }
+
+    /// Opens a batch's transaction, takes the locks single-record writes
+    /// take in the same order, and resolves each create's revision.
+    pub(super) async fn begin_record_batch(
+        &self,
+        operations: &[RecordBatchOperation],
+    ) -> Result<
+        (
+            sqlx::Transaction<'static, sqlx::Postgres>,
+            Vec<Option<Result<(Uuid, i64), RepositoryError>>>,
+        ),
+        RepositoryError,
+    > {
+        let mut transaction = self.pool.begin().await?;
+        // Lock order matches single-record writes: the workspace relationship
+        // lock first, then record rows in ID order, so concurrent batches that
+        // touch the same records cannot deadlock. Besides relationship
+        // values, a create or status write that applies movements and the
+        // delete of an owner take the relationship lock too, after their
+        // record rows, so every non-empty batch takes it up front.
+        if !operations.is_empty() {
+            self.lock_relationship_cardinality_writes(&mut transaction)
+                .await?;
+        }
+        let mut existing: Vec<_> = operations
+            .iter()
+            .filter(|operation| !matches!(operation, RecordBatchOperation::Create { .. }))
+            .filter_map(RecordBatchOperation::record_id)
+            .collect();
+        existing.sort();
+        super::record_commands::lock_record_writes(&mut transaction, self.workspace_id.0, false)
+            .await?;
+        sqlx::query(
+            "SELECT id FROM records WHERE workspace_id = $1 AND id = ANY($2) ORDER BY id FOR UPDATE",
+        )
+        .bind(self.workspace_id.0)
+        .bind(&existing)
+        .execute(&mut *transaction)
+        .await?;
+        // Creates resolve their revision once, here, so the counters locked
+        // below are exactly the ones they number. A create on a missing
+        // revision fails when its turn comes, after the operations before it.
+        let mut revisions = Vec::with_capacity(operations.len());
+        for operation in operations {
+            revisions.push(match operation {
+                RecordBatchOperation::Create { blueprint, .. } => Some(
+                    self.batch_blueprint_revision(&mut transaction, blueprint)
+                        .await,
+                ),
+                _ => None,
+            });
+        }
+        // Creates on several blueprints would otherwise lock their counters in
+        // operation order, and two batches in opposite orders would deadlock.
+        let created: Vec<_> = revisions
+            .iter()
+            .filter_map(|revision| revision.as_ref()?.as_ref().ok().copied())
+            .collect();
+        self.lock_generated_sequences_in(&mut transaction, &created)
+            .await?;
+        Ok((transaction, revisions))
+    }
+
+    /// Runs a batch's operations in order inside `transaction`, each in its
+    /// own savepoint: a failing operation is undone and reported in its
+    /// place, and the others still apply. A deadlock or lost task lease ends
+    /// the whole batch, which can then run again. The caller commits or
+    /// rolls back; after a commit, call
+    /// [`Self::count_committed_record_mutations`] on each returned
+    /// repository of a successful operation.
+    pub(super) async fn apply_record_batch_operations_leniently(
+        &self,
+        transaction: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+        operations: Vec<RecordBatchOperation>,
+        revisions: Vec<Option<Result<(Uuid, i64), RepositoryError>>>,
+    ) -> Result<LenientBatchOutcome, RepositoryError> {
+        let operation_count = operations.len();
+        let mut outcome = LenientBatchOutcome::default();
+        for ((index, operation), revision) in operations.into_iter().enumerate().zip(revisions) {
+            let repository = self.tracking_record_mutations();
+            let mut savepoint = sqlx::Acquire::begin(&mut **transaction).await?;
+            let result = repository
+                .apply_record_batch_operation(
+                    &mut savepoint,
+                    index,
+                    operation_count,
+                    operation,
+                    revision,
+                    None,
+                )
+                .await;
+            match result {
+                Ok(result) => {
+                    savepoint.commit().await?;
+                    outcome.results.push(Ok(result));
+                    outcome.committed.push(repository);
+                }
+                Err(error)
+                    if error.is_deadlock()
+                        || matches!(error, RepositoryError::Task(_))
+                        || matches!(error, RepositoryError::Database(sqlx::Error::Io(_))) =>
+                {
+                    return Err(error);
+                }
+                Err(error) => {
+                    savepoint.rollback().await?;
+                    outcome.results.push(Err(error));
+                }
+            }
+        }
+        Ok(outcome)
     }
 
     async fn apply_record_batch_operation(

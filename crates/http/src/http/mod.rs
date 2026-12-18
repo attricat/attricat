@@ -37,6 +37,7 @@ mod presentation_assets;
 mod record_comments;
 mod record_controls;
 mod record_events;
+mod record_imports;
 mod record_reads;
 mod records;
 mod reusable_attributes;

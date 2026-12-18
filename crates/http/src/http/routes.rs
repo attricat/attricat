@@ -889,6 +889,29 @@ fn records_routes() -> Router<AppState> {
             "/v1/records/search",
             post(record_reads::search_record_previews),
         )
+        .route("/v1/records/export", post(record_imports::export))
+        .route(
+            "/v1/record-imports",
+            get(record_imports::list)
+                .post(record_imports::upload)
+                .layer(axum::extract::DefaultBodyLimit::max(
+                    crate::model::MAX_CSV_IMPORT_BYTES,
+                )),
+        )
+        .route("/v1/record-imports/{import_id}", get(record_imports::get))
+        .route("/v1/record-import-options", get(record_imports::options))
+        .route(
+            "/v1/record-imports/{import_id}/preview",
+            post(record_imports::preview),
+        )
+        .route(
+            "/v1/record-imports/{import_id}/start",
+            post(record_imports::start),
+        )
+        .route(
+            "/v1/record-imports/{import_id}/cancel",
+            post(record_imports::cancel),
+        )
         .route("/v1/records/labels", post(record_reads::record_labels))
         .route(
             "/v1/records/default-values",

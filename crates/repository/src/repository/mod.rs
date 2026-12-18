@@ -150,6 +150,7 @@ mod record_batches;
 mod record_commands;
 mod record_comments;
 mod record_duplication;
+mod record_imports;
 pub use owned_records::{MAX_INCLUDED_OWNED_RECORDS, MAX_OWNED_RECORD_DEPTH};
 pub use record_duplication::MAX_OWNED_RECORD_COPIES;
 mod record_migration;
@@ -239,6 +240,7 @@ pub use operator_workspaces::{
     is_login_identifier,
 };
 pub use record_comments::{COMMENT_PAGE_SIZE, RecordComment};
+pub use record_imports::{CsvProblem, record_import_task_id};
 pub use rules::{FindingSelection, MAX_BULK_ACKNOWLEDGE, RuleFindingFilter, RuleRunFilter};
 pub use saved_views::SavedView;
 pub use structural_constraints::UniqueKeyDuplicate;

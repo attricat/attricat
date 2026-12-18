@@ -173,6 +173,22 @@ pub(super) async fn search_record_previews(
     Extension(timing): Extension<RequestTiming>,
     ApiJson(input): ApiJson<SearchRecordsRequest>,
 ) -> Result<Response, ApiError> {
+    let response = search_records(&state, repository, principal, workspace, &timing, input).await?;
+    let serialization_started = Instant::now();
+    let response = Json(response).into_response();
+    timing.record("serialize", serialization_started);
+    Ok(response)
+}
+
+/// One page of a record search, as `POST /v1/records/search` answers it.
+pub(super) async fn search_records(
+    state: &AppState,
+    repository: crate::repository::AttricatRepository,
+    principal: super::auth::AuthenticatedPrincipal,
+    workspace: super::auth::ActiveWorkspace,
+    timing: &RequestTiming,
+    input: SearchRecordsRequest,
+) -> Result<crate::model::RecordSearchResponse, ApiError> {
     let caller = principal.0;
     let code = &input.blueprint.code;
     // Each filter and facet resolves with its own queries, so bound them all;
@@ -309,9 +325,6 @@ pub(super) async fn search_record_previews(
     if !input.include_blueprint {
         response.blueprint = None;
     }
-    let serialization_started = Instant::now();
-    let response = Json(response).into_response();
-    timing.record("serialize", serialization_started);
     Ok(response)
 }
 

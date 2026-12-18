@@ -13,6 +13,7 @@ pub mod file_worker;
 mod heartbeat;
 pub mod maintenance;
 mod preparation_backoff;
+pub mod record_import_worker;
 pub mod rule_runtime;
 pub mod solution_pack_housekeeping;
 pub mod task_worker;

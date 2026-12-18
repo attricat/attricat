@@ -25,16 +25,18 @@ pub enum TaskKind {
     RuleRunV1,
     BlueprintMigrationBatchV1,
     ExtensionOperationRunV1,
+    RecordImportV1,
 }
 
 impl TaskKind {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::AgentRunV1,
         Self::EventDeliveryV1,
         Self::WorkflowRunV1,
         Self::RuleRunV1,
         Self::BlueprintMigrationBatchV1,
         Self::ExtensionOperationRunV1,
+        Self::RecordImportV1,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -45,6 +47,7 @@ impl TaskKind {
             Self::RuleRunV1 => "rule_run.v1",
             Self::BlueprintMigrationBatchV1 => "blueprint_migration_batch.v1",
             Self::ExtensionOperationRunV1 => "extension_operation_run.v1",
+            Self::RecordImportV1 => "record_import.v1",
         }
     }
 
@@ -60,6 +63,9 @@ impl TaskKind {
             // lease plus heartbeats makes shutdown/crash recovery prompt.
             Self::BlueprintMigrationBatchV1 => TaskPolicy::new(30, 5, false, false),
             Self::ExtensionOperationRunV1 => TaskPolicy::new(30, 5, true, true),
+            // Each chunk commits its rows with the import's progress, so a
+            // retry resumes after the last committed chunk.
+            Self::RecordImportV1 => TaskPolicy::new(30, 5, false, false),
         }
     }
 }
@@ -85,6 +91,7 @@ impl FromStr for TaskKind {
             "rule_run.v1" => Ok(Self::RuleRunV1),
             "blueprint_migration_batch.v1" => Ok(Self::BlueprintMigrationBatchV1),
             "extension_operation_run.v1" => Ok(Self::ExtensionOperationRunV1),
+            "record_import.v1" => Ok(Self::RecordImportV1),
             _ => Err(ParseTaskKindError(value.to_owned())),
         }
     }

@@ -9,6 +9,7 @@ mod health;
 mod migration;
 mod previews;
 mod record_batches;
+mod record_imports;
 mod search;
 
 pub use automation::{
@@ -35,6 +36,15 @@ pub use previews::{
 pub use record_batches::{
     MAX_RECORD_BATCH_OPERATIONS, MAX_RECORD_BATCH_VALUES, RecordBatchOperation,
     RecordBatchOperationResult, RecordBatchRequest, RecordBatchResponse,
+};
+pub use record_imports::{
+    CSV_CONTEXT_SEPARATOR, CSV_MULTI_VALUE_SEPARATOR, CsvSeparator, MAX_CSV_EXPORT_ROWS,
+    MAX_CSV_IMPORT_BYTES, MAX_CSV_IMPORT_COLUMNS, MAX_CSV_IMPORT_ROWS,
+    MAX_RECORD_IMPORT_FILE_NAME_CHARS, MAX_RECORD_IMPORT_ISSUES, PreviewRecordImportRequest,
+    RECORD_IMPORT_LIST_LIMIT, RECORD_IMPORT_SAMPLE_ROWS, RecordImport, RecordImportAttributeOption,
+    RecordImportColumn, RecordImportFailure, RecordImportFileColumn, RecordImportIssue,
+    RecordImportKeyOption, RecordImportMapping, RecordImportOptions, RecordImportPhase,
+    RecordImportPreview, RecordImportStatus, RelationshipMatch,
 };
 pub use search::{
     ExportStatusFilter, RecordSearchResponse, RelationshipFilter, RelationshipTreeFacetChildItem,

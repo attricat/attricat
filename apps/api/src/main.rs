@@ -18,6 +18,7 @@ use api::{
     mail::SmtpMailDelivery,
     maintenance, migration_connect_options,
     pool_metrics::{self, DatabasePool, ServiceProcess},
+    record_import_worker,
     repository::{AttricatRepository, RepositoryError, SystemRepository},
     resource_metrics, rule_runtime,
     runtime::{clear_stale_temp_files, ready_object_store, shutdown_signal},
@@ -364,6 +365,9 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     ));
     task_handlers.push(workflow_runtime::task_handler(task_repository.clone()));
     task_handlers.push(rule_runtime::task_handler(task_repository.clone()));
+    task_handlers.push(Arc::new(
+        record_import_worker::RecordImportTaskHandler::new(task_repository.clone()),
+    ));
     task_handlers.push(Arc::new(
         blueprint_migration_worker::BlueprintMigrationBatchTaskHandler::with_config(
             task_repository.clone(),
