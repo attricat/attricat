@@ -1030,6 +1030,10 @@ at the proxy so that only trusted networks reach it.
 | `GET` | `/operator/workspaces` | Workspaces, oldest first, with `limit`, `offset` and `x-next-offset`. |
 | `GET` | `/operator/workspaces/{id}` | One workspace. |
 | `POST` | `/operator/workspaces/{id}/owner-invitation` | Replace the owner invitation. |
+| `POST` | `/operator/workspaces/{id}/suspend` | [Suspend](#suspending-and-deleting-a-workspace) a workspace. |
+| `POST` | `/operator/workspaces/{id}/resume` | Resume a suspended workspace. |
+| `DELETE` | `/operator/workspaces/{id}` | Start deleting a suspended workspace; `202` with its deletion. |
+| `GET` | `/operator/workspaces/{id}/deletion` | A deletion's progress, also after it finished. |
 | `GET`, `PUT`, `PATCH`, `DELETE` | `/operator/workspaces/{id}/identity-provider` | Manage a workspace's [identity provider](#identity-provider). |
 | `GET` | `/operator/workspaces/{id}/agent-usage` | A workspace's [agent usage](#agent-usage-and-budget) in one month, `?month=YYYY-MM` as for members. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/agent-budget` | Read or set a workspace's monthly agent token budget. |
@@ -1044,8 +1048,9 @@ pending), and `409 workspace_conflict` means the ID exists with other values.
 Attricat does not verify that a caller owns an identifier's domain, and an
 identifier cannot change, so a control plane must check ownership first.
 
-Each response is `{ "id", "name", "login_identifier", "owner_email",
-"has_active_owner", "owner_invitation_expires_at", "created_at", "updated_at" }`.
+Each response is `{ "id", "name", "login_identifier", "state", "suspended_at",
+"owner_email", "has_active_owner", "owner_invitation_expires_at", "created_at",
+"updated_at" }`. `state` is `active`, `suspended` or `deleting`.
 A new workspace has no owner until someone accepts the invitation, which lasts
 seven days. Being named grants nothing before that. Attricat emails the owner:
 an onboarding link for a new address, an acceptance link for an existing
@@ -1091,7 +1096,56 @@ The operator's actions appear in the workspace's audit log as
 `workspace.create`, `workspace.owner_invitation.create` and
 `workspace.controls.update`, with no actor user and `metadata.actor` set to
 `operator`. The bootstrap workspace is listed like
-any other. Workspaces cannot yet be suspended or deleted through this API.
+any other.
+
+### Suspending and deleting a workspace
+
+`POST .../suspend` stops everyone from using the workspace and keeps
+everything in it. Browser sessions, personal API tokens, command-line logins,
+workspace discovery, password and single sign-on sign-in answer
+`403 workspace_suspended`, which the web app shows instead of the workspace;
+signing out still works. The public routes that act for a workspace (extension
+webhooks, extension file links and OAuth callbacks) refuse it too. Background
+work pauses: queued tasks (agent runs, event deliveries, rule and workflow runs,
+blueprint migrations, extension operations), schedules, connector jobs, event
+intake and file processing are not started for the workspace, and work already
+running when it was suspended finishes. Housekeeping that only removes expired
+data, such as retention sweeps and abandoned upload cleanup, keeps running.
+Other workspaces are not affected.
+
+`POST .../resume` makes the workspace usable again; paused work continues where
+it stopped. Both requests are idempotent and return the workspace. They are
+recorded in its audit log as `workspace.suspend` and `workspace.resume`.
+
+Deletion takes two steps: suspend, then `DELETE`. `DELETE` on an active
+workspace returns `409 workspace_not_suspended`, and the bootstrap workspace
+that `ATTRICAT_WORKSPACE_ID` names cannot be deleted
+(`409 bootstrap_workspace_protected`). A background task then removes every row
+that belongs to the workspace, in every table with a `workspace_id` and the
+rows that depend on them, and afterwards every stored object those rows named:
+files and their variants, extension packages and operation artifacts,
+presentation assets and solution-pack uploads. The task survives restarts,
+retries when object storage is unavailable and can be repeated safely; a second
+`DELETE` returns the same deletion. While it runs, the workspace's state is
+`deleting`, members are refused as if it were suspended, and suspend, resume
+and owner invitations return `409 workspace_deletion_in_progress`.
+
+User accounts are shared between workspaces. An account that belonged to the
+deleted workspace is deleted with it only when nothing else needs it: it is a
+member of no other workspace and has no pending invitation to one. Its
+password, sessions, tokens and single sign-on links go with it. Every other
+account stays, with only its membership in the deleted workspace removed.
+
+`GET .../deletion` and `DELETE` return `{ "workspace_id", "phase",
+"requested_by", "requested_at", "completed_at", "rows_deleted",
+"objects_deleted", "objects_remaining", "users_deleted", "attempts",
+"last_error_code", "last_error_at" }`. `phase` moves from `rows` to `objects` to
+`completed`. `last_error_code` is `object_storage_unavailable` or
+`row_deletion_failed` while the task waits to retry. This record is all that is
+kept of the workspace: its ID, who asked (`operator`) and when, and no customer
+data. Once it completes, `GET /operator/workspaces/{id}` returns `404`, and
+`PUT` with the same ID returns `409 workspace_deleted`, so an ID is never
+reused.
 
 ### Agent usage and budget
 

@@ -159,6 +159,16 @@ curl -X POST "$ATTRICAT_API_URL/files/<file-id>/retention-holds" \
   -d '{"days": 365, "reason": "Litigation hold 2026-14"}'
 ```
 
+## Zawieszanie i usuwanie obszaru roboczego
+
+We wdrożeniu z wieloma obszarami roboczymi osoba, która je prowadzi, może zawiesić, wznowić i usunąć obszar roboczy przez [API operatora](/pl/reference/api/#api-operatora). Z wnętrza obszaru roboczego nie da się tego zrobić.
+
+**Zawieszenie** zachowuje wszystko, ale nikt nie może korzystać z obszaru roboczego. Członkowie, którzy otworzą Attricat, zobaczą, że obszar roboczy jest zawieszony, i mogą się tylko wylogować. Logowanie, osobiste tokeny API, logowania `acli`, webhooki i linki rozszerzeń są odrzucane z `403 workspace_suspended`. Reguły, przepływy pracy, uruchomienia agenta, operacje i harmonogramy rozszerzeń, zadania konektorów, dostarczanie zdarzeń i przetwarzanie plików zostają wstrzymane; praca, która już trwa, najpierw się kończy. Porządki, które tylko usuwają wygasłe dane, działają dalej. **Wznowienie** przywraca działanie wszystkiego, a wstrzymana praca jest kontynuowana tam, gdzie się zatrzymała.
+
+**Usunięcie** wymaga dwóch kroków: najpierw zawieś obszar roboczy, potem go usuń. Obszaru roboczego, od którego wdrożenie się zaczęło, nie można usunąć. Attricat usuwa wtedy w tle każdy rekord, schemat, plik, rozszerzenie, ustawienie i wpis dziennika obszaru roboczego oraz zapisane pliki i artefakty, które wskazują. Usuwanie przetrwa ponowne uruchomienie i przeczeka niedostępność magazynu obiektów, a API operatora pokazuje jego postęp. Zostaje tylko zapis, że obszar roboczy istniał, kiedy został usunięty i że usunął go operator, a jego identyfikatora nie można użyć ponownie.
+
+Konta są wspólne dla obszarów roboczych. Konto zostaje usunięte razem z obszarem roboczym tylko wtedy, gdy jego właściciel nie należy do żadnego innego obszaru roboczego i nie ma oczekującego zaproszenia do innego. Pozostali zachowują konta i tracą tylko członkostwo w usuniętym obszarze roboczym.
+
 ## Dziennik audytu
 
 **Zarządzanie → Aktywność / dziennik audytu** wyświetla każdą udaną zmianę w obszarze roboczym: kto ją wykonał (osoba, token lub agent), co się zmieniło, kiedy oraz identyfikator żądania. Filtruj według czasu, wykonawcy, kategorii działania, typu obiektu lub tego, czy zmianę wprowadziła osoba, czy agent.

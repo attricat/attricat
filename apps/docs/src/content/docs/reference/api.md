@@ -38,6 +38,7 @@ Public routes that need no credentials: `/health`, `/health/live`, `/health/read
 | `extension_not_allowed` | 403 | The workspace's [extension allowlist](#workspace-controls) leaves the extension out. `details.extension_id` names it. |
 | `agents_disabled` | 403 | The deployment operator turned agents off for the workspace. |
 | `csrf_failed` | 403 | A cookie-authenticated unsafe request has a missing or wrong `X-Attricat-Csrf` header. |
+| `workspace_suspended` | 403 | The operator suspended the workspace. Nobody can use it until it is resumed; signing out still works. |
 | `not_found` | 404 | The resource does not exist or is not visible to you. |
 | `payload_too_large` | 413 | The request body is over its limit. |
 | `rate_limited` | 429 | Too many sign-in attempts, or too many requests to one webhook endpoint. Try again later. |
@@ -617,12 +618,18 @@ These routes run the deployment rather than one workspace, and exist only when t
 | `POST` | `/operator/workspaces/{id}/owner-invitation` | Replace the owner invitation, optionally with a new `owner_email` or `owner_display_name`, while the workspace has no active owner. Otherwise returns `409 workspace_owner_exists`. |
 | `GET` | `/operator/workspaces/{id}/agent-usage` | The workspace's agent usage in one month, as `/workspace/agent-usage` reports it, for invoicing. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/agent-budget` | Read or set the monthly agent token budget: `{"monthly_token_budget": 2000000}`, or `null` for none. The field is required. |
+| `POST` | `/operator/workspaces/{id}/suspend` | Suspend a workspace. |
+| `POST` | `/operator/workspaces/{id}/resume` | Resume a suspended workspace. |
+| `DELETE` | `/operator/workspaces/{id}` | Start deleting a suspended workspace. Returns `202` with the deletion. |
+| `GET` | `/operator/workspaces/{id}/deletion` | A deletion's progress, also after it finished. |
 
 You generate the workspace UUID, so a retry is safe: `201` means it was created, `200` means an identical earlier request stands and any unfinished step was completed, and `409 workspace_conflict` means the ID exists with other values. `409 login_identifier_taken` means another workspace holds the identifier. Attricat does not check that you own an identifier's domain, and an identifier cannot change, so check ownership first.
 
 A new workspace has no owner until someone accepts the seven-day invitation, and being named grants nothing before that. If the email fails, the invitation is withdrawn and the response is `502 invitation_delivery_failed`, so repeat the request.
 
 Without a budget, which is the default, agent use is unlimited. With one, new agent requests are refused with `409 agent_token_budget_reached` once the month's input and output tokens reach it, while runs already started finish. See [agent usage](/guides/agents/#usage).
+
+Every workspace response has a `state`: `active`, `suspended`, or `deleting`, with `suspended_at`. See [Suspend and delete a workspace](/operate/workspaces/#suspend-and-delete-a-workspace) for what each does. The deletion response has `workspace_id`, `phase` (`rows`, `objects`, then `completed`), `requested_by`, `requested_at`, `completed_at`, `rows_deleted`, `objects_deleted`, `objects_remaining`, `users_deleted`, `attempts`, `last_error_code`, and `last_error_at`.
 
 #### Workspace controls
 

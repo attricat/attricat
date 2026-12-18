@@ -159,6 +159,16 @@ curl -X POST "$ATTRICAT_API_URL/files/<file-id>/retention-holds" \
   -d '{"days": 365, "reason": "Litigation hold 2026-14"}'
 ```
 
+## Suspend and delete a workspace
+
+On a deployment with several workspaces, whoever runs it can suspend, resume, and delete a workspace through the [operator API](/reference/api/#operator-api). Nobody can do this from inside the workspace.
+
+**Suspending** keeps everything but stops everyone from using it. Members who open Attricat see that the workspace is suspended, and can only sign out. Sign-in, personal API tokens, `acli` logins, extension webhooks, and extension links are refused with `403 workspace_suspended`. Rules, workflows, agent runs, extension operations and schedules, connector jobs, event deliveries, and file processing pause; work already running finishes first. Housekeeping that only removes expired data keeps running. **Resuming** makes everything work again, and paused work continues where it stopped.
+
+**Deleting** takes two steps: suspend the workspace first, then delete it. The workspace the deployment started with cannot be deleted. Attricat then removes, in the background, every record, blueprint, file, extension, setting, and log entry of the workspace, and the stored files and artifacts they name. The deletion survives restarts and waits out object storage outages, and the operator API shows its progress. Only a record that the workspace existed, when it was deleted, and that the operator deleted it is kept, and its ID cannot be used again.
+
+Accounts are shared between workspaces. Someone's account is deleted with the workspace only when they belong to no other workspace and have no pending invitation to one. Everyone else keeps their account and loses only their membership in the deleted workspace.
+
 ## Audit log
 
 **Manage → Activity / Audit log** lists every successful change in the workspace: who did it (person, token, or agent), what changed, when, and the request ID. Filter by time, actor, action category, target type, or whether a person or an agent made the change.
