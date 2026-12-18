@@ -63,6 +63,9 @@ export const workspaceExportStatuses = {
   expired: 'expired',
 } as const;
 /** Who started a workspace export. */
-export const workspaceExportRequesters = ['member', 'operator'] as const;
+export const workspaceExportRequesters = {
+  member: 'member',
+  operator: 'operator',
+} as const;
 /** How often a queued or running export's progress is refreshed. */
 export const workspaceExportPollMilliseconds = 2 * millisecondsPerSecond;

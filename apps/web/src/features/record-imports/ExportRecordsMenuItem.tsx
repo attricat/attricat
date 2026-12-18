@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { DownloadIcon } from 'lucide-react';
 import { ActionMenuItem } from '../../components/ActionMenuItem';
@@ -26,29 +26,29 @@ export const ExportRecordsMenuItem = ({
   const { t } = useTranslation();
   const { show } = useToast();
   const locale = useFormatLocale();
-  const [exporting, setExporting] = useState(false);
-  const exportRecords = async () => {
-    setExporting(true);
-    try {
-      const file = await exportRecordsCsv(scope, csvSeparatorFor(locale));
+  const exportRecords = useMutation({
+    // The download is the feedback; a failure shows its own toast.
+    meta: { toast: false },
+    mutationFn: () => exportRecordsCsv(scope, csvSeparatorFor(locale)),
+    onSuccess: (file) => {
       const url = URL.createObjectURL(file);
       downloadUrl(url, `${scope.blueprint}${CSV_EXTENSION}`);
       URL.revokeObjectURL(url);
       onDone();
-    } catch (error) {
-      show({ message: errorMessage(error as Error), severity: 'error' });
-    } finally {
-      setExporting(false);
-    }
-  };
+    },
+    onError: (error) =>
+      show({ message: errorMessage(error), severity: 'error' }),
+  });
   return (
     <ActionMenuItem
-      disabled={exporting}
+      disabled={exportRecords.isPending}
       icon={DownloadIcon}
-      onClick={() => void exportRecords()}
+      onClick={() => exportRecords.mutate()}
       secondary={t('recordImports.exportHint')}
     >
-      {exporting ? t('recordImports.exporting') : t('recordImports.export')}
+      {exportRecords.isPending
+        ? t('recordImports.exporting')
+        : t('recordImports.export')}
     </ActionMenuItem>
   );
 };

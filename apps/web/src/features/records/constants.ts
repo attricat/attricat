@@ -324,3 +324,6 @@ export const fieldSkeletons = ['first', 'second', 'third'];
 
 /** Padding of the record form's surface, which its action bar spans. */
 export const recordFormPadding = 3;
+
+/** The query parameter that picks a CSV export's separator. */
+export const CSV_SEPARATOR_PARAM = 'separator';

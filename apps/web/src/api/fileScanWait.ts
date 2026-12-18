@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import type { ApiErrorCode } from './errors';
 import { ApiRequestError } from './request';
 
 /** API error code for a file still waiting for its malware scan. */
-export const fileScanPendingCode = 'file_scan_pending';
+export const fileScanPendingCode = 'file_scan_pending' satisfies ApiErrorCode;
 /** API error code for a file the malware scan rejected. */
-export const fileInfectedCode = 'file_infected';
+export const fileInfectedCode = 'file_infected' satisfies ApiErrorCode;
 /** How often a save waiting for staged files' malware scans tries again. */
 export const SCAN_WAIT_INTERVAL = 1_000;
 /** How long a save waits for staged files' malware scans before failing. */

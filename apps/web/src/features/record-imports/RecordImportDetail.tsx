@@ -88,17 +88,7 @@ export const RecordImportDetail = ({
           recordImport={current}
         />
       )}
-      {!mappingEditable && !current.phase && (
-        <RecordImportProgressSection
-          cancelError={cancel.error}
-          cancelling={cancel.isPending}
-          onCancel={() => cancel.mutate()}
-          onDone={() => onImportChange(undefined)}
-          onStarted={update}
-          recordImport={current}
-        />
-      )}
-      {current.phase && (
+      {(current.phase || !mappingEditable) && (
         <RecordImportProgressSection
           cancelError={cancel.error}
           cancelling={cancel.isPending}

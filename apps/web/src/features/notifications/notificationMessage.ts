@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import { lexiconText } from '../lexicon/lexicon';
 import { fullUsagePercent, usageMeters } from '../usage/constants';
 import { formatUsageAmount } from '../usage/usageDisplay';
-import { notificationKinds, tokenBudgetReachedPercent } from './constants';
+import { notificationKinds } from './constants';
 import type { Notification } from './schemas';
 
 const dataText = (notification: Notification, key: string) => {
@@ -72,7 +72,7 @@ export const notificationMessage = (
     case notificationKinds.agentTokenBudget: {
       const percent = notification.data.threshold_percent;
       if (typeof percent !== 'number') return notification.title;
-      return percent >= tokenBudgetReachedPercent
+      return percent >= fullUsagePercent
         ? t('inbox.messages.tokenBudgetReached')
         : t('inbox.messages.tokenBudgetWarning', { percent });
     }

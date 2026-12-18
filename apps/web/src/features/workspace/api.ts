@@ -27,6 +27,7 @@ import {
   agentUsageSchema,
   identityProviderSchema,
   roleCodeSchema,
+  twoStepRequirementSchema,
   workspaceExportSchema,
   type GrantTarget,
   type GrantInput,
@@ -188,13 +189,6 @@ export const getAgentUsage = (month: string) =>
     `/api/workspace/agent-usage?${new URLSearchParams({ month }).toString()}`,
     agentUsageSchema,
   );
-/** The workspace's identity provider, or `null` without one. */
-const twoStepRequirementSchema = z.object({
-  required: z.boolean(),
-  /** Active members who sign in with a password but have no second step. */
-  members_without_two_step: z.number().int(),
-});
-
 export const getTwoStepRequirement = () =>
   request('/api/workspace/two-step-requirement', twoStepRequirementSchema);
 
@@ -206,6 +200,7 @@ export const putTwoStepRequirement = (required: boolean) =>
     jsonRequest('PUT', { required }),
   );
 
+/** The workspace's identity provider, or `null` without one. */
 export const getIdentityProvider = () =>
   nullWhenNotFound(
     request('/api/workspace/identity-provider', identityProviderSchema),

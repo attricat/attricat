@@ -1,16 +1,16 @@
 import { Button, Typography } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { AppLoading } from '../../components/LoadingState';
 import { useExclusiveMutation } from '../../components/useExclusiveMutation';
-import { fetchTwoStepStatus, verifySessionTwoStep } from './api';
+import { verifySessionTwoStep } from './api';
 import { LoginLayout } from './LoginLayout';
 import { LoginShell, LoginTitle } from './LoginShell';
+import { twoStepStatusOptions } from './queryOptions';
 import { authQueryKeys } from './queryKeys';
 import type { Session } from './schemas';
-import { TwoStepCodeField } from './SignInSteps';
+import { TwoStepCodeForm } from './SignInSteps';
 import { TotpEnrolment } from './TwoStepEnrolment';
 
 /**
@@ -26,10 +26,7 @@ export const TwoStepRequiredPage = ({
 }) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const status = useQuery({
-    queryKey: authQueryKeys.twoStep(),
-    queryFn: fetchTwoStepStatus,
-  });
+  const status = useQuery(twoStepStatusOptions());
   const refreshSession = () =>
     queryClient.invalidateQueries({ queryKey: authQueryKeys.session() });
   return (
@@ -62,8 +59,6 @@ export const TwoStepRequiredPage = ({
 const SessionCodeForm = ({ onSignOut }: { onSignOut: () => void }) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [code, setCode] = useState('');
-  const [recovery, setRecovery] = useState(false);
   const verify = useExclusiveMutation({
     meta: { toast: false },
     mutationFn: (value: string) => verifySessionTwoStep(value.trim()),
@@ -71,33 +66,10 @@ const SessionCodeForm = ({ onSignOut }: { onSignOut: () => void }) => {
       queryClient.setQueryData(authQueryKeys.session(), session),
   });
   return (
-    <LoginShell onSubmit={() => verify.submit(code)}>
-      <LoginTitle>{t('twoStep.signInTitle')}</LoginTitle>
-      <Typography>
-        {t(recovery ? 'twoStep.recoveryPrompt' : 'twoStep.codePrompt')}
-      </Typography>
-      <TwoStepCodeField
-        disabled={verify.isPending}
-        onChange={setCode}
-        recovery={recovery}
-        value={code}
-      />
-      <ApiErrorAlert error={verify.error} />
-      <Button disabled={verify.isPending} type="submit" variant="contained">
-        {t('auth.continue')}
-      </Button>
-      <Button
-        onClick={() => {
-          setRecovery(!recovery);
-          setCode('');
-        }}
-        variant="text"
-      >
-        {t(recovery ? 'twoStep.useAuthenticator' : 'twoStep.useRecoveryCode')}
-      </Button>
+    <TwoStepCodeForm verify={verify}>
       <Button onClick={onSignOut} variant="text">
         {t('navigation.signOut')}
       </Button>
-    </LoginShell>
+    </TwoStepCodeForm>
   );
 };

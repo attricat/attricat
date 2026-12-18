@@ -7,7 +7,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { useExclusiveMutation } from '../../components/useExclusiveMutation';
@@ -95,24 +95,29 @@ export const TwoStepCodeField = ({
   );
 };
 
-const TwoStepCodeStep = ({
-  onRestart,
-  onResult,
-  ticket,
+/** The code check a two-step form runs, as `useExclusiveMutation` gives it. */
+type TwoStepVerification = {
+  error: Error | null;
+  isPending: boolean;
+  submit: (code: string) => void;
+};
+
+/**
+ * Asks for an authenticator code, or a recovery code instead. `locked`
+ * stops further tries; `children` adds actions below the form's own.
+ */
+export const TwoStepCodeForm = ({
+  children,
+  locked = false,
+  verify,
 }: {
-  onRestart: () => void;
-  onResult: (result: SignInResult) => Promise<void>;
-  ticket: string;
+  children?: ReactNode;
+  locked?: boolean;
+  verify: TwoStepVerification;
 }) => {
   const { t } = useTranslation();
   const [code, setCode] = useState('');
   const [recovery, setRecovery] = useState(false);
-  const verify = useExclusiveMutation({
-    meta: { toast: false },
-    mutationFn: async (value: string) =>
-      onResult(await submitTwoStepCode(ticket, value.trim())),
-  });
-  const expired = isSignInExpired(verify.error);
   return (
     <LoginShell onSubmit={() => verify.submit(code)}>
       <LoginTitle>{t('twoStep.signInTitle')}</LoginTitle>
@@ -120,15 +125,13 @@ const TwoStepCodeStep = ({
         {t(recovery ? 'twoStep.recoveryPrompt' : 'twoStep.codePrompt')}
       </Typography>
       <TwoStepCodeField
-        disabled={verify.isPending || expired}
+        disabled={verify.isPending || locked}
         onChange={setCode}
         recovery={recovery}
         value={code}
       />
       <ApiErrorAlert error={verify.error} />
-      {expired ? (
-        <RestartButton onRestart={onRestart} />
-      ) : (
+      {!locked && (
         <>
           <Button disabled={verify.isPending} type="submit" variant="contained">
             {t('auth.continue')}
@@ -146,7 +149,30 @@ const TwoStepCodeStep = ({
           </Button>
         </>
       )}
+      {children}
     </LoginShell>
+  );
+};
+
+const TwoStepCodeStep = ({
+  onRestart,
+  onResult,
+  ticket,
+}: {
+  onRestart: () => void;
+  onResult: (result: SignInResult) => Promise<void>;
+  ticket: string;
+}) => {
+  const verify = useExclusiveMutation({
+    meta: { toast: false },
+    mutationFn: async (value: string) =>
+      onResult(await submitTwoStepCode(ticket, value.trim())),
+  });
+  const expired = isSignInExpired(verify.error);
+  return (
+    <TwoStepCodeForm locked={expired} verify={verify}>
+      {expired && <RestartButton onRestart={onRestart} />}
+    </TwoStepCodeForm>
   );
 };
 

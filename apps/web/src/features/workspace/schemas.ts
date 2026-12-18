@@ -116,6 +116,12 @@ export const createUserInputSchema = invitationInputSchema.extend({
   display_name: z.string().min(1).optional(),
 });
 
+/** Whether the workspace requires two-step login, and who lacks it. */
+export const twoStepRequirementSchema = z.object({
+  required: z.boolean(),
+  /** Active members who sign in with a password but have no second step. */
+  members_without_two_step: z.number().int(),
+});
 export const identityProviderSchema = z.object({
   issuer: z.string(),
   client_id: z.string(),

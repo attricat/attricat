@@ -17,12 +17,15 @@ import {
   TimerOffIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { apiErrorText } from '../../api/errors';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
+import { EmptyState } from '../../components/EmptyState';
 import { formatBytes } from '../../components/formatBytes';
 import { LoadingState } from '../../components/LoadingState';
 import { percentOf } from '../../components/percentOf';
 import { StatusChip, type StatusChipStyle } from '../../components/StatusChip';
 import { ExportIcon } from '../../components/systemIcons';
+import { useNumberFormat } from '../../numbers/useNumberFormat';
 import { Timestamp } from '../../time/Timestamp';
 import {
   listWorkspaceExports,
@@ -31,6 +34,7 @@ import {
 } from './api';
 import {
   workspaceExportPollMilliseconds,
+  workspaceExportRequesters,
   workspaceExportStatuses,
 } from './constants';
 import { workspaceQueryKeys } from './queryKeys';
@@ -53,6 +57,8 @@ const isWorking = (item: WorkspaceExport) =>
 
 const ExportProgress = ({ item }: { item: WorkspaceExport }) => {
   const { t } = useTranslation();
+  const { format } = useNumberFormat();
+  const count = (value: number) => format(value, { style: 'count' });
   const labelId = `workspace-export-progress-${item.id}`;
   const total = item.records_total + item.files_total;
   const done = item.records_done + item.files_done;
@@ -60,10 +66,10 @@ const ExportProgress = ({ item }: { item: WorkspaceExport }) => {
     <Box>
       <Typography color="textSecondary" id={labelId} variant="body2">
         {t('workspace.exportProgress', {
-          records: item.records_done,
-          recordsTotal: item.records_total,
-          files: item.files_done,
-          filesTotal: item.files_total,
+          records: count(item.records_done),
+          recordsTotal: count(item.records_total),
+          files: count(item.files_done),
+          filesTotal: count(item.files_total),
           size: formatBytes(item.bytes_written),
         })}
       </Typography>
@@ -97,7 +103,7 @@ const ExportRow = ({ item }: { item: WorkspaceExport }) => {
               <Timestamp value={item.created_at} />
             </Typography>
             <Typography color="textSecondary" variant="body2">
-              {item.requested_by === 'operator'
+              {item.requested_by === workspaceExportRequesters.operator
                 ? t('workspace.exportByOperator')
                 : t('workspace.exportByMember')}
               {ready &&
@@ -131,7 +137,14 @@ const ExportRow = ({ item }: { item: WorkspaceExport }) => {
         </Stack>
         {isWorking(item) && <ExportProgress item={item} />}
         {item.status === workspaceExportStatuses.failed && (
-          <Alert severity="error">{t('workspace.exportFailed')}</Alert>
+          <Alert severity="error">
+            {item.failure_code
+              ? apiErrorText({
+                  code: item.failure_code,
+                  message: t('workspace.exportFailed'),
+                })
+              : t('workspace.exportFailed')}
+          </Alert>
         )}
       </Stack>
     </Paper>
@@ -192,9 +205,9 @@ export const WorkspaceExportSection = ({
       {exports.isPending ? (
         <LoadingState>{t('workspace.exportLoading')}</LoadingState>
       ) : exports.data?.length === 0 ? (
-        <Typography color="textSecondary">
-          {t('workspace.exportNone')}
-        </Typography>
+        <Paper>
+          <EmptyState icon={ExportIcon} title={t('workspace.exportNone')} />
+        </Paper>
       ) : (
         exports.data?.map((item) => <ExportRow item={item} key={item.id} />)
       )}

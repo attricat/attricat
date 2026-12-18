@@ -6,12 +6,9 @@ import { authQueryKeys } from './queryKeys';
  * What the server answers the same for everyone, signed in or not. Dropping
  * these with an identity's data would send the sign-in page back to loading.
  */
-const deploymentQueryHashes = new Set([
-  hashKey(clientConfigQueryKey),
-  hashKey(authQueryKeys.sampleLogins()),
-]);
+const deploymentQueryHashes = new Set([hashKey(clientConfigQueryKey)]);
 
-/** A workspace's sample accounts, which its sign-in page shows anyone. */
+/** Sample accounts, which the sign-in pages show anyone. */
 const isWorkspaceSampleLogins = (query: Query) => {
   const [scope, kind] = authQueryKeys.sampleLogins();
   return query.queryKey[0] === scope && query.queryKey[1] === kind;

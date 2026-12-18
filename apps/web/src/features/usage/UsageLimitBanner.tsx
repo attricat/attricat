@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { CloseIconButton } from '../../components/CloseIconButton';
 import { RouterButton } from '../../components/RouterLink';
 import { capabilities } from '../auth/capabilities';
-import { sessionOptions } from '../auth/queryOptions';
+import { useCan } from '../auth/useCan';
 import {
   dismissedUsageBannerKey,
   usageSettingsRoute,
@@ -37,8 +37,7 @@ const writeDismissed = (value: string) => {
  */
 export const UsageLimitBanner = () => {
   const { t } = useTranslation();
-  const session = useQuery(sessionOptions());
-  const canRead = session.data?.capabilities?.[capabilities.usageRead] === true;
+  const canRead = useCan(capabilities.usageRead);
   const usage = useQuery(workspaceUsageOptions(canRead));
   const [dismissed, setDismissed] = useState(readDismissed);
   if (!usage.data) return null;

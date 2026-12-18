@@ -69,6 +69,3 @@ export type CsvSeparator = (typeof csvSeparators)[keyof typeof csvSeparators];
 /** An issue whose `details.expected` names the value type a cell needed. */
 export const csvValueInvalidErrorCode =
   'csv_value_invalid' satisfies ApiErrorCode;
-
-/** The query parameter that picks an export's separator. */
-export const CSV_SEPARATOR_PARAM = 'separator';

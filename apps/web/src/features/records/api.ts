@@ -14,6 +14,7 @@ import type {
   SystemTagFacetRequest,
 } from './schemas';
 import {
+  CSV_SEPARATOR_PARAM,
   RECORD_CHANGES_PAGE_SIZE,
   RECORD_SEARCH_PAGE_SIZE,
   type RelationshipMatch,
@@ -226,7 +227,7 @@ export type RecordSearchScope = Omit<
  */
 export const exportRecordsCsv = (scope: RecordSearchScope, separator: string) =>
   requestBlob(
-    `/api/v1/records/export?${new URLSearchParams({ separator })}`,
+    `/api/v1/records/export?${new URLSearchParams({ [CSV_SEPARATOR_PARAM]: separator })}`,
     searchRecordsInit(scope),
   );
 

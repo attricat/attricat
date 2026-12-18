@@ -35,6 +35,3 @@ export const notificationKinds = {
   ruleNotApplicable: 'rule.not_applicable',
   workspaceUsageLimit: 'workspace.usage_limit',
 } as const;
-
-/** The share of its token budget at which a workspace has used it up. */
-export const tokenBudgetReachedPercent = 100;

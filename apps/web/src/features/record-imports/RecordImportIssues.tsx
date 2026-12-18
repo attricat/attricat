@@ -7,10 +7,10 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { apiErrorText } from '../../api/errors';
 import { useNumberFormat } from '../../numbers/useNumberFormat';
-import i18n from 'i18next';
 import { csvValueInvalidErrorCode } from './constants';
 import type { RecordImport, RecordImportIssue } from './schemas';
 
@@ -18,13 +18,13 @@ import type { RecordImport, RecordImportIssue } from './schemas';
 const ISSUES_MAX_HEIGHT = 420;
 
 /** An issue's details, with a value type named as the app names it. */
-const readableDetails = (issue: RecordImportIssue) => {
+const readableDetails = (issue: RecordImportIssue, t: TFunction) => {
   const expected = issue.details?.expected;
   if (issue.code !== csvValueInvalidErrorCode || typeof expected !== 'string')
     return issue.details;
   return {
     ...issue.details,
-    expected: i18n.t(`records.valueTypes.${expected}`, {
+    expected: t(`records.valueTypes.${expected}`, {
       defaultValue: expected,
     }),
   };
@@ -70,7 +70,7 @@ export const RecordImportIssues = ({
                 <TableCell>
                   {apiErrorText({
                     code: issue.code,
-                    details: readableDetails(issue),
+                    details: readableDetails(issue, t),
                     message: issue.message,
                   })}
                 </TableCell>

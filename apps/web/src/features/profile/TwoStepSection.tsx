@@ -14,11 +14,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormDialog } from '../../components/FormDialog';
 import { TwoStepIcon } from '../../components/systemIcons';
-import {
-  disableTwoStep,
-  fetchTwoStepStatus,
-  regenerateRecoveryCodes,
-} from '../auth/api';
+import { disableTwoStep, regenerateRecoveryCodes } from '../auth/api';
+import { twoStepStatusOptions } from '../auth/queryOptions';
 import { authQueryKeys } from '../auth/queryKeys';
 import { TwoStepCodeField } from '../auth/SignInSteps';
 import { RecoveryCodes, TotpEnrolment } from '../auth/TwoStepEnrolment';
@@ -41,10 +38,7 @@ export const TwoStepSection = ({
 }) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const status = useQuery({
-    queryKey: authQueryKeys.twoStep(),
-    queryFn: fetchTwoStepStatus,
-  });
+  const status = useQuery(twoStepStatusOptions());
   const [dialog, setDialog] = useState<TwoStepDialog | null>(null);
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: authQueryKeys.twoStep() });
