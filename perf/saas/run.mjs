@@ -48,6 +48,7 @@ const config = {
   thinkMs: intSetting("LOADTEST_THINK_MS", 100),
   backlogUpdates: intSetting("LOADTEST_BACKLOG_UPDATES", 5_000),
   probeTimeoutMs: intSetting("LOADTEST_PROBE_TIMEOUT_MS", 120_000),
+  probesPerTier: intSetting("LOADTEST_PROBES_PER_TIER", 4),
   databaseUrl: process.env.LOADTEST_DATABASE_URL || "",
   phases: setting("LOADTEST_PHASES", "baseline,mixed").split(","),
 };
@@ -70,7 +71,7 @@ const ACTIONS = [
 ];
 const TOTAL_WEIGHT = ACTIONS.reduce((sum, [, weight]) => sum + weight, 0);
 const PAGE = { size: 25, cursor: null };
-const PROBE_POLL_MS = 250;
+const PROBE_POLL_MS = 500;
 const NEW_ITEM_TAG = "lt-new";
 
 const state = loadState();
@@ -103,9 +104,16 @@ class Probes {
     this.samples = { small: [], large: [] };
     this.timeouts = { small: 0, large: 0 };
     this.pending = new Set();
+    this.active = { small: 0, large: 0 };
   }
 
+  /**
+   * Follows a sample of creates: at most `probesPerTier` at a time, so slow
+   * workflows do not turn the probes themselves into the load.
+   */
   watch(tier, workspace, recordId) {
+    if (this.active[tier] >= config.probesPerTier) return;
+    this.active[tier] += 1;
     const client = new Client(config.api, { token: workspace.token });
     const started = performance.now();
     const probe = (async () => {
@@ -124,7 +132,10 @@ class Probes {
       this.timeouts[tier] += 1;
     })();
     this.pending.add(probe);
-    probe.finally(() => this.pending.delete(probe));
+    probe.finally(() => {
+      this.active[tier] -= 1;
+      this.pending.delete(probe);
+    });
   }
 
   async settle() {
