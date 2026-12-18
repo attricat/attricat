@@ -8,7 +8,9 @@ import {
   Typography,
 } from '@mui/material';
 import type { TFunction } from 'i18next';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { focusRing } from '../../app/theme';
 import { apiErrorText } from '../../api/errors';
 import { useNumberFormat } from '../../numbers/useNumberFormat';
 import { csvValueInvalidErrorCode } from './constants';
@@ -38,16 +40,28 @@ export const RecordImportIssues = ({
 }) => {
   const { t } = useTranslation();
   const { format } = useNumberFormat();
+  const titleId = useId();
   const headers = new Map(
     recordImport.columns.map((column) => [column.column, column.header]),
   );
   if (recordImport.issues.length === 0) return null;
   return (
     <Box sx={{ mt: 2 }}>
-      <Typography component="h3" variant="subtitle1">
+      <Typography component="h3" id={titleId} variant="subtitle1">
         {t('recordImports.issues.title')}
       </Typography>
-      <Box sx={{ maxHeight: ISSUES_MAX_HEIGHT, mt: 1, overflow: 'auto' }}>
+      {/* Scrolls, so the keyboard can reach it to scroll. */}
+      <Box
+        aria-labelledby={titleId}
+        role="region"
+        sx={{
+          '&:focus-visible': focusRing,
+          maxHeight: ISSUES_MAX_HEIGHT,
+          mt: 1,
+          overflow: 'auto',
+        }}
+        tabIndex={0}
+      >
         <Table size="small" stickyHeader>
           <TableHead>
             <TableRow>
@@ -65,7 +79,12 @@ export const RecordImportIssues = ({
                   {issue.row > 0 ? format(issue.row, { style: 'count' }) : '—'}
                 </TableCell>
                 <TableCell>
-                  {issue.column == null ? '—' : headers.get(issue.column)}
+                  {issue.column == null
+                    ? '—'
+                    : headers.get(issue.column) ||
+                      t('recordImports.mapping.unnamedColumn', {
+                        number: issue.column + 1,
+                      })}
                 </TableCell>
                 <TableCell>
                   {apiErrorText({

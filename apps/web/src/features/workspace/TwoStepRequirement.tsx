@@ -6,8 +6,10 @@ import {
   Typography,
 } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
+import { LoadingState } from '../../components/LoadingState';
 import { getTwoStepRequirement, putTwoStepRequirement } from './api';
 import { workspaceQueryKeys } from './queryKeys';
 
@@ -18,6 +20,7 @@ import { workspaceQueryKeys } from './queryKeys';
 export const TwoStepRequirement = () => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const helperId = useId();
   const requirement = useQuery({
     queryKey: workspaceQueryKeys.twoStepRequirement(),
     queryFn: getTwoStepRequirement,
@@ -37,19 +40,23 @@ export const TwoStepRequirement = () => {
         {t('workspace.twoStepDescription')}
       </Typography>
       <ApiErrorAlert error={requirement.error} />
+      {requirement.isPending && (
+        <LoadingState>{t('workspace.twoStepLoading')}</LoadingState>
+      )}
       {requirement.data && (
         <>
           <FormControlLabel
             control={
               <Switch
                 checked={requirement.data.required}
+                slotProps={{ input: { 'aria-describedby': helperId } }}
                 disabled={update.isPending}
                 onChange={(event) => update.mutate(event.target.checked)}
               />
             }
             label={t('workspace.twoStepRequired')}
           />
-          <FormHelperText>
+          <FormHelperText id={helperId}>
             {t('workspace.twoStepMembersWithout', {
               count: requirement.data.members_without_two_step,
             })}

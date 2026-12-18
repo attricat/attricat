@@ -20,16 +20,20 @@ import { usePasswordSignIn } from '../auth/useSignIn';
 import { acceptInvitation } from './api';
 import { invitationSignInOptions } from './queryOptions';
 
-/** Accepts with an existing account's password, which also signs in. */
+/**
+ * Accepts with an existing account's password, which also signs in. `steps`
+ * holds the step after the password, which its owner also reads.
+ */
 const PasswordInvitationForm = ({
   identifier,
   secret,
+  steps,
 }: {
   identifier: string;
   secret: string;
+  steps: ReturnType<typeof usePasswordSignIn>;
 }) => {
   const { t } = useTranslation();
-  const steps = usePasswordSignIn();
   const signIn = useMutation({
     meta: { toast: false },
     mutationFn: async ({
@@ -62,6 +66,7 @@ const PasswordInvitationForm = ({
         }}
         onResult={steps.handle}
         pending={steps.pending}
+        titleComponent="h2"
       />
     );
   return (
@@ -107,6 +112,7 @@ const PasswordInvitationForm = ({
 const SignedOutInvitation = ({ secret }: { secret: string }) => {
   const { t } = useTranslation();
   const options = useQuery(invitationSignInOptions(secret));
+  const steps = usePasswordSignIn();
   const identifier = options.data?.login_identifier;
   return (
     <Stack spacing={2} sx={{ mt: 3 }}>
@@ -114,7 +120,7 @@ const SignedOutInvitation = ({ secret }: { secret: string }) => {
       {options.isSuccess && !options.data && (
         <Alert severity="error">{t('apiErrors.invitation_invalid')}</Alert>
       )}
-      {identifier && options.data?.display_name && (
+      {identifier && options.data?.display_name && !steps.pending && (
         <SingleSignOnButton
           displayName={options.data.display_name}
           invitationSecret={secret}
@@ -122,7 +128,11 @@ const SignedOutInvitation = ({ secret }: { secret: string }) => {
         />
       )}
       {identifier && options.data?.password_allowed && (
-        <PasswordInvitationForm identifier={identifier} secret={secret} />
+        <PasswordInvitationForm
+          identifier={identifier}
+          secret={secret}
+          steps={steps}
+        />
       )}
     </Stack>
   );

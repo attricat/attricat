@@ -1,8 +1,8 @@
 import {
   Alert,
-  Box,
   Button,
   Dialog,
+  DialogActions,
   DialogContent,
   DialogTitle,
   Stack,
@@ -93,22 +93,42 @@ export const TwoStepSection = ({
           )}
         </Stack>
       </Stack>
-      {dialog === dialogs.enrol && (
-        <Dialog fullWidth maxWidth="sm" open>
-          <DialogTitle>{t('twoStep.setUpTitle')}</DialogTitle>
-          <DialogContent>
-            <TotpEnrolment onEnabled={close} />
-            <Box sx={{ mt: 3 }}>
-              <Button onClick={close}>{t('common.cancel')}</Button>
-            </Box>
-          </DialogContent>
-        </Dialog>
-      )}
+      {dialog === dialogs.enrol && <EnrolDialog onClose={close} />}
       {dialog === dialogs.regenerate && <RegenerateDialog onClose={close} />}
       {dialog === dialogs.disable && (
         <DisableDialog onClose={close} passwordAvailable={passwordAvailable} />
       )}
     </ProfileSection>
+  );
+};
+
+/**
+ * Sets up two-step login. It can be cancelled until the recovery codes are
+ * shown; from then on only saving them closes it.
+ */
+const EnrolDialog = ({ onClose }: { onClose: () => void }) => {
+  const { t } = useTranslation();
+  const [codesShown, setCodesShown] = useState(false);
+  return (
+    <Dialog
+      fullWidth
+      maxWidth="sm"
+      onClose={codesShown ? undefined : onClose}
+      open
+    >
+      <DialogTitle>{t('twoStep.setUpTitle')}</DialogTitle>
+      <DialogContent>
+        <TotpEnrolment
+          onCodesShown={() => setCodesShown(true)}
+          onEnabled={onClose}
+        />
+      </DialogContent>
+      {!codesShown && (
+        <DialogActions>
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+        </DialogActions>
+      )}
+    </Dialog>
   );
 };
 
@@ -143,7 +163,7 @@ const RegenerateDialog = ({ onClose }: { onClose: () => void }) => {
     >
       <Stack sx={{ mt: 2 }}>
         <TwoStepCodeField
-          disabled={regenerate.isPending}
+          pending={regenerate.isPending}
           onChange={setCode}
           recovery={false}
           value={code}
@@ -192,7 +212,7 @@ const DisableDialog = ({
           />
         )}
         <TwoStepCodeField
-          disabled={disable.isPending}
+          pending={disable.isPending}
           onChange={setCode}
           recovery={false}
           value={code}

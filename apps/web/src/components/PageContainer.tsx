@@ -1,5 +1,6 @@
 import { Container } from '@mui/material';
 import type { ReactNode } from 'react';
+import { pageGutter } from './pageGutter';
 
 export const PageContainer = ({
   children,
@@ -11,7 +12,7 @@ export const PageContainer = ({
   <Container
     disableGutters
     maxWidth={maxWidth}
-    sx={{ ml: 0, mr: 'auto', px: { xs: 4, md: 8 }, py: { xs: 6, md: 8 } }}
+    sx={{ ml: 0, mr: 'auto', px: pageGutter.x, py: pageGutter.y }}
   >
     {children}
   </Container>

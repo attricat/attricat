@@ -481,7 +481,7 @@
     "switchWorkspace": "Przełącz obszar roboczy",
     "switchWorkspaceLoading": "Wczytywanie obszarów roboczych…",
     "currentWorkspace": "Bieżący obszar roboczy",
-    "switchNeedsSignIn": "Aby otworzyć, wyloguj się i zaloguj ponownie"
+    "switchNeedsSignIn": "Aby otworzyć ten obszar roboczy, zaloguj się ponownie."
   },
   "agents": {
     "conversationTooLong": "Ta rozmowa jest zbyt długa dla modelu. Aby kontynuować, rozpocznij nową rozmowę.",
@@ -3185,7 +3185,7 @@
     "exportProgress": "Rekordy: {{records}} z {{recordsTotal}}, pliki: {{files}} z {{filesTotal}}, zapisano {{size}}",
     "exportByMember": "Rozpoczęty przez właściciela",
     "exportByOperator": "Rozpoczęty przez operatora usługi",
-    "exportAvailableUntil": "dostępny do",
+    "exportAvailableUntil": "dostępny do <timestamp/>",
     "exportDownload": "Pobierz",
     "exportFailed": "Ten eksport się nie powiódł. Rozpocznij nowy.",
     "exportStatuses": {
@@ -3229,6 +3229,7 @@
     "unlinkIdentityTitle": "Odłączyć logowanie jednokrotne?",
     "unlinkIdentityConfirm": "{{name}} nie zaloguje się przez dostawcę tożsamości, dopóki nie zostanie ponownie połączona, a sesje logowania jednokrotnego w tym obszarze zakończą się teraz.",
     "twoStepTitle": "Logowanie dwuetapowe",
+    "twoStepLoading": "Wczytywanie wymogu logowania dwuetapowego",
     "twoStepDescription": "Wymagaj kodu z aplikacji uwierzytelniającej od każdego członka logującego się hasłem. Członkowie, którzy go nie mają, skonfigurują je przy następnym otwarciu obszaru roboczego. Logowanie jednokrotne opiera się na zabezpieczeniach dostawcy tożsamości.",
     "twoStepRequired": "Wymagaj logowania dwuetapowego",
     "twoStepMembersWithout_one": "{{count}} członek nie skonfigurował logowania dwuetapowego.",

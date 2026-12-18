@@ -104,6 +104,7 @@ describe('WorkspaceExportSection', () => {
       exportOf({
         id: '00000000-0000-4000-8000-0000000000e2',
         status: 'failed',
+        failure_code: 'internal_error',
       }),
       exportOf({ status: 'expired', requested_by: 'operator' }),
     ]);
@@ -118,6 +119,21 @@ describe('WorkspaceExportSection', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Download' })).toBeNull();
+  });
+
+  it('adds why an export failed when its code says more', async () => {
+    vi.mocked(listWorkspaceExports).mockResolvedValue([
+      exportOf({
+        status: 'failed',
+        failure_code: 'workspace_deletion_in_progress',
+      }),
+    ]);
+    renderSection();
+    expect(
+      await screen.findByText(
+        'This export failed. Start a new one. This workspace is being deleted.',
+      ),
+    ).toBeTruthy();
   });
 
   it('refuses members who cannot manage the workspace', () => {

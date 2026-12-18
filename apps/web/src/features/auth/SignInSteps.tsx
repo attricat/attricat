@@ -7,14 +7,14 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { useExclusiveMutation } from '../../components/useExclusiveMutation';
 import { ApiRequestError } from '../../api/request';
 import type { ApiErrorCode } from '../../api/errors';
 import { chooseSignInWorkspace, submitTwoStepCode } from './api';
-import { LoginShell, LoginTitle } from './LoginShell';
+import { LoginShell, LoginTitle, type LoginTitleComponent } from './LoginShell';
 import {
   type AccountWorkspace,
   type PendingSignIn,
@@ -35,58 +35,87 @@ export const PendingSignInStep = ({
   onRestart,
   onResult,
   pending,
+  titleComponent,
 }: {
   onRestart: () => void;
   onResult: (result: SignInResult) => Promise<void>;
   pending: PendingSignIn;
+  /** `h2` when the step sits under another page's heading. */
+  titleComponent?: LoginTitleComponent;
 }) =>
   pending.sign_in_step === signInSteps.twoStep ? (
     <TwoStepCodeStep
       onRestart={onRestart}
       onResult={onResult}
       ticket={pending.ticket}
+      titleComponent={titleComponent}
     />
   ) : (
     <WorkspaceChoiceStep
       onRestart={onRestart}
       ticket={pending.ticket}
+      titleComponent={titleComponent}
       workspaces={pending.workspaces}
     />
   );
 
-/** Starts the sign-in over, offered once its ticket is spent. */
+/**
+ * Starts the sign-in over, offered once its ticket is spent. It takes focus
+ * when it appears, since the controls of the spent step are disabled.
+ */
 const RestartButton = ({ onRestart }: { onRestart: () => void }) => {
   const { t } = useTranslation();
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => ref.current?.focus(), []);
   return (
-    <Button onClick={onRestart} variant="text">
+    <Button onClick={onRestart} ref={ref} variant="text">
       {t('auth.startOver')}
     </Button>
   );
 };
 
-/** One code field, for an authenticator code or a recovery code. */
+/**
+ * One code field, for an authenticator code or a recovery code. It is read
+ * only while `pending`, so it keeps focus during the check. Pass the check's
+ * `error` and the id of the alert that shows it to mark the field invalid,
+ * describe it by that alert and focus it again.
+ */
 export const TwoStepCodeField = ({
-  disabled,
+  disabled = false,
+  error = null,
+  errorId,
   onChange,
+  pending = false,
   recovery,
   value,
 }: {
   disabled?: boolean;
+  error?: Error | null;
+  errorId?: string;
   onChange: (value: string) => void;
+  pending?: boolean;
   recovery: boolean;
   value: string;
 }) => {
   const { t } = useTranslation();
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (error && !disabled) inputRef.current?.focus();
+  }, [disabled, error]);
   return (
     <TextField
       autoComplete="one-time-code"
       disabled={disabled}
+      error={error !== null}
+      inputRef={inputRef}
       label={t(recovery ? 'twoStep.recoveryCode' : 'twoStep.code')}
       onChange={(event) => onChange(event.target.value)}
       slotProps={{
         htmlInput: {
+          'aria-describedby': error && errorId ? errorId : undefined,
           autoCapitalize: 'none',
           inputMode: recovery ? 'text' : 'numeric',
+          readOnly: pending,
           spellCheck: false,
         },
       }}
@@ -109,28 +138,36 @@ type TwoStepVerification = {
 export const TwoStepCodeForm = ({
   children,
   locked = false,
+  titleComponent,
   verify,
 }: {
   children?: ReactNode;
   locked?: boolean;
+  titleComponent?: LoginTitleComponent;
   verify: TwoStepVerification;
 }) => {
   const { t } = useTranslation();
+  const errorId = useId();
   const [code, setCode] = useState('');
   const [recovery, setRecovery] = useState(false);
   return (
     <LoginShell onSubmit={() => verify.submit(code)}>
-      <LoginTitle>{t('twoStep.signInTitle')}</LoginTitle>
+      <LoginTitle component={titleComponent}>
+        {t('twoStep.signInTitle')}
+      </LoginTitle>
       <Typography>
         {t(recovery ? 'twoStep.recoveryPrompt' : 'twoStep.codePrompt')}
       </Typography>
       <TwoStepCodeField
-        disabled={verify.isPending || locked}
+        disabled={locked}
+        error={verify.error}
+        errorId={errorId}
         onChange={setCode}
+        pending={verify.isPending}
         recovery={recovery}
         value={code}
       />
-      <ApiErrorAlert error={verify.error} />
+      <ApiErrorAlert error={verify.error} id={errorId} />
       {!locked && (
         <>
           <Button disabled={verify.isPending} type="submit" variant="contained">
@@ -158,10 +195,12 @@ const TwoStepCodeStep = ({
   onRestart,
   onResult,
   ticket,
+  titleComponent,
 }: {
   onRestart: () => void;
   onResult: (result: SignInResult) => Promise<void>;
   ticket: string;
+  titleComponent?: LoginTitleComponent;
 }) => {
   const verify = useExclusiveMutation({
     meta: { toast: false },
@@ -170,7 +209,11 @@ const TwoStepCodeStep = ({
   });
   const expired = isSignInExpired(verify.error);
   return (
-    <TwoStepCodeForm locked={expired} verify={verify}>
+    <TwoStepCodeForm
+      locked={expired}
+      titleComponent={titleComponent}
+      verify={verify}
+    >
       {expired && <RestartButton onRestart={onRestart} />}
     </TwoStepCodeForm>
   );
@@ -179,10 +222,12 @@ const TwoStepCodeStep = ({
 const WorkspaceChoiceStep = ({
   onRestart,
   ticket,
+  titleComponent,
   workspaces,
 }: {
   onRestart: () => void;
   ticket: string;
+  titleComponent?: LoginTitleComponent;
   workspaces: AccountWorkspace[];
 }) => {
   const { t } = useTranslation();
@@ -200,8 +245,10 @@ const WorkspaceChoiceStep = ({
     ({ password_allowed, oidc }) => !password_allowed && oidc,
   );
   return (
-    <LoginShell onSubmit={() => undefined}>
-      <LoginTitle>{t('auth.chooseWorkspace')}</LoginTitle>
+    <LoginShell>
+      <LoginTitle component={titleComponent}>
+        {t('auth.chooseWorkspace')}
+      </LoginTitle>
       <Typography>{t('auth.chooseWorkspacePrompt')}</Typography>
       {withPassword.length > 0 && (
         <List

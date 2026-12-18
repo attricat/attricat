@@ -3,6 +3,7 @@ import { Alert, Box } from '@mui/material';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CloseIconButton } from '../../components/CloseIconButton';
+import { pageGutter } from '../../components/pageGutter';
 import { RouterButton } from '../../components/RouterLink';
 import { capabilities } from '../auth/capabilities';
 import { useCan } from '../auth/useCan';
@@ -49,7 +50,8 @@ export const UsageLimitBanner = () => {
     .join(',');
   if (dismissed === situation) return null;
   return (
-    <Box sx={{ px: { xs: 4, md: 8 }, pt: { xs: 4, md: 6 } }}>
+    // Aligned with the page below, whose own top gutter separates the two.
+    <Box sx={{ px: pageGutter.x, pt: pageGutter.y }}>
       <Alert
         action={
           <>

@@ -36,7 +36,7 @@ export const TwoStepRequiredPage = ({
       ) : status.data?.enabled ? (
         <SessionCodeForm onSignOut={onSignOut} />
       ) : (
-        <LoginShell onSubmit={() => undefined}>
+        <LoginShell>
           <LoginTitle>{t('twoStep.requiredTitle')}</LoginTitle>
           <Typography>
             {t('twoStep.requiredDescription', {

@@ -1,8 +1,10 @@
 import { Alert, Box, Button, Link, Stack, Typography } from '@mui/material';
 import { CopyIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { monoFontFamily } from '../../app/theme';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
+import { useInitialFocus } from '../../components/initialFocus';
 import { useCopyToClipboard } from '../../components/useCopyToClipboard';
 import { useExclusiveMutation } from '../../components/useExclusiveMutation';
 import { beginTotpEnrolment, confirmTotpEnrolment } from './api';
@@ -36,7 +38,7 @@ export const RecoveryCodes = ({
         component="ul"
         sx={{
           display: 'grid',
-          fontFamily: 'monospace',
+          fontFamily: monoFontFamily,
           gap: 1,
           gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
           listStyle: 'none',
@@ -66,11 +68,19 @@ export const RecoveryCodes = ({
 
 /**
  * Sets up an authenticator app: a new secret, then a code from the app to
- * prove it was saved, then the recovery codes.
+ * prove it was saved, then the recovery codes. `onCodesShown` runs when the
+ * recovery codes replace the form, which can no longer be cancelled.
  */
-export const TotpEnrolment = ({ onEnabled }: { onEnabled: () => void }) => {
+export const TotpEnrolment = ({
+  onCodesShown,
+  onEnabled,
+}: {
+  onCodesShown?: () => void;
+  onEnabled: () => void;
+}) => {
   const { t } = useTranslation();
   const copyText = useCopyToClipboard();
+  const errorId = useId();
   const [code, setCode] = useState('');
   const begin = useExclusiveMutation({
     meta: { toast: false },
@@ -79,7 +89,10 @@ export const TotpEnrolment = ({ onEnabled }: { onEnabled: () => void }) => {
   const confirm = useExclusiveMutation({
     meta: { toast: false },
     mutationFn: (value: string) => confirmTotpEnrolment(value.trim()),
+    onSuccess: () => onCodesShown?.(),
   });
+  // Focuses the code field once "Set up" has fetched the secret.
+  const formRef = useInitialFocus<HTMLFormElement>(begin.data ? '' : null);
   if (confirm.data)
     return (
       <RecoveryCodes codes={confirm.data.recovery_codes} onDone={onEnabled} />
@@ -106,9 +119,9 @@ export const TotpEnrolment = ({ onEnabled }: { onEnabled: () => void }) => {
       component="form"
       onSubmit={(event) => {
         event.preventDefault();
-        event.stopPropagation();
         confirm.submit(code);
       }}
+      ref={formRef}
       spacing={3}
     >
       <Typography>{t('twoStep.addToApp')}</Typography>
@@ -121,7 +134,7 @@ export const TotpEnrolment = ({ onEnabled }: { onEnabled: () => void }) => {
         <Typography
           aria-label={t('twoStep.secret')}
           component="code"
-          sx={{ fontFamily: 'monospace', fontSize: 'h5.fontSize' }}
+          sx={{ fontFamily: monoFontFamily, fontSize: 'h5.fontSize' }}
         >
           {groupedSecret(secret)}
         </Typography>
@@ -136,12 +149,14 @@ export const TotpEnrolment = ({ onEnabled }: { onEnabled: () => void }) => {
       <Link href={uri}>{t('twoStep.openInApp')}</Link>
       <Typography>{t('twoStep.enterCode')}</Typography>
       <TwoStepCodeField
-        disabled={confirm.isPending}
+        error={confirm.error}
+        errorId={errorId}
         onChange={setCode}
+        pending={confirm.isPending}
         recovery={false}
         value={code}
       />
-      <ApiErrorAlert error={confirm.error} />
+      <ApiErrorAlert error={confirm.error} id={errorId} />
       <Box>
         <Button disabled={confirm.isPending} type="submit" variant="contained">
           {t('twoStep.turnOn')}

@@ -10,16 +10,17 @@ import { useViolationText } from './useViolationText';
 import { errorMessage } from '../api/errors';
 
 type Props = {
+  id?: string;
   title: string;
   violations: readonly CheckViolation[];
   sx?: SxProps<Theme>;
 };
 
 /** Lists failed checks, conditions or rules reported by the API. */
-const CheckViolationsAlert = ({ title, violations, sx }: Props) => {
+const CheckViolationsAlert = ({ id, title, violations, sx }: Props) => {
   const violationText = useViolationText();
   return (
-    <Alert severity="error" sx={sx}>
+    <Alert id={id} severity="error" sx={sx}>
       <AlertTitle>{title}</AlertTitle>
       {violations.length > 0 && (
         <Box component="ul" sx={{ my: 0, pl: 3 }}>
@@ -44,6 +45,7 @@ export const ApiErrorAlert = ({
   error,
   violations,
   action,
+  id,
   sx,
 }: {
   /** Nothing is shown while there is no error. */
@@ -51,6 +53,8 @@ export const ApiErrorAlert = ({
   violations?: readonly CheckViolation[];
   /** Offered for errors other than check violations, such as a retry. */
   action?: ReactNode;
+  /** Lets a field name the alert in `aria-describedby`. */
+  id?: string;
   sx?: SxProps<Theme>;
 }) => {
   // errorMessage translates through i18next; subscribe to language changes.
@@ -59,12 +63,13 @@ export const ApiErrorAlert = ({
   const checks = checkViolationError(error);
   if (!checks)
     return (
-      <Alert action={action} severity="error" sx={sx}>
+      <Alert action={action} id={id} severity="error" sx={sx}>
         {errorMessage(error)}
       </Alert>
     );
   return (
     <CheckViolationsAlert
+      id={id}
       sx={sx}
       title={errorMessage(error)}
       violations={violations ?? checks.violations}

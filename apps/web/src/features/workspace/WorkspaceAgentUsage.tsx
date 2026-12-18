@@ -161,7 +161,7 @@ const UsageReport = ({
     <Stack spacing={2.5}>
       {current && <BudgetProgress usage={usage} />}
       {totals.runs === 0 && totals.model_calls === 0 ? (
-        <Paper variant="outlined">
+        <Paper>
           <EmptyState
             icon={AgentIcon}
             title={t('workspace.agentUsage.empty')}

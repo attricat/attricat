@@ -16,8 +16,8 @@ import {
   LoaderIcon,
   TimerOffIcon,
 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
-import { apiErrorText } from '../../api/errors';
+import { Trans, useTranslation } from 'react-i18next';
+import { type ApiErrorCode, apiErrorText } from '../../api/errors';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { EmptyState } from '../../components/EmptyState';
 import { formatBytes } from '../../components/formatBytes';
@@ -50,6 +50,12 @@ const statusChips = {
   failed: { color: 'error', icon: CircleXIcon },
   expired: { color: 'default', icon: TimerOffIcon },
 } as const satisfies Record<WorkspaceExportStatus, StatusChipStyle>;
+
+/**
+ * The failure code of an export that broke unexpectedly; its text adds
+ * nothing to the export's own failure message.
+ */
+const internalErrorCode = 'internal_error' satisfies ApiErrorCode;
 
 const isWorking = (item: WorkspaceExport) =>
   item.status === workspaceExportStatuses.queued ||
@@ -90,6 +96,11 @@ const ExportProgress = ({ item }: { item: WorkspaceExport }) => {
 const ExportRow = ({ item }: { item: WorkspaceExport }) => {
   const { t } = useTranslation();
   const ready = item.status === workspaceExportStatuses.ready;
+  // Why it failed, when the code says more than that it failed.
+  const failureDetail =
+    item.failure_code && item.failure_code !== internalErrorCode
+      ? apiErrorText({ code: item.failure_code, message: '' })
+      : '';
   return (
     <Paper sx={{ p: 2 }}>
       <Stack spacing={1.5}>
@@ -112,8 +123,12 @@ const ExportRow = ({ item }: { item: WorkspaceExport }) => {
               {ready && item.expires_at && (
                 <>
                   {' · '}
-                  {t('workspace.exportAvailableUntil')}{' '}
-                  <Timestamp value={item.expires_at} />
+                  <Trans
+                    components={{
+                      timestamp: <Timestamp value={item.expires_at} />,
+                    }}
+                    i18nKey="workspace.exportAvailableUntil"
+                  />
                 </>
               )}
             </Typography>
@@ -138,12 +153,8 @@ const ExportRow = ({ item }: { item: WorkspaceExport }) => {
         {isWorking(item) && <ExportProgress item={item} />}
         {item.status === workspaceExportStatuses.failed && (
           <Alert severity="error">
-            {item.failure_code
-              ? apiErrorText({
-                  code: item.failure_code,
-                  message: t('workspace.exportFailed'),
-                })
-              : t('workspace.exportFailed')}
+            {t('workspace.exportFailed')}
+            {failureDetail && ` ${failureDetail}`}
           </Alert>
         )}
       </Stack>

@@ -477,7 +477,7 @@
     "switchWorkspace": "Switch workspace",
     "switchWorkspaceLoading": "Loading your workspaces…",
     "currentWorkspace": "Current workspace",
-    "switchNeedsSignIn": "Sign out and sign in again to open"
+    "switchNeedsSignIn": "Sign in again to open this workspace."
   },
   "agents": {
     "conversationTooLong": "This conversation is too long for the model. Start a new conversation to continue.",
@@ -3065,7 +3065,7 @@
     "exportProgress": "Records: {{records}} of {{recordsTotal}}, files: {{files}} of {{filesTotal}}, {{size}} written",
     "exportByMember": "Started by an owner",
     "exportByOperator": "Started by the service operator",
-    "exportAvailableUntil": "available until",
+    "exportAvailableUntil": "available until <timestamp/>",
     "exportDownload": "Download",
     "exportFailed": "This export failed. Start a new one.",
     "exportStatuses": {
@@ -3109,6 +3109,7 @@
     "unlinkIdentityTitle": "Disconnect single sign-on?",
     "unlinkIdentityConfirm": "{{name}} can no longer sign in through the identity provider until they are linked again, and their single sign-on sessions here end now.",
     "twoStepTitle": "Two-step login",
+    "twoStepLoading": "Loading the two-step login requirement",
     "twoStepDescription": "Require a code from an authenticator app of every member who signs in with a password. Members without one set it up when they next open the workspace. Single sign-on relies on your identity provider's own checks.",
     "twoStepRequired": "Require two-step login",
     "twoStepMembersWithout_one": "{{count}} member has not set up two-step login.",
@@ -4190,14 +4191,14 @@
       "records": {
         "title": "Records",
         "bar": "Records used of the limit",
-        "counts": "Live records count. Records that are part of another record (such as order lines), stock movements, sample data from solution packs, deleted records and history do not.",
+        "counts": "Live records are counted. Records that are part of another record (such as order lines), stock movements, sample data from solution packs, deleted records and history are not.",
         "blocked": "No more records can be created. Records can still be edited, exported and deleted.",
         "overLimit": "Until the grace period ends, the workspace may go over its limit up to the allowance below. After that, creating records is blocked until usage is back within the limit."
       },
       "files": {
         "title": "Files",
         "bar": "File storage used of the limit",
-        "counts": "Stored files count with their previews and extracted text. A deleted file stops counting once its stored copies are removed.",
+        "counts": "Stored files are counted, with their previews and extracted text. A deleted file stops counting once its stored copies are removed.",
         "blocked": "No more files can be uploaded. Files can still be downloaded and removed.",
         "overLimit": "Until the grace period ends, the workspace may go over its limit up to the allowance below. After that, uploads are blocked until usage is back within the limit."
       }
