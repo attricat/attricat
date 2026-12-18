@@ -27,7 +27,7 @@ async fn start(pool: &PgPool) -> (String, JoinHandle<()>, Arc<TestMailDelivery>)
     (base_url, server, mail)
 }
 
-fn workspace_body(identifier: &str, owner_email: &str) -> Value {
+pub(crate) fn workspace_body(identifier: &str, owner_email: &str) -> Value {
     json!({
         "name": "Acme",
         "login_identifier": identifier,
@@ -35,7 +35,7 @@ fn workspace_body(identifier: &str, owner_email: &str) -> Value {
     })
 }
 
-async fn put_workspace(base_url: &str, id: Uuid, body: &Value) -> Response {
+pub(crate) async fn put_workspace(base_url: &str, id: Uuid, body: &Value) -> Response {
     Client::new()
         .put(format!("{base_url}/operator/workspaces/{id}"))
         .bearer_auth(OPERATOR_SECRET)
@@ -45,7 +45,7 @@ async fn put_workspace(base_url: &str, id: Uuid, body: &Value) -> Response {
         .unwrap()
 }
 
-async fn replace_invitation(base_url: &str, id: Uuid, body: &Value) -> Response {
+pub(crate) async fn replace_invitation(base_url: &str, id: Uuid, body: &Value) -> Response {
     Client::new()
         .post(format!(
             "{base_url}/operator/workspaces/{id}/owner-invitation"
@@ -86,7 +86,7 @@ fn session_cookies(response: &Response) -> (String, String) {
     (pairs.join("; "), csrf)
 }
 
-async fn complete_onboarding(
+pub(crate) async fn complete_onboarding(
     base_url: &str,
     mail: &TestMailDelivery,
     email: &str,
@@ -121,7 +121,7 @@ async fn sign_in(base_url: &str, identifier: &str, email: &str) -> (String, Stri
     session_cookies(&response)
 }
 
-async fn get_json(base_url: &str, path: &str, cookie: &str) -> Value {
+pub(crate) async fn get_json(base_url: &str, path: &str, cookie: &str) -> Value {
     let response = Client::new()
         .get(format!("{base_url}{path}"))
         .header("cookie", cookie)

@@ -1,6 +1,6 @@
 use super::{AttricatRepository, RepositoryError};
 use attricat_domain::canonical_json::canonical_json_sha256;
-use attricat_domain::states::SavedViewVisibility;
+use attricat_domain::states::{MembershipState, SavedViewVisibility};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::Value;
@@ -118,6 +118,57 @@ impl AttricatRepository {
             .await?;
         self.commit_mutation(tx).await?;
         Ok(view)
+    }
+
+    /// Who owns a saved search a solution pack seeds when no person applies
+    /// it, as when the deployment operator installs the pack: the workspace's
+    /// longest-standing active owner, otherwise the person its owner
+    /// invitation names, who becomes that owner on accepting. Like a search
+    /// an administrator's install seeds, the owner can then edit or delete
+    /// it. Holds the workspace row against a concurrent change of the owner
+    /// invitation until the caller commits, so that
+    /// [`Self::hand_over_unclaimed_saved_views_on`] sees the search.
+    pub(super) async fn seeded_saved_view_owner_on(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    ) -> Result<Option<Uuid>, RepositoryError> {
+        Ok(sqlx::query_scalar(
+            "SELECT coalesce(\
+                (SELECT m.user_id FROM role_grants g JOIN workspace_memberships m ON m.workspace_id = g.workspace_id AND m.id = g.membership_id \
+                  WHERE g.workspace_id = w.id AND g.role_id = $2 AND m.state = $3 ORDER BY m.created_at, m.id LIMIT 1), \
+                (SELECT u.id FROM workspace_invitations i JOIN users u ON u.email = i.invitee_email \
+                  WHERE i.workspace_id = w.id AND i.role_id = $2 AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > clock_timestamp() \
+                  ORDER BY i.created_at DESC, i.id LIMIT 1), \
+                (SELECT u.id FROM users u WHERE u.email = w.bootstrap_owner_email)) \
+             FROM workspaces w WHERE w.id = $1 FOR SHARE OF w",
+        )
+        .bind(self.workspace_id())
+        .bind(super::roles::OWNER_ROLE_ID)
+        .bind(MembershipState::Active.as_str())
+        .fetch_optional(&mut **tx)
+        .await?
+        .flatten())
+    }
+
+    /// Gives `owner` the workspace saved searches whose owners never joined
+    /// the workspace. Only a pack installed before its owner accepted the
+    /// invitation leaves such searches, so a replacement invitation carries
+    /// them to the person it names. Returns how many changed hands.
+    pub(super) async fn hand_over_unclaimed_saved_views_on(
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        workspace_id: Uuid,
+        owner: Uuid,
+    ) -> Result<u64, RepositoryError> {
+        Ok(sqlx::query(
+            "UPDATE saved_views v SET owner_user_id = $2 WHERE v.workspace_id = $1 AND v.visibility = $3 AND v.deleted_at IS NULL AND v.owner_user_id <> $2 \
+               AND NOT EXISTS (SELECT 1 FROM workspace_memberships m WHERE m.workspace_id = v.workspace_id AND m.user_id = v.owner_user_id)",
+        )
+        .bind(workspace_id)
+        .bind(owner)
+        .bind(SavedViewVisibility::Workspace.as_str())
+        .execute(&mut **tx)
+        .await?
+        .rows_affected())
     }
 
     /// Inserts a saved view with a caller-chosen ID in the caller's

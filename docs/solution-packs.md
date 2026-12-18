@@ -290,7 +290,8 @@ On a hosted deployment, the operator may install a pack when it creates the
 workspace, from the packs the deployment offers; see
 [solution pack installs](api.md#solution-pack-installs). That application
 appears in `applications list` like any other, and the audit log attributes it
-to the operator rather than a member.
+to the operator rather than a member. Its saved searches belong to the
+workspace's owner, or to the person invited to become it.
 
 ## Retry and recovery
 

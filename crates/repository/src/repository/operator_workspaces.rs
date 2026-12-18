@@ -437,11 +437,30 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             Some(invitation.action_digest),
         )
         .await?;
+        // Saved searches a pack seeded for an earlier invitee who never
+        // joined go to the person who is now to become the owner.
+        let handed_over = if has_owner {
+            0
+        } else {
+            AttricatRepository::hand_over_unclaimed_saved_views_on(
+                &mut tx,
+                workspace_id,
+                user.user_id,
+            )
+            .await?
+        };
         self.for_workspace(workspace_id)
             .with_workspace_audit_action(
                 OWNER_INVITED_ACTION,
                 json!({ "type": "workspace", "id": workspace_id }),
-                operator_metadata(json!({ "invitation_id": invitation.id })),
+                operator_metadata(if handed_over == 0 {
+                    json!({ "invitation_id": invitation.id })
+                } else {
+                    json!({
+                        "invitation_id": invitation.id,
+                        "saved_searches_handed_over": handed_over,
+                    })
+                }),
             )
             .commit_mutation(tx)
             .await?;

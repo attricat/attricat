@@ -1278,6 +1278,17 @@ The request is refused with:
   `503 service_unavailable` while the official extension registry cannot be
   read.
 
+Saved searches the pack seeds need a person to own them, as they would belong
+to the administrator who applied the pack. An operator install gives them to
+the workspace's longest-standing active owner, or, before anyone has accepted
+the owner invitation, to the person it invites, who owns them on accepting.
+They are shared with the whole workspace either way, and their owner can edit
+or delete them. When `POST .../owner-invitation` names someone else before the
+first owner joins, the searches pass to the new invitee, and the
+`workspace.owner_invitation.create` audit event records
+`metadata.saved_searches_handed_over`. An install into a workspace with neither
+an owner nor an owner invitation fails at its first saved search.
+
 An install is the workspace's solution-pack application, and its ID is the
 application's ID, which `GET /solution-packs/applications/{id}` also shows to
 the workspace's administrators. The install routes return:

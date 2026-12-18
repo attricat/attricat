@@ -360,16 +360,22 @@ impl AttricatRepository {
                     ));
                 }
                 // A workspace saved search is owned by the person applying the
-                // seed, like any search they share.
-                let owner = self
+                // seed, like any search they share. When no person applies it
+                // (the deployment operator installs the pack), the workspace's
+                // owner, or the person invited to become it, owns it; the
+                // audit log still attributes the write to the operator.
+                let actor = self
                     .audit_context
                     .as_ref()
-                    .and_then(|context| context.actor_user_id)
-                    .ok_or_else(|| {
+                    .and_then(|context| context.actor_user_id);
+                let owner = match actor {
+                    Some(actor) => actor,
+                    None => self.seeded_saved_view_owner_on(tx).await?.ok_or_else(|| {
                         RepositoryError::InvalidSolutionPackPlan(
-                            "a saved search can only be seeded by a signed-in user or personal token".into(),
+                            "a saved search needs a workspace owner or owner invitation to belong to".into(),
                         )
-                    })?;
+                    })?,
+                };
                 // Validated and normalized like every other saved-search write.
                 attricat_validation::saved_search::validate_state(
                     attricat_validation::saved_search::EXPLORER_SEARCH_KIND,

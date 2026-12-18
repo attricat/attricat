@@ -658,13 +658,13 @@ Operator może przygotować nowy obszar roboczy [pakietem rozwiązania](/pl/buil
 }
 ```
 
-`prefix` to prefiks planu dla kodów tworzonych przez pakiet. Katalog jest sprawdzany przy uruchamianiu, a nieprawidłowy je zatrzymuje. `GET /operator/solution-packs/catalog` podaje dla każdego pakietu `id`, `version`, `names`, informację, czy ma `sample_data`, oraz `archive_sha256`.
+`prefix` to prefiks planu dla kodów tworzonych przez pakiet. Katalog jest sprawdzany przy uruchamianiu, a nieprawidłowy je zatrzymuje. `GET /operator/solution-packs/catalog` podaje dla każdego pakietu `id`, `version`, `names`, informację, czy ma `sample_data` oraz `archive_sha256`.
 
 `POST /operator/workspaces/{id}/solution-pack-installs` planuje pakiet z prefiksem z katalogu i opublikowanymi Schematami, instaluje potrzebne rozszerzenia, rozpoczyna stosowanie i zwraca `201`; pozostałe kroki wykonują się w tle. Odpytuj `GET .../solution-pack-installs/{install_id}`, dopóki `state` ma wartość `running`: odpowiedź podaje `steps` (`total`, `completed`, `failed`, `pending`), nieudane kroki w `errors` oraz diagnostykę zastosowania. Identyfikator instalacji to identyfikator zastosowania pakietu w obszarze roboczym.
 
 Obszar roboczy przyjmuje jedną instalację. Powtórzenie żądania z tym samym pakietem i tym samym wyborem danych przykładowych zwraca tę samą instalację z `200` i wznawia ją, jeśli się zatrzymała. W pozostałych przypadkach żądanie jest odrzucane z `422 solution_pack_not_in_catalog`, `409 solution_pack_install_conflict` (obszar roboczy ma już pakiet albo ten sam z innym wyborem danych przykładowych), `409 solution_pack_install_blocked` (plan ma konflikty lub niespełnione wymagania rozszerzeń, wymienione w `details.findings`) albo `403 workspace_suspended`. `POST .../abandon` porzuca instalację, która się nie zakończyła; to, co utworzyła, zostaje, a można rozpocząć nową instalację.
 
-Instalacje działają jako operator, bo obszar roboczy może jeszcze nie mieć właściciela: dziennik audytu pokazuje zdarzenia `solution_pack.operator_install` bez użytkownika i z `metadata.actor` ustawionym na `operator`.
+Instalacje działają jako operator, bo obszar roboczy może jeszcze nie mieć właściciela: dziennik audytu pokazuje zdarzenia `solution_pack.operator_install` bez użytkownika i z `metadata.actor` ustawionym na `operator`. Zapisane wyszukiwania z pakietu potrzebują jednak właściciela, tak jak należałyby do administratora, który zastosował pakiet: otrzymuje je najdłużej aktywny właściciel obszaru roboczego, a zanim ktokolwiek przyjmie zaproszenie właściciela, osoba zaproszona. Są udostępnione całemu obszarowi roboczemu, a ich właściciel może je edytować i usuwać. Jeśli nowe zaproszenie właściciela wskaże kogoś innego, zanim pierwszy właściciel dołączy, wyszukiwania przechodzą na nową osobę zaproszoną.
 
 #### Eksporty obszaru roboczego
 

@@ -10,7 +10,7 @@ use std::{path::PathBuf, time::Duration};
 use api::http::{AppState, OperatorToken, SOLUTION_PACK_CATALOG_FILE, SolutionPackCatalog};
 use reqwest::{Method, Response};
 
-const OPERATOR_SECRET: &str = "operator-test-token-with-enough-bytes";
+pub(crate) const OPERATOR_SECRET: &str = "operator-test-token-with-enough-bytes";
 pub(crate) const SHOP_PACK: &str = "attricat.ecommerce";
 const SAMPLE_PACK: &str = "attricat.samples";
 const POLL_ATTEMPTS: usize = 200;
@@ -21,25 +21,32 @@ pub(crate) struct CatalogDir(PathBuf);
 
 impl CatalogDir {
     fn new() -> Self {
+        Self::with_archives(&[
+            (
+                "shop.tar.zst",
+                "shop",
+                ["Shop", "Sklep"],
+                archive_with_pack_id(PRODUCT_BLUEPRINT, SHOP_PACK),
+            ),
+            (
+                "samples.tar.zst",
+                "demo",
+                ["Demo", "Pokaz"],
+                archive_with_sample_data(),
+            ),
+        ])
+    }
+
+    /// A catalog of `(file name, prefix, [English, Polish] names, archive)`.
+    pub(crate) fn with_archives(archives: &[(&str, &str, [&str; 2], Vec<u8>)]) -> Self {
         let directory = std::env::temp_dir().join(format!("attricat-catalog-{}", Uuid::new_v4()));
         std::fs::create_dir_all(&directory).unwrap();
-        std::fs::write(
-            directory.join("shop.tar.zst"),
-            archive_with_pack_id(PRODUCT_BLUEPRINT, SHOP_PACK),
-        )
-        .unwrap();
-        std::fs::write(
-            directory.join("samples.tar.zst"),
-            archive_with_sample_data(),
-        )
-        .unwrap();
-        let index = json!({
-            "format_version": 1,
-            "solution_packs": [
-                {"archive": "shop.tar.zst", "prefix": "shop", "names": {"en": "Shop", "pl": "Sklep"}},
-                {"archive": "samples.tar.zst", "prefix": "demo", "names": {"en": "Demo", "pl": "Pokaz"}},
-            ],
-        });
+        let mut entries = Vec::new();
+        for (file, prefix, [en, pl], archive) in archives {
+            std::fs::write(directory.join(file), archive).unwrap();
+            entries.push(json!({"archive": file, "prefix": prefix, "names": {"en": en, "pl": pl}}));
+        }
+        let index = json!({ "format_version": 1, "solution_packs": entries });
         std::fs::write(
             directory.join(SOLUTION_PACK_CATALOG_FILE),
             serde_json::to_vec(&index).unwrap(),
@@ -48,7 +55,7 @@ impl CatalogDir {
         Self(directory)
     }
 
-    fn catalog(&self) -> SolutionPackCatalog {
+    pub(crate) fn catalog(&self) -> SolutionPackCatalog {
         SolutionPackCatalog::load(&self.0).unwrap()
     }
 }
@@ -60,7 +67,13 @@ impl Drop for CatalogDir {
 }
 
 pub(crate) async fn start(pool: &PgPool) -> (String, JoinHandle<()>, CatalogDir) {
-    let directory = CatalogDir::new();
+    start_with(pool, CatalogDir::new()).await
+}
+
+pub(crate) async fn start_with(
+    pool: &PgPool,
+    directory: CatalogDir,
+) -> (String, JoinHandle<()>, CatalogDir) {
     let catalog = directory.catalog();
     let (base, server) =
         start_configured_trusted_server(pool.clone(), move |state: &mut AppState| {
@@ -99,7 +112,7 @@ pub(crate) async fn install(base: &str, workspace: Uuid, pack_id: &str, samples:
     .await
 }
 
-async fn read_install(base: &str, workspace: Uuid, install: &str) -> Response {
+pub(crate) async fn read_install(base: &str, workspace: Uuid, install: &str) -> Response {
     operator(
         base,
         Method::GET,

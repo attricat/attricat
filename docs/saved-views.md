@@ -38,7 +38,9 @@ and [CLI commands](cli.md#saved-searches) for the request contract.
 A [solution pack](solution-packs.md#rules-workflows-and-saved-searches) can
 declare named Explorer searches. Applying the pack stores each as an
 `explorer_search` view with **Workspace** visibility, owned by the person who
-applies the plan, so it appears in Explorer's saved searches for every
+applies the plan (when the deployment operator installs the pack, by the
+workspace's owner or the person invited to become it; see
+[solution pack installs](api.md#solution-pack-installs)), so it appears in Explorer's saved searches for every
 authorized member. The pack's blueprint, relationship target, and context
 references are replaced with the plan's physical blueprint and context codes,
 and the state is validated and normalized by the same code as an ordinary

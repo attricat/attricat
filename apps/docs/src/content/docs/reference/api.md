@@ -664,7 +664,7 @@ The operator can set a new workspace up with a [solution pack](/builders/solutio
 
 A workspace takes one install. Repeating the request with the same pack and sample-data choice returns the same install with `200` and continues it if it stopped. Otherwise the request is refused with `422 solution_pack_not_in_catalog`, `409 solution_pack_install_conflict` (the workspace already has a pack, or this one with the other sample-data choice), `409 solution_pack_install_blocked` (the plan has conflicts or unmet extension requirements, listed in `details.findings`), or `403 workspace_suspended`. `POST .../abandon` gives up on an install that has not completed; what it created stays, and a new install can start.
 
-Installs act as the operator, because the workspace may have no owner yet: the audit log shows `solution_pack.operator_install` events with no actor user and `metadata.actor` set to `operator`.
+Installs act as the operator, because the workspace may have no owner yet: the audit log shows `solution_pack.operator_install` events with no actor user and `metadata.actor` set to `operator`. The pack's saved searches still need an owner, as they would belong to an administrator who applied the pack: they go to the workspace's longest-standing active owner or, before anyone has accepted the owner invitation, to the person it invites. They are shared with the whole workspace, and their owner can edit or delete them. If a new owner invitation names someone else before the first owner joins, the searches pass to the new invitee.
 
 #### Workspace exports
 

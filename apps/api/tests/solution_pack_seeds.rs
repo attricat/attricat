@@ -6,7 +6,7 @@ use api::storage::{FakeObjectStore, ObjectStore};
 use sha2::{Digest, Sha256};
 use support::*;
 
-const PRODUCT_BLUEPRINT: &[u8] = br#"
+pub(crate) const PRODUCT_BLUEPRINT: &[u8] = br#"
 format_version: 1
 code: product
 name: Product
@@ -23,7 +23,7 @@ attributes:
     cardinality: one
     target_blueprint: blueprints/category
 "#;
-const CATEGORY_BLUEPRINT: &[u8] = br#"
+pub(crate) const CATEGORY_BLUEPRINT: &[u8] = br#"
 format_version: 1
 code: category
 name: Category
@@ -36,7 +36,7 @@ attributes:
   - code: name
     value_type: string
 "#;
-const DOCUMENT_BLUEPRINT: &[u8] = br#"
+pub(crate) const DOCUMENT_BLUEPRINT: &[u8] = br#"
 format_version: 1
 code: document
 name: Document
@@ -54,13 +54,13 @@ attributes:
     value_type: file
     cardinality: many
 "#;
-const EU_CONTEXT: &[u8] =
+pub(crate) const EU_CONTEXT: &[u8] =
     br#"{"format_version":1,"kind":"solution_pack_context","data":{"region":"eu"}}"#;
-const PL_CONTEXT: &[u8] = br#"{"format_version":1,"kind":"solution_pack_context","data":{"language":"pl"},"parent":"contexts/eu","publication_channel":{"enabled":true,"required_rules":["rules/name-required"]}}"#;
+pub(crate) const PL_CONTEXT: &[u8] = br#"{"format_version":1,"kind":"solution_pack_context","data":{"language":"pl"},"parent":"contexts/eu","publication_channel":{"enabled":true,"required_rules":["rules/name-required"]}}"#;
 /// The channel without the checks it requires, for an existing channel that
 /// only matches on its enabled state.
 const PLAIN_PL_CONTEXT: &[u8] = br#"{"format_version":1,"kind":"solution_pack_context","data":{"language":"pl"},"parent":"contexts/eu","publication_channel":{"enabled":true}}"#;
-const NAME_RULE: &[u8] = br#"
+pub(crate) const NAME_RULE: &[u8] = br#"
 format_version: 1
 code: name-required
 name: Products have a name
@@ -74,7 +74,7 @@ predicate:
   type: required
   attribute_code: name
 "#;
-const REVIEW_WORKFLOW: &[u8] = br#"
+pub(crate) const REVIEW_WORKFLOW: &[u8] = br#"
 format_version: 2
 code: mark-reviewed
 name: Mark reviewed
@@ -85,18 +85,18 @@ actions:
   - type: system_tags_add
     tags: [reviewed]
 "#;
-const UNNAMED_SEARCH: &[u8] = br#"{"format_version":1,"kind":"solution_pack_saved_search","name":"Unnamed products","description":"Products awaiting a name","state":{"blueprint":"blueprints/product","context":"contexts/pl","attributeFilters":[{"field":"name","operator":"eq","value":""}],"sort":{"field":"category.name","direction":"asc"}}}"#;
-const PDF_BYTES: &[u8] = b"%PDF-1.7\nsynthetic evidence";
+pub(crate) const UNNAMED_SEARCH: &[u8] = br#"{"format_version":1,"kind":"solution_pack_saved_search","name":"Unnamed products","description":"Products awaiting a name","state":{"blueprint":"blueprints/product","context":"contexts/pl","attributeFilters":[{"field":"name","operator":"eq","value":""}],"sort":{"field":"category.name","direction":"asc"}}}"#;
+pub(crate) const PDF_BYTES: &[u8] = b"%PDF-1.7\nsynthetic evidence";
 
-fn digest(bytes: &[u8]) -> String {
+pub(crate) fn digest(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
 }
 
-fn resource(key: &str, path: &str, bytes: &[u8]) -> Value {
+pub(crate) fn resource(key: &str, path: &str, bytes: &[u8]) -> Value {
     json!({"key": key, "path": path, "required": true, "sha256": digest(bytes)})
 }
 
-fn archive(manifest: &Value, files: &[(&str, &[u8])]) -> Vec<u8> {
+pub(crate) fn archive(manifest: &Value, files: &[(&str, &[u8])]) -> Vec<u8> {
     let manifest = serde_json::to_vec(manifest).unwrap();
     let entries: Vec<(&str, &[u8])> = std::iter::once(("solution-pack.json", manifest.as_slice()))
         .chain(files.iter().copied())
@@ -104,7 +104,7 @@ fn archive(manifest: &Value, files: &[(&str, &[u8])]) -> Vec<u8> {
     tar_zst(&entries)
 }
 
-fn manifest(id: &str, version: &str) -> Value {
+pub(crate) fn manifest(id: &str, version: &str) -> Value {
     json!({
         "manifest_version": 1,
         "id": id,
