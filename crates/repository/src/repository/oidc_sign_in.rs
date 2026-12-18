@@ -113,6 +113,31 @@ impl AttricatRepository {
         ))
     }
 
+    /// Returns a copy whose next mutation is audited as `user_id` signing in
+    /// with a password, naming the second step it passed, if any.
+    pub fn audited_as_password_sign_in(
+        &self,
+        user_id: Uuid,
+        two_step: Option<super::TwoStepMethod>,
+    ) -> Self {
+        let mut metadata = json!({ "method": SessionAuthMethod::LocalPassword.as_str() });
+        if let Some(two_step) = two_step {
+            metadata["two_step_method"] = json!(two_step.as_str());
+        }
+        self.clone()
+            .with_audit_context(user_audit_context(SIGNED_IN_ACTION, user_id, metadata))
+    }
+
+    /// Returns a copy whose next mutation is audited as `user_id` switching
+    /// their password session to this workspace, which is a sign-in here.
+    pub fn audited_as_workspace_switch(&self, user_id: Uuid) -> Self {
+        self.clone().with_audit_context(user_audit_context(
+            SIGNED_IN_ACTION,
+            user_id,
+            json!({ "method": SessionAuthMethod::LocalPassword.as_str(), "switched": true }),
+        ))
+    }
+
     /// Returns a copy whose next mutation is audited as `user_id` signing out.
     pub fn audited_as_sign_out(&self, user_id: Uuid) -> Self {
         self.clone()

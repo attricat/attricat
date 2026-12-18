@@ -154,6 +154,10 @@ if (!existsSync(secretPath("identity_provider_credential_key"))) {
 if (!existsSync(secretPath("extension_credential_key"))) {
   writeSecret("extension_credential_key", randomBytes(32).toString("base64"));
 }
+// Encrypts two-step login authenticator secrets.
+if (!existsSync(secretPath("two_step_credential_key"))) {
+  writeSecret("two_step_credential_key", randomBytes(32).toString("base64"));
+}
 
 // SQLx tooling and the Rust tests read DATABASE_URL; the API reads the secret.
 const databaseUrl = `postgres://postgres:postgres@localhost:${ports.POSTGRES_PORT}/attricat`;

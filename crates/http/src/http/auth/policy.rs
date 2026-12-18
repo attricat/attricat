@@ -274,6 +274,7 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
         return Some(workspace(Permission::WorkspaceNavigationManage));
     }
     if path == "/workspace/identity-provider"
+        || path == "/workspace/two-step-requirement"
         || path == "/workspace/members/{member_id}/identity"
         || path == "/workspace/catalog-reset"
     {

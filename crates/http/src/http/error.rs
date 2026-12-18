@@ -193,6 +193,31 @@ impl ApiError {
             "this login expired or was already used; start again",
         )
     }
+    /// The steps after a password ran out of time, tries or validity; the
+    /// sign-in starts again from the password.
+    pub(super) fn sign_in_expired() -> Self {
+        Self::new(
+            StatusCode::GONE,
+            ErrorCode::SignInExpired,
+            "this sign-in expired; enter your password again",
+        )
+    }
+    /// A session that must set up or prove two-step login first.
+    pub(super) fn two_step_enrollment_required() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            ErrorCode::TwoStepEnrollmentRequired,
+            "this workspace requires two-step login; set it up to continue",
+        )
+    }
+    /// No single sign-on is routed for an email address's domain.
+    pub(super) fn sign_in_domain_unknown() -> Self {
+        Self::new(
+            StatusCode::NOT_FOUND,
+            ErrorCode::SignInDomainUnknown,
+            "no single sign-on is set up for this email address",
+        )
+    }
     pub(super) fn oidc_email_missing() -> Self {
         Self::new(
             StatusCode::UNPROCESSABLE_ENTITY,

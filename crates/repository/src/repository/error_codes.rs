@@ -155,6 +155,7 @@ error_codes! {
     InvalidSearchSort = "invalid_search_sort",
     InvalidLoginIdentifier = "invalid_login_identifier",
     InvalidRange = "invalid_range",
+    InvalidSignInDomain = "invalid_sign_in_domain",
     InvalidRelationshipMatch = "invalid_relationship_match",
     InvalidRuleDefinition = "invalid_rule_definition",
     InvalidSystemMetadata = "invalid_system_metadata",
@@ -168,6 +169,7 @@ error_codes! {
     MigrationNotApplicable = "migration_not_applicable",
     MigrationTargetChanged = "migration_target_changed",
     NotFound = "not_found",
+    NoActiveWorkspace = "no_active_workspace",
     OidcEmailMismatch = "oidc_email_mismatch",
     OidcEmailMissing = "oidc_email_missing",
     OidcIdentityLinkedElsewhere = "oidc_identity_linked_elsewhere",
@@ -215,6 +217,9 @@ error_codes! {
     SavedSearchNameTaken = "saved_search_name_taken",
     ServiceUnavailable = "service_unavailable",
     SetupModeRequired = "setup_mode_required",
+    SignInDomainTaken = "sign_in_domain_taken",
+    SignInDomainUnknown = "sign_in_domain_unknown",
+    SignInExpired = "sign_in_expired",
     SolutionPackApplicationFailed = "solution_pack_application_failed",
     SolutionPackApplicationInvalid = "solution_pack_application_invalid",
     SolutionPackPlanExpired = "solution_pack_plan_expired",
@@ -231,6 +236,12 @@ error_codes! {
     StorageUnavailable = "storage_unavailable",
     TextLengthInvalid = "text_length_invalid",
     TransitionConditionsUnmet = "transition_conditions_unmet",
+    TwoStepAlreadyEnabled = "two_step_already_enabled",
+    TwoStepCodeInvalid = "two_step_code_invalid",
+    TwoStepEnrollmentRequired = "two_step_enrollment_required",
+    TwoStepNotEnabled = "two_step_not_enabled",
+    TwoStepRequired = "two_step_required",
+    TwoStepUnavailable = "two_step_unavailable",
     Unauthenticated = "unauthenticated",
     UniqueKeyConflict = "unique_key_conflict",
     UniqueKeyDuplicates = "unique_key_duplicates",
@@ -243,6 +254,7 @@ error_codes! {
     WorkspaceNotSuspended = "workspace_not_suspended",
     WorkspaceOwnerExists = "workspace_owner_exists",
     WorkspaceSuspended = "workspace_suspended",
+    WorkspaceSwitchRequiresSignIn = "workspace_switch_requires_sign_in",
 }
 
 impl std::fmt::Display for ErrorCode {
@@ -486,6 +498,17 @@ impl RepositoryError {
             Self::BootstrapWorkspaceProtected => plain(Conflict, Code::BootstrapWorkspaceProtected),
             Self::PasswordSignInDisabled => plain(Forbidden, Code::PasswordSignInDisabled),
             Self::AccountChangeRefused => plain(Forbidden, Code::AccountChangeRefused),
+            Self::TwoStepUnavailable => plain(Unavailable, Code::TwoStepUnavailable),
+            Self::TwoStepAlreadyEnabled => plain(Conflict, Code::TwoStepAlreadyEnabled),
+            Self::TwoStepNotEnabled => plain(Conflict, Code::TwoStepNotEnabled),
+            Self::TwoStepCodeInvalid => plain(Unprocessable, Code::TwoStepCodeInvalid),
+            Self::TwoStepRequired => plain(Conflict, Code::TwoStepRequired),
+            Self::NoActiveWorkspace => plain(Forbidden, Code::NoActiveWorkspace),
+            Self::WorkspaceSwitchNeedsSignIn => {
+                plain(Conflict, Code::WorkspaceSwitchRequiresSignIn)
+            }
+            Self::SignInDomainTaken => plain(Conflict, Code::SignInDomainTaken),
+            Self::InvalidSignInDomain => plain(Unprocessable, Code::InvalidSignInDomain),
             Self::IdentityLinkedElsewhere => plain(Conflict, Code::OidcIdentityLinkedElsewhere),
             Self::InvitationEmailMismatch => plain(Unprocessable, Code::OidcEmailMismatch),
             Self::IdentityProviderSecretRequired => {

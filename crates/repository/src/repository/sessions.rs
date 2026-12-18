@@ -9,7 +9,13 @@ use attricat_domain::{
 
 use crate::account::{ActionTokenDigest, LifecycleActionPurpose, PasswordHash, SessionDigest};
 
-use crate::{activity_metrics::RateLimiterKind, constants::LOGIN_ATTEMPTS_PER_WINDOW};
+use crate::{
+    activity_metrics::RateLimiterKind,
+    constants::{
+        CLIENT_LOGIN_FAILURES_PER_WINDOW, LOGIN_ATTEMPTS_PER_WINDOW,
+        MAX_SIGN_IN_DEVICES_PER_ACCOUNT, TWO_STEP_FAILURES_PER_WINDOW,
+    },
+};
 
 use super::{AttricatRepository, RepositoryError, oidc_sign_in::NewOidcSession, stored_code};
 
@@ -64,6 +70,28 @@ pub struct LocalLoginCredential {
     pub credential_version: i32,
 }
 
+/// The account versions a password was proven against, which a session
+/// issued for it depends on.
+pub trait PasswordProof {
+    /// The user, its security version and its credential version.
+    fn proven_versions(&self) -> (Uuid, i32, i32);
+}
+
+impl PasswordProof for LocalLoginCredential {
+    fn proven_versions(&self) -> (Uuid, i32, i32) {
+        (self.user_id, self.security_version, self.credential_version)
+    }
+}
+
+/// A new password session's secrets and lifetime.
+pub struct NewPasswordSession<'a> {
+    pub session: &'a SessionDigest,
+    pub csrf: &'a SessionDigest,
+    pub expires_at: DateTime<Utc>,
+    /// The sign-in proved a two-step code too.
+    pub two_step_verified: bool,
+}
+
 pub struct ValidBrowserSession {
     pub user_id: Uuid,
     pub workspace_id: Uuid,
@@ -77,6 +105,9 @@ pub struct ValidBrowserSession {
     pub workspace_suspended: bool,
     /// The session workspace's cache generations.
     pub generations: super::WorkspaceGenerations,
+    /// The workspace requires two-step login and this password session has
+    /// not passed it, so it may only set it up or prove it.
+    pub two_step_pending: bool,
 }
 
 pub struct DiscoveredWorkspace {
@@ -305,6 +336,11 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             .bind(token_user_id)
             .execute(&mut *tx)
             .await?;
+        // And the browsers it signed in from, which throttling trusts.
+        sqlx::query("DELETE FROM sign_in_devices WHERE user_id = $1")
+            .bind(token_user_id)
+            .execute(&mut *tx)
+            .await?;
         self.commit_mutation(tx).await
     }
 
@@ -341,6 +377,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         credential: &LocalLoginCredential,
         workspace_id: Uuid,
         password_hash: &PasswordHash,
+        previous_session: &SessionDigest,
         session_id: Uuid,
         session: &SessionDigest,
         csrf: &SessionDigest,
@@ -348,6 +385,14 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
     ) -> Result<(), RepositoryError> {
         let mut tx = self.pool.begin().await?;
         Self::lock_workspace_for_session_on(&mut tx, workspace_id).await?;
+        // The replacement keeps the second step the caller's sign-in passed.
+        let two_step_verified: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM browser_sessions WHERE session_digest = $1 AND user_id = $2 AND two_step_verified_at IS NOT NULL)",
+        )
+        .bind(previous_session.as_ref())
+        .bind(credential.user_id)
+        .fetch_one(&mut *tx)
+        .await?;
         let user_updated = sqlx::query("UPDATE users SET security_version = security_version + 1, updated_at = clock_timestamp() WHERE id = $1 AND security_version = $2 AND state = 'active'")
             .bind(credential.user_id)
             .bind(credential.security_version)
@@ -383,14 +428,20 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             session_id,
             &changed,
             workspace_id,
-            session,
-            csrf,
-            expires_at,
+            NewPasswordSession {
+                session,
+                csrf,
+                expires_at,
+                two_step_verified,
+            },
         )
         .await?;
         self.commit_mutation(tx).await
     }
 
+    /// Counts a password attempt against an account's budget: the budget of
+    /// browsers that never signed in to it, the budget of one browser that
+    /// did, or the budget of password changes; `key` says which.
     pub async fn reserve_login_attempt(
         &self,
         key: &SessionDigest,
@@ -400,6 +451,81 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             failures <= LOGIN_ATTEMPTS_PER_WINDOW,
             RateLimiterKind::Login,
         ))
+    }
+
+    /// Counts a password attempt from one client address, across accounts.
+    pub async fn reserve_client_login_attempt(
+        &self,
+        key: &SessionDigest,
+    ) -> Result<bool, RepositoryError> {
+        let failures = self.count_attempt(RateLimitTable::Login, key).await?;
+        Ok(admitted(
+            failures <= CLIENT_LOGIN_FAILURES_PER_WINDOW,
+            RateLimiterKind::LoginClient,
+        ))
+    }
+
+    /// Counts a wrong two-step code for an account.
+    pub async fn reserve_two_step_attempt(
+        &self,
+        key: &SessionDigest,
+    ) -> Result<bool, RepositoryError> {
+        let failures = self.count_attempt(RateLimitTable::Login, key).await?;
+        Ok(admitted(
+            failures <= TWO_STEP_FAILURES_PER_WINDOW,
+            RateLimiterKind::TwoStep,
+        ))
+    }
+
+    /// Takes back one attempt counted under `key`, for one that succeeded.
+    /// Unlike clearing, it leaves the failures others made in the window.
+    pub async fn refund_login_attempt(&self, key: &SessionDigest) -> Result<(), RepositoryError> {
+        let mut tx = self.pool.begin().await?;
+        sqlx::query("UPDATE browser_login_rate_limits SET failures = greatest(failures - 1, 0) WHERE key_digest = $1")
+            .bind(key.as_ref())
+            .execute(&mut *tx)
+            .await?;
+        self.commit_mutation(tx).await
+    }
+
+    /// Whether the browser holding `device` has signed in to the account with
+    /// this email before, recently enough to still be remembered.
+    pub async fn is_known_sign_in_device(
+        &self,
+        device: &SessionDigest,
+        email: &str,
+    ) -> Result<bool, RepositoryError> {
+        Ok(sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM sign_in_devices d JOIN users u ON u.id = d.user_id WHERE d.device_digest = $1 AND u.email = lower(btrim($2)) AND d.expires_at > clock_timestamp())",
+        )
+        .bind(device.as_ref())
+        .bind(email)
+        .fetch_one(&self.pool)
+        .await?)
+    }
+
+    /// Remembers that the browser holding `device` signed in to `user_id`,
+    /// until `expires_at`, forgetting the account's oldest browsers beyond
+    /// [`MAX_SIGN_IN_DEVICES_PER_ACCOUNT`].
+    pub async fn remember_sign_in_device(
+        &self,
+        device: &SessionDigest,
+        user_id: Uuid,
+        expires_at: DateTime<Utc>,
+    ) -> Result<(), RepositoryError> {
+        let mut tx = self.pool.begin().await?;
+        sqlx::query("INSERT INTO sign_in_devices (device_digest, user_id, expires_at) VALUES ($1, $2, $3) ON CONFLICT (device_digest, user_id) DO UPDATE SET last_signed_in_at = clock_timestamp(), expires_at = EXCLUDED.expires_at")
+            .bind(device.as_ref())
+            .bind(user_id)
+            .bind(expires_at)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("DELETE FROM sign_in_devices WHERE user_id = $1 AND device_digest IN (SELECT device_digest FROM sign_in_devices WHERE user_id = $1 ORDER BY last_signed_in_at DESC OFFSET $2)")
+            .bind(user_id)
+            .bind(MAX_SIGN_IN_DEVICES_PER_ACCOUNT)
+            .execute(&mut *tx)
+            .await?;
+        self.commit_mutation(tx).await
     }
 
     pub async fn clear_login_failures(&self, key: &SessionDigest) -> Result<(), RepositoryError> {
@@ -428,9 +554,12 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             id,
             credential,
             workspace_id,
-            session,
-            csrf,
-            expires_at,
+            NewPasswordSession {
+                session,
+                csrf,
+                expires_at,
+                two_step_verified: false,
+            },
         )
         .await?;
         self.commit_mutation(tx).await?;
@@ -439,24 +568,22 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
 
     /// The caller holds the workspace lock, so a restriction turned on now
     /// cannot miss a session that appears just after it ended the others.
-    #[allow(clippy::too_many_arguments)]
-    async fn issue_login_session_on(
+    pub(super) async fn issue_login_session_on(
         &self,
         tx: &mut Transaction<'_, Postgres>,
         id: Uuid,
-        credential: &LocalLoginCredential,
+        credential: &impl PasswordProof,
         workspace_id: Uuid,
-        session: &SessionDigest,
-        csrf: &SessionDigest,
-        expires_at: DateTime<Utc>,
+        new: NewPasswordSession<'_>,
     ) -> Result<(), RepositoryError> {
+        let (user_id, security_version, credential_version) = credential.proven_versions();
         if Self::passwords_restricted_on(tx, workspace_id).await?
-            && !Self::active_owner_on(tx, credential.user_id, workspace_id).await?
+            && !Self::active_owner_on(tx, user_id, workspace_id).await?
         {
             return Err(RepositoryError::PasswordSignInDisabled);
         }
-        let result = sqlx::query("INSERT INTO browser_sessions (id, user_id, workspace_id, issued_security_version, issued_credential_version, session_digest, csrf_digest, expires_at) SELECT $1, $2, $3, $4, $5, $6, $7, $8 WHERE EXISTS (SELECT 1 FROM users u JOIN local_password_credentials c ON c.user_id = u.id JOIN workspace_memberships m ON m.user_id = u.id WHERE u.id = $2 AND u.kind = 'person' AND u.state = 'active' AND u.security_version = $4 AND c.credential_version = $5 AND m.workspace_id = $3 AND m.state = 'active')")
-            .bind(id).bind(credential.user_id).bind(workspace_id).bind(credential.security_version).bind(credential.credential_version).bind(session.as_ref()).bind(csrf.as_ref()).bind(expires_at)
+        let result = sqlx::query("INSERT INTO browser_sessions (id, user_id, workspace_id, issued_security_version, issued_credential_version, session_digest, csrf_digest, expires_at, two_step_verified_at) SELECT $1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $9 THEN clock_timestamp() END WHERE EXISTS (SELECT 1 FROM users u JOIN local_password_credentials c ON c.user_id = u.id JOIN workspace_memberships m ON m.user_id = u.id WHERE u.id = $2 AND u.kind = 'person' AND u.state = 'active' AND u.security_version = $4 AND c.credential_version = $5 AND m.workspace_id = $3 AND m.state = 'active')")
+            .bind(id).bind(user_id).bind(workspace_id).bind(security_version).bind(credential_version).bind(new.session.as_ref()).bind(new.csrf.as_ref()).bind(new.expires_at).bind(new.two_step_verified)
             .execute(&mut **tx)
             .await?;
         if result.rows_affected() != 1 {
@@ -499,9 +626,12 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             id,
             credential,
             workspace_id,
-            session,
-            csrf,
-            expires_at,
+            NewPasswordSession {
+                session,
+                csrf,
+                expires_at,
+                two_step_verified: false,
+            },
         )
         .await?;
         self.commit_mutation(tx).await
@@ -580,7 +710,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
     ) -> Result<Option<ValidBrowserSession>, RepositoryError> {
         let row = sqlx::query(
             // no-workspace-filter: the secret session digest selects the session and so its workspace
-            "SELECT s.user_id, s.workspace_id, s.csrf_digest, (w.deleted_at IS NULL) AS workspace_active, (w.suspended_at IS NOT NULL) AS workspace_suspended, w.attricat_generation, w.contexts_generation, w.extensions_generation, w.access_generation FROM browser_sessions s JOIN users u ON u.id = s.user_id LEFT JOIN local_password_credentials c ON c.user_id = u.id JOIN workspace_memberships m ON m.user_id = u.id AND m.workspace_id = s.workspace_id JOIN workspaces w ON w.id = s.workspace_id WHERE s.session_digest = $1 AND s.revoked_at IS NULL AND s.expires_at > clock_timestamp() AND u.kind = 'person' AND u.state = 'active' AND u.security_version = s.issued_security_version AND (s.auth_method <> $2 OR c.credential_version = s.issued_credential_version) AND m.state = 'active'",
+            "SELECT s.user_id, s.workspace_id, s.csrf_digest, (w.deleted_at IS NULL) AS workspace_active, (w.suspended_at IS NOT NULL) AS workspace_suspended, (w.two_step_required AND s.auth_method = $2 AND s.two_step_verified_at IS NULL) AS two_step_pending, w.attricat_generation, w.contexts_generation, w.extensions_generation, w.access_generation FROM browser_sessions s JOIN users u ON u.id = s.user_id LEFT JOIN local_password_credentials c ON c.user_id = u.id JOIN workspace_memberships m ON m.user_id = u.id AND m.workspace_id = s.workspace_id JOIN workspaces w ON w.id = s.workspace_id WHERE s.session_digest = $1 AND s.revoked_at IS NULL AND s.expires_at > clock_timestamp() AND u.kind = 'person' AND u.state = 'active' AND u.security_version = s.issued_security_version AND (s.auth_method <> $2 OR c.credential_version = s.issued_credential_version) AND m.state = 'active'",
         )
         .bind(session.as_ref())
         .bind(SessionAuthMethod::LocalPassword.as_str())
@@ -594,6 +724,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
                     .map_err(|_| sqlx::Error::Protocol("stored csrf digest is invalid".into()))?,
                 workspace_active: row.try_get("workspace_active")?,
                 workspace_suspended: row.try_get("workspace_suspended")?,
+                two_step_pending: row.try_get("two_step_pending")?,
                 generations: super::WorkspaceGenerations {
                     attricat_generation: row.try_get("attricat_generation")?,
                     contexts_generation: row.try_get("contexts_generation")?,
@@ -628,7 +759,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             RepositoryError::NotFound("browser session"),
         )
         .await?;
-        let previous_row = sqlx::query("SELECT user_id, auth_method, authenticated_at, issued_security_version, issued_credential_version FROM browser_sessions WHERE session_digest = $1 AND workspace_id = $2 AND revoked_at IS NULL AND expires_at > clock_timestamp() AND authenticated_at > clock_timestamp() - ($3 * interval '1 hour') FOR UPDATE")
+        let previous_row = sqlx::query("SELECT user_id, auth_method, authenticated_at, issued_security_version, issued_credential_version, two_step_verified_at FROM browser_sessions WHERE session_digest = $1 AND workspace_id = $2 AND revoked_at IS NULL AND expires_at > clock_timestamp() AND authenticated_at > clock_timestamp() - ($3 * interval '1 hour') FOR UPDATE")
             .bind(previous.as_ref()).bind(workspace_id).bind(SESSION_MAX_AGE_HOURS as f64).fetch_optional(&mut *tx).await?;
         let Some(previous_row) = previous_row else {
             return Err(RepositoryError::NotFound("browser session"));
@@ -636,13 +767,14 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         let user_id: Uuid = previous_row.try_get("user_id")?;
         sqlx::query("UPDATE browser_sessions SET revoked_at = clock_timestamp(), rotated_at = clock_timestamp() WHERE session_digest = $1 AND workspace_id = $2")
             .bind(previous.as_ref()).bind(workspace_id).execute(&mut *tx).await?;
-        sqlx::query("INSERT INTO browser_sessions (id, user_id, workspace_id, auth_method, authenticated_at, issued_security_version, issued_credential_version, session_digest, csrf_digest, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, LEAST($10, $5 + ($11 * interval '1 hour')))")
+        sqlx::query("INSERT INTO browser_sessions (id, user_id, workspace_id, auth_method, authenticated_at, issued_security_version, issued_credential_version, session_digest, csrf_digest, expires_at, two_step_verified_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, LEAST($10, $5 + ($11 * interval '1 hour')), $12)")
             .bind(id).bind(user_id).bind(workspace_id)
             .bind(previous_row.try_get::<String, _>("auth_method")?)
             .bind(previous_row.try_get::<DateTime<Utc>, _>("authenticated_at")?)
             .bind(previous_row.try_get::<i32, _>("issued_security_version")?)
             .bind(previous_row.try_get::<Option<i32>, _>("issued_credential_version")?)
             .bind(session.as_ref()).bind(csrf.as_ref()).bind(expires_at).bind(SESSION_MAX_AGE_HOURS as f64)
+            .bind(previous_row.try_get::<Option<DateTime<Utc>>, _>("two_step_verified_at")?)
             .execute(&mut *tx).await?;
         self.commit_mutation(tx).await?;
         Ok(())

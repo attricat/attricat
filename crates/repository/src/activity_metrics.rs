@@ -19,8 +19,14 @@ const OPERATION_LABEL: &str = "operation";
 /// A request rate limiter, the `limiter` label.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RateLimiterKind {
-    /// Password guesses per account: sign-in and password change.
+    /// Password guesses per account from browsers that never signed in to
+    /// it, per account and browser from those that did, and per account in
+    /// a password change.
     Login,
+    /// Failed password sign-ins per client address.
+    LoginClient,
+    /// Wrong two-step login codes per account.
+    TwoStep,
     /// Unknown workspace identifiers per identifier.
     WorkspaceDiscovery,
     /// Single sign-on starts per client address.
@@ -33,6 +39,8 @@ impl RateLimiterKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Login => "login",
+            Self::LoginClient => "login_client",
+            Self::TwoStep => "two_step",
             Self::WorkspaceDiscovery => "workspace_discovery",
             Self::OidcStart => "oidc_start",
             Self::PasswordReset => "password_reset",

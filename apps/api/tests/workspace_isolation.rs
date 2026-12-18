@@ -1045,6 +1045,10 @@ const UNREAD: &[(&str, &str)] = &[
     ),
     ("/auth/oidc/link", "single sign-on is off in this server"),
     (
+        "/auth/workspaces",
+        "needs a browser session, and lists every workspace of the signed-in account by design; sign_in_steps covers it",
+    ),
+    (
         "/workspace/identity-provider",
         "single sign-on is off in this server",
     ),

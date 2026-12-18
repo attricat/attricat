@@ -565,6 +565,7 @@ async fn start_configured_server(
         demo_mode: false,
         setup_mode: false,
         oidc: None,
+        client_ip_header: None,
         operator_token: None,
         bootstrap_workspace_id: bootstrap_workspace_id(),
         metrics_token: Some(OperatorToken::new(METRICS_TOKEN)),

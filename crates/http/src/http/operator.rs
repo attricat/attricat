@@ -94,6 +94,14 @@ pub(super) fn routes(state: AppState) -> Router<AppState> {
             get(get_workspace_controls).put(put_workspace_controls),
         )
         .route(
+            "/operator/workspaces/{workspace_id}/members/{user_id}/two-step",
+            axum::routing::delete(reset_member_two_step),
+        )
+        .route(
+            "/operator/workspaces/{workspace_id}/sign-in-domains",
+            get(get_sign_in_domains).put(put_sign_in_domains),
+        )
+        .route(
             "/operator/workspaces/{workspace_id}/identity-provider",
             get(get_identity_provider)
                 .put(put_identity_provider)
@@ -406,6 +414,49 @@ async fn delete_identity_provider(
 ) -> Result<StatusCode, ApiError> {
     let repository = workspace_repository(&state, workspace_id).await?;
     delete_provider(&repository).await
+}
+
+#[derive(Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+struct SignInDomains {
+    /// Email domains whose people sign on through this workspace's provider.
+    domains: Vec<String>,
+}
+
+/// Removes a member's two-step login, for someone who lost both their app
+/// and their recovery codes. The operator must have checked who asks.
+async fn reset_member_two_step(
+    State(state): State<AppState>,
+    ApiPath((workspace_id, user_id)): ApiPath<(Uuid, Uuid)>,
+) -> Result<axum::http::StatusCode, ApiError> {
+    workspace_repository(&state, workspace_id)
+        .await?
+        .reset_member_two_step(user_id)
+        .await?;
+    Ok(axum::http::StatusCode::NO_CONTENT)
+}
+
+async fn get_sign_in_domains(
+    State(state): State<AppState>,
+    ApiPath(workspace_id): ApiPath<Uuid>,
+) -> Result<Json<SignInDomains>, ApiError> {
+    let repository = workspace_repository(&state, workspace_id).await?;
+    Ok(Json(SignInDomains {
+        domains: repository.sign_in_domains().await?,
+    }))
+}
+
+/// Replaces the domains routed to the workspace. Attricat does not check
+/// that the workspace owns them, so the caller must.
+async fn put_sign_in_domains(
+    State(state): State<AppState>,
+    ApiPath(workspace_id): ApiPath<Uuid>,
+    ApiJson(input): ApiJson<SignInDomains>,
+) -> Result<Json<SignInDomains>, ApiError> {
+    let repository = workspace_repository(&state, workspace_id).await?;
+    Ok(Json(SignInDomains {
+        domains: repository.replace_sign_in_domains(&input.domains).await?,
+    }))
 }
 
 async fn load_workspace(

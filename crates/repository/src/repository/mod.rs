@@ -174,7 +174,18 @@ mod sealing;
 mod search_page;
 mod search_scope;
 mod sessions;
-pub use sessions::{DiscoveredWorkspace, STALE_PASSWORD_CREDENTIAL};
+pub use sessions::{DiscoveredWorkspace, NewPasswordSession, STALE_PASSWORD_CREDENTIAL};
+mod sign_in_domains;
+pub use sign_in_domains::{MAX_SIGN_IN_DOMAINS_PER_WORKSPACE, email_domain};
+mod sign_in_tickets;
+pub use sign_in_tickets::{
+    AccountWorkspace, NewSignInTicket, SIGN_IN_TICKET, SignInTicket, TicketTwoStep, WorkspaceSwitch,
+};
+mod two_step;
+pub use two_step::{
+    RECOVERY_CODE_COUNT, TOTP_DIGITS, TotpEnrolment, TwoStepMethod, TwoStepRequirement,
+    TwoStepStatus, is_totp_code, totp_code_for, two_step_available, use_two_step_credential_key,
+};
 mod solution_packs;
 mod status;
 mod structural_constraints;

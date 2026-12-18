@@ -133,6 +133,9 @@ pub(super) async fn authorize(
     // `token_permissions` is the authenticated token's permission set (None
     // for sessions); `active_principal` is already known for browser sessions,
     // whose validation covers the same user, membership and workspace state.
+    // A password session in a workspace that requires two-step login, which
+    // has not passed it yet, may only set it up or prove it.
+    let mut two_step_pending = false;
     let (
         principal,
         workspace,
@@ -211,6 +214,7 @@ pub(super) async fn authorize(
                 return Err(ApiError::csrf_failed());
             }
         }
+        two_step_pending = session.two_step_pending;
         (
             session.user_id,
             session.workspace_id,
@@ -247,6 +251,9 @@ pub(super) async fn authorize(
         .get::<axum::extract::MatchedPath>()
         .map(|matched| super::canonical_route(matched.as_str()))
         .unwrap_or(path);
+    if two_step_pending && !is_two_step_setup_route(matched) {
+        return Err(ApiError::two_step_enrollment_required());
+    }
     // An invitee can have no membership yet, so acceptance deliberately skips
     // the active-membership policy while retaining normal credential validation.
     let accepting_invitation = matched == ACCEPT_INVITATION_ROUTE;
@@ -358,6 +365,14 @@ fn is_self_service_route(route: &str) -> bool {
             | LOGOUT_ROUTE
             | "/auth/renew"
             | "/auth/password"
+            | "/auth/workspaces"
+            | "/auth/workspaces/switch"
+            | "/auth/two-step"
+            | "/auth/two-step/totp"
+            | "/auth/two-step/totp/confirm"
+            | "/auth/two-step/recovery-codes"
+            | "/auth/two-step/disable"
+            | "/auth/two-step/verify"
             | "/auth/oidc/link"
             // A browser session deciding a command-line login; approving
             // also needs `tokens.manage`, which the handler checks.
@@ -370,6 +385,25 @@ fn is_self_service_route(route: &str) -> bool {
             | "/notifications/unread-count"
             | "/notifications/read-all"
             | "/notifications/{notification_id}"
+    )
+}
+
+/// Routes a session may use before passing the two-step login its workspace
+/// requires: its own description, setting two-step login up or proving it,
+/// display preferences, and leaving.
+fn is_two_step_setup_route(route: &str) -> bool {
+    matches!(
+        route,
+        "/auth/session"
+            | "/auth/preferences"
+            | "/auth/logout"
+            | "/auth/renew"
+            | "/auth/workspaces"
+            | "/auth/workspaces/switch"
+            | "/auth/two-step"
+            | "/auth/two-step/totp"
+            | "/auth/two-step/totp/confirm"
+            | "/auth/two-step/verify"
     )
 }
 
@@ -395,6 +429,8 @@ fn is_public_route(path: &str) -> bool {
         // The OAuth callback carries a single-use, unguessable state.
         "/public/extension-oauth/callback"
             | "/auth/login"
+            | "/auth/login/two-step"
+            | "/auth/login/workspace"
             | "/auth/discover"
             | "/auth/oidc/start"
             | "/auth/oidc/invitation"

@@ -113,6 +113,7 @@ mod schemas;
 mod search_presence;
 mod security_hardening;
 mod session_revocation_races;
+mod sign_in_steps;
 mod signed_movements;
 mod solution_pack_migrations;
 mod solution_pack_seeds;

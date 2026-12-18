@@ -87,7 +87,6 @@ async fn start(pool: &PgPool) -> Harness {
                 callback_url: CALLBACK.parse().unwrap(),
                 allowed_private_hosts: vec!["127.0.0.1".to_owned()].into(),
                 extra_root_certificates_pem: None,
-                client_ip_header: None,
                 starting_metadata: Default::default(),
             });
         })
@@ -324,6 +323,82 @@ async fn a_linked_identity_signs_in_without_a_password(pool: PgPool) {
             .await
             .unwrap();
     assert_eq!(sign_outs, 1);
+    harness.server.abort();
+    harness.provider.server.abort();
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn an_email_domain_routes_single_sign_on_without_an_identifier(pool: PgPool) {
+    let harness = start(&pool).await;
+    harness.configure(bootstrap_workspace_id()).await;
+    let (user, _) = harness.sso_member("sso@example.test").await;
+    harness.link(user, "subject-1").await;
+    harness
+        .provider
+        .sign_in_as(FakeLogin::new("subject-1", "sso@example.test"))
+        .await;
+    let routed = client()
+        .put(format!(
+            "{}/operator/workspaces/{}/sign-in-domains",
+            harness.base_url,
+            bootstrap_workspace_id()
+        ))
+        .bearer_auth(OPERATOR_SECRET)
+        .json(&json!({ "domains": ["example.test"] }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(routed.status(), StatusCode::OK);
+    let by_email = json!({ "email": "SSO@Example.test" });
+    // A routed domain whose provider is not on yet is answered like any
+    // other domain nobody routed.
+    let unknown = expect_error(
+        harness
+            .begin(
+                &mut Browser::default(),
+                &json!({ "email": "someone@unrouted.test" }),
+            )
+            .await,
+        StatusCode::NOT_FOUND,
+        "sign_in_domain_unknown",
+    )
+    .await;
+    let disabled = expect_error(
+        harness.begin(&mut Browser::default(), &by_email).await,
+        StatusCode::NOT_FOUND,
+        "sign_in_domain_unknown",
+    )
+    .await;
+    assert_eq!(unknown, disabled);
+    harness.enable(bootstrap_workspace_id()).await;
+
+    let mut browser = Browser::default();
+    let response = harness.begin(&mut browser, &by_email).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let started: Value = response.json().await.unwrap();
+    let authorization_url = Url::parse(started["authorization_url"].as_str().unwrap()).unwrap();
+    assert!(
+        authorization_url
+            .query_pairs()
+            .any(|(name, value)| name == "login_hint" && value == "SSO@Example.test")
+    );
+    let query = harness.visit_provider(authorization_url.as_str()).await;
+    let location = harness.call_back(&mut browser, &query).await;
+    assert_eq!(error_of(&location), None);
+    let session: Value = harness.session_of(&browser).await.json().await.unwrap();
+    assert_eq!(session["login_identifier"], "default.local");
+    // Naming both, or neither, is refused.
+    expect_error(
+        harness
+            .begin(
+                &mut Browser::default(),
+                &json!({ "email": "sso@example.test", "login_identifier": "default.local" }),
+            )
+            .await,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "invalid_input",
+    )
+    .await;
     harness.server.abort();
     harness.provider.server.abort();
 }
@@ -658,7 +733,6 @@ async fn an_unsafe_provider_address_is_refused(pool: PgPool) {
                 callback_url: CALLBACK.parse().unwrap(),
                 allowed_private_hosts: Vec::new().into(),
                 extra_root_certificates_pem: None,
-                client_ip_header: None,
                 starting_metadata: Default::default(),
             });
         },
@@ -2102,9 +2176,9 @@ async fn sign_on_starts_are_limited_per_client_behind_a_trusted_proxy(pool: PgPo
                 callback_url: CALLBACK.parse().unwrap(),
                 allowed_private_hosts: Vec::new().into(),
                 extra_root_certificates_pem: None,
-                client_ip_header: Some("x-forwarded-for".parse().unwrap()),
                 starting_metadata: Default::default(),
             });
+            state.client_ip_header = Some("x-forwarded-for".parse().unwrap());
         },
     )
     .await;

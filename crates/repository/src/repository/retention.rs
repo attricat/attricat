@@ -480,6 +480,22 @@ impl<S: RepositoryScope> AttricatRepository<S> {
                 limit,
             )
             .await?;
+        // As are password sign-ins that stopped before their last step.
+        deleted += self
+            .purge_with(
+                "WITH expired AS (SELECT id FROM sign_in_tickets WHERE expires_at <= clock_timestamp() LIMIT $1 FOR UPDATE SKIP LOCKED) DELETE FROM sign_in_tickets WHERE id IN (SELECT id FROM expired)",
+                None,
+                limit,
+            )
+            .await?;
+        // And browsers that have not signed in for a long time.
+        deleted += self
+            .purge_with(
+                "WITH expired AS (SELECT device_digest, user_id FROM sign_in_devices WHERE expires_at <= clock_timestamp() LIMIT $1 FOR UPDATE SKIP LOCKED) DELETE FROM sign_in_devices d USING expired e WHERE d.device_digest = e.device_digest AND d.user_id = e.user_id",
+                None,
+                limit,
+            )
+            .await?;
         // As are command-line logins nobody redeemed.
         deleted += self
             .purge_with(

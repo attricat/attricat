@@ -53,6 +53,7 @@ mod system;
 mod tag_colors;
 mod teams;
 mod tokens;
+mod two_step;
 mod workflows;
 mod workspace_navigation;
 
@@ -155,6 +156,10 @@ pub struct AppState {
     /// Single sign-on settings; workspaces cannot sign in through a provider
     /// without them.
     pub oidc: Option<OidcSettings>,
+    /// The header a trusted reverse proxy puts the client's address in.
+    /// Sign-in attempts and sign-on starts are limited per client only when
+    /// this says who that is.
+    pub client_ip_header: Option<axum::http::HeaderName>,
     /// Enables the operator API when set.
     pub operator_token: Option<OperatorToken>,
     /// The workspace the deployment configures, which the operator cannot
@@ -203,9 +208,6 @@ pub struct OidcSettings {
     /// PEM certificates trusted for provider connections beyond the system
     /// roots, for a provider behind a corporate CA.
     pub extra_root_certificates_pem: Option<Arc<[u8]>>,
-    /// The header a trusted reverse proxy puts the client's address in. Sign-on
-    /// starts are rate limited per client only when this says who that is.
-    pub client_ip_header: Option<axum::http::HeaderName>,
     pub starting_metadata: oidc::StartingMetadataCache,
 }
 pub use self::client_config::{ClientConfig, FaroClientConfig, FaroConfig, InterfaceLanguage};

@@ -113,13 +113,14 @@ pub mod secret {
     pub const OPERATOR_API_TOKEN: &str = "operator_api_token";
     pub const API_METRICS_TOKEN: &str = "api_metrics_token";
     pub const IDENTITY_PROVIDER_CREDENTIAL_KEY: &str = "identity_provider_credential_key";
+    pub const TWO_STEP_CREDENTIAL_KEY: &str = "two_step_credential_key";
 }
 
 /// Environment variables named after a secret. Startup refuses them rather
 /// than silently ignoring a credential an operator meant to apply.
 /// `DATABASE_URL` is absent: SQLx tooling and tests still read it, so the
 /// binaries ignore it instead.
-const SECRET_VARIABLES: [(&str, &str); 11] = [
+const SECRET_VARIABLES: [(&str, &str); 12] = [
     ("S3_SECRET_ACCESS_KEY", secret::S3_SECRET_ACCESS_KEY),
     ("SMTP_PASSWORD", secret::SMTP_PASSWORD),
     ("LLM_API_KEY", secret::LLM_API_KEY),
@@ -143,6 +144,7 @@ const SECRET_VARIABLES: [(&str, &str); 11] = [
         "IDENTITY_PROVIDER_CREDENTIAL_KEY",
         secret::IDENTITY_PROVIDER_CREDENTIAL_KEY,
     ),
+    ("TWO_STEP_CREDENTIAL_KEY", secret::TWO_STEP_CREDENTIAL_KEY),
 ];
 
 /// Every setting the binaries read. Each binary loads all of it, so one
@@ -187,8 +189,6 @@ pub struct DatabaseConfig {
 pub struct OidcConfig {
     /// `OIDC_CALLBACK_URL`, ending in `/api/auth/oidc/callback`.
     pub callback_url: url::Url,
-    /// `TRUSTED_CLIENT_IP_HEADER`, set by the reverse proxy in front of the API.
-    pub client_ip_header: Option<axum::http::HeaderName>,
     /// `OIDC_ALLOWED_PRIVATE_HOSTS`, comma-separated.
     pub allowed_private_hosts: Vec<String>,
     /// The contents of the PEM file named by `OIDC_CA_FILE`.
@@ -220,6 +220,12 @@ pub struct HttpConfig {
     /// Bearer token of `/metrics`, which stays closed without it.
     pub api_metrics_token: Option<SecretString>,
     pub oidc: Option<OidcConfig>,
+    /// `TRUSTED_CLIENT_IP_HEADER`, set by the reverse proxy in front of the
+    /// API. Sign-in attempts are limited per client address only with it.
+    pub client_ip_header: Option<axum::http::HeaderName>,
+    /// The `two_step_credential_key` secret, which encrypts authenticator
+    /// secrets. Two-step login is unavailable without it.
+    pub two_step_credential_key: Option<[u8; 32]>,
     pub request_timeout: Duration,
     pub max_concurrent_requests: usize,
     pub default_body_limit: usize,
@@ -441,6 +447,19 @@ impl Config {
                 operator_api_token: operator_api_token(source)?,
                 api_metrics_token: source.secret(secret::API_METRICS_TOKEN)?,
                 oidc: oidc_config(source, web_url)?,
+                client_ip_header: source
+                    .var("TRUSTED_CLIENT_IP_HEADER")
+                    .map(str::parse)
+                    .transpose()
+                    .map_err(|_| "TRUSTED_CLIENT_IP_HEADER must be a valid header name")?,
+                two_step_credential_key: source
+                    .secret(secret::TWO_STEP_CREDENTIAL_KEY)?
+                    .map(|secret| {
+                        base64_key(&secret).ok_or(
+                            "the two_step_credential_key secret must be 32 base64-encoded bytes",
+                        )
+                    })
+                    .transpose()?,
                 request_timeout: Duration::from_secs(source.positive(
                     "HTTP_REQUEST_TIMEOUT_SECONDS",
                     DEFAULT_HTTP_REQUEST_TIMEOUT_SECONDS as u64,
@@ -812,14 +831,8 @@ fn oidc_config(
             fs::read(path).map_err(|error| format!("cannot read OIDC_CA_FILE {path}: {error}"))
         })
         .transpose()?;
-    let client_ip_header = source
-        .var("TRUSTED_CLIENT_IP_HEADER")
-        .map(str::parse)
-        .transpose()
-        .map_err(|_| "TRUSTED_CLIENT_IP_HEADER must be a valid header name")?;
     Ok(Some(OidcConfig {
         callback_url,
-        client_ip_header,
         allowed_private_hosts: source
             .var("OIDC_ALLOWED_PRIVATE_HOSTS")
             .unwrap_or_default()

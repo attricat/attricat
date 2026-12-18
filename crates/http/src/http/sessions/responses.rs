@@ -45,6 +45,9 @@ pub(in crate::http) struct SessionResponse {
     /// Whether the operator lets this workspace use agents. When `false`,
     /// agent routes answer `agents_disabled` and the web app hides agents.
     pub(super) agents_enabled: bool,
+    /// The workspace requires two-step login and this browser session has
+    /// not passed it: it may only set two-step login up or prove it.
+    pub(super) two_step_pending: bool,
 }
 
 #[derive(Serialize)]
@@ -129,16 +132,18 @@ pub(super) async fn session_response(
     session: &SessionSecret,
     csrf: &SessionSecret,
 ) -> Result<Response, ApiError> {
-    let mut response = Json(
-        session_response_payload_with_identifier(
-            state,
-            user_id,
-            workspace_id,
-            std::future::ready(Ok(login_identifier)),
-        )
-        .await?,
+    let mut payload = session_response_payload_with_identifier(
+        state,
+        user_id,
+        workspace_id,
+        std::future::ready(Ok(login_identifier)),
     )
-    .into_response();
+    .await?;
+    payload.two_step_pending = state
+        .repository
+        .session_two_step_pending(&session.digest())
+        .await?;
+    let mut response = Json(payload).into_response();
     append_session_cookies(&mut response, session, csrf, state.session_cookie_secure);
     Ok(response)
 }
@@ -225,6 +230,7 @@ async fn session_response_payload_with_identifier(
         capabilities,
         agents_configured: state.agent_provider.is_some(),
         agents_enabled: controls.agents_enabled,
+        two_step_pending: false,
     })
 }
 

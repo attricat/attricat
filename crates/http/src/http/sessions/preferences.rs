@@ -84,7 +84,7 @@ pub(in crate::http) async fn update_preferences(
     ScopedRepository(repository): ScopedRepository,
     ApiJson(request): ApiJson<PreferencesRequest>,
 ) -> Result<Json<SessionResponse>, ApiError> {
-    require_account_authority(&state, user_id, workspace_id, session).await?;
+    require_account_authority(&state, user_id, workspace_id, session.clone()).await?;
     let change = UserPreferencesChange {
         time_zone: validated(request.time_zone, validate_time_zone)?,
         language: validated(request.language, validate_language)?,
@@ -98,6 +98,7 @@ pub(in crate::http) async fn update_preferences(
         State(state),
         AuthenticatedPrincipal(user_id, token_id),
         ActiveWorkspace(workspace_id),
+        session,
     )
     .await
 }

@@ -457,6 +457,23 @@ fn account_routes() -> Router<AppState> {
         .route("/client-config", get(client_config::client_config))
         .route("/auth/discover", post(sessions::discover))
         .route("/auth/login", post(sessions::login))
+        .route("/auth/login/two-step", post(sessions::login_two_step))
+        .route("/auth/login/workspace", post(sessions::login_workspace))
+        .route("/auth/workspaces", get(sessions::account_workspaces))
+        .route("/auth/workspaces/switch", post(sessions::switch_workspace))
+        .route("/auth/two-step", get(two_step::status))
+        .route("/auth/two-step/totp", post(two_step::begin_totp))
+        .route("/auth/two-step/totp/confirm", post(two_step::confirm_totp))
+        .route(
+            "/auth/two-step/recovery-codes",
+            post(two_step::regenerate_recovery_codes),
+        )
+        .route("/auth/two-step/disable", post(two_step::disable))
+        .route("/auth/two-step/verify", post(two_step::verify_session))
+        .route(
+            "/workspace/two-step-requirement",
+            get(two_step::requirement).put(two_step::set_requirement),
+        )
         .route(
             "/auth/password-reset",
             post(sessions::request_password_reset),

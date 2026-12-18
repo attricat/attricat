@@ -621,3 +621,47 @@ fn numeric_configuration_is_positive_and_bounded() {
     }
     assert!(load(&secrets, &[("HTTP_MAX_CONCURRENT_REQUESTS", "0")]).is_err());
 }
+
+#[test]
+fn two_step_login_and_client_addresses_are_optional() {
+    let secrets = required_secrets();
+    let config = load(&secrets, &[]).unwrap();
+    assert!(config.http.two_step_credential_key.is_none());
+    assert!(config.http.client_ip_header.is_none());
+
+    // `AQEB…` is 32 bytes of 1.
+    let key = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
+    let with_key = Secrets::new(&[
+        (secret::DATABASE_URL, "postgres://db"),
+        (secret::S3_SECRET_ACCESS_KEY, "s3-secret"),
+        (secret::TWO_STEP_CREDENTIAL_KEY, key),
+    ]);
+    let config = load(
+        &with_key,
+        &[("TRUSTED_CLIENT_IP_HEADER", "X-Forwarded-For")],
+    )
+    .unwrap();
+    assert_eq!(config.http.two_step_credential_key, Some([1; 32]));
+    assert_eq!(
+        config.http.client_ip_header.unwrap().as_str(),
+        "x-forwarded-for"
+    );
+
+    let short_key = Secrets::new(&[
+        (secret::DATABASE_URL, "postgres://db"),
+        (secret::S3_SECRET_ACCESS_KEY, "s3-secret"),
+        (secret::TWO_STEP_CREDENTIAL_KEY, "c2hvcnQ="),
+    ]);
+    let error = |result: Result<Config, ConfigError>| match result {
+        Ok(_) => panic!("the configuration should be refused"),
+        Err(error) => error.to_string(),
+    };
+    assert!(error(load(&short_key, &[])).contains("two_step_credential_key"));
+    assert!(
+        error(load(
+            &secrets,
+            &[("TRUSTED_CLIENT_IP_HEADER", "not a header")]
+        ))
+        .contains("TRUSTED_CLIENT_IP_HEADER")
+    );
+}

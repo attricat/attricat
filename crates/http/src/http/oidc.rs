@@ -28,8 +28,8 @@ use chrono::Utc;
 use openidconnect::{
     AccessTokenHash, AuthenticationFlow, AuthorizationCode, ClientId, ClientSecret, CsrfToken,
     EndUserEmail, EndpointMaybeSet, EndpointNotSet, EndpointSet, HttpRequest, HttpResponse,
-    IssuerUrl, Nonce, OAuth2TokenResponse, PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope,
-    SubjectIdentifier,
+    IssuerUrl, LoginHint, Nonce, OAuth2TokenResponse, PkceCodeChallenge, PkceCodeVerifier,
+    RedirectUrl, Scope, SubjectIdentifier,
     core::{
         CoreAuthenticationFlow, CoreClient, CoreJwsSigningAlgorithm, CoreProviderMetadata,
         CoreResponseType, CoreTokenResponse,
@@ -54,7 +54,7 @@ use super::{
 };
 use crate::repository::{
     IdentityProviderSignIn, NewOidcLoginRequest, NewOidcSession, OidcIntent, OidcLoginRequest,
-    RepositoryError,
+    RepositoryError, email_domain,
 };
 
 const LOGIN_COOKIE: &str = "attricat_oidc";
@@ -124,7 +124,13 @@ impl StartingMetadataCache {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct StartRequest {
-    login_identifier: String,
+    /// The workspace, by its identifier.
+    #[serde(default)]
+    login_identifier: Option<String>,
+    /// Or the person's email address, whose domain the operator routed to a
+    /// workspace. It is also passed to the provider as a login hint.
+    #[serde(default)]
+    email: Option<String>,
     /// The secret from an invitation email, to accept it by signing in.
     invitation_secret: Option<String>,
 }
@@ -341,13 +347,14 @@ async fn begin(
     workspace_id: Uuid,
     provider: &IdentityProviderSignIn,
     intent: OidcIntent,
+    login_hint: Option<&str>,
 ) -> Result<Response, ApiError> {
     let settings = settings(state)?;
     let http = provider_client(settings, state.devtools_enabled);
     let metadata = settings.starting_metadata.get(provider, &http).await?;
     let client = provider_oidc_client(settings, workspace_id, provider, metadata)?;
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
-    let (authorization_url, csrf, nonce) = client
+    let mut request = client
         .authorize_url(
             CoreAuthenticationFlow::AuthorizationCode as AuthenticationFlow<CoreResponseType>,
             CsrfToken::new_random,
@@ -355,8 +362,11 @@ async fn begin(
         )
         .add_scope(Scope::new(SCOPE_EMAIL.to_owned()))
         .add_scope(Scope::new(SCOPE_PROFILE.to_owned()))
-        .set_pkce_challenge(challenge)
-        .url();
+        .set_pkce_challenge(challenge);
+    if let Some(login_hint) = login_hint {
+        request = request.set_login_hint(LoginHint::new(login_hint.to_owned()));
+    }
+    let (authorization_url, csrf, nonce) = request.url();
     // The provider's metadata chose this address and the browser is about to
     // be sent there, so a `javascript:` URL here would run on our origin.
     let scheme_allowed = authorization_url.scheme() == "https"
@@ -421,15 +431,8 @@ async fn start_sign_in(
     if state.demo_mode {
         return Err(ApiError::disabled_in_demo());
     }
-    let client = settings(state)?
-        .client_ip_header
-        .as_ref()
-        .and_then(|header| headers.get(header))
-        .and_then(|value| value.to_str().ok())
-        // A proxy appends the address it saw; earlier entries are the client's claims.
-        .and_then(|value| value.rsplit(',').next())
-        .map(str::trim)
-        .filter(|client| !client.is_empty());
+    settings(state)?;
+    let client = super::sessions::client_address(state, headers);
     if let Some(client) = client
         && !state
             .repository
@@ -440,21 +443,73 @@ async fn start_sign_in(
     {
         return Err(ApiError::rate_limited());
     }
-    let identifier = input.login_identifier.trim().to_lowercase();
-    let workspace = discover_workspace(state, &identifier).await?;
+    let (workspace_id, login_hint) = match (input.login_identifier, input.email) {
+        (Some(identifier), None) => {
+            let identifier = identifier.trim().to_lowercase();
+            (discover_workspace(state, &identifier).await?.id, None)
+        }
+        // An invitation names its workspace by identifier.
+        (None, Some(email)) if input.invitation_secret.is_none() => {
+            (workspace_for_email(state, &email).await?, Some(email))
+        }
+        _ => {
+            return Err(ApiError::invalid_input(
+                "name either login_identifier or email".to_owned(),
+            ));
+        }
+    };
     let provider = state
         .repository
-        .identity_provider_for_sign_in(workspace.id)
+        .identity_provider_for_sign_in(workspace_id)
         .await?
-        .filter(|provider| provider.enabled)
-        .ok_or_else(|| ApiError::not_found("single sign-on"))?;
+        .filter(|provider| provider.enabled);
+    let provider = match (provider, &login_hint) {
+        (Some(provider), _) => provider,
+        // A routed domain whose workspace has no provider on is answered
+        // like one that is not routed.
+        (None, Some(_)) => return Err(ApiError::sign_in_domain_unknown()),
+        (None, None) => return Err(ApiError::not_found("single sign-on")),
+    };
     let intent = match input.invitation_secret {
         Some(secret) => OidcIntent::Invitation {
             invitation_digest: digest(&secret),
         },
         None => OidcIntent::SignIn,
     };
-    begin(state, workspace.id, &provider, intent).await
+    begin(
+        state,
+        workspace_id,
+        &provider,
+        intent,
+        login_hint.as_deref().map(str::trim),
+    )
+    .await
+}
+
+/// The workspace an email address's domain is routed to. Lookups of domains
+/// nobody routed are limited like lookups of unknown identifiers. Neither
+/// answer says anything about the address itself.
+async fn workspace_for_email(state: &AppState, email: &str) -> Result<Uuid, ApiError> {
+    let domain = email_domain(email).ok_or_else(ApiError::sign_in_domain_unknown)?;
+    if let Some(workspace_id) = state
+        .repository
+        .workspace_for_sign_in_domain(&domain)
+        .await?
+    {
+        return Ok(workspace_id);
+    }
+    let rate_key = super::sessions::digest_login_key(&format!("sign-in-domain:{domain}"));
+    Err(
+        if state
+            .repository
+            .reserve_workspace_discovery_attempt(&rate_key)
+            .await?
+        {
+            ApiError::sign_in_domain_unknown()
+        } else {
+            ApiError::rate_limited()
+        },
+    )
 }
 
 #[derive(Deserialize)]
@@ -525,6 +580,7 @@ pub(super) async fn link(
         OidcIntent::Link {
             session_digest: session,
         },
+        None,
     )
     .await
 }

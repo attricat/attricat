@@ -99,6 +99,7 @@
     "invalid_rule_definition",
     "invalid_search_cursor",
     "invalid_search_sort",
+    "invalid_sign_in_domain",
     "invalid_system_metadata",
     "invalid_system_tags",
     "invalid_workflow_definition",
@@ -123,6 +124,7 @@
     "movement_target_key_immutable",
     "movement_target_mismatch",
     "movement_target_missing",
+    "no_active_workspace",
     "not_found",
     "oidc_email_mismatch",
     "oidc_email_missing",
@@ -174,6 +176,9 @@
     "saved_search_name_taken",
     "service_unavailable",
     "setup_mode_required",
+    "sign_in_domain_taken",
+    "sign_in_domain_unknown",
+    "sign_in_expired",
     "solution_pack_application_failed",
     "solution_pack_application_invalid",
     "solution_pack_plan_expired",
@@ -190,6 +195,12 @@
     "storage_unavailable",
     "text_length_invalid",
     "transition_conditions_unmet",
+    "two_step_already_enabled",
+    "two_step_code_invalid",
+    "two_step_enrollment_required",
+    "two_step_not_enabled",
+    "two_step_required",
+    "two_step_unavailable",
     "unauthenticated",
     "unique_key_conflict",
     "unique_key_duplicates",
@@ -201,6 +212,7 @@
     "workspace_deletion_in_progress",
     "workspace_not_suspended",
     "workspace_owner_exists",
-    "workspace_suspended"
+    "workspace_suspended",
+    "workspace_switch_requires_sign_in"
   ]
 }

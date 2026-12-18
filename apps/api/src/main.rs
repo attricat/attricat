@@ -240,13 +240,15 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .connect(database_url)
         .await?;
 
+    if let Some(key) = http.two_step_credential_key {
+        api::repository::use_two_step_credential_key(key);
+    }
     let oidc_settings = http.oidc.take().map(|oidc| {
         api::repository::use_identity_provider_credential_key(oidc.credential_key);
         OidcSettings {
             callback_url: oidc.callback_url,
             allowed_private_hosts: oidc.allowed_private_hosts.into(),
             extra_root_certificates_pem: oidc.extra_root_certificates_pem.map(Into::into),
-            client_ip_header: oidc.client_ip_header,
             starting_metadata: Default::default(),
         }
     });
@@ -508,6 +510,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             setup_mode: http.setup_mode,
             demo_mode,
             oidc: oidc_settings,
+            client_ip_header: http.client_ip_header.clone(),
             operator_token: http
                 .operator_api_token
                 .as_ref()

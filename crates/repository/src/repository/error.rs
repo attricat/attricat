@@ -128,6 +128,24 @@ pub enum RepositoryError {
     PasswordSignInDisabled,
     #[error("this sign-in cannot change an account that also belongs to other workspaces")]
     AccountChangeRefused,
+    #[error("two-step login is not available on this deployment")]
+    TwoStepUnavailable,
+    #[error("two-step login is already turned on")]
+    TwoStepAlreadyEnabled,
+    #[error("two-step login is not turned on")]
+    TwoStepNotEnabled,
+    #[error("the two-step login code is wrong or was already used")]
+    TwoStepCodeInvalid,
+    #[error("a workspace you belong to requires two-step login")]
+    TwoStepRequired,
+    #[error("the account is not an active member of any workspace")]
+    NoActiveWorkspace,
+    #[error("sign in to that workspace to switch to it")]
+    WorkspaceSwitchNeedsSignIn,
+    #[error("the sign-in domain is already routed to another workspace")]
+    SignInDomainTaken,
+    #[error("each sign-in domain must be a lowercase domain name of 3 to 253 characters")]
+    InvalidSignInDomain,
     #[error("this identity is already linked to another account")]
     IdentityLinkedElsewhere,
     #[error("the signed-in identity's email does not match the invitation")]

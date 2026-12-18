@@ -11,7 +11,6 @@ use super::{
     auth::{ActiveWorkspace, AuthenticatedPrincipal, AuthenticatedSession, ScopedRepository},
     error::ApiError,
     extractors::ApiJson,
-    sign_in_metrics::SignInOutcome,
 };
 use crate::{
     account::{
@@ -25,19 +24,27 @@ mod access;
 mod password;
 mod preferences;
 mod responses;
+mod sign_in;
 pub(super) use access::check_access;
 pub(super) use password::hash_password;
 pub(super) use preferences::{update_preferences, validate_format_locale, validate_time_zone};
-use responses::{
-    SessionResponse, clear_session_response, session_response, session_response_payload,
-};
+pub(in crate::http) use responses::SessionResponse;
+use responses::{clear_session_response, session_response, session_response_payload};
 pub(super) use responses::{onboarding_session_response, session_redirect};
+pub(super) use sign_in::{
+    account_workspaces, client_address, login, login_two_step, login_workspace, switch_workspace,
+    two_step_key,
+};
 
 const PASSWORD_RESET_LIFETIME_MINUTES: i64 = 30;
 
 #[derive(Deserialize)]
 pub(super) struct LoginRequest {
-    login_identifier: String,
+    /// Names the workspace to sign in to. Without it the account's
+    /// workspaces are offered once the password, and any second step, is
+    /// proven.
+    #[serde(default)]
+    login_identifier: Option<String>,
     email: String,
     password: String,
     /// Accepts this invitation to the workspace while signing in to it.
@@ -90,7 +97,7 @@ const DISPLAY_NAME_MAX_CHARS: usize = 64;
 
 #[derive(serde::Serialize)]
 pub(super) struct DiscoveryOidc {
-    display_name: String,
+    pub(super) display_name: String,
 }
 
 #[derive(serde::Serialize)]
@@ -277,14 +284,15 @@ pub(super) async fn confirm_password_reset(
 }
 
 /// `POST /auth/password`: changes the signed-in account's own password. The
-/// caller proves the current one, and wrong guesses count toward the same
-/// limit as sign-in, so a borrowed session cannot be used to guess it. Every
+/// caller proves the current one, and wrong guesses count toward a limit of
+/// the account's own, so a borrowed session cannot be used to guess it and
+/// strangers failing to sign in cannot block it. Every
 /// other browser session ends; this one is replaced so the caller stays
 /// signed in. Personal API tokens keep working.
 pub(super) async fn change_password(
     State(state): State<AppState>,
     AuthenticatedPrincipal(user_id, _): AuthenticatedPrincipal,
-    AuthenticatedSession(_): AuthenticatedSession,
+    AuthenticatedSession(previous_session): AuthenticatedSession,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
     ApiJson(request): ApiJson<PasswordChangeRequest>,
 ) -> Result<Response, ApiError> {
@@ -299,7 +307,7 @@ pub(super) async fn change_password(
         return Err(ApiError::password_not_available());
     }
     let email = state.repository.user_account(user_id).await?.email;
-    let rate_key = digest_login_key(&email);
+    let rate_key = sign_in::password_change_key(user_id);
     if !state.repository.reserve_login_attempt(&rate_key).await? {
         return Err(ApiError::rate_limited());
     }
@@ -332,6 +340,7 @@ pub(super) async fn change_password(
             &credential,
             workspace_id,
             &password_hash,
+            &previous_session,
             Uuid::new_v4(),
             &session.digest(),
             &csrf.digest(),
@@ -369,99 +378,47 @@ pub(super) async fn change_password(
     .await
 }
 
-pub(super) async fn login(
-    State(state): State<AppState>,
-    ApiJson(request): ApiJson<LoginRequest>,
-) -> Result<Response, ApiError> {
-    let result = password_sign_in(&state, request).await;
-    SignInOutcome::of(&result).count(SessionAuthMethod::LocalPassword);
-    result
-}
-
-async fn password_sign_in(state: &AppState, request: LoginRequest) -> Result<Response, ApiError> {
-    let identifier = request.login_identifier.trim().to_lowercase();
-    let workspace = state
-        .repository
-        .discover_workspace(&identifier)
-        .await?
-        .ok_or_else(ApiError::invalid_credentials)?;
-    let email = request.email.trim().to_lowercase();
-    // Password credentials are global to the account. Including the selected
-    // workspace lets an attacker multiply guesses by cycling public workspaces,
-    // even workspaces the victim has never joined.
-    let rate_key = digest_login_key(&email);
-    if !state.repository.reserve_login_attempt(&rate_key).await? {
-        return Err(ApiError::rate_limited());
-    }
-    let credential = state
+/// Proves the account's current password, when it has one it may use, for a
+/// change that must not rest on the session alone. Wrong guesses spend the
+/// budget of password changes.
+pub(in crate::http) async fn verify_current_password(
+    state: &AppState,
+    user_id: Uuid,
+    password: Option<String>,
+) -> Result<(), ApiError> {
+    let email = state.repository.user_account(user_id).await?.email;
+    let Some(credential) = state
         .repository
         .local_login_credential(&email)
         .await?
-        .filter(|credential| credential.active);
-    let hash = credential
-        .as_ref()
-        .map(|credential| credential.password_hash.clone());
-    let (true, Some(credential)) = (
-        password::verify_password(hash, request.password).await?,
-        credential,
-    ) else {
-        return Err(ApiError::invalid_credentials());
+        .filter(|credential| credential.active && credential.user_id == user_id)
+    else {
+        return Ok(());
     };
-    state.repository.clear_login_failures(&rate_key).await?;
-    // Issuing checks any password restriction, after the password itself so
-    // that it reveals nothing to a stranger.
-    let (session, csrf, expires_at) = issue_session();
-    let repository = state
-        .repository
-        .for_workspace(workspace.id)
-        .audited_as_sign_in(
-            credential.user_id,
-            SessionAuthMethod::LocalPassword.as_str(),
-        );
-    match request.invitation_secret {
-        Some(secret) => {
-            repository
-                .accept_invitation_with_password(
-                    Uuid::new_v4(),
-                    &credential,
-                    workspace.id,
-                    &super::oidc::digest(&secret),
-                    &session.digest(),
-                    &csrf.digest(),
-                    expires_at,
-                )
-                .await?
-        }
-        None => {
-            repository
-                .issue_login_session(
-                    Uuid::new_v4(),
-                    &credential,
-                    workspace.id,
-                    &session.digest(),
-                    &csrf.digest(),
-                    expires_at,
-                )
-                .await?
-        }
+    let rate_key = sign_in::password_change_key(user_id);
+    if !state.repository.reserve_login_attempt(&rate_key).await? {
+        return Err(ApiError::rate_limited());
     }
-    session_response(
-        state,
-        credential.user_id,
-        workspace.id,
-        workspace.login_identifier,
-        &session,
-        &csrf,
-    )
-    .await
+    let Some(password) = password else {
+        return Err(ApiError::current_password_incorrect());
+    };
+    if !password::verify_password(Some(credential.password_hash), password).await? {
+        return Err(ApiError::current_password_incorrect());
+    }
+    state.repository.clear_login_failures(&rate_key).await?;
+    Ok(())
 }
 
 pub(super) async fn current_session(
     State(state): State<AppState>,
     AuthenticatedPrincipal(user_id, token_id): AuthenticatedPrincipal,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
+    browser_session: Option<Extension<AuthenticatedSession>>,
 ) -> Result<Json<SessionResponse>, ApiError> {
     let mut session = session_response_payload(&state, user_id, workspace_id).await?;
+    if let Some(Extension(AuthenticatedSession(digest))) = browser_session {
+        session.two_step_pending = state.repository.session_two_step_pending(&digest).await?;
+    }
     if let Some(token_id) = token_id {
         let permissions = state
             .repository
@@ -474,7 +431,7 @@ pub(super) async fn current_session(
 
 /// Display preferences and the name belong to the account, which every one of
 /// its workspaces sees, so one workspace's sign-in cannot speak for the others.
-async fn require_account_authority(
+pub(in crate::http) async fn require_account_authority(
     state: &AppState,
     user_id: Uuid,
     workspace_id: Uuid,
@@ -509,6 +466,7 @@ pub(super) async fn update_display_name(
         State(state),
         AuthenticatedPrincipal(user_id, token_id),
         ActiveWorkspace(workspace_id),
+        None,
     )
     .await
 }
@@ -526,6 +484,7 @@ pub(super) async fn clear_display_name(
         State(state),
         AuthenticatedPrincipal(user_id, token_id),
         ActiveWorkspace(workspace_id),
+        None,
     )
     .await
 }
