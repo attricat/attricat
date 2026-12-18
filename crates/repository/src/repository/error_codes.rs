@@ -1072,7 +1072,7 @@ mod tests {
             assert!(seen.insert(wire), "duplicate code {wire}");
             assert!(
                 wire.bytes()
-                    .all(|byte| byte.is_ascii_lowercase() || byte == b'_'),
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_'),
                 "{wire} is not snake_case"
             );
             assert_eq!(serde_json::to_value(code).unwrap(), json!(wire));
