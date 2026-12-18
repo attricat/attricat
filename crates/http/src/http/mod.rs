@@ -57,6 +57,7 @@ mod teams;
 mod tokens;
 mod two_step;
 mod workflows;
+mod workspace_exports;
 mod workspace_navigation;
 mod workspace_usage;
 

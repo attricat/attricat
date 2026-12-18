@@ -117,6 +117,7 @@ fn param(route: &str, name: &str) -> Option<Param> {
         "hold_id" => Id("hold"),
         "comment_id" => Id("comment"),
         "import_id" => Id("record_import"),
+        "workspace_export_id" => Id("workspace_export"),
         "history_id" => Id("history"),
         "context_id" => Id("context"),
         "run_id" if route.starts_with("/agent/") => Id("agent_run"),
@@ -583,6 +584,7 @@ pub(crate) async fn seed(
         "file_value",
         "hold",
         "record_import",
+        "workspace_export",
     ];
     ids.extend(fresh.map(|key| (key, Uuid::new_v4())));
     let event: Uuid =
@@ -601,6 +603,7 @@ pub(crate) async fn seed(
         "presentation_asset",
         "file",
         "variant",
+        "export",
     ] {
         store
             .put(
@@ -655,6 +658,7 @@ pub(crate) async fn seed(
         "INSERT INTO attribute_values (id, workspace_id, record_id, attribute_id, context_id) SELECT '{file_value}', $1, '{record}', a.id, c.id FROM attributes a JOIN attribute_contexts c ON c.workspace_id = $1 AND c.code = 'default' WHERE a.blueprint_id = '{blueprint}' AND a.code = 'photos'",
         "INSERT INTO attribute_file_references (attribute_value_id, workspace_id, file_id, position) VALUES ('{file_value}', $1, '{file}', 0)",
         "INSERT INTO record_imports (id, workspace_id, blueprint_id, blueprint_code, created_by, file_name, content, separator, columns, row_count, status, suggested_mapping) VALUES ('{record_import}', $1, '{blueprint}', 'isolated', $2, $3, 'title' || chr(10) || $3, ',', '[{\"column\": 0, \"header\": \"title\", \"samples\": []}]', 1, 'uploaded', '{\"columns\": [{\"column\": 0, \"attribute_code\": \"title\"}]}')",
+        "INSERT INTO workspace_exports (id, workspace_id, status, requested_by, requested_by_user_id, object_key, part_bytes, byte_size, completed_at, expires_at) VALUES ('{workspace_export}', $1, 'ready', 'member', $2, '{object_key}/export', 5242880, {object_size}, now(), now() + interval '1 day')",
     ] {
         let mut sql = statement
             .replace("{object_key}", &object_key)

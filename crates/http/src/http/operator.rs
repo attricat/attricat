@@ -5,7 +5,7 @@
 use axum::{
     Json, Router,
     extract::{Request, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     middleware::{self, Next},
     response::Response,
     routing::{get, post, put},
@@ -29,10 +29,12 @@ use super::{
     members::{deliver_invitation, deliverable_email, new_invitation_secrets},
     operator_solution_packs,
     pagination::{ArrayPage, array_response},
+    workspace_exports,
 };
 use crate::repository::{
     AgentUsageReport, AttricatRepository, NewOperatorWorkspace, OperatorWorkspace, OwnerInvitation,
     OwnerInvitationPolicy, RepositoryError, UsageLimits, WorkspaceControls, WorkspaceDeletion,
+    WorkspaceExport,
 };
 use attricat_domain::states::WorkspaceState;
 
@@ -128,6 +130,18 @@ pub(super) fn routes(state: AppState) -> Router<AppState> {
                 .put(put_identity_provider)
                 .patch(patch_identity_provider)
                 .delete(delete_identity_provider),
+        )
+        .route(
+            "/operator/workspaces/{workspace_id}/exports",
+            get(list_workspace_exports).post(start_workspace_export),
+        )
+        .route(
+            "/operator/workspaces/{workspace_id}/exports/{export_id}",
+            get(get_workspace_export),
+        )
+        .route(
+            "/operator/workspaces/{workspace_id}/exports/{export_id}/download",
+            get(download_workspace_export),
         )
         .route_layer(middleware::from_fn_with_state(state, require_operator))
 }
@@ -326,6 +340,41 @@ async fn put_usage_limits(
         })
         .await?;
     Ok(Json(load_workspace(&state, workspace_id).await?))
+}
+
+/// Starts a full export of the workspace, suspended or not, so its data can
+/// be handed over; see `docs/workspace-exports.md`.
+async fn start_workspace_export(
+    State(state): State<AppState>,
+    ApiPath(workspace_id): ApiPath<Uuid>,
+) -> Result<Response, ApiError> {
+    let repository = workspace_repository(&state, workspace_id).await?;
+    workspace_exports::started(repository.start_workspace_export(None).await?)
+}
+
+async fn list_workspace_exports(
+    State(state): State<AppState>,
+    ApiPath(workspace_id): ApiPath<Uuid>,
+) -> Result<Json<Vec<WorkspaceExport>>, ApiError> {
+    let repository = workspace_repository(&state, workspace_id).await?;
+    Ok(Json(repository.list_workspace_exports().await?))
+}
+
+async fn get_workspace_export(
+    State(state): State<AppState>,
+    ApiPath((workspace_id, export_id)): ApiPath<(Uuid, Uuid)>,
+) -> Result<Json<WorkspaceExport>, ApiError> {
+    let repository = workspace_repository(&state, workspace_id).await?;
+    workspace_exports::found(&repository, export_id).await
+}
+
+async fn download_workspace_export(
+    State(state): State<AppState>,
+    ApiPath((workspace_id, export_id)): ApiPath<(Uuid, Uuid)>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    let repository = workspace_repository(&state, workspace_id).await?;
+    workspace_exports::serve(&state, &repository, export_id, true, &headers).await
 }
 
 /// A repository for a workspace that exists, because the operator's path is

@@ -650,6 +650,18 @@ fn workspace_routes() -> Router<AppState> {
         .route("/workspace/catalog-reset", post(catalog_reset::reset))
         .route("/workspace/usage", get(workspace_usage::get))
         .route(
+            "/workspace/exports",
+            get(workspace_exports::list).post(workspace_exports::start),
+        )
+        .route(
+            "/workspace/exports/{workspace_export_id}",
+            get(workspace_exports::get),
+        )
+        .route(
+            "/workspace/exports/{workspace_export_id}/download",
+            get(workspace_exports::download),
+        )
+        .route(
             "/workspace/navigation/sidebar",
             get(workspace_navigation::sidebar),
         )

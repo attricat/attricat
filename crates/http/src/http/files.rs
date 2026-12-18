@@ -651,69 +651,100 @@ pub(super) async fn download(
             ));
         }
         // Metadata is database-owned: never trust storage-supplied content types.
-        let total = file.byte_size as usize;
-        let range = match parse_range(
-            headers
-                .get(header::RANGE)
-                .and_then(|value| value.to_str().ok()),
-            total,
-        ) {
-            Ok(range) => range,
-            Err(error) => {
-                let mut response = error.into_response();
-                response
-                    .headers_mut()
-                    .insert(header::CONTENT_RANGE, unsatisfied_range(total));
-                return Ok(response);
-            }
-        };
-        let (status, content_length) = match range {
-            Some((start, end)) => (StatusCode::PARTIAL_CONTENT, end - start + 1),
-            None => (StatusCode::OK, total),
-        };
-        let provider_range = range.map(|(start, end)| format!("bytes={start}-{end}"));
-        let object = state
-            .object_store
-            .get_range_stream(&file.object_key, provider_range.as_deref())
-            .await
-            .map_err(storage_error)?;
-        let mut response = Response::new(Body::from_stream(object.stream));
-        *response.status_mut() = status;
-        let response_headers = response.headers_mut();
-        response_headers.insert(
-            header::CONTENT_TYPE,
-            HeaderValue::from_str(&file.mime_type)
-                .unwrap_or(HeaderValue::from_static("application/octet-stream")),
-        );
-        response_headers.insert(header::CONTENT_LENGTH, HeaderValue::from(content_length));
-        response_headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
-        if let Some(etag) = etag {
-            response_headers.insert(header::ETAG, etag);
-        }
-        response_headers.insert(
-            header::CACHE_CONTROL,
-            HeaderValue::from_static(conditional::REVALIDATE),
-        );
-        response_headers.insert(
-            header::CONTENT_DISPOSITION,
-            HeaderValue::from_str(&format!(
-                "attachment; filename=\"{}\"",
-                safe_download_name(&file.display_filename)
-            ))
-            .expect("sanitized filename is valid"),
-        );
-        if let Some((start, end)) = range {
-            response_headers.insert(
-                header::CONTENT_RANGE,
-                HeaderValue::from_str(&format!("bytes {start}-{end}/{total}"))
-                    .expect("range is valid"),
-            );
-        }
+        let response = stream_object(
+            state,
+            StoredObject {
+                object_key: &file.object_key,
+                byte_size: file.byte_size as u64,
+                media_type: &file.mime_type,
+                file_name: &file.display_filename,
+                etag,
+                cache_control: conditional::REVALIDATE,
+            },
+            headers,
+        )
+        .await?;
         metrics::counter!("attricat_file_downloads_total", "outcome" => "success").increment(1);
         Ok(response)
     }
     .instrument(span)
     .await
+}
+
+/// An object served whole or by byte range as an attachment.
+pub(super) struct StoredObject<'a> {
+    pub object_key: &'a str,
+    pub byte_size: u64,
+    pub media_type: &'a str,
+    pub file_name: &'a str,
+    pub etag: Option<HeaderValue>,
+    pub cache_control: &'static str,
+}
+
+/// Streams `object` from object storage, honouring one `Range` request.
+pub(super) async fn stream_object(
+    state: &AppState,
+    object: StoredObject<'_>,
+    headers: &HeaderMap,
+) -> Result<Response, ApiError> {
+    let total = object.byte_size as usize;
+    let range = match parse_range(
+        headers
+            .get(header::RANGE)
+            .and_then(|value| value.to_str().ok()),
+        total,
+    ) {
+        Ok(range) => range,
+        Err(error) => {
+            let mut response = error.into_response();
+            response
+                .headers_mut()
+                .insert(header::CONTENT_RANGE, unsatisfied_range(total));
+            return Ok(response);
+        }
+    };
+    let (status, content_length) = match range {
+        Some((start, end)) => (StatusCode::PARTIAL_CONTENT, end - start + 1),
+        None => (StatusCode::OK, total),
+    };
+    let provider_range = range.map(|(start, end)| format!("bytes={start}-{end}"));
+    let stored = state
+        .object_store
+        .get_range_stream(object.object_key, provider_range.as_deref())
+        .await
+        .map_err(storage_error)?;
+    let mut response = Response::new(Body::from_stream(stored.stream));
+    *response.status_mut() = status;
+    let response_headers = response.headers_mut();
+    response_headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_str(object.media_type)
+            .unwrap_or(HeaderValue::from_static("application/octet-stream")),
+    );
+    response_headers.insert(header::CONTENT_LENGTH, HeaderValue::from(content_length));
+    response_headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+    if let Some(etag) = object.etag {
+        response_headers.insert(header::ETAG, etag);
+    }
+    response_headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static(object.cache_control),
+    );
+    response_headers.insert(
+        header::CONTENT_DISPOSITION,
+        HeaderValue::from_str(&format!(
+            "attachment; filename=\"{}\"",
+            safe_download_name(object.file_name)
+        ))
+        .expect("sanitized filename is valid"),
+    );
+    if let Some((start, end)) = range {
+        response_headers.insert(
+            header::CONTENT_RANGE,
+            HeaderValue::from_str(&format!("bytes {start}-{end}/{total}")).expect("range is valid"),
+        );
+    }
+    Ok(response)
 }
 
 /// Parses a single RFC 9110 byte range. `Ok(None)` means the full

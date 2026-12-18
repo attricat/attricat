@@ -120,7 +120,10 @@ fn audit_permission(method: &Method, route: &str) -> Permission {
         Permission::RolesManage
     } else if route.starts_with("/workspace/navigation") {
         Permission::WorkspaceNavigationManage
-    } else if route == "/workspace/identity-provider" || route == "/workspace/catalog-reset" {
+    } else if route == "/workspace/identity-provider"
+        || route == "/workspace/catalog-reset"
+        || route.starts_with("/workspace/exports")
+    {
         Permission::WorkspaceManage
     } else if route.starts_with("/workspace/agent-settings") {
         Permission::AgentsManage

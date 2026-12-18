@@ -13,7 +13,7 @@ use reqwest::header::{HeaderMap, HeaderValue};
 use crate::support;
 use support::*;
 
-const CATEGORY: &str = r#"
+pub(crate) const CATEGORY: &str = r#"
 format_version: 1
 code: ci_category
 name: Category
@@ -39,7 +39,7 @@ attributes:
     value_type: string
 "#;
 
-const PRODUCT: &str = r#"
+pub(crate) const PRODUCT: &str = r#"
 format_version: 1
 code: ci_product
 name: Product
@@ -101,7 +101,7 @@ attributes:
 "#;
 
 /// A client of the bootstrap owner in `workspace`.
-fn owner_in(workspace: Uuid) -> Client {
+pub(crate) fn owner_in(workspace: Uuid) -> Client {
     let mut headers = HeaderMap::new();
     headers.insert(
         "x-attricat-user-id",
@@ -115,7 +115,7 @@ fn owner_in(workspace: Uuid) -> Client {
 }
 
 /// A second, empty workspace owned by the bootstrap owner.
-async fn empty_workspace(pool: &PgPool) -> Uuid {
+pub(crate) async fn empty_workspace(pool: &PgPool) -> Uuid {
     let workspace = Uuid::new_v4();
     let membership = Uuid::new_v4();
     sqlx::query("INSERT INTO workspaces (id, slug, name, login_identifier) VALUES ($1, 'csv-round-trip', 'Round trip', 'csv-round-trip.example')")
@@ -246,7 +246,7 @@ async fn start(client: &Client, pool: &PgPool, base: &str, import: &Value) -> Va
 }
 
 /// Imports a whole file with its suggested mapping.
-async fn import_file(
+pub(crate) async fn import_file(
     client: &Client,
     pool: &PgPool,
     base: &str,
@@ -264,7 +264,7 @@ async fn import_file(
     done
 }
 
-async fn export(client: &Client, base: &str, blueprint: &str) -> String {
+pub(crate) async fn export(client: &Client, base: &str, blueprint: &str) -> String {
     let response = client
         .post(format!("{base}/v1/records/export"))
         .json(&json!({
@@ -282,7 +282,12 @@ async fn export(client: &Client, base: &str, blueprint: &str) -> String {
     response.text().await.unwrap()
 }
 
-async fn export_sorted_by(client: &Client, base: &str, blueprint: &str, field: &str) -> String {
+pub(crate) async fn export_sorted_by(
+    client: &Client,
+    base: &str,
+    blueprint: &str,
+    field: &str,
+) -> String {
     let response = client
         .post(format!("{base}/v1/records/export"))
         .json(&json!({
@@ -296,7 +301,7 @@ async fn export_sorted_by(client: &Client, base: &str, blueprint: &str, field: &
     response.text().await.unwrap()
 }
 
-async fn category(client: &Client, base: &str, code: &str, title: &str) -> Value {
+pub(crate) async fn category(client: &Client, base: &str, code: &str, title: &str) -> Value {
     create_record_with(
         client,
         base,

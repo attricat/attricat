@@ -277,6 +277,7 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
         || path == "/workspace/two-step-requirement"
         || path == "/workspace/members/{member_id}/identity"
         || path == "/workspace/catalog-reset"
+        || path.starts_with("/workspace/exports")
     {
         return Some(workspace(Permission::WorkspaceManage));
     }
