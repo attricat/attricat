@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   browserTimeZone,
   formatCalendarDate,
+  formatCalendarMonth,
   formatInstant,
   formatRelativeInstant,
   formatUtcInstant,
@@ -96,6 +97,13 @@ describe('formatUtcInstant', () => {
 describe('formatCalendarDate', () => {
   it('never shifts a calendar date into another zone', () => {
     expect(formatCalendarDate('2026-03-01', 'en-GB')).toBe('1 Mar 2026');
+  });
+});
+
+describe('formatCalendarMonth', () => {
+  it('names a month without shifting it into another zone', () => {
+    expect(formatCalendarMonth('2026-03', 'en-GB')).toBe('March 2026');
+    expect(formatCalendarMonth('2026-12', 'en-US')).toBe('December 2026');
   });
 });
 

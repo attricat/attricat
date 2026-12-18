@@ -145,3 +145,9 @@ Osoby z uprawnieniem `agents.manage` (domyślnie role właściciela i administra
 - **Zatwierdzanie każdego rekordu**: agent nie może proponować edycji zbiorczych, więc proponuje zmianę każdego rekordu osobno i każda wymaga osobnego zatwierdzenia.
 
 **Rekordy w jednej edycji zbiorczej** ogranicza liczbę rekordów, które może zmienić jedna propozycja: od 1 do 5000 (domyślnie 500).
+
+## Użycie
+
+**Zarządzanie → Zarządzanie obszarem roboczym → Agent** pokazuje też osobom z `agents.manage`, ile agent zużył w każdym miesiącu: prośby, wywołania modelu, tokeny wejściowe i wyjściowe oraz wywołania narzędzi, łącznie, według członka i według modelu. Miesiące są kalendarzowe według czasu UTC, a tokeny to te, które podał dostawca AI. W Chat Completions dostawca podaje je w strumieniowanych odpowiedziach tylko wtedy, gdy wdrożenie ustawia `LLM_STREAM_USAGE`; zobacz [opis konfiguracji](/pl/reference/configuration/). Ten sam raport zwraca `GET /workspace/agent-usage`.
+
+Operator wdrożenia może nadać obszarowi roboczemu miesięczny budżet tokenów. Strona pokazuje wtedy, ile z niego wykorzystano. Właściciele dostają powiadomienie, gdy miesiąc osiągnie 80% budżetu, i ponownie przy 100%. Od tej chwili do następnego miesiąca nowe prośby do agenta i propozycje wartości formularza są odrzucane z komunikatem o wykorzystanym budżecie, a rozpoczęte prośby są kończone.

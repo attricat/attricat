@@ -145,3 +145,9 @@ People with `agents.manage` (by default the owner and admin roles) choose how bu
 - **Approve each record**: the agent is not offered bulk edits, so it proposes each record's change separately and each needs its own approval.
 
 **Records per bulk edit** limits how many records one proposal can change, from 1 to 5,000 (500 by default).
+
+## Usage
+
+**Manage → Workspace management → Agent** also shows what the agent used each month to people with `agents.manage`: requests, model calls, input and output tokens, and tool calls, in total, by member and by model. Months are calendar months in UTC, and tokens are the ones your AI provider reported. With Chat Completions, the provider reports them in streamed replies only if your deployment sets `LLM_STREAM_USAGE`; see the [configuration reference](/reference/configuration/). The same report is available through `GET /workspace/agent-usage`.
+
+Your deployment's operator may give the workspace a monthly token budget. The page then shows how much of it is used. Owners get a notification when the month reaches 80% of the budget and again at 100%. From then until the next month, new agent requests and form suggestions are refused with a message saying the budget is used up, while requests that already started finish.

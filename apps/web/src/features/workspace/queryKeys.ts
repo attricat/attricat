@@ -11,6 +11,8 @@ export const workspaceQueryKeys = {
   identityProvider: () =>
     [...workspaceQueryKeys.all(), 'identity-provider'] as const,
   agentSettings: () => [...workspaceQueryKeys.all(), 'agent-settings'] as const,
+  agentUsage: (month: string) =>
+    [...workspaceQueryKeys.all(), 'agent-usage', month] as const,
   assignableRoles: () =>
     [...workspaceQueryKeys.all(), 'assignable-roles'] as const,
   grantTargets: (scope: string) =>

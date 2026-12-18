@@ -24,6 +24,7 @@ import {
   createdUserSchema,
   createUserInputSchema,
   agentSettingsSchema,
+  agentUsageSchema,
   identityProviderSchema,
   roleCodeSchema,
   type GrantTarget,
@@ -33,6 +34,8 @@ import {
 } from './schemas';
 export type {
   AgentSettings,
+  AgentUsage,
+  AgentUsageCounts,
   ExploreNavigationEntry,
   ScopeType,
   WorkspaceRole,
@@ -177,6 +180,12 @@ export const updateAgentSettings = (settings: AgentSettings) =>
     '/api/workspace/agent-settings',
     agentSettingsSchema,
     jsonRequest('PUT', agentSettingsSchema.parse(settings)),
+  );
+/** The agent's usage in a `YYYY-MM` month in UTC. */
+export const getAgentUsage = (month: string) =>
+  request(
+    `/api/workspace/agent-usage?${new URLSearchParams({ month }).toString()}`,
+    agentUsageSchema,
   );
 /** The workspace's identity provider, or `null` without one. */
 export const getIdentityProvider = () =>

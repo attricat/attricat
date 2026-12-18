@@ -26,6 +26,7 @@ import {
   maxBulkEditMaxRecords,
 } from './constants';
 import { workspaceQueryKeys } from './queryKeys';
+import { WorkspaceAgentUsage } from './WorkspaceAgentUsage';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { LoadingState } from '../../components/LoadingState';
 
@@ -183,6 +184,7 @@ export const WorkspaceAgentSection = ({
       )}
       <ApiErrorAlert error={settings.error} />
       {settings.data && <AgentSettingsForm settings={settings.data} />}
+      <WorkspaceAgentUsage />
     </Stack>
   );
 };

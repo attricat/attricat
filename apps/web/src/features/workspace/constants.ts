@@ -26,6 +26,12 @@ export const bulkEditPolicies = ['per_proposal', 'per_record'] as const;
 export const maxBulkEditMaxRecords = 5_000;
 /** Width of the bulk edit limit field. */
 export const bulkEditLimitFieldWidth = 220;
+/** How many months, this one included, the agent usage report offers. */
+export const agentUsageMonthsShown = 12;
+/** Width of the agent usage month select. */
+export const agentUsageMonthFieldWidth = 220;
+/** The share of the token budget, in percent, past which usage shows a warning. */
+export const agentBudgetWarningPercent = 80;
 
 /** The longest team name the API accepts, in characters. */
 export const teamNameMaxLength = 200;

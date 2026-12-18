@@ -17,6 +17,7 @@ export const instantStyles = {
   dateTimeSeconds: { dateStyle: 'medium', timeStyle: 'medium' },
   date: { dateStyle: 'medium' },
   time: { timeStyle: 'medium' },
+  month: { year: 'numeric', month: 'long' },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 
 export type InstantStyle = keyof typeof instantStyles;
@@ -185,6 +186,17 @@ export const formatCalendarDate = (value: string, locale: string) =>
     locale,
     timeZone: utcTimeZone,
     style: 'date',
+  });
+
+/**
+ * Formats a calendar month (`YYYY-MM`), such as a UTC billing month. Like a
+ * calendar date, it is never shifted into the user's zone.
+ */
+export const formatCalendarMonth = (value: string, locale: string) =>
+  formatInstant(`${value}-01T00:00:00Z`, {
+    locale,
+    timeZone: utcTimeZone,
+    style: 'month',
   });
 
 /** Locale-independent exact UTC rendering, e.g. `2026-09-29 14:03:12 UTC`. */

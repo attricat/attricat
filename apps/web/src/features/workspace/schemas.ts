@@ -130,4 +130,28 @@ export const agentSettingsSchema = z.object({
   bulk_edit_max_records: z.number().int().min(1).max(maxBulkEditMaxRecords),
 });
 export type AgentSettings = z.infer<typeof agentSettingsSchema>;
+const agentUsageCountsSchema = z.object({
+  runs: z.number().int(),
+  model_calls: z.number().int(),
+  failed_model_calls: z.number().int(),
+  input_tokens: z.number().int(),
+  output_tokens: z.number().int(),
+  tool_calls: z.number().int(),
+});
+export type AgentUsageCounts = z.infer<typeof agentUsageCountsSchema>;
+export const agentUsageSchema = z.object({
+  month: z.string(),
+  budget_tokens: z.number().int().nullable(),
+  used_tokens: z.number().int(),
+  totals: agentUsageCountsSchema,
+  models: z.array(agentUsageCountsSchema.extend({ model: z.string() })),
+  users: z.array(
+    agentUsageCountsSchema.extend({
+      user_id: z.string(),
+      display_name: z.string().nullable(),
+      email: z.string().nullable(),
+    }),
+  ),
+});
+export type AgentUsage = z.infer<typeof agentUsageSchema>;
 export type WorkspaceMember = z.infer<typeof memberSchema>;
