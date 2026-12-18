@@ -152,7 +152,10 @@ impl AttricatRepository {
                 system_metadata,
             )
             .await?;
-        let mut write = WriteContext::load(transaction, self.workspace_id.0, &record).await?;
+        if let Some(memo) = self.batch_memo_on(transaction) {
+            memo.record_created(record.id, (record.blueprint_id, record.blueprint_version));
+        }
+        let mut write = self.write_context(transaction, &record, None).await?;
         write.new_record = true;
         let default_context_id = write.default_context_id()?;
         let defaults = write

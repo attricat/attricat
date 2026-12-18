@@ -22,6 +22,7 @@
 //! and a local edge can close a cycle together.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 use attricat_domain::attribute_options::ContextFallback;
 use attricat_validation::unique_key::normalize_key_component;
@@ -182,33 +183,72 @@ impl AttricatRepository {
     pub(super) async fn sync_record_unique_keys(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
+        write: &WriteContext,
         record: &Record,
     ) -> Result<(), RepositoryError> {
-        lock_unique_keys(transaction, self.workspace_id.0, record.blueprint_id, false).await?;
-        let keys =
-            enforced_unique_keys(transaction, self.workspace_id.0, record.blueprint_id).await?;
+        let lock_key = unique_keys_lock_key(self.workspace_id.0, record.blueprint_id);
+        if !self
+            .batch_memo_on(transaction)
+            .is_some_and(|memo| memo.holds_lock(&lock_key))
+        {
+            lock_unique_keys(transaction, self.workspace_id.0, record.blueprint_id, false).await?;
+        }
+        // Publication changes a family's keys only under its exclusive lock,
+        // which this shared one excludes until the batch commits.
+        let keys = match self.batch_memo().and_then(|memo| {
+            memo.cached::<Vec<EnforcedUniqueKey>>(ENFORCED_UNIQUE_KEYS_MEMO, &record.blueprint_id)
+        }) {
+            Some(keys) => keys,
+            None => {
+                let keys =
+                    enforced_unique_keys(transaction, self.workspace_id.0, record.blueprint_id)
+                        .await?;
+                if let Some(memo) = self.batch_memo() {
+                    memo.cache(
+                        ENFORCED_UNIQUE_KEYS_MEMO,
+                        &record.blueprint_id,
+                        keys.clone(),
+                    );
+                }
+                keys
+            }
+        };
         let (contexts, desired) = if keys.is_empty() {
-            (ContextTree::default(), Vec::new())
+            (Arc::new(ContextTree::default()), Vec::new())
         } else {
-            let contexts = ContextTree::load(transaction, self.workspace_id.0).await?;
-            let records = load_records(
-                transaction,
-                self.workspace_id.0,
-                Selection::Records(&[record.id]),
-                Some(&key_codes(&keys)),
-                RecordState::After,
-            )
-            .await?;
+            // The write's own tree and values, which record validation reads
+            // next: nothing changes the record in between.
+            let contexts = write.tree.clone();
+            let records: BTreeMap<Uuid, RecordValues> = write
+                .after_record(transaction, self.workspace_id.0, record.id)
+                .await?
+                .map(|values| (record.id, values))
+                .into_iter()
+                .collect();
             let rows = key_rows(&keys, &contexts, &records, None)?;
             (contexts, rows)
         };
-        let existing = sqlx::query_as::<_, (String, Uuid, String)>(
-            "SELECT key_code, context_id, key_hash FROM record_unique_key_values WHERE workspace_id = $1 AND record_id = $2",
-        )
-        .bind(self.workspace_id.0)
-        .bind(record.id)
-        .fetch_all(&mut **transaction)
-        .await?;
+        // A batch knows the rows of records it created or wrote keys for,
+        // and reads those of its other records of this blueprint at once.
+        let memo = self.batch_memo_on(transaction).is_some();
+        if memo {
+            self.load_batch_key_rows(transaction, record).await?;
+        }
+        let existing = match self
+            .batch_memo_on(transaction)
+            .and_then(|memo| memo.key_rows(record.id))
+        {
+            Some(rows) => rows,
+            None => {
+                sqlx::query_as::<_, (String, Uuid, String)>(
+                    "SELECT key_code, context_id, key_hash FROM record_unique_key_values WHERE workspace_id = $1 AND record_id = $2",
+                )
+                .bind(self.workspace_id.0)
+                .bind(record.id)
+                .fetch_all(&mut **transaction)
+                .await?
+            }
+        };
         let wanted: HashSet<_> = desired
             .iter()
             .map(|row| (row.key_code.as_str(), row.context_id, row.key_hash.as_str()))
@@ -273,6 +313,15 @@ impl AttricatRepository {
                 conflicting_record_id,
             });
         }
+        if let Some(memo) = self.batch_memo_on(transaction) {
+            memo.set_key_rows(
+                record.id,
+                desired
+                    .iter()
+                    .map(|row| (row.key_code.clone(), row.context_id, row.key_hash.clone()))
+                    .collect(),
+            );
+        }
         Ok(())
     }
 
@@ -289,6 +338,52 @@ impl AttricatRepository {
         .bind(record_id)
         .execute(&mut **transaction)
         .await?;
+        if let Some(memo) = self.batch_memo_on(transaction) {
+            memo.set_key_rows(record_id, Vec::new());
+        }
+        Ok(())
+    }
+
+    /// Reads, once, the key rows of every record of `record`'s blueprint
+    /// the batch updates and does not know yet. The caller holds the
+    /// blueprint's key lock, so they stay as read until the batch writes
+    /// them.
+    async fn load_batch_key_rows(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        record: &Record,
+    ) -> Result<(), RepositoryError> {
+        let Some(memo) = self.batch_memo_on(transaction) else {
+            return Ok(());
+        };
+        if memo.key_rows(record.id).is_some() {
+            return Ok(());
+        }
+        let records: Vec<Uuid> = memo
+            .cached::<Vec<Uuid>>(BATCH_RECORDS_BY_BLUEPRINT_MEMO, &record.blueprint_id)
+            .unwrap_or_default()
+            .into_iter()
+            .chain(std::iter::once(record.id))
+            .filter(|record_id| memo.key_rows(*record_id).is_none())
+            .collect();
+        let rows = sqlx::query_as::<_, (Uuid, String, Uuid, String)>(
+            "SELECT record_id, key_code, context_id, key_hash FROM record_unique_key_values WHERE workspace_id = $1 AND record_id = ANY($2)",
+        )
+        .bind(self.workspace_id.0)
+        .bind(&records)
+        .fetch_all(&mut **transaction)
+        .await?;
+        let mut by_record: HashMap<Uuid, Vec<(String, Uuid, String)>> =
+            records.into_iter().map(|id| (id, Vec::new())).collect();
+        for (record_id, code, context, hash) in rows {
+            by_record
+                .entry(record_id)
+                .or_default()
+                .push((code, context, hash));
+        }
+        for (record_id, rows) in by_record {
+            memo.set_key_rows(record_id, rows);
+        }
         Ok(())
     }
 
@@ -940,6 +1035,17 @@ fn join_ids(ids: &[Uuid]) -> String {
         .join(", ")
 }
 
+/// The batch memo slot of the existing records a batch writes, by
+/// blueprint.
+pub(super) const BATCH_RECORDS_BY_BLUEPRINT_MEMO: &str = "batch_records_by_blueprint";
+/// The batch memo slot of a family's enforced unique keys.
+const ENFORCED_UNIQUE_KEYS_MEMO: &str = "enforced_unique_keys";
+
+/// The key of [`lock_unique_keys`].
+fn unique_keys_lock_key(workspace_id: Uuid, blueprint_id: Uuid) -> String {
+    format!("unique-keys:{workspace_id}:{blueprint_id}")
+}
+
 /// Every key writer shares the family lock; publication takes it exclusively
 /// while it re-indexes the family.
 async fn lock_unique_keys(
@@ -948,7 +1054,7 @@ async fn lock_unique_keys(
     blueprint_id: Uuid,
     exclusive: bool,
 ) -> Result<(), RepositoryError> {
-    let lock_key = format!("unique-keys:{workspace_id}:{blueprint_id}");
+    let lock_key = unique_keys_lock_key(workspace_id, blueprint_id);
     let statement = if exclusive {
         "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))"
     } else {

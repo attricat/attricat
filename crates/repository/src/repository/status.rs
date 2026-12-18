@@ -294,6 +294,10 @@ fn write_status_attributes(write: &WriteContext) -> Vec<StatusAttribute> {
         .collect()
 }
 
+/// The batch memo slot of whether a record had no active approvals when
+/// the batch began and the batch has stored none for it since.
+pub(super) const NO_ACTIVE_APPROVALS_MEMO: &str = "no_active_approvals";
+
 impl AttricatRepository {
     /// Status attributes of the record's blueprint revision and its own additional attributes.
     async fn status_attributes(
@@ -684,13 +688,24 @@ impl AttricatRepository {
     ) -> Result<(), RepositoryError> {
         let tree = &write.tree;
         let attributes = write_status_attributes(write);
-        let active_approvals: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM record_approvals WHERE workspace_id = $1 AND record_id = $2 AND ended_at IS NULL",
-        )
-        .bind(self.workspace_id.0)
-        .bind(record.id)
-        .fetch_one(&mut **transaction)
-        .await?;
+        // A record this write creates has no approvals before this, the
+        // one call per write that records them; nor has one a batch found
+        // without any and has not approved since.
+        let none_in_batch = self
+            .batch_memo_on(transaction)
+            .and_then(|memo| memo.cached::<bool>(NO_ACTIVE_APPROVALS_MEMO, &record.id))
+            .unwrap_or(false);
+        let active_approvals: i64 = if write.new_record || none_in_batch {
+            0
+        } else {
+            sqlx::query_scalar(
+                "SELECT count(*) FROM record_approvals WHERE workspace_id = $1 AND record_id = $2 AND ended_at IS NULL",
+            )
+            .bind(self.workspace_id.0)
+            .bind(record.id)
+            .fetch_one(&mut **transaction)
+            .await?
+        };
         if attributes.is_empty() && active_approvals == 0 {
             return Ok(());
         }

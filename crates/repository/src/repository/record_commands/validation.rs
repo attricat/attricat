@@ -9,6 +9,16 @@ impl AttricatRepository {
         context_id: Option<Uuid>,
     ) -> Result<Option<Uuid>, RepositoryError> {
         let workspace_id = self.workspace_id.0;
+        // The default context cannot be deleted: a batch finds it once.
+        const DEFAULT_CONTEXT_MEMO: &str = "default_context";
+        let default = self
+            .batch_memo()
+            .and_then(|memo| memo.cached::<Uuid>(DEFAULT_CONTEXT_MEMO, &()));
+        if let Some(default) = default
+            && context_id.is_none_or(|context_id| context_id == default)
+        {
+            return Ok(Some(default));
+        }
         let context_id = match context_id {
             Some(context_id) => context_id,
             None => sqlx::query_scalar::<_, Uuid>(
@@ -28,6 +38,16 @@ impl AttricatRepository {
         .await?;
         if !exists {
             return Err(RepositoryError::InvalidContext);
+        }
+        if default.is_none()
+            && let Some(memo) = self.batch_memo()
+            && self
+                .context_tree_in(transaction)
+                .await?
+                .default_context()
+                .is_ok_and(|node| node.id == context_id)
+        {
+            memo.cache(DEFAULT_CONTEXT_MEMO, &(), context_id);
         }
         Ok(Some(context_id))
     }
@@ -58,7 +78,7 @@ impl AttricatRepository {
         transaction: &mut Transaction<'_, Postgres>,
         record_id: Uuid,
     ) -> Result<Record, RepositoryError> {
-        lock_record_writes(transaction, self.workspace_id.0, false).await?;
+        self.share_record_writes(transaction).await?;
         sqlx::query_as::<_, Db<Record>>(
             r#"SELECT id, blueprint_id, blueprint_version, projections, system_tags, system_metadata, ('attricat.sample'=ANY(system_tags)) AS is_sample, created_at, updated_at, deleted_at
                FROM records WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL FOR UPDATE"#,
@@ -87,7 +107,7 @@ impl AttricatRepository {
             extensions_generation: Option<i64>,
             access_generation: Option<i64>,
         }
-        lock_record_writes(transaction, self.workspace_id.0, false).await?;
+        self.share_record_writes(transaction).await?;
         let row = sqlx::query_as::<_, Row>(
             r#"SELECT e.id, e.blueprint_id, e.blueprint_version, e.projections, e.system_tags, e.system_metadata, ('attricat.sample'=ANY(e.system_tags)) AS is_sample, e.created_at, e.updated_at, e.deleted_at,
                       w.attricat_generation, w.contexts_generation, w.extensions_generation, w.access_generation
@@ -117,7 +137,7 @@ impl AttricatRepository {
         system_tags: Vec<String>,
         system_metadata: Value,
     ) -> Result<Record, RepositoryError> {
-        lock_record_writes(transaction, self.workspace_id.0, false).await?;
+        self.share_record_writes(transaction).await?;
         self.ensure_blueprint_not_archived(transaction, blueprint_id)
             .await?;
         sqlx::query_as::<_, Db<Record>>(
@@ -202,20 +222,35 @@ impl AttricatRepository {
                 .await?;
         }
         // Every value write validates here, so unique keys stay current.
-        self.sync_record_unique_keys(transaction, record).await?;
-        let record_schema = match self
-            .cached_published_revision(record.blueprint_id, record.blueprint_version)
-            .await
-        {
-            Some(revision) => revision.0.record_schema.clone(),
-            None => sqlx::query_scalar::<_, Option<Value>>(
-                "SELECT record_schema FROM blueprints WHERE id = $1 AND version = $2 AND workspace_id = $3 AND deleted_at IS NULL",
-            )
-            .bind(record.blueprint_id)
-            .bind(record.blueprint_version)
-            .bind(self.workspace_id.0)
-            .fetch_one(&mut **transaction)
-            .await?,
+        self.sync_record_unique_keys(transaction, write, record)
+            .await?;
+        const RECORD_SCHEMA_MEMO: &str = "record_schema";
+        let revision = (record.blueprint_id, record.blueprint_version);
+        let memoized = self
+            .batch_memo()
+            .and_then(|memo| memo.cached::<Option<Value>>(RECORD_SCHEMA_MEMO, &revision));
+        let record_schema = match memoized {
+            Some(record_schema) => record_schema,
+            None => {
+                let record_schema = match self
+                    .cached_published_revision(record.blueprint_id, record.blueprint_version)
+                    .await
+                {
+                    Some(revision) => revision.0.record_schema.clone(),
+                    None => sqlx::query_scalar::<_, Option<Value>>(
+                        "SELECT record_schema FROM blueprints WHERE id = $1 AND version = $2 AND workspace_id = $3 AND deleted_at IS NULL",
+                    )
+                    .bind(record.blueprint_id)
+                    .bind(record.blueprint_version)
+                    .bind(self.workspace_id.0)
+                    .fetch_one(&mut **transaction)
+                    .await?,
+                };
+                if let Some(memo) = self.batch_memo() {
+                    memo.cache(RECORD_SCHEMA_MEMO, &revision, record_schema.clone());
+                }
+                record_schema
+            }
         };
         let record = write
             .after_record(transaction, self.workspace_id.0, record.id)

@@ -247,21 +247,35 @@ impl AttricatRepository {
     ) -> Result<(), RepositoryError> {
         // The relationships that make records of this blueprint part of
         // another, in any published owner revision: a draft owns nothing yet.
-        let back_links: Vec<String> = sqlx::query_scalar(
-            r#"SELECT DISTINCT oa.back_link FROM attributes oa
-               JOIN blueprints ob ON ob.workspace_id = oa.workspace_id
-                AND ob.id = oa.blueprint_id AND ob.version = oa.blueprint_version
-                AND ob.status = $4 AND ob.deleted_at IS NULL
-               JOIN blueprints b ON b.workspace_id = oa.workspace_id AND b.code = oa.owned_blueprint_code
-               WHERE oa.workspace_id = $1 AND oa.value_type = 'owned_records' AND oa.deleted_at IS NULL
-                 AND b.id = $2 AND b.version = $3"#,
-        )
-        .bind(self.workspace_id.0)
-        .bind(record.blueprint_id)
-        .bind(record.blueprint_version)
-        .bind(attricat_domain::states::RevisionStatus::Published.as_str())
-        .fetch_all(&mut **transaction)
-        .await?;
+        const MEMO: &str = "owner_back_links";
+        let revision = (record.blueprint_id, record.blueprint_version);
+        let memoized = self
+            .batch_memo()
+            .and_then(|memo| memo.cached::<Vec<String>>(MEMO, &revision));
+        let back_links: Vec<String> = match memoized {
+            Some(back_links) => back_links,
+            None => {
+                let back_links: Vec<String> = sqlx::query_scalar(
+                    r#"SELECT DISTINCT oa.back_link FROM attributes oa
+                       JOIN blueprints ob ON ob.workspace_id = oa.workspace_id
+                        AND ob.id = oa.blueprint_id AND ob.version = oa.blueprint_version
+                        AND ob.status = $4 AND ob.deleted_at IS NULL
+                       JOIN blueprints b ON b.workspace_id = oa.workspace_id AND b.code = oa.owned_blueprint_code
+                       WHERE oa.workspace_id = $1 AND oa.value_type = 'owned_records' AND oa.deleted_at IS NULL
+                         AND b.id = $2 AND b.version = $3"#,
+                )
+                .bind(self.workspace_id.0)
+                .bind(record.blueprint_id)
+                .bind(record.blueprint_version)
+                .bind(attricat_domain::states::RevisionStatus::Published.as_str())
+                .fetch_all(&mut **transaction)
+                .await?;
+                if let Some(memo) = self.batch_memo() {
+                    memo.cache(MEMO, &revision, back_links.clone());
+                }
+                back_links
+            }
+        };
         let back_links: Vec<String> = back_links
             .into_iter()
             .filter(|code| {

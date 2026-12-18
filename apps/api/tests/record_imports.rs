@@ -806,6 +806,81 @@ async fn an_export_uses_the_separator_asked_for(pool: PgPool) {
     .await;
 }
 
+/// A chunk's rows share one transaction and stage their audit, events and
+/// usage until it commits: a row refused after its record was counted and
+/// written must leave none of its own, and the rows after it must still
+/// write theirs.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_refused_import_row_leaves_no_audit_events_or_usage(pool: PgPool) {
+    let (base, _server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    create_blueprint(&client, &base, CATEGORY).await;
+    create_blueprint(&client, &base, PRODUCT).await;
+    create_record_with(
+        &client,
+        &base,
+        "ci_product",
+        json!([scalar("sku", "A-1"), scalar("name", "Old name")]),
+    )
+    .await;
+    // Room for exactly the two new rows: a refused row still counted would
+    // refuse the last one.
+    let repository =
+        AttricatRepository::system(pool.clone()).for_workspace(bootstrap_workspace_id());
+    repository
+        .set_usage_limits(api::repository::UsageLimits {
+            records: Some(3),
+            file_bytes: None,
+        })
+        .await
+        .unwrap();
+    let created_events =
+        "SELECT count(*) FROM domain_events WHERE event_type = 'record.created.v1'";
+    let created_before = count(&pool, created_events).await;
+
+    // Without an update key, the second row creates a second A-1, which its
+    // unique key refuses only once its values are written.
+    let done = import_file(
+        &client,
+        &pool,
+        &base,
+        "ci_product",
+        "SKU;Product name\r\nB-2;Second\r\nA-1;Again\r\nC-3;Third\r\n",
+        None,
+    )
+    .await;
+    let rows: Vec<i64> = done["issues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|issue| issue["row"].as_i64().unwrap())
+        .collect();
+    assert_eq!(rows, [3], "{done}");
+    assert_eq!(done["created_count"], 2, "{done}");
+    assert!(sku_record(&pool, "C-3").await.is_some());
+
+    // One audit event and one change set per written row, none for the
+    // refused one.
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT count(*) FROM audit_events WHERE action = 'attricat.record_import.apply'"
+        )
+        .await,
+        2
+    );
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT count(DISTINCT c.record_id) FROM audit_event_changes c JOIN audit_events e ON e.id = c.audit_event_id WHERE e.action = 'attricat.record_import.apply'"
+        )
+        .await,
+        2
+    );
+    assert_eq!(count(&pool, created_events).await - created_before, 2);
+    assert_eq!(repository.workspace_usage().await.unwrap().records.used, 3);
+}
+
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn past_its_record_limit_an_import_updates_rows_but_creates_none(pool: PgPool) {
     let (base, _server) = start_server(pool.clone()).await;

@@ -193,6 +193,10 @@ pub(crate) struct RetainedPublication {
     pub(crate) withdrawn_context_ids: Vec<Uuid>,
 }
 
+/// The batch memo slot of an existing record's revision, when it had no
+/// publications as the batch began.
+pub(super) const UNPUBLISHED_RECORD_REVISION_MEMO: &str = "unpublished_record_revision";
+
 impl AttricatRepository {
     pub async fn list_publication_channels(
         &self,
@@ -629,20 +633,104 @@ impl AttricatRepository {
         record_id: Uuid,
         reason: &str,
     ) -> Result<Option<RetainedPublication>, RepositoryError> {
+        // A record this batch created, or found unpublished, is not
+        // published: there is nothing to clear or withdraw, only the
+        // disposition to report.
+        let unpublished_revision = self.batch_memo_on(tx).and_then(|memo| {
+            memo.created_revision(record_id).or_else(|| {
+                memo.cached::<Option<(Uuid, i64)>>(UNPUBLISHED_RECORD_REVISION_MEMO, &record_id)
+                    .flatten()
+            })
+        });
+        let created = unpublished_revision.is_some();
         let Some(actor_id) = self
             .audit_context
             .as_ref()
             .and_then(|audit| audit.actor_user_id)
         else {
-            self.clear_record_publications(tx, record_id, reason)
-                .await?;
+            if !created {
+                self.clear_record_publications(tx, record_id, reason)
+                    .await?;
+            }
             return Ok(None);
         };
         let workspace_id = self.workspace_id.0;
+        let Some((blueprint_id, blueprint_version, roles)) = self
+            .retain_on_edit_roles(tx, record_id, unpublished_revision)
+            .await?
+        else {
+            return Ok(None);
+        };
+        if roles.is_empty() {
+            if !created {
+                self.clear_record_publications(tx, record_id, reason)
+                    .await?;
+            }
+            return Ok(None);
+        }
+        const RETAINED_ROLE_MEMO: &str = "retained_role";
+        let memo_key = (actor_id, &roles);
+        let retained_role: Option<String> = match self
+            .batch_memo()
+            .and_then(|memo| memo.cached::<Option<String>>(RETAINED_ROLE_MEMO, &memo_key))
+        {
+            Some(retained_role) => retained_role,
+            None => {
+                let retained_role = sqlx::query_scalar(
+                    "SELECT r.code FROM workspace_memberships m JOIN role_grants g ON g.membership_id = m.id AND g.workspace_id = m.workspace_id JOIN roles r ON r.id = g.role_id WHERE m.workspace_id = $1 AND m.user_id = $2 AND m.state = 'active' AND g.scope_type = 'workspace' AND g.scope_target_id = $1 AND r.code = ANY($3) AND (r.is_system OR r.workspace_id = $1) ORDER BY r.code LIMIT 1",
+                )
+                .bind(workspace_id)
+                .bind(actor_id)
+                .bind(&roles)
+                .fetch_optional(&mut **tx)
+                .await?;
+                if let Some(memo) = self.batch_memo() {
+                    memo.cache(RETAINED_ROLE_MEMO, &memo_key, retained_role.clone());
+                }
+                retained_role
+            }
+        };
+        let Some(role_code) = retained_role else {
+            if !created {
+                self.clear_record_publications(tx, record_id, reason)
+                    .await?;
+            }
+            return Ok(None);
+        };
+        let withdrawn_context_ids = if created {
+            Vec::new()
+        } else {
+            self.withdraw_failing_publications(tx, record_id, (blueprint_id, blueprint_version))
+                .await?
+        };
+        Ok(Some(RetainedPublication {
+            role_code,
+            withdrawn_context_ids,
+        }))
+    }
+
+    /// The revision of a live record and the roles whose edits keep its
+    /// publications; `None` for a deleted or unknown record. A batch reads a
+    /// revision's roles once, and a record it created by the revision it
+    /// created it on.
+    async fn retain_on_edit_roles(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        record_id: Uuid,
+        known_revision: Option<(Uuid, i64)>,
+    ) -> Result<Option<(Uuid, i64, Vec<String>)>, RepositoryError> {
+        const ROLES_MEMO: &str = "retain_on_edit_roles";
+        let memo = self.batch_memo();
+        if let Some(revision) = known_revision
+            && let Some(memo) = memo
+            && let Some(roles) = memo.cached::<Vec<String>>(ROLES_MEMO, &revision)
+        {
+            return Ok(Some((revision.0, revision.1, roles)));
+        }
         let row: Option<(String, Uuid, i64)> = sqlx::query_as(
             "SELECT b.definition, e.blueprint_id, e.blueprint_version FROM records e JOIN blueprints b ON b.workspace_id = e.workspace_id AND b.id = e.blueprint_id AND b.version = e.blueprint_version WHERE e.workspace_id = $1 AND e.id = $2 AND e.deleted_at IS NULL",
         )
-        .bind(workspace_id)
+        .bind(self.workspace_id.0)
         .bind(record_id)
         .fetch_optional(&mut **tx)
         .await?;
@@ -653,31 +741,14 @@ impl AttricatRepository {
             .map_err(RepositoryError::invalid_blueprint_definition)?
             .publication
             .retain_on_edit_roles;
-        if roles.is_empty() {
-            self.clear_record_publications(tx, record_id, reason)
-                .await?;
-            return Ok(None);
+        if let Some(memo) = memo {
+            memo.cache(
+                ROLES_MEMO,
+                &(blueprint_id, blueprint_version),
+                roles.clone(),
+            );
         }
-        let retained_role: Option<String> = sqlx::query_scalar(
-            "SELECT r.code FROM workspace_memberships m JOIN role_grants g ON g.membership_id = m.id AND g.workspace_id = m.workspace_id JOIN roles r ON r.id = g.role_id WHERE m.workspace_id = $1 AND m.user_id = $2 AND m.state = 'active' AND g.scope_type = 'workspace' AND g.scope_target_id = $1 AND r.code = ANY($3) AND (r.is_system OR r.workspace_id = $1) ORDER BY r.code LIMIT 1",
-        )
-        .bind(workspace_id)
-        .bind(actor_id)
-        .bind(&roles)
-        .fetch_optional(&mut **tx)
-        .await?;
-        let Some(role_code) = retained_role else {
-            self.clear_record_publications(tx, record_id, reason)
-                .await?;
-            return Ok(None);
-        };
-        let withdrawn_context_ids = self
-            .withdraw_failing_publications(tx, record_id, (blueprint_id, blueprint_version))
-            .await?;
-        Ok(Some(RetainedPublication {
-            role_code,
-            withdrawn_context_ids,
-        }))
+        Ok(Some((blueprint_id, blueprint_version, roles)))
     }
 
     /// Re-evaluates the gate of every channel the record is published to

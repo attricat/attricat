@@ -61,6 +61,10 @@ const USAGE_FULL_PERCENT: i64 = 100;
 pub const USAGE_GRACE_OVERAGE_PERCENT: i64 = 10;
 /// How long the grace period lasts from the first time usage passes a limit.
 pub const USAGE_GRACE_PERIOD: TimeDelta = TimeDelta::days(30);
+/// The batch memo slot of the records meter a batch read first.
+const RECORDS_METER_MEMO: &str = "records_meter";
+/// The batch memo slot of whether a revision's records are uncounted.
+const UNCOUNTED_REVISION_MEMO: &str = "uncounted_revision";
 /// How often maintenance recounts a workspace whose catalog did not change.
 const USAGE_RECONCILE_INTERVAL: TimeDelta = TimeDelta::hours(6);
 const USAGE_LIMITS_UPDATED_ACTION: &str = "workspace.usage_limits.update";
@@ -428,6 +432,13 @@ impl AttricatRepository {
         if system_tags.iter().any(|tag| tag == SAMPLE_SYSTEM_TAG) {
             return Ok(false);
         }
+        let key = (blueprint_id, blueprint_version);
+        if let Some(uncounted) = self
+            .batch_memo()
+            .and_then(|memo| memo.cached::<bool>(UNCOUNTED_REVISION_MEMO, &key))
+        {
+            return Ok(!uncounted);
+        }
         // The same rule as reconciliation, read in the writer's transaction
         // so that it needs no second connection.
         let uncounted: bool = sqlx::query_scalar(AssertSqlSafe(format!(
@@ -439,6 +450,9 @@ impl AttricatRepository {
         .bind(blueprint_version)
         .fetch_one(&mut **transaction)
         .await?;
+        if let Some(memo) = self.batch_memo() {
+            memo.cache(UNCOUNTED_REVISION_MEMO, &key, uncounted);
+        }
         Ok(!uncounted)
     }
 
@@ -450,6 +464,30 @@ impl AttricatRepository {
         &self,
         transaction: &mut Transaction<'_, Postgres>,
     ) -> Result<(), RepositoryError> {
+        if let Some(memo) = self.batch_memo_on(transaction) {
+            // A batch reads its usage once and counts its own records on
+            // top, as the rows it would otherwise add one by one.
+            if !self.editing_past_usage_limits {
+                let meter = match memo.cached::<Meter>(RECORDS_METER_MEMO, &()) {
+                    Some(meter) => meter,
+                    None => {
+                        let meter = usage_row(transaction, self.workspace_id.0)
+                            .await?
+                            .meter(UsageMeter::Records);
+                        memo.cache(RECORDS_METER_MEMO, &(), meter);
+                        meter
+                    }
+                };
+                Meter {
+                    used: meter.used.saturating_add(memo.pending_records()),
+                    ..meter
+                }
+                .admit(1, Utc::now())
+                .map_err(RepositoryError::RecordLimitReached)?;
+            }
+            memo.add_records(1);
+            return Ok(());
+        }
         if !self.editing_past_usage_limits {
             let usage = usage_row(transaction, self.workspace_id.0).await?;
             usage
@@ -468,6 +506,10 @@ impl AttricatRepository {
         transaction: &mut Transaction<'_, Postgres>,
         records: i64,
     ) -> Result<(), RepositoryError> {
+        if let Some(memo) = self.batch_memo_on(transaction) {
+            memo.add_records(records);
+            return Ok(());
+        }
         add_usage_change(transaction, self.workspace_id.0, records, 0).await
     }
 

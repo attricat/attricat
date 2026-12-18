@@ -233,6 +233,14 @@ impl AttricatRepository {
         blueprint_id: Uuid,
         blueprint_version: i64,
     ) -> Result<Vec<MovementDefinition>, RepositoryError> {
+        const MEMO: &str = "revision_movements";
+        let key = (blueprint_id, blueprint_version);
+        if let Some(movements) = self
+            .batch_memo()
+            .and_then(|memo| memo.cached::<Vec<MovementDefinition>>(MEMO, &key))
+        {
+            return Ok(movements);
+        }
         let movements: Option<Value> = sqlx::query_scalar(
             "SELECT movements FROM blueprints WHERE workspace_id = $1 AND id = $2 AND version = $3",
         )
@@ -241,10 +249,14 @@ impl AttricatRepository {
         .bind(blueprint_version)
         .fetch_optional(&mut **transaction)
         .await?;
-        match movements {
-            Some(movements) => parse_movements(movements),
-            None => Ok(Vec::new()),
+        let movements = match movements {
+            Some(movements) => parse_movements(movements)?,
+            None => Vec::new(),
+        };
+        if let Some(memo) = self.batch_memo() {
+            memo.cache(MEMO, &key, movements.clone());
         }
+        Ok(movements)
     }
 
     /// The revision's attribute codes by ID and value types by code.
@@ -254,6 +266,13 @@ impl AttricatRepository {
         blueprint_id: Uuid,
         blueprint_version: i64,
     ) -> Result<(HashMap<Uuid, String>, HashMap<String, ValueType>), RepositoryError> {
+        const MEMO: &str = "revision_value_types";
+        let key = (blueprint_id, blueprint_version);
+        if let Some(types) = self.batch_memo().and_then(|memo| {
+            memo.cached::<(HashMap<Uuid, String>, HashMap<String, ValueType>)>(MEMO, &key)
+        }) {
+            return Ok(types);
+        }
         let attributes: Vec<(Uuid, String, String)> = sqlx::query_as(
             r#"SELECT id, code, value_type FROM attributes
                WHERE workspace_id = $1 AND blueprint_id = $2 AND blueprint_version = $3
@@ -264,16 +283,19 @@ impl AttricatRepository {
         .bind(blueprint_version)
         .fetch_all(&mut **transaction)
         .await?;
-        let codes = attributes
+        let codes: HashMap<Uuid, String> = attributes
             .iter()
             .map(|(id, code, _)| (*id, code.clone()))
             .collect();
-        let value_types = attributes
+        let value_types: HashMap<String, ValueType> = attributes
             .iter()
             .filter_map(|(_, code, value_type)| {
                 ValueType::parse(value_type).map(|value_type| (code.clone(), value_type))
             })
             .collect();
+        if let Some(memo) = self.batch_memo() {
+            memo.cache(MEMO, &key, (codes.clone(), value_types.clone()));
+        }
         Ok((codes, value_types))
     }
 

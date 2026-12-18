@@ -232,14 +232,17 @@ impl AttricatRepository {
             .await?;
         }
 
-        self.archive_current_value(
-            transaction,
-            record.id,
-            attribute_id,
-            Some(context_id),
-            target_record_id,
-        )
-        .await?;
+        if !write.unwritten_key(record.id, attribute_id, Some(context_id)) {
+            self.archive_current_value(
+                transaction,
+                record.id,
+                attribute_id,
+                Some(context_id),
+                target_record_id,
+            )
+            .await?;
+        }
+        write.mark_written(record.id, attribute_id, Some(context_id));
 
         let query = sqlx::query_as::<_, Db<AttributeValue>>(
             r#"INSERT INTO attribute_values (
@@ -277,8 +280,27 @@ impl AttricatRepository {
         write.values_changed();
         let attribute_ids: Vec<Uuid> = prepared.iter().map(|value| value.attribute_id).collect();
         let context_ids: Vec<Uuid> = prepared.iter().map(|value| value.context_id).collect();
-        self.archive_current_scalar_values(transaction, record.id, &attribute_ids, &context_ids)
+        // A new record's keys this write has not filled hold nothing yet.
+        let (archived_attributes, archived_contexts): (Vec<Uuid>, Vec<Uuid>) = attribute_ids
+            .iter()
+            .zip(&context_ids)
+            .filter(|(attribute_id, context_id)| {
+                !write.unwritten_key(record.id, **attribute_id, Some(**context_id))
+            })
+            .map(|(attribute_id, context_id)| (*attribute_id, *context_id))
+            .unzip();
+        if !archived_attributes.is_empty() {
+            self.archive_current_scalar_values(
+                transaction,
+                record.id,
+                &archived_attributes,
+                &archived_contexts,
+            )
             .await?;
+        }
+        for (attribute_id, context_id) in attribute_ids.iter().zip(&context_ids) {
+            write.mark_written(record.id, *attribute_id, Some(*context_id));
+        }
         let ids: Vec<Uuid> = prepared.iter().map(|_| Uuid::new_v4()).collect();
         let mut text = Vec::with_capacity(prepared.len());
         let mut number = Vec::with_capacity(prepared.len());

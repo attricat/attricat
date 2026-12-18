@@ -34,6 +34,8 @@ mod update;
 mod validation;
 mod values;
 
+pub(super) use relationship_values::relationship_cardinality_lock_key;
+
 use audit::*;
 
 #[derive(sqlx::FromRow, Clone)]
@@ -192,6 +194,28 @@ pub(super) fn validate_json_record_schema(
     Ok(())
 }
 
+/// The key of [`lock_record_writes`].
+pub(super) fn record_writes_lock_key(workspace_id: Uuid) -> String {
+    format!("record-writes:{workspace_id}")
+}
+
+impl AttricatRepository {
+    /// Takes [`lock_record_writes`] shared, unless this batch already holds it.
+    pub(in super::super) async fn share_record_writes(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+    ) -> Result<(), RepositoryError> {
+        let key = record_writes_lock_key(self.workspace_id.0);
+        if self
+            .batch_memo_on(transaction)
+            .is_some_and(|memo| memo.holds_lock(&key))
+        {
+            return Ok(());
+        }
+        lock_record_writes(transaction, self.workspace_id.0, false).await
+    }
+}
+
 /// Every record writer holds this workspace lock shared from before its
 /// first record row lock until it commits; context creation and reparenting
 /// take it exclusively, so they wait for this workspace's in-flight writers
@@ -207,7 +231,7 @@ pub(super) async fn lock_record_writes(
         "SELECT pg_advisory_xact_lock_shared(hashtextextended($1, 0))"
     };
     sqlx::query(statement)
-        .bind(format!("record-writes:{workspace_id}"))
+        .bind(record_writes_lock_key(workspace_id))
         .execute(&mut **transaction)
         .await?;
     Ok(())

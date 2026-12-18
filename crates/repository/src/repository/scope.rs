@@ -23,6 +23,8 @@ impl<S: RepositoryScope> AttricatRepository<S> {
             generations: None,
             // A tally belongs to one write in one workspace.
             staged_record_mutations: None,
+            // A memo belongs to one batch in one workspace.
+            batch_memo: None,
             copying_owned_records: false,
             upload_scanning: self.upload_scanning,
             editing_past_usage_limits: false,

@@ -98,6 +98,7 @@ mod blueprint_connector_jobs;
 mod blueprint_migration_batches;
 mod blueprints;
 pub(crate) use blueprints::{ATTRIBUTE_COLUMNS, LATEST_PUBLISHED_BY_CODE};
+mod batch_memo;
 mod bootstrap;
 mod catalog_reset;
 mod checks;
@@ -448,6 +449,9 @@ pub struct AttricatRepository<S = WorkspaceScope> {
     /// Record mutations staged by the write in progress, counted once its
     /// transaction commits. Set by [`Self::tracking_record_mutations`].
     staged_record_mutations: Option<Arc<RecordMutationTally>>,
+    /// What the operations of the record batch in progress share. Set by
+    /// [`Self::with_batch_memo`].
+    batch_memo: Option<Arc<batch_memo::BatchMemo>>,
     /// A duplicate is creating copies of a record and the records that are
     /// part of it together, so the owner copy's status does not lock the
     /// owned copies being created under it. Set by
@@ -637,6 +641,7 @@ impl AttricatRepository {
             cache: QueryCache::default(),
             generations: None,
             staged_record_mutations: None,
+            batch_memo: None,
             copying_owned_records: false,
             upload_scanning: false,
             editing_past_usage_limits: false,
@@ -843,6 +848,74 @@ fn add_initiating_actor_metadata(metadata: &mut Value, audit: Option<&AuditConte
     }
 }
 
+/// Inserts audit events, and the changes each carries, with one statement
+/// for the events and one for all their changes.
+async fn insert_audit_events(
+    transaction: &mut Transaction<'_, Postgres>,
+    events: &[batch_memo::StagedAuditEvent],
+) -> Result<(), RepositoryError> {
+    if events.is_empty() {
+        return Ok(());
+    }
+    let column = |field: fn(&batch_memo::StagedAuditEvent) -> Value| -> Vec<Value> {
+        events.iter().map(field).collect()
+    };
+    sqlx::query(
+        "INSERT INTO audit_events (id, workspace_id, actor_user_id, actor_token_id, request_id, correlation_id, action, authorization_scope, target, outcome, metadata, executor_type, agent_run_id, agent_conversation_id, agent_tool_call_id, agent_tool_name, approval_decision, approved_by_user_id) \
+         SELECT e.id, e.workspace_id, e.actor_user_id, e.actor_token_id, e.request_id, e.correlation_id, e.action, e.authorization_scope, e.target, 'success', e.metadata, e.executor_type, e.agent_run_id, e.agent_conversation_id, e.agent_tool_call_id, e.agent_tool_name, e.approval_decision, e.approved_by_user_id \
+         FROM UNNEST($1::uuid[], $2::uuid[], $3::uuid[], $4::uuid[], $5::uuid[], $6::uuid[], $7::text[], $8::jsonb[], $9::jsonb[], $10::jsonb[], $11::text[], $12::uuid[], $13::uuid[], $14::uuid[], $15::text[], $16::text[], $17::uuid[]) \
+         WITH ORDINALITY AS e(id, workspace_id, actor_user_id, actor_token_id, request_id, correlation_id, action, authorization_scope, target, metadata, executor_type, agent_run_id, agent_conversation_id, agent_tool_call_id, agent_tool_name, approval_decision, approved_by_user_id, position) \
+         ORDER BY e.position",
+    )
+    .bind(events.iter().map(|event| event.id).collect::<Vec<_>>())
+    .bind(events.iter().map(|event| event.workspace_id).collect::<Vec<_>>())
+    .bind(events.iter().map(|event| event.actor_user_id).collect::<Vec<_>>())
+    .bind(events.iter().map(|event| event.actor_token_id).collect::<Vec<_>>())
+    .bind(events.iter().map(|event| event.request_id).collect::<Vec<_>>())
+    .bind(events.iter().map(|event| event.correlation_id).collect::<Vec<_>>())
+    .bind(events.iter().map(|event| event.action.as_str()).collect::<Vec<_>>())
+    .bind(column(|event| event.authorization_scope.clone()))
+    .bind(column(|event| event.target.clone()))
+    .bind(column(|event| event.metadata.clone()))
+    .bind(events.iter().map(|event| event.executor_type).collect::<Vec<_>>())
+    .bind(events.iter().map(|event| event.agent_run_id).collect::<Vec<_>>())
+    .bind(events.iter().map(|event| event.agent_conversation_id).collect::<Vec<_>>())
+    .bind(events.iter().map(|event| event.agent_tool_call_id).collect::<Vec<_>>())
+    .bind(events.iter().map(|event| event.agent_tool_name.as_deref()).collect::<Vec<_>>())
+    .bind(events.iter().map(|event| event.approval_decision.as_deref()).collect::<Vec<_>>())
+    .bind(events.iter().map(|event| event.approved_by_user_id).collect::<Vec<_>>())
+    .execute(&mut **transaction)
+    .await?;
+    let changes: Vec<(Uuid, Uuid, &AuditEventChange)> = events
+        .iter()
+        .flat_map(|event| {
+            event
+                .changes
+                .iter()
+                .map(|change| (event.id, event.workspace_id, change))
+        })
+        .collect();
+    if changes.is_empty() {
+        return Ok(());
+    }
+    sqlx::query("INSERT INTO audit_event_changes (id, audit_event_id, workspace_id, record_id, attribute_id, attribute_code, context_id, context_code, change_kind, before_value, after_value, origin) SELECT id, audit_event_id, workspace_id, record_id, attribute_id, attribute_code, context_id, context_code, change_kind, before_value, after_value, origin FROM UNNEST($1::uuid[], $2::uuid[], $3::uuid[], $4::uuid[], $5::uuid[], $6::text[], $7::uuid[], $8::text[], $9::text[], $10::jsonb[], $11::jsonb[], $12::text[]) AS change(id, audit_event_id, workspace_id, record_id, attribute_id, attribute_code, context_id, context_code, change_kind, before_value, after_value, origin)")
+        .bind(changes.iter().map(|_| Uuid::new_v4()).collect::<Vec<_>>())
+        .bind(changes.iter().map(|(event, ..)| *event).collect::<Vec<_>>())
+        .bind(changes.iter().map(|(_, workspace, _)| *workspace).collect::<Vec<_>>())
+        .bind(changes.iter().map(|(.., change)| change.record_id).collect::<Vec<_>>())
+        .bind(changes.iter().map(|(.., change)| change.attribute_id).collect::<Vec<_>>())
+        .bind(changes.iter().map(|(.., change)| change.attribute_code.as_str()).collect::<Vec<_>>())
+        .bind(changes.iter().map(|(.., change)| change.context_id).collect::<Vec<_>>())
+        .bind(changes.iter().map(|(.., change)| change.context_code.as_deref()).collect::<Vec<_>>())
+        .bind(changes.iter().map(|(.., change)| change.change_kind).collect::<Vec<_>>())
+        .bind(changes.iter().map(|(.., change)| change.before_value.clone()).collect::<Vec<_>>())
+        .bind(changes.iter().map(|(.., change)| change.after_value.clone()).collect::<Vec<_>>())
+        .bind(changes.iter().map(|(.., change)| change.origin).collect::<Vec<_>>())
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
 fn system_audit_context(action: &str, target: Value, metadata: Value) -> AuditContext {
     AuditContext {
         actor_user_id: None,
@@ -994,8 +1067,39 @@ impl AttricatRepository {
         let Some(actor) = self.authorization_actor else {
             return Ok(());
         };
+        // A batch's principal keeps the access it was found to have, and one
+        // with a workspace grant (which covers every record) is asked once.
+        if let Some(memo) = self.batch_memo() {
+            if memo.all_permitted(permission, record_ids) {
+                return Ok(());
+            }
+            const WORKSPACE_GRANT_MEMO: &str = "workspace_grant";
+            let workspace_wide = match memo.cached::<bool>(WORKSPACE_GRANT_MEMO, &permission) {
+                Some(workspace_wide) => workspace_wide,
+                None => {
+                    let workspace_wide = Self::principal_may_on(
+                        connection,
+                        actor,
+                        self.workspace_id.0,
+                        permission,
+                        None,
+                        None,
+                    )
+                    .await?;
+                    memo.cache(WORKSPACE_GRANT_MEMO, &permission, workspace_wide);
+                    workspace_wide
+                }
+            };
+            if workspace_wide {
+                return Ok(());
+            }
+        }
         self.ensure_principal_may(connection, actor, permission, record_ids)
-            .await
+            .await?;
+        if let Some(memo) = self.batch_memo() {
+            memo.permit(permission, record_ids);
+        }
+        Ok(())
     }
 
     /// Checks, in one query, that a principal's current grants and, for a
@@ -1188,6 +1292,14 @@ impl AttricatRepository {
         repository
     }
 
+    /// This repository, running the operations of one record batch that
+    /// share a memo; see [`batch_memo`].
+    pub(crate) fn with_batch_memo(&self) -> Self {
+        let mut repository = self.clone();
+        repository.batch_memo = Some(Arc::default());
+        repository
+    }
+
     /// This repository, creating a duplicate's copies: records created under
     /// a copied owner are not refused by the owner copy's locking status.
     pub(crate) fn copying_owned_records(&self) -> Self {
@@ -1249,6 +1361,22 @@ impl AttricatRepository {
             }),
         };
         event.metadata["publication"] = publication_metadata.clone();
+        if let Some(memo) = self.batch_memo_on(transaction) {
+            // Written with the batch's other operations' rows before it
+            // commits; checked now, so a failure still names this operation.
+            if let Some(mut audit) =
+                self.audit_event_row(Some(("publication", publication_metadata)))?
+            {
+                audit.changes = changes;
+                memo.stage_audit_event(audit);
+            }
+            add_initiating_actor_metadata(&mut event.metadata, self.audit_context.as_ref());
+            event
+                .validate()
+                .map_err(RepositoryError::InvalidDomainEvent)?;
+            memo.stage_domain_event(event);
+            return Ok(());
+        }
         if let Some(audit_event_id) = self
             .write_audit_event_with_publication_metadata(transaction, Some(publication_metadata))
             .await?
@@ -1321,6 +1449,22 @@ pub fn validate_attribute_selector_code(value: &str) -> Result<(), RepositoryErr
 }
 
 impl<S: RepositoryScope> AttricatRepository<S> {
+    /// The batch memo for catalog reads, which hold for the whole batch.
+    pub(super) fn batch_memo(&self) -> Option<&batch_memo::BatchMemo> {
+        self.batch_memo.as_deref()
+    }
+
+    /// The batch memo, when `connection` is the batch's own: locks, the
+    /// task fence and staged rows belong to its transaction.
+    pub(super) fn batch_memo_on(
+        &self,
+        connection: &sqlx::PgConnection,
+    ) -> Option<&batch_memo::BatchMemo> {
+        self.batch_memo
+            .as_deref()
+            .filter(|memo| memo.owns(connection))
+    }
+
     /// Explicit provisioning/repair boundary, never part of a catalog read.
     pub async fn initialize_workspace(&self, workspace_id: Uuid) -> Result<(), RepositoryError> {
         // Creating the default context advances the context generation.
@@ -1384,10 +1528,21 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         transaction: &mut Transaction<'_, Postgres>,
         extra_metadata: Option<(&str, Value)>,
     ) -> Result<Option<Uuid>, RepositoryError> {
+        let Some(row) = self.audit_event_row(extra_metadata)? else {
+            return Ok(None);
+        };
+        insert_audit_events(transaction, std::slice::from_ref(&row)).await?;
+        Ok(Some(row.id))
+    }
+
+    /// The request's audit event with one extra metadata entry, as written.
+    fn audit_event_row(
+        &self,
+        extra_metadata: Option<(&str, Value)>,
+    ) -> Result<Option<batch_memo::StagedAuditEvent>, RepositoryError> {
         let Some(audit) = &self.audit_context else {
             return Ok(None);
         };
-        let event_id = Uuid::new_v4();
         let agent = audit.agent.as_ref();
         let mut metadata = audit.metadata.clone();
         if let Some((key, value)) = extra_metadata {
@@ -1396,29 +1551,29 @@ impl<S: RepositoryScope> AttricatRepository<S> {
                 .expect("audit metadata is an object");
             metadata.insert(key.to_owned(), value);
         }
-        sqlx::query(
-            "INSERT INTO audit_events (id, workspace_id, actor_user_id, actor_token_id, request_id, correlation_id, action, authorization_scope, target, outcome, metadata, executor_type, agent_run_id, agent_conversation_id, agent_tool_call_id, agent_tool_name, approval_decision, approved_by_user_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'success', $10, $11, $12, $13, $14, $15, $16, $17)",
-        )
-        .bind(event_id)
-        .bind(self.workspace_id.audit_workspace().ok_or(RepositoryError::NotFound("audit workspace"))?)
-        .bind(audit.actor_user_id)
-        .bind(audit.actor_token_id)
-        .bind(audit.request_id)
-        .bind(audit.correlation_id)
-        .bind(&audit.action)
-        .bind(&audit.authorization_scope)
-        .bind(&audit.target)
-        .bind(metadata)
-        .bind(if agent.is_some() { "agent" } else { "human" })
-        .bind(agent.map(|agent| agent.run_id))
-        .bind(agent.map(|agent| agent.conversation_id))
-        .bind(agent.map(|agent| agent.tool_call_id))
-        .bind(agent.map(|agent| &agent.tool_name))
-        .bind(agent.and_then(|agent| agent.approval_decision.as_deref()))
-        .bind(agent.and_then(|agent| agent.approved_by_user_id))
-        .execute(&mut **transaction)
-        .await?;
-        Ok(Some(event_id))
+        Ok(Some(batch_memo::StagedAuditEvent {
+            id: Uuid::new_v4(),
+            workspace_id: self
+                .workspace_id
+                .audit_workspace()
+                .ok_or(RepositoryError::NotFound("audit workspace"))?,
+            actor_user_id: audit.actor_user_id,
+            actor_token_id: audit.actor_token_id,
+            request_id: audit.request_id,
+            correlation_id: audit.correlation_id,
+            action: audit.action.clone(),
+            authorization_scope: audit.authorization_scope.clone(),
+            target: audit.target.clone(),
+            metadata,
+            executor_type: if agent.is_some() { "agent" } else { "human" },
+            agent_run_id: agent.map(|agent| agent.run_id),
+            agent_conversation_id: agent.map(|agent| agent.conversation_id),
+            agent_tool_call_id: agent.map(|agent| agent.tool_call_id),
+            agent_tool_name: agent.map(|agent| agent.tool_name.clone()),
+            approval_decision: agent.and_then(|agent| agent.approval_decision.clone()),
+            approved_by_user_id: agent.and_then(|agent| agent.approved_by_user_id),
+            changes: Vec::new(),
+        }))
     }
 
     pub(crate) async fn ensure_task_fence(
@@ -1428,6 +1583,13 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         let Some(fence) = &self.task_fence else {
             return Ok(());
         };
+        // The first check's row lock fences the rest of the batch.
+        if self
+            .batch_memo_on(transaction)
+            .is_some_and(batch_memo::BatchMemo::fenced)
+        {
+            return Ok(());
+        }
         // Locking the current envelope makes this check a fence for every
         // subsequent domain write in this transaction. A reclaimer cannot
         // replace the token until this transaction commits or rolls back.

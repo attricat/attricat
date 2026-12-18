@@ -496,8 +496,10 @@ impl<'a> ImportRun<'a> {
         let transaction = if operations.is_empty() {
             None
         } else {
-            let (mut transaction, revisions) = repository.begin_record_batch(&operations).await?;
-            let outcome = repository
+            // The chunk's rows share what they read; see `batch_memo`.
+            let batch = repository.with_batch_memo();
+            let (mut transaction, revisions) = batch.begin_record_batch(&operations).await?;
+            let outcome = batch
                 .apply_record_batch_operations_leniently(&mut transaction, operations, revisions)
                 .await?;
             for ((number, updates), result) in written.iter().zip(outcome.results) {

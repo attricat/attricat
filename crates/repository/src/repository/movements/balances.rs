@@ -68,6 +68,16 @@ impl AttricatRepository {
         transaction: &mut Transaction<'_, Postgres>,
         movement: &MovementDefinition,
     ) -> Result<(Uuid, i64, EnforcedUniqueKey), RepositoryError> {
+        // A batch resolves each target once, as it resolves its creates'
+        // revisions once.
+        const MEMO: &str = "movement_target_key";
+        let memo_key = (&movement.target.blueprint, &movement.target.key);
+        if let Some(found) = self
+            .batch_memo()
+            .and_then(|memo| memo.cached::<(Uuid, i64, EnforcedUniqueKey)>(MEMO, &memo_key))
+        {
+            return Ok(found);
+        }
         let workspace_id = self.workspace_id.0;
         let blueprint = &movement.target.blueprint;
         let (blueprint_id, version): (Uuid, i64) = sqlx::query_as(concat!(
@@ -98,6 +108,9 @@ impl AttricatRepository {
                 movement.code, movement.target.key
             ))
         })?;
+        if let Some(memo) = self.batch_memo() {
+            memo.cache(MEMO, &memo_key, (blueprint_id, version, key.clone()));
+        }
         Ok((blueprint_id, version, key))
     }
 

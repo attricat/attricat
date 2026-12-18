@@ -121,6 +121,11 @@ impl EventPublisher for AttricatRepository {
         transaction: &mut Transaction<'_, Postgres>,
         mut event: NewDomainEvent,
     ) -> Result<DomainEvent, RepositoryError> {
+        // Events a batch staged come first, as they would have been written.
+        if let Some(memo) = self.batch_memo_on(transaction) {
+            let staged = memo.take_domain_events();
+            self.insert_domain_events(transaction, staged).await?;
+        }
         super::add_initiating_actor_metadata(&mut event.metadata, self.audit_context.as_ref());
         event
             .validate()
@@ -161,6 +166,28 @@ impl AttricatRepository {
     /// boundary lock and one INSERT. Sequences are allocated in `events`
     /// order.
     pub(crate) async fn enqueue_events(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        events: Vec<NewDomainEvent>,
+    ) -> Result<(), RepositoryError> {
+        if events.is_empty() {
+            return Ok(());
+        }
+        // Events a batch staged come first, as they would have been written.
+        let events = match self.batch_memo_on(transaction) {
+            Some(memo) => {
+                let mut staged = memo.take_domain_events();
+                staged.extend(events);
+                staged
+            }
+            None => events,
+        };
+        self.insert_domain_events(transaction, events).await
+    }
+
+    /// Appends `events` in order with one outbox boundary lock and one
+    /// INSERT.
+    pub(super) async fn insert_domain_events(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
         events: Vec<NewDomainEvent>,

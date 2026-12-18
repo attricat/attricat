@@ -158,8 +158,7 @@ impl AttricatRepository {
         let before = self.record_audit_snapshot(transaction, record_id).await?;
         let before_tags = record.system_tags.clone();
         let prefetch = prefetch.filter(|prefetch| Some(prefetch.generations) == generations);
-        let write =
-            WriteContext::load_with(transaction, self.workspace_id.0, &record, prefetch).await?;
+        let write = self.write_context(transaction, &record, prefetch).await?;
         if expected_updated_at.is_some() || Self::has_status_writes(&write, &values, &remove_values)
         {
             Self::check_status_precondition(&write, &record, expected_updated_at)?;

@@ -25,7 +25,8 @@ use uuid::Uuid;
 
 use super::{
     AttricatRepository, Record, RepositoryError,
-    checks::EnabledRule,
+    batch_memo::BatchMemo,
+    checks::{EnabledRule, enabled_rules},
     generations::WritePrefetch,
     record_values::{ContextTree, RecordState, RecordValues, load_record},
     validate_attribute_selector_code,
@@ -120,6 +121,8 @@ impl WriteAttribute {
 pub(super) struct WriteContext {
     /// The workspace of the record being written.
     workspace_id: Uuid,
+    /// The record being written.
+    record_id: Uuid,
     pub tree: Arc<ContextTree>,
     attributes: Vec<WriteAttribute>,
     /// The revision's enabled rules, when taken from a matching prefetch.
@@ -135,7 +138,25 @@ pub(super) struct WriteContext {
     /// The record moves to another blueprint revision under an explicit
     /// value mapping, which `lock_when_referenced` does not block.
     pub blueprint_migration: bool,
+    /// The `(attribute, context)` keys this write gave values so far. A new
+    /// record holds no other values, so a key not listed has nothing to
+    /// archive or conflict with.
+    written: Mutex<HashSet<(Uuid, Option<Uuid>)>>,
+    /// The batch this write is part of, whose catalog reads it shares.
+    memo: Option<Arc<BatchMemo>>,
 }
+
+/// The batch memo slot of a family's relationship constraints.
+const FAMILY_CONSTRAINTS_MEMO: &str = "family_constraints";
+/// The batch memo slot of a revision's attributes.
+const REVISION_ATTRIBUTES_MEMO: &str = "revision_attributes";
+/// The batch memo slot of a revision's enabled rules.
+const REVISION_RULES_MEMO: &str = "revision_rules";
+/// The batch memo slot of the workspace's context tree.
+const CONTEXT_TREE_MEMO: &str = "context_tree";
+/// The batch memo slot of whether a record a batch operation updates has
+/// attributes of its own, by record.
+pub(super) const OWN_ATTRIBUTE_RECORDS_MEMO: &str = "own_attribute_records";
 
 #[derive(Debug, Default)]
 struct Derived {
@@ -184,8 +205,27 @@ impl WriteContext {
                 .unwrap_or_default()
         });
         let attributes = Self::load_attributes(transaction, workspace_id, record).await?;
-        Ok(Self {
+        Ok(Self::assemble(
             workspace_id,
+            record,
+            tree,
+            enabled_rules,
+            attributes,
+            None,
+        ))
+    }
+
+    fn assemble(
+        workspace_id: Uuid,
+        record: &Record,
+        tree: Arc<ContextTree>,
+        enabled_rules: Option<Vec<EnabledRule>>,
+        attributes: Vec<WriteAttribute>,
+        memo: Option<Arc<BatchMemo>>,
+    ) -> Self {
+        Self {
+            workspace_id,
+            record_id: record.id,
             tree,
             enabled_rules,
             attributes,
@@ -193,7 +233,42 @@ impl WriteContext {
             derived: Mutex::default(),
             new_record: false,
             blueprint_migration: false,
-        })
+            written: Mutex::default(),
+            memo,
+        }
+    }
+
+    /// Notes that this write gave `record_id` a value for the key.
+    pub(super) fn mark_written(
+        &self,
+        record_id: Uuid,
+        attribute_id: Uuid,
+        context_id: Option<Uuid>,
+    ) {
+        if record_id == self.record_id {
+            self.written
+                .lock()
+                .expect("write context lock is not poisoned")
+                .insert((attribute_id, context_id));
+        }
+    }
+
+    /// Whether `record_id` is the new record this write creates and has no
+    /// value for the key yet, so there is nothing stored to archive or to
+    /// conflict with.
+    pub(super) fn unwritten_key(
+        &self,
+        record_id: Uuid,
+        attribute_id: Uuid,
+        context_id: Option<Uuid>,
+    ) -> bool {
+        self.new_record
+            && record_id == self.record_id
+            && !self
+                .written
+                .lock()
+                .expect("write context lock is not poisoned")
+                .contains(&(attribute_id, context_id))
     }
 
     fn derived(&self) -> std::sync::MutexGuard<'_, Derived> {
@@ -246,6 +321,11 @@ impl WriteContext {
     ) -> Result<&FamilyConstraints, RepositoryError> {
         self.family
             .get_or_try_init(|| async {
+                if let Some(family) = self.memo.as_ref().and_then(|memo| {
+                    memo.cached::<FamilyConstraints>(FAMILY_CONSTRAINTS_MEMO, &blueprint_id)
+                }) {
+                    return Ok(family);
+                }
                 let hierarchies = super::structural_constraints::enforced_hierarchies(
                     &mut *connection,
                     workspace_id,
@@ -261,10 +341,14 @@ impl WriteContext {
                 .await?
                 .into_iter()
                 .collect();
-                Ok::<_, RepositoryError>(FamilyConstraints {
+                let family = FamilyConstraints {
                     hierarchies,
                     target_one_codes,
-                })
+                };
+                if let Some(memo) = &self.memo {
+                    memo.cache(FAMILY_CONSTRAINTS_MEMO, &blueprint_id, family.clone());
+                }
+                Ok::<_, RepositoryError>(family)
             })
             .await
     }
@@ -429,5 +513,89 @@ impl WriteContext {
                 )
             })
             .collect()
+    }
+}
+
+impl AttricatRepository {
+    /// The workspace's context tree, read once per batch.
+    pub(super) async fn context_tree_in(
+        &self,
+        connection: &mut PgConnection,
+    ) -> Result<Arc<ContextTree>, RepositoryError> {
+        // Context changes take the workspace's record-writes lock
+        // exclusively, which every batch holds shared until it commits.
+        if let Some(tree) = self
+            .batch_memo()
+            .and_then(|memo| memo.cached::<Arc<ContextTree>>(CONTEXT_TREE_MEMO, &()))
+        {
+            return Ok(tree);
+        }
+        let tree = Arc::new(ContextTree::load(connection, self.workspace_id.0).await?);
+        if let Some(memo) = self.batch_memo() {
+            memo.cache(CONTEXT_TREE_MEMO, &(), tree.clone());
+        }
+        Ok(tree)
+    }
+
+    /// The write context of `record`, taking state from `prefetch` as
+    /// [`WriteContext::load_with`] does, and in a batch sharing the reads of
+    /// the batch's other operations.
+    pub(super) async fn write_context(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        record: &Record,
+        prefetch: Option<&WritePrefetch>,
+    ) -> Result<WriteContext, RepositoryError> {
+        let workspace_id = self.workspace_id.0;
+        let Some(memo) = &self.batch_memo else {
+            return WriteContext::load_with(transaction, workspace_id, record, prefetch).await;
+        };
+        let tree = match prefetch {
+            Some(prefetch) => prefetch.tree.clone(),
+            None => self.context_tree_in(transaction).await?,
+        };
+        let revision = (record.blueprint_id, record.blueprint_version);
+        let enabled_rules = match prefetch {
+            Some(prefetch) => prefetch.rules.0.get(&revision).cloned().unwrap_or_default(),
+            None => match memo.cached::<Vec<EnabledRule>>(REVISION_RULES_MEMO, &revision) {
+                Some(rules) => rules,
+                None => {
+                    let rules = enabled_rules(
+                        transaction,
+                        workspace_id,
+                        record.blueprint_id,
+                        record.blueprint_version,
+                    )
+                    .await?;
+                    memo.cache(REVISION_RULES_MEMO, &revision, rules.clone());
+                    rules
+                }
+            },
+        };
+        // A record the batch created, or one it found without attributes of
+        // its own, has exactly its revision's attributes.
+        let revision_only = memo.created(record.id)
+            || memo.cached::<bool>(OWN_ATTRIBUTE_RECORDS_MEMO, &record.id) == Some(false);
+        let attributes = if revision_only {
+            match memo.cached::<Vec<WriteAttribute>>(REVISION_ATTRIBUTES_MEMO, &revision) {
+                Some(attributes) => attributes,
+                None => {
+                    let attributes =
+                        WriteContext::load_attributes(transaction, workspace_id, record).await?;
+                    memo.cache(REVISION_ATTRIBUTES_MEMO, &revision, attributes.clone());
+                    attributes
+                }
+            }
+        } else {
+            WriteContext::load_attributes(transaction, workspace_id, record).await?
+        };
+        Ok(WriteContext::assemble(
+            workspace_id,
+            record,
+            tree,
+            Some(enabled_rules),
+            attributes,
+            Some(memo.clone()),
+        ))
     }
 }

@@ -240,6 +240,15 @@ impl AttricatRepository {
         transaction: &mut Transaction<'_, Postgres>,
         blueprint_id: Uuid,
     ) -> Result<(), RepositoryError> {
+        // A batch creates on the catalog as it found it, like the revisions
+        // it resolves once.
+        const MEMO: &str = "blueprint_not_archived";
+        if self
+            .batch_memo()
+            .is_some_and(|memo| memo.cached::<()>(MEMO, &blueprint_id).is_some())
+        {
+            return Ok(());
+        }
         let archived: Option<String> = sqlx::query_scalar(
             r#"SELECT b.code FROM blueprint_archives ar
                JOIN blueprints b ON b.workspace_id = ar.workspace_id AND b.id = ar.blueprint_id
@@ -250,7 +259,15 @@ impl AttricatRepository {
         .bind(blueprint_id)
         .fetch_optional(&mut **transaction)
         .await?;
-        archived.map_or(Ok(()), |code| Err(RepositoryError::BlueprintArchived(code)))
+        match archived {
+            Some(code) => Err(RepositoryError::BlueprintArchived(code)),
+            None => {
+                if let Some(memo) = self.batch_memo() {
+                    memo.cache(MEMO, &blueprint_id, ());
+                }
+                Ok(())
+            }
+        }
     }
 
     /// Refuses to publish a revision that relates to or owns records of an

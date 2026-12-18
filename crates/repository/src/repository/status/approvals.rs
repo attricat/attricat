@@ -139,6 +139,9 @@ impl AttricatRepository {
                 &change.attribute_code,
             );
             let approval_id = Uuid::new_v4();
+            if let Some(memo) = self.batch_memo() {
+                memo.cache(super::NO_ACTIVE_APPROVALS_MEMO, &record.id, false);
+            }
             sqlx::query(
                 "INSERT INTO record_approvals (id, workspace_id, record_id, attribute_code, context_id, status, covers_all, covered_attributes, content_digest, approved_by_user_id, approved_by_token_id, transition_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
             )

@@ -32,7 +32,18 @@ impl AttricatRepository {
         if ids.is_empty() && codes.is_empty() {
             return Ok(Vec::new());
         }
-        Ok(sqlx::query_scalar(
+        // A batch answers once per revision and set of written attributes.
+        const MEMO: &str = "written_status_codes";
+        let memo = self.batch_memo_on(transaction);
+        let memo_key = memo
+            .and_then(|memo| memo.record_revision(record_id))
+            .map(|revision| (revision, ids.clone(), codes.clone()));
+        if let (Some(memo), Some(key)) = (memo, &memo_key)
+            && let Some(written) = memo.cached::<Vec<String>>(MEMO, key)
+        {
+            return Ok(written);
+        }
+        let written: Vec<String> = sqlx::query_scalar(
             r#"SELECT DISTINCT a.code FROM attributes a
                JOIN records r ON r.blueprint_id = a.blueprint_id
                 AND r.blueprint_version = a.blueprint_version AND r.workspace_id = a.workspace_id
@@ -46,7 +57,11 @@ impl AttricatRepository {
         .bind(&codes)
         .bind(attricat_validation::status::STATUS_KEY)
         .fetch_all(&mut **transaction)
-        .await?)
+        .await?;
+        if let (Some(memo), Some(key)) = (self.batch_memo(), &memo_key) {
+            memo.cache(MEMO, key, written.clone());
+        }
+        Ok(written)
     }
 
     /// Locks, in ID order, the rows a status change of `record_id` may move:

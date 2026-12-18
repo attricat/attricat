@@ -2,6 +2,11 @@
 
 use super::*;
 
+/// The key of [`AttricatRepository::lock_relationship_cardinality_writes`].
+pub(in super::super) fn relationship_cardinality_lock_key(workspace_id: Uuid) -> String {
+    format!("relationship-cardinality:{workspace_id}")
+}
+
 impl AttricatRepository {
     pub(super) fn relationship_attribute(
         write: &WriteContext,
@@ -30,15 +35,27 @@ impl AttricatRepository {
     ) -> Result<(), RepositoryError> {
         self.ensure_actor_may(transaction, Permission::RecordsRead, &[target_record_id])
             .await?;
-        let target = sqlx::query_scalar::<_, String>(
-            r#"SELECT b.code FROM records e JOIN blueprints b ON b.id = e.blueprint_id AND b.version = e.blueprint_version
-               WHERE e.id = $1 AND e.workspace_id = $2 AND e.deleted_at IS NULL"#,
-        )
-        .bind(target_record_id)
-        .bind(self.workspace_id.0)
-        .fetch_optional(&mut **transaction)
-        .await?
-        .ok_or(RepositoryError::NotFound("relationship target record"))?;
+        // A batch linking many records to one target reads it once; a
+        // delete in the batch forgets it.
+        let memo = self.batch_memo_on(transaction);
+        let target = match memo.and_then(|memo| memo.target_blueprint(target_record_id)) {
+            Some(target) => target,
+            None => {
+                let target = sqlx::query_scalar::<_, String>(
+                    r#"SELECT b.code FROM records e JOIN blueprints b ON b.id = e.blueprint_id AND b.version = e.blueprint_version
+                       WHERE e.id = $1 AND e.workspace_id = $2 AND e.deleted_at IS NULL"#,
+                )
+                .bind(target_record_id)
+                .bind(self.workspace_id.0)
+                .fetch_optional(&mut **transaction)
+                .await?
+                .ok_or(RepositoryError::NotFound("relationship target record"))?;
+                if let Some(memo) = self.batch_memo_on(transaction) {
+                    memo.set_target_blueprint(target_record_id, target.clone());
+                }
+                target
+            }
+        };
         // An empty set accepts any record blueprint.
         if !allowed_target_blueprints.is_empty() && !allowed_target_blueprints.contains(&target) {
             return Err(RepositoryError::RelationshipTargetTypeMismatch);
@@ -130,7 +147,13 @@ impl AttricatRepository {
         // record rows, cardinality validation, or relationship mutations. A
         // single canonical key avoids opposite-order deadlocks across payloads
         // that claim more than one target while keeping workspaces independent.
-        let lock_key = format!("relationship-cardinality:{}", self.workspace_id.0);
+        let lock_key = relationship_cardinality_lock_key(self.workspace_id.0);
+        if self
+            .batch_memo_on(transaction)
+            .is_some_and(|memo| memo.holds_lock(&lock_key))
+        {
+            return Ok(());
+        }
         sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
             .bind(lock_key)
             .execute(&mut **transaction)
@@ -173,7 +196,10 @@ impl AttricatRepository {
             return Ok(());
         }
 
-        let source_conflict = if cardinality == Cardinality::One {
+        // A new record's key this write has not filled links nowhere yet.
+        let source_conflict = if cardinality == Cardinality::One
+            && !write.unwritten_key(record.id, attribute_id, context_id)
+        {
             sqlx::query_scalar::<_, Uuid>(
                 r#"SELECT relationship_target_record_id
                FROM attribute_values
@@ -281,15 +307,19 @@ impl AttricatRepository {
             )
             .await?;
         }
-        let archived = self
-            .archive_current_value(
+        let archived = if write.unwritten_key(record_id, attribute_id, context_id) {
+            None
+        } else {
+            self.archive_current_value(
                 transaction,
                 record_id,
                 attribute_id,
                 context_id,
                 Some(target_record_id),
             )
-            .await?;
+            .await?
+        };
+        write.mark_written(record_id, attribute_id, context_id);
 
         if !active {
             return Ok(archived
