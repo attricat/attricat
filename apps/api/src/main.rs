@@ -93,12 +93,15 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let database_url = database.url.expose_secret();
     let request_pool_connections = database.request_pool_connections;
     let task_pool_connections = database.task_pool_connections;
+    let dispatcher_pool_connections = database.dispatcher_pool_connections;
     tracing::info!(
         request_pool_connections,
         task_pool_connections,
+        dispatcher_pool_connections,
         total_database_connections = u64::from(MAINTENANCE_POOL_CONNECTIONS)
             + u64::from(request_pool_connections)
-            + u64::from(task_pool_connections),
+            + u64::from(task_pool_connections)
+            + u64::from(dispatcher_pool_connections),
         "configured bounded database connection pools"
     );
     clear_stale_temp_files().await;
@@ -246,6 +249,13 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .await?;
     let task_pool = pool_metrics::pool_options()
         .max_connections(task_pool_connections)
+        .after_connect(|connection, _| Box::pin(api::disable_jit(connection)))
+        .connect(database_url)
+        .await?;
+    // The event dispatcher delivers several workspaces at once; its own pool
+    // keeps that from taking connections the task workers need.
+    let dispatcher_pool = pool_metrics::pool_options()
+        .max_connections(dispatcher_pool_connections)
         .after_connect(|connection, _| Box::pin(api::disable_jit(connection)))
         .connect(database_url)
         .await?;
@@ -410,6 +420,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         vec![
             (DatabasePool::Request, request_pool.clone()),
             (DatabasePool::Task, task_pool.clone()),
+            (DatabasePool::Dispatcher, dispatcher_pool.clone()),
         ],
         shutdown_receiver.clone(),
     );
@@ -446,8 +457,11 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let workflow_repository = AttricatRepository::system(task_pool.clone())
         .with_cache(query_cache.clone())
         .with_upload_scanning(upload_scanning);
+    let dispatcher_repository = AttricatRepository::system(dispatcher_pool.clone())
+        .with_cache(query_cache.clone())
+        .with_upload_scanning(upload_scanning);
     let dispatcher_handles = event_dispatcher::start(
-        workflow_repository.clone(),
+        dispatcher_repository,
         rule_runtime::add_to_registry(workflow_runtime::add_to_registry(
             api::event_dispatcher::EventHandlerRegistry::default_handlers(),
         )),
@@ -611,6 +625,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
     request_pool.close().await;
     task_pool.close().await;
+    dispatcher_pool.close().await;
 
     if loop_failed.load(Ordering::SeqCst) {
         failures.push("a background loop ended before shutdown".to_owned());

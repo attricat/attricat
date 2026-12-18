@@ -59,7 +59,8 @@ The file worker reads the same configuration and also needs the `file_worker_met
 | Variable | Default | Description |
 | --- | --- | --- |
 | `DATABASE_REQUEST_POOL_CONNECTIONS` | `10` | Connections in the pool that serves HTTP requests, shared by all workspaces. Integer from 1 to 100. |
-| `DATABASE_TASK_POOL_CONNECTIONS` | `10` | Connections in the pool used by background workers, shared by all workspaces. Integer from 1 to 100. The API logs the total of the request, task, and maintenance pools at startup. Each API process may also hold up to three connections outside the pools for background coordinators, and these need session-mode connections: PgBouncer's transaction pooling is not supported. See [Run several API replicas](/operate/deployment/#run-several-api-replicas). |
+| `DATABASE_TASK_POOL_CONNECTIONS` | `10` | Connections in the pool used by background workers, shared by all workspaces. Integer from 1 to 100. The API logs the total of the request, task, dispatcher, and maintenance pools at startup. Each API process may also hold up to three connections outside the pools for background coordinators, and these need session-mode connections: PgBouncer's transaction pooling is not supported. See [Run several API replicas](/operate/deployment/#run-several-api-replicas). |
+| `DATABASE_DISPATCHER_POOL_CONNECTIONS` | `8` | Connections in the pool used by the event dispatcher, which turns record changes into workflow and rule runs, shared by all workspaces. Integer from 1 to 100. Each of the two built-in handlers uses at most `EVENT_DISPATCHER_WORKSPACE_CONCURRENCY` connections at once. |
 | `BIND_ADDR` | `127.0.0.1:3000` | Address the API listens on. The container image sets `0.0.0.0:3000`. |
 | `ATTRICAT_AUTO_MIGRATE` | `true` | Apply database migrations when the API starts. Set `false` in production and run the image's `migrate` role once before rolling out API replicas. |
 | `ATTRICAT_WEB_URL` | Unset | The address people open Attricat at, such as `https://attricat.example.com`, with no path. Email links, `CLI_LOGIN_URL`, `EXTENSION_PUBLIC_FILE_BASE_URL`, `EXTENSION_WEBHOOK_BASE_URL` and `EXTENSION_OAUTH_CALLBACK_URL` default to their paths on it, and so does `OIDC_CALLBACK_URL` when the `identity_provider_credential_key` secret exists. Set one of those only when it is served from another address. |
@@ -141,7 +142,9 @@ The API runs a task worker for agent runs, rule runs, workflow runs, extension e
 | `EVENT_DISPATCHER_RETRY_INITIAL_SECONDS` | `1` | First retry delay after a failed delivery. Delays double on each failure. |
 | `EVENT_DISPATCHER_RETRY_MAX_SECONDS` | `60` | Upper bound for the retry delay. |
 | `EVENT_DISPATCHER_MAX_ATTEMPTS` | `5` | Attempts before a delivery becomes a dead letter. |
-| `EVENT_DISPATCHER_POLL_MILLIS` | `250` | Delay between dispatcher polls. |
+| `EVENT_DISPATCHER_POLL_MILLIS` | `250` | Delay between dispatcher polls once every workspace is caught up. With a backlog the next poll starts at once. |
+| `EVENT_DISPATCHER_WORKSPACE_CONCURRENCY` | `4` | Workspaces one event handler delivers at once in each API process, from 1 to 64. Events of one workspace are still delivered one at a time. Raise `DATABASE_DISPATCHER_POOL_CONNECTIONS` with it. |
+| `EVENT_DISPATCHER_CLAIM_BATCH` | `16` | Most deliveries of one workspace taken in one claim, from 1 to 64. Fewer are taken when recent deliveries were slow. |
 
 All values must be positive integers. Zero or a non-integer stops startup.
 

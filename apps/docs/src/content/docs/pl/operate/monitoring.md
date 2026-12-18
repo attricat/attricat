@@ -72,7 +72,7 @@ Przydatne serie:
 | `attricat_query_cache_redis_circuit_opened_total` | Wzrosty: Redis jest połączony, ale stale przekracza limit czasu lub gubi polecenia, więc repliki co jakiś czas pomijają go na kilka sekund. |
 | `attricat_db_round_trips_per_operation{scope}` | Rosnąca liczba zapytań do bazy danych na trasę żądania, rodzaj zadania lub pętlę w tle. |
 | `attricat_db_round_trips_total{scope}` | Rosnące tempo dla `unscoped` albo pętla w tle, której tempo rośnie, gdy katalog jest bezczynny. |
-| `attricat_db_pool_connections{process,pool,state}`, `attricat_db_pool_max_connections{process,pool}` | `in_use` blisko maksimum: żądania czekają na połączenie z bazą danych. Zwiększ `DATABASE_REQUEST_POOL_CONNECTIONS` lub `DATABASE_TASK_POOL_CONNECTIONS` albo poszukaj wolnych zapytań. |
+| `attricat_db_pool_connections{process,pool,state}`, `attricat_db_pool_max_connections{process,pool}` | `in_use` blisko maksimum: żądania czekają na połączenie z bazą danych. Zwiększ `DATABASE_REQUEST_POOL_CONNECTIONS`, `DATABASE_TASK_POOL_CONNECTIONS` lub `DATABASE_DISPATCHER_POOL_CONNECTIONS` albo poszukaj wolnych zapytań. |
 | `attricat_db_pool_acquire_seconds{process}` | Rosnący czas uzyskania połączenia. |
 | `attricat_auth_sign_ins_total{method,outcome}` | Seria `invalid_credentials`, która może oznaczać zgadywanie haseł. Pozostałe wyniki to `succeeded`, `rate_limited`, `not_permitted`, `expired` i `error`. |
 | `attricat_rate_limited_requests_total{limiter}` | Żądania odrzucone przez limity `login`, `workspace_discovery`, `oidc_start` lub `password_reset`. |

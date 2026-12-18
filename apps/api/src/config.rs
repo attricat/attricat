@@ -27,8 +27,8 @@ use crate::{
         DEFAULT_HTTP_MAX_RECORD_STREAMS, DEFAULT_HTTP_MAX_RECORD_STREAMS_PER_PRINCIPAL,
         DEFAULT_HTTP_REQUEST_TIMEOUT_SECONDS, DEFAULT_INCOMING_RELATIONSHIP_PAGE_SIZE,
         DEFAULT_PREVIEW_RELATIONSHIP_DEPTH, DEFAULT_PREVIEW_RELATIONSHIP_ITEMS,
-        DEFAULT_RECORD_PAGE_SIZE, DEFAULT_RELATIONSHIP_FACET_NODES, REQUEST_POOL_CONNECTIONS,
-        TASK_POOL_CONNECTIONS,
+        DEFAULT_RECORD_PAGE_SIZE, DEFAULT_RELATIONSHIP_FACET_NODES, DISPATCHER_POOL_CONNECTIONS,
+        REQUEST_POOL_CONNECTIONS, TASK_POOL_CONNECTIONS,
     },
     event_dispatcher::DispatcherConfig,
     extension_policy::ExtensionPolicy,
@@ -202,6 +202,7 @@ pub struct DatabaseConfig {
     pub url: SecretString,
     pub request_pool_connections: u32,
     pub task_pool_connections: u32,
+    pub dispatcher_pool_connections: u32,
     pub auto_migrate: bool,
 }
 
@@ -454,6 +455,10 @@ impl Config {
                 )?,
                 task_pool_connections: source
                     .pool_connections("DATABASE_TASK_POOL_CONNECTIONS", TASK_POOL_CONNECTIONS)?,
+                dispatcher_pool_connections: source.pool_connections(
+                    "DATABASE_DISPATCHER_POOL_CONNECTIONS",
+                    DISPATCHER_POOL_CONNECTIONS,
+                )?,
                 auto_migrate: source.boolean("ATTRICAT_AUTO_MIGRATE", true)?,
             },
             storage: StorageConfig::from_values(get, source.secret(secret::S3_SECRET_ACCESS_KEY)?)

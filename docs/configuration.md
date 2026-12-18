@@ -25,7 +25,8 @@ or inaccessible configured bucket.
 | `ATTRICAT_SECRETS_DIR` | `/run/secrets` | API, file worker, migrate | Directory holding the [secret files](#secrets). Docker mounts secrets at the default; `just setup` points it at the worktree's `.secrets`. |
 | `DATABASE_URL` | Unset | SQLx tooling and Rust tests | PostgreSQL connection string for `sqlx`, `just migrate` and `#[sqlx::test]`. The binaries ignore it and read the `database_url` secret. |
 | `DATABASE_REQUEST_POOL_CONNECTIONS` | `10` | API | Maximum connections in the single global request/session pool shared by all workspaces. Must be an integer from 1 to 100. |
-| `DATABASE_TASK_POOL_CONNECTIONS` | `10` | API | Maximum connections in the single global task/worker pool shared by all workspaces. Must be an integer from 1 to 100. The API logs the request + task + maintenance total at startup. Background coordinators hold up to three further connections outside both pools; see [Coordinator leadership](#coordinator-leadership). |
+| `DATABASE_TASK_POOL_CONNECTIONS` | `10` | API | Maximum connections in the single global task/worker pool shared by all workspaces. Must be an integer from 1 to 100. The API logs the request + task + dispatcher + maintenance total at startup. Background coordinators hold up to three further connections outside these pools; see [Coordinator leadership](#coordinator-leadership). |
+| `DATABASE_DISPATCHER_POOL_CONNECTIONS` | `8` | API | Maximum connections in the global pool of the [event dispatcher](eventing.md#dispatch), shared by all workspaces, so dispatching several workspaces at once does not take the task workers' connections. Must be an integer from 1 to 100. Each handler uses at most `EVENT_DISPATCHER_WORKSPACE_CONCURRENCY` connections at once; there are two built-in handlers, so the default covers the default concurrency. |
 | `BIND_ADDR` | `127.0.0.1:3000` | API | Listener address. The production image sets `0.0.0.0:3000`. |
 | `ATTRICAT_AUTO_MIGRATE` | `true` | API | Applies embedded migrations during API startup. Production deployment sets this `false` and runs the image's singleton `migrate` role first. A migration statement waiting over 15 seconds for a lock fails, so rerun it once the long transaction ends. |
 | `ATTRICAT_WEB_URL` | Unset | API, CLI | The origin people open the web app at, such as `https://attricat.example.com`; a path, query or credentials stop startup. `PASSWORD_RESET_URL`, `WORKSPACE_INVITATION_URL`, `WORKSPACE_ONBOARDING_URL`, `CLI_LOGIN_URL`, `EXTENSION_PUBLIC_FILE_BASE_URL`, `EXTENSION_WEBHOOK_BASE_URL` and `EXTENSION_OAUTH_CALLBACK_URL` default to their paths on it, and so does `OIDC_CALLBACK_URL` when the `identity_provider_credential_key` secret exists. Setting one of them overrides only that URL. Extensions read it to build links and QR codes, and `acli` links to it from saved searches. |
@@ -76,7 +77,9 @@ or inaccessible configured bucket.
 | `EVENT_DISPATCHER_RETRY_INITIAL_SECONDS` | `1` | API | Positive initial failed-delivery retry delay. |
 | `EVENT_DISPATCHER_RETRY_MAX_SECONDS` | `60` | API | Positive cap on exponential failed-delivery retry delay. |
 | `EVENT_DISPATCHER_MAX_ATTEMPTS` | `5` | API | Positive number of claims before a failed delivery becomes `dead_letter`. |
-| `EVENT_DISPATCHER_POLL_MILLIS` | `250` | API | Positive delay between dispatcher polls. |
+| `EVENT_DISPATCHER_POLL_MILLIS` | `250` | API | Positive delay between dispatcher polls once no workspace has deliveries left; with a backlog the next round starts at once. |
+| `EVENT_DISPATCHER_WORKSPACE_CONCURRENCY` | `4` | API | Workspaces one event handler delivers at once in each API process, from 1 to 64. Each workspace's deliveries stay one at a time. Raise `DATABASE_DISPATCHER_POOL_CONNECTIONS` with it. |
+| `EVENT_DISPATCHER_CLAIM_BATCH` | `16` | API | Most deliveries of one workspace leased in one claim, from 1 to 64. The dispatcher claims fewer when the handler's recent pace would not get through them within the workspace's time slice. |
 | `TASK_WORKER_ID` | Random process UUID | API | Stable 1–128-byte identity for the supervised generic task worker. |
 | `TASK_WORKER_CONCURRENCY` | `8` | API | Positive maximum number of registered generic-task handlers running at once. |
 | `TASK_WORKER_POLL_MILLIS` | `250` | API | Positive idle delay for the generic task worker. |
@@ -586,7 +589,7 @@ The CLI resolves its API URL in this order: `--server`, then
 `ATTRICAT_API_URL` from the environment or worktree `.env`, then
 `http://127.0.0.1:3000/api`. See [the CLI guide](cli.md#start-locally).
 
-The API validates the five `EVENT_DISPATCHER_*` settings above during startup;
-zero, non-integer, or an unrepresentable `EVENT_DISPATCHER_MAX_ATTEMPTS` stops
-startup. They tune the internal at-least-once event dispatcher only. See
+The API validates the seven `EVENT_DISPATCHER_*` settings above during startup;
+zero, non-integer, out-of-range, or an unrepresentable
+`EVENT_DISPATCHER_MAX_ATTEMPTS` stops startup. They tune the internal at-least-once event dispatcher only. See
 [Domain eventing](eventing.md) for delivery, retry, and operator behavior.

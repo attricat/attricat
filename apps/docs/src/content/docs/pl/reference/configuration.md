@@ -59,7 +59,8 @@ Proces roboczy plików odczytuje tę samą konfigurację, a gdy jego nasłuch op
 | Zmienna | Domyślnie | Opis |
 | --- | --- | --- |
 | `DATABASE_REQUEST_POOL_CONNECTIONS` | `10` | Liczba połączeń w puli obsługującej żądania HTTP, współdzielonej przez wszystkie obszary robocze. Liczba całkowita od 1 do 100. |
-| `DATABASE_TASK_POOL_CONNECTIONS` | `10` | Liczba połączeń w puli używanej przez procesy robocze w tle, współdzielonej przez wszystkie obszary robocze. Liczba całkowita od 1 do 100. API zapisuje w logu przy starcie sumę połączeń pul żądań, zadań i konserwacji. Każdy proces API może też utrzymywać do trzech połączeń poza pulami dla koordynatorów zadań w tle; wymagają one połączeń w trybie sesji, więc tryb transakcyjny PgBouncera nie jest obsługiwany. Zobacz [Uruchom kilka replik API](/pl/operate/deployment/#uruchom-kilka-replik-api). |
+| `DATABASE_TASK_POOL_CONNECTIONS` | `10` | Liczba połączeń w puli używanej przez procesy robocze w tle, współdzielonej przez wszystkie obszary robocze. Liczba całkowita od 1 do 100. API zapisuje w logu przy starcie sumę połączeń pul żądań, zadań, dyspozytora i konserwacji. Każdy proces API może też utrzymywać do trzech połączeń poza pulami dla koordynatorów zadań w tle; wymagają one połączeń w trybie sesji, więc tryb transakcyjny PgBouncera nie jest obsługiwany. Zobacz [Uruchom kilka replik API](/pl/operate/deployment/#uruchom-kilka-replik-api). |
+| `DATABASE_DISPATCHER_POOL_CONNECTIONS` | `8` | Liczba połączeń w puli dyspozytora zdarzeń, który zamienia zmiany rekordów na uruchomienia przepływów pracy i reguł, współdzielonej przez wszystkie obszary robocze. Liczba całkowita od 1 do 100. Każdy z dwóch wbudowanych odbiorców używa jednocześnie najwyżej `EVENT_DISPATCHER_WORKSPACE_CONCURRENCY` połączeń. |
 | `BIND_ADDR` | `127.0.0.1:3000` | Adres, na którym nasłuchuje API. Obraz kontenera ustawia `0.0.0.0:3000`. |
 | `ATTRICAT_AUTO_MIGRATE` | `true` | Stosuje migracje bazy danych przy starcie API. W produkcji ustaw `false` i uruchom raz rolę `migrate` obrazu przed wdrożeniem replik API. |
 | `ATTRICAT_WEB_URL` | Nieustawiona | Adres, pod którym użytkownicy otwierają Attricat, np. `https://attricat.example.com`, bez ścieżki. Linki w e-mailach, `CLI_LOGIN_URL`, `EXTENSION_PUBLIC_FILE_BASE_URL`, `EXTENSION_WEBHOOK_BASE_URL` i `EXTENSION_OAUTH_CALLBACK_URL` domyślnie wskazują swoje ścieżki pod tym adresem, podobnie jak `OIDC_CALLBACK_URL`, gdy istnieje sekret `identity_provider_credential_key`. Ustaw którąś z tych zmiennych tylko wtedy, gdy jest dostępna pod innym adresem. |
@@ -141,7 +142,9 @@ API uruchamia proces roboczy zadań dla wykonań agentów, reguł i przepływów
 | `EVENT_DISPATCHER_RETRY_INITIAL_SECONDS` | `1` | Opóźnienie pierwszej ponownej próby po nieudanym dostarczeniu. Opóźnienia podwajają się po każdym niepowodzeniu. |
 | `EVENT_DISPATCHER_RETRY_MAX_SECONDS` | `60` | Górna granica opóźnienia ponownej próby. |
 | `EVENT_DISPATCHER_MAX_ATTEMPTS` | `5` | Liczba prób, po której dostarczenie staje się martwą wiadomością (dead letter). |
-| `EVENT_DISPATCHER_POLL_MILLIS` | `250` | Opóźnienie między odpytaniami dyspozytora. |
+| `EVENT_DISPATCHER_POLL_MILLIS` | `250` | Opóźnienie między odpytaniami dyspozytora, gdy wszystkie obszary robocze są na bieżąco. Przy zaległościach kolejne odpytanie zaczyna się od razu. |
+| `EVENT_DISPATCHER_WORKSPACE_CONCURRENCY` | `4` | Liczba obszarów roboczych, którym jeden odbiorca zdarzeń dostarcza zdarzenia jednocześnie w każdym procesie API, od 1 do 64. Zdarzenia jednego obszaru roboczego nadal są dostarczane po jednym. Zwiększ razem z nią `DATABASE_DISPATCHER_POOL_CONNECTIONS`. |
+| `EVENT_DISPATCHER_CLAIM_BATCH` | `16` | Najwięcej dostarczeń jednego obszaru roboczego pobieranych w jednym przejęciu, od 1 do 64. Gdy ostatnie dostarczenia trwały długo, pobieranych jest mniej. |
 
 Wszystkie wartości muszą być dodatnimi liczbami całkowitymi. Zero lub wartość niecałkowita przerywa start.
 

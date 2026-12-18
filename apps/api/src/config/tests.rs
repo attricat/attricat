@@ -611,6 +611,38 @@ fn numeric_configuration_is_positive_and_bounded() {
     for invalid in ["0", "-1", "101", "invalid"] {
         assert!(load(&secrets, &[("DATABASE_TASK_POOL_CONNECTIONS", invalid)]).is_err());
     }
+    let config = load(&secrets, &[("DATABASE_DISPATCHER_POOL_CONNECTIONS", "12")]).unwrap();
+    assert_eq!(config.database.dispatcher_pool_connections, 12);
+    for invalid in ["0", "101", "invalid"] {
+        assert!(
+            load(
+                &secrets,
+                &[("DATABASE_DISPATCHER_POOL_CONNECTIONS", invalid)]
+            )
+            .is_err()
+        );
+    }
+    let config = load(
+        &secrets,
+        &[
+            ("EVENT_DISPATCHER_WORKSPACE_CONCURRENCY", "64"),
+            ("EVENT_DISPATCHER_CLAIM_BATCH", "1"),
+        ],
+    )
+    .unwrap();
+    assert_eq!(config.event_dispatcher.workspace_concurrency(), 64);
+    for (name, invalid) in [
+        ("EVENT_DISPATCHER_WORKSPACE_CONCURRENCY", "0"),
+        ("EVENT_DISPATCHER_WORKSPACE_CONCURRENCY", "65"),
+        ("EVENT_DISPATCHER_CLAIM_BATCH", "0"),
+        ("EVENT_DISPATCHER_CLAIM_BATCH", "65"),
+        ("EVENT_DISPATCHER_CLAIM_BATCH", "many"),
+    ] {
+        assert!(
+            load(&secrets, &[(name, invalid)]).is_err(),
+            "{name}={invalid}"
+        );
+    }
     for invalid in ["0", "n/a"] {
         assert!(load(&secrets, &[("FILE_WORKER_POLL_MILLISECONDS", invalid)]).is_err());
     }

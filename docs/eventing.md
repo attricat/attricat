@@ -16,7 +16,8 @@ storage inspection, but is **not** a delivery-order guarantee.
 The dispatcher is durable and **at least once**:
 
 - A handler can receive a duplicate, including after it has completed its own
-  write but before Attricat persists the delivery acknowledgement.
+  write but before Attricat persists the delivery acknowledgement, which it
+  does for a batch of deliveries at a time (see [Dispatch](#dispatch)).
 - Events can be delivered out of sequence. Different handlers, workspaces, and
   recovered leases are independent; do not infer causal ordering from arrival
   order.
@@ -24,6 +25,8 @@ The dispatcher is durable and **at least once**:
   high-water mark. It receives future matching events, not historical ones.
 - Exact event-type filters determine which delivery rows exist. An unsupported
   version is skipped; it is never coerced into an older payload shape.
+
+## Dispatch
 
 Each API process runs the dispatcher. A delivery is leased before execution, and
 PostgreSQL's `FOR UPDATE SKIP LOCKED` prevents concurrent processes from
@@ -44,11 +47,30 @@ extension operation, schedule or connector job
 `event_deliveries_open_consumer_idx` keeps both a workspace's claim and the
 claimable-delivery check from reading past another workspace's backlog.
 
-Workspaces are visited in turn. A handler delivers at most 64 events of one
-workspace per tick and stops early once it has spent 250 ms there, so a
-workspace with a backlog of slow deliveries delays the others' events by
-about one time slice rather than a whole batch. Deliveries within one
-workspace keep their order.
+A handler delivers several workspaces at once, at most
+`EVENT_DISPATCHER_WORKSPACE_CONCURRENCY` (4) per API process, through its own
+connection pool (`DATABASE_DISPATCHER_POOL_CONNECTIONS`, 8), so the
+dispatcher neither waits for nor takes the task workers' connections. Each
+round gives every busy workspace one time slice, starting from a different
+workspace each round. A workspace's deliveries are handed to the handler one
+at a time, in claim order (when each became due, then event ID), never two at
+once. A workspace yields after 64 deliveries or once it has spent 250 ms in
+the round, so a workspace with a backlog of slow deliveries delays the
+others by about one time slice rather than a whole batch, and as long as any
+workspace has deliveries left the next round starts without waiting for
+`EVENT_DISPATCHER_POLL_MILLIS`.
+
+Within its slice a workspace claims deliveries in batches of up to
+`EVENT_DISPATCHER_CLAIM_BATCH` (16): one transaction moves the watermark,
+creates the new deliveries and leases the batch, and one statement
+acknowledges the batch's successful deliveries after the last of them. A
+failure is recorded for its retry at once. The batch is sized from the
+handler's recent pace to fit the rest of the slice; deliveries the dispatcher
+does not reach, because the slice ended or a quarter of the lease passed
+since the claim, are released: they become pending again in the same place
+and get back the attempt their claim counted. Because the acknowledgement
+follows the batch, a process that stops mid-batch leaves its handled
+deliveries leased, and they are delivered again once the lease runs out.
 
 ## Envelope and producer contract
 
@@ -279,10 +301,13 @@ Tune only these positive-integer API-process environment variables:
 `EVENT_DISPATCHER_LEASE_SECONDS` (default `30`),
 `EVENT_DISPATCHER_RETRY_INITIAL_SECONDS` (`1`),
 `EVENT_DISPATCHER_RETRY_MAX_SECONDS` (`60`),
-`EVENT_DISPATCHER_MAX_ATTEMPTS` (`5`), and
-`EVENT_DISPATCHER_POLL_MILLIS` (`250`). Invalid or zero values prevent API
-startup. A shorter lease can increase duplicate execution; a higher attempt
-limit delays dead-letter visibility.
+`EVENT_DISPATCHER_MAX_ATTEMPTS` (`5`),
+`EVENT_DISPATCHER_POLL_MILLIS` (`250`),
+`EVENT_DISPATCHER_WORKSPACE_CONCURRENCY` (`4`, at most 64), and
+`EVENT_DISPATCHER_CLAIM_BATCH` (`16`, at most 64), plus the dispatcher pool
+size `DATABASE_DISPATCHER_POOL_CONNECTIONS` (`8`). Invalid, zero, or
+out-of-range values prevent API startup. A shorter lease can increase
+duplicate execution; a higher attempt limit delays dead-letter visibility.
 
 ## Client boundary
 

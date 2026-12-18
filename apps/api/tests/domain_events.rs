@@ -925,3 +925,250 @@ async fn a_workspace_backlog_yields_to_other_workspaces(pool: sqlx::PgPool) {
         "{before_switch} deliveries before switching"
     );
 }
+
+/// Inserts `count` `context.created.v1` events into `workspace_id`.
+async fn insert_context_events(pool: &sqlx::PgPool, workspace_id: Uuid, count: usize) {
+    for _ in 0..count {
+        sqlx::query("INSERT INTO domain_events (id, workspace_id, event_type, aggregate_kind, aggregate_id, correlation_id, source_kind, source_name, payload) VALUES ($1, $2, 'context.created.v1', 'context', $3, $4, 'api', 'attricat_api', '{}'::jsonb)")
+            .bind(Uuid::new_v4())
+            .bind(workspace_id)
+            .bind(Uuid::new_v4())
+            .bind(Uuid::new_v4())
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+}
+
+/// Creates and initializes another workspace.
+async fn another_workspace(pool: &sqlx::PgPool, slug: &str) -> Uuid {
+    let id = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO workspaces (id, slug, name, login_identifier) VALUES ($1, $2, $2, $3)",
+    )
+    .bind(id)
+    .bind(slug)
+    .bind(format!("{slug}.example"))
+    .execute(pool)
+    .await
+    .unwrap();
+    AttricatRepository::system(pool.clone())
+        .initialize_workspace(id)
+        .await
+        .unwrap();
+    id
+}
+
+/// A batch claim leases deliveries no other claimer gets; completing a batch
+/// acknowledges only the leases it still owns, and releasing unhandled ones
+/// makes them claimable again without spending an attempt.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn batch_claims_are_exclusive_and_released_claims_keep_their_attempts(pool: sqlx::PgPool) {
+    const CONSUMER: &str = "test.batch";
+    let workspace_id: Uuid = support::BOOTSTRAP_WORKSPACE_ID.parse().unwrap();
+    let repository = AttricatRepository::new(pool.clone(), workspace_id);
+    repository.ensure_event_consumer(CONSUMER).await.unwrap();
+    insert_context_events(&pool, workspace_id, 5).await;
+    let lease = Duration::from_secs(30);
+
+    let first = repository
+        .claim_event_deliveries(CONSUMER, &[CONTEXT_CREATED_V1], "one", lease, 3)
+        .await
+        .unwrap();
+    let second = repository
+        .claim_event_deliveries(CONSUMER, &[CONTEXT_CREATED_V1], "two", lease, 10)
+        .await
+        .unwrap();
+    assert_eq!((first.len(), second.len()), (3, 2));
+    let mut events: Vec<Uuid> = first.iter().chain(&second).map(|d| d.event.id).collect();
+    events.sort();
+    events.dedup();
+    assert_eq!(events.len(), 5, "no event is leased twice");
+    assert!(first.iter().chain(&second).all(|d| d.attempts == 1));
+
+    // Neither owner can acknowledge or release the other's leases.
+    repository.complete_event_deliveries(&first).await.unwrap();
+    repository.release_event_deliveries(&second).await.unwrap();
+    let counts: Vec<(String, i32, i64)> = sqlx::query_as(
+        "SELECT status, attempts, count(*) FROM event_deliveries GROUP BY 1, 2 ORDER BY 1",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        counts,
+        vec![("completed".to_owned(), 1, 3), ("pending".to_owned(), 0, 2)]
+    );
+    // A stale acknowledgement of a released delivery changes nothing.
+    repository.complete_event_deliveries(&second).await.unwrap();
+    let again = repository
+        .claim_event_deliveries(CONSUMER, &[CONTEXT_CREATED_V1], "three", lease, 10)
+        .await
+        .unwrap();
+    assert_eq!(again.len(), 2);
+    assert!(again.iter().all(|d| d.attempts == 1));
+    // Nothing is left to claim, and an idle claim moves no watermark.
+    let watermark = |pool: sqlx::PgPool| async move {
+        sqlx::query_as::<_, (i64, chrono::DateTime<chrono::Utc>)>(
+            "SELECT watermark, updated_at FROM event_consumers WHERE name = $1",
+        )
+        .bind(CONSUMER)
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+    };
+    let before = watermark(pool.clone()).await;
+    assert!(
+        repository
+            .claim_event_deliveries(CONSUMER, &[CONTEXT_CREATED_V1], "four", lease, 10)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(watermark(pool.clone()).await, before);
+}
+
+/// Tracks deliveries in flight overall and per workspace.
+struct ConcurrencyHandler {
+    name: &'static str,
+    in_flight: AtomicUsize,
+    max_in_flight: AtomicUsize,
+    per_workspace: std::sync::Mutex<std::collections::HashMap<Uuid, usize>>,
+    max_per_workspace: AtomicUsize,
+    handled: AtomicUsize,
+}
+
+impl ConcurrencyHandler {
+    fn new(name: &'static str) -> Self {
+        Self {
+            name,
+            in_flight: AtomicUsize::new(0),
+            max_in_flight: AtomicUsize::new(0),
+            per_workspace: Default::default(),
+            max_per_workspace: AtomicUsize::new(0),
+            handled: AtomicUsize::new(0),
+        }
+    }
+}
+
+#[async_trait]
+impl EventHandler for ConcurrencyHandler {
+    fn name(&self) -> &'static str {
+        self.name
+    }
+    fn event_types(&self) -> &'static [&'static str] {
+        &[CONTEXT_CREATED_V1]
+    }
+    async fn handle(
+        &self,
+        event: api::domain_events::DomainEvent,
+        _context: EventHandlerCommandContext,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let now = self.in_flight.fetch_add(1, Ordering::SeqCst) + 1;
+        self.max_in_flight.fetch_max(now, Ordering::SeqCst);
+        let in_workspace = {
+            let mut map = self.per_workspace.lock().unwrap();
+            let count = map.entry(event.workspace_id).or_default();
+            *count += 1;
+            *count
+        };
+        self.max_per_workspace
+            .fetch_max(in_workspace, Ordering::SeqCst);
+        tokio::time::sleep(SLOW_DELIVERY).await;
+        *self
+            .per_workspace
+            .lock()
+            .unwrap()
+            .get_mut(&event.workspace_id)
+            .unwrap() -= 1;
+        self.in_flight.fetch_sub(1, Ordering::SeqCst);
+        self.handled.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+}
+
+/// Runs `handler` over four workspaces with a backlog each, at the given
+/// workspace concurrency, until every delivery is completed.
+async fn dispatch_four_workspaces(
+    pool: &sqlx::PgPool,
+    handler: Arc<ConcurrencyHandler>,
+    concurrency: usize,
+) {
+    const PER_WORKSPACE: usize = 6;
+    let mut workspaces = vec![support::BOOTSTRAP_WORKSPACE_ID.parse::<Uuid>().unwrap()];
+    for index in 0..3 {
+        workspaces.push(
+            another_workspace(pool, &format!("{}-{index}", handler.name.replace('.', "-"))).await,
+        );
+    }
+    let system = AttricatRepository::system(pool.clone());
+    for &workspace in &workspaces {
+        system
+            .for_workspace(workspace)
+            .ensure_event_consumer(handler.name)
+            .await
+            .unwrap();
+        insert_context_events(pool, workspace, PER_WORKSPACE).await;
+    }
+    let registry = EventHandlerRegistry::new(vec![handler.clone()]).unwrap();
+    let (shutdown, receiver) = tokio::sync::watch::channel(());
+    let handles = api::event_dispatcher::start(
+        system,
+        registry,
+        DispatcherConfig::new(
+            Duration::from_secs(30),
+            Duration::from_millis(5),
+            Duration::from_millis(20),
+            3,
+            Duration::from_millis(5),
+        )
+        .unwrap()
+        .with_throughput(concurrency, 4)
+        .unwrap(),
+        receiver,
+    );
+    let total = workspaces.len() * PER_WORKSPACE;
+    tokio::time::timeout(Duration::from_secs(30), async {
+        loop {
+            let completed: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM event_deliveries d JOIN event_consumers c ON c.id = d.consumer_id WHERE c.name = $1 AND d.status = 'completed'",
+            )
+            .bind(handler.name)
+            .fetch_one(pool)
+            .await
+            .unwrap();
+            if completed as usize == total {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap();
+    shutdown.send(()).unwrap();
+    for handle in handles {
+        handle.await.unwrap();
+    }
+    assert_eq!(handler.handled.load(Ordering::SeqCst), total);
+}
+
+/// Several workspaces are delivered at once, up to the configured
+/// concurrency, while each workspace's deliveries stay one at a time.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn workspaces_are_dispatched_concurrently_and_each_one_serially(pool: sqlx::PgPool) {
+    let handler = Arc::new(ConcurrencyHandler::new("test.concurrent"));
+    dispatch_four_workspaces(&pool, handler.clone(), 4).await;
+    assert!(
+        handler.max_in_flight.load(Ordering::SeqCst) > 1,
+        "workspaces were dispatched one at a time"
+    );
+    assert_eq!(handler.max_per_workspace.load(Ordering::SeqCst), 1);
+}
+
+/// A workspace concurrency of one delivers a single event at a time.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn workspace_concurrency_bounds_deliveries_in_flight(pool: sqlx::PgPool) {
+    let handler = Arc::new(ConcurrencyHandler::new("test.sequential"));
+    dispatch_four_workspaces(&pool, handler.clone(), 1).await;
+    assert_eq!(handler.max_in_flight.load(Ordering::SeqCst), 1);
+}

@@ -72,7 +72,7 @@ Useful series:
 | `attricat_query_cache_redis_circuit_opened_total` | Increases: Redis is connected but keeps timing out or dropping commands, so replicas skip it for a few seconds at a time. |
 | `attricat_db_round_trips_per_operation{scope}` | Rising database round trips per request route, task kind or background loop. |
 | `attricat_db_round_trips_total{scope}` | A growing `unscoped` rate, or a background loop whose rate rises while the catalog is idle. |
-| `attricat_db_pool_connections{process,pool,state}`, `attricat_db_pool_max_connections{process,pool}` | `in_use` close to the maximum: requests wait for a database connection. Raise `DATABASE_REQUEST_POOL_CONNECTIONS` or `DATABASE_TASK_POOL_CONNECTIONS`, or look for slow queries. |
+| `attricat_db_pool_connections{process,pool,state}`, `attricat_db_pool_max_connections{process,pool}` | `in_use` close to the maximum: requests wait for a database connection. Raise `DATABASE_REQUEST_POOL_CONNECTIONS`, `DATABASE_TASK_POOL_CONNECTIONS` or `DATABASE_DISPATCHER_POOL_CONNECTIONS`, or look for slow queries. |
 | `attricat_db_pool_acquire_seconds{process}` | Rising time to get a connection. |
 | `attricat_auth_sign_ins_total{method,outcome}` | A burst of `invalid_credentials`, which can be password guessing. Other outcomes are `succeeded`, `rate_limited`, `not_permitted`, `expired`, and `error`. |
 | `attricat_rate_limited_requests_total{limiter}` | Requests refused by the `login`, `workspace_discovery`, `oidc_start` or `password_reset` limits. |

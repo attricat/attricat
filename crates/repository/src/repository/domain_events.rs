@@ -402,13 +402,7 @@ impl AttricatRepository {
         Ok(())
     }
 
-    /// Advances the consumer watermark, creates deliveries for supported event
-    /// versions, and leases one eligible delivery. This legacy claimer remains
-    /// for non-extension intake handlers during their separate cutovers;
-    /// task-linked deliveries are never leased here.
-    ///
-    /// Materialization is one statement under the consumer row lock and
-    /// writes nothing when no event arrived; the lease is a second statement.
+    /// [`Self::claim_event_deliveries`] for one delivery.
     pub async fn claim_event_delivery(
         &self,
         consumer_name: &str,
@@ -416,33 +410,64 @@ impl AttricatRepository {
         lease_owner: &str,
         lease_duration: Duration,
     ) -> Result<Option<EventDelivery>, RepositoryError> {
+        Ok(self
+            .claim_event_deliveries(consumer_name, event_types, lease_owner, lease_duration, 1)
+            .await?
+            .pop())
+    }
+
+    /// Advances the consumer watermark, creates deliveries for supported event
+    /// versions, and leases up to `limit` eligible deliveries under one lease
+    /// owner, in claim order (when they became due, then event id). This
+    /// legacy claimer remains for non-extension intake handlers during their
+    /// separate cutovers; task-linked deliveries are never leased here.
+    ///
+    /// Both steps commit together, so a batch costs one commit. The consumer
+    /// row is locked, and the watermark written, only when an event arrived
+    /// after it; an idle claim writes nothing. Every leased delivery counts
+    /// one attempt; [`Self::release_event_deliveries`] gives back the ones a
+    /// dispatcher did not get to.
+    pub async fn claim_event_deliveries(
+        &self,
+        consumer_name: &str,
+        event_types: &[&str],
+        lease_owner: &str,
+        lease_duration: Duration,
+        limit: usize,
+    ) -> Result<Vec<EventDelivery>, RepositoryError> {
         let workspace_id = self.workspace_id.0;
         let event_types: Vec<String> = event_types
             .iter()
             .map(|value| (*value).to_owned())
             .collect();
+        let mut transaction = self.pool.begin().await?;
         sqlx::query(
-            "WITH consumer AS (SELECT id, watermark FROM event_consumers WHERE workspace_id = $1 AND name = $2 FOR UPDATE), latest AS (SELECT c.id, c.watermark, (SELECT max(e.sequence) FROM domain_events e WHERE e.workspace_id = $1 AND e.sequence > c.watermark) AS max_sequence FROM consumer c), inserted AS (INSERT INTO event_deliveries (consumer_id, event_id) SELECT l.id, e.id FROM latest l JOIN domain_events e ON e.workspace_id = $1 AND e.sequence > l.watermark AND e.sequence <= l.max_sequence AND e.event_type = ANY($3) ON CONFLICT DO NOTHING) UPDATE event_consumers ec SET watermark = l.max_sequence, updated_at = clock_timestamp() FROM latest l WHERE ec.id = l.id AND l.max_sequence IS NOT NULL",
+            "WITH consumer AS (SELECT c.id, c.watermark FROM event_consumers c WHERE c.workspace_id = $1 AND c.name = $2 AND EXISTS (SELECT 1 FROM domain_events e WHERE e.workspace_id = $1 AND e.sequence > c.watermark) FOR UPDATE), latest AS (SELECT c.id, c.watermark, (SELECT max(e.sequence) FROM domain_events e WHERE e.workspace_id = $1 AND e.sequence > c.watermark) AS max_sequence FROM consumer c), inserted AS (INSERT INTO event_deliveries (consumer_id, event_id) SELECT l.id, e.id FROM latest l JOIN domain_events e ON e.workspace_id = $1 AND e.sequence > l.watermark AND e.sequence <= l.max_sequence AND e.event_type = ANY($3) ORDER BY e.sequence ON CONFLICT DO NOTHING) UPDATE event_consumers ec SET watermark = l.max_sequence, updated_at = clock_timestamp() FROM latest l WHERE ec.id = l.id AND l.max_sequence IS NOT NULL",
         )
         .bind(workspace_id)
         .bind(consumer_name)
         .bind(&event_types)
-        .execute(&self.pool)
+        .execute(&mut *transaction)
         .await?;
-        let row = sqlx::query_as::<_, EventDeliveryRow>(
-            "WITH candidate AS (SELECT d.consumer_id, d.event_id FROM event_deliveries d JOIN event_consumers c ON c.id = d.consumer_id WHERE c.workspace_id = $1 AND c.name = $2 AND d.task_id IS NULL AND ((d.status = 'pending' AND d.next_attempt_at <= clock_timestamp()) OR (d.status = 'leased' AND d.lease_until <= clock_timestamp())) ORDER BY d.next_attempt_at, d.event_id FOR UPDATE OF d SKIP LOCKED LIMIT 1), leased AS (UPDATE event_deliveries d SET status = 'leased', attempts = d.attempts + 1, lease_owner = $3, lease_until = clock_timestamp() + ($4 * interval '1 millisecond'), last_error = NULL FROM candidate c WHERE d.consumer_id = c.consumer_id AND d.event_id = c.event_id RETURNING d.consumer_id, d.event_id, d.attempts) SELECT l.consumer_id, l.event_id, l.attempts, e.id, e.sequence, e.workspace_id, e.occurred_at, e.event_type, e.aggregate_kind, e.aggregate_id, e.correlation_id, e.causation_id, e.source_kind, e.source_name, e.metadata, e.payload FROM leased l JOIN domain_events e ON e.id = l.event_id",
+        let rows = sqlx::query_as::<_, EventDeliveryRow>(
+            "WITH candidate AS (SELECT d.consumer_id, d.event_id FROM event_deliveries d JOIN event_consumers c ON c.id = d.consumer_id WHERE c.workspace_id = $1 AND c.name = $2 AND d.task_id IS NULL AND ((d.status = 'pending' AND d.next_attempt_at <= clock_timestamp()) OR (d.status = 'leased' AND d.lease_until <= clock_timestamp())) ORDER BY d.next_attempt_at, d.event_id FOR UPDATE OF d SKIP LOCKED LIMIT $5), leased AS (UPDATE event_deliveries d SET status = 'leased', attempts = d.attempts + 1, lease_owner = $3, lease_until = clock_timestamp() + ($4 * interval '1 millisecond'), last_error = NULL FROM candidate c WHERE d.consumer_id = c.consumer_id AND d.event_id = c.event_id RETURNING d.consumer_id, d.event_id, d.attempts, d.next_attempt_at) SELECT l.consumer_id, l.event_id, l.attempts, e.id, e.sequence, e.workspace_id, e.occurred_at, e.event_type, e.aggregate_kind, e.aggregate_id, e.correlation_id, e.causation_id, e.source_kind, e.source_name, e.metadata, e.payload FROM leased l JOIN domain_events e ON e.id = l.event_id ORDER BY l.next_attempt_at, l.event_id",
         )
         .bind(workspace_id)
         .bind(consumer_name)
         .bind(lease_owner)
         .bind(lease_duration.as_millis() as i64)
-        .fetch_optional(&self.pool)
+        .bind(i64::try_from(limit).unwrap_or(i64::MAX))
+        .fetch_all(&mut *transaction)
         .await?;
-        Ok(row.map(|row| {
-            let mut delivery: EventDelivery = row.into();
-            delivery.lease_owner = lease_owner.to_owned();
-            delivery
-        }))
+        transaction.commit().await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| {
+                let mut delivery: EventDelivery = row.into();
+                delivery.lease_owner = lease_owner.to_owned();
+                delivery
+            })
+            .collect())
     }
 
     /// Claims the delivery receipt under the same token as the shared task.
@@ -490,6 +515,47 @@ impl AttricatRepository {
         Ok(())
     }
 
+    /// Acknowledges several leased deliveries in one statement. Like
+    /// [`Self::complete_event_delivery`], a delivery whose lease another
+    /// worker now owns is left alone.
+    pub async fn complete_event_deliveries(
+        &self,
+        deliveries: &[EventDelivery],
+    ) -> Result<(), RepositoryError> {
+        if deliveries.is_empty() {
+            return Ok(());
+        }
+        let (consumer_ids, event_ids, lease_owners) = delivery_keys(deliveries);
+        sqlx::query("UPDATE event_deliveries d SET status = 'completed', completed_at = clock_timestamp(), lease_owner = NULL, lease_until = NULL FROM UNNEST($1::uuid[], $2::uuid[], $3::text[]) AS k(consumer_id, event_id, lease_owner) WHERE d.consumer_id = k.consumer_id AND d.event_id = k.event_id AND d.status = 'leased' AND d.lease_owner = k.lease_owner")
+            .bind(consumer_ids)
+            .bind(event_ids)
+            .bind(lease_owners)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// Returns claimed deliveries that were never handed to their handler:
+    /// they become pending again, keep their place in the claim order, and
+    /// get back the attempt their claim counted. A delivery whose lease
+    /// another worker now owns is left alone.
+    pub async fn release_event_deliveries(
+        &self,
+        deliveries: &[EventDelivery],
+    ) -> Result<(), RepositoryError> {
+        if deliveries.is_empty() {
+            return Ok(());
+        }
+        let (consumer_ids, event_ids, lease_owners) = delivery_keys(deliveries);
+        sqlx::query("UPDATE event_deliveries d SET status = 'pending', attempts = d.attempts - 1, lease_owner = NULL, lease_until = NULL FROM UNNEST($1::uuid[], $2::uuid[], $3::text[]) AS k(consumer_id, event_id, lease_owner) WHERE d.consumer_id = k.consumer_id AND d.event_id = k.event_id AND d.status = 'leased' AND d.lease_owner = k.lease_owner")
+            .bind(consumer_ids)
+            .bind(event_ids)
+            .bind(lease_owners)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
     pub async fn retry_event_delivery(
         &self,
         delivery: &EventDelivery,
@@ -508,6 +574,19 @@ impl AttricatRepository {
             .await?;
         Ok(())
     }
+}
+
+/// The key and lease owner of each delivery, as parallel arrays.
+fn delivery_keys(deliveries: &[EventDelivery]) -> (Vec<Uuid>, Vec<Uuid>, Vec<&str>) {
+    let mut consumer_ids = Vec::with_capacity(deliveries.len());
+    let mut event_ids = Vec::with_capacity(deliveries.len());
+    let mut lease_owners = Vec::with_capacity(deliveries.len());
+    for delivery in deliveries {
+        consumer_ids.push(delivery.consumer_id);
+        event_ids.push(delivery.event_id);
+        lease_owners.push(delivery.lease_owner.as_str());
+    }
+    (consumer_ids, event_ids, lease_owners)
 }
 
 #[derive(Debug, serde::Serialize, sqlx::FromRow)]

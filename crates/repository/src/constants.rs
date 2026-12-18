@@ -23,3 +23,6 @@ pub const MAX_SIGN_IN_DEVICES_PER_ACCOUNT: i64 = 20;
 pub const REQUEST_POOL_CONNECTIONS: u32 = 10;
 /// Global task/worker connections, shared by every workspace.
 pub const TASK_POOL_CONNECTIONS: u32 = 10;
+/// Global event-dispatcher connections, shared by every workspace: enough
+/// for the default workspace concurrency of the two built-in handlers.
+pub const DISPATCHER_POOL_CONNECTIONS: u32 = 8;

@@ -4,10 +4,18 @@
 //! durable change but before its acknowledgement commits, and delivery order is
 //! intentionally not guaranteed.
 use attricat_domain::states::RunStatus;
-use std::{collections::HashSet, sync::Arc, time::Duration};
+use std::{
+    collections::HashSet,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::{Duration, Instant},
+};
 
 use async_trait::async_trait;
 use attricat_repository::round_trips::measure;
+use futures_util::{StreamExt, stream};
 use uuid::Uuid;
 
 use crate::{
@@ -22,7 +30,16 @@ pub struct DispatcherConfig {
     retry_max_delay: Duration,
     max_attempts: i32,
     poll_interval: Duration,
+    workspace_concurrency: usize,
+    claim_batch: usize,
 }
+
+/// Workspaces one handler dispatches at once in each API process.
+pub const DEFAULT_WORKSPACE_CONCURRENCY: usize = 4;
+/// Upper bound on `EVENT_DISPATCHER_WORKSPACE_CONCURRENCY`.
+pub const MAX_WORKSPACE_CONCURRENCY: usize = 64;
+/// Deliveries leased in one claim, before the handler's pace shrinks it.
+pub const DEFAULT_CLAIM_BATCH: usize = 16;
 
 impl DispatcherConfig {
     pub fn new(
@@ -46,7 +63,36 @@ impl DispatcherConfig {
             retry_max_delay,
             max_attempts,
             poll_interval,
+            workspace_concurrency: DEFAULT_WORKSPACE_CONCURRENCY,
+            claim_batch: DEFAULT_CLAIM_BATCH,
         })
+    }
+
+    /// Sets how many workspaces one handler dispatches at once and how many
+    /// deliveries one claim leases.
+    pub fn with_throughput(
+        mut self,
+        workspace_concurrency: usize,
+        claim_batch: usize,
+    ) -> Result<Self, String> {
+        if !(1..=MAX_WORKSPACE_CONCURRENCY).contains(&workspace_concurrency) {
+            return Err(format!(
+                "dispatcher workspace concurrency must be from 1 to {MAX_WORKSPACE_CONCURRENCY}"
+            ));
+        }
+        if !(1..=MAX_DELIVERIES_PER_TICK).contains(&claim_batch) {
+            return Err(format!(
+                "dispatcher claim batch must be from 1 to {MAX_DELIVERIES_PER_TICK}"
+            ));
+        }
+        self.workspace_concurrency = workspace_concurrency;
+        self.claim_batch = claim_batch;
+        Ok(self)
+    }
+
+    /// Workspaces one handler dispatches at once.
+    pub fn workspace_concurrency(&self) -> usize {
+        self.workspace_concurrency
     }
 
     /// Parses the `EVENT_DISPATCHER_*` settings, defaulting each unset one.
@@ -69,7 +115,19 @@ impl DispatcherConfig {
                 .try_into()
                 .map_err(|_| "EVENT_DISPATCHER_MAX_ATTEMPTS is too large".to_owned())?,
             Duration::from_millis(positive("EVENT_DISPATCHER_POLL_MILLIS", 250)?),
+        )?
+        .with_throughput(
+            positive(
+                "EVENT_DISPATCHER_WORKSPACE_CONCURRENCY",
+                DEFAULT_WORKSPACE_CONCURRENCY as u64,
+            )?
+            .try_into()
+            .unwrap_or(usize::MAX),
+            positive("EVENT_DISPATCHER_CLAIM_BATCH", DEFAULT_CLAIM_BATCH as u64)?
+                .try_into()
+                .unwrap_or(usize::MAX),
         )
+        .map_err(|error| format!("EVENT_DISPATCHER_*: {error}"))
     }
 
     fn retry_delay(&self, attempts: i32) -> Duration {
@@ -155,6 +213,10 @@ const MAX_DELIVERIES_PER_TICK: usize = 64;
 /// backlog would otherwise hold every other workspace's events for
 /// `MAX_DELIVERIES_PER_TICK` of them.
 const WORKSPACE_DELIVERY_SLICE: Duration = Duration::from_millis(250);
+/// A claimed batch hands out no further delivery once this share of the lease
+/// has passed since the claim. With the handler timeout of half a lease, the
+/// last delivery of a batch then ends well inside its lease.
+const BATCH_LEASE_DIVISOR: u32 = 4;
 /// How often queue-depth gauges are refreshed.
 const HEALTH_INTERVAL: Duration = Duration::from_secs(5);
 
@@ -180,7 +242,10 @@ pub fn start(
                 )
                 .await
                 {
-                    Ok(()) => config.poll_interval,
+                    // A workspace stopped at its time slice with deliveries
+                    // left: start the next round at once.
+                    Ok(Backlog::Remaining) => Duration::ZERO,
+                    Ok(Backlog::Drained) => config.poll_interval,
                     Err(error) => {
                         tracing::error!(handler = handler.name(), %error, "event handler poll failed");
                         config.retry_initial_delay
@@ -198,12 +263,58 @@ pub fn start(
     }).collect()
 }
 
+/// Whether a dispatch round left deliveries it could have claimed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Backlog {
+    Drained,
+    Remaining,
+}
+
 /// Per-handler loop state.
 #[derive(Default)]
 struct DispatchState {
     /// Workspaces whose consumer row exists; it is never removed afterwards.
     registered: HashSet<Uuid>,
-    last_health: Option<std::time::Instant>,
+    last_health: Option<Instant>,
+    /// Rotates which busy workspace a round starts with.
+    round: usize,
+    pace: DeliveryPace,
+}
+
+/// A running average of how long the handler takes per delivery, so a claim
+/// leases about as many deliveries as fit in the time slice.
+#[derive(Default)]
+struct DeliveryPace {
+    micros: AtomicU64,
+}
+
+impl DeliveryPace {
+    /// Weight of a new observation, as `1 / SMOOTHING`.
+    const SMOOTHING: u64 = 4;
+
+    fn observe(&self, elapsed: Duration) {
+        let sample = u64::try_from(elapsed.as_micros()).unwrap_or(u64::MAX);
+        let previous = self.micros.load(Ordering::Relaxed);
+        let next = if previous == 0 {
+            sample
+        } else {
+            previous - previous / Self::SMOOTHING + sample / Self::SMOOTHING
+        };
+        self.micros.store(next.max(1), Ordering::Relaxed);
+    }
+
+    /// Deliveries to claim with `remaining` of the slice left: at least one,
+    /// at most `limit`.
+    fn batch(&self, remaining: Duration, limit: usize) -> usize {
+        match self.micros.load(Ordering::Relaxed) {
+            0 => limit,
+            micros => {
+                usize::try_from(u64::try_from(remaining.as_micros()).unwrap_or(u64::MAX) / micros)
+                    .unwrap_or(usize::MAX)
+                    .clamp(1, limit)
+            }
+        }
+    }
 }
 
 async fn dispatch_handler(
@@ -212,13 +323,13 @@ async fn dispatch_handler(
     config: &DispatcherConfig,
     state: &mut DispatchState,
     publishes_health: bool,
-) -> Result<(), RepositoryError> {
+) -> Result<Backlog, RepositoryError> {
     let publish_health = publishes_health
         && state
             .last_health
             .is_none_or(|last| last.elapsed() >= HEALTH_INTERVAL);
     if publish_health {
-        state.last_health = Some(std::time::Instant::now());
+        state.last_health = Some(Instant::now());
     }
     let workspaces = repository.polled_workspace_ids().await?;
     // A new consumer starts at the high-water mark, so register it before
@@ -232,6 +343,11 @@ async fn dispatch_handler(
             state.registered.insert(workspace_id);
         }
     }
+    if publish_health {
+        for &workspace_id in workspaces.iter() {
+            record_delivery_health(&repository.for_workspace(workspace_id), workspace_id).await?;
+        }
+    }
     // Two statements find the workspaces with work, so an idle tick does not
     // grow with the number of workspaces and a busy workspace is reached
     // without first polling every idle one.
@@ -243,42 +359,132 @@ async fn dispatch_handler(
             .workspaces_with_claimable_deliveries(handler.name())
             .await?,
     );
-    for &workspace_id in workspaces.iter() {
-        let repository = repository.for_workspace(workspace_id);
-        if publish_health {
-            record_delivery_health(&repository, workspace_id).await?;
-        }
-        if !busy.contains(&workspace_id) {
-            continue;
-        }
-        let slice = std::time::Instant::now();
-        for _ in 0..MAX_DELIVERIES_PER_TICK {
-            if slice.elapsed() >= WORKSPACE_DELIVERY_SLICE {
-                break;
-            }
-            let Some(delivery) = repository
-                .claim_event_delivery(
-                    handler.name(),
-                    handler.event_types(),
-                    &Uuid::new_v4().to_string(),
-                    config.lease_duration,
-                )
-                .await?
-            else {
-                break;
-            };
-            deliver(&repository, handler, config, delivery).await?;
+    let mut busy: Vec<Uuid> = workspaces
+        .iter()
+        .copied()
+        .filter(|workspace_id| busy.contains(workspace_id))
+        .collect();
+    if busy.is_empty() {
+        return Ok(Backlog::Drained);
+    }
+    // Every busy workspace gets one time slice per round, several at once.
+    // Within a workspace deliveries stay one at a time and in claim order.
+    let start = state.round % busy.len();
+    busy.rotate_left(start);
+    state.round = state.round.wrapping_add(1);
+    let pace = &state.pace;
+    let outcomes: Vec<Result<Backlog, RepositoryError>> = stream::iter(busy)
+        .map(|workspace_id| {
+            let repository = repository.for_workspace(workspace_id);
+            async move { dispatch_workspace(&repository, handler, config, pace).await }
+        })
+        .buffer_unordered(config.workspace_concurrency)
+        .collect()
+        .await;
+    let mut backlog = Backlog::Drained;
+    for outcome in outcomes {
+        if outcome? == Backlog::Remaining {
+            backlog = Backlog::Remaining;
         }
     }
-    Ok(())
+    Ok(backlog)
 }
 
+/// Delivers one workspace's due deliveries for one time slice, claiming them
+/// in batches. Deliveries are handed to the handler one at a time, in claim
+/// order; successful ones are acknowledged together after their batch.
+async fn dispatch_workspace(
+    repository: &AttricatRepository,
+    handler: &dyn EventHandler,
+    config: &DispatcherConfig,
+    pace: &DeliveryPace,
+) -> Result<Backlog, RepositoryError> {
+    let slice = Instant::now();
+    let mut delivered = 0;
+    loop {
+        let budget = MAX_DELIVERIES_PER_TICK - delivered;
+        let remaining = WORKSPACE_DELIVERY_SLICE.saturating_sub(slice.elapsed());
+        if budget == 0 || remaining.is_zero() {
+            return Ok(Backlog::Remaining);
+        }
+        let limit = pace.batch(remaining, config.claim_batch).min(budget);
+        let claimed = repository
+            .claim_event_deliveries(
+                handler.name(),
+                handler.event_types(),
+                &Uuid::new_v4().to_string(),
+                config.lease_duration,
+                limit,
+            )
+            .await?;
+        if claimed.is_empty() {
+            return Ok(Backlog::Drained);
+        }
+        let full = claimed.len() == limit;
+        let claimed_at = Instant::now();
+        let mut completed = Vec::with_capacity(claimed.len());
+        let mut pending = claimed.into_iter();
+        let mut stopped = false;
+        let mut failure = None;
+        while let Some(delivery) = pending.next() {
+            // Always hand out the first delivery of a slice; stop at the end
+            // of the slice, or before a later one could outlast the batch's
+            // lease.
+            if delivered > 0
+                && (slice.elapsed() >= WORKSPACE_DELIVERY_SLICE
+                    || claimed_at.elapsed() >= config.lease_duration / BATCH_LEASE_DIVISOR)
+            {
+                let unhandled: Vec<_> = std::iter::once(delivery).chain(pending).collect();
+                if let Err(error) = repository.release_event_deliveries(&unhandled).await {
+                    failure = Some(error);
+                }
+                stopped = true;
+                break;
+            }
+            let started = Instant::now();
+            let outcome = deliver(repository, handler, config, &delivery).await;
+            pace.observe(started.elapsed());
+            delivered += 1;
+            match outcome {
+                Ok(true) => completed.push(delivery),
+                Ok(false) => {}
+                Err(error) => {
+                    // Acknowledge what succeeded and give back the rest; if
+                    // that fails too, their leases run out instead.
+                    let unhandled: Vec<_> = pending.collect();
+                    let _ = repository.release_event_deliveries(&unhandled).await;
+                    failure = Some(error);
+                    break;
+                }
+            }
+        }
+        // Acknowledge before reporting a failure, so handled deliveries are
+        // not handed out again.
+        repository.complete_event_deliveries(&completed).await?;
+        metrics::counter!("attricat_event_deliveries_total", "outcome" => "completed")
+            .increment(completed.len() as u64);
+        if let Some(error) = failure {
+            return Err(error);
+        }
+        if stopped {
+            return Ok(Backlog::Remaining);
+        }
+        if !full {
+            // The claim found fewer deliveries than it asked for.
+            return Ok(Backlog::Drained);
+        }
+    }
+}
+
+/// Hands one claimed delivery to its handler. `Ok(true)` means it succeeded
+/// and awaits acknowledgement; `Ok(false)` that its failure was recorded for
+/// a retry or as a dead letter.
 async fn deliver(
     repository: &AttricatRepository,
     handler: &dyn EventHandler,
     config: &DispatcherConfig,
-    delivery: crate::repository::EventDelivery,
-) -> Result<(), RepositoryError> {
+    delivery: &crate::repository::EventDelivery,
+) -> Result<bool, RepositoryError> {
     metrics::counter!("attricat_event_deliveries_total", "outcome" => "claimed").increment(1);
     tracing::info!(handler = handler.name(), event_id = %delivery.event.id, attempt = delivery.attempts, "event delivery claimed");
     let context = EventHandlerCommandContext {
@@ -292,31 +498,22 @@ async fn deliver(
         handler.handle(delivery.event.clone(), context),
     )
     .await;
-    match result {
-        Ok(Ok(())) => {
-            repository.complete_event_delivery(&delivery).await?;
-            metrics::counter!("attricat_event_deliveries_total", "outcome" => "completed")
-                .increment(1);
-        }
-        failure => {
-            let error = match failure {
-                Ok(Err(error)) => error.to_string(),
-                Err(_) => "event handler timed out".to_owned(),
-                Ok(Ok(())) => unreachable!(),
-            };
-            tracing::warn!(handler = handler.name(), event_id = %delivery.event.id, %error, "event handler failed");
-            repository
-                .retry_event_delivery(
-                    &delivery,
-                    &error,
-                    config.retry_delay(delivery.attempts),
-                    config.max_attempts,
-                )
-                .await?;
-            metrics::counter!("attricat_event_deliveries_total", "outcome" => if delivery.attempts >= config.max_attempts { "dead_letter" } else { "retry" }).increment(1);
-        }
-    }
-    Ok(())
+    let error = match result {
+        Ok(Ok(())) => return Ok(true),
+        Ok(Err(error)) => error.to_string(),
+        Err(_) => "event handler timed out".to_owned(),
+    };
+    tracing::warn!(handler = handler.name(), event_id = %delivery.event.id, %error, "event handler failed");
+    repository
+        .retry_event_delivery(
+            delivery,
+            &error,
+            config.retry_delay(delivery.attempts),
+            config.max_attempts,
+        )
+        .await?;
+    metrics::counter!("attricat_event_deliveries_total", "outcome" => if delivery.attempts >= config.max_attempts { "dead_letter" } else { "retry" }).increment(1);
+    Ok(false)
 }
 
 /// Publishes queue depth per workspace, consumer and status. Statuses absent

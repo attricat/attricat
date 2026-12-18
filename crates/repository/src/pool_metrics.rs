@@ -52,6 +52,8 @@ pub enum DatabasePool {
     Request,
     /// Serves the API's background workers.
     Task,
+    /// Serves the API's event dispatcher.
+    Dispatcher,
     /// The file worker's only pool.
     FileJobs,
 }
@@ -61,6 +63,7 @@ impl DatabasePool {
         match self {
             Self::Request => "request",
             Self::Task => "task",
+            Self::Dispatcher => "dispatcher",
             Self::FileJobs => "file_jobs",
         }
     }
