@@ -48,6 +48,43 @@ describe('ThumbnailPreview', () => {
     expect(fileDownloadUrl).not.toHaveBeenCalled();
   });
 
+  const renderWithStatus = (status: 'scanning' | 'infected') => {
+    vi.mocked(getFileMetadata).mockResolvedValue({
+      id: `${status}-id`,
+      filename: 'photo.png',
+      mime_type: 'image/png',
+      byte_size: 128,
+      sha256: 'a'.repeat(64),
+      status,
+      variants: [],
+    });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <FileThumbnail
+          file={{ id: `${status}-id`, filename: 'photo.png' }}
+          size={48}
+        />
+      </QueryClientProvider>,
+    );
+    return client;
+  };
+
+  it('says an image waiting for its malware check is being checked', async () => {
+    const client = renderWithStatus('scanning');
+    expect(await screen.findByLabelText('Checking for malware')).toBeTruthy();
+    client.clear();
+  });
+
+  it('says malware was found instead of showing a thumbnail', async () => {
+    const client = renderWithStatus('infected');
+    expect(await screen.findByText('Malware found')).toBeTruthy();
+    expect(fileDownloadUrl).not.toHaveBeenCalled();
+    client.clear();
+  });
+
   it('stops retrying a broken thumbnail and shows an unavailable state', () => {
     vi.useFakeTimers();
     const { container } = render(

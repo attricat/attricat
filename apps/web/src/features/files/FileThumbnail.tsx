@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fileDownloadUrl } from './api';
 import {
+  fileStatuses,
   MAX_LOADED_THUMBNAIL_SOURCES,
   MAX_THUMBNAIL_RETRIES,
   THUMBNAIL_FADE_IN_TRANSITION,
@@ -18,6 +19,10 @@ type ThumbnailFile = Pick<FileMetadata, 'id' | 'filename'>;
 
 type ThumbnailPreviewProps = {
   filename: string;
+  /** Says why there is no preview yet, in place of the generic one. */
+  pendingLabel?: string;
+  /** Says why there will be no preview, in place of the generic one. */
+  unavailableLabel?: string;
   /** Width and height in pixels; without one, a square filling its parent. */
   size?: number;
   source?: string;
@@ -40,9 +45,11 @@ const rememberLoadedThumbnail = (source: string) => {
 
 const ThumbnailPreviewContent = ({
   filename,
+  pendingLabel,
   size,
   source,
   unavailable,
+  unavailableLabel,
 }: ThumbnailPreviewProps) => {
   const { t } = useTranslation();
   const [loaded, setLoaded] = useState(() =>
@@ -130,11 +137,11 @@ const ThumbnailPreviewContent = ({
         >
           {isUnavailable ? (
             <Typography color="textSecondary" variant="caption">
-              {t('files.thumbnailUnavailable')}
+              {unavailableLabel ?? t('files.thumbnailUnavailable')}
             </Typography>
           ) : (
             <CircularProgress
-              aria-label={t('files.thumbnailProcessing')}
+              aria-label={pendingLabel ?? t('files.thumbnailProcessing')}
               enableTrackSlot
               size={THUMBNAIL_SPINNER_SIZE}
             />
@@ -156,20 +163,33 @@ export const FileThumbnail = ({
   file: ThumbnailFile;
   size?: number;
 }) => {
+  const { t } = useTranslation();
   const {
+    metadata,
     ready,
     unavailable,
     variant: thumbnail,
   } = useFileVariant(file.id, THUMBNAIL_VARIANT_KIND);
+  const status = metadata.data?.status;
   const source =
     ready && thumbnail ? fileDownloadUrl(file.id, thumbnail.kind) : undefined;
 
   return (
     <ThumbnailPreview
       filename={file.filename}
+      pendingLabel={
+        status === fileStatuses.scanning
+          ? t('files.status.scanning')
+          : undefined
+      }
       size={size}
       source={source}
       unavailable={unavailable}
+      unavailableLabel={
+        status === fileStatuses.infected
+          ? t('files.status.infected')
+          : undefined
+      }
     />
   );
 };

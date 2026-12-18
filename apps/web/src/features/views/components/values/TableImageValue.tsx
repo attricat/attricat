@@ -3,7 +3,11 @@ import { ImageIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { smallIconSize } from '../../../../components/iconSizes';
 import { fileDownloadUrl } from '../../../files/api';
-import { fileStatuses, THUMBNAIL_VARIANT_KIND } from '../../../files/constants';
+import {
+  fileStatuses,
+  THUMBNAIL_VARIANT_KIND,
+  UNAVAILABLE_FILE_STATUSES,
+} from '../../../files/constants';
 import { ThumbnailPreview } from '../../../files/FileThumbnail';
 import { fileMetadataSchema } from '../../../files/schemas';
 import { TABLE_IMAGE_SIZE } from '../../constants';
@@ -63,8 +67,7 @@ export const TableImageValue = ({ value }: { value: unknown }) => {
       }
       unavailable={
         (file.status === fileStatuses.ready && !thumbnail) ||
-        file.status === fileStatuses.failed ||
-        file.status === fileStatuses.deleted
+        UNAVAILABLE_FILE_STATUSES.has(file.status)
       }
     />
   );

@@ -28,6 +28,7 @@ import {
 } from './actions';
 import { extensionCommand, type ExtensionContribution } from './api';
 import { pickFile } from './pickFile';
+import { retryWhileScanning } from '../files/waitForScan';
 import { contributionKinds, type ActionOutlet } from './constants';
 import { contributionTitle } from './contributionTitle';
 import { refreshRecord } from './refreshRecord';
@@ -98,21 +99,34 @@ export const useInvokeExtensionAction = () => {
                 file,
               )
             : undefined;
-          const { run_id } = await startExtensionRun(
-            action.extension_id,
-            action.id,
-            {
-              release_id: action.release_id,
-              operation_id: invoke.operation.id,
-              input: (invoke.operation.input ?? {}) as Record<string, unknown>,
-              idempotency_key: randomUuid(),
-              selection: {
-                blueprint_id: context.blueprint_id,
-                blueprint_version: context.blueprint_version,
-                context_id: context.context_id,
-                record_ids: context.record_ids,
-              },
-              ...(upload && { input_file_id: upload.file.id }),
+          const request = {
+            release_id: action.release_id,
+            operation_id: invoke.operation.id,
+            input: (invoke.operation.input ?? {}) as Record<string, unknown>,
+            idempotency_key: randomUuid(),
+            selection: {
+              blueprint_id: context.blueprint_id,
+              blueprint_version: context.blueprint_version,
+              context_id: context.context_id,
+              record_ids: context.record_ids,
+            },
+            ...(upload && { input_file_id: upload.file.id }),
+          };
+          // A new upload may still be checked for malware; the run starts
+          // once the check is done.
+          let checking: number | undefined;
+          const { run_id } = await retryWhileScanning(
+            () => startExtensionRun(action.extension_id, action.id, request),
+            (fileId) => {
+              if (fileId && file && checking === undefined)
+                checking = toast.show({
+                  autoHideDuration: null,
+                  message: t('extensions.inputScanning', {
+                    filename: file.name,
+                  }),
+                });
+              else if (!fileId && checking !== undefined)
+                toast.dismiss(checking);
             },
           );
           notifyRunStarted(run_id, navigate, context.record_ids);

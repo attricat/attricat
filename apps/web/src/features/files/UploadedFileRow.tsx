@@ -1,8 +1,8 @@
-import { Chip, IconButton, Stack, Typography } from '@mui/material';
+import { Box, Chip, IconButton, Stack, Typography } from '@mui/material';
 import { DownloadIcon, Trash2Icon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { fileDownloadUrl } from './api';
-import { UPLOADED_FILE_THUMBNAIL_SIZE } from './constants';
+import { fileStatuses, UPLOADED_FILE_THUMBNAIL_SIZE } from './constants';
 import { FileThumbnail } from './FileThumbnail';
 import type { FileMetadata } from './schemas';
 
@@ -14,7 +14,10 @@ type Props = {
   showThumbnail: boolean;
 };
 
-/** A stored file with its processing status and download link. */
+/**
+ * A stored file with its processing status and download link. A file waiting
+ * for its malware scan, or rejected by it, cannot be downloaded.
+ */
 export const UploadedFileRow = ({
   file,
   onRemove,
@@ -22,30 +25,44 @@ export const UploadedFileRow = ({
   showThumbnail,
 }: Props) => {
   const { t } = useTranslation();
+  const infected = file.status === fileStatuses.infected;
+  const held = infected || file.status === fileStatuses.scanning;
   return (
-    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-      {showThumbnail && (
-        <FileThumbnail file={file} size={UPLOADED_FILE_THUMBNAIL_SIZE} />
-      )}
-      <Typography sx={{ flexGrow: 1 }}>{file.filename}</Typography>
-      <Chip label={t(`files.status.${file.status}`)} size="small" />
-      <IconButton
-        aria-label={t('files.downloadFile', { filename: file.filename })}
-        component="a"
-        href={fileDownloadUrl(file.id)}
-      >
-        <DownloadIcon />
-      </IconButton>
-      {onRemove && (
+    <Box>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        {showThumbnail && (
+          <FileThumbnail file={file} size={UPLOADED_FILE_THUMBNAIL_SIZE} />
+        )}
+        <Typography sx={{ flexGrow: 1 }}>{file.filename}</Typography>
+        <Chip
+          color={infected ? 'error' : 'default'}
+          label={t(`files.status.${file.status}`)}
+          size="small"
+        />
         <IconButton
-          aria-label={t('files.removeImage', { filename: file.filename })}
-          color="error"
-          disabled={removeDisabled}
-          onClick={onRemove}
+          aria-label={t('files.downloadFile', { filename: file.filename })}
+          component="a"
+          disabled={held}
+          href={held ? undefined : fileDownloadUrl(file.id)}
         >
-          <Trash2Icon />
+          <DownloadIcon />
         </IconButton>
+        {onRemove && (
+          <IconButton
+            aria-label={t('files.removeImage', { filename: file.filename })}
+            color="error"
+            disabled={removeDisabled}
+            onClick={onRemove}
+          >
+            <Trash2Icon />
+          </IconButton>
+        )}
+      </Stack>
+      {infected && (
+        <Typography color="error" role="alert" variant="body2">
+          {t('apiErrors.file_infected')}
+        </Typography>
       )}
-    </Stack>
+    </Box>
   );
 };

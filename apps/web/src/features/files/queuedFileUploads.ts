@@ -9,7 +9,8 @@ import { useTranslation } from 'react-i18next';
 import type { NewFileAttributeValue } from '../records/api';
 import { ApiRequestError } from '../../api/request';
 import { uploadStagedFiles } from './api';
-import { invalidFileReferencesCode } from './constants';
+import { fileInfectedCode, invalidFileReferencesCode } from './constants';
+import { retryWhileScanning, scanErrorFileId } from './waitForScan';
 import type { PendingFile } from './usePendingFileUploads';
 import { errorMessage } from '../../api/errors';
 
@@ -117,6 +118,45 @@ export const useQueuedFileUploads = (scope: string | undefined) => {
     }
     return { failed, staged };
   };
+  /** Changes every queued item staged as `fileId`. */
+  const updateStaged = (fileId: string, next: Partial<PendingFile>) =>
+    setState((current) => ({
+      ...current,
+      pending: Object.fromEntries(
+        Object.entries(current.pending).map(([code, items]) => [
+          code,
+          items.map((item) =>
+            item.stagedFileId === fileId ? { ...item, ...next } : item,
+          ),
+        ]),
+      ),
+    }));
+  /**
+   * Saves with the staged files, waiting while the server still checks one
+   * of them for malware. A file the check rejected keeps the error, so it
+   * can be removed.
+   */
+  const saveOnceScanned = async <T>(
+    staged: NewFileAttributeValue[],
+    save: (staged: NewFileAttributeValue[]) => Promise<T>,
+  ): Promise<T> => {
+    let scanning: string | null = null;
+    try {
+      return await retryWhileScanning(
+        () => save(staged),
+        (fileId) => {
+          if (scanning) updateStaged(scanning, { scanning: false });
+          scanning = fileId;
+          if (fileId) updateStaged(fileId, { scanning: true });
+        },
+      );
+    } catch (error) {
+      const infectedFileId = scanErrorFileId(error, fileInfectedCode);
+      if (infectedFileId)
+        updateStaged(infectedFileId, { error: errorMessage(error as Error) });
+      throw error;
+    }
+  };
   /** Uploads every queued file again, such as after its staging expired. */
   const forgetStaged = () =>
     setState((current) => ({
@@ -159,7 +199,7 @@ export const useQueuedFileUploads = (scope: string | undefined) => {
         }),
       );
     try {
-      return await save(staged);
+      return await saveOnceScanned(staged, save);
     } catch (error) {
       // Staged files that can no longer be claimed, such as after their
       // upload expired, upload again on the next attempt.

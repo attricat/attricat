@@ -4,7 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiRequestError } from '../../api/request';
 import { httpStatus } from '../../api/httpStatus';
 import { uploadStagedFiles } from './api';
-import { invalidFileReferencesCode } from './constants';
+import {
+  fileInfectedCode,
+  fileScanPendingCode,
+  invalidFileReferencesCode,
+  MAX_SCAN_WAIT,
+  SCAN_WAIT_INTERVAL,
+} from './constants';
 import { useQueuedFileUploads } from './queuedFileUploads';
 import type { PendingFile } from './usePendingFileUploads';
 
@@ -191,9 +197,10 @@ describe('useQueuedFileUploads', () => {
           files: result.current.queue.pending,
           save,
         });
-      const stagedFileId = () =>
-        result.current.queue.pending.photos[0].stagedFileId;
-      return { save, stagedFileId };
+      const item = () => result.current.queue.pending.photos[0];
+      const stagedFileId = () => item().stagedFileId;
+      const scanning = () => Boolean(item().scanning);
+      return { item, save, scanning, stagedFileId };
     };
 
     it('saves nothing when a file fails to upload', async () => {
@@ -224,6 +231,71 @@ describe('useQueuedFileUploads', () => {
         expect(save(() => Promise.reject(expired))).rejects.toBe(expired),
       );
       expect(stagedFileId()).toBeUndefined();
+    });
+
+    const scanPending = new ApiRequestError(
+      httpStatus.conflict,
+      'still scanning',
+      fileScanPendingCode,
+      { file_id: 'staged' },
+    );
+
+    it('waits while a staged file is checked for malware, then saves', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.mocked(uploadStagedFiles).mockResolvedValue(stagedResult('staged'));
+        const { save, scanning } = start();
+        const request = vi
+          .fn<() => Promise<string>>()
+          .mockRejectedValueOnce(scanPending)
+          .mockResolvedValueOnce('created');
+        let saved!: Promise<string>;
+        await act(async () => {
+          saved = save(request);
+          await vi.advanceTimersByTimeAsync(0);
+        });
+        expect(scanning()).toBe(true);
+        await act(() => vi.advanceTimersByTimeAsync(SCAN_WAIT_INTERVAL));
+        await expect(saved).resolves.toBe('created');
+        expect(request).toHaveBeenCalledTimes(2);
+        expect(scanning()).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('stops waiting for a malware check after the longest wait', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.mocked(uploadStagedFiles).mockResolvedValue(stagedResult('staged'));
+        const { save, scanning } = start();
+        let saved!: Promise<string>;
+        await act(async () => {
+          saved = save(() => Promise.reject(scanPending));
+          saved.catch(() => {});
+          await vi.advanceTimersByTimeAsync(MAX_SCAN_WAIT + SCAN_WAIT_INTERVAL);
+        });
+        await expect(saved).rejects.toBe(scanPending);
+        expect(scanning()).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('marks a staged file the malware check rejected', async () => {
+      vi.mocked(uploadStagedFiles).mockResolvedValue(stagedResult('staged'));
+      const { save, item } = start();
+      const infected = new ApiRequestError(
+        httpStatus.unprocessableEntity,
+        'malware',
+        fileInfectedCode,
+        { file_id: 'staged' },
+      );
+      await act(() =>
+        expect(save(() => Promise.reject(infected))).rejects.toBe(infected),
+      );
+      expect(item().error).toBeTruthy();
+      expect(item().stagedFileId).toBe('staged');
     });
   });
 });

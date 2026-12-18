@@ -24,6 +24,8 @@ export type PendingFile = {
   error?: string;
   /** Set once a file queued before its record exists has been staged. */
   stagedFileId?: string;
+  /** The staged file waits for its malware scan before the save goes on. */
+  scanning?: boolean;
 };
 
 type Options = {

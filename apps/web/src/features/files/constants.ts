@@ -1,26 +1,40 @@
 export const fileStatuses = {
   uploading: 'uploading',
+  /** Waiting for a malware scan; nothing can read or attach it yet. */
+  scanning: 'scanning',
   queued: 'queued',
   processing: 'processing',
   ready: 'ready',
   failed: 'failed',
+  /** Rejected by the malware scan; it is never served. */
+  infected: 'infected',
   deleted: 'deleted',
 } as const;
 
 export const FILE_STATUS_VALUES = [
   fileStatuses.uploading,
+  fileStatuses.scanning,
   fileStatuses.queued,
   fileStatuses.processing,
   fileStatuses.ready,
   fileStatuses.failed,
+  fileStatuses.infected,
   fileStatuses.deleted,
 ] as const;
 
 /** Statuses after which a file's thumbnail may still become available. */
 export const THUMBNAIL_POLLING_STATUSES: ReadonlySet<string> = new Set([
   fileStatuses.uploading,
+  fileStatuses.scanning,
   fileStatuses.queued,
   fileStatuses.processing,
+]);
+
+/** Statuses of a file that will never be served. */
+export const UNAVAILABLE_FILE_STATUSES: ReadonlySet<string> = new Set([
+  fileStatuses.failed,
+  fileStatuses.infected,
+  fileStatuses.deleted,
 ]);
 
 export const THUMBNAIL_VARIANT_KIND = 'thumbnail';
@@ -63,3 +77,11 @@ export const AVATAR_VARIANT_KIND = 'avatar';
 
 /** API error code for file IDs a write cannot reference or claim. */
 export const invalidFileReferencesCode = 'invalid_file_references';
+/** API error code for a file still waiting for its malware scan. */
+export const fileScanPendingCode = 'file_scan_pending';
+/** API error code for a file the malware scan rejected. */
+export const fileInfectedCode = 'file_infected';
+/** How often a save waiting for staged files' malware scans tries again. */
+export const SCAN_WAIT_INTERVAL = 1_000;
+/** How long a save waits for staged files' malware scans before failing. */
+export const MAX_SCAN_WAIT = 120_000;

@@ -138,6 +138,11 @@ export const ProfilePage = () => {
             {t('profile.avatarFailed')}
           </Alert>
         )}
+        {avatar?.status === fileStatuses.infected && (
+          <Alert severity="error" sx={{ mt: 4 }}>
+            {t('apiErrors.file_infected')}
+          </Alert>
+        )}
         <Box sx={{ mt: 4 }}>
           <AvatarControls
             disabled={!account || avatarProcessing}

@@ -160,8 +160,10 @@
     "file_attribute_readonly": "Ten atrybut plikowy jest tylko do odczytu.",
     "file_cardinality_exceeded": "Liczba plików nie pasuje do atrybutu.",
     "file_count_exceeded": "Zbyt wiele plików w jednym żądaniu.",
+    "file_infected": "Plik został odrzucony, ponieważ wykryto w nim złośliwe oprogramowanie.",
     "file_processing": "Plik nie jest jeszcze gotowy do pobrania.",
     "file_references_changed": "Pliki zmieniły się od wczytania. Odśwież i spróbuj ponownie.",
+    "file_scan_pending": "Plik jest jeszcze sprawdzany pod kątem złośliwego oprogramowania. Spróbuj ponownie za chwilę.",
     "file_too_large": "Plik przekracza limit rozmiaru przesyłania.",
     "forbidden": "Nie masz uprawnień do wykonania tej czynności.",
     "generated_attribute_readonly": "Atrybut {{attribute}} jest numerowany automatycznie przy tworzeniu rekordu i nie można go zmienić.",
@@ -2621,10 +2623,12 @@
     "uploadProgress": "{{progress}}%",
     "status": {
       "uploading": "Przesyłanie",
+      "scanning": "Skanowanie antywirusowe",
       "queued": "W kolejce",
       "processing": "Przetwarzanie",
       "ready": "Gotowy",
       "failed": "Niepowodzenie",
+      "infected": "Wykryto złośliwe oprogramowanie",
       "deleted": "Usunięty"
     }
   },
@@ -2867,6 +2871,7 @@
       "blueprintsPick": "Prosi o wybranie schematu w oknie Attricat. Rozszerzenie poznaje tylko wybrany schemat i tylko taki, którego rekordy ta osoba może odczytać."
     },
     "actionRunning": "Trwa „{{action}}”…",
+    "inputScanning": "Sprawdzanie pliku {{filename}} pod kątem złośliwego oprogramowania…",
     "actionDialogRecord": "Dotyczy tego rekordu.",
     "actionDialogSelection_one": "Dotyczy {{count}} zaznaczonego rekordu.",
     "actionDialogSelection_few": "Dotyczy {{count}} zaznaczonych rekordów.",

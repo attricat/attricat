@@ -77,9 +77,11 @@ const PendingFileActions = ({
       ) : (
         <Chip
           label={
-            item.progress
-              ? t('files.uploadProgress', { progress: item.progress })
-              : t('files.ready')
+            item.scanning
+              ? t('files.status.scanning')
+              : item.progress
+                ? t('files.uploadProgress', { progress: item.progress })
+                : t('files.ready')
           }
           size="small"
         />

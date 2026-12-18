@@ -158,8 +158,10 @@
     "file_attribute_readonly": "This file attribute is read-only.",
     "file_cardinality_exceeded": "The number of files doesn't fit the attribute.",
     "file_count_exceeded": "Too many files in one request.",
+    "file_infected": "The file was rejected because malware was found in it.",
     "file_processing": "The file isn't ready to download yet.",
     "file_references_changed": "The files changed since they were loaded. Refresh and try again.",
+    "file_scan_pending": "The file is still being checked for malware. Try again in a moment.",
     "file_too_large": "The file is larger than the upload limit.",
     "forbidden": "You don't have permission to do this.",
     "generated_attribute_readonly": "{{attribute}} is numbered automatically when the record is created and can't be changed.",
@@ -2513,10 +2515,12 @@
     "uploadProgress": "{{progress}}%",
     "status": {
       "uploading": "Uploading",
+      "scanning": "Checking for malware",
       "queued": "Queued",
       "processing": "Processing",
       "ready": "Ready",
       "failed": "Failed",
+      "infected": "Malware found",
       "deleted": "Deleted"
     }
   },
@@ -2753,6 +2757,7 @@
       "blueprintsPick": "Asks the person to choose a blueprint in an Attricat dialog. The extension learns only the blueprint the person chose, and only one whose records they may read."
     },
     "actionRunning": "Running “{{action}}”…",
+    "inputScanning": "Checking {{filename}} for malware…",
     "actionDialogRecord": "Applies to this record.",
     "actionDialogSelection_one": "Applies to {{count}} selected record.",
     "actionDialogSelection_other": "Applies to {{count}} selected records.",
