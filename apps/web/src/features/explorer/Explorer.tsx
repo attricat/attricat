@@ -179,6 +179,9 @@ export const Explorer = ({ search: urlSearch, savedView }: Props) => {
             }
             locked={Boolean(search.locked)}
             relationshipFacets={search.relationshipFacets}
+            exportScope={
+              canSearch && !blueprintMissing ? data.searchScope : undefined
+            }
           />
           <ExplorerLoadErrors
             blueprintMissing={blueprintMissing}

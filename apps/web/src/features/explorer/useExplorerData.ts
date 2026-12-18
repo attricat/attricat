@@ -10,7 +10,7 @@ import { useEffect, useMemo } from 'react';
 import { ApiRequestError } from '../../api/request';
 import { type Blueprint } from '../blueprints/api';
 import { defaultContextCode } from '../contexts/constants';
-import { searchRecordTablePage } from '../records/api';
+import { searchRecordTablePage, type RecordSearchScope } from '../records/api';
 import { isHiddenByDefault } from '../records/attributeVisibility';
 import { contextAncestorCodes } from '../records/previewContext';
 import {
@@ -123,6 +123,24 @@ export const useExplorerData = (search: ExplorerSearch) => {
   const canReadRules = useCan(capabilities.rulesRead);
   const relationshipTreeSelections =
     relationshipTreeSelectionsFromSearch(search);
+  // What the results show, which an export of them also asks for.
+  const searchScope: RecordSearchScope = {
+    blueprint: search.blueprint ?? '',
+    contextCode,
+    filters: search.attributeFilters,
+    query: search.query,
+    relationshipFilters,
+    relationshipTreeFacets: relationshipTreeFacetsRequest(
+      relationshipTreeSelections,
+      contextId ?? '',
+    ),
+    sort,
+    version: effectiveVersion,
+    exportStatus: exportStatusRequest(search),
+    systemTags: search.systemTags,
+    dataQuality: dataQualityRequest(search, canReadRules),
+    outdated: Boolean(search.outdated),
+  };
   const results = useInfiniteQuery({
     queryKey: explorerResultsQueryKey(
       search,
@@ -132,24 +150,10 @@ export const useExplorerData = (search: ExplorerSearch) => {
     ),
     queryFn: ({ pageParam, signal }) =>
       searchRecordTablePage({
-        blueprint: search.blueprint ?? '',
-        contextCode,
+        ...searchScope,
         cursor: pageParam,
-        filters: search.attributeFilters,
         includeTotal: pageParam === null,
-        query: search.query,
-        relationshipFilters,
-        relationshipTreeFacets: relationshipTreeFacetsRequest(
-          relationshipTreeSelections,
-          contextId ?? '',
-        ),
         signal,
-        sort,
-        version: effectiveVersion,
-        exportStatus: exportStatusRequest(search),
-        systemTags: search.systemTags,
-        dataQuality: dataQualityRequest(search, canReadRules),
-        outdated: Boolean(search.outdated),
       }),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.next_cursor,
@@ -194,6 +198,7 @@ export const useExplorerData = (search: ExplorerSearch) => {
     relationshipTreeSelections,
     results,
     revisions,
+    searchScope,
     selectedBlueprint,
     session,
   };

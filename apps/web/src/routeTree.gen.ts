@@ -35,6 +35,7 @@ import { Route as PasswordResetIndexRouteImport } from './routes/password-reset/
 import { Route as PasswordResetConfirmRouteImport } from './routes/password-reset/confirm'
 import { Route as ProfileIndexRouteImport } from './routes/profile/index'
 import { Route as RecordsRecordIdRouteImport } from './routes/records/$recordId'
+import { Route as RecordsImportRouteImport } from './routes/records/import'
 import { Route as RecordsNewRouteImport } from './routes/records/new'
 import { Route as UsersUserIdRouteImport } from './routes/users/$userId'
 import { Route as ExtensionsExtensionIdContributionIdRouteImport } from './routes/extensions/$extensionId/$contributionId'
@@ -215,6 +216,11 @@ const ProfileIndexRoute = ProfileIndexRouteImport.update({
 const RecordsRecordIdRoute = RecordsRecordIdRouteImport.update({
   id: '/records/$recordId',
   path: '/records/$recordId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RecordsImportRoute = RecordsImportRouteImport.update({
+  id: '/records/import',
+  path: '/records/import',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RecordsNewRoute = RecordsNewRouteImport.update({
@@ -513,6 +519,7 @@ export interface FileRoutesByFullPath {
   '/oidc/complete': typeof OidcCompleteRoute
   '/password-reset/confirm': typeof PasswordResetConfirmRoute
   '/records/$recordId': typeof RecordsRecordIdRouteWithChildren
+  '/records/import': typeof RecordsImportRoute
   '/records/new': typeof RecordsNewRoute
   '/users/$userId': typeof UsersUserIdRoute
   '/agents/': typeof AgentsIndexRoute
@@ -588,6 +595,7 @@ export interface FileRoutesByTo {
   '/manage/system-health': typeof ManageSystemHealthRoute
   '/oidc/complete': typeof OidcCompleteRoute
   '/password-reset/confirm': typeof PasswordResetConfirmRoute
+  '/records/import': typeof RecordsImportRoute
   '/records/new': typeof RecordsNewRoute
   '/users/$userId': typeof UsersUserIdRoute
   '/agents': typeof AgentsIndexRoute
@@ -665,6 +673,7 @@ export interface FileRoutesById {
   '/oidc/complete': typeof OidcCompleteRoute
   '/password-reset/confirm': typeof PasswordResetConfirmRoute
   '/records/$recordId': typeof RecordsRecordIdRouteWithChildren
+  '/records/import': typeof RecordsImportRoute
   '/records/new': typeof RecordsNewRoute
   '/users/$userId': typeof UsersUserIdRoute
   '/agents/': typeof AgentsIndexRoute
@@ -745,6 +754,7 @@ export interface FileRouteTypes {
     | '/oidc/complete'
     | '/password-reset/confirm'
     | '/records/$recordId'
+    | '/records/import'
     | '/records/new'
     | '/users/$userId'
     | '/agents/'
@@ -820,6 +830,7 @@ export interface FileRouteTypes {
     | '/manage/system-health'
     | '/oidc/complete'
     | '/password-reset/confirm'
+    | '/records/import'
     | '/records/new'
     | '/users/$userId'
     | '/agents'
@@ -896,6 +907,7 @@ export interface FileRouteTypes {
     | '/oidc/complete'
     | '/password-reset/confirm'
     | '/records/$recordId'
+    | '/records/import'
     | '/records/new'
     | '/users/$userId'
     | '/agents/'
@@ -974,6 +986,7 @@ export interface RootRouteChildren {
   OidcCompleteRoute: typeof OidcCompleteRoute
   PasswordResetConfirmRoute: typeof PasswordResetConfirmRoute
   RecordsRecordIdRoute: typeof RecordsRecordIdRouteWithChildren
+  RecordsImportRoute: typeof RecordsImportRoute
   RecordsNewRoute: typeof RecordsNewRoute
   UsersUserIdRoute: typeof UsersUserIdRoute
   AgentsIndexRoute: typeof AgentsIndexRoute
@@ -1201,6 +1214,13 @@ declare module '@tanstack/react-router' {
       path: '/records/$recordId'
       fullPath: '/records/$recordId'
       preLoaderRoute: typeof RecordsRecordIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/records/import': {
+      id: '/records/import'
+      path: '/records/import'
+      fullPath: '/records/import'
+      preLoaderRoute: typeof RecordsImportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/records/new': {
@@ -1658,6 +1678,7 @@ const rootRouteChildren: RootRouteChildren = {
   OidcCompleteRoute: OidcCompleteRoute,
   PasswordResetConfirmRoute: PasswordResetConfirmRoute,
   RecordsRecordIdRoute: RecordsRecordIdRouteWithChildren,
+  RecordsImportRoute: RecordsImportRoute,
   RecordsNewRoute: RecordsNewRoute,
   UsersUserIdRoute: UsersUserIdRoute,
   AgentsIndexRoute: AgentsIndexRoute,

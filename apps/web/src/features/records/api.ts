@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { request, requestNoContent, jsonRequest } from '../../api/request';
+import {
+  request,
+  requestBlob,
+  requestNoContent,
+  jsonRequest,
+} from '../../api/request';
 import type { DataQualityFilter } from '../rules/constants';
 import type {
   DefaultValuesRequest,
@@ -207,6 +212,22 @@ export const searchRecordTablePage = (options: SearchRecordsOptions) =>
       include_blueprint: options.cursor == null,
       include_previews: false,
     }),
+  );
+
+/** The search's options without what only one results page needs. */
+export type RecordSearchScope = Omit<
+  SearchRecordsOptions,
+  'cursor' | 'includeTotal' | 'pageSize' | 'signal'
+>;
+
+/**
+ * Every record the search finds, as the CSV file an import reads. The
+ * server pages through the search itself.
+ */
+export const exportRecordsCsv = (scope: RecordSearchScope, separator: string) =>
+  requestBlob(
+    `/api/v1/records/export?${new URLSearchParams({ separator })}`,
+    searchRecordsInit(scope),
   );
 
 /** One page of a relationship facet's root nodes or of one node's children. */

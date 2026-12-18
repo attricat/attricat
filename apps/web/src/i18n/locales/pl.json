@@ -124,6 +124,19 @@
     "context_cycle": "Kontekst nie może być własnym potomkiem.",
     "context_in_use": "Ten kontekst nadal ma potomków, wartości lub wykonania rozszerzeń, więc nie można go usunąć.",
     "csrf_failed": "Brakuje tokenu sesji lub wygasł. Odśwież stronę i spróbuj ponownie.",
+    "csv_duplicate_key": "Wiersz {{row}} ma już tę wartość klucza unikalnego {{key}}.",
+    "csv_empty": "Plik nie ma wiersza nagłówka.",
+    "csv_export_too_large": "Wyszukiwanie znajduje więcej niż {{max}} rekordów. Zawęź je, aby wyeksportować.",
+    "csv_malformed": "Plik nie jest poprawnym CSV w okolicy wiersza {{line}}: sprawdź cudzysłowy.",
+    "csv_not_utf8": "Plik nie jest tekstem UTF-8. Zapisz go w arkuszu jako „CSV UTF-8” i prześlij ponownie.",
+    "csv_row_empty": "Wiersz nie ma wartości w żadnej przypisanej kolumnie.",
+    "csv_row_too_long": "Wiersz {{row}} ma {{columns}} wartości, więcej niż kolumn w nagłówku.",
+    "csv_target_ambiguous": "Nazwę „{{value}}” ma {{count}} rekordów; wskaż jeden po kluczu.",
+    "csv_target_lookup_too_large": "{{attribute}} łączy się z ponad {{max}} rekordami, za dużo, by szukać po etykiecie. Dopasuj je po kluczu.",
+    "csv_target_not_found": "Żaden rekord, który możesz odczytać, nie nazywa się „{{value}}”.",
+    "csv_too_many_columns": "Plik ma więcej niż {{max}} kolumn.",
+    "csv_too_many_rows": "Plik ma więcej niż {{max}} wierszy. Podziel go na mniejsze pliki.",
+    "csv_value_invalid": "„{{value}}” nie jest poprawną wartością typu {{expected}}.",
     "current_password_incorrect": "Obecne hasło jest nieprawidłowe.",
     "data_quality_filter_forbidden": "Nie masz uprawnień do filtrowania według jakości danych.",
     "default_context_only": "Ten atrybut można edytować tylko w kontekście domyślnym.",
@@ -228,6 +241,7 @@
     "record_blueprint_current": "Rekord korzysta już z najnowszej rewizji schematu.",
     "record_check_failed": "Rekord nie spełnia swoich kontroli.",
     "record_id_taken": "Rekord o identyfikatorze {{record_id}} już istnieje.",
+    "record_import_state_conflict": "Import ma stan {{status}} i nie może teraz tego zrobić. Odśwież stronę.",
     "record_locked": "Rekord jest zablokowany przez status atrybutu {{attribute}}.",
     "record_schema_mismatch": "Rekord nie jest zgodny ze swoim schematem w kontekście {{context}}.",
     "referenced_value_locked": "Atrybutu {{attribute}} nie można zmienić, ponieważ inne rekordy wskazują na ten rekord.",
@@ -1109,6 +1123,93 @@
       "showFewerFields": "Pokaż mniej pól",
       "useExisting": "Użyj istniejącego rekordu",
       "whichBlueprint": "Który schemat?"
+    }
+  },
+  "recordImports": {
+    "title": "Import rekordów: {{blueprint}}",
+    "description": "Twórz lub aktualizuj rekordy z pliku CSV. Każdy wiersz jest sprawdzany, zanim cokolwiek zostanie zapisane.",
+    "loading": "Wczytywanie importu…",
+    "import": "Importuj z CSV",
+    "export": "Eksportuj do CSV",
+    "exporting": "Eksportowanie…",
+    "exportHint": "Rekordy znalezione przez wyszukiwanie, w formacie, który czyta import",
+    "discard": "Odrzuć plik",
+    "upload": {
+      "title": "Wybierz plik",
+      "description": "Plik CSV w UTF-8, do {{size}}, z nazwami kolumn w pierwszym wierszu. Separatorem może być przecinek, średnik lub tabulator. Plik wyeksportowany z Attricat można zaimportować bez zmian.",
+      "choose": "Wybierz plik CSV",
+      "uploading": "Przesyłanie…",
+      "tooLarge": "Plik jest większy niż {{size}}. Podziel go na mniejsze pliki."
+    },
+    "recent": {
+      "title": "Twoje ostatnie importy",
+      "file": "Plik",
+      "status": "Stan",
+      "rows": "Wiersze",
+      "uploaded": "Przesłano"
+    },
+    "mapping": {
+      "title": "Przypisz kolumny",
+      "description": "{{file}}: wierszy: {{rows}}, separator: {{separator}}. Kolumny są dopasowane do atrybutów po nazwach i kodach; sprawdź dopasowania i pomiń niepotrzebne kolumny.",
+      "column": "Kolumna",
+      "samples": "Przykładowe wartości",
+      "attribute": "Atrybut",
+      "attributeFor": "Atrybut dla kolumny {{column}}",
+      "details": "Kontekst i dopasowanie",
+      "unnamedColumn": "Kolumna {{number}}",
+      "ignore": "Nie importuj",
+      "repeated": "Inna kolumna wypełnia już ten atrybut w tym kontekście.",
+      "context": "Kontekst",
+      "match": "Szukaj powiązanych rekordów po",
+      "updateKey": "Istniejące rekordy",
+      "updateKeyHint": "Wiersze, których klucz pasuje do rekordu, aktualizują go; pozostałe tworzą nowe rekordy.",
+      "createOnly": "Tylko twórz nowe rekordy",
+      "matchByKey": "Aktualizuj rekordy o tym samym: {{attributes}}",
+      "missingKey": "Przypisz {{attributes}} do kolumny w kontekście domyślnym, aby dopasować istniejące rekordy.",
+      "nothingMapped": "Przypisz co najmniej jedną kolumnę do atrybutu.",
+      "check": "Sprawdź wiersze"
+    },
+    "matches": {
+      "label": "Etykieta",
+      "key": "Klucz unikalny"
+    },
+    "separators": {
+      "comma": "przecinek",
+      "semicolon": "średnik",
+      "tab": "tabulator"
+    },
+    "statuses": {
+      "uploaded": "Przesłany",
+      "previewing": "Sprawdzanie",
+      "previewed": "Sprawdzony",
+      "queued": "W kolejce",
+      "running": "Importowanie",
+      "completed": "Zakończony",
+      "failed": "Nieudany",
+      "cancelled": "Anulowany"
+    },
+    "progress": {
+      "previewTitle": "Sprawdzenie",
+      "importTitle": "Import",
+      "label": "Przetworzone wiersze",
+      "rows": "{{done}} z {{total}} wierszy",
+      "previewSummary": "Wiersze tworzące rekordy: {{create}}, aktualizujące rekordy: {{update}}, z problemami (zostaną pominięte): {{invalid}}.",
+      "importSummary": "Utworzone rekordy: {{created}}, zaktualizowane: {{updated}}, pominięte wiersze: {{skipped}}.",
+      "start_one": "Importuj {{count}} rekord",
+      "start_few": "Importuj {{count}} rekordy",
+      "start_many": "Importuj {{count}} rekordów",
+      "start_other": "Importuj {{count}} rekordu",
+      "stopCheck": "Zatrzymaj sprawdzanie",
+      "stopImport": "Zatrzymaj import",
+      "openRecords": "Wróć do rekordów",
+      "another": "Importuj kolejny plik"
+    },
+    "issues": {
+      "title": "Problemy",
+      "row": "Wiersz",
+      "column": "Kolumna",
+      "problem": "Problem",
+      "more": "Wyświetlane są tylko pierwsze problemy."
     }
   },
   "exports": {

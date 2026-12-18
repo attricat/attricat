@@ -122,6 +122,19 @@
     "context_cycle": "A context can't be its own descendant.",
     "context_in_use": "This context still has descendants, values or extension runs, so it can't be deleted.",
     "csrf_failed": "Your session token is missing or expired. Reload the page and try again.",
+    "csv_duplicate_key": "Row {{row}} already has this value of unique key {{key}}.",
+    "csv_empty": "The file has no header row.",
+    "csv_export_too_large": "The search finds more than {{max}} records. Narrow it down to export.",
+    "csv_malformed": "The file is not valid CSV near line {{line}}: check its quotes.",
+    "csv_not_utf8": "The file is not UTF-8 text. In your spreadsheet, save it as “CSV UTF-8” and upload it again.",
+    "csv_row_empty": "The row has no value in a mapped column.",
+    "csv_row_too_long": "Row {{row}} has {{columns}} values, more than the header has columns.",
+    "csv_target_ambiguous": "{{count}} records are named “{{value}}”; name one by its key instead.",
+    "csv_target_lookup_too_large": "{{attribute}} links to more than {{max}} records, too many to find by label. Match them by key.",
+    "csv_target_not_found": "No record you can read is named “{{value}}”.",
+    "csv_too_many_columns": "The file has more than {{max}} columns.",
+    "csv_too_many_rows": "The file has more than {{max}} rows. Split it into smaller files.",
+    "csv_value_invalid": "“{{value}}” is not a valid {{expected}} value.",
     "current_password_incorrect": "The current password is incorrect.",
     "data_quality_filter_forbidden": "You aren't authorized to filter by data quality.",
     "default_context_only": "This attribute can only be edited in the default context.",
@@ -226,6 +239,7 @@
     "record_blueprint_current": "The record is already on the latest blueprint revision.",
     "record_check_failed": "The record doesn't pass its checks.",
     "record_id_taken": "A record with ID {{record_id}} already exists.",
+    "record_import_state_conflict": "The import is {{status}} and cannot do that now. Reload the page.",
     "record_locked": "The record is locked by its {{attribute}} status.",
     "record_schema_mismatch": "The record doesn't match its schema in {{context}}.",
     "referenced_value_locked": "{{attribute}} can't change because other records link to this record.",
@@ -1049,6 +1063,91 @@
       "showFewerFields": "Show fewer fields",
       "useExisting": "Use the existing record",
       "whichBlueprint": "Which blueprint?"
+    }
+  },
+  "recordImports": {
+    "title": "Import {{blueprint}} records",
+    "description": "Create or update records from a CSV file. Every row is checked before anything is written.",
+    "loading": "Loading the import…",
+    "import": "Import from CSV",
+    "export": "Export to CSV",
+    "exporting": "Exporting…",
+    "exportHint": "The records the search finds, in the format import reads",
+    "discard": "Discard file",
+    "upload": {
+      "title": "Choose a file",
+      "description": "A CSV file in UTF-8, up to {{size}}, with column names in the first row. Commas, semicolons and tabs all work as separators. A file exported from Attricat imports as it is.",
+      "choose": "Choose CSV file",
+      "uploading": "Uploading…",
+      "tooLarge": "The file is larger than {{size}}. Split it into smaller files."
+    },
+    "recent": {
+      "title": "Your recent imports",
+      "file": "File",
+      "status": "Status",
+      "rows": "Rows",
+      "uploaded": "Uploaded"
+    },
+    "mapping": {
+      "title": "Map columns",
+      "description": "{{file}}: {{rows}} rows, separated by {{separator}}. Columns are matched to attributes by their names and codes; check the matches and leave out columns you do not need.",
+      "column": "Column",
+      "samples": "Sample values",
+      "attribute": "Attribute",
+      "attributeFor": "Attribute for {{column}}",
+      "details": "Context and matching",
+      "unnamedColumn": "Column {{number}}",
+      "ignore": "Don't import",
+      "repeated": "Another column already fills this attribute in this context.",
+      "context": "Context",
+      "match": "Find linked records by",
+      "updateKey": "Existing records",
+      "updateKeyHint": "Rows whose key matches a record update it; other rows create records.",
+      "createOnly": "Only create new records",
+      "matchByKey": "Update records with the same {{attributes}}",
+      "missingKey": "Map {{attributes}} to a column in the default context to match existing records.",
+      "nothingMapped": "Map at least one column to an attribute.",
+      "check": "Check rows"
+    },
+    "matches": {
+      "label": "Label",
+      "key": "Unique key"
+    },
+    "separators": {
+      "comma": "commas",
+      "semicolon": "semicolons",
+      "tab": "tabs"
+    },
+    "statuses": {
+      "uploaded": "Uploaded",
+      "previewing": "Checking",
+      "previewed": "Checked",
+      "queued": "Queued",
+      "running": "Importing",
+      "completed": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "progress": {
+      "previewTitle": "Check",
+      "importTitle": "Import",
+      "label": "Rows done",
+      "rows": "{{done}} of {{total}} rows",
+      "previewSummary": "{{create}} rows will create records, {{update}} will update records and {{invalid}} have problems and will be skipped.",
+      "importSummary": "Created {{created}} records, updated {{updated}} and skipped {{skipped}} rows.",
+      "start_one": "Import {{count}} record",
+      "start_other": "Import {{count}} records",
+      "stopCheck": "Stop checking",
+      "stopImport": "Stop import",
+      "openRecords": "Back to records",
+      "another": "Import another file"
+    },
+    "issues": {
+      "title": "Problems",
+      "row": "Row",
+      "column": "Column",
+      "problem": "Problem",
+      "more": "Only the first problems are listed."
     }
   },
   "exports": {

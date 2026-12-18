@@ -186,6 +186,10 @@ export const requestUpload = async <T>(
 export const requestText = async (path: string, init?: RequestInit) =>
   (await responseFor(path, init)).text();
 
+/** A file the API answers with, byte for byte, such as a CSV export. */
+export const requestBlob = async (path: string, init?: RequestInit) =>
+  (await responseFor(path, init)).blob();
+
 export const requestNoContent = async (path: string, init?: RequestInit) => {
   await responseFor(path, init);
 };
