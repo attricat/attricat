@@ -24,6 +24,8 @@ const CSRF_HEADER: &str = "x-attricat-csrf";
 /// Accepting an invitation: the one route an authenticated caller without a
 /// membership may use.
 const ACCEPT_INVITATION_ROUTE: &str = "/workspace/invitations/accept";
+/// Signing out, which a suspended workspace's members may still do.
+const LOGOUT_ROUTE: &str = "/auth/logout";
 
 /// Verified request identity. It is inserted only after membership and policy
 /// evaluation, never constructed from an unvalidated handler argument.
@@ -146,6 +148,9 @@ pub(super) async fn authorize(
             .authenticate_personal_api_token(&digest)
             .await?
             .ok_or_else(ApiError::unauthenticated)?;
+        if token.workspace_suspended {
+            return Err(ApiError::workspace_suspended());
+        }
         (
             token.user_id,
             token.workspace_id,
@@ -168,12 +173,15 @@ pub(super) async fn authorize(
             .and_then(|value| value.to_str().ok())
             .and_then(|value| value.parse().ok())
             .ok_or_else(ApiError::unauthenticated)?;
-        let (active, generations) = state
+        let (active, generations, suspended) = state
             .repository
             .active_user_generations(user_id, workspace_id)
             .await?;
         if !active {
             return Err(ApiError::unauthenticated());
+        }
+        if suspended {
+            return Err(ApiError::workspace_suspended());
         }
         (user_id, workspace_id, None, None, None, None, generations)
     } else {
@@ -184,6 +192,11 @@ pub(super) async fn authorize(
             .validate_browser_session(&session_digest)
             .await?
             .ok_or_else(ApiError::unauthenticated)?;
+        // Every route but signing out refuses; the session works again when
+        // the operator resumes the workspace.
+        if session.workspace_suspended && path != LOGOUT_ROUTE {
+            return Err(ApiError::workspace_suspended());
+        }
         if !matches!(
             *request.method(),
             Method::GET | Method::HEAD | Method::OPTIONS
@@ -342,7 +355,7 @@ fn is_self_service_route(route: &str) -> bool {
             | "/auth/preferences"
             | "/auth/display-name"
             | "/auth/avatar"
-            | "/auth/logout"
+            | LOGOUT_ROUTE
             | "/auth/renew"
             | "/auth/password"
             | "/auth/oidc/link"

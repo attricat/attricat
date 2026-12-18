@@ -581,14 +581,15 @@ impl AttricatRepository {
 }
 
 impl<S: super::RepositoryScope> AttricatRepository<S> {
-    /// Registers a durable consumer after the current high-water mark, so a
-    /// newly installed internal handler receives future events only.
+    /// Workspaces whose background work runs: neither deleted nor
+    /// suspended. Schedules, event intake and extension coordination of a
+    /// suspended workspace wait until it is resumed.
     pub async fn active_workspace_ids(&self) -> Result<Vec<Uuid>, RepositoryError> {
-        Ok(
-            sqlx::query_scalar("SELECT id FROM workspaces WHERE deleted_at IS NULL")
-                .fetch_all(&self.pool)
-                .await?,
+        Ok(sqlx::query_scalar(
+            "SELECT id FROM workspaces WHERE deleted_at IS NULL AND suspended_at IS NULL",
         )
+        .fetch_all(&self.pool)
+        .await?)
     }
 
     /// [`Self::active_workspace_ids`] shared by the background loops of one

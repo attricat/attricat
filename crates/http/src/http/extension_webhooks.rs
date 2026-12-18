@@ -204,6 +204,10 @@ pub(super) async fn receive(
         RequestOutcome::UnknownEndpoint.count(UNKNOWN_EXTENSION_LABEL);
         return Err(ApiError::not_found("webhook endpoint"));
     };
+    state
+        .repository
+        .ensure_workspace_not_suspended(endpoint.workspace_id)
+        .await?;
     if !extension_runtime::allow_webhook_request(endpoint.id).await {
         RequestOutcome::RateLimited.count(&endpoint.extension_id);
         return Err(ApiError::webhook_rate_limited());

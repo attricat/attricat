@@ -2,6 +2,7 @@
 //! every workspace. Each step can be repeated, so a retry after a failure at
 //! any point finishes the job.
 
+use attricat_domain::states::WorkspaceState;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -9,7 +10,8 @@ use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use super::{
-    AttricatRepository, RepositoryError, roles::OWNER_ROLE_ID, system_users::is_reserved_email,
+    AttricatRepository, RepositoryError, roles::OWNER_ROLE_ID, stored_code,
+    system_users::is_reserved_email,
 };
 
 const LOGIN_IDENTIFIER_BYTES: std::ops::RangeInclusive<usize> = 3..=253;
@@ -19,6 +21,8 @@ const WORKSPACE_GRANT_SCOPE: &str = "workspace";
 pub(super) const OPERATOR_ACTOR: &str = "operator";
 const WORKSPACE_CREATED_ACTION: &str = "workspace.create";
 const OWNER_INVITED_ACTION: &str = "workspace.owner_invitation.create";
+const WORKSPACE_SUSPENDED_ACTION: &str = "workspace.suspend";
+const WORKSPACE_RESUMED_ACTION: &str = "workspace.resume";
 
 const OPERATOR_WORKSPACE_COLUMNS: &str = "w.id, w.name, w.login_identifier, w.bootstrap_owner_email AS owner_email, \
      EXISTS (SELECT 1 FROM role_grants g JOIN workspace_memberships m ON m.id = g.membership_id \
@@ -26,7 +30,9 @@ const OPERATOR_WORKSPACE_COLUMNS: &str = "w.id, w.name, w.login_identifier, w.bo
      (SELECT max(i.expires_at) FROM workspace_invitations i \
       WHERE i.workspace_id = w.id AND i.role_id = $1 AND i.accepted_at IS NULL \
         AND i.revoked_at IS NULL AND i.expires_at > clock_timestamp()) AS owner_invitation_expires_at, \
-     w.created_at, w.updated_at";
+     CASE WHEN w.deletion_requested_at IS NOT NULL THEN 'deleting' \
+          WHEN w.suspended_at IS NOT NULL THEN 'suspended' ELSE 'active' END AS state, \
+     w.suspended_at, w.created_at, w.updated_at";
 
 /// A workspace as the operator sees it.
 #[derive(Debug, Serialize, sqlx::FromRow)]
@@ -37,6 +43,9 @@ pub struct OperatorWorkspace {
     pub owner_email: Option<String>,
     pub has_active_owner: bool,
     pub owner_invitation_expires_at: Option<DateTime<Utc>>,
+    #[sqlx(try_from = "String")]
+    pub state: WorkspaceState,
+    pub suspended_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -65,6 +74,19 @@ pub enum OwnerInvitationPolicy {
     KeepPending,
     /// Revokes it, and refuses when the workspace already has an owner.
     ReplacePending,
+}
+
+/// A workspace's [`WorkspaceState`] as SQL over a `workspaces` row.
+pub(super) const WORKSPACE_STATE_SQL: &str = "CASE WHEN deletion_requested_at IS NOT NULL THEN 'deleting' \
+     WHEN suspended_at IS NOT NULL THEN 'suspended' ELSE 'active' END";
+
+/// Refuses work that only makes sense for a workspace members can use.
+pub(super) fn refuse_unless_active(state: WorkspaceState) -> Result<(), RepositoryError> {
+    match state {
+        WorkspaceState::Active => Ok(()),
+        WorkspaceState::Suspended => Err(RepositoryError::WorkspaceSuspended),
+        WorkspaceState::Deleting => Err(RepositoryError::WorkspaceDeletionInProgress),
+    }
 }
 
 /// Mirrors the `workspaces_login_identifier_format_check` constraint, so a bad
@@ -118,6 +140,11 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             return Err(RepositoryError::InvitationInvalid);
         }
         let mut tx = self.pool.begin().await?;
+        // A deleted workspace's ID stays taken, so a late retry of the
+        // request that created it cannot bring it back empty.
+        if Self::was_deleted_on(&mut tx, workspace.id).await? {
+            return Err(RepositoryError::WorkspaceDeleted);
+        }
         let inserted = sqlx::query("INSERT INTO workspaces (id, slug, name, login_identifier, bootstrap_owner_email) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING")
             .bind(workspace.id)
             .bind(workspace_slug(workspace.login_identifier))
@@ -139,15 +166,18 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
                 .await?;
             return Ok(true);
         }
-        let existing: Option<(String, String, Option<String>)> = sqlx::query_as(
-            "SELECT name, login_identifier, bootstrap_owner_email FROM workspaces WHERE id = $1 AND deleted_at IS NULL",
+        let existing: Option<(String, String, Option<String>, String)> = sqlx::query_as(
+            AssertSqlSafe(format!("SELECT name, login_identifier, bootstrap_owner_email, {WORKSPACE_STATE_SQL} FROM workspaces WHERE id = $1 AND deleted_at IS NULL")),
         )
         .bind(workspace.id)
         .fetch_optional(&mut *tx)
         .await?;
-        let Some((name, login_identifier, owner_email)) = existing else {
+        let Some((name, login_identifier, owner_email, state)) = existing else {
             return Err(RepositoryError::LoginIdentifierTaken);
         };
+        // Finishing an earlier request would invite an owner into a
+        // workspace nobody can use.
+        refuse_unless_active(stored_code(state)?)?;
         if name == workspace.name
             && login_identifier == workspace.login_identifier
             && owner_email.as_deref() == Some(workspace.owner_email)
@@ -156,6 +186,119 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         } else {
             Err(RepositoryError::WorkspaceConflict)
         }
+    }
+
+    /// Stops members from using the workspace and pauses its background
+    /// work. Nothing is deleted, and suspending again changes nothing.
+    pub async fn suspend_workspace(&self, workspace_id: Uuid) -> Result<(), RepositoryError> {
+        let mut tx = self.pool.begin().await?;
+        match Self::lock_operator_workspace_on(&mut tx, workspace_id).await? {
+            WorkspaceState::Active => {}
+            WorkspaceState::Suspended => return Ok(()),
+            WorkspaceState::Deleting => return Err(RepositoryError::WorkspaceDeletionInProgress),
+        }
+        sqlx::query("UPDATE workspaces SET suspended_at = clock_timestamp(), updated_at = clock_timestamp() WHERE id = $1")
+            .bind(workspace_id)
+            .execute(&mut *tx)
+            .await?;
+        self.for_workspace(workspace_id)
+            .with_workspace_audit_action(
+                WORKSPACE_SUSPENDED_ACTION,
+                json!({ "type": "workspace", "id": workspace_id }),
+                operator_metadata(json!({})),
+            )
+            .commit_mutation(tx)
+            .await
+    }
+
+    /// Lets members back in; paused background work continues. A workspace
+    /// being deleted cannot come back.
+    pub async fn resume_workspace(&self, workspace_id: Uuid) -> Result<(), RepositoryError> {
+        let mut tx = self.pool.begin().await?;
+        match Self::lock_operator_workspace_on(&mut tx, workspace_id).await? {
+            WorkspaceState::Suspended => {}
+            WorkspaceState::Active => return Ok(()),
+            WorkspaceState::Deleting => return Err(RepositoryError::WorkspaceDeletionInProgress),
+        }
+        sqlx::query("UPDATE workspaces SET suspended_at = NULL, updated_at = clock_timestamp() WHERE id = $1")
+            .bind(workspace_id)
+            .execute(&mut *tx)
+            .await?;
+        self.for_workspace(workspace_id)
+            .with_workspace_audit_action(
+                WORKSPACE_RESUMED_ACTION,
+                json!({ "type": "workspace", "id": workspace_id }),
+                operator_metadata(json!({})),
+            )
+            .commit_mutation(tx)
+            .await
+    }
+
+    /// The workspace's state, after locking it against session issue and
+    /// other lifecycle changes.
+    async fn lock_operator_workspace_on(
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        workspace_id: Uuid,
+    ) -> Result<WorkspaceState, RepositoryError> {
+        let state: Option<String> = sqlx::query_scalar(AssertSqlSafe(format!(
+            "SELECT {WORKSPACE_STATE_SQL} FROM workspaces WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE"
+        )))
+        .bind(workspace_id)
+        .fetch_optional(&mut **tx)
+        .await?;
+        stored_code(state.ok_or(RepositoryError::NotFound("workspace"))?)
+    }
+
+    /// Locks a workspace against suspension and membership changes before a
+    /// session, token or membership is issued in it. Members see a workspace
+    /// being deleted as suspended. `missing` is the error for one that does
+    /// not exist.
+    pub(super) async fn lock_usable_workspace_on(
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        workspace_id: Uuid,
+        missing: RepositoryError,
+    ) -> Result<(), RepositoryError> {
+        let suspended: Option<bool> = sqlx::query_scalar(
+            "SELECT suspended_at IS NOT NULL FROM workspaces WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE",
+        )
+        .bind(workspace_id)
+        .fetch_optional(&mut **tx)
+        .await?;
+        match suspended {
+            None => Err(missing),
+            Some(true) => Err(RepositoryError::WorkspaceSuspended),
+            Some(false) => Ok(()),
+        }
+    }
+
+    /// Fails with [`RepositoryError::WorkspaceSuspended`] while the operator
+    /// has the workspace suspended. Public routes that a token ties to a
+    /// workspace check this, since no member credential speaks for them.
+    pub async fn ensure_workspace_not_suspended(
+        &self,
+        workspace_id: Uuid,
+    ) -> Result<(), RepositoryError> {
+        let suspended: Option<bool> =
+            sqlx::query_scalar("SELECT suspended_at IS NOT NULL FROM workspaces WHERE id = $1")
+                .bind(workspace_id)
+                .fetch_optional(&self.pool)
+                .await?;
+        if suspended == Some(true) {
+            return Err(RepositoryError::WorkspaceSuspended);
+        }
+        Ok(())
+    }
+
+    pub(super) async fn was_deleted_on(
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        workspace_id: Uuid,
+    ) -> Result<bool, RepositoryError> {
+        Ok(
+            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM workspace_deletions WHERE id = $1)")
+                .bind(workspace_id)
+                .fetch_one(&mut **tx)
+                .await?,
+        )
     }
 
     pub async fn operator_workspace(

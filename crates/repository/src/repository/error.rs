@@ -114,6 +114,16 @@ pub enum RepositoryError {
         budget_tokens: i64,
         used_tokens: i64,
     },
+    #[error("this workspace is suspended")]
+    WorkspaceSuspended,
+    #[error("only a suspended workspace can be deleted; suspend it first")]
+    WorkspaceNotSuspended,
+    #[error("the workspace is being deleted")]
+    WorkspaceDeletionInProgress,
+    #[error("a workspace with this ID was deleted; IDs are not reused")]
+    WorkspaceDeleted,
+    #[error("the deployment's bootstrap workspace cannot be deleted")]
+    BootstrapWorkspaceProtected,
     #[error("this workspace signs in through its identity provider")]
     PasswordSignInDisabled,
     #[error("this sign-in cannot change an account that also belongs to other workspaces")]

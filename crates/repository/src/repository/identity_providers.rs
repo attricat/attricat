@@ -199,7 +199,14 @@ impl AttricatRepository {
         let workspace_id = self.workspace_id();
         let mut tx = self.pool.begin().await?;
         // Password sign-ins take this lock before checking the restriction.
-        Self::lock_workspace_for_session_on(&mut tx, workspace_id).await?;
+        // The operator may still change a suspended workspace's provider.
+        sqlx::query(
+            "SELECT id FROM workspaces WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE",
+        )
+        .bind(workspace_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(RepositoryError::NotFound("workspace"))?;
         let current: Option<(Option<DateTime<Utc>>, bool, String)> = sqlx::query_as(
             "SELECT verified_at, enabled, password_sign_in FROM workspace_identity_providers WHERE workspace_id = $1 FOR UPDATE",
         )

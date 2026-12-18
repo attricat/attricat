@@ -138,6 +138,7 @@ pub(super) async fn require_live_session(
                 active.user_id == user
                     && active.workspace_id == workspace
                     && active.workspace_active
+                    && !active.workspace_suspended
             })
     {
         return Err(ApiError::unauthenticated());

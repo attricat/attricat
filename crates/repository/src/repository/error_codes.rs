@@ -57,6 +57,7 @@ error_codes! {
     BlueprintArchived = "blueprint_archived",
     BlueprintInUse = "blueprint_in_use",
     BlueprintRevisionUnchanged = "blueprint_revision_unchanged",
+    BootstrapWorkspaceProtected = "bootstrap_workspace_protected",
     CatalogResetNotConfirmed = "catalog_reset_not_confirmed",
     CliLoginDenied = "cli_login_denied",
     CliLoginExpired = "cli_login_expired",
@@ -237,7 +238,11 @@ error_codes! {
     WorkflowNotEnabled = "workflow_not_enabled",
     WorkflowNotPublished = "workflow_not_published",
     WorkspaceConflict = "workspace_conflict",
+    WorkspaceDeleted = "workspace_deleted",
+    WorkspaceDeletionInProgress = "workspace_deletion_in_progress",
+    WorkspaceNotSuspended = "workspace_not_suspended",
     WorkspaceOwnerExists = "workspace_owner_exists",
+    WorkspaceSuspended = "workspace_suspended",
 }
 
 impl std::fmt::Display for ErrorCode {
@@ -474,6 +479,11 @@ impl RepositoryError {
                 "budget_tokens": budget_tokens,
                 "used_tokens": used_tokens,
             })),
+            Self::WorkspaceSuspended => plain(Forbidden, Code::WorkspaceSuspended),
+            Self::WorkspaceNotSuspended => plain(Conflict, Code::WorkspaceNotSuspended),
+            Self::WorkspaceDeletionInProgress => plain(Conflict, Code::WorkspaceDeletionInProgress),
+            Self::WorkspaceDeleted => plain(Conflict, Code::WorkspaceDeleted),
+            Self::BootstrapWorkspaceProtected => plain(Conflict, Code::BootstrapWorkspaceProtected),
             Self::PasswordSignInDisabled => plain(Forbidden, Code::PasswordSignInDisabled),
             Self::AccountChangeRefused => plain(Forbidden, Code::AccountChangeRefused),
             Self::IdentityLinkedElsewhere => plain(Conflict, Code::OidcIdentityLinkedElsewhere),

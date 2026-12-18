@@ -136,6 +136,9 @@ pub(super) async fn discover_workspace(
     identifier: &str,
 ) -> Result<DiscoveredWorkspace, ApiError> {
     if let Some(workspace) = state.repository.discover_workspace(identifier).await? {
+        if workspace.suspended {
+            return Err(ApiError::workspace_suspended());
+        }
         return Ok(workspace);
     }
     let rate_key = digest_login_key(identifier);

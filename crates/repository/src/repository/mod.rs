@@ -151,6 +151,7 @@ mod record_commands;
 mod record_comments;
 mod record_duplication;
 mod record_imports;
+mod workspace_deletion;
 pub use owned_records::{MAX_INCLUDED_OWNED_RECORDS, MAX_OWNED_RECORD_DEPTH};
 pub use record_duplication::MAX_OWNED_RECORD_COPIES;
 mod record_migration;
@@ -250,6 +251,11 @@ pub use system_users::{SYSTEM_USER_DISPLAY_NAME, system_user_email};
 pub use tag_colors::{DEFAULT_TAG_COLORS, MAX_TAG_COLORS, TagColors, TagColorsPatch};
 pub use workspace_controls::{MAX_EXTENSION_ALLOWLIST_ENTRIES, WorkspaceControls};
 pub(crate) use workspace_controls::{extension_allowlist_admits, workspace_admits_installation};
+pub use workspace_deletion::{
+    DeletionPlan, NOT_OBJECT_KEY_COLUMNS, OBJECT_KEY_SOURCES, ObjectKeys, RowStep,
+    WORKSPACE_DELETION_OBJECT_BATCH, WORKSPACE_DELETION_ROW_BATCH, WorkspaceDeletion,
+    WorkspaceDeletionError, WorkspaceDeletionLease,
+};
 
 pub use agents::{
     AgentRun, AgentRunEvent, AgentToolCall, ApprovalDecision, Conversation, ConversationMessage,

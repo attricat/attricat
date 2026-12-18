@@ -73,6 +73,8 @@ pub struct ValidBrowserSession {
     /// second round trip; a deleted workspace still authenticates and is
     /// rejected as forbidden.
     pub workspace_active: bool,
+    /// The operator suspended the session's workspace.
+    pub workspace_suspended: bool,
     /// The session workspace's cache generations.
     pub generations: super::WorkspaceGenerations,
 }
@@ -81,6 +83,8 @@ pub struct DiscoveredWorkspace {
     pub id: Uuid,
     pub login_identifier: String,
     pub name: String,
+    /// Nobody can sign in while the operator has it suspended.
+    pub suspended: bool,
 }
 
 impl<S: super::RepositoryScope> AttricatRepository<S> {
@@ -88,7 +92,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         &self,
         login_identifier: &str,
     ) -> Result<Option<DiscoveredWorkspace>, RepositoryError> {
-        let row = sqlx::query("SELECT id, login_identifier, name FROM workspaces WHERE login_identifier = lower(btrim($1)) AND deleted_at IS NULL")
+        let row = sqlx::query("SELECT id, login_identifier, name, suspended_at IS NOT NULL AS suspended FROM workspaces WHERE login_identifier = lower(btrim($1)) AND deleted_at IS NULL")
             .bind(login_identifier)
             .fetch_optional(&self.pool)
             .await?;
@@ -97,6 +101,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
                 id: row.try_get("id")?,
                 login_identifier: row.try_get("login_identifier")?,
                 name: row.try_get("name")?,
+                suspended: row.try_get("suspended")?,
             })
         })
         .transpose()
@@ -537,14 +542,12 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
         workspace_id: Uuid,
     ) -> Result<(), RepositoryError> {
-        sqlx::query(
-            "SELECT id FROM workspaces WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE",
+        Self::lock_usable_workspace_on(
+            tx,
+            workspace_id,
+            RepositoryError::NotFound("active credential or membership"),
         )
-        .bind(workspace_id)
-        .fetch_optional(&mut **tx)
-        .await?
-        .ok_or(RepositoryError::NotFound("active credential or membership"))?;
-        Ok(())
+        .await
     }
 
     /// Whether a principal may change what every workspace of the account
@@ -573,7 +576,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         session: &SessionDigest,
     ) -> Result<Option<ValidBrowserSession>, RepositoryError> {
         let row = sqlx::query(
-            "SELECT s.user_id, s.workspace_id, s.csrf_digest, (w.deleted_at IS NULL) AS workspace_active, w.attricat_generation, w.contexts_generation, w.extensions_generation, w.access_generation FROM browser_sessions s JOIN users u ON u.id = s.user_id LEFT JOIN local_password_credentials c ON c.user_id = u.id JOIN workspace_memberships m ON m.user_id = u.id AND m.workspace_id = s.workspace_id JOIN workspaces w ON w.id = s.workspace_id WHERE s.session_digest = $1 AND s.revoked_at IS NULL AND s.expires_at > clock_timestamp() AND u.kind = 'person' AND u.state = 'active' AND u.security_version = s.issued_security_version AND (s.auth_method <> $2 OR c.credential_version = s.issued_credential_version) AND m.state = 'active'",
+            "SELECT s.user_id, s.workspace_id, s.csrf_digest, (w.deleted_at IS NULL) AS workspace_active, (w.suspended_at IS NOT NULL) AS workspace_suspended, w.attricat_generation, w.contexts_generation, w.extensions_generation, w.access_generation FROM browser_sessions s JOIN users u ON u.id = s.user_id LEFT JOIN local_password_credentials c ON c.user_id = u.id JOIN workspace_memberships m ON m.user_id = u.id AND m.workspace_id = s.workspace_id JOIN workspaces w ON w.id = s.workspace_id WHERE s.session_digest = $1 AND s.revoked_at IS NULL AND s.expires_at > clock_timestamp() AND u.kind = 'person' AND u.state = 'active' AND u.security_version = s.issued_security_version AND (s.auth_method <> $2 OR c.credential_version = s.issued_credential_version) AND m.state = 'active'",
         )
         .bind(session.as_ref())
         .bind(SessionAuthMethod::LocalPassword.as_str())
@@ -586,6 +589,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
                 csrf_digest: SessionDigest::from_slice(&row.try_get::<Vec<u8>, _>("csrf_digest")?)
                     .map_err(|_| sqlx::Error::Protocol("stored csrf digest is invalid".into()))?,
                 workspace_active: row.try_get("workspace_active")?,
+                workspace_suspended: row.try_get("workspace_suspended")?,
                 generations: super::WorkspaceGenerations {
                     attricat_generation: row.try_get("attricat_generation")?,
                     contexts_generation: row.try_get("contexts_generation")?,
@@ -614,13 +618,12 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         // Serialize with membership and role revocation before locking the
         // session. Otherwise a revoker waiting on the old row can miss the
         // replacement inserted after its UPDATE statement took its snapshot.
-        sqlx::query(
-            "SELECT id FROM workspaces WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE",
+        Self::lock_usable_workspace_on(
+            &mut tx,
+            workspace_id,
+            RepositoryError::NotFound("browser session"),
         )
-        .bind(workspace_id)
-        .fetch_optional(&mut *tx)
-        .await?
-        .ok_or(RepositoryError::NotFound("browser session"))?;
+        .await?;
         let previous_row = sqlx::query("SELECT user_id, auth_method, authenticated_at, issued_security_version, issued_credential_version FROM browser_sessions WHERE session_digest = $1 AND workspace_id = $2 AND revoked_at IS NULL AND expires_at > clock_timestamp() AND authenticated_at > clock_timestamp() - ($3 * interval '1 hour') FOR UPDATE")
             .bind(previous.as_ref()).bind(workspace_id).bind(SESSION_MAX_AGE_HOURS as f64).fetch_optional(&mut *tx).await?;
         let Some(previous_row) = previous_row else {

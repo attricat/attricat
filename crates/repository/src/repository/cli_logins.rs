@@ -230,6 +230,14 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         if stored_code.is_some() && stored_code.as_deref() != approval_code_digest {
             return Ok(CliLoginRedemption::Invalid);
         }
+        // Refusing keeps the request, so the client can redeem it if the
+        // workspace is resumed before it expires.
+        Self::lock_usable_workspace_on(
+            &mut tx,
+            workspace_id,
+            RepositoryError::NotFound("workspace"),
+        )
+        .await?;
         sqlx::query("DELETE FROM cli_login_requests WHERE id = $1")
             .bind(request_id)
             .execute(&mut *tx)

@@ -31,8 +31,9 @@ use super::{
 };
 use crate::repository::{
     AgentUsageReport, AttricatRepository, NewOperatorWorkspace, OperatorWorkspace, OwnerInvitation,
-    OwnerInvitationPolicy, WorkspaceControls,
+    OwnerInvitationPolicy, RepositoryError, WorkspaceControls, WorkspaceDeletion,
 };
+use attricat_domain::states::WorkspaceState;
 
 const OWNER_INVITATION_LIFETIME_DAYS: i64 = 7;
 const WORKSPACE_NAME_MAX_CHARS: usize = 120;
@@ -60,7 +61,21 @@ pub(super) fn routes(state: AppState) -> Router<AppState> {
         .route("/operator/workspaces", get(list_workspaces))
         .route(
             "/operator/workspaces/{workspace_id}",
-            put(put_workspace).get(get_workspace),
+            put(put_workspace)
+                .get(get_workspace)
+                .delete(delete_workspace),
+        )
+        .route(
+            "/operator/workspaces/{workspace_id}/suspend",
+            post(suspend_workspace),
+        )
+        .route(
+            "/operator/workspaces/{workspace_id}/resume",
+            post(resume_workspace),
+        )
+        .route(
+            "/operator/workspaces/{workspace_id}/deletion",
+            get(get_workspace_deletion),
         )
         .route(
             "/operator/workspaces/{workspace_id}/owner-invitation",
@@ -251,12 +266,15 @@ async fn replace_owner_invitation(
 }
 
 /// A repository for a workspace that exists, because the operator's path is
-/// not checked against a session the way a member's is.
+/// not checked against a session the way a member's is. A workspace being
+/// deleted takes no more changes.
 async fn workspace_repository(
     state: &AppState,
     workspace_id: Uuid,
 ) -> Result<AttricatRepository, ApiError> {
-    load_workspace(state, workspace_id).await?;
+    if load_workspace(state, workspace_id).await?.state == WorkspaceState::Deleting {
+        return Err(RepositoryError::WorkspaceDeletionInProgress.into());
+    }
     Ok(state.repository.for_workspace(workspace_id))
 }
 
@@ -306,6 +324,54 @@ async fn get_agent_usage(
     let month = query.month()?;
     let repository = workspace_repository(&state, workspace_id).await?;
     Ok(Json(repository.agent_usage(month).await?))
+}
+
+/// Members can no longer sign in or use the workspace, and its background
+/// work waits. Repeating it changes nothing.
+async fn suspend_workspace(
+    State(state): State<AppState>,
+    ApiPath(workspace_id): ApiPath<Uuid>,
+) -> Result<Json<OperatorWorkspace>, ApiError> {
+    state.repository.suspend_workspace(workspace_id).await?;
+    Ok(Json(load_workspace(&state, workspace_id).await?))
+}
+
+/// Lets members back in; paused work carries on. Repeating it changes
+/// nothing.
+async fn resume_workspace(
+    State(state): State<AppState>,
+    ApiPath(workspace_id): ApiPath<Uuid>,
+) -> Result<Json<OperatorWorkspace>, ApiError> {
+    state.repository.resume_workspace(workspace_id).await?;
+    // Startup prepares only workspaces that are in use, so a workspace
+    // suspended across a restart is prepared now.
+    state.repository.initialize_workspace(workspace_id).await?;
+    Ok(Json(load_workspace(&state, workspace_id).await?))
+}
+
+/// Starts deleting a suspended workspace in the background, or reports the
+/// deletion an earlier request started.
+async fn delete_workspace(
+    State(state): State<AppState>,
+    ApiPath(workspace_id): ApiPath<Uuid>,
+) -> Result<(StatusCode, Json<WorkspaceDeletion>), ApiError> {
+    let deletion = state
+        .repository
+        .request_workspace_deletion(workspace_id, state.bootstrap_workspace_id)
+        .await?;
+    Ok((StatusCode::ACCEPTED, Json(deletion)))
+}
+
+async fn get_workspace_deletion(
+    State(state): State<AppState>,
+    ApiPath(workspace_id): ApiPath<Uuid>,
+) -> Result<Json<WorkspaceDeletion>, ApiError> {
+    state
+        .repository
+        .workspace_deletion(workspace_id)
+        .await?
+        .map(Json)
+        .ok_or_else(|| ApiError::not_found("workspace deletion"))
 }
 
 async fn get_identity_provider(

@@ -300,14 +300,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         tx: &mut Transaction<'_, Postgres>,
         workspace_id: Uuid,
     ) -> Result<(), RepositoryError> {
-        sqlx::query(
-            "SELECT id FROM workspaces WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE",
-        )
-        .bind(workspace_id)
-        .fetch_optional(&mut **tx)
-        .await?
-        .ok_or(RepositoryError::InvitationInvalid)?;
-        Ok(())
+        Self::lock_usable_workspace_on(tx, workspace_id, RepositoryError::InvitationInvalid).await
     }
 
     pub(super) async fn lock_invitation_acceptance_on(

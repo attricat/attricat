@@ -38,7 +38,7 @@ pub use attricat_solution_pack::solution_packs;
 pub use attricat_storage as storage;
 pub use attricat_workers::{
     blueprint_migration_worker, event_dispatcher, file_worker, maintenance, record_import_worker,
-    rule_runtime, solution_pack_housekeeping, task_worker, workflow_runtime,
+    rule_runtime, solution_pack_housekeeping, task_worker, workflow_runtime, workspace_deletion,
 };
 
 pub mod config;

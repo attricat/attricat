@@ -28,7 +28,7 @@ use api::{
     solution_pack_housekeeping,
     task_worker::{self, TaskHandlerRegistry},
     telemetry::{init_metrics, init_tracing},
-    workflow_runtime,
+    workflow_runtime, workspace_deletion,
 };
 use attricat_cache::QueryCache;
 use secrecy::ExposeSecret;
@@ -397,6 +397,11 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     );
     let solution_pack_housekeeping =
         solution_pack_housekeeping::start(task_repository.clone(), shutdown_receiver.clone());
+    let workspace_deletion_worker = workspace_deletion::start(
+        task_repository.clone(),
+        object_store.clone(),
+        shutdown_receiver.clone(),
+    );
     // Registered kinds have atomically-enqueued producers and token-fenced
     // handlers. Unmigrated kinds remain unregistered and cannot be leased.
     let task_worker = task_worker::start(
@@ -434,6 +439,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             ("database pool metrics", pool_metrics),
             ("resource metrics", resource_metrics),
             ("maintenance", maintenance_worker),
+            ("workspace deletion", workspace_deletion_worker),
             ("solution pack housekeeping", solution_pack_housekeeping),
             (
                 "extension event delivery",
@@ -506,6 +512,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 .operator_api_token
                 .as_ref()
                 .map(|token| OperatorToken::new(token.expose_secret())),
+            bootstrap_workspace_id: workspace_id,
             metrics_token: http
                 .api_metrics_token
                 .as_ref()

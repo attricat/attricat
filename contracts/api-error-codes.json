@@ -22,6 +22,7 @@
     "blueprint_migration_not_safe",
     "blueprint_not_published",
     "blueprint_revision_unchanged",
+    "bootstrap_workspace_protected",
     "catalog_reset_not_confirmed",
     "cli_login_denied",
     "cli_login_expired",
@@ -196,6 +197,10 @@
     "workflow_not_enabled",
     "workflow_not_published",
     "workspace_conflict",
-    "workspace_owner_exists"
+    "workspace_deleted",
+    "workspace_deletion_in_progress",
+    "workspace_not_suspended",
+    "workspace_owner_exists",
+    "workspace_suspended"
   ]
 }

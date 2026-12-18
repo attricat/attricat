@@ -40,17 +40,17 @@ impl<S: RepositoryScope> AttricatRepository<S> {
             .map_err(RepositoryError::from)
     }
 
-    /// Whether the user is active, and the workspace's cache generations, in
-    /// one query.
+    /// Whether the user is active, the workspace's cache generations, and
+    /// whether the workspace is suspended, in one query.
     pub async fn active_user_generations(
         &self,
         user_id: Uuid,
         workspace_id: Uuid,
-    ) -> Result<(bool, Option<WorkspaceGenerations>), RepositoryError> {
+    ) -> Result<(bool, Option<WorkspaceGenerations>, bool), RepositoryError> {
         #[allow(clippy::type_complexity)]
-        let (active, attricat, contexts, extensions, access): (bool, Option<i64>, Option<i64>, Option<i64>, Option<i64>) =
+        let (active, attricat, contexts, extensions, access, suspended): (bool, Option<i64>, Option<i64>, Option<i64>, Option<i64>, bool) =
             sqlx::query_as(
-                "SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND state = 'active'), w.attricat_generation, w.contexts_generation, w.extensions_generation, w.access_generation FROM (SELECT 1) one LEFT JOIN workspaces w ON w.id = $2 AND w.deleted_at IS NULL",
+                "SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND state = 'active'), w.attricat_generation, w.contexts_generation, w.extensions_generation, w.access_generation, COALESCE(w.suspended_at IS NOT NULL, false) FROM (SELECT 1) one LEFT JOIN workspaces w ON w.id = $2 AND w.deleted_at IS NULL",
             )
             .bind(user_id)
             .bind(workspace_id)
@@ -58,7 +58,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
             .await?;
         let generations =
             WorkspaceGenerations::from_columns(attricat, contexts, extensions, access);
-        Ok((active, generations))
+        Ok((active, generations, suspended))
     }
 
     pub async fn is_active_principal(

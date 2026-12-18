@@ -784,6 +784,10 @@ pub(super) async fn oauth_callback(
     else {
         return redirect(None, None, AUTHORIZATION_EXPIRED);
     };
+    state
+        .repository
+        .ensure_workspace_not_suspended(workspace_id)
+        .await?;
     // The callback is public, so the session is checked here as the
     // authorization layer would: live, for this workspace, and still allowed
     // to manage extensions. Nothing is changed for a browser without one.
@@ -1182,6 +1186,10 @@ pub(super) async fn public_file(
     else {
         return Err(ApiError::not_found("file"));
     };
+    state
+        .repository
+        .ensure_workspace_not_suspended(workspace_id)
+        .await?;
     let repository = state.repository.for_workspace(workspace_id);
     let installed = match repository.installed_extension(&extension_id).await {
         Ok(installed) => installed,

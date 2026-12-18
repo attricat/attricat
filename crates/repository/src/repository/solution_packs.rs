@@ -794,7 +794,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         &self,
     ) -> Result<Vec<Uuid>, RepositoryError> {
         Ok(
-            sqlx::query_scalar("SELECT id FROM workspaces WHERE deleted_at IS NULL ORDER BY id")
+            sqlx::query_scalar("SELECT id FROM workspaces WHERE deleted_at IS NULL AND suspended_at IS NULL ORDER BY id")
                 .fetch_all(&self.pool)
                 .await?,
         )

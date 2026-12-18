@@ -157,6 +157,9 @@ pub struct AppState {
     pub oidc: Option<OidcSettings>,
     /// Enables the operator API when set.
     pub operator_token: Option<OperatorToken>,
+    /// The workspace the deployment configures, which the operator cannot
+    /// delete: startup needs it.
+    pub bootstrap_workspace_id: Uuid,
     /// The `api_metrics_token` secret. `/metrics` stays closed without it.
     pub metrics_token: Option<OperatorToken>,
     /// Seeded per-role accounts that the web sign-in offers to pre-fill.

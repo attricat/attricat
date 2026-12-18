@@ -408,13 +408,12 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         session: NewOidcSession<'_>,
     ) -> Result<Option<Uuid>, RepositoryError> {
         let mut tx = self.pool.begin().await?;
-        sqlx::query(
-            "SELECT id FROM workspaces WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE",
+        Self::lock_usable_workspace_on(
+            &mut tx,
+            workspace_id,
+            RepositoryError::NotFound("workspace"),
         )
-        .bind(workspace_id)
-        .fetch_optional(&mut *tx)
-        .await?
-        .ok_or(RepositoryError::NotFound("workspace"))?;
+        .await?;
         let user_id: Option<Uuid> = sqlx::query_scalar(
             "SELECT i.user_id FROM external_identities i JOIN workspace_identity_providers p ON p.workspace_id = i.workspace_id AND p.issuer = i.issuer AND p.enabled WHERE i.workspace_id = $1 AND i.issuer = $2 AND i.subject = $3 FOR SHARE OF p",
         )

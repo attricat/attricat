@@ -333,6 +333,27 @@ pub async fn start_configured_session_server(
     .await
 }
 
+/// A server with this object store whose state `configure` adjusts, taking
+/// trusted test headers or browser sessions.
+pub async fn start_configured_server_with_object_store(
+    pool: PgPool,
+    allow_trusted_headers: bool,
+    object_store: Arc<dyn ObjectStore>,
+    configure: impl FnOnce(&mut AppState),
+) -> (String, JoinHandle<()>) {
+    start_configured_server(
+        pool,
+        0,
+        allow_trusted_headers,
+        object_store,
+        Arc::new(AllowFileAccess),
+        Arc::new(TestMailDelivery::default()),
+        false,
+        configure,
+    )
+    .await
+}
+
 /// A server with trusted test headers whose state `configure` adjusts.
 pub async fn start_configured_trusted_server(
     pool: PgPool,
@@ -545,6 +566,7 @@ async fn start_configured_server(
         setup_mode: false,
         oidc: None,
         operator_token: None,
+        bootstrap_workspace_id: bootstrap_workspace_id(),
         metrics_token: Some(OperatorToken::new(METRICS_TOKEN)),
         sample_logins: None,
         client_config: Default::default(),

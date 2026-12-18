@@ -535,3 +535,25 @@ mod tests {
         );
     }
 }
+
+crate::code_enum! {
+    /// Whether members can use a workspace, as the operator sees it.
+    pub enum WorkspaceState (UnknownWorkspaceState: "workspace state") {
+        Active => "active",
+        /// Nobody can sign in or use it, and its background work waits.
+        Suspended => "suspended",
+        /// Suspended for good: its data is being deleted.
+        Deleting => "deleting",
+    }
+}
+
+crate::code_enum! {
+    /// How far a workspace deletion has got.
+    pub enum WorkspaceDeletionPhase (UnknownWorkspaceDeletionPhase: "workspace deletion phase") {
+        /// Deleting the workspace's rows, table by table.
+        Rows => "rows",
+        /// The rows are gone; deleting their stored objects.
+        Objects => "objects",
+        Completed => "completed",
+    }
+}

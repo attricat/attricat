@@ -35,6 +35,10 @@ impl ApiError {
             "authentication is required",
         )
     }
+    /// The operator suspended the workspace the credential belongs to.
+    pub(super) fn workspace_suspended() -> Self {
+        RepositoryError::WorkspaceSuspended.into()
+    }
     pub(super) fn csrf_failed() -> Self {
         Self::new(
             StatusCode::FORBIDDEN,

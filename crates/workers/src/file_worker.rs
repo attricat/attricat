@@ -138,10 +138,11 @@ impl FileWorker {
     pub async fn claim(&self) -> Result<Option<ClaimedJob>, sqlx::Error> {
         let job = sqlx::query_as::<_, (Uuid, Uuid, Uuid, String, i32, Uuid)>(
             r#"WITH candidate AS (
-                 SELECT id FROM file_processing_jobs
-                 WHERE (status IN ('queued', 'retryable') AND available_at <= now())
-                    OR (status = 'running' AND locked_at < now() - make_interval(secs => $1))
-                 ORDER BY kind = $4, available_at, id FOR UPDATE SKIP LOCKED LIMIT 1
+                 SELECT j.id FROM file_processing_jobs j
+                 JOIN workspaces w ON w.id = j.workspace_id AND w.suspended_at IS NULL
+                 WHERE (j.status IN ('queued', 'retryable') AND j.available_at <= now())
+                    OR (j.status = 'running' AND j.locked_at < now() - make_interval(secs => $1))
+                 ORDER BY j.kind = $4, j.available_at, j.id FOR UPDATE OF j SKIP LOCKED LIMIT 1
                )
                UPDATE file_processing_jobs job SET status = 'running', locked_at = now(),
                  worker_id = $2, lease_token = $3, attempts = job.attempts + 1, updated_at = now()
