@@ -161,7 +161,7 @@ password, cookie, CSRF, expiry, and revocation contract is documented in
 | `POST` | `/auth/two-step/recovery-codes` | `{ "code" }`: replace the recovery codes. |
 | `POST` | `/auth/two-step/disable` | `{ "code", "password" }`: turn two-step login off; `409 two_step_required` while a workspace of the account requires it. Returns `204`. |
 | `POST` | `/auth/two-step/verify` | `{ "code" }`: prove the second step for this session, in a workspace that requires it; returns the session payload. See [Two-step login](authentication.md#two-step-login). |
-| `GET`, `PUT` | `/workspace/two-step-requirement` | Read or set `{ "required" }`, whether every member signing in with a password needs two-step login (`workspace.manage`; setting it needs an active owner who uses two-step login). Returns `required` and `members_without_two_step`. |
+| `GET`, `PUT` | `/workspace/two-step-requirement` | Read or set `{ "required" }`, whether every member signing in with a password needs two-step login (`workspace.manage`; setting it needs an active owner, and turning it on needs that owner to use two-step login, `409 two_step_not_enabled` otherwise). Returns `required` and `members_without_two_step`. |
 | `POST` | `/auth/password-reset` | Request a password-reset message for a local account. |
 | `POST` | `/auth/password-reset/inspect` | Return `{ "email" }` of the account a usable password-reset secret would change, without consuming it; `422 password_reset_invalid` otherwise. |
 | `POST` | `/auth/password-reset/confirm` | Consume a password-reset secret and set a new password. |

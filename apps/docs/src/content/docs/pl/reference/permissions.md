@@ -11,7 +11,7 @@ Brak zalogowania lub wygasła sesja zwraca `401`. Zalogowana osoba bez uprawnien
 
 | Uprawnienie | Zakres | owner | admin | editor | viewer |
 | --- | --- | :-: | :-: | :-: | :-: |
-| `workspace.manage` | Cykl życia obszaru roboczego i przeniesienie własności oraz logowanie jednokrotne. | ✓ | | | |
+| `workspace.manage` | Cykl życia obszaru roboczego, przeniesienie własności, logowanie jednokrotne i połączenia członków z dostawcą, wymóg logowania dwuetapowego, reset katalogu oraz eksport obszaru roboczego. | ✓ | | | |
 | `members.manage` | Członkowie, zaproszenia, tworzenie użytkowników i zespoły (`/workspace/teams`, `acli team`). | ✓ | ✓ | | |
 | `roles.grant` | Przydzielanie i odbieranie ról. Wymagane razem z `members.manage`. | ✓ | ✓ | | |
 | `roles.manage` | Role niestandardowe; wyświetlanie i ponawianie dostarczeń zdarzeń, które stały się martwymi wiadomościami. | ✓ | ✓ | | |

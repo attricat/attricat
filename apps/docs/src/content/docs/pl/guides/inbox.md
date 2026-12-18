@@ -14,6 +14,8 @@ Twoja skrzynka zbiera powiadomienia o sprawach, które dotyczą Cię w bieżący
 | **Wzmianka w komentarzu** | Ktoś wspomina o Tobie w komentarzu albo edytuje swój komentarz, dodając wzmiankę o Tobie. Dostajesz wtedy to powiadomienie zamiast *Nowego komentarza*. |
 | **Agent czeka na zatwierdzenie** | Wykonanie agenta rozpoczęte przez Ciebie czeka na zatwierdzenie zmiany. |
 | **Błąd pracy agenta** | Wykonanie agenta rozpoczęte przez Ciebie zakończyło się błędem lub zostało przerwane. |
+| **Budżet tokenów agenta** | Obszar roboczy wykorzystał 80% miesięcznego [budżetu tokenów agenta](/pl/guides/agents/#użycie), a potem cały budżet. Trafia do właścicieli obszaru roboczego. |
+| **Limit wykorzystania** | Rekordy lub pliki obszaru roboczego osiągają 80% [limitu](/pl/operate/workspaces/#wykorzystanie), a potem 100%. Trafia do członków z uprawnieniem `usage.read`, domyślnie właścicieli i administratorów. |
 | **Dodanie do zespołu** | Ktoś dodaje Cię do zespołu. |
 | **Przyjęte zaproszenie** | Osoba zaproszona przez Ciebie dołącza do obszaru roboczego. |
 | **Reguła już nie pasuje** | Ktoś publikuje rewizję schematu, do której nie pasuje włączona [reguła jakości danych](/pl/builders/rules/#reguły-i-rewizje-schematu), więc reguła pomija jej rekordy. Trafia do członków z uprawnieniem `rules.manage`; otwiera regułę. |

@@ -170,6 +170,7 @@ Co minutę API usuwa w małych partiach stare dane operacyjne: zakończoną prac
 | `BROWSER_SESSION_RETENTION_DAYS` | `7` | Wygasłe i wylogowane sesje przeglądarki. |
 | `USER_ACTION_TOKEN_RETENTION_DAYS` | `7` | Wykorzystane lub wygasłe linki weryfikacji e-mail i ustawienia hasła. |
 | `WORKSPACE_INVITATION_RETENTION_DAYS` | `30` | Wygasłe lub odwołane zaproszenia. Przyjęte zaproszenia zostają. |
+| `WORKSPACE_EXPORT_RETENTION_DAYS` | `7` | Archiwa ukończonych [eksportów obszaru roboczego](/pl/operate/workspaces/#eksport-obszaru-roboczego), tyle dni po ich zapisaniu, od 1 do 90. Eksport pozostaje na liście jako wygasły; niedokończone przesyłanie nieudanych eksportów jest sprzątane przy tym samym czyszczeniu. |
 | `AUDIT_EVENT_RETENTION_DAYS` | Nieustawione | Wpisy dziennika audytu. Bez ustawienia dziennik audytu jest przechowywany bezterminowo. |
 | `READ_NOTIFICATION_RETENTION_DAYS` | Nieustawione | Przeczytane powiadomienia. Nieprzeczytane nigdy nie są usuwane. Bez ustawienia są przechowywane bezterminowo. |
 

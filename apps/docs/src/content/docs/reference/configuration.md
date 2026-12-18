@@ -170,6 +170,7 @@ Every minute the API deletes old operational data in small batches: finished bac
 | `BROWSER_SESSION_RETENTION_DAYS` | `7` | Expired and signed-out browser sessions. |
 | `USER_ACTION_TOKEN_RETENTION_DAYS` | `7` | Used or expired email verification and password links. |
 | `WORKSPACE_INVITATION_RETENTION_DAYS` | `30` | Expired or revoked invitations. Accepted invitations stay. |
+| `WORKSPACE_EXPORT_RETENTION_DAYS` | `7` | Finished [workspace export](/operate/workspaces/#export-the-workspace) archives, this many days after they were written, 1 to 90. The export stays listed as expired; unfinished uploads of failed exports are cleaned up on the same sweep. |
 | `AUDIT_EVENT_RETENTION_DAYS` | Unset | Audit log entries. Unset keeps the audit log forever. |
 | `READ_NOTIFICATION_RETENTION_DAYS` | Unset | Read notifications. Unread notifications are never deleted. Unset keeps them forever. |
 

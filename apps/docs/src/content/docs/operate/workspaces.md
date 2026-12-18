@@ -5,7 +5,7 @@ description: Manage members, teams, roles, invitations, sidebar navigation, API 
 
 A workspace is one catalog with its own members, blueprints, records, contexts, and extensions. Workspaces are fully separated: nothing is shared between them.
 
-Most administration happens under **Manage → Workspace management**, which has up to nine tabs, depending on your permissions: **Members**, **Teams**, **Roles**, **Invitations**, **Navigation**, **Tag colors**, **Agent**, **Sign-in**, and **Usage**.
+Most administration happens under **Manage → Workspace management**, which has up to ten tabs, depending on your permissions: **Members**, **Teams**, **Roles**, **Invitations**, **Navigation**, **Tag colors**, **Agent**, **Sign-in**, **Usage**, and **Export**.
 
 ## Signing in
 

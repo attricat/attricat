@@ -52,6 +52,7 @@ transaction for producers that have none. Both apply these rules:
 | `agent.approval_required` | The user who started the run | Agent conversation | `transition_agent_run` to `awaiting_approval` |
 | `agent.run_failed` | The user who started the run | Agent conversation | A run that fails, times out or is interrupted |
 | `agent.run_completed` | The user who started the run | Agent conversation | Reserved for runs outside a conversation, which nothing starts today; interactive completions are visible in the conversation |
+| `agent.token_budget` | The workspace's active owners (people with the owner role on the whole workspace) | None | `record_agent_model_call`, once a month when the month's agent tokens reach 80% and once at 100% of the [monthly token budget](api.md#agent-usage-and-budget); a call that crosses both sends one notification for 100%. `data` holds `threshold_percent`, `budget_tokens`, `used_tokens` and `month` (`YYYY-MM`). |
 | `team.member_added` | Users added to a team | None | Team creation and member changes |
 | `workspace.invitation_accepted` | The member who sent the invitation | None | Invitation acceptance and invited-user onboarding |
 | `workspace.usage_limit` | Members with `usage.read` (owners and admins by default) | None | Usage maintenance (`refresh_usage`), once when a meter reaches 80% and once at 100% of its limit; `data` holds `meter`, `percent`, `used` and `limit`. See [usage limits](usage-limits.md#warnings). |

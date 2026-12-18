@@ -13,11 +13,11 @@ Trasy API są dostępne pod `/api`, np. `GET https://attricat.example.com/api/bl
 
 **Osobisty token API**: wyślij `Authorization: Bearer cat_pat_…`. To token wyznacza obszar roboczy. Tokeny są zalecanym sposobem integracji.
 
-**Sesja przeglądarki**: `POST /auth/login` ustawia plik cookie HttpOnly `attricat_session` oraz czytelny plik cookie `attricat_csrf`. Każde niebezpieczne żądanie (wszystko poza `GET`, `HEAD`, `OPTIONS`) wysłane z plikiem cookie musi także wysłać `X-Attricat-Csrf` z wartością pliku cookie CSRF.
+**Sesja przeglądarki**: `POST /auth/login` ustawia plik cookie HttpOnly `attricat_session` oraz czytelny plik cookie `attricat_csrf`. Gdy logowanie wymaga kolejnego kroku, np. kodu logowania dwuetapowego lub wyboru obszaru roboczego, odpowiada zamiast tego `{"sign_in_step", "ticket", "expires_at"}`, a pliki cookie ustawia `POST /auth/login/two-step` lub `POST /auth/login/workspace` z tym biletem. Każde niebezpieczne żądanie (wszystko poza `GET`, `HEAD`, `OPTIONS`) wysłane z plikiem cookie musi także wysłać `X-Attricat-Csrf` z wartością pliku cookie CSRF.
 
 Klienci nigdy nie wysyłają identyfikatora obszaru roboczego; zawsze pochodzi on z tokenu lub sesji.
 
-Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/health/live`, `/health/ready`, `POST /auth/discover`, `GET /auth/sample-logins`, `GET /client-config`, `POST /auth/login`, `POST /auth/password-reset`, `POST /auth/password-reset/inspect`, `POST /auth/password-reset/confirm`, `POST /onboarding/complete`, `POST /auth/oidc/start`, `POST /auth/oidc/invitation`, `GET /auth/oidc/callback/{workspace_id}`, `GET /public/extension-oauth/callback`, gdzie danymi uwierzytelniającymi jest jednorazowy stan OAuth, `GET /public/extension-files/{token}`, gdzie danymi uwierzytelniającymi jest token z linku, oraz `GET`/`POST /public/extension-webhooks/{token}`, gdzie danymi uwierzytelniającymi jest token w adresie URL, a nadawcę sprawdza rozszerzenie.
+Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/health/live`, `/health/ready`, `POST /auth/discover`, `GET /auth/sample-logins`, `GET /client-config`, `POST /auth/login`, `POST /auth/login/two-step`, `POST /auth/login/workspace`, `POST /auth/password-reset`, `POST /auth/password-reset/inspect`, `POST /auth/password-reset/confirm`, `POST /onboarding/complete`, `POST /auth/oidc/start`, `POST /auth/oidc/invitation`, `GET /auth/oidc/callback/{workspace_id}`, `GET /public/extension-oauth/callback`, gdzie danymi uwierzytelniającymi jest jednorazowy stan OAuth, `GET /public/extension-files/{token}`, gdzie danymi uwierzytelniającymi jest token z linku, oraz `GET`/`POST /public/extension-webhooks/{token}`, gdzie danymi uwierzytelniającymi jest token w adresie URL, a nadawcę sprawdza rozszerzenie.
 
 ## Konwencje
 
@@ -503,7 +503,16 @@ Gdy operator wdrożenia wyłączył agentów w obszarze roboczym, te trasy zwrac
 
 | Metoda | Ścieżka | Opis |
 | --- | --- | --- |
-| `POST` | `/auth/discover`, `/auth/login`, `/auth/renew`, `/auth/logout` | Sesje. |
+| `POST` | `/auth/discover`, `/auth/login`, `/auth/renew`, `/auth/logout` | Sesje. `/auth/login` zwraca sesję albo, gdy potrzebny jest kolejny krok, `{"sign_in_step": "two_step" \| "choose_workspace", "ticket", "expires_at"}` (przy wyborze także `workspaces`). |
+| `POST` | `/auth/login/two-step` | `{"ticket", "code"}`: kod z aplikacji uwierzytelniającej lub kod odzyskiwania dla logowania, które o niego poprosiło. Zwraca sesję albo wybór obszaru roboczego; `422 two_step_code_invalid` lub `410 sign_in_expired`, gdy bilet został już wykorzystany, wygasł albo wyczerpał próby. |
+| `POST` | `/auth/login/workspace` | `{"ticket", "workspace_id"}`: obszar roboczy, do którego prowadzi logowanie. `404` dla obszaru, do którego konto nie należy, `410 sign_in_expired` dla wykorzystanego biletu. |
+| `GET` | `/auth/workspaces` | Aktywne obszary robocze zalogowanego konta, z `current` i `switchable`. Tylko sesje przeglądarki. |
+| `POST` | `/auth/workspaces/switch` | `{"workspace_id"}`: przenosi tę sesję logowania hasłem do innego obszaru roboczego konta; zwraca nową sesję z nowymi plikami cookie, a czas od zalogowania się nie zmienia. `404` dla obszaru, do którego konto nie należy, `409 workspace_switch_requires_sign_in` dla sesji logowania jednokrotnego lub obszarów, które ograniczają logowanie hasłem. |
+| `GET` | `/auth/two-step` | Twoje [logowanie dwuetapowe](/pl/operate/workspaces/#logowanie-dwuetapowe): `available`, `enabled`, `recovery_codes_remaining`, `required`. |
+| `POST` | `/auth/two-step/totp`, `/auth/two-step/totp/confirm` | Rozpoczyna konfigurację aplikacji uwierzytelniającej (zwraca `secret` i `otpauth_uri`), a następnie włącza logowanie dwuetapowe przez `{"code"}`, co jednorazowo zwraca dziesięć `recovery_codes`. Tylko sesje przeglądarki. |
+| `POST` | `/auth/two-step/recovery-codes` | `{"code"}`: zastępuje kody odzyskiwania. |
+| `POST` | `/auth/two-step/disable` | `{"code", "password"}`: wyłącza logowanie dwuetapowe. `409 two_step_required`, dopóki wymaga go któryś z obszarów roboczych konta. Zwraca `204`. |
+| `POST` | `/auth/two-step/verify` | `{"code"}`: przechodzi drugi etap dla tej sesji w obszarze roboczym, który go wymaga. Zwraca sesję. |
 | `POST` | `/auth/password` | Zmienia własne hasło z zalogowanej przeglądarki, `{"current_password", "new_password"}`. Kończy pozostałe sesje przeglądarek, zachowuje osobiste tokeny API i zwraca nową sesję. |
 | `POST` | `/auth/password-reset`, `/auth/password-reset/confirm` | Prośba o link do resetowania z `{"email"}`, a następnie ustawienie hasła z `{"token", "password"}`. Obie trasy zwracają `204`. |
 | `POST` | `/auth/password-reset/inspect` | Zwraca `{"email"}` konta, które zmieni link do resetowania z `{"token"}`, bez wykorzystania linku. Dla nieważnego linku zwraca `422 password_reset_invalid`. |
@@ -512,6 +521,7 @@ Gdy operator wdrożenia wyłączył agentów w obszarze roboczym, te trasy zwrac
 | `POST` | `/auth/oidc/invitation` | Na podstawie `secret` zaproszenia zwraca jego `login_identifier`, `display_name` dostawcy oraz `password_allowed`: czy `POST /auth/login` z `invitation_secret` może je przyjąć. |
 | `GET`, `POST` | `/auth/oidc/link` | Czy konto wywołującego jest połączone z dostawcą; rozpoczęcie łączenia. |
 | `DELETE` | `/workspace/members/{id}/identity` | Usunięcie połączenia członka z dostawcą (`workspace.manage`). |
+| `GET`, `PUT` | `/workspace/two-step-requirement` | Odczytuje lub ustawia `{"required"}`, czyli czy każdy członek logujący się hasłem musi używać logowania dwuetapowego (`workspace.manage`). Zmiana wymaga aktywnego właściciela, a włączenie także tego, by ten właściciel sam używał logowania dwuetapowego (`409 two_step_not_enabled`). Zwraca `required` i `members_without_two_step`. |
 | `GET` | `/auth/session` | Bieżąca tożsamość i możliwości. |
 | `PATCH` | `/auth/preferences` | Twoje preferencje wyświetlania: `time_zone` (nazwa strefy IANA, na przykład `Europe/Warsaw`), `language` (`en` albo `pl`), `color_mode` (`light` albo `dark`) i `format_locale` (ustawienia regionalne, na przykład `pl-PL`, według których formatowane są liczby). Pominięte pole zachowuje wartość; `null` ją czyści. Zwraca sesję. |
 | `PUT`, `DELETE` | `/auth/display-name` | Ustawia nazwę wyświetlaną, `{"display_name"}` od 2 do 64 liter, cyfr i spacji, albo ją usuwa. Zwraca sesję. |
@@ -527,6 +537,7 @@ Gdy operator wdrożenia wyłączył agentów w obszarze roboczym, te trasy zwrac
 | `POST` | `/workspace/users` | Tworzy użytkownika. |
 | `GET`, `PUT` | `/workspace/navigation`; `GET /workspace/navigation/sidebar` | Skróty na pasku bocznym. |
 | `GET`, `PUT` | `/workspace/agent-settings` | Sposób zatwierdzania edycji zbiorczych agenta (`agents.manage`): `{"bulk_edits": "per_proposal" \| "per_record", "bulk_edit_max_records": 1–5000}`. |
+| `GET` | `/workspace/usage` | [Wykorzystanie](/pl/operate/workspaces/#wykorzystanie) obszaru roboczego względem limitów (`usage.read`): `{"records", "files", "reconciled_at"}`, każdy licznik z `used`, `limit`, `allowed`, `state`, `exceeded_at` i `grace_ends_at`. |
 | `GET` | `/workspace/agent-usage` | Prośby, wywołania modelu, tokeny i wywołania narzędzi agenta w jednym miesiącu UTC: łącznie, według modelu i według członka, z miesięcznym budżetem tokenów (`agents.manage`). `?month=YYYY-MM`, domyślnie bieżący miesiąc. |
 | `GET`, `PATCH` | `/workspace/tag-colors` | Kolory tagów systemowych rekordów. `GET` (`records.read`) zwraca `{"defaults": {tag: kolor}, "overrides": {tag: kolor}}`; kolorem tagu jest jego nadpisanie, a w razie jego braku kolor domyślny. `PATCH` (`tag_colors.manage`) przyjmuje `{"set": {tag: kolor}, "reset": [tag]}` i zwraca wynik. Kolory: `gray`, `blue`, `teal`, `green`, `yellow`, `orange`, `red`, `purple`, `pink`. |
 | `POST` | `/workspace/catalog-reset` | Przywraca katalog obszaru roboczego do stanu nowego obszaru (`workspace.manage`); zobacz [Zacznij od nowa](/pl/builders/solution-packs/#zacznij-od-nowa). Przyjmuje `{"dry_run": bool, "confirm": identyfikator_logowania}`. Bez `dry_run` pole `confirm` musi być równe identyfikatorowi logowania obszaru roboczego, w przeciwnym razie żądanie kończy się błędem `catalog_reset_not_confirmed`. Jeśli serwer nie działa z `ATTRICAT_SETUP_MODE=true`, dozwolona jest tylko próba (`403 setup_mode_required`). Zwraca `{"dry_run": bool, "deleted": {tabela: wiersze}, "updated": {tabela: wiersze}}`; próba (`dry_run`) niczego nie zmienia. |
@@ -553,7 +564,7 @@ Gdy operator wdrożenia wyłączył agentów w obszarze roboczym, te trasy zwrac
 | `POST`, `DELETE` | `/extensions/{id}/grants[/{kind}/{grant_id}]` | Przyznane uprawnienia. |
 | `GET` | `/extensions/runtime` | Włączone kontrybucje klienta z rozszerzeń. |
 | `PUT` | `/workspace/extensions-mode` | `{"enabled": false}` wyłącza wszystkie rozszerzenia w obszarze roboczym. |
-| `GET` | `/workspace/extension-allowlist` | Lista dozwolonych rozszerzeń ustawiona przez operatora wdrożenia, `{"extension_ids": [...]}`, lub `null`, gdy jej nie ma. Tylko do odczytu. |
+| `GET` | `/workspace/extension-allowlist` | Lista dozwolonych rozszerzeń ustawiona przez operatora wdrożenia, `{"extension_ids": [...]}`, lub `{"extension_ids": null}`, gdy jej nie ma. Tylko do odczytu. |
 | `GET`, `PUT` | `/workspace/extension-layout` | Układ kontrybucji. |
 | `GET`, `PUT`, `DELETE` | `/extensions/{id}/secrets[/{name}]` | Sekrety rozszerzenia: przy odczycie deklarowane i ustawione, tylko z nazwami; wartości tylko do zapisu. Wymaga `extensions.manage`, także do odczytu. |
 | `POST` | `/extensions/{id}/operations` | Rozpoczyna operację. `{"operation_id", "input", "idempotency_key", "source_reference"?, "destination_reference"?}`. Zwraca `202` z `id`. |
@@ -622,6 +633,8 @@ Te trasy obsługują całe wdrożenie, a nie jeden obszar roboczy, i istnieją t
 | `GET`, `PUT` | `/operator/workspaces/{id}/controls` | Odczytaj lub zastąp [ustawienia obszaru roboczego](#ustawienia-obszaru-roboczego). |
 | `GET`, `PUT`, `DELETE` | `/operator/workspaces/{id}/sample-accounts` | Odczytaj, nadaj lub wycofaj [konta przykładowe](#demonstracyjne-obszary-robocze) demonstracyjnego obszaru roboczego. |
 | `POST` | `/operator/workspaces/{id}/demo-reset` | [Przywróć demonstracyjny obszar roboczy](#demonstracyjne-obszary-robocze) do stanu początkowego i ponownie zainstaluj jego pakiet rozwiązania. |
+| `GET`, `PUT` | `/operator/workspaces/{id}/sign-in-domains` | Odczytaj lub zastąp `{"domains": [...]}`, czyli domeny e-mail, których logowanie jednokrotne zaczyna się w tym obszarze roboczym (najwyżej 50). Domeny są zamieniane na małe litery i deduplikowane; `422 invalid_sign_in_domain` dla wartości, która nie jest nazwą domeny, `409 sign_in_domain_taken`, gdy domenę ma inny obszar roboczy. |
+| `DELETE` | `/operator/workspaces/{id}/members/{user_id}/two-step` | Usuń logowanie dwuetapowe członka, który stracił aplikację i kody odzyskiwania. Należy ono do konta, więc zmiana obejmuje każdy obszar roboczy, do którego konto należy. `404` dla osoby, która nie jest członkiem, `409 two_step_not_enabled`, gdy nie ma logowania dwuetapowego. |
 | `POST` | `/operator/workspaces/{id}/owner-invitation` | Zastąp zaproszenie właściciela, opcjonalnie nowym `owner_email` lub `owner_display_name`, dopóki obszar roboczy nie ma aktywnego właściciela. W przeciwnym razie zwraca `409 workspace_owner_exists`. |
 | `GET` | `/operator/workspaces/{id}/agent-usage` | Użycie agenta w obszarze roboczym w jednym miesiącu, tak jak podaje je `/workspace/agent-usage`, do rozliczeń. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/agent-budget` | Odczytaj lub ustaw miesięczny budżet tokenów agenta: `{"monthly_token_budget": 2000000}` albo `null`, aby go nie było. Pole jest wymagane. |

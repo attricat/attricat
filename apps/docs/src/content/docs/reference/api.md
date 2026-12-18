@@ -13,11 +13,11 @@ API routes are served below `/api`, for example `GET https://attricat.example.co
 
 **Personal API token**: send `Authorization: Bearer cat_pat_…`. The token decides the workspace. Tokens are the recommended way to integrate.
 
-**Browser session**: `POST /auth/login` sets an HttpOnly `attricat_session` cookie and a readable `attricat_csrf` cookie. Every unsafe request (anything but `GET`, `HEAD`, `OPTIONS`) made with the cookie must also send `X-Attricat-Csrf` with the CSRF cookie's value.
+**Browser session**: `POST /auth/login` sets an HttpOnly `attricat_session` cookie and a readable `attricat_csrf` cookie. When the sign-in needs another step, such as a two-step code or a choice of workspace, it answers `{"sign_in_step", "ticket", "expires_at"}` instead, and `POST /auth/login/two-step` or `POST /auth/login/workspace` with that ticket sets the cookies. Every unsafe request (anything but `GET`, `HEAD`, `OPTIONS`) made with the cookie must also send `X-Attricat-Csrf` with the CSRF cookie's value.
 
 Clients never send a workspace ID; it always comes from the token or session.
 
-Public routes that need no credentials: `/health`, `/health/live`, `/health/ready`, `POST /auth/discover`, `GET /auth/sample-logins`, `GET /client-config`, `POST /auth/login`, `POST /auth/password-reset`, `POST /auth/password-reset/inspect`, `POST /auth/password-reset/confirm`, `POST /onboarding/complete`, `POST /auth/oidc/start`, `POST /auth/oidc/invitation`, `GET /auth/oidc/callback/{workspace_id}`, `GET /public/extension-oauth/callback`, where the single-use OAuth state is the credential, `GET /public/extension-files/{token}`, where the token in the link is the credential, and `GET`/`POST /public/extension-webhooks/{token}`, where the token in the URL is the credential and the extension checks the sender.
+Public routes that need no credentials: `/health`, `/health/live`, `/health/ready`, `POST /auth/discover`, `GET /auth/sample-logins`, `GET /client-config`, `POST /auth/login`, `POST /auth/login/two-step`, `POST /auth/login/workspace`, `POST /auth/password-reset`, `POST /auth/password-reset/inspect`, `POST /auth/password-reset/confirm`, `POST /onboarding/complete`, `POST /auth/oidc/start`, `POST /auth/oidc/invitation`, `GET /auth/oidc/callback/{workspace_id}`, `GET /public/extension-oauth/callback`, where the single-use OAuth state is the credential, `GET /public/extension-files/{token}`, where the token in the link is the credential, and `GET`/`POST /public/extension-webhooks/{token}`, where the token in the URL is the credential and the extension checks the sender.
 
 ## Conventions
 
@@ -503,7 +503,16 @@ While the deployment operator has agents off for the workspace, these routes ret
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `POST` | `/auth/discover`, `/auth/login`, `/auth/renew`, `/auth/logout` | Sessions. |
+| `POST` | `/auth/discover`, `/auth/login`, `/auth/renew`, `/auth/logout` | Sessions. `/auth/login` returns the session, or `{"sign_in_step": "two_step" \| "choose_workspace", "ticket", "expires_at"}` (with `workspaces` for a choice) when another step follows. |
+| `POST` | `/auth/login/two-step` | `{"ticket", "code"}`: an authenticator or recovery code for a sign-in that asked for one. Returns the session or the workspace choice; `422 two_step_code_invalid`, or `410 sign_in_expired` once the ticket is spent, expired or out of tries. |
+| `POST` | `/auth/login/workspace` | `{"ticket", "workspace_id"}`: the workspace the sign-in enters. `404` for a workspace the account is not in, `410 sign_in_expired` for a spent ticket. |
+| `GET` | `/auth/workspaces` | The signed-in account's active workspaces, with `current` and `switchable`. Browser sessions only. |
+| `POST` | `/auth/workspaces/switch` | `{"workspace_id"}`: move this password session to another of the account's workspaces; returns the new session with new cookies, and the sign-in's age carries over. `404` for a workspace the account is not in, `409 workspace_switch_requires_sign_in` for single sign-on sessions or workspaces that restrict passwords. |
+| `GET` | `/auth/two-step` | Your [two-step login](/operate/workspaces/#two-step-login): `available`, `enabled`, `recovery_codes_remaining`, `required`. |
+| `POST` | `/auth/two-step/totp`, `/auth/two-step/totp/confirm` | Start setting up an authenticator (returns `secret` and `otpauth_uri`), then turn two-step login on with `{"code"}`, which returns the ten `recovery_codes` once. Browser sessions only. |
+| `POST` | `/auth/two-step/recovery-codes` | `{"code"}`: replace the recovery codes. |
+| `POST` | `/auth/two-step/disable` | `{"code", "password"}`: turn two-step login off. `409 two_step_required` while a workspace of the account requires it. Returns `204`. |
+| `POST` | `/auth/two-step/verify` | `{"code"}`: pass the second step for this session in a workspace that requires it. Returns the session. |
 | `POST` | `/auth/password` | Change your own password from a signed-in browser, `{"current_password", "new_password"}`. Ends your other browser sessions, keeps personal API tokens, and returns the replacement session. |
 | `POST` | `/auth/password-reset`, `/auth/password-reset/confirm` | Request a reset link with `{"email"}`, then set the password with `{"token", "password"}`. Both return `204`. |
 | `POST` | `/auth/password-reset/inspect` | Return `{"email"}` of the account a reset link's `{"token"}` would change, without using the link up. An unusable link returns `422 password_reset_invalid`. |
@@ -512,6 +521,7 @@ While the deployment operator has agents off for the workspace, these routes ret
 | `POST` | `/auth/oidc/invitation` | From an invitation's `secret`, its `login_identifier`, provider `display_name`, and `password_allowed`: whether `POST /auth/login` with `invitation_secret` can accept it. |
 | `GET`, `POST` | `/auth/oidc/link` | Whether the caller's account is linked to the provider; start linking it. |
 | `DELETE` | `/workspace/members/{id}/identity` | Remove a member's link to the provider (`workspace.manage`). |
+| `GET`, `PUT` | `/workspace/two-step-requirement` | Read or set `{"required"}`, whether every member who signs in with a password needs two-step login (`workspace.manage`). Setting it needs an active owner, and turning it on needs that owner to use two-step login (`409 two_step_not_enabled`). Returns `required` and `members_without_two_step`. |
 | `GET` | `/auth/session` | Current identity and capabilities. |
 | `PATCH` | `/auth/preferences` | Your display preferences: `time_zone` (an IANA name such as `Europe/Warsaw`), `language` (`en` or `pl`), `color_mode` (`light` or `dark`) and `format_locale` (a locale such as `pl-PL` whose conventions format numbers). A field you leave out keeps its value; `null` clears it. Returns the session. |
 | `PUT`, `DELETE` | `/auth/display-name` | Set your display name, `{"display_name"}` with 2 to 64 letters, digits, and spaces, or clear it. Returns the session. |
@@ -527,6 +537,7 @@ While the deployment operator has agents off for the workspace, these routes ret
 | `POST` | `/workspace/users` | Create a user. |
 | `GET`, `PUT` | `/workspace/navigation`; `GET /workspace/navigation/sidebar` | Sidebar shortcuts. |
 | `GET`, `PUT` | `/workspace/agent-settings` | How agent bulk edits are approved (`agents.manage`): `{"bulk_edits": "per_proposal" \| "per_record", "bulk_edit_max_records": 1–5000}`. |
+| `GET` | `/workspace/usage` | The workspace's [usage](/operate/workspaces/#usage) against its limits (`usage.read`): `{"records", "files", "reconciled_at"}`, each meter with `used`, `limit`, `allowed`, `state`, `exceeded_at` and `grace_ends_at`. |
 | `GET` | `/workspace/agent-usage` | The agent's runs, model calls, tokens and tool calls in one UTC month, in total, by model and by member, with the monthly token budget (`agents.manage`). `?month=YYYY-MM`, the current month by default. |
 | `GET`, `PATCH` | `/workspace/tag-colors` | Colors of record system tags. `GET` (`records.read`) returns `{"defaults": {tag: color}, "overrides": {tag: color}}`; a tag's color is its override, else its default. `PATCH` (`tag_colors.manage`) takes `{"set": {tag: color}, "reset": [tag]}` and returns the result. Colors: `gray`, `blue`, `teal`, `green`, `yellow`, `orange`, `red`, `purple`, `pink`. |
 | `POST` | `/workspace/catalog-reset` | Return the workspace's catalog to that of a new workspace (`workspace.manage`); see [Start over](/builders/solution-packs/#start-over). Takes `{"dry_run": bool, "confirm": login_identifier}`. Without `dry_run`, `confirm` must equal the workspace's login identifier, otherwise the request fails with `catalog_reset_not_confirmed`. Unless the server runs with `ATTRICAT_SETUP_MODE=true`, only the dry run is allowed (`403 setup_mode_required`). Returns `{"dry_run": bool, "deleted": {table: rows}, "updated": {table: rows}}`; a dry run changes nothing. |
@@ -553,7 +564,7 @@ While the deployment operator has agents off for the workspace, these routes ret
 | `POST`, `DELETE` | `/extensions/{id}/grants[/{kind}/{grant_id}]` | Grants. |
 | `GET` | `/extensions/runtime` | Enabled client contributions. |
 | `PUT` | `/workspace/extensions-mode` | `{"enabled": false}` turns off all extensions in the workspace. |
-| `GET` | `/workspace/extension-allowlist` | The extension allowlist the deployment operator set, `{"extension_ids": [...]}`, or `null` without one. Read-only. |
+| `GET` | `/workspace/extension-allowlist` | The extension allowlist the deployment operator set, `{"extension_ids": [...]}`, or `{"extension_ids": null}` without one. Read-only. |
 | `GET`, `PUT` | `/workspace/extension-layout` | Contribution layout. |
 | `GET`, `PUT`, `DELETE` | `/extensions/{id}/secrets[/{name}]` | The extension's secrets: declared and set ones by name on read, values write-only. Needs `extensions.manage`, also to read. |
 | `POST` | `/extensions/{id}/operations` | Start an operation. `{"operation_id", "input", "idempotency_key", "source_reference"?, "destination_reference"?}`. Returns `202` with `id`. |
@@ -622,6 +633,8 @@ These routes run the deployment rather than one workspace, and exist only when t
 | `GET`, `PUT` | `/operator/workspaces/{id}/controls` | Read or replace the workspace's [controls](#workspace-controls). |
 | `GET`, `PUT`, `DELETE` | `/operator/workspaces/{id}/sample-accounts` | Read, give or withdraw a demo workspace's [sample accounts](#demo-workspaces). |
 | `POST` | `/operator/workspaces/{id}/demo-reset` | [Reset a demo workspace](#demo-workspaces) and install its solution pack again. |
+| `GET`, `PUT` | `/operator/workspaces/{id}/sign-in-domains` | Read or replace `{"domains": [...]}`, the email domains whose single sign-on starts in this workspace (at most 50). Domains are lowercased and deduplicated; `422 invalid_sign_in_domain` for one that is not a domain name, `409 sign_in_domain_taken` when another workspace has it. |
+| `DELETE` | `/operator/workspaces/{id}/members/{user_id}/two-step` | Remove a member's two-step login, for someone who lost their app and recovery codes. It belongs to the account, so it changes every workspace the account is in. `404` for someone who is not a member, `409 two_step_not_enabled` without one. |
 | `POST` | `/operator/workspaces/{id}/owner-invitation` | Replace the owner invitation, optionally with a new `owner_email` or `owner_display_name`, while the workspace has no active owner. Otherwise returns `409 workspace_owner_exists`. |
 | `GET` | `/operator/workspaces/{id}/agent-usage` | The workspace's agent usage in one month, as `/workspace/agent-usage` reports it, for invoicing. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/agent-budget` | Read or set the monthly agent token budget: `{"monthly_token_budget": 2000000}`, or `null` for none. The field is required. |
