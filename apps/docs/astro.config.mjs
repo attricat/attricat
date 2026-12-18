@@ -88,6 +88,11 @@ export default defineConfig({
               translations: polish('Praca z rekordami'),
             },
             {
+              label: 'CSV import and export',
+              slug: 'guides/csv-import-export',
+              translations: polish('Import i eksport CSV'),
+            },
+            {
               label: 'Contexts',
               slug: 'guides/contexts',
               translations: polish('Konteksty'),

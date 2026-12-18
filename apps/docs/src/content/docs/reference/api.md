@@ -179,6 +179,11 @@ Public routes that need no credentials: `/health`, `/health/live`, `/health/read
 | `POST` | `/v1/records/{id}/duplicate` | Create a copy of a record with its values, relationships, and files, when its blueprint declares [`duplicate`](/reference/blueprint/#duplicates); its `values` replace the original's. Unique-key values, generated values, balances and the values a movement sets are left out. An optional body `{"values": [...]}`, shaped as in a create, gives the copy new default-context values for unique key attributes, and must include those the record schema requires; they are validated like any new record's; a copied movement record applies its own movement. Records that are [part of it](/reference/blueprint/#owned-records) are copied too, up to 4 levels deep; `owned_records` counts them per blueprint (`blueprint_code`, `blueprint_name`, `count`). |
 | `GET` | `/v1/records/{id}/duplicate/preview` | `{"owned_records": [...], "required_values": [...]}`: the owned records you can read that a duplicate would copy too, in the same shape, and the codes of the required unique key attributes the duplicate must be given. Nothing is written. |
 | `POST` | `/v1/records/search` | Search. See below. |
+| `POST` | `/v1/records/export?separator=…` | Every record a search body finds, as CSV that imports back. See [CSV import and export](#csv-import-and-export). |
+| `GET`, `POST` | `/v1/record-imports` | Your recent imports (`?blueprint=…`), or upload a CSV file (`?blueprint=…&file_name=…`, the file as the body). |
+| `GET` | `/v1/record-imports/{id}` | One of your imports, with progress and issues. |
+| `POST` | `/v1/record-imports/{id}/preview`, `/start`, `/cancel` | Check every row with a mapping, import the checked rows, or stop. |
+| `GET` | `/v1/record-import-options?blueprint=…` | The attributes, contexts and unique keys a mapping may use. |
 | `POST` | `/v1/records/labels` | Display labels for up to 100 record IDs: `{"record_ids": [...]}`. Returns only live records you can read; other IDs are left out. |
 | `POST` | `/v1/records/facets/relationship-tree/children` | One page of a relationship facet's children, with counts. |
 | `GET` | `/v1/records/reusable-attributes?blueprint=…` | The reusable attributes the Explorer offers as filters on a blueprint: those attached to its current-version records whose revision sets `searchable` and `facetable`. |
@@ -344,6 +349,16 @@ sort by Core tags:
 - `attricat.needs_attention` marks a record with at least one open rule finding.
   It changes when the record's checks run and when someone acknowledges its last
   open finding.
+
+### CSV import and export
+
+The [CSV import and export guide](/guides/csv-import-export/) describes the file format.
+
+- `POST /v1/records/export` takes a search body and returns `text/csv`. `separator` is `,` (default), `;` or a tab (`%09`). More than 50,000 records returns `422 csv_export_too_large`.
+- `POST /v1/record-imports?blueprint=product&file_name=products.csv`, with the file as the body (up to 10 MB), returns `201` with the file's `columns` and a `suggested_mapping`. Files that cannot be read return `422` with a `csv_*` code, such as `csv_not_utf8`.
+- `POST /v1/record-imports/{id}/preview` with `{"mapping": {"columns": [{"column": 0, "attribute_code": "sku"}], "update_key": "sku"}}` checks every row in the background, writing nothing. Read the import until `status` is `previewed`; `preview` then counts the rows that create, update or fail, and `issues` lists problems by `row` and `column`.
+- `POST /v1/record-imports/{id}/start` imports the checked rows in the background, skipping rows with problems, until `status` is `completed` or `failed`.
+- Imports need `records.write`, run with your permissions, and are visible only to you.
 
 ### Files
 

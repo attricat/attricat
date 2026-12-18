@@ -179,6 +179,11 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 | `POST` | `/v1/records/{id}/duplicate` | Tworzy kopię rekordu z jego wartościami, relacjami i plikami, gdy jego schemat deklaruje [`duplicate`](/pl/reference/blueprint/#duplikaty); jego `values` zastępują wartości oryginału. Wartości kluczy unikalnych, wartości generowane, salda i wartości ustawiane przez przesunięcie nie są kopiowane. Opcjonalna treść `{"values": [...]}`, w kształcie jak przy tworzeniu, nadaje kopii nowe wartości atrybutów kluczy unikalnych w kontekście domyślnym i musi zawierać te, których wymaga schemat rekordu; są sprawdzane jak wartości każdego nowego rekordu; kopia rekordu przesunięcia stosuje własne przesunięcie. Kopiowane są też [rekordy składowe](/pl/reference/blueprint/#rekordy-składowe), najwyżej 4 poziomy; `owned_records` podaje ich liczbę dla każdego schematu (`blueprint_code`, `blueprint_name`, `count`). |
 | `GET` | `/v1/records/{id}/duplicate/preview` | `{"owned_records": [...], "required_values": [...]}`: rekordy składowe, do których masz dostęp i które duplikat by skopiował, w tym samym kształcie, oraz kody wymaganych atrybutów kluczy unikalnych, które trzeba podać w duplikacie. Niczego nie zapisuje. |
 | `POST` | `/v1/records/search` | Wyszukiwanie. Zobacz poniżej. |
+| `POST` | `/v1/records/export?separator=…` | Wszystkie rekordy znalezione przez wyszukiwanie, jako CSV, który można zaimportować z powrotem. Zobacz [Import i eksport CSV](#import-i-eksport-csv). |
+| `GET`, `POST` | `/v1/record-imports` | Twoje ostatnie importy (`?blueprint=…`) albo przesłanie pliku CSV (`?blueprint=…&file_name=…`, plik jako treść żądania). |
+| `GET` | `/v1/record-imports/{id}` | Jeden z Twoich importów, z postępem i problemami. |
+| `POST` | `/v1/record-imports/{id}/preview`, `/start`, `/cancel` | Sprawdzenie każdego wiersza z przypisaniem kolumn, import sprawdzonych wierszy albo zatrzymanie. |
+| `GET` | `/v1/record-import-options?blueprint=…` | Atrybuty, konteksty i klucze unikalne, których może użyć przypisanie kolumn. |
 | `POST` | `/v1/records/labels` | Etykiety wyświetlane dla maksymalnie 100 identyfikatorów rekordów: `{"record_ids": [...]}`. Zwraca tylko istniejące rekordy, które możesz odczytać; pozostałe identyfikatory są pomijane. |
 | `POST` | `/v1/records/facets/relationship-tree/children` | Jedna strona elementów podrzędnych fasety relacji, z liczebnościami. |
 | `GET` | `/v1/records/reusable-attributes?blueprint=…` | Atrybuty wielokrotnego użytku, które **Przeglądarka rekordów** oferuje jako filtry schematu: dołączone do rekordów jego bieżącej wersji, których wersja atrybutu ustawia `searchable` i `facetable`. |
@@ -344,6 +349,16 @@ tagów Core nadal można filtrować i sortować:
 - `attricat.needs_attention` oznacza rekord z co najmniej jednym otwartym
   ustaleniem reguły. Zmienia się po sprawdzeniu rekordu i gdy ktoś potwierdzi
   jego ostatnie otwarte ustalenie.
+
+### Import i eksport CSV
+
+Format pliku opisuje [przewodnik po imporcie i eksporcie CSV](/pl/guides/csv-import-export/).
+
+- `POST /v1/records/export` przyjmuje treść wyszukiwania i zwraca `text/csv`. `separator` to `,` (domyślnie), `;` lub tabulator (`%09`). Więcej niż 50 000 rekordów zwraca `422 csv_export_too_large`.
+- `POST /v1/record-imports?blueprint=product&file_name=products.csv`, z plikiem jako treścią żądania (do 10 MB), zwraca `201` z kolumnami pliku (`columns`) i proponowanym przypisaniem (`suggested_mapping`). Pliki, których nie da się odczytać, zwracają `422` z kodem `csv_*`, na przykład `csv_not_utf8`.
+- `POST /v1/record-imports/{id}/preview` z `{"mapping": {"columns": [{"column": 0, "attribute_code": "sku"}], "update_key": "sku"}}` sprawdza w tle każdy wiersz, niczego nie zapisując. Odczytuj import, aż `status` będzie `previewed`; `preview` liczy wtedy wiersze, które utworzą lub zaktualizują rekordy albo mają problemy, a `issues` wymienia problemy z numerem wiersza (`row`) i kolumny (`column`).
+- `POST /v1/record-imports/{id}/start` importuje w tle sprawdzone wiersze, pomijając te z problemami, aż `status` będzie `completed` lub `failed`.
+- Importy wymagają `records.write`, działają z Twoimi uprawnieniami i widzisz je tylko Ty.
 
 ### Pliki
 

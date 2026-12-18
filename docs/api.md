@@ -227,6 +227,13 @@ password, cookie, CSRF, expiry, and revocation contract is documented in
 | `POST` | `/v1/records/labels` | Display labels for `{"record_ids": [...]}` (1–100 IDs): `{"items": [{"id", "blueprint_code", "display"}]}`, with `display` per context code. Only live records the caller may read are returned; other IDs are omitted. |
 | `POST` | `/v1/records` | Create a record atomically with form values, optional staged `files`, and optional system annotations; see [Files on create](#files-on-create). |
 | `POST` | `/v1/records/batch` | Apply create, update, and delete operations to several records in one transaction; see [Record batches](#record-batches). |
+| `POST` | `/v1/records/export?separator=<separator>` | Every record a `/v1/records/search` body finds, as CSV in the format imports read (`records.read`); see [CSV import and export](#csv-import-and-export). |
+| `GET` | `/v1/record-import-options?blueprint=<code>` | What a CSV import mapping into the blueprint may use: attributes, contexts, unique keys. |
+| `GET`, `POST` | `/v1/record-imports` | List your recent imports (`?blueprint=<code>`), or upload a CSV file (`?blueprint=<code>&file_name=<name>`, raw body); see [CSV import and export](#csv-import-and-export). |
+| `GET` | `/v1/record-imports/{id}` | Read one of your imports with its progress and issues. |
+| `POST` | `/v1/record-imports/{id}/preview` | Check every row with a mapping, writing nothing. |
+| `POST` | `/v1/record-imports/{id}/start` | Import the checked rows. |
+| `POST` | `/v1/record-imports/{id}/cancel` | Stop an import and drop its file. |
 | `GET`, `PUT` | `/v1/records/{id}` | Read or update a record form atomically, including optional system annotations. `GET ?include=owned_records` adds the owned records; see [Owned records in a record read](#owned-records-in-a-record-read). |
 | `POST` | `/v1/records/{id}/duplicate` | Create a copy on the source's blueprint revision, with the records it owns; see [Record duplication](#record-duplication). |
 | `GET` | `/v1/records/{id}/duplicate/preview` | Count the owned records a duplicate would copy along with the record; `422 duplicate_disabled` when the record cannot be duplicated. |
@@ -919,6 +926,45 @@ that operation's status and error code. The message starts with
 targets its record and records `metadata.batch` with `operation_index` and
 `operation_count`; all share the request and correlation IDs.
 
+## CSV import and export
+
+`POST /v1/records/export` takes a `POST /v1/records/search` body and returns
+every record the search finds, in its order, as `text/csv` with a UTF-8 byte
+order mark and CRLF line ends. `separator` is `,` (default), `;` or a tab (`%09`).
+More than 50,000 records returns `422 csv_export_too_large`. Columns are
+attribute codes, plus `code@context` for contexts with values of their own;
+relationships name targets by their first single-attribute unique key when
+every target blueprint has one, else by label, one per line. Files, owned
+records, generated values and balances are left out.
+
+An import needs workspace `records.write`, and only its uploader sees it.
+
+1. `POST /v1/record-imports?blueprint=<code>&file_name=<name>` with the file
+   as the body (at most 10 MiB, 50,000 rows, 200 columns) parses it and
+   returns `201` with `status: "uploaded"`, the file's `columns` with sample
+   values, and a `suggested_mapping` from the headers. A file that is not
+   UTF-8, empty, malformed, or over a limit returns `422` with a `csv_*` code.
+2. `POST /v1/record-imports/{id}/preview` with
+   `{"mapping": {"columns": [{"column", "attribute_code", "context_code"?,
+   "relationship_match"?: "label" | "key"}], "update_key"?}}` returns `202`
+   and queues a `record_import.v1` task (`status: "previewing"`). It runs
+   every row through the [record batch](#record-batches) path in transactions
+   it rolls back, then sets `status: "previewed"` and `preview: {create_count,
+   update_count, invalid_count}`. With `update_key`, a row whose key value
+   matches a record updates it; other rows create records. Empty cells write
+   nothing.
+3. `POST /v1/record-imports/{id}/start` returns `202` and imports the
+   previewed rows with the previewed mapping, a batch at a time, as the
+   uploader: their permissions are checked again for every batch, and audit
+   events carry `action: "attricat.record_import.apply"`. Rows with issues are
+   skipped. The import ends `completed` with `created_count`, `updated_count`
+   and `failed_count`, or `failed` with `failure: {code, message}`.
+
+While a task runs, `processed_rows` grows. `issues` lists up to 1,000
+`{row, column, code, message, details}`; `row` is the spreadsheet row number
+with the header as row 1, and `column` the file column index. A call in a
+state that does not allow it returns `409 record_import_state_conflict`.
+
 ## Single sign-on
 
 | Method | Path | Description |
@@ -1105,6 +1151,10 @@ results report the same `code`, `message` and `details`.
 | `409` | `relationship_hierarchy_violations` | `attribute`, `cycles`, `multiple_parents`; returned by blueprint publication |
 | `409` | `relationship_cardinality_conflict` | `attribute`, `context_id`, `source_record_id`, `target_record_id`, `conflicting_source_record_id` |
 | `409` | `record_id_taken` | `record_id` |
+| `409` | `record_import_state_conflict` | `status`: the import's current status |
+| `422` | `csv_malformed` | `line` where the file stops being valid CSV |
+| `422` | `csv_row_too_long` | `row` and `columns`: a row with more non-empty values than the header has columns |
+| `422` | `csv_too_many_rows`, `csv_too_many_columns`, `csv_export_too_large` | `max` |
 | `422` | `generated_attribute_readonly` | `attribute`: a generated attribute, which no client can write |
 | `409` | `generated_sequence_not_raised` | `current` next value and the lower `requested` one; counters can only be raised |
 | `409` | `generated_reset_changed` | `attribute`, and the `previous` and `requested` `reset`; a blueprint revision cannot change the `reset` of an attribute an earlier revision generated |
