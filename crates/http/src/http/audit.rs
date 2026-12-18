@@ -113,6 +113,9 @@ fn audit_permission(method: &Method, route: &str) -> Permission {
         Permission::ContextsWrite
     } else if route.starts_with("/personal-access-tokens") {
         Permission::TokensManage
+    } else if route == "/workspace/members/{member_id}/identity" {
+        // Linking a member's sign-in identity is workspace management.
+        Permission::WorkspaceManage
     } else if route.starts_with("/workspace/members") || route.starts_with("/workspace/invitations")
     {
         Permission::MembersManage
@@ -121,6 +124,7 @@ fn audit_permission(method: &Method, route: &str) -> Permission {
     } else if route.starts_with("/workspace/navigation") {
         Permission::WorkspaceNavigationManage
     } else if route == "/workspace/identity-provider"
+        || route == "/workspace/two-step-requirement"
         || route == "/workspace/catalog-reset"
         || route.starts_with("/workspace/exports")
     {

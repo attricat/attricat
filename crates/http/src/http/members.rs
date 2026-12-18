@@ -76,15 +76,6 @@ pub(super) struct CompleteOnboardingRequest {
     onboarding_secret: String,
     password: String,
 }
-/// Demo visitors share seeded accounts, so membership, grants and invitations
-/// are fixed there; invitations would also send mail on the visitor's behalf.
-async fn reject_in_demo(
-    state: &AppState,
-    repository: &crate::repository::AttricatRepository,
-) -> Result<(), ApiError> {
-    super::demo::refuse_in_demo_workspace(state, repository.workspace_id()).await
-}
-
 pub(super) async fn create_workspace_user(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
@@ -92,7 +83,9 @@ pub(super) async fn create_workspace_user(
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiJson(input): ApiJson<CreateWorkspaceUserRequest>,
 ) -> Result<(StatusCode, Json<CreatedWorkspaceUser>), ApiError> {
-    reject_in_demo(&state, &repository).await?;
+    // Demo visitors share seeded accounts, so membership, grants and invitations
+    // are fixed there; invitations would also send mail on the visitor's behalf.
+    super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     let email = deliverable_email(&input.email)?;
     if let Some(name) = input.display_name.as_deref().map(str::trim)
         && !name.is_empty()
@@ -328,7 +321,7 @@ pub(super) async fn update_member(
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<UpdateMemberRequest>,
 ) -> Result<StatusCode, ApiError> {
-    reject_in_demo(&state, &repository).await?;
+    super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     let membership_state = MembershipState::parse(&input.state)
         .ok_or(RepositoryError::NotFound("membership state"))?;
     if repository
@@ -349,7 +342,7 @@ pub(super) async fn grant_role(
     ApiPath(member_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<GrantRoleRequest>,
 ) -> Result<(StatusCode, Json<GrantedRole>), ApiError> {
-    reject_in_demo(&state, &repository).await?;
+    super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     let id = repository
         .grant_workspace_member_role(
             actor,
@@ -370,7 +363,7 @@ pub(super) async fn revoke_role(
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiPath((member_id, grant_id)): ApiPath<(Uuid, Uuid)>,
 ) -> Result<StatusCode, ApiError> {
-    reject_in_demo(&state, &repository).await?;
+    super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     repository
         .revoke_workspace_member_role(actor, workspace, member_id, grant_id)
         .await?;
@@ -384,7 +377,7 @@ pub(super) async fn transfer_ownership(
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    reject_in_demo(&state, &repository).await?;
+    super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     repository
         .transfer_workspace_ownership(actor, workspace, id)
         .await?;
@@ -415,7 +408,7 @@ pub(super) async fn create_invitation(
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiJson(input): ApiJson<CreateInvitationRequest>,
 ) -> Result<(StatusCode, Json<WorkspaceInvitation>), ApiError> {
-    reject_in_demo(&state, &repository).await?;
+    super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     let email = deliverable_email(&input.email)?;
     let secret = opaque_secret(INVITATION_SECRET_PREFIX);
     let id = Uuid::new_v4();

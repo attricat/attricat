@@ -19,9 +19,9 @@ use super::{
     AppState,
     error::ApiError,
     extractors::{ApiBytes, ApiJson, ApiPath},
-    operator::load_workspace,
+    operator::{load_workspace, workspace_repository},
     solution_pack_catalog::{CatalogPack, PackNames},
-    solution_packs::extension_error,
+    solution_packs::{extension_error, require_empty_body},
 };
 use crate::{
     repository::{
@@ -269,7 +269,7 @@ pub(super) async fn get_install(
     State(state): State<AppState>,
     ApiPath((workspace_id, install_id)): ApiPath<(Uuid, Uuid)>,
 ) -> Result<Json<InstallResponse>, ApiError> {
-    let repository = operator_repository(&state, workspace_id).await?;
+    let repository = workspace_repository(&state, workspace_id).await?;
     Ok(Json(load_install(&repository, install_id).await?))
 }
 
@@ -280,12 +280,8 @@ pub(super) async fn abandon_install(
     ApiPath((workspace_id, install_id)): ApiPath<(Uuid, Uuid)>,
     ApiBytes(body): ApiBytes,
 ) -> Result<Json<InstallResponse>, ApiError> {
-    if !body.is_empty() {
-        return Err(ApiError::invalid_input(
-            "solution-pack install abandonment body must be empty".into(),
-        ));
-    }
-    let repository = operator_repository(&state, workspace_id).await?;
+    require_empty_body(&body, "solution-pack install abandonment")?;
+    let repository = workspace_repository(&state, workspace_id).await?;
     let application = repository
         .get_solution_pack_application(install_id)
         .await?
@@ -296,17 +292,6 @@ pub(super) async fn abandon_install(
         .abandon_solution_pack_application(install_id)
         .await?;
     Ok(Json(InstallResponse::from(abandoned)))
-}
-
-/// A repository for a workspace that exists and is not being deleted.
-async fn operator_repository(
-    state: &AppState,
-    workspace_id: Uuid,
-) -> Result<AttricatRepository, ApiError> {
-    if load_workspace(state, workspace_id).await?.state == WorkspaceState::Deleting {
-        return Err(RepositoryError::WorkspaceDeletionInProgress.into());
-    }
-    Ok(state.repository.for_workspace(workspace_id))
 }
 
 /// Applies the remaining steps after the response, unless this process is
@@ -437,8 +422,7 @@ impl From<SolutionPackApplication> for InstallResponse {
             plan_id: application.plan_id,
             pack_id: application.pack_id,
             pack_version: application.pack_version,
-            // Only a sample-selected application gets a resumability deadline.
-            include_sample_data: application.resumable_until.is_some(),
+            include_sample_data: application.sample_data_selected,
             state: application.state,
             steps,
             errors,

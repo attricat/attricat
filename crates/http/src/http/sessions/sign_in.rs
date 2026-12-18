@@ -24,7 +24,6 @@ use super::{
 };
 use crate::{
     account::{SessionDigest, SessionSecret},
-    constants::SECONDS_PER_HOUR,
     http::{
         auth::{ActiveWorkspace, AuthenticatedPrincipal, AuthenticatedSession, cookie_value},
         error::ApiError,
@@ -40,10 +39,9 @@ use crate::{
 /// The cookie that marks a browser that has signed in before.
 const DEVICE_COOKIE: &str = "attricat_device";
 /// How long a browser that signed in stays recognized without signing in again.
-const SIGN_IN_DEVICE_LIFETIME_DAYS: i64 = 180;
+const SIGN_IN_DEVICE_LIFETIME: Duration = Duration::days(180);
 /// How long the steps after the password may take.
 const SIGN_IN_TICKET_LIFETIME_MINUTES: i64 = 10;
-const HOURS_PER_DAY: i64 = 24;
 
 /// The address of the client, as the trusted reverse proxy reports it.
 /// Without a configured header the API cannot tell clients apart.
@@ -97,7 +95,7 @@ fn device_secret(headers: &HeaderMap) -> Option<SessionSecret> {
 fn device_cookie(value: &str, secure: bool) -> HeaderValue {
     let mut cookie = format!(
         "{DEVICE_COOKIE}={value}; Path=/; SameSite=Strict; HttpOnly; Max-Age={}",
-        SIGN_IN_DEVICE_LIFETIME_DAYS * HOURS_PER_DAY * SECONDS_PER_HOUR
+        SIGN_IN_DEVICE_LIFETIME.num_seconds()
     );
     if secure {
         cookie.push_str("; Secure");
@@ -245,14 +243,10 @@ pub(in crate::http) struct AccountWorkspaces {
     workspaces: Vec<AccountWorkspaceEntry>,
 }
 
-fn sign_in_expired() -> ApiError {
-    ApiError::sign_in_expired()
-}
-
 fn ticket_digest(value: String) -> Result<SessionDigest, ApiError> {
     SessionSecret::from_delivery_value(value)
         .map(|secret| secret.digest())
-        .map_err(|_| sign_in_expired())
+        .map_err(|_| ApiError::sign_in_expired())
 }
 
 pub(in crate::http) async fn login(
@@ -351,7 +345,7 @@ async fn password_step(
         .repository
         .sign_in_ticket(&digest)
         .await?
-        .ok_or_else(sign_in_expired)?;
+        .ok_or_else(ApiError::sign_in_expired)?;
     after_authentication(state, headers, ticket, ticket_state).await
 }
 
@@ -411,7 +405,9 @@ async fn complete(
         )
         .await
         .map_err(|error| match error {
-            RepositoryError::NotFound(crate::repository::SIGN_IN_TICKET) => sign_in_expired(),
+            RepositoryError::NotFound(crate::repository::SIGN_IN_TICKET) => {
+                ApiError::sign_in_expired()
+            }
             // A workspace the account does not belong to is answered like
             // one that does not exist.
             RepositoryError::NotFound(_) => ApiError::not_found("workspace"),
@@ -435,7 +431,7 @@ async fn complete(
         .remember_sign_in_device(
             &device.digest(),
             ticket.user_id,
-            Utc::now() + Duration::days(SIGN_IN_DEVICE_LIFETIME_DAYS),
+            Utc::now() + SIGN_IN_DEVICE_LIFETIME,
         )
         .await?;
     response.headers_mut().append(
@@ -461,15 +457,15 @@ async fn two_step_step(
     headers: &HeaderMap,
     request: TwoStepRequest,
 ) -> Result<Response, ApiError> {
-    let secret =
-        SessionSecret::from_delivery_value(request.ticket).map_err(|_| sign_in_expired())?;
+    let secret = SessionSecret::from_delivery_value(request.ticket)
+        .map_err(|_| ApiError::sign_in_expired())?;
     let digest = secret.digest();
     let ticket_state = state
         .repository
         .sign_in_ticket(&digest)
         .await?
         .filter(|ticket| ticket.two_step_required && ticket.two_step_method.is_none())
-        .ok_or_else(sign_in_expired)?;
+        .ok_or_else(ApiError::sign_in_expired)?;
     let user_key = two_step_key(ticket_state.user_id);
     if !state.repository.reserve_two_step_attempt(&user_key).await? {
         return Err(ApiError::rate_limited());
@@ -486,7 +482,7 @@ async fn two_step_step(
         }
         TicketTwoStep::Exhausted => {
             tracing::info!(user_id = %ticket_state.user_id, "sign-in ended after too many two-step codes");
-            return Err(sign_in_expired());
+            return Err(ApiError::sign_in_expired());
         }
     };
     state.repository.refund_login_attempt(&user_key).await?;
@@ -494,7 +490,7 @@ async fn two_step_step(
         .repository
         .sign_in_ticket(&digest)
         .await?
-        .ok_or_else(sign_in_expired)?;
+        .ok_or_else(ApiError::sign_in_expired)?;
     let ticket = Ticket {
         secret,
         expires_at: ticket_state.expires_at,
@@ -516,7 +512,7 @@ pub(in crate::http) async fn login_workspace(
             .sign_in_ticket(&digest)
             .await?
             .filter(SignInTicket::authenticated)
-            .ok_or_else(sign_in_expired)?;
+            .ok_or_else(ApiError::sign_in_expired)?;
         complete(&state, &headers, &digest, &ticket, request.workspace_id).await
     }
     .await;

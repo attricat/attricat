@@ -731,7 +731,7 @@ fn bounded_json(
 
 /// Commands that take no input still reject a body, so a client cannot
 /// believe it sent options that were ignored.
-fn require_empty_body(body: &Bytes, command: &str) -> Result<(), ApiError> {
+pub(super) fn require_empty_body(body: &Bytes, command: &str) -> Result<(), ApiError> {
     if body.is_empty() {
         Ok(())
     } else {

@@ -975,7 +975,7 @@ impl AttricatRepository {
             .execute(&mut *tx)
             .await?;
         let Some(mut application) = sqlx::query_as::<_, SolutionPackApplication>(
-            "SELECT (SELECT p.pack_name FROM solution_pack_plans p WHERE p.id=solution_pack_applications.plan_id) AS pack_name,id,workspace_id,plan_id,request_id,correlation_id,source_kind,source_metadata,archive_sha256,pack_id,pack_version,blueprint_publication,state,diagnostic_code,diagnostic_message,mapping_snapshot,readme_markdown,release_notes_markdown,setup_checklist,started_at,updated_at,completed_at,resumable_until,abandoned_at FROM solution_pack_applications WHERE workspace_id=$1 AND id=$2",
+            "SELECT (SELECT p.pack_name FROM solution_pack_plans p WHERE p.id=solution_pack_applications.plan_id) AS pack_name,(SELECT p.sample_data_selected FROM solution_pack_plans p WHERE p.workspace_id=solution_pack_applications.workspace_id AND p.id=solution_pack_applications.plan_id) AS sample_data_selected,id,workspace_id,plan_id,request_id,correlation_id,source_kind,source_metadata,archive_sha256,pack_id,pack_version,blueprint_publication,state,diagnostic_code,diagnostic_message,mapping_snapshot,readme_markdown,release_notes_markdown,setup_checklist,started_at,updated_at,completed_at,resumable_until,abandoned_at FROM solution_pack_applications WHERE workspace_id=$1 AND id=$2",
         )
         .bind(workspace_id).bind(application_id).fetch_optional(&mut *tx).await? else {
             tx.commit().await?;

@@ -26,7 +26,9 @@ pub(super) async fn start(
     ScopedRepository(repository): ScopedRepository,
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
 ) -> Result<Response, ApiError> {
-    started(repository.start_workspace_export(Some(actor)).await?)
+    Ok(started(
+        repository.start_workspace_export(Some(actor)).await?,
+    ))
 }
 
 pub(super) async fn list(
@@ -52,13 +54,13 @@ pub(super) async fn download(
 }
 
 /// `202 Accepted` for a new export; `200 OK` with the one already running.
-pub(super) fn started((export, created): (WorkspaceExport, bool)) -> Result<Response, ApiError> {
+pub(super) fn started((export, created): (WorkspaceExport, bool)) -> Response {
     let status = if created {
         StatusCode::ACCEPTED
     } else {
         StatusCode::OK
     };
-    Ok((status, Json(export)).into_response())
+    (status, Json(export)).into_response()
 }
 
 pub(super) async fn found(

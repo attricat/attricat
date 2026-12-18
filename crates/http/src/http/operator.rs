@@ -8,10 +8,10 @@ use axum::{
     http::{HeaderMap, StatusCode},
     middleware::{self, Next},
     response::Response,
-    routing::{get, post, put},
+    routing::{delete, get, post, put},
 };
 use chrono::{Duration, Utc};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use uuid::Uuid;
@@ -111,7 +111,7 @@ pub(super) fn routes(state: AppState) -> Router<AppState> {
         )
         .route(
             "/operator/workspaces/{workspace_id}/members/{user_id}/two-step",
-            axum::routing::delete(reset_member_two_step),
+            delete(reset_member_two_step),
         )
         .route(
             "/operator/workspaces/{workspace_id}/sign-in-domains",
@@ -461,7 +461,9 @@ async fn start_workspace_export(
     ApiPath(workspace_id): ApiPath<Uuid>,
 ) -> Result<Response, ApiError> {
     let repository = workspace_repository(&state, workspace_id).await?;
-    workspace_exports::started(repository.start_workspace_export(None).await?)
+    Ok(workspace_exports::started(
+        repository.start_workspace_export(None).await?,
+    ))
 }
 
 async fn list_workspace_exports(
@@ -492,7 +494,7 @@ async fn download_workspace_export(
 /// A repository for a workspace that exists, because the operator's path is
 /// not checked against a session the way a member's is. A workspace being
 /// deleted takes no more changes.
-async fn workspace_repository(
+pub(super) async fn workspace_repository(
     state: &AppState,
     workspace_id: Uuid,
 ) -> Result<AttricatRepository, ApiError> {
@@ -507,13 +509,8 @@ async fn workspace_repository(
 #[serde(deny_unknown_fields)]
 struct AgentBudget {
     /// Required, so that a request that forgets it cannot lift the budget.
-    #[serde(default, deserialize_with = "present")]
-    monthly_token_budget: Option<Option<i64>>,
-}
-
-/// Tells a field sent as `null` from one left out.
-fn present<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Option<i64>>, D::Error> {
-    Option::<i64>::deserialize(deserializer).map(Some)
+    #[serde(deserialize_with = "Option::deserialize")]
+    monthly_token_budget: Option<i64>,
 }
 
 async fn get_agent_budget(
@@ -522,7 +519,7 @@ async fn get_agent_budget(
 ) -> Result<Json<AgentBudget>, ApiError> {
     let repository = workspace_repository(&state, workspace_id).await?;
     Ok(Json(AgentBudget {
-        monthly_token_budget: Some(repository.agent_monthly_token_budget().await?),
+        monthly_token_budget: repository.agent_monthly_token_budget().await?,
     }))
 }
 
@@ -531,12 +528,11 @@ async fn put_agent_budget(
     ApiPath(workspace_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<AgentBudget>,
 ) -> Result<Json<AgentBudget>, ApiError> {
-    let budget = input.monthly_token_budget.ok_or_else(|| {
-        ApiError::invalid_input("monthly_token_budget is required; send null for no budget".into())
-    })?;
     let repository = workspace_repository(&state, workspace_id).await?;
     Ok(Json(AgentBudget {
-        monthly_token_budget: Some(repository.set_agent_monthly_token_budget(budget).await?),
+        monthly_token_budget: repository
+            .set_agent_monthly_token_budget(input.monthly_token_budget)
+            .await?,
     }))
 }
 
@@ -632,7 +628,7 @@ async fn delete_identity_provider(
     delete_provider(&repository).await
 }
 
-#[derive(Deserialize, serde::Serialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct SignInDomains {
     /// Email domains whose people sign on through this workspace's provider.
@@ -644,12 +640,12 @@ struct SignInDomains {
 async fn reset_member_two_step(
     State(state): State<AppState>,
     ApiPath((workspace_id, user_id)): ApiPath<(Uuid, Uuid)>,
-) -> Result<axum::http::StatusCode, ApiError> {
+) -> Result<StatusCode, ApiError> {
     workspace_repository(&state, workspace_id)
         .await?
         .reset_member_two_step(user_id)
         .await?;
-    Ok(axum::http::StatusCode::NO_CONTENT)
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn get_sign_in_domains(

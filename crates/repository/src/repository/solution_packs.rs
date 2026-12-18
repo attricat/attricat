@@ -513,6 +513,9 @@ pub struct SolutionPackApplication {
     pub pack_id: String,
     pub pack_name: String,
     pub pack_version: String,
+    /// Whether the plan this application applies selected sample data.
+    #[serde(skip_serializing)]
+    pub sample_data_selected: bool,
     #[sqlx(try_from = "String")]
     pub blueprint_publication: BlueprintPublication,
     #[sqlx(try_from = "String")]

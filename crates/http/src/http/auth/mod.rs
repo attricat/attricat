@@ -396,7 +396,7 @@ fn is_two_step_setup_route(route: &str) -> bool {
         route,
         "/auth/session"
             | "/auth/preferences"
-            | "/auth/logout"
+            | LOGOUT_ROUTE
             | "/auth/renew"
             | "/auth/workspaces"
             | "/auth/workspaces/switch"
