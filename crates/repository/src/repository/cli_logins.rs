@@ -237,7 +237,6 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         if stored_code.is_some() && stored_code.as_deref() != approval_code_digest {
             return Ok(CliLoginRedemption::Invalid);
         }
-        // no-workspace-filter: a command-line sign-in request belongs to no workspace until it is approved; the secret user code or verifier selects it
         // Refusing keeps the request, so the client can redeem it if the
         // workspace is resumed before it expires.
         Self::lock_usable_workspace_on(
@@ -246,6 +245,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             RepositoryError::NotFound("workspace"),
         )
         .await?;
+        // no-workspace-filter: a command-line sign-in request belongs to no workspace until it is approved; the secret user code or verifier selects it
         sqlx::query("DELETE FROM cli_login_requests WHERE id = $1")
             .bind(request_id)
             .execute(&mut *tx)

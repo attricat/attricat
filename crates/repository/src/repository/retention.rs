@@ -278,6 +278,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
     ) -> Result<u64, RepositoryError> {
         let mut tx = self.begin_purge().await?;
         let examined: Vec<(Uuid, Uuid, i64, bool)> = sqlx::query_as(AssertSqlSafe(format!(
+            // no-workspace-filter: retention scans every workspace, each in its own sequence range
             "WITH window_start AS (SELECT COALESCE((SELECT sequence FROM domain_events WHERE occurred_at >= now() - ($2 * interval '1 day') ORDER BY occurred_at, id LIMIT 1), 9223372036854775807) AS sequence) \
              SELECT w.id, x.id, x.sequence, x.deletable FROM workspaces w \
              LEFT JOIN domain_event_retention r ON r.workspace_id = w.id \

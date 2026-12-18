@@ -857,15 +857,29 @@ fn is_workspace_column(token: Option<&Token>) -> bool {
         if word.rsplit('.').next().is_some_and(|column| column.eq_ignore_ascii_case(WORKSPACE_COLUMN)))
 }
 
-/// Whether the `workspace_id` at `index` only equates two rows' workspaces,
-/// as in `a.workspace_id = b.workspace_id`, which keeps a join inside one
-/// workspace but does not say which.
+/// Whether `token` names another row's column, such as `w.id` or
+/// `d.workspace_id`, rather than a parameter or a value.
+fn is_column_of_another_row(token: Option<&Token>) -> bool {
+    match token {
+        Some(Token::Word(word)) => {
+            is_workspace_column(token)
+                || (word.contains('.')
+                    && !word.starts_with('$')
+                    && !word.starts_with(|c: char| c.is_ascii_digit()))
+        }
+        _ => false,
+    }
+}
+
+/// Whether the `workspace_id` at `index` only equates it with another row's
+/// column, as in `a.workspace_id = b.workspace_id` or `w.id = t.workspace_id`,
+/// which keeps a join inside one workspace but does not say which.
 fn is_workspace_join(tokens: &[Token], index: usize) -> bool {
     let equals = Some(&Token::Symbol('='));
-    (tokens.get(index + 1) == equals && is_workspace_column(tokens.get(index + 2)))
+    (tokens.get(index + 1) == equals && is_column_of_another_row(tokens.get(index + 2)))
         || (index >= 2
             && tokens.get(index - 1) == equals
-            && is_workspace_column(tokens.get(index - 2)))
+            && is_column_of_another_row(tokens.get(index - 2)))
 }
 
 /// Whether some `workspace_id` mention constrains rows.

@@ -372,6 +372,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         invitation_digest: &[u8],
     ) -> Result<Option<(Uuid, String)>, RepositoryError> {
         Ok(sqlx::query_as(
+            // no-workspace-filter: the secret invitation token selects the invitation and so its workspace
             "SELECT w.id, w.login_identifier FROM workspace_invitations i JOIN workspaces w ON w.id = i.workspace_id WHERE i.token_digest = $1 AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > clock_timestamp() AND w.deleted_at IS NULL",
         )
         .bind(invitation_digest)

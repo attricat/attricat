@@ -72,8 +72,9 @@ covered by its migration alone, and then reads every SQL string literal in
 `crates/` and `apps/api/src`, outside test code. `{NAME}` placeholders that name
 a `const` or `let` string literal of the same file are expanded first, so a
 shared filter fragment counts where it is used. Selecting, setting or ordering
-by `workspace_id` is not a filter, and neither is `a.workspace_id =
-b.workspace_id`, which only keeps a join inside one workspace.
+by `workspace_id` is not a filter, and neither is equating it with another
+row's column, as in `a.workspace_id = b.workspace_id` or `w.id =
+r.workspace_id`, which only keeps a join inside one workspace.
 
 A statement that must not filter by workspace carries the reason in a comment
 directly above its SQL text (up to three code lines, such as

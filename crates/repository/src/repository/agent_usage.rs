@@ -199,7 +199,7 @@ impl AttricatRepository {
         connection: &mut PgConnection,
     ) -> Result<(Option<i64>, i64), RepositoryError> {
         Ok(sqlx::query_as(AssertSqlSafe(format!(
-            "SELECT w.agent_monthly_token_budget, COALESCE((SELECT sum(u.input_tokens + u.output_tokens) FROM agent_usage_months u WHERE u.workspace_id = w.id AND u.usage_month = {CURRENT_MONTH}), 0)::bigint FROM workspaces w WHERE w.id = $1"
+            "SELECT w.agent_monthly_token_budget, COALESCE((SELECT sum(u.input_tokens + u.output_tokens) FROM agent_usage_months u WHERE u.workspace_id = $1 AND u.usage_month = {CURRENT_MONTH}), 0)::bigint FROM workspaces w WHERE w.id = $1"
         )))
         .bind(self.workspace_id())
         .fetch_optional(connection)

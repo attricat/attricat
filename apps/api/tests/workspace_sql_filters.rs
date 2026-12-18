@@ -157,6 +157,7 @@ fn reading_or_equating_the_workspace_is_not_a_filter() {
         "UPDATE records SET workspace_id = $2 WHERE id = $1",
         "SELECT r.id FROM records r JOIN tasks t ON t.workspace_id = r.workspace_id WHERE r.id = $1",
         "SELECT r.id FROM records r JOIN tasks t USING (workspace_id) WHERE r.id = $1",
+        "SELECT r.id FROM records r JOIN workspaces w ON w.id = r.workspace_id WHERE r.id = $1",
         "SELECT id FROM records WHERE id = $1 ORDER BY workspace_id",
     ] {
         assert_eq!(

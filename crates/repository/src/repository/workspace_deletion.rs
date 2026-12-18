@@ -778,6 +778,7 @@ async fn delete_unneeded_users(
     for user_id in candidates {
         let mut savepoint = (&mut **tx).begin().await?;
         let result = sqlx::query(
+            // no-workspace-filter: users belong to no workspace; a pending invitation in any workspace keeps the user
             "DELETE FROM users u WHERE u.id = $1 AND NOT EXISTS (SELECT 1 FROM workspace_invitations i WHERE i.invitee_email = u.email AND i.accepted_at IS NULL AND i.revoked_at IS NULL)",
         )
         .bind(user_id)

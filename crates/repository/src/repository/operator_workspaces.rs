@@ -306,6 +306,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         workspace_id: Uuid,
     ) -> Result<Option<OperatorWorkspace>, RepositoryError> {
         Ok(sqlx::query_as(AssertSqlSafe(format!(
+            // no-workspace-filter: the operator API names the workspace by w.id and its counts follow it
             "SELECT {OPERATOR_WORKSPACE_COLUMNS} FROM workspaces w WHERE w.id = $2 AND w.deleted_at IS NULL"
         )))
         .bind(OWNER_ROLE_ID)
@@ -321,6 +322,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         offset: i64,
     ) -> Result<(Vec<OperatorWorkspace>, bool), RepositoryError> {
         let mut workspaces: Vec<OperatorWorkspace> = sqlx::query_as(AssertSqlSafe(format!(
+            // no-workspace-filter: the operator API lists every workspace
             "SELECT {OPERATOR_WORKSPACE_COLUMNS} FROM workspaces w WHERE w.deleted_at IS NULL ORDER BY w.created_at, w.id LIMIT $2 OFFSET $3"
         )))
         .bind(OWNER_ROLE_ID)
