@@ -33,6 +33,7 @@ const session = (preferences: Partial<Session> = {}): Session => ({
   workspace_name: 'Default workspace',
   password_change_available: true,
   agents_configured: false,
+  agents_enabled: true,
   ...preferences,
 });
 

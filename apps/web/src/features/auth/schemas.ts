@@ -63,6 +63,8 @@ export const sessionSchema = z.object({
     })
     .optional(),
   agents_configured: z.boolean().default(false),
+  /** `false` while the deployment operator has agents off for the workspace. */
+  agents_enabled: z.boolean().default(true),
 });
 
 export type Session = z.infer<typeof sessionSchema>;

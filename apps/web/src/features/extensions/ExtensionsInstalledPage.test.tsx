@@ -22,11 +22,15 @@ import {
   installedExtensions,
   registryDetails,
   upgradeExtension,
+  workspaceExtensionAllowlist,
 } from './managementApi';
 
 vi.mock('../auth/useCan', () => ({ useCan: () => true }));
 vi.mock('./managementApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./managementApi')>()),
+  workspaceExtensionAllowlist: vi
+    .fn()
+    .mockResolvedValue({ extension_ids: null }),
   extensionUpdates: vi.fn(),
   installedExtensions: vi.fn(),
   registryDetails: vi.fn(),
@@ -113,6 +117,21 @@ describe('ExtensionsInstalledPage', () => {
         img.getAttribute('src'),
       ),
     ).toEqual(['/api/extension-registries/extensions/attricat/example/icon']);
+  });
+
+  it('marks an installed extension the allowlist leaves out', async () => {
+    vi.mocked(workspaceExtensionAllowlist).mockResolvedValueOnce({
+      extension_ids: ['registry'],
+    });
+    vi.mocked(installedExtensions).mockResolvedValue([
+      installation('registry', 'github:attricat/example@v1.0.0'),
+      installation('sideloaded', 'sideload'),
+    ] as never);
+    await renderPage();
+
+    const chip = await screen.findByText('Not allowed');
+    expect(chip.closest('h3')?.textContent).toContain('sideloaded');
+    expect(screen.getAllByText('Not allowed')).toHaveLength(1);
   });
 
   it("links each extension's name to its management page", async () => {

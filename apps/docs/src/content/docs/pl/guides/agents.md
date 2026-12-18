@@ -5,7 +5,7 @@ description: Poproś agenta AI o sprawdzenie i zmianę katalogu i zatwierdzaj pr
 
 Agent Attricat to asystent konwersacyjny, który może odczytywać katalog i proponować w nim zmiany. Bez pytania może wyszukiwać rekordy, sprawdzać schematy, przeszukiwać katalog i przeglądać stan danych. Każda zmiana, którą chce wprowadzić, zatrzymuje się i czeka na zatwierdzenie przez człowieka, chyba że pozwolisz mu [zmieniać rekord bez pytania](#automatyczne-zatwierdzanie-zmian-rekordu).
 
-Agenci są opcjonalni. Dopóki administrator nie [skonfiguruje dostawcy AI](/pl/reference/configuration/#agenci), elementy sterujące agentów pozostają wyłączone, a ich podpowiedzi wyjaśniają dlaczego.
+Agenci są opcjonalni. Dopóki administrator nie [skonfiguruje dostawcy AI](/pl/reference/configuration/#agenci), elementy sterujące agentów pozostają wyłączone, a ich podpowiedzi wyjaśniają dlaczego. Jeśli dostawca hostingu wyłączy agentów w Twoim obszarze roboczym, elementy sterujące agentów są ukryte, a karta **Agent** w **Zarządzanie → Obszar roboczy** informuje o tym.
 
 ## Rozpocznij rozmowę
 

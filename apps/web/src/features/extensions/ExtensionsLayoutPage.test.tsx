@@ -11,6 +11,9 @@ import { ExtensionsLayoutPage } from './ExtensionsLayoutPage';
 
 vi.mock('../auth/api', () => ({ currentSession: vi.fn() }));
 vi.mock('./managementApi', () => ({
+  workspaceExtensionAllowlist: vi
+    .fn()
+    .mockResolvedValue({ extension_ids: null }),
   workspaceExtensionLayout: vi.fn(),
   updateWorkspaceExtensionLayout: vi.fn(),
 }));

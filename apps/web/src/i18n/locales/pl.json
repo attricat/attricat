@@ -95,6 +95,7 @@
   "apiErrors": {
     "account_change_refused": "Twoje konto należy też do innych obszarów roboczych. Aby to zmienić, zaloguj się hasłem.",
     "agent_token_budget_reached": "Ten obszar roboczy wykorzystał w tym miesiącu budżet tokenów agenta. Nowe prośby do agenta będzie można wysłać w przyszłym miesiącu albo wcześniej, jeśli budżet zostanie zwiększony.",
+    "agents_disabled": "Dostawca hostingu wyłączył agentów w tym obszarze roboczym.",
     "ambiguous_reverse_relationship": "„{{path}}” jest niejednoznaczne: {{blueprint}} łączy się z {{target}} przez więcej niż jedną relację.",
     "annotation_namespace_adoption_required": "Istniejące adnotacje używają tej przestrzeni nazw. Przejmij je przed zapisem.",
     "annotation_revision_conflict": "Adnotacje zmieniły się od wczytania. Wczytaj je ponownie i spróbuj jeszcze raz.",
@@ -151,6 +152,7 @@
     "duplicate_value_not_accepted": "Kopii można nadać nowe wartości tylko w polach, które muszą być unikalne.",
     "export_job_resync_failed": "Zadanie eksportu {{job_code}} nie mogło uruchomić ponownej synchronizacji.",
     "extension_already_installed": "To rozszerzenie jest już zainstalowane.",
+    "extension_not_allowed": "Dostawca hostingu nie zezwala na rozszerzenie {{extension_id}} w tym obszarze roboczym.",
     "extension_destination_mismatch": "To uprawnienie hosta trzeba zatwierdzić dla miejsca docelowego, do którego prowadzi teraz. Odśwież stronę i zatwierdź je ponownie.",
     "extension_destination_unapproved": "Tego rozszerzenia nie można włączyć, dopóki miejsce docelowe uprawnienia hosta {{host_permission_id}} nie zostanie ponownie zatwierdzone.",
     "extension_input_file_unavailable": "Plik dla tej akcji nie jest już dostępny. Wybierz go ponownie.",
@@ -444,6 +446,7 @@
     "search": "Szukaj",
     "newConversation": "Nowa rozmowa",
     "notConfigured": "Agenci są niedostępni, dopóki administrator nie skonfiguruje dostawcy AI.",
+    "turnedOff": "Dostawca hostingu wyłączył agentów w tym obszarze roboczym.",
     "newAgentConversation": "Nowa rozmowa z agentem",
     "conversationDescription": "Poproś agenta Katalogu o sprawdzenie i zmianę obszaru roboczego.",
     "newConversationDescription": "Utwórz osobny wątek dla zadania agenta.",
@@ -2609,6 +2612,12 @@
     "marketplace": "Rynek",
     "installed": "Zainstalowane",
     "installedWithUpdates": "Zainstalowane (do aktualizacji: {{count}})",
+    "allowlist": {
+      "some": "Dostawca hostingu zezwala w tym obszarze roboczym tylko na te rozszerzenia: {{extensions}}. Innych nie można zainstalować ani włączyć, a zainstalowane spoza listy nie działają.",
+      "none": "Dostawca hostingu nie zezwala na żadne rozszerzenia w tym obszarze roboczym. Zainstalowane rozszerzenia nie działają, ale ich ustawienia i dane są zachowane.",
+      "notAllowed": "Niedozwolone",
+      "stoppedDescription": "Dostawca hostingu nie zezwala na to rozszerzenie w tym obszarze roboczym, więc nie działa. Jego ustawienia i dane są zachowane i wrócą, jeśli znów zostanie dozwolone."
+    },
     "updateAvailable": "Dostępna aktualizacja: {{version}}",
     "update": "Aktualizuj",
     "updateExtension": "Aktualizuj {{name}}",

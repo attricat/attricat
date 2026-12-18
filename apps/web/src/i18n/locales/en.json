@@ -93,6 +93,7 @@
   "apiErrors": {
     "account_change_refused": "Your account also belongs to other workspaces. Sign in with your password to change this.",
     "agent_token_budget_reached": "This workspace has used its agent token budget for this month. New agent requests can start again next month, or sooner if the budget is raised.",
+    "agents_disabled": "Agents are turned off for this workspace by its hosting provider.",
     "ambiguous_reverse_relationship": "“{{path}}” is ambiguous: {{blueprint}} links to {{target}} through more than one relationship.",
     "annotation_namespace_adoption_required": "Existing annotations use this namespace. Adopt them before writing to it.",
     "annotation_revision_conflict": "The annotations changed since they were loaded. Reload and try again.",
@@ -149,6 +150,7 @@
     "duplicate_value_not_accepted": "The copy can only be given new values for fields that must be unique.",
     "export_job_resync_failed": "Export job {{job_code}} could not start a resync.",
     "extension_already_installed": "This extension is already installed.",
+    "extension_not_allowed": "This workspace's hosting provider doesn't allow the extension {{extension_id}} here.",
     "extension_destination_mismatch": "This host permission must be approved for the destination it reaches now. Refresh and approve it again.",
     "extension_destination_unapproved": "This extension cannot be enabled until the destination of host permission {{host_permission_id}} is approved again.",
     "extension_input_file_unavailable": "The file for this action is no longer available. Choose it again.",
@@ -440,6 +442,7 @@
     "search": "Search",
     "newConversation": "New conversation",
     "notConfigured": "Agents are unavailable until an administrator configures an AI provider.",
+    "turnedOff": "Agents are turned off for this workspace by its hosting provider.",
     "newAgentConversation": "New agent conversation",
     "conversationDescription": "Ask the Attricat agent to inspect and change your workspace.",
     "newConversationDescription": "Create a focused thread for an agent task.",
@@ -2501,6 +2504,12 @@
     "marketplace": "Marketplace",
     "installed": "Installed",
     "installedWithUpdates": "Installed ({{count}} to update)",
+    "allowlist": {
+      "some": "This workspace's hosting provider allows only these extensions here: {{extensions}}. Others can't be installed or enabled, and installed ones that aren't listed don't run.",
+      "none": "This workspace's hosting provider doesn't allow any extensions here. Installed extensions don't run, but their settings and data are kept.",
+      "notAllowed": "Not allowed",
+      "stoppedDescription": "The hosting provider doesn't allow this extension here, so it doesn't run. Its settings and data are kept and come back if it's allowed again."
+    },
     "updateAvailable": "Update available: {{version}}",
     "update": "Update",
     "updateExtension": "Update {{name}}",

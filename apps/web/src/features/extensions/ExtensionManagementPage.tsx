@@ -22,6 +22,7 @@ import {
 import { capabilities } from '../auth/capabilities';
 import { RequireCapability } from '../auth/RequireCapability';
 import { RouterButton, RouterTab } from '../../components/RouterLink';
+import { ExtensionAllowlistAlert } from './ExtensionAllowlist';
 
 const extensionTabs = [
   {
@@ -84,6 +85,7 @@ export const ExtensionManagementPage = ({
             ) : undefined
           }
         />
+        <ExtensionAllowlistAlert sx={{ mb: 2 }} />
         <Tabs aria-label={t('extensions.title')} sx={{ mb: 3 }} value={tab}>
           {extensionTabs.map((item, index) => (
             <RouterTab

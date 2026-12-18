@@ -7,11 +7,15 @@ import {
 } from '../../features/agents/constants';
 import { RequireCapability } from '../../features/auth/RequireCapability';
 import { capabilities } from '../../features/auth/capabilities';
+import { useAgentsTurnedOffReason } from '../../features/agents/useAgentsUnavailableReason';
 
 const ConversationListRoute = () => {
   const search = Route.useSearch();
   return (
-    <RequireCapability capability={capabilities.agentsRun}>
+    <RequireCapability
+      capability={capabilities.agentsRun}
+      deniedMessage={useAgentsTurnedOffReason()}
+    >
       <ConversationsPage
         key={`${search.scope ?? ''}:${search.q ?? ''}`}
         search={search}

@@ -30,6 +30,9 @@ vi.mock('../../components/RouterLink', () => ({
 }));
 vi.mock('../auth/useCan', () => ({ useCan: () => true }));
 vi.mock('./managementApi', () => ({
+  workspaceExtensionAllowlist: vi
+    .fn()
+    .mockResolvedValue({ extension_ids: null }),
   extensionUpdates: vi.fn(),
   installExtension: vi.fn(),
   installedExtensions: vi.fn(),

@@ -5,7 +5,7 @@ description: Ask an AI agent to inspect and change your catalog, and approve the
 
 The Attricat agent is a conversational assistant that can read your catalog and propose changes to it. It can look up records, check blueprints, search, and review data health without asking. Any change it wants to make stops and waits for a person to approve it, unless you let it [change a record without asking](#auto-approve-changes-to-a-record).
 
-Agents are optional. Until an administrator [configures an AI provider](/reference/configuration/#agents), the agent controls stay disabled, and their tooltips say why.
+Agents are optional. Until an administrator [configures an AI provider](/reference/configuration/#agents), the agent controls stay disabled, and their tooltips say why. If your hosting provider turns agents off for your workspace, the agent controls are hidden instead, and the **Agent** tab of **Manage → Workspace** says so.
 
 ## Start a conversation
 

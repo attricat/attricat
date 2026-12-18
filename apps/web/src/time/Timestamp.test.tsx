@@ -31,6 +31,7 @@ const session = (time_zone: string | null): Session => ({
   workspace_name: 'Default workspace',
   password_change_available: true,
   agents_configured: false,
+  agents_enabled: true,
 });
 // A zone that differs from the test runner's zone in either case.
 const preferredZone = isBrowserTimeZone('Asia/Tokyo')

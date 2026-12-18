@@ -224,6 +224,11 @@ const navigationLayoutSchema = z
       });
   });
 
+/** `GET /workspace/extension-allowlist`: `null` when there is no allowlist. */
+export const workspaceExtensionAllowlistSchema = z.object({
+  extension_ids: z.array(z.string()).nullable(),
+});
+
 export const workspaceExtensionLayoutSchema = z
   .object({
     version: z.literal(supportedWorkspaceLayoutVersion),

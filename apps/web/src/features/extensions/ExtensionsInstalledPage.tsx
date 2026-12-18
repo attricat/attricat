@@ -19,6 +19,7 @@ import { LoadingState } from '../../components/LoadingState';
 import { RouterButton, RouterLink } from '../../components/RouterLink';
 import { ExtensionIcon } from '../../components/systemIcons';
 import { InstallationStateChip } from './InstallationStateChip';
+import { ExtensionNotAllowedChip } from './ExtensionAllowlist';
 import { ExtensionUpdateChip } from './ExtensionUpdateChip';
 import {
   ExtensionUpgradeDialog,
@@ -98,6 +99,9 @@ export const ExtensionsInstalledPage = () => {
                         {name}
                       </RouterLink>{' '}
                       <InstallationStateChip state={extension.state} />{' '}
+                      <ExtensionNotAllowedChip
+                        extensionId={extension.extension_id}
+                      />{' '}
                       <ExtensionUpdateChip update={update} />
                     </Typography>
                     <Typography color="textSecondary">

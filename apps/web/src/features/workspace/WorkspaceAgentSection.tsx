@@ -29,6 +29,7 @@ import { workspaceQueryKeys } from './queryKeys';
 import { WorkspaceAgentUsage } from './WorkspaceAgentUsage';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { LoadingState } from '../../components/LoadingState';
+import { useAgentsTurnedOffReason } from '../agents/useAgentsUnavailableReason';
 
 const AgentSettingsForm = ({ settings }: { settings: AgentSettings }) => {
   const { t } = useTranslation();
@@ -160,6 +161,7 @@ export const WorkspaceAgentSection = ({
   canManage: boolean;
 }) => {
   const { t } = useTranslation();
+  const agentsTurnedOffReason = useAgentsTurnedOffReason();
   const settings = useQuery({
     queryKey: workspaceQueryKeys.agentSettings(),
     queryFn: getAgentSettings,
@@ -179,6 +181,9 @@ export const WorkspaceAgentSection = ({
       <Typography color="textSecondary">
         {t('workspace.agentSettingsDescription')}
       </Typography>
+      {agentsTurnedOffReason && (
+        <Alert severity="info">{agentsTurnedOffReason}</Alert>
+      )}
       {settings.isPending && (
         <LoadingState>{t('workspace.loadingAgentSettings')}</LoadingState>
       )}

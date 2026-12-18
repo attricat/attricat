@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { UploadIcon } from 'lucide-react';
 import { PageContainer } from '../../components/PageContainer';
 import { PageHeader } from '../../components/PageHeader';
+import { ExtensionAllowlistAlert } from './ExtensionAllowlist';
 import { sideloadExtension } from './managementApi';
 import { invalidateExtensions } from './extensionPageUtils';
 import { extensionArchiveAccept } from './constants';
@@ -33,6 +34,7 @@ export const SideloadExtensionPage = () => {
         description={t('extensions.uploadDescription')}
         actions={<Link to="/manage/extensions">{t('extensions.back')}</Link>}
       />
+      <ExtensionAllowlistAlert sx={{ mb: 2 }} />
       <ApiErrorAlert error={sideload.error} sx={{ mb: 2 }} />
       {sideload.isSuccess && (
         <Alert severity="success" sx={{ mb: 2 }}>

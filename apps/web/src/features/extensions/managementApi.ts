@@ -19,6 +19,7 @@ import {
   extensionUpdateSchema,
   installationSchema,
   registryDetailsSchema,
+  workspaceExtensionAllowlistSchema,
   workspaceExtensionLayoutSchema,
   extensionSecretSchema,
   contributionDescriptorSchema,
@@ -45,6 +46,15 @@ export const registryIconUrl = (owner: string, repository: string) =>
   `${registryExtensionPath(owner, repository)}/icon`;
 export const installedExtensions = () =>
   request(extensionsApiPath, z.array(installationSchema));
+/**
+ * The extension IDs the deployment operator lets this workspace use, or
+ * `null` when it sets no allowlist.
+ */
+export const workspaceExtensionAllowlist = () =>
+  request(
+    '/api/workspace/extension-allowlist',
+    workspaceExtensionAllowlistSchema,
+  );
 export const workspaceExtensionLayout = () =>
   request('/api/workspace/extension-layout', workspaceExtensionLayoutSchema);
 export const updateWorkspaceExtensionLayout = (

@@ -42,6 +42,10 @@ import { ExtensionIcon } from '../../components/systemIcons';
 import { capabilities } from '../auth/capabilities';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { InstallationStateChip } from './InstallationStateChip';
+import {
+  ExtensionNotAllowedAlert,
+  ExtensionNotAllowedChip,
+} from './ExtensionAllowlist';
 import { InstalledExtensionTabs } from './InstalledExtensionTabs';
 
 type InstallationAction =
@@ -170,6 +174,7 @@ export const InstalledExtensionPage = ({
       {installation && (
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 1 }}>
           <InstallationStateChip state={installation.state} />
+          <ExtensionNotAllowedChip extensionId={installation.extension_id} />
           <ExtensionUpdateChip
             update={updates.find(
               (update) => update.extension_id === installation.extension_id,
@@ -188,6 +193,12 @@ export const InstalledExtensionPage = ({
             </RouterLink>
           )}
         </Stack>
+      )}
+      {installation && (
+        <ExtensionNotAllowedAlert
+          extensionId={installation.extension_id}
+          sx={{ mt: 2 }}
+        />
       )}
       <ApiErrorAlert error={detail.error} sx={{ mt: 2 }} />
       <ApiErrorAlert

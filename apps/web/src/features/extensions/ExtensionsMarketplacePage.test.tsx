@@ -15,6 +15,9 @@ vi.mock('@tanstack/react-router', async () => ({
 }));
 vi.mock('./managementApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./managementApi')>()),
+  workspaceExtensionAllowlist: vi
+    .fn()
+    .mockResolvedValue({ extension_ids: null }),
   discoverExtensions: vi.fn(),
 }));
 

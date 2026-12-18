@@ -184,6 +184,7 @@ describe('SideNavigation', () => {
   it('disables Agents with the reason when no provider is configured', async () => {
     vi.mocked(currentSession).mockResolvedValue({
       agents_configured: false,
+      agents_enabled: true,
       capabilities: { agents_run: true },
     } as never);
     renderNavigation();

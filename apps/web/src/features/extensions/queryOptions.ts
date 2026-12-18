@@ -4,6 +4,7 @@ import {
   extensionSecrets,
   installedExtensions,
   registryDetails,
+  workspaceExtensionAllowlist,
 } from './managementApi';
 import { extensionManagementQueryKeys } from './managementQueryKeys';
 
@@ -33,4 +34,11 @@ export const registryDetailsOptions = (owner: string, repository: string) =>
   queryOptions({
     queryKey: extensionManagementQueryKeys.registry(owner, repository),
     queryFn: () => registryDetails(owner, repository),
+  });
+
+/** The operator's extension allowlist for the workspace. */
+export const extensionAllowlistOptions = () =>
+  queryOptions({
+    queryKey: extensionManagementQueryKeys.allowlist(),
+    queryFn: workspaceExtensionAllowlist,
   });

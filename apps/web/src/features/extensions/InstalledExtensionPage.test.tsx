@@ -26,6 +26,7 @@ import {
   removeExtension,
   upgradeExtension,
   upgradeExtensionFromArchive,
+  workspaceExtensionAllowlist,
 } from './managementApi';
 import {
   installedExtensionTabs,
@@ -34,6 +35,9 @@ import {
 
 vi.mock('../auth/useCan', () => ({ useCan: () => true }));
 vi.mock('./managementApi', () => ({
+  workspaceExtensionAllowlist: vi
+    .fn()
+    .mockResolvedValue({ extension_ids: null }),
   extensionDetail: vi.fn(),
   extensionSecrets: vi.fn(),
   extensionUpdates: vi.fn(),
@@ -144,6 +148,18 @@ describe('InstalledExtensionPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(extensionUpdates).mockResolvedValue([]);
+  });
+
+  it('says why an extension the allowlist leaves out does not run', async () => {
+    vi.mocked(workspaceExtensionAllowlist).mockResolvedValueOnce({
+      extension_ids: ['other'],
+    });
+    await renderPage({});
+
+    expect(await screen.findByText('Not allowed')).toBeTruthy();
+    expect(
+      await screen.findByText(/doesn't allow this extension here/),
+    ).toBeTruthy();
   });
 
   it('leads the overview with the update and upgrades only after confirming', async () => {

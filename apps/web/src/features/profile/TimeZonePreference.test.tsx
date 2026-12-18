@@ -28,6 +28,7 @@ const session = (time_zone: string | null): Session => ({
   workspace_name: 'Default workspace',
   password_change_available: true,
   agents_configured: false,
+  agents_enabled: true,
 });
 
 const renderPreference = (timeZone: string | null) => {
