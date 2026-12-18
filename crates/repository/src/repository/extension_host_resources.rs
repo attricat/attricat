@@ -73,7 +73,7 @@ impl AttricatRepository {
         expires_at: DateTime<Utc>,
     ) -> Result<(), RepositoryError> {
         let mut transaction = self.pool.begin().await?;
-        let installation_id: Option<Uuid> = sqlx::query_scalar("SELECT i.id FROM extension_installations i JOIN workspaces w ON w.id = i.workspace_id WHERE i.workspace_id = $1 AND i.extension_id = $2 AND i.installed_release_id = $3 AND i.state = 'enabled' AND w.extensions_enabled FOR SHARE OF i")
+        let installation_id: Option<Uuid> = sqlx::query_scalar(concat!("SELECT i.id FROM extension_installations i JOIN workspaces w ON w.id = i.workspace_id WHERE i.workspace_id = $1 AND i.extension_id = $2 AND i.installed_release_id = $3 AND i.state = 'enabled' AND ", crate::repository::workspace_admits_installation!(), " FOR SHARE OF i"))
             .bind(self.workspace_id()).bind(extension_id).bind(expected_release_id)
             .fetch_optional(&mut *transaction).await?;
         let granted: i64 = sqlx::query_scalar("SELECT count(DISTINCT grant_id) FROM extension_grants WHERE installation_id = $1 AND grant_kind = $2 AND grant_id = ANY($3)")

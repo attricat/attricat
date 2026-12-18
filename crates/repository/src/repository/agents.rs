@@ -6,7 +6,7 @@ use serde_json::Value;
 use sqlx::{AssertSqlSafe, Postgres, Transaction};
 use uuid::Uuid;
 
-use super::{AttricatRepository, RepositoryError, stored_code};
+use super::{AttricatRepository, ErrorCode, RepositoryError, stored_code};
 
 /// The `conversations` columns a [`Conversation`] row is read from.
 const CONVERSATION_COLUMNS: &str = "id, workspace_id, created_by_user_id, title, title_source, record_id, context_id, language, created_at, updated_at, archived_at, auto_approve_user_id, auto_approve_enabled_at";
@@ -20,6 +20,9 @@ const TOOL_CALL_COLUMNS: &str = "call.id, call.run_id, call.sequence, call.provi
 
 /// The error code of a run whose worker stopped while it was running.
 const INTERRUPTED_RUN_CODE: &str = "interrupted";
+/// The error code of a queued run that did not start because the operator
+/// turned agents off for the workspace.
+const AGENTS_DISABLED_RUN_CODE: &str = ErrorCode::AgentsDisabled.as_str();
 
 /// The next number in a run's event sequence. The caller holds the run's row
 /// lock, so events are numbered in turn.
@@ -44,13 +47,34 @@ async fn fail_interrupted_agent_run(
     run_id: Uuid,
     error_message: &str,
 ) -> Result<(), RepositoryError> {
+    fail_agent_run(
+        tx,
+        workspace_id,
+        run_id,
+        AgentRunStatus::Running,
+        INTERRUPTED_RUN_CODE,
+        error_message,
+    )
+    .await
+}
+
+/// Fails a run that is still in `from`, and records its status and terminal
+/// events. The caller holds the run's row lock and notifies the initiator.
+async fn fail_agent_run(
+    tx: &mut Transaction<'_, Postgres>,
+    workspace_id: Uuid,
+    run_id: Uuid,
+    from: AgentRunStatus,
+    code: &str,
+    error_message: &str,
+) -> Result<(), RepositoryError> {
     let sequence = next_agent_run_event_sequence(tx, run_id).await?;
-    sqlx::query("UPDATE agent_runs SET status='failed',finished_at=now(),error_code=$3,error_message=$4 WHERE id=$1 AND workspace_id=$2 AND status='running'")
-        .bind(run_id).bind(workspace_id).bind(INTERRUPTED_RUN_CODE).bind(error_message).execute(&mut **tx).await?;
+    sqlx::query("UPDATE agent_runs SET status='failed',finished_at=now(),error_code=$3,error_message=$4 WHERE id=$1 AND workspace_id=$2 AND status=$5")
+        .bind(run_id).bind(workspace_id).bind(code).bind(error_message).bind(from.as_str()).execute(&mut **tx).await?;
     sqlx::query("INSERT INTO agent_run_events (id,run_id,sequence,event_type,payload) VALUES ($1,$2,$3,'status',$5),($4,$2,$3+1,'terminal',$6)")
         .bind(Uuid::new_v4()).bind(run_id).bind(sequence).bind(Uuid::new_v4())
         .bind(serde_json::json!({"status": AgentRunStatus::Failed}))
-        .bind(serde_json::json!({"status": AgentRunStatus::Failed, "code": INTERRUPTED_RUN_CODE}))
+        .bind(serde_json::json!({"status": AgentRunStatus::Failed, "code": code}))
         .execute(&mut **tx).await?;
     Ok(())
 }
@@ -664,6 +688,31 @@ impl AttricatRepository {
             return Ok(None);
         }
         if current.status != AgentRunStatus::Queued {
+            tx.commit().await?;
+            return Ok(None);
+        }
+        let agents_enabled: bool =
+            sqlx::query_scalar("SELECT agents_enabled FROM workspaces WHERE id = $1")
+                .bind(ws)
+                .fetch_one(&mut *tx)
+                .await?;
+        if !agents_enabled {
+            fail_agent_run(
+                &mut tx,
+                ws,
+                run_id,
+                AgentRunStatus::Queued,
+                AGENTS_DISABLED_RUN_CODE,
+                "agents are turned off for this workspace",
+            )
+            .await?;
+            self.notify_agent_run_on(
+                &mut tx,
+                run_id,
+                AgentRunStatus::Failed,
+                Some(AGENTS_DISABLED_RUN_CODE),
+            )
+            .await?;
             tx.commit().await?;
             return Ok(None);
         }

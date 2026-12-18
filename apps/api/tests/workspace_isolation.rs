@@ -17,7 +17,7 @@ use std::{
 };
 
 use api::{
-    repository::AttricatRepository,
+    repository::{AttricatRepository, WorkspaceControls},
     storage::{FakeObjectStore, ObjectStore, StoredObject},
 };
 use reqwest::{
@@ -1055,6 +1055,18 @@ async fn lists_and_codes_show_only_their_own_workspace(pool: PgPool) {
     let other_workspace = second_workspace(&pool).await;
     let own = seed(&pool, &base, &store, workspace, OWN_MARKER).await;
     let other = seed(&pool, &base, &store, other_workspace, FOREIGN_MARKER).await;
+    // The operator's controls are per workspace too: the other workspace's
+    // allowlist must not show through `/workspace/extension-allowlist`.
+    AttricatRepository::system(pool.clone())
+        .set_operator_workspace_controls(
+            other_workspace,
+            WorkspaceControls {
+                extension_allowlist: Some(vec![EXTENSION.to_owned(), FOREIGN_MARKER.to_owned()]),
+                agents_enabled: true,
+            },
+        )
+        .await
+        .unwrap();
     let client = client(workspace);
 
     let mut failures = Vec::new();

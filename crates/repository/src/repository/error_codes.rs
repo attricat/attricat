@@ -40,6 +40,7 @@ macro_rules! error_codes {
 
 error_codes! {
     AgentTokenBudgetReached = "agent_token_budget_reached",
+    AgentsDisabled = "agents_disabled",
     AmbiguousReverseRelationship = "ambiguous_reverse_relationship",
     AnnotationNamespaceAdoptionRequired = "annotation_namespace_adoption_required",
     AnnotationRevisionConflict = "annotation_revision_conflict",
@@ -95,6 +96,7 @@ error_codes! {
     // `job_errors`.
     ExportJobResyncFailed = "export_job_resync_failed",
     ExtensionAlreadyInstalled = "extension_already_installed",
+    ExtensionNotAllowed = "extension_not_allowed",
     ExtensionDestinationMismatch = "extension_destination_mismatch",
     ExtensionDestinationUnapproved = "extension_destination_unapproved",
     ExtensionInputFileUnavailable = "extension_input_file_unavailable",
@@ -429,6 +431,7 @@ impl RepositoryError {
             | Self::InvalidSolutionPackPlan(_)
             | Self::InvalidTeam(_)
             | Self::InvalidAgentSettings(_)
+            | Self::InvalidWorkspaceControls(_)
             | Self::InvalidTagColors(_)
             | Self::InvalidExploreNavigation(_)
             | Self::InvalidPublicationChannel(_)
@@ -824,6 +827,9 @@ impl RepositoryError {
                     .with_details(json!({ "reason": reason }))
             }
             Self::ExtensionAlreadyInstalled => plain(Conflict, Code::ExtensionAlreadyInstalled),
+            Self::ExtensionNotAllowed(extension_id) => plain(Forbidden, Code::ExtensionNotAllowed)
+                .with_details(json!({ "extension_id": extension_id })),
+            Self::AgentsDisabled => plain(Forbidden, Code::AgentsDisabled),
             Self::ExtensionInputFileUnavailable => {
                 plain(Conflict, Code::ExtensionInputFileUnavailable)
             }

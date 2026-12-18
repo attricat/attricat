@@ -401,7 +401,7 @@ impl AttricatRepository {
 
         let mut transaction = self.pool.begin().await?;
         let row: Option<(Uuid, Value, Value)> = sqlx::query_as(
-            "SELECT i.installed_release_id, i.configuration, r.manifest FROM extension_installations i JOIN installed_extension_releases r ON r.id=i.installed_release_id JOIN workspaces w ON w.id=i.workspace_id WHERE i.workspace_id=$1 AND i.extension_id=$2 AND i.state='enabled' AND w.extensions_enabled FOR UPDATE OF i",
+            concat!("SELECT i.installed_release_id, i.configuration, r.manifest FROM extension_installations i JOIN installed_extension_releases r ON r.id=i.installed_release_id JOIN workspaces w ON w.id=i.workspace_id WHERE i.workspace_id=$1 AND i.extension_id=$2 AND i.state='enabled' AND ", crate::repository::workspace_admits_installation!(), " FOR UPDATE OF i"),
         )
         .bind(self.workspace_id())
         .bind(&input.extension_id)

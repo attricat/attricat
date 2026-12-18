@@ -148,7 +148,7 @@ Each shows the extension's own error code and message, such as the reason an ext
 - **Remove** uninstalls it. Its history stays in the audit log.
 - The workspace **extensions mode** switch turns off every extension in the workspace at once, without changing any installation. Turn it back on to restore the ones that were enabled.
 
-Deployment operators have two more controls: `EXTENSIONS_MODE=disabled` stops extensions across the whole deployment, and `EXTENSION_DENYLIST` blocks specific extensions or releases. See the [configuration reference](/reference/configuration/#extensions).
+Deployment operators have more controls: `EXTENSIONS_MODE=disabled` stops extensions across the whole deployment, and `EXTENSION_DENYLIST` blocks specific extensions or releases (see the [configuration reference](/reference/configuration/#extensions)). An operator can also give a workspace an extension allowlist through the [operator API](/reference/api/#workspace-controls). The extension pages then show which extensions are allowed. Others can't be installed or enabled, and an installed one that isn't on the list is marked **Not allowed** and doesn't run, but keeps its settings and data.
 
 Open UI frames notice these changes within 15 seconds and close.
 

@@ -59,6 +59,10 @@ impl ExtensionInstaller {
         package: ExtensionPackage,
     ) -> Result<ExtensionInstallation, ExtensionInstallError> {
         let installed_release_id = Uuid::new_v4();
+        // Refuse before staging; the repository checks again when it commits.
+        self.repository
+            .require_extension_allowed(&package.manifest().attricat.id)
+            .await?;
         let keys = self.stage_artifacts(&package, installed_release_id).await?;
         let result = self
             .repository
@@ -75,6 +79,9 @@ impl ExtensionInstaller {
         package: ExtensionPackage,
         installed_release_id: Uuid,
     ) -> Result<ExtensionInstallation, ExtensionInstallError> {
+        self.repository
+            .require_extension_allowed(&package.manifest().attricat.id)
+            .await?;
         // Overlapping requests reserve the same ID and so write the same keys.
         // Overwriting is safe, because a release ID always names the same bytes.
         // Deleting is not, because the other request may have won; what a failed
@@ -104,6 +111,10 @@ impl ExtensionInstaller {
         package: ExtensionPackage,
     ) -> Result<ExtensionInstallation, ExtensionInstallError> {
         let installed_release_id = Uuid::new_v4();
+        // Refuse before staging; the repository checks again when it commits.
+        self.repository
+            .require_extension_allowed(&package.manifest().attricat.id)
+            .await?;
         let keys = self.stage_artifacts(&package, installed_release_id).await?;
         let result = self
             .repository

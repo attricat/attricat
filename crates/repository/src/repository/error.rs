@@ -540,6 +540,14 @@ pub enum RepositoryError {
     InvalidExtensionTransition(&'static str),
     #[error("extension is already installed")]
     ExtensionAlreadyInstalled,
+    /// The workspace's extension allowlist leaves this extension out.
+    #[error("extension '{0}' is not on this workspace's extension allowlist")]
+    ExtensionNotAllowed(String),
+    /// The operator turned agents off for the workspace.
+    #[error("agents are turned off for this workspace")]
+    AgentsDisabled,
+    #[error("invalid workspace controls: {0}")]
+    InvalidWorkspaceControls(String),
     #[error("the file for this action is no longer available; choose it again")]
     ExtensionInputFileUnavailable,
     /// A grant of a host permission named no destination, or not the one

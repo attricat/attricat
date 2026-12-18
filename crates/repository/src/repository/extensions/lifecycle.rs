@@ -48,6 +48,8 @@ impl AttricatRepository {
         self.validate_extension_source(source)?;
         let workspace_id = self.workspace_id();
         let mut transaction = self.pool.begin().await?;
+        self.require_extension_allowed_on(&mut transaction, &manifest.attricat.id)
+            .await?;
         let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM extension_installations WHERE workspace_id = $1 AND extension_id = $2 FOR UPDATE)")
             .bind(workspace_id).bind(&manifest.attricat.id).fetch_one(&mut *transaction).await?;
         if exists {
@@ -298,6 +300,8 @@ impl AttricatRepository {
         let workspace_id = self.workspace_id();
         let mut transaction = self.pool.begin().await?;
         let current = self.lock_extension(&mut transaction, extension_id).await?;
+        self.require_extension_allowed_on(&mut transaction, extension_id)
+            .await?;
         // Dependencies are checked and share-locked in this transaction, so
         // one cannot be disabled, upgraded or removed before it commits.
         self.dependencies_enabled(
@@ -402,6 +406,8 @@ impl AttricatRepository {
         let mut transaction = self.pool.begin().await?;
         let current = self
             .lock_extension(&mut transaction, &manifest.attricat.id)
+            .await?;
+        self.require_extension_allowed_on(&mut transaction, &current.extension_id)
             .await?;
         self.ensure_no_enabled_dependents(&mut transaction, &current.extension_id)
             .await?;

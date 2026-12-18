@@ -190,6 +190,7 @@ mod values;
 mod workflow_actions;
 mod workflow_runs;
 mod workflows;
+mod workspace_controls;
 mod workspace_navigation;
 mod write_context;
 
@@ -247,6 +248,8 @@ pub use structural_constraints::UniqueKeyDuplicate;
 pub use system_tag_facets::{DEFAULT_SYSTEM_TAG_FACET_LIMIT, MAX_SYSTEM_TAG_FACET_LIMIT};
 pub use system_users::{SYSTEM_USER_DISPLAY_NAME, system_user_email};
 pub use tag_colors::{DEFAULT_TAG_COLORS, MAX_TAG_COLORS, TagColors, TagColorsPatch};
+pub use workspace_controls::{MAX_EXTENSION_ALLOWLIST_ENTRIES, WorkspaceControls};
+pub(crate) use workspace_controls::{extension_allowlist_admits, workspace_admits_installation};
 
 pub use agents::{
     AgentRun, AgentRunEvent, AgentToolCall, ApprovalDecision, Conversation, ConversationMessage,

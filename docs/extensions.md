@@ -278,6 +278,34 @@ request/correlation IDs, and bounded diagnostic codes may be recorded; secrets,
 credentials, raw packages, and payload bodies may not. SQL migrations remain
 declarative and contain no behavior.
 
+### Extension allowlist
+
+A deployment operator can give a workspace an extension allowlist through the
+[operator API](api.md#workspace-controls). Without one, which is the default
+and how self-hosted installations run, nothing changes. With one, the
+workspace may install, side-load, upgrade and enable only the extension IDs it
+names; every other request is refused with `403 extension_not_allowed` before
+any artifact is staged, and the install, upgrade and enable transactions check
+the list again under a key-share lock on the workspace row, so a concurrent
+change cannot slip past.
+
+The allowlist is one more containment gate, next to `EXTENSIONS_MODE`,
+`EXTENSION_DENYLIST` and the workspace extensions mode. Every runtime query
+that checks the workspace gate also checks the list (the
+`workspace_admits_installation!` SQL condition in the repository), so an
+installed extension taken off the list stops at once: no runtime descriptors
+or client contributions, server operations, schedules, inbound webhooks,
+event handlers, form assists, field notes, host calls or storage. Changing the
+list advances the workspace's extensions generation, so cached descriptors
+follow it. The installation keeps its state, grants, configuration, secrets
+and storage; putting it back on the list restores it as it was. Removing it is
+still allowed. Solution-pack checks that need the extension enabled report
+`policy_incompatible`.
+
+Administrators with `extensions.manage` read the list at
+`GET /workspace/extension-allowlist`. The web app shows it above the extension
+pages and marks installed extensions it leaves out as **Not allowed**.
+
 Attricat provides management APIs and web UI for registry sources, discovery,
 installation, configuration, grants, lifecycle actions, and client runtime
 descriptors. Server WASM execution, client components, storage, commands, mediated
@@ -2489,7 +2517,8 @@ contributions when their runtime access is removed.
 
 Attricat loads runtime descriptors and JavaScript only for installations whose
 effective runtime state is enabled. The deployment gate (`EXTENSIONS_MODE`),
-targeted `EXTENSION_DENYLIST`, workspace emergency gate, installation state,
+targeted `EXTENSION_DENYLIST`, workspace emergency gate, the operator's
+[extension allowlist](#extension-allowlist), installation state,
 and grants are all checked before descriptors, artifacts, broker requests,
 server commands, host calls, storage, and event delivery. `PUT
 /workspace/extensions-mode` with `{"enabled": false}` lets an
@@ -2798,7 +2827,7 @@ its own contribution, and request payloads cannot carry identity
 (`extensionBroker.test.ts`).
 
 Runtime descriptors, containment (`EXTENSIONS_MODE`, `EXTENSION_DENYLIST`, the
-workspace gate, installation state and grants) and the 15-second runtime
+workspace gate and allowlist, installation state and grants) and the 15-second runtime
 refresh apply to native contributions exactly as to frames:
 `containNativeHosts` terminates the Worker of any release the unscoped runtime
 no longer lists. The app shell (`NativeWarmup`) reads the runtime once at app

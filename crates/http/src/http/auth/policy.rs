@@ -255,7 +255,10 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
     if path == "/audit-events" {
         return Some(workspace(Permission::AuditRead));
     }
-    if path == "/workspace/extension-layout" || path == "/workspace/extensions-mode" {
+    if path == "/workspace/extension-layout"
+        || path == "/workspace/extensions-mode"
+        || path == "/workspace/extension-allowlist"
+    {
         return Some(workspace(Permission::ExtensionsManage));
     }
     if path == "/workspace/assignable-roles" || path.starts_with("/workspace/grant-targets/") {
@@ -566,6 +569,14 @@ mod tests {
         assert_eq!(
             policy(&Method::GET, "/workspace/agent-usage").map(|policy| policy.permission),
             Some(Permission::AgentsManage)
+        );
+    }
+
+    #[test]
+    fn the_extension_allowlist_needs_extension_management() {
+        assert_eq!(
+            policy(&Method::GET, "/workspace/extension-allowlist").map(|policy| policy.permission),
+            Some(Permission::ExtensionsManage)
         );
     }
 

@@ -35,6 +35,8 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 | --- | --- | --- |
 | `unauthenticated` | 401 | Żądanie nie ma prawidłowych danych uwierzytelniających. |
 | `forbidden` | 403 | Dane uwierzytelniające nie mają uprawnienia lub zakresu. |
+| `extension_not_allowed` | 403 | [Lista dozwolonych rozszerzeń](#ustawienia-obszaru-roboczego) obszaru roboczego nie obejmuje tego rozszerzenia. `details.extension_id` je wskazuje. |
+| `agents_disabled` | 403 | Operator wdrożenia wyłączył agentów w obszarze roboczym. |
 | `csrf_failed` | 403 | Niebezpieczne żądanie uwierzytelnione plikiem cookie nie ma nagłówka `X-Attricat-Csrf` albo ma w nim złą wartość. |
 | `not_found` | 404 | Zasób nie istnieje lub nie jest dla Ciebie widoczny. |
 | `payload_too_large` | 413 | Treść żądania przekracza limit. |
@@ -476,6 +478,8 @@ Trasy `GET` reguł, wykonań i ustaleń wymagają `rules.read`; pozostałe trasy
 
 ### Agenci
 
+Gdy operator wdrożenia wyłączył agentów w obszarze roboczym, te trasy zwracają `403 agents_disabled`.
+
 | Metoda | Ścieżka | Opis |
 | --- | --- | --- |
 | `POST` | `/agent/conversations` | Tworzy rozmowę, opcjonalnie o rekordzie (`record_id`, `context_id`). |
@@ -543,6 +547,7 @@ Trasy `GET` reguł, wykonań i ustaleń wymagają `rules.read`; pozostałe trasy
 | `POST`, `DELETE` | `/extensions/{id}/grants[/{kind}/{grant_id}]` | Przyznane uprawnienia. |
 | `GET` | `/extensions/runtime` | Włączone kontrybucje klienta z rozszerzeń. |
 | `PUT` | `/workspace/extensions-mode` | `{"enabled": false}` wyłącza wszystkie rozszerzenia w obszarze roboczym. |
+| `GET` | `/workspace/extension-allowlist` | Lista dozwolonych rozszerzeń ustawiona przez operatora wdrożenia, `{"extension_ids": [...]}`, lub `null`, gdy jej nie ma. Tylko do odczytu. |
 | `GET`, `PUT` | `/workspace/extension-layout` | Układ kontrybucji. |
 | `GET`, `PUT`, `DELETE` | `/extensions/{id}/secrets[/{name}]` | Sekrety rozszerzenia: przy odczycie deklarowane i ustawione, tylko z nazwami; wartości tylko do zapisu. Wymaga `extensions.manage`, także do odczytu. |
 | `POST` | `/extensions/{id}/operations` | Rozpoczyna operację. `{"operation_id", "input", "idempotency_key", "source_reference"?, "destination_reference"?}`. Zwraca `202` z `id`. |
@@ -608,6 +613,7 @@ Te trasy obsługują całe wdrożenie, a nie jeden obszar roboczy, i istnieją t
 | `PUT` | `/operator/workspaces/{id}` | Utwórz obszar roboczy z `name`, `login_identifier`, `owner_email` i opcjonalnego `owner_display_name` oraz zaproś jego właściciela. |
 | `GET` | `/operator/workspaces` | Obszary robocze, od najstarszego. |
 | `GET` | `/operator/workspaces/{id}` | Jeden obszar roboczy z `has_active_owner` i `owner_invitation_expires_at`. |
+| `GET`, `PUT` | `/operator/workspaces/{id}/controls` | Odczytaj lub zastąp [ustawienia obszaru roboczego](#ustawienia-obszaru-roboczego). |
 | `POST` | `/operator/workspaces/{id}/owner-invitation` | Zastąp zaproszenie właściciela, opcjonalnie nowym `owner_email` lub `owner_display_name`, dopóki obszar roboczy nie ma aktywnego właściciela. W przeciwnym razie zwraca `409 workspace_owner_exists`. |
 | `GET` | `/operator/workspaces/{id}/agent-usage` | Użycie agenta w obszarze roboczym w jednym miesiącu, tak jak podaje je `/workspace/agent-usage`, do rozliczeń. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/agent-budget` | Odczytaj lub ustaw miesięczny budżet tokenów agenta: `{"monthly_token_budget": 2000000}` albo `null`, aby go nie było. Pole jest wymagane. |
@@ -617,6 +623,15 @@ UUID obszaru roboczego generujesz samodzielnie, dzięki czemu ponowienie jest be
 Nowy obszar roboczy nie ma właściciela, dopóki ktoś nie przyjmie zaproszenia ważnego przez siedem dni, a samo wskazanie niczego wcześniej nie przyznaje. Jeśli wysłanie wiadomości się nie powiedzie, zaproszenie zostaje wycofane, a odpowiedź to `502 invitation_delivery_failed`, więc powtórz żądanie.
 
 Bez budżetu, czyli domyślnie, użycie agenta nie jest ograniczone. Z budżetem nowe prośby do agenta są odrzucane z `409 agent_token_budget_reached`, gdy tokeny wejściowe i wyjściowe z bieżącego miesiąca go osiągną, a rozpoczęte prace są kończone. Zobacz [użycie agenta](/pl/guides/agents/#użycie).
+
+#### Ustawienia obszaru roboczego
+
+`GET /operator/workspaces/{id}/controls` zwraca `{"extension_allowlist", "agents_enabled"}`. Nowy obszar roboczy ma `{"extension_allowlist": null, "agents_enabled": true}`, co działa dokładnie jak instalacja we własnej infrastrukturze. `PUT` przyjmuje oba pola i zastępuje oba.
+
+- `extension_allowlist` to `null`, gdy listy nie ma, albo do 500 identyfikatorów rozszerzeń; pusta lista nie dopuszcza żadnego. W obszarze roboczym nie można zainstalować, przesłać, zaktualizować ani włączyć rozszerzenia spoza listy (`403 extension_not_allowed`). Zainstalowane rozszerzenie usunięte z listy przestaje działać, ale zachowuje ustawienia, uprawnienia i dane, i znów działa po powrocie na listę.
+- `agents_enabled: false` wyłącza agentów: każda trasa `/agent` zwraca `403 agents_disabled`, zakolejkowane przebiegi kończą się błędem zamiast się rozpocząć, a aplikacja internetowa ukrywa agentów. Rozmowy są zachowane.
+
+Zmiany pojawiają się w dzienniku audytu obszaru roboczego jako `workspace.controls.update`.
 
 ### Stan i operacje
 

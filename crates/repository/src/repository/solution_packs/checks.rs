@@ -116,9 +116,10 @@ pub(super) async fn evaluate_solution_pack_check(
             let Some((extension_id, version_requirement, template)) = requirement else {
                 return Ok(unresolvable());
             };
-            let installed = sqlx::query_as::<_, (Uuid, String, String, Value, bool)>("SELECT i.installed_release_id,r.version,i.state,i.configuration,w.extensions_enabled FROM extension_installations i JOIN installed_extension_releases r ON r.id=i.installed_release_id AND r.workspace_id=i.workspace_id JOIN workspaces w ON w.id=i.workspace_id WHERE i.workspace_id=$1 AND i.extension_id=$2")
+            let installed = sqlx::query_as::<_, (Uuid, String, String, Value, bool, bool)>(concat!("SELECT i.installed_release_id,r.version,i.state,i.configuration,w.extensions_enabled,", crate::repository::extension_allowlist_admits!(), " FROM extension_installations i JOIN installed_extension_releases r ON r.id=i.installed_release_id AND r.workspace_id=i.workspace_id JOIN workspaces w ON w.id=i.workspace_id WHERE i.workspace_id=$1 AND i.extension_id=$2"))
                 .bind(workspace_id).bind(&extension_id).fetch_optional(&mut **tx).await?;
-            let Some((release_id, version, state, configuration, workspace_enabled)) = installed
+            let Some((release_id, version, state, configuration, workspace_enabled, allowlisted)) =
+                installed
             else {
                 return Ok(check_outcome(
                     false,
@@ -152,7 +153,7 @@ pub(super) async fn evaluate_solution_pack_check(
                         installed_ok,
                         &state,
                         workspace_enabled,
-                        extension_policy::allows(&extension_id, release_id),
+                        allowlisted && extension_policy::allows(&extension_id, release_id),
                     );
                     Ok(check_outcome(enabled, "enabled", failure_reason, evidence))
                 }

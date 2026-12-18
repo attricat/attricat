@@ -186,7 +186,7 @@ impl AttricatRepository {
         if !extension_policy::allows(extension_id, expected_release_id) {
             return Err(ExtensionStorageError::Denied);
         }
-        let allowed: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM extension_installations i JOIN extension_grants g ON g.installation_id = i.id JOIN workspaces w ON w.id = i.workspace_id WHERE i.workspace_id = $1 AND i.extension_id = $2 AND i.installed_release_id = $3 AND i.state = 'enabled' AND w.extensions_enabled AND g.grant_kind = 'capability' AND g.grant_id = 'storage.extension')")
+        let allowed: bool = sqlx::query_scalar(concat!("SELECT EXISTS(SELECT 1 FROM extension_installations i JOIN extension_grants g ON g.installation_id = i.id JOIN workspaces w ON w.id = i.workspace_id WHERE i.workspace_id = $1 AND i.extension_id = $2 AND i.installed_release_id = $3 AND i.state = 'enabled' AND ", crate::repository::workspace_admits_installation!(), " AND g.grant_kind = 'capability' AND g.grant_id = 'storage.extension')"))
             .bind(self.workspace_id()).bind(extension_id).bind(expected_release_id).fetch_one(&self.pool).await?;
         allowed.then_some(()).ok_or(ExtensionStorageError::Denied)
     }
@@ -200,7 +200,7 @@ impl AttricatRepository {
         if !extension_policy::allows(extension_id, expected_release_id) {
             return Err(ExtensionStorageError::Denied);
         }
-        let installation_id: Option<Uuid> = sqlx::query_scalar("SELECT i.id FROM extension_installations i JOIN workspaces w ON w.id = i.workspace_id WHERE i.workspace_id = $1 AND i.extension_id = $2 AND i.installed_release_id = $3 AND i.state = 'enabled' AND w.extensions_enabled FOR UPDATE OF i")
+        let installation_id: Option<Uuid> = sqlx::query_scalar(concat!("SELECT i.id FROM extension_installations i JOIN workspaces w ON w.id = i.workspace_id WHERE i.workspace_id = $1 AND i.extension_id = $2 AND i.installed_release_id = $3 AND i.state = 'enabled' AND ", crate::repository::workspace_admits_installation!(), " FOR UPDATE OF i"))
             .bind(self.workspace_id()).bind(extension_id).bind(expected_release_id).fetch_optional(&mut **transaction).await?;
         let Some(installation_id) = installation_id else {
             return Err(ExtensionStorageError::Denied);

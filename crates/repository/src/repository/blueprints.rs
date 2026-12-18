@@ -347,7 +347,7 @@ impl AttricatRepository {
         &self,
     ) -> Result<HashSet<(String, String, String, String)>, RepositoryError> {
         let enabled = sqlx::query_as::<_, (String, Uuid)>(
-            "SELECT i.extension_id, i.installed_release_id FROM extension_installations i JOIN workspaces w ON w.id = i.workspace_id WHERE i.workspace_id = $1 AND i.state = 'enabled' AND w.extensions_enabled",
+            concat!("SELECT i.extension_id, i.installed_release_id FROM extension_installations i JOIN workspaces w ON w.id = i.workspace_id WHERE i.workspace_id = $1 AND i.state = 'enabled' AND ", crate::repository::workspace_admits_installation!(), ""),
         )
         .bind(self.workspace_id.0)
         .fetch_all(&self.pool)

@@ -35,6 +35,8 @@ Public routes that need no credentials: `/health`, `/health/live`, `/health/read
 | --- | --- | --- |
 | `unauthenticated` | 401 | The request has no valid credential. |
 | `forbidden` | 403 | The credential lacks the permission or scope. |
+| `extension_not_allowed` | 403 | The workspace's [extension allowlist](#workspace-controls) leaves the extension out. `details.extension_id` names it. |
+| `agents_disabled` | 403 | The deployment operator turned agents off for the workspace. |
 | `csrf_failed` | 403 | A cookie-authenticated unsafe request has a missing or wrong `X-Attricat-Csrf` header. |
 | `not_found` | 404 | The resource does not exist or is not visible to you. |
 | `payload_too_large` | 413 | The request body is over its limit. |
@@ -476,6 +478,8 @@ See [Translate labels](/builders/translations/).
 
 ### Agents
 
+While the deployment operator has agents off for the workspace, these routes return `403 agents_disabled`.
+
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/agent/conversations` | Create a conversation, optionally about a record (`record_id`, `context_id`). |
@@ -543,6 +547,7 @@ See [Translate labels](/builders/translations/).
 | `POST`, `DELETE` | `/extensions/{id}/grants[/{kind}/{grant_id}]` | Grants. |
 | `GET` | `/extensions/runtime` | Enabled client contributions. |
 | `PUT` | `/workspace/extensions-mode` | `{"enabled": false}` turns off all extensions in the workspace. |
+| `GET` | `/workspace/extension-allowlist` | The extension allowlist the deployment operator set, `{"extension_ids": [...]}`, or `null` without one. Read-only. |
 | `GET`, `PUT` | `/workspace/extension-layout` | Contribution layout. |
 | `GET`, `PUT`, `DELETE` | `/extensions/{id}/secrets[/{name}]` | The extension's secrets: declared and set ones by name on read, values write-only. Needs `extensions.manage`, also to read. |
 | `POST` | `/extensions/{id}/operations` | Start an operation. `{"operation_id", "input", "idempotency_key", "source_reference"?, "destination_reference"?}`. Returns `202` with `id`. |
@@ -608,6 +613,7 @@ These routes run the deployment rather than one workspace, and exist only when t
 | `PUT` | `/operator/workspaces/{id}` | Create a workspace from `name`, `login_identifier`, `owner_email`, and optional `owner_display_name`, and invite its owner. |
 | `GET` | `/operator/workspaces` | Workspaces, oldest first. |
 | `GET` | `/operator/workspaces/{id}` | One workspace, with `has_active_owner` and `owner_invitation_expires_at`. |
+| `GET`, `PUT` | `/operator/workspaces/{id}/controls` | Read or replace the workspace's [controls](#workspace-controls). |
 | `POST` | `/operator/workspaces/{id}/owner-invitation` | Replace the owner invitation, optionally with a new `owner_email` or `owner_display_name`, while the workspace has no active owner. Otherwise returns `409 workspace_owner_exists`. |
 | `GET` | `/operator/workspaces/{id}/agent-usage` | The workspace's agent usage in one month, as `/workspace/agent-usage` reports it, for invoicing. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/agent-budget` | Read or set the monthly agent token budget: `{"monthly_token_budget": 2000000}`, or `null` for none. The field is required. |
@@ -617,6 +623,15 @@ You generate the workspace UUID, so a retry is safe: `201` means it was created,
 A new workspace has no owner until someone accepts the seven-day invitation, and being named grants nothing before that. If the email fails, the invitation is withdrawn and the response is `502 invitation_delivery_failed`, so repeat the request.
 
 Without a budget, which is the default, agent use is unlimited. With one, new agent requests are refused with `409 agent_token_budget_reached` once the month's input and output tokens reach it, while runs already started finish. See [agent usage](/guides/agents/#usage).
+
+#### Workspace controls
+
+`GET /operator/workspaces/{id}/controls` returns `{"extension_allowlist", "agents_enabled"}`. A new workspace has `{"extension_allowlist": null, "agents_enabled": true}`, which works exactly like a self-hosted installation. `PUT` takes both fields and replaces both.
+
+- `extension_allowlist` is `null` for no allowlist, or up to 500 extension IDs; an empty list allows none. The workspace cannot install, upload, upgrade or enable an extension the list leaves out (`403 extension_not_allowed`). An installed extension taken off the list stops running, but keeps its settings, grants and data, and runs again once it is back on the list.
+- `agents_enabled: false` turns agents off: every `/agent` route returns `403 agents_disabled`, queued runs fail instead of starting, and the web app hides agents. Conversations are kept.
+
+Changes appear in the workspace's audit log as `workspace.controls.update`.
 
 ### Health and operations
 

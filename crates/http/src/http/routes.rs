@@ -63,6 +63,7 @@ fn agent_routes() -> Router<AppState> {
             post(agents::reject),
         )
         .route("/agent/smart-fill", post(records::smart_fill_record_form))
+        .route_layer(axum::middleware::from_fn(agents::require_agents_enabled))
 }
 
 /// Extensions: registries, lifecycle, operations, connections and exports.
@@ -140,6 +141,10 @@ fn extensions_routes() -> Router<AppState> {
         .route(
             "/workspace/extensions-mode",
             put(extensions::set_workspace_mode),
+        )
+        .route(
+            "/workspace/extension-allowlist",
+            get(extensions::workspace_extension_allowlist),
         )
         .route(
             "/extensions/{extension_id}",

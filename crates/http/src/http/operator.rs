@@ -31,7 +31,7 @@ use super::{
 };
 use crate::repository::{
     AgentUsageReport, AttricatRepository, NewOperatorWorkspace, OperatorWorkspace, OwnerInvitation,
-    OwnerInvitationPolicy,
+    OwnerInvitationPolicy, WorkspaceControls,
 };
 
 const OWNER_INVITATION_LIFETIME_DAYS: i64 = 7;
@@ -73,6 +73,10 @@ pub(super) fn routes(state: AppState) -> Router<AppState> {
         .route(
             "/operator/workspaces/{workspace_id}/agent-usage",
             get(get_agent_usage),
+        )
+        .route(
+            "/operator/workspaces/{workspace_id}/controls",
+            get(get_workspace_controls).put(put_workspace_controls),
         )
         .route(
             "/operator/workspaces/{workspace_id}/identity-provider",
@@ -175,6 +179,50 @@ async fn list_workspaces(
             .list_operator_workspaces(limit, offset)
             .await?,
         (limit, offset),
+    ))
+}
+
+/// Both fields are required, so a request that names only one cannot reset
+/// the other by leaving it out: `extension_allowlist` is `null` for no
+/// allowlist or an array of extension IDs.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PutWorkspaceControlsRequest {
+    #[serde(deserialize_with = "Option::deserialize")]
+    extension_allowlist: Option<Vec<String>>,
+    agents_enabled: bool,
+}
+
+async fn get_workspace_controls(
+    State(state): State<AppState>,
+    ApiPath(workspace_id): ApiPath<Uuid>,
+) -> Result<Json<WorkspaceControls>, ApiError> {
+    state
+        .repository
+        .operator_workspace_controls(workspace_id)
+        .await?
+        .map(Json)
+        .ok_or_else(|| ApiError::not_found("workspace"))
+}
+
+/// Replaces the workspace's extension allowlist and agent switch. Repeating
+/// the same request changes nothing.
+async fn put_workspace_controls(
+    State(state): State<AppState>,
+    ApiPath(workspace_id): ApiPath<Uuid>,
+    ApiJson(input): ApiJson<PutWorkspaceControlsRequest>,
+) -> Result<Json<WorkspaceControls>, ApiError> {
+    Ok(Json(
+        state
+            .repository
+            .set_operator_workspace_controls(
+                workspace_id,
+                WorkspaceControls {
+                    extension_allowlist: input.extension_allowlist,
+                    agents_enabled: input.agents_enabled,
+                },
+            )
+            .await?,
     ))
 }
 

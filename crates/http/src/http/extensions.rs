@@ -595,6 +595,22 @@ pub(super) async fn remove(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// The operator's extension allowlist for the workspace, read-only, so
+/// administrators can tell why an extension is refused or stopped.
+#[derive(Serialize)]
+pub(super) struct WorkspaceExtensionAllowlistResponse {
+    /// `null` when the workspace has no allowlist.
+    extension_ids: Option<Vec<String>>,
+}
+
+pub(super) async fn workspace_extension_allowlist(
+    ScopedRepository(repository): ScopedRepository,
+) -> Result<Json<WorkspaceExtensionAllowlistResponse>, ApiError> {
+    Ok(Json(WorkspaceExtensionAllowlistResponse {
+        extension_ids: repository.workspace_controls().await?.extension_allowlist,
+    }))
+}
+
 /// Returns only contributions from currently enabled installations.
 pub(super) async fn workspace_extension_layout(
     ScopedRepository(repository): ScopedRepository,

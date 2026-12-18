@@ -95,6 +95,20 @@ pub(super) fn conversation_language(language: &str) -> Result<String, ApiError> 
         .ok_or_else(|| ApiError::invalid_input(format!("unsupported language '{language}'")))
 }
 
+/// Agent routes answer `agents_disabled` while the operator has agents off
+/// for the workspace. Member authorization runs first, so it has inserted the
+/// scoped repository.
+pub(super) async fn require_agents_enabled(
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Result<axum::response::Response, ApiError> {
+    let Some(ScopedRepository(repository)) = request.extensions().get::<ScopedRepository>() else {
+        return Err(ApiError::unauthenticated());
+    };
+    repository.require_agents_enabled().await?;
+    Ok(next.run(request).await)
+}
+
 pub(super) fn configured(
     state: &AppState,
 ) -> Result<&crate::agents::AgentProviderConfig, ApiError> {

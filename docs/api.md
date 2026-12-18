@@ -102,6 +102,7 @@ password, cookie, CSRF, expiry, and revocation contract is documented in
 | `POST` | `/extensions/{extension_id}/{contribution_id}/storage/{release_id}` | Perform a bounded client-mediated extension storage operation. |
 | `POST` | `/extensions/{extension_id}/{contribution_id}/frame-failures` | Count a frame that could not start or stopped working, `{"kind": "start_failed" \| "stopped_working"}`, in `attricat_extension_frame_failures_total`. Only enabled, installed contributions are counted, which keeps the labels bounded; others get `not_found`. Returns `204`. |
 | `PUT` | `/workspace/extensions-mode` | Enable or disable extensions for the current workspace (`extensions.manage`). |
+| `GET` | `/workspace/extension-allowlist` | Read the extension allowlist the [operator](#operator-api) set for the workspace, `{"extension_ids": [...]}`, or `{"extension_ids": null}` without one (`extensions.manage`). Read-only to members. |
 | `GET`, `PUT` | `/workspace/extension-layout` | Read or replace the versioned, host-owned extension outlet layout (`extensions.manage`). Navigation layouts also contain a `promoted` stable-key list; built-ins cannot be referenced. |
 | `GET` | `/extensions/runtime` | Return enabled, client-safe extension contributions, their stable keys, host-computed display order, navigation group, and route target for host-owned navigation links (`records.read`). Pass a published record `blueprint_id` and `blueprint_version` together to overlay that revision's record-owned extension outlets while retaining global workspace rules. |
 | `GET`, `POST` | `/rules` | List rules, one item per rule with its current revision, `enabled` and the blueprint revisions it does not fit (`not_applicable`), or create a disabled rule for a blueprint and optional context (`rules.read` / `rules.manage`). See [Rules](rules.md#blueprint-revisions). |
@@ -1032,6 +1033,7 @@ at the proxy so that only trusted networks reach it.
 | `GET`, `PUT`, `PATCH`, `DELETE` | `/operator/workspaces/{id}/identity-provider` | Manage a workspace's [identity provider](#identity-provider). |
 | `GET` | `/operator/workspaces/{id}/agent-usage` | A workspace's [agent usage](#agent-usage-and-budget) in one month, `?month=YYYY-MM` as for members. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/agent-budget` | Read or set a workspace's monthly agent token budget. |
+| `GET`, `PUT` | `/operator/workspaces/{id}/controls` | Read or replace a workspace's [controls](#workspace-controls): its extension allowlist and agent switch. |
 
 `PUT` takes `name`, `login_identifier`, `owner_email` and an optional
 `owner_display_name`. The caller generates the UUID, which makes a retry safe:
@@ -1056,9 +1058,39 @@ an invitation expired or went to the wrong address. Once the address changes,
 repeat `PUT` requests must name the new one. It returns
 `409 workspace_owner_exists` when the workspace has an active owner.
 
+### Workspace controls
+
+`GET .../controls` returns `{ "extension_allowlist", "agents_enabled" }`. A
+workspace starts with `{"extension_allowlist": null, "agents_enabled": true}`,
+which behaves exactly like a self-hosted installation. `PUT` takes both fields
+and replaces both, so a request cannot reset one by leaving it out; repeating
+a request changes nothing.
+
+- `extension_allowlist` is `null` for no allowlist, or an array of at most 500
+  extension IDs (no release pins), returned sorted and without repeats. An
+  empty array allows no extension. The workspace cannot install (from a
+  registry or by side-loading), upgrade or enable an extension the list leaves
+  out: those requests return `403 extension_not_allowed` with the
+  `extension_id`. An installed extension taken off the list stops running at
+  once, as the [workspace extensions mode](extensions.md#extension-allowlist)
+  stops one: no server operations, schedules, webhooks, event handlers, host
+  calls, storage or client contributions. Its installation state, grants,
+  configuration, secrets and storage are kept, and putting it back on the
+  list restores it as it was. The allowlist narrows the deployment's
+  `EXTENSIONS_MODE` and `EXTENSION_DENYLIST`; it cannot allow what they block.
+- `agents_enabled: false` turns agents off for the workspace. Every
+  [`/agent` route](#agents) returns `403 agents_disabled`, queued runs fail
+  with that code instead of starting, and sessions report
+  `agents_enabled: false` and `capabilities.agents_run: false`, so the web app
+  hides its agent entry points. Conversations and runs are kept.
+
+Workspace administrators see the allowlist read-only at
+`GET /workspace/extension-allowlist` and the agent switch in their session.
+
 The operator's actions appear in the workspace's audit log as
-`workspace.create` and `workspace.owner_invitation.create`, with no actor user
-and `metadata.actor` set to `operator`. The bootstrap workspace is listed like
+`workspace.create`, `workspace.owner_invitation.create` and
+`workspace.controls.update`, with no actor user and `metadata.actor` set to
+`operator`. The bootstrap workspace is listed like
 any other. Workspaces cannot yet be suspended or deleted through this API.
 
 ### Agent usage and budget
@@ -1190,6 +1222,7 @@ results report the same `code`, `message` and `details`.
 | `422` | `https_required` | `field`: the URL that must use HTTPS |
 | none | `export_job_resync_failed` | never an error response: an [export retry](#routes)'s `job_errors` item for a job that could not start a resync, with `job_id` and `job_code`. A cause with a more specific code (such as `not_found`) keeps that code and its details, plus `job_id` and `job_code` |
 | `403` | `data_quality_filter_forbidden` | `permission`: `rules.read`, which a record search's `data_quality` filter requires |
+| `403` | `extension_not_allowed` | `extension_id`: the workspace's [extension allowlist](#workspace-controls) leaves it out |
 
 A failed [record batch](#record-batches) operation keeps that operation's
 status, code and details, and adds `operation_index` and `record_id`.
@@ -1203,8 +1236,8 @@ blocked status change, read the status-transitions route.
 Other codes carry no details. Common ones are `invalid_input`, `bad_request`,
 `not_found`, `forbidden`, `unauthenticated`, `conflict` (a unique value is already
 in use), `stale_record`, `idempotency_key_reused`,
-`payload_too_large`, `rate_limited`, `storage_unavailable` and
-`internal_error`.
+`payload_too_large`, `rate_limited`, `storage_unavailable`, `agents_disabled`
+(the operator turned agents off for the workspace) and `internal_error`.
 
 ## Record system annotations
 
@@ -1445,7 +1478,9 @@ example, `RUST_LOG=api=debug`) to control output verbosity.
 
 ## Agents
 
-Agent routes require `agents.run`. `POST /agent/conversations` creates a
+Agent routes require `agents.run`, and return `403 agents_disabled` while the
+[operator](#workspace-controls) has agents off for the workspace.
+`POST /agent/conversations` creates a
 conversation. `GET /agent/conversations/search` pages them newest first
 (`q`, `cursor`): conversations not about a record unless `scope=all`, or with
 `record_id` (optionally `context_id`, and `records.read` on the record) the

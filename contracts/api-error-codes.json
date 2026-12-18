@@ -2,6 +2,7 @@
   "codes": [
     "account_change_refused",
     "agent_token_budget_reached",
+    "agents_disabled",
     "ambiguous_reverse_relationship",
     "annotation_namespace_adoption_required",
     "annotation_revision_conflict",
@@ -61,6 +62,7 @@
     "extension_destination_mismatch",
     "extension_destination_unapproved",
     "extension_input_file_unavailable",
+    "extension_not_allowed",
     "file_attribute_readonly",
     "file_cardinality_exceeded",
     "file_count_exceeded",

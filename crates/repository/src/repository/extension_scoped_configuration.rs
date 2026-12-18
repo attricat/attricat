@@ -64,7 +64,7 @@ impl AttricatRepository {
         // stale invocation cannot restore configuration for a revoked release.
         let mut transaction = self.pool.begin().await?;
         let installation_id: Option<Uuid> = sqlx::query_scalar(
-            "SELECT i.id FROM extension_installations i JOIN workspaces w ON w.id = i.workspace_id WHERE i.workspace_id = $1 AND i.extension_id = $2 AND i.installed_release_id = $3 AND i.state = 'enabled' AND w.extensions_enabled FOR UPDATE OF i FOR SHARE OF w",
+            concat!("SELECT i.id FROM extension_installations i JOIN workspaces w ON w.id = i.workspace_id WHERE i.workspace_id = $1 AND i.extension_id = $2 AND i.installed_release_id = $3 AND i.state = 'enabled' AND ", crate::repository::workspace_admits_installation!(), " FOR UPDATE OF i FOR SHARE OF w"),
         )
         .bind(self.workspace_id())
         .bind(extension_id)

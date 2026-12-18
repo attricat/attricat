@@ -42,6 +42,9 @@ pub(in crate::http) struct SessionResponse {
     /// Whether this deployment has an agent provider. Without one, nothing
     /// can run an agent, whatever the caller's permissions.
     pub(super) agents_configured: bool,
+    /// Whether the operator lets this workspace use agents. When `false`,
+    /// agent routes answer `agents_disabled` and the web app hides agents.
+    pub(super) agents_enabled: bool,
 }
 
 #[derive(Serialize)]
@@ -184,7 +187,8 @@ async fn session_response_payload_with_identifier(
         password_change_available,
         account,
         avatar,
-        capabilities,
+        mut capabilities,
+        controls,
     ) = tokio::try_join!(
         login_identifier,
         async { Ok(state.repository.workspace_name(workspace_id).await?) },
@@ -192,7 +196,19 @@ async fn session_response_payload_with_identifier(
         async { Ok(state.repository.user_account(user_id).await?) },
         async { Ok(state.repository.own_avatar(user_id, workspace_id).await?) },
         session_capabilities(state, user_id, workspace_id),
+        async {
+            state
+                .repository
+                .operator_workspace_controls(workspace_id)
+                .await?
+                .ok_or_else(|| ApiError::not_found("workspace"))
+        },
     )?;
+    // Nobody runs an agent while the operator has agents off, so the web app
+    // hides every place that starts one.
+    if !controls.agents_enabled {
+        capabilities.restrict(|permission| permission != Permission::AgentsRun);
+    }
     Ok(SessionResponse {
         user_id,
         display_name: account.display_name,
@@ -208,6 +224,7 @@ async fn session_response_payload_with_identifier(
         password_change_available,
         capabilities,
         agents_configured: state.agent_provider.is_some(),
+        agents_enabled: controls.agents_enabled,
     })
 }
 

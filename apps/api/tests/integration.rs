@@ -130,6 +130,7 @@ mod upload_intents;
 mod values;
 mod worker_hardening;
 mod workflows;
+mod workspace_controls;
 mod workspace_custom_roles;
 mod workspace_isolation;
 mod workspace_members_invitations;

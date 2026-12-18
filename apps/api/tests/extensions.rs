@@ -25,6 +25,7 @@ use support::{
 };
 use uuid::Uuid;
 
+mod allowlist;
 mod artifacts_transfers;
 mod attricat_data;
 mod client_contributions;
