@@ -297,9 +297,13 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
                     .await?;
             }
             None => {
+                // A suspended workspace says so, as its discovery does.
                 Self::lock_workspace_for_session_on(&mut tx, workspace_id)
                     .await
-                    .map_err(|_| RepositoryError::NotFound("workspace"))?;
+                    .map_err(|error| match error {
+                        RepositoryError::NotFound(_) => RepositoryError::NotFound("workspace"),
+                        error => error,
+                    })?;
             }
         }
         self.issue_login_session_on(&mut tx, id, &ticket, workspace_id, new)
