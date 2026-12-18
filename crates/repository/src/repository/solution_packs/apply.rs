@@ -88,12 +88,13 @@ impl AttricatRepository {
         ) {
             return Err(RepositoryError::SolutionPackApplicationInvalid);
         }
-        let resumable_until = application.2.ok_or_else(|| {
-            RepositoryError::InvalidSolutionPackPlan(
-                "only sample-selected applications can be abandoned".into(),
-            )
-        })?;
         if require_expired {
+            // Only sample-selected applications have a resumability deadline;
+            // any other application stays resumable until someone abandons it.
+            let Some(resumable_until) = application.2 else {
+                tx.commit().await?;
+                return Ok(false);
+            };
             let deadline_elapsed: bool = sqlx::query_scalar("SELECT $1 <= clock_timestamp()")
                 .bind(resumable_until)
                 .fetch_one(&mut *tx)

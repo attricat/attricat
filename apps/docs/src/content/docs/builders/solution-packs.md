@@ -142,7 +142,7 @@ Inspection rejects a pack whose samples set a status or a user or team assignmen
 
 The first plan with samples selected reserves that exact combination of release, archive, and dataset. A second plan cannot select the same combination, even after expiry or abandonment; changing the prefix does not reset the reservation. Retry the original plan. If it expires before application starts, coordinate a new release with the publisher.
 
-A started sample-selected application has a fixed 30-day resumability window. To permanently stop it:
+A started sample-selected application has a fixed 30-day resumability window. To permanently stop it, or any other application that cannot finish:
 
 ```sh
 acli solution-pack applications abandon <application-id>

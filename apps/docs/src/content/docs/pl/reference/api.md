@@ -594,7 +594,7 @@ Gdy operator wdrożenia wyłączył agentów w obszarze roboczym, te trasy zwrac
 | `GET` | `/solution-packs/plans/{id}` | Odczytuje plan. |
 | `POST` | `/solution-packs/plans/{id}/apply` | Stosuje plan. |
 | `GET` | `/solution-packs/applications[/{id}]` | Historia zastosowań. |
-| `POST` | `/solution-packs/applications/{id}/abandon` | Trwale zatrzymuje niedokończone zastosowanie z danymi przykładowymi. Zobacz [Pakiety rozwiązań](/pl/builders/solution-packs/). |
+| `POST` | `/solution-packs/applications/{id}/abandon` | Trwale zatrzymuje niedokończone zastosowanie. Zobacz [Pakiety rozwiązań](/pl/builders/solution-packs/). |
 | `GET`, `POST` | `/solution-packs/applications/{id}/checks` | Wykonania kontroli. |
 | `GET` | `/solution-packs/applications/{id}/checks/{run_id}` | Jedno wykonanie kontroli. |
 | `GET` | `/presentation-assets[/{id}[/content]]` | Zasoby prezentacyjne. |

@@ -558,7 +558,7 @@ Solution-pack inspection, planning, application, checks, and history are perform
 only by the authenticated server; the CLI neither unpacks nor validates the archive
 and prints only the server's safe, bounded JSON response. `solution-pack apply`
 accepts only a UUID plan ID and has no flags that can alter the persisted plan.
-`applications abandon` permanently stops a resumable sample-selected application;
+`applications abandon` permanently stops an unfinished application;
 `checks rerun`, `checks list`, and `checks get` evaluate or read informational,
 non-mutating setup checks. History contains provenance and step results but no
 blueprint source or normalized resource payloads. `presentation-asset list` and

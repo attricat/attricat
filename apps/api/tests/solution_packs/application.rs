@@ -656,3 +656,65 @@ async fn failed_step_is_durable_and_retry_resumes_without_duplicate_completed_re
     );
     server.abort();
 }
+
+/// Issue #603: an application without sample data has no resumability
+/// deadline, and it could not be abandoned, which left a stuck run with no way
+/// out.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn an_application_without_sample_data_can_be_abandoned(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let plan = create_plan(&client, &base_url, valid_archive(), "stuck").await;
+    assert_eq!(plan.status(), StatusCode::CREATED);
+    let plan = plan.json::<Value>().await.unwrap();
+    let application = apply_plan(&client, &base_url, plan["id"].as_str().unwrap()).await;
+    assert_eq!(application.status(), StatusCode::OK);
+    let application = application.json::<Value>().await.unwrap();
+    assert!(application["resumable_until"].is_null());
+    let application_id = Uuid::parse_str(application["id"].as_str().unwrap()).unwrap();
+    let abandon = |id: Uuid| {
+        client
+            .post(format!(
+                "{base_url}/solution-packs/applications/{id}/abandon"
+            ))
+            .send()
+    };
+
+    // A completed application stays completed.
+    let refused = abandon(application_id).await.unwrap();
+    assert_eq!(refused.status(), StatusCode::CONFLICT);
+
+    sqlx::query(
+        "UPDATE solution_pack_applications SET state='failed',completed_at=NULL WHERE id=$1",
+    )
+    .bind(application_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let abandoned = abandon(application_id).await.unwrap();
+    assert_eq!(abandoned.status(), StatusCode::OK);
+    let abandoned = abandoned.json::<Value>().await.unwrap();
+    assert_eq!(abandoned["state"], "abandoned");
+    assert_eq!(abandoned["diagnostic_code"], "abandoned_by_administrator");
+
+    // Housekeeping leaves a stuck application without a deadline alone.
+    sqlx::query(
+        "UPDATE solution_pack_applications SET state='failed',abandoned_at=NULL WHERE id=$1",
+    )
+    .bind(application_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    AttricatRepository::new(pool.clone(), bootstrap_workspace_id())
+        .cleanup_solution_pack_sample_staging()
+        .await
+        .unwrap();
+    let state: String =
+        sqlx::query_scalar("SELECT state FROM solution_pack_applications WHERE id=$1")
+            .bind(application_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(state, "failed");
+    server.abort();
+}

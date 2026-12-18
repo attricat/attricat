@@ -142,7 +142,7 @@ Sprawdzanie (`inspect`) odrzuca pakiet, którego rekordy przykładowe ustawiają
 
 Pierwszy plan z danymi przykładowymi rezerwuje dokładnie tę kombinację wydania, archiwum i zestawu danych. Drugi plan nie może wybrać tej samej kombinacji, nawet po wygaśnięciu lub porzuceniu pierwszego; zmiana prefiksu nie usuwa rezerwacji. Ponawiaj oryginalny plan. Jeśli wygaśnie przed rozpoczęciem stosowania, uzgodnij nowe wydanie z wydawcą.
 
-Stosowanie pakietu z danymi przykładowymi można wznowić przez 30 dni od rozpoczęcia. Aby trwale je zatrzymać:
+Stosowanie pakietu z danymi przykładowymi można wznowić przez 30 dni od rozpoczęcia. Aby trwale je zatrzymać, podobnie jak każde inne zastosowanie, którego nie da się dokończyć:
 
 ```sh
 acli solution-pack applications abandon <application-id>

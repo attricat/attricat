@@ -594,7 +594,7 @@ While the deployment operator has agents off for the workspace, these routes ret
 | `GET` | `/solution-packs/plans/{id}` | Read a plan. |
 | `POST` | `/solution-packs/plans/{id}/apply` | Apply. |
 | `GET` | `/solution-packs/applications[/{id}]` | Application history. |
-| `POST` | `/solution-packs/applications/{id}/abandon` | Permanently stop an unfinished application with sample data. See [Solution packs](/builders/solution-packs/). |
+| `POST` | `/solution-packs/applications/{id}/abandon` | Permanently stop an unfinished application. See [Solution packs](/builders/solution-packs/). |
 | `GET`, `POST` | `/solution-packs/applications/{id}/checks` | Check runs. |
 | `GET` | `/solution-packs/applications/{id}/checks/{run_id}` | One check run. |
 | `GET` | `/presentation-assets[/{id}[/content]]` | Presentation assets. |

@@ -298,7 +298,10 @@ subject to its application-specific retention deadline.
 A stale plan cannot silently overwrite changed workspace state. Review the
 application's completed steps and diagnostic before planning again. If a later
 step fails permanently, previously completed writes remain in the workspace;
-Attricat does not roll them back.
+Attricat does not roll them back. To give up on an application that cannot
+finish, abandon it with `acli solution-pack applications abandon
+<application-id>`; its completed writes stay, and a new plan can then be
+applied.
 
 Sample-selected plans have additional identity and recovery constraints. Do not
 create a fresh plan expecting it to replay the same dataset. See
