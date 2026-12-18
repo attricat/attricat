@@ -620,6 +620,8 @@ These routes run the deployment rather than one workspace, and exist only when t
 | `GET` | `/operator/workspaces` | Workspaces, oldest first. |
 | `GET` | `/operator/workspaces/{id}` | One workspace, with `has_active_owner` and `owner_invitation_expires_at`. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/controls` | Read or replace the workspace's [controls](#workspace-controls). |
+| `GET`, `PUT`, `DELETE` | `/operator/workspaces/{id}/sample-accounts` | Read, give or withdraw a demo workspace's [sample accounts](#demo-workspaces). |
+| `POST` | `/operator/workspaces/{id}/demo-reset` | [Reset a demo workspace](#demo-workspaces) and install its solution pack again. |
 | `POST` | `/operator/workspaces/{id}/owner-invitation` | Replace the owner invitation, optionally with a new `owner_email` or `owner_display_name`, while the workspace has no active owner. Otherwise returns `409 workspace_owner_exists`. |
 | `GET` | `/operator/workspaces/{id}/agent-usage` | The workspace's agent usage in one month, as `/workspace/agent-usage` reports it, for invoicing. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/agent-budget` | Read or set the monthly agent token budget: `{"monthly_token_budget": 2000000}`, or `null` for none. The field is required. |
@@ -672,12 +674,27 @@ The export routes work for any workspace that is not being deleted, including a 
 
 #### Workspace controls
 
-`GET /operator/workspaces/{id}/controls` returns `{"extension_allowlist", "agents_enabled"}`. A new workspace has `{"extension_allowlist": null, "agents_enabled": true}`, which works exactly like a self-hosted installation. `PUT` takes both fields and replaces both.
+`GET /operator/workspaces/{id}/controls` returns `{"extension_allowlist", "agents_enabled", "demo"}`. A new workspace has `{"extension_allowlist": null, "agents_enabled": true, "demo": false}`, which works exactly like a self-hosted installation. `PUT` takes every field and replaces them all.
 
 - `extension_allowlist` is `null` for no allowlist, or up to 500 extension IDs; an empty list allows none. The workspace cannot install, upload, upgrade or enable an extension the list leaves out (`403 extension_not_allowed`). An installed extension taken off the list stops running, but keeps its settings, grants and data, and runs again once it is back on the list.
 - `agents_enabled: false` turns agents off: every `/agent` route returns `403 agents_disabled`, queued runs fail instead of starting, and the web app hides agents. Conversations are kept.
+- `demo: true` makes the workspace a [public demo](#demo-workspaces). Other workspaces are unaffected.
 
 Changes appear in the workspace's audit log as `workspace.controls.update`.
+
+#### Demo workspaces
+
+A public demo can be one workspace of a shared installation. Visitors sign in with sample accounts whose password the sign-in page shows, so the demo refuses what would let one visitor lock out the others, send email or run code on the server.
+
+In a demo workspace these requests return `403 disabled_in_demo`: installing, uploading or upgrading extensions, adding extension registries, applying a pack that installs extensions, changing members, role grants, ownership and invitations, creating users, single sign-on settings and linking, the two-step login requirement, and changing a password or two-step login. Its sign-in page offers no single sign-on, and its agent can only read.
+
+Passwords and two-step login belong to an account, not a workspace. They are refused for a *demo account* everywhere: a sample account, or an account whose only workspaces are demos. A password reset for a demo account answers like any other but sends no email. Someone who is also a member of a normal workspace changes them from there.
+
+`PUT /operator/workspaces/{id}/sample-accounts` gives a demo workspace the accounts `viewer@<identifier>`, `editor@<identifier>` and `admin@<identifier>`, with that built-in role, where `<identifier>` is the workspace's sign-in identifier. Send `{"password": "..."}`, or `{}` to have one generated; the response lists the accounts and the password, and `GET` reads them back. The sign-in page at `/login/<identifier>` then offers them, with the editor selected. No other workspace's sign-in page shows them. A sample account cannot be a member of another workspace: the request returns `409 sample_account_taken` when an address belongs to someone in another workspace, and a sample account cannot accept another workspace's invitation. `DELETE` withdraws the accounts. Demo cannot be turned off while a workspace has sample accounts (`409 demo_sample_accounts_exist`).
+
+`POST /operator/workspaces/{id}/demo-reset` returns a demo workspace to its starting state, for example from a timer. The body is `{"solution_pack": {"pack_id", "include_sample_data"}}`, naming a pack of the catalog, or `{"solution_pack": null}` for an empty workspace. It deletes the catalog as a [catalog reset](/builders/solution-packs/#start-over) does, with every agent conversation, revokes the sample accounts' API tokens and clears their names, preferences and avatars, then installs the pack again as [above](#solution-pack-installs). Poll the returned `solution_pack_install` until it finishes. Roles, teams, installed extensions and workspace settings outside the catalog stay. A reset while the previous install still runs returns `409 solution_pack_install_running`, and a workspace that is not a demo returns `409 workspace_not_demo`.
+
+The whole-deployment switch `ATTRICAT_DEMO_MODE` applies the same rules to every workspace and turns the operator API off.
 
 ### Health and operations
 

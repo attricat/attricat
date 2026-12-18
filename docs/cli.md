@@ -66,7 +66,7 @@ acli auth display-name <name>
 acli auth avatar set --file avatar.png
 acli auth avatar remove
 acli auth access --permission <code> --kind record|blueprint|context --id <id> [--id <id> ...]
-acli auth sample-logins
+acli auth sample-logins [--login-identifier <identifier>]
 acli metrics get --output metrics.prom
 
 acli audit list [--limit <n>] [--offset <n>] [--occurred-after <rfc3339>] [--occurred-before <rfc3339>] [--actor-user-id <uuid>] [--action-category <category>] [--target-type <type>] [--executor-type human|agent] [--agent-run-id <uuid>] [--agent-tool-call-id <uuid>]

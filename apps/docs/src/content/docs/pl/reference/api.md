@@ -620,6 +620,8 @@ Te trasy obsługują całe wdrożenie, a nie jeden obszar roboczy, i istnieją t
 | `GET` | `/operator/workspaces` | Obszary robocze, od najstarszego. |
 | `GET` | `/operator/workspaces/{id}` | Jeden obszar roboczy z `has_active_owner` i `owner_invitation_expires_at`. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/controls` | Odczytaj lub zastąp [ustawienia obszaru roboczego](#ustawienia-obszaru-roboczego). |
+| `GET`, `PUT`, `DELETE` | `/operator/workspaces/{id}/sample-accounts` | Odczytaj, nadaj lub wycofaj [konta przykładowe](#demonstracyjne-obszary-robocze) demonstracyjnego obszaru roboczego. |
+| `POST` | `/operator/workspaces/{id}/demo-reset` | [Przywróć demonstracyjny obszar roboczy](#demonstracyjne-obszary-robocze) do stanu początkowego i ponownie zainstaluj jego pakiet rozwiązania. |
 | `POST` | `/operator/workspaces/{id}/owner-invitation` | Zastąp zaproszenie właściciela, opcjonalnie nowym `owner_email` lub `owner_display_name`, dopóki obszar roboczy nie ma aktywnego właściciela. W przeciwnym razie zwraca `409 workspace_owner_exists`. |
 | `GET` | `/operator/workspaces/{id}/agent-usage` | Użycie agenta w obszarze roboczym w jednym miesiącu, tak jak podaje je `/workspace/agent-usage`, do rozliczeń. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/agent-budget` | Odczytaj lub ustaw miesięczny budżet tokenów agenta: `{"monthly_token_budget": 2000000}` albo `null`, aby go nie było. Pole jest wymagane. |
@@ -672,12 +674,27 @@ Trasy eksportu działają dla każdego obszaru roboczego, który nie jest usuwan
 
 #### Ustawienia obszaru roboczego
 
-`GET /operator/workspaces/{id}/controls` zwraca `{"extension_allowlist", "agents_enabled"}`. Nowy obszar roboczy ma `{"extension_allowlist": null, "agents_enabled": true}`, co działa dokładnie jak instalacja we własnej infrastrukturze. `PUT` przyjmuje oba pola i zastępuje oba.
+`GET /operator/workspaces/{id}/controls` zwraca `{"extension_allowlist", "agents_enabled", "demo"}`. Nowy obszar roboczy ma `{"extension_allowlist": null, "agents_enabled": true, "demo": false}`, co działa dokładnie jak instalacja we własnej infrastrukturze. `PUT` przyjmuje wszystkie pola i zastępuje je wszystkie.
 
 - `extension_allowlist` to `null`, gdy listy nie ma, albo do 500 identyfikatorów rozszerzeń; pusta lista nie dopuszcza żadnego. W obszarze roboczym nie można zainstalować, przesłać, zaktualizować ani włączyć rozszerzenia spoza listy (`403 extension_not_allowed`). Zainstalowane rozszerzenie usunięte z listy przestaje działać, ale zachowuje ustawienia, uprawnienia i dane, i znów działa po powrocie na listę.
 - `agents_enabled: false` wyłącza agentów: każda trasa `/agent` zwraca `403 agents_disabled`, zakolejkowane przebiegi kończą się błędem zamiast się rozpocząć, a aplikacja internetowa ukrywa agentów. Rozmowy są zachowane.
+- `demo: true` czyni obszar roboczy [publicznym demo](#demonstracyjne-obszary-robocze). Inne obszary robocze działają bez zmian.
 
 Zmiany pojawiają się w dzienniku audytu obszaru roboczego jako `workspace.controls.update`.
+
+#### Demonstracyjne obszary robocze
+
+Publiczne demo może być jednym z obszarów roboczych wspólnej instalacji. Odwiedzający logują się na konta przykładowe, których hasło pokazuje strona logowania, dlatego demo odrzuca to, co pozwoliłoby jednemu odwiedzającemu zablokować innych, wysłać e-mail albo uruchomić kod na serwerze.
+
+W demonstracyjnym obszarze roboczym te żądania zwracają `403 disabled_in_demo`: instalowanie, przesyłanie i aktualizowanie rozszerzeń, dodawanie rejestrów rozszerzeń, stosowanie pakietu, który instaluje rozszerzenia, zmiany członków, przypisań ról, właściciela i zaproszeń, tworzenie użytkowników, ustawienia i łączenie logowania jednokrotnego, wymóg logowania dwuetapowego oraz zmiana hasła lub logowania dwuetapowego. Jego strona logowania nie oferuje logowania jednokrotnego, a agent może tylko czytać.
+
+Hasła i logowanie dwuetapowe należą do konta, a nie do obszaru roboczego. Dla *konta demonstracyjnego* są odrzucane wszędzie: to konto przykładowe albo konto, którego wszystkie obszary robocze są demonstracyjne. Reset hasła konta demonstracyjnego odpowiada jak każdy inny, ale nie wysyła e-maila. Osoba, która jest też członkiem zwykłego obszaru roboczego, zmienia je stamtąd.
+
+`PUT /operator/workspaces/{id}/sample-accounts` nadaje demonstracyjnemu obszarowi roboczemu konta `viewer@<identyfikator>`, `editor@<identyfikator>` i `admin@<identyfikator>` z odpowiednią rolą wbudowaną, gdzie `<identyfikator>` to identyfikator logowania obszaru roboczego. Wyślij `{"password": "..."}` albo `{}`, aby hasło zostało wygenerowane; odpowiedź wymienia konta i hasło, a `GET` odczytuje je ponownie. Strona logowania `/login/<identyfikator>` oferuje je wtedy z wybranym kontem edytora. Strona logowania żadnego innego obszaru roboczego ich nie pokazuje. Konto przykładowe nie może być członkiem innego obszaru roboczego: żądanie zwraca `409 sample_account_taken`, gdy adres należy do kogoś w innym obszarze roboczym, a konto przykładowe nie może przyjąć zaproszenia do innego obszaru roboczego. `DELETE` wycofuje konta. Trybu demonstracyjnego nie można wyłączyć, dopóki obszar roboczy ma konta przykładowe (`409 demo_sample_accounts_exist`).
+
+`POST /operator/workspaces/{id}/demo-reset` przywraca demonstracyjny obszar roboczy do stanu początkowego, na przykład z zadania uruchamianego cyklicznie. Treść to `{"solution_pack": {"pack_id", "include_sample_data"}}` z pakietem z katalogu albo `{"solution_pack": null}` dla pustego obszaru roboczego. Żądanie usuwa katalog tak jak [reset katalogu](/pl/builders/solution-packs/#zacznij-od-nowa), razem ze wszystkimi rozmowami z agentem, unieważnia tokeny API kont przykładowych i czyści ich nazwy, preferencje i awatary, a potem ponownie instaluje pakiet jak [wyżej](#instalacja-pakietów-rozwiązań). Odpytuj zwrócone `solution_pack_install`, aż instalacja się zakończy. Role, zespoły, zainstalowane rozszerzenia i ustawienia obszaru roboczego spoza katalogu zostają. Reset w czasie, gdy poprzednia instalacja wciąż trwa, zwraca `409 solution_pack_install_running`, a obszar roboczy, który nie jest demonstracyjny, zwraca `409 workspace_not_demo`.
+
+Przełącznik całego wdrożenia `ATTRICAT_DEMO_MODE` stosuje te same zasady do każdego obszaru roboczego i wyłącza API operatora.
 
 ### Stan i operacje
 

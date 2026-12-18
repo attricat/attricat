@@ -142,7 +142,7 @@ password, cookie, CSRF, expiry, and revocation contract is documented in
 | `POST` | `/extensions/{extension_id}/annotation-namespace/records/{record_id}` | Operator repair or cleanup of one claimed namespace on a record using the extension annotation patch shape (`extensions.manage` and `records.write` on the record). |
 | `POST` | `/auth/discover` | Resolve a normalized workspace identifier and return its display `name` and sign-in methods; rate-limited and intentionally minimal. The name is public to anyone who knows the identifier, as the sign-in page shows it. |
 | `GET` | `/client-config` | Public settings the web app loads before it renders: `default_language` (`en`, `pl` or `null`, from `ATTRICAT_DEFAULT_LANGUAGE`) and `sign_in_workspace` (the bootstrap sign-in identifier when `ATTRICAT_SINGLE_WORKSPACE` or demo mode is on, otherwise `null`), `faro` (browser telemetry, or `null`) and `web_url` (the origin from `ATTRICAT_WEB_URL`, or `null`). |
-| `GET` | `/auth/sample-logins` | Return the sample accounts, their shared password and the workspace identifier when `ATTRICAT_SAMPLE_ACCOUNTS` or `ATTRICAT_DEMO_MODE` is on, otherwise `null`. Demo mode also rejects password reset and member, role-grant, ownership, invitation and user-creation changes with `403 disabled_in_demo`. |
+| `GET` | `/auth/sample-logins` | Return the sample accounts, their shared password and the workspace identifier when `ATTRICAT_SAMPLE_ACCOUNTS` or `ATTRICAT_DEMO_MODE` is on, otherwise `null`. With `?login_identifier=`, return them only for that workspace: the deployment's when the identifier is theirs, otherwise those of a [demo workspace](demo-workspaces.md#sample-accounts) with sample accounts (`demo: true`), otherwise `null`. Demo mode and demo workspaces also reject password reset and member, role-grant, ownership, invitation and user-creation changes with `403 disabled_in_demo`; see [Demo workspaces](demo-workspaces.md). |
 | `POST` | `/auth/login` | Sign in with `email` and `password`. An optional `login_identifier` names the workspace; without it the account's only workspace is used, or the next step offers its workspaces. An optional `invitation_secret` accepts that workspace's invitation in the same step, for someone not yet a member. Returns the session, or `{ "sign_in_step": "two_step" \| "choose_workspace", "ticket", "expires_at" }` (with `workspaces` for a choice). Wrong or unknown credentials and unknown identifiers return the same `401 invalid_credentials`. See [Workspace sign-in routing](authentication.md#workspace-sign-in-routing) and [Sign-in throttling](authentication.md#sign-in-throttling). |
 | `POST` | `/auth/login/two-step` | `{ "ticket", "code" }`: an authenticator or recovery code for a sign-in that asked for one. Returns the session or the workspace choice; `422 two_step_code_invalid`, or `410 sign_in_expired` once the ticket is spent, expired or out of tries. |
 | `POST` | `/auth/login/workspace` | `{ "ticket", "workspace_id" }`: the workspace an authenticated sign-in enters. `404` for a workspace the account is not in, `410 sign_in_expired` for a spent ticket. |
@@ -1087,7 +1087,9 @@ at the proxy so that only trusted networks reach it.
 | `GET`, `PUT`, `PATCH`, `DELETE` | `/operator/workspaces/{id}/identity-provider` | Manage a workspace's [identity provider](#identity-provider). |
 | `GET` | `/operator/workspaces/{id}/agent-usage` | A workspace's [agent usage](#agent-usage-and-budget) in one month, `?month=YYYY-MM` as for members. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/agent-budget` | Read or set a workspace's monthly agent token budget. |
-| `GET`, `PUT` | `/operator/workspaces/{id}/controls` | Read or replace a workspace's [controls](#workspace-controls): its extension allowlist and agent switch. |
+| `GET`, `PUT` | `/operator/workspaces/{id}/controls` | Read or replace a workspace's [controls](#workspace-controls): its extension allowlist, agent switch and demo switch. |
+| `GET`, `PUT`, `DELETE` | `/operator/workspaces/{id}/sample-accounts` | Read, give or withdraw a demo workspace's [sample accounts](demo-workspaces.md#sample-accounts) and their shared password. |
+| `POST` | `/operator/workspaces/{id}/demo-reset` | [Reset a demo workspace](demo-workspaces.md#resetting-a-demo) to its starting state and reinstall its solution pack. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/sign-in-domains` | Read or replace `{ "domains": [...] }`, the email domains whose single sign-on starts in this workspace (at most 50). Domains are lowercased and deduplicated; `422 invalid_sign_in_domain` for one that is not a domain name, `409 sign_in_domain_taken` when another workspace has it. Audited as `workspace.sign_in_domains.update`. See [Email-domain routing](authentication.md#email-domain-routing). |
 | `GET` | `/operator/solution-packs/catalog` | The [solution packs](#solution-pack-installs) this installation can install. |
 | `POST` | `/operator/workspaces/{id}/solution-pack-installs` | Plan a catalog pack and start applying it, or return the install an identical earlier request started. |
@@ -1126,10 +1128,11 @@ repeat `PUT` requests must name the new one. It returns
 
 ### Workspace controls
 
-`GET .../controls` returns `{ "extension_allowlist", "agents_enabled" }`. A
-workspace starts with `{"extension_allowlist": null, "agents_enabled": true}`,
-which behaves exactly like a self-hosted installation. `PUT` takes both fields
-and replaces both, so a request cannot reset one by leaving it out; repeating
+`GET .../controls` returns `{ "extension_allowlist", "agents_enabled", "demo" }`.
+A workspace starts with
+`{"extension_allowlist": null, "agents_enabled": true, "demo": false}`, which
+behaves exactly like a self-hosted installation. `PUT` takes every field and
+replaces them all, so a request cannot reset one by leaving it out; repeating
 a request changes nothing.
 
 - `extension_allowlist` is `null` for no allowlist, or an array of at most 500
@@ -1149,13 +1152,20 @@ a request changes nothing.
   with that code instead of starting, and sessions report
   `agents_enabled: false` and `capabilities.agents_run: false`, so the web app
   hides its agent entry points. Conversations and runs are kept.
+- `demo: true` makes the workspace a public demo: the requests
+  `ATTRICAT_DEMO_MODE` refuses return `403 disabled_in_demo` in it, and its
+  agent can only read. Other workspaces are unaffected. Turning it off while
+  the workspace has sample accounts returns `409 demo_sample_accounts_exist`.
+  See [Demo workspaces](demo-workspaces.md).
 
 Workspace administrators see the allowlist read-only at
 `GET /workspace/extension-allowlist` and the agent switch in their session.
 
 The operator's actions appear in the workspace's audit log as
 `workspace.create`, `workspace.owner_invitation.create` and
-`workspace.controls.update` and `workspace.usage_limits.update`, with no actor
+`workspace.controls.update`, `workspace.usage_limits.update`,
+`workspace.sample_accounts.set`, `workspace.sample_accounts.withdraw` and
+`workspace.demo_reset`, with no actor
 user and `metadata.actor` set to `operator`. The bootstrap workspace is listed like
 any other.
 
@@ -1426,6 +1436,8 @@ results report the same `code`, `message` and `details`.
 | `409` | `record_locked` | `attribute`, `context`, `status` (the locking status) |
 | `422` | `solution_pack_not_in_catalog` | `pack_id`: the pack the operator asked for; see [Solution pack installs](#solution-pack-installs) |
 | `409` | `solution_pack_install_conflict` | `install_id`, `pack_id` and `include_sample_data` of the workspace's existing install |
+| `409` | `solution_pack_install_running` | `install_id`: the workspace's install still running; see [Resetting a demo](demo-workspaces.md#resetting-a-demo) |
+| `409` | `sample_account_taken` | `email`: a sample account address that belongs to a member or invitee of another workspace |
 | `409` | `solution_pack_install_blocked` | `plan_id` and `findings`: the plan's `conflicts` and blocked `extension_requirements` |
 | `409` | `agent_token_budget_reached` | `budget_tokens` and `used_tokens`: the workspace's monthly agent token budget and this month's tokens; see [Agent usage and budget](#agent-usage-and-budget) |
 | `409` | `workspace_export_not_ready` | `status`: the export's status, `expired` also for a `ready` export past `expires_at`; see [Workspace exports](#workspace-exports) |

@@ -52,6 +52,8 @@ runs the ignored RustFS compatibility test.
   events that notify people, and how to add a producer.
 - [Workspace usage and limits](usage-limits.md): what counts as a record or
   stored byte, per-workspace limits, the grace period, and warnings.
+- [Demo workspaces](demo-workspaces.md): the per-workspace demo switch, what
+  it refuses, sample accounts and resetting a demo on a timer.
 - [Workflows](workflows.md): versioned triggers and bounded record actions.
 - [Rules](rules.md): blueprint checks and finding lifecycles.
 - [Extensions](extensions.md): manifest, permissions, runtime, lifecycle and

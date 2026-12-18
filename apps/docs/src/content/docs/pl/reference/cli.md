@@ -170,7 +170,7 @@ acli auth display-name <name>
 acli auth avatar set --file avatar.png
 acli auth avatar remove
 acli auth access --permission <code> --kind record|blueprint|context --id <id> [--id <id> ...]
-acli auth sample-logins
+acli auth sample-logins [--login-identifier <identifier>]
 acli token list
 acli token create --label <label> --permissions <json> [--expires-at <rfc3339>]
 acli token create --generator [--expires-at <rfc3339>]
