@@ -124,6 +124,19 @@ pub enum RepositoryError {
     WorkspaceDeleted,
     #[error("the deployment's bootstrap workspace cannot be deleted")]
     BootstrapWorkspaceProtected,
+    #[error(
+        "the workspace has {} of the {} records its limit allows, so no more records can be created",
+        .0.used,
+        .0.allowed
+    )]
+    RecordLimitReached(Box<UsageLimitReached>),
+    #[error(
+        "the workspace stores {} of the {} file bytes its limit allows, so this upload of {} bytes is refused",
+        .0.used,
+        .0.allowed,
+        .0.requested
+    )]
+    FileStorageLimitReached(Box<UsageLimitReached>),
     #[error("this workspace signs in through its identity provider")]
     PasswordSignInDisabled,
     #[error("this sign-in cannot change an account that also belongs to other workspaces")]
@@ -668,4 +681,20 @@ pub struct BalanceShortage {
     pub minimum: rust_decimal::Decimal,
     /// The part of the balance reservations hold, when it has one.
     pub reserved: Option<rust_decimal::Decimal>,
+}
+
+/// A creation refused because the workspace reached a usage limit.
+#[derive(Debug)]
+pub struct UsageLimitReached {
+    /// Records, or stored file bytes, before this write.
+    pub used: i64,
+    /// The limit the operator set.
+    pub limit: i64,
+    /// The most usage allows now: the limit plus the grace overage while the
+    /// grace period lasts, otherwise the limit.
+    pub allowed: i64,
+    /// What this write would add.
+    pub requested: i64,
+    /// When the grace period ends or ended, once usage went past the limit.
+    pub grace_ends_at: Option<chrono::DateTime<chrono::Utc>>,
 }

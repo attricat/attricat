@@ -777,3 +777,61 @@ async fn an_export_uses_the_separator_asked_for(pool: PgPool) {
     )
     .await;
 }
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn past_its_record_limit_an_import_updates_rows_but_creates_none(pool: PgPool) {
+    let (base, _server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    create_blueprint(&client, &base, CATEGORY).await;
+    create_blueprint(&client, &base, PRODUCT).await;
+    let existing = create_record_with(
+        &client,
+        &base,
+        "ci_product",
+        json!([scalar("sku", "A-1"), scalar("name", "Old name")]),
+    )
+    .await;
+    AttricatRepository::system(pool.clone())
+        .for_workspace(bootstrap_workspace_id())
+        .set_usage_limits(api::repository::UsageLimits {
+            records: Some(1),
+            file_bytes: None,
+        })
+        .await
+        .unwrap();
+
+    let done = import_file(
+        &client,
+        &pool,
+        &base,
+        "ci_product",
+        "SKU;Product name\r\nA-1;New name\r\nB-2;Fresh\r\n",
+        Some("sku"),
+    )
+    .await;
+    let codes: Vec<(i64, &str)> = done["issues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|issue| {
+            (
+                issue["row"].as_i64().unwrap(),
+                issue["code"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(codes, [(3, "record_limit_reached")], "{done}");
+    assert!(sku_record(&pool, "B-2").await.is_none());
+    let updated = get_json(
+        &client,
+        format!("{base}/v1/records/{}", existing["id"].as_str().unwrap()),
+    )
+    .await;
+    assert!(updated.to_string().contains("New name"), "{updated}");
+    // Exporting is never refused.
+    assert!(
+        export(&client, &base, "ci_product")
+            .await
+            .contains("New name")
+    );
+}

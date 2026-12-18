@@ -367,6 +367,7 @@ impl AttricatRepository {
                 (Vec::new(), Vec::new())
             }
         };
+        self.recount_usage_after_catalog_change().await;
         Ok(PublishedBlueprint {
             blueprint: self
                 .get_blueprint_revision(blueprint_id, version)

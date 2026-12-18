@@ -197,6 +197,7 @@ mod tasks;
 mod teams;
 mod tokens;
 mod upload_intents;
+mod usage;
 mod users;
 mod values;
 mod workflow_actions;
@@ -260,6 +261,10 @@ pub use structural_constraints::UniqueKeyDuplicate;
 pub use system_tag_facets::{DEFAULT_SYSTEM_TAG_FACET_LIMIT, MAX_SYSTEM_TAG_FACET_LIMIT};
 pub use system_users::{SYSTEM_USER_DISPLAY_NAME, system_user_email};
 pub use tag_colors::{DEFAULT_TAG_COLORS, MAX_TAG_COLORS, TagColors, TagColorsPatch};
+pub use usage::{
+    MeterUsage, USAGE_GRACE_OVERAGE_PERCENT, USAGE_GRACE_PERIOD, USAGE_WARNING_PERCENT,
+    UsageLimits, UsageMeter, UsageState, WorkspaceUsage, count_file_variant_bytes,
+};
 pub use workspace_controls::{MAX_EXTENSION_ALLOWLIST_ENTRIES, WorkspaceControls};
 pub(crate) use workspace_controls::{extension_allowlist_admits, workspace_admits_installation};
 pub use workspace_deletion::{
@@ -442,6 +447,10 @@ pub struct AttricatRepository<S = WorkspaceScope> {
     /// until the file worker finds them clean. Set by the composition root
     /// with [`Self::with_upload_scanning`] and kept by derived repositories.
     upload_scanning: bool,
+    /// Records this write creates still count toward the workspace's record
+    /// limit but are not refused by it: they are a side effect of editing,
+    /// which a limit never blocks. Set by [`Self::editing_past_usage_limits`].
+    editing_past_usage_limits: bool,
 }
 
 /// A user, and optionally the personal API token, that initiated an
@@ -619,6 +628,7 @@ impl AttricatRepository {
             staged_record_mutations: None,
             copying_owned_records: false,
             upload_scanning: false,
+            editing_past_usage_limits: false,
         }
     }
 
@@ -1175,6 +1185,15 @@ impl AttricatRepository {
         repository
     }
 
+    /// This repository, making an edit whose side effects create records,
+    /// such as a status change whose movement creates its missing target.
+    /// The usage limit never blocks an edit, so it does not refuse them.
+    pub(crate) fn editing_past_usage_limits(&self) -> Self {
+        let mut repository = self.clone();
+        repository.editing_past_usage_limits = true;
+        repository
+    }
+
     /// Counts what this repository staged, after its transaction committed.
     pub(crate) fn count_committed_record_mutations(&self) {
         if let Some(tally) = &self.staged_record_mutations {
@@ -1313,6 +1332,9 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         self.ensure_workspace_system_user(workspace_id).await?;
         self.reconcile_needs_attention_tags(workspace_id).await?;
         let scoped = AttricatRepository::new(self.pool.clone(), workspace_id);
+        // Counts the workspace's usage before anything is checked against it,
+        // and repairs counts a crash or an older version left behind.
+        scoped.reconcile_usage().await?;
         for consumer in [
             attricat_events::RULES_EVENT_CONSUMER,
             attricat_events::WORKFLOWS_EVENT_CONSUMER,

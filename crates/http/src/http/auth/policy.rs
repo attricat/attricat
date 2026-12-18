@@ -280,6 +280,9 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
     {
         return Some(workspace(Permission::WorkspaceManage));
     }
+    if path == "/workspace/usage" {
+        return Some(workspace(Permission::UsageRead));
+    }
     if path == "/workspace/agent-settings" || path == "/workspace/agent-usage" {
         return Some(workspace(Permission::AgentsManage));
     }

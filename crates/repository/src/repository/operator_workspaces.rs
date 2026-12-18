@@ -10,8 +10,8 @@ use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use super::{
-    AttricatRepository, RepositoryError, roles::OWNER_ROLE_ID, stored_code,
-    system_users::is_reserved_email,
+    AttricatRepository, RepositoryError, WorkspaceUsage, roles::OWNER_ROLE_ID, stored_code,
+    system_users::is_reserved_email, usage::operator_workspace_usage,
 };
 
 const LOGIN_IDENTIFIER_BYTES: std::ops::RangeInclusive<usize> = 3..=253;
@@ -48,6 +48,10 @@ pub struct OperatorWorkspace {
     pub suspended_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// Records and stored file bytes against the workspace's limits, which a
+    /// control plane reads to invoice.
+    #[sqlx(skip)]
+    pub usage: Option<WorkspaceUsage>,
 }
 
 pub struct NewOperatorWorkspace<'a> {
@@ -305,14 +309,31 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         &self,
         workspace_id: Uuid,
     ) -> Result<Option<OperatorWorkspace>, RepositoryError> {
-        Ok(sqlx::query_as(AssertSqlSafe(format!(
+        let workspace: Option<OperatorWorkspace> = sqlx::query_as(AssertSqlSafe(format!(
             // no-workspace-filter: the operator API names the workspace by w.id and its counts follow it
             "SELECT {OPERATOR_WORKSPACE_COLUMNS} FROM workspaces w WHERE w.id = $2 AND w.deleted_at IS NULL"
         )))
         .bind(OWNER_ROLE_ID)
         .bind(workspace_id)
         .fetch_optional(&self.pool)
-        .await?)
+        .await?;
+        let Some(mut workspace) = workspace else {
+            return Ok(None);
+        };
+        self.add_operator_usage(std::slice::from_mut(&mut workspace))
+            .await?;
+        Ok(Some(workspace))
+    }
+
+    async fn add_operator_usage(
+        &self,
+        workspaces: &mut [OperatorWorkspace],
+    ) -> Result<(), RepositoryError> {
+        let mut connection = self.pool.acquire().await?;
+        for workspace in workspaces {
+            workspace.usage = Some(operator_workspace_usage(&mut connection, workspace.id).await?);
+        }
+        Ok(())
     }
 
     /// One page of workspaces, oldest first, and whether more follow.
@@ -332,6 +353,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         .await?;
         let has_more = workspaces.len() as i64 > limit;
         workspaces.truncate(limit as usize);
+        self.add_operator_usage(&mut workspaces).await?;
         Ok((workspaces, has_more))
     }
 

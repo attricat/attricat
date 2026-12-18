@@ -37,6 +37,8 @@ impl AttricatRepository {
         let membership = membership.ok_or(RepositoryError::NotFound("membership"))?;
         self.finish_file_upload(&mut transaction, &file.object_key)
             .await?;
+        self.count_uploaded_file(&mut transaction, file.byte_size as i64)
+            .await?;
         let file_id = Uuid::new_v4();
         let status = if self.upload_scanning() {
             FileStatus::Scanning

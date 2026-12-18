@@ -25,6 +25,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
             staged_record_mutations: None,
             copying_owned_records: false,
             upload_scanning: self.upload_scanning,
+            editing_past_usage_limits: false,
         }
     }
 

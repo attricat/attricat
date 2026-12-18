@@ -401,6 +401,7 @@ pub mod kinds {
     pub const TEAM_MEMBER_ADDED: &str = "team.member_added";
     pub const INVITATION_ACCEPTED: &str = "workspace.invitation_accepted";
     pub const RULE_NOT_APPLICABLE: &str = "rule.not_applicable";
+    pub const WORKSPACE_USAGE_LIMIT: &str = "workspace.usage_limit";
 }
 
 /// Characters of a comment kept in its notification body.

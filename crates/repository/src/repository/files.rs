@@ -312,6 +312,8 @@ impl AttricatRepository {
         let workspace_id = self.workspace_id.0;
         self.finish_file_upload(transaction, &file.object_key)
             .await?;
+        self.count_uploaded_file(transaction, file.byte_size as i64)
+            .await?;
         // An extension input goes straight into a run: nothing shows, previews
         // or searches it, so it needs no processing and is ready at once.
         let extension_input = match &claim {

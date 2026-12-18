@@ -24,6 +24,7 @@ use uuid::Uuid;
 use crate::malware_scan::{MalwareScanner, ScanError, ScanVerdict};
 use crate::repository::{
     AttricatRepository, FileScanFence, MalwareScanOutcome, RepositoryError, SystemRepository,
+    count_file_variant_bytes,
 };
 use crate::storage::{ObjectStore, ObjectStoreError, StoredObject};
 
@@ -480,14 +481,33 @@ impl FileWorker {
             .await
             .map_err(WorkerError::Storage)?;
         let hash = hex::encode(sha2::Sha256::digest(&bytes));
+        let mut transaction = self.pool.begin().await?;
+        // The bytes a replaced variant held stop counting toward the
+        // workspace's file usage as the new ones start.
+        let previous: Option<i64> = sqlx::query_scalar(
+            "SELECT byte_size FROM file_variants WHERE file_id = $1 AND workspace_id = $2 AND kind = $3 FOR UPDATE",
+        )
+        .bind(job.file_id)
+        .bind(job.workspace_id)
+        .bind(variant.kind)
+        .fetch_optional(&mut *transaction)
+        .await?;
         let changed = sqlx::query(r#"INSERT INTO file_variants (id, workspace_id, file_id, kind, mime_type, width, height, byte_size, object_key, sha256)
             SELECT $1,$2,$3,$4,'image/webp',$5,$6,$7,$8,$9 WHERE EXISTS (SELECT 1 FROM file_processing_jobs WHERE id = $10 AND status = 'running' AND lease_token = $11)
             ON CONFLICT (file_id, kind) DO UPDATE SET mime_type = EXCLUDED.mime_type, width = EXCLUDED.width, height = EXCLUDED.height, byte_size = EXCLUDED.byte_size, object_key = EXCLUDED.object_key, sha256 = EXCLUDED.sha256, updated_at = now()"#)
             .bind(Uuid::new_v4()).bind(job.workspace_id).bind(job.file_id).bind(variant.kind).bind(variant.width as i32).bind(variant.height as i32).bind(bytes.len() as i64).bind(key).bind(hash).bind(job.id).bind(job.lease_token)
-            .execute(&self.pool).await?.rows_affected();
+            .execute(&mut *transaction).await?.rows_affected();
         if changed == 0 {
             return Err(WorkerError::LeaseLost);
         }
+        count_file_variant_bytes(
+            &mut transaction,
+            job.workspace_id,
+            previous,
+            Some(bytes.len() as i64),
+        )
+        .await?;
+        transaction.commit().await?;
         Ok(())
     }
 
@@ -561,8 +581,23 @@ impl FileWorker {
             return Ok(());
         }
         let mut removed_variant = false;
+        let previous: Option<i64> = sqlx::query_scalar(
+            "SELECT byte_size FROM file_variants WHERE file_id = $1 AND workspace_id = $2 AND kind = $3 FOR UPDATE",
+        )
+        .bind(job.file_id)
+        .bind(job.workspace_id)
+        .bind(TEXT_FILE_VARIANT)
+        .fetch_optional(&mut *transaction)
+        .await?;
         let (status, failure, sections, chars, truncated) = match stored {
             Ok((document, byte_size, hash)) => {
+                count_file_variant_bytes(
+                    &mut transaction,
+                    job.workspace_id,
+                    previous,
+                    Some(byte_size),
+                )
+                .await?;
                 sqlx::query(r#"INSERT INTO file_variants (id, workspace_id, file_id, kind, mime_type, byte_size, object_key, sha256)
                     VALUES ($1,$2,$3,$4,'application/json',$5,$6,$7)
                     ON CONFLICT (file_id, kind) DO UPDATE SET mime_type = EXCLUDED.mime_type, byte_size = EXCLUDED.byte_size, object_key = EXCLUDED.object_key, sha256 = EXCLUDED.sha256, updated_at = now()"#)
@@ -581,6 +616,8 @@ impl FileWorker {
                 removed_variant = sqlx::query("DELETE FROM file_variants WHERE file_id = $1 AND workspace_id = $2 AND kind = $3")
                     .bind(job.file_id).bind(job.workspace_id).bind(TEXT_FILE_VARIANT).execute(&mut *transaction).await?
                     .rows_affected() > 0;
+                count_file_variant_bytes(&mut transaction, job.workspace_id, previous, None)
+                    .await?;
                 (
                     FileTextExtractionStatus::Failed,
                     Some(failure.as_str()),
@@ -683,6 +720,10 @@ impl FileWorker {
                 Err(error) => return Err(WorkerError::Storage(error)),
             }
         }
+        // The objects are gone, so their bytes stop counting.
+        self.repository
+            .mark_file_purged(job.workspace_id, job.file_id)
+            .await?;
         Ok(())
     }
 
@@ -700,6 +741,10 @@ impl FileWorker {
                 .await
                 .map_err(WorkerError::Storage)?;
         }
+        // The objects are gone, so their bytes stop counting.
+        self.repository
+            .mark_file_purged(job.workspace_id, job.file_id)
+            .await?;
         Ok(())
     }
 

@@ -412,6 +412,16 @@ async fn store_uploads(
         .into_iter()
         .map(|mime| (format!("files/{}", Uuid::new_v4()), mime))
         .collect();
+    // The sizes are known, so a full file allowance refuses the request
+    // before anything is stored.
+    repository
+        .check_file_uploads_allowed(
+            staged
+                .iter()
+                .map(|file| i64::try_from(file.byte_size).unwrap_or(i64::MAX))
+                .fold(0, i64::saturating_add),
+        )
+        .await?;
     reserve_upload_keys(
         state,
         repository,

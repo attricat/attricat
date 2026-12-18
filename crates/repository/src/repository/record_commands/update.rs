@@ -186,11 +186,15 @@ impl AttricatRepository {
                    WHERE id = $1 AND workspace_id = $4"#,
             )
             .bind(record_id)
-            .bind(system_tags)
+            .bind(&system_tags)
             .bind(system_metadata)
             .bind(self.workspace_id.0)
             .execute(&mut **transaction)
             .await?;
+            if let Some(tags) = &system_tags {
+                self.count_sample_marker_change(transaction, &record, &record.system_tags, tags)
+                    .await?;
+            }
         }
         let supplied = supplied_value_keys(&write, &values, &remove_values);
         self.insert_values_with(transaction, &write, &record, values, origin)

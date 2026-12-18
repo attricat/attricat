@@ -103,6 +103,14 @@ impl AttricatRepository {
         let movements = self
             .revision_movements(transaction, blueprint_id, blueprint_version)
             .await?;
+        // Every creation path comes through here, so this is where the
+        // workspace's record limit refuses a record that would count.
+        if self
+            .record_counts_toward_usage(transaction, blueprint_id, blueprint_version, &system_tags)
+            .await?
+        {
+            self.count_created_record(transaction).await?;
+        }
         // Do not expose a record before its initial values and derived preview
         // agree; otherwise a concurrent reader can observe a partial create.
         // A movement links its record to the target it changes.

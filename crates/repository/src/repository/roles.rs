@@ -105,6 +105,10 @@ const BUILTIN_PERMISSIONS: &[(Permission, &str)] = &[
         Permission::TagColorsManage,
         "Choose the colors of record system tags",
     ),
+    (
+        Permission::UsageRead,
+        "Read workspace usage against its limits and receive usage warnings",
+    ),
 ];
 
 impl<S: super::RepositoryScope> AttricatRepository<S> {

@@ -907,6 +907,29 @@ impl AttricatRepository {
         .bind(self.workspace_id.0)
         .fetch_one(&mut *transaction)
         .await?;
+        // A revision that adds or drops movements moves the record out of or
+        // into the record count. Migration is an edit, so it is never refused.
+        let counted_before = self
+            .record_counts_toward_usage(
+                &mut transaction,
+                record.blueprint_id,
+                record.blueprint_version,
+                &record.system_tags,
+            )
+            .await?;
+        let counted_after = self
+            .record_counts_toward_usage(
+                &mut transaction,
+                target_record.blueprint_id,
+                target_record.blueprint_version,
+                &target_record.system_tags,
+            )
+            .await?;
+        self.count_record_change(
+            &mut transaction,
+            i64::from(counted_after) - i64::from(counted_before),
+        )
+        .await?;
         let replaced_count = input.values.len() as u64
             + input
                 .relationships

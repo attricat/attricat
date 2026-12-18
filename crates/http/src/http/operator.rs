@@ -31,7 +31,7 @@ use super::{
 };
 use crate::repository::{
     AgentUsageReport, AttricatRepository, NewOperatorWorkspace, OperatorWorkspace, OwnerInvitation,
-    OwnerInvitationPolicy, RepositoryError, WorkspaceControls, WorkspaceDeletion,
+    OwnerInvitationPolicy, RepositoryError, UsageLimits, WorkspaceControls, WorkspaceDeletion,
 };
 use attricat_domain::states::WorkspaceState;
 
@@ -100,6 +100,10 @@ pub(super) fn routes(state: AppState) -> Router<AppState> {
         .route(
             "/operator/workspaces/{workspace_id}/sign-in-domains",
             get(get_sign_in_domains).put(put_sign_in_domains),
+        )
+        .route(
+            "/operator/workspaces/{workspace_id}/usage-limits",
+            put(put_usage_limits),
         )
         .route(
             "/operator/workspaces/{workspace_id}/identity-provider",
@@ -270,6 +274,40 @@ async fn replace_owner_invitation(
         OwnerInvitationPolicy::ReplacePending,
     )
     .await?;
+    Ok(Json(load_workspace(&state, workspace_id).await?))
+}
+
+/// The workspace's limits; a missing or `null` limit is unlimited.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PutUsageLimitsRequest {
+    #[serde(default)]
+    record_limit: Option<i64>,
+    #[serde(default)]
+    file_bytes_limit: Option<i64>,
+}
+
+/// Replaces the workspace's usage limits and returns the workspace with its
+/// usage. Repeating the same limits changes nothing, so a retry is safe.
+async fn put_usage_limits(
+    State(state): State<AppState>,
+    ApiPath(workspace_id): ApiPath<Uuid>,
+    ApiJson(input): ApiJson<PutUsageLimitsRequest>,
+) -> Result<Json<OperatorWorkspace>, ApiError> {
+    if input.record_limit.is_some_and(i64::is_negative)
+        || input.file_bytes_limit.is_some_and(i64::is_negative)
+    {
+        return Err(ApiError::invalid_input(
+            "record_limit and file_bytes_limit must be null or at least 0".to_owned(),
+        ));
+    }
+    let repository = workspace_repository(&state, workspace_id).await?;
+    repository
+        .set_usage_limits(UsageLimits {
+            records: input.record_limit,
+            file_bytes: input.file_bytes_limit,
+        })
+        .await?;
     Ok(Json(load_workspace(&state, workspace_id).await?))
 }
 

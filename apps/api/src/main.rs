@@ -28,7 +28,7 @@ use api::{
     solution_pack_housekeeping,
     task_worker::{self, TaskHandlerRegistry},
     telemetry::{init_metrics, init_tracing},
-    workflow_runtime, workspace_deletion,
+    usage_maintenance, workflow_runtime, workspace_deletion,
 };
 use attricat_cache::QueryCache;
 use secrecy::ExposeSecret;
@@ -412,6 +412,8 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         object_store.clone(),
         shutdown_receiver.clone(),
     );
+    let usage_maintenance =
+        usage_maintenance::start(task_repository.clone(), shutdown_receiver.clone());
     // Registered kinds have atomically-enqueued producers and token-fenced
     // handlers. Unmigrated kinds remain unregistered and cannot be leased.
     let task_worker = task_worker::start(
@@ -452,6 +454,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             ("maintenance", maintenance_worker),
             ("workspace deletion", workspace_deletion_worker),
             ("solution pack housekeeping", solution_pack_housekeeping),
+            ("usage maintenance", usage_maintenance),
             (
                 "extension event delivery",
                 extension_event_delivery_coordinator,

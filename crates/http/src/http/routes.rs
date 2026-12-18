@@ -648,6 +648,7 @@ fn workspace_routes() -> Router<AppState> {
             get(tag_colors::get).patch(tag_colors::update),
         )
         .route("/workspace/catalog-reset", post(catalog_reset::reset))
+        .route("/workspace/usage", get(workspace_usage::get))
         .route(
             "/workspace/navigation/sidebar",
             get(workspace_navigation::sidebar),

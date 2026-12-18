@@ -95,6 +95,7 @@ session_capabilities! {
     tokens_manage => TokensManage,
     workspace_navigation_manage => WorkspaceNavigationManage,
     tag_colors_manage => TagColorsManage,
+    usage_read => UsageRead,
     agents_manage => AgentsManage,
     workspace_manage => WorkspaceManage,
     extensions_read => ExtensionsRead,

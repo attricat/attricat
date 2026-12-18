@@ -18,5 +18,6 @@ pub mod record_import_worker;
 pub mod rule_runtime;
 pub mod solution_pack_housekeeping;
 pub mod task_worker;
+pub mod usage_maintenance;
 pub mod workflow_runtime;
 pub mod workspace_deletion;

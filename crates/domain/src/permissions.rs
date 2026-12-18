@@ -32,6 +32,7 @@ crate::code_enum! {
         SolutionPacksManage => "solution_packs.manage",
         WorkspaceNavigationManage => "workspace_navigation.manage",
         TagColorsManage => "tag_colors.manage",
+        UsageRead => "usage.read",
         DataHealthRead => "data_health.read",
     }
 }

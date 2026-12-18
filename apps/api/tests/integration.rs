@@ -130,6 +130,7 @@ mod tag_colors;
 mod tasks;
 mod unique_keys;
 mod upload_intents;
+mod usage_limits;
 mod values;
 mod worker_hardening;
 mod workflows;

@@ -14,7 +14,8 @@
 //! Users, memberships, roles, teams, tokens, sign-in providers, installed
 //! extensions with their grants, secrets, connections, storage and schedules,
 //! workspace lexicon entries, presentation assets, files, agent
-//! conversations, agent settings and tag colors stay. Role grants and pending invitations scoped to a
+//! conversations, agent settings, tag colors and usage limits stay; usage is
+//! recounted once the reset commits. Role grants and pending invitations scoped to a
 //! blueprint, record or context go, since those ids never come back.
 //!
 //! Work already running is not waited for. Deleting its task envelope makes
@@ -220,6 +221,9 @@ pub const CATALOG_RESET_TABLES: &[(&str, CatalogResetHandling)] = {
         ("workspace_invitations", Partial),
         ("workspace_memberships", Kept),
         ("workspace_sign_in_domains", Kept),
+        // Recounted once the reset commits; the limits stay.
+        ("workspace_usage", Kept),
+        ("workspace_usage_changes", Kept),
         ("workspaces", Partial),
     ]
 };
@@ -375,6 +379,7 @@ impl AttricatRepository {
         let counts = serde_json::to_value(&summary).expect("reset summary serializes");
         self.commit_mutation_with_audit_metadata(tx, CATALOG_RESET_AUDIT_KEY, counts)
             .await?;
+        self.recount_usage_after_catalog_change().await;
         Ok(summary)
     }
 }

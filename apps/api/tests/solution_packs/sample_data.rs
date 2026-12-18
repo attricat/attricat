@@ -553,3 +553,72 @@ attributes:
     assert_eq!(origin.as_deref(), Some("default_from"));
     server.abort();
 }
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn sample_records_install_past_a_record_limit_and_count_once_kept(pool: PgPool) {
+    const BLUEPRINT: &[u8] = br#"
+format_version: 1
+code: product
+name: Product
+kind: record
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [name]
+attributes:
+  - code: name
+    value_type: string
+"#;
+    const SAMPLES: &[u8] = br#"{"format_version":1,"kind":"solution_pack_sample_data","classification":"synthetic","records":[
+      {"key":"sample-records/one","blueprint":"blueprints/product","facts":[{"attribute":"blueprints/product/attributes/name","value":"Sample one"}],"relationships":[]},
+      {"key":"sample-records/two","blueprint":"blueprints/product","facts":[{"attribute":"blueprints/product/attributes/name","value":"Sample two"}],"relationships":[]}
+    ]}"#;
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    // Sample data does not count, so a workspace at its limit still gets it.
+    api::repository::AttricatRepository::system(pool.clone())
+        .for_workspace(bootstrap_workspace_id())
+        .set_usage_limits(api::repository::UsageLimits {
+            records: Some(0),
+            file_bytes: None,
+        })
+        .await
+        .unwrap();
+    let plan = client
+        .post(format!("{base_url}/solution-packs/plans?prefix=limited&blueprint_publication=publish&include_sample_data=true"))
+        .header("content-type", "application/zstd")
+        .body(archive_with_sample("1.0.0", BLUEPRINT, SAMPLES))
+        .send()
+        .await
+        .unwrap();
+    let plan = expect_status(plan, StatusCode::CREATED).await;
+    expect_success(apply_plan(&client, &base_url, plan["id"].as_str().unwrap()).await).await;
+    let used = |client: Client| {
+        let base_url = base_url.clone();
+        async move {
+            get_json(&client, format!("{base_url}/workspace/usage")).await["records"]["used"]
+                .clone()
+        }
+    };
+    assert_eq!(used(client.clone()).await, 0);
+
+    // Keeping a sample record as real data makes it count, past the limit:
+    // dropping the marker is an edit.
+    let sample: Uuid = sqlx::query_scalar(
+        "SELECT id FROM records WHERE 'attricat.sample' = ANY (system_tags) ORDER BY id LIMIT 1",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    expect_success(
+        client
+            .put(format!("{base_url}/v1/records/{sample}"))
+            .json(&json!({"system_tags": []}))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(used(client.clone()).await, 1);
+    server.abort();
+}

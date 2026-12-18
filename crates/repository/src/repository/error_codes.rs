@@ -108,6 +108,7 @@ error_codes! {
     FileProcessing = "file_processing",
     FileReferencesChanged = "file_references_changed",
     FileScanPending = "file_scan_pending",
+    FileStorageLimitReached = "file_storage_limit_reached",
     FileTooLarge = "file_too_large",
     Forbidden = "forbidden",
     GeneratedAttributeReadonly = "generated_attribute_readonly",
@@ -198,6 +199,7 @@ error_codes! {
     RecordCheckFailed = "record_check_failed",
     RecordIdTaken = "record_id_taken",
     RecordImportStateConflict = "record_import_state_conflict",
+    RecordLimitReached = "record_limit_reached",
     RecordLocked = "record_locked",
     RecordSchemaMismatch = "record_schema_mismatch",
     RelationshipCardinalityConflict = "relationship_cardinality_conflict",
@@ -498,6 +500,21 @@ impl RepositoryError {
             Self::WorkspaceDeletionInProgress => plain(Conflict, Code::WorkspaceDeletionInProgress),
             Self::WorkspaceDeleted => plain(Conflict, Code::WorkspaceDeleted),
             Self::BootstrapWorkspaceProtected => plain(Conflict, Code::BootstrapWorkspaceProtected),
+            Self::RecordLimitReached(limit) => plain(Conflict, Code::RecordLimitReached)
+                .with_details(json!({
+                    "used": limit.used,
+                    "limit": limit.limit,
+                    "allowed": limit.allowed,
+                    "grace_ends_at": limit.grace_ends_at,
+                })),
+            Self::FileStorageLimitReached(limit) => plain(Conflict, Code::FileStorageLimitReached)
+                .with_details(json!({
+                    "used_bytes": limit.used,
+                    "limit_bytes": limit.limit,
+                    "allowed_bytes": limit.allowed,
+                    "upload_bytes": limit.requested,
+                    "grace_ends_at": limit.grace_ends_at,
+                })),
             Self::PasswordSignInDisabled => plain(Forbidden, Code::PasswordSignInDisabled),
             Self::AccountChangeRefused => plain(Forbidden, Code::AccountChangeRefused),
             Self::TwoStepUnavailable => plain(Unavailable, Code::TwoStepUnavailable),

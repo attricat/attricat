@@ -76,7 +76,7 @@ impl SystemRepository {
         let due: Vec<(Uuid, Uuid, DateTime<Utc>)> = sqlx::query_as(
             // no-workspace-filter: maintenance queues purges of deleted files of every workspace
             r#"SELECT f.workspace_id, f.id, f.purge_after FROM files f
-            WHERE f.deleted_at IS NOT NULL AND f.purge_after <= now()
+            WHERE f.deleted_at IS NOT NULL AND f.purge_after <= now() AND f.purged_at IS NULL
               AND NOT EXISTS (SELECT 1 FROM file_processing_jobs j WHERE j.file_id = f.id AND j.kind = 'purge' AND (j.status IN ('queued','running','retryable','completed') OR (j.status = 'failed' AND j.updated_at > now() - ($2 * interval '1 second'))))
             ORDER BY f.purge_after, f.id
             LIMIT $1 FOR UPDATE OF f SKIP LOCKED"#,

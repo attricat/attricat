@@ -125,6 +125,17 @@ impl AttricatRepository {
         if result.rows_affected() == 0 {
             return Err(RepositoryError::NotFound("record"));
         }
+        if self
+            .record_counts_toward_usage(
+                transaction,
+                record.blueprint_id,
+                record.blueprint_version,
+                &record.system_tags,
+            )
+            .await?
+        {
+            self.count_record_change(transaction, -1).await?;
+        }
         self.delete_record_unique_keys(transaction, record_id)
             .await?;
         let changes = Self::audit_changes(record_id, before, Vec::new(), false);

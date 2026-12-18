@@ -190,8 +190,16 @@ impl AttricatRepository {
             .await?;
         if mode == Revalidation::Write {
             // Movements a transition applies change other records through
-            // this same seam, so the call is boxed.
-            Box::pin(self.apply_status_movements_in(transaction, write, record, &changes)).await?;
+            // this same seam, so the call is boxed. A target an edit's
+            // movement creates is part of the edit, which a usage limit never
+            // refuses; a new record was already checked against it.
+            let repository = if write.new_record {
+                self.clone()
+            } else {
+                self.editing_past_usage_limits()
+            };
+            Box::pin(repository.apply_status_movements_in(transaction, write, record, &changes))
+                .await?;
         }
         // Every value write validates here, so unique keys stay current.
         self.sync_record_unique_keys(transaction, record).await?;

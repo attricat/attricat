@@ -550,6 +550,8 @@ impl AttricatRepository {
         .bind(self.workspace_id.0)
         .execute(&mut **transaction)
         .await?;
+        self.count_sample_marker_change(transaction, &record, &record.system_tags, &tags)
+            .await?;
         // Tags are record data for declarative checks and enforcing rules.
         if !changes.added_tags.is_empty() || !changes.removed_tags.is_empty() {
             self.enforce_tag_checks(transaction, &record).await?;

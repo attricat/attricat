@@ -12,12 +12,16 @@ pub struct AbandonedUpload {
 
 impl AttricatRepository {
     /// Commit keys before the first external write. Even process death then
-    /// leaves enough information for eventual object cleanup.
+    /// leaves enough information for eventual object cleanup. Refuses the
+    /// uploads before any bytes are written once stored files fill the
+    /// workspace's file allowance; each file's own size is checked when it is
+    /// persisted.
     pub async fn begin_file_uploads(
         &self,
         keys: &[String],
         cleanup_after: DateTime<Utc>,
     ) -> Result<(), RepositoryError> {
+        self.check_file_uploads_allowed(1).await?;
         sqlx::query("INSERT INTO file_upload_intents (object_key, workspace_id, cleanup_after) SELECT key, $2, $3 FROM unnest($1::text[]) key")
             .bind(keys).bind(self.workspace_id()).bind(cleanup_after)
             .execute(&self.pool).await?;
