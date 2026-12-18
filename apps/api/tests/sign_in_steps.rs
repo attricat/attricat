@@ -9,7 +9,7 @@ use api::{
     constants::{
         CLIENT_LOGIN_FAILURES_PER_WINDOW, LOGIN_ATTEMPTS_PER_WINDOW, TWO_STEP_FAILURES_PER_SIGN_IN,
     },
-    repository::{AttricatRepository, totp_code_for, use_two_step_credential_key},
+    repository::{TOTP_PERIOD_SECONDS, totp_code_for, use_two_step_credential_key},
 };
 use chrono::{Duration, Utc};
 use reqwest::{Response, header::SET_COOKIE};
@@ -37,44 +37,6 @@ async fn set_password(pool: &PgPool, user: Uuid) {
         .execute(pool)
         .await
         .unwrap();
-}
-
-/// A workspace the bootstrap owner also owns.
-async fn other_workspace(pool: &PgPool, identifier: &str) -> Uuid {
-    let workspace = Uuid::new_v4();
-    sqlx::query(
-        "INSERT INTO workspaces (id, slug, name, login_identifier) VALUES ($1, $2, $3, $4)",
-    )
-    .bind(workspace)
-    .bind(identifier.replace('.', "-"))
-    .bind(format!("Workspace {identifier}"))
-    .bind(identifier)
-    .execute(pool)
-    .await
-    .unwrap();
-    AttricatRepository::system(pool.clone())
-        .initialize_workspace(workspace)
-        .await
-        .unwrap();
-    let membership = Uuid::new_v4();
-    sqlx::query(
-        "INSERT INTO workspace_memberships (id, workspace_id, user_id) VALUES ($1, $2, $3)",
-    )
-    .bind(membership)
-    .bind(workspace)
-    .bind(BOOTSTRAP_OWNER_ID.parse::<Uuid>().unwrap())
-    .execute(pool)
-    .await
-    .unwrap();
-    sqlx::query("INSERT INTO role_grants (id, workspace_id, membership_id, role_id, scope_type, scope_target_id) VALUES ($1, $2, $3, $4, 'workspace', $2)")
-        .bind(Uuid::new_v4())
-        .bind(workspace)
-        .bind(membership)
-        .bind(OWNER_ROLE_ID)
-        .execute(pool)
-        .await
-        .unwrap();
-    workspace
 }
 
 /// The cookies one browser holds, and the address it connects from.
@@ -206,7 +168,11 @@ async fn enrol_with_code(browser: &mut Browser, base: &str) -> (String, Vec<Stri
 
 /// The authenticator code `steps` time steps from now.
 fn code(secret: &str, steps: i64) -> String {
-    totp_code_for(secret, Utc::now() + Duration::seconds(30 * steps)).unwrap()
+    totp_code_for(
+        secret,
+        Utc::now() + Duration::seconds(TOTP_PERIOD_SECONDS * steps),
+    )
+    .unwrap()
 }
 
 fn ticket(step: &Value) -> String {
@@ -258,7 +224,7 @@ async fn an_account_with_one_workspace_signs_in_without_naming_it(pool: PgPool) 
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn several_workspaces_are_listed_only_after_the_password(pool: PgPool) {
     let (base, server) = start(&pool).await;
-    let second = other_workspace(&pool, "second.example").await;
+    let second = create_workspace(&pool, "second.example", Some(bootstrap_owner_id())).await;
     let mut browser = Browser::at("192.0.2.1");
     let step = expect_success(browser.sign_in(&base, OWNER_EMAIL, PASSWORD).await).await;
     assert_eq!(step["sign_in_step"], "choose_workspace");
@@ -989,7 +955,7 @@ async fn failed_sign_ins_do_not_block_a_password_change(pool: PgPool) {
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn a_password_session_switches_between_its_workspaces(pool: PgPool) {
     let (base, server) = start(&pool).await;
-    let second = other_workspace(&pool, "second.example").await;
+    let second = create_workspace(&pool, "second.example", Some(bootstrap_owner_id())).await;
     let mut browser = Browser::at("192.0.2.1");
     expect_success(
         browser
@@ -1014,12 +980,7 @@ async fn a_password_session_switches_between_its_workspaces(pool: PgPool) {
             .await
             .unwrap();
     // A workspace the account is not in is answered like none.
-    let foreign = Uuid::new_v4();
-    sqlx::query("INSERT INTO workspaces (id, slug, name, login_identifier) VALUES ($1, 'foreign', 'Foreign', 'foreign.example')")
-        .bind(foreign)
-        .execute(&pool)
-        .await
-        .unwrap();
+    let foreign = create_workspace(&pool, "foreign.example", None).await;
     let refused = expect_error(
         browser
             .post(
@@ -1090,7 +1051,7 @@ async fn a_password_session_switches_between_its_workspaces(pool: PgPool) {
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn switching_into_a_two_step_workspace_keeps_its_requirement(pool: PgPool) {
     let (base, server) = start(&pool).await;
-    let second = other_workspace(&pool, "second.example").await;
+    let second = create_workspace(&pool, "second.example", Some(bootstrap_owner_id())).await;
     sqlx::query("UPDATE workspaces SET two_step_required = true WHERE id = $1")
         .bind(second)
         .execute(&pool)
@@ -1130,16 +1091,11 @@ async fn switching_into_a_two_step_workspace_keeps_its_requirement(pool: PgPool)
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn operators_route_email_domains_to_workspaces(pool: PgPool) {
     use_two_step_credential_key([9; 32]);
-    let operator_secret = "operator-test-token-with-enough-bytes";
     let (base, server) =
-        start_configured_session_server(pool.clone(), Default::default(), |state| {
-            state.operator_token = Some(api::http::OperatorToken::new(operator_secret));
-        })
-        .await;
-    let second = other_workspace(&pool, "second.example").await;
-    let operator = |builder: reqwest::RequestBuilder| {
-        builder.header("authorization", format!("Bearer {operator_secret}"))
-    };
+        start_configured_session_server(pool.clone(), Default::default(), with_operator_token)
+            .await;
+    let second = create_workspace(&pool, "second.example", Some(bootstrap_owner_id())).await;
+    let operator = |builder: reqwest::RequestBuilder| builder.bearer_auth(OPERATOR_SECRET);
     let client = Client::new();
     let path = format!("{base}/operator/workspaces/{BOOTSTRAP_WORKSPACE_ID}/sign-in-domains");
     let saved = expect_success(
@@ -1195,12 +1151,9 @@ async fn operators_route_email_domains_to_workspaces(pool: PgPool) {
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn an_operator_removes_a_lost_second_step(pool: PgPool) {
     use_two_step_credential_key([9; 32]);
-    let operator_secret = "operator-test-token-with-enough-bytes";
     let (base, server) =
-        start_configured_session_server(pool.clone(), Default::default(), |state| {
-            state.operator_token = Some(api::http::OperatorToken::new(operator_secret));
-        })
-        .await;
+        start_configured_session_server(pool.clone(), Default::default(), with_operator_token)
+            .await;
     set_password(&pool, BOOTSTRAP_OWNER_ID.parse().unwrap()).await;
     let mut browser = Browser::at("192.0.2.1");
     expect_success(browser.sign_in(&base, OWNER_EMAIL, PASSWORD).await).await;
@@ -1210,16 +1163,11 @@ async fn an_operator_removes_a_lost_second_step(pool: PgPool) {
             .delete(format!(
                 "{base}/operator/workspaces/{workspace}/members/{user}/two-step"
             ))
-            .bearer_auth(operator_secret)
+            .bearer_auth(OPERATOR_SECRET)
             .send()
     };
     // Only for a member of the named workspace.
-    let other = Uuid::new_v4();
-    sqlx::query("INSERT INTO workspaces (id, slug, name, login_identifier) VALUES ($1, 'unrelated', 'Unrelated', 'unrelated.example')")
-        .bind(other)
-        .execute(&pool)
-        .await
-        .unwrap();
+    let other = create_workspace(&pool, "unrelated.example", None).await;
     expect_error(
         reset(&other.to_string(), BOOTSTRAP_OWNER_ID).await.unwrap(),
         StatusCode::NOT_FOUND,

@@ -1998,9 +1998,10 @@ async fn a_running_action_lets_fan_out_proceed_and_holds_off_disable(pool: PgPoo
         let repository = repository.clone();
         async move { handle_workflow_task_once(&repository).await }
     });
-    while lock_waiters(&pool).await < 1 {
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    assert!(
+        support::wait_until(|| async { lock_waiters(&pool).await >= 1 }).await,
+        "the action never waited for the record lock"
+    );
 
     let queued = create_record(&client, &base_url, &blueprint).await;
     let queued_id = queued["id"].as_str().unwrap().to_owned();
@@ -2009,7 +2010,7 @@ async fn a_running_action_lets_fan_out_proceed_and_holds_off_disable(pool: PgPoo
         fan_out_latest_event(&pool, &queued_id),
     )
     .await
-    .expect("fan-out waited for the running action");
+    .expect("fan-out was blocked by the running action");
     assert_eq!(fanned_out.1, 1);
 
     let disable = tokio::spawn(
@@ -2017,9 +2018,10 @@ async fn a_running_action_lets_fan_out_proceed_and_holds_off_disable(pool: PgPoo
             .post(format!("{base_url}/workflows/{workflow_id}/disable"))
             .send(),
     );
-    while lock_waiters(&pool).await < 2 {
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    assert!(
+        support::wait_until(|| async { lock_waiters(&pool).await >= 2 }).await,
+        "disable never waited for the running action"
+    );
     assert!(
         !disable.is_finished(),
         "disable did not wait for the action"

@@ -6,18 +6,11 @@ use crate::support;
 use std::{sync::Arc, time::Duration};
 
 use api::{
-    http::{AppState, OperatorToken},
     repository::{AttricatRepository, ProviderSnapshot, WorkspaceControls},
     states::AgentRunStatus,
     task_queue::TaskKind,
 };
 use support::*;
-
-const OPERATOR_SECRET: &str = "operator-test-token-with-enough-bytes";
-
-fn with_operator_token(state: &mut AppState) {
-    state.operator_token = Some(OperatorToken::new(OPERATOR_SECRET));
-}
 
 async fn start_operator_server(pool: &PgPool) -> (String, JoinHandle<()>) {
     start_configured_session_server(

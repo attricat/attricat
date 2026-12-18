@@ -8,6 +8,8 @@ use reqwest::{
 use sqlx::PgPool;
 use uuid::Uuid;
 
+use api::repository::AttricatRepository;
+
 use super::{BOOTSTRAP_WORKSPACE_ID, bootstrap_workspace_id};
 
 pub const OWNER_ROLE_ID: Uuid = Uuid::from_u128(0x00000000_0000_4000_8000_000000000101);
@@ -109,4 +111,45 @@ pub async fn member_with_role(pool: &PgPool, role_id: Uuid) -> Uuid {
     let (user, membership) = add_workspace_user(pool).await;
     grant_role(pool, membership, role_id, GrantScope::Workspace).await;
     user
+}
+
+/// Creates and initializes a workspace signed in to as `identifier`. With an
+/// `owner`, that user gets a membership holding the owner role across it;
+/// without one the workspace has no members.
+pub async fn create_workspace(pool: &PgPool, identifier: &str, owner: Option<Uuid>) -> Uuid {
+    let workspace = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO workspaces (id, slug, name, login_identifier) VALUES ($1, $2, $3, $3)",
+    )
+    .bind(workspace)
+    .bind(identifier.replace('.', "-"))
+    .bind(identifier)
+    .execute(pool)
+    .await
+    .unwrap();
+    AttricatRepository::system(pool.clone())
+        .initialize_workspace(workspace)
+        .await
+        .unwrap();
+    if let Some(owner) = owner {
+        let membership = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO workspace_memberships (id, workspace_id, user_id) VALUES ($1, $2, $3)",
+        )
+        .bind(membership)
+        .bind(workspace)
+        .bind(owner)
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO role_grants (id, workspace_id, membership_id, role_id, scope_type, scope_target_id) VALUES ($1, $2, $3, $4, 'workspace', $2)")
+            .bind(Uuid::new_v4())
+            .bind(workspace)
+            .bind(membership)
+            .bind(OWNER_ROLE_ID)
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+    workspace
 }

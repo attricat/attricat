@@ -11,16 +11,13 @@ use std::{
 use api::{
     agent_provider::OpenAiCompatibleClient,
     agents::AgentProviderConfig,
-    http::{AppState, OperatorToken},
-    repository::{AttricatRepository, ErrorCode, RepositoryError},
+    repository::{AttricatRepository, ErrorCode, RepositoryError, notification_kinds},
     storage::{FakeObjectStore, ObjectStore},
 };
 use axum::{Router, body::Bytes, http::header, routing::post};
 use support::*;
 
-const OPERATOR_SECRET: &str = "operator-usage-test-token-with-enough-bytes";
 const MODEL: &str = "usage-test-model";
-const TOKEN_BUDGET_KIND: &str = "agent.token_budget";
 
 /// A stand-in model that answers each request with the next scripted reply
 /// and keeps the request bodies.
@@ -197,10 +194,6 @@ async fn error_code(response: reqwest::Response) -> String {
     body["error"]["code"].as_str().unwrap().to_owned()
 }
 
-fn operator(state: &mut AppState) {
-    state.operator_token = Some(OperatorToken::new(OPERATOR_SECRET));
-}
-
 fn operator_client() -> Client {
     let mut headers = reqwest::header::HeaderMap::new();
     headers.insert(
@@ -212,7 +205,8 @@ fn operator_client() -> Client {
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn runs_model_calls_tokens_and_tool_calls_are_metered(pool: PgPool) {
-    let (base_url, server) = start_configured_trusted_server(pool.clone(), operator).await;
+    let (base_url, server) =
+        start_configured_trusted_server(pool.clone(), with_operator_token).await;
     let provider = ScriptedProvider::start(vec![
         Reply::Stream(vec![tool_chunk("list_blueprints"), usage_chunk(100, 10)]),
         Reply::Stream(vec![text_chunk("No blueprints yet."), usage_chunk(250, 20)]),
@@ -344,7 +338,8 @@ async fn a_failed_model_call_counts_without_tokens(pool: PgPool) {
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn a_spent_budget_refuses_new_runs_and_warns_owners_once(pool: PgPool) {
-    let (base_url, server) = start_configured_trusted_server(pool.clone(), operator).await;
+    let (base_url, server) =
+        start_configured_trusted_server(pool.clone(), with_operator_token).await;
     let budget_url = format!(
         "{base_url}/operator/workspaces/{}/agent-budget",
         bootstrap_workspace_id()
@@ -408,7 +403,7 @@ async fn a_spent_budget_refuses_new_runs_and_warns_owners_once(pool: PgPool) {
         )
         .bind(bootstrap_workspace_id())
         .bind(owner())
-        .bind(TOKEN_BUDGET_KIND)
+        .bind(notification_kinds::AGENT_TOKEN_BUDGET)
         .fetch_all(&pool)
         .await
         .unwrap()
@@ -461,7 +456,7 @@ async fn a_spent_budget_refuses_new_runs_and_warns_owners_once(pool: PgPool) {
     server.abort();
     let config = provider.config();
     let (base_url, server) = start_configured_trusted_server(pool.clone(), move |state| {
-        operator(state);
+        with_operator_token(state);
         state.agent_provider = Some(config);
     })
     .await;

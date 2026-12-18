@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use api::{
     account::{Password, hash_password},
-    http::{AppState, OidcSettings, OperatorToken},
+    http::{AppState, OidcSettings},
     repository::use_identity_provider_credential_key,
 };
 use reqwest::{Response, Url, header::SET_COOKIE, redirect::Policy};
@@ -11,7 +11,6 @@ use support::fake_oidc::*;
 use support::*;
 
 const CALLBACK: &str = "https://attricat.test/api/auth/oidc/callback";
-const OPERATOR_SECRET: &str = "operator-test-token-with-enough-bytes";
 const PASSWORD: &str = "Correct-horse-battery-7-staple!";
 const OWNER_EMAIL: &str = "api-test-owner@example.test";
 
@@ -82,7 +81,7 @@ async fn start(pool: &PgPool) -> Harness {
     let (base_url, server) =
         start_configured_session_server(pool.clone(), mail.clone(), |state: &mut AppState| {
             state.devtools_enabled = true;
-            state.operator_token = Some(OperatorToken::new(OPERATOR_SECRET));
+            with_operator_token(state);
             state.oidc = Some(OidcSettings {
                 callback_url: CALLBACK.parse().unwrap(),
                 allowed_private_hosts: vec!["127.0.0.1".to_owned()].into(),

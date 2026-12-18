@@ -11,7 +11,6 @@ use std::{
 };
 
 use api::{
-    http::{AppState, OperatorToken},
     repository::{AttricatRepository, WorkspaceExportLimits},
     storage::FakeObjectStore,
     task_queue::TaskKind,
@@ -23,14 +22,12 @@ use reqwest::multipart::{Form, Part};
 
 use crate::{
     record_imports::{
-        CATEGORY, PRODUCT, category, empty_workspace, export, export_sorted_by, import_file,
-        owner_in,
+        CATEGORY, PRODUCT, category, export, export_sorted_by, import_file, owner_in,
     },
     support,
 };
 use support::*;
 
-const OPERATOR_SECRET: &str = "operator-export-token-with-enough-bytes";
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\nexported contents";
 
 const GALLERY: &str = r#"
@@ -54,10 +51,6 @@ attributes:
     allowed_extensions: [png]
     max_bytes: 1048576
 "#;
-
-fn with_operator_token(state: &mut AppState) {
-    state.operator_token = Some(OperatorToken::new(OPERATOR_SECRET));
-}
 
 async fn start_server(pool: &PgPool, store: &Arc<FakeObjectStore>) -> String {
     let (base, _server) = start_configured_server_with_object_store(
@@ -126,12 +119,6 @@ async fn run_exports(
         };
     }
     runs
-}
-
-fn operator(method: reqwest::Method, url: String) -> reqwest::RequestBuilder {
-    Client::new()
-        .request(method, url)
-        .bearer_auth(OPERATOR_SECRET)
 }
 
 /// Every entry of an archive by name.
@@ -400,7 +387,7 @@ async fn an_archive_holds_the_workspace_and_its_csv_imports_back(pool: PgPool) {
     );
 
     // The CSV files import into an empty workspace and give the same records.
-    let other = empty_workspace(&pool).await;
+    let other = create_workspace(&pool, "export-other.example", Some(bootstrap_owner_id())).await;
     let owner = owner_in(other);
     expect_status(
         owner
@@ -672,7 +659,7 @@ async fn the_operator_exports_a_suspended_workspace_that_members_cannot_reach(po
     let workspace = BOOTSTRAP_WORKSPACE_ID;
     // Limits the workspace is already past neither stop the export nor
     // count it.
-    let limited = operator(
+    let limited = operator_request(
         reqwest::Method::PUT,
         format!("{base}/operator/workspaces/{workspace}/usage-limits"),
     )
@@ -682,7 +669,7 @@ async fn the_operator_exports_a_suspended_workspace_that_members_cannot_reach(po
     .unwrap();
     assert!(limited.status().is_success(), "{}", limited.status());
     let usage_before = limited.json::<Value>().await.unwrap()["usage"].clone();
-    let suspended = operator(
+    let suspended = operator_request(
         reqwest::Method::POST,
         format!("{base}/operator/workspaces/{workspace}/suspend"),
     )
@@ -709,7 +696,7 @@ async fn the_operator_exports_a_suspended_workspace_that_members_cannot_reach(po
         .unwrap();
     assert_eq!(unauthorized.status(), StatusCode::UNAUTHORIZED);
 
-    let started = operator(
+    let started = operator_request(
         reqwest::Method::POST,
         format!("{base}/operator/workspaces/{workspace}/exports"),
     )
@@ -734,7 +721,7 @@ async fn the_operator_exports_a_suspended_workspace_that_members_cannot_reach(po
             .is_none()
     );
     run_exports(&pool, &store, WorkspaceExportLimits::default()).await;
-    let ready: Value = operator(
+    let ready: Value = operator_request(
         reqwest::Method::GET,
         format!("{base}/operator/workspaces/{workspace}/exports/{export_id}"),
     )
@@ -745,7 +732,7 @@ async fn the_operator_exports_a_suspended_workspace_that_members_cannot_reach(po
     .await
     .unwrap();
     assert_eq!(ready["status"], "ready", "{ready}");
-    let listed: Value = operator(
+    let listed: Value = operator_request(
         reqwest::Method::GET,
         format!("{base}/operator/workspaces/{workspace}/exports"),
     )
@@ -756,7 +743,7 @@ async fn the_operator_exports_a_suspended_workspace_that_members_cannot_reach(po
     .await
     .unwrap();
     assert_eq!(listed[0]["id"], export_id);
-    let archive = operator(
+    let archive = operator_request(
         reqwest::Method::GET,
         format!("{base}/operator/workspaces/{workspace}/exports/{export_id}/download"),
     )
@@ -768,7 +755,7 @@ async fn the_operator_exports_a_suspended_workspace_that_members_cannot_reach(po
     let manifest: Value = serde_json::from_slice(&entries["manifest.json"]).unwrap();
     assert_eq!(manifest["suspended_throughout"], true);
     assert!(entries.keys().any(|name| name.ends_with("/kept.png")));
-    let usage_after: Value = operator(
+    let usage_after: Value = operator_request(
         reqwest::Method::GET,
         format!("{base}/operator/workspaces/{workspace}"),
     )
@@ -822,7 +809,7 @@ async fn an_archive_holds_nothing_of_another_workspace(pool: PgPool) {
 
     // The other workspace has the same blueprint, a record, a file, a
     // comment, a context and an export of its own.
-    let other = empty_workspace(&pool).await;
+    let other = create_workspace(&pool, "export-other.example", Some(bootstrap_owner_id())).await;
     let neighbour = owner_in(other);
     expect_status(
         neighbour

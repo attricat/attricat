@@ -497,6 +497,23 @@ pub async fn start_session_server(pool: PgPool) -> (String, JoinHandle<()>) {
 }
 
 pub const METRICS_TOKEN: &str = "test-metrics-token";
+/// The operator API token [`with_operator_token`] configures.
+pub const OPERATOR_SECRET: &str = "operator-test-token-with-enough-bytes";
+
+/// Accepts [`OPERATOR_SECRET`] on the operator API.
+pub fn with_operator_token(state: &mut AppState) {
+    state.operator_token = Some(OperatorToken::new(OPERATOR_SECRET));
+}
+
+/// A request to `url` that authenticates as the operator.
+pub fn operator_request(
+    method: reqwest::Method,
+    url: impl reqwest::IntoUrl,
+) -> reqwest::RequestBuilder {
+    Client::new()
+        .request(method, url)
+        .bearer_auth(OPERATOR_SECRET)
+}
 /// The `extension_credential_key` every test installs. The key is
 /// process-wide and set once, so all tests in the binary must agree on it.
 pub const TEST_CREDENTIAL_KEY: [u8; 32] = [9; 32];
@@ -507,6 +524,10 @@ pub const BOOTSTRAP_OWNER_ID: &str = "00000000-0000-4000-8000-000000000201";
 
 pub fn bootstrap_workspace_id() -> Uuid {
     BOOTSTRAP_WORKSPACE_ID.parse().unwrap()
+}
+
+pub fn bootstrap_owner_id() -> Uuid {
+    BOOTSTRAP_OWNER_ID.parse().unwrap()
 }
 
 pub async fn start_server_with_data_health_cache_ttl(
@@ -708,6 +729,50 @@ async fn start_configured_server(
 
     // Clients reach the API below `/api`, as the web app and CLI do.
     (format!("http://{address}/api"), server)
+}
+
+/// Import tasks [`run_import_tasks`] runs before deciding the queue will not
+/// drain.
+const MAX_IMPORT_TASKS: usize = 100;
+
+/// Runs queued record-import tasks as the worker would until none is left,
+/// and returns the statements they issued. Each task must complete; a queue
+/// that still has tasks after [`MAX_IMPORT_TASKS`] fails the test.
+pub async fn run_import_tasks(pool: &PgPool) -> u64 {
+    use api::{
+        record_import_worker::RecordImportTaskHandler,
+        round_trips,
+        task_queue::TaskKind,
+        task_worker::{TaskHandler, TaskOutcome},
+    };
+    let repository = AttricatRepository::system(pool.clone());
+    let handler = RecordImportTaskHandler::new(repository.clone());
+    let mut statements = 0;
+    for _ in 0..MAX_IMPORT_TASKS {
+        let Some(task) = repository
+            .claim_task_for_kinds(
+                "record-import-test",
+                std::time::Duration::from_secs(30),
+                &[TaskKind::RecordImportV1],
+            )
+            .await
+            .unwrap()
+        else {
+            return statements;
+        };
+        let (outcome, count) = round_trips::measure("test:record_import", async {
+            let outcome = handler.handle(task.clone()).await.unwrap();
+            (outcome, round_trips::current_round_trips().unwrap())
+        })
+        .await;
+        assert!(matches!(outcome, TaskOutcome::Complete));
+        statements += count;
+        repository
+            .complete_task(task.id, &task.lease_owner, task.lease_token)
+            .await
+            .unwrap();
+    }
+    panic!("import tasks were still queued after {MAX_IMPORT_TASKS} of them");
 }
 
 pub fn authenticated_client() -> Client {

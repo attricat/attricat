@@ -3,14 +3,13 @@
 use crate::{
     solution_packs::{PRODUCT_BLUEPRINT, archive_with_pack_id, archive_with_sample_data},
     support::*,
-    workspace_isolation::{client, fingerprint, second_workspace},
+    workspace_isolation::{client, fingerprint},
 };
 use std::{path::PathBuf, time::Duration};
 
-use api::http::{AppState, OperatorToken, SOLUTION_PACK_CATALOG_FILE, SolutionPackCatalog};
+use api::http::{AppState, SOLUTION_PACK_CATALOG_FILE, SolutionPackCatalog};
 use reqwest::{Method, Response};
 
-pub(crate) const OPERATOR_SECRET: &str = "operator-test-token-with-enough-bytes";
 pub(crate) const SHOP_PACK: &str = "attricat.ecommerce";
 pub(crate) const SAMPLE_PACK: &str = "attricat.samples";
 const POLL_ATTEMPTS: usize = 200;
@@ -77,7 +76,7 @@ pub(crate) async fn start_with(
     let catalog = directory.catalog();
     let (base, server) =
         start_configured_trusted_server(pool.clone(), move |state: &mut AppState| {
-            state.operator_token = Some(OperatorToken::new(OPERATOR_SECRET));
+            with_operator_token(state);
             state.solution_pack_catalog = catalog;
         })
         .await;
@@ -90,9 +89,7 @@ pub(crate) async fn operator(
     path: &str,
     body: Option<Value>,
 ) -> Response {
-    let request = Client::new()
-        .request(method, format!("{base}/operator/{path}"))
-        .bearer_auth(OPERATOR_SECRET);
+    let request = operator_request(method, format!("{base}/operator/{path}"));
     match body {
         Some(body) => request.json(&body),
         None => request,
@@ -171,10 +168,7 @@ async fn the_catalog_lists_the_offered_packs(pool: PgPool) {
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn a_deployment_without_a_catalog_offers_nothing(pool: PgPool) {
-    let (base, server) = start_configured_trusted_server(pool.clone(), |state: &mut AppState| {
-        state.operator_token = Some(OperatorToken::new(OPERATOR_SECRET));
-    })
-    .await;
+    let (base, server) = start_configured_trusted_server(pool.clone(), with_operator_token).await;
     let catalog: Value = operator(&base, Method::GET, "solution-packs/catalog", None)
         .await
         .json()
@@ -192,7 +186,7 @@ async fn a_deployment_without_a_catalog_offers_nothing(pool: PgPool) {
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn an_install_applies_the_pack_once_and_as_the_operator(pool: PgPool) {
     let (base, server, _directory) = start(&pool).await;
-    let workspace = second_workspace(&pool).await;
+    let workspace = create_workspace(&pool, "second.example", Some(bootstrap_owner_id())).await;
     // A workspace allowed no records still takes the pack's sample data,
     // which does not count toward the limit.
     let limited = operator(
@@ -282,7 +276,7 @@ async fn an_install_applies_the_pack_once_and_as_the_operator(pool: PgPool) {
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn an_install_is_refused_when_it_cannot_proceed(pool: PgPool) {
     let (base, server, _directory) = start(&pool).await;
-    let workspace = second_workspace(&pool).await;
+    let workspace = create_workspace(&pool, "second.example", Some(bootstrap_owner_id())).await;
 
     let (status, error) = refusal(install(&base, workspace, "acme.unknown", false).await).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
@@ -347,7 +341,7 @@ async fn an_install_is_refused_when_it_cannot_proceed(pool: PgPool) {
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn an_abandoned_install_makes_way_for_another(pool: PgPool) {
     let (base, server, _directory) = start(&pool).await;
-    let workspace = second_workspace(&pool).await;
+    let workspace = create_workspace(&pool, "second.example", Some(bootstrap_owner_id())).await;
     let started: Value = install(&base, workspace, SHOP_PACK, false)
         .await
         .json()

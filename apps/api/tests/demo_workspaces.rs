@@ -5,20 +5,16 @@
 use crate::{
     operator_solution_packs::{SAMPLE_PACK, finished, operator, start},
     support::*,
-    workspace_isolation::{client, fingerprint, second_workspace},
+    workspace_isolation::{client, fingerprint},
 };
 use std::{sync::Arc, time::Duration};
 
-use api::{
-    account::{Password, hash_password},
-    http::{AppState, OperatorToken},
-};
-use reqwest::{Method, Response, header::SET_COOKIE};
+use api::account::{Password, hash_password};
+use reqwest::{Method, Response};
 use sha2::{Digest, Sha256};
 
-const OPERATOR_SECRET: &str = crate::operator_solution_packs::OPERATOR_SECRET;
-/// The login identifier `second_workspace` gives the workspace it creates.
-const DEMO_IDENTIFIER: &str = "isolation-other.example";
+/// The login identifier of the workspace that becomes the demo.
+const DEMO_IDENTIFIER: &str = "demo.example";
 const SAMPLE_PASSWORD: &str = "visit-the-demo-1";
 const OWNER_EMAIL: &str = "api-test-owner@example.test";
 const OWNER_PASSWORD: &str = "correct horse battery staple 1";
@@ -53,31 +49,13 @@ async fn sample_accounts(base: &str, workspace: Uuid, body: Value) -> Response {
 /// The bootstrap workspace stays a normal one; the second one, which the
 /// bootstrap owner also owns, becomes a demo.
 async fn demo_workspace(pool: &PgPool, base: &str) -> Uuid {
-    let demo = second_workspace(pool).await;
+    let demo = create_workspace(pool, DEMO_IDENTIFIER, Some(bootstrap_owner_id())).await;
     expect_status(controls(base, demo, true).await, StatusCode::OK).await;
     demo
 }
 
 async fn session_server(pool: &PgPool, mail: Arc<TestMailDelivery>) -> (String, JoinHandle<()>) {
-    start_configured_session_server(pool.clone(), mail, |state: &mut AppState| {
-        state.operator_token = Some(OperatorToken::new(OPERATOR_SECRET));
-    })
-    .await
-}
-
-fn session_cookies(response: &Response) -> (String, String) {
-    let pairs: Vec<&str> = response
-        .headers()
-        .get_all(SET_COOKIE)
-        .iter()
-        .map(|value| value.to_str().unwrap().split(';').next().unwrap())
-        .collect();
-    let csrf = pairs
-        .iter()
-        .find_map(|pair| pair.strip_prefix("attricat_csrf="))
-        .unwrap()
-        .to_owned();
-    (pairs.join("; "), csrf)
+    start_configured_session_server(pool.clone(), mail, with_operator_token).await
 }
 
 async fn login(base: &str, identifier: Option<&str>, email: &str, password: &str) -> Response {
@@ -280,10 +258,7 @@ async fn sample_logins_appear_only_on_the_demo_workspace_sign_in_page(pool: PgPo
     assert_eq!(shown["password"], SAMPLE_PASSWORD);
     assert_eq!(shown["accounts"], published["accounts"]);
     // Identifiers are matched as the sign-in page normalizes them.
-    assert_eq!(
-        sample_logins(&base, " Isolation-Other.Example ").await,
-        shown
-    );
+    assert_eq!(sample_logins(&base, " Demo.Example ").await, shown);
     for other in ["default.local", "nobody.example"] {
         assert_eq!(sample_logins(&base, other).await, Value::Null, "{other}");
     }

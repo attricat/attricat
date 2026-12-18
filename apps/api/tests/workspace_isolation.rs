@@ -34,6 +34,9 @@ const ROUTES: &str = include_str!("../../../crates/http/src/http/routes.rs");
 /// Text only the other workspace's rows contain.
 const FOREIGN_MARKER: &str = "foreign-secret";
 const OWN_MARKER: &str = "own-data";
+/// The login identifier of the second workspace, which the bootstrap owner
+/// also owns.
+const OTHER_IDENTIFIER: &str = "isolation-other.example";
 
 const EXTENSION: &str = "acme.isolation";
 
@@ -254,39 +257,6 @@ pub(crate) fn client(workspace: Uuid) -> Client {
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .unwrap()
-}
-
-/// A second workspace owned by the bootstrap owner.
-pub(crate) async fn second_workspace(pool: &PgPool) -> Uuid {
-    let workspace = Uuid::new_v4();
-    let membership = Uuid::new_v4();
-    sqlx::query("INSERT INTO workspaces (id, slug, name, login_identifier) VALUES ($1, 'isolation-other', 'Other', 'isolation-other.example')")
-        .bind(workspace)
-        .execute(pool)
-        .await
-        .unwrap();
-    AttricatRepository::system(pool.clone())
-        .initialize_workspace(workspace)
-        .await
-        .unwrap();
-    sqlx::query(
-        "INSERT INTO workspace_memberships (id, workspace_id, user_id) VALUES ($1, $2, $3)",
-    )
-    .bind(membership)
-    .bind(workspace)
-    .bind(BOOTSTRAP_OWNER_ID.parse::<Uuid>().unwrap())
-    .execute(pool)
-    .await
-    .unwrap();
-    sqlx::query("INSERT INTO role_grants (id, workspace_id, membership_id, role_id, scope_type, scope_target_id) VALUES ($1, $2, $3, $4, 'workspace', $2)")
-        .bind(Uuid::new_v4())
-        .bind(workspace)
-        .bind(membership)
-        .bind(OWNER_ROLE_ID)
-        .execute(pool)
-        .await
-        .unwrap();
-    workspace
 }
 
 const BLUEPRINT: &str = r#"
@@ -955,7 +925,8 @@ async fn no_route_reaches_another_workspace_by_id(pool: PgPool) {
     let store = Arc::new(FakeObjectStore::available());
     let (base, server) = start_server_with_object_store(pool.clone(), store.clone()).await;
     let workspace = bootstrap_workspace_id();
-    let other_workspace = second_workspace(&pool).await;
+    let other_workspace =
+        create_workspace(&pool, OTHER_IDENTIFIER, Some(bootstrap_owner_id())).await;
     let mut own = seed(&pool, &base, &store, workspace, OWN_MARKER).await;
     let other = seed(&pool, &base, &store, other_workspace, FOREIGN_MARKER).await;
     let unknown = Seed {
@@ -1077,7 +1048,8 @@ async fn lists_and_codes_show_only_their_own_workspace(pool: PgPool) {
     let store = Arc::new(FakeObjectStore::available());
     let (base, server) = start_server_with_object_store(pool.clone(), store.clone()).await;
     let workspace = bootstrap_workspace_id();
-    let other_workspace = second_workspace(&pool).await;
+    let other_workspace =
+        create_workspace(&pool, OTHER_IDENTIFIER, Some(bootstrap_owner_id())).await;
     let own = seed(&pool, &base, &store, workspace, OWN_MARKER).await;
     let other = seed(&pool, &base, &store, other_workspace, FOREIGN_MARKER).await;
     // The operator's controls are per workspace too: the other workspace's
@@ -1555,7 +1527,8 @@ async fn no_request_carries_an_id_into_another_workspace(pool: PgPool) {
     let store = Arc::new(FakeObjectStore::available());
     let (base, server) = start_server_with_object_store(pool.clone(), store.clone()).await;
     let workspace = bootstrap_workspace_id();
-    let other_workspace = second_workspace(&pool).await;
+    let other_workspace =
+        create_workspace(&pool, OTHER_IDENTIFIER, Some(bootstrap_owner_id())).await;
     let mut own = seed(&pool, &base, &store, workspace, OWN_MARKER).await;
     let other = seed(&pool, &base, &store, other_workspace, FOREIGN_MARKER).await;
     let unknown = Seed {
@@ -1723,7 +1696,8 @@ async fn operator_solution_pack_installs_stay_in_their_workspace(pool: PgPool) {
 
     let (base, server, _catalog) = start(&pool).await;
     let workspace = bootstrap_workspace_id();
-    let other_workspace = second_workspace(&pool).await;
+    let other_workspace =
+        create_workspace(&pool, OTHER_IDENTIFIER, Some(bootstrap_owner_id())).await;
     let foreign: Value = install(&base, other_workspace, SHOP_PACK, false)
         .await
         .json()
@@ -1776,7 +1750,8 @@ async fn operator_demo_routes_stay_in_their_workspace(pool: PgPool) {
 
     let (base, server, _catalog) = start(&pool).await;
     let workspace = bootstrap_workspace_id();
-    let other_workspace = second_workspace(&pool).await;
+    let other_workspace =
+        create_workspace(&pool, OTHER_IDENTIFIER, Some(bootstrap_owner_id())).await;
     for id in [workspace, other_workspace] {
         let response = operator(
             &base,

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n';
@@ -43,13 +43,11 @@ const usage = (
   reconciled_at: null,
 });
 
-const renderBanner = () =>
+const renderBanner = (
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) =>
   render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
+    <QueryClientProvider client={client}>
       <UsageLimitBanner />
     </QueryClientProvider>,
   );
@@ -63,8 +61,16 @@ describe('UsageLimitBanner', () => {
 
   it('does not ask for usage without the usage permission', async () => {
     session.capabilities = {};
-    renderBanner();
-    await waitFor(() => expect(getWorkspaceUsage).not.toHaveBeenCalled());
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    renderBanner(client);
+    await waitFor(() =>
+      expect(client.getQueryState(['session'])?.status).toBe('success'),
+    );
+    // Let the banner render with the loaded session before asserting.
+    await act(async () => {});
+    expect(getWorkspaceUsage).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 

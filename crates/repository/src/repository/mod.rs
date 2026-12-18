@@ -186,8 +186,9 @@ pub use sign_in_tickets::{
 };
 mod two_step;
 pub use two_step::{
-    RECOVERY_CODE_COUNT, TOTP_DIGITS, TotpEnrolment, TwoStepMethod, TwoStepRequirement,
-    TwoStepStatus, is_totp_code, totp_code_for, two_step_available, use_two_step_credential_key,
+    RECOVERY_CODE_COUNT, TOTP_DIGITS, TOTP_PERIOD_SECONDS, TotpEnrolment, TwoStepMethod,
+    TwoStepRequirement, TwoStepStatus, is_totp_code, totp_code_for, two_step_available,
+    use_two_step_credential_key,
 };
 mod solution_packs;
 mod status;

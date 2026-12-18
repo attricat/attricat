@@ -2,9 +2,7 @@
 //! searches, which need a person to own them although no person installs.
 
 use crate::{
-    operator_solution_packs::{
-        CatalogDir, OPERATOR_SECRET, finished, install, operator, start_with,
-    },
+    operator_solution_packs::{CatalogDir, finished, install, operator, start_with},
     operator_workspaces::{
         complete_onboarding, get_json, put_workspace, replace_invitation, workspace_body,
     },
@@ -14,11 +12,10 @@ use crate::{
         manifest, resource,
     },
     support::*,
-    workspace_isolation::second_workspace,
 };
 use std::sync::Arc;
 
-use api::http::{AppState, OperatorToken};
+use api::http::AppState;
 use reqwest::Method;
 
 const FULL_PACK: &str = "attricat.full";
@@ -187,7 +184,7 @@ async fn an_install_before_the_owner_joins_applies_every_step_kind(pool: PgPool)
     let offered = catalog.catalog();
     let (base, server) =
         start_configured_session_server(pool.clone(), mail.clone(), move |state: &mut AppState| {
-            state.operator_token = Some(OperatorToken::new(OPERATOR_SECRET));
+            with_operator_token(state);
             state.solution_pack_catalog = offered;
         })
         .await;
@@ -306,7 +303,7 @@ async fn an_install_before_the_owner_joins_applies_every_step_kind(pool: PgPool)
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn an_install_gives_saved_searches_to_the_active_owner(pool: PgPool) {
     let (base, server, _directory) = start_with(&pool, catalog_dir()).await;
-    let workspace = second_workspace(&pool).await;
+    let workspace = create_workspace(&pool, "second.example", Some(bootstrap_owner_id())).await;
     let before = saved_searches(&pool, bootstrap_workspace_id()).await;
 
     assert_completed(&install_full_pack(&base, workspace).await);
@@ -343,7 +340,7 @@ async fn the_catalog_names_the_packs_a_pack_needs_first(pool: PgPool) {
     );
 
     // Such a pack cannot be installed into a new workspace on its own.
-    let workspace = second_workspace(&pool).await;
+    let workspace = create_workspace(&pool, "second.example", Some(bootstrap_owner_id())).await;
     let blocked = install(&base, workspace, DEPENDENT_PACK, false).await;
     assert_eq!(blocked.status(), StatusCode::CONFLICT);
     let blocked: Value = blocked.json().await.unwrap();
@@ -409,7 +406,7 @@ async fn operator_installs_built_packs(pool: PgPool) {
     let mail = Arc::new(TestMailDelivery::default());
     let (base, server) =
         start_configured_session_server(pool.clone(), mail, move |state: &mut AppState| {
-            state.operator_token = Some(OperatorToken::new(OPERATOR_SECRET));
+            with_operator_token(state);
             state.solution_pack_catalog = offered;
         })
         .await;

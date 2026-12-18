@@ -7,16 +7,11 @@
 //! the calls `POST /v1/records/batch` and the import worker make. Run with
 //! `--nocapture` to see them.
 
-use std::time::Duration;
-
 use api::{
     attricat_service::AttricatMutationService,
     model::RecordBatchRequest,
-    record_import_worker::RecordImportTaskHandler,
     repository::{AttricatRepository, AuditContext, WorkspaceGenerations},
     round_trips,
-    task_queue::TaskKind,
-    task_worker::{TaskHandler, TaskOutcome},
     telemetry::{LogFormat, init_tracing},
 };
 
@@ -333,36 +328,6 @@ async fn enable_workflow(client: &Client, base_url: &str) {
             .error_for_status()
             .unwrap();
     }
-}
-
-/// Runs queued import tasks as the worker would, and returns the
-/// statements they issued.
-async fn run_import_tasks(pool: &PgPool) -> u64 {
-    let repository = AttricatRepository::system(pool.clone());
-    let handler = RecordImportTaskHandler::new(repository.clone());
-    let mut statements = 0;
-    while let Some(task) = repository
-        .claim_task_for_kinds(
-            "bulk-write-round-trips",
-            Duration::from_secs(30),
-            &[TaskKind::RecordImportV1],
-        )
-        .await
-        .unwrap()
-    {
-        let (outcome, count) = round_trips::measure("test:record_import", async {
-            let outcome = handler.handle(task.clone()).await.unwrap();
-            (outcome, round_trips::current_round_trips().unwrap())
-        })
-        .await;
-        assert!(matches!(outcome, TaskOutcome::Complete));
-        statements += count;
-        repository
-            .complete_task(task.id, &task.lease_owner, task.lease_token)
-            .await
-            .unwrap();
-    }
-    statements
 }
 
 /// Uploads, previews and imports `csv`, and returns the statements the

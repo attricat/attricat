@@ -1,20 +1,19 @@
 use crate::support;
 
 use api::{
-    http::{AppState, OidcSettings, OperatorToken},
+    http::{AppState, OidcSettings},
     repository::{AttricatRepository, use_identity_provider_credential_key},
 };
 use reqwest::Response;
 use support::*;
 
-const OPERATOR_SECRET: &str = "operator-test-token-with-enough-bytes";
 const CALLBACK: &str = "https://attricat.test/api/auth/oidc/callback";
 const ENDPOINT: &str = "/workspace/identity-provider";
 
 async fn start(pool: &PgPool) -> (String, JoinHandle<()>) {
     use_identity_provider_credential_key([9; 32]);
     start_configured_trusted_server(pool.clone(), |state: &mut AppState| {
-        state.operator_token = Some(OperatorToken::new(OPERATOR_SECRET));
+        with_operator_token(state);
         state.oidc = Some(OidcSettings {
             callback_url: CALLBACK.parse().unwrap(),
             allowed_private_hosts: Vec::new().into(),

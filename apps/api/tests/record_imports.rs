@@ -2,12 +2,7 @@
 
 use std::time::Duration;
 
-use api::{
-    record_import_worker::RecordImportTaskHandler,
-    repository::AttricatRepository,
-    task_queue::TaskKind,
-    task_worker::{TaskHandler, TaskOutcome},
-};
+use api::repository::AttricatRepository;
 use reqwest::header::{HeaderMap, HeaderValue};
 
 use crate::support;
@@ -114,39 +109,6 @@ pub(crate) fn owner_in(workspace: Uuid) -> Client {
     Client::builder().default_headers(headers).build().unwrap()
 }
 
-/// A second, empty workspace owned by the bootstrap owner.
-pub(crate) async fn empty_workspace(pool: &PgPool) -> Uuid {
-    let workspace = Uuid::new_v4();
-    let membership = Uuid::new_v4();
-    sqlx::query("INSERT INTO workspaces (id, slug, name, login_identifier) VALUES ($1, 'csv-round-trip', 'Round trip', 'csv-round-trip.example')")
-        .bind(workspace)
-        .execute(pool)
-        .await
-        .unwrap();
-    AttricatRepository::system(pool.clone())
-        .initialize_workspace(workspace)
-        .await
-        .unwrap();
-    sqlx::query(
-        "INSERT INTO workspace_memberships (id, workspace_id, user_id) VALUES ($1, $2, $3)",
-    )
-    .bind(membership)
-    .bind(workspace)
-    .bind(BOOTSTRAP_OWNER_ID.parse::<Uuid>().unwrap())
-    .execute(pool)
-    .await
-    .unwrap();
-    sqlx::query("INSERT INTO role_grants (id, workspace_id, membership_id, role_id, scope_type, scope_target_id) VALUES ($1, $2, $3, $4, 'workspace', $2)")
-        .bind(Uuid::new_v4())
-        .bind(workspace)
-        .bind(membership)
-        .bind(OWNER_ROLE_ID)
-        .execute(pool)
-        .await
-        .unwrap();
-    workspace
-}
-
 async fn upload(
     client: &Client,
     base: &str,
@@ -168,31 +130,6 @@ async fn uploaded(client: &Client, base: &str, blueprint: &str, csv: impl Into<V
         StatusCode::CREATED,
     )
     .await
-}
-
-/// Runs every queued import task, as the worker would.
-async fn run_import_tasks(pool: &PgPool) {
-    let repository = AttricatRepository::system(pool.clone());
-    let handler = RecordImportTaskHandler::new(repository.clone());
-    for _ in 0..10 {
-        let Some(task) = repository
-            .claim_task_for_kinds(
-                "record-import-test",
-                Duration::from_secs(30),
-                &[TaskKind::RecordImportV1],
-            )
-            .await
-            .unwrap()
-        else {
-            return;
-        };
-        let outcome = handler.handle(task.clone()).await.unwrap();
-        assert!(matches!(outcome, TaskOutcome::Complete));
-        repository
-            .complete_task(task.id, &task.lease_owner, task.lease_token)
-            .await
-            .unwrap();
-    }
 }
 
 async fn import_state(client: &Client, base: &str, import: &Value) -> Value {
@@ -742,7 +679,7 @@ async fn export_and_import_back(pool: PgPool) {
         "formulas are kept as text: {products}"
     );
 
-    let other = empty_workspace(&pool).await;
+    let other = create_workspace(&pool, "csv-round-trip.example", Some(bootstrap_owner_id())).await;
     let owner = owner_in(other);
     expect_status(
         owner

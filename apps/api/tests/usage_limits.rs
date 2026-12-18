@@ -3,18 +3,17 @@
 //! records and uploading files that applies on every creation path while
 //! edits, reads and deletes keep working.
 use crate::support;
-use crate::workspace_isolation::{client as workspace_client, second_workspace};
+use crate::workspace_isolation::client as workspace_client;
 
 use std::{io::Cursor, sync::Arc, time::Duration};
 
 use api::{
     agent_tools::{execute_mutation, tool_error_payload},
     file_worker::{FileWorker, WorkerConfig},
-    http::{AppState, OperatorToken},
     model::NewAttributeValue,
     repository::{
-        AttricatRepository, ExtensionAttricatBatch, ExtensionAttricatIntent,
-        ExtensionAttricatIntentStatus, UsageLimits,
+        AttricatRepository, ErrorCode, ExtensionAttricatBatch, ExtensionAttricatIntent,
+        ExtensionAttricatIntentStatus, UsageLimits, notification_kinds,
     },
     storage::FakeObjectStore,
 };
@@ -22,10 +21,9 @@ use image::{DynamicImage, ImageFormat, Rgba};
 use reqwest::multipart::{Form, Part};
 use support::*;
 
-const OPERATOR_SECRET: &str = "usage-operator-token-with-enough-bytes";
-const RECORD_LIMIT_REACHED: &str = "record_limit_reached";
-const FILE_STORAGE_LIMIT_REACHED: &str = "file_storage_limit_reached";
-const USAGE_NOTIFICATION: &str = "workspace.usage_limit";
+const RECORD_LIMIT_REACHED: &str = ErrorCode::RecordLimitReached.as_str();
+const FILE_STORAGE_LIMIT_REACHED: &str = ErrorCode::FileStorageLimitReached.as_str();
+const USAGE_NOTIFICATION: &str = notification_kinds::WORKSPACE_USAGE_LIMIT;
 
 /// A plain record, an order that owns its lines, a receipt line that posts
 /// stock movements, and the stock item those movements create.
@@ -139,10 +137,6 @@ attributes:
     target_blueprint: usage_stock
     cardinality: one
 "#;
-
-fn with_operator_token(state: &mut AppState) {
-    state.operator_token = Some(OperatorToken::new(OPERATOR_SECRET));
-}
 
 fn repository(pool: &PgPool) -> AttricatRepository {
     AttricatRepository::system(pool.clone()).for_workspace(bootstrap_workspace_id())
@@ -366,7 +360,7 @@ async fn usage_is_for_workspace_managers_and_shows_only_their_workspace(pool: Pg
     let client = authenticated_client();
     publish_catalog(&client, &base_url).await;
     item(&client, &base_url, "Own").await;
-    let other = second_workspace(&pool).await;
+    let other = create_workspace(&pool, "second.example", Some(bootstrap_owner_id())).await;
     assert_eq!(records_used(&client, &base_url).await, 1);
     assert_eq!(records_used(&workspace_client(other), &base_url).await, 0);
 

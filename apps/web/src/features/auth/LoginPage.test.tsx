@@ -89,6 +89,9 @@ const discovered = (overrides: object = {}) => ({
   ...overrides,
 });
 
+// Stubbed globals must not outlive the test, even one that fails.
+afterEach(() => vi.unstubAllGlobals());
+
 describe('single sign-on on the workspace sign-in page', () => {
   beforeEach(() => vi.mocked(fetchSampleLogins).mockResolvedValue(null));
   afterEach(() => vi.clearAllMocks());
@@ -127,7 +130,6 @@ describe('single sign-on on the workspace sign-in page', () => {
     expect(vi.mocked(startSingleSignOn).mock.calls[0]?.[0]).toBe(
       'acme.example',
     );
-    vi.unstubAllGlobals();
   });
 
   it('tucks the password away when only owners keep one', async () => {
@@ -258,7 +260,6 @@ describe('login forms', () => {
     renderWithClient(<WorkspaceLoginPage />, new QueryClient());
     expect(await screen.findByRole('textbox', { name: 'Email' })).toBeTruthy();
     expect(screen.getByText('Sign in to a specific workspace')).toBeTruthy();
-    vi.unstubAllGlobals();
   });
 
   it('signs demo visitors in as the editor and switches accounts', async () => {
@@ -478,6 +479,5 @@ describe('signing in without a workspace identifier', () => {
       expect(assign).toHaveBeenCalledWith('https://idp.example/authorize'),
     );
     expect(startSingleSignOnByEmail).toHaveBeenCalledWith('ada@example.test');
-    vi.unstubAllGlobals();
   });
 });

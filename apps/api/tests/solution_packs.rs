@@ -10,7 +10,6 @@ use api::{
     solution_packs::MAX_SOLUTION_PACK_INSPECTION_RESPONSE_BYTES,
     storage::FakeObjectStore,
 };
-use reqwest::header::SET_COOKIE;
 use sha2::{Digest, Sha256};
 use support::*;
 
@@ -681,24 +680,6 @@ fn bearer_client(secret: &str) -> Client {
         })
         .build()
         .unwrap()
-}
-
-fn session_cookies(response: &reqwest::Response) -> (String, String) {
-    let cookies: Vec<_> = response
-        .headers()
-        .get_all(SET_COOKIE)
-        .iter()
-        .map(|value| {
-            value
-                .to_str()
-                .unwrap()
-                .split(';')
-                .next()
-                .unwrap()
-                .to_owned()
-        })
-        .collect();
-    (cookies[0].clone(), cookies[1].clone())
 }
 
 fn principal_client(user_id: Uuid) -> Client {

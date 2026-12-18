@@ -12,21 +12,19 @@ use api::{
     account::{Password, hash_password},
     extension_installer::{dev_artifact_key, installed_artifact_key},
     file_worker::{FileWorker, WorkerConfig},
-    http::{AppState, OperatorToken},
     repository::{AttricatRepository, OBJECT_KEY_SOURCES, ObjectKeys, SystemRepository},
     storage::{FakeObjectStore, ObjectStore},
     task_queue::TaskKind,
     workspace_deletion::{DeletionRun, DeletionRunLimits, run_once},
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use reqwest::{Response, header::SET_COOKIE};
+use reqwest::Response;
 use sha2::{Digest, Sha256};
 use sqlx::AssertSqlSafe;
 
 use crate::support::*;
-use crate::workspace_isolation::{client, fingerprint, second_workspace, seed};
+use crate::workspace_isolation::{client, fingerprint, seed};
 
-const OPERATOR_SECRET: &str = "operator-test-token-with-enough-bytes";
 const OWNER_EMAIL: &str = "api-test-owner@example.test";
 const OWNER_PASSWORD: &str = "correct horse battery staple";
 const BOOTSTRAP_LOGIN_IDENTIFIER: &str = "default.local";
@@ -37,22 +35,16 @@ const ONLY_MEMBER_EMAIL: &str = "only-here@example.test";
 /// The public extension file link token the access test issues.
 const FILE_LINK_TOKEN: &str = "suspended-file-link";
 
-fn with_operator_token(state: &mut AppState) {
-    state.operator_token = Some(OperatorToken::new(OPERATOR_SECRET));
-}
-
 async fn operator(base: &str, method: reqwest::Method, path: &str) -> Response {
-    Client::new()
-        .request(
-            method,
-            format!("{base}/operator/workspaces/{path}")
-                .trim_end_matches('/')
-                .to_owned(),
-        )
-        .bearer_auth(OPERATOR_SECRET)
-        .send()
-        .await
-        .unwrap()
+    operator_request(
+        method,
+        format!("{base}/operator/workspaces/{path}")
+            .trim_end_matches('/')
+            .to_owned(),
+    )
+    .send()
+    .await
+    .unwrap()
 }
 
 async fn answer(response: Response) -> (StatusCode, Value) {
@@ -75,22 +67,6 @@ async fn refusal(response: Response) -> (StatusCode, String) {
 
 fn suspended() -> (StatusCode, String) {
     (StatusCode::FORBIDDEN, "workspace_suspended".to_owned())
-}
-
-/// The `Cookie` header and CSRF value a sign-in response set.
-fn session_cookies(response: &Response) -> (String, String) {
-    let pairs: Vec<&str> = response
-        .headers()
-        .get_all(SET_COOKIE)
-        .iter()
-        .map(|value| value.to_str().unwrap().split(';').next().unwrap())
-        .collect();
-    let csrf = pairs
-        .iter()
-        .find_map(|pair| pair.strip_prefix("attricat_csrf="))
-        .unwrap()
-        .to_owned();
-    (pairs.join("; "), csrf)
 }
 
 async fn sign_in(base: &str) -> Response {
@@ -347,7 +323,7 @@ async fn a_suspended_workspace_pauses_its_background_work_until_resumed(pool: Pg
     // Starting the server creates the bootstrap workspace and its owner.
     let (_, server) = start_server(pool.clone()).await;
     let repository = AttricatRepository::system(pool.clone());
-    let paused = second_workspace(&pool).await;
+    let paused = create_workspace(&pool, "second.example", Some(bootstrap_owner_id())).await;
     let workspace = bootstrap_workspace_id();
     for workspace in [workspace, paused] {
         let file = Uuid::new_v4();
@@ -579,7 +555,7 @@ impl Deletion {
         )
         .await;
         let kept = bootstrap_workspace_id();
-        let deleted = second_workspace(pool).await;
+        let deleted = create_workspace(pool, "second.example", Some(bootstrap_owner_id())).await;
         seed(pool, &base, &store, kept, KEPT_MARKER).await;
         let seeded_member = seed(pool, &base, &store, deleted, DELETED_MARKER)
             .await

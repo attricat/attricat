@@ -14,7 +14,8 @@ use api::{
         CONTEXT_CREATED_V1, CONTEXT_DELETED_V1, CONTEXT_UPDATED_V1,
     },
     event_dispatcher::{
-        DispatcherConfig, EventHandler, EventHandlerCommandContext, EventHandlerRegistry,
+        DEFAULT_CLAIM_BATCH, DispatcherConfig, EventHandler, EventHandlerCommandContext,
+        EventHandlerRegistry, WORKSPACE_DELIVERY_SLICE,
     },
     model::CreateAttributeContext,
     repository::AttricatRepository,
@@ -854,32 +855,22 @@ const SLOW_DELIVERY: Duration = Duration::from_millis(40);
 /// workspace does not delay every other workspace's events by seconds.
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn a_workspace_backlog_yields_to_other_workspaces(pool: sqlx::PgPool) {
-    const BACKLOG: usize = 40;
+    // The most deliveries that fit in one slice, plus slack for a slow
+    // machine. The backlog is larger, so a workspace kept past its slice
+    // delivers all of it before the other workspace gets a turn.
+    let slice_deliveries =
+        (WORKSPACE_DELIVERY_SLICE.as_millis() / SLOW_DELIVERY.as_millis()) as usize + 3;
+    let backlog = slice_deliveries + 6;
     let system = AttricatRepository::system(pool.clone());
-    let first: Uuid = support::BOOTSTRAP_WORKSPACE_ID.parse().unwrap();
-    let second = Uuid::new_v4();
-    sqlx::query("INSERT INTO workspaces (id, slug, name, login_identifier) VALUES ($1, 'second-backlog', 'Second', 'second-backlog.example')")
-        .bind(second)
-        .execute(&pool)
-        .await
-        .unwrap();
-    system.initialize_workspace(second).await.unwrap();
+    let first = support::bootstrap_workspace_id();
+    let second = support::create_workspace(&pool, "second-backlog.example", None).await;
     for workspace in [first, second] {
         system
             .for_workspace(workspace)
             .ensure_event_consumer("test.slow_recording")
             .await
             .unwrap();
-        for _ in 0..BACKLOG {
-            sqlx::query("INSERT INTO domain_events (id, workspace_id, event_type, aggregate_kind, aggregate_id, correlation_id, source_kind, source_name, payload) VALUES ($1, $2, 'context.created.v1', 'context', $3, $4, 'api', 'attricat_api', '{}'::jsonb)")
-                .bind(Uuid::new_v4())
-                .bind(workspace)
-                .bind(Uuid::new_v4())
-                .bind(Uuid::new_v4())
-                .execute(&pool)
-                .await
-                .unwrap();
-        }
+        insert_context_events(&pool, workspace, backlog).await;
     }
     let handled = Arc::new(std::sync::Mutex::new(Vec::new()));
     let registry = EventHandlerRegistry::new(vec![Arc::new(SlowRecordingHandler {
@@ -887,6 +878,8 @@ async fn a_workspace_backlog_yields_to_other_workspaces(pool: sqlx::PgPool) {
     })])
     .unwrap();
     let (shutdown, receiver) = tokio::sync::watch::channel(());
+    // One workspace at a time, so the other is reached only when the first
+    // yields; with several at once both would interleave from the start.
     let handles = api::event_dispatcher::start(
         system,
         registry,
@@ -897,16 +890,18 @@ async fn a_workspace_backlog_yields_to_other_workspaces(pool: sqlx::PgPool) {
             3,
             Duration::from_millis(5),
         )
+        .unwrap()
+        .with_throughput(1, DEFAULT_CLAIM_BATCH)
         .unwrap(),
         receiver,
     );
     tokio::time::timeout(Duration::from_secs(30), async {
-        while handled.lock().unwrap().len() < 2 * BACKLOG {
+        while handled.lock().unwrap().len() < 2 * backlog {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
     })
     .await
-    .unwrap();
+    .expect("both backlogs are delivered");
     shutdown.send(()).unwrap();
     for handle in handles {
         handle.await.unwrap();
@@ -918,11 +913,9 @@ async fn a_workspace_backlog_yields_to_other_workspaces(pool: sqlx::PgPool) {
         .iter()
         .take_while(|workspace| **workspace == visited_first)
         .count();
-    // A 250 ms slice fits about six 40 ms deliveries; a whole batch would be
-    // every one of the backlog.
     assert!(
-        before_switch <= 10,
-        "{before_switch} deliveries before switching"
+        before_switch <= slice_deliveries,
+        "{before_switch} of {backlog} deliveries before switching"
     );
 }
 
@@ -938,25 +931,6 @@ async fn insert_context_events(pool: &sqlx::PgPool, workspace_id: Uuid, count: u
             .await
             .unwrap();
     }
-}
-
-/// Creates and initializes another workspace.
-async fn another_workspace(pool: &sqlx::PgPool, slug: &str) -> Uuid {
-    let id = Uuid::new_v4();
-    sqlx::query(
-        "INSERT INTO workspaces (id, slug, name, login_identifier) VALUES ($1, $2, $2, $3)",
-    )
-    .bind(id)
-    .bind(slug)
-    .bind(format!("{slug}.example"))
-    .execute(pool)
-    .await
-    .unwrap();
-    AttricatRepository::system(pool.clone())
-        .initialize_workspace(id)
-        .await
-        .unwrap();
-    id
 }
 
 /// A batch claim leases deliveries no other claimer gets; completing a batch
@@ -1098,7 +1072,8 @@ async fn dispatch_four_workspaces(
     let mut workspaces = vec![support::BOOTSTRAP_WORKSPACE_ID.parse::<Uuid>().unwrap()];
     for index in 0..3 {
         workspaces.push(
-            another_workspace(pool, &format!("{}-{index}", handler.name.replace('.', "-"))).await,
+            support::create_workspace(pool, &format!("{}-{index}.example", handler.name), None)
+                .await,
         );
     }
     let system = AttricatRepository::system(pool.clone());

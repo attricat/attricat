@@ -23,7 +23,7 @@ use super::{
 use crate::account::SessionDigest;
 
 /// Seconds each code is valid for; authenticator apps assume 30.
-const TOTP_PERIOD_SECONDS: i64 = 30;
+pub const TOTP_PERIOD_SECONDS: i64 = 30;
 /// Digits in a code; authenticator apps assume 6.
 pub const TOTP_DIGITS: usize = 6;
 const TOTP_MODULUS: u32 = 1_000_000;

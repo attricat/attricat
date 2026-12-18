@@ -1,6 +1,6 @@
 //! Request bodies and response checks shared by the HTTP integration tests.
 
-use reqwest::{Client, IntoUrl, Response, StatusCode};
+use reqwest::{Client, IntoUrl, Response, StatusCode, header::SET_COOKIE};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -41,6 +41,22 @@ pub async fn expect_success(response: Response) -> Value {
     let (status, body) = status_json(response).await;
     assert!(status.is_success(), "{status}: {body}");
     body
+}
+
+/// The `Cookie` header and CSRF value a sign-in response set.
+pub fn session_cookies(response: &Response) -> (String, String) {
+    let pairs: Vec<&str> = response
+        .headers()
+        .get_all(SET_COOKIE)
+        .iter()
+        .map(|value| value.to_str().unwrap().split(';').next().unwrap())
+        .collect();
+    let csrf = pairs
+        .iter()
+        .find_map(|pair| pair.strip_prefix("attricat_csrf="))
+        .unwrap()
+        .to_owned();
+    (pairs.join("; "), csrf)
 }
 
 /// The ID of a record response body.

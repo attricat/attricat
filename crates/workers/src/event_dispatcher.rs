@@ -212,7 +212,7 @@ const MAX_DELIVERIES_PER_TICK: usize = 64;
 /// yielding to the next workspace. Slow deliveries in a workspace with a
 /// backlog would otherwise hold every other workspace's events for
 /// `MAX_DELIVERIES_PER_TICK` of them.
-const WORKSPACE_DELIVERY_SLICE: Duration = Duration::from_millis(250);
+pub const WORKSPACE_DELIVERY_SLICE: Duration = Duration::from_millis(250);
 /// A claimed batch hands out no further delivery once this share of the lease
 /// has passed since the claim. With the handler timeout of half a lease, the
 /// last delivery of a batch then ends well inside its lease.

@@ -3,22 +3,17 @@ use std::sync::Arc;
 
 use api::{
     account::{Password, hash_password},
-    http::{AppState, OperatorToken},
+    http::AppState,
     repository::AttricatRepository,
     task_queue::TaskKind,
 };
-use reqwest::{Response, Url, header::SET_COOKIE};
+use reqwest::{Response, Url};
 use sha2::{Digest, Sha256};
 use support::*;
 
-const OPERATOR_SECRET: &str = "operator-test-token-with-enough-bytes";
 const OWNER_PASSWORD: &str = "Correct-horse-battery-7-staple!";
 const OWNER_EMAIL: &str = "new-owner@example.test";
 const BOOTSTRAP_OWNER_EMAIL: &str = "api-test-owner@example.test";
-
-fn with_operator_token(state: &mut AppState) {
-    state.operator_token = Some(OperatorToken::new(OPERATOR_SECRET));
-}
 
 async fn start(pool: &PgPool) -> (String, JoinHandle<()>, Arc<TestMailDelivery>) {
     let mail = Arc::new(TestMailDelivery::default());
@@ -68,22 +63,6 @@ fn query_value(url: &str, name: &str) -> String {
         .query_pairs()
         .find_map(|(key, value)| (key == name).then(|| value.into_owned()))
         .unwrap()
-}
-
-/// The `Cookie` header and CSRF value a sign-in response set.
-fn session_cookies(response: &Response) -> (String, String) {
-    let pairs: Vec<&str> = response
-        .headers()
-        .get_all(SET_COOKIE)
-        .iter()
-        .map(|value| value.to_str().unwrap().split(';').next().unwrap())
-        .collect();
-    let csrf = pairs
-        .iter()
-        .find_map(|pair| pair.strip_prefix("attricat_csrf="))
-        .unwrap()
-        .to_owned();
-    (pairs.join("; "), csrf)
 }
 
 pub(crate) async fn complete_onboarding(

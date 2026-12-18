@@ -149,8 +149,7 @@ async fn inspection_requires_browser_session_csrf(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(login.status(), StatusCode::OK);
-    let (session, csrf) = session_cookies(&login);
-    let cookie = format!("{session}; {csrf}");
+    let (cookie, csrf) = session_cookies(&login);
 
     let missing_csrf = client
         .post(format!("{base_url}/solution-packs/inspect"))
@@ -166,7 +165,7 @@ async fn inspection_requires_browser_session_csrf(pool: PgPool) {
         "csrf_failed"
     );
 
-    let csrf_value = csrf.split_once('=').unwrap().1;
+    let csrf_value = csrf.as_str();
     let valid_csrf = client
         .post(format!("{base_url}/solution-packs/inspect"))
         .header("content-type", "application/zstd")
