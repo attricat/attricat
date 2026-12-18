@@ -7,6 +7,8 @@ Pakiet rozwiązania to wersjonowane archiwum `.tar.zst` dostarczone przez wydawc
 
 Po zastosowaniu pakietu użytkownicy pracują z jego zasobami przez zwykłe funkcje Attricat. Nie trzeba utrzymywać działającej usługi pakietu. Pakiet nie jest właścicielem zasobów i ich nie synchronizuje. Instalację można wycofać, dopóki nic poza pakietem od niej nie zależy; zobacz [Wycofanie instalacji](#wycofanie-instalacji).
 
+Oficjalne pakiety wraz ze źródłami i przewodnikiem tworzenia własnych są w [repozytorium solution-packs](https://github.com/attricat/solution-packs) na licencji MIT.
+
 ## Instalacja w przeglądarce
 
 **Zarządzanie → Rozwiązania** pokazuje pakiety oferowane przez oficjalny rejestr Attricat i pakiety zainstalowane w obszarze roboczym. Nowy obszar roboczy proponuje tę samą listę jako pierwszy krok strony powitalnej.

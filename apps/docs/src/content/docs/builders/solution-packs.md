@@ -7,6 +7,8 @@ A solution pack is a versioned `.tar.zst` archive supplied by a publisher. It se
 
 After applying a pack, users work with its resources through normal Attricat features. There is no pack service to keep running, and packs do not own or synchronize those resources. An installation can be undone while nothing outside the pack depends on it; see [Undo an installation](#undo-an-installation).
 
+The official packs, with their sources and a guide to building your own, are in the MIT-licensed [solution-packs repository](https://github.com/attricat/solution-packs).
+
 ## Install from the web
 
 **Manage → Solutions** lists the packs the official Attricat registry offers and those installed in the workspace. A new workspace offers the same list as the first step of its getting-started page.
