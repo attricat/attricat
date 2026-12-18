@@ -483,6 +483,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         // As are password sign-ins that stopped before their last step.
         deleted += self
             .purge_with(
+                // no-workspace-filter: retention purges expired sign-in tickets of every account in one maintenance batch
                 "WITH expired AS (SELECT id FROM sign_in_tickets WHERE expires_at <= clock_timestamp() LIMIT $1 FOR UPDATE SKIP LOCKED) DELETE FROM sign_in_tickets WHERE id IN (SELECT id FROM expired)",
                 None,
                 limit,

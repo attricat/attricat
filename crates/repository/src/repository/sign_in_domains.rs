@@ -29,6 +29,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         domain: &str,
     ) -> Result<Option<Uuid>, RepositoryError> {
         Ok(sqlx::query_scalar(
+            // no-workspace-filter: an email domain is how sign-in finds its workspace, and each domain belongs to one workspace
             "SELECT d.workspace_id FROM workspace_sign_in_domains d JOIN workspaces w ON w.id = d.workspace_id WHERE d.domain = $1 AND w.deleted_at IS NULL",
         )
         .bind(domain)

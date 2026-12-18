@@ -277,6 +277,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         session: &SessionDigest,
     ) -> Result<bool, RepositoryError> {
         Ok(sqlx::query_scalar(
+            // no-workspace-filter: the secret session digest selects the session and so its workspace
             "SELECT EXISTS (SELECT 1 FROM browser_sessions s JOIN workspaces w ON w.id = s.workspace_id WHERE s.session_digest = $1 AND w.two_step_required AND s.auth_method = $2 AND s.two_step_verified_at IS NULL)",
         )
         .bind(session.as_ref())
@@ -287,6 +288,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
 
     pub async fn two_step_status(&self, user_id: Uuid) -> Result<TwoStepStatus, RepositoryError> {
         let (enabled, recovery_codes_remaining, required): (bool, i64, bool) = sqlx::query_as(
+            // no-workspace-filter: two-step login belongs to the account, so this asks whether any workspace of the account requires it
             "SELECT EXISTS (SELECT 1 FROM user_totp_credentials WHERE user_id = $1 AND confirmed_at IS NOT NULL), \
                     (SELECT count(*) FROM user_recovery_codes WHERE user_id = $1 AND used_at IS NULL), \
                     EXISTS (SELECT 1 FROM workspace_memberships m JOIN workspaces w ON w.id = m.workspace_id WHERE m.user_id = $1 AND m.state = 'active' AND w.deleted_at IS NULL AND w.two_step_required)",
@@ -323,6 +325,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         session: &SessionDigest,
         user_id: Uuid,
     ) -> Result<(), RepositoryError> {
+        // no-workspace-filter: the secret session digest selects the session and so its workspace
         sqlx::query("UPDATE browser_sessions SET two_step_verified_at = clock_timestamp() WHERE session_digest = $1 AND user_id = $2 AND revoked_at IS NULL AND two_step_verified_at IS NULL")
             .bind(session.as_ref())
             .bind(user_id)
@@ -517,6 +520,7 @@ impl AttricatRepository {
         }
         // Owners turning the requirement on lock the workspace first.
         let required: bool = sqlx::query_scalar(
+            // no-workspace-filter: two-step login belongs to the account, so this asks whether any workspace of the account requires it
             "SELECT EXISTS (SELECT 1 FROM workspace_memberships m JOIN workspaces w ON w.id = m.workspace_id WHERE m.user_id = $1 AND m.state = 'active' AND w.deleted_at IS NULL AND w.two_step_required)",
         )
         .bind(user_id)
@@ -583,7 +587,7 @@ impl AttricatRepository {
 
     pub async fn two_step_requirement(&self) -> Result<TwoStepRequirement, RepositoryError> {
         let (required, members_without_two_step): (bool, i64) = sqlx::query_as(
-            "SELECT w.two_step_required, (SELECT count(*) FROM workspace_memberships m JOIN users u ON u.id = m.user_id WHERE m.workspace_id = w.id AND m.state = 'active' AND u.kind = 'person' AND NOT EXISTS (SELECT 1 FROM user_totp_credentials t WHERE t.user_id = m.user_id AND t.confirmed_at IS NOT NULL)) FROM workspaces w WHERE w.id = $1 AND w.deleted_at IS NULL",
+            "SELECT w.two_step_required, (SELECT count(*) FROM workspace_memberships m JOIN users u ON u.id = m.user_id WHERE m.workspace_id = $1 AND m.state = 'active' AND u.kind = 'person' AND NOT EXISTS (SELECT 1 FROM user_totp_credentials t WHERE t.user_id = m.user_id AND t.confirmed_at IS NOT NULL)) FROM workspaces w WHERE w.id = $1 AND w.deleted_at IS NULL",
         )
         .bind(self.workspace_id())
         .fetch_optional(&self.pool)

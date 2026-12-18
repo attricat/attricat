@@ -387,10 +387,11 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         Self::lock_workspace_for_session_on(&mut tx, workspace_id).await?;
         // The replacement keeps the second step the caller's sign-in passed.
         let two_step_verified: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM browser_sessions WHERE session_digest = $1 AND user_id = $2 AND two_step_verified_at IS NOT NULL)",
+            "SELECT EXISTS (SELECT 1 FROM browser_sessions WHERE session_digest = $1 AND user_id = $2 AND workspace_id = $3 AND two_step_verified_at IS NOT NULL)",
         )
         .bind(previous_session.as_ref())
         .bind(credential.user_id)
+        .bind(workspace_id)
         .fetch_one(&mut *tx)
         .await?;
         let user_updated = sqlx::query("UPDATE users SET security_version = security_version + 1, updated_at = clock_timestamp() WHERE id = $1 AND security_version = $2 AND state = 'active'")

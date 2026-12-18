@@ -140,6 +140,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             .bind(ticket.expires_at)
             .execute(&mut *tx)
             .await?;
+        // no-workspace-filter: caps the open sign-in tickets of one account, which come before choosing a workspace
         sqlx::query("DELETE FROM sign_in_tickets WHERE id IN (SELECT id FROM sign_in_tickets WHERE user_id = $1 ORDER BY created_at DESC OFFSET $2)")
             .bind(ticket.credential.user_id)
             .bind(MAX_SIGN_IN_TICKETS_PER_ACCOUNT)
@@ -154,6 +155,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         digest: &SessionDigest,
     ) -> Result<Option<SignInTicket>, RepositoryError> {
         let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+            // no-workspace-filter: a sign-in ticket belongs to an account before it chooses a workspace, and its secret digest selects it
             "SELECT {TICKET_COLUMNS} FROM sign_in_tickets t WHERE {LIVE_TICKET}"
         )))
         .bind(digest.as_ref())
@@ -172,6 +174,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
     ) -> Result<TicketTwoStep, RepositoryError> {
         let mut tx = self.pool.begin().await?;
         let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+            // no-workspace-filter: a sign-in ticket belongs to an account before it chooses a workspace, and its secret digest selects it
             "SELECT {TICKET_COLUMNS} FROM sign_in_tickets t WHERE {LIVE_TICKET} FOR UPDATE"
         )))
         .bind(digest.as_ref())
@@ -184,6 +187,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         }
         let outcome = match Self::verify_two_step_code_on(&mut tx, ticket.user_id, code).await? {
             Some(method) => {
+                // no-workspace-filter: a sign-in ticket belongs to an account before it chooses a workspace, and its secret digest selects it
                 sqlx::query("UPDATE sign_in_tickets SET two_step_verified_at = clock_timestamp(), two_step_method = $2 WHERE ticket_digest = $1")
                     .bind(digest.as_ref())
                     .bind(method.as_str())
@@ -192,11 +196,13 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
                 TicketTwoStep::Verified(method)
             }
             None => {
+                // no-workspace-filter: a sign-in ticket belongs to an account before it chooses a workspace, and its secret digest selects it
                 let failures: i32 = sqlx::query_scalar("UPDATE sign_in_tickets SET two_step_failures = two_step_failures + 1 WHERE ticket_digest = $1 RETURNING two_step_failures")
                     .bind(digest.as_ref())
                     .fetch_one(&mut *tx)
                     .await?;
                 if failures >= TWO_STEP_FAILURES_PER_SIGN_IN {
+                    // no-workspace-filter: a sign-in ticket belongs to an account before it chooses a workspace, and its secret digest selects it
                     sqlx::query("DELETE FROM sign_in_tickets WHERE ticket_digest = $1")
                         .bind(digest.as_ref())
                         .execute(&mut *tx)
@@ -217,6 +223,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         session: &SessionDigest,
     ) -> Result<Option<SessionAuthMethod>, RepositoryError> {
         let method: Option<String> = sqlx::query_scalar(
+            // no-workspace-filter: the secret session digest selects the session and so its workspace
             "SELECT auth_method FROM browser_sessions WHERE session_digest = $1 AND revoked_at IS NULL",
         )
         .bind(session.as_ref())
@@ -232,6 +239,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         &self,
         user_id: Uuid,
     ) -> Result<Vec<AccountWorkspace>, RepositoryError> {
+        // no-workspace-filter: lists the workspaces of the account that just signed in, so it may choose one
         let rows = sqlx::query("SELECT w.id, w.name, w.login_identifier, p.display_name AS provider, (p.password_sign_in IS DISTINCT FROM $2 OR EXISTS (SELECT 1 FROM role_grants g WHERE g.membership_id = m.id AND g.workspace_id = w.id AND g.role_id = $3 AND g.scope_type = 'workspace' AND g.scope_target_id = w.id)) AS password_allowed FROM workspace_memberships m JOIN workspaces w ON w.id = m.workspace_id LEFT JOIN workspace_identity_providers p ON p.workspace_id = w.id AND p.enabled WHERE m.user_id = $1 AND m.state = 'active' AND w.deleted_at IS NULL ORDER BY lower(w.name), w.login_identifier")
             .bind(user_id)
             .bind(PasswordSignIn::Owners.as_str())
@@ -267,6 +275,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
     ) -> Result<SignInTicket, RepositoryError> {
         let mut tx = self.pool.begin().await?;
         let ticket = sqlx::query(sqlx::AssertSqlSafe(format!(
+            // no-workspace-filter: a sign-in ticket belongs to an account before it chooses a workspace, and its secret digest selects it
             "SELECT {TICKET_COLUMNS} FROM sign_in_tickets t WHERE {LIVE_TICKET} FOR UPDATE"
         )))
         .bind(digest.as_ref())
@@ -312,6 +321,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
                 RepositoryError::NotFound(_) => RepositoryError::NotFound("workspace"),
                 error => error,
             })?;
+        // no-workspace-filter: a sign-in ticket belongs to an account before it chooses a workspace, and its secret digest selects it
         sqlx::query("DELETE FROM sign_in_tickets WHERE ticket_digest = $1")
             .bind(digest.as_ref())
             .execute(&mut *tx)
@@ -333,6 +343,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         Self::lock_workspace_for_session_on(&mut tx, switch.target_workspace_id)
             .await
             .map_err(|_| RepositoryError::NotFound("workspace"))?;
+        // no-workspace-filter: the secret session digest selects the session and so its workspace
         let previous = sqlx::query("SELECT user_id, workspace_id, auth_method, authenticated_at, issued_security_version, issued_credential_version, two_step_verified_at FROM browser_sessions WHERE session_digest = $1 AND revoked_at IS NULL AND expires_at > clock_timestamp() AND authenticated_at > clock_timestamp() - ($2 * interval '1 hour') FOR UPDATE")
             .bind(switch.previous.as_ref())
             .bind(SESSION_MAX_AGE_HOURS as f64)
@@ -363,6 +374,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             return Err(RepositoryError::WorkspaceSwitchNeedsSignIn);
         }
         sqlx::query(
+            // no-workspace-filter: the secret session digest selects the session and so its workspace
             "UPDATE browser_sessions SET revoked_at = clock_timestamp() WHERE session_digest = $1",
         )
         .bind(switch.previous.as_ref())
