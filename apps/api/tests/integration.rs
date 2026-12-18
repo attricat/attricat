@@ -28,6 +28,7 @@ mod blueprint_connector_jobs;
 mod blueprint_migration_batches;
 mod blueprints;
 mod browser_sessions;
+mod bulk_write_round_trips;
 mod cardinality;
 mod catalog_reset;
 mod cli_login;
