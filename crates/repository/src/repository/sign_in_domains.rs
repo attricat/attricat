@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use super::{
     AttricatRepository, RepositoryError,
-    operator_workspaces::{OPERATOR_ACTOR, is_login_identifier},
+    operator_workspaces::{is_login_identifier, operator_metadata},
 };
 
 /// Domains one workspace may route.
@@ -88,7 +88,7 @@ impl AttricatRepository {
             self.with_workspace_audit_action(
                 DOMAINS_UPDATED_ACTION,
                 json!({ "type": "workspace", "id": workspace_id }),
-                json!({ "actor": OPERATOR_ACTOR, "previous": previous, "domains": normalized }),
+                operator_metadata(json!({ "previous": previous, "domains": normalized })),
             )
             .commit_mutation(tx)
             .await?;

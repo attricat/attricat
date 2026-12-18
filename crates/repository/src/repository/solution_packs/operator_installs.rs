@@ -31,8 +31,8 @@ impl SolutionPackInstallLock {
     }
 }
 
-/// The newest application of a workspace that was neither abandoned nor
-/// invalidated, whoever started it.
+/// The newest application of a workspace that is not abandoned, invalid or
+/// undone, whoever started it.
 #[derive(Clone, Debug, sqlx::FromRow)]
 pub struct CurrentSolutionPackApplication {
     pub id: Uuid,
@@ -71,6 +71,8 @@ impl AttricatRepository {
         Ok(SolutionPackInstallLock(tx))
     }
 
+    /// The workspace's newest application that is not abandoned, invalid or
+    /// undone, if any.
     pub async fn current_solution_pack_application(
         &self,
     ) -> Result<Option<CurrentSolutionPackApplication>, RepositoryError> {

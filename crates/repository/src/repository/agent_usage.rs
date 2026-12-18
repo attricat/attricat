@@ -20,7 +20,7 @@ use super::{
     AttricatRepository, RepositoryError,
     notifications::{NewNotification, kinds},
     operator_workspaces::operator_metadata,
-    roles::OWNER_ROLE_ID,
+    roles::{GrantScope, OWNER_ROLE_ID},
 };
 
 /// The shares of the budget at which owners are warned, in percent.
@@ -33,61 +33,34 @@ pub const MAX_AGENT_MONTHLY_TOKEN_BUDGET: i64 = 9_007_199_254_740_991;
 /// How a usage month is written in the API.
 pub const USAGE_MONTH_FORMAT: &str = "%Y-%m";
 const AGENT_BUDGET_UPDATED_ACTION: &str = "workspace.agent_token_budget.update";
-const WORKSPACE_GRANT_SCOPE: &str = "workspace";
-const PERSON_USER_KIND: &str = "person";
 /// The current UTC month, as stored.
 const CURRENT_MONTH: &str = "date_trunc('month', now() AT TIME ZONE 'UTC')::date";
 
-/// What a model call was made for.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum AgentUsagePurpose {
-    /// A round of an agent run.
-    AgentRun,
-    /// Naming a conversation after its first answer.
-    ConversationTitle,
-    /// Proposing record form values from a request and its attachments.
-    SmartFill,
-}
-
-impl AgentUsagePurpose {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::AgentRun => "agent_run",
-            Self::ConversationTitle => "conversation_title",
-            Self::SmartFill => "smart_fill",
-        }
+attricat_domain::code_enum! {
+    /// What a model call was made for.
+    pub enum AgentUsagePurpose (UnknownAgentUsagePurpose: "agent usage purpose") {
+        /// A round of an agent run.
+        AgentRun => "agent_run",
+        /// Naming a conversation after its first answer.
+        ConversationTitle => "conversation_title",
+        /// Proposing record form values from a request and its attachments.
+        SmartFill => "smart_fill",
     }
 }
 
-/// What one usage event records.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum UsageKind {
-    Run,
-    ModelCall,
-}
-
-impl UsageKind {
-    const fn as_str(self) -> &'static str {
-        match self {
-            Self::Run => "run",
-            Self::ModelCall => "model_call",
-        }
+attricat_domain::code_enum! {
+    /// What one usage event records.
+    enum UsageKind (UnknownUsageKind: "usage kind") {
+        Run => "run",
+        ModelCall => "model_call",
     }
 }
 
-/// Whether a model call returned a reply.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ModelCallOutcome {
-    Succeeded,
-    Failed,
-}
-
-impl ModelCallOutcome {
-    const fn as_str(self) -> &'static str {
-        match self {
-            Self::Succeeded => "succeeded",
-            Self::Failed => "failed",
-        }
+attricat_domain::code_enum! {
+    /// Whether a model call returned a reply.
+    pub enum ModelCallOutcome (UnknownModelCallOutcome: "model call outcome") {
+        Succeeded => "succeeded",
+        Failed => "failed",
     }
 }
 
@@ -356,12 +329,11 @@ impl AttricatRepository {
              JOIN role_grants g ON g.membership_id = m.id AND g.workspace_id = m.workspace_id \
              JOIN users u ON u.id = m.user_id \
              WHERE m.workspace_id = $1 AND m.state = 'active' AND g.role_id = $2 \
-               AND g.scope_type = $3 AND g.scope_target_id = $1 AND u.kind = $4",
+               AND g.scope_type = $3 AND g.scope_target_id = $1 AND u.kind = 'person'",
         )
         .bind(self.workspace_id())
         .bind(OWNER_ROLE_ID)
-        .bind(WORKSPACE_GRANT_SCOPE)
-        .bind(PERSON_USER_KIND)
+        .bind(GrantScope::Workspace.as_str())
         .fetch_all(&mut **transaction)
         .await?;
         let title = if percent >= BUDGET_REACHED_PERCENT {

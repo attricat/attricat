@@ -96,6 +96,7 @@ mod authorization;
 mod avatars;
 mod blueprint_connector_jobs;
 mod blueprint_migration_batches;
+pub use blueprint_migration_batches::blueprint_migration_task_id;
 mod blueprints;
 pub(crate) use blueprints::{ATTRIBUTE_COLUMNS, LATEST_PUBLISHED_BY_CODE};
 mod batch_memo;

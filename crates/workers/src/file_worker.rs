@@ -57,7 +57,7 @@ const MAX_SCANNER_OUTAGE_BACKOFF_SECONDS: f64 = 300.0;
 /// reached its maximum by then, and `power` stays small.
 const MAX_SCANNER_OUTAGE_DOUBLINGS: i32 = 16;
 /// Files nothing may read: waiting for their malware scan, or infected.
-const UNSCANNED_STATUSES: [FileStatus; 2] = [FileStatus::Scanning, FileStatus::Infected];
+const UNREADABLE_SCAN_STATUSES: [FileStatus; 2] = [FileStatus::Scanning, FileStatus::Infected];
 /// How long one malware scan may take unless configured otherwise.
 pub const DEFAULT_MALWARE_SCAN_TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -417,7 +417,7 @@ impl FileWorker {
         }
         // A file held back by its malware scan is never rendered.
         let row = sqlx::query("SELECT original_key, mime_type, purpose FROM files WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL AND status <> ALL($3) FOR UPDATE")
-            .bind(job.file_id).bind(job.workspace_id).bind(UNSCANNED_STATUSES.map(FileStatus::as_str)).fetch_optional(&mut *transaction).await?;
+            .bind(job.file_id).bind(job.workspace_id).bind(UNREADABLE_SCAN_STATUSES.map(FileStatus::as_str)).fetch_optional(&mut *transaction).await?;
         let Some(row) = row else {
             transaction.commit().await?;
             return Ok(());
@@ -484,14 +484,7 @@ impl FileWorker {
         let mut transaction = self.pool.begin().await?;
         // The bytes a replaced variant held stop counting toward the
         // workspace's file usage as the new ones start.
-        let previous: Option<i64> = sqlx::query_scalar(
-            "SELECT byte_size FROM file_variants WHERE file_id = $1 AND workspace_id = $2 AND kind = $3 FOR UPDATE",
-        )
-        .bind(job.file_id)
-        .bind(job.workspace_id)
-        .bind(variant.kind)
-        .fetch_optional(&mut *transaction)
-        .await?;
+        let previous = locked_variant_size(&mut transaction, job, variant.kind).await?;
         let changed = sqlx::query(r#"INSERT INTO file_variants (id, workspace_id, file_id, kind, mime_type, width, height, byte_size, object_key, sha256)
             SELECT $1,$2,$3,$4,'image/webp',$5,$6,$7,$8,$9 WHERE EXISTS (SELECT 1 FROM file_processing_jobs WHERE id = $10 AND status = 'running' AND lease_token = $11)
             ON CONFLICT (file_id, kind) DO UPDATE SET mime_type = EXCLUDED.mime_type, width = EXCLUDED.width, height = EXCLUDED.height, byte_size = EXCLUDED.byte_size, object_key = EXCLUDED.object_key, sha256 = EXCLUDED.sha256, updated_at = now()"#)
@@ -520,7 +513,7 @@ impl FileWorker {
         )
         .bind(job.file_id)
         .bind(job.workspace_id)
-        .bind(UNSCANNED_STATUSES.map(FileStatus::as_str))
+        .bind(UNREADABLE_SCAN_STATUSES.map(FileStatus::as_str))
         .fetch_optional(&self.pool)
         .await?;
         let Some((key, mime)) = row.filter(|(_, mime)| is_text_extraction_mime(mime)) else {
@@ -581,14 +574,7 @@ impl FileWorker {
             return Ok(());
         }
         let mut removed_variant = false;
-        let previous: Option<i64> = sqlx::query_scalar(
-            "SELECT byte_size FROM file_variants WHERE file_id = $1 AND workspace_id = $2 AND kind = $3 FOR UPDATE",
-        )
-        .bind(job.file_id)
-        .bind(job.workspace_id)
-        .bind(TEXT_FILE_VARIANT)
-        .fetch_optional(&mut *transaction)
-        .await?;
+        let previous = locked_variant_size(&mut transaction, job, TEXT_FILE_VARIANT).await?;
         let (status, failure, sections, chars, truncated) = match stored {
             Ok((document, byte_size, hash)) => {
                 count_file_variant_bytes(
@@ -798,6 +784,7 @@ impl FileWorker {
             .bind(job.id).bind(FileJobStatus::Retryable.as_str()).bind(STORAGE_OUTAGE_RETRY_SECONDS).bind(error).bind(&self.config.worker_id).bind(job.lease_token).execute(&self.pool).await?.rows_affected();
         if changed != 1 {
             tracing::warn!(job_id = %job.id, "file job lease lost before its deferral could be recorded");
+            return Ok(());
         }
         counter!("attricat_file_worker_jobs_failed_total", "terminal" => "false").increment(1);
         Ok(())
@@ -811,6 +798,7 @@ impl FileWorker {
             .bind(job.id).bind(FileJobStatus::Retryable.as_str()).bind(SCANNER_OUTAGE_INITIAL_BACKOFF_SECONDS).bind(MAX_SCANNER_OUTAGE_DOUBLINGS).bind(MAX_SCANNER_OUTAGE_BACKOFF_SECONDS).bind(error).bind(&self.config.worker_id).bind(job.lease_token).bind(job.workspace_id).execute(&self.pool).await?.rows_affected();
         if changed != 1 {
             tracing::warn!(job_id = %job.id, "malware scan lease lost before its deferral could be recorded");
+            return Ok(());
         }
         tracing::warn!(job_id = %job.id, file_id = %job.file_id, error, "malware scan deferred");
         counter!("attricat_file_worker_jobs_failed_total", "terminal" => "false").increment(1);
@@ -886,6 +874,23 @@ impl FileWorker {
         gauge!("attricat_file_malware_scan_oldest_age_seconds").set(oldest_age.max(0.0));
         Ok(())
     }
+}
+
+/// Locks a file's variant of `kind` in the caller's transaction and returns
+/// its stored size, if it exists, so a replacement can count the difference.
+async fn locked_variant_size(
+    transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    job: &ClaimedJob,
+    kind: &str,
+) -> Result<Option<i64>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT byte_size FROM file_variants WHERE file_id = $1 AND workspace_id = $2 AND kind = $3 FOR UPDATE",
+    )
+    .bind(job.file_id)
+    .bind(job.workspace_id)
+    .bind(kind)
+    .fetch_optional(&mut **transaction)
+    .await
 }
 
 struct EncodedVariant {

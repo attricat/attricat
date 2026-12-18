@@ -6,7 +6,7 @@
 use crate::{
     repository::{ClaimedTask, SystemRepository, record_import_task_id},
     task_queue::TaskKind,
-    task_worker::{TaskHandler, TaskHandlerError, TaskOutcome},
+    task_worker::{TaskHandler, TaskHandlerError, TaskOutcome, payload_subject},
 };
 use async_trait::async_trait;
 
@@ -32,23 +32,19 @@ impl TaskHandler for RecordImportTaskHandler {
     }
 
     async fn handle(&self, task: ClaimedTask) -> Result<TaskOutcome, TaskHandlerError> {
-        let import_id = record_import_task_id(&task.payload).ok_or_else(|| TaskHandlerError {
-            code: "invalid_payload",
-            message: "record import task payload has no valid import_id".to_owned(),
-        })?;
-        if import_id != task.subject_id {
-            return Err(TaskHandlerError {
-                code: "subject_mismatch",
-                message: "record import task subject does not match payload".to_owned(),
-            });
-        }
+        let import_id = payload_subject(
+            &task,
+            record_import_task_id(&task.payload),
+            "record import",
+            "import_id",
+        )?;
         self.repository
             .for_workspace(task.workspace_id)
             .for_task(&task)
             .run_record_import_task(import_id, task.generation)
             .await
             .map(|()| TaskOutcome::Complete)
-            .map_err(task_error)
+            .map_err(TaskHandlerError::with_code(TASK_ERROR_CODE))
     }
 
     /// Keeps the import in step when the queue's failure budget runs out.
@@ -62,14 +58,7 @@ impl TaskHandler for RecordImportTaskHandler {
             .for_task(task)
             .dead_letter_record_import(task.subject_id)
             .await
-            .map_err(task_error)?;
+            .map_err(TaskHandlerError::with_code(TASK_ERROR_CODE))?;
         Ok(false)
-    }
-}
-
-fn task_error(error: crate::repository::RepositoryError) -> TaskHandlerError {
-    TaskHandlerError {
-        code: TASK_ERROR_CODE,
-        message: error.to_string(),
     }
 }

@@ -105,7 +105,7 @@ impl AttricatRepository {
         let metadata = if self.audit_context.is_some() {
             json!({})
         } else {
-            json!({ "actor": super::operator_workspaces::OPERATOR_ACTOR })
+            super::operator_workspaces::operator_metadata(json!({}))
         };
         self.with_workspace_audit_action(action, audit_target(self.workspace_id()), metadata)
     }

@@ -35,9 +35,6 @@ use super::{
 };
 use crate::extension_installer::{dev_artifact_key, installed_artifact_key};
 
-/// Who asked for a deletion, as `workspace_deletions.requested_by` stores it.
-const REQUESTED_BY_OPERATOR: &str = OPERATOR_ACTOR;
-
 /// Rows one step deletes from a table.
 pub const WORKSPACE_DELETION_ROW_BATCH: i64 = 500;
 
@@ -46,21 +43,13 @@ pub const WORKSPACE_DELETION_OBJECT_BATCH: i64 = 100;
 
 const MAX_LEASE_OWNER_BYTES: usize = 128;
 
-/// Why a deletion step could not finish, as `last_error_code` stores it.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum WorkspaceDeletionError {
-    /// A database step failed; the job tries it again.
-    Rows,
-    /// Object storage refused a deletion; the job tries it again.
-    ObjectStorage,
-}
-
-impl WorkspaceDeletionError {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Rows => "row_deletion_failed",
-            Self::ObjectStorage => "object_storage_unavailable",
-        }
+attricat_domain::code_enum! {
+    /// Why a deletion step could not finish, as `last_error_code` stores it.
+    pub enum WorkspaceDeletionError (UnknownWorkspaceDeletionError: "workspace deletion error") {
+        /// A database step failed; the job tries it again.
+        Rows => "row_deletion_failed",
+        /// Object storage refused a deletion; the job tries it again.
+        ObjectStorage => "object_storage_unavailable",
     }
 }
 
@@ -438,7 +427,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
                     .await?;
                 let started = sqlx::query("INSERT INTO workspace_deletions (id, requested_by) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING")
                     .bind(workspace_id)
-                    .bind(REQUESTED_BY_OPERATOR)
+                    .bind(OPERATOR_ACTOR)
                     .execute(&mut *tx)
                     .await?
                     .rows_affected()
@@ -701,6 +690,20 @@ async fn delete_table_batch(
     let TableDeletion {
         table: name, from, ..
     } = table;
+    // One statement checks references only at its end, so rows of a table
+    // that refer to each other go together.
+    let limit = if table.self_referencing {
+        i64::MAX
+    } else {
+        batch
+    };
+    // `ctid` is unique only within one partition, so a table's own
+    // workspace column is checked again on the rows the positions find.
+    let own_rows = if table.dependent {
+        "TRUE"
+    } else {
+        "workspace_id = $1"
+    };
     if let Some(source) = table.object_keys {
         // Lock the batch, record what its rows name, then delete exactly
         // those rows.
@@ -708,11 +711,7 @@ async fn delete_table_batch(
             "SELECT t.ctid::text, to_jsonb(t) FROM {from} LIMIT $2 FOR UPDATE OF t"
         )))
         .bind(lease.workspace_id)
-        .bind(if table.self_referencing {
-            i64::MAX
-        } else {
-            batch
-        })
+        .bind(limit)
         .fetch_all(&mut **tx)
         .await?;
         if rows.is_empty() {
@@ -729,27 +728,14 @@ async fn delete_table_batch(
             .await?;
         let positions: Vec<String> = rows.into_iter().map(|(position, _)| position).collect();
         return Ok(sqlx::query(AssertSqlSafe(format!(
-            "DELETE FROM {name} WHERE ctid = ANY($1::text[]::tid[])"
+            "DELETE FROM {name} WHERE ctid = ANY($2::text[]::tid[]) AND {own_rows}"
         )))
+        .bind(lease.workspace_id)
         .bind(&positions)
         .execute(&mut **tx)
         .await?
         .rows_affected());
     }
-    // `ctid` is unique only within one partition, so a table's own
-    // workspace column is checked again on the rows the positions find.
-    let own_rows = if table.dependent {
-        "TRUE"
-    } else {
-        "workspace_id = $1"
-    };
-    // One statement checks references only at its end, so rows of a table
-    // that refer to each other go together.
-    let limit = if table.self_referencing {
-        i64::MAX
-    } else {
-        batch
-    };
     Ok(sqlx::query(AssertSqlSafe(format!(
         "DELETE FROM {name} WHERE ctid = ANY(ARRAY(SELECT t.ctid FROM {from} LIMIT $2)) AND {own_rows}"
     )))

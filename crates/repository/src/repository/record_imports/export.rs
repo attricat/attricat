@@ -116,6 +116,9 @@ impl AttricatRepository {
 
         let relationships = repository.relationship_targets(&target.attributes).await?;
         let mut names: HashMap<String, HashMap<Uuid, String>> = HashMap::new();
+        let no_targets = TargetSet {
+            families: Vec::new(),
+        };
         for attribute in target
             .attributes
             .iter()
@@ -125,7 +128,7 @@ impl AttricatRepository {
                 .iter()
                 .filter_map(|record| record.attributes.get(&attribute.code))
                 .flat_map(|values| values.by_context.values())
-                .flat_map(|direct| direct.value.as_array().cloned().unwrap_or_default())
+                .flat_map(|direct| direct.value.as_array().into_iter().flatten())
                 .filter_map(|id| id.as_str().and_then(|id| id.parse().ok()))
                 .collect();
             ids.sort_unstable();
@@ -134,17 +137,12 @@ impl AttricatRepository {
                 let readable = repository.readable_records(actor, &ids).await?;
                 ids.retain(|id| readable.contains(id));
             }
-            let set = relationships
-                .get(&attribute.code)
-                .cloned()
-                .unwrap_or(TargetSet {
-                    families: Vec::new(),
-                });
+            let set = relationships.get(&attribute.code).unwrap_or(&no_targets);
             let matching: RelationshipMatch = set.default_match();
             names.insert(
                 attribute.code.clone(),
                 repository
-                    .target_names(&set, matching, &ids, default_context_id)
+                    .target_names(set, matching, &ids, default_context_id)
                     .await?,
             );
         }

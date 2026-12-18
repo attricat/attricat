@@ -888,16 +888,16 @@ pub fn start_event_delivery_coordinator(
             }
             measure("worker:extension_coordinator", async {
                 // One statement finds the workspaces with events to take in,
-                // so idle workspaces cost nothing between sweeps.
+                // so idle workspaces cost nothing between sweeps. When the
+                // question fails, every workspace takes its events in.
                 let unread = repository
                     .workspaces_with_unread_events(WASM_EVENT_CONSUMER)
                     .await
-                    .unwrap_or_else(|error| {
-                        tracing::error!(%error, "extension event-delivery intake failed");
-                        Default::default()
-                    });
-                // Likewise for the periodic sweep. When the question fails,
-                // every workspace is swept as before.
+                    .map_err(|error| {
+                        tracing::error!(%error, "finding workspaces with unread extension events failed");
+                    })
+                    .ok();
+                // Likewise for the periodic sweep.
                 let with_operations = repository
                     .workspaces_with_extension_operations()
                     .await
@@ -918,7 +918,9 @@ pub fn start_event_delivery_coordinator(
                         workspace_id,
                         state,
                         Pending {
-                            events: unread.contains(&workspace_id),
+                            events: unread
+                                .as_ref()
+                                .is_none_or(|workspaces| workspaces.contains(&workspace_id)),
                             operations: with_operations
                                 .as_ref()
                                 .is_none_or(|workspaces| workspaces.contains(&workspace_id)),

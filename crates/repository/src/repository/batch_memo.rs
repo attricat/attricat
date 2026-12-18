@@ -253,8 +253,6 @@ impl BatchMemo {
         self.state().created.get(&record_id).copied()
     }
 
-    /// The unique key rows of a record this batch created, which are all
-    /// the rows it has.
     /// The unique-key rows `record_id` holds, when the batch knows them:
     /// it created the record, wrote its rows or read them.
     pub(super) fn key_rows(&self, record_id: Uuid) -> Option<Vec<(String, Uuid, String)>> {

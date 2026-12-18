@@ -117,6 +117,43 @@ pub struct TaskHandlerError {
     pub message: String,
 }
 
+/// The error code of a task whose payload names no valid subject.
+pub const INVALID_PAYLOAD_ERROR_CODE: &str = "invalid_payload";
+/// The error code of a task whose payload names another subject than the task.
+pub const SUBJECT_MISMATCH_ERROR_CODE: &str = "subject_mismatch";
+
+impl TaskHandlerError {
+    /// Turns an error into a handler error with `code`, for `map_err`.
+    pub fn with_code<E: std::fmt::Display>(code: &'static str) -> impl Fn(E) -> Self {
+        move |error| Self {
+            code,
+            message: error.to_string(),
+        }
+    }
+}
+
+/// The subject `payload_id`, read from `task`'s payload, once it matches the
+/// task's own. `task_name` and `id_key` name the task and its payload key in
+/// the error.
+pub fn payload_subject(
+    task: &ClaimedTask,
+    payload_id: Option<Uuid>,
+    task_name: &str,
+    id_key: &str,
+) -> Result<Uuid, TaskHandlerError> {
+    let id = payload_id.ok_or_else(|| TaskHandlerError {
+        code: INVALID_PAYLOAD_ERROR_CODE,
+        message: format!("{task_name} task payload has no valid {id_key}"),
+    })?;
+    if id != task.subject_id {
+        return Err(TaskHandlerError {
+            code: SUBJECT_MISMATCH_ERROR_CODE,
+            message: format!("{task_name} task subject does not match payload"),
+        });
+    }
+    Ok(id)
+}
+
 #[async_trait]
 pub trait TaskHandler: Send + Sync {
     fn kind(&self) -> TaskKind;

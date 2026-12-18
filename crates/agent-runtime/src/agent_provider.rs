@@ -258,12 +258,7 @@ impl OpenAiCompatibleClient {
                 stream_options: None,
             });
         let body = self.read_body(request).await?;
-        let mut completion: ChatCompletion =
-            serde_json::from_slice(&body).map_err(|_| ProviderError::Malformed)?;
-        for choice in &mut completion.choices {
-            choice.message.usage = completion.usage;
-        }
-        Ok(completion)
+        serde_json::from_slice(&body).map_err(|_| ProviderError::Malformed)
     }
 
     /// Sends a request and reads its whole body, within the limit on a
@@ -877,7 +872,6 @@ mod tests {
                 output_tokens: 2,
             });
             assert_eq!(completion.usage, expected);
-            assert_eq!(completion.choices[0].message.usage, expected);
             let received = received.lock().unwrap();
             let streamed: serde_json::Value = serde_json::from_slice(&received[0]).unwrap();
             assert_eq!(

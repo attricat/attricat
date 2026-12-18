@@ -34,6 +34,15 @@ fn run_while_suspended() -> Vec<&'static str> {
         .collect()
 }
 
+/// The ID a task payload holds as a string under `key`, the subject the
+/// task works on.
+pub fn task_payload_id(payload: &Value, key: &str) -> Option<Uuid> {
+    payload
+        .get(key)
+        .and_then(Value::as_str)
+        .and_then(|value| value.parse().ok())
+}
+
 /// Truncates a task failure message on a UTF-8 boundary so it always fits the
 /// byte limit enforced when a failure is recorded.
 pub fn bounded_task_error_message(message: &str) -> String {

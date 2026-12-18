@@ -16,6 +16,7 @@ use attricat_domain::{
 use super::{
     AttricatRepository, RepositoryError,
     sessions::{LocalLoginCredential, NewPasswordSession, PasswordProof},
+    stored_code,
     two_step::TwoStepMethod,
 };
 use crate::{account::SessionDigest, constants::TWO_STEP_FAILURES_PER_SIGN_IN};
@@ -112,12 +113,9 @@ fn ticket_from_row(row: &sqlx::postgres::PgRow) -> Result<SignInTicket, sqlx::Er
         two_step_required: row.try_get("two_step_required")?,
         two_step_method: row
             .try_get::<Option<String>, _>("two_step_method")?
-            .map(|method| {
-                TwoStepMethod::parse(&method).ok_or_else(|| {
-                    sqlx::Error::Protocol("stored two-step method is invalid".into())
-                })
-            })
-            .transpose()?,
+            .map(TwoStepMethod::try_from)
+            .transpose()
+            .map_err(|error| sqlx::Error::Decode(Box::new(error)))?,
         expires_at: row.try_get("expires_at")?,
     })
 }
@@ -366,9 +364,10 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         if previous.try_get::<Uuid, _>("workspace_id")? == switch.target_workspace_id {
             return Err(RepositoryError::NotFound("workspace"));
         }
-        let auth_method: String = previous.try_get("auth_method")?;
-        if auth_method != SessionAuthMethod::LocalPassword.as_str() {
-            return Err(RepositoryError::WorkspaceSwitchNeedsSignIn);
+        let auth_method: SessionAuthMethod = stored_code(previous.try_get("auth_method")?)?;
+        match auth_method {
+            SessionAuthMethod::LocalPassword => {}
+            SessionAuthMethod::Oidc => return Err(RepositoryError::WorkspaceSwitchNeedsSignIn),
         }
         if Self::passwords_restricted_on(&mut tx, switch.target_workspace_id).await?
             && !Self::active_owner_on(&mut tx, user_id, switch.target_workspace_id).await?
@@ -387,7 +386,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             .bind(switch.id)
             .bind(user_id)
             .bind(switch.target_workspace_id)
-            .bind(&auth_method)
+            .bind(auth_method.as_str())
             .bind(authenticated_at)
             .bind(previous.try_get::<i32, _>("issued_security_version")?)
             .bind(previous.try_get::<Option<i32>, _>("issued_credential_version")?)

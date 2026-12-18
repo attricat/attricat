@@ -449,6 +449,53 @@ crate::code_enum! {
     }
 }
 
+crate::code_enum! {
+    /// Whether members can use a workspace, as the operator sees it.
+    pub enum WorkspaceState (UnknownWorkspaceState: "workspace state") {
+        Active => "active",
+        /// Nobody can sign in or use it, and its background work waits.
+        Suspended => "suspended",
+        /// Suspended for good: its data is being deleted.
+        Deleting => "deleting",
+    }
+}
+
+crate::code_enum! {
+    /// Where a full workspace export stands.
+    pub enum WorkspaceExportStatus (UnknownWorkspaceExportStatus: "workspace export status") {
+        /// Waiting for a worker.
+        Queued => "queued",
+        /// A worker is writing the archive.
+        Running => "running",
+        /// The archive can be downloaded until it expires.
+        Ready => "ready",
+        Failed => "failed",
+        /// The retention period ended and the archive was deleted.
+        Expired => "expired",
+    }
+}
+
+crate::code_enum! {
+    /// Who started a workspace export.
+    pub enum WorkspaceExportRequester (UnknownWorkspaceExportRequester: "workspace export requester") {
+        /// A member of the workspace, through the API or the web app.
+        Member => "member",
+        /// The deployment's operator, through the operator API.
+        Operator => "operator",
+    }
+}
+
+crate::code_enum! {
+    /// How far a workspace deletion has got.
+    pub enum WorkspaceDeletionPhase (UnknownWorkspaceDeletionPhase: "workspace deletion phase") {
+        /// Deleting the workspace's rows, table by table.
+        Rows => "rows",
+        /// The rows are gone; deleting their stored objects.
+        Objects => "objects",
+        Completed => "completed",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -596,59 +643,25 @@ mod tests {
             ExportStatus::as_str,
             ExportStatus::parse,
         );
-    }
-}
-
-crate::code_enum! {
-    /// Whether members can use a workspace, as the operator sees it.
-    pub enum WorkspaceState (UnknownWorkspaceState: "workspace state") {
-        Active => "active",
-        /// Nobody can sign in or use it, and its background work waits.
-        Suspended => "suspended",
-        /// Suspended for good: its data is being deleted.
-        Deleting => "deleting",
-    }
-}
-
-crate::code_enum! {
-    /// Where a full workspace export stands.
-    pub enum WorkspaceExportStatus (UnknownWorkspaceExportStatus: "workspace export status") {
-        /// Waiting for a worker.
-        Queued => "queued",
-        /// A worker is writing the archive.
-        Running => "running",
-        /// The archive can be downloaded until it expires.
-        Ready => "ready",
-        Failed => "failed",
-        /// The retention period ended and the archive was deleted.
-        Expired => "expired",
-    }
-}
-
-crate::code_enum! {
-    /// Who started a workspace export.
-    pub enum WorkspaceExportRequester (UnknownWorkspaceExportRequester: "workspace export requester") {
-        /// A member of the workspace, through the API or the web app.
-        Member => "member",
-        /// The deployment's operator, through the operator API.
-        Operator => "operator",
-    }
-}
-
-impl WorkspaceExportStatus {
-    /// Whether the export is still being written.
-    pub const fn is_working(self) -> bool {
-        matches!(self, Self::Queued | Self::Running)
-    }
-}
-
-crate::code_enum! {
-    /// How far a workspace deletion has got.
-    pub enum WorkspaceDeletionPhase (UnknownWorkspaceDeletionPhase: "workspace deletion phase") {
-        /// Deleting the workspace's rows, table by table.
-        Rows => "rows",
-        /// The rows are gone; deleting their stored objects.
-        Objects => "objects",
-        Completed => "completed",
+        crate::codes::assert_codes_round_trip(
+            WorkspaceState::ALL,
+            WorkspaceState::as_str,
+            WorkspaceState::parse,
+        );
+        crate::codes::assert_codes_round_trip(
+            WorkspaceExportStatus::ALL,
+            WorkspaceExportStatus::as_str,
+            WorkspaceExportStatus::parse,
+        );
+        crate::codes::assert_codes_round_trip(
+            WorkspaceExportRequester::ALL,
+            WorkspaceExportRequester::as_str,
+            WorkspaceExportRequester::parse,
+        );
+        crate::codes::assert_codes_round_trip(
+            WorkspaceDeletionPhase::ALL,
+            WorkspaceDeletionPhase::as_str,
+            WorkspaceDeletionPhase::parse,
+        );
     }
 }

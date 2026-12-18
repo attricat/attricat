@@ -21,7 +21,7 @@ use super::{
     AttricatRepository, RepositoryError, RepositoryScope,
     demo_workspaces::has_sample_logins,
     generations::{Generation, advance_generation},
-    operator_workspaces::OPERATOR_ACTOR,
+    operator_workspaces::operator_metadata,
 };
 
 /// The most extension IDs one allowlist may name.
@@ -144,12 +144,11 @@ impl<S: RepositoryScope> AttricatRepository<S> {
             .with_workspace_audit_action(
                 CONTROLS_UPDATED_ACTION,
                 json!({ "type": "workspace", "id": workspace_id }),
-                json!({
-                    "actor": OPERATOR_ACTOR,
+                operator_metadata(json!({
                     "extension_allowlist": controls.extension_allowlist,
                     "agents_enabled": controls.agents_enabled,
                     "demo": controls.demo,
-                }),
+                })),
             )
             .commit_mutation(tx)
             .await?;

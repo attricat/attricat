@@ -10,12 +10,12 @@ use std::sync::Arc;
 
 use crate::{
     repository::{
-        ClaimedTask, RepositoryError, SystemRepository, WorkspaceExportLimits, WorkspaceExportRun,
+        ClaimedTask, SystemRepository, WorkspaceExportLimits, WorkspaceExportRun,
         workspace_export_task_id,
     },
     storage::ObjectStore,
     task_queue::TaskKind,
-    task_worker::{TaskHandler, TaskHandlerError, TaskOutcome},
+    task_worker::{TaskHandler, TaskHandlerError, TaskOutcome, payload_subject},
 };
 use async_trait::async_trait;
 use chrono::Utc;
@@ -50,24 +50,19 @@ impl TaskHandler for WorkspaceExportTaskHandler {
     }
 
     async fn handle(&self, task: ClaimedTask) -> Result<TaskOutcome, TaskHandlerError> {
-        let export_id =
-            workspace_export_task_id(&task.payload).ok_or_else(|| TaskHandlerError {
-                code: "invalid_payload",
-                message: "workspace export task payload has no valid export_id".to_owned(),
-            })?;
-        if export_id != task.subject_id {
-            return Err(TaskHandlerError {
-                code: "subject_mismatch",
-                message: "workspace export task subject does not match payload".to_owned(),
-            });
-        }
+        let export_id = payload_subject(
+            &task,
+            workspace_export_task_id(&task.payload),
+            "workspace export",
+            "export_id",
+        )?;
         let run = self
             .repository
             .for_workspace(task.workspace_id)
             .for_task(&task)
             .run_workspace_export_task(self.store.as_ref(), export_id, self.limits)
             .await
-            .map_err(task_error)?;
+            .map_err(TaskHandlerError::with_code(TASK_ERROR_CODE))?;
         Ok(match run {
             WorkspaceExportRun::Completed | WorkspaceExportRun::Settled => TaskOutcome::Complete,
             // Other work gets the worker between slices of a long export.
@@ -86,14 +81,7 @@ impl TaskHandler for WorkspaceExportTaskHandler {
             .for_task(task)
             .dead_letter_workspace_export(task.subject_id)
             .await
-            .map_err(task_error)?;
+            .map_err(TaskHandlerError::with_code(TASK_ERROR_CODE))?;
         Ok(false)
-    }
-}
-
-fn task_error(error: RepositoryError) -> TaskHandlerError {
-    TaskHandlerError {
-        code: TASK_ERROR_CODE,
-        message: error.to_string(),
     }
 }

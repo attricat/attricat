@@ -44,6 +44,24 @@ pub enum MalwareScanOutcome {
     },
 }
 
+/// Queues one job of `kind` for the file.
+async fn queue_file_job(
+    connection: &mut PgConnection,
+    workspace_id: Uuid,
+    file_id: Uuid,
+    kind: FileJobKind,
+) -> Result<(), RepositoryError> {
+    sqlx::query("INSERT INTO file_processing_jobs (id, workspace_id, file_id, kind, status) VALUES ($1,$2,$3,$4,$5)")
+        .bind(Uuid::new_v4())
+        .bind(workspace_id)
+        .bind(file_id)
+        .bind(kind.as_str())
+        .bind(FileJobStatus::Queued.as_str())
+        .execute(&mut *connection)
+        .await?;
+    Ok(())
+}
+
 /// Queues what every usable upload needs: its metadata job, which renders
 /// image variants and marks the file ready, and text extraction for a
 /// document.
@@ -53,19 +71,15 @@ pub(in crate::repository) async fn queue_file_processing(
     file_id: Uuid,
     mime_type: &str,
 ) -> Result<(), RepositoryError> {
-    let mut kinds = vec![FileJobKind::Metadata];
+    queue_file_job(connection, workspace_id, file_id, FileJobKind::Metadata).await?;
     if is_text_extraction_mime(mime_type) {
-        kinds.push(FileJobKind::TextExtraction);
-    }
-    for kind in kinds {
-        sqlx::query("INSERT INTO file_processing_jobs (id, workspace_id, file_id, kind, status) VALUES ($1,$2,$3,$4,$5)")
-            .bind(Uuid::new_v4())
-            .bind(workspace_id)
-            .bind(file_id)
-            .bind(kind.as_str())
-            .bind(FileJobStatus::Queued.as_str())
-            .execute(&mut *connection)
-            .await?;
+        queue_file_job(
+            connection,
+            workspace_id,
+            file_id,
+            FileJobKind::TextExtraction,
+        )
+        .await?;
     }
     Ok(())
 }
@@ -77,15 +91,7 @@ pub(in crate::repository) async fn queue_malware_scan(
     workspace_id: Uuid,
     file_id: Uuid,
 ) -> Result<(), RepositoryError> {
-    sqlx::query("INSERT INTO file_processing_jobs (id, workspace_id, file_id, kind, status) VALUES ($1,$2,$3,$4,$5)")
-        .bind(Uuid::new_v4())
-        .bind(workspace_id)
-        .bind(file_id)
-        .bind(FileJobKind::MalwareScan.as_str())
-        .bind(FileJobStatus::Queued.as_str())
-        .execute(&mut *connection)
-        .await?;
-    Ok(())
+    queue_file_job(connection, workspace_id, file_id, FileJobKind::MalwareScan).await
 }
 
 /// Refuses to let any of `file_ids` be attached or read while it waits for

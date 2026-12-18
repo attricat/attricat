@@ -65,7 +65,7 @@ impl TaskHandler for SolutionPackInstallTaskHandler {
         self.run(&task, task.subject_id)
             .await
             .map(|()| TaskOutcome::Complete)
-            .map_err(task_error)
+            .map_err(TaskHandlerError::with_code(INSTALL_ERROR_CODE))
     }
 
     async fn on_exhausted(
@@ -77,14 +77,7 @@ impl TaskHandler for SolutionPackInstallTaskHandler {
             .for_workspace(task.workspace_id)
             .exhaust_solution_pack_install(task.subject_id, message)
             .await
-            .map_err(task_error)?;
+            .map_err(TaskHandlerError::with_code(INSTALL_ERROR_CODE))?;
         Ok(false)
-    }
-}
-
-fn task_error(error: RepositoryError) -> TaskHandlerError {
-    TaskHandlerError {
-        code: INSTALL_ERROR_CODE,
-        message: error.to_string(),
     }
 }

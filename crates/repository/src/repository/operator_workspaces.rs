@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use super::{
     AttricatRepository, RepositoryError, WorkspaceUsage, roles::OWNER_ROLE_ID, stored_code,
-    system_users::is_reserved_email, usage::operator_workspace_usage,
+    system_users::is_reserved_email, usage::operator_workspace_usages,
 };
 
 const LOGIN_IDENTIFIER_BYTES: std::ops::RangeInclusive<usize> = 3..=253;
@@ -329,9 +329,14 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         &self,
         workspaces: &mut [OperatorWorkspace],
     ) -> Result<(), RepositoryError> {
+        if workspaces.is_empty() {
+            return Ok(());
+        }
+        let ids: Vec<Uuid> = workspaces.iter().map(|workspace| workspace.id).collect();
         let mut connection = self.pool.acquire().await?;
+        let mut usages = operator_workspace_usages(&mut connection, &ids).await?;
         for workspace in workspaces {
-            workspace.usage = Some(operator_workspace_usage(&mut connection, workspace.id).await?);
+            workspace.usage = usages.remove(&workspace.id);
         }
         Ok(())
     }

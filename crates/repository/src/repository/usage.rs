@@ -39,6 +39,8 @@
 //! together pass the allowance by the records they create; the count itself
 //! is always exact.
 
+use std::collections::HashMap;
+
 use attricat_domain::{permissions::Permission, states::RevisionStatus};
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::Serialize;
@@ -50,7 +52,7 @@ use super::{
     AttricatRepository, RepositoryError, SAMPLE_SYSTEM_TAG, SystemRepository,
     error::UsageLimitReached,
     notifications::{NewNotification, kinds as notification_kinds},
-    operator_workspaces::OPERATOR_ACTOR,
+    operator_workspaces::operator_metadata,
 };
 
 /// The share of a limit at which owners and administrators are warned.
@@ -129,16 +131,46 @@ const STORED_FILE_BYTES: &str = "(SELECT coalesce(sum(f.byte_size), 0) FROM file
         WHERE v.workspace_id = $1 AND f.purged_at IS NULL)";
 
 /// Usage and limits of workspace `$1`, with the changes not yet folded.
-const USAGE_SQL: &str = "SELECT coalesce(u.record_count, 0) + coalesce(c.records, 0) AS records, \
-     coalesce(u.file_bytes, 0) + coalesce(c.file_bytes, 0) AS file_bytes, \
-     u.record_limit, u.file_bytes_limit, u.records_exceeded_at, u.files_exceeded_at, \
-     u.records_warned_percent, u.files_warned_percent, u.reconciled_at, u.reconciled_generation, \
-     w.attricat_generation \
-     FROM workspaces w \
+/// The columns of [`UsageRow`], over `w` (the workspace), `u` (its usage
+/// row) and `c` (its uncommitted changes), shared by the single and the
+/// batch query.
+macro_rules! usage_columns {
+    () => {
+        "coalesce(u.record_count, 0) + coalesce(c.records, 0) AS records, \
+         coalesce(u.file_bytes, 0) + coalesce(c.file_bytes, 0) AS file_bytes, \
+         u.record_limit, u.file_bytes_limit, u.records_exceeded_at, u.files_exceeded_at, \
+         u.records_warned_percent, u.files_warned_percent, u.reconciled_at, u.reconciled_generation, \
+         w.attricat_generation"
+    };
+}
+
+const USAGE_SQL: &str = concat!(
+    "SELECT ",
+    usage_columns!(),
+    " FROM workspaces w \
      LEFT JOIN workspace_usage u ON u.workspace_id = $1 \
      LEFT JOIN LATERAL (SELECT sum(records)::bigint AS records, sum(file_bytes)::bigint AS file_bytes \
                         FROM workspace_usage_changes WHERE workspace_id = $1) c ON true \
-     WHERE w.id = $1";
+     WHERE w.id = $1"
+);
+
+/// [`USAGE_SQL`] for every workspace in `$1`, each row led by its ID.
+const USAGES_SQL: &str = concat!(
+    "SELECT w.id AS workspace_id, ",
+    usage_columns!(),
+    " FROM workspaces w \
+     LEFT JOIN workspace_usage u ON u.workspace_id = w.id \
+     LEFT JOIN LATERAL (SELECT sum(records)::bigint AS records, sum(file_bytes)::bigint AS file_bytes \
+                        FROM workspace_usage_changes WHERE workspace_id = w.id) c ON true \
+     WHERE w.id = ANY($1)"
+);
+
+#[derive(sqlx::FromRow)]
+struct WorkspaceUsageRow {
+    workspace_id: Uuid,
+    #[sqlx(flatten)]
+    usage: UsageRow,
+}
 
 #[derive(sqlx::FromRow)]
 struct UsageRow {
@@ -572,8 +604,7 @@ impl AttricatRepository {
     /// The workspace's usage against its limits.
     pub async fn workspace_usage(&self) -> Result<WorkspaceUsage, RepositoryError> {
         let mut connection = self.pool.acquire().await?;
-        let usage = usage_row(&mut connection, self.workspace_id.0).await?;
-        Ok(workspace_usage(&usage, Utc::now()))
+        operator_workspace_usage(&mut connection, self.workspace_id.0).await
     }
 
     /// Recounts the workspace from its stored data now.
@@ -629,11 +660,10 @@ impl AttricatRepository {
         self.with_workspace_audit_action(
             USAGE_LIMITS_UPDATED_ACTION,
             json!({ "type": "workspace", "id": workspace_id }),
-            json!({
-                "actor": OPERATOR_ACTOR,
+            operator_metadata(json!({
                 "record_limit": limits.records,
                 "file_bytes_limit": limits.file_bytes,
-            }),
+            })),
         )
         .commit_mutation(transaction)
         .await?;
@@ -797,6 +827,27 @@ pub(crate) async fn operator_workspace_usage(
 ) -> Result<WorkspaceUsage, RepositoryError> {
     let usage = usage_row(connection, workspace_id).await?;
     Ok(workspace_usage(&usage, Utc::now()))
+}
+
+/// The usage of each of `workspace_ids`, for the operator, in one query.
+/// Fails like [`operator_workspace_usage`] when any of them is gone.
+pub(crate) async fn operator_workspace_usages(
+    connection: &mut PgConnection,
+    workspace_ids: &[Uuid],
+) -> Result<HashMap<Uuid, WorkspaceUsage>, RepositoryError> {
+    let rows: Vec<WorkspaceUsageRow> = sqlx::query_as(USAGES_SQL)
+        .bind(workspace_ids)
+        .fetch_all(connection)
+        .await?;
+    let now = Utc::now();
+    let usages: HashMap<Uuid, WorkspaceUsage> = rows
+        .iter()
+        .map(|row| (row.workspace_id, workspace_usage(&row.usage, now)))
+        .collect();
+    if workspace_ids.iter().any(|id| !usages.contains_key(id)) {
+        return Err(RepositoryError::NotFound("workspace"));
+    }
+    Ok(usages)
 }
 
 #[cfg(test)]

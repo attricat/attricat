@@ -2,7 +2,10 @@
 //! and its guarantees are described in the repository's `workspace_deletion`
 //! module; this loop only advances whichever deletion is due.
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use attricat_domain::states::WorkspaceDeletionPhase;
 use attricat_repository::repository::{
@@ -26,6 +29,9 @@ const RETRY_AFTER: Duration = Duration::from_secs(30);
 /// Steps one claim takes before handing the deletion back, so several
 /// deletions, and the other replicas, take turns.
 const STEPS_PER_CLAIM: usize = 200;
+/// How long one claim keeps taking steps before handing the deletion back,
+/// well inside [`LEASE`] so the lease cannot run out under a slow claim.
+const CLAIM_TIME_BUDGET: Duration = Duration::from_secs(LEASE.as_secs() / 2);
 
 /// The sizes and limits one run uses. Tests shrink them to stop a deletion
 /// midway.
@@ -96,7 +102,7 @@ pub fn start(
 }
 
 /// Claims one due deletion and advances it until it completes, has to wait,
-/// or uses up `limits.steps`.
+/// or uses up `limits.steps` or [`CLAIM_TIME_BUDGET`].
 pub async fn run_once(
     repository: &SystemRepository,
     store: &dyn ObjectStore,
@@ -109,50 +115,41 @@ pub async fn run_once(
     else {
         return Ok(DeletionRun::Idle);
     };
-    let plan = repository.workspace_deletion_plan().await;
-    let outcome = match plan {
-        Ok(plan) => advance(repository, store, &lease, &plan, limits).await,
+    let claimed_at = Instant::now();
+    let outcome = match repository.workspace_deletion_plan().await {
+        Ok(plan) => advance(repository, store, &lease, &plan, limits, claimed_at).await,
         Err(error) => Err(error),
     };
-    match outcome {
-        Ok(Step::Completed) => {
+    let step = match outcome {
+        Ok(step) => step,
+        Err(RepositoryError::NotFound(_)) => {
+            // Another worker took the lease over after this one stalled.
+            return Ok(DeletionRun::Paused);
+        }
+        Err(error) => {
+            tracing::warn!(workspace_id = %lease.workspace_id, %error, "workspace deletion step failed; it will be retried");
+            Step::Failed(WorkspaceDeletionError::Rows)
+        }
+    };
+    match step {
+        Step::Completed => {
             tracing::info!(workspace_id = %lease.workspace_id, "workspace deleted");
             metrics::counter!("attricat_workspace_deletions_total", "outcome" => "completed")
                 .increment(1);
             Ok(DeletionRun::Completed)
         }
-        Ok(Step::Continue) => {
+        Step::Continue => {
             release(repository, &lease, Duration::ZERO, None).await;
             Ok(DeletionRun::Paused)
         }
-        Ok(Step::Wait) => {
+        Step::Wait => {
             release(repository, &lease, RUNNING_WORK_WAIT, None).await;
             Ok(DeletionRun::Paused)
         }
-        Ok(Step::Failed(error)) => {
+        Step::Failed(error) => {
             metrics::counter!("attricat_workspace_deletions_total", "outcome" => error.as_str())
                 .increment(1);
             release(repository, &lease, RETRY_AFTER, Some(error)).await;
-            Ok(DeletionRun::Paused)
-        }
-        Err(RepositoryError::NotFound(_)) => {
-            // Another worker took the lease over after this one stalled.
-            Ok(DeletionRun::Paused)
-        }
-        Err(error) => {
-            tracing::warn!(workspace_id = %lease.workspace_id, %error, "workspace deletion step failed; it will be retried");
-            metrics::counter!(
-                "attricat_workspace_deletions_total",
-                "outcome" => WorkspaceDeletionError::Rows.as_str()
-            )
-            .increment(1);
-            release(
-                repository,
-                &lease,
-                RETRY_AFTER,
-                Some(WorkspaceDeletionError::Rows),
-            )
-            .await;
             Ok(DeletionRun::Paused)
         }
     }
@@ -160,7 +157,7 @@ pub async fn run_once(
 
 enum Step {
     Completed,
-    /// The step budget ran out; carry on at once.
+    /// The step or time budget ran out; carry on at once.
     Continue,
     /// Running work holds a lease; carry on shortly.
     Wait,
@@ -173,9 +170,13 @@ async fn advance(
     lease: &WorkspaceDeletionLease,
     plan: &DeletionPlan,
     limits: DeletionRunLimits,
+    claimed_at: Instant,
 ) -> Result<Step, RepositoryError> {
     let mut phase = lease.phase;
     for _ in 0..limits.steps {
+        if claimed_at.elapsed() >= CLAIM_TIME_BUDGET {
+            return Ok(Step::Continue);
+        }
         match phase {
             WorkspaceDeletionPhase::Rows => {
                 match repository

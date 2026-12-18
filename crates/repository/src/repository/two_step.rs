@@ -74,32 +74,19 @@ fn secret_context(user_id: Uuid) -> String {
     format!("attricat.two_step:{user_id}:totp_secret")
 }
 
-/// How a two-step code was proven.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TwoStepMethod {
-    Totp,
-    RecoveryCode,
+attricat_domain::code_enum! {
+    /// How a two-step code was proven.
+    pub enum TwoStepMethod (UnknownTwoStepMethod: "two-step method") {
+        Totp => "totp",
+        RecoveryCode => "recovery_code",
+    }
 }
 
-const METHOD_TOTP: &str = "totp";
-const METHOD_RECOVERY_CODE: &str = "recovery_code";
-
-impl TwoStepMethod {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Totp => METHOD_TOTP,
-            Self::RecoveryCode => METHOD_RECOVERY_CODE,
-        }
-    }
-
-    pub fn parse(value: &str) -> Option<Self> {
-        match value {
-            METHOD_TOTP => Some(Self::Totp),
-            METHOD_RECOVERY_CODE => Some(Self::RecoveryCode),
-            _ => None,
-        }
-    }
+/// How [`AttricatRepository::two_step_enabled_on`] locks the credential row.
+#[derive(Clone, Copy)]
+enum CredentialLock {
+    Share,
+    Update,
 }
 
 /// A new authenticator secret, shown once so the person can add it to an app.
@@ -268,6 +255,30 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         .bind(user_id)
         .fetch_one(&self.pool)
         .await?)
+    }
+
+    /// Whether the account has a confirmed authenticator, read in the
+    /// caller's transaction with its credential row locked: shared for a
+    /// check that only relies on it, exclusive for one that goes on to change
+    /// it, so two such changes cannot both hold a shared lock and deadlock.
+    async fn two_step_enabled_on(
+        tx: &mut Transaction<'_, Postgres>,
+        user_id: Uuid,
+        lock: CredentialLock,
+    ) -> Result<bool, RepositoryError> {
+        let query = match lock {
+            CredentialLock::Share => {
+                "SELECT confirmed_at IS NOT NULL FROM user_totp_credentials WHERE user_id = $1 FOR SHARE"
+            }
+            CredentialLock::Update => {
+                "SELECT confirmed_at IS NOT NULL FROM user_totp_credentials WHERE user_id = $1 FOR UPDATE"
+            }
+        };
+        let confirmed: Option<bool> = sqlx::query_scalar(query)
+            .bind(user_id)
+            .fetch_optional(&mut **tx)
+            .await?;
+        Ok(confirmed.unwrap_or(false))
     }
 
     /// Whether a live browser session's workspace requires two-step login
@@ -494,7 +505,7 @@ impl AttricatRepository {
         code: &str,
     ) -> Result<Vec<String>, RepositoryError> {
         let mut tx = self.pool.begin().await?;
-        if !self.two_step_enabled(user_id).await? {
+        if !Self::two_step_enabled_on(&mut tx, user_id, CredentialLock::Update).await? {
             return Err(RepositoryError::TwoStepNotEnabled);
         }
         let method = Self::verify_two_step_code_on(&mut tx, user_id, code)
@@ -515,18 +526,22 @@ impl AttricatRepository {
     /// unless a workspace the account belongs to requires it.
     pub async fn disable_two_step(&self, user_id: Uuid, code: &str) -> Result<(), RepositoryError> {
         let mut tx = self.pool.begin().await?;
-        if !self.two_step_enabled(user_id).await? {
-            return Err(RepositoryError::TwoStepNotEnabled);
-        }
-        // Owners turning the requirement on lock the workspace first.
-        let required: bool = sqlx::query_scalar(
+        // Owners turning the requirement on lock the workspace first, then
+        // the owner's credential, so this takes the same order: a share lock
+        // on every workspace of the account, whether it requires two-step
+        // login or not, waits for a requirement being turned on and holds
+        // one off until this commits.
+        let requirements: Vec<bool> = sqlx::query_scalar(
             // no-workspace-filter: two-step login belongs to the account, so this asks whether any workspace of the account requires it
-            "SELECT EXISTS (SELECT 1 FROM workspace_memberships m JOIN workspaces w ON w.id = m.workspace_id WHERE m.user_id = $1 AND m.state = 'active' AND w.deleted_at IS NULL AND w.two_step_required)",
+            "SELECT w.two_step_required FROM workspace_memberships m JOIN workspaces w ON w.id = m.workspace_id WHERE m.user_id = $1 AND m.state = 'active' AND w.deleted_at IS NULL ORDER BY w.id FOR SHARE OF w",
         )
         .bind(user_id)
-        .fetch_one(&mut *tx)
+        .fetch_all(&mut *tx)
         .await?;
-        if required {
+        if !Self::two_step_enabled_on(&mut tx, user_id, CredentialLock::Update).await? {
+            return Err(RepositoryError::TwoStepNotEnabled);
+        }
+        if requirements.into_iter().any(|required| required) {
             return Err(RepositoryError::TwoStepRequired);
         }
         let method = Self::verify_two_step_code_on(&mut tx, user_id, code)
@@ -579,7 +594,7 @@ impl AttricatRepository {
         self.with_workspace_audit_action(
             RESET_ACTION,
             json!({ "type": "user", "id": user_id }),
-            json!({ "actor": super::operator_workspaces::OPERATOR_ACTOR }),
+            super::operator_workspaces::operator_metadata(json!({})),
         )
         .commit_mutation(tx)
         .await
@@ -613,7 +628,7 @@ impl AttricatRepository {
         if !Self::active_owner_on(&mut tx, actor_id, workspace_id).await? {
             return Err(RepositoryError::ActorNotAuthorized);
         }
-        if required && !self.two_step_enabled(actor_id).await? {
+        if required && !Self::two_step_enabled_on(&mut tx, actor_id, CredentialLock::Share).await? {
             return Err(RepositoryError::TwoStepNotEnabled);
         }
         let previous: bool =

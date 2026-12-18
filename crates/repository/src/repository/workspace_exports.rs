@@ -108,10 +108,7 @@ fn object_key(workspace_id: Uuid, export_id: Uuid) -> String {
 
 /// The export a `workspace_export.v1` task payload names.
 pub fn workspace_export_task_id(payload: &Value) -> Option<Uuid> {
-    payload
-        .get(EXPORT_ID_KEY)
-        .and_then(Value::as_str)
-        .and_then(|value| value.parse().ok())
+    super::tasks::task_payload_id(payload, EXPORT_ID_KEY)
 }
 
 /// What a download reads of an export and its workspace.

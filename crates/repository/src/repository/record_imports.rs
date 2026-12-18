@@ -597,10 +597,7 @@ impl AttricatRepository {
 
 /// The import a `record_import.v1` task payload names.
 pub fn record_import_task_id(payload: &Value) -> Option<Uuid> {
-    payload
-        .get(IMPORT_ID_KEY)
-        .and_then(Value::as_str)
-        .and_then(|value| value.parse().ok())
+    super::tasks::task_payload_id(payload, IMPORT_ID_KEY)
 }
 
 /// Issues kept with an import, at most [`MAX_RECORD_IMPORT_ISSUES`].

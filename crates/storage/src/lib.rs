@@ -8,7 +8,7 @@ use std::{
     collections::BTreeMap,
     path::Path,
     pin::Pin,
-    sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering},
+    sync::atomic::{AtomicBool, AtomicI64, AtomicU64, AtomicUsize, Ordering},
     time::Duration,
 };
 
@@ -751,6 +751,8 @@ pub struct FakeObjectStore {
     /// Parts still accepted before uploads fail; negative accepts all.
     parts_until_failure: AtomicI64,
     largest_part: AtomicUsize,
+    /// Numbers each started upload, so no two share an id.
+    next_upload: AtomicU64,
 }
 
 /// An unfinished multipart upload of the fake store.
@@ -786,6 +788,7 @@ impl FakeObjectStore {
             available: AtomicBool::new(true),
             parts_until_failure: AtomicI64::new(-1),
             largest_part: AtomicUsize::new(0),
+            next_upload: AtomicU64::new(1),
         }
     }
 
@@ -944,8 +947,8 @@ impl ObjectStore for FakeObjectStore {
         content_type: &str,
     ) -> Result<String, ObjectStoreError> {
         self.ensure_available()?;
-        let upload_id = format!("upload-{}", self.uploads.lock().await.len() + 1);
-        let upload_id = format!("{upload_id}-{}", fake_part_tag(key.as_bytes()));
+        let number = self.next_upload.fetch_add(1, Ordering::Relaxed);
+        let upload_id = format!("upload-{number}-{}", fake_part_tag(key.as_bytes()));
         self.uploads.lock().await.insert(
             upload_id.clone(),
             FakeUpload {

@@ -87,12 +87,16 @@ impl TaskHandler for RuleTaskHandler {
             if scoped
                 .rule_run_is_dead_letter_for_task(&task)
                 .await
-                .map_err(task_error)?
+                .map_err(TaskHandlerError::with_code(TASK_ERROR_CODE))?
             {
                 scoped
                     .dead_letter_task(&task, TASK_ERROR_CODE, "rule run is already dead-lettered")
                     .await
-                    .map_err(|error| task_error(error.into()))?;
+                    .map_err(|error| {
+                        TaskHandlerError::with_code(TASK_ERROR_CODE)(
+                            crate::repository::RepositoryError::from(error),
+                        )
+                    })?;
                 return Ok(TaskOutcome::DeadLettered);
             }
             return Ok(TaskOutcome::Complete);
@@ -136,7 +140,9 @@ impl TaskHandler for RuleTaskHandler {
             .await
         {
             Ok(terminal) => Ok(terminal),
-            Err(error @ RepositoryError::Database(_)) => Err(task_error(error)),
+            Err(error @ RepositoryError::Database(_)) => {
+                Err(TaskHandlerError::with_code(TASK_ERROR_CODE)(error))
+            }
             // The run has already ended; only the envelope remains.
             Err(_) => Ok(false),
         }
@@ -152,7 +158,7 @@ async fn fail_rule_run(
     if scoped
         .fail_rule_run_task(task, &message)
         .await
-        .map_err(task_error)?
+        .map_err(TaskHandlerError::with_code(TASK_ERROR_CODE))?
     {
         Ok(TaskOutcome::DeadLettered)
     } else {
@@ -162,13 +168,6 @@ async fn fail_rule_run(
             code: TASK_ERROR_CODE,
             message,
         })
-    }
-}
-
-fn task_error(error: RepositoryError) -> TaskHandlerError {
-    TaskHandlerError {
-        code: TASK_ERROR_CODE,
-        message: error.to_string(),
     }
 }
 

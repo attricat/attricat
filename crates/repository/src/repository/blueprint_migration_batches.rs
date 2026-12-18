@@ -14,6 +14,15 @@ use chrono::{DateTime, Utc};
 use futures_util::{StreamExt, stream};
 use serde_json::json;
 use sqlx::AssertSqlSafe;
+
+/// The key of a `blueprint_migration_batch.v1` task payload that names its
+/// batch.
+const BATCH_ID_KEY: &str = "batch_id";
+
+/// The batch a `blueprint_migration_batch.v1` task payload names.
+pub fn blueprint_migration_task_id(payload: &Value) -> Option<Uuid> {
+    super::tasks::task_payload_id(payload, BATCH_ID_KEY)
+}
 use std::collections::BTreeSet;
 use uuid::Uuid;
 
@@ -159,7 +168,7 @@ impl AttricatRepository {
                 kind: TaskKind::BlueprintMigrationBatchV1,
                 subject_id: batch.id,
                 generation: 0,
-                payload: json!({"batch_id": batch.id.to_string()}),
+                payload: json!({ BATCH_ID_KEY: batch.id.to_string() }),
                 correlation_id: None,
                 causation_id: None,
             },

@@ -87,7 +87,11 @@ impl TaskHandler for WorkflowTaskHandler {
                     "workflow run is already dead-lettered",
                 )
                 .await
-                .map_err(|error| task_error(error.into()))?;
+                .map_err(|error| {
+                    TaskHandlerError::with_code(TASK_ERROR_CODE)(
+                        crate::repository::RepositoryError::from(error),
+                    )
+                })?;
             return Ok(TaskOutcome::DeadLettered);
         }
         if matches!(run.run.status, RunStatus::Completed | RunStatus::Cancelled) {
@@ -117,7 +121,9 @@ impl TaskHandler for WorkflowTaskHandler {
             .await
         {
             Ok(()) => Ok(true),
-            Err(error @ crate::repository::RepositoryError::Database(_)) => Err(task_error(error)),
+            Err(error @ crate::repository::RepositoryError::Database(_)) => {
+                Err(TaskHandlerError::with_code(TASK_ERROR_CODE)(error))
+            }
             // The run has already ended; only the envelope remains.
             Err(_) => Ok(false),
         }
@@ -136,7 +142,7 @@ async fn fail_workflow_run(
                 &crate::repository::bounded_task_error_message(&message),
             )
             .await
-            .map_err(task_error)?;
+            .map_err(TaskHandlerError::with_code(TASK_ERROR_CODE))?;
         Ok(TaskOutcome::DeadLettered)
     } else {
         // The generic task worker owns retries before the failure budget is
@@ -145,13 +151,6 @@ async fn fail_workflow_run(
             code: TASK_ERROR_CODE,
             message,
         })
-    }
-}
-
-fn task_error(error: crate::repository::RepositoryError) -> TaskHandlerError {
-    TaskHandlerError {
-        code: TASK_ERROR_CODE,
-        message: error.to_string(),
     }
 }
 
