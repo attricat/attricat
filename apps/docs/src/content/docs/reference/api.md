@@ -102,6 +102,8 @@ Public routes that need no credentials: `/health`, `/health/live`, `/health/read
 | `relationship_path_sort_requires_single_result_version` | 422 | Sorting by a related value across several blueprint revisions. |
 | `relationship_path_type_conflict` | 422 | A relationship path passes through a relationship to several blueprints that declare its next field with different value types, or a relationship with different targets. `details.conflicts` names the blueprints of each kind. |
 | `file_processing` | 409 | The file is not ready to download yet. |
+| `file_scan_pending` | 409 | The file is still being checked for malware; it cannot be downloaded or attached yet. `details.file_id` names it. |
+| `file_infected` | 422 | The malware scan rejected the file; it is never served. `details.file_id` names it. |
 | `approval_already_decided` | 409 | An agent tool call was already approved or rejected. |
 | `service_unavailable` | 503 | The server is at request capacity, a write conflicted with another and can be retried, or a service the route needs is not set up, such as an AI provider for agent routes. |
 | `record_check_failed` | 422 | An `x-attricat-checks` check fails in some context. |
@@ -376,7 +378,7 @@ The [CSV import and export guide](/guides/csv-import-export/) describes the file
 | `GET`, `POST` | `/files/{file_id}/retention-holds` | List a file's retention holds, or place an explicit hold with `{"days": 365, "reason": "…"}` (`files.hold`). |
 | `POST` | `/files/{file_id}/retention-holds/{hold_id}/release` | Release an explicit hold early (`files.hold`). Holds placed by a status cannot be released. |
 
-Downloads return `409 file_processing` until the file is `ready`.
+Downloads return `409 file_processing` until the file is `ready`. With malware scanning enabled, a new file is `scanning` until its scan finds it clean, and `infected` if the scan rejects it.
 
 #### Files on a new record
 

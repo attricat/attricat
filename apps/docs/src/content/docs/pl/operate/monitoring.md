@@ -52,6 +52,8 @@ Przydatne serie:
 | `attricat_task_queue_depth`, `attricat_task_queue_oldest_age_seconds`, `attricat_task_queue_retries` | Rosnąca głębokość, stare zadania, jakiekolwiek martwe wiadomości. |
 | `attricat_file_worker_queue_depth`, `attricat_file_worker_oldest_age_seconds`, `attricat_file_worker_retries` | To samo dla przetwarzania plików. |
 | `attricat_file_worker_jobs_failed_total` | Wzrosty. |
+| `attricat_file_scanner_ready`, `attricat_file_malware_scan_pending`, `attricat_file_malware_scan_oldest_age_seconds` | Przy włączonym skanowaniu antywirusowym: skaner, który pozostaje na zerze, i pliki czekające dłużej, niż trwa skanowanie. |
+| `attricat_file_malware_scans_total{outcome}` | Wykrycia `infected`; skanowania `unavailable` lub `timed_out`, które czekają i są ponawiane. |
 | `attricat_event_delivery_queue_depth{workspace_id,consumer,status}` | Rosnące `pending`, jakiekolwiek `dead_letter`. |
 | `attricat_event_deliveries_total{outcome}` | Wzrosty `dead_letter`. |
 | `attricat_extension_operation_runs{extension,status}`, `attricat_extension_operation_oldest_age_seconds{extension,status}` | Zablokowane operacje rozszerzeń, jakiekolwiek `dead_letter`. Martwe wiadomości są liczone tylko, dopóki można je ponowić, czyli przez 30 dni. |

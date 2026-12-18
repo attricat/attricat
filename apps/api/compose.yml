@@ -30,6 +30,14 @@ services:
     volumes:
       - ./dev/keycloak-acme-realm.json:/opt/keycloak/data/import/acme-realm.json:ro
       - ./dev/keycloak-globex-realm.json:/opt/keycloak/data/import/globex-realm.json:ro
+  # A ClamAV daemon for trying malware scanning of uploads locally, started
+  # only by `just clamav`. Its first start downloads signatures, which takes
+  # a few minutes before clamd answers.
+  clamav:
+    image: clamav/clamav:1.4
+    profiles: [clamav]
+    ports:
+      - "${CLAMD_PORT:-3310}:3310"
   mailpit:
     image: axllent/mailpit:v1.28
     ports:

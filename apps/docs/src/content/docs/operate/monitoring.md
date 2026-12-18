@@ -52,6 +52,8 @@ Useful series:
 | `attricat_task_queue_depth`, `attricat_task_queue_oldest_age_seconds`, `attricat_task_queue_retries` | Growing depth, old tasks, any dead letters. |
 | `attricat_file_worker_queue_depth`, `attricat_file_worker_oldest_age_seconds`, `attricat_file_worker_retries` | Same, for file processing. |
 | `attricat_file_worker_jobs_failed_total` | Increases. |
+| `attricat_file_scanner_ready`, `attricat_file_malware_scan_pending`, `attricat_file_malware_scan_oldest_age_seconds` | With malware scanning enabled: a scanner that stays at zero, and uploads waiting longer than a scan takes. |
+| `attricat_file_malware_scans_total{outcome}` | `infected` detections; `unavailable` or `timed_out` scans, which wait and are tried again. |
 | `attricat_event_delivery_queue_depth{workspace_id,consumer,status}` | Growing `pending`, any `dead_letter`. |
 | `attricat_event_deliveries_total{outcome}` | `dead_letter` increases. |
 | `attricat_extension_operation_runs{extension,status}`, `attricat_extension_operation_oldest_age_seconds{extension,status}` | Stuck extension operations, any `dead_letter`. Dead letters count only while they can be replayed, for 30 days. |

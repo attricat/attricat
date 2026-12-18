@@ -17,6 +17,11 @@ keycloak: _assert-env
     docker compose --env-file .env --project-name attricat-$POSTGRES_PORT -f apps/api/compose.yml --profile oidc up -d keycloak
     @echo "Keycloak: http://127.0.0.1:$KEYCLOAK_PORT (realms acme and globex, client attricat, secret attricat-dev-secret)"
 
+# Start a local ClamAV daemon for trying malware scanning of uploads.
+clamav: _assert-env
+    docker compose --env-file .env --project-name attricat-$POSTGRES_PORT -f apps/api/compose.yml --profile clamav up -d clamav
+    @echo "clamd: 127.0.0.1:$CLAMD_PORT. Set FILE_SCANNER=clamd and FILE_SCAN_CLAMD_ADDRESS=127.0.0.1:$CLAMD_PORT in .env, then restart just dev."
+
 down: _assert-env
     docker compose --env-file .env --project-name attricat-$POSTGRES_PORT -f apps/api/compose.yml down
 

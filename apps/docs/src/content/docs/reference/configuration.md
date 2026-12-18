@@ -209,6 +209,15 @@ Files of 8 MiB or more upload as multipart uploads, which are aborted when any p
 | `FILE_WORKER_CONCURRENCY` | `4` | File worker | Jobs processed at the same time, 1 to 32. |
 | `FILE_WORKER_MAX_ATTEMPTS` | `5` | File worker | Attempts before a processing job fails permanently. |
 | `FILE_DELETE_GRACE_SECONDS` | `86400` (one day) | File worker | Time between an unreferenced file being marked deleted and its object being purged. |
+| `FILE_SCANNER` | `none` | API, file worker | Malware scanner new uploads wait for: `none` or `clamd`. Set the same value for both. |
+| `FILE_SCAN_CLAMD_ADDRESS` | Required with `clamd` | API, file worker | `host:port` of a ClamAV `clamd` daemon listening on TCP. |
+| `FILE_SCAN_TIMEOUT_SECONDS` | `60` | API, file worker | Longest one scan may take, 1 to 3600. A longer scan waits and is tried again. |
+
+### Malware scanning
+
+With `FILE_SCANNER=clamd`, every new upload, including files staged for a new record, conversation attachments, avatars, files chosen for extension actions and files extensions attach, waits as `scanning` until the file worker's scan finds it clean. Until then it cannot be downloaded, read by agents or extensions, attached to a record or message, or turned into thumbnails or text, and the web app shows it as being checked. A file found infected is marked `infected`, its stored objects are deleted, the detection is recorded in the audit log as `file.malware_detected`, and its uploader sees that malware was found. Files stored before scanning was enabled are unaffected.
+
+A scanner outage or a scan longer than `FILE_SCAN_TIMEOUT_SECONDS` never loses a file: it keeps waiting and is retried with a backoff of up to 5 minutes, without using up `FILE_WORKER_MAX_ATTEMPTS`. Set clamd's `StreamMaxLength` to at least `FILE_UPLOAD_MAX_BYTES`; a file clamd refuses to scan stays held after its last attempt until you retry its job as below. While the scanner does not answer, the file worker's `/health/ready` fails.
 
 A permanently failed processing job can be queued again. The attempt counter is reset only for a job that has failed permanently:
 

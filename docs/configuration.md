@@ -133,6 +133,10 @@ or inaccessible configured bucket.
 | `FILE_WORKER_MAX_PIXELS` | `40000000` | File worker | Maximum decoded image pixels accepted for processing. |
 | `FILE_WORKER_MAX_ATTEMPTS` | `5` | File worker | Attempts before a job becomes terminally failed. |
 | `FILE_DELETE_GRACE_SECONDS` | `86400` | File worker | Delay between an unreferenced file being soft-deleted and its object purge. |
+| `FILE_SCANNER` | `none` | API, file worker | Malware scanner new uploads wait for: `none` or `clamd`. Set the same value for both processes. See [Malware scanning](#malware-scanning). |
+| `FILE_SCAN_CLAMD_ADDRESS` | Required with `clamd` | API, file worker | `host:port` of a ClamAV `clamd` daemon listening on TCP. |
+| `FILE_SCAN_TIMEOUT_SECONDS` | `60` | API, file worker | Longest one scan may take, from 1 to 3600. A scan that takes longer waits and is tried again. |
+| `CLAMD_PORT` | `3310` | Docker Compose | Worktree-specific host port of the local ClamAV daemon that `just clamav` starts. |
 | `ATTRICAT_E2E_FIXTURE_EMAIL` | Unset | API test environments | Optional test fixture user email. It takes effect only when paired with the `e2e_fixture_password` secret; do not set either in production. |
 | `RUSTFS_PORT` | `9000` | Docker Compose | Worktree-specific host port for the local RustFS S3 API. |
 | `RUSTFS_CONSOLE_PORT` | `9001` | Docker Compose | Worktree-specific host port for the local RustFS console. |
@@ -483,6 +487,84 @@ RustFS is the supported local and E2E S3-compatible adapter. It is deliberately
 configured through the same S3 client and `S3_*` settings used in production, so
 provider compatibility is exercised without making MinIO a development
 requirement.
+
+## Malware scanning
+
+Uploads are not scanned for malware unless `FILE_SCANNER` names a scanner, so
+an installation that sets nothing behaves as before. ClamAV's `clamd`, reached
+over TCP, is the supported scanner. Set the scanner settings on the API and
+the file worker alike: the API holds new uploads for the scan and the file
+worker runs it.
+
+With a scanner configured, every new file waits as `scanning` until the file
+worker finds it clean. That covers uploads to records, files staged before a
+record exists, conversation attachments, files chosen for extension actions,
+avatars, files extensions attach to records, and solution-pack sample files.
+While it waits, a file:
+
+- cannot be downloaded, and agents and extensions cannot read it
+  (`file_scan_pending`, 409);
+- gets no thumbnails, display images or extracted text, which are made only
+  after the scan;
+- cannot be claimed by a record create, linked to another record, attached to
+  a conversation message, or used as an extension action's input
+  (`file_scan_pending`). An upload made directly to an existing record's file
+  attribute is listed in that attribute at once, marked as being checked.
+
+The web app shows such a file as being checked for malware, and a record
+create waits for its staged files' scans before saving.
+
+A clean file is processed like any upload. A file the scanner finds infected
+becomes `infected`: its stored objects are deleted, it is never served (a
+download or attachment attempt fails with `file_infected`, 422), and the web app
+shows it with that error. The detection is recorded in the audit log as
+`file.malware_detected`, with the scanner's signature name, the file's name,
+type, size and SHA-256 digest, and its uploader when the upload was bound to
+one. An infected file referenced by a record value stays listed there, so
+people see why it is unavailable, until someone removes it; reconciliation
+then reclaims it like any other unreferenced file.
+
+Scanner outages never lose files. A scan whose scanner is unreachable or that
+exceeds `FILE_SCAN_TIMEOUT_SECONDS` waits and is retried by the durable
+`malware_scan` job, with a backoff starting at 5 seconds and doubling to at
+most 5 minutes; outages do not use up `FILE_WORKER_MAX_ATTEMPTS`. Time spent
+waiting does not shorten a staged or conversation upload's window to be
+claimed: a clean scan restarts it. A file the scanner answers about but cannot
+scan, for example one larger than clamd's `StreamMaxLength`, spends an attempt;
+after the last one the job is failed and the file stays `scanning` (never
+released unscanned) until an operator fixes the cause and runs
+`file-worker --retry <job-uuid>`. Set clamd's `StreamMaxLength` to at least
+`FILE_UPLOAD_MAX_BYTES`. A file worker without a scanner leaves scan jobs
+waiting, so set `FILE_SCANNER` on the worker before the API.
+
+Files stored before scanning was enabled are not scanned and stay available.
+Turning scanning off again leaves files that are still `scanning` held until
+a worker with a scanner checks them.
+
+The file worker reports the scanner on its operations listener:
+
+- `/health/ready` fails while the configured scanner does not answer a
+  `PING`, and `attricat_file_scanner_ready` is `1` or `0` accordingly.
+- `attricat_file_malware_scans_total{outcome}` counts scans by outcome:
+  `clean`, `infected`, `unavailable`, `timed_out`, `refused` or
+  `storage_error`.
+- `attricat_file_malware_scan_duration_seconds` is a histogram of scan time.
+- `attricat_file_malware_scan_pending` and
+  `attricat_file_malware_scan_oldest_age_seconds` count the files waiting and
+  how long the oldest has waited. Alert on the age: it grows during an outage.
+
+To try scanning locally, run `just clamav`, which starts the `clamav` service
+of `apps/api/compose.yml` on `$CLAMD_PORT`. Its first start downloads
+signatures and takes a few minutes. Then add to `.env`:
+
+```sh
+FILE_SCANNER=clamd
+FILE_SCAN_CLAMD_ADDRESS=127.0.0.1:$CLAMD_PORT  # the port from .worktree
+```
+
+and restart `just dev`. Uploading the harmless
+[EICAR test file](https://www.eicar.org/download-anti-malware-testfile/) as a
+`.txt` file shows the rejection.
 
 ## Request authorization
 

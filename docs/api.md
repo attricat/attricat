@@ -1448,7 +1448,12 @@ single square `avatar` variant instead); non-image files become `ready` without
 variants. `GET /files/{file_id}` returns `200` with safe metadata and its
 current status while a file is queued, processing, ready, or failed. The
 original and variant download endpoints return `409 file_processing` until the
-file is `ready`, including after terminal processing failure. A failed job
+file is `ready`, including after terminal processing failure. With
+[malware scanning](configuration.md#malware-scanning) enabled, a new file
+starts as `scanning` instead: until its scan finds it clean, downloads and
+every attempt to attach or claim it fail with `409 file_scan_pending`, and once
+the scan finds it infected (`status: "infected"`) with `422 file_infected`.
+Both carry `details.file_id`, the file held back. A failed job
 records a safe processing error and is retried with bounded exponential backoff;
 an operator can requeue a terminal failed job as described in
 [Configuration](configuration.md). Ready downloads are authorized, proxied

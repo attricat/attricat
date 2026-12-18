@@ -102,6 +102,8 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 | `relationship_path_sort_requires_single_result_version` | 422 | Sortowanie według powiązanej wartości w kilku wersjach schematu. |
 | `relationship_path_type_conflict` | 422 | Ścieżka relacji przechodzi przez relację do kilku schematów, które deklarują jej następny atrybut z różnymi typami wartości lub relację do różnych schematów. `details.conflicts` wymienia schematy każdego rodzaju. |
 | `file_processing` | 409 | Plik nie jest jeszcze gotowy do pobrania. |
+| `file_scan_pending` | 409 | Plik jest jeszcze sprawdzany pod kątem złośliwego oprogramowania; nie można go jeszcze pobrać ani dołączyć. Wskazuje go `details.file_id`. |
+| `file_infected` | 422 | Skanowanie antywirusowe odrzuciło plik; nigdy nie jest udostępniany. Wskazuje go `details.file_id`. |
 | `approval_already_decided` | 409 | Wywołanie narzędzia przez agenta zostało już zatwierdzone lub odrzucone. |
 | `service_unavailable` | 503 | Serwer osiągnął limit równoczesnych żądań, zapis był w konflikcie z innym i można go ponowić albo usługa potrzebna trasie nie jest skonfigurowana, na przykład dostawca AI dla tras agentów. |
 | `record_check_failed` | 422 | Kontrola z `x-attricat-checks` nie przechodzi w którymś kontekście. |
@@ -376,7 +378,7 @@ Format pliku opisuje [przewodnik po imporcie i eksporcie CSV](/pl/guides/csv-imp
 | `GET`, `POST` | `/files/{file_id}/retention-holds` | Lista blokad retencji pliku albo założenie jawnej blokady przez `{"days": 365, "reason": "…"}` (`files.hold`). |
 | `POST` | `/files/{file_id}/retention-holds/{hold_id}/release` | Zwolnienie jawnej blokady przed terminem (`files.hold`). Blokad założonych przez status nie można zwolnić. |
 
-Pobieranie zwraca `409 file_processing`, dopóki plik nie ma stanu `ready`.
+Pobieranie zwraca `409 file_processing`, dopóki plik nie ma stanu `ready`. Przy włączonym skanowaniu antywirusowym nowy plik ma stan `scanning`, dopóki skanowanie nie uzna go za czysty, a `infected`, jeśli je odrzuci.
 
 #### Pliki nowego rekordu
 

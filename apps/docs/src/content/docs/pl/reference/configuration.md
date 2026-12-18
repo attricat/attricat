@@ -209,6 +209,15 @@ Pliki o rozmiarze co najmniej 8 MiB są przesyłane wieloczęściowo. Takie prze
 | `FILE_WORKER_CONCURRENCY` | `4` | Proces roboczy plików | Liczba zadań przetwarzanych jednocześnie, od 1 do 32. |
 | `FILE_WORKER_MAX_ATTEMPTS` | `5` | Proces roboczy plików | Liczba prób, po której zadanie przetwarzania trwale kończy się niepowodzeniem. |
 | `FILE_DELETE_GRACE_SECONDS` | `86400` (jeden dzień) | Proces roboczy plików | Czas między oznaczeniem pliku bez odwołań jako usuniętego a trwałym usunięciem jego obiektu. |
+| `FILE_SCANNER` | `none` | API, proces roboczy plików | Skaner złośliwego oprogramowania, na który czekają nowe pliki: `none` lub `clamd`. Ustaw tę samą wartość dla obu procesów. |
+| `FILE_SCAN_CLAMD_ADDRESS` | Wymagany przy `clamd` | API, proces roboczy plików | `host:port` demona ClamAV `clamd` nasłuchującego przez TCP. |
+| `FILE_SCAN_TIMEOUT_SECONDS` | `60` | API, proces roboczy plików | Najdłuższy czas jednego skanowania, od 1 do 3600. Dłuższe skanowanie czeka i jest ponawiane. |
+
+### Skanowanie antywirusowe
+
+Przy `FILE_SCANNER=clamd` każdy nowy plik, także przesłany dla tworzonego rekordu, załącznik rozmowy, awatar, plik wybrany dla akcji rozszerzenia i plik dołączony przez rozszerzenie, czeka w stanie `scanning`, aż skanowanie w procesie roboczym plików uzna go za czysty. Do tego czasu nie można go pobrać, nie czytają go agenci ani rozszerzenia, nie można go dołączyć do rekordu ani wiadomości i nie powstają z niego miniatury ani tekst, a aplikacja internetowa pokazuje, że jest sprawdzany. Plik, w którym wykryto złośliwe oprogramowanie, otrzymuje stan `infected`, jego zapisane obiekty są usuwane, wykrycie trafia do dziennika audytu jako `file.malware_detected`, a osoba, która go przesłała, widzi, że wykryto złośliwe oprogramowanie. Pliki zapisane przed włączeniem skanowania pozostają bez zmian.
+
+Awaria skanera ani skanowanie dłuższe niż `FILE_SCAN_TIMEOUT_SECONDS` nigdy nie powodują utraty pliku: plik dalej czeka, a skanowanie jest ponawiane z odstępem do 5 minut, bez zużywania `FILE_WORKER_MAX_ATTEMPTS`. Ustaw `StreamMaxLength` w clamd na co najmniej `FILE_UPLOAD_MAX_BYTES`; plik, którego clamd odmówi przeskanowania, po ostatniej próbie pozostaje wstrzymany, dopóki nie ponowisz jego zadania, jak niżej. Gdy skaner nie odpowiada, `/health/ready` procesu roboczego plików zwraca błąd.
 
 Zadanie przetwarzania, które trwale się nie powiodło, można ponownie dodać do kolejki. Licznik prób jest zerowany tylko dla zadania, które trwale się nie powiodło:
 
