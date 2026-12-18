@@ -50,6 +50,7 @@ mod blueprints;
 mod extension_dev;
 mod input_files;
 mod login;
+mod password_login;
 mod records;
 mod solution_packs;
 mod transport;

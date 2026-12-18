@@ -77,8 +77,18 @@ pub(crate) async fn save_session_response(
     response: reqwest::Response,
     session_file: Option<&PathBuf>,
 ) -> Result<String, CliError> {
-    let cookies = response
-        .headers()
+    let headers = response.headers().clone();
+    let output = raw_response(response).await?;
+    save_session_output(&headers, output, session_file)
+}
+
+/// Saves the cookies of a successful response whose body was read already.
+pub(crate) fn save_session_output(
+    headers: &reqwest::header::HeaderMap,
+    output: String,
+    session_file: Option<&PathBuf>,
+) -> Result<String, CliError> {
+    let cookies = headers
         .get_all(reqwest::header::SET_COOKIE)
         .iter()
         .filter_map(|header| header.to_str().ok())
@@ -89,7 +99,6 @@ pub(crate) async fn save_session_response(
             CSRF_COOKIE => (session, Some(value.to_owned())),
             _ => (session, csrf),
         });
-    let output = raw_response(response).await?;
     if let Some(path) = session_file {
         let (Some(session), Some(csrf)) = cookies else {
             return Err(CliError::InvalidResponse);

@@ -7,8 +7,8 @@ use uuid::Uuid;
 
 use crate::error::CliError;
 use crate::input::{read_secret_stdin, read_stdin_lines};
-use crate::session::save_session_response;
-use crate::transport::{Api, file_part};
+use crate::session::{save_session_output, save_session_response};
+use crate::transport::{Api, file_part, raw_response};
 
 #[derive(Subcommand)]
 pub(crate) enum AuthCommand {
@@ -17,14 +17,20 @@ pub(crate) enum AuthCommand {
         #[arg(value_name = "WORKSPACE_LOGIN_IDENTIFIER")]
         login_identifier: String,
     },
+    /// Sign in with a password. Name the workspace when the account belongs
+    /// to several.
     Login {
         /// Workspace login identifier, not a user ID, workspace UUID, or slug.
         #[arg(value_name = "WORKSPACE_LOGIN_IDENTIFIER")]
-        login_identifier: String,
+        login_identifier: Option<String>,
         #[arg(long)]
         email: String,
         #[arg(long)]
         password_stdin: bool,
+        /// Read a two-step login code (authenticator or recovery code) from
+        /// the stdin line after the password.
+        #[arg(long, requires = "password_stdin")]
+        two_step_code_stdin: bool,
     },
     PasswordReset {
         #[arg(long)]
@@ -129,6 +135,60 @@ impl AccessKind {
 }
 
 const AVATAR_PATH: &str = "/auth/avatar";
+/// The sign-in steps a password can be followed by.
+const TWO_STEP: &str = "two_step";
+const CHOOSE_WORKSPACE: &str = "choose_workspace";
+
+/// One sign-in step: its response's headers and body.
+async fn sign_in_step(
+    api: &Api,
+    path: &str,
+    body: serde_json::Value,
+) -> Result<(reqwest::header::HeaderMap, String, serde_json::Value), CliError> {
+    let response = api.send_raw(Method::POST, path, Some(body)).await?;
+    let headers = response.headers().clone();
+    let output = raw_response(response).await?;
+    let value = serde_json::from_str(&output).map_err(|_| CliError::InvalidResponse)?;
+    Ok((headers, output, value))
+}
+
+/// Proves the password, then the two-step code when the account asks for
+/// one. A command line cannot choose interactively, so an account in
+/// several workspaces names one up front.
+pub(crate) async fn password_login(
+    api: &Api,
+    body: serde_json::Value,
+    code: Option<String>,
+    session_file: Option<&PathBuf>,
+) -> Result<String, CliError> {
+    let (mut headers, mut output, mut value) = sign_in_step(api, "/auth/login", body).await?;
+    if value["sign_in_step"] == TWO_STEP {
+        let Some(code) = code else {
+            return Err(CliError::Input(
+                "this account uses two-step login: pass --two-step-code-stdin and the code on the line after the password".to_owned(),
+            ));
+        };
+        (headers, output, value) = sign_in_step(
+            api,
+            "/auth/login/two-step",
+            json!({ "ticket": value["ticket"], "code": code.trim() }),
+        )
+        .await?;
+    }
+    if value["sign_in_step"] == CHOOSE_WORKSPACE {
+        let identifiers = value["workspaces"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|workspace| workspace["login_identifier"].as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        return Err(CliError::Input(format!(
+            "this account belongs to several workspaces; name one of: {identifiers}"
+        )));
+    }
+    save_session_output(&headers, output, session_file)
+}
 
 pub(crate) async fn auth_command(
     api: &Api,
@@ -147,21 +207,24 @@ pub(crate) async fn auth_command(
             login_identifier,
             email,
             password_stdin,
+            two_step_code_stdin,
         } => {
             if !password_stdin {
                 return Err(CliError::Input(
                     "login requires --password-stdin".to_owned(),
                 ));
             }
-            let body = json!({
-                "login_identifier": login_identifier,
-                "email": email,
-                "password": read_secret_stdin("password")?,
-            });
-            let response = api
-                .send_raw(Method::POST, "/auth/login", Some(body))
-                .await?;
-            save_session_response(response, session_file).await
+            let (password, code) = if two_step_code_stdin {
+                let [password, code] = read_stdin_lines(["password", "two-step code"])?;
+                (password, Some(code))
+            } else {
+                (read_secret_stdin("password")?, None)
+            };
+            let mut body = json!({ "email": email, "password": password });
+            if let Some(login_identifier) = login_identifier {
+                body["login_identifier"] = json!(login_identifier);
+            }
+            password_login(api, body, code, session_file).await
         }
         AuthCommand::PasswordReset { email } => {
             api.post_json("/auth/password-reset", json!({ "email": email }))
