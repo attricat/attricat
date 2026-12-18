@@ -1,4 +1,7 @@
-import { millisecondsPerDay } from '../../time/durations';
+import {
+  millisecondsPerDay,
+  millisecondsPerSecond,
+} from '../../time/durations';
 /** What a role grant applies to: the whole workspace or one part of it. */
 export const scopeTypes = {
   workspace: 'workspace',
@@ -50,3 +53,16 @@ export const roleDialogActions = {
   rename: 'rename',
   retire: 'retire',
 } as const;
+
+/** The states of a full workspace export; see the API's workspace exports. */
+export const workspaceExportStatuses = {
+  queued: 'queued',
+  running: 'running',
+  ready: 'ready',
+  failed: 'failed',
+  expired: 'expired',
+} as const;
+/** Who started a workspace export. */
+export const workspaceExportRequesters = ['member', 'operator'] as const;
+/** How often a queued or running export's progress is refreshed. */
+export const workspaceExportPollMilliseconds = 2 * millisecondsPerSecond;

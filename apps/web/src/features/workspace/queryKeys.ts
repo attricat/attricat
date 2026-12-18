@@ -10,6 +10,7 @@ export const workspaceQueryKeys = {
     [...workspaceQueryKeys.all(), 'sidebar-explore-navigation'] as const,
   twoStepRequirement: () =>
     [...workspaceQueryKeys.all(), 'two-step-requirement'] as const,
+  exports: () => [...workspaceQueryKeys.all(), 'exports'] as const,
   identityProvider: () =>
     [...workspaceQueryKeys.all(), 'identity-provider'] as const,
   agentSettings: () => [...workspaceQueryKeys.all(), 'agent-settings'] as const,

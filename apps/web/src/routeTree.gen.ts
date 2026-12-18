@@ -65,6 +65,7 @@ import { Route as ManageWorkflowsWorkflowIdRouteImport } from './routes/manage/w
 import { Route as ManageWorkflowsNewRouteImport } from './routes/manage/workflows/new'
 import { Route as ManageWorkspaceIndexRouteImport } from './routes/manage/workspace/index'
 import { Route as ManageWorkspaceAgentRouteImport } from './routes/manage/workspace/agent'
+import { Route as ManageWorkspaceExportRouteImport } from './routes/manage/workspace/export'
 import { Route as ManageWorkspaceInvitationsRouteImport } from './routes/manage/workspace/invitations'
 import { Route as ManageWorkspaceMembersRouteImport } from './routes/manage/workspace/members'
 import { Route as ManageWorkspaceNavigationRouteImport } from './routes/manage/workspace/navigation'
@@ -381,6 +382,11 @@ const ManageWorkspaceAgentRoute = ManageWorkspaceAgentRouteImport.update({
   path: '/manage/workspace/agent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ManageWorkspaceExportRoute = ManageWorkspaceExportRouteImport.update({
+  id: '/manage/workspace/export',
+  path: '/manage/workspace/export',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ManageWorkspaceInvitationsRoute =
   ManageWorkspaceInvitationsRouteImport.update({
     id: '/manage/workspace/invitations',
@@ -560,6 +566,7 @@ export interface FileRoutesByFullPath {
   '/manage/workflows/$workflowId': typeof ManageWorkflowsWorkflowIdRouteWithChildren
   '/manage/workflows/new': typeof ManageWorkflowsNewRoute
   '/manage/workspace/agent': typeof ManageWorkspaceAgentRoute
+  '/manage/workspace/export': typeof ManageWorkspaceExportRoute
   '/manage/workspace/invitations': typeof ManageWorkspaceInvitationsRoute
   '/manage/workspace/members': typeof ManageWorkspaceMembersRoute
   '/manage/workspace/navigation': typeof ManageWorkspaceNavigationRoute
@@ -636,6 +643,7 @@ export interface FileRoutesByTo {
   '/manage/rules/runs': typeof ManageRulesRunsRoute
   '/manage/workflows/new': typeof ManageWorkflowsNewRoute
   '/manage/workspace/agent': typeof ManageWorkspaceAgentRoute
+  '/manage/workspace/export': typeof ManageWorkspaceExportRoute
   '/manage/workspace/invitations': typeof ManageWorkspaceInvitationsRoute
   '/manage/workspace/members': typeof ManageWorkspaceMembersRoute
   '/manage/workspace/navigation': typeof ManageWorkspaceNavigationRoute
@@ -718,6 +726,7 @@ export interface FileRoutesById {
   '/manage/workflows/$workflowId': typeof ManageWorkflowsWorkflowIdRouteWithChildren
   '/manage/workflows/new': typeof ManageWorkflowsNewRoute
   '/manage/workspace/agent': typeof ManageWorkspaceAgentRoute
+  '/manage/workspace/export': typeof ManageWorkspaceExportRoute
   '/manage/workspace/invitations': typeof ManageWorkspaceInvitationsRoute
   '/manage/workspace/members': typeof ManageWorkspaceMembersRoute
   '/manage/workspace/navigation': typeof ManageWorkspaceNavigationRoute
@@ -801,6 +810,7 @@ export interface FileRouteTypes {
     | '/manage/workflows/$workflowId'
     | '/manage/workflows/new'
     | '/manage/workspace/agent'
+    | '/manage/workspace/export'
     | '/manage/workspace/invitations'
     | '/manage/workspace/members'
     | '/manage/workspace/navigation'
@@ -877,6 +887,7 @@ export interface FileRouteTypes {
     | '/manage/rules/runs'
     | '/manage/workflows/new'
     | '/manage/workspace/agent'
+    | '/manage/workspace/export'
     | '/manage/workspace/invitations'
     | '/manage/workspace/members'
     | '/manage/workspace/navigation'
@@ -958,6 +969,7 @@ export interface FileRouteTypes {
     | '/manage/workflows/$workflowId'
     | '/manage/workflows/new'
     | '/manage/workspace/agent'
+    | '/manage/workspace/export'
     | '/manage/workspace/invitations'
     | '/manage/workspace/members'
     | '/manage/workspace/navigation'
@@ -1036,6 +1048,7 @@ export interface RootRouteChildren {
   ManageWorkflowsWorkflowIdRoute: typeof ManageWorkflowsWorkflowIdRouteWithChildren
   ManageWorkflowsNewRoute: typeof ManageWorkflowsNewRoute
   ManageWorkspaceAgentRoute: typeof ManageWorkspaceAgentRoute
+  ManageWorkspaceExportRoute: typeof ManageWorkspaceExportRoute
   ManageWorkspaceInvitationsRoute: typeof ManageWorkspaceInvitationsRoute
   ManageWorkspaceMembersRoute: typeof ManageWorkspaceMembersRoute
   ManageWorkspaceNavigationRoute: typeof ManageWorkspaceNavigationRoute
@@ -1451,6 +1464,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ManageWorkspaceAgentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/manage/workspace/export': {
+      id: '/manage/workspace/export'
+      path: '/manage/workspace/export'
+      fullPath: '/manage/workspace/export'
+      preLoaderRoute: typeof ManageWorkspaceExportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/manage/workspace/invitations': {
       id: '/manage/workspace/invitations'
       path: '/manage/workspace/invitations'
@@ -1748,6 +1768,7 @@ const rootRouteChildren: RootRouteChildren = {
   ManageWorkflowsWorkflowIdRoute: ManageWorkflowsWorkflowIdRouteWithChildren,
   ManageWorkflowsNewRoute: ManageWorkflowsNewRoute,
   ManageWorkspaceAgentRoute: ManageWorkspaceAgentRoute,
+  ManageWorkspaceExportRoute: ManageWorkspaceExportRoute,
   ManageWorkspaceInvitationsRoute: ManageWorkspaceInvitationsRoute,
   ManageWorkspaceMembersRoute: ManageWorkspaceMembersRoute,
   ManageWorkspaceNavigationRoute: ManageWorkspaceNavigationRoute,

@@ -6,6 +6,8 @@ import {
   maxBulkEditMaxRecords,
   roleCodePattern,
   scopeTypes,
+  workspaceExportRequesters,
+  workspaceExportStatuses,
 } from './constants';
 
 export const uuid = z.uuid();
@@ -155,3 +157,23 @@ export const agentUsageSchema = z.object({
 });
 export type AgentUsage = z.infer<typeof agentUsageSchema>;
 export type WorkspaceMember = z.infer<typeof memberSchema>;
+
+const instant = z.string().datetime({ offset: true });
+export const workspaceExportSchema = z.object({
+  id: uuid,
+  status: z.enum(workspaceExportStatuses),
+  requested_by: z.enum(workspaceExportRequesters),
+  requested_by_user_id: uuid.nullable(),
+  records_total: z.number(),
+  records_done: z.number(),
+  files_total: z.number(),
+  files_done: z.number(),
+  bytes_written: z.number(),
+  byte_size: z.number().nullable(),
+  failure_code: z.string().nullable(),
+  created_at: instant,
+  started_at: instant.nullable(),
+  completed_at: instant.nullable(),
+  expires_at: instant.nullable(),
+});
+export type WorkspaceExport = z.infer<typeof workspaceExportSchema>;

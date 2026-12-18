@@ -7,6 +7,7 @@ import { PageContainer } from '../../components/PageContainer';
 import { PageHeader } from '../../components/PageHeader';
 import {
   AgentIcon,
+  ExportIcon,
   InvitationIcon,
   MemberIcon,
   RoleIcon,
@@ -20,6 +21,7 @@ import {
 import { useTabAccessibility } from '../../components/useTabAccessibility';
 import { useTranslation } from 'react-i18next';
 import { WorkspaceAgentSection } from './WorkspaceAgentSection';
+import { WorkspaceExportSection } from './WorkspaceExportSection';
 import { WorkspaceInvitationsSection } from './WorkspaceInvitationsSection';
 import { WorkspaceMembersSection } from './WorkspaceMembersSection';
 import { WorkspaceNavigationSection } from './WorkspaceNavigationSection';
@@ -44,6 +46,7 @@ const workspaceSections = {
   agent: 'agent',
   signIn: 'sign-in',
   usage: 'usage',
+  export: 'export',
 } as const;
 
 type WorkspaceManagementSection =
@@ -112,6 +115,13 @@ const sections = [
     icon: UsageIcon,
     to: '/manage/workspace/usage',
     capability: capabilityCodes.usageRead,
+  },
+  {
+    labelKey: 'workspace.export',
+    section: workspaceSections.export,
+    icon: ExportIcon,
+    to: '/manage/workspace/export',
+    capability: capabilityCodes.workspaceManage,
   },
 ] as const satisfies readonly {
   labelKey: string;
@@ -216,6 +226,11 @@ export const WorkspaceManagementPage = ({
             />
           )}
           {section === workspaceSections.usage && <WorkspaceUsageSection />}
+          {section === workspaceSections.export && (
+            <WorkspaceExportSection
+              canManage={can(capabilityCodes.workspaceManage)}
+            />
+          )}
           {section === workspaceSections.invitations && (
             <WorkspaceInvitationsSection
               canManage={can(capabilityCodes.membersManage)}

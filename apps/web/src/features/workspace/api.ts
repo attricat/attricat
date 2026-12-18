@@ -27,6 +27,7 @@ import {
   agentUsageSchema,
   identityProviderSchema,
   roleCodeSchema,
+  workspaceExportSchema,
   type GrantTarget,
   type GrantInput,
   type ScopeType,
@@ -271,3 +272,15 @@ export const retireRole = (id: string, replacement_role_id?: string) =>
         : {}),
     }),
   );
+
+/** The workspace's most recent full exports, newest first (owners only). */
+export const listWorkspaceExports = () =>
+  request('/api/workspace/exports', z.array(workspaceExportSchema));
+
+/** Starts a full export, or returns the one already running. */
+export const startWorkspaceExport = () =>
+  request('/api/workspace/exports', workspaceExportSchema, jsonRequest('POST'));
+
+/** Where a finished export's archive downloads from. */
+export const workspaceExportDownloadUrl = (exportId: string) =>
+  `/api/workspace/exports/${uuidSegment(exportId)}/download`;
