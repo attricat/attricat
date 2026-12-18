@@ -82,7 +82,7 @@ cd ../..
 docker compose --env-file deploy/.env.production -f deploy/compose.yml up -d
 ```
 
-Pozostaw plik pusty, aby wyłączyć daną funkcję. Logowanie jednokrotne wymaga `identity_provider_credential_key`, połączenia i sekrety rozszerzeń wymagają `extension_credential_key`, a API operatora wymaga `operator_api_token`. Każde ustawienie jest opisane w [dokumentacji konfiguracji](/pl/reference/configuration/).
+Pozostaw plik pusty, aby wyłączyć daną funkcję. Logowanie jednokrotne wymaga `identity_provider_credential_key`, połączenia i sekrety rozszerzeń wymagają `extension_credential_key`, a API operatora wymaga `operator_api_token`. Logowanie dwuetapowe wymaga opcjonalnego sekretu `two_step_credential_key`, którego `deploy/compose.yml` nie montuje, aby istniejące wdrożenia uruchamiały się bez nowego pliku: aby je włączyć, dodaj go do sekretów usługi `api` w pliku nadpisującym Compose. Każde ustawienie jest opisane w [dokumentacji konfiguracji](/pl/reference/configuration/).
 
 ## Pierwsze uruchomienie
 
@@ -182,7 +182,7 @@ Sekrety są odczytywane przy starcie. Aby przeprowadzić rotację: utwórz nowe 
 - Prywatny zasobnik z danymi uwierzytelniającymi ograniczonymi do `PutObject`, `GetObject`, `DeleteObject`, `AbortMultipartUpload` i `ListBucket`.
 - Nieustawione `ATTRICAT_E2E_FIXTURE_EMAIL`.
 - Proxy, które ustawia `Strict-Transport-Security` i ogranicza liczbę żądań do `/api/auth/` dla każdego adresu klienta. Attricat ogranicza próby dla konta i obszaru roboczego, co nie powstrzyma jednego klienta próbującego wielu z nich.
-- Przy logowaniu jednokrotnym za proxy: `TRUSTED_CLIENT_IP_HEADER` ustawione na nagłówek, który proxy nadpisuje lub do którego dopisuje adres klienta, aby rozpoczęcia logowania były ograniczane dla każdego klienta. Zobacz [dokumentację konfiguracji](/pl/reference/configuration/).
+- Za proxy: `TRUSTED_CLIENT_IP_HEADER` ustawione na nagłówek, który proxy nadpisuje lub do którego dopisuje adres klienta, aby nieudane logowania hasłem i rozpoczęcia logowania jednokrotnego były ograniczane dla każdego klienta. Zobacz [dokumentację konfiguracji](/pl/reference/configuration/).
 - Co najmniej 2 GiB pamięci dla każdego procesu API. Haszowanie haseł celowo zużywa dużo pamięci, więc przy mniejszym limicie seria logowań może zakończyć proces.
 - Skanowanie pod kątem złośliwego oprogramowania poza Attricat, jeśli wymagają tego przesyłane pliki. Attricat sprawdza typy i rozmiary plików, ale nie skanuje ich zawartości.
 - Przetestowana procedura tworzenia kopii zapasowej i przywracania.

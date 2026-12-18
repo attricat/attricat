@@ -9,11 +9,19 @@ Most administration happens under **Manage → Workspace management**, which has
 
 ## Signing in
 
-Every workspace has a **sign-in identifier** that looks like a domain name, such as `acme.example` or `default.local`. People enter it on the sign-in page, which then names the workspace, and give their email and password. The workspace's name is also shown over the Attricat logo and as the heading of the Explorer panel. Anyone who knows the identifier can see the name on the sign-in page. The identifier only routes sign-in; Attricat does not look it up in DNS. A deployment that serves one organization can skip this step, so people go straight to the email and password; see [One organization per deployment](/operate/deployment/#one-organization-per-deployment).
+People sign in with their email and password. If their account belongs to several workspaces, they choose one after signing in, and can move between them later with **Switch workspace** in the account menu, without signing in again. Every workspace also has a **sign-in identifier** that looks like a domain name, such as `acme.example` or `default.local`. **Sign in to a specific workspace** on the sign-in page takes it, and that workspace's page then names the workspace. The workspace's name is also shown over the Attricat logo and as the heading of the Explorer panel. Anyone who knows the identifier can see the name on the sign-in page. The identifier only routes sign-in; Attricat does not look it up in DNS. A deployment that serves one organization can skip this step, so people go straight to the email and password; see [One organization per deployment](/operate/deployment/#one-organization-per-deployment).
 
-Sessions last eight hours, and renewing one through the API or `acli auth renew` cannot keep it alive more than 24 hours after signing in. Five failed sign-ins for the same email within fifteen minutes block further attempts for a while, in every workspace. **Forgot password** sends a reset link that works once, for 30 minutes. For security, the reset form never says whether an address has an account.
+Sessions last eight hours, and renewing one through the API or `acli auth renew` cannot keep it alive more than 24 hours after signing in. Twenty failed sign-ins for the same email within fifteen minutes block further attempts from other browsers for a while, in every workspace. A browser that has signed in to the account before keeps a limit of its own, so someone guessing a password cannot lock its owner out. **Forgot password** sends a reset link that works once, for 30 minutes. For security, the reset form never says whether an address has an account.
 
-Sign-in is a password or [single sign-on](#single-sign-on). Multi-factor authentication and passkeys are not available yet, though your identity provider can require them for single sign-on.
+Sign-in is a password, with an optional [two-step login](#two-step-login), or [single sign-on](#single-sign-on). Passkeys are not available yet. Your identity provider can require its own multi-factor authentication for single sign-on.
+
+## Two-step login
+
+Anyone who signs in with a password can add a second step under **Profile → Two-step login**: a code from an authenticator app, such as one on their phone. Setting it up shows a key to add to the app and then asks for a code from it. It also shows ten **recovery codes**, each of which signs in once if the app is lost; save them, as they are not shown again. **New recovery codes** replaces them, and **Turn off** needs the password and a code.
+
+Owners can require two-step login of every member who signs in with a password, under **Manage → Workspace management → Sign-in**. They must use it themselves first. Members who have not set it up are asked to when they next open the workspace, and can do nothing else until they have. Single sign-on is not affected.
+
+Two-step login is available when the deployment sets the `two_step_credential_key` secret; see the [configuration reference](/reference/configuration/). Someone who loses both their app and their recovery codes asks the deployment's operator to remove two-step login from their account.
 
 ## Single sign-on
 

@@ -57,7 +57,7 @@ acli health [live|ready|system]
 acli login [--device|--no-browser]
 acli logout
 acli auth discover <workspace-login-identifier>
-acli auth login <workspace-login-identifier> --email <email> --password-stdin
+acli auth login [<workspace-login-identifier>] --email <email> --password-stdin [--two-step-code-stdin]
 acli auth password-reset --email <email>
 acli auth password-reset-confirm --reset-token-stdin --password-stdin
 acli --session-file session.json auth session|logout|renew
@@ -478,6 +478,13 @@ reset tokens in argv. `login --password-stdin` reads one password from stdin.
 reset token and the new password as exactly two stdin lines, in that order.
 Password-reset requests intentionally return JSON `null` whether or not the
 email has a resettable credential.
+
+`auth login` needs the workspace identifier only when the account belongs to
+several workspaces; otherwise it fails with `invalid_input` naming them. An
+account with [two-step login](authentication.md#two-step-login) adds
+`--two-step-code-stdin` and sends the authenticator or recovery code on the
+stdin line after the password; without it the command fails with
+`invalid_input` after the password step.
 
 `auth login` and `auth renew` return the API's safe session identity JSON. To
 reuse that browser session in later CLI invocations, pass

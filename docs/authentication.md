@@ -69,6 +69,19 @@ other endpoints, so each provider request is checked: HTTPS only (HTTP also unde
 addresses unless the deployment lists the host in `OIDC_ALLOWED_PRIVATE_HOSTS`. The
 connection is pinned to the addresses that passed the check.
 
+### Email-domain routing
+
+`POST /auth/oidc/start` accepts `{"email"}` instead of `{"login_identifier"}`.
+The operator maps email domains to workspaces with
+`PUT /operator/workspaces/{workspace_id}/sign-in-domains` `{"domains":[…]}`;
+each domain belongs to at most one workspace. When the address's domain is
+mapped to a workspace whose provider is enabled, the sign-in starts there and
+the address is passed to the provider as `login_hint`. Any other domain, mapped
+or not, gets the same `404 sign_in_domain_unknown`, and lookups of unmapped
+domains are rate-limited like unknown identifiers. The answer depends only on
+the domain, never on whether the address has an account. Attricat does not
+verify that a workspace owns its domains; the operator must.
+
 ### Trying it locally
 
 `just keycloak` starts Keycloak in the worktree's stack with two realms, so two
@@ -175,17 +188,60 @@ it is a sign-in routing key only, so Attricat performs no DNS lookup, ownership
 verification, or host routing. Existing bootstrap workspaces receive
 `<slug>.local` during migration.
 
-Unauthenticated clients first call `POST /auth/discover` with
-`{"login_identifier":"example.local"}`. On success it returns the normalized
-identifier, `sign_in_methods`, `oidc` (the enabled provider's `display_name`, or
-`null`) and `password_restricted`. Lookups of unknown
-identifiers are rate-limited and get a generic not-found response. A known
-identifier is never limited, because everyone in a workspace shares it.
-`POST /auth/login` then requires `login_identifier`, `email`, and `password`.
-The server resolves the identifier and issues a session for that workspace;
-clients never select a workspace ID. The web UI uses `/login` then the stable
-workspace-specific `/login/:identifier` credential URL so password managers
-can retain separate native username/current-password credentials.
+A sign-in does not need the identifier. `POST /auth/login` takes `email` and
+`password`, and optionally `login_identifier` (or `invitation_secret`) to name the
+workspace. Nothing about the account is revealed before the password is proven:
+an unknown email, a wrong password and an unknown identifier all get the same
+`401 invalid_credentials`. After the password the server answers with a session
+when nothing else is needed: the sign-in named a workspace, or the account belongs
+to exactly one workspace where it may use its password. Otherwise it answers
+`200` with the next step and a sign-in ticket:
+
+- `{"sign_in_step":"two_step","ticket":…,"expires_at":…}`: send an
+  authenticator or recovery code to `POST /auth/login/two-step`
+  `{"ticket","code"}` (see [Two-step login](#two-step-login)).
+- `{"sign_in_step":"choose_workspace","ticket":…,"workspaces":[…]}`: the
+  account's active workspaces, each with `id`, `name`, `login_identifier`,
+  `password_allowed` and the enabled provider's `oidc.display_name`. Send the
+  choice to `POST /auth/login/workspace` `{"ticket","workspace_id"}`. A workspace
+  the account does not belong to is answered like one that does not exist.
+  Workspaces that [restrict passwords](#restricting-passwords) are listed so the
+  client can offer their single sign-on instead.
+
+The workspace list is shown only after the password, and the second step when
+the account has one, are proven. Tickets are opaque, stored as digests in
+`sign_in_tickets`, last ten minutes and are spent by the session they issue;
+an expired, spent or unknown ticket gets `410 sign_in_expired`, and the sign-in
+starts again from the password. An account with no active workspace gets
+`403 no_active_workspace` after its password is proven.
+
+`POST /auth/discover` still resolves an identifier for clients that start from
+one: it returns the normalized identifier, `sign_in_methods`, `oidc` (the
+enabled provider's `display_name`, or `null`) and `password_restricted`. Lookups
+of unknown identifiers are rate-limited and get a generic not-found response. A
+known identifier is never limited, because everyone in a workspace shares it.
+Clients never select a workspace by anything the account has not proven access
+to. The web UI signs in at `/login` with an email address, offers
+`/login/workspace` to type an identifier, and keeps the workspace-specific
+`/login/:identifier` page so password managers can keep separate credentials.
+Single-workspace deployments (`ATTRICAT_SINGLE_WORKSPACE`) go straight to their
+workspace's page, as before.
+
+### Switching workspaces
+
+`GET /auth/workspaces` lists the signed-in account's active workspaces with
+`current` and `switchable`. `POST /auth/workspaces/switch` `{"workspace_id"}`
+replaces the browser session by one in another of them without asking for the
+password again: the old session is revoked, and the new one keeps the sign-in's
+`auth_method`, `authenticated_at` (so the 24-hour maximum age still counts from
+the original sign-in), credential versions and passed second step. It is
+recorded as an `auth.sign_in` audit event in the target workspace with
+`switched: true`. Only password sessions switch this way, and only into
+workspaces where the account may use its password; others answer
+`409 workspace_switch_requires_sign_in`, because single sign-on proves an
+identity to one workspace's provider only. A workspace the account does not
+belong to is answered `404`, like one that does not exist. Personal API tokens
+never switch.
 
 ## Password reset
 
@@ -203,8 +259,69 @@ afterward. The credential/security version changes revoke existing sessions and
 outstanding lifecycle links, and the reset also revokes the user's personal API
 tokens in every workspace.
 
-Custom domains, SAML, SCIM/JIT provisioning, MFA, passkeys, provider-initiated
-sign-in and logout, and switching workspaces after login are explicitly deferred.
+Custom domains, SAML, SCIM/JIT provisioning, passkeys, and provider-initiated
+sign-in and logout are explicitly deferred.
+
+## Two-step login
+
+Accounts may add a second step to password sign-in: a time-based one-time
+password (TOTP, RFC 6238: HMAC-SHA1, six digits, 30-second steps) from an
+authenticator app, with ten single-use recovery codes. It is available only when
+the deployment configures the `two_step_credential_key` secret, which seals the
+TOTP secrets with AES-256-GCM like other stored credentials; without it the
+routes answer `503 two_step_unavailable`. Recovery codes are stored as SHA-256
+digests only and shown once.
+
+The signed-in person manages it from a browser session with account authority
+(the same rule as other [account-wide changes](#account-wide-changes); tokens
+cannot):
+
+- `GET /auth/two-step` returns `available`, `enabled`, `recovery_codes_remaining`
+  and `required` (a workspace of the account requires it).
+- `POST /auth/two-step/totp` returns a new `secret` (base32) and its
+  `otpauth_uri`, replacing any unconfirmed one.
+- `POST /auth/two-step/totp/confirm` `{"code"}` turns it on with a code from
+  the app and returns the `recovery_codes`. The session that confirmed it counts
+  as having passed the second step.
+- `POST /auth/two-step/recovery-codes` `{"code"}` replaces the recovery codes.
+- `POST /auth/two-step/disable` `{"code","password"}` turns it off. The
+  password is required when the account has one; turning it off is refused with
+  `409 two_step_required` while any of its workspaces requires two-step login.
+
+A code is accepted within one step of the server's clock and never twice: the
+last accepted step is stored, and a recovery code is marked used. Wrong codes
+answer `422 two_step_code_invalid`. Each account has a budget of ten wrong codes
+in fifteen minutes, shared by sign-in and these routes, and one sign-in ticket
+ends after five wrong codes. Enabling, disabling and replacing recovery codes
+are audited as `auth.two_step.enable`, `auth.two_step.disable` and
+`auth.two_step.recovery_codes.regenerate`, and a sign-in that passed the second
+step records `two_step_method` (`totp` or `recovery_code`).
+
+Two-step login applies to password sign-in. Single sign-on relies on the
+provider's own checks, which the workspace's administrators control.
+
+### Requiring two-step login
+
+Workspace owners can require it of every member who signs in with a password:
+`GET`/`PUT /workspace/two-step-requirement` `{"required"}` (needs
+`workspace.manage`, and the caller must be an active owner) returns `required`
+and `members_without_two_step`. An owner must use two-step login before
+requiring it, so they keep their own access (`409 two_step_not_enabled`). The
+change is audited as `workspace.two_step_requirement.update`.
+
+In such a workspace, a password session that has not passed the second step,
+because its member has not set it up or it signed in before the requirement,
+is restricted: `GET /auth/session` reports `two_step_pending: true`, and every
+route except the session, preferences, sign-out, renewal, workspace switching
+and the two-step routes above answers `403 two_step_enrollment_required`. The
+member either sets two-step login up, or proves a code for the session with
+`POST /auth/two-step/verify` `{"code"}`. Workspace owners cannot reset another
+member's two-step login: it belongs to the account, which can be in other
+workspaces. A member who lost both their app and their recovery codes asks
+the deployment's operator, who removes it with
+`DELETE /operator/workspaces/{workspace_id}/members/{user_id}/two-step` after
+checking who asks (audited as `auth.two_step.reset`). A password reset leaves
+two-step login on.
 
 ## Browser sessions
 
@@ -231,9 +348,28 @@ invitation can authorize access again.
 Production cookies are `Secure`, `HttpOnly` (session only), `SameSite=Lax`, and
 path-scoped to `/`. `SESSION_COOKIE_SECURE=false` is exclusively for local HTTP
 development and test servers. Every cookie-authenticated unsafe request must send
-`X-Attricat-Csrf` equal to the current CSRF cookie. Login attempts are durably limited
-to five failures per normalized account email in fifteen minutes, shared across
-workspaces.
+`X-Attricat-Csrf` equal to the current CSRF cookie. 
+
+### Sign-in throttling
+
+Failed passwords are counted durably in fifteen-minute windows so guessing
+stops, without letting a stranger lock someone out by failing on purpose:
+
+- A browser that has fully signed in to an account before holds the
+  `attricat_device` cookie (an opaque random value, `HttpOnly`,
+  `SameSite=Strict`, 180 days; only its digest is stored, per account, in
+  `sign_in_devices`). Its attempts for that account spend a budget of their own,
+  20 failures per device and account, so failures elsewhere never block it.
+- Every other attempt spends the account's shared budget, 20 failures per
+  normalized email across all workspaces, and, when `TRUSTED_CLIENT_IP_HEADER`
+  names the reverse proxy's client-address header, its client address's budget
+  of 100 failures across all accounts.
+
+A correct password clears the failures of the budget it spent, and refunds one
+attempt to the client address. Changing the password from a signed-in session
+counts wrong current passwords against a budget of the account's own, so failed
+sign-ins by others cannot block it. A password reset forgets the account's
+remembered browsers.
 
 ## User preferences
 

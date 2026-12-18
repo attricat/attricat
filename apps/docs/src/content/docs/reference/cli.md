@@ -70,6 +70,12 @@ printf '%s' "$PASSWORD" | acli --session-file ~/.acli-session auth login acme.ex
 acli --session-file ~/.acli-session blueprint list
 ```
 
+`auth login` needs the workspace identifier only when your account belongs to several workspaces. With two-step login, add `--two-step-code-stdin` and put the code from your authenticator app, or a recovery code, on the line after the password:
+
+```sh
+printf '%s\n%s\n' "$PASSWORD" "$CODE" | acli --session-file ~/.acli-session auth login --email you@acme.example --password-stdin --two-step-code-stdin
+```
+
 The session file holds only the session and CSRF cookies, is created with mode `0600`, and is deleted on `auth logout`. Don't commit or share it. A token, when given, always takes precedence over a session file, and either takes precedence over the token `acli login` saved.
 
 ## Output and exit codes
@@ -155,7 +161,7 @@ acli health [live | ready | system]
 acli login [--device | --no-browser]
 acli logout
 acli auth discover <workspace-identifier>
-acli auth login <workspace-identifier> --email <email> --password-stdin
+acli auth login [<workspace-identifier>] --email <email> --password-stdin [--two-step-code-stdin]
 acli auth session | renew | logout
 acli auth password-reset --email <email>
 acli auth password-reset-confirm --reset-token-stdin --password-stdin

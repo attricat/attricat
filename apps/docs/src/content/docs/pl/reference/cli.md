@@ -70,6 +70,12 @@ printf '%s' "$PASSWORD" | acli --session-file ~/.acli-session auth login acme.ex
 acli --session-file ~/.acli-session blueprint list
 ```
 
+`auth login` wymaga identyfikatora obszaru roboczego tylko wtedy, gdy Twoje konto należy do kilku obszarów roboczych. Przy logowaniu dwuetapowym dodaj `--two-step-code-stdin` i podaj kod z aplikacji uwierzytelniającej lub kod odzyskiwania w wierszu po haśle:
+
+```sh
+printf '%s\n%s\n' "$PASSWORD" "$CODE" | acli --session-file ~/.acli-session auth login --email you@acme.example --password-stdin --two-step-code-stdin
+```
+
 Plik sesji zawiera tylko pliki cookie sesji i CSRF, jest tworzony z trybem `0600` i usuwany przy `auth logout`. Nie dodawaj go do repozytorium ani go nie udostępniaj. Podany token zawsze ma pierwszeństwo przed plikiem sesji, a każde z nich ma pierwszeństwo przed tokenem zapisanym przez `acli login`.
 
 ## Wyjście i kody wyjścia
@@ -155,7 +161,7 @@ acli health [live | ready | system]
 acli login [--device | --no-browser]
 acli logout
 acli auth discover <workspace-identifier>
-acli auth login <workspace-identifier> --email <email> --password-stdin
+acli auth login [<workspace-identifier>] --email <email> --password-stdin [--two-step-code-stdin]
 acli auth session | renew | logout
 acli auth password-reset --email <email>
 acli auth password-reset-confirm --reset-token-stdin --password-stdin

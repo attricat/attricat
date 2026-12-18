@@ -82,7 +82,7 @@ cd ../..
 docker compose --env-file deploy/.env.production -f deploy/compose.yml up -d
 ```
 
-Leave a file empty to turn its feature off. Single sign-on needs `identity_provider_credential_key`, extension connections and secrets need `extension_credential_key`, and the operator API needs `operator_api_token`. Every setting is described in the [configuration reference](/reference/configuration/).
+Leave a file empty to turn its feature off. Single sign-on needs `identity_provider_credential_key`, extension connections and secrets need `extension_credential_key`, and the operator API needs `operator_api_token`. Two-step login needs the optional `two_step_credential_key` secret, which `deploy/compose.yml` does not mount, so existing deployments start without a new file: to turn it on, add it to the `api` service's secrets in a Compose override file. Every setting is described in the [configuration reference](/reference/configuration/).
 
 ## First start
 
@@ -182,7 +182,7 @@ Secrets are read at startup. To rotate: create the new credential, replace its s
 - A private bucket, with credentials limited to `PutObject`, `GetObject`, `DeleteObject`, `AbortMultipartUpload`, and `ListBucket`.
 - `ATTRICAT_E2E_FIXTURE_EMAIL` unset.
 - A proxy that sets `Strict-Transport-Security` and rate-limits `/api/auth/` per client address. Attricat limits guesses per account and workspace, which does not stop one client trying many of them.
-- With single sign-on behind a proxy: `TRUSTED_CLIENT_IP_HEADER` set to the header the proxy overwrites or appends the client's address to, so sign-in starts are limited per client. See the [configuration reference](/reference/configuration/).
+- Behind a proxy: `TRUSTED_CLIENT_IP_HEADER` set to the header the proxy overwrites or appends the client's address to, so failed password sign-ins and single sign-on starts are limited per client. See the [configuration reference](/reference/configuration/).
 - At least 2 GiB of memory for each API process. Password hashing is deliberately memory-hard, so a smaller limit can end the process under a burst of sign-ins.
 - Malware scanning outside Attricat, if your uploads need it. Attricat checks file types and sizes but does not scan file contents for malware.
 - A tested backup and restore procedure.
