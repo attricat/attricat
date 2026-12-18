@@ -34,6 +34,7 @@ const session = (preferences: Partial<Session> = {}): Session => ({
   password_change_available: true,
   agents_configured: false,
   agents_enabled: true,
+  two_step_pending: false,
   ...preferences,
 });
 

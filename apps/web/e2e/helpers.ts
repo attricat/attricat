@@ -358,7 +358,7 @@ export const signInAsMember = async (browser: Browser, roleCode: string) => {
     },
   });
   const page = await context.newPage();
-  await page.goto('/login');
+  await page.goto('/login/workspace');
   await page.getByLabel('Workspace', { exact: true }).fill(e2eLoginIdentifier);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Email').fill(member.email);

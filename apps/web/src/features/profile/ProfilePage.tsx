@@ -28,6 +28,7 @@ import { ChangeDisplayNameDialog } from './ChangeDisplayNameDialog';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
 import { ProfileSection } from './ProfileSection';
 import { SingleSignOnSection } from './SingleSignOnSection';
+import { TwoStepSection } from './TwoStepSection';
 import { NumberFormatPreference } from './NumberFormatPreference';
 import { TimeZonePreference } from './TimeZonePreference';
 import {
@@ -202,6 +203,9 @@ export const ProfilePage = () => {
       >
         <NumberFormatPreference disabled={!account} />
       </ProfileSection>
+      {account && (
+        <TwoStepSection passwordAvailable={account.password_change_available} />
+      )}
       <SingleSignOnSection />
     </Stack>
   );

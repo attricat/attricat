@@ -95,6 +95,7 @@ vi.mock('@tanstack/react-router', async () => {
 
 vi.mock('../features/auth/api', () => ({
   currentSession: vi.fn(),
+  fetchAccountWorkspaces: vi.fn(async () => ({ workspaces: [] })),
 }));
 
 vi.mock('../features/notifications/api', () => ({

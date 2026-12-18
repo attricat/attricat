@@ -24,6 +24,7 @@ import { ExtensionRecordPickerHost } from '../features/extensions/ExtensionRecor
 import { NativeWarmup } from '../features/extensions/native/NativeWarmup';
 import { useWorkspaceLexicon } from '../features/lexicon/lexicon';
 import { SignInGate } from '../features/auth/SignInGate';
+import { TwoStepRequiredPage } from '../features/auth/TwoStepRequiredPage';
 import { useSessionCacheBoundary } from '../features/auth/useSessionCacheBoundary';
 import { DesktopNavigation } from './DesktopNavigation';
 import { AppLoading } from './LoadingState';
@@ -176,6 +177,14 @@ export const AppLayout = () => {
           <Navigate replace to={publicRoutes.login} />
         )}
       </>
+    );
+
+  if (session.data.two_step_pending)
+    return (
+      <TwoStepRequiredPage
+        onSignOut={() => void signOut()}
+        session={session.data}
+      />
     );
 
   return (

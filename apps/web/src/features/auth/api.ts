@@ -19,6 +19,11 @@ import {
   passwordResetAccountSchema,
   type UserPreferences,
   accessSchema,
+  signInResultSchema,
+  accountWorkspacesSchema,
+  twoStepStatusSchema,
+  totpEnrolmentSchema,
+  recoveryCodesSchema,
 } from './schemas';
 export type { Session, SampleLogins } from './schemas';
 
@@ -33,23 +38,99 @@ export const discoverWorkspace = async (loginIdentifier: string) => {
   );
 };
 
-export const login = async (
-  loginIdentifier: string,
-  email: string,
-  password: string,
-  invitationSecret?: string,
-) => {
-  return request(
+/**
+ * Proves the password. Without `loginIdentifier`, the account's workspaces
+ * are offered once every step is done, unless it has only one.
+ */
+export const login = async ({
+  email,
+  invitationSecret,
+  loginIdentifier,
+  password,
+}: {
+  email: string;
+  invitationSecret?: string;
+  loginIdentifier?: string;
+  password: string;
+}) =>
+  request(
     '/api/auth/login',
-    sessionSchema,
+    signInResultSchema,
     jsonRequest('POST', {
-      login_identifier: loginIdentifier,
+      ...(loginIdentifier ? { login_identifier: loginIdentifier } : {}),
       email,
       password,
       invitation_secret: invitationSecret,
     }),
   );
-};
+
+/** The second step: an authenticator or recovery code. */
+export const submitTwoStepCode = (ticket: string, code: string) =>
+  request(
+    '/api/auth/login/two-step',
+    signInResultSchema,
+    jsonRequest('POST', { ticket, code }),
+  );
+
+/** The workspace a sign-in that passed every other step enters. */
+export const chooseSignInWorkspace = (ticket: string, workspaceId: string) =>
+  request(
+    '/api/auth/login/workspace',
+    sessionSchema,
+    jsonRequest('POST', { ticket, workspace_id: workspaceId }),
+  );
+
+/** The signed-in account's workspaces. */
+export const fetchAccountWorkspaces = () =>
+  request('/api/auth/workspaces', accountWorkspacesSchema);
+
+/** Moves this browser's session to another of the account's workspaces. */
+export const switchWorkspace = (workspaceId: string) =>
+  request(
+    '/api/auth/workspaces/switch',
+    sessionSchema,
+    jsonRequest('POST', { workspace_id: workspaceId }),
+  );
+
+export const fetchTwoStepStatus = () =>
+  request('/api/auth/two-step', twoStepStatusSchema);
+
+/** A new authenticator secret, active once a code from it is confirmed. */
+export const beginTotpEnrolment = () =>
+  request(
+    '/api/auth/two-step/totp',
+    totpEnrolmentSchema,
+    jsonRequest('POST', {}),
+  );
+
+/** Turns two-step login on; the recovery codes are shown only now. */
+export const confirmTotpEnrolment = (code: string) =>
+  request(
+    '/api/auth/two-step/totp/confirm',
+    recoveryCodesSchema,
+    jsonRequest('POST', { code }),
+  );
+
+export const regenerateRecoveryCodes = (code: string) =>
+  request(
+    '/api/auth/two-step/recovery-codes',
+    recoveryCodesSchema,
+    jsonRequest('POST', { code }),
+  );
+
+export const disableTwoStep = (code: string, password?: string) =>
+  requestNoContent(
+    '/api/auth/two-step/disable',
+    jsonRequest('POST', { code, ...(password ? { password } : {}) }),
+  );
+
+/** Proves a code for this session, which its workspace may require. */
+export const verifySessionTwoStep = (code: string) =>
+  request(
+    '/api/auth/two-step/verify',
+    sessionSchema,
+    jsonRequest('POST', { code }),
+  );
 
 export const startSingleSignOn = (
   loginIdentifier: string,
@@ -62,6 +143,14 @@ export const startSingleSignOn = (
       login_identifier: loginIdentifier,
       ...(invitationSecret ? { invitation_secret: invitationSecret } : {}),
     }),
+  );
+
+/** Signs on through the provider the operator routed the email's domain to. */
+export const startSingleSignOnByEmail = (email: string) =>
+  request(
+    '/api/auth/oidc/start',
+    singleSignOnStartSchema,
+    jsonRequest('POST', { email }),
   );
 
 /** How an invitation can be accepted, or `null` for an unusable secret. */

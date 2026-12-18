@@ -1,4 +1,3 @@
-import { startRoute } from '../../components/navigation';
 import {
   Alert,
   Button,
@@ -9,23 +8,29 @@ import {
   Divider,
 } from '@mui/material';
 import { useForm } from '@tanstack/react-form';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Navigate, useNavigate } from '@tanstack/react-router';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { AppLoading } from '../../components/LoadingState';
 import { useExclusiveMutation } from '../../components/useExclusiveMutation';
-import { useInitialFocus } from '../../components/initialFocus';
-import { authFormWidth } from './AuthFormShell';
-import { type SampleLogins, discoverWorkspace, login } from './api';
-import { clearIdentityCache } from './identityCache';
+import {
+  type SampleLogins,
+  discoverWorkspace,
+  login,
+  startSingleSignOnByEmail,
+} from './api';
 import { authQueryKeys } from './queryKeys';
-import { takeReturnLocation } from './returnLocation';
+import { leaveForProvider } from './returnLocation';
 import { SignInEmailField, SignInPasswordField } from './CredentialFields';
 import { SingleSignOnButton } from './SingleSignOnButton';
 import { RouterButton } from '../../components/RouterLink';
 import { useSignInLookups } from './useSignInLookups';
+import { LoginShell, LoginTitle } from './LoginShell';
+import { inlineActionSx } from './loginStyles';
+import { PendingSignInStep } from './SignInSteps';
+import { usePasswordSignIn } from './useSignIn';
 
 const devLoginDefaults = import.meta.env.DEV
   ? {
@@ -43,24 +48,131 @@ const defaultSampleRole = (samples: SampleLogins) =>
 export const WorkspaceLoginPage = () => {
   const { pending, samples, singleWorkspace } = useSignInLookups();
   if (pending) return <AppLoading contained />;
-  // Single-workspace deployments, demos included, start at the password step.
-  if (singleWorkspace)
+  // Single-workspace deployments, demos included, and sample accounts start
+  // at their workspace's password step.
+  const workspace = singleWorkspace ?? samples?.login_identifier;
+  if (workspace)
     return (
       <>
         <AppLoading contained />
         <Navigate
-          params={{ identifier: singleWorkspace }}
+          params={{ identifier: workspace }}
           replace
           to="/login/$identifier"
         />
       </>
     );
+  return <AccountLoginForm />;
+};
+
+/** Signs in to a workspace named by its identifier. */
+export const WorkspaceIdentifierPage = () => {
+  const { pending } = useSignInLookups();
+  if (pending) return <AppLoading contained />;
   return (
-    <WorkspaceLoginForm
-      defaultIdentifier={
-        samples?.login_identifier ?? devLoginDefaults.loginIdentifier
-      }
-    />
+    <WorkspaceLoginForm defaultIdentifier={devLoginDefaults.loginIdentifier} />
+  );
+};
+
+/**
+ * Signs in with an email address alone: the password, or single sign-on
+ * through the provider the email's domain is routed to. The account's
+ * workspaces are offered once the sign-in is proven.
+ */
+const AccountLoginForm = () => {
+  const { t } = useTranslation();
+  const signIn = usePasswordSignIn();
+  const submitPassword = useExclusiveMutation({
+    meta: { toast: false },
+    mutationFn: async (credentials: { email: string; password: string }) =>
+      signIn.handle(await login(credentials)),
+  });
+  const singleSignOn = useMutation({
+    meta: { toast: false },
+    mutationFn: (email: string) => startSingleSignOnByEmail(email.trim()),
+    onSuccess: ({ authorization_url }) => leaveForProvider(authorization_url),
+  });
+  const [emailMissing, setEmailMissing] = useState(false);
+  const submitting =
+    submitPassword.isPending ||
+    singleSignOn.isPending ||
+    singleSignOn.isSuccess;
+  const form = useForm({
+    defaultValues: {
+      email: devLoginDefaults.email,
+      password: devLoginDefaults.password,
+    },
+    onSubmit: ({ value }) => submitPassword.submit(value),
+  });
+  if (signIn.pending)
+    return (
+      <PendingSignInStep
+        onRestart={() => {
+          submitPassword.reset();
+          signIn.restart();
+        }}
+        onResult={signIn.handle}
+        pending={signIn.pending}
+      />
+    );
+  return (
+    <LoginShell onSubmit={() => form.handleSubmit()}>
+      <LoginTitle>{t('auth.signIn')}</LoginTitle>
+      <form.Field name="email">
+        {(field) => (
+          <SignInEmailField
+            disabled={submitting}
+            onChange={(value) => {
+              setEmailMissing(false);
+              field.handleChange(value);
+            }}
+            value={field.state.value}
+          />
+        )}
+      </form.Field>
+      <form.Field name="password">
+        {(field) => (
+          <SignInPasswordField
+            disabled={submitting}
+            onChange={field.handleChange}
+            value={field.state.value}
+          />
+        )}
+      </form.Field>
+      <ApiErrorAlert error={submitPassword.error} />
+      <RouterButton
+        sx={[inlineActionSx, { alignSelf: 'flex-end' }]}
+        to="/password-reset"
+        variant="text"
+      >
+        {t('auth.forgotPassword')}
+      </RouterButton>
+      <Button disabled={submitting} type="submit" variant="contained">
+        {t('auth.signIn')}
+      </Button>
+      <Divider>{t('auth.or')}</Divider>
+      {emailMissing && (
+        <Alert severity="info">{t('auth.singleSignOnNeedsEmail')}</Alert>
+      )}
+      <ApiErrorAlert error={singleSignOn.error} />
+      <Button
+        disabled={submitting}
+        onClick={() => {
+          const email = form.getFieldValue('email').trim();
+          if (!email) {
+            setEmailMissing(true);
+            return;
+          }
+          singleSignOn.mutate(email);
+        }}
+        variant="outlined"
+      >
+        {t('auth.signInWithSingleSignOn')}
+      </Button>
+      <RouterButton to="/login/workspace" variant="text">
+        {t('auth.signInToWorkspace')}
+      </RouterButton>
+    </LoginShell>
   );
 };
 
@@ -109,6 +221,9 @@ const WorkspaceLoginForm = ({
       <Button disabled={submitting} type="submit" variant="contained">
         {t('auth.continue')}
       </Button>
+      <RouterButton to="/login" variant="text">
+        {t('auth.signInWithEmail')}
+      </RouterButton>
     </LoginShell>
   );
 };
@@ -136,8 +251,6 @@ const PasswordLoginForm = ({
   singleWorkspace: boolean;
 }) => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
   // The password form works without this, so a failed lookup hides nothing.
   const discovery = useQuery({
     queryKey: authQueryKeys.discovery(identifier),
@@ -153,20 +266,13 @@ const PasswordLoginForm = ({
   const [passwordRequested, setPasswordRequested] = useState(false);
   const passwordHidden =
     discovery.data?.password_restricted === true && !passwordRequested;
+  const steps = usePasswordSignIn();
   const signIn = useExclusiveMutation({
     meta: { toast: false },
-    mutationFn: async ({
-      email,
-      password,
-    }: {
-      email: string;
-      password: string;
-    }) => {
-      const session = await login(identifier, email, password);
-      clearIdentityCache(queryClient);
-      queryClient.setQueryData(authQueryKeys.session(), session);
-      await navigate({ replace: true, to: takeReturnLocation() ?? startRoute });
-    },
+    mutationFn: async (credentials: { email: string; password: string }) =>
+      steps.handle(
+        await login({ ...credentials, loginIdentifier: identifier }),
+      ),
   });
   const submitting = signIn.isPending;
   const changeable = !samples?.demo && !singleWorkspace;
@@ -179,6 +285,17 @@ const PasswordLoginForm = ({
       : { email: devLoginDefaults.email, password: devLoginDefaults.password },
     onSubmit: ({ value }) => signIn.submit(value),
   });
+  if (steps.pending)
+    return (
+      <PendingSignInStep
+        onRestart={() => {
+          signIn.reset();
+          steps.restart();
+        }}
+        onResult={steps.handle}
+        pending={steps.pending}
+      />
+    );
   return (
     <LoginShell onSubmit={() => form.handleSubmit()}>
       <LoginTitle>
@@ -284,40 +401,5 @@ const PasswordLoginForm = ({
         </>
       )}
     </LoginShell>
-  );
-};
-
-/** A text button that lines up with the edge of the fields around it. */
-const inlineActionSx = { flexShrink: 0, minWidth: 0, px: 0 } as const;
-
-const LoginTitle = ({ children }: { children: ReactNode }) => (
-  <Typography component="h1" sx={{ overflowWrap: 'anywhere' }} variant="h3">
-    {children}
-  </Typography>
-);
-
-/** The form of one sign-in step; `LoginLayout` frames it. */
-const LoginShell = ({
-  children,
-  onSubmit,
-}: {
-  children: ReactNode;
-  onSubmit: () => void;
-}) => {
-  const formRef = useInitialFocus<HTMLFormElement>();
-  return (
-    <Stack
-      component="form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSubmit();
-      }}
-      ref={formRef}
-      spacing={4}
-      sx={{ maxWidth: authFormWidth, width: '100%' }}
-      useFlexGap
-    >
-      {children}
-    </Stack>
   );
 };

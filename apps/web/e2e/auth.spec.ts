@@ -6,12 +6,7 @@ test('signs in and signs out through browser cookies', async ({ page }) => {
   await page.context().clearCookies();
   await page.goto('/');
   await expect(page).toHaveURL(/\/login$/);
-  await page.getByLabel('Workspace', { exact: true }).fill(e2eLoginIdentifier);
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page).toHaveURL(
-    (url) => url.pathname === `/login/${e2eLoginIdentifier}`,
-  );
-
+  // An account in one workspace needs no identifier.
   await page.getByLabel('Email').fill('fixture@example.test');
   await page.getByLabel('Password').fill('e2e-only-fixture-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -30,6 +25,9 @@ test('returns to an authenticated deep link after sign in', async ({
   await page.goto('/manage/data-health?staleAfterDays=45#freshness');
   await expect(page).toHaveURL(/\/login$/);
 
+  await page
+    .getByRole('link', { name: 'Sign in to a specific workspace' })
+    .click();
   await page.getByLabel('Workspace', { exact: true }).fill(e2eLoginIdentifier);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Email').fill('fixture@example.test');
@@ -48,6 +46,9 @@ test('signs in again and returns to the page after the session ends', async ({
   page,
 }) => {
   const signIn = async () => {
+    await page
+      .getByRole('link', { name: 'Sign in to a specific workspace' })
+      .click();
     await page
       .getByLabel('Workspace', { exact: true })
       .fill(e2eLoginIdentifier);
@@ -134,7 +135,7 @@ test('resets a password using a Mailpit-delivered one-time link', async ({
   ).toHaveCount(0);
 
   await page.context().clearCookies();
-  await page.goto('/login');
+  await page.goto('/login/workspace');
   await page.getByLabel('Workspace', { exact: true }).fill(e2eLoginIdentifier);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Email').fill('reset@example.test');

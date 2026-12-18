@@ -362,7 +362,7 @@ export default async () => {
     const browser = await chromium.launch();
     const context = await browser.newContext();
     const page = await context.newPage();
-    await page.goto(`${e2eWebUrl}/login`);
+    await page.goto(`${e2eWebUrl}/login/workspace`);
     await page
       .getByLabel('Workspace', { exact: true })
       .fill(e2eLoginIdentifier);

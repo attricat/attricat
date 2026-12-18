@@ -13,6 +13,7 @@ import {
   deleteIdentityProvider,
   getIdentityProvider,
   putIdentityProvider,
+  putTwoStepRequirement,
   updateIdentityProviderState,
 } from './api';
 import { passwordSignInPolicies } from './constants';
@@ -27,7 +28,11 @@ vi.mock('../auth/returnLocation', () => ({
 vi.mock('./api', () => ({
   deleteIdentityProvider: vi.fn(),
   getIdentityProvider: vi.fn(),
+  getTwoStepRequirement: vi.fn(() =>
+    Promise.resolve({ required: false, members_without_two_step: 2 }),
+  ),
   putIdentityProvider: vi.fn(),
+  putTwoStepRequirement: vi.fn(),
   updateIdentityProviderState: vi.fn(),
 }));
 
@@ -61,6 +66,30 @@ beforeEach(() => {
 });
 
 describe('WorkspaceSignInSection', () => {
+  it('requires two-step login of every member', async () => {
+    vi.mocked(putTwoStepRequirement).mockResolvedValue({
+      required: true,
+      members_without_two_step: 2,
+    });
+    renderSection();
+    expect(
+      await screen.findByText('2 members have not set up two-step login.'),
+    ).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole('switch', { name: 'Require two-step login' }),
+    );
+    await waitFor(() =>
+      expect(putTwoStepRequirement).toHaveBeenCalledWith(true),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole<HTMLInputElement>('switch', {
+          name: 'Require two-step login',
+        }).checked,
+      ).toBe(true),
+    );
+  });
+
   it('explains when the user may not manage sign-in', () => {
     renderSection(false);
     expect(
@@ -122,7 +151,9 @@ describe('WorkspaceSignInSection', () => {
     });
     renderSection();
 
-    const enabled = await screen.findByRole<HTMLInputElement>('switch');
+    const enabled = await screen.findByRole<HTMLInputElement>('switch', {
+      name: 'Offer this provider on the sign-in page',
+    });
     expect(enabled.disabled).toBe(true);
     expect(screen.getByText('Complete a test sign-in first.')).toBeTruthy();
     expect(

@@ -65,9 +65,85 @@ export const sessionSchema = z.object({
   agents_configured: z.boolean().default(false),
   /** `false` while the deployment operator has agents off for the workspace. */
   agents_enabled: z.boolean().default(true),
+  /**
+   * The workspace requires two-step login and this session has not passed
+   * it: until it does, it may only set two-step login up or prove it.
+   */
+  two_step_pending: z.boolean().default(false),
 });
 
 export type Session = z.infer<typeof sessionSchema>;
+
+/** The steps a password sign-in can need before it has a session. */
+export const signInSteps = {
+  twoStep: 'two_step',
+  chooseWorkspace: 'choose_workspace',
+} as const;
+
+/** A workspace the signed-in account belongs to. */
+export const accountWorkspaceSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  login_identifier: z.string(),
+  /** Otherwise the account signs in there through its provider. */
+  password_allowed: z.boolean(),
+  oidc: z.object({ display_name: z.string() }).nullable().default(null),
+});
+
+export type AccountWorkspace = z.infer<typeof accountWorkspaceSchema>;
+
+const pendingSignInSchema = z.discriminatedUnion('sign_in_step', [
+  z.object({
+    sign_in_step: z.literal(signInSteps.twoStep),
+    ticket: z.string(),
+    expires_at: z.string(),
+  }),
+  z.object({
+    sign_in_step: z.literal(signInSteps.chooseWorkspace),
+    ticket: z.string(),
+    expires_at: z.string(),
+    workspaces: z.array(accountWorkspaceSchema),
+  }),
+]);
+
+export type PendingSignIn = z.infer<typeof pendingSignInSchema>;
+
+/** What a sign-in step answers: a session, or the next step. */
+export const signInResultSchema = z.union([pendingSignInSchema, sessionSchema]);
+
+export type SignInResult = z.infer<typeof signInResultSchema>;
+
+export const isPendingSignIn = (
+  result: SignInResult,
+): result is PendingSignIn => 'sign_in_step' in result;
+
+export const accountWorkspacesSchema = z.object({
+  workspaces: z.array(
+    accountWorkspaceSchema.extend({
+      current: z.boolean(),
+      /** The session can move there without signing in again. */
+      switchable: z.boolean(),
+    }),
+  ),
+});
+
+export const twoStepStatusSchema = z.object({
+  /** The deployment can offer two-step login. */
+  available: z.boolean(),
+  enabled: z.boolean(),
+  recovery_codes_remaining: z.number().int(),
+  /** A workspace of the account requires it, so it cannot be turned off. */
+  required: z.boolean(),
+});
+
+export const totpEnrolmentSchema = z.object({
+  secret: z.string(),
+  otpauth_uri: z.string(),
+});
+
+export const recoveryCodesSchema = z.object({
+  recovery_codes: z.array(z.string()),
+});
 
 /**
  * The account's display preferences. A change names only the ones it sets;

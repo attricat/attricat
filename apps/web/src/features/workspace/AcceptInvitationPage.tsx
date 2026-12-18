@@ -1,8 +1,6 @@
-import { startRoute } from '../../components/navigation';
 import { Alert, Button, Stack, TextField, Typography } from '@mui/material';
 import { useForm } from '@tanstack/react-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { NarrowPage } from '../../components/CenteredPage';
@@ -12,12 +10,13 @@ import { InvitationIcon } from '../../components/systemIcons';
 import { RouterButton } from '../../components/RouterLink';
 import { login } from '../auth/api';
 import { sessionOptions } from '../auth/queryOptions';
-import { authQueryKeys } from '../auth/queryKeys';
 import {
   SignInEmailField,
   SignInPasswordField,
 } from '../auth/CredentialFields';
 import { SingleSignOnButton } from '../auth/SingleSignOnButton';
+import { PendingSignInStep } from '../auth/SignInSteps';
+import { usePasswordSignIn } from '../auth/useSignIn';
 import { acceptInvitation } from './api';
 import { invitationSignInOptions } from './queryOptions';
 
@@ -30,21 +29,41 @@ const PasswordInvitationForm = ({
   secret: string;
 }) => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
+  const steps = usePasswordSignIn();
   const signIn = useMutation({
     meta: { toast: false },
-    mutationFn: ({ email, password }: { email: string; password: string }) =>
-      login(identifier, email, password, secret),
-    onSuccess: async (session) => {
-      queryClient.setQueryData(authQueryKeys.session(), session);
-      await navigate({ replace: true, to: startRoute });
-    },
+    mutationFn: async ({
+      email,
+      password,
+    }: {
+      email: string;
+      password: string;
+    }) =>
+      steps.handle(
+        await login({
+          email,
+          invitationSecret: secret,
+          loginIdentifier: identifier,
+          password,
+        }),
+      ),
   });
   const form = useForm({
     defaultValues: { email: '', password: '' },
     onSubmit: ({ value }) => signIn.mutate(value),
   });
+  // The invitation names its workspace, so only a second step can follow.
+  if (steps.pending)
+    return (
+      <PendingSignInStep
+        onRestart={() => {
+          signIn.reset();
+          steps.restart();
+        }}
+        onResult={steps.handle}
+        pending={steps.pending}
+      />
+    );
   return (
     <Stack
       component="form"

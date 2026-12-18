@@ -23,6 +23,7 @@ import { Route as ExtensionsIndexRouteImport } from './routes/extensions/index'
 import { Route as InvitationsAcceptRouteImport } from './routes/invitations/accept'
 import { Route as LoginIndexRouteImport } from './routes/login/index'
 import { Route as LoginIdentifierRouteImport } from './routes/login/$identifier'
+import { Route as LoginWorkspaceRouteImport } from './routes/login/workspace'
 import { Route as ManageIndexRouteImport } from './routes/manage/index'
 import { Route as ManageAuditLogRouteImport } from './routes/manage/audit-log'
 import { Route as ManageBackgroundProcessingRouteImport } from './routes/manage/background-processing'
@@ -155,6 +156,11 @@ const LoginIndexRoute = LoginIndexRouteImport.update({
 const LoginIdentifierRoute = LoginIdentifierRouteImport.update({
   id: '/$identifier',
   path: '/$identifier',
+  getParentRoute: () => LoginRoute,
+} as any)
+const LoginWorkspaceRoute = LoginWorkspaceRouteImport.update({
+  id: '/workspace',
+  path: '/workspace',
   getParentRoute: () => LoginRoute,
 } as any)
 const ManageIndexRoute = ManageIndexRouteImport.update({
@@ -510,6 +516,7 @@ export interface FileRoutesByFullPath {
   '/agents/new': typeof AgentsNewRoute
   '/invitations/accept': typeof InvitationsAcceptRoute
   '/login/$identifier': typeof LoginIdentifierRoute
+  '/login/workspace': typeof LoginWorkspaceRoute
   '/manage/audit-log': typeof ManageAuditLogRoute
   '/manage/background-processing': typeof ManageBackgroundProcessingRoute
   '/manage/data-health': typeof ManageDataHealthRoute
@@ -587,6 +594,7 @@ export interface FileRoutesByTo {
   '/agents/new': typeof AgentsNewRoute
   '/invitations/accept': typeof InvitationsAcceptRoute
   '/login/$identifier': typeof LoginIdentifierRoute
+  '/login/workspace': typeof LoginWorkspaceRoute
   '/manage/audit-log': typeof ManageAuditLogRoute
   '/manage/background-processing': typeof ManageBackgroundProcessingRoute
   '/manage/data-health': typeof ManageDataHealthRoute
@@ -664,6 +672,7 @@ export interface FileRoutesById {
   '/agents/new': typeof AgentsNewRoute
   '/invitations/accept': typeof InvitationsAcceptRoute
   '/login/$identifier': typeof LoginIdentifierRoute
+  '/login/workspace': typeof LoginWorkspaceRoute
   '/manage/audit-log': typeof ManageAuditLogRoute
   '/manage/background-processing': typeof ManageBackgroundProcessingRoute
   '/manage/data-health': typeof ManageDataHealthRoute
@@ -745,6 +754,7 @@ export interface FileRouteTypes {
     | '/agents/new'
     | '/invitations/accept'
     | '/login/$identifier'
+    | '/login/workspace'
     | '/manage/audit-log'
     | '/manage/background-processing'
     | '/manage/data-health'
@@ -822,6 +832,7 @@ export interface FileRouteTypes {
     | '/agents/new'
     | '/invitations/accept'
     | '/login/$identifier'
+    | '/login/workspace'
     | '/manage/audit-log'
     | '/manage/background-processing'
     | '/manage/data-health'
@@ -898,6 +909,7 @@ export interface FileRouteTypes {
     | '/agents/new'
     | '/invitations/accept'
     | '/login/$identifier'
+    | '/login/workspace'
     | '/manage/audit-log'
     | '/manage/background-processing'
     | '/manage/data-health'
@@ -1130,6 +1142,13 @@ declare module '@tanstack/react-router' {
       path: '/$identifier'
       fullPath: '/login/$identifier'
       preLoaderRoute: typeof LoginIdentifierRouteImport
+      parentRoute: typeof LoginRoute
+    }
+    '/login/workspace': {
+      id: '/login/workspace'
+      path: '/workspace'
+      fullPath: '/login/workspace'
+      preLoaderRoute: typeof LoginWorkspaceRouteImport
       parentRoute: typeof LoginRoute
     }
     '/manage/': {
@@ -1578,11 +1597,13 @@ declare module '@tanstack/react-router' {
 
 interface LoginRouteChildren {
   LoginIdentifierRoute: typeof LoginIdentifierRoute
+  LoginWorkspaceRoute: typeof LoginWorkspaceRoute
   LoginIndexRoute: typeof LoginIndexRoute
 }
 
 const LoginRouteChildren: LoginRouteChildren = {
   LoginIdentifierRoute: LoginIdentifierRoute,
+  LoginWorkspaceRoute: LoginWorkspaceRoute,
   LoginIndexRoute: LoginIndexRoute,
 }
 

@@ -144,7 +144,7 @@ test('loads Polish translations only after they are selected', async ({
   );
   await page.goto('/login');
   await expect(
-    page.getByRole('button', { name: 'Continue', exact: true }),
+    page.getByRole('button', { name: 'Sign in', exact: true }),
   ).toBeVisible();
   await checkStartup(page, { scriptKiB: 1400, scripts: 20, api: 5 });
   expect(localeRequests.some((url) => /\/en-/.test(url))).toBe(true);

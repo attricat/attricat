@@ -12,7 +12,10 @@ import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useChooseColorMode } from '../app/accountPreferences';
 import { useDocumentationUrl } from '../app/documentation';
-import { sessionOptions } from '../features/auth/queryOptions';
+import {
+  accountWorkspacesOptions,
+  sessionOptions,
+} from '../features/auth/queryOptions';
 import { ActionMenuItem, ActionMenuItemContent } from './ActionMenuItem';
 import { AnchorMenuItem } from './AnchorMenuItem';
 import { CurrentUserAvatar } from './CurrentUserAvatar';
@@ -22,7 +25,8 @@ import { NavigationItem } from './NavigationItem';
 import { NewTabIcon } from './NewTabIcon';
 import { RouterMenuItem } from './RouterLink';
 import { isWithinRoute } from './sideNavigationLayout';
-import { DocumentationIcon } from './systemIcons';
+import { DocumentationIcon, SwitchWorkspaceIcon } from './systemIcons';
+import { SwitchWorkspaceDialog } from '../features/auth/SwitchWorkspaceDialog';
 import { userAvatarSizes } from './userAvatars';
 
 const accountMenuMinWidth = 220;
@@ -65,6 +69,14 @@ export const AccountNavigationItem = ({
   const setColorMode = useChooseColorMode();
   const documentationUrl = useDocumentationUrl();
   const displayName = account?.display_name?.trim();
+  const [switching, setSwitching] = useState(false);
+  // Asked once the menu first opens; only accounts in several workspaces
+  // can switch.
+  const workspaces = useQuery({
+    ...accountWorkspacesOptions(),
+    enabled: open || switching,
+  });
+  const canSwitch = (workspaces.data?.workspaces.length ?? 0) > 1;
 
   return (
     <Box ref={anchor} sx={{ width: '100%' }}>
@@ -121,6 +133,17 @@ export const AccountNavigationItem = ({
               {t(profileNavigationItem.labelKey)}
             </ActionMenuItemContent>
           </RouterMenuItem>
+          {canSwitch && (
+            <ActionMenuItem
+              icon={SwitchWorkspaceIcon}
+              onClick={() => {
+                close();
+                setSwitching(true);
+              }}
+            >
+              {t('auth.switchWorkspace')}
+            </ActionMenuItem>
+          )}
           {/* Stays open, so the switch can be undone where it was made. */}
           <ActionMenuItem
             icon={darkMode ? SunIcon : MoonIcon}
@@ -152,6 +175,9 @@ export const AccountNavigationItem = ({
           </ActionMenuItem>
         </MenuList>
       </Popover>
+      {switching && (
+        <SwitchWorkspaceDialog onClose={() => setSwitching(false)} />
+      )}
     </Box>
   );
 };

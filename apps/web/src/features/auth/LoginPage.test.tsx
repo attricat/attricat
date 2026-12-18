@@ -4,13 +4,21 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n';
 import {
+  chooseSignInWorkspace,
   discoverWorkspace,
   fetchSampleLogins,
   login,
   startSingleSignOn,
+  startSingleSignOnByEmail,
+  submitTwoStepCode,
 } from './api';
+import { ApiRequestError } from '../../api/request';
 import { clientConfigQueryKey } from '../../app/clientConfig';
-import { PasswordLoginPage, WorkspaceLoginPage } from './LoginPage';
+import {
+  PasswordLoginPage,
+  WorkspaceIdentifierPage,
+  WorkspaceLoginPage,
+} from './LoginPage';
 import { authQueryKeys } from './queryKeys';
 
 vi.mock('@tanstack/react-router', () => ({
@@ -31,10 +39,13 @@ vi.mock('../../components/LanguageSwitcher', () => ({
   LanguageSwitcher: () => null,
 }));
 vi.mock('./api', () => ({
+  chooseSignInWorkspace: vi.fn(),
   discoverWorkspace: vi.fn(),
   fetchSampleLogins: vi.fn(),
   login: vi.fn(),
   startSingleSignOn: vi.fn(),
+  startSingleSignOnByEmail: vi.fn(),
+  submitTwoStepCode: vi.fn(),
 }));
 
 const sampleLogins = (demo: boolean) => ({
@@ -189,7 +200,7 @@ describe('login forms', () => {
     vi.mocked(discoverWorkspace).mockImplementation(
       () => new Promise(() => {}),
     );
-    renderWithClient(<WorkspaceLoginPage />);
+    renderWithClient(<WorkspaceIdentifierPage />);
     await submitTwice('Continue');
     await waitFor(() => expect(discoverWorkspace).toHaveBeenCalledTimes(1));
     expect(
@@ -242,12 +253,11 @@ describe('login forms', () => {
     expect(screen.getByText('Forgot password?')).toBeTruthy();
   });
 
-  it('lets people choose when the lookup fails', async () => {
+  it('signs in by email when the lookup fails', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     renderWithClient(<WorkspaceLoginPage />, new QueryClient());
-    expect(
-      await screen.findByRole('textbox', { name: 'Workspace' }),
-    ).toBeTruthy();
+    expect(await screen.findByRole('textbox', { name: 'Email' })).toBeTruthy();
+    expect(screen.getByText('Sign in to a specific workspace')).toBeTruthy();
     vi.unstubAllGlobals();
   });
 
@@ -289,15 +299,162 @@ describe('login forms', () => {
     expect(picker.textContent).toContain('admin@attricat.com');
   });
 
-  it('offers sample accounts outside demos without hiding workspace tools', async () => {
+  it('takes sample accounts to their workspace', async () => {
     vi.mocked(fetchSampleLogins).mockResolvedValue(sampleLogins(false));
     renderWithClient(<WorkspaceLoginPage />);
+    expect(await screen.findByText('navigate:demo.attricat.com')).toBeTruthy();
+  });
+});
+
+const session = {
+  user_id: 'user-b',
+  workspace_id: 'workspace-b',
+} as Awaited<ReturnType<typeof chooseSignInWorkspace>>;
+
+const fillAndSubmit = async (email = 'ada@example.test') => {
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Email' }), {
+    target: { value: email },
+  });
+  fireEvent.change(screen.getByLabelText('Password'), {
+    target: { value: 'secret' },
+  });
+  fireEvent.submit(
+    screen.getByRole('button', { name: 'Sign in' }).closest('form')!,
+  );
+};
+
+describe('signing in without a workspace identifier', () => {
+  beforeEach(() => vi.mocked(fetchSampleLogins).mockResolvedValue(null));
+  afterEach(() => vi.clearAllMocks());
+
+  it('sends no identifier and opens the only workspace', async () => {
+    vi.mocked(login).mockResolvedValue(session);
+    const client = clientWithConfig();
+    renderWithClient(<WorkspaceLoginPage />, client);
+    await fillAndSubmit();
+    await waitFor(() =>
+      expect(client.getQueryData(authQueryKeys.session())).toEqual(session),
+    );
+    expect(vi.mocked(login).mock.calls[0]?.[0]).toEqual({
+      email: 'ada@example.test',
+      password: 'secret',
+    });
+  });
+
+  it('asks for a two-step code, then lets the person choose a workspace', async () => {
+    vi.mocked(login).mockResolvedValue({
+      sign_in_step: 'two_step',
+      ticket: 'ticket-1',
+      expires_at: '2026-01-01T00:00:00Z',
+    });
+    vi.mocked(submitTwoStepCode).mockResolvedValue({
+      sign_in_step: 'choose_workspace',
+      ticket: 'ticket-1',
+      expires_at: '2026-01-01T00:00:00Z',
+      workspaces: [
+        {
+          id: '00000000-0000-4000-8000-000000000001',
+          name: 'Acme',
+          login_identifier: 'acme.example',
+          password_allowed: true,
+          oidc: null,
+        },
+        {
+          id: '00000000-0000-4000-8000-000000000002',
+          name: 'Globex',
+          login_identifier: 'globex.example',
+          password_allowed: false,
+          oidc: { display_name: 'Globex SSO' },
+        },
+      ],
+    });
+    vi.mocked(chooseSignInWorkspace).mockResolvedValue(session);
+    const client = clientWithConfig();
+    renderWithClient(<WorkspaceLoginPage />, client);
+    await fillAndSubmit();
+    const code = await screen.findByRole('textbox', {
+      name: 'Authentication code',
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Use a recovery code' }),
+    );
+    expect(screen.getByRole('textbox', { name: 'Recovery code' })).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Use your authenticator app' }),
+    );
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Authentication code' }),
+      { target: { value: ' 123456 ' } },
+    );
+    expect(code).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() =>
+      expect(submitTwoStepCode).toHaveBeenCalledWith('ticket-1', '123456'),
+    );
+    // A workspace that only allows single sign-on offers its provider.
     expect(
-      (
-        (await screen.findByRole('textbox', {
-          name: 'Workspace',
-        })) as HTMLInputElement
-      ).value,
-    ).toBe('demo.attricat.com');
+      await screen.findByRole('button', { name: 'Continue with Globex SSO' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Acme/ }));
+    await waitFor(() =>
+      expect(chooseSignInWorkspace).toHaveBeenCalledWith(
+        'ticket-1',
+        '00000000-0000-4000-8000-000000000001',
+      ),
+    );
+    await waitFor(() =>
+      expect(client.getQueryData(authQueryKeys.session())).toEqual(session),
+    );
+  });
+
+  it('starts over when the sign-in expired', async () => {
+    vi.mocked(login).mockResolvedValue({
+      sign_in_step: 'two_step',
+      ticket: 'ticket-1',
+      expires_at: '2026-01-01T00:00:00Z',
+    });
+    vi.mocked(submitTwoStepCode).mockRejectedValue(
+      new ApiRequestError(410, 'expired', 'sign_in_expired'),
+    );
+    renderWithClient(<WorkspaceLoginPage />);
+    await fillAndSubmit();
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: 'Authentication code' }),
+      { target: { value: '000000' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start over' }));
+    expect(await screen.findByLabelText('Password')).toBeTruthy();
+  });
+
+  it('starts single sign-on from the email address', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    vi.mocked(startSingleSignOnByEmail).mockResolvedValue({
+      authorization_url: 'https://idp.example/authorize',
+    });
+    renderWithClient(<WorkspaceLoginPage />);
+    const button = await screen.findByRole('button', {
+      name: 'Sign in with single sign-on',
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+      target: { value: '' },
+    });
+    fireEvent.click(button);
+    expect(
+      await screen.findByText(
+        'Enter your email address to sign in with single sign-on.',
+      ),
+    ).toBeTruthy();
+    expect(startSingleSignOnByEmail).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+      target: { value: ' ada@example.test ' },
+    });
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(assign).toHaveBeenCalledWith('https://idp.example/authorize'),
+    );
+    expect(startSingleSignOnByEmail).toHaveBeenCalledWith('ada@example.test');
+    vi.unstubAllGlobals();
   });
 });

@@ -29,6 +29,7 @@ const session = (time_zone: string | null): Session => ({
   password_change_available: true,
   agents_configured: false,
   agents_enabled: true,
+  two_step_pending: false,
 });
 
 const renderPreference = (timeZone: string | null) => {

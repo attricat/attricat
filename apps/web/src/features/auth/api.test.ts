@@ -22,7 +22,11 @@ describe('session API client', () => {
       json: () => Promise.resolve(session),
     });
     await expect(
-      login('example.local', 'user@example.test', 'password'),
+      login({
+        email: 'user@example.test',
+        loginIdentifier: 'example.local',
+        password: 'password',
+      }),
     ).resolves.toMatchObject({
       login_identifier: 'example.local',
     });

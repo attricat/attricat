@@ -188,6 +188,23 @@ export const getAgentUsage = (month: string) =>
     agentUsageSchema,
   );
 /** The workspace's identity provider, or `null` without one. */
+const twoStepRequirementSchema = z.object({
+  required: z.boolean(),
+  /** Active members who sign in with a password but have no second step. */
+  members_without_two_step: z.number().int(),
+});
+
+export const getTwoStepRequirement = () =>
+  request('/api/workspace/two-step-requirement', twoStepRequirementSchema);
+
+/** Owners only; an owner must use two-step login to require it. */
+export const putTwoStepRequirement = (required: boolean) =>
+  request(
+    '/api/workspace/two-step-requirement',
+    twoStepRequirementSchema,
+    jsonRequest('PUT', { required }),
+  );
+
 export const getIdentityProvider = () =>
   nullWhenNotFound(
     request('/api/workspace/identity-provider', identityProviderSchema),

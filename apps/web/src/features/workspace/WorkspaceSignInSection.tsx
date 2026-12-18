@@ -2,6 +2,7 @@ import {
   Alert,
   Box,
   Button,
+  Divider,
   FormControl,
   FormControlLabel,
   FormHelperText,
@@ -34,6 +35,7 @@ import { passwordSignInPolicies } from './constants';
 import { workspaceQueryKeys } from './queryKeys';
 import type { IdentityProvider } from './schemas';
 import { LoadingState } from '../../components/LoadingState';
+import { TwoStepRequirement } from './TwoStepRequirement';
 
 const ProviderForm = ({ provider }: { provider: IdentityProvider | null }) => {
   const { t } = useTranslation();
@@ -316,6 +318,8 @@ export const WorkspaceSignInSection = ({
           provider={provider.data}
         />
       )}
+      <Divider sx={{ my: 2 }} />
+      <TwoStepRequirement />
     </Stack>
   );
 };
