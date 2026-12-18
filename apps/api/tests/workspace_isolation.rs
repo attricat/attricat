@@ -244,7 +244,15 @@ pub(crate) fn client(workspace: Uuid) -> Client {
         "x-attricat-workspace-id",
         workspace.to_string().parse().unwrap(),
     );
-    Client::builder().default_headers(headers).build().unwrap()
+    // The sweeps compare what each route answers, so a redirect is an answer
+    // too. Following one would leave the test server: the extension OAuth
+    // callback redirects to the return URL another test may have configured,
+    // and that setting is process-wide.
+    Client::builder()
+        .default_headers(headers)
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .unwrap()
 }
 
 /// A second workspace owned by the bootstrap owner.
@@ -1029,7 +1037,7 @@ async fn no_route_reaches_another_workspace_by_id(pool: PgPool) {
     );
 }
 
-/// Reads that answer `404` with this seed, with the reason.
+/// Reads that do not succeed with this seed, with the reason.
 const UNREAD: &[(&str, &str)] = &[
     (
         "/extensions/{extension_id}/configuration-editor",
@@ -1045,7 +1053,7 @@ const UNREAD: &[(&str, &str)] = &[
     ),
     (
         "/public/extension-oauth/callback",
-        "public: the state it carries is the authorization",
+        "public: the state it carries is the authorization; `404` or, once a test has configured it, a redirect",
     ),
     ("/auth/oidc/link", "single sign-on is off in this server"),
     (
