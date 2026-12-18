@@ -92,7 +92,7 @@ export const RecordImportMappingSection = ({
       <Typography color="textSecondary" sx={{ mt: 1 }} variant="body2">
         {t('recordImports.mapping.description', {
           file: recordImport.file_name,
-          rows: recordImport.row_count,
+          count: recordImport.row_count,
           separator: t(
             `recordImports.separators.${separatorKeys[recordImport.separator]}`,
           ),

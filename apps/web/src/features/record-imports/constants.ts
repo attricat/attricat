@@ -1,3 +1,5 @@
+import type { ApiErrorCode } from '../../api/errors';
+
 /** The API paths of CSV imports. */
 export const RECORD_IMPORTS_PATH = '/api/v1/record-imports';
 export const RECORD_IMPORT_OPTIONS_PATH = '/api/v1/record-import-options';
@@ -63,6 +65,10 @@ export const csvSeparators = {
 } as const;
 
 export type CsvSeparator = (typeof csvSeparators)[keyof typeof csvSeparators];
+
+/** An issue whose `details.expected` names the value type a cell needed. */
+export const csvValueInvalidErrorCode =
+  'csv_value_invalid' satisfies ApiErrorCode;
 
 /** The query parameter that picks an export's separator. */
 export const CSV_SEPARATOR_PARAM = 'separator';

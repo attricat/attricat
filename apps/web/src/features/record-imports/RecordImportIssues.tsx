@@ -10,10 +10,25 @@ import {
 import { useTranslation } from 'react-i18next';
 import { apiErrorText } from '../../api/errors';
 import { useNumberFormat } from '../../numbers/useNumberFormat';
-import type { RecordImport } from './schemas';
+import i18n from 'i18next';
+import { csvValueInvalidErrorCode } from './constants';
+import type { RecordImport, RecordImportIssue } from './schemas';
 
 /** The height of the issue list before it scrolls. */
 const ISSUES_MAX_HEIGHT = 420;
+
+/** An issue's details, with a value type named as the app names it. */
+const readableDetails = (issue: RecordImportIssue) => {
+  const expected = issue.details?.expected;
+  if (issue.code !== csvValueInvalidErrorCode || typeof expected !== 'string')
+    return issue.details;
+  return {
+    ...issue.details,
+    expected: i18n.t(`records.valueTypes.${expected}`, {
+      defaultValue: expected,
+    }),
+  };
+};
 
 /** The problems found in rows, by spreadsheet row and file column. */
 export const RecordImportIssues = ({
@@ -55,7 +70,7 @@ export const RecordImportIssues = ({
                 <TableCell>
                   {apiErrorText({
                     code: issue.code,
-                    details: issue.details,
+                    details: readableDetails(issue),
                     message: issue.message,
                   })}
                 </TableCell>
