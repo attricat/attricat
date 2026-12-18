@@ -259,6 +259,9 @@ impl AttricatRepository {
         );
         let mut rows = bind_record_filters!(
             sqlx::query_as::<_, SortedRecordPreviewRow>(AssertSqlSafe(sql.as_str()))
+                // Unprepared: a reused generic plan assumes an average-sized
+                // workspace and can be far off for a large one.
+                .persistent(false)
                 .bind(blueprint_id)
                 .bind(blueprint_version)
                 .bind(matching.ids)
@@ -370,6 +373,9 @@ impl AttricatRepository {
                   LIMIT $9"#
         );
         let query = sqlx::query_as::<_, SortedRecordPreviewRow>(AssertSqlSafe(sql.as_str()))
+            // Unprepared: a reused generic plan assumes an average-sized
+            // workspace and can be far off for a large one.
+            .persistent(false)
             .bind(blueprint_id)
             .bind(blueprint_version)
             .bind(matching.ids)
@@ -496,6 +502,9 @@ impl AttricatRepository {
             );
             rows = bind_record_filters!(
                 sqlx::query_as::<_, SortedRecordPreviewRow>(AssertSqlSafe(sql.as_str()))
+                    // Unprepared: a reused generic plan assumes an average-sized
+                    // workspace and can be far off for a large one.
+                    .persistent(false)
                     .bind(blueprint_id)
                     .bind(blueprint_version)
                     .bind(matching.ids)
@@ -549,6 +558,9 @@ impl AttricatRepository {
             );
             let mut null_rows = bind_record_filters!(
                 sqlx::query_as::<_, SortedRecordPreviewRow>(AssertSqlSafe(sql.as_str()))
+                    // Unprepared: a reused generic plan assumes an average-sized
+                    // workspace and can be far off for a large one.
+                    .persistent(false)
                     .bind(blueprint_id)
                     .bind(blueprint_version)
                     .bind(matching.ids)

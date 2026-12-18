@@ -410,6 +410,9 @@ impl AttricatRepository {
         );
         Ok(
             sqlx::query_as::<_, (Uuid, Uuid)>(AssertSqlSafe(query.as_str()))
+                // Unprepared: a reused generic plan assumes an average-sized
+                // workspace and can be far off for a large one.
+                .persistent(false)
                 .bind(source_blueprint_id)
                 .bind(field)
                 .bind(target_blueprint_ids)
@@ -512,6 +515,9 @@ impl AttricatRepository {
             .await?;
         let counts = bind_record_filters!(
             sqlx::query_as::<_, (Uuid, i64)>(AssertSqlSafe(sql.as_str()))
+                // Unprepared: a reused generic plan assumes an average-sized
+                // workspace and can be far off for a large one.
+                .persistent(false)
                 .bind(&nodes)
                 .bind(&member_ids)
                 .bind(context_id)
@@ -745,6 +751,9 @@ impl AttricatRepository {
         );
         Ok(
             sqlx::query_as::<_, (Uuid, Uuid)>(AssertSqlSafe(query.as_str()))
+                // Unprepared: a reused generic plan assumes an average-sized
+                // workspace and can be far off for a large one.
+                .persistent(false)
                 .bind(blueprint_id)
                 .bind(field)
                 .bind(context_id)

@@ -425,6 +425,9 @@ impl AttricatRepository {
         let mut after: Option<Uuid> = None;
         for page in 1..=MAX_LABEL_PATH_MATCH_PAGES {
             let ids: Vec<Uuid> = sqlx::query_scalar(AssertSqlSafe(sql.clone()))
+                // Unprepared: a reused generic plan assumes an average-sized
+                // workspace and can be far off for a large one.
+                .persistent(false)
                 .bind(self.workspace_id.0)
                 .bind(blueprints)
                 .bind(leaf)

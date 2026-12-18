@@ -218,6 +218,9 @@ impl AttricatRepository {
         let (cursor_created_at, cursor_id) = cursor.unzip();
         let rows = bind_record_filters!(
             sqlx::query_as::<_, RecordPreviewRow>(AssertSqlSafe(sql.as_str()))
+                // Unprepared: a reused generic plan assumes an average-sized
+                // workspace and can be far off for a large one.
+                .persistent(false)
                 .bind(blueprint_id)
                 .bind(blueprint_version)
                 .bind(cursor_created_at)
