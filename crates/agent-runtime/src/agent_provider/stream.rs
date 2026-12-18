@@ -7,7 +7,9 @@
 //! limits. Memory stays bounded by the event being read and the reply being
 //! assembled; the request timeout bounds how long a stream may run.
 
-use super::{AssistantMessage, ProviderError, ResponseLimit, ToolCall, ToolFunctionCall};
+use super::{
+    AssistantMessage, ProviderError, ResponseLimit, TokenUsage, ToolCall, ToolFunctionCall,
+};
 use crate::agents::{MAX_ASSISTANT_CONTENT_BYTES, MAX_TOOL_CALL_ARGUMENT_BYTES, MAX_TOOL_CALLS};
 
 /// Splits a server-sent event stream into the `data` of each event.
@@ -75,6 +77,8 @@ fn sse_frame_end(buffer: &[u8]) -> Option<(usize, usize)> {
 pub(super) struct ReplyBuilder {
     content: String,
     calls: Vec<PartialToolCall>,
+    /// The tokens the provider reported, once it did.
+    pub(super) usage: Option<TokenUsage>,
 }
 
 impl ReplyBuilder {
@@ -108,6 +112,7 @@ impl ReplyBuilder {
             content: (!self.content.is_empty()).then_some(self.content),
             tool_calls: finish_calls(self.calls)?,
             provider_items: Vec::new(),
+            usage: self.usage,
         })
     }
 }

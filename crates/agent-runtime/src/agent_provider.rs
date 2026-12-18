@@ -33,6 +33,8 @@ pub struct OpenAiCompatibleClient {
     reasoning_effort: Option<String>,
     max_tool_rounds: u16,
     read_only: bool,
+    /// Asks Chat Completions streams to end with the reply's token usage.
+    stream_usage: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -61,6 +63,23 @@ pub struct ChatRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_choice: Option<ToolChoice>,
     pub stream: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stream_options: Option<StreamOptions>,
+}
+/// Asks a Chat Completions stream to report its token usage in a last chunk.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct StreamOptions {
+    include_usage: bool,
+}
+/// The tokens a provider reported for one reply. Chat Completions names them
+/// `prompt_tokens` and `completion_tokens`, the Responses API
+/// `input_tokens` and `output_tokens`.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq)]
+pub struct TokenUsage {
+    #[serde(default, alias = "prompt_tokens")]
+    pub input_tokens: u64,
+    #[serde(default, alias = "completion_tokens")]
+    pub output_tokens: u64,
 }
 /// Makes the model call one named tool instead of answering in text.
 #[derive(Clone, Debug, Serialize)]
@@ -96,6 +115,8 @@ pub struct ToolFunctionCall {
 #[derive(Clone, Debug, Deserialize)]
 pub struct ChatCompletion {
     pub choices: Vec<Choice>,
+    #[serde(default)]
+    pub usage: Option<TokenUsage>,
 }
 #[derive(Clone, Debug, Deserialize)]
 pub struct Choice {
@@ -113,6 +134,9 @@ pub struct AssistantMessage {
     /// shown to users or given to tools and extensions.
     #[serde(skip)]
     pub provider_items: Vec<Value>,
+    /// The tokens the provider reported for the reply, if it did.
+    #[serde(skip)]
+    pub usage: Option<TokenUsage>,
 }
 
 /// How much of a refusal is read for its reason.
@@ -176,7 +200,12 @@ impl OpenAiCompatibleClient {
             reasoning_effort: config.reasoning_effort.clone(),
             max_tool_rounds: config.max_tool_rounds,
             read_only: config.read_only,
+            stream_usage: config.stream_usage,
         })
+    }
+    /// The model every request names, as usage is recorded under.
+    pub fn model(&self) -> &str {
+        &self.model
     }
     /// Model and tool round trips a run may take between human approvals.
     pub fn max_tool_rounds(&self) -> u16 {
@@ -198,9 +227,11 @@ impl OpenAiCompatibleClient {
                 .await?;
             let body: Value =
                 serde_json::from_slice(&body).map_err(|_| ProviderError::Malformed)?;
+            let message = ResponsesReply::read(&body)?;
             return Ok(ChatCompletion {
+                usage: message.usage,
                 choices: vec![Choice {
-                    message: ResponsesReply::read(&body)?,
+                    message,
                     finish_reason: None,
                 }],
             });
@@ -217,9 +248,15 @@ impl OpenAiCompatibleClient {
                 parallel_tool_calls: false,
                 tool_choice,
                 stream: false,
+                stream_options: None,
             });
         let body = self.read_body(request).await?;
-        serde_json::from_slice(&body).map_err(|_| ProviderError::Malformed)
+        let mut completion: ChatCompletion =
+            serde_json::from_slice(&body).map_err(|_| ProviderError::Malformed)?;
+        for choice in &mut completion.choices {
+            choice.message.usage = completion.usage;
+        }
+        Ok(completion)
     }
 
     /// Sends a request and reads its whole body, within the limit on a
@@ -295,6 +332,9 @@ impl OpenAiCompatibleClient {
                 parallel_tool_calls: false,
                 tool_choice: None,
                 stream: true,
+                stream_options: self.stream_usage.then_some(StreamOptions {
+                    include_usage: true,
+                }),
             })
             .send()
             .await
@@ -311,6 +351,11 @@ impl OpenAiCompatibleClient {
                 }
                 let event: StreamChunk =
                     serde_json::from_str(&data).map_err(|_| ProviderError::Malformed)?;
+                // Sent in the last chunk when asked for, and by some
+                // providers unasked, sometimes running totals in each.
+                if let Some(usage) = event.usage {
+                    reply.usage = Some(usage);
+                }
                 for choice in event.choices {
                     if let Some(text) = choice.delta.content {
                         reply.push_text(&text)?;
@@ -559,7 +604,10 @@ fn map_request_error(error: reqwest::Error) -> ProviderError {
 }
 #[derive(Deserialize)]
 struct StreamChunk {
+    #[serde(default, deserialize_with = "null_as_empty")]
     choices: Vec<StreamChoice>,
+    #[serde(default)]
+    usage: Option<TokenUsage>,
 }
 #[derive(Deserialize)]
 struct StreamChoice {
@@ -650,7 +698,7 @@ mod tests {
 
     use super::{
         CHAT_COMPLETIONS_PATH, ChatMessage, ChatRequest, OpenAiCompatibleClient, ProviderError,
-        RESPONSES_PATH, ResponseLimit, ToolCall, ToolChoice, api_url,
+        RESPONSES_PATH, ResponseLimit, TokenUsage, ToolCall, ToolChoice, api_url,
         responses::tests::recording_client,
         stream::{PartialToolCall, finish_calls},
     };
@@ -784,6 +832,70 @@ mod tests {
         });
     }
 
+    /// Chat Completions reports usage in the last chunk of a stream asked for
+    /// it, and in a reply that is not streamed; the option is sent only when
+    /// the deployment turns it on.
+    #[test]
+    fn reads_the_token_usage_chat_completions_reports() {
+        tokio::runtime::Runtime::new().unwrap().block_on(async {
+            let stream = concat!(
+                "data: {\"choices\":[{\"delta\":{\"content\":\"Done.\"}}],\"usage\":null}\n\n",
+                "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":120,\"completion_tokens\":7,\"total_tokens\":127}}\n\n",
+                "data: [DONE]\n\n",
+            );
+            let (client, received, server) = recording_client(
+                &[("LLM_STREAM_USAGE", "true")],
+                "/v1/chat/completions",
+                vec![
+                    (axum::http::StatusCode::OK, stream.to_owned()),
+                    (
+                        axum::http::StatusCode::OK,
+                        r#"{"choices":[{"message":{"content":"Title"}}],"usage":{"prompt_tokens":30,"completion_tokens":2}}"#.to_owned(),
+                    ),
+                ],
+            )
+            .await;
+            let reply = client.stream(vec![], vec![], |_| {}).await.unwrap();
+            let completion = client.complete(vec![], vec![], None).await.unwrap();
+            server.abort();
+            assert_eq!(
+                reply.usage,
+                Some(TokenUsage {
+                    input_tokens: 120,
+                    output_tokens: 7
+                })
+            );
+            let expected = Some(TokenUsage {
+                input_tokens: 30,
+                output_tokens: 2,
+            });
+            assert_eq!(completion.usage, expected);
+            assert_eq!(completion.choices[0].message.usage, expected);
+            let received = received.lock().unwrap();
+            let streamed: serde_json::Value = serde_json::from_slice(&received[0]).unwrap();
+            assert_eq!(
+                streamed["stream_options"],
+                serde_json::json!({"include_usage": true})
+            );
+            let completed: serde_json::Value = serde_json::from_slice(&received[1]).unwrap();
+            assert!(completed.get("stream_options").is_none());
+        });
+    }
+
+    #[test]
+    fn a_stream_without_usage_reports_none() {
+        tokio::runtime::Runtime::new().unwrap().block_on(async {
+            let (client, server) = mock_client(
+                "data: {\"choices\":[{\"delta\":{\"content\":\"Done.\"}}]}\n\ndata: [DONE]\n\n"
+                    .to_owned(),
+            )
+            .await;
+            let reply = client.stream(vec![], vec![], |_| {}).await.unwrap();
+            server.abort();
+            assert_eq!(reply.usage, None);
+        });
+    }
+
     #[test]
     fn disables_parallel_tool_calls_in_provider_requests() {
         let request = ChatRequest {
@@ -794,6 +906,7 @@ mod tests {
             parallel_tool_calls: false,
             tool_choice: None,
             stream: true,
+            stream_options: None,
         };
         let body = serde_json::to_value(request).unwrap();
         assert_eq!(body["parallel_tool_calls"], false);
@@ -811,6 +924,7 @@ mod tests {
             parallel_tool_calls: false,
             tool_choice: Some(ToolChoice::function("propose")),
             stream: false,
+            stream_options: None,
         })
         .unwrap();
         assert_eq!(
@@ -839,6 +953,7 @@ mod tests {
             parallel_tool_calls: false,
             tool_choice: None,
             stream: true,
+            stream_options: None,
         })
         .unwrap();
         assert_eq!(body["reasoning_effort"], "none");

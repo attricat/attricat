@@ -36,6 +36,10 @@ pub struct AgentProviderConfig {
     /// Offers the model read tools only, so it can never propose a change.
     /// Public demo deployments set it; it is not read from `LLM_*` settings.
     pub read_only: bool,
+    /// Asks Chat Completions streams for their token usage, which OpenAI
+    /// reports only when asked. Off by default, because some compatible
+    /// providers refuse the option.
+    pub stream_usage: bool,
 }
 
 impl AgentProviderConfig {
@@ -102,6 +106,11 @@ impl AgentProviderConfig {
                 None => DEFAULT_MAX_TOOL_ROUNDS,
             },
             read_only: false,
+            stream_usage: match value("LLM_STREAM_USAGE").as_deref() {
+                None | Some("false") => false,
+                Some("true") => true,
+                Some(_) => return Err(AgentConfigError::InvalidStreamUsage),
+            },
         }))
     }
 
@@ -161,6 +170,8 @@ pub enum AgentConfigError {
         max = MAX_TOOL_ROUNDS
     )]
     InvalidToolRounds,
+    #[error("LLM_STREAM_USAGE must be true or false")]
+    InvalidStreamUsage,
 }
 
 #[cfg(test)]
@@ -200,6 +211,14 @@ mod tests {
         assert_eq!(configured.model, DEFAULT_LLM_MODEL);
         assert_eq!(configured.reasoning_effort, None);
         assert_eq!(configured.max_tool_rounds, DEFAULT_MAX_TOOL_ROUNDS);
+        assert!(!configured.stream_usage);
+        let configured = AgentProviderConfig::from_values(
+            |name| (name == "LLM_STREAM_USAGE").then(|| "true".to_owned()),
+            key("secret"),
+        )
+        .unwrap()
+        .unwrap();
+        assert!(configured.stream_usage);
         let configured = AgentProviderConfig::from_values(
             |name| (name == "LLM_REASONING_EFFORT").then(|| "none".to_owned()),
             key("secret"),
@@ -254,6 +273,11 @@ mod tests {
                 "LLM_MAX_TOOL_ROUNDS",
                 "many",
                 AgentConfigError::InvalidToolRounds,
+            ),
+            (
+                "LLM_STREAM_USAGE",
+                "yes",
+                AgentConfigError::InvalidStreamUsage,
             ),
         ] {
             let result = AgentProviderConfig::from_values(

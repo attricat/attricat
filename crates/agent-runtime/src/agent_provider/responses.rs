@@ -11,8 +11,8 @@ use std::collections::HashMap;
 use serde_json::{Value, json};
 
 use super::{
-    AssistantMessage, ChatMessage, ProviderError, RefusalReason, ResponseLimit, ToolChoice,
-    stream::ReplyBuilder,
+    AssistantMessage, ChatMessage, ProviderError, RefusalReason, ResponseLimit, TokenUsage,
+    ToolChoice, stream::ReplyBuilder,
 };
 use crate::{
     agent_tools::ToolDefinition,
@@ -231,7 +231,10 @@ impl ResponsesReply {
             }
             // A reply cut short, by its token limit for one, ends like a
             // Chat Completions reply that stops for its length.
-            "response.completed" | "response.incomplete" => return Ok(Progress::Finished),
+            "response.completed" | "response.incomplete" => {
+                self.read_usage(event.pointer("/response/usage"));
+                return Ok(Progress::Finished);
+            }
             "response.failed" => {
                 let error = event.pointer("/response/error").unwrap_or(&Value::Null);
                 return Err(failure(error));
@@ -248,6 +251,7 @@ impl ResponsesReply {
             return Err(failure(&body["error"]));
         }
         let mut reply = Self::default();
+        reply.read_usage(body.get("usage"));
         let output = body["output"].as_array().ok_or(ProviderError::Malformed)?;
         for item in output {
             if item["type"] == MESSAGE {
@@ -275,6 +279,13 @@ impl ResponsesReply {
             message.provider_items = self.kept;
         }
         Ok(message)
+    }
+
+    /// Keeps the token usage a reply reports, ignoring one it misreports.
+    fn read_usage(&mut self, usage: Option<&Value>) {
+        if let Some(usage) = usage.filter(|usage| !usage.is_null()) {
+            self.reply.usage = serde_json::from_value::<TokenUsage>(usage.clone()).ok();
+        }
     }
 
     /// Records a finished output item: a function call's final ID, name and
@@ -375,7 +386,7 @@ pub(in crate::agent_provider) mod tests {
 
     use super::super::{
         AssistantMessage, ChatMessage, OpenAiCompatibleClient, ProviderError, ResponseLimit,
-        ToolCall, ToolChoice,
+        TokenUsage, ToolCall, ToolChoice,
     };
     use crate::{
         agent_tools::{ToolDefinition, ToolFunction},
@@ -746,6 +757,35 @@ pub(in crate::agent_provider) mod tests {
     }
 
     #[test]
+    fn reads_the_usage_of_a_streamed_reply_from_its_completed_event() {
+        run(async {
+            let reported_completion = json!({
+                "type": "response.completed",
+                "response": {
+                    "id": "resp_1", "object": "response", "status": "completed",
+                    "usage": {"input_tokens": 900, "output_tokens": 12, "output_tokens_details": {"reasoning_tokens": 8}},
+                },
+            });
+            let (client, _, server) = responses_client(vec![
+                stream_of([text_delta("Hi."), reported_completion]),
+                stream_of([text_delta("Hi."), completed()]),
+            ])
+            .await;
+            let reported = client.stream(vec![], tools(), |_| {}).await.unwrap();
+            let unreported = client.stream(vec![], tools(), |_| {}).await.unwrap();
+            server.abort();
+            assert_eq!(
+                reported.usage,
+                Some(TokenUsage {
+                    input_tokens: 900,
+                    output_tokens: 12
+                })
+            );
+            assert_eq!(unreported.usage, None);
+        });
+    }
+
+    #[test]
     fn reads_a_reply_that_is_not_streamed() {
         run(async {
             let reply = json!({
@@ -759,6 +799,7 @@ pub(in crate::agent_provider) mod tests {
                         {"type": "output_text", "text": "A title", "annotations": []},
                     ]},
                 ],
+                "usage": {"input_tokens": 40, "output_tokens": 3, "total_tokens": 43},
             });
             let (client, received, server) =
                 responses_client(vec![(StatusCode::OK, reply.to_string())]).await;
@@ -770,9 +811,17 @@ pub(in crate::agent_provider) mod tests {
                 )
                 .await;
             server.abort();
+            let completion = result.unwrap();
             assert_eq!(
-                result.unwrap().choices[0].message.content.as_deref(),
+                completion.choices[0].message.content.as_deref(),
                 Some("A title")
+            );
+            assert_eq!(
+                completion.usage,
+                Some(TokenUsage {
+                    input_tokens: 40,
+                    output_tokens: 3
+                })
             );
             let request = body(&received, 0);
             assert_eq!(request["stream"], false);
