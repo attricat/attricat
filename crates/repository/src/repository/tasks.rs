@@ -26,6 +26,14 @@ pub struct BackgroundProcessingStatus {
 
 const MAX_LEASE_OWNER_BYTES: usize = 128;
 
+/// The kinds a suspended workspace still runs, as the claim binds them.
+fn run_while_suspended() -> Vec<&'static str> {
+    TaskKind::RUN_WHILE_SUSPENDED
+        .iter()
+        .map(|kind| kind.as_str())
+        .collect()
+}
+
 /// Truncates a task failure message on a UTF-8 boundary so it always fits the
 /// byte limit enforced when a failure is recorded.
 pub fn bounded_task_error_message(message: &str) -> String {
@@ -227,7 +235,9 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
     /// deliveries don't: each handler's attempts are counted separately, and
     /// quarantining the extension that keeps ending the process needs more of
     /// them than the envelope's budget allows. A suspended workspace's tasks
-    /// wait until it is resumed.
+    /// wait until it is resumed, except kinds in
+    /// [`TaskKind::RUN_WHILE_SUSPENDED`], which only stop once its deletion
+    /// is requested.
     pub async fn claim_task_with_leases(
         &self,
         worker_id: &str,
@@ -247,12 +257,13 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         }
         let row = sqlx::query_as::<_, ClaimedTaskRow>(
             // no-workspace-filter: the queue claims due work from every serviced workspace
-            "WITH policy AS (SELECT * FROM UNNEST($4::text[], $3::bigint[]) AS p(kind, lease_seconds)), candidate AS (SELECT t.id, t.workspace_id, p.lease_seconds FROM tasks t JOIN policy p ON p.kind = t.kind JOIN task_workspace_service s ON s.workspace_id = t.workspace_id JOIN workspaces w ON w.id = t.workspace_id AND w.suspended_at IS NULL WHERE ((t.status = 'queued' AND t.available_at <= now()) OR (t.status = 'leased' AND t.lease_until <= now())) ORDER BY s.last_served_at ASC, t.available_at ASC, t.created_at ASC, t.id ASC FOR UPDATE OF t, s SKIP LOCKED LIMIT 1), service AS (UPDATE task_workspace_service s SET last_served_at = now(), updated_at = now() FROM candidate c WHERE s.workspace_id = c.workspace_id RETURNING s.workspace_id) UPDATE tasks t SET status = 'leased', attempts = t.attempts + 1, failures = t.failures + CASE WHEN t.status = 'leased' AND t.kind <> 'event_delivery.v1' THEN 1 ELSE 0 END, lease_owner = $1, lease_token = $2, lease_until = now() + (c.lease_seconds * interval '1 second'), started_at = COALESCE(t.started_at, now()), updated_at = now() FROM candidate c JOIN service s ON s.workspace_id = c.workspace_id WHERE t.id = c.id RETURNING t.id, t.workspace_id, t.kind, t.subject_id, t.generation, t.payload, t.attempts, t.failures, t.max_failures, t.lease_owner, t.lease_token, t.lease_until, t.correlation_id, t.causation_id",
+            "WITH policy AS (SELECT * FROM UNNEST($4::text[], $3::bigint[]) AS p(kind, lease_seconds)), candidate AS (SELECT t.id, t.workspace_id, p.lease_seconds FROM tasks t JOIN policy p ON p.kind = t.kind JOIN task_workspace_service s ON s.workspace_id = t.workspace_id JOIN workspaces w ON w.id = t.workspace_id AND (w.suspended_at IS NULL OR (t.kind = ANY($5) AND w.deletion_requested_at IS NULL)) WHERE ((t.status = 'queued' AND t.available_at <= now()) OR (t.status = 'leased' AND t.lease_until <= now())) ORDER BY s.last_served_at ASC, t.available_at ASC, t.created_at ASC, t.id ASC FOR UPDATE OF t, s SKIP LOCKED LIMIT 1), service AS (UPDATE task_workspace_service s SET last_served_at = now(), updated_at = now() FROM candidate c WHERE s.workspace_id = c.workspace_id RETURNING s.workspace_id) UPDATE tasks t SET status = 'leased', attempts = t.attempts + 1, failures = t.failures + CASE WHEN t.status = 'leased' AND t.kind <> 'event_delivery.v1' THEN 1 ELSE 0 END, lease_owner = $1, lease_token = $2, lease_until = now() + (c.lease_seconds * interval '1 second'), started_at = COALESCE(t.started_at, now()), updated_at = now() FROM candidate c JOIN service s ON s.workspace_id = c.workspace_id WHERE t.id = c.id RETURNING t.id, t.workspace_id, t.kind, t.subject_id, t.generation, t.payload, t.attempts, t.failures, t.max_failures, t.lease_owner, t.lease_token, t.lease_until, t.correlation_id, t.causation_id",
         )
         .bind(worker_id)
         .bind(Uuid::new_v4())
         .bind(&seconds)
         .bind(&kinds)
+        .bind(run_while_suspended())
         .fetch_optional(&self.pool)
         .await?;
         row.map(TryInto::try_into).transpose()
@@ -285,12 +296,13 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             .await?;
         let row = sqlx::query_as::<_, ClaimedTaskRow>(
             // no-workspace-filter: the queue claims due work from every serviced workspace
-            "WITH candidate AS (SELECT t.id, t.workspace_id FROM tasks t JOIN task_workspace_service s ON s.workspace_id = t.workspace_id JOIN workspaces w ON w.id = t.workspace_id AND w.suspended_at IS NULL WHERE t.kind = ANY($4) AND ((t.status = 'queued' AND t.available_at <= now()) OR (t.status = 'leased' AND t.lease_until <= now())) ORDER BY s.last_served_at ASC, t.available_at ASC, t.created_at ASC, t.id ASC FOR UPDATE OF t, s SKIP LOCKED LIMIT 1), service AS (UPDATE task_workspace_service s SET last_served_at = now(), updated_at = now() FROM candidate c WHERE s.workspace_id = c.workspace_id RETURNING s.workspace_id) UPDATE tasks t SET status = 'leased', attempts = t.attempts + 1, failures = t.failures + CASE WHEN t.status = 'leased' AND t.kind <> 'event_delivery.v1' THEN 1 ELSE 0 END, lease_owner = $1, lease_token = $2, lease_until = now() + ($3 * interval '1 second'), started_at = COALESCE(t.started_at, now()), updated_at = now() FROM candidate c JOIN service s ON s.workspace_id = c.workspace_id WHERE t.id = c.id RETURNING t.id, t.workspace_id, t.kind, t.subject_id, t.generation, t.payload, t.attempts, t.failures, t.max_failures, t.lease_owner, t.lease_token, t.lease_until, t.correlation_id, t.causation_id",
+            "WITH candidate AS (SELECT t.id, t.workspace_id FROM tasks t JOIN task_workspace_service s ON s.workspace_id = t.workspace_id JOIN workspaces w ON w.id = t.workspace_id AND (w.suspended_at IS NULL OR (t.kind = ANY($5) AND w.deletion_requested_at IS NULL)) WHERE t.kind = ANY($4) AND ((t.status = 'queued' AND t.available_at <= now()) OR (t.status = 'leased' AND t.lease_until <= now())) ORDER BY s.last_served_at ASC, t.available_at ASC, t.created_at ASC, t.id ASC FOR UPDATE OF t, s SKIP LOCKED LIMIT 1), service AS (UPDATE task_workspace_service s SET last_served_at = now(), updated_at = now() FROM candidate c WHERE s.workspace_id = c.workspace_id RETURNING s.workspace_id) UPDATE tasks t SET status = 'leased', attempts = t.attempts + 1, failures = t.failures + CASE WHEN t.status = 'leased' AND t.kind <> 'event_delivery.v1' THEN 1 ELSE 0 END, lease_owner = $1, lease_token = $2, lease_until = now() + ($3 * interval '1 second'), started_at = COALESCE(t.started_at, now()), updated_at = now() FROM candidate c JOIN service s ON s.workspace_id = c.workspace_id WHERE t.id = c.id RETURNING t.id, t.workspace_id, t.kind, t.subject_id, t.generation, t.payload, t.attempts, t.failures, t.max_failures, t.lease_owner, t.lease_token, t.lease_until, t.correlation_id, t.causation_id",
         )
         .bind(worker_id)
         .bind(Uuid::new_v4())
         .bind(lease_seconds)
         .bind(&kinds)
+        .bind(run_while_suspended())
         .fetch_optional(&mut *transaction)
         .await?;
         transaction.commit().await?;
