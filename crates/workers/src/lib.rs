@@ -21,3 +21,4 @@ pub mod task_worker;
 pub mod usage_maintenance;
 pub mod workflow_runtime;
 pub mod workspace_deletion;
+pub mod workspace_export_worker;

@@ -4,13 +4,18 @@ use std::{
     time::{Duration, Instant},
 };
 
-use attricat_repository::repository::{RepositoryError, RetentionDays, SystemRepository};
+use attricat_repository::repository::{
+    DEFAULT_WORKSPACE_EXPORT_RETENTION_DAYS, MAX_WORKSPACE_EXPORT_RETENTION_DAYS, RepositoryError,
+    RetentionDays, SystemRepository, WORKSPACE_EXPORT_EXPIRY_BATCH,
+};
 use attricat_repository::round_trips::measure;
 use attricat_storage::{ObjectStore, ObjectStoreError};
 use tokio::sync::watch;
 
 /// The upload cleanup's share of every tick, separate from the retention budget.
 const UPLOAD_CLEANUP_BUDGET: Duration = Duration::from_secs(10);
+/// The share of every tick for deleting expired workspace export archives.
+const WORKSPACE_EXPORT_EXPIRY_BUDGET: Duration = Duration::from_secs(10);
 /// The most abandoned uploads one sweep deletes.
 const MAX_UPLOAD_CLEANUPS_PER_SWEEP: usize = 100;
 
@@ -119,6 +124,8 @@ pub struct RetentionConfig {
     pub workspace_invitations: RetentionDays,
     pub audit_events: Option<RetentionDays>,
     pub read_notifications: Option<RetentionDays>,
+    /// Days a finished workspace export archive stays downloadable.
+    pub workspace_export_days: u32,
 }
 
 impl Default for RetentionConfig {
@@ -186,6 +193,13 @@ impl RetentionConfig {
             workspace_invitations: days("WORKSPACE_INVITATION_RETENTION_DAYS", 30)?,
             audit_events: optional_days("AUDIT_EVENT_RETENTION_DAYS")?,
             read_notifications: optional_days("READ_NOTIFICATION_RETENTION_DAYS")?,
+            workspace_export_days: bounded(
+                "WORKSPACE_EXPORT_RETENTION_DAYS",
+                u64::from(DEFAULT_WORKSPACE_EXPORT_RETENTION_DAYS),
+                u64::from(MAX_WORKSPACE_EXPORT_RETENTION_DAYS),
+            )?
+            .try_into()
+            .expect("bounded day count fits u32"),
         })
     }
 
@@ -245,6 +259,37 @@ async fn run_once(
             }
         }
     }).await;
+
+    let _ = tokio::time::timeout(
+        WORKSPACE_EXPORT_EXPIRY_BUDGET,
+        expire_workspace_exports(repository, store),
+    )
+    .await;
+}
+
+/// Deletes the archives of exports whose retention ended, a batch at a time
+/// until none is due or object storage fails.
+pub async fn expire_workspace_exports(repository: &SystemRepository, store: &dyn ObjectStore) {
+    loop {
+        match repository
+            .expire_workspace_exports(store, WORKSPACE_EXPORT_EXPIRY_BATCH)
+            .await
+        {
+            Ok(settled) => {
+                metrics::counter!("attricat_workspace_export_expiries_total", "outcome" => "success")
+                    .increment(settled);
+                if settled < WORKSPACE_EXPORT_EXPIRY_BATCH as u64 {
+                    return;
+                }
+            }
+            Err(error) => {
+                tracing::warn!(%error, "workspace export expiry failed; retried next tick");
+                metrics::counter!("attricat_workspace_export_expiries_total", "outcome" => "failed")
+                    .increment(1);
+                return;
+            }
+        }
+    }
 }
 
 /// The outcome of one family in one sweep.

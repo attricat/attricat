@@ -40,7 +40,7 @@ pub use attricat_storage as storage;
 pub use attricat_workers::{
     blueprint_migration_worker, event_dispatcher, file_worker, maintenance, malware_scan,
     record_import_worker, rule_runtime, solution_pack_housekeeping, task_worker, usage_maintenance,
-    workflow_runtime, workspace_deletion,
+    workflow_runtime, workspace_deletion, workspace_export_worker,
 };
 
 pub mod config;

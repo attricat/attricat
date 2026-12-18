@@ -277,6 +277,7 @@ Invalid values stop startup. Day counts must be positive integers.
 | (none) | | Browser authorizations of extension connections (`extension_authorization_requests`) that expired without completing; the connection stays. |
 | (none) | | Keyed extension export retry requests (`extension_export_retry_requests`) after 7 days. |
 | (none) | | Payloads kept by extension webhook endpoints (`extension_webhook_receipts`) after 7 days. Their `webhook.received.v1` deliveries have settled or dead-lettered by then; a handler that reads one later gets `null`. |
+| `WORKSPACE_EXPORT_RETENTION_DAYS` | `7` | Finished [workspace export](workspace-exports.md) archives, this many days after they were written, 1 to 90. The export stays listed as `expired`; unfinished uploads of failed exports are aborted on the same sweep. |
 | `AUDIT_EVENT_RETENTION_DAYS` | Unset | Audit events and their value changes. Unset keeps them forever. |
 | `READ_NOTIFICATION_RETENTION_DAYS` | Unset | Read notifications. Unread ones are never deleted. Unset keeps them forever. |
 

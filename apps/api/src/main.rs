@@ -19,7 +19,7 @@ use api::{
     maintenance, migration_connect_options,
     pool_metrics::{self, DatabasePool, ServiceProcess},
     record_import_worker,
-    repository::{AttricatRepository, RepositoryError, SystemRepository},
+    repository::{AttricatRepository, RepositoryError, SystemRepository, WorkspaceExportLimits},
     resource_metrics, rule_runtime,
     runtime::{clear_stale_temp_files, ready_object_store, shutdown_signal},
     solution_pack_extensions::{
@@ -28,7 +28,7 @@ use api::{
     solution_pack_housekeeping,
     task_worker::{self, TaskHandlerRegistry},
     telemetry::{init_metrics, init_tracing},
-    usage_maintenance, workflow_runtime, workspace_deletion,
+    usage_maintenance, workflow_runtime, workspace_deletion, workspace_export_worker,
 };
 use attricat_cache::QueryCache;
 use secrecy::ExposeSecret;
@@ -383,6 +383,13 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     task_handlers.push(rule_runtime::task_handler(task_repository.clone()));
     task_handlers.push(Arc::new(
         record_import_worker::RecordImportTaskHandler::new(task_repository.clone()),
+    ));
+    task_handlers.push(Arc::new(
+        workspace_export_worker::WorkspaceExportTaskHandler::new(
+            task_repository.clone(),
+            object_store.clone(),
+            WorkspaceExportLimits::with_retention_days(retention.workspace_export_days),
+        ),
     ));
     task_handlers.push(Arc::new(
         blueprint_migration_worker::BlueprintMigrationBatchTaskHandler::with_config(
