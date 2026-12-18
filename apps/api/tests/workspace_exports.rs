@@ -24,7 +24,7 @@ use reqwest::multipart::{Form, Part};
 use crate::{
     record_imports::{
         CATEGORY, PRODUCT, category, empty_workspace, export, export_sorted_by, import_file,
-        owner_in,
+        owner_in, targets_in_one_order,
     },
     support,
 };
@@ -427,12 +427,9 @@ async fn an_archive_holds_the_workspace_and_its_csv_imports_back(pool: PgPool) {
         export_sorted_by(&owner, &base, "ci_category", "code").await,
         export_sorted_by(&client, &base, "ci_category", "code").await,
     );
-    // A many-valued relationship lists its targets in ID order, and imported
-    // records get new IDs: the targets come back, in an order of their own.
-    let in_id_order = |csv: String| csv.replace("\"shoes\nhats\"", "\"hats\nshoes\"");
     assert_eq!(
-        in_id_order(export(&owner, &base, "ci_product").await),
-        in_id_order(export(&client, &base, "ci_product").await),
+        targets_in_one_order(export(&owner, &base, "ci_product").await),
+        targets_in_one_order(export(&client, &base, "ci_product").await),
     );
 
     // Starting and downloading are audited.
@@ -673,6 +670,18 @@ async fn the_operator_exports_a_suspended_workspace_that_members_cannot_reach(po
     .await;
     upload_image(&owner, &base, picture["id"].as_str().unwrap(), "kept.png").await;
     let workspace = BOOTSTRAP_WORKSPACE_ID;
+    // Limits the workspace is already past neither stop the export nor
+    // count it.
+    let limited = operator(
+        reqwest::Method::PUT,
+        format!("{base}/operator/workspaces/{workspace}/usage-limits"),
+    )
+    .json(&json!({ "record_limit": 0, "file_bytes_limit": 0 }))
+    .send()
+    .await
+    .unwrap();
+    assert!(limited.status().is_success(), "{}", limited.status());
+    let usage_before = limited.json::<Value>().await.unwrap()["usage"].clone();
     let suspended = operator(
         reqwest::Method::POST,
         format!("{base}/operator/workspaces/{workspace}/suspend"),
@@ -759,6 +768,22 @@ async fn the_operator_exports_a_suspended_workspace_that_members_cannot_reach(po
     let manifest: Value = serde_json::from_slice(&entries["manifest.json"]).unwrap();
     assert_eq!(manifest["suspended_throughout"], true);
     assert!(entries.keys().any(|name| name.ends_with("/kept.png")));
+    let usage_after: Value = operator(
+        reqwest::Method::GET,
+        format!("{base}/operator/workspaces/{workspace}"),
+    )
+    .send()
+    .await
+    .unwrap()
+    .json()
+    .await
+    .unwrap();
+    for meter in ["records", "files"] {
+        assert_eq!(
+            usage_after["usage"][meter]["used"], usage_before[meter]["used"],
+            "{meter}"
+        );
+    }
     // Members still cannot download it.
     expect_error(
         owner
