@@ -24,13 +24,16 @@ impl<S: RepositoryScope> AttricatRepository<S> {
             // A tally belongs to one write in one workspace.
             staged_record_mutations: None,
             copying_owned_records: false,
+            upload_scanning: self.upload_scanning,
         }
     }
 
     /// Explicitly leave tenant scope for process-level coordination. System
     /// repositories cannot call workspace data methods until re-scoped.
     pub fn system_scope(&self) -> SystemRepository {
-        AttricatRepository::system(self.pool.clone()).with_cache(self.cache.clone())
+        AttricatRepository::system(self.pool.clone())
+            .with_cache(self.cache.clone())
+            .with_upload_scanning(self.upload_scanning)
     }
 }
 

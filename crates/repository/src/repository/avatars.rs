@@ -1,4 +1,4 @@
-use attricat_domain::states::FileJobKind;
+use attricat_domain::states::FileStatus;
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -38,7 +38,11 @@ impl AttricatRepository {
         self.finish_file_upload(&mut transaction, &file.object_key)
             .await?;
         let file_id = Uuid::new_v4();
-        let status = "queued".to_owned();
+        let status = if self.upload_scanning() {
+            FileStatus::Scanning
+        } else {
+            FileStatus::Queued
+        };
         sqlx::query(
             "INSERT INTO files (id, workspace_id, original_filename, display_filename, mime_type, byte_size, sha256, original_key, status, purpose) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'avatar')",
         )
@@ -50,16 +54,20 @@ impl AttricatRepository {
         .bind(file.byte_size as i64)
         .bind(&file.sha256)
         .bind(&file.object_key)
-        .bind(&status)
+        .bind(status.as_str())
         .execute(&mut *transaction)
         .await?;
-        sqlx::query("INSERT INTO file_processing_jobs (id, workspace_id, file_id, kind, status) VALUES ($1,$2,$3,$4,'queued')")
-            .bind(Uuid::new_v4())
-            .bind(workspace_id)
-            .bind(file_id)
-            .bind(FileJobKind::Metadata.as_str())
-            .execute(&mut *transaction)
+        if self.upload_scanning() {
+            super::files::queue_malware_scan(&mut transaction, workspace_id, file_id).await?;
+        } else {
+            super::files::queue_file_processing(
+                &mut transaction,
+                workspace_id,
+                file_id,
+                &file.mime_type,
+            )
             .await?;
+        }
         sqlx::query("UPDATE workspace_memberships SET avatar_file_id = $2, updated_at = clock_timestamp() WHERE id = $1 AND workspace_id = $3")
             .bind(membership)
             .bind(file_id)
@@ -67,7 +75,10 @@ impl AttricatRepository {
             .execute(&mut *transaction)
             .await?;
         self.commit_mutation(transaction).await?;
-        Ok(OwnAvatar { file_id, status })
+        Ok(OwnAvatar {
+            file_id,
+            status: status.as_str().to_owned(),
+        })
     }
 
     /// Removes the active member's avatar in this workspace. Removing an

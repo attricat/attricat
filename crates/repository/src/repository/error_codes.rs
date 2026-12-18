@@ -104,8 +104,10 @@ error_codes! {
     FileAttributeReadonly = "file_attribute_readonly",
     FileCardinalityExceeded = "file_cardinality_exceeded",
     FileCountExceeded = "file_count_exceeded",
+    FileInfected = "file_infected",
     FileProcessing = "file_processing",
     FileReferencesChanged = "file_references_changed",
+    FileScanPending = "file_scan_pending",
     FileTooLarge = "file_too_large",
     Forbidden = "forbidden",
     GeneratedAttributeReadonly = "generated_attribute_readonly",
@@ -644,6 +646,12 @@ impl RepositoryError {
             Self::FileReferencesChanged => plain(Conflict, Code::FileReferencesChanged),
             Self::InvalidFileReferences => plain(Unprocessable, Code::InvalidFileReferences),
             Self::FileCardinality => plain(Unprocessable, Code::FileCardinalityExceeded),
+            Self::FileScanPending { file_id } => {
+                plain(Conflict, Code::FileScanPending).with_details(json!({ "file_id": file_id }))
+            }
+            Self::FileInfected { file_id } => {
+                plain(Unprocessable, Code::FileInfected).with_details(json!({ "file_id": file_id }))
+            }
             Self::AttributeKindMismatch => plain(Unprocessable, Code::AttributeKindMismatch),
             Self::AttributeValueTypeMismatch => {
                 plain(Unprocessable, Code::AttributeValueTypeMismatch)

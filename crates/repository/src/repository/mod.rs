@@ -349,8 +349,8 @@ pub use extensions::{
     extension_manifest_sha256, required_extension_grants,
 };
 pub use files::{
-    FileObject, FilePolicy, FileTextExtraction, FileTextOutcome, FileUploadResult, NewUploadedFile,
-    StagedUploadResult,
+    FileObject, FilePolicy, FileScanFence, FileScanTarget, FileTextExtraction, FileTextOutcome,
+    FileUploadResult, MalwareScanOutcome, NewUploadedFile, StagedUploadResult,
 };
 pub use generations::WorkspaceGenerations;
 pub use leadership::CoordinatorLeadership;
@@ -437,6 +437,11 @@ pub struct AttricatRepository<S = WorkspaceScope> {
     /// owned copies being created under it. Set by
     /// [`Self::copying_owned_records`].
     copying_owned_records: bool,
+    /// A malware scanner checks new uploads: they wait as
+    /// [`FileStatus::Scanning`](attricat_domain::states::FileStatus::Scanning)
+    /// until the file worker finds them clean. Set by the composition root
+    /// with [`Self::with_upload_scanning`] and kept by derived repositories.
+    upload_scanning: bool,
 }
 
 /// A user, and optionally the personal API token, that initiated an
@@ -613,6 +618,7 @@ impl AttricatRepository {
             generations: None,
             staged_record_mutations: None,
             copying_owned_records: false,
+            upload_scanning: false,
         }
     }
 
@@ -840,6 +846,18 @@ impl<S> AttricatRepository<S> {
 
     pub fn cache(&self) -> &QueryCache {
         &self.cache
+    }
+
+    /// Holds every new upload of this repository, and of every repository
+    /// derived from it, for a malware scan before it can be used.
+    pub fn with_upload_scanning(mut self, enabled: bool) -> Self {
+        self.upload_scanning = enabled;
+        self
+    }
+
+    /// Whether new uploads wait for a malware scan.
+    pub fn upload_scanning(&self) -> bool {
+        self.upload_scanning
     }
 
     /// Records the workspace generations this request's authentication read.

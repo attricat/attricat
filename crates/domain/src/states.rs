@@ -81,12 +81,19 @@ crate::code_enum! {
     /// Where an uploaded file stands. Only ready files are served.
     pub enum FileStatus (UnknownFileStatus: "file status") {
         Uploading => "uploading",
+        /// Uploaded while a malware scanner is configured and waiting for
+        /// it to find the file clean. Nothing may read, process or attach
+        /// the file meanwhile.
+        Scanning => "scanning",
         /// Accepted and waiting for the file worker, which renders image
         /// variants.
         Queued => "queued",
         Processing => "processing",
         Ready => "ready",
         Failed => "failed",
+        /// The malware scanner found the file infected. Its objects are
+        /// deleted and it is never served.
+        Infected => "infected",
         Deleted => "deleted",
     }
 }
@@ -298,6 +305,8 @@ crate::code_enum! {
         TextExtraction => "text_extraction",
         /// Deletes the objects of a file past its deletion grace.
         Purge => "purge",
+        /// Scans a new upload for malware before anything else may use it.
+        MalwareScan => "malware_scan",
     }
 }
 

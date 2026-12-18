@@ -21,8 +21,11 @@ use std::collections::{HashMap, HashSet};
 pub use attricat_blueprint::FilePolicy;
 
 mod reclaim;
+mod scan;
 mod staged;
 
+pub use scan::{FileScanFence, FileScanTarget, MalwareScanOutcome};
+pub(super) use scan::{ensure_files_scanned, queue_file_processing, queue_malware_scan};
 pub use staged::StagedUploadResult;
 
 /// A file attribute's local value before and after one write.
@@ -319,7 +322,9 @@ impl AttricatRepository {
             } => Some((*user_id, *extension_id)),
             _ => None,
         };
-        let status = if extension_input.is_some() {
+        let status = if self.upload_scanning {
+            FileStatus::Scanning
+        } else if extension_input.is_some() {
             FileStatus::Ready
         } else {
             FileStatus::Queued
@@ -367,13 +372,10 @@ impl AttricatRepository {
         .bind(extension_input.map(|input| input.1))
         .execute(&mut **transaction)
         .await?;
-        if extension_input.is_none() {
-            sqlx::query("INSERT INTO file_processing_jobs (id, workspace_id, file_id, kind, status) VALUES ($1,$2,$3,$4,$5)")
-                .bind(Uuid::new_v4()).bind(workspace_id).bind(id).bind(FileJobKind::Metadata.as_str()).bind(FileJobStatus::Queued.as_str()).execute(&mut **transaction).await?;
-        }
-        if extension_input.is_none() && is_text_extraction_mime(&file.mime_type) {
-            sqlx::query("INSERT INTO file_processing_jobs (id, workspace_id, file_id, kind, status) VALUES ($1,$2,$3,$4,$5)")
-                .bind(Uuid::new_v4()).bind(workspace_id).bind(id).bind(FileJobKind::TextExtraction.as_str()).bind(FileJobStatus::Queued.as_str()).execute(&mut **transaction).await?;
+        if self.upload_scanning {
+            scan::queue_malware_scan(transaction, workspace_id, id).await?;
+        } else if extension_input.is_none() {
+            scan::queue_file_processing(transaction, workspace_id, id, &file.mime_type).await?;
         }
         Ok(UploadedFile {
             id,
@@ -630,6 +632,7 @@ impl AttricatRepository {
         if live.len() != unique.len() {
             return Err(RepositoryError::NotFound("file"));
         }
+        ensure_files_scanned(transaction, workspace_id, &unique).await?;
         let current = self
             .current_file_ids(transaction, record.id, attribute_id, context_id)
             .await?;
@@ -750,6 +753,10 @@ impl AttricatRepository {
         Ok(files)
     }
 
+    /// Locates a file's original, or one of its variants, for reading.
+    /// Fails with [`RepositoryError::FileScanPending`] or
+    /// [`RepositoryError::FileInfected`] for a file held back by the
+    /// malware scan.
     pub async fn file_object(
         &self,
         file_id: Uuid,
@@ -764,7 +771,13 @@ impl AttricatRepository {
                 "SELECT mime_type, byte_size, display_filename, original_key AS object_key, status, sha256 FROM files WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL",
             ).bind(file_id).bind(workspace_id).fetch_optional(&self.pool).await?,
         };
-        row.ok_or(RepositoryError::NotFound("file"))
+        let row = row.ok_or(RepositoryError::NotFound("file"))?;
+        // The one place file bytes are located: a file waiting for its
+        // malware scan, or found infected, is never read.
+        match scan::unscanned_file_error(file_id, row.status) {
+            Some(error) => Err(error),
+            None => Ok(row),
+        }
     }
 
     /// How text extraction of a file ended, or `None` before it has run.

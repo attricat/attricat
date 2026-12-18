@@ -108,6 +108,8 @@ impl AttricatRepository {
         )
         .bind(file_id).bind(self.workspace_id()).fetch_optional(&mut **transaction).await?;
         let Some((media_type, content_length, checksum_sha256, object_key)) = row else {
+            super::files::ensure_files_scanned(transaction, self.workspace_id(), &[file_id])
+                .await?;
             return Err(artifact_error(
                 "input file is not an approved workspace file",
             ));

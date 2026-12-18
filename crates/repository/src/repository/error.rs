@@ -306,6 +306,13 @@ pub enum RepositoryError {
     InvalidFileReferences,
     #[error("file count is incompatible with the attribute cardinality")]
     FileCardinality,
+    /// The file waits for its malware scan; nothing may use it until the
+    /// scanner finds it clean.
+    #[error("the file is still being checked for malware; try again shortly")]
+    FileScanPending { file_id: Uuid },
+    /// The malware scanner found the file infected; it is never served.
+    #[error("the file was rejected because malware was found in it")]
+    FileInfected { file_id: Uuid },
     #[error("provide exactly one of attribute_id or attribute_code")]
     InvalidAttributeSelector,
     #[error("invalid page: {0}")]

@@ -28,7 +28,9 @@ const FAILED_PURGE_RETRY_AFTER: std::time::Duration = std::time::Duration::from_
 
 impl SystemRepository {
     /// Marks a bounded batch of unreferenced live files deleted, to be purged
-    /// after `grace_seconds`. Returns how many files were marked.
+    /// after `grace_seconds`. Returns how many files were marked. A file
+    /// waiting for its malware scan is kept however long the scanner is
+    /// down; a clean scan restarts its claim window.
     ///
     /// Every writer that adds a file reference locks the live file row first.
     /// Locking candidates here (skipping a file whose reference is being
@@ -42,9 +44,10 @@ impl SystemRepository {
         let mut transaction = self.pool.begin().await?;
         let candidates: Vec<Uuid> = sqlx::query_scalar(AssertSqlSafe(format!(
             // no-workspace-filter: maintenance reclaims unreferenced files of every workspace
-            "SELECT f.id FROM files f WHERE f.deleted_at IS NULL AND {FILE_UNREFERENCED} ORDER BY f.id LIMIT $1 FOR UPDATE OF f SKIP LOCKED"
+            "SELECT f.id FROM files f WHERE f.deleted_at IS NULL AND f.status <> $2 AND {FILE_UNREFERENCED} ORDER BY f.id LIMIT $1 FOR UPDATE OF f SKIP LOCKED"
         )))
         .bind(RECONCILE_BATCH)
+        .bind(FileStatus::Scanning.as_str())
         .fetch_all(&mut *transaction)
         .await?;
         if candidates.is_empty() {
@@ -128,11 +131,15 @@ impl SystemRepository {
             FileJobStatus::Failed,
         ]
         .map(|status| status.as_str().to_owned());
+        // A file held back by its malware scan is never read; a clean scan
+        // queues its extraction itself.
+        let unscanned =
+            [FileStatus::Scanning, FileStatus::Infected].map(|status| status.as_str().to_owned());
         let mut transaction = self.pool.begin().await?;
         let due: Vec<(Uuid, Uuid)> = sqlx::query_as(
             // no-workspace-filter: maintenance backfills text extraction for files of every workspace
             r#"SELECT f.workspace_id, f.id FROM files f
-            WHERE f.deleted_at IS NULL AND f.mime_type = ANY($1)
+            WHERE f.deleted_at IS NULL AND f.mime_type = ANY($1) AND f.status <> ALL($7)
               AND NOT EXISTS (SELECT 1 FROM file_text_extractions e WHERE e.file_id = f.id AND e.extractor_version >= $2
                 AND (e.failure_reason IS DISTINCT FROM $5 OR EXISTS (SELECT 1 FROM file_processing_jobs tj WHERE tj.file_id = f.id AND tj.kind = $3)))
               AND NOT EXISTS (SELECT 1 FROM file_processing_jobs j WHERE j.file_id = f.id AND j.kind = $3 AND j.status = ANY($6))
@@ -145,6 +152,7 @@ impl SystemRepository {
         .bind(RECONCILE_BATCH)
         .bind(TextExtractionFailure::TimedOut.as_str())
         .bind(&blocking_statuses[..])
+        .bind(&unscanned[..])
         .fetch_all(&mut *transaction)
         .await?;
         let mut queued = 0;

@@ -108,6 +108,9 @@ impl AttricatRepository {
                 return Err(RepositoryError::InvalidFileReferences);
             }
         }
+        // Only now that every file is the uploader's own may the error say
+        // which one is held back by its malware scan.
+        ensure_files_scanned(transaction, self.workspace_id.0, &file_ids).await?;
         sqlx::query(
             "UPDATE files SET attachment_expires_at = NULL, staged_upload_user_id = NULL, staged_upload_blueprint_id = NULL, staged_upload_attribute_code = NULL, staged_upload_context_id = NULL, updated_at = now() WHERE id = ANY($1) AND workspace_id = $2",
         )

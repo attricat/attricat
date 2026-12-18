@@ -304,7 +304,8 @@ impl AttricatRepository {
         if authorized as usize != ids.len() {
             return Err(RepositoryError::NotFound("file"));
         }
-        Ok(())
+        let mut connection = self.pool.acquire().await?;
+        super::files::ensure_files_scanned(&mut connection, self.workspace_id.0, ids).await
     }
 
     /// Whether `actor` uploaded the file to one of their conversations and
@@ -541,6 +542,7 @@ impl AttricatRepository {
             if authorized.len() != attachment_ids.len() {
                 return Err(RepositoryError::NotFound("file"));
             }
+            super::files::ensure_files_scanned(&mut tx, workspace_id, attachment_ids).await?;
         }
         self.append_conversation_message_in_tx(
             &mut tx,
