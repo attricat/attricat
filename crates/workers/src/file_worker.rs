@@ -5,7 +5,7 @@
 //! object writes are deliberately idempotent (stable variant keys).
 use attricat_document_text::EXTRACTOR_VERSION;
 use attricat_domain::constants::TEXT_FILE_VARIANT;
-use attricat_domain::states::{FileJobKind, FileJobStatus, FileTextExtractionStatus};
+use attricat_domain::states::{FileJobKind, FileJobStatus, FileStatus, FileTextExtractionStatus};
 use attricat_validation::files::is_text_extraction_mime;
 use std::{
     io::Cursor,
@@ -14,14 +14,17 @@ use std::{
 };
 
 use image::{DynamicImage, GenericImageView, ImageReader};
-use metrics::{counter, gauge};
+use metrics::{counter, gauge, histogram};
 use sha2::Digest;
 use sqlx::{PgPool, Row};
 use tokio::task::JoinSet;
 use tracing::{Instrument, info_span};
 use uuid::Uuid;
 
-use crate::repository::{AttricatRepository, RepositoryError, SystemRepository};
+use crate::malware_scan::{MalwareScanner, ScanError, ScanVerdict};
+use crate::repository::{
+    AttricatRepository, FileScanFence, MalwareScanOutcome, RepositoryError, SystemRepository,
+};
 use crate::storage::{ObjectStore, ObjectStoreError, StoredObject};
 
 const DEFAULT_MAX_PIXELS: u64 = 40_000_000;
@@ -45,6 +48,17 @@ const MAX_BACKOFF_SECONDS: i64 = 300;
 const STORAGE_OUTAGE_RETRY_SECONDS: f64 = 60.0;
 /// Back-off after a failed claim, so a persistent fault does not spin.
 const FAILED_CLAIM_BACKOFF: Duration = Duration::from_secs(1);
+/// The first wait of a malware scan whose scanner is unavailable. Each
+/// further outage doubles it, up to [`MAX_SCANNER_OUTAGE_BACKOFF_SECONDS`].
+const SCANNER_OUTAGE_INITIAL_BACKOFF_SECONDS: f64 = 5.0;
+const MAX_SCANNER_OUTAGE_BACKOFF_SECONDS: f64 = 300.0;
+/// Doublings after which the outage backoff stops growing; it has long
+/// reached its maximum by then, and `power` stays small.
+const MAX_SCANNER_OUTAGE_DOUBLINGS: i32 = 16;
+/// Files nothing may read: waiting for their malware scan, or infected.
+const UNSCANNED_STATUSES: [FileStatus; 2] = [FileStatus::Scanning, FileStatus::Infected];
+/// How long one malware scan may take unless configured otherwise.
+pub const DEFAULT_MALWARE_SCAN_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Debug)]
 pub struct WorkerConfig {
@@ -114,6 +128,9 @@ pub struct FileWorker {
     repository: SystemRepository,
     store: Arc<dyn ObjectStore>,
     config: WorkerConfig,
+    /// Checks new uploads for malware. Without one, scan jobs wait.
+    scanner: Option<Arc<dyn MalwareScanner>>,
+    scan_timeout: Duration,
     last_reconciled: Mutex<Option<Instant>>,
     last_metrics: Mutex<Option<Instant>>,
 }
@@ -125,9 +142,31 @@ impl FileWorker {
             pool,
             store,
             config,
+            scanner: None,
+            scan_timeout: DEFAULT_MALWARE_SCAN_TIMEOUT,
             last_reconciled: Mutex::new(None),
             last_metrics: Mutex::new(None),
         }
+    }
+
+    /// Scans uploads held for a malware scan with `scanner`, giving up on
+    /// one scan, to try it again later, after `timeout`.
+    pub fn with_scanner(mut self, scanner: Arc<dyn MalwareScanner>, timeout: Duration) -> Self {
+        self.scanner = Some(scanner);
+        self.scan_timeout = timeout;
+        self
+    }
+
+    /// Whether the configured scanner answers, or `None` without one. Sets
+    /// the `attricat_file_scanner_ready` gauge.
+    pub async fn scanner_readiness(&self) -> Option<Result<(), ScanError>> {
+        let scanner = self.scanner.as_ref()?;
+        let readiness = match tokio::time::timeout(self.scan_timeout, scanner.readiness()).await {
+            Ok(readiness) => readiness,
+            Err(_) => Err(ScanError::TimedOut(self.scan_timeout)),
+        };
+        gauge!("attricat_file_scanner_ready").set(if readiness.is_ok() { 1.0 } else { 0.0 });
+        Some(readiness)
     }
 
     /// Atomically claims one due or abandoned job. SKIP LOCKED allows multiple
@@ -276,9 +315,21 @@ impl FileWorker {
                 FileJobKind::Purge => self.purge(&job).await,
                 FileJobKind::TextExtraction => self.extract_text(&job).await,
                 FileJobKind::Metadata => self.process_file(&job).await,
+                FileJobKind::MalwareScan => self.scan_file(&job).await,
             };
             match result {
                 Ok(()) => self.complete(&job).await?,
+                // Nothing about the file is known yet, so neither the
+                // outage nor its length may spend the scan's attempts.
+                Err(
+                    error @ (WorkerError::NoScanner
+                    | WorkerError::Scan(ScanError::Unavailable(_) | ScanError::TimedOut(_))),
+                ) => self.defer_scan(&job, &error.to_string()).await?,
+                Err(WorkerError::Scan(ScanError::Storage(
+                    error @ (ObjectStoreError::Unavailable
+                    | ObjectStoreError::TimedOut(_)
+                    | ObjectStoreError::Operation(_)),
+                ))) => self.defer(&job, &error.to_string()).await?,
                 // An outage says nothing about the file, and how long it lasts
                 // must not decide whether the file survives it.
                 Err(WorkerError::Storage(
@@ -363,8 +414,9 @@ impl FileWorker {
         if !still_owned {
             return Err(WorkerError::LeaseLost);
         }
-        let row = sqlx::query("SELECT original_key, mime_type, purpose FROM files WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL FOR UPDATE")
-            .bind(job.file_id).bind(job.workspace_id).fetch_optional(&mut *transaction).await?;
+        // A file held back by its malware scan is never rendered.
+        let row = sqlx::query("SELECT original_key, mime_type, purpose FROM files WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL AND status <> ALL($3) FOR UPDATE")
+            .bind(job.file_id).bind(job.workspace_id).bind(UNSCANNED_STATUSES.map(FileStatus::as_str)).fetch_optional(&mut *transaction).await?;
         let Some(row) = row else {
             transaction.commit().await?;
             return Ok(());
@@ -444,10 +496,11 @@ impl FileWorker {
     /// job failure, and never changes the file's own status.
     async fn extract_text(&self, job: &ClaimedJob) -> Result<(), WorkerError> {
         let row: Option<(String, String)> = sqlx::query_as(
-            "SELECT original_key, mime_type FROM files WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL",
+            "SELECT original_key, mime_type FROM files WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL AND status <> ALL($3)",
         )
         .bind(job.file_id)
         .bind(job.workspace_id)
+        .bind(UNSCANNED_STATUSES.map(FileStatus::as_str))
         .fetch_optional(&self.pool)
         .await?;
         let Some((key, mime)) = row.filter(|(_, mime)| is_text_extraction_mime(mime)) else {
@@ -554,6 +607,85 @@ impl FileWorker {
         Ok(())
     }
 
+    /// Scans a file held for a malware scan and records the verdict. A clean
+    /// file is released to processing; an infected one loses its objects.
+    /// A job retried after recording an infection only deletes them again.
+    async fn scan_file(&self, job: &ClaimedJob) -> Result<(), WorkerError> {
+        let Some(target) = self
+            .repository
+            .malware_scan_target(job.workspace_id, job.file_id)
+            .await?
+        else {
+            return Ok(());
+        };
+        match target.status {
+            FileStatus::Scanning => {}
+            FileStatus::Infected => return self.delete_infected_objects(job).await,
+            _ => return Ok(()),
+        }
+        let scanner = self.scanner.as_ref().ok_or(WorkerError::NoScanner)?;
+        let content = self
+            .store
+            .get_stream(&target.object_key)
+            .await
+            .map_err(WorkerError::Storage)?;
+        let started = Instant::now();
+        let verdict = tokio::time::timeout(self.scan_timeout, scanner.scan(content.stream))
+            .await
+            .unwrap_or(Err(ScanError::TimedOut(self.scan_timeout)));
+        histogram!("attricat_file_malware_scan_duration_seconds")
+            .record(started.elapsed().as_secs_f64());
+        let outcome = match verdict {
+            Ok(ScanVerdict::Clean) => MalwareScanOutcome::Clean,
+            Ok(ScanVerdict::Infected { signature }) => MalwareScanOutcome::Infected {
+                signature,
+                scanner: scanner.name().to_owned(),
+            },
+            Err(error) => {
+                counter!("attricat_file_malware_scans_total", "outcome" => scan_error_outcome(&error))
+                    .increment(1);
+                return Err(WorkerError::Scan(error));
+            }
+        };
+        let infected = matches!(outcome, MalwareScanOutcome::Infected { .. });
+        counter!(
+            "attricat_file_malware_scans_total",
+            "outcome" => if infected { "infected" } else { "clean" }
+        )
+        .increment(1);
+        let recorded = self
+            .repository
+            .record_malware_scan(
+                FileScanFence {
+                    job_id: job.id,
+                    lease_token: job.lease_token,
+                },
+                job.workspace_id,
+                job.file_id,
+                &outcome,
+            )
+            .await?;
+        if recorded && let MalwareScanOutcome::Infected { signature, .. } = &outcome {
+            tracing::warn!(file_id = %job.file_id, workspace_id = %job.workspace_id, %signature, "malware found in an upload; deleting it");
+            self.delete_infected_objects(job).await?;
+        }
+        Ok(())
+    }
+
+    async fn delete_infected_objects(&self, job: &ClaimedJob) -> Result<(), WorkerError> {
+        let keys = self
+            .repository
+            .infected_file_objects(job.workspace_id, job.file_id)
+            .await?;
+        for key in keys {
+            match self.store.delete(&key).await {
+                Ok(()) | Err(ObjectStoreError::NotFound) => {}
+                Err(error) => return Err(WorkerError::Storage(error)),
+            }
+        }
+        Ok(())
+    }
+
     async fn purge(&self, job: &ClaimedJob) -> Result<(), WorkerError> {
         let Some(keys) = self
             .repository
@@ -626,6 +758,20 @@ impl FileWorker {
         Ok(())
     }
 
+    /// Releases a scan whose scanner is unavailable to run again after an
+    /// exponential backoff, without spending its attempt. The file keeps
+    /// waiting, however long the outage lasts.
+    async fn defer_scan(&self, job: &ClaimedJob, error: &str) -> Result<(), sqlx::Error> {
+        let changed = sqlx::query("UPDATE file_processing_jobs SET status = $2, attempts = attempts - 1, outage_retries = outage_retries + 1, available_at = now() + make_interval(secs => LEAST($3 * power(2, LEAST(outage_retries, $4)), $5)), locked_at = NULL, worker_id = NULL, lease_token = NULL, last_error = $6, updated_at = now() WHERE id = $1 AND workspace_id = $9 AND status = 'running' AND worker_id = $7 AND lease_token = $8")
+            .bind(job.id).bind(FileJobStatus::Retryable.as_str()).bind(SCANNER_OUTAGE_INITIAL_BACKOFF_SECONDS).bind(MAX_SCANNER_OUTAGE_DOUBLINGS).bind(MAX_SCANNER_OUTAGE_BACKOFF_SECONDS).bind(error).bind(&self.config.worker_id).bind(job.lease_token).bind(job.workspace_id).execute(&self.pool).await?.rows_affected();
+        if changed != 1 {
+            tracing::warn!(job_id = %job.id, "malware scan lease lost before its deferral could be recorded");
+        }
+        tracing::warn!(job_id = %job.id, file_id = %job.file_id, error, "malware scan deferred");
+        counter!("attricat_file_worker_jobs_failed_total", "terminal" => "false").increment(1);
+        Ok(())
+    }
+
     async fn fail(&self, job: &ClaimedJob, error: &str) -> Result<(), sqlx::Error> {
         let terminal = job.attempts >= self.config.max_attempts;
         let backoff = (1_i64 << job.attempts.min(8)).min(MAX_BACKOFF_SECONDS);
@@ -636,7 +782,8 @@ impl FileWorker {
             tracing::warn!(job_id = %job.id, "file job lease lost before failure could be recorded");
             return Ok(());
         }
-        // Only the metadata job decides whether a file is usable.
+        // Only the metadata job decides whether a file is usable. A failed
+        // malware scan leaves its file waiting for an operator's retry.
         // Unknown kinds are processed as metadata jobs, so they fail as one.
         if terminal
             && FileJobKind::parse(&job.kind).unwrap_or(FileJobKind::Metadata)
@@ -683,6 +830,15 @@ impl FileWorker {
         }
         // Compatibility aggregate retained for existing dashboards.
         gauge!("attricat_file_worker_jobs_queued").set(queued as f64);
+        let (awaiting, oldest_age): (i64, f64) = sqlx::query_as(
+            // no-workspace-filter: an installation-wide metric of uploads waiting for a scan
+            "SELECT count(*)::bigint, COALESCE(extract(epoch FROM (clock_timestamp() - min(created_at))), 0)::float8 FROM files WHERE status = $1",
+        )
+        .bind(FileStatus::Scanning.as_str())
+        .fetch_one(&self.pool)
+        .await?;
+        gauge!("attricat_file_malware_scan_pending").set(awaiting as f64);
+        gauge!("attricat_file_malware_scan_oldest_age_seconds").set(oldest_age.max(0.0));
         Ok(())
     }
 }
@@ -722,6 +878,20 @@ enum WorkerError {
     Storage(#[from] ObjectStoreError),
     #[error("image processing failed: {0}")]
     Image(String),
+    #[error("no malware scanner is configured")]
+    NoScanner,
+    #[error(transparent)]
+    Scan(ScanError),
+}
+
+/// The `outcome` label of a scan that ended without a verdict.
+fn scan_error_outcome(error: &ScanError) -> &'static str {
+    match error {
+        ScanError::Unavailable(_) => "unavailable",
+        ScanError::TimedOut(_) => "timed_out",
+        ScanError::Refused(_) => "refused",
+        ScanError::Storage(_) => "storage_error",
+    }
 }
 
 /// Center-crops to a square and scales it down to at most `max_side` pixels.

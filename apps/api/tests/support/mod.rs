@@ -297,6 +297,25 @@ pub async fn start_server_with_custom_object_store(
     .await
 }
 
+/// A server that holds every new upload for a malware scan, storing files
+/// in `object_store` so a test's file worker can scan them.
+pub async fn start_server_with_upload_scanning(
+    pool: PgPool,
+    object_store: Arc<FakeObjectStore>,
+) -> (String, JoinHandle<()>) {
+    start_configured_server(
+        pool,
+        0,
+        true,
+        object_store,
+        Arc::new(AllowFileAccess),
+        Arc::new(TestMailDelivery::default()),
+        false,
+        |state| state.repository = state.repository.clone().with_upload_scanning(true),
+    )
+    .await
+}
+
 pub async fn start_server_with_file_access_policy(
     pool: PgPool,
     object_store: Arc<FakeObjectStore>,

@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
 use api::{
-    config::Config,
+    config::{Config, FileScannerConfig},
     file_worker::FileWorker,
+    malware_scan::{ClamdScanner, MalwareScanner},
     pool_metrics::{self, DatabasePool, ServiceProcess},
     resource_metrics,
     runtime::{clear_stale_temp_files, ready_object_store, shutdown_signal},
@@ -30,6 +31,7 @@ const SHARED_CONNECTIONS: u32 = 2;
 struct OperationsState {
     pool: PgPool,
     store: Arc<dyn ObjectStore>,
+    worker: Arc<FileWorker>,
     metrics: PrometheusHandle,
     token: Option<Arc<str>>,
 }
@@ -53,11 +55,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .max_connections(concurrency as u32 * CONNECTIONS_PER_JOB + SHARED_CONNECTIONS)
         .connect(config.database.url.expose_secret())
         .await?;
-    let worker = Arc::new(FileWorker::new(
-        pool.clone(),
-        object_store.clone(),
-        file_worker.worker,
-    ));
+    let mut worker = FileWorker::new(pool.clone(), object_store.clone(), file_worker.worker);
+    if let Some(scanning) = config.file_scanning {
+        let scanner: Arc<dyn MalwareScanner> = match scanning.scanner {
+            FileScannerConfig::Clamd { address } => Arc::new(ClamdScanner::new(address)),
+        };
+        tracing::info!(
+            scanner = scanner.name(),
+            "new uploads are scanned for malware"
+        );
+        worker = worker.with_scanner(scanner, scanning.timeout);
+    }
+    let worker = Arc::new(worker);
     let args: Vec<_> = std::env::args().skip(1).collect();
     if let Some(job_id) = args
         .windows(2)
@@ -84,6 +93,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let operations_state = OperationsState {
         pool,
         store: object_store,
+        worker: worker.clone(),
         metrics,
         token: operations_token,
     };
@@ -124,7 +134,12 @@ async fn worker_readiness(State(state): State<OperationsState>) -> Response {
     } else {
         0.0
     });
-    if database.is_ok() && storage.is_ok() {
+    // Without its scanner, the worker cannot release new uploads.
+    let scanner = state.worker.scanner_readiness().await;
+    if let Some(Err(error)) = &scanner {
+        tracing::warn!(%error, "malware scanner is not ready");
+    }
+    if database.is_ok() && storage.is_ok() && !matches!(scanner, Some(Err(_))) {
         (StatusCode::OK, "ready\n").into_response()
     } else {
         (StatusCode::SERVICE_UNAVAILABLE, "not ready\n").into_response()

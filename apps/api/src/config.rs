@@ -56,6 +56,11 @@ const DEFAULT_FILE_WORKER_OPERATIONS_BIND_ADDR: SocketAddr =
     SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 3001);
 const DEFAULT_FILE_WORKER_POLL_MILLISECONDS: u64 = 500;
 const DEFAULT_FILE_WORKER_CONCURRENCY: usize = 4;
+/// The longest a configurable malware-scan timeout may be.
+const MAX_FILE_SCAN_TIMEOUT_SECONDS: u64 = 3600;
+/// `FILE_SCANNER` values.
+const FILE_SCANNER_NONE: &str = "none";
+const FILE_SCANNER_CLAMD: &str = "clamd";
 /// Each job can hold up to two pool connections, so this bounds the worker's
 /// pool well below PostgreSQL's default connection limit.
 pub const MAX_FILE_WORKER_CONCURRENCY: usize = 32;
@@ -168,6 +173,22 @@ pub struct Config {
     pub task_worker: TaskWorkerConfig,
     pub blueprint_migration: BlueprintMigrationBatchConfig,
     pub file_worker: FileWorkerConfig,
+    /// `None` unless `FILE_SCANNER` names a scanner: uploads are then used
+    /// without a malware scan.
+    pub file_scanning: Option<FileScanningConfig>,
+}
+
+/// The malware scanner new uploads wait for. The API holds uploads for it
+/// and the file worker scans them, so both read the same settings.
+pub struct FileScanningConfig {
+    pub scanner: FileScannerConfig,
+    /// How long one scan may take before it is tried again later.
+    pub timeout: Duration,
+}
+
+pub enum FileScannerConfig {
+    /// A ClamAV `clamd` daemon at `address` (`host:port`), over TCP.
+    Clamd { address: String },
 }
 
 pub struct TelemetryConfig {
@@ -592,6 +613,7 @@ impl Config {
             blueprint_migration: BlueprintMigrationBatchConfig::from_values(get)
                 .map_err(|error| format!("invalid blueprint migration configuration: {error}"))?,
             file_worker: file_worker(source)?,
+            file_scanning: file_scanning(source)?,
         })
     }
 }
@@ -961,6 +983,38 @@ fn file_worker(source: &Source) -> Result<FileWorkerConfig, ConfigError> {
             MAX_FILE_WORKER_CONCURRENCY,
         )?,
     })
+}
+
+fn file_scanning(source: &Source) -> Result<Option<FileScanningConfig>, ConfigError> {
+    let address = source.owned("FILE_SCAN_CLAMD_ADDRESS");
+    let scanner = match source.var("FILE_SCANNER").map(str::trim) {
+        None | Some(FILE_SCANNER_NONE) => {
+            if address.is_some() || source.var("FILE_SCAN_TIMEOUT_SECONDS").is_some() {
+                return Err("FILE_SCAN_* settings need FILE_SCANNER=clamd".into());
+            }
+            return Ok(None);
+        }
+        Some(FILE_SCANNER_CLAMD) => FileScannerConfig::Clamd {
+            address: address
+                .filter(|address| !address.trim().is_empty())
+                .ok_or("FILE_SCANNER=clamd needs FILE_SCAN_CLAMD_ADDRESS (host:port)")?,
+        },
+        Some(_) => {
+            return Err(format!(
+                "FILE_SCANNER must be `{FILE_SCANNER_NONE}` or `{FILE_SCANNER_CLAMD}`"
+            )
+            .into());
+        }
+    };
+    let timeout = source.bounded(
+        "FILE_SCAN_TIMEOUT_SECONDS",
+        crate::file_worker::DEFAULT_MALWARE_SCAN_TIMEOUT.as_secs(),
+        MAX_FILE_SCAN_TIMEOUT_SECONDS,
+    )?;
+    Ok(Some(FileScanningConfig {
+        scanner,
+        timeout: Duration::from_secs(timeout),
+    }))
 }
 
 #[cfg(test)]

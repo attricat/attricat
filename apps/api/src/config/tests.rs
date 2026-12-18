@@ -665,3 +665,66 @@ fn two_step_login_and_client_addresses_are_optional() {
         .contains("TRUSTED_CLIENT_IP_HEADER")
     );
 }
+
+#[test]
+fn malware_scanning_is_off_unless_a_scanner_is_named() {
+    let secrets = required_secrets();
+    assert!(load(&secrets, &[]).unwrap().file_scanning.is_none());
+    assert!(
+        load(&secrets, &[("FILE_SCANNER", "none")])
+            .unwrap()
+            .file_scanning
+            .is_none()
+    );
+    let scanning = load(
+        &secrets,
+        &[
+            ("FILE_SCANNER", "clamd"),
+            ("FILE_SCAN_CLAMD_ADDRESS", "clamav:3310"),
+        ],
+    )
+    .unwrap()
+    .file_scanning
+    .unwrap();
+    let FileScannerConfig::Clamd { address } = scanning.scanner;
+    assert_eq!(address, "clamav:3310");
+    assert_eq!(
+        scanning.timeout,
+        crate::file_worker::DEFAULT_MALWARE_SCAN_TIMEOUT
+    );
+    let timeout = load(
+        &secrets,
+        &[
+            ("FILE_SCANNER", "clamd"),
+            ("FILE_SCAN_CLAMD_ADDRESS", "clamav:3310"),
+            ("FILE_SCAN_TIMEOUT_SECONDS", "5"),
+        ],
+    )
+    .unwrap()
+    .file_scanning
+    .unwrap()
+    .timeout;
+    assert_eq!(timeout, Duration::from_secs(5));
+    for (vars, message) in [
+        (&[("FILE_SCANNER", "clamd")][..], "FILE_SCAN_CLAMD_ADDRESS"),
+        (
+            &[("FILE_SCANNER", "virustotal")][..],
+            "FILE_SCANNER must be",
+        ),
+        (
+            &[("FILE_SCAN_CLAMD_ADDRESS", "clamav:3310")][..],
+            "need FILE_SCANNER=clamd",
+        ),
+        (
+            &[
+                ("FILE_SCANNER", "clamd"),
+                ("FILE_SCAN_CLAMD_ADDRESS", "clamav:3310"),
+                ("FILE_SCAN_TIMEOUT_SECONDS", "0"),
+            ][..],
+            "FILE_SCAN_TIMEOUT_SECONDS",
+        ),
+    ] {
+        let error = load(&secrets, vars).err().unwrap().to_string();
+        assert!(error.contains(message), "{error}");
+    }
+}

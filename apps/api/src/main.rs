@@ -61,6 +61,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         task_worker: task_worker_config,
         blueprint_migration: blueprint_migration_config,
         file_worker: _,
+        file_scanning,
     } = {
         let config = Config::load()?;
         config.ensure_mail_configured()?;
@@ -81,6 +82,11 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         tracing::info!("agents are unavailable: the llm_api_key secret is not configured");
     }
 
+    // The file worker scans; the API holds every new upload until it has.
+    let upload_scanning = file_scanning.is_some();
+    if upload_scanning {
+        tracing::info!("new uploads wait for a malware scan");
+    }
     let database_url = database.url.expose_secret();
     let request_pool_connections = database.request_pool_connections;
     let task_pool_connections = database.task_pool_connections;
@@ -126,7 +132,8 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             "automatic migrations disabled; expecting the migrate role to have completed"
         );
     }
-    let bootstrap_repository = AttricatRepository::system(maintenance_pool.clone());
+    let bootstrap_repository =
+        AttricatRepository::system(maintenance_pool.clone()).with_upload_scanning(upload_scanning);
     bootstrap_repository.ensure_builtin_permissions().await?;
     // Give every workspace its default context and system user at startup,
     // including the bootstrap workspace a migration inserts. Scope derivation
@@ -326,8 +333,9 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             extra_root_certificates_pem,
         });
     }
-    let task_repository =
-        AttricatRepository::system(task_pool.clone()).with_cache(query_cache.clone());
+    let task_repository = AttricatRepository::system(task_pool.clone())
+        .with_cache(query_cache.clone())
+        .with_upload_scanning(upload_scanning);
     // Agent provider calls are not safely resumable. On process restart mark
     // any previously running run interrupted before its task can be reclaimed.
     if agent_provider.is_some() {
@@ -417,8 +425,9 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         object_store.clone(),
         shutdown_receiver.clone(),
     );
-    let workflow_repository =
-        AttricatRepository::system(task_pool.clone()).with_cache(query_cache.clone());
+    let workflow_repository = AttricatRepository::system(task_pool.clone())
+        .with_cache(query_cache.clone())
+        .with_upload_scanning(upload_scanning);
     let dispatcher_handles = event_dispatcher::start(
         workflow_repository.clone(),
         rule_runtime::add_to_registry(workflow_runtime::add_to_registry(
@@ -474,7 +483,8 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         listener,
         router(AppState {
             repository: AttricatRepository::system(request_pool.clone())
-                .with_cache(query_cache.clone()),
+                .with_cache(query_cache.clone())
+                .with_upload_scanning(upload_scanning),
             agent_provider,
             official_extension_releases,
             registry,

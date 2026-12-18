@@ -70,6 +70,7 @@ mod image_gallery;
 mod lexicon;
 mod lifecycle_credentials;
 mod lock_when_referenced;
+mod malware_scanning;
 mod membership_revocation;
 mod multi_target_paths;
 mod notifications;

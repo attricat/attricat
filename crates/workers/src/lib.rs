@@ -12,6 +12,7 @@ pub mod event_dispatcher;
 pub mod file_worker;
 mod heartbeat;
 pub mod maintenance;
+pub mod malware_scan;
 mod preparation_backoff;
 pub mod record_import_worker;
 pub mod rule_runtime;
