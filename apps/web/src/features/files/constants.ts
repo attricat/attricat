@@ -77,11 +77,3 @@ export const AVATAR_VARIANT_KIND = 'avatar';
 
 /** API error code for file IDs a write cannot reference or claim. */
 export const invalidFileReferencesCode = 'invalid_file_references';
-/** API error code for a file still waiting for its malware scan. */
-export const fileScanPendingCode = 'file_scan_pending';
-/** API error code for a file the malware scan rejected. */
-export const fileInfectedCode = 'file_infected';
-/** How often a save waiting for staged files' malware scans tries again. */
-export const SCAN_WAIT_INTERVAL = 1_000;
-/** How long a save waits for staged files' malware scans before failing. */
-export const MAX_SCAN_WAIT = 120_000;

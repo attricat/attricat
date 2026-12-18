@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { httpStatus } from '../../api/httpStatus';
-import { ApiRequestError } from '../../api/request';
 import {
   fileInfectedCode,
   fileScanPendingCode,
   MAX_SCAN_WAIT,
+  retryWhileScanning,
   SCAN_WAIT_INTERVAL,
-} from './constants';
-import { retryWhileScanning, scanErrorFileId } from './waitForScan';
+  scanErrorFileId,
+} from './fileScanWait';
+import { httpStatus } from './httpStatus';
+import { ApiRequestError } from './request';
 
 const pending = (fileId: string) =>
   new ApiRequestError(httpStatus.conflict, 'scanning', fileScanPendingCode, {

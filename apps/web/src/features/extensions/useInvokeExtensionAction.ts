@@ -28,7 +28,7 @@ import {
 } from './actions';
 import { extensionCommand, type ExtensionContribution } from './api';
 import { pickFile } from './pickFile';
-import { retryWhileScanning } from '../files/waitForScan';
+import { retryWhileScanning } from '../../api/fileScanWait';
 import { contributionKinds, type ActionOutlet } from './constants';
 import { contributionTitle } from './contributionTitle';
 import { refreshRecord } from './refreshRecord';

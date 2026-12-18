@@ -9,8 +9,12 @@ import { useTranslation } from 'react-i18next';
 import type { NewFileAttributeValue } from '../records/api';
 import { ApiRequestError } from '../../api/request';
 import { uploadStagedFiles } from './api';
-import { fileInfectedCode, invalidFileReferencesCode } from './constants';
-import { retryWhileScanning, scanErrorFileId } from './waitForScan';
+import { invalidFileReferencesCode } from './constants';
+import {
+  fileInfectedCode,
+  retryWhileScanning,
+  scanErrorFileId,
+} from '../../api/fileScanWait';
 import type { PendingFile } from './usePendingFileUploads';
 import { errorMessage } from '../../api/errors';
 

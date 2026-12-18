@@ -1,10 +1,14 @@
 import { z } from 'zod';
-import { ApiRequestError } from '../../api/request';
-import {
-  fileScanPendingCode,
-  MAX_SCAN_WAIT,
-  SCAN_WAIT_INTERVAL,
-} from './constants';
+import { ApiRequestError } from './request';
+
+/** API error code for a file still waiting for its malware scan. */
+export const fileScanPendingCode = 'file_scan_pending';
+/** API error code for a file the malware scan rejected. */
+export const fileInfectedCode = 'file_infected';
+/** How often a save waiting for staged files' malware scans tries again. */
+export const SCAN_WAIT_INTERVAL = 1_000;
+/** How long a save waits for staged files' malware scans before failing. */
+export const MAX_SCAN_WAIT = 120_000;
 
 /** `details` of an error about one file held back by its malware scan. */
 const scannedFileDetailsSchema = z.object({ file_id: z.string() });

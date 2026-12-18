@@ -7,10 +7,10 @@ import { uploadStagedFiles } from './api';
 import {
   fileInfectedCode,
   fileScanPendingCode,
-  invalidFileReferencesCode,
   MAX_SCAN_WAIT,
   SCAN_WAIT_INTERVAL,
-} from './constants';
+} from '../../api/fileScanWait';
+import { invalidFileReferencesCode } from './constants';
 import { useQueuedFileUploads } from './queuedFileUploads';
 import type { PendingFile } from './usePendingFileUploads';
 
