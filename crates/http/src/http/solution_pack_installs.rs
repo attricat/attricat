@@ -1,0 +1,161 @@
+//! The solution-pack catalogue, and installing from it.
+
+use std::collections::BTreeMap;
+
+use axum::{Json, extract::State, http::StatusCode};
+use serde::Deserialize;
+use uuid::Uuid;
+
+use super::{
+    AppState,
+    auth::ScopedRepository,
+    error::ApiError,
+    extractors::{ApiJson, ApiPath, ApiQuery},
+};
+use crate::{
+    repository::{SolutionPackInstall, SolutionPackUndoPreview},
+    solution_pack_installs::{
+        ReviewSolutionPackInstall, SolutionPackCatalogEntry, SolutionPackSources,
+        review_solution_pack_install, solution_pack_catalog,
+    },
+};
+
+fn sources(state: &AppState) -> SolutionPackSources {
+    SolutionPackSources {
+        packs: state.solution_pack_releases.clone(),
+        extensions: state.official_extension_releases.clone(),
+        object_store: state.object_store.clone(),
+    }
+}
+
+pub(super) async fn catalog(
+    State(state): State<AppState>,
+    ScopedRepository(repository): ScopedRepository,
+) -> Result<Json<Vec<SolutionPackCatalogEntry>>, ApiError> {
+    Ok(Json(
+        solution_pack_catalog(&repository, &sources(&state)).await?,
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct CreateInstallRequest {
+    pack_id: String,
+    /// Prefixes by pack ID, for the pack or a prerequisite.
+    #[serde(default)]
+    prefixes: BTreeMap<String, String>,
+    #[serde(default)]
+    include_sample_data: bool,
+}
+
+/// Plans an install for review. Nothing in the catalog changes until it is
+/// started.
+pub(super) async fn create(
+    State(state): State<AppState>,
+    ScopedRepository(repository): ScopedRepository,
+    ApiJson(input): ApiJson<CreateInstallRequest>,
+) -> Result<(StatusCode, Json<SolutionPackInstall>), ApiError> {
+    refuse_in_demo(&state)?;
+    let install = review_solution_pack_install(
+        &repository,
+        &sources(&state),
+        &ReviewSolutionPackInstall {
+            pack_id: input.pack_id,
+            prefixes: input.prefixes,
+            include_sample_data: input.include_sample_data,
+        },
+    )
+    .await?;
+    Ok((StatusCode::CREATED, Json(install)))
+}
+
+/// Starts a reviewed install, or a failed one again, in the background.
+pub(super) async fn start(
+    State(state): State<AppState>,
+    ScopedRepository(repository): ScopedRepository,
+    ApiPath(install_id): ApiPath<Uuid>,
+) -> Result<(StatusCode, Json<SolutionPackInstall>), ApiError> {
+    refuse_in_demo(&state)?;
+    Ok((
+        StatusCode::ACCEPTED,
+        Json(repository.start_solution_pack_install(install_id).await?),
+    ))
+}
+
+pub(super) async fn get(
+    ScopedRepository(repository): ScopedRepository,
+    ApiPath(install_id): ApiPath<Uuid>,
+) -> Result<Json<SolutionPackInstall>, ApiError> {
+    repository
+        .get_solution_pack_install(install_id)
+        .await?
+        .map(Json)
+        .ok_or_else(|| ApiError::not_found("solution-pack install"))
+}
+
+pub(super) async fn list(
+    ScopedRepository(repository): ScopedRepository,
+    ApiQuery(query): ApiQuery<super::solution_packs::ListApplicationsQuery>,
+) -> Result<Json<Vec<SolutionPackInstall>>, ApiError> {
+    let (limit, offset) = query.bounds()?;
+    Ok(Json(
+        repository
+            .list_solution_pack_installs(limit, offset)
+            .await?,
+    ))
+}
+
+#[derive(Deserialize)]
+pub(super) struct UndoPreviewQuery {
+    /// Also cover the packs installed along with this one.
+    #[serde(default)]
+    include_prerequisites: bool,
+}
+
+/// What undoing an applied pack would remove, and what stands in the way.
+pub(super) async fn preview_undo(
+    ScopedRepository(repository): ScopedRepository,
+    ApiPath(application_id): ApiPath<Uuid>,
+    ApiQuery(query): ApiQuery<UndoPreviewQuery>,
+) -> Result<Json<SolutionPackUndoPreview>, ApiError> {
+    Ok(Json(
+        repository
+            .preview_solution_pack_undo(application_id, query.include_prerequisites)
+            .await?,
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct UndoRequest {
+    #[serde(default)]
+    include_prerequisites: bool,
+    /// The preview being confirmed.
+    fingerprint: String,
+}
+
+pub(super) async fn undo(
+    State(state): State<AppState>,
+    ScopedRepository(repository): ScopedRepository,
+    ApiPath(application_id): ApiPath<Uuid>,
+    ApiJson(input): ApiJson<UndoRequest>,
+) -> Result<Json<SolutionPackUndoPreview>, ApiError> {
+    refuse_in_demo(&state)?;
+    Ok(Json(
+        repository
+            .undo_solution_pack(
+                application_id,
+                input.include_prerequisites,
+                &input.fingerprint,
+            )
+            .await?,
+    ))
+}
+
+/// Demo visitors share one workspace and cannot undo what a pack adds.
+fn refuse_in_demo(state: &AppState) -> Result<(), ApiError> {
+    if state.demo_mode {
+        return Err(ApiError::disabled_in_demo());
+    }
+    Ok(())
+}

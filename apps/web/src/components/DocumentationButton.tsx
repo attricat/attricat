@@ -1,17 +1,24 @@
 import { Button } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { useDocumentationUrl } from '../app/documentation';
+import {
+  useDocumentationUrl,
+  type DocumentationPage,
+} from '../app/documentation';
 import { NewTabIcon } from './NewTabIcon';
 import { DocumentationIcon } from './systemIcons';
 
-/** Opens the documentation's home page in a new tab. */
-export const DocumentationButton = () => {
+/** Opens a documentation page, the home page by default, in a new tab. */
+export const DocumentationButton = ({
+  page = 'home',
+}: {
+  page?: DocumentationPage;
+}) => {
   const { t } = useTranslation();
   const documentationUrl = useDocumentationUrl();
   return (
     <Button
       endIcon={<NewTabIcon />}
-      href={documentationUrl('home')}
+      href={documentationUrl(page)}
       rel="noopener noreferrer"
       startIcon={<DocumentationIcon />}
       sx={{ whiteSpace: 'nowrap' }}

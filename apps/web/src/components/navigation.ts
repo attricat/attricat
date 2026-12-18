@@ -13,6 +13,7 @@ import {
   ProfileIcon,
   ReusableAttributeIcon,
   RuleIcon,
+  SolutionPackIcon,
   SystemHealthIcon,
   WorkflowIcon,
   WorkspaceIcon,
@@ -48,6 +49,7 @@ export const navigationRoutes = {
   manage: '/manage',
   profile: '/profile',
   rules: '/manage/rules',
+  solutions: '/manage/solutions',
   systemHealth: '/manage/system-health',
   reusableAttributes: '/manage/reusable-attributes',
   workflows: '/manage/workflows',
@@ -89,6 +91,14 @@ export const inboxNavigationItem = {
 
 // Items are listed by purpose; navigation labels each group.
 const managementNavigationItems = [
+  {
+    descriptionKey: 'management.solutionsDescription',
+    group: 'dataModel',
+    icon: SolutionPackIcon,
+    labelKey: 'navigation.solutions',
+    to: navigationRoutes.solutions,
+    anyOf: [capabilities.solutionPacksManage],
+  },
   {
     descriptionKey: 'management.blueprintsDescription',
     group: 'dataModel',

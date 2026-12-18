@@ -349,9 +349,12 @@ pub use search_scope::{
 };
 pub use solution_packs::SolutionPackCheckResult;
 pub use solution_packs::{
-    CreateSolutionPackPlanRequest, PlannedExtensionInstall, SolutionPackApplication,
-    SolutionPackApplicationSummary, SolutionPackCheckRun, SolutionPackCheckRunSummary,
-    SolutionPackPlan,
+    CreateSolutionPackPlanRequest, NewSolutionPackInstallPack, PlannedExtensionInstall,
+    SolutionPackApplication, SolutionPackApplicationSummary, SolutionPackCheckRun,
+    SolutionPackCheckRunSummary, SolutionPackInstall, SolutionPackInstallPack,
+    SolutionPackInstallRun, SolutionPackPlan, SolutionPackPlanSource, SolutionPackUndoBlocker,
+    SolutionPackUndoBlockerKind, SolutionPackUndoPack, SolutionPackUndoPreview,
+    SolutionPackUndoRecords, SolutionPackUndoResource,
 };
 pub use status::{
     ApprovalCause, RECORD_CONTROL_PAGE_SIZE, RecordApproval, StatusTransitionAccess,

@@ -14,6 +14,7 @@ export const capabilities = {
   workspaceManage: 'workspace_manage',
   extensionsRead: 'extensions_read',
   extensionsManage: 'extensions_manage',
+  solutionPacksManage: 'solution_packs_manage',
   workflowsRead: 'workflows_read',
   workflowsManage: 'workflows_manage',
   rulesRead: 'rules_read',

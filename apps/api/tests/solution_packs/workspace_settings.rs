@@ -871,7 +871,7 @@ async fn duplicate_system_and_workspace_role_codes_remain_valid_for_navigation(p
     server.abort();
 }
 
-pub(super) fn archive_with_lexicon() -> Vec<u8> {
+pub(crate) fn archive_with_lexicon() -> Vec<u8> {
     let lexicon = serde_json::to_vec(&json!({
         "format_version": 1,
         "kind": "lexicon",

@@ -15,6 +15,7 @@ export { ChartColumnIcon as DataHealthIcon } from 'lucide-react';
 export { CompassIcon as ExplorerIcon } from 'lucide-react';
 export { PuzzleIcon as ExtensionIcon } from 'lucide-react';
 export { FileOutputIcon as ExportIcon } from 'lucide-react';
+export { PackageIcon as SolutionPackIcon } from 'lucide-react';
 export { PlugIcon as ExtensionConnectionIcon } from 'lucide-react';
 export { WebhookIcon as ExtensionWebhookIcon } from 'lucide-react';
 export { KeySquareIcon as ExtensionSecretIcon } from 'lucide-react';

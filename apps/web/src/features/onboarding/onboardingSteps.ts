@@ -3,6 +3,7 @@ import {
   BlueprintIcon,
   ContextIcon,
   ExtensionIcon,
+  SolutionPackIcon,
   WorkspaceIcon,
 } from '../../components/systemIcons';
 import { capabilities } from '../auth/capabilities';
@@ -11,6 +12,7 @@ export type OnboardingCapabilities = {
   blueprints_write?: boolean;
   extensions_read?: boolean;
   members_manage?: boolean;
+  solution_packs_manage?: boolean;
 };
 
 type OnboardingStep = {
@@ -24,10 +26,20 @@ type OnboardingStep = {
     | '/manage/blueprints/new'
     | '/manage/contexts'
     | '/manage/workspace/invitations'
-    | '/manage/extensions';
+    | '/manage/extensions'
+    | '/manage/solutions';
 };
 
 const onboardingSteps: readonly OnboardingStep[] = [
+  {
+    actionKey: 'onboarding.steps.solution.action',
+    capability: capabilities.solutionPacksManage,
+    descriptionKey: 'onboarding.steps.solution.description',
+    documentationPage: 'solutionPacks',
+    icon: SolutionPackIcon,
+    titleKey: 'onboarding.steps.solution.title',
+    to: '/manage/solutions',
+  },
   {
     actionKey: 'onboarding.steps.blueprint.action',
     capability: capabilities.blueprintsWrite,

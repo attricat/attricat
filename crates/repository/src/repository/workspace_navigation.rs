@@ -454,6 +454,28 @@ impl AttricatRepository {
         Ok(())
     }
 
+    /// Removes `sections` from the declared ones. The caller holds the
+    /// workspace lock and has moved every shortcut out of them.
+    pub(super) async fn remove_explore_navigation_sections_in_transaction(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        workspace_id: Uuid,
+        sections: &[String],
+    ) -> Result<(), RepositoryError> {
+        if sections.is_empty() {
+            return Ok(());
+        }
+        sqlx::query(
+            "UPDATE workspaces SET settings = jsonb_set(settings, ARRAY[$1], (settings->$1) - $2::text[]) WHERE id = $3 AND deleted_at IS NULL AND jsonb_typeof(settings->$1) = 'array'",
+        )
+        .bind(SECTIONS_SETTING)
+        .bind(sections)
+        .bind(workspace_id)
+        .execute(&mut **tx)
+        .await?;
+        Ok(())
+    }
+
     pub(super) async fn write_explore_navigation_in_transaction(
         &self,
         tx: &mut Transaction<'_, Postgres>,

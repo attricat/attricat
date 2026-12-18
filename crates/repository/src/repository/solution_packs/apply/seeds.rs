@@ -36,7 +36,7 @@ impl AttricatRepository {
                     "persisted workspace setting step is invalid".into(),
                 ));
             }
-            if step.target_code == "explore_navigation" {
+            if step.target_code == EXPLORE_NAVIGATION_TARGET {
                 let desired = parse_explore_navigation_payload(
                     step.normalized_payload.clone().ok_or_else(|| {
                         RepositoryError::InvalidSolutionPackPlan(
@@ -125,7 +125,7 @@ impl AttricatRepository {
                     }),
                     Vec::new(),
                 )
-            } else if step.target_code == "extension_layout" {
+            } else if step.target_code == EXTENSION_LAYOUT_TARGET {
                 let desired = parse_extension_layout_payload(
                     step.normalized_payload.clone().ok_or_else(|| {
                         RepositoryError::InvalidSolutionPackPlan(

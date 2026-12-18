@@ -15,5 +15,6 @@ pub mod maintenance;
 mod preparation_backoff;
 pub mod rule_runtime;
 pub mod solution_pack_housekeeping;
+pub mod solution_pack_install_worker;
 pub mod task_worker;
 pub mod workflow_runtime;

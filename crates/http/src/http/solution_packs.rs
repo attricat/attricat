@@ -17,7 +17,7 @@ use super::{
     pagination::page_bounds,
 };
 use crate::{
-    repository::{CreateSolutionPackPlanRequest, SolutionPackPlan},
+    repository::{CreateSolutionPackPlanRequest, SolutionPackPlan, SolutionPackPlanSource},
     solution_pack_extensions::{
         SolutionPackExtensionError, install_planned_extensions, resolve_official_extensions,
     },
@@ -335,6 +335,7 @@ pub(super) async fn create_plan(
                 context_mappings: &context_mappings,
                 include_sample_data: query.include_sample_data,
                 official_extensions: &official_extensions,
+                source: SolutionPackPlanSource::LocalArchive,
             },
             state.object_store.as_ref(),
         )
@@ -579,7 +580,7 @@ const DEFAULT_HISTORY_PAGE_SIZE: i64 = 25;
 const MAX_HISTORY_PAGE_SIZE: i64 = 100;
 
 impl ListApplicationsQuery {
-    fn bounds(&self) -> Result<(i64, i64), ApiError> {
+    pub(super) fn bounds(&self) -> Result<(i64, i64), ApiError> {
         page_bounds(
             self.limit,
             self.offset,

@@ -460,12 +460,14 @@ pub(super) fn materialize_plan(
     identity: (Uuid, Uuid),
     pack: &ValidatedSolutionPack,
     prefix: &str,
-    publication: BlueprintPublication,
+    // How the blueprints are published and whether samples are included.
+    choices: (BlueprintPublication, bool),
     timestamps: (DateTime<Utc>, DateTime<Utc>),
-    include_sample_data: bool,
+    source: SolutionPackPlanSource<'_>,
     draft: &SolutionPackPlanDraft,
 ) -> SolutionPackPlan {
     let (id, workspace_id) = identity;
+    let (publication, include_sample_data) = choices;
     let (created_at, expires_at) = timestamps;
     let manifest = pack.manifest();
     let mappings = draft
@@ -527,8 +529,8 @@ pub(super) fn materialize_plan(
     SolutionPackPlan {
         id,
         workspace_id,
-        source_kind: "local_archive".to_owned(),
-        source_metadata: serde_json::json!({"side_loaded": true}),
+        source_kind: source.kind().as_str().to_owned(),
+        source_metadata: source.metadata(),
         archive_sha256: pack.archive_sha256().to_owned(),
         manifest_version: i64::from(manifest.manifest_version),
         pack_id: manifest.id.clone(),
@@ -1018,6 +1020,7 @@ impl AttricatRepository {
             context_mappings: requested_context_mappings,
             include_sample_data,
             official_extensions,
+            source,
         } = request;
         if include_sample_data && pack.sample_data().is_none() {
             return Err(RepositoryError::InvalidSolutionPackPlan(
@@ -1215,9 +1218,9 @@ impl AttricatRepository {
             (id, workspace_id),
             pack,
             prefix,
-            publication,
+            (publication, include_sample_data),
             (created_at, expires_at),
-            include_sample_data,
+            source,
             &draft,
         );
         for requirement in &mut plan.extension_requirements {
@@ -1237,13 +1240,14 @@ impl AttricatRepository {
             ));
         }
         sqlx::query(
-            "INSERT INTO solution_pack_plans (id, workspace_id, actor_user_id, actor_token_id, source_kind, source_metadata, archive_sha256, manifest_version, pack_id, pack_name, pack_version, pack_description, host_api, prefix, blueprint_publication, ready, created_at, expires_at, readme_markdown, release_notes_markdown, setup_checklist, sample_data_selected, sample_declaration_sha256, sample_record_count, sample_automation_warning) VALUES ($1, $2, $3, $4, 'local_archive', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)",
+            "INSERT INTO solution_pack_plans (id, workspace_id, actor_user_id, actor_token_id, source_kind, source_metadata, archive_sha256, manifest_version, pack_id, pack_name, pack_version, pack_description, host_api, prefix, blueprint_publication, ready, created_at, expires_at, readme_markdown, release_notes_markdown, setup_checklist, sample_data_selected, sample_declaration_sha256, sample_record_count, sample_automation_warning) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)",
         )
         .bind(id)
         .bind(workspace_id)
         .bind(actor_user_id)
         .bind(actor_token_id)
-        .bind(serde_json::json!({"side_loaded": true}))
+        .bind(source.kind().as_str())
+        .bind(source.metadata())
         .bind(pack.archive_sha256())
         .bind(i64::from(manifest.manifest_version))
         .bind(&manifest.id)

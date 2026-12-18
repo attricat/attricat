@@ -283,6 +283,9 @@ pub struct ExtensionsConfig {
     /// Development only: solution packs install locally built extensions
     /// from this directory. Requires `ATTRICAT_DEVTOOLS`.
     pub local_extensions_dir: Option<String>,
+    /// Development only: the solution pack catalogue is read from this
+    /// directory's `registry.json`. Requires `ATTRICAT_DEVTOOLS`.
+    pub local_packs_dir: Option<String>,
     /// AES-256 key encrypting extension connection credentials; without it
     /// connections cannot be created or used.
     pub credential_key: Option<[u8; 32]>,
@@ -407,6 +410,11 @@ impl Config {
             return Err(
                 "SOLUTION_PACK_LOCAL_EXTENSIONS_DIR requires ATTRICAT_DEVTOOLS=true".into(),
             );
+        }
+
+        let local_packs_dir = source.owned("SOLUTION_PACK_LOCAL_PACKS_DIR");
+        if local_packs_dir.is_some() && !devtools_enabled {
+            return Err("SOLUTION_PACK_LOCAL_PACKS_DIR requires ATTRICAT_DEVTOOLS=true".into());
         }
 
         Ok(Self {
@@ -536,6 +544,7 @@ impl Config {
                     source.var("EXTENSION_DENYLIST"),
                 )?,
                 local_extensions_dir,
+                local_packs_dir,
                 credential_key: credential_key(source)?,
                 public_file_base_url: deployment_url(source, web_url, "EXTENSION_PUBLIC_FILE_BASE_URL", PUBLIC_FILE_PATH)
                     .map(|value| {

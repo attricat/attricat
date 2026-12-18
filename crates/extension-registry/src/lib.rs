@@ -15,6 +15,13 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 use thiserror::Error;
 
+mod solution_packs;
+
+pub use solution_packs::{
+    ATTRICAT_VERSION, DiscoveredSolutionPack, RegistryPrerequisite, ReviewedSolutionPackVersion,
+    parse_solution_packs,
+};
+
 pub const DEFAULT_OFFICIAL_REGISTRY: &str = "attricat/attricat-extensions";
 /// The `registry_version` this host reads. Version 2 made `versions` required.
 const REGISTRY_INDEX_VERSION: u32 = 2;
@@ -159,11 +166,7 @@ impl ReviewedVersion {
             && self.host_api.len() <= MAX_REGISTRY_HOST_API_BYTES
             && Version::parse(&self.version).is_ok()
             && VersionReq::parse(&self.host_api).is_ok()
-            && self.sha256.len() == SHA256_HEX_BYTES
-            && self
-                .sha256
-                .bytes()
-                .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+            && valid_sha256_hex(&self.sha256)
     }
     /// The version, when its `host_api` range accepts this host.
     fn compatible_version(&self) -> Option<Version> {
@@ -173,6 +176,12 @@ impl ReviewedVersion {
             .filter(|range| range.matches(&host))?;
         Version::parse(&self.version).ok()
     }
+}
+fn valid_sha256_hex(value: &str) -> bool {
+    value.len() == SHA256_HEX_BYTES
+        && value
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 fn valid_reviewed_versions(versions: &[ReviewedVersion]) -> bool {
     let mut seen = std::collections::HashSet::new();
@@ -383,12 +392,19 @@ async fn read_capped(mut response: Response, limit: usize) -> Result<Vec<u8>, Re
     Ok(bytes)
 }
 
-/// Whether bytes match an asset's digest. An asset without one, or in a form
-/// this does not know, has nothing to check against.
+/// Whether bytes match a release asset's digest. An asset without one, or in a
+/// form this does not know, has nothing to check against.
+#[cfg(test)]
 fn matches_digest(bytes: &[u8], digest: Option<&str>) -> bool {
-    digest
-        .and_then(|digest| digest.strip_prefix(SHA256_DIGEST_PREFIX))
-        .is_none_or(|expected| hex::encode(Sha256::digest(bytes)).eq_ignore_ascii_case(expected))
+    matches_sha256(
+        bytes,
+        digest.and_then(|digest| digest.strip_prefix(SHA256_DIGEST_PREFIX)),
+    )
+}
+
+/// Whether bytes have the expected SHA-256, when one is known.
+fn matches_sha256(bytes: &[u8], sha256: Option<&str>) -> bool {
+    sha256.is_none_or(|expected| hex::encode(Sha256::digest(bytes)).eq_ignore_ascii_case(expected))
 }
 
 /// Parses and validates a `registry.json` document. Any invalid entry rejects
@@ -497,6 +513,10 @@ impl GitHubRegistry {
         &self,
         source: &GitHubRepository,
     ) -> Result<Vec<DiscoveredExtension>, RegistryError> {
+        parse_index(source, &self.registry_index(source).await?)
+    }
+    /// The `registry.json` on the source's default branch.
+    async fn registry_index(&self, source: &GitHubRepository) -> Result<Vec<u8>, RegistryError> {
         let url = self
             .raw_origin
             .join(&format!(
@@ -505,8 +525,7 @@ impl GitHubRegistry {
             ))
             .expect("validated repository path");
         let response = self.fetch(url).await?;
-        let bytes = read_capped(response, MAX_REGISTRY_INDEX_BYTES).await?;
-        parse_index(source, &bytes)
+        read_capped(response, MAX_REGISTRY_INDEX_BYTES).await
     }
     pub async fn extension_details(
         &self,
@@ -620,6 +639,21 @@ impl GitHubRegistry {
         {
             return Err(RegistryError::InvalidResponse);
         }
+        let digest = release.asset.digest.as_deref();
+        self.download_checked(
+            url,
+            digest.and_then(|digest| digest.strip_prefix(SHA256_DIGEST_PREFIX)),
+        )
+        .await
+    }
+
+    /// Downloads a release archive and compares it with its SHA-256, when one
+    /// is known.
+    async fn download_checked(
+        &self,
+        url: Url,
+        sha256: Option<&str>,
+    ) -> Result<Vec<u8>, RegistryError> {
         let response = self
             .asset_client
             .get(url)
@@ -630,7 +664,7 @@ impl GitHubRegistry {
             return Err(RegistryError::Unavailable);
         }
         let bytes = read_capped(response, MAX_EXTENSION_ARCHIVE_BYTES).await?;
-        if !matches_digest(&bytes, release.asset.digest.as_deref()) {
+        if !matches_sha256(&bytes, sha256) {
             return Err(RegistryError::DigestMismatch);
         }
         Ok(bytes)

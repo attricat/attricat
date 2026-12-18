@@ -37,7 +37,7 @@ Brak zalogowania lub wygasła sesja zwraca `401`. Zalogowana osoba bez uprawnien
 | `workflows.manage` | Tworzenie, publikowanie, włączanie, uruchamianie i ponawianie przepływów pracy. | ✓ | ✓ | | |
 | `extensions.read` | Przeglądanie rejestrów rozszerzeń i zainstalowanych rozszerzeń wraz z ich stanem eksportu, połączeniami (bez sekretów) i limitami żądań. | ✓ | ✓ | | |
 | `extensions.manage` | Instalowanie, konfigurowanie, przyznawanie uprawnień, włączanie i usuwanie rozszerzeń; rejestry, układ, sekrety, operacje i zadania konektorów; połączenia, limity żądań, ponawianie eksportu i ponowna synchronizacja. | ✓ | ✓ | | |
-| `solution_packs.manage` | Sprawdzanie, planowanie i stosowanie pakietów rozwiązań; zasoby prezentacyjne. | ✓ | ✓ | | |
+| `solution_packs.manage` | Instalowanie, sprawdzanie, planowanie, stosowanie i wycofywanie pakietów rozwiązań; zasoby prezentacyjne. | ✓ | ✓ | | |
 | `files.hold` | Zakładanie i zwalnianie jawnych blokad retencji plików. | ✓ | ✓ | | |
 | `records.unlock` | Pomijanie kontroli statusu: odblokowywanie rekordu, którego status go blokuje, przez zmianę na dowolny status, poza przejściami schematu, oraz wykonywanie przejść, które rozdzielenie obowiązków zostawia innej osobie. | ✓ | ✓ | | |
 
