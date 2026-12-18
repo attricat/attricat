@@ -1275,8 +1275,10 @@ A completed install cannot be abandoned
 The workspace may have no owner yet, so installs act as the operator: their
 audit events have no actor user, the action `solution_pack.operator_install`,
 and `metadata.actor` set to `operator` with the `pack_id` and `pack_version`.
-Sample records carry the `attricat.sample` system tag like any pack's samples;
-see [sample data](solution-pack-sample-data.md).
+Sample records carry the `attricat.sample` system tag like any pack's samples,
+so they install past a [record limit](#workspace-usage) and do not count toward
+it until someone keeps one as real data; see
+[sample data](solution-pack-sample-data.md).
 
 ### Agent usage and budget
 

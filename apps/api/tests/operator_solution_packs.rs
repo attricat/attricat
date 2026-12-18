@@ -179,6 +179,16 @@ async fn a_deployment_without_a_catalog_offers_nothing(pool: PgPool) {
 async fn an_install_applies_the_pack_once_and_as_the_operator(pool: PgPool) {
     let (base, server, _directory) = start(&pool).await;
     let workspace = second_workspace(&pool).await;
+    // A workspace allowed no records still takes the pack's sample data,
+    // which does not count toward the limit.
+    let limited = operator(
+        &base,
+        Method::PUT,
+        &format!("workspaces/{workspace}/usage-limits"),
+        Some(json!({ "record_limit": 0, "file_bytes_limit": null })),
+    )
+    .await;
+    assert_eq!(limited.status(), StatusCode::OK);
 
     let started = install(&base, workspace, SAMPLE_PACK, true).await;
     assert_eq!(started.status(), StatusCode::CREATED);
@@ -213,6 +223,13 @@ async fn an_install_applies_the_pack_once_and_as_the_operator(pool: PgPool) {
             .unwrap();
     assert_eq!(samples.len(), 1);
     assert!(samples[0].iter().any(|tag| tag == "attricat.sample"));
+    let usage: Value = operator(&base, Method::GET, &format!("workspaces/{workspace}"), None)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(usage["usage"]["records"]["used"], 0, "{usage}");
+    assert_eq!(usage["usage"]["records"]["limit"], 0);
 
     // A repeated request returns the same install and changes nothing.
     let before = fingerprint(&pool, workspace).await;
