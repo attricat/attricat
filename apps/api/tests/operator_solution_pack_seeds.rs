@@ -354,3 +354,118 @@ async fn the_catalog_names_the_packs_a_pack_needs_first(pool: PgPool) {
     );
     server.abort();
 }
+
+/// Built pack archives, from `ATTRICAT_SOLUTION_PACK_ARCHIVES` and the
+/// directories below it, by file name.
+fn pack_archives() -> Vec<(String, Vec<u8>)> {
+    fn collect(directory: &std::path::Path, found: &mut Vec<(String, Vec<u8>)>) {
+        for entry in std::fs::read_dir(directory).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                collect(&path, found);
+            } else if let Some(name) = path.file_name().and_then(|name| name.to_str())
+                && name.ends_with(".tar.zst")
+            {
+                found.push((name.to_owned(), std::fs::read(&path).unwrap()));
+            }
+        }
+    }
+    let directory = std::env::var("ATTRICAT_SOLUTION_PACK_ARCHIVES")
+        .expect("set ATTRICAT_SOLUTION_PACK_ARCHIVES to a directory of built pack archives");
+    let mut found = Vec::new();
+    collect(std::path::Path::new(&directory), &mut found);
+    found.sort();
+    assert!(!found.is_empty(), "no .tar.zst archives below {directory}");
+    found
+}
+
+/// Installs each built pack that needs no other pack and no extension into
+/// a new workspace, as a control plane would at signup, with its sample data.
+/// Opt-in, because the packs are published outside this repository:
+/// `ATTRICAT_SOLUTION_PACK_ARCHIVES=<dir> cargo test -p api --test integration
+/// operator_installs_built_packs -- --ignored`.
+#[ignore = "needs ATTRICAT_SOLUTION_PACK_ARCHIVES"]
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn operator_installs_built_packs(pool: PgPool) {
+    let archives = pack_archives()
+        .into_iter()
+        .enumerate()
+        .map(|(index, (file, archive))| (file, format!("pack{index}"), archive))
+        .collect::<Vec<_>>();
+    let directory = CatalogDir::with_archives(
+        &archives
+            .iter()
+            .map(|(file, prefix, archive)| {
+                (
+                    file.as_str(),
+                    prefix.as_str(),
+                    ["Pack", "Pakiet"],
+                    archive.clone(),
+                )
+            })
+            .collect::<Vec<_>>(),
+    );
+    let offered = directory.catalog();
+    let mail = Arc::new(TestMailDelivery::default());
+    let (base, server) =
+        start_configured_session_server(pool.clone(), mail, move |state: &mut AppState| {
+            state.operator_token = Some(OperatorToken::new(OPERATOR_SECRET));
+            state.solution_pack_catalog = offered;
+        })
+        .await;
+    let catalog: Value = operator(&base, Method::GET, "solution-packs/catalog", None)
+        .await
+        .json()
+        .await
+        .unwrap();
+    let mut installed = Vec::new();
+    for (index, pack) in catalog.as_array().unwrap().iter().enumerate() {
+        let pack_id = pack["id"].as_str().unwrap();
+        if !pack["prerequisites"].as_array().unwrap().is_empty() {
+            eprintln!("{pack_id}: skipped, needs {}", pack["prerequisites"]);
+            continue;
+        }
+        let workspace = Uuid::new_v4();
+        let owner = format!("owner{index}@example.test");
+        let created = put_workspace(
+            &base,
+            workspace,
+            &workspace_body(&format!("pack{index}.example"), &owner),
+        )
+        .await;
+        assert_eq!(created.status(), StatusCode::CREATED);
+        let started = install(&base, workspace, pack_id, pack["sample_data"] == true).await;
+        if started.status() != StatusCode::CREATED {
+            let refusal: Value = started.json().await.unwrap();
+            let blocked_by_extension =
+                refusal["error"]["details"]["findings"]["extension_requirements"]
+                    .as_array()
+                    .is_some_and(|blocked| !blocked.is_empty());
+            assert!(blocked_by_extension, "{pack_id}: {refusal}");
+            eprintln!("{pack_id}: skipped, needs an extension this test has no registry for");
+            continue;
+        }
+        let started: Value = started.json().await.unwrap();
+        let done = finished(&base, workspace, started["id"].as_str().unwrap()).await;
+        assert_eq!(done["state"], "completed", "{pack_id}: {done}");
+        assert_eq!(done["errors"], json!([]), "{pack_id}: {done}");
+        let owner = user_id(&pool, &owner).await;
+        let searches = saved_searches(&pool, workspace).await;
+        let seeded: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM solution_pack_application_steps WHERE workspace_id = $1 AND resource_kind = 'saved_search'",
+        )
+        .bind(workspace)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(searches.len() as i64, seeded, "{pack_id}");
+        for (search_owner, visibility, _) in &searches {
+            assert_eq!(*search_owner, owner, "{pack_id}");
+            assert_eq!(visibility, "workspace", "{pack_id}");
+        }
+        eprintln!("{pack_id}: completed with {seeded} saved searches");
+        installed.push(pack_id.to_owned());
+    }
+    assert!(!installed.is_empty());
+    server.abort();
+}
