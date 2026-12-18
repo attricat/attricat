@@ -148,5 +148,15 @@ perf profile="smoke": _assert-env
     command -v k6 >/dev/null || { echo "Install k6 before running performance tests." >&2; exit 1; }
     ATTRICAT_SERVER="$ATTRICAT_API_URL" PERF_PROFILE="{{profile}}" k6 run perf/explorer.js
 
+# Multi-workspace load test: `setup` creates the workspaces and catalogs, `run`
+# drives users and writes a report. See docs/performance-validation.md.
+perf-saas step="run": _assert-env
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export ATTRICAT_OPERATOR_TOKEN="${ATTRICAT_OPERATOR_TOKEN:-$(cat .secrets/operator_api_token 2>/dev/null || true)}"
+    export MAILPIT_UI_URL="${MAILPIT_UI_URL:-http://127.0.0.1:$MAILPIT_UI_PORT}"
+    export LOADTEST_DATABASE_URL="${LOADTEST_DATABASE_URL-$DATABASE_URL}"
+    node perf/saas/{{step}}.mjs
+
 test-reference-extension-e2e: _assert-env
 	@source .worktree; ATTRICAT_API_URL="http://127.0.0.1:$API_PORT/api" scripts/test-reference-extension-e2e.sh

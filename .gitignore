@@ -17,3 +17,4 @@ apps/web/e2e/.auth.json
 /deploy/secrets/
 /deploy/ci-tls/
 .e2e/
+/perf/saas/.state/
