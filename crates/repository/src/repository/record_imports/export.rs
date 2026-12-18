@@ -36,7 +36,33 @@ impl AttricatRepository {
         record_ids: &[Uuid],
         separator: CsvSeparator,
     ) -> Result<String, RepositoryError> {
-        let repository = self.clone().with_authorization_actor(actor);
+        self.records_csv(Some(actor), blueprint_code, record_ids, separator)
+            .await
+    }
+
+    /// [`Self::export_records_csv`] for the whole workspace's export, which
+    /// reads every record and every relationship target.
+    pub(crate) async fn export_records_csv_unfiltered(
+        &self,
+        blueprint_code: &str,
+        record_ids: &[Uuid],
+        separator: CsvSeparator,
+    ) -> Result<String, RepositoryError> {
+        self.records_csv(None, blueprint_code, record_ids, separator)
+            .await
+    }
+
+    async fn records_csv(
+        &self,
+        actor: Option<AuthorizationActor>,
+        blueprint_code: &str,
+        record_ids: &[Uuid],
+        separator: CsvSeparator,
+    ) -> Result<String, RepositoryError> {
+        let repository = match actor {
+            Some(actor) => self.clone().with_authorization_actor(actor),
+            None => self.clone(),
+        };
         let target = repository.import_target(blueprint_code).await?;
         let default_context_id = context_id(&target.contexts, None)?;
         let codes: Vec<String> = target
@@ -104,8 +130,10 @@ impl AttricatRepository {
                 .collect();
             ids.sort_unstable();
             ids.dedup();
-            let readable = repository.readable_records(actor, &ids).await?;
-            ids.retain(|id| readable.contains(id));
+            if let Some(actor) = actor {
+                let readable = repository.readable_records(actor, &ids).await?;
+                ids.retain(|id| readable.contains(id));
+            }
             let set = relationships
                 .get(&attribute.code)
                 .cloned()

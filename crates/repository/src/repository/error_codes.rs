@@ -258,6 +258,7 @@ error_codes! {
     WorkspaceConflict = "workspace_conflict",
     WorkspaceDeleted = "workspace_deleted",
     WorkspaceDeletionInProgress = "workspace_deletion_in_progress",
+    WorkspaceExportNotReady = "workspace_export_not_ready",
     WorkspaceNotSuspended = "workspace_not_suspended",
     WorkspaceOwnerExists = "workspace_owner_exists",
     WorkspaceSuspended = "workspace_suspended",
@@ -499,6 +500,10 @@ impl RepositoryError {
                 "used_tokens": used_tokens,
             })),
             Self::WorkspaceSuspended => plain(Forbidden, Code::WorkspaceSuspended),
+            Self::WorkspaceExportNotReady(status) => plain(Conflict, Code::WorkspaceExportNotReady)
+                .with_details(json!({ "status": status })),
+            Self::WorkspaceExportStorage(_) => plain(Unavailable, Code::StorageUnavailable),
+            Self::WorkspaceExportWriter(_) => plain(Internal, Code::InternalError),
             Self::WorkspaceNotSuspended => plain(Conflict, Code::WorkspaceNotSuspended),
             Self::WorkspaceDeletionInProgress => plain(Conflict, Code::WorkspaceDeletionInProgress),
             Self::WorkspaceDeleted => plain(Conflict, Code::WorkspaceDeleted),

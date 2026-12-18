@@ -25,6 +25,8 @@ attricat-validation = { path = "../validation" }
 attricat-workflow = { path = "../workflow" }
 chrono.workspace = true
 chrono-tz.workspace = true
+crc32fast.workspace = true
+flate2.workspace = true
 futures-util.workspace = true
 log.workspace = true
 metrics.workspace = true
@@ -48,4 +50,5 @@ url.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+zip.workspace = true
 metrics-util = { version = "0.20", default-features = false, features = ["debugging"] }

@@ -217,6 +217,7 @@
     "workspace_conflict",
     "workspace_deleted",
     "workspace_deletion_in_progress",
+    "workspace_export_not_ready",
     "workspace_not_suspended",
     "workspace_owner_exists",
     "workspace_suspended",

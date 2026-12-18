@@ -204,6 +204,7 @@ mod workflow_actions;
 mod workflow_runs;
 mod workflows;
 mod workspace_controls;
+mod workspace_exports;
 mod workspace_navigation;
 mod write_context;
 
@@ -271,6 +272,12 @@ pub use workspace_deletion::{
     DeletionPlan, NOT_OBJECT_KEY_COLUMNS, OBJECT_KEY_SOURCES, ObjectKeys, RowStep,
     WORKSPACE_DELETION_OBJECT_BATCH, WORKSPACE_DELETION_ROW_BATCH, WorkspaceDeletion,
     WorkspaceDeletionError, WorkspaceDeletionLease,
+};
+pub use workspace_exports::{
+    DEFAULT_WORKSPACE_EXPORT_RETENTION_DAYS, MAX_WORKSPACE_EXPORT_RETENTION_DAYS,
+    WORKSPACE_EXPORT_EXPIRY_BATCH, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_FORMAT_VERSION,
+    WORKSPACE_EXPORT_MEDIA_TYPE, WorkspaceExport, WorkspaceExportDownload, WorkspaceExportLimits,
+    WorkspaceExportRun, workspace_export_task_id,
 };
 
 pub use agents::{

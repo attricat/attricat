@@ -105,6 +105,7 @@ pub const OBJECT_KEY_SOURCES: &[(&str, ObjectKeys)] = &[
         "solution_pack_plan_sample_files",
         ObjectKeys::Column("object_key"),
     ),
+    ("workspace_exports", ObjectKeys::Column("object_key")),
 ];
 
 /// `(table, column)` text columns ending in `_key` that name no stored object.

@@ -116,6 +116,12 @@ pub enum RepositoryError {
     },
     #[error("this workspace is suspended")]
     WorkspaceSuspended,
+    #[error("the workspace export is {0}, not ready to download")]
+    WorkspaceExportNotReady(attricat_domain::states::WorkspaceExportStatus),
+    #[error("object storage failed while writing a workspace export: {0}")]
+    WorkspaceExportStorage(String),
+    #[error("a workspace export could not be written: {0}")]
+    WorkspaceExportWriter(String),
     #[error("only a suspended workspace can be deleted; suspend it first")]
     WorkspaceNotSuspended,
     #[error("the workspace is being deleted")]
