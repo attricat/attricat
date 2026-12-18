@@ -24,7 +24,7 @@ use reqwest::multipart::{Form, Part};
 use crate::{
     record_imports::{
         CATEGORY, PRODUCT, category, empty_workspace, export, export_sorted_by, import_file,
-        owner_in, targets_in_one_order,
+        owner_in,
     },
     support,
 };
@@ -428,8 +428,8 @@ async fn an_archive_holds_the_workspace_and_its_csv_imports_back(pool: PgPool) {
         export_sorted_by(&client, &base, "ci_category", "code").await,
     );
     assert_eq!(
-        targets_in_one_order(export(&owner, &base, "ci_product").await),
-        targets_in_one_order(export(&client, &base, "ci_product").await),
+        export(&owner, &base, "ci_product").await,
+        export(&client, &base, "ci_product").await,
     );
 
     // Starting and downloading are audited.

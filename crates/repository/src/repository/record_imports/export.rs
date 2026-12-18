@@ -174,15 +174,20 @@ impl AttricatRepository {
                     };
                     if attribute.value_type == ValueType::Relationship {
                         let names = &names[&attribute.code];
-                        direct
+                        let mut targets: Vec<String> = direct
                             .value
                             .as_array()
                             .into_iter()
                             .flatten()
                             .filter_map(|id| id.as_str()?.parse::<Uuid>().ok())
                             .filter_map(|id| names.get(&id).cloned())
-                            .collect::<Vec<_>>()
-                            .join(&CSV_MULTI_VALUE_SEPARATOR.to_string())
+                            .collect();
+                        // Relationship targets are a set, listed in record ID
+                        // order, and an import gives its records new IDs.
+                        // Sorting by the names written keeps a cell the same
+                        // after the file is imported into another workspace.
+                        targets.sort_unstable();
+                        targets.join(&CSV_MULTI_VALUE_SEPARATOR.to_string())
                     } else {
                         format_scalar(attribute.value_type, &direct.value, direct.exact.as_deref())
                     }

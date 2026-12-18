@@ -13,7 +13,7 @@ Plik ma jedną kolumnę na atrybut, z kodem atrybutu w nagłówku. Kolumna z nag
 
 - Liczby mają kropkę dziesiętną, daty format `RRRR-MM-DD`, a wartości logiczne to `true` lub `false`.
 - Wybór zawiera kod opcji.
-- Relacja wskazuje każdy powiązany rekord jego kluczem unikalnym, jeśli jego schemat go ma, a w przeciwnym razie etykietą. Kilka powiązanych rekordów jest w osobnych wierszach tej samej komórki.
+- Relacja wskazuje każdy powiązany rekord jego kluczem unikalnym, jeśli jego schemat go ma, a w przeciwnym razie etykietą. Kilka powiązanych rekordów jest w osobnych wierszach tej samej komórki, posortowanych według nazwy.
 - Tekst zaczynający się od `=`, `+`, `-` lub `@` dostaje na początku `'`, aby arkusz nie potraktował go jako formuły. Import go usuwa.
 - Pliki, rekordy własne, wartości generowane i salda nie są eksportowane ani importowane.
 

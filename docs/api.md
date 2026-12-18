@@ -950,7 +950,8 @@ order mark and CRLF line ends. `separator` is `,` (default), `;` or a tab (`%09`
 More than 50,000 records returns `422 csv_export_too_large`. Columns are
 attribute codes, plus `code@context` for contexts with values of their own;
 relationships name targets by their first single-attribute unique key when
-every target blueprint has one, else by label, one per line. Files, owned
+every target blueprint has one, else by label, one per line, sorted by that
+name so an export imports back unchanged. Files, owned
 records, generated values and balances are left out.
 
 An import needs workspace `records.write`, and only its uploader sees it.

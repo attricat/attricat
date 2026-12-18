@@ -13,7 +13,7 @@ The file has one column per attribute, headed by the attribute's code. A column 
 
 - Numbers use a dot for decimals, dates are `YYYY-MM-DD`, and booleans are `true` or `false`.
 - A choice holds its option code.
-- A relationship names each linked record by its unique key when its blueprint has one, otherwise by its label. Several linked records are on separate lines of the same cell.
+- A relationship names each linked record by its unique key when its blueprint has one, otherwise by its label. Several linked records are on separate lines of the same cell, sorted by name.
 - Text starting with `=`, `+`, `-` or `@` gets a leading `'`, so a spreadsheet does not run it as a formula. Import removes it again.
 - Files, owned records, generated values and balances are not exported; they cannot be imported either.
 
