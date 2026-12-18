@@ -87,6 +87,7 @@ mod record_batches;
 mod record_change_streams;
 mod record_comments;
 mod record_domain_events;
+mod record_imports;
 mod record_migration_benchmarks;
 mod record_migrations;
 mod record_publications;

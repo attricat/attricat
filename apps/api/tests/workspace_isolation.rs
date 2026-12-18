@@ -116,6 +116,7 @@ fn param(route: &str, name: &str) -> Option<Param> {
         "file_id" => Id("file"),
         "hold_id" => Id("hold"),
         "comment_id" => Id("comment"),
+        "import_id" => Id("record_import"),
         "history_id" => Id("history"),
         "context_id" => Id("context"),
         "run_id" if route.starts_with("/agent/") => Id("agent_run"),
@@ -581,6 +582,7 @@ async fn seed(
         "staged_file_two",
         "file_value",
         "hold",
+        "record_import",
     ];
     ids.extend(fresh.map(|key| (key, Uuid::new_v4())));
     let event: Uuid =
@@ -652,6 +654,7 @@ async fn seed(
         "INSERT INTO file_retention_holds (id, workspace_id, file_id, source, reason, held_until) VALUES ('{hold}', $1, '{file}', 'explicit', $3, now() + interval '1 day')",
         "INSERT INTO attribute_values (id, workspace_id, record_id, attribute_id, context_id) SELECT '{file_value}', $1, '{record}', a.id, c.id FROM attributes a JOIN attribute_contexts c ON c.workspace_id = $1 AND c.code = 'default' WHERE a.blueprint_id = '{blueprint}' AND a.code = 'photos'",
         "INSERT INTO attribute_file_references (attribute_value_id, workspace_id, file_id, position) VALUES ('{file_value}', $1, '{file}', 0)",
+        "INSERT INTO record_imports (id, workspace_id, blueprint_id, blueprint_code, created_by, file_name, content, separator, columns, row_count, status, suggested_mapping) VALUES ('{record_import}', $1, '{blueprint}', 'isolated', $2, $3, 'title' || chr(10) || $3, ',', '[{\"column\": 0, \"header\": \"title\", \"samples\": []}]', 1, 'uploaded', '{\"columns\": [{\"column\": 0, \"attribute_code\": \"title\"}]}')",
     ] {
         let mut sql = statement
             .replace("{object_key}", &object_key)
@@ -786,6 +789,9 @@ fn body(method: &Method, route: &str, own: &Seed) -> Body {
         }),
         ("POST", "/files/{file_id}/retention-holds") => json!({"days": 5, "reason": "Audit"}),
         ("POST", "/v1/records/{record_id}/comments") => json!({"body": "Hello"}),
+        ("POST", "/v1/record-imports/{import_id}/preview") => json!({
+            "mapping": {"columns": [{"column": 0, "attribute_code": "title"}]},
+        }),
         ("PATCH", "/v1/records/{record_id}/comments/{comment_id}") => {
             json!({"body": "Edited", "revision": 1})
         }
@@ -1066,7 +1072,9 @@ async fn lists_and_codes_show_only_their_own_workspace(pool: PgPool) {
                     own.id("record")
                 )
             }
-            "/v1/records/reusable-attributes" => "?blueprint=isolated".to_owned(),
+            "/v1/records/reusable-attributes" | "/v1/record-import-options" => {
+                "?blueprint=isolated".to_owned()
+            }
             "/v1/records/form-assists" => {
                 format!("?blueprint_id={blueprint}&blueprint_version=1")
             }
@@ -1170,6 +1178,14 @@ fn carried_requests() -> Vec<Carried> {
         carried(
             Method::POST,
             "/v1/records/search",
+            Some(json!({
+                "blueprint": {"code": "isolated"},
+                "relationship_filters": [{"field": "parent", "selected_target_ids": ["$target"]}],
+            })),
+        ),
+        carried(
+            Method::POST,
+            "/v1/records/export",
             Some(json!({
                 "blueprint": {"code": "isolated"},
                 "relationship_filters": [{"field": "parent", "selected_target_ids": ["$target"]}],
