@@ -552,7 +552,7 @@ pub(super) async fn apply_plan(
     application_json(&application)
 }
 
-fn extension_error(error: SolutionPackExtensionError) -> ApiError {
+pub(super) fn extension_error(error: SolutionPackExtensionError) -> ApiError {
     match error {
         SolutionPackExtensionError::RegistryUnavailable => {
             ApiError::service_unavailable("the official extension registry is unavailable")

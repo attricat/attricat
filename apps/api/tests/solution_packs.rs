@@ -23,7 +23,7 @@ mod sample_data;
 mod workspace_settings;
 
 const SAMPLE: &[u8] = br#"{"format_version":1,"kind":"solution_pack_sample_data","classification":"synthetic","records":[{"key":"sample-records/navy-shirt","blueprint":"blueprints/product","facts":[{"attribute":"blueprints/product/attributes/name","value":"Sample Navy Shirt"}],"relationships":[]}]}"#;
-const PRODUCT_BLUEPRINT: &[u8] = br#"
+pub(crate) const PRODUCT_BLUEPRINT: &[u8] = br#"
 format_version: 1
 code: product
 name: Product
@@ -58,7 +58,7 @@ fn digest(bytes: &[u8]) -> String {
         .collect()
 }
 
-fn valid_archive() -> Vec<u8> {
+pub(crate) fn valid_archive() -> Vec<u8> {
     archive_with_blueprint(PRODUCT_BLUEPRINT)
 }
 
@@ -578,7 +578,7 @@ fn archive_with_options(product_blueprint: &[u8]) -> Vec<u8> {
     archive_with_pack_id(product_blueprint, "attricat.ecommerce")
 }
 
-fn archive_with_pack_id(product_blueprint: &[u8], pack_id: &str) -> Vec<u8> {
+pub(crate) fn archive_with_pack_id(product_blueprint: &[u8], pack_id: &str) -> Vec<u8> {
     release_archive(
         pack_id,
         "1.2.0",

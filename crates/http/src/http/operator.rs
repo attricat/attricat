@@ -27,6 +27,7 @@ use super::{
         put_provider, read_provider, update_provider_state,
     },
     members::{deliver_invitation, deliverable_email, new_invitation_secrets},
+    operator_solution_packs,
     pagination::{ArrayPage, array_response},
 };
 use crate::repository::{
@@ -104,6 +105,22 @@ pub(super) fn routes(state: AppState) -> Router<AppState> {
         .route(
             "/operator/workspaces/{workspace_id}/usage-limits",
             put(put_usage_limits),
+        )
+        .route(
+            "/operator/solution-packs/catalog",
+            get(operator_solution_packs::catalog),
+        )
+        .route(
+            "/operator/workspaces/{workspace_id}/solution-pack-installs",
+            post(operator_solution_packs::create_install),
+        )
+        .route(
+            "/operator/workspaces/{workspace_id}/solution-pack-installs/{install_id}",
+            get(operator_solution_packs::get_install),
+        )
+        .route(
+            "/operator/workspaces/{workspace_id}/solution-pack-installs/{install_id}/abandon",
+            post(operator_solution_packs::abandon_install),
         )
         .route(
             "/operator/workspaces/{workspace_id}/identity-provider",
@@ -497,7 +514,7 @@ async fn put_sign_in_domains(
     }))
 }
 
-async fn load_workspace(
+pub(super) async fn load_workspace(
     state: &AppState,
     workspace_id: Uuid,
 ) -> Result<OperatorWorkspace, ApiError> {

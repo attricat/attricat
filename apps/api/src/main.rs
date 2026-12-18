@@ -13,7 +13,7 @@ use api::{
     file_access::AllowFileAccess,
     http::{
         AppState, BuildInfo, ClientConfig, OidcSettings, OperatorToken, SampleAccount,
-        SampleLogins, StreamControl, router,
+        SampleLogins, SolutionPackCatalog, StreamControl, router,
     },
     mail::SmtpMailDelivery,
     maintenance, migration_connect_options,
@@ -274,6 +274,12 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         GitHubRegistry::new()
             .map_err(|error| format!("cannot initialize extension registry: {error}"))?,
     );
+    // A broken catalog stops startup rather than a customer's signup later.
+    let solution_pack_catalog = match &extensions.solution_pack_catalog_dir {
+        Some(directory) => SolutionPackCatalog::load(std::path::Path::new(directory))
+            .map_err(|error| format!("invalid SOLUTION_PACK_CATALOG_DIR: {error}"))?,
+        None => SolutionPackCatalog::default(),
+    };
     let official_extension_releases: Arc<dyn OfficialExtensionReleases> =
         match extensions.local_extensions_dir {
             Some(directory) => Arc::new(LocalExtensionReleases::new(directory)),
@@ -524,6 +530,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             demo_mode,
             oidc: oidc_settings,
             client_ip_header: http.client_ip_header.clone(),
+            solution_pack_catalog,
             operator_token: http
                 .operator_api_token
                 .as_ref()

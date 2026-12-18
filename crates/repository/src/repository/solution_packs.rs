@@ -51,6 +51,7 @@ use super::{
 
 mod apply;
 mod checks;
+mod operator_installs;
 mod plan;
 mod revalidate;
 mod staging;
@@ -58,6 +59,7 @@ mod workspace_merge;
 
 use apply::*;
 use checks::*;
+pub use operator_installs::{CurrentSolutionPackApplication, SolutionPackInstallLock};
 use plan::*;
 use staging::*;
 use workspace_merge::*;

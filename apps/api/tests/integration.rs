@@ -77,6 +77,7 @@ mod notifications;
 mod numeric_search;
 mod oidc_sign_in;
 mod operational_metrics;
+mod operator_solution_packs;
 mod operator_workspaces;
 mod owned_record_rules;
 mod owned_record_search;

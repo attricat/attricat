@@ -226,6 +226,9 @@ error_codes! {
     SignInExpired = "sign_in_expired",
     SolutionPackApplicationFailed = "solution_pack_application_failed",
     SolutionPackApplicationInvalid = "solution_pack_application_invalid",
+    SolutionPackInstallBlocked = "solution_pack_install_blocked",
+    SolutionPackInstallConflict = "solution_pack_install_conflict",
+    SolutionPackNotInCatalog = "solution_pack_not_in_catalog",
     SolutionPackPlanExpired = "solution_pack_plan_expired",
     SolutionPackPlanNotReady = "solution_pack_plan_not_ready",
     SolutionPackPlanStale = "solution_pack_plan_stale",
@@ -712,6 +715,25 @@ impl RepositoryError {
             }
             Self::SolutionPackApplicationFailed(_) => {
                 plain(Conflict, Code::SolutionPackApplicationFailed)
+            }
+            Self::SolutionPackNotInCatalog { pack_id } => {
+                plain(Unprocessable, Code::SolutionPackNotInCatalog)
+                    .with_details(json!({ "pack_id": pack_id }))
+            }
+            Self::SolutionPackInstallConflict {
+                install_id,
+                pack_id,
+                include_sample_data,
+            } => plain(Conflict, Code::SolutionPackInstallConflict).with_details(json!({
+                "install_id": install_id,
+                "pack_id": pack_id,
+                "include_sample_data": include_sample_data,
+            })),
+            Self::SolutionPackInstallBlocked { plan_id, findings } => {
+                plain(Conflict, Code::SolutionPackInstallBlocked).with_details(json!({
+                    "plan_id": plan_id,
+                    "findings": findings,
+                }))
             }
             Self::InvalidStoredAttributeValue => ErrorDescription::new(
                 Internal,

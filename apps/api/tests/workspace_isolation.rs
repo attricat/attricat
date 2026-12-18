@@ -1694,3 +1694,56 @@ async fn foreign_references(
     }
     found
 }
+
+/// The operator names a workspace in the path and an install in it. An
+/// install of one workspace, named under the other, must be answered like
+/// an unknown install and leave both workspaces as they were.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn operator_solution_pack_installs_stay_in_their_workspace(pool: PgPool) {
+    use crate::operator_solution_packs::{SHOP_PACK, finished, install, operator, start};
+
+    let (base, server, _catalog) = start(&pool).await;
+    let workspace = bootstrap_workspace_id();
+    let other_workspace = second_workspace(&pool).await;
+    let foreign: Value = install(&base, other_workspace, SHOP_PACK, false)
+        .await
+        .json()
+        .await
+        .unwrap();
+    let foreign = foreign["id"].as_str().unwrap().to_owned();
+    assert_eq!(
+        finished(&base, other_workspace, &foreign).await["state"],
+        "completed"
+    );
+    let before = (
+        fingerprint(&pool, workspace).await,
+        fingerprint(&pool, other_workspace).await,
+    );
+
+    let unknown = Uuid::new_v4().to_string();
+    for (method, suffix) in [(Method::GET, ""), (Method::POST, "/abandon")] {
+        let mut answers = Vec::new();
+        for install_id in [&foreign, &unknown] {
+            let response = operator(
+                &base,
+                method.clone(),
+                &format!("workspaces/{workspace}/solution-pack-installs/{install_id}{suffix}"),
+                None,
+            )
+            .await;
+            let status = response.status();
+            let text = response.text().await.unwrap();
+            answers.push((status, text.replace(install_id.as_str(), "{id}")));
+        }
+        assert_eq!(answers[0], answers[1], "{method} {suffix}");
+        assert_eq!(answers[0].0, StatusCode::NOT_FOUND);
+    }
+    // The other workspace's install does not occupy this one.
+    let own = install(&base, workspace, SHOP_PACK, false).await;
+    assert_eq!(own.status(), StatusCode::CREATED);
+    let own: Value = own.json().await.unwrap();
+    assert_ne!(own["id"].as_str().unwrap(), foreign);
+    finished(&base, workspace, own["id"].as_str().unwrap()).await;
+    assert_eq!(fingerprint(&pool, other_workspace).await, before.1);
+    server.abort();
+}

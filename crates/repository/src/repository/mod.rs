@@ -382,9 +382,9 @@ pub use search_scope::{
 };
 pub use solution_packs::SolutionPackCheckResult;
 pub use solution_packs::{
-    CreateSolutionPackPlanRequest, PlannedExtensionInstall, SolutionPackApplication,
-    SolutionPackApplicationSummary, SolutionPackCheckRun, SolutionPackCheckRunSummary,
-    SolutionPackPlan,
+    CreateSolutionPackPlanRequest, CurrentSolutionPackApplication, PlannedExtensionInstall,
+    SolutionPackApplication, SolutionPackApplicationSummary, SolutionPackCheckRun,
+    SolutionPackCheckRunSummary, SolutionPackInstallLock, SolutionPackPlan,
 };
 pub use status::{
     ApprovalCause, RECORD_CONTROL_PAGE_SIZE, RecordApproval, StatusTransitionAccess,

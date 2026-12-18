@@ -31,6 +31,7 @@ mod multipart_limit;
 mod notifications;
 mod oidc;
 mod operator;
+mod operator_solution_packs;
 mod page_cursor;
 mod pagination;
 mod presentation_assets;
@@ -47,6 +48,7 @@ mod rules;
 mod saved_views;
 mod sessions;
 mod sign_in_metrics;
+mod solution_pack_catalog;
 mod solution_packs;
 mod streams;
 mod system;
@@ -163,6 +165,9 @@ pub struct AppState {
     pub client_ip_header: Option<axum::http::HeaderName>,
     /// Enables the operator API when set.
     pub operator_token: Option<OperatorToken>,
+    /// The packs the operator API can install; empty without
+    /// `SOLUTION_PACK_CATALOG_DIR`.
+    pub solution_pack_catalog: SolutionPackCatalog,
     /// The workspace the deployment configures, which the operator cannot
     /// delete: startup needs it.
     pub bootstrap_workspace_id: Uuid,
@@ -181,6 +186,7 @@ pub struct AppState {
 pub use self::data_health::DataHealthCache;
 pub use self::extension_form_assist::FormAssistPermits;
 pub use self::operator::OperatorToken;
+pub use self::solution_pack_catalog::{SOLUTION_PACK_CATALOG_FILE, SolutionPackCatalog};
 
 impl OidcSettings {
     /// The redirect URI a workspace registers with its provider. Each has its

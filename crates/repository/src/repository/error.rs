@@ -529,6 +529,26 @@ pub enum RepositoryError {
     SolutionPackApplicationInvalid,
     #[error("solution-pack application failed: {0}")]
     SolutionPackApplicationFailed(String),
+    /// The operator asked for a pack this installation does not offer.
+    #[error("solution pack '{pack_id}' is not in this installation's catalog")]
+    SolutionPackNotInCatalog { pack_id: String },
+    /// The workspace already holds another operator install: a different
+    /// pack, or the same pack with another sample-data choice.
+    #[error(
+        "the workspace already has solution pack '{pack_id}' (install {install_id}); one workspace takes one operator install"
+    )]
+    SolutionPackInstallConflict {
+        install_id: Uuid,
+        pack_id: String,
+        include_sample_data: bool,
+    },
+    /// The pack's plan for this workspace has conflicts or unmet requirements.
+    #[error("solution pack plan {plan_id} has blocking findings")]
+    SolutionPackInstallBlocked {
+        plan_id: Uuid,
+        /// Boxed for the same reason as `UniqueKeyConflict::values`.
+        findings: Box<Value>,
+    },
     #[error("global relationship search exceeded its {dimension} budget")]
     RelationshipSearchBudgetExceeded { dimension: &'static str },
     #[error("global relationship search exceeded its PostgreSQL statement timeout")]

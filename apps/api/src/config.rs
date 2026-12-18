@@ -310,6 +310,9 @@ pub struct ExtensionsConfig {
     /// Development only: solution packs install locally built extensions
     /// from this directory. Requires `ATTRICAT_DEVTOOLS`.
     pub local_extensions_dir: Option<String>,
+    /// `SOLUTION_PACK_CATALOG_DIR`: the reviewed pack archives, with their
+    /// `catalog.json`, that the operator API can install.
+    pub solution_pack_catalog_dir: Option<String>,
     /// AES-256 key encrypting extension connection credentials; without it
     /// connections cannot be created or used.
     pub credential_key: Option<[u8; 32]>,
@@ -576,6 +579,7 @@ impl Config {
                     source.var("EXTENSION_DENYLIST"),
                 )?,
                 local_extensions_dir,
+                solution_pack_catalog_dir: source.owned("SOLUTION_PACK_CATALOG_DIR"),
                 credential_key: credential_key(source)?,
                 public_file_base_url: deployment_url(source, web_url, "EXTENSION_PUBLIC_FILE_BASE_URL", PUBLIC_FILE_PATH)
                     .map(|value| {
