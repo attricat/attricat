@@ -643,6 +643,25 @@ async fn imports_need_write_access_and_are_seen_only_by_their_uploader(pool: PgP
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn an_export_imports_back_into_an_empty_workspace_unchanged(pool: PgPool) {
+    export_and_import_back(pool).await;
+}
+
+/// The same round trip with one database connection for the server, the
+/// import tasks and the test: no step may hold a connection while it waits
+/// for another, or concurrent requests can take the whole pool and each
+/// wait for a connection that never comes.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn imports_and_exports_need_one_connection_at_a_time(pool: PgPool) {
+    let single = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(Duration::from_secs(5))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .unwrap();
+    export_and_import_back(single).await;
+}
+
+async fn export_and_import_back(pool: PgPool) {
     let (base, _server) = start_server(pool.clone()).await;
     let client = authenticated_client();
     expect_status(

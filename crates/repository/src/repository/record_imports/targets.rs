@@ -131,14 +131,19 @@ impl AttricatRepository {
             .await?,
         };
         let mut families = Vec::new();
-        let mut connection = self.pool.acquire().await?;
         for code in codes {
             let Some(blueprint) = self.get_blueprint_by_code(&code).await? else {
                 continue;
             };
-            let keys =
-                enforced_unique_keys(&mut connection, self.workspace_id.0, blueprint.blueprint.id)
-                    .await?;
+            // Take a connection only for this read: holding one while the
+            // blueprint read above waits for another can exhaust the pool
+            // when enough requests do the same.
+            let keys = enforced_unique_keys(
+                &mut *self.pool.acquire().await?,
+                self.workspace_id.0,
+                blueprint.blueprint.id,
+            )
+            .await?;
             let key = keys.into_iter().find_map(|key| {
                 let [code] = key.attributes.as_slice() else {
                     return None;
