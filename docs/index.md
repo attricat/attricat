@@ -71,6 +71,8 @@ runs the ignored RustFS compatibility test.
   for opt-in, automation warnings, retry, and cleanup limits.
 - [Attricat CLI](cli.md): automation and command-line workflows.
 - [API reference](api.md): HTTP routes and API behavior.
+- [Workspace exports](workspace-exports.md): full archives of a workspace for
+  owners and the operator, their format and retention.
 - [Saved searches](saved-views.md): named views, share links, and access rules.
 - [Relationship tree facets](search-facets.md): filter explorer results through
   a contextual hierarchy with roll-up counts.

@@ -172,6 +172,9 @@ password, cookie, CSRF, expiry, and revocation contract is documented in
 | `GET`, `PUT` | `/workspace/navigation` | Read or replace configured workspace navigation (`workspace_navigation.manage`): an object with `explore_navigation` and `sections`. Each `explore_navigation` entry has a `blueprint_code`, optional `visible_to_role_codes`, and an optional `section` naming one of `sections`. `sections` lists section labels in sidebar order, including sections without shortcuts; each label is 1–64 characters, unique, without surrounding whitespace, and may contain lexicon references. An invalid, duplicate or undeclared label returns `422 invalid_input`. `PUT` may omit `sections` when no entry has a section. |
 | `GET`, `PATCH` | `/workspace/tag-colors` | Read (`records.read`) or change (`tag_colors.manage`) record system tag colors, stored in `workspaces.settings.tag_colors` as overrides of the Core defaults; `PATCH` takes `{"set": {tag: color}, "reset": [tag]}` under a row lock, so concurrent changes to different tags both apply. |
 | `POST` | `/workspace/catalog-reset` | Return the workspace's catalog to that of a new workspace (`workspace.manage`); see [Start over](solution-packs.md#start-over). Takes `{"dry_run": bool, "confirm": login_identifier}`: `confirm` must equal the workspace's login identifier (`catalog_reset_not_confirmed` otherwise) unless `dry_run`, which rolls the deletes back. Without `ATTRICAT_SETUP_MODE` only the dry run is allowed (`403 setup_mode_required`). Returns `{"dry_run", "deleted": {table: rows}, "updated": {table: rows}}`; one transaction, recorded as the first event of the new audit log. |
+| `GET`, `POST` | `/workspace/exports` | List the workspace's 20 most recent [exports](#workspace-exports), newest first, or start one (`workspace.manage`). |
+| `GET` | `/workspace/exports/{workspace_export_id}` | One export and its progress (`workspace.manage`). |
+| `GET` | `/workspace/exports/{workspace_export_id}/download` | Stream a finished export's ZIP archive, with `Range` support (`workspace.manage`). |
 | `GET`, `PUT` | `/workspace/agent-settings` | Read or replace how agent bulk value edits are approved (`agents.manage`): `bulk_edits` is `per_proposal` (default; one approval per `bulk_set_record_values` proposal) or `per_record` (the tool is not offered), and `bulk_edit_max_records` (1–5000, default 500) bounds one proposal. Out-of-range values return `422 invalid_input`. |
 | `GET` | `/workspace/agent-usage` | The agent's [usage](#agent-usage-and-budget) in one month (`agents.manage`). `?month=YYYY-MM` picks a UTC calendar month, the current one by default; another form returns `422 invalid_input`. |
 | `GET` | `/workspace/navigation/sidebar` | Read the caller-visible shortcuts in sidebar order, each with `blueprint_code`, `blueprint_name` and its `section` when it has one: shortcuts without a section first, then each section in its configured order. Sections without visible shortcuts are left out. |
@@ -978,6 +981,30 @@ While a task runs, `processed_rows` grows. `issues` lists up to 1,000
 with the header as row 1, and `column` the file column index. A call in a
 state that does not allow it returns `409 record_import_state_conflict`.
 
+## Workspace exports
+
+`POST /workspace/exports` starts a full export of the workspace: every
+blueprint revision, record, value, relationship, comment, value history entry,
+saved view, context and publication, and the original of every stored file, in
+one ZIP archive. See [Workspace exports](workspace-exports.md) for what the
+archive holds and how it is written. It returns `202` with the new export, or
+`200` with the one already `queued` or `running`; only one runs at a time.
+
+Each export is `{ "id", "status", "requested_by", "requested_by_user_id",
+"records_total", "records_done", "files_total", "files_done", "bytes_written",
+"byte_size", "failure_code", "created_at", "started_at", "completed_at",
+"expires_at" }`. `status` is `queued`, `running`, `ready`, `failed` or
+`expired`; `requested_by` is `member` or `operator`. The totals are counted
+when the export starts.
+
+`GET .../download` streams a `ready` archive as `application/zip` with
+`Content-Disposition: attachment`, until `expires_at`
+(`WORKSPACE_EXPORT_RETENTION_DAYS`, default 7 days). Any other status, and a
+`ready` export past `expires_at`, returns `409 workspace_export_not_ready`
+with `details.status`. A single `Range` request returns `206`, so a large
+archive can be resumed. Starting and downloading are audited as
+`workspace.export.start` and `workspace.export.download`.
+
 ## Single sign-on
 
 | Method | Path | Description |
@@ -1065,6 +1092,9 @@ at the proxy so that only trusted networks reach it.
 | `POST` | `/operator/workspaces/{id}/solution-pack-installs` | Plan a catalog pack and start applying it, or return the install an identical earlier request started. |
 | `GET` | `/operator/workspaces/{id}/solution-pack-installs/{install_id}` | An install's progress, result and errors. |
 | `POST` | `/operator/workspaces/{id}/solution-pack-installs/{install_id}/abandon` | Give up on an install that cannot finish, so that another can start. |
+| `GET`, `POST` | `/operator/workspaces/{id}/exports` | List a workspace's exports or [start one](#exporting-a-workspace), also while it is suspended. |
+| `GET` | `/operator/workspaces/{id}/exports/{export_id}` | One export and its progress. |
+| `GET` | `/operator/workspaces/{id}/exports/{export_id}/download` | Stream a finished export's archive, also while the workspace is suspended. |
 | `DELETE` | `/operator/workspaces/{id}/members/{user_id}/two-step` | Remove a member's two-step login, for someone who lost their app and recovery codes. It belongs to the account, so it changes every workspace the account is in. `404` for someone who is not a member, `409 two_step_not_enabled` without one. Audited as `auth.two_step.reset`. |
 | `PUT` | `/operator/workspaces/{id}/usage-limits` | Set `record_limit` and `file_bytes_limit` (bytes); a missing or `null` limit is unlimited. Returns the workspace. |
 
@@ -1140,7 +1170,9 @@ work pauses: queued tasks (agent runs, event deliveries, rule and workflow runs,
 blueprint migrations, extension operations), schedules, connector jobs, event
 intake and file processing are not started for the workspace, and work already
 running when it was suspended finishes. Housekeeping that only removes expired
-data, such as retention sweeps and abandoned upload cleanup, keeps running.
+data, such as retention sweeps and abandoned upload cleanup, keeps running, and
+so do [workspace exports](#exporting-a-workspace), which only the operator can
+start or download while the workspace is suspended.
 Other workspaces are not affected.
 
 `POST .../resume` makes the workspace usable again; paused work continues where
@@ -1280,6 +1312,19 @@ so they install past a [record limit](#workspace-usage) and do not count toward
 it until someone keeps one as real data; see
 [sample data](solution-pack-sample-data.md).
 
+### Exporting a workspace
+
+The operator routes below `/operator/workspaces/{id}/exports` start, follow
+and download [workspace exports](#workspace-exports) exactly as owners do,
+for any workspace, and they keep working while the workspace is suspended, so
+a control plane can hand a customer their data after cancellation: suspend
+the workspace, start an export, poll it until `ready`, then download it and
+pass it on, and only then delete the workspace. Members, owners included, stay
+refused while it is suspended. A workspace whose deletion was requested
+cannot be exported (`409 workspace_deletion_in_progress`), and an export of it
+that was still running fails. The operator's exports are audited with
+`metadata.actor: "operator"` and have `requested_by: "operator"`.
+
 ### Agent usage and budget
 
 Attricat meters what each workspace's agent uses, for billing it per month:
@@ -1366,6 +1411,7 @@ results report the same `code`, `message` and `details`.
 | `409` | `solution_pack_install_conflict` | `install_id`, `pack_id` and `include_sample_data` of the workspace's existing install |
 | `409` | `solution_pack_install_blocked` | `plan_id` and `findings`: the plan's `conflicts` and blocked `extension_requirements` |
 | `409` | `agent_token_budget_reached` | `budget_tokens` and `used_tokens`: the workspace's monthly agent token budget and this month's tokens; see [Agent usage and budget](#agent-usage-and-budget) |
+| `409` | `workspace_export_not_ready` | `status`: the export's status, `expired` also for a `ready` export past `expires_at`; see [Workspace exports](#workspace-exports) |
 | `409` | `status_not_locked` | `attribute`, `context`, `status`; an unlock named a status that does not lock the record |
 | `409` | `unique_key_conflict` | `key`, `context`, normalized `values`, `conflicting_record_id` |
 | `409` | `unique_key_duplicates` | `duplicates` (up to 20 `{ key, context, values, record_ids }`) and `total`; returned by blueprint publication and context reparenting |

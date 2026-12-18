@@ -39,6 +39,7 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 | `agents_disabled` | 403 | Operator wdrożenia wyłączył agentów w obszarze roboczym. |
 | `csrf_failed` | 403 | Niebezpieczne żądanie uwierzytelnione plikiem cookie nie ma nagłówka `X-Attricat-Csrf` albo ma w nim złą wartość. |
 | `workspace_suspended` | 403 | Operator zawiesił obszar roboczy. Nikt nie może z niego korzystać, dopóki nie zostanie wznowiony; wylogowanie nadal działa. |
+| `workspace_export_not_ready` | 409 | Eksport obszaru roboczego nie jest jeszcze gotowy, nie powiódł się albo minął czas na jego pobranie. `details.status` podaje jego stan. |
 | `not_found` | 404 | Zasób nie istnieje lub nie jest dla Ciebie widoczny. |
 | `payload_too_large` | 413 | Treść żądania przekracza limit. |
 | `rate_limited` | 429 | Zbyt wiele prób logowania albo zbyt wiele żądań do jednego punktu końcowego webhooka. Spróbuj ponownie później. |
@@ -529,6 +530,8 @@ Gdy operator wdrożenia wyłączył agentów w obszarze roboczym, te trasy zwrac
 | `GET` | `/workspace/agent-usage` | Prośby, wywołania modelu, tokeny i wywołania narzędzi agenta w jednym miesiącu UTC: łącznie, według modelu i według członka, z miesięcznym budżetem tokenów (`agents.manage`). `?month=YYYY-MM`, domyślnie bieżący miesiąc. |
 | `GET`, `PATCH` | `/workspace/tag-colors` | Kolory tagów systemowych rekordów. `GET` (`records.read`) zwraca `{"defaults": {tag: kolor}, "overrides": {tag: kolor}}`; kolorem tagu jest jego nadpisanie, a w razie jego braku kolor domyślny. `PATCH` (`tag_colors.manage`) przyjmuje `{"set": {tag: kolor}, "reset": [tag]}` i zwraca wynik. Kolory: `gray`, `blue`, `teal`, `green`, `yellow`, `orange`, `red`, `purple`, `pink`. |
 | `POST` | `/workspace/catalog-reset` | Przywraca katalog obszaru roboczego do stanu nowego obszaru (`workspace.manage`); zobacz [Zacznij od nowa](/pl/builders/solution-packs/#zacznij-od-nowa). Przyjmuje `{"dry_run": bool, "confirm": identyfikator_logowania}`. Bez `dry_run` pole `confirm` musi być równe identyfikatorowi logowania obszaru roboczego, w przeciwnym razie żądanie kończy się błędem `catalog_reset_not_confirmed`. Jeśli serwer nie działa z `ATTRICAT_SETUP_MODE=true`, dozwolona jest tylko próba (`403 setup_mode_required`). Zwraca `{"dry_run": bool, "deleted": {tabela: wiersze}, "updated": {tabela: wiersze}}`; próba (`dry_run`) niczego nie zmienia. |
+| `GET`, `POST` | `/workspace/exports` | 20 ostatnich [eksportów](/pl/operate/workspaces/#eksport-obszaru-roboczego) obszaru roboczego albo rozpoczęcie nowego (`workspace.manage`). `POST` zwraca `202` z nowym eksportem albo `200` z eksportem, który już trwa. |
+| `GET` | `/workspace/exports/{id}`, `/workspace/exports/{id}/download` | Jeden eksport z jego `status` (`queued`, `running`, `ready`, `failed`, `expired`), postępem (`records_done` z `records_total`, `files_done` z `files_total`, `bytes_written`) i `expires_at`; pobranie gotowego (`ready`) jako archiwum ZIP, z obsługą `Range` (`workspace.manage`). |
 | `GET` | `/directory` | Użytkownicy i zespoły, do których mogą odwoływać się atrybuty użytkownika lub zespołu (`records.read`). |
 | `GET` | `/directory/users/{user_id}` | Profil jednego członka obszaru roboczego wraz z jego zespołami (`records.read`). |
 | `GET`, `POST`, `PATCH`, `DELETE` | `/workspace/teams[/{id}]` | Zespoły (`members.manage`). `PATCH` przyjmuje `name` lub `member_user_ids`, które zastępuje cały skład. |
@@ -629,6 +632,8 @@ Te trasy obsługują całe wdrożenie, a nie jeden obszar roboczy, i istnieją t
 | `POST` | `/operator/workspaces/{id}/solution-pack-installs` | Zainstaluj pakiet z katalogu: `{"pack_id", "include_sample_data"}`. |
 | `GET` | `/operator/workspaces/{id}/solution-pack-installs/{install_id}` | Postęp, wynik i błędy instalacji. |
 | `POST` | `/operator/workspaces/{id}/solution-pack-installs/{install_id}/abandon` | Porzuć instalację, której nie da się dokończyć. |
+| `GET`, `POST` | `/operator/workspaces/{id}/exports` | Lista lub rozpoczęcie [eksportów obszaru roboczego](/pl/operate/workspaces/#eksport-obszaru-roboczego), także gdy jest zawieszony. |
+| `GET` | `/operator/workspaces/{id}/exports/{export_id}`, `…/download` | Postęp jednego eksportu; pobranie archiwum, gdy jest `ready`. |
 
 UUID obszaru roboczego generujesz samodzielnie, dzięki czemu ponowienie jest bezpieczne: `201` oznacza utworzenie, `200` oznacza, że identyczne wcześniejsze żądanie obowiązuje, a niedokończone kroki zostały dokończone, a `409 workspace_conflict` oznacza, że identyfikator istnieje z innymi wartościami. `409 login_identifier_taken` oznacza, że identyfikator logowania należy do innego obszaru roboczego. Attricat nie sprawdza, czy domena identyfikatora należy do Ciebie, a identyfikatora nie można zmienić, więc najpierw zweryfikuj własność domeny.
 
@@ -660,6 +665,10 @@ Operator może przygotować nowy obszar roboczy [pakietem rozwiązania](/pl/buil
 Obszar roboczy przyjmuje jedną instalację. Powtórzenie żądania z tym samym pakietem i tym samym wyborem danych przykładowych zwraca tę samą instalację z `200` i wznawia ją, jeśli się zatrzymała. W pozostałych przypadkach żądanie jest odrzucane z `422 solution_pack_not_in_catalog`, `409 solution_pack_install_conflict` (obszar roboczy ma już pakiet albo ten sam z innym wyborem danych przykładowych), `409 solution_pack_install_blocked` (plan ma konflikty lub niespełnione wymagania rozszerzeń, wymienione w `details.findings`) albo `403 workspace_suspended`. `POST .../abandon` porzuca instalację, która się nie zakończyła; to, co utworzyła, zostaje, a można rozpocząć nową instalację.
 
 Instalacje działają jako operator, bo obszar roboczy może jeszcze nie mieć właściciela: dziennik audytu pokazuje zdarzenia `solution_pack.operator_install` bez użytkownika i z `metadata.actor` ustawionym na `operator`.
+
+#### Eksporty obszaru roboczego
+
+Trasy eksportu działają dla każdego obszaru roboczego, który nie jest usuwany, także zawieszonego, a jego członkowie pozostają wtedy odrzucani. Aby przekazać dane zamkniętego obszaru roboczego: zawieś go, wyślij `POST .../exports`, sprawdzaj eksport, aż jego `status` będzie `ready`, pobierz go i dopiero wtedy usuń obszar roboczy. Eksporty operatora mają `requested_by: "operator"` i pojawiają się w dzienniku audytu obszaru roboczego jako `workspace.export.start` i `workspace.export.download`.
 
 #### Ustawienia obszaru roboczego
 

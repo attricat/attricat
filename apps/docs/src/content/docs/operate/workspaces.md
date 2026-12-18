@@ -183,11 +183,19 @@ curl -X POST "$ATTRICAT_API_URL/files/<file-id>/retention-holds" \
   -d '{"days": 365, "reason": "Litigation hold 2026-14"}'
 ```
 
+## Export the workspace
+
+Workspace owners can download everything the workspace stores in one ZIP archive from **Workspace management → Export**: every blueprint and its revisions, every record with all its values in every context, relationships, comments, value history, status changes, saved views, contexts, publication state, members and roles, and the original of every stored file. Records are also written as CSV files in the format the [CSV import](/guides/csv-import-export/) reads, so they can be imported into another workspace; files, comments and history are in the archive for reference but are not imported. The archive's `README.md` describes its layout.
+
+The export runs in the background and people can keep working meanwhile; the page shows its progress. Only one export runs at a time. A finished archive can be downloaded for 7 days by default (the deployment's `WORKSPACE_EXPORT_RETENTION_DAYS`), and is then deleted. Starting and downloading an export are recorded in the audit log.
+
+Whoever runs the deployment can also export any workspace through the [operator API](/reference/api/#operator-api), including a suspended one: that is how a workspace's data is handed over after it is closed.
+
 ## Suspend and delete a workspace
 
 On a deployment with several workspaces, whoever runs it can suspend, resume, and delete a workspace through the [operator API](/reference/api/#operator-api). Nobody can do this from inside the workspace.
 
-**Suspending** keeps everything but stops everyone from using it. Members who open Attricat see that the workspace is suspended, and can only sign out. Sign-in, personal API tokens, `acli` logins, extension webhooks, and extension links are refused with `403 workspace_suspended`. Rules, workflows, agent runs, extension operations and schedules, connector jobs, event deliveries, and file processing pause; work already running finishes first. Housekeeping that only removes expired data keeps running. **Resuming** makes everything work again, and paused work continues where it stopped.
+**Suspending** keeps everything but stops everyone from using it. Members who open Attricat see that the workspace is suspended, and can only sign out. Sign-in, personal API tokens, `acli` logins, extension webhooks, and extension links are refused with `403 workspace_suspended`. Rules, workflows, agent runs, extension operations and schedules, connector jobs, event deliveries, and file processing pause; work already running finishes first. Housekeeping that only removes expired data keeps running, and so do exports, which only the operator can start and download while the workspace is suspended. **Resuming** makes everything work again, and paused work continues where it stopped.
 
 **Deleting** takes two steps: suspend the workspace first, then delete it. The workspace the deployment started with cannot be deleted. Attricat then removes, in the background, every record, blueprint, file, extension, setting, and log entry of the workspace, and the stored files and artifacts they name. The deletion survives restarts and waits out object storage outages, and the operator API shows its progress. Only a record that the workspace existed, when it was deleted, and that the operator deleted it is kept, and its ID cannot be used again.
 

@@ -183,11 +183,19 @@ curl -X POST "$ATTRICAT_API_URL/files/<file-id>/retention-holds" \
   -d '{"days": 365, "reason": "Litigation hold 2026-14"}'
 ```
 
+## Eksport obszaru roboczego
+
+Właściciele obszaru roboczego mogą pobrać wszystko, co on przechowuje, w jednym archiwum ZIP w **Zarządzanie obszarem roboczym → Eksport**: każdy schemat i jego rewizje, każdy rekord ze wszystkimi wartościami we wszystkich kontekstach, relacje, komentarze, historię wartości, zmiany statusów, zapisane widoki, konteksty, stan publikacji, członków i role oraz oryginał każdego zapisanego pliku. Rekordy są też zapisane jako pliki CSV w formacie, który czyta [import CSV](/pl/guides/csv-import-export/), więc można je zaimportować do innego obszaru roboczego; pliki, komentarze i historia są w archiwum do wglądu, ale nie są importowane. Układ archiwum opisuje jego plik `README.md`.
+
+Eksport działa w tle, a w tym czasie można dalej pracować; strona pokazuje jego postęp. Naraz działa tylko jeden eksport. Gotowe archiwum można pobierać domyślnie przez 7 dni (ustawienie wdrożenia `WORKSPACE_EXPORT_RETENTION_DAYS`), a potem jest usuwane. Rozpoczęcie i pobranie eksportu są zapisywane w dzienniku audytu.
+
+Osoba prowadząca wdrożenie może też wyeksportować dowolny obszar roboczy przez [API operatora](/pl/reference/api/#api-operatora), także zawieszony: w ten sposób przekazuje się dane obszaru roboczego po jego zamknięciu.
+
 ## Zawieszanie i usuwanie obszaru roboczego
 
 We wdrożeniu z wieloma obszarami roboczymi osoba, która je prowadzi, może zawiesić, wznowić i usunąć obszar roboczy przez [API operatora](/pl/reference/api/#api-operatora). Z wnętrza obszaru roboczego nie da się tego zrobić.
 
-**Zawieszenie** zachowuje wszystko, ale nikt nie może korzystać z obszaru roboczego. Członkowie, którzy otworzą Attricat, zobaczą, że obszar roboczy jest zawieszony, i mogą się tylko wylogować. Logowanie, osobiste tokeny API, logowania `acli`, webhooki i linki rozszerzeń są odrzucane z `403 workspace_suspended`. Reguły, przepływy pracy, uruchomienia agenta, operacje i harmonogramy rozszerzeń, zadania konektorów, dostarczanie zdarzeń i przetwarzanie plików zostają wstrzymane; praca, która już trwa, najpierw się kończy. Porządki, które tylko usuwają wygasłe dane, działają dalej. **Wznowienie** przywraca działanie wszystkiego, a wstrzymana praca jest kontynuowana tam, gdzie się zatrzymała.
+**Zawieszenie** zachowuje wszystko, ale nikt nie może korzystać z obszaru roboczego. Członkowie, którzy otworzą Attricat, zobaczą, że obszar roboczy jest zawieszony, i mogą się tylko wylogować. Logowanie, osobiste tokeny API, logowania `acli`, webhooki i linki rozszerzeń są odrzucane z `403 workspace_suspended`. Reguły, przepływy pracy, uruchomienia agenta, operacje i harmonogramy rozszerzeń, zadania konektorów, dostarczanie zdarzeń i przetwarzanie plików zostają wstrzymane; praca, która już trwa, najpierw się kończy. Porządki, które tylko usuwają wygasłe dane, działają dalej, podobnie jak eksporty, które w czasie zawieszenia może rozpocząć i pobrać tylko operator. **Wznowienie** przywraca działanie wszystkiego, a wstrzymana praca jest kontynuowana tam, gdzie się zatrzymała.
 
 **Usunięcie** wymaga dwóch kroków: najpierw zawieś obszar roboczy, potem go usuń. Obszaru roboczego, od którego wdrożenie się zaczęło, nie można usunąć. Attricat usuwa wtedy w tle każdy rekord, schemat, plik, rozszerzenie, ustawienie i wpis dziennika obszaru roboczego oraz zapisane pliki i artefakty, które wskazują. Usuwanie przetrwa ponowne uruchomienie i przeczeka niedostępność magazynu obiektów, a API operatora pokazuje jego postęp. Zostaje tylko zapis, że obszar roboczy istniał, kiedy został usunięty i że usunął go operator, a jego identyfikatora nie można użyć ponownie.
 

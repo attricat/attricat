@@ -39,6 +39,7 @@ Public routes that need no credentials: `/health`, `/health/live`, `/health/read
 | `agents_disabled` | 403 | The deployment operator turned agents off for the workspace. |
 | `csrf_failed` | 403 | A cookie-authenticated unsafe request has a missing or wrong `X-Attricat-Csrf` header. |
 | `workspace_suspended` | 403 | The operator suspended the workspace. Nobody can use it until it is resumed; signing out still works. |
+| `workspace_export_not_ready` | 409 | The workspace export is not finished, failed, or its download period ended. `details.status` is its status. |
 | `not_found` | 404 | The resource does not exist or is not visible to you. |
 | `payload_too_large` | 413 | The request body is over its limit. |
 | `rate_limited` | 429 | Too many sign-in attempts, or too many requests to one webhook endpoint. Try again later. |
@@ -529,6 +530,8 @@ While the deployment operator has agents off for the workspace, these routes ret
 | `GET` | `/workspace/agent-usage` | The agent's runs, model calls, tokens and tool calls in one UTC month, in total, by model and by member, with the monthly token budget (`agents.manage`). `?month=YYYY-MM`, the current month by default. |
 | `GET`, `PATCH` | `/workspace/tag-colors` | Colors of record system tags. `GET` (`records.read`) returns `{"defaults": {tag: color}, "overrides": {tag: color}}`; a tag's color is its override, else its default. `PATCH` (`tag_colors.manage`) takes `{"set": {tag: color}, "reset": [tag]}` and returns the result. Colors: `gray`, `blue`, `teal`, `green`, `yellow`, `orange`, `red`, `purple`, `pink`. |
 | `POST` | `/workspace/catalog-reset` | Return the workspace's catalog to that of a new workspace (`workspace.manage`); see [Start over](/builders/solution-packs/#start-over). Takes `{"dry_run": bool, "confirm": login_identifier}`. Without `dry_run`, `confirm` must equal the workspace's login identifier, otherwise the request fails with `catalog_reset_not_confirmed`. Unless the server runs with `ATTRICAT_SETUP_MODE=true`, only the dry run is allowed (`403 setup_mode_required`). Returns `{"dry_run": bool, "deleted": {table: rows}, "updated": {table: rows}}`; a dry run changes nothing. |
+| `GET`, `POST` | `/workspace/exports` | The workspace's 20 most recent [exports](/operate/workspaces/#export-the-workspace), or start one (`workspace.manage`). `POST` returns `202` with the new export, or `200` with the one already running. |
+| `GET` | `/workspace/exports/{id}`, `/workspace/exports/{id}/download` | One export with its `status` (`queued`, `running`, `ready`, `failed`, `expired`), progress (`records_done` of `records_total`, `files_done` of `files_total`, `bytes_written`) and `expires_at`; download a `ready` one as a ZIP archive, with `Range` support (`workspace.manage`). |
 | `GET` | `/directory` | Users and teams that user or team attributes can reference (`records.read`). |
 | `GET` | `/directory/users/{user_id}` | One workspace member's profile with their teams (`records.read`). |
 | `GET`, `POST`, `PATCH`, `DELETE` | `/workspace/teams[/{id}]` | Teams (`members.manage`). `PATCH` takes `name` and/or `member_user_ids`, which replaces every member. |
@@ -629,6 +632,8 @@ These routes run the deployment rather than one workspace, and exist only when t
 | `POST` | `/operator/workspaces/{id}/solution-pack-installs` | Install a pack from the catalog: `{"pack_id", "include_sample_data"}`. |
 | `GET` | `/operator/workspaces/{id}/solution-pack-installs/{install_id}` | An install's progress, result and errors. |
 | `POST` | `/operator/workspaces/{id}/solution-pack-installs/{install_id}/abandon` | Give up on an install that cannot finish. |
+| `GET`, `POST` | `/operator/workspaces/{id}/exports` | List or start [workspace exports](/operate/workspaces/#export-the-workspace), also while the workspace is suspended. |
+| `GET` | `/operator/workspaces/{id}/exports/{export_id}`, `…/download` | One export's progress; download its archive once `ready`. |
 
 You generate the workspace UUID, so a retry is safe: `201` means it was created, `200` means an identical earlier request stands and any unfinished step was completed, and `409 workspace_conflict` means the ID exists with other values. `409 login_identifier_taken` means another workspace holds the identifier. Attricat does not check that you own an identifier's domain, and an identifier cannot change, so check ownership first.
 
@@ -660,6 +665,10 @@ The operator can set a new workspace up with a [solution pack](/builders/solutio
 A workspace takes one install. Repeating the request with the same pack and sample-data choice returns the same install with `200` and continues it if it stopped. Otherwise the request is refused with `422 solution_pack_not_in_catalog`, `409 solution_pack_install_conflict` (the workspace already has a pack, or this one with the other sample-data choice), `409 solution_pack_install_blocked` (the plan has conflicts or unmet extension requirements, listed in `details.findings`), or `403 workspace_suspended`. `POST .../abandon` gives up on an install that has not completed; what it created stays, and a new install can start.
 
 Installs act as the operator, because the workspace may have no owner yet: the audit log shows `solution_pack.operator_install` events with no actor user and `metadata.actor` set to `operator`.
+
+#### Workspace exports
+
+The export routes work for any workspace that is not being deleted, including a suspended one, while its members stay refused. To hand over a closed workspace's data: suspend it, `POST .../exports`, poll the export until its `status` is `ready`, download it, and only then delete the workspace. The operator's exports have `requested_by: "operator"` and appear in the workspace's audit log as `workspace.export.start` and `workspace.export.download`.
 
 #### Workspace controls
 
