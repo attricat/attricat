@@ -135,9 +135,9 @@ impl AttricatRepository {
         Ok(sqlx::query_scalar(
             "SELECT coalesce(\
                 (SELECT m.user_id FROM role_grants g JOIN workspace_memberships m ON m.workspace_id = g.workspace_id AND m.id = g.membership_id \
-                  WHERE g.workspace_id = w.id AND g.role_id = $2 AND m.state = $3 ORDER BY m.created_at, m.id LIMIT 1), \
+                  WHERE g.workspace_id = $1 AND g.role_id = $2 AND m.state = $3 ORDER BY m.created_at, m.id LIMIT 1), \
                 (SELECT u.id FROM workspace_invitations i JOIN users u ON u.email = i.invitee_email \
-                  WHERE i.workspace_id = w.id AND i.role_id = $2 AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > clock_timestamp() \
+                  WHERE i.workspace_id = $1 AND i.role_id = $2 AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > clock_timestamp() \
                   ORDER BY i.created_at DESC, i.id LIMIT 1), \
                 (SELECT u.id FROM users u WHERE u.email = w.bootstrap_owner_email)) \
              FROM workspaces w WHERE w.id = $1 FOR SHARE OF w",
