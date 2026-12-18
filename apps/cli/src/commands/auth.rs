@@ -8,7 +8,7 @@ use uuid::Uuid;
 use crate::error::CliError;
 use crate::input::{read_secret_stdin, read_stdin_lines};
 use crate::session::{save_session_output, save_session_response};
-use crate::transport::{Api, file_part, raw_response};
+use crate::transport::{Api, file_part, raw_response, with_query};
 
 #[derive(Subcommand)]
 pub(crate) enum AuthCommand {
@@ -102,7 +102,12 @@ pub(crate) enum AuthCommand {
         ids: Vec<Uuid>,
     },
     /// Show the demo sign-in accounts, when the server offers them.
-    SampleLogins,
+    SampleLogins {
+        /// The accounts a demo workspace's sign-in page offers, instead of
+        /// the deployment's.
+        #[arg(long)]
+        login_identifier: Option<String>,
+    },
     Logout,
     Renew,
 }
@@ -297,7 +302,13 @@ pub(crate) async fn auth_command(
             )
             .await
         }
-        AuthCommand::SampleLogins => api.get("/auth/sample-logins").await,
+        AuthCommand::SampleLogins { login_identifier } => {
+            api.get(&with_query(
+                "/auth/sample-logins",
+                [("login_identifier", login_identifier)],
+            ))
+            .await
+        }
         AuthCommand::Logout => {
             let output = api.post("/auth/logout").await?;
             if let Some(path) = session_file {
