@@ -1,11 +1,32 @@
 import type { TFunction } from 'i18next';
 import { lexiconText } from '../lexicon/lexicon';
+import { fullUsagePercent, usageMeters } from '../usage/constants';
+import { formatUsageAmount } from '../usage/usageDisplay';
 import { notificationKinds, tokenBudgetReachedPercent } from './constants';
 import type { Notification } from './schemas';
 
 const dataText = (notification: Notification, key: string) => {
   const value = notification.data[key];
   return typeof value === 'string' && value.trim() ? value : undefined;
+};
+
+/** Usage that reached a warning threshold or the limit itself. */
+const usageLimitMessage = (t: TFunction, notification: Notification) => {
+  const { meter, percent, used, limit } = notification.data;
+  if (
+    (meter !== usageMeters.records && meter !== usageMeters.files) ||
+    typeof percent !== 'number' ||
+    typeof used !== 'number' ||
+    typeof limit !== 'number'
+  )
+    return notification.title;
+  const prefix = meter === usageMeters.records ? 'usageRecords' : 'usageFiles';
+  const reached = percent >= fullUsagePercent;
+  return t(`inbox.messages.${prefix}${reached ? 'Reached' : 'Warning'}`, {
+    limit: formatUsageAmount(meter, limit),
+    percent,
+    used: formatUsageAmount(meter, used),
+  });
 };
 
 /**
@@ -73,6 +94,8 @@ export const notificationMessage = (
           })
         : notification.title;
     }
+    case notificationKinds.workspaceUsageLimit:
+      return usageLimitMessage(t, notification);
     default:
       return notification.title;
   }

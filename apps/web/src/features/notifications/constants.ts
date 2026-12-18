@@ -33,6 +33,7 @@ export const notificationKinds = {
   teamMemberAdded: 'team.member_added',
   invitationAccepted: 'workspace.invitation_accepted',
   ruleNotApplicable: 'rule.not_applicable',
+  workspaceUsageLimit: 'workspace.usage_limit',
 } as const;
 
 /** The share of its token budget at which a workspace has used it up. */

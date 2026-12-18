@@ -162,6 +162,7 @@
     "file_count_exceeded": "Zbyt wiele plików w jednym żądaniu.",
     "file_infected": "Plik został odrzucony, ponieważ wykryto w nim złośliwe oprogramowanie.",
     "file_processing": "Plik nie jest jeszcze gotowy do pobrania.",
+    "file_storage_limit_reached": "Ten obszar roboczy osiągnął limit miejsca na pliki, więc nie można przesyłać kolejnych plików. Pliki nadal można pobierać i usuwać; właściciele i administratorzy obszaru widzą jego wykorzystanie w ustawieniach obszaru roboczego.",
     "file_references_changed": "Pliki zmieniły się od wczytania. Odśwież i spróbuj ponownie.",
     "file_scan_pending": "Plik jest jeszcze sprawdzany pod kątem złośliwego oprogramowania. Spróbuj ponownie za chwilę.",
     "file_too_large": "Plik przekracza limit rozmiaru przesyłania.",
@@ -250,6 +251,7 @@
     "record_id_taken": "Rekord o identyfikatorze {{record_id}} już istnieje.",
     "record_import_state_conflict": "Import ma stan {{status}} i nie może teraz tego zrobić. Odśwież stronę.",
     "record_locked": "Rekord jest zablokowany przez status atrybutu {{attribute}}.",
+    "record_limit_reached": "Ten obszar roboczy osiągnął limit rekordów, więc nie można tworzyć kolejnych rekordów. Rekordy nadal można edytować, eksportować i usuwać; właściciele i administratorzy obszaru widzą jego wykorzystanie w ustawieniach obszaru roboczego.",
     "record_schema_mismatch": "Rekord nie jest zgodny ze swoim schematem w kontekście {{context}}.",
     "referenced_value_locked": "Atrybutu {{attribute}} nie można zmienić, ponieważ inne rekordy wskazują na ten rekord.",
     "relationship_cardinality_conflict": "Inny rekord jest już powiązany z tym celem przez {{attribute}}.",
@@ -598,7 +600,11 @@
       "tokenBudgetReached": "Obszar roboczy wykorzystał budżet tokenów agenta na ten miesiąc. Nowe prośby do agenta poczekają do przyszłego miesiąca",
       "teamMemberAdded": "Dodano Cię do zespołu {{team}} (przez: {{actor}})",
       "invitationAccepted": "Przyjęto Twoje zaproszenie do obszaru roboczego (przez: {{actor}})",
-      "ruleNotApplicable": "Opublikowano rewizję {{version}} schematu {{blueprint}}, do której nie pasuje już reguła „{{rule}}” (przez: {{actor}})"
+      "ruleNotApplicable": "Opublikowano rewizję {{version}} schematu {{blueprint}}, do której nie pasuje już reguła „{{rule}}” (przez: {{actor}})",
+      "usageRecordsWarning": "Ten obszar roboczy wykorzystuje {{percent}}% limitu rekordów: {{used}} z {{limit}}",
+      "usageRecordsReached": "Ten obszar roboczy osiągnął limit rekordów ({{limit}})",
+      "usageFilesWarning": "Ten obszar roboczy wykorzystuje {{percent}}% limitu miejsca na pliki: {{used}} z {{limit}}",
+      "usageFilesReached": "Ten obszar roboczy osiągnął limit miejsca na pliki ({{limit}})"
     }
   },
   "contexts": {
@@ -3139,6 +3145,7 @@
       "rules_read": "Odczyt reguł jakości danych i ich ustaleń",
       "solution_packs_manage": "Przeglądanie pakietów rozwiązań i zarządzanie nimi",
       "tag_colors_manage": "Wybieranie kolorów systemowych tagów rekordów",
+      "usage_read": "Odczyt wykorzystania obszaru roboczego względem limitów i otrzymywanie ostrzeżeń o wykorzystaniu",
       "tokens_manage": "Zarządzanie osobistymi tokenami API",
       "workflows_manage": "Tworzenie przepływów pracy obszaru roboczego i zarządzanie nimi",
       "workflows_read": "Odczyt przepływów pracy obszaru roboczego i ich rewizji",
@@ -3146,6 +3153,7 @@
       "workspace_navigation_manage": "Konfigurowanie skrótów nawigacji obszaru roboczego"
     },
     "signIn": "Logowanie",
+    "usage": "Wykorzystanie",
     "signInTitle": "Logowanie jednokrotne",
     "signInDescription": "Pozwól użytkownikom logować się przez dostawcę tożsamości OpenID Connect.",
     "signInLoading": "Wczytywanie ustawień logowania",
@@ -4196,5 +4204,53 @@
     "turnOffDescription": "Do logowania wystarczy samo hasło. Wpisz hasło oraz kod z aplikacji uwierzytelniającej lub kod odzyskiwania.",
     "requiredTitle": "Skonfiguruj logowanie dwuetapowe",
     "requiredDescription": "{{workspace}} wymaga logowania dwuetapowego. Skonfiguruj je, aby kontynuować."
+  },
+  "usage": {
+    "description": "Limity rekordów i przechowywanych plików ustala ten, kto prowadzi to wdrożenie Attricat. Bez limitu wykorzystanie jest widoczne, ale nic nie jest ograniczone.",
+    "loading": "Wczytywanie wykorzystania…",
+    "unlimited": "Bez limitu",
+    "usedUnlimited": "W użyciu: {{used}}",
+    "usedOfLimit": "W użyciu: {{used}} z {{limit}}",
+    "limit": "Limit",
+    "allowedNow": "Dozwolone w okresie przejściowym",
+    "exceededAt": "Pierwsze przekroczenie limitu",
+    "graceEndsAt": "Koniec okresu przejściowego",
+    "reconciledAt": "Liczby ostatnio sprawdzone z zapisanymi danymi <timestamp/>.",
+    "states": {
+      "ok": "W limicie",
+      "warning": "Blisko limitu",
+      "over_limit": "Ponad limit",
+      "blocked": "Limit osiągnięty"
+    },
+    "meters": {
+      "records": {
+        "title": "Rekordy",
+        "bar": "Wykorzystanie limitu rekordów",
+        "counts": "Liczą się istniejące rekordy. Nie liczą się rekordy będące częścią innego rekordu (np. pozycje zamówienia), ruchy magazynowe, przykładowe dane z pakietów rozwiązań, usunięte rekordy ani historia.",
+        "blocked": "Nie można tworzyć kolejnych rekordów. Rekordy nadal można edytować, eksportować i usuwać.",
+        "overLimit": "Do końca okresu przejściowego obszar roboczy może przekroczyć limit do wartości dozwolonej poniżej. Potem tworzenie rekordów jest zablokowane, dopóki wykorzystanie nie wróci do limitu."
+      },
+      "files": {
+        "title": "Pliki",
+        "bar": "Wykorzystanie limitu miejsca na pliki",
+        "counts": "Liczą się przechowywane pliki wraz z podglądami i wyodrębnionym tekstem. Usunięty plik przestaje się liczyć, gdy jego zapisane kopie zostaną usunięte.",
+        "blocked": "Nie można przesyłać kolejnych plików. Pliki nadal można pobierać i usuwać.",
+        "overLimit": "Do końca okresu przejściowego obszar roboczy może przekroczyć limit do wartości dozwolonej poniżej. Potem przesyłanie plików jest zablokowane, dopóki wykorzystanie nie wróci do limitu."
+      }
+    },
+    "banner": {
+      "view": "Pokaż wykorzystanie",
+      "close": "Zamknij powiadomienie o wykorzystaniu",
+      "records": {
+        "warning": "Ten obszar roboczy jest blisko limitu rekordów.",
+        "over_limit": "Ten obszar roboczy przekroczył limit rekordów i wkrótce nie będzie można tworzyć rekordów.",
+        "blocked": "Ten obszar roboczy osiągnął limit rekordów: nie można tworzyć kolejnych rekordów. Edycja, eksport i usuwanie nadal działają."
+      },
+      "files": {
+        "warning": "Ten obszar roboczy jest blisko limitu miejsca na pliki.",
+        "over_limit": "Ten obszar roboczy przekroczył limit miejsca na pliki i wkrótce nie będzie można przesyłać plików.",
+        "blocked": "Ten obszar roboczy osiągnął limit miejsca na pliki: nie można przesyłać kolejnych plików."
+      }
+    }
   }
 }

@@ -10,6 +10,7 @@ export const capabilities = {
   tokensManage: 'tokens_manage',
   workspaceNavigationManage: 'workspace_navigation_manage',
   tagColorsManage: 'tag_colors_manage',
+  usageRead: 'usage_read',
   agentsManage: 'agents_manage',
   workspaceManage: 'workspace_manage',
   extensionsRead: 'extensions_read',

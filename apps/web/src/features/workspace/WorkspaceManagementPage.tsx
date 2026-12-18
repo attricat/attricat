@@ -14,6 +14,7 @@ import {
   SingleSignOnIcon,
   TagColorIcon,
   TeamIcon,
+  UsageIcon,
   WorkspaceIcon,
 } from '../../components/systemIcons';
 import { useTabAccessibility } from '../../components/useTabAccessibility';
@@ -26,6 +27,7 @@ import { WorkspaceRolesSection } from './WorkspaceRolesSection';
 import { WorkspaceSignInSection } from './WorkspaceSignInSection';
 import { WorkspaceTagColorsSection } from './WorkspaceTagColorsSection';
 import { WorkspaceTeamsSection } from './WorkspaceTeamsSection';
+import { WorkspaceUsageSection } from '../usage/WorkspaceUsageSection';
 import { sessionOptions } from '../auth/queryOptions';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { RouterTab } from '../../components/RouterLink';
@@ -41,6 +43,7 @@ const workspaceSections = {
   tagColors: 'tag-colors',
   agent: 'agent',
   signIn: 'sign-in',
+  usage: 'usage',
 } as const;
 
 type WorkspaceManagementSection =
@@ -102,6 +105,13 @@ const sections = [
     icon: SingleSignOnIcon,
     to: '/manage/workspace/sign-in',
     capability: capabilityCodes.workspaceManage,
+  },
+  {
+    labelKey: 'workspace.usage',
+    section: workspaceSections.usage,
+    icon: UsageIcon,
+    to: '/manage/workspace/usage',
+    capability: capabilityCodes.usageRead,
   },
 ] as const satisfies readonly {
   labelKey: string;
@@ -205,6 +215,7 @@ export const WorkspaceManagementPage = ({
               canManage={can(capabilityCodes.workspaceManage)}
             />
           )}
+          {section === workspaceSections.usage && <WorkspaceUsageSection />}
           {section === workspaceSections.invitations && (
             <WorkspaceInvitationsSection
               canManage={can(capabilityCodes.membersManage)}

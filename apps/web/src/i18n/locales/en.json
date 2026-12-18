@@ -160,6 +160,7 @@
     "file_count_exceeded": "Too many files in one request.",
     "file_infected": "The file was rejected because malware was found in it.",
     "file_processing": "The file isn't ready to download yet.",
+    "file_storage_limit_reached": "This workspace has reached its file storage limit, so no more files can be uploaded. Files can still be downloaded and removed; the workspace's owners and administrators can see its usage in the workspace settings.",
     "file_references_changed": "The files changed since they were loaded. Refresh and try again.",
     "file_scan_pending": "The file is still being checked for malware. Try again in a moment.",
     "file_too_large": "The file is larger than the upload limit.",
@@ -248,6 +249,7 @@
     "record_id_taken": "A record with ID {{record_id}} already exists.",
     "record_import_state_conflict": "The import is {{status}} and cannot do that now. Reload the page.",
     "record_locked": "The record is locked by its {{attribute}} status.",
+    "record_limit_reached": "This workspace has reached its record limit, so no more records can be created. Records can still be edited, exported and deleted; the workspace's owners and administrators can see its usage in the workspace settings.",
     "record_schema_mismatch": "The record doesn't match its schema in {{context}}.",
     "referenced_value_locked": "{{attribute}} can't change because other records link to this record.",
     "relationship_cardinality_conflict": "Another record already links to this target through {{attribute}}.",
@@ -580,7 +582,11 @@
       "tokenBudgetReached": "The workspace used its agent token budget for this month. New agent requests wait until next month",
       "teamMemberAdded": "{{actor}} added you to the team {{team}}",
       "invitationAccepted": "{{actor}} accepted your invitation and joined the workspace",
-      "ruleNotApplicable": "{{actor}} published revision {{version}} of {{blueprint}}, which the rule “{{rule}}” no longer fits"
+      "ruleNotApplicable": "{{actor}} published revision {{version}} of {{blueprint}}, which the rule “{{rule}}” no longer fits",
+      "usageRecordsWarning": "This workspace uses {{percent}}% of its record limit: {{used}} of {{limit}} records",
+      "usageRecordsReached": "This workspace reached its limit of {{limit}} records",
+      "usageFilesWarning": "This workspace uses {{percent}}% of its file storage limit: {{used}} of {{limit}}",
+      "usageFilesReached": "This workspace reached its file storage limit of {{limit}}"
     }
   },
   "contexts": {
@@ -3019,6 +3025,7 @@
       "rules_read": "Read workspace data quality rules and findings",
       "solution_packs_manage": "Inspect and manage solution packs",
       "tag_colors_manage": "Choose the colors of record system tags",
+      "usage_read": "Read workspace usage against its limits and receive usage warnings",
       "tokens_manage": "Manage personal API tokens",
       "workflows_manage": "Create and manage workspace workflows",
       "workflows_read": "Read workspace workflows and revisions",
@@ -3026,6 +3033,7 @@
       "workspace_navigation_manage": "Configure workspace navigation shortcuts"
     },
     "signIn": "Sign-in",
+    "usage": "Usage",
     "signInTitle": "Single sign-on",
     "signInDescription": "Let people sign in through your OpenID Connect identity provider.",
     "signInLoading": "Loading sign-in settings",
@@ -4002,5 +4010,53 @@
     "turnOffDescription": "Signing in will need only your password. Enter your password and a code from your authenticator app or a recovery code.",
     "requiredTitle": "Set up two-step login",
     "requiredDescription": "{{workspace}} requires two-step login. Set it up to continue."
+  },
+  "usage": {
+    "description": "Whoever runs this Attricat deployment sets the limits on records and stored files. Without a limit, usage is shown and nothing is restricted.",
+    "loading": "Loading usage…",
+    "unlimited": "No limit",
+    "usedUnlimited": "{{used}} in use",
+    "usedOfLimit": "{{used}} of {{limit}} in use",
+    "limit": "Limit",
+    "allowedNow": "Allowed during the grace period",
+    "exceededAt": "First over the limit",
+    "graceEndsAt": "Grace period ends",
+    "reconciledAt": "Counts last checked against the stored data <timestamp/>.",
+    "states": {
+      "ok": "Within the limit",
+      "warning": "Near the limit",
+      "over_limit": "Over the limit",
+      "blocked": "Limit reached"
+    },
+    "meters": {
+      "records": {
+        "title": "Records",
+        "bar": "Records used of the limit",
+        "counts": "Live records count. Records that are part of another record (such as order lines), stock movements, sample data from solution packs, deleted records and history do not.",
+        "blocked": "No more records can be created. Records can still be edited, exported and deleted.",
+        "overLimit": "Until the grace period ends, the workspace may go over its limit up to the allowance below. After that, creating records is blocked until usage is back within the limit."
+      },
+      "files": {
+        "title": "Files",
+        "bar": "File storage used of the limit",
+        "counts": "Stored files count with their previews and extracted text. A deleted file stops counting once its stored copies are removed.",
+        "blocked": "No more files can be uploaded. Files can still be downloaded and removed.",
+        "overLimit": "Until the grace period ends, the workspace may go over its limit up to the allowance below. After that, uploads are blocked until usage is back within the limit."
+      }
+    },
+    "banner": {
+      "view": "View usage",
+      "close": "Close the usage notice",
+      "records": {
+        "warning": "This workspace is close to its record limit.",
+        "over_limit": "This workspace is over its record limit and will soon be unable to create records.",
+        "blocked": "This workspace reached its record limit: no more records can be created. Editing, exporting and deleting still work."
+      },
+      "files": {
+        "warning": "This workspace is close to its file storage limit.",
+        "over_limit": "This workspace is over its file storage limit and will soon be unable to upload files.",
+        "blocked": "This workspace reached its file storage limit: no more files can be uploaded."
+      }
+    }
   }
 }

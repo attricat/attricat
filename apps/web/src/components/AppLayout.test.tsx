@@ -70,6 +70,9 @@ vi.mock('../features/auth/api', () => ({
 vi.mock('../features/extensions/ExtensionActionDialogHost', () => ({
   ExtensionActionDialogHost: () => null,
 }));
+vi.mock('../features/usage/UsageLimitBanner', () => ({
+  UsageLimitBanner: () => null,
+}));
 vi.mock('../features/extensions/ExtensionRecordPickerHost', () => ({
   ExtensionRecordPickerHost: () => null,
 }));

@@ -35,6 +35,7 @@ import { isWithinRoute } from './sideNavigationLayout';
 import { sessionOptions } from '../features/auth/queryOptions';
 import { isWorkspaceSuspended } from '../features/auth/sessionExpiry';
 import { ActionPalette } from '../features/extensions/ActionPalette';
+import { UsageLimitBanner } from '../features/usage/UsageLimitBanner';
 import { mainContentId, SkipToContentLink } from './SkipToContentLink';
 
 const signOutErrorMaxWidth = 480;
@@ -218,6 +219,7 @@ export const AppLayout = () => {
         >
           {/* Offsets content below the fixed mobile app bar at every toolbar height. */}
           {!isDesktop && !pickerTab && <Toolbar aria-hidden />}
+          {!pickerTab && <UsageLimitBanner />}
           <Outlet />
         </Box>
       </Box>

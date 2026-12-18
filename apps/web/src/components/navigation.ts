@@ -167,6 +167,7 @@ const managementNavigationItems = [
       capabilities.rolesManage,
       capabilities.workspaceNavigationManage,
       capabilities.tagColorsManage,
+      capabilities.usageRead,
       capabilities.agentsManage,
       capabilities.workspaceManage,
     ],

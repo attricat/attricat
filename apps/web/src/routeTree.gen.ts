@@ -72,6 +72,7 @@ import { Route as ManageWorkspaceRolesRouteImport } from './routes/manage/worksp
 import { Route as ManageWorkspaceSignInRouteImport } from './routes/manage/workspace/sign-in'
 import { Route as ManageWorkspaceTagColorsRouteImport } from './routes/manage/workspace/tag-colors'
 import { Route as ManageWorkspaceTeamsRouteImport } from './routes/manage/workspace/teams'
+import { Route as ManageWorkspaceUsageRouteImport } from './routes/manage/workspace/usage'
 import { Route as ProfileExtensionRunsIndexRouteImport } from './routes/profile/extension-runs/index'
 import { Route as ProfileExtensionRunsRunIdRouteImport } from './routes/profile/extension-runs/$runId'
 import { Route as ProfilePersonalAccessTokensIndexRouteImport } from './routes/profile/personal-access-tokens/index'
@@ -418,6 +419,11 @@ const ManageWorkspaceTeamsRoute = ManageWorkspaceTeamsRouteImport.update({
   path: '/manage/workspace/teams',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ManageWorkspaceUsageRoute = ManageWorkspaceUsageRouteImport.update({
+  id: '/manage/workspace/usage',
+  path: '/manage/workspace/usage',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileExtensionRunsIndexRoute =
   ProfileExtensionRunsIndexRouteImport.update({
     id: '/extension-runs/',
@@ -561,6 +567,7 @@ export interface FileRoutesByFullPath {
   '/manage/workspace/sign-in': typeof ManageWorkspaceSignInRoute
   '/manage/workspace/tag-colors': typeof ManageWorkspaceTagColorsRoute
   '/manage/workspace/teams': typeof ManageWorkspaceTeamsRoute
+  '/manage/workspace/usage': typeof ManageWorkspaceUsageRoute
   '/profile/extension-runs/$runId': typeof ProfileExtensionRunsRunIdRoute
   '/profile/personal-access-tokens/new': typeof ProfilePersonalAccessTokensNewRoute
   '/records/$recordId/changes': typeof RecordsRecordIdChangesRoute
@@ -636,6 +643,7 @@ export interface FileRoutesByTo {
   '/manage/workspace/sign-in': typeof ManageWorkspaceSignInRoute
   '/manage/workspace/tag-colors': typeof ManageWorkspaceTagColorsRoute
   '/manage/workspace/teams': typeof ManageWorkspaceTeamsRoute
+  '/manage/workspace/usage': typeof ManageWorkspaceUsageRoute
   '/profile/extension-runs/$runId': typeof ProfileExtensionRunsRunIdRoute
   '/profile/personal-access-tokens/new': typeof ProfilePersonalAccessTokensNewRoute
   '/records/$recordId/changes': typeof RecordsRecordIdChangesRoute
@@ -717,6 +725,7 @@ export interface FileRoutesById {
   '/manage/workspace/sign-in': typeof ManageWorkspaceSignInRoute
   '/manage/workspace/tag-colors': typeof ManageWorkspaceTagColorsRoute
   '/manage/workspace/teams': typeof ManageWorkspaceTeamsRoute
+  '/manage/workspace/usage': typeof ManageWorkspaceUsageRoute
   '/profile/extension-runs/$runId': typeof ProfileExtensionRunsRunIdRoute
   '/profile/personal-access-tokens/new': typeof ProfilePersonalAccessTokensNewRoute
   '/records/$recordId/changes': typeof RecordsRecordIdChangesRoute
@@ -799,6 +808,7 @@ export interface FileRouteTypes {
     | '/manage/workspace/sign-in'
     | '/manage/workspace/tag-colors'
     | '/manage/workspace/teams'
+    | '/manage/workspace/usage'
     | '/profile/extension-runs/$runId'
     | '/profile/personal-access-tokens/new'
     | '/records/$recordId/changes'
@@ -874,6 +884,7 @@ export interface FileRouteTypes {
     | '/manage/workspace/sign-in'
     | '/manage/workspace/tag-colors'
     | '/manage/workspace/teams'
+    | '/manage/workspace/usage'
     | '/profile/extension-runs/$runId'
     | '/profile/personal-access-tokens/new'
     | '/records/$recordId/changes'
@@ -954,6 +965,7 @@ export interface FileRouteTypes {
     | '/manage/workspace/sign-in'
     | '/manage/workspace/tag-colors'
     | '/manage/workspace/teams'
+    | '/manage/workspace/usage'
     | '/profile/extension-runs/$runId'
     | '/profile/personal-access-tokens/new'
     | '/records/$recordId/changes'
@@ -1031,6 +1043,7 @@ export interface RootRouteChildren {
   ManageWorkspaceSignInRoute: typeof ManageWorkspaceSignInRoute
   ManageWorkspaceTagColorsRoute: typeof ManageWorkspaceTagColorsRoute
   ManageWorkspaceTeamsRoute: typeof ManageWorkspaceTeamsRoute
+  ManageWorkspaceUsageRoute: typeof ManageWorkspaceUsageRoute
   ManageBlueprintsIndexRoute: typeof ManageBlueprintsIndexRoute
   ManageContextsIndexRoute: typeof ManageContextsIndexRoute
   ManageExtensionsIndexRoute: typeof ManageExtensionsIndexRoute
@@ -1487,6 +1500,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ManageWorkspaceTeamsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/manage/workspace/usage': {
+      id: '/manage/workspace/usage'
+      path: '/manage/workspace/usage'
+      fullPath: '/manage/workspace/usage'
+      preLoaderRoute: typeof ManageWorkspaceUsageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile/extension-runs/': {
       id: '/profile/extension-runs/'
       path: '/extension-runs'
@@ -1735,6 +1755,7 @@ const rootRouteChildren: RootRouteChildren = {
   ManageWorkspaceSignInRoute: ManageWorkspaceSignInRoute,
   ManageWorkspaceTagColorsRoute: ManageWorkspaceTagColorsRoute,
   ManageWorkspaceTeamsRoute: ManageWorkspaceTeamsRoute,
+  ManageWorkspaceUsageRoute: ManageWorkspaceUsageRoute,
   ManageBlueprintsIndexRoute: ManageBlueprintsIndexRoute,
   ManageContextsIndexRoute: ManageContextsIndexRoute,
   ManageExtensionsIndexRoute: ManageExtensionsIndexRoute,

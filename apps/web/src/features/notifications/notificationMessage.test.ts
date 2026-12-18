@@ -60,6 +60,36 @@ describe('notificationMessage', () => {
     expect(budget({})).toBe('Stored title');
   });
 
+  it('formats usage limit warnings by meter and threshold', () => {
+    const usage = (data: Record<string, unknown>) =>
+      notification({
+        kind: 'workspace.usage_limit',
+        title: 'stored title',
+        actor_user_id: null,
+        actor_display_name: null,
+        actor_email: null,
+        subject: null,
+        data,
+      });
+    expect(
+      notificationMessage(
+        t,
+        usage({ meter: 'records', percent: 80, used: 8000, limit: 10000 }),
+      ),
+    ).toBe(
+      'This workspace uses 80% of its record limit: 8,000 of 10,000 records',
+    );
+    expect(
+      notificationMessage(
+        t,
+        usage({ meter: 'files', percent: 100, used: 2048, limit: 2048 }),
+      ),
+    ).toBe('This workspace reached its file storage limit of 2.0 KB');
+    expect(notificationMessage(t, usage({ meter: 'seats' }))).toBe(
+      'stored title',
+    );
+  });
+
   it('translates each known kind and falls back to the stored title', async () => {
     expect(
       notificationMessage(
