@@ -658,7 +658,7 @@ The operator can set a new workspace up with a [solution pack](/builders/solutio
 }
 ```
 
-`prefix` is the plan prefix of the codes the pack creates. The catalog is checked at startup, and an invalid one stops it. `GET /operator/solution-packs/catalog` lists each pack's `id`, `version`, `names`, whether it has `sample_data`, and `archive_sha256`.
+`prefix` is the plan prefix of the codes the pack creates. The catalog is checked at startup, and an invalid one stops it. `GET /operator/solution-packs/catalog` lists each pack's `id`, `version`, `names`, whether it has `sample_data`, `archive_sha256`, and its `prerequisites`: the packs (`id` and a semver `version` range) that must already be applied in the workspace. A workspace takes one install, so a pack with prerequisites cannot be installed this way; its install is refused with a `prerequisite_missing` conflict. Do not offer such packs at signup.
 
 `POST /operator/workspaces/{id}/solution-pack-installs` plans the pack with the catalog's prefix and published blueprints, installs the extensions it needs, starts applying it and returns `201`; the remaining steps run in the background. Poll `GET .../solution-pack-installs/{install_id}` until `state` is no longer `running`: it reports `steps` (`total`, `completed`, `failed`, `pending`), the failed steps in `errors`, and the application's diagnostic. The install's ID is the workspace's solution-pack application ID.
 

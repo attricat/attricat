@@ -42,6 +42,17 @@ pub(super) struct CatalogEntry<'a> {
     names: &'a PackNames,
     sample_data: bool,
     archive_sha256: &'a str,
+    /// Packs that must already be applied in the workspace. A workspace takes
+    /// one operator install, so a pack that lists any cannot be installed
+    /// through this API on its own.
+    prerequisites: Vec<CatalogPrerequisite<'a>>,
+}
+
+#[derive(Serialize)]
+pub(super) struct CatalogPrerequisite<'a> {
+    id: &'a str,
+    /// The semver range of the prerequisite's applied version.
+    version: &'a str,
 }
 
 /// The packs this installation can install, by ID.
@@ -55,6 +66,16 @@ pub(super) async fn catalog(State(state): State<AppState>) -> Response {
             names: &entry.names,
             sample_data: entry.has_sample_data(),
             archive_sha256: entry.pack.archive_sha256(),
+            prerequisites: entry
+                .pack
+                .manifest()
+                .prerequisites
+                .iter()
+                .map(|prerequisite| CatalogPrerequisite {
+                    id: &prerequisite.id,
+                    version: &prerequisite.version,
+                })
+                .collect(),
         })
         .collect::<Vec<_>>();
     Json(packs).into_response()

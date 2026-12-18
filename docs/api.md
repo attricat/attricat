@@ -1239,8 +1239,13 @@ or two archives of one pack ID, stop it. To change the catalog, change the
 directory and restart. Without the setting the catalog is empty.
 
 `GET /operator/solution-packs/catalog` returns, by pack ID,
-`[{ "id", "version", "names": { "en", "pl" }, "sample_data", "archive_sha256" }]`;
+`[{ "id", "version", "names": { "en", "pl" }, "sample_data", "archive_sha256", "prerequisites" }]`;
 `sample_data` says whether the pack ships optional sample records.
+`prerequisites` lists, as `{ "id", "version" }` with `version` a semver range,
+the packs that must already be applied in the workspace. Because a workspace
+takes one install, a pack with prerequisites cannot be installed through this
+API: its plan is refused with `409 solution_pack_install_blocked` and a
+`prerequisite_missing` conflict. Do not offer such a pack at signup.
 
 `POST .../solution-pack-installs` takes
 `{ "pack_id": "...", "include_sample_data": false }`; both fields are

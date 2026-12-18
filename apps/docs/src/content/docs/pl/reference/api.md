@@ -658,7 +658,7 @@ Operator może przygotować nowy obszar roboczy [pakietem rozwiązania](/pl/buil
 }
 ```
 
-`prefix` to prefiks planu dla kodów tworzonych przez pakiet. Katalog jest sprawdzany przy uruchamianiu, a nieprawidłowy je zatrzymuje. `GET /operator/solution-packs/catalog` podaje dla każdego pakietu `id`, `version`, `names`, informację, czy ma `sample_data` oraz `archive_sha256`.
+`prefix` to prefiks planu dla kodów tworzonych przez pakiet. Katalog jest sprawdzany przy uruchamianiu, a nieprawidłowy je zatrzymuje. `GET /operator/solution-packs/catalog` podaje dla każdego pakietu `id`, `version`, `names`, informację, czy ma `sample_data`, `archive_sha256` oraz `prerequisites`: pakiety (`id` i zakres wersji semver w `version`), które muszą już być zastosowane w obszarze roboczym. Obszar roboczy przyjmuje jedną instalację, więc pakietu z wymaganiami nie da się zainstalować w ten sposób; instalacja zostaje odrzucona z konfliktem `prerequisite_missing`. Nie oferuj takich pakietów przy rejestracji.
 
 `POST /operator/workspaces/{id}/solution-pack-installs` planuje pakiet z prefiksem z katalogu i opublikowanymi Schematami, instaluje potrzebne rozszerzenia, rozpoczyna stosowanie i zwraca `201`; pozostałe kroki wykonują się w tle. Odpytuj `GET .../solution-pack-installs/{install_id}`, dopóki `state` ma wartość `running`: odpowiedź podaje `steps` (`total`, `completed`, `failed`, `pending`), nieudane kroki w `errors` oraz diagnostykę zastosowania. Identyfikator instalacji to identyfikator zastosowania pakietu w obszarze roboczym.
 

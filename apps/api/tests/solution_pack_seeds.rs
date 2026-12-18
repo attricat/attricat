@@ -581,7 +581,7 @@ fn base_archive(version: &str) -> Vec<u8> {
     )
 }
 
-fn dependent_archive(range: &str) -> Vec<u8> {
+pub(crate) fn dependent_archive(range: &str) -> Vec<u8> {
     let mut manifest = manifest("attricat.shop", "1.0.0");
     manifest["prerequisites"] =
         json!([{"key": "prerequisites/base", "id": "attricat.base", "version": range}]);

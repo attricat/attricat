@@ -155,6 +155,7 @@ async fn the_catalog_lists_the_offered_packs(pool: PgPool) {
     assert_eq!(packs[0]["names"], json!({"en": "Shop", "pl": "Sklep"}));
     assert_eq!(packs[0]["sample_data"], false);
     assert_eq!(packs[0]["archive_sha256"].as_str().unwrap().len(), 64);
+    assert_eq!(packs[0]["prerequisites"], json!([]));
     assert_eq!(packs[1]["id"], SAMPLE_PACK);
     assert_eq!(packs[1]["sample_data"], true);
 

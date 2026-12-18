@@ -2,13 +2,16 @@
 //! searches, which need a person to own them although no person installs.
 
 use crate::{
-    operator_solution_packs::{CatalogDir, OPERATOR_SECRET, finished, install, start_with},
+    operator_solution_packs::{
+        CatalogDir, OPERATOR_SECRET, finished, install, operator, start_with,
+    },
     operator_workspaces::{
         complete_onboarding, get_json, put_workspace, replace_invitation, workspace_body,
     },
     solution_pack_seeds::{
         CATEGORY_BLUEPRINT, DOCUMENT_BLUEPRINT, EU_CONTEXT, NAME_RULE, PDF_BYTES, PL_CONTEXT,
-        PRODUCT_BLUEPRINT, REVIEW_WORKFLOW, UNNAMED_SEARCH, archive, digest, manifest, resource,
+        PRODUCT_BLUEPRINT, REVIEW_WORKFLOW, UNNAMED_SEARCH, archive, dependent_archive, digest,
+        manifest, resource,
     },
     support::*,
     workspace_isolation::second_workspace,
@@ -16,8 +19,10 @@ use crate::{
 use std::sync::Arc;
 
 use api::http::{AppState, OperatorToken};
+use reqwest::Method;
 
 const FULL_PACK: &str = "attricat.full";
+const DEPENDENT_PACK: &str = "attricat.shop";
 const FIRST_OWNER: &str = "first-owner@example.test";
 const SECOND_OWNER: &str = "second-owner@example.test";
 const CHECK_RUN_POLLS: usize = 100;
@@ -119,7 +124,15 @@ fn full_archive() -> Vec<u8> {
 }
 
 fn catalog_dir() -> CatalogDir {
-    CatalogDir::with_archives(&[("full.tar.zst", "full", ["Full", "Pełny"], full_archive())])
+    CatalogDir::with_archives(&[
+        ("full.tar.zst", "full", ["Full", "Pełny"], full_archive()),
+        (
+            "shop.tar.zst",
+            "shop",
+            ["Shop", "Sklep"],
+            dependent_archive(">=1.0.0, <2.0.0"),
+        ),
+    ])
 }
 
 /// Installs the full pack with its sample data and waits for the result.
@@ -309,6 +322,35 @@ async fn an_install_gives_saved_searches_to_the_active_owner(pool: PgPool) {
     assert_eq!(
         saved_searches(&pool, bootstrap_workspace_id()).await,
         before
+    );
+    server.abort();
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn the_catalog_names_the_packs_a_pack_needs_first(pool: PgPool) {
+    let (base, server, _directory) = start_with(&pool, catalog_dir()).await;
+    let catalog: Value = operator(&base, Method::GET, "solution-packs/catalog", None)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(catalog[0]["id"], FULL_PACK);
+    assert_eq!(catalog[0]["prerequisites"], json!([]));
+    assert_eq!(catalog[1]["id"], DEPENDENT_PACK);
+    assert_eq!(
+        catalog[1]["prerequisites"],
+        json!([{"id": "attricat.base", "version": ">=1.0.0, <2.0.0"}])
+    );
+
+    // Such a pack cannot be installed into a new workspace on its own.
+    let workspace = second_workspace(&pool).await;
+    let blocked = install(&base, workspace, DEPENDENT_PACK, false).await;
+    assert_eq!(blocked.status(), StatusCode::CONFLICT);
+    let blocked: Value = blocked.json().await.unwrap();
+    assert_eq!(blocked["error"]["code"], "solution_pack_install_blocked");
+    assert_eq!(
+        blocked["error"]["details"]["findings"]["conflicts"][0]["reason_code"],
+        "prerequisite_missing"
     );
     server.abort();
 }
