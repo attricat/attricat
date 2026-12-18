@@ -625,6 +625,10 @@ These routes run the deployment rather than one workspace, and exist only when t
 | `DELETE` | `/operator/workspaces/{id}` | Start deleting a suspended workspace. Returns `202` with the deletion. |
 | `GET` | `/operator/workspaces/{id}/deletion` | A deletion's progress, also after it finished. |
 | `PUT` | `/operator/workspaces/{id}/usage-limits` | Set `record_limit` and `file_bytes_limit` (in bytes). A missing or `null` limit is unlimited. |
+| `GET` | `/operator/solution-packs/catalog` | The [solution packs](#solution-pack-installs) the deployment offers. |
+| `POST` | `/operator/workspaces/{id}/solution-pack-installs` | Install a pack from the catalog: `{"pack_id", "include_sample_data"}`. |
+| `GET` | `/operator/workspaces/{id}/solution-pack-installs/{install_id}` | An install's progress, result and errors. |
+| `POST` | `/operator/workspaces/{id}/solution-pack-installs/{install_id}/abandon` | Give up on an install that cannot finish. |
 
 You generate the workspace UUID, so a retry is safe: `201` means it was created, `200` means an identical earlier request stands and any unfinished step was completed, and `409 workspace_conflict` means the ID exists with other values. `409 login_identifier_taken` means another workspace holds the identifier. Attricat does not check that you own an identifier's domain, and an identifier cannot change, so check ownership first.
 
@@ -635,6 +639,27 @@ A new workspace has no owner until someone accepts the seven-day invitation, and
 Without a budget, which is the default, agent use is unlimited. With one, new agent requests are refused with `409 agent_token_budget_reached` once the month's input and output tokens reach it, while runs already started finish. See [agent usage](/guides/agents/#usage).
 
 Every workspace response has a `state`: `active`, `suspended`, or `deleting`, with `suspended_at`. See [Suspend and delete a workspace](/operate/workspaces/#suspend-and-delete-a-workspace) for what each does. The deletion response has `workspace_id`, `phase` (`rows`, `objects`, then `completed`), `requested_by`, `requested_at`, `completed_at`, `rows_deleted`, `objects_deleted`, `objects_remaining`, `users_deleted`, `attempts`, `last_error_code`, and `last_error_at`.
+
+#### Solution pack installs
+
+The operator can set a new workspace up with a [solution pack](/builders/solution-packs/), for example one a customer picked at signup. It installs only the packs the deployment offers: reviewed archives in the directory `SOLUTION_PACK_CATALOG_DIR` names, listed in a `catalog.json` there:
+
+```json
+{
+  "format_version": 1,
+  "solution_packs": [
+    { "archive": "example-1.2.0.tar.zst", "prefix": "example", "names": { "en": "Example", "pl": "Przykład" } }
+  ]
+}
+```
+
+`prefix` is the plan prefix of the codes the pack creates. The catalog is checked at startup, and an invalid one stops it. `GET /operator/solution-packs/catalog` lists each pack's `id`, `version`, `names`, whether it has `sample_data`, and `archive_sha256`.
+
+`POST /operator/workspaces/{id}/solution-pack-installs` plans the pack with the catalog's prefix and published blueprints, installs the extensions it needs, starts applying it and returns `201`; the remaining steps run in the background. Poll `GET .../solution-pack-installs/{install_id}` until `state` is no longer `running`: it reports `steps` (`total`, `completed`, `failed`, `pending`), the failed steps in `errors`, and the application's diagnostic. The install's ID is the workspace's solution-pack application ID.
+
+A workspace takes one install. Repeating the request with the same pack and sample-data choice returns the same install with `200` and continues it if it stopped. Otherwise the request is refused with `422 solution_pack_not_in_catalog`, `409 solution_pack_install_conflict` (the workspace already has a pack, or this one with the other sample-data choice), `409 solution_pack_install_blocked` (the plan has conflicts or unmet extension requirements, listed in `details.findings`), or `403 workspace_suspended`. `POST .../abandon` gives up on an install that has not completed; what it created stays, and a new install can start.
+
+Installs act as the operator, because the workspace may have no owner yet: the audit log shows `solution_pack.operator_install` events with no actor user and `metadata.actor` set to `operator`.
 
 #### Workspace controls
 

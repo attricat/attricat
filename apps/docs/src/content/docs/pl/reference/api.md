@@ -625,6 +625,10 @@ Te trasy obsługują całe wdrożenie, a nie jeden obszar roboczy, i istnieją t
 | `DELETE` | `/operator/workspaces/{id}` | Rozpocznij usuwanie zawieszonego obszaru roboczego. Zwraca `202` z usuwaniem. |
 | `GET` | `/operator/workspaces/{id}/deletion` | Postęp usuwania, także po jego zakończeniu. |
 | `PUT` | `/operator/workspaces/{id}/usage-limits` | Ustaw `record_limit` i `file_bytes_limit` (w bajtach). Brakujący lub `null` limit oznacza brak limitu. |
+| `GET` | `/operator/solution-packs/catalog` | [Pakiety rozwiązań](#instalacja-pakietów-rozwiązań), które oferuje wdrożenie. |
+| `POST` | `/operator/workspaces/{id}/solution-pack-installs` | Zainstaluj pakiet z katalogu: `{"pack_id", "include_sample_data"}`. |
+| `GET` | `/operator/workspaces/{id}/solution-pack-installs/{install_id}` | Postęp, wynik i błędy instalacji. |
+| `POST` | `/operator/workspaces/{id}/solution-pack-installs/{install_id}/abandon` | Porzuć instalację, której nie da się dokończyć. |
 
 UUID obszaru roboczego generujesz samodzielnie, dzięki czemu ponowienie jest bezpieczne: `201` oznacza utworzenie, `200` oznacza, że identyczne wcześniejsze żądanie obowiązuje, a niedokończone kroki zostały dokończone, a `409 workspace_conflict` oznacza, że identyfikator istnieje z innymi wartościami. `409 login_identifier_taken` oznacza, że identyfikator logowania należy do innego obszaru roboczego. Attricat nie sprawdza, czy domena identyfikatora należy do Ciebie, a identyfikatora nie można zmienić, więc najpierw zweryfikuj własność domeny.
 
@@ -635,6 +639,27 @@ Nowy obszar roboczy nie ma właściciela, dopóki ktoś nie przyjmie zaproszenia
 Bez budżetu, czyli domyślnie, użycie agenta nie jest ograniczone. Z budżetem nowe prośby do agenta są odrzucane z `409 agent_token_budget_reached`, gdy tokeny wejściowe i wyjściowe z bieżącego miesiąca go osiągną, a rozpoczęte prace są kończone. Zobacz [użycie agenta](/pl/guides/agents/#użycie).
 
 Każda odpowiedź z obszarem roboczym ma `state`: `active`, `suspended` lub `deleting`, oraz `suspended_at`. Co oznacza każdy stan, opisuje sekcja [Zawieszanie i usuwanie obszaru roboczego](/pl/operate/workspaces/#zawieszanie-i-usuwanie-obszaru-roboczego). Odpowiedź z usuwaniem ma `workspace_id`, `phase` (`rows`, `objects`, a na końcu `completed`), `requested_by`, `requested_at`, `completed_at`, `rows_deleted`, `objects_deleted`, `objects_remaining`, `users_deleted`, `attempts`, `last_error_code` i `last_error_at`.
+
+#### Instalacja pakietów rozwiązań
+
+Operator może przygotować nowy obszar roboczy [pakietem rozwiązania](/pl/builders/solution-packs/), na przykład wybranym przez klienta przy rejestracji. Instaluje tylko pakiety oferowane przez wdrożenie: sprawdzone archiwa w katalogu wskazanym przez `SOLUTION_PACK_CATALOG_DIR`, wymienione w znajdującym się tam pliku `catalog.json`:
+
+```json
+{
+  "format_version": 1,
+  "solution_packs": [
+    { "archive": "example-1.2.0.tar.zst", "prefix": "example", "names": { "en": "Example", "pl": "Przykład" } }
+  ]
+}
+```
+
+`prefix` to prefiks planu dla kodów tworzonych przez pakiet. Katalog jest sprawdzany przy uruchamianiu, a nieprawidłowy je zatrzymuje. `GET /operator/solution-packs/catalog` podaje dla każdego pakietu `id`, `version`, `names`, informację, czy ma `sample_data`, oraz `archive_sha256`.
+
+`POST /operator/workspaces/{id}/solution-pack-installs` planuje pakiet z prefiksem z katalogu i opublikowanymi Schematami, instaluje potrzebne rozszerzenia, rozpoczyna stosowanie i zwraca `201`; pozostałe kroki wykonują się w tle. Odpytuj `GET .../solution-pack-installs/{install_id}`, dopóki `state` ma wartość `running`: odpowiedź podaje `steps` (`total`, `completed`, `failed`, `pending`), nieudane kroki w `errors` oraz diagnostykę zastosowania. Identyfikator instalacji to identyfikator zastosowania pakietu w obszarze roboczym.
+
+Obszar roboczy przyjmuje jedną instalację. Powtórzenie żądania z tym samym pakietem i tym samym wyborem danych przykładowych zwraca tę samą instalację z `200` i wznawia ją, jeśli się zatrzymała. W pozostałych przypadkach żądanie jest odrzucane z `422 solution_pack_not_in_catalog`, `409 solution_pack_install_conflict` (obszar roboczy ma już pakiet albo ten sam z innym wyborem danych przykładowych), `409 solution_pack_install_blocked` (plan ma konflikty lub niespełnione wymagania rozszerzeń, wymienione w `details.findings`) albo `403 workspace_suspended`. `POST .../abandon` porzuca instalację, która się nie zakończyła; to, co utworzyła, zostaje, a można rozpocząć nową instalację.
+
+Instalacje działają jako operator, bo obszar roboczy może jeszcze nie mieć właściciela: dziennik audytu pokazuje zdarzenia `solution_pack.operator_install` bez użytkownika i z `metadata.actor` ustawionym na `operator`.
 
 #### Ustawienia obszaru roboczego
 

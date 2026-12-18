@@ -85,6 +85,7 @@ or inaccessible configured bucket.
 | `BLUEPRINT_MIGRATION_CONCURRENCY` | `4` | API | Maximum concurrent record attempts within one migration batch; must be between 1 and 64. |
 | `ATTRICAT_API_URL` | `http://127.0.0.1:3000/api` | Vite, CLI | API base URL, including `/api`. The web app's development proxy forwards `/api` to its origin. |
 | `EXTENSION_OFFICIAL_REGISTRY` | `attricat/attricat-extensions` | API | Canonical public GitHub `owner/repository` used as every workspace's immutable official extension source. |
+| `SOLUTION_PACK_CATALOG_DIR` | Unset (empty catalog) | API | Directory of reviewed solution-pack archives and their `catalog.json`, which the [operator API](api.md#solution-pack-installs) can install into workspaces. Validated at startup; an invalid catalog stops startup. |
 | `SOLUTION_PACK_LOCAL_EXTENSIONS_DIR` | Unset | API | Development only; requires `ATTRICAT_DEVTOOLS`, otherwise startup stops. Solution packs install locally built extensions from this directory. |
 | `EXTENSIONS_MODE` | `enabled` | API | Deployment emergency gate. Set `disabled` to block all new extension execution, artifacts, runtime descriptors, commands, storage, host calls, and event delivery without changing installations or grants. Any other value stops startup. Changing it takes a restart. |
 | `EXTENSION_DENYLIST` | Empty | API | Comma-separated targeted containment entries. Each entry is an extension ID (`acme.extension`) or exact release (`acme.extension@uuid`). Read at startup and applied at every runtime gate. |

@@ -1061,6 +1061,10 @@ at the proxy so that only trusted networks reach it.
 | `GET`, `PUT` | `/operator/workspaces/{id}/agent-budget` | Read or set a workspace's monthly agent token budget. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/controls` | Read or replace a workspace's [controls](#workspace-controls): its extension allowlist and agent switch. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/sign-in-domains` | Read or replace `{ "domains": [...] }`, the email domains whose single sign-on starts in this workspace (at most 50). Domains are lowercased and deduplicated; `422 invalid_sign_in_domain` for one that is not a domain name, `409 sign_in_domain_taken` when another workspace has it. Audited as `workspace.sign_in_domains.update`. See [Email-domain routing](authentication.md#email-domain-routing). |
+| `GET` | `/operator/solution-packs/catalog` | The [solution packs](#solution-pack-installs) this installation can install. |
+| `POST` | `/operator/workspaces/{id}/solution-pack-installs` | Plan a catalog pack and start applying it, or return the install an identical earlier request started. |
+| `GET` | `/operator/workspaces/{id}/solution-pack-installs/{install_id}` | An install's progress, result and errors. |
+| `POST` | `/operator/workspaces/{id}/solution-pack-installs/{install_id}/abandon` | Give up on an install that cannot finish, so that another can start. |
 | `DELETE` | `/operator/workspaces/{id}/members/{user_id}/two-step` | Remove a member's two-step login, for someone who lost their app and recovery codes. It belongs to the account, so it changes every workspace the account is in. `404` for someone who is not a member, `409 two_step_not_enabled` without one. Audited as `auth.two_step.reset`. |
 | `PUT` | `/operator/workspaces/{id}/usage-limits` | Set `record_limit` and `file_bytes_limit` (bytes); a missing or `null` limit is unlimited. Returns the workspace. |
 
@@ -1173,6 +1177,107 @@ data. Once it completes, `GET /operator/workspaces/{id}` returns `404`, and
 `PUT` with the same ID returns `409 workspace_deleted`, so an ID is never
 reused.
 
+### Solution pack installs
+
+A control plane can set a workspace up for a use case by installing a
+[solution pack](solution-packs.md) when it creates the workspace, for example
+the one a customer picked at signup. The packs it can install are those the
+deployment offers in its catalog: a directory, named by
+`SOLUTION_PACK_CATALOG_DIR` (see [configuration](configuration.md)), holding
+reviewed pack archives and a `catalog.json` that lists them:
+
+```json
+{
+  "format_version": 1,
+  "solution_packs": [
+    {
+      "archive": "example-1.2.0.tar.zst",
+      "prefix": "example",
+      "names": { "en": "Example", "pl": "Przykład" }
+    }
+  ]
+}
+```
+
+`archive` is a file name in the same directory, `prefix` is the
+[plan prefix](solution-packs.md#create-and-review-a-plan) of the codes the
+pack creates, and `names` gives the pack's name in every language of the web
+app. The archives are validated at startup; an unreadable or invalid catalog,
+or two archives of one pack ID, stop it. To change the catalog, change the
+directory and restart. Without the setting the catalog is empty.
+
+`GET /operator/solution-packs/catalog` returns, by pack ID,
+`[{ "id", "version", "names": { "en", "pl" }, "sample_data", "archive_sha256" }]`;
+`sample_data` says whether the pack ships optional sample records.
+
+`POST .../solution-pack-installs` takes
+`{ "pack_id": "...", "include_sample_data": false }`; both fields are
+required. It runs the same plan and apply steps as a workspace administrator
+would, with fixed choices: the catalog's prefix, published blueprints, and no
+existing resources mapped. It creates the plan, installs the extensions the
+pack requires from the official registry (subject to the workspace's
+[extension allowlist](#workspace-controls)), starts the application, and
+returns `201` with the install while the remaining steps run in the
+background. Poll `GET .../solution-pack-installs/{install_id}` until `state`
+is no longer `running`.
+
+A workspace takes one install. A repeated request for the same pack and
+sample-data choice returns that install with `200`, whatever its state, and
+continues it when it stopped (`failed`, or `running` after a restart
+interrupted it): each step commits on its own, so nothing is applied twice.
+The request is refused with:
+
+- `422 solution_pack_not_in_catalog`, with `details.pack_id`, for a pack the
+  catalog does not offer;
+- `409 solution_pack_install_conflict`, with the `install_id`, `pack_id` and
+  `include_sample_data` of the workspace's install, when the workspace already
+  has another pack, or this pack with the other sample-data choice. Any
+  application counts, also one a member applied, unless it was abandoned;
+- `409 solution_pack_install_blocked` when the plan cannot apply. Its
+  `details` hold the `plan_id` and `findings`: the plan's `conflicts` (each
+  `{ "position", "resource_kind", "logical_key", "action", "reason_code" }`)
+  and its blocked `extension_requirements` (each `{ "logical_key",
+  "extension_id", "reason_code" }`). Nothing is changed; the plan expires
+  unused;
+- `403 workspace_suspended` for a suspended workspace and
+  `409 workspace_deletion_in_progress` for one being deleted. Steps already
+  running when a workspace is suspended finish;
+- the errors a member's apply returns, such as
+  `503 service_unavailable` while the official extension registry cannot be
+  read.
+
+An install is the workspace's solution-pack application, and its ID is the
+application's ID, which `GET /solution-packs/applications/{id}` also shows to
+the workspace's administrators. The install routes return:
+
+```json
+{
+  "id": "…", "plan_id": "…", "pack_id": "example.pack", "pack_version": "1.2.0",
+  "include_sample_data": true, "state": "running",
+  "steps": { "total": 12, "completed": 7, "failed": 0, "pending": 5 },
+  "errors": [],
+  "diagnostic_code": null, "diagnostic_message": null,
+  "started_at": "…", "updated_at": "…", "completed_at": null
+}
+```
+
+`state` is `running`, `completed`, `failed`, `abandoned` or `invalid`.
+`errors` lists the failed steps with their `logical_key`, `resource_kind`,
+`diagnostic_code` and `diagnostic_message`. An install of another workspace
+answers `404`, like an unknown one.
+
+`POST .../abandon` gives up on an install that is not `completed`, for
+example one that keeps failing. What it already created stays in the
+workspace as ordinary data, and the workspace can then take a new install.
+A completed install cannot be abandoned
+(`409 solution_pack_application_invalid`).
+
+The workspace may have no owner yet, so installs act as the operator: their
+audit events have no actor user, the action `solution_pack.operator_install`,
+and `metadata.actor` set to `operator` with the `pack_id` and `pack_version`.
+Sample records carry the `attricat.sample` system tag like any pack's samples;
+see [sample data](solution-pack-sample-data.md).
+
 ### Agent usage and budget
 
 Attricat meters what each workspace's agent uses, for billing it per month:
@@ -1255,6 +1360,9 @@ results report the same `code`, `message` and `details`.
 | `403` | `status_transition_forbidden` | `attribute`, `context`, `from`, `to`, `reason` |
 | `403` | `status_separation_of_duties` | `attribute`, `context`, `edge` (the earlier transition made by this user); never returned to holders of `records.unlock` |
 | `409` | `record_locked` | `attribute`, `context`, `status` (the locking status) |
+| `422` | `solution_pack_not_in_catalog` | `pack_id`: the pack the operator asked for; see [Solution pack installs](#solution-pack-installs) |
+| `409` | `solution_pack_install_conflict` | `install_id`, `pack_id` and `include_sample_data` of the workspace's existing install |
+| `409` | `solution_pack_install_blocked` | `plan_id` and `findings`: the plan's `conflicts` and blocked `extension_requirements` |
 | `409` | `agent_token_budget_reached` | `budget_tokens` and `used_tokens`: the workspace's monthly agent token budget and this month's tokens; see [Agent usage and budget](#agent-usage-and-budget) |
 | `409` | `status_not_locked` | `attribute`, `context`, `status`; an unlock named a status that does not lock the record |
 | `409` | `unique_key_conflict` | `key`, `context`, normalized `values`, `conflicting_record_id` |

@@ -282,6 +282,7 @@ With the Responses API, Attricat asks the provider not to store anything. With `
 | `EXTENSION_PRIVATE_EGRESS_CA_FILE` | Unset | PEM file of certificate authorities that extension requests trust only when they reach a private-network service you approved, such as a render service behind your own CA. Public hosts never use it. Startup stops if the file can't be read or holds no certificate. |
 | `EXTENSION_DEV_EGRESS_RESOLVE` | Unset | Development only; requires `ATTRICAT_DEVTOOLS=true`, otherwise startup stops. Comma-separated `host=ip:port` or `*.suffix=ip:port` entries that send extension requests for those hosts to a local mock, such as `*.mock.test=127.0.0.1:9443`. They bypass the public-address check, so never set them in production. |
 | `EXTENSION_DEV_EGRESS_CA_FILE` | Unset | Development only; requires `ATTRICAT_DEVTOOLS=true`. A PEM file of certificates that extension requests trust in addition to the system roots, for a local mock's certificate. Never set it in production. |
+| `SOLUTION_PACK_CATALOG_DIR` | Unset (empty catalog) | Directory of reviewed solution-pack archives and their `catalog.json`, which the [operator API](/reference/api/#solution-pack-installs) can install into workspaces. An invalid catalog stops startup. |
 | `SOLUTION_PACK_LOCAL_EXTENSIONS_DIR` | Unset | Development only; requires `ATTRICAT_DEVTOOLS=true`, otherwise startup stops. Directory from which solution packs install locally built extensions. Never set it in production. |
 
 ## Web app development server

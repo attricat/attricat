@@ -286,6 +286,12 @@ Follow the publisher's setup checklist and try the intended business workflow.
 The application record documents the resources created or reused. It does not
 track later user edits.
 
+On a hosted deployment, the operator may install a pack when it creates the
+workspace, from the packs the deployment offers; see
+[solution pack installs](api.md#solution-pack-installs). That application
+appears in `applications list` like any other, and the audit log attributes it
+to the operator rather than a member.
+
 ## Retry and recovery
 
 Retry an interrupted or resumable failed application with the same plan ID.
