@@ -20,13 +20,13 @@ use super::{
     error::ApiError,
     extractors::{ApiBytes, ApiJson, ApiPath},
     operator::load_workspace,
-    solution_pack_catalog::PackNames,
+    solution_pack_catalog::{CatalogPack, PackNames},
     solution_packs::extension_error,
 };
 use crate::{
     repository::{
-        AttricatRepository, CreateSolutionPackPlanRequest, RepositoryError,
-        SolutionPackApplication, SolutionPackPlan,
+        AttricatRepository, CatalogResetSummary, CreateSolutionPackPlanRequest, RepositoryError,
+        SolutionPackApplication, SolutionPackInstallLock, SolutionPackPlan,
     },
     solution_pack_extensions::{install_planned_extensions, resolve_official_extensions},
     solution_packs::{BlueprintPublication, RequirementStatus},
@@ -114,11 +114,22 @@ pub(super) async fn create_install(
         .for_workspace(workspace_id)
         .as_operator_solution_pack_install(entry.id(), entry.version());
     let lock = repository.lock_operator_solution_pack_installs().await?;
+    let (status, install) =
+        start_install(&state, &repository, entry, input.include_sample_data, lock).await?;
+    Ok((status, Json(install)))
+}
 
+/// Starts the install while holding the workspace's install lock, or returns
+/// the one an earlier identical request started.
+async fn start_install(
+    state: &AppState,
+    repository: &AttricatRepository,
+    entry: &CatalogPack,
+    include_sample_data: bool,
+    lock: SolutionPackInstallLock,
+) -> Result<(StatusCode, InstallResponse), ApiError> {
     if let Some(current) = repository.current_solution_pack_application().await? {
-        if current.pack_id != entry.id()
-            || current.sample_data_selected != input.include_sample_data
-        {
+        if current.pack_id != entry.id() || current.sample_data_selected != include_sample_data {
             return Err(RepositoryError::SolutionPackInstallConflict {
                 install_id: current.id,
                 pack_id: current.pack_id,
@@ -131,16 +142,13 @@ pub(super) async fn create_install(
             current.state,
             SolutionPackApplicationState::Running | SolutionPackApplicationState::Failed
         ) {
-            spawn_apply(&state, &repository, current.plan_id, current.id);
+            spawn_apply(state, repository, current.plan_id, current.id);
         }
-        return Ok((
-            StatusCode::OK,
-            Json(load_install(&repository, current.id).await?),
-        ));
+        return Ok((StatusCode::OK, load_install(repository, current.id).await?));
     }
 
     let official_extensions = resolve_official_extensions(
-        &repository,
+        repository,
         state.official_extension_releases.as_ref(),
         &entry.pack,
     )
@@ -155,7 +163,7 @@ pub(super) async fn create_install(
                 blueprint_mappings: &[],
                 asset_mappings: &[],
                 context_mappings: &[],
-                include_sample_data: input.include_sample_data,
+                include_sample_data,
                 official_extensions: &official_extensions,
             },
             state.object_store.as_ref(),
@@ -167,7 +175,7 @@ pub(super) async fn create_install(
     // As for a member's apply: extensions first, because the steps may
     // reference their contributions.
     install_planned_extensions(
-        &repository,
+        repository,
         state.object_store.clone(),
         state.official_extension_releases.as_ref(),
         plan.id,
@@ -176,11 +184,83 @@ pub(super) async fn create_install(
     .map_err(extension_error)?;
     let application_id = repository.start_solution_pack_application(plan.id).await?;
     lock.release().await?;
-    spawn_apply(&state, &repository, plan.id, application_id);
+    spawn_apply(state, repository, plan.id, application_id);
     Ok((
         StatusCode::CREATED,
-        Json(load_install(&repository, application_id).await?),
+        load_install(repository, application_id).await?,
     ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct DemoResetRequest {
+    /// The starting state's pack, installed again after the reset, or `null`
+    /// for an empty catalog. Required, so that a request that forgets it
+    /// does not leave the demo empty.
+    #[serde(deserialize_with = "Option::deserialize")]
+    solution_pack: Option<InstallRequest>,
+}
+
+#[derive(Serialize)]
+pub(super) struct DemoResetResponse {
+    /// What the reset removed or changed, by table.
+    reset: CatalogResetSummary,
+    /// The starting pack's install, which continues after the response;
+    /// poll it like any operator install.
+    solution_pack_install: Option<InstallResponse>,
+}
+
+/// Returns a demo workspace to its starting state: its catalog and what
+/// visitors changed are removed, then the starting pack is installed again.
+/// A timer can call it; while the previous install still runs it is refused,
+/// so resets never overlap.
+pub(super) async fn reset_demo(
+    State(state): State<AppState>,
+    ApiPath(workspace_id): ApiPath<Uuid>,
+    ApiJson(input): ApiJson<DemoResetRequest>,
+) -> Result<Json<DemoResetResponse>, ApiError> {
+    // An unknown pack is refused before anything is deleted.
+    let entry = input
+        .solution_pack
+        .as_ref()
+        .map(|pack| {
+            state
+                .solution_pack_catalog
+                .get(&pack.pack_id)
+                .ok_or_else(|| RepositoryError::SolutionPackNotInCatalog {
+                    pack_id: pack.pack_id.clone(),
+                })
+        })
+        .transpose()?;
+    let workspace = state.repository.for_workspace(workspace_id);
+    let installer = match entry {
+        Some(entry) => workspace
+            .clone()
+            .as_operator_solution_pack_install(entry.id(), entry.version()),
+        None => workspace.clone(),
+    };
+    let lock = installer.lock_operator_solution_pack_installs().await?;
+    if let Some(current) = installer.current_solution_pack_application().await?
+        && current.state == SolutionPackApplicationState::Running
+    {
+        return Err(RepositoryError::SolutionPackInstallRunning(current.id).into());
+    }
+    let reset = workspace.reset_demo_workspace().await?;
+    let solution_pack_install = match (entry, &input.solution_pack) {
+        (Some(entry), Some(pack)) => Some(
+            start_install(&state, &installer, entry, pack.include_sample_data, lock)
+                .await?
+                .1,
+        ),
+        _ => {
+            lock.release().await?;
+            None
+        }
+    };
+    Ok(Json(DemoResetResponse {
+        reset,
+        solution_pack_install,
+    }))
 }
 
 pub(super) async fn get_install(

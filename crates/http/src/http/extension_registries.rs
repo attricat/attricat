@@ -89,9 +89,7 @@ pub(super) async fn create(
     ScopedRepository(repository): ScopedRepository,
     ApiJson(input): ApiJson<CreateSourceRequest>,
 ) -> Result<(StatusCode, Json<SourceResponse>), ApiError> {
-    if state.demo_mode {
-        return Err(ApiError::disabled_in_demo());
-    }
+    super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     let source = GitHubRepository::from_str(&input.source)
         .map_err(|error| ApiError::invalid_input(error.to_string()))?;
     if source == state.official_registry {

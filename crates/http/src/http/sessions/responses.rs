@@ -240,11 +240,13 @@ async fn password_change_available(
     user_id: Uuid,
     workspace_id: Uuid,
 ) -> Result<bool, ApiError> {
-    Ok(!state.demo_mode
-        && state
-            .repository
-            .may_use_local_password(user_id, workspace_id)
-            .await?)
+    Ok(
+        !super::super::demo::restricts_account(state, user_id, workspace_id).await?
+            && state
+                .repository
+                .may_use_local_password(user_id, workspace_id)
+                .await?,
+    )
 }
 
 async fn session_capabilities(

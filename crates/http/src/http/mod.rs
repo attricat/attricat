@@ -10,6 +10,7 @@ mod client_config;
 mod conditional;
 mod contexts;
 mod data_health;
+mod demo;
 mod error;
 mod event_deliveries;
 mod extension_exports;

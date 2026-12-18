@@ -223,6 +223,8 @@ pub const CATALOG_RESET_TABLES: &[(&str, CatalogResetHandling)] = {
         ("workspace_invitation_onboarding", Kept),
         ("workspace_invitations", Partial),
         ("workspace_memberships", Kept),
+        ("workspace_sample_accounts", Kept),
+        ("workspace_sample_logins", Kept),
         ("workspace_sign_in_domains", Kept),
         // Recounted once the reset commits; the limits stay.
         ("workspace_usage", Kept),
@@ -320,13 +322,13 @@ pub struct CatalogResetSummary {
 }
 
 impl CatalogResetSummary {
-    fn deleted(&mut self, table: &'static str, rows: u64) {
+    pub(super) fn deleted(&mut self, table: &'static str, rows: u64) {
         if rows > 0 {
             *self.deleted.entry(table).or_default() += rows;
         }
     }
 
-    fn updated(&mut self, table: &'static str, rows: u64) {
+    pub(super) fn updated(&mut self, table: &'static str, rows: u64) {
         if rows > 0 {
             *self.updated.entry(table).or_default() += rows;
         }
@@ -387,7 +389,7 @@ impl AttricatRepository {
     }
 }
 
-async fn wipe(
+pub(super) async fn wipe(
     tx: &mut Transaction<'_, Postgres>,
     workspace_id: Uuid,
     summary: &mut CatalogResetSummary,

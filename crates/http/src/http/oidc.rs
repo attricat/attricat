@@ -470,6 +470,9 @@ async fn start_sign_in(
         (None, Some(_)) => return Err(ApiError::sign_in_domain_unknown()),
         (None, None) => return Err(ApiError::not_found("single sign-on")),
     };
+    // Checked once the provider is known, so a routed domain without one
+    // still gets the answer an unrouted domain gets.
+    super::demo::refuse_in_demo_workspace(state, workspace_id).await?;
     let intent = match input.invitation_secret {
         Some(secret) => OidcIntent::Invitation {
             invitation_digest: digest(&secret),
@@ -539,12 +542,13 @@ pub(super) async fn invitation_options(
         .invitation_login_identifier(&digest(&input.secret))
         .await?
         .ok_or(RepositoryError::InvitationInvalid)?;
+    let demo = super::demo::is_demo_workspace(&state, workspace_id).await?;
     let display_name = state
         .repository
         .sign_in_options(workspace_id)
         .await?
         .provider
-        .filter(|_| state.oidc.is_some() && !state.demo_mode);
+        .filter(|_| state.oidc.is_some() && !demo);
     let password_allowed = state
         .repository
         .invitation_allows_password(&digest(&input.secret))
@@ -564,9 +568,7 @@ pub(super) async fn link(
     AuthenticatedSession(session): AuthenticatedSession,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
 ) -> Result<Response, ApiError> {
-    if state.demo_mode {
-        return Err(ApiError::disabled_in_demo());
-    }
+    super::demo::refuse_in_demo_workspace(&state, workspace_id).await?;
     settings(&state)?;
     let provider = state
         .repository

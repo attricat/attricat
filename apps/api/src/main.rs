@@ -19,7 +19,10 @@ use api::{
     maintenance, migration_connect_options,
     pool_metrics::{self, DatabasePool, ServiceProcess},
     record_import_worker,
-    repository::{AttricatRepository, RepositoryError, SystemRepository, WorkspaceExportLimits},
+    repository::{
+        AttricatRepository, RepositoryError, SAMPLE_ACCOUNT_ROLES, SystemRepository,
+        WorkspaceExportLimits,
+    },
     resource_metrics, rule_runtime,
     runtime::{clear_stale_temp_files, ready_object_store, shutdown_signal},
     solution_pack_extensions::{
@@ -634,10 +637,6 @@ fn supervise<T: Send + 'static>(
 
 /// How long past the longest request's timeout shutdown waits for connections.
 const SHUTDOWN_DRAIN_MARGIN: std::time::Duration = std::time::Duration::from_secs(5);
-
-/// Built-in roles that receive a seeded account beside the bootstrap owner,
-/// from least to most privileged.
-const SAMPLE_ACCOUNT_ROLES: [&str; 3] = ["viewer", "editor", "admin"];
 
 /// Seeds `<role>@<owner domain>` accounts that share the owner's password, so
 /// demos and local development can sign in at each built-in role.

@@ -622,6 +622,19 @@ pub enum RepositoryError {
     AgentsDisabled,
     #[error("invalid workspace controls: {0}")]
     InvalidWorkspaceControls(String),
+    /// Sample accounts and resets are for demo workspaces only.
+    #[error("the workspace is not a demo; turn demo on in its controls first")]
+    WorkspaceNotDemo,
+    /// Demo stays on while the workspace publishes sample sign-ins.
+    #[error("withdraw the workspace's sample accounts before turning demo off")]
+    DemoSampleAccountsExist,
+    /// The address belongs to another workspace's member, or is invited
+    /// there, so it cannot become a sample account here.
+    #[error("{0} already belongs to another workspace")]
+    SampleAccountTaken(String),
+    /// An operator solution-pack install is still applying.
+    #[error("solution pack install {0} is still running; wait for it or abandon it")]
+    SolutionPackInstallRunning(Uuid),
     #[error("the file for this action is no longer available; choose it again")]
     ExtensionInputFileUnavailable,
     /// A grant of a host permission named no destination, or not the one

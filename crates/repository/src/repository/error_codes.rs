@@ -85,6 +85,7 @@ error_codes! {
     DataQualityFilterForbidden = "data_quality_filter_forbidden",
     DefaultContextOnly = "default_context_only",
     DefaultContextProtected = "default_context_protected",
+    DemoSampleAccountsExist = "demo_sample_accounts_exist",
     DisabledInDemo = "disabled_in_demo",
     ExtensionCommandRejected = "extension_command_rejected",
     DuplicateDisabled = "duplicate_disabled",
@@ -218,6 +219,7 @@ error_codes! {
     RuleNotEnabled = "rule_not_enabled",
     RuleRevisionUnchanged = "rule_revision_unchanged",
     RuleViolation = "rule_violation",
+    SampleAccountTaken = "sample_account_taken",
     SavedSearchNameTaken = "saved_search_name_taken",
     ServiceUnavailable = "service_unavailable",
     SetupModeRequired = "setup_mode_required",
@@ -228,6 +230,7 @@ error_codes! {
     SolutionPackApplicationInvalid = "solution_pack_application_invalid",
     SolutionPackInstallBlocked = "solution_pack_install_blocked",
     SolutionPackInstallConflict = "solution_pack_install_conflict",
+    SolutionPackInstallRunning = "solution_pack_install_running",
     SolutionPackNotInCatalog = "solution_pack_not_in_catalog",
     SolutionPackPlanExpired = "solution_pack_plan_expired",
     SolutionPackPlanNotReady = "solution_pack_plan_not_ready",
@@ -259,6 +262,7 @@ error_codes! {
     WorkspaceDeleted = "workspace_deleted",
     WorkspaceDeletionInProgress = "workspace_deletion_in_progress",
     WorkspaceExportNotReady = "workspace_export_not_ready",
+    WorkspaceNotDemo = "workspace_not_demo",
     WorkspaceNotSuspended = "workspace_not_suspended",
     WorkspaceOwnerExists = "workspace_owner_exists",
     WorkspaceSuspended = "workspace_suspended",
@@ -505,6 +509,15 @@ impl RepositoryError {
             Self::WorkspaceExportStorage(_) => plain(Unavailable, Code::StorageUnavailable),
             Self::WorkspaceExportWriter(_) => plain(Internal, Code::InternalError),
             Self::WorkspaceNotSuspended => plain(Conflict, Code::WorkspaceNotSuspended),
+            Self::WorkspaceNotDemo => plain(Conflict, Code::WorkspaceNotDemo),
+            Self::DemoSampleAccountsExist => plain(Conflict, Code::DemoSampleAccountsExist),
+            Self::SampleAccountTaken(email) => {
+                plain(Conflict, Code::SampleAccountTaken).with_details(json!({ "email": email }))
+            }
+            Self::SolutionPackInstallRunning(install_id) => {
+                plain(Conflict, Code::SolutionPackInstallRunning)
+                    .with_details(json!({ "install_id": install_id }))
+            }
             Self::WorkspaceDeletionInProgress => plain(Conflict, Code::WorkspaceDeletionInProgress),
             Self::WorkspaceDeleted => plain(Conflict, Code::WorkspaceDeleted),
             Self::BootstrapWorkspaceProtected => plain(Conflict, Code::BootstrapWorkspaceProtected),

@@ -104,6 +104,7 @@ mod checks;
 mod cli_logins;
 mod contexts;
 mod default_from;
+mod demo_workspaces;
 mod path_values;
 mod suffixes;
 pub use default_from::accepted_attribute_value;
@@ -238,6 +239,9 @@ pub use checks::{
     CheckSource, CheckTransition, CheckViolation, MAX_REPORTED_VIOLATIONS, PublicationReadiness,
 };
 pub use cli_logins::{CliLoginRedemption, CliLoginRequest, NewCliLoginRequest, NewCliLoginToken};
+pub use demo_workspaces::{
+    SAMPLE_ACCOUNT_ROLES, WorkspaceSampleAccount, WorkspaceSampleLogins, sample_account_email,
+};
 pub use error_codes::{ErrorClass, ErrorCode, ErrorDescription};
 pub use identity_providers::{
     IdentityProvider, IdentityProviderInput, IdentityProviderSignIn, SignInOptions,

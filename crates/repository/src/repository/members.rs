@@ -254,6 +254,9 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             .bind(invitation_digest).bind(action_digest).fetch_optional(&mut *tx).await?.ok_or(RepositoryError::InvitationInvalid)?;
         let user_id: Uuid = row.try_get("user_id")?;
         let workspace_id: Uuid = row.try_get("workspace_id")?;
+        if super::demo_workspaces::sample_account_elsewhere(&mut tx, user_id, workspace_id).await? {
+            return Err(RepositoryError::InvitationInvalid);
+        }
         if row.try_get::<Uuid, _>("role_id")? != OWNER_ROLE_ID
             && Self::passwords_restricted_on(&mut tx, workspace_id).await?
         {
@@ -826,6 +829,11 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             return Err(RepositoryError::InvitationInvalid);
         }
         let workspace_id: Uuid = invitation.try_get("workspace_id")?;
+        // Anyone can sign in as a sample account, so one never joins another
+        // workspace.
+        if super::demo_workspaces::sample_account_elsewhere(tx, user_id, workspace_id).await? {
+            return Err(RepositoryError::InvitationInvalid);
+        }
         Self::clear_inactive_membership_grants_on(tx, workspace_id, user_id).await?;
         let membership_id: Uuid = sqlx::query_scalar("INSERT INTO workspace_memberships (id, workspace_id, user_id, state) VALUES ($1,$2,$3,'active') ON CONFLICT (workspace_id,user_id) DO UPDATE SET state = 'active', updated_at = clock_timestamp() RETURNING id").bind(Uuid::new_v4()).bind(workspace_id).bind(user_id).fetch_one(&mut **tx).await?;
         sqlx::query("INSERT INTO role_grants (id, workspace_id, membership_id, role_id, scope_type, scope_target_id) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (workspace_id,membership_id,role_id,scope_type,scope_target_id) DO NOTHING").bind(Uuid::new_v4()).bind(workspace_id).bind(membership_id).bind(invitation.try_get::<Uuid,_>("role_id")?).bind(invitation.try_get::<String,_>("scope_type")?).bind(invitation.try_get::<Uuid,_>("scope_target_id")?).execute(&mut **tx).await?;

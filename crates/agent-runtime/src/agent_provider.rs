@@ -215,6 +215,13 @@ impl OpenAiCompatibleClient {
     pub fn read_only(&self) -> bool {
         self.read_only
     }
+    /// This client, limited to read tools, for a workspace whose agent may
+    /// only read: a demo, whose visitors share accounts.
+    #[must_use]
+    pub fn read_only_if(mut self, read_only: bool) -> Self {
+        self.read_only |= read_only;
+        self
+    }
     pub async fn complete(
         &self,
         messages: Vec<ChatMessage>,

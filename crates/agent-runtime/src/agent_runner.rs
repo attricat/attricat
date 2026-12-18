@@ -788,7 +788,7 @@ async fn execute_decided_calls(
         let result = if call.state == AgentToolCallState::Approved && provider.read_only() {
             // Approved before the deployment became read-only.
             Err(
-                json!({"code":"disabled_in_demo","message":"Agent changes are turned off in this deployment."}),
+                json!({"code":"disabled_in_demo","message":"Agent changes are turned off in this demo."}),
             )
         } else if call.state == AgentToolCallState::Approved {
             let audited_repository = || {

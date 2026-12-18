@@ -1082,6 +1082,7 @@ async fn lists_and_codes_show_only_their_own_workspace(pool: PgPool) {
             WorkspaceControls {
                 extension_allowlist: Some(vec![EXTENSION.to_owned(), FOREIGN_MARKER.to_owned()]),
                 agents_enabled: true,
+                demo: false,
             },
         )
         .await
@@ -1757,5 +1758,96 @@ async fn operator_solution_pack_installs_stay_in_their_workspace(pool: PgPool) {
     assert_ne!(own["id"].as_str().unwrap(), foreign);
     finished(&base, workspace, own["id"].as_str().unwrap()).await;
     assert_eq!(fingerprint(&pool, other_workspace).await, before.1);
+    server.abort();
+}
+
+/// The operator's demo routes name a workspace in the path. Sample accounts
+/// and a reset of one demo workspace leave the other demo workspace, its
+/// sample accounts and its data, as they were.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn operator_demo_routes_stay_in_their_workspace(pool: PgPool) {
+    use crate::operator_solution_packs::{SHOP_PACK, finished, operator, start};
+
+    let (base, server, _catalog) = start(&pool).await;
+    let workspace = bootstrap_workspace_id();
+    let other_workspace = second_workspace(&pool).await;
+    for id in [workspace, other_workspace] {
+        let response = operator(
+            &base,
+            Method::PUT,
+            &format!("workspaces/{id}/controls"),
+            Some(json!({"extension_allowlist": null, "agents_enabled": true, "demo": true})),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+    let accounts = operator(
+        &base,
+        Method::PUT,
+        &format!("workspaces/{other_workspace}/sample-accounts"),
+        Some(json!({"password": "other-demo-1"})),
+    )
+    .await;
+    let accounts: Value = accounts.json().await.unwrap();
+    let reset = operator(
+        &base,
+        Method::POST,
+        &format!("workspaces/{other_workspace}/demo-reset"),
+        Some(json!({"solution_pack": {"pack_id": SHOP_PACK, "include_sample_data": false}})),
+    )
+    .await;
+    let reset: Value = reset.json().await.unwrap();
+    let install = reset["solution_pack_install"]["id"].as_str().unwrap();
+    assert_eq!(
+        finished(&base, other_workspace, install).await["state"],
+        "completed"
+    );
+    let unchanged = |mut rows: BTreeMap<String, Option<String>>| {
+        // Background usage reconciliation refreshes this row on its own.
+        rows.remove("workspace_usage");
+        rows
+    };
+    let before = unchanged(fingerprint(&pool, other_workspace).await);
+
+    // This workspace has no sample accounts of its own to read.
+    let read = operator(
+        &base,
+        Method::GET,
+        &format!("workspaces/{workspace}/sample-accounts"),
+        None,
+    )
+    .await;
+    assert_eq!(read.status(), StatusCode::NOT_FOUND);
+    for (method, path, body) in [
+        (
+            Method::PUT,
+            "sample-accounts",
+            Some(json!({"password": "own-demo-1"})),
+        ),
+        (Method::DELETE, "sample-accounts", None),
+        (
+            Method::POST,
+            "demo-reset",
+            Some(json!({"solution_pack": null})),
+        ),
+    ] {
+        let response = operator(
+            &base,
+            method.clone(),
+            &format!("workspaces/{workspace}/{path}"),
+            body,
+        )
+        .await;
+        assert!(response.status().is_success(), "{method} {path}");
+    }
+    assert_eq!(unchanged(fingerprint(&pool, other_workspace).await), before);
+    let read = operator(
+        &base,
+        Method::GET,
+        &format!("workspaces/{other_workspace}/sample-accounts"),
+        None,
+    )
+    .await;
+    assert_eq!(read.json::<Value>().await.unwrap(), accounts);
     server.abort();
 }

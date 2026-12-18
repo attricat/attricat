@@ -529,7 +529,7 @@ pub(super) async fn apply_plan(
     ApiPath(plan_id): ApiPath<Uuid>,
 ) -> Result<Response, ApiError> {
     // Demo visitors can't install extensions directly, so a pack can't either.
-    if state.demo_mode
+    if super::demo::is_demo_workspace(&state, repository.workspace_id()).await?
         && !repository
             .solution_pack_extension_installs(plan_id)
             .await?

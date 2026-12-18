@@ -82,7 +82,8 @@ pub struct AccountWorkspace {
     pub login_identifier: String,
     /// The account may use its password here.
     pub password_allowed: bool,
-    /// The workspace's enabled identity provider, by its display name.
+    /// The workspace's enabled identity provider, by its display name;
+    /// never for a demo workspace.
     pub provider: Option<String>,
 }
 
@@ -240,7 +241,8 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         user_id: Uuid,
     ) -> Result<Vec<AccountWorkspace>, RepositoryError> {
         // no-workspace-filter: lists the workspaces of the account that just signed in, so it may choose one
-        let rows = sqlx::query("SELECT w.id, w.name, w.login_identifier, p.display_name AS provider, (p.password_sign_in IS DISTINCT FROM $2 OR EXISTS (SELECT 1 FROM role_grants g WHERE g.membership_id = m.id AND g.workspace_id = w.id AND g.role_id = $3 AND g.scope_type = 'workspace' AND g.scope_target_id = w.id)) AS password_allowed FROM workspace_memberships m JOIN workspaces w ON w.id = m.workspace_id LEFT JOIN workspace_identity_providers p ON p.workspace_id = w.id AND p.enabled WHERE m.user_id = $1 AND m.state = 'active' AND w.deleted_at IS NULL ORDER BY lower(w.name), w.login_identifier")
+        // A demo workspace offers no single sign-on.
+        let rows = sqlx::query("SELECT w.id, w.name, w.login_identifier, CASE WHEN w.demo THEN NULL ELSE p.display_name END AS provider, (p.password_sign_in IS DISTINCT FROM $2 OR EXISTS (SELECT 1 FROM role_grants g WHERE g.membership_id = m.id AND g.workspace_id = w.id AND g.role_id = $3 AND g.scope_type = 'workspace' AND g.scope_target_id = w.id)) AS password_allowed FROM workspace_memberships m JOIN workspaces w ON w.id = m.workspace_id LEFT JOIN workspace_identity_providers p ON p.workspace_id = w.id AND p.enabled WHERE m.user_id = $1 AND m.state = 'active' AND w.deleted_at IS NULL ORDER BY lower(w.name), w.login_identifier")
             .bind(user_id)
             .bind(PasswordSignIn::Owners.as_str())
             .bind(super::roles::OWNER_ROLE_ID)

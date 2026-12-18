@@ -366,7 +366,7 @@ pub(super) async fn search_conversations(
 pub(super) struct ConversationDetail {
     #[serde(flatten)]
     conversation: crate::repository::Conversation,
-    /// The agent can only read in this deployment, so the client can say so.
+    /// The agent can only read here, in a demo, so the client can say so.
     read_only: bool,
 }
 
@@ -382,7 +382,8 @@ pub(super) async fn get_conversation(
         read_only: state
             .agent_provider
             .as_ref()
-            .is_some_and(|config| config.read_only),
+            .is_some_and(|config| config.read_only)
+            || super::demo::is_demo_workspace(&state, workspace).await?,
     }))
 }
 

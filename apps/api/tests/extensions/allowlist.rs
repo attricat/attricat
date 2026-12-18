@@ -13,6 +13,7 @@ fn allowing(ids: &[&str]) -> WorkspaceControls {
     WorkspaceControls {
         extension_allowlist: Some(ids.iter().map(|id| (*id).to_owned()).collect()),
         agents_enabled: true,
+        demo: false,
     }
 }
 
@@ -43,6 +44,7 @@ async fn without_an_allowlist_every_extension_installs_and_enables(pool: sqlx::P
         WorkspaceControls {
             extension_allowlist: None,
             agents_enabled: true,
+            demo: false,
         }
     );
     let store = Arc::new(FakeObjectStore::available());

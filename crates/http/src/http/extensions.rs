@@ -408,11 +408,11 @@ fn require_reviewed_version(
 
 /// Demo visitors share an administrator account, so they cannot run their own
 /// code on the host.
-fn reject_in_demo(state: &AppState) -> Result<(), ApiError> {
-    if state.demo_mode {
-        return Err(ApiError::disabled_in_demo());
-    }
-    Ok(())
+async fn reject_in_demo(
+    state: &AppState,
+    repository: &crate::repository::AttricatRepository,
+) -> Result<(), ApiError> {
+    super::demo::refuse_in_demo_workspace(state, repository.workspace_id()).await
 }
 
 /// The installation as `list` and `detail` report it, for a mutation's response.
@@ -434,7 +434,7 @@ pub(super) async fn sideload(
     headers: HeaderMap,
     archive: Bytes,
 ) -> Result<(StatusCode, Json<InstallationResponse>), ApiError> {
-    reject_in_demo(&state)?;
+    reject_in_demo(&state, &repository).await?;
     require_zstd_archive(&headers)?;
     let package = unpack_extension(archive).await?;
     let installation = ExtensionInstaller::new(repository.clone(), state.object_store.clone())
@@ -459,7 +459,7 @@ pub(super) async fn install(
     ScopedRepository(repository): ScopedRepository,
     ApiJson(input): ApiJson<ReleaseRequest>,
 ) -> Result<(StatusCode, Json<InstallationResponse>), ApiError> {
-    reject_in_demo(&state)?;
+    reject_in_demo(&state, &repository).await?;
     let release = selected_release(&state, &repository, &input).await?;
     let archive = state
         .registry
@@ -482,7 +482,7 @@ pub(super) async fn upgrade(
     ApiPath(extension_id): ApiPath<String>,
     ApiJson(input): ApiJson<ReleaseRequest>,
 ) -> Result<Json<InstallationResponse>, ApiError> {
-    reject_in_demo(&state)?;
+    reject_in_demo(&state, &repository).await?;
     let release = selected_release(&state, &repository, &input).await?;
     let archive = state
         .registry
@@ -515,7 +515,7 @@ pub(super) async fn upgrade_archive(
     headers: HeaderMap,
     archive: Bytes,
 ) -> Result<Json<InstallationResponse>, ApiError> {
-    reject_in_demo(&state)?;
+    reject_in_demo(&state, &repository).await?;
     require_zstd_archive(&headers)?;
     let package = unpack_extension(archive).await?;
     if package.manifest().attricat.id != extension_id {

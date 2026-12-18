@@ -86,9 +86,7 @@ async fn require_session_authority(
     workspace_id: uuid::Uuid,
     session: &AuthenticatedSession,
 ) -> Result<(), ApiError> {
-    if state.demo_mode {
-        return Err(ApiError::disabled_in_demo());
-    }
+    super::demo::refuse_demo_account(state, user_id, workspace_id).await?;
     require_account_authority(
         state,
         user_id,
@@ -102,9 +100,11 @@ async fn require_session_authority(
 pub(super) async fn status(
     State(state): State<AppState>,
     AuthenticatedPrincipal(user_id, _): AuthenticatedPrincipal,
+    ActiveWorkspace(workspace_id): ActiveWorkspace,
 ) -> Result<Json<StatusResponse>, ApiError> {
+    let demo = super::demo::restricts_account(&state, user_id, workspace_id).await?;
     Ok(Json(StatusResponse {
-        available: two_step_available() && !state.demo_mode,
+        available: two_step_available() && !demo,
         status: state.repository.two_step_status(user_id).await?,
     }))
 }
@@ -224,9 +224,7 @@ pub(super) async fn set_requirement(
     ScopedRepository(repository): ScopedRepository,
     ApiJson(request): ApiJson<RequirementRequest>,
 ) -> Result<Json<TwoStepRequirement>, ApiError> {
-    if state.demo_mode {
-        return Err(ApiError::disabled_in_demo());
-    }
+    super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     if request.required && !two_step_available() {
         return Err(crate::repository::RepositoryError::TwoStepUnavailable.into());
     }

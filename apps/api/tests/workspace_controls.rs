@@ -55,6 +55,7 @@ fn agents_off() -> WorkspaceControls {
     WorkspaceControls {
         extension_allowlist: None,
         agents_enabled: false,
+        demo: false,
     }
 }
 
@@ -64,7 +65,7 @@ async fn a_workspace_starts_without_an_allowlist_and_with_agents_on(pool: PgPool
     let response = get_controls(&base_url, bootstrap_workspace_id()).await;
     assert_eq!(
         expect_status(response, StatusCode::OK).await,
-        json!({"extension_allowlist": null, "agents_enabled": true})
+        json!({"extension_allowlist": null, "agents_enabled": true, "demo": false})
     );
     server.abort();
 }
@@ -76,10 +77,12 @@ async fn the_operator_replaces_controls_and_they_are_audited(pool: PgPool) {
     let body = json!({
         "extension_allowlist": ["acme.two", "acme.one", "acme.two"],
         "agents_enabled": false,
+        "demo": false,
     });
     let expected = json!({
         "extension_allowlist": ["acme.one", "acme.two"],
         "agents_enabled": false,
+        "demo": false,
     });
     let response = put_controls(&base_url, workspace, &body).await;
     assert_eq!(expect_status(response, StatusCode::OK).await, expected);
@@ -100,12 +103,12 @@ async fn the_operator_replaces_controls_and_they_are_audited(pool: PgPool) {
     let response = put_controls(
         &base_url,
         workspace,
-        &json!({"extension_allowlist": null, "agents_enabled": true}),
+        &json!({"extension_allowlist": null, "agents_enabled": true, "demo": false}),
     )
     .await;
     assert_eq!(
         expect_status(response, StatusCode::OK).await,
-        json!({"extension_allowlist": null, "agents_enabled": true})
+        json!({"extension_allowlist": null, "agents_enabled": true, "demo": false})
     );
     server.abort();
 }
@@ -114,11 +117,12 @@ async fn the_operator_replaces_controls_and_they_are_audited(pool: PgPool) {
 async fn controls_requests_are_checked(pool: PgPool) {
     let (base_url, server) = start_operator_server(&pool).await;
     let workspace = bootstrap_workspace_id();
-    // Both fields are required, so leaving one out cannot reset it.
+    // Every field is required, so leaving one out cannot reset it.
     for body in [
-        json!({"agents_enabled": false}),
-        json!({"extension_allowlist": null}),
-        json!({"extension_allowlist": null, "agents_enabled": true, "other": 1}),
+        json!({"agents_enabled": false, "demo": false}),
+        json!({"extension_allowlist": null, "demo": false}),
+        json!({"extension_allowlist": null, "agents_enabled": true}),
+        json!({"extension_allowlist": null, "agents_enabled": true, "demo": false, "other": 1}),
     ] {
         let response = put_controls(&base_url, workspace, &body).await;
         assert!(response.status().is_client_error(), "{body}");
@@ -126,7 +130,7 @@ async fn controls_requests_are_checked(pool: PgPool) {
     let response = put_controls(
         &base_url,
         workspace,
-        &json!({"extension_allowlist": ["not an id"], "agents_enabled": true}),
+        &json!({"extension_allowlist": ["not an id"], "agents_enabled": true, "demo": false}),
     )
     .await;
     expect_error(response, StatusCode::UNPROCESSABLE_ENTITY, "invalid_input").await;
@@ -136,13 +140,13 @@ async fn controls_requests_are_checked(pool: PgPool) {
     let response = put_controls(
         &base_url,
         workspace,
-        &json!({"extension_allowlist": too_many, "agents_enabled": true}),
+        &json!({"extension_allowlist": too_many, "agents_enabled": true, "demo": false}),
     )
     .await;
     expect_error(response, StatusCode::UNPROCESSABLE_ENTITY, "invalid_input").await;
 
     let unknown = Uuid::new_v4();
-    let body = json!({"extension_allowlist": null, "agents_enabled": true});
+    let body = json!({"extension_allowlist": null, "agents_enabled": true, "demo": false});
     expect_error(
         put_controls(&base_url, unknown, &body).await,
         StatusCode::NOT_FOUND,
@@ -184,14 +188,14 @@ async fn controls_of_one_workspace_leave_another_alone(pool: PgPool) {
     let response = put_controls(
         &base_url,
         other,
-        &json!({"extension_allowlist": [], "agents_enabled": false}),
+        &json!({"extension_allowlist": [], "agents_enabled": false, "demo": false}),
     )
     .await;
     expect_status(response, StatusCode::OK).await;
     let response = get_controls(&base_url, bootstrap_workspace_id()).await;
     assert_eq!(
         expect_status(response, StatusCode::OK).await,
-        json!({"extension_allowlist": null, "agents_enabled": true})
+        json!({"extension_allowlist": null, "agents_enabled": true, "demo": false})
     );
     server.abort();
 }

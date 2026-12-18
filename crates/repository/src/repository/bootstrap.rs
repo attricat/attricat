@@ -12,7 +12,7 @@ use super::roles::OWNER_ROLE_ID;
 /// Ensures the user with `email` exists, belongs to the workspace and holds
 /// the role across it. Existing users, memberships and grants are left
 /// unchanged; the ids name only the rows this creates.
-async fn ensure_workspace_role_grant(
+pub(super) async fn ensure_workspace_role_grant(
     transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     workspace_id: Uuid,
     email: &str,

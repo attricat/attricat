@@ -150,6 +150,7 @@ pub struct TestMailDelivery {
     workspace_invitation_urls: Mutex<Vec<(String, String)>>,
     workspace_onboarding_urls: Mutex<Vec<(String, String)>>,
     password_changed_recipients: Mutex<Vec<String>>,
+    password_reset_recipients: Mutex<Vec<String>>,
     fail_next_delivery: std::sync::atomic::AtomicBool,
 }
 
@@ -182,6 +183,16 @@ impl TestMailDelivery {
             .count()
     }
 
+    /// How many password reset links went to `recipient`.
+    pub async fn password_resets(&self, recipient: &str) -> usize {
+        self.password_reset_recipients
+            .lock()
+            .await
+            .iter()
+            .filter(|delivered_to| *delivered_to == recipient)
+            .count()
+    }
+
     pub async fn delivered_count(&self) -> usize {
         self.workspace_invitation_urls.lock().await.len()
             + self.workspace_onboarding_urls.lock().await.len()
@@ -206,7 +217,11 @@ impl TestMailDelivery {
 
 #[async_trait]
 impl MailDelivery for TestMailDelivery {
-    async fn deliver_password_reset(&self, _: &str, _: &str) -> Result<(), MailError> {
+    async fn deliver_password_reset(&self, recipient: &str, _: &str) -> Result<(), MailError> {
+        self.password_reset_recipients
+            .lock()
+            .await
+            .push(recipient.to_owned());
         Ok(())
     }
     async fn deliver_workspace_invitation(

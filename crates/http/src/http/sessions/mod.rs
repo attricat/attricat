@@ -10,7 +10,7 @@ use super::{
     AppState,
     auth::{ActiveWorkspace, AuthenticatedPrincipal, AuthenticatedSession, ScopedRepository},
     error::ApiError,
-    extractors::ApiJson,
+    extractors::{ApiJson, ApiQuery},
 };
 use crate::{
     account::{
@@ -112,11 +112,13 @@ pub(super) struct DiscoveryResponse {
     password_restricted: bool,
 }
 
-/// Seeded accounts of a demo or development deployment, one per built-in
-/// role and sharing one password. These values are deliberately public.
+/// Seeded accounts of a demo or development deployment, or of a demo
+/// workspace, one per built-in role and sharing one password. These values
+/// are deliberately public.
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct SampleLogins {
-    /// The deployment is a public demo with no other workspace.
+    /// The workspace is a public demo: visitors share these accounts, so the
+    /// sign-in page starts at the editor and offers no password reset.
     pub demo: bool,
     pub login_identifier: String,
     pub password: String,
@@ -130,9 +132,53 @@ pub struct SampleAccount {
     pub email: String,
 }
 
-/// Returns `null` unless the deployment seeds sample accounts.
-pub(super) async fn sample_logins(State(state): State<AppState>) -> Json<Option<SampleLogins>> {
-    Json(state.sample_logins)
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct SampleLoginsQuery {
+    /// The sign-in page's workspace.
+    #[serde(default)]
+    login_identifier: Option<String>,
+}
+
+/// Without an identifier, the deployment's sample accounts, or `null` unless
+/// it seeds them. With one, the sample accounts of that workspace: the
+/// deployment's when it names the bootstrap workspace, a demo workspace's
+/// that the operator gave some, and otherwise `null`, also for an identifier
+/// nobody uses, so the answer does not tell which workspaces exist.
+pub(super) async fn sample_logins(
+    State(state): State<AppState>,
+    ApiQuery(query): ApiQuery<SampleLoginsQuery>,
+) -> Result<Json<Option<SampleLogins>>, ApiError> {
+    let Some(identifier) = query.login_identifier else {
+        return Ok(Json(state.sample_logins));
+    };
+    let identifier = identifier.trim().to_lowercase();
+    if let Some(samples) = state
+        .sample_logins
+        .as_ref()
+        .filter(|samples| samples.login_identifier == identifier)
+    {
+        return Ok(Json(Some(samples.clone())));
+    }
+    Ok(Json(
+        state
+            .repository
+            .demo_sample_logins(&identifier)
+            .await?
+            .map(|logins| SampleLogins {
+                demo: true,
+                login_identifier: logins.login_identifier,
+                password: logins.password,
+                accounts: logins
+                    .accounts
+                    .into_iter()
+                    .map(|account| SampleAccount {
+                        role: account.role,
+                        email: account.email,
+                    })
+                    .collect(),
+            }),
+    ))
 }
 
 /// The workspace an identifier names. Only misses count: everyone in a
@@ -169,8 +215,10 @@ pub(super) async fn discover(
     let identifier = request.login_identifier.trim().to_lowercase();
     let workspace = discover_workspace(&state, &identifier).await?;
     let options = state.repository.sign_in_options(workspace.id).await?;
-    // A provider is unusable on a deployment without a callback.
-    let provider = options.provider.filter(|_| state.oidc.is_some());
+    // A provider is unusable on a deployment without a callback, and a demo
+    // offers none.
+    let demo = super::demo::is_demo_workspace(&state, workspace.id).await?;
+    let provider = options.provider.filter(|_| state.oidc.is_some() && !demo);
     let mut sign_in_methods = vec![SessionAuthMethod::LocalPassword.as_str()];
     if provider.is_some() {
         sign_in_methods.push(SessionAuthMethod::Oidc.as_str());
@@ -208,6 +256,11 @@ pub(super) async fn request_password_reset(
     else {
         return Ok(axum::http::StatusCode::NO_CONTENT);
     };
+    // A demo account's password may be public, and its address may not be
+    // anyone's mailbox: no link is sent, and the answer stays the same.
+    if state.repository.is_demo_account(credential.user_id).await? {
+        return Ok(axum::http::StatusCode::NO_CONTENT);
+    }
     // The repository captures the user's current security and credential
     // versions when it stores the token.
     let secret = ActionTokenSecret::generate();
@@ -239,6 +292,13 @@ pub(super) async fn request_password_reset(
     Ok(axum::http::StatusCode::NO_CONTENT)
 }
 
+async fn refuse_demo_account_email(state: &AppState, email: &str) -> Result<(), ApiError> {
+    if state.repository.is_demo_account_email(email).await? {
+        return Err(ApiError::disabled_in_demo());
+    }
+    Ok(())
+}
+
 /// `POST /auth/password-reset/inspect`: the email of the account a reset
 /// link would change, without consuming it, so the reset form can name the
 /// login a password manager should update. Only the link's holder, who can
@@ -258,6 +318,7 @@ pub(super) async fn inspect_password_reset(
         .password_reset_email(&secret.digest())
         .await?
         .ok_or_else(ApiError::password_reset_invalid)?;
+    refuse_demo_account_email(&state, &email).await?;
     Ok(Json(PasswordResetAccount { email }))
 }
 
@@ -270,6 +331,14 @@ pub(super) async fn confirm_password_reset(
     }
     let secret = ActionTokenSecret::from_delivery_value(request.token)
         .map_err(|_| ApiError::password_reset_invalid())?;
+    // A link issued before the account became a demo account is refused too.
+    if let Some(email) = state
+        .repository
+        .password_reset_email(&secret.digest())
+        .await?
+    {
+        refuse_demo_account_email(&state, &email).await?;
+    }
     validate_password(&request.password).map_err(ApiError::password_policy)?;
     let password_hash = hash_password(request.password).await?;
     state
@@ -296,9 +365,7 @@ pub(super) async fn change_password(
     ActiveWorkspace(workspace_id): ActiveWorkspace,
     ApiJson(request): ApiJson<PasswordChangeRequest>,
 ) -> Result<Response, ApiError> {
-    if state.demo_mode {
-        return Err(ApiError::disabled_in_demo());
-    }
+    super::demo::refuse_demo_account(&state, user_id, workspace_id).await?;
     if !state
         .repository
         .may_use_local_password(user_id, workspace_id)

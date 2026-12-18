@@ -150,11 +150,8 @@ pub(super) async fn delete_provider(
 }
 
 /// Demo visitors share seeded accounts, so sign-in stays as it is there.
-fn reject_in_demo(state: &AppState) -> Result<(), ApiError> {
-    if state.demo_mode {
-        return Err(ApiError::disabled_in_demo());
-    }
-    Ok(())
+async fn reject_in_demo(state: &AppState, repository: &AttricatRepository) -> Result<(), ApiError> {
+    super::demo::refuse_in_demo_workspace(state, repository.workspace_id()).await
 }
 
 pub(super) async fn get(
@@ -169,7 +166,7 @@ pub(super) async fn put(
     ScopedRepository(repository): ScopedRepository,
     ApiJson(input): ApiJson<PutProviderRequest>,
 ) -> Result<Json<ProviderResponse>, ApiError> {
-    reject_in_demo(&state)?;
+    reject_in_demo(&state, &repository).await?;
     put_provider(&state, &repository, input).await
 }
 
@@ -178,7 +175,7 @@ pub(super) async fn patch(
     ScopedRepository(repository): ScopedRepository,
     ApiJson(input): ApiJson<UpdateProviderStateRequest>,
 ) -> Result<Json<ProviderResponse>, ApiError> {
-    reject_in_demo(&state)?;
+    reject_in_demo(&state, &repository).await?;
     update_provider_state(&state, &repository, input).await
 }
 
@@ -186,7 +183,7 @@ pub(super) async fn delete(
     State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
 ) -> Result<StatusCode, ApiError> {
-    reject_in_demo(&state)?;
+    reject_in_demo(&state, &repository).await?;
     delete_provider(&repository).await
 }
 

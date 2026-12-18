@@ -58,11 +58,21 @@ impl TaskHandler for AgentTaskHandler {
         else {
             return Ok(TaskOutcome::Complete);
         };
-        let provider =
-            OpenAiCompatibleClient::new(&self.config).map_err(|error| TaskHandlerError {
+        // A demo workspace's visitors share accounts, so its agent only reads.
+        let demo = repository
+            .workspace_controls()
+            .await
+            .map_err(|error| TaskHandlerError {
+                code: "controls",
+                message: error.to_string(),
+            })?
+            .demo;
+        let provider = OpenAiCompatibleClient::new(&self.config)
+            .map_err(|error| TaskHandlerError {
                 code: "provider",
                 message: error.to_string(),
-            })?;
+            })?
+            .read_only_if(demo);
         let result = tokio::time::timeout(self.config.run_timeout, async {
             match repository.decided_agent_tool_calls(task.subject_id).await {
                 Ok(calls) if calls.is_empty() => {

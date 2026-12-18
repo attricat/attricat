@@ -1,7 +1,8 @@
 //! Per-workspace switches the deployment operator sets: which extensions a
-//! workspace may install, enable and run, and whether its agents run. A
-//! workspace the operator never touched behaves like a self-hosted one: no
-//! allowlist, agents on.
+//! workspace may install, enable and run, whether its agents run, and
+//! whether it is a public demo (see [`super::demo_workspaces`]). A workspace
+//! the operator never touched behaves like a self-hosted one: no allowlist,
+//! agents on, not a demo.
 //!
 //! The allowlist joins the deployment's [`extension_policy`] and the
 //! workspace's emergency gate (`workspaces.extensions_enabled`) at every
@@ -18,6 +19,7 @@ use uuid::Uuid;
 
 use super::{
     AttricatRepository, RepositoryError, RepositoryScope,
+    demo_workspaces::has_sample_logins,
     generations::{Generation, advance_generation},
     operator_workspaces::OPERATOR_ACTOR,
 };
@@ -58,6 +60,10 @@ pub struct WorkspaceControls {
     pub extension_allowlist: Option<Vec<String>>,
     /// Whether members may use agents and queued agent runs start.
     pub agents_enabled: bool,
+    /// A public demo: visitors share its sample accounts, so changes that
+    /// could lock them out, send mail or reach beyond the workspace are
+    /// refused, and its agent may only read.
+    pub demo: bool,
 }
 
 impl WorkspaceControls {
@@ -95,7 +101,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         workspace_id: Uuid,
     ) -> Result<Option<WorkspaceControls>, RepositoryError> {
         Ok(sqlx::query_as(
-            "SELECT extension_allowlist, agents_enabled FROM workspaces WHERE id = $1 AND deleted_at IS NULL",
+            "SELECT extension_allowlist, agents_enabled, demo FROM workspaces WHERE id = $1 AND deleted_at IS NULL",
         )
         .bind(workspace_id)
         .fetch_optional(&self.pool)
@@ -104,7 +110,8 @@ impl<S: RepositoryScope> AttricatRepository<S> {
 
     /// Replaces a workspace's controls and returns them as stored. A change
     /// advances the extensions generation, so cached runtime descriptors and
-    /// export destinations follow it at once.
+    /// export destinations follow it at once. Demo cannot be turned off while
+    /// the workspace publishes sample sign-ins: their password is public.
     pub async fn set_operator_workspace_controls(
         &self,
         workspace_id: Uuid,
@@ -113,7 +120,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         let controls = controls.normalized()?;
         let mut tx = self.pool.begin().await?;
         let previous: Option<WorkspaceControls> = sqlx::query_as(
-            "SELECT extension_allowlist, agents_enabled FROM workspaces WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+            "SELECT extension_allowlist, agents_enabled, demo FROM workspaces WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
         )
         .bind(workspace_id)
         .fetch_optional(&mut *tx)
@@ -122,10 +129,14 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         if previous == controls {
             return Ok(controls);
         }
-        sqlx::query("UPDATE workspaces SET extension_allowlist = $2, agents_enabled = $3, updated_at = clock_timestamp() WHERE id = $1")
+        if previous.demo && !controls.demo && has_sample_logins(&mut tx, workspace_id).await? {
+            return Err(RepositoryError::DemoSampleAccountsExist);
+        }
+        sqlx::query("UPDATE workspaces SET extension_allowlist = $2, agents_enabled = $3, demo = $4, updated_at = clock_timestamp() WHERE id = $1")
             .bind(workspace_id)
             .bind(&controls.extension_allowlist)
             .bind(controls.agents_enabled)
+            .bind(controls.demo)
             .execute(&mut *tx)
             .await?;
         advance_generation(&mut tx, workspace_id, Generation::Extensions).await?;
@@ -137,6 +148,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
                     "actor": OPERATOR_ACTOR,
                     "extension_allowlist": controls.extension_allowlist,
                     "agents_enabled": controls.agents_enabled,
+                    "demo": controls.demo,
                 }),
             )
             .commit_mutation(tx)
@@ -201,7 +213,7 @@ impl AttricatRepository {
         .await?;
         let controls = WorkspaceControls {
             extension_allowlist: allowlist,
-            agents_enabled: true,
+            ..WorkspaceControls::default()
         };
         if controls.allows_extension(extension_id) {
             Ok(())
@@ -221,6 +233,7 @@ mod tests {
         WorkspaceControls {
             extension_allowlist: Some(ids.iter().map(|id| (*id).to_owned()).collect()),
             agents_enabled: true,
+            demo: false,
         }
     }
 

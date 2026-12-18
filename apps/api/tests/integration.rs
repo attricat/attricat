@@ -38,6 +38,7 @@ mod data_health;
 mod declarative_checks;
 mod deep_relationship_paths;
 mod default_from;
+mod demo_workspaces;
 mod devtools_timing;
 mod domain_events;
 mod event_delivery_tasks;

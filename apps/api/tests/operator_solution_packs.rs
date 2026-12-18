@@ -12,7 +12,7 @@ use reqwest::{Method, Response};
 
 pub(crate) const OPERATOR_SECRET: &str = "operator-test-token-with-enough-bytes";
 pub(crate) const SHOP_PACK: &str = "attricat.ecommerce";
-const SAMPLE_PACK: &str = "attricat.samples";
+pub(crate) const SAMPLE_PACK: &str = "attricat.samples";
 const POLL_ATTEMPTS: usize = 200;
 const POLL_INTERVAL: Duration = Duration::from_millis(50);
 

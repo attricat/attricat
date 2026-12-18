@@ -31,10 +31,13 @@ use super::{
     pagination::{ArrayPage, array_response},
     workspace_exports,
 };
-use crate::repository::{
-    AgentUsageReport, AttricatRepository, NewOperatorWorkspace, OperatorWorkspace, OwnerInvitation,
-    OwnerInvitationPolicy, RepositoryError, UsageLimits, WorkspaceControls, WorkspaceDeletion,
-    WorkspaceExport,
+use crate::{
+    account::validate_password,
+    repository::{
+        AgentUsageReport, AttricatRepository, NewOperatorWorkspace, OperatorWorkspace,
+        OwnerInvitation, OwnerInvitationPolicy, RepositoryError, UsageLimits, WorkspaceControls,
+        WorkspaceDeletion, WorkspaceExport, WorkspaceSampleLogins,
+    },
 };
 use attricat_domain::states::WorkspaceState;
 
@@ -95,6 +98,16 @@ pub(super) fn routes(state: AppState) -> Router<AppState> {
         .route(
             "/operator/workspaces/{workspace_id}/controls",
             get(get_workspace_controls).put(put_workspace_controls),
+        )
+        .route(
+            "/operator/workspaces/{workspace_id}/sample-accounts",
+            get(get_sample_accounts)
+                .put(put_sample_accounts)
+                .delete(delete_sample_accounts),
+        )
+        .route(
+            "/operator/workspaces/{workspace_id}/demo-reset",
+            post(operator_solution_packs::reset_demo),
         )
         .route(
             "/operator/workspaces/{workspace_id}/members/{user_id}/two-step",
@@ -240,8 +253,8 @@ async fn list_workspaces(
     ))
 }
 
-/// Both fields are required, so a request that names only one cannot reset
-/// the other by leaving it out: `extension_allowlist` is `null` for no
+/// Every field is required, so a request that names only some cannot reset
+/// the others by leaving them out: `extension_allowlist` is `null` for no
 /// allowlist or an array of extension IDs.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -249,6 +262,7 @@ struct PutWorkspaceControlsRequest {
     #[serde(deserialize_with = "Option::deserialize")]
     extension_allowlist: Option<Vec<String>>,
     agents_enabled: bool,
+    demo: bool,
 }
 
 async fn get_workspace_controls(
@@ -263,8 +277,8 @@ async fn get_workspace_controls(
         .ok_or_else(|| ApiError::not_found("workspace"))
 }
 
-/// Replaces the workspace's extension allowlist and agent switch. Repeating
-/// the same request changes nothing.
+/// Replaces the workspace's extension allowlist, agent switch and demo
+/// switch. Repeating the same request changes nothing.
 async fn put_workspace_controls(
     State(state): State<AppState>,
     ApiPath(workspace_id): ApiPath<Uuid>,
@@ -278,10 +292,108 @@ async fn put_workspace_controls(
                 WorkspaceControls {
                     extension_allowlist: input.extension_allowlist,
                     agents_enabled: input.agents_enabled,
+                    demo: input.demo,
                 },
             )
             .await?,
     ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PutSampleAccountsRequest {
+    /// The shared password; left out, a new one is generated. It is
+    /// published on the workspace's sign-in page.
+    #[serde(default)]
+    password: Option<String>,
+}
+
+/// Characters a generated sample password is drawn from, besides the
+/// separator that gives it the symbol the password policy asks for.
+const SAMPLE_PASSWORD_ALPHABET: &[u8] = b"abcdefghijkmnpqrstuvwxyz23456789";
+const SAMPLE_PASSWORD_GROUPS: usize = 3;
+const SAMPLE_PASSWORD_GROUP_CHARS: usize = 4;
+const SAMPLE_PASSWORD_SEPARATOR: char = '-';
+
+/// A password visitors can type: groups of letters and digits joined by a
+/// separator. Drawn again in the rare case it has no digit.
+fn generated_sample_password() -> String {
+    use rand::{TryRng as _, rngs::SysRng};
+    loop {
+        let mut bytes = [0_u8; SAMPLE_PASSWORD_GROUPS * SAMPLE_PASSWORD_GROUP_CHARS];
+        SysRng
+            .try_fill_bytes(&mut bytes)
+            .expect("the operating system random generator is available");
+        // 256 is a multiple of the alphabet's 32 characters, so each is
+        // equally likely.
+        let password = bytes
+            .chunks(SAMPLE_PASSWORD_GROUP_CHARS)
+            .map(|group| {
+                group
+                    .iter()
+                    .map(|byte| {
+                        char::from(
+                            SAMPLE_PASSWORD_ALPHABET
+                                [usize::from(*byte) % SAMPLE_PASSWORD_ALPHABET.len()],
+                        )
+                    })
+                    .collect::<String>()
+            })
+            .collect::<Vec<_>>()
+            .join(&SAMPLE_PASSWORD_SEPARATOR.to_string());
+        if validate_password(&password).is_ok() {
+            return password;
+        }
+    }
+}
+
+/// Gives a demo workspace its sample accounts and publishes them, with
+/// their shared password, on its sign-in page. Repeating it with the same
+/// password changes nothing.
+async fn put_sample_accounts(
+    State(state): State<AppState>,
+    ApiPath(workspace_id): ApiPath<Uuid>,
+    ApiJson(input): ApiJson<PutSampleAccountsRequest>,
+) -> Result<Json<WorkspaceSampleLogins>, ApiError> {
+    let password = match input.password {
+        Some(password) => {
+            validate_password(&password).map_err(ApiError::password_policy)?;
+            password
+        }
+        None => generated_sample_password(),
+    };
+    Ok(Json(
+        state
+            .repository
+            .set_workspace_sample_accounts(workspace_id, &password)
+            .await?,
+    ))
+}
+
+async fn get_sample_accounts(
+    State(state): State<AppState>,
+    ApiPath(workspace_id): ApiPath<Uuid>,
+) -> Result<Json<WorkspaceSampleLogins>, ApiError> {
+    load_workspace(&state, workspace_id).await?;
+    state
+        .repository
+        .workspace_sample_logins(workspace_id)
+        .await?
+        .map(Json)
+        .ok_or_else(|| ApiError::not_found("sample accounts"))
+}
+
+/// Stops publishing the sample accounts and ends their sign-ins, so demo can
+/// be turned off. Repeating it changes nothing.
+async fn delete_sample_accounts(
+    State(state): State<AppState>,
+    ApiPath(workspace_id): ApiPath<Uuid>,
+) -> Result<StatusCode, ApiError> {
+    state
+        .repository
+        .withdraw_workspace_sample_accounts(workspace_id)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Sends a new invitation while the workspace has no owner, optionally to a
