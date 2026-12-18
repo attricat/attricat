@@ -231,7 +231,11 @@ async fn cancelled_uploads_are_reconciled_and_failed_deletions_are_retried(pool:
     let store = Arc::new(FakeObjectStore::available());
     let (base, server) = start_server_with_config(pool.clone(), |state| {
         state.object_store = store.clone();
-        state.request_timeout = Duration::from_millis(500);
+        // The table lock below holds the upload until this timeout ends it
+        // whatever its length; it only has to leave time to store the
+        // object first, which 500 ms did not when the full suite loaded the
+        // machine.
+        state.request_timeout = Duration::from_secs(5);
     })
     .await;
     let owner = authenticated_client();
