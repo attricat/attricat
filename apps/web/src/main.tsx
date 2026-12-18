@@ -14,7 +14,10 @@ import { preventPageZoom } from './app/preventPageZoom';
 import { router } from './app/router';
 import { sessionOptions } from './features/auth/queryOptions';
 import { authQueryKeys } from './features/auth/queryKeys';
-import { signOutWhenUnauthenticated } from './features/auth/sessionExpiry';
+import {
+  checkSessionWhenSuspended,
+  signOutWhenUnauthenticated,
+} from './features/auth/sessionExpiry';
 import { contextQueryKeys } from './features/contexts/queryKeys';
 import { recordQueryKeys } from './features/records/queryKeys';
 import { reusableAttributeQueryKeys } from './features/reusable-attributes/queryKeys';
@@ -24,10 +27,16 @@ preventPageZoom(document);
 const queryClient: QueryClient = new QueryClient({
   defaultOptions: { queries: { retry: retryUnlessRefused } },
   queryCache: new QueryCache({
-    onError: (error) => signOutWhenUnauthenticated(queryClient)(error),
+    onError: (error) => {
+      signOutWhenUnauthenticated(queryClient)(error);
+      checkSessionWhenSuspended(queryClient)(error);
+    },
   }),
   mutationCache: new MutationCache({
-    onError: (error) => signOutWhenUnauthenticated(queryClient)(error),
+    onError: (error) => {
+      signOutWhenUnauthenticated(queryClient)(error);
+      checkSessionWhenSuspended(queryClient)(error);
+    },
     onSuccess: (_, __, ___, mutation) => {
       if (mutation.options.meta?.toast === false) return;
       toast.success(i18n.t('common.actionCompleted'));

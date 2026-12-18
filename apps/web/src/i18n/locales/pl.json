@@ -115,6 +115,7 @@
     "blueprint_migration_not_safe": "Tej rewizji schematu nie można przenieść automatycznie.",
     "blueprint_not_published": "Rewizja schematu nie jest opublikowana.",
     "blueprint_revision_unchanged": "Definicja jest identyczna z wersją {{version}} tego schematu.",
+    "bootstrap_workspace_protected": "Nie można usunąć własnego obszaru roboczego wdrożenia.",
     "catalog_reset_not_confirmed": "Potwierdź reset katalogu identyfikatorem logowania obszaru roboczego.",
     "cli_login_denied": "Logowanie z wiersza poleceń zostało odrzucone w przeglądarce.",
     "cli_login_expired": "To logowanie z wiersza poleceń wygasło lub zostało już użyte. Uruchom ponownie acli login.",
@@ -289,7 +290,11 @@
     "workflow_not_enabled": "Przepływ pracy nie ma włączonej rewizji. Najpierw go włącz.",
     "workflow_not_published": "Opublikuj rewizję przepływu pracy przed jej włączeniem.",
     "workspace_conflict": "Ten obszar roboczy już istnieje z innymi wartościami.",
-    "workspace_owner_exists": "Ten obszar roboczy ma już właściciela."
+    "workspace_deleted": "Obszar roboczy o tym identyfikatorze został usunięty. Użyj nowego identyfikatora.",
+    "workspace_deletion_in_progress": "Ten obszar roboczy jest usuwany.",
+    "workspace_not_suspended": "Przed usunięciem obszaru roboczego zawieś go.",
+    "workspace_owner_exists": "Ten obszar roboczy ma już właściciela.",
+    "workspace_suspended": "Ten obszar roboczy jest zawieszony. Poproś administratora o przywrócenie dostępu."
   },
   "apiErrorResources": {
     "code_taken": {

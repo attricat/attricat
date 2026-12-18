@@ -9,6 +9,7 @@ import { AppLayout } from './AppLayout';
 import { SessionErrorState } from './SessionErrorStates';
 import { authQueryKeys } from '../features/auth/queryKeys';
 import { clientConfigQueryKey } from '../app/clientConfig';
+import { ApiRequestError } from '../api/request';
 
 let pathname = '/attricat';
 let search: Record<string, unknown> = {};
@@ -168,6 +169,18 @@ describe('AppLayout session failures', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(
       "We couldn't restore your session",
     );
+  });
+
+  it('shows that the workspace is suspended instead of the app', async () => {
+    currentSessionMock.mockRejectedValueOnce(
+      new ApiRequestError(403, 'suspended', 'workspace_suspended'),
+    );
+    renderAppLayout();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('This workspace is suspended');
+    expect(alert.textContent).not.toContain("We couldn't restore your session");
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 });
 

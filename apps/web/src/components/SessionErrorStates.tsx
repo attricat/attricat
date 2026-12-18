@@ -5,9 +5,12 @@ import { RotateCcwIcon } from 'lucide-react';
 export const SessionErrorState = ({
   onRetry,
   onSignOut,
+  suspended = false,
 }: {
   onRetry: () => void;
   onSignOut: () => void;
+  /** The operator suspended the workspace, rather than the check failing. */
+  suspended?: boolean;
 }) => {
   const { t } = useTranslation();
 
@@ -38,9 +41,11 @@ export const SessionErrorState = ({
           </Box>
         }
         role="alert"
-        severity="error"
+        severity={suspended ? 'warning' : 'error'}
       >
-        {t('auth.sessionCheckFailed')}
+        {suspended
+          ? t('apiErrors.workspace_suspended')
+          : t('auth.sessionCheckFailed')}
       </Alert>
     </Box>
   );

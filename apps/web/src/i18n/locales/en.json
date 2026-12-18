@@ -113,6 +113,7 @@
     "blueprint_migration_not_safe": "This blueprint revision can't be migrated automatically.",
     "blueprint_not_published": "The blueprint revision isn't published.",
     "blueprint_revision_unchanged": "The definition is identical to version {{version}} of this blueprint.",
+    "bootstrap_workspace_protected": "The deployment's own workspace can't be deleted.",
     "catalog_reset_not_confirmed": "Confirm the catalog reset with the workspace's login identifier.",
     "cli_login_denied": "The command-line login was denied in the browser.",
     "cli_login_expired": "This command-line login has expired or was already used. Run acli login again.",
@@ -287,7 +288,11 @@
     "workflow_not_enabled": "The workflow has no enabled revision. Enable it first.",
     "workflow_not_published": "Publish the workflow revision before enabling it.",
     "workspace_conflict": "This workspace already exists with different values.",
-    "workspace_owner_exists": "This workspace already has an owner."
+    "workspace_deleted": "A workspace with this ID was deleted. Use a new ID.",
+    "workspace_deletion_in_progress": "This workspace is being deleted.",
+    "workspace_not_suspended": "Suspend the workspace before deleting it.",
+    "workspace_owner_exists": "This workspace already has an owner.",
+    "workspace_suspended": "This workspace is suspended. Ask your administrator to restore access."
   },
   "apiErrorResources": {
     "code_taken": {

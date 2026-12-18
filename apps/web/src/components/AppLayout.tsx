@@ -32,6 +32,7 @@ import { publicRoutes, startRoute } from './navigation';
 import { SessionErrorState, SignOutErrorState } from './SessionErrorStates';
 import { isWithinRoute } from './sideNavigationLayout';
 import { sessionOptions } from '../features/auth/queryOptions';
+import { isWorkspaceSuspended } from '../features/auth/sessionExpiry';
 import { ActionPalette } from '../features/extensions/ActionPalette';
 import { mainContentId, SkipToContentLink } from './SkipToContentLink';
 
@@ -153,6 +154,7 @@ export const AppLayout = () => {
       <SessionErrorState
         onRetry={() => void session.refetch()}
         onSignOut={() => void signOutAfterSessionFailure()}
+        suspended={isWorkspaceSuspended(session.error)}
       />
     );
   // An invitee may have no account to sign in with yet.
