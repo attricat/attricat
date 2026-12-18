@@ -26,7 +26,7 @@ import { leaveForProvider } from './returnLocation';
 import { SignInEmailField, SignInPasswordField } from './CredentialFields';
 import { SingleSignOnButton } from './SingleSignOnButton';
 import { RouterButton } from '../../components/RouterLink';
-import { useSignInLookups } from './useSignInLookups';
+import { useSignInLookups, useWorkspaceSampleLogins } from './useSignInLookups';
 import { LoginShell, LoginTitle } from './LoginShell';
 import { inlineActionSx } from './loginStyles';
 import { PendingSignInStep } from './SignInSteps';
@@ -40,7 +40,7 @@ const devLoginDefaults = import.meta.env.DEV
     }
   : { email: '', loginIdentifier: '', password: '' };
 
-/** Demo visitors start as an editor, with owner and admin one pick away;
+/** Demo visitors start as an editor, with the other roles one pick away;
  * development starts as the owner. */
 const defaultSampleRole = (samples: SampleLogins) =>
   samples.demo ? 'editor' : 'owner';
@@ -230,11 +230,12 @@ const WorkspaceLoginForm = ({
 
 export const PasswordLoginPage = ({ identifier }: { identifier: string }) => {
   const { pending, samples, singleWorkspace } = useSignInLookups();
-  if (pending) return <AppLoading contained />;
+  const workspace = useWorkspaceSampleLogins(identifier, samples, !pending);
+  if (pending || workspace.pending) return <AppLoading contained />;
   return (
     <PasswordLoginForm
       identifier={identifier}
-      samples={samples?.login_identifier === identifier ? samples : null}
+      samples={workspace.samples}
       singleWorkspace={singleWorkspace === identifier}
     />
   );

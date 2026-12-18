@@ -299,6 +299,29 @@ describe('login forms', () => {
     expect(picker.textContent).toContain('admin@attricat.com');
   });
 
+  it('offers a demo workspace its own sample accounts on a shared installation', async () => {
+    vi.mocked(fetchSampleLogins).mockImplementation(async (identifier) =>
+      identifier === 'demo.example' ? sampleLogins(true) : null,
+    );
+    renderWithClient(<PasswordLoginPage identifier="demo.example" />);
+    const email = (await screen.findByRole('textbox', {
+      name: 'Email',
+    })) as HTMLInputElement;
+    expect(email.value).toBe('editor@attricat.com');
+    expect(screen.getByRole('combobox', { name: 'Sign in as' })).toBeTruthy();
+    expect(vi.mocked(fetchSampleLogins)).toHaveBeenCalledWith('demo.example');
+  });
+
+  it('offers no sample accounts on another workspace', async () => {
+    vi.mocked(fetchSampleLogins).mockImplementation(async (identifier) =>
+      identifier === 'demo.example' ? sampleLogins(true) : null,
+    );
+    renderWithClient(<PasswordLoginPage identifier="acme.example" />);
+    await screen.findByRole('textbox', { name: 'Email' });
+    expect(screen.queryByRole('combobox', { name: 'Sign in as' })).toBeNull();
+    expect(screen.getByText('Forgot password?')).toBeTruthy();
+  });
+
   it('takes sample accounts to their workspace', async () => {
     vi.mocked(fetchSampleLogins).mockResolvedValue(sampleLogins(false));
     renderWithClient(<WorkspaceLoginPage />);

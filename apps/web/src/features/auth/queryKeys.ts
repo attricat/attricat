@@ -12,6 +12,8 @@ export const authQueryKeys = {
     [...authQueryKeys.all(), 'password-reset', token] as const,
   identityLink: () => [...authQueryKeys.all(), 'identity-link'] as const,
   sampleLogins: () => [...authQueryKeys.all(), 'sample-logins'] as const,
+  workspaceSampleLogins: (identifier: string) =>
+    [...authQueryKeys.sampleLogins(), identifier] as const,
   twoStep: () => [...authQueryKeys.all(), 'two-step'] as const,
   accountWorkspaces: () =>
     [...authQueryKeys.all(), 'account-workspaces'] as const,

@@ -27,8 +27,15 @@ import {
 } from './schemas';
 export type { Session, SampleLogins } from './schemas';
 
-export const fetchSampleLogins = async () =>
-  request('/api/auth/sample-logins', sampleLoginsSchema);
+/** The deployment's sample accounts, or with an identifier, the sample
+ * accounts that workspace's sign-in page offers. */
+export const fetchSampleLogins = async (loginIdentifier?: string) =>
+  request(
+    loginIdentifier === undefined
+      ? '/api/auth/sample-logins'
+      : `/api/auth/sample-logins?${new URLSearchParams({ login_identifier: loginIdentifier })}`,
+    sampleLoginsSchema,
+  );
 
 export const discoverWorkspace = async (loginIdentifier: string) => {
   return request(

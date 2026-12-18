@@ -183,7 +183,9 @@ export const identityLinkStatusSchema = z.object({
   linked: z.boolean(),
 });
 
-/** Seeded per-role accounts sharing one password; `null` unless configured. */
+/** Seeded per-role accounts sharing one password, of the deployment or of a
+ * demo workspace; `null` unless configured. `demo` marks shared visitor
+ * accounts. */
 export const sampleLoginsSchema = z
   .object({
     demo: z.boolean(),
