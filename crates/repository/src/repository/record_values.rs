@@ -314,20 +314,31 @@ pub(crate) async fn load_records(
     codes: Option<&[String]>,
     state: RecordState,
 ) -> Result<BTreeMap<Uuid, RecordValues>, RepositoryError> {
-    let (ids, family) = match selection {
+    // One statement per selection: a prepared statement's generic plan
+    // cannot use the ID index behind `$2 IS NULL OR id = ANY($2)`, and would
+    // read every record of the workspace to find a few.
+    let rows = match selection {
         Selection::Records([]) => return Ok(BTreeMap::new()),
-        Selection::Records(ids) => (Some(ids), None),
-        Selection::Family(blueprint_id) => (None, Some(blueprint_id)),
+        Selection::Records(ids) => {
+            sqlx::query_as::<_, (Uuid, Uuid, i64, Vec<String>)>(
+                "SELECT id, blueprint_id, blueprint_version, system_tags FROM records WHERE workspace_id = $1 AND deleted_at IS NULL AND id = ANY($2)",
+            )
+            .bind(workspace_id)
+            .bind(ids)
+            .fetch_all(&mut *conn)
+            .await?
+        }
+        Selection::Family(blueprint_id) => {
+            sqlx::query_as::<_, (Uuid, Uuid, i64, Vec<String>)>(
+                "SELECT id, blueprint_id, blueprint_version, system_tags FROM records WHERE workspace_id = $1 AND deleted_at IS NULL AND blueprint_id = $2",
+            )
+            .bind(workspace_id)
+            .bind(blueprint_id)
+            .fetch_all(&mut *conn)
+            .await?
+        }
     };
-    let mut records: BTreeMap<Uuid, RecordValues> =
-        sqlx::query_as::<_, (Uuid, Uuid, i64, Vec<String>)>(
-            "SELECT id, blueprint_id, blueprint_version, system_tags FROM records WHERE workspace_id = $1 AND deleted_at IS NULL AND ($2::uuid[] IS NULL OR id = ANY($2)) AND ($3::uuid IS NULL OR blueprint_id = $3)",
-        )
-        .bind(workspace_id)
-        .bind(ids)
-        .bind(family)
-        .fetch_all(&mut *conn)
-        .await?
+    let mut records: BTreeMap<Uuid, RecordValues> = rows
         .into_iter()
         .map(|(id, blueprint_id, blueprint_version, tags)| {
             (

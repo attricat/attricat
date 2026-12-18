@@ -62,6 +62,7 @@ mod form_assist;
 mod fuzzy_search;
 mod generated_sequences;
 mod generation_caches;
+mod generic_plans;
 mod global_relationship_search_budgets;
 mod identity_memberships;
 mod identity_providers;
