@@ -462,66 +462,6 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             .rows_affected())
     }
 
-    /// Cancels queued work in the same transaction as its domain record.
-    /// Leased work must be cancelled through a token-fenced handler boundary.
-    pub async fn cancel_queued_task(
-        &self,
-        transaction: &mut Transaction<'_, Postgres>,
-        task_id: Uuid,
-    ) -> Result<(), TaskError> {
-        let kind: Option<String> = sqlx::query_scalar(
-            "SELECT kind FROM tasks WHERE id = $1 AND status = 'queued' FOR UPDATE",
-        )
-        .bind(task_id)
-        .fetch_optional(&mut **transaction)
-        .await?;
-        let kind = kind.ok_or(TaskError::LeaseLost)?.parse::<TaskKind>()?;
-        if !kind.policy().cancel_allowed {
-            return Err(TaskError::OperationNotPermitted);
-        }
-        sqlx::query("UPDATE tasks SET status = 'cancelled', cancelled_at = now(), updated_at = now() WHERE id = $1")
-            .bind(task_id)
-            .execute(&mut **transaction)
-            .await?;
-        Ok(())
-    }
-
-    /// Creates the next generation of a dead-lettered task. It is intentionally
-    /// transactional so an authorized domain replay can use the same commit.
-    pub async fn replay_task(
-        &self,
-        transaction: &mut Transaction<'_, Postgres>,
-        task_id: Uuid,
-    ) -> Result<Option<Uuid>, TaskError> {
-        let row = sqlx::query_as::<_, ReplayableTaskRow>(
-            "SELECT workspace_id, kind, subject_id, generation, payload, correlation_id, causation_id FROM tasks WHERE id = $1 AND status = 'dead_letter' FOR UPDATE",
-        )
-        .bind(task_id)
-        .fetch_optional(&mut **transaction)
-        .await?
-        .ok_or(TaskError::LeaseLost)?;
-        let kind = row.kind.parse::<TaskKind>()?;
-        if !kind.policy().replay_allowed {
-            return Err(TaskError::OperationNotPermitted);
-        }
-        self.enqueue_task(
-            transaction,
-            TaskInsert {
-                workspace_id: row.workspace_id,
-                kind,
-                subject_id: row.subject_id,
-                generation: row
-                    .generation
-                    .checked_add(1)
-                    .ok_or(TaskError::ValueTooLong)?,
-                payload: row.payload,
-                correlation_id: row.correlation_id,
-                causation_id: row.causation_id,
-            },
-        )
-        .await
-    }
-
     /// Returns payload-free diagnostics scoped to a trusted workspace. Generic
     /// operator APIs must use this form rather than exposing task envelopes.
     pub async fn task_summary_for_workspace(
@@ -534,10 +474,6 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             .bind(task_id)
             .fetch_optional(&self.pool)
             .await?)
-    }
-
-    pub async fn task_summary(&self, task_id: Uuid) -> Result<Option<TaskSummary>, TaskError> {
-        Ok(sqlx::query_as("SELECT id, workspace_id, kind, subject_id, generation, status, attempts, failures, max_failures, available_at, created_at, completed_at, failed_at, cancelled_at, last_error_code FROM tasks WHERE id = $1").bind(task_id).fetch_optional(&self.pool).await?)
     }
 
     /// Read-only diagnostics for a trusted request workspace, not global worker metrics.
@@ -595,6 +531,73 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         )
         .fetch_all(&self.pool)
         .await?)
+    }
+}
+
+/// Task operations a workspace's own domain code starts, such as cancelling
+/// or replaying the envelope of one of its runs.
+impl AttricatRepository {
+    /// Cancels queued work in the same transaction as its domain record.
+    /// Leased work must be cancelled through a token-fenced handler boundary.
+    pub async fn cancel_queued_task(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        task_id: Uuid,
+    ) -> Result<(), TaskError> {
+        let kind: Option<String> = sqlx::query_scalar(
+            "SELECT kind FROM tasks WHERE id = $1 AND workspace_id = $2 AND status = 'queued' FOR UPDATE",
+        )
+        .bind(task_id)
+        .bind(self.workspace_id())
+        .fetch_optional(&mut **transaction)
+        .await?;
+        let kind = kind.ok_or(TaskError::LeaseLost)?.parse::<TaskKind>()?;
+        if !kind.policy().cancel_allowed {
+            return Err(TaskError::OperationNotPermitted);
+        }
+        sqlx::query("UPDATE tasks SET status = 'cancelled', cancelled_at = now(), updated_at = now() WHERE id = $1 AND workspace_id = $2")
+            .bind(task_id)
+            .bind(self.workspace_id())
+            .execute(&mut **transaction)
+            .await?;
+        Ok(())
+    }
+
+    /// Creates the next generation of a dead-lettered task. It is intentionally
+    /// transactional so an authorized domain replay can use the same commit.
+    pub async fn replay_task(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        task_id: Uuid,
+    ) -> Result<Option<Uuid>, TaskError> {
+        let row = sqlx::query_as::<_, ReplayableTaskRow>(
+            "SELECT workspace_id, kind, subject_id, generation, payload, correlation_id, causation_id FROM tasks WHERE id = $1 AND workspace_id = $2 AND status = 'dead_letter' FOR UPDATE",
+        )
+        .bind(task_id)
+        .bind(self.workspace_id())
+        .fetch_optional(&mut **transaction)
+        .await?
+        .ok_or(TaskError::LeaseLost)?;
+        let kind = row.kind.parse::<TaskKind>()?;
+        if !kind.policy().replay_allowed {
+            return Err(TaskError::OperationNotPermitted);
+        }
+        self.enqueue_task(
+            transaction,
+            TaskInsert {
+                workspace_id: row.workspace_id,
+                kind,
+                subject_id: row.subject_id,
+                generation: row
+                    .generation
+                    .checked_add(1)
+                    .ok_or(TaskError::ValueTooLong)?,
+                payload: row.payload,
+                correlation_id: row.correlation_id,
+                causation_id: row.causation_id,
+            },
+        )
+        .await
     }
 }
 

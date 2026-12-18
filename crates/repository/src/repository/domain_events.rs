@@ -353,8 +353,8 @@ impl AttricatRepository {
         .fetch_all(&mut *transaction).await?;
         self.enqueue_event_delivery_tasks(&mut transaction, consumer.id, seeds)
             .await?;
-        sqlx::query("UPDATE event_consumers SET watermark = $2, updated_at = clock_timestamp() WHERE id = $1")
-            .bind(consumer.id).bind(max_sequence).execute(&mut *transaction).await?;
+        sqlx::query("UPDATE event_consumers SET watermark = $2, updated_at = clock_timestamp() WHERE id = $1 AND workspace_id = $3")
+            .bind(consumer.id).bind(max_sequence).bind(workspace_id).execute(&mut *transaction).await?;
         transaction.commit().await?;
         Ok(())
     }

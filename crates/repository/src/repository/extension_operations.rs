@@ -949,13 +949,13 @@ impl AttricatRepository {
         };
         let changed = match (status, queued_task) {
             (RunStatus::Pending, Some(task_id)) => {
-                let changed = sqlx::query("UPDATE extension_operation_runs SET status='cancelled',cancelled_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=$1")
-                    .bind(id).execute(&mut **transaction).await?.rows_affected();
+                let changed = sqlx::query("UPDATE extension_operation_runs SET status='cancelled',cancelled_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=$1 AND workspace_id=$2")
+                    .bind(id).bind(self.workspace_id()).execute(&mut **transaction).await?.rows_affected();
                 self.cancel_queued_task(transaction, task_id).await?;
                 changed
             }
-            (RunStatus::Pending | RunStatus::Leased, _) => sqlx::query("UPDATE extension_operation_runs SET cancellation_requested=true,updated_at=clock_timestamp() WHERE id=$1")
-                .bind(id).execute(&mut **transaction).await?.rows_affected(),
+            (RunStatus::Pending | RunStatus::Leased, _) => sqlx::query("UPDATE extension_operation_runs SET cancellation_requested=true,updated_at=clock_timestamp() WHERE id=$1 AND workspace_id=$2")
+                .bind(id).bind(self.workspace_id()).execute(&mut **transaction).await?.rows_affected(),
             (RunStatus::Completed | RunStatus::DeadLetter | RunStatus::Cancelled, _) => 0,
         };
         Ok(changed == 1)

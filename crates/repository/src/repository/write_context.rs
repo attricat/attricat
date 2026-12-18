@@ -118,6 +118,8 @@ impl WriteAttribute {
 
 #[derive(Debug)]
 pub(super) struct WriteContext {
+    /// The workspace of the record being written.
+    workspace_id: Uuid,
     pub tree: Arc<ContextTree>,
     attributes: Vec<WriteAttribute>,
     /// The revision's enabled rules, when taken from a matching prefetch.
@@ -181,8 +183,9 @@ impl WriteContext {
                 .cloned()
                 .unwrap_or_default()
         });
-        let attributes = Self::load_attributes(transaction, record).await?;
+        let attributes = Self::load_attributes(transaction, workspace_id, record).await?;
         Ok(Self {
+            workspace_id,
             tree,
             enabled_rules,
             attributes,
@@ -213,7 +216,9 @@ impl WriteContext {
         if let Some(preview) = self.derived().preview.clone() {
             return Ok(preview);
         }
-        let preview = AttricatRepository::build_preview_projection(transaction, record_id).await?;
+        let preview =
+            AttricatRepository::build_preview_projection(transaction, self.workspace_id, record_id)
+                .await?;
         self.derived().preview = Some(preview.clone());
         Ok(preview)
     }
@@ -270,6 +275,7 @@ impl WriteContext {
 
     async fn load_attributes(
         connection: &mut PgConnection,
+        workspace_id: Uuid,
         record: &Record,
     ) -> Result<Vec<WriteAttribute>, RepositoryError> {
         Ok(sqlx::query_as::<_, WriteAttribute>(
@@ -312,12 +318,14 @@ impl WriteContext {
                       record_id IS NOT NULL AS record_scoped
                FROM attributes
                WHERE ((blueprint_id = $1 AND blueprint_version = $2) OR record_id = $3)
+                 AND workspace_id = $4
                  AND deleted_at IS NULL
                ORDER BY record_id IS NOT NULL, position, id"#,
         )
         .bind(record.blueprint_id)
         .bind(record.blueprint_version)
         .bind(record.id)
+        .bind(workspace_id)
         .fetch_all(connection)
         .await?)
     }

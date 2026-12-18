@@ -137,13 +137,14 @@ async fn queued_cancellation_and_dead_letter_replay_obey_kind_policy(pool: PgPoo
         .unwrap()
         .unwrap();
     repository
+        .for_workspace(workspace_id)
         .cancel_queued_task(&mut transaction, task_id)
         .await
         .unwrap();
     transaction.commit().await.unwrap();
     assert_eq!(
         repository
-            .task_summary(task_id)
+            .task_summary_for_workspace(workspace_id, task_id)
             .await
             .unwrap()
             .unwrap()
@@ -171,6 +172,7 @@ async fn queued_cancellation_and_dead_letter_replay_obey_kind_policy(pool: PgPoo
         .unwrap();
     let mut transaction = pool.begin().await.unwrap();
     let replay_id = repository
+        .for_workspace(workspace_id)
         .replay_task(&mut transaction, dead_letter_id)
         .await
         .unwrap()
@@ -178,7 +180,7 @@ async fn queued_cancellation_and_dead_letter_replay_obey_kind_policy(pool: PgPoo
     transaction.commit().await.unwrap();
     assert_eq!(
         repository
-            .task_summary(replay_id)
+            .task_summary_for_workspace(workspace_id, replay_id)
             .await
             .unwrap()
             .unwrap()
@@ -413,7 +415,7 @@ async fn continuation_preserves_failure_budget_and_fairness_rotates_workspaces(p
     );
     assert_eq!(
         repository
-            .task_summary(first.id)
+            .task_summary_for_workspace(first.workspace_id, first.id)
             .await
             .unwrap()
             .unwrap()
@@ -437,7 +439,7 @@ async fn continuation_preserves_failure_budget_and_fairness_rotates_workspaces(p
     );
     assert_eq!(
         repository
-            .task_summary(second.id)
+            .task_summary_for_workspace(second.workspace_id, second.id)
             .await
             .unwrap()
             .unwrap()
@@ -480,7 +482,7 @@ async fn oversized_retry_error_is_truncated_and_consumes_failure_budget(pool: Pg
     assert_eq!(status, TaskStatus::Queued);
     assert_eq!(
         repository
-            .task_summary(task.id)
+            .task_summary_for_workspace(workspace_id, task.id)
             .await
             .unwrap()
             .unwrap()

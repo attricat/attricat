@@ -532,8 +532,11 @@ impl AttricatRepository {
             return Err(RepositoryError::NotFound("reusable attribute group"));
         }
         if let Some(codes) = &input.reusable_attribute_codes {
-            sqlx::query("DELETE FROM reusable_attribute_group_members WHERE group_id = $1")
-                .bind(id)
+            sqlx::query(
+                "DELETE FROM reusable_attribute_group_members WHERE group_id = $1 AND workspace_id = $2",
+            )
+            .bind(id)
+            .bind(self.workspace_id())
                 .execute(&mut *transaction)
                 .await?;
             self.insert_group_members(&mut transaction, id, codes)
@@ -637,8 +640,8 @@ impl AttricatRepository {
         name: String,
         position: i64,
     ) -> Result<ReusableAttributeGroup, RepositoryError> {
-        let reusable_attribute_codes = sqlx::query_scalar("SELECT namespace || ':' || code FROM reusable_attribute_group_members WHERE group_id = $1 ORDER BY position")
-            .bind(id).fetch_all(&self.pool).await?;
+        let reusable_attribute_codes = sqlx::query_scalar("SELECT namespace || ':' || code FROM reusable_attribute_group_members WHERE group_id = $1 AND workspace_id = $2 ORDER BY position")
+            .bind(id).bind(self.workspace_id()).fetch_all(&self.pool).await?;
         Ok(ReusableAttributeGroup {
             id,
             code,

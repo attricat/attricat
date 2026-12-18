@@ -108,12 +108,14 @@ impl AttricatRepository {
                WHERE record_id = $1
                  AND attribute_id = $2
                  AND context_id IS NOT DISTINCT FROM $3
+                 AND workspace_id = $4
                  AND relationship_target_record_id IS NOT NULL
                   AND active"#,
         )
         .bind(record_id)
         .bind(attribute_id)
         .bind(context_id)
+        .bind(self.workspace_id.0)
         .fetch_all(&mut **transaction)
         .await?
         .into_iter()
@@ -179,12 +181,14 @@ impl AttricatRepository {
                  AND context_id IS NOT DISTINCT FROM $3
                  AND relationship_target_record_id IS NOT NULL AND active
                  AND relationship_target_record_id <> $4
+                 AND workspace_id = $5
                FOR UPDATE"#,
             )
             .bind(record.id)
             .bind(attribute_id)
             .bind(context_id)
             .bind(target_record_id)
+            .bind(self.workspace_id.0)
             .fetch_optional(&mut **transaction)
             .await?
         } else {

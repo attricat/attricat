@@ -664,11 +664,13 @@ impl AttricatRepository {
         if failed.is_empty() {
             return Ok(());
         }
-        let kept: i64 =
-            sqlx::query_scalar("SELECT count(*) FROM rule_dry_run_failures WHERE run_id=$1")
-                .bind(run_id)
-                .fetch_one(&mut **tx)
-                .await?;
+        let kept: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM rule_dry_run_failures WHERE run_id=$1 AND workspace_id=$2",
+        )
+        .bind(run_id)
+        .bind(self.workspace_id.0)
+        .fetch_one(&mut **tx)
+        .await?;
         let room = usize::try_from(DRY_RUN_FAILURE_SAMPLE - kept).unwrap_or(0);
         let sample: Vec<&RuleCandidateResult> = failed.into_iter().take(room).collect();
         if sample.is_empty() {

@@ -244,7 +244,7 @@ impl AttricatRepository {
         {
             return Err(artifact_error("operation artifact quota exhausted"));
         }
-        sqlx::query("UPDATE extension_operation_artifacts SET content_length=$2,updated_at=clock_timestamp() WHERE id=$1").bind(artifact_id).bind(next).execute(&mut *tx).await?;
+        sqlx::query("UPDATE extension_operation_artifacts SET content_length=$2,updated_at=clock_timestamp() WHERE id=$1 AND workspace_id=$3").bind(artifact_id).bind(next).bind(self.workspace_id()).execute(&mut *tx).await?;
         tx.commit().await?;
         Ok(())
     }

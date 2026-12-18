@@ -140,10 +140,11 @@ impl AttricatRepository {
             }
         }
         let hold = sqlx::query_as::<_, FileRetentionHold>(AssertSqlSafe(format!(
-            "UPDATE file_retention_holds SET released_at = now(), released_by_user_id = $2 WHERE id = $1 RETURNING {HOLD_COLUMNS}"
+            "UPDATE file_retention_holds SET released_at = now(), released_by_user_id = $2 WHERE id = $1 AND workspace_id = $3 RETURNING {HOLD_COLUMNS}"
         )))
         .bind(hold_id)
         .bind(actor_user_id)
+        .bind(self.workspace_id.0)
         .fetch_one(&mut *transaction)
         .await?;
         self.commit_mutation(transaction).await?;

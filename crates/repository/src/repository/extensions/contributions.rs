@@ -93,22 +93,23 @@ impl AttricatRepository {
     }
 
     /// The decoded manifest of an installed release. Release rows never
-    /// change, so manifests are cached by release ID. The loader reads
-    /// committed data only.
+    /// change, so manifests are cached by workspace and release ID. The
+    /// loader reads committed data only.
     pub(crate) async fn cached_release_manifest(
         &self,
         release_id: Uuid,
     ) -> Result<Arc<Manifest>, RepositoryError> {
         self.cache
             .fetch(
-                CacheKey::new("extension_manifest", &[&release_id]),
+                CacheKey::new("extension_manifest", &[&self.workspace_id(), &release_id]),
                 &[],
                 Policy::Immutable,
                 || async {
                     let raw: Value = sqlx::query_scalar(
-                        "SELECT manifest FROM installed_extension_releases WHERE id = $1",
+                        "SELECT manifest FROM installed_extension_releases WHERE id = $1 AND workspace_id = $2",
                     )
                     .bind(release_id)
+                    .bind(self.workspace_id())
                     .fetch_optional(&self.pool)
                     .await?
                     .ok_or(RepositoryError::NotFound("installed extension release"))?;
@@ -131,15 +132,17 @@ impl AttricatRepository {
         connection: &mut sqlx::PgConnection,
         release_id: Uuid,
     ) -> Result<Arc<Manifest>, RepositoryError> {
-        let key = CacheKey::new("extension_manifest", &[&release_id]);
+        let key = CacheKey::new("extension_manifest", &[&self.workspace_id(), &release_id]);
         if let Some(manifest) = self.cache.get::<Manifest>(&key).await {
             return Ok(manifest);
         }
-        let raw: Value =
-            sqlx::query_scalar("SELECT manifest FROM installed_extension_releases WHERE id = $1")
-                .bind(release_id)
-                .fetch_one(connection)
-                .await?;
+        let raw: Value = sqlx::query_scalar(
+            "SELECT manifest FROM installed_extension_releases WHERE id = $1 AND workspace_id = $2",
+        )
+        .bind(release_id)
+        .bind(self.workspace_id())
+        .fetch_one(connection)
+        .await?;
         let manifest = Arc::new(serde_json::from_value::<Manifest>(raw).map_err(|_| {
             RepositoryError::InvalidExtension("stored extension manifest is invalid".into())
         })?);

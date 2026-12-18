@@ -224,8 +224,9 @@ impl AttricatRepository {
         // enabled finishes on the version it was created for, which handles
         // only the events before the new version's boundary.
         if enabled_version.is_none() {
-            sqlx::query("UPDATE workflow_runs SET status='cancelled',cancelled_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=$1 AND status='pending'")
+            sqlx::query("UPDATE workflow_runs SET status='cancelled',cancelled_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=$1 AND workspace_id=$2 AND status='pending'")
                 .bind(run.run.id)
+                .bind(self.workspace_id.0)
                 .execute(&mut **transaction)
                 .await?;
             return Ok(false);
@@ -347,10 +348,11 @@ impl AttricatRepository {
             )
             .await?;
         let recorded: Vec<(Uuid, String)> = sqlx::query_as(
-            "SELECT record_id,status FROM workflow_run_action_targets WHERE run_id=$1 AND action_index=$2 ORDER BY record_id",
+            "SELECT record_id,status FROM workflow_run_action_targets WHERE run_id=$1 AND action_index=$2 AND workspace_id=$3 ORDER BY record_id",
         )
         .bind(run.run.id)
         .bind(action_index)
+        .bind(self.workspace_id.0)
         .fetch_all(&mut *transaction)
         .await?;
         transaction.commit().await?;

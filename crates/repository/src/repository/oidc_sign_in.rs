@@ -336,8 +336,9 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             .user_id;
         Self::link_identity_on(&mut tx, workspace_id, user_id, issuer, subject).await?;
         // The onboarding link would set a password this person does not need.
-        sqlx::query("UPDATE user_lifecycle_action_tokens a SET revoked_at = clock_timestamp() FROM workspace_invitation_onboarding o WHERE o.invitation_id = $1 AND a.token_digest = o.action_token_digest AND a.consumed_at IS NULL AND a.revoked_at IS NULL")
+        sqlx::query("UPDATE user_lifecycle_action_tokens a SET revoked_at = clock_timestamp() FROM workspace_invitation_onboarding o WHERE o.invitation_id = $1 AND o.workspace_id = $2 AND a.token_digest = o.action_token_digest AND a.consumed_at IS NULL AND a.revoked_at IS NULL")
             .bind(invitation_id)
+            .bind(workspace_id)
             .execute(&mut *tx)
             .await?;
         self.accept_invitation_on(&mut tx, invitation_digest, user_id)

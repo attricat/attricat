@@ -298,10 +298,12 @@ impl AttricatRepository {
             .filter(|user| !previous.contains(user))
             .collect();
         if !added.is_empty() {
-            let name: String = sqlx::query_scalar("SELECT name FROM teams WHERE id = $1")
-                .bind(team_id)
-                .fetch_one(&mut **transaction)
-                .await?;
+            let name: String =
+                sqlx::query_scalar("SELECT name FROM teams WHERE id = $1 AND workspace_id = $2")
+                    .bind(team_id)
+                    .bind(self.workspace_id.0)
+                    .fetch_one(&mut **transaction)
+                    .await?;
             self.notify_team_members_added_on(transaction, team_id, &name, &added)
                 .await?;
         }

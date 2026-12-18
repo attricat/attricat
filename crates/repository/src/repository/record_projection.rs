@@ -488,6 +488,7 @@ impl AttricatRepository {
                     JOIN blueprints b ON b.id = target.blueprint_id AND b.version = target.blueprint_version
                     LEFT JOIN attribute_contexts c ON c.id = av.context_id
                     WHERE av.record_id = ANY($1)
+                      AND av.workspace_id = $4
                       AND av.relationship_target_record_id IS NOT NULL
                       AND av.active
                 ), selected AS (
@@ -522,6 +523,7 @@ impl AttricatRepository {
         .bind(record_ids)
         .bind(limit)
         .bind(row_budget as i64)
+        .bind(self.workspace_id())
         .fetch_all(&self.pool)
         .await?)
     }
@@ -548,6 +550,7 @@ impl AttricatRepository {
 
     pub(super) async fn build_preview_projection(
         transaction: &mut Transaction<'_, Postgres>,
+        workspace_id: Uuid,
         record_id: Uuid,
     ) -> Result<Value, RepositoryError> {
         let values = sqlx::query_as::<_, ProjectionNativeValueRow>(
@@ -563,11 +566,13 @@ impl AttricatRepository {
                  OR (a.record_id = e.id AND a.value_schema ?| ARRAY['x-attricat-status', 'x-attricat-principal']))
                 JOIN attribute_contexts c ON c.id = av.context_id
                 WHERE av.record_id = $1
+                  AND av.workspace_id = $2
                   AND av.relationship_target_record_id IS NULL
                   AND a.deleted_at IS NULL
                 ORDER BY a.position, c.code"#,
         )
         .bind(record_id)
+        .bind(workspace_id)
         .fetch_all(&mut **transaction)
         .await?;
         let mut default = Map::new();

@@ -83,8 +83,9 @@ impl SystemRepository {
         for (workspace_id, file_id, available_at) in due {
             // The newest failure is the evidence an operator needs; a storage
             // outage must not leave a row per attempt behind.
-            sqlx::query("DELETE FROM file_processing_jobs WHERE file_id = $1 AND kind = 'purge' AND status = 'failed'")
+            sqlx::query("DELETE FROM file_processing_jobs WHERE file_id = $1 AND workspace_id = $2 AND kind = 'purge' AND status = 'failed'")
                 .bind(file_id)
+                .bind(workspace_id)
                 .execute(&mut *transaction)
                 .await?;
             queued += sqlx::query("INSERT INTO file_processing_jobs (id, workspace_id, file_id, kind, status, available_at) VALUES ($1,$2,$3,'purge','queued',$4) ON CONFLICT DO NOTHING")

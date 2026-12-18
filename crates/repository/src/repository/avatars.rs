@@ -60,9 +60,10 @@ impl AttricatRepository {
             .bind(FileJobKind::Metadata.as_str())
             .execute(&mut *transaction)
             .await?;
-        sqlx::query("UPDATE workspace_memberships SET avatar_file_id = $2, updated_at = clock_timestamp() WHERE id = $1")
+        sqlx::query("UPDATE workspace_memberships SET avatar_file_id = $2, updated_at = clock_timestamp() WHERE id = $1 AND workspace_id = $3")
             .bind(membership)
             .bind(file_id)
+            .bind(workspace_id)
             .execute(&mut *transaction)
             .await?;
         self.commit_mutation(transaction).await?;

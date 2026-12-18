@@ -101,8 +101,8 @@ impl AttricatRepository {
             .configuration
             .as_ref()
             .map(|item| item.version as i32);
-        let row = sqlx::query_as::<_, ExtensionInstallation>("UPDATE extension_installations SET configuration = $2, configuration_version = $3, updated_at = clock_timestamp() WHERE id = $1 RETURNING id, workspace_id, extension_id, installed_release_id, state, configuration, configuration_version, created_at, updated_at")
-            .bind(current.id).bind(configuration).bind(version).fetch_one(&mut *transaction).await?;
+        let row = sqlx::query_as::<_, ExtensionInstallation>("UPDATE extension_installations SET configuration = $2, configuration_version = $3, updated_at = clock_timestamp() WHERE id = $1 AND workspace_id = $4 RETURNING id, workspace_id, extension_id, installed_release_id, state, configuration, configuration_version, created_at, updated_at")
+            .bind(current.id).bind(configuration).bind(version).bind(self.workspace_id()).fetch_one(&mut *transaction).await?;
         self.write_extension_lifecycle(
             &mut transaction,
             &row,
@@ -422,11 +422,13 @@ impl AttricatRepository {
             Err(RepositoryError::InvalidExtension(_)) => None,
             Err(error) => return Err(error),
         };
-        let prior_version: String =
-            sqlx::query_scalar("SELECT version FROM installed_extension_releases WHERE id = $1")
-                .bind(current.installed_release_id)
-                .fetch_one(&mut *transaction)
-                .await?;
+        let prior_version: String = sqlx::query_scalar(
+            "SELECT version FROM installed_extension_releases WHERE id = $1 AND workspace_id = $2",
+        )
+        .bind(current.installed_release_id)
+        .bind(self.workspace_id())
+        .fetch_one(&mut *transaction)
+        .await?;
         let prior_version = Version::parse(&prior_version).map_err(|_| {
             RepositoryError::InvalidExtension("stored extension version is invalid".into())
         })?;
@@ -489,8 +491,8 @@ impl AttricatRepository {
             }
             state => state,
         };
-        let row = sqlx::query_as::<_, ExtensionInstallation>("UPDATE extension_installations SET installed_release_id = $2, state = $3, configuration = $4, configuration_version = $5, updated_at = clock_timestamp() WHERE id = $1 RETURNING id, workspace_id, extension_id, installed_release_id, state, configuration, configuration_version, created_at, updated_at")
-            .bind(current.id).bind(installed_release_id).bind(state.as_str()).bind(&configuration).bind(manifest.configuration.as_ref().map(|item| item.version as i32)).fetch_one(&mut *transaction).await?;
+        let row = sqlx::query_as::<_, ExtensionInstallation>("UPDATE extension_installations SET installed_release_id = $2, state = $3, configuration = $4, configuration_version = $5, updated_at = clock_timestamp() WHERE id = $1 AND workspace_id = $6 RETURNING id, workspace_id, extension_id, installed_release_id, state, configuration, configuration_version, created_at, updated_at")
+            .bind(current.id).bind(installed_release_id).bind(state.as_str()).bind(&configuration).bind(manifest.configuration.as_ref().map(|item| item.version as i32)).bind(self.workspace_id()).fetch_one(&mut *transaction).await?;
         // A link lives only while its extension is enabled with the grants it
         // was issued under; once lost, re-enabling never revives it.
         let links_stay = state == ExtensionState::Enabled
@@ -566,8 +568,9 @@ impl AttricatRepository {
             current.installed_release_id,
         )
         .await?;
-        sqlx::query("DELETE FROM extension_installations WHERE id = $1")
+        sqlx::query("DELETE FROM extension_installations WHERE id = $1 AND workspace_id = $2")
             .bind(current.id)
+            .bind(self.workspace_id())
             .execute(&mut *transaction)
             .await?;
         self.revoke_extension_file_links(&mut transaction, &current.extension_id)
@@ -760,11 +763,13 @@ impl AttricatRepository {
         transaction: &mut Transaction<'_, Postgres>,
         installed_release_id: Uuid,
     ) -> Result<Manifest, RepositoryError> {
-        let value: Value =
-            sqlx::query_scalar("SELECT manifest FROM installed_extension_releases WHERE id = $1")
-                .bind(installed_release_id)
-                .fetch_one(&mut **transaction)
-                .await?;
+        let value: Value = sqlx::query_scalar(
+            "SELECT manifest FROM installed_extension_releases WHERE id = $1 AND workspace_id = $2",
+        )
+        .bind(installed_release_id)
+        .bind(self.workspace_id())
+        .fetch_one(&mut **transaction)
+        .await?;
         serde_json::from_value(value)
             .map_err(|_| RepositoryError::InvalidExtension("stored manifest is invalid".into()))
     }
@@ -791,8 +796,8 @@ impl AttricatRepository {
         state: ExtensionState,
     ) -> Result<ExtensionInstallation, RepositoryError> {
         advance_generation(transaction, current.workspace_id, Generation::Extensions).await?;
-        sqlx::query_as("UPDATE extension_installations SET state = $2, updated_at = clock_timestamp() WHERE id = $1 RETURNING id, workspace_id, extension_id, installed_release_id, state, configuration, configuration_version, created_at, updated_at")
-            .bind(current.id).bind(state.as_str()).fetch_one(&mut **transaction).await.map_err(Into::into)
+        sqlx::query_as("UPDATE extension_installations SET state = $2, updated_at = clock_timestamp() WHERE id = $1 AND workspace_id = $3 RETURNING id, workspace_id, extension_id, installed_release_id, state, configuration, configuration_version, created_at, updated_at")
+            .bind(current.id).bind(state.as_str()).bind(self.workspace_id()).fetch_one(&mut **transaction).await.map_err(Into::into)
     }
 
     // Lifecycle persistence mirrors the complete immutable transition record.
@@ -906,11 +911,13 @@ impl AttricatRepository {
         let Some(installed_release_id) = row else {
             return Err(RepositoryError::NotFound("extension installation"));
         };
-        let raw: Value =
-            sqlx::query_scalar("SELECT manifest FROM installed_extension_releases WHERE id = $1")
-                .bind(installed_release_id)
-                .fetch_one(&mut **transaction)
-                .await?;
+        let raw: Value = sqlx::query_scalar(
+            "SELECT manifest FROM installed_extension_releases WHERE id = $1 AND workspace_id = $2",
+        )
+        .bind(installed_release_id)
+        .bind(workspace_id)
+        .fetch_one(&mut **transaction)
+        .await?;
         let manifest: Manifest = serde_json::from_value(raw)
             .map_err(|_| RepositoryError::InvalidExtension("stored manifest is invalid".into()))?;
         for dependency in &manifest.dependencies {

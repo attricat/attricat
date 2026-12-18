@@ -29,10 +29,11 @@ impl AttricatRepository {
             .into_iter()
             .collect();
         let selected_nodes: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM records WHERE blueprint_id = ANY($1) AND id = ANY($2) AND deleted_at IS NULL",
+            "SELECT count(*) FROM records WHERE blueprint_id = ANY($1) AND id = ANY($2) AND workspace_id = $3 AND deleted_at IS NULL",
         )
-.bind(target_blueprint_ids)
+        .bind(target_blueprint_ids)
         .bind(&selected)
+        .bind(self.workspace_id())
         .fetch_one(&self.pool)
         .await?;
         if selected_nodes as usize != selected.len() {
@@ -96,9 +97,10 @@ impl AttricatRepository {
                 return Ok(Vec::new());
             }
             sqlx::query_scalar::<_, Uuid>(
-                "SELECT id FROM records WHERE blueprint_id = ANY($1) AND deleted_at IS NULL ORDER BY id",
+                "SELECT id FROM records WHERE blueprint_id = ANY($1) AND workspace_id = $2 AND deleted_at IS NULL ORDER BY id",
             )
             .bind(target_blueprint_ids)
+            .bind(self.workspace_id())
             .fetch_all(&self.pool)
             .await
             .map_err(RepositoryError::from)
@@ -183,10 +185,12 @@ impl AttricatRepository {
                   AND blueprint.version = record.blueprint_version
                 WHERE record.blueprint_id = ANY($1)
                   AND record.id = ANY($2)
+                  AND record.workspace_id = $3
                   AND record.deleted_at IS NULL"#,
         )
         .bind(target_blueprint_ids)
         .bind(labeled.into_iter().collect::<Vec<_>>())
+        .bind(self.workspace_id())
         .fetch_all(&self.pool)
         .await?;
         let label_paths = self
@@ -577,9 +581,10 @@ impl AttricatRepository {
                 );
                 let nodes = async {
                     sqlx::query_scalar::<_, Uuid>(
-                        "SELECT id FROM records WHERE blueprint_id = ANY($1) AND deleted_at IS NULL",
+                        "SELECT id FROM records WHERE blueprint_id = ANY($1) AND workspace_id = $2 AND deleted_at IS NULL",
                     )
                     .bind(target_blueprint_ids)
+                    .bind(self.workspace_id())
                     .fetch_all(&self.pool)
                     .await
                     .map_err(RepositoryError::from)

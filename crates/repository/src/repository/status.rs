@@ -297,16 +297,18 @@ fn write_status_attributes(write: &WriteContext) -> Vec<StatusAttribute> {
 impl AttricatRepository {
     /// Status attributes of the record's blueprint revision and its own additional attributes.
     async fn status_attributes(
+        &self,
         transaction: &mut Transaction<'_, Postgres>,
         record: &Record,
     ) -> Result<Vec<StatusAttribute>, RepositoryError> {
         Ok(sqlx::query_as::<_, StatusAttribute>(
-            "SELECT id, code, value_schema, context_fallback <> 'none' AS inherit FROM attributes WHERE ((blueprint_id = $1 AND blueprint_version = $2) OR record_id = $3) AND deleted_at IS NULL AND value_schema ? $4",
+            "SELECT id, code, value_schema, context_fallback <> 'none' AS inherit FROM attributes WHERE ((blueprint_id = $1 AND blueprint_version = $2) OR record_id = $3) AND workspace_id = $5 AND deleted_at IS NULL AND value_schema ? $4",
         )
         .bind(record.blueprint_id)
         .bind(record.blueprint_version)
         .bind(record.id)
         .bind(STATUS_KEY)
+        .bind(self.workspace_id.0)
         .fetch_all(&mut **transaction)
         .await?)
     }
@@ -951,7 +953,7 @@ impl AttricatRepository {
             .await?
             .ok_or(RepositoryError::NotFound("record"))?;
         let mut transaction = self.pool.begin().await?;
-        let attributes = Self::status_attributes(&mut transaction, &record).await?;
+        let attributes = self.status_attributes(&mut transaction, &record).await?;
         let tree = ContextTree::load(&mut transaction, self.workspace_id.0).await?;
         let context = match context_id {
             Some(id) => tree.get(id).ok_or(RepositoryError::InvalidContext)?,
@@ -1095,7 +1097,8 @@ impl AttricatRepository {
         )
         .await?;
         let record = record.ok_or(RepositoryError::NotFound("record"))?;
-        let attribute = Self::status_attributes(&mut transaction, &record)
+        let attribute = self
+            .status_attributes(&mut transaction, &record)
             .await?
             .into_iter()
             .find(|attribute| attribute.code == input.attribute_code)

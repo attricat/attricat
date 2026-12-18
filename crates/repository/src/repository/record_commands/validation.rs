@@ -201,10 +201,11 @@ impl AttricatRepository {
         {
             Some(revision) => revision.0.record_schema.clone(),
             None => sqlx::query_scalar::<_, Option<Value>>(
-                "SELECT record_schema FROM blueprints WHERE id = $1 AND version = $2 AND deleted_at IS NULL",
+                "SELECT record_schema FROM blueprints WHERE id = $1 AND version = $2 AND workspace_id = $3 AND deleted_at IS NULL",
             )
             .bind(record.blueprint_id)
             .bind(record.blueprint_version)
+            .bind(self.workspace_id.0)
             .fetch_one(&mut **transaction)
             .await?,
         };

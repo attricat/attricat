@@ -73,8 +73,8 @@ impl AttricatRepository {
             ));
         }
         self.ensure_task_fence(&mut tx).await?;
-        let existing: Option<(Uuid,String,bool,i32,String,String)> = sqlx::query_as("SELECT id,object_key,uploaded,content_length,checksum_sha256,media_type FROM extension_operation_output_chunks WHERE operation_run_id=$1 AND name=$2 AND batch_key=$3")
-            .bind(run).bind(name).bind(batch_key).fetch_optional(&mut *tx).await?;
+        let existing: Option<(Uuid,String,bool,i32,String,String)> = sqlx::query_as("SELECT id,object_key,uploaded,content_length,checksum_sha256,media_type FROM extension_operation_output_chunks WHERE operation_run_id=$1 AND name=$2 AND batch_key=$3 AND workspace_id=$4")
+            .bind(run).bind(name).bind(batch_key).bind(self.workspace_id()).fetch_optional(&mut *tx).await?;
         if let Some((id, key, uploaded, size, hash, media)) = existing {
             if size != length as i32 || hash != checksum || media != media_type {
                 return Err(invalid("output batch key reused with different content"));
@@ -82,8 +82,8 @@ impl AttricatRepository {
             tx.commit().await?;
             return Ok(OutputChunk { id, key, uploaded });
         }
-        let stage: Option<(String,Option<Uuid>)> = sqlx::query_as("SELECT media_type,artifact_id FROM extension_operation_output_staging WHERE operation_run_id=$1 AND name=$2")
-            .bind(run).bind(name).fetch_optional(&mut *tx).await?;
+        let stage: Option<(String,Option<Uuid>)> = sqlx::query_as("SELECT media_type,artifact_id FROM extension_operation_output_staging WHERE operation_run_id=$1 AND name=$2 AND workspace_id=$3")
+            .bind(run).bind(name).bind(self.workspace_id()).fetch_optional(&mut *tx).await?;
         if let Some((media, artifact)) = stage {
             if media != media_type || artifact.is_some() {
                 return Err(invalid(
@@ -94,8 +94,8 @@ impl AttricatRepository {
             sqlx::query("INSERT INTO extension_operation_output_staging(workspace_id,operation_run_id,name,media_type) VALUES($1,$2,$3,$4)")
                 .bind(self.workspace_id()).bind(run).bind(name).bind(media_type).execute(&mut *tx).await?;
         }
-        let staged_run: i64 = sqlx::query_scalar("SELECT COALESCE(SUM(c.content_length),0)::bigint FROM extension_operation_output_chunks c JOIN extension_operation_output_staging s ON s.operation_run_id=c.operation_run_id AND s.name=c.name WHERE c.operation_run_id=$1 AND s.artifact_id IS NULL")
-            .bind(run).fetch_one(&mut *tx).await?;
+        let staged_run: i64 = sqlx::query_scalar("SELECT COALESCE(SUM(c.content_length),0)::bigint FROM extension_operation_output_chunks c JOIN extension_operation_output_staging s ON s.operation_run_id=c.operation_run_id AND s.name=c.name WHERE c.operation_run_id=$1 AND c.workspace_id=$2 AND s.artifact_id IS NULL")
+            .bind(run).bind(self.workspace_id()).fetch_one(&mut *tx).await?;
         let staged_workspace: i64 = sqlx::query_scalar("SELECT COALESCE(SUM(c.content_length),0)::bigint FROM extension_operation_output_chunks c JOIN extension_operation_output_staging s ON s.operation_run_id=c.operation_run_id AND s.name=c.name WHERE c.workspace_id=$1 AND s.artifact_id IS NULL")
             .bind(self.workspace_id()).fetch_one(&mut *tx).await?;
         let (artifact_workspace, artifact_run) = self.live_artifact_bytes(&mut tx, run).await?;
@@ -277,9 +277,10 @@ impl AttricatRepository {
                 .bind(run).bind(self.workspace_id()).execute(&mut *tx).await?;
             if old
                 || sqlx::query_scalar::<_, String>(
-                    "SELECT status FROM extension_operation_runs WHERE id=$1",
+                    "SELECT status FROM extension_operation_runs WHERE id=$1 AND workspace_id=$2",
                 )
                 .bind(run)
+                .bind(self.workspace_id())
                 .fetch_one(&mut *tx)
                 .await?
                     == RunStatus::Cancelled.as_str()

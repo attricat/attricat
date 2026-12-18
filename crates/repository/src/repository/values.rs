@@ -618,11 +618,12 @@ impl AttricatRepository {
             .await?;
         let history = sqlx::query_as::<_, HistoryNativeValueRow>(AssertSqlSafe(format!(
             "{HISTORY_VALUES_SELECT}
-             WHERE h.id = $1 AND h.record_id = $2
+             WHERE h.id = $1 AND h.record_id = $2 AND h.workspace_id = $3
              FOR UPDATE OF h"
         )))
         .bind(history_id)
         .bind(record_id)
+        .bind(self.workspace_id.0)
         .fetch_optional(&mut *transaction)
         .await?
         .ok_or(RepositoryError::NotFound("attribute value history"))?;

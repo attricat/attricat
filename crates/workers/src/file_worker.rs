@@ -634,7 +634,7 @@ impl FileWorker {
             && FileJobKind::parse(&job.kind).unwrap_or(FileJobKind::Metadata)
                 == FileJobKind::Metadata
         {
-            sqlx::query("UPDATE files SET status = 'failed', processing_error = $2, updated_at = now() WHERE id = $1 AND deleted_at IS NULL").bind(job.file_id).bind(error).execute(&self.pool).await?;
+            sqlx::query("UPDATE files SET status = 'failed', processing_error = $2, updated_at = now() WHERE id = $1 AND workspace_id = $3 AND deleted_at IS NULL").bind(job.file_id).bind(error).bind(job.workspace_id).execute(&self.pool).await?;
         }
         counter!("attricat_file_worker_jobs_failed_total", "terminal" => terminal.to_string())
             .increment(1);

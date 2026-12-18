@@ -208,8 +208,8 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             super::WorkspaceGenerations::from_columns(attricat, contexts, extensions, access);
         // A refused request does not count as using the token.
         if touch && !workspace_suspended {
-            sqlx::query("UPDATE personal_api_tokens SET last_used_at = clock_timestamp() WHERE id = $1 AND (last_used_at IS NULL OR last_used_at < clock_timestamp() - interval '1 minute')")
-                .bind(id).execute(&self.pool).await?;
+            sqlx::query("UPDATE personal_api_tokens SET last_used_at = clock_timestamp() WHERE id = $1 AND workspace_id = $2 AND (last_used_at IS NULL OR last_used_at < clock_timestamp() - interval '1 minute')")
+                .bind(id).bind(workspace).execute(&self.pool).await?;
         }
         Ok(Some(AuthenticatedToken {
             id,

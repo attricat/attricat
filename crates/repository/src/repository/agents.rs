@@ -464,10 +464,13 @@ impl AttricatRepository {
                 .execute(&mut **tx)
                 .await?;
         }
-        sqlx::query("UPDATE conversations SET updated_at = now() WHERE id = $1")
-            .bind(conversation_id)
-            .execute(&mut **tx)
-            .await?;
+        sqlx::query(
+            "UPDATE conversations SET updated_at = now() WHERE id = $1 AND workspace_id = $2",
+        )
+        .bind(conversation_id)
+        .bind(self.workspace_id.0)
+        .execute(&mut **tx)
+        .await?;
         Ok(message)
     }
 
@@ -642,8 +645,8 @@ impl AttricatRepository {
             self.enqueue_agent_resume(&mut tx, run_id).await?;
         }
         let terminal = next_status.is_terminal();
-        let run = sqlx::query_as(AssertSqlSafe(format!("UPDATE agent_runs SET status = $2, started_at = CASE WHEN $2 = 'running' THEN COALESCE(started_at, now()) ELSE started_at END, finished_at = CASE WHEN $3 THEN now() ELSE NULL END, error_code = $4, error_message = $5 WHERE id = $1 RETURNING {AGENT_RUN_COLUMNS}")))
-            .bind(run_id).bind(next_status.as_str()).bind(terminal).bind(error_code).bind(error_message).fetch_one(&mut *tx).await?;
+        let run = sqlx::query_as(AssertSqlSafe(format!("UPDATE agent_runs SET status = $2, started_at = CASE WHEN $2 = 'running' THEN COALESCE(started_at, now()) ELSE started_at END, finished_at = CASE WHEN $3 THEN now() ELSE NULL END, error_code = $4, error_message = $5 WHERE id = $1 AND workspace_id = $6 RETURNING {AGENT_RUN_COLUMNS}")))
+            .bind(run_id).bind(next_status.as_str()).bind(terminal).bind(error_code).bind(error_message).bind(self.workspace_id.0).fetch_one(&mut *tx).await?;
         let sequence = next_agent_run_event_sequence(&mut tx, run_id).await?;
         sqlx::query("INSERT INTO agent_run_events (id, run_id, sequence, event_type, payload) VALUES ($1, $2, $3, 'status', $4)")
             .bind(Uuid::new_v4()).bind(run_id).bind(sequence).bind(serde_json::json!({"status": next_status})).execute(&mut *tx).await?;
@@ -1008,8 +1011,9 @@ impl AttricatRepository {
         if run_status == AgentRunStatus::AwaitingApproval
             && Self::agent_decisions_ready(&mut tx, call.run_id).await?
         {
-            sqlx::query("UPDATE agent_runs SET status='queued' WHERE id=$1")
+            sqlx::query("UPDATE agent_runs SET status='queued' WHERE id=$1 AND workspace_id=$2")
                 .bind(call.run_id)
+                .bind(self.workspace_id.0)
                 .execute(&mut *tx)
                 .await?;
             self.enqueue_agent_resume(&mut tx, call.run_id).await?;

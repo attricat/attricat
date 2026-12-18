@@ -227,11 +227,12 @@ impl AttricatRepository {
                 })
                 .map(|approval| approval.void_to);
             sqlx::query(
-                "UPDATE record_approvals SET ended_at = now(), end_reason = 'content_changed', ended_by_user_id = $2, void_status = $3 WHERE id = $1 AND ended_at IS NULL",
+                "UPDATE record_approvals SET ended_at = now(), end_reason = 'content_changed', ended_by_user_id = $2, void_status = $3 WHERE id = $1 AND workspace_id = $4 AND ended_at IS NULL",
             )
             .bind(id)
             .bind(self.acting_principal().map(|actor| actor.user_id))
             .bind(&void_to)
+            .bind(self.workspace_id.0)
             .execute(&mut **transaction)
             .await?;
             self.write_control_audit_event(

@@ -630,8 +630,8 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             return Err(RepositoryError::NotFound("browser session"));
         };
         let user_id: Uuid = previous_row.try_get("user_id")?;
-        sqlx::query("UPDATE browser_sessions SET revoked_at = clock_timestamp(), rotated_at = clock_timestamp() WHERE session_digest = $1")
-            .bind(previous.as_ref()).execute(&mut *tx).await?;
+        sqlx::query("UPDATE browser_sessions SET revoked_at = clock_timestamp(), rotated_at = clock_timestamp() WHERE session_digest = $1 AND workspace_id = $2")
+            .bind(previous.as_ref()).bind(workspace_id).execute(&mut *tx).await?;
         sqlx::query("INSERT INTO browser_sessions (id, user_id, workspace_id, auth_method, authenticated_at, issued_security_version, issued_credential_version, session_digest, csrf_digest, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, LEAST($10, $5 + ($11 * interval '1 hour')))")
             .bind(id).bind(user_id).bind(workspace_id)
             .bind(previous_row.try_get::<String, _>("auth_method")?)

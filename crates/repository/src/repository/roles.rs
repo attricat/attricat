@@ -249,14 +249,16 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
     /// Deletes a role that no grant or invitation refers to any more.
     async fn delete_role_on(
         connection: &mut sqlx::PgConnection,
+        workspace_id: Uuid,
         role_id: Uuid,
     ) -> Result<(), RepositoryError> {
         sqlx::query("DELETE FROM role_permissions WHERE role_id = $1")
             .bind(role_id)
             .execute(&mut *connection)
             .await?;
-        sqlx::query("DELETE FROM roles WHERE id = $1")
+        sqlx::query("DELETE FROM roles WHERE id = $1 AND workspace_id = $2")
             .bind(role_id)
+            .bind(workspace_id)
             .execute(connection)
             .await?;
         Ok(())
@@ -477,7 +479,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             if grants > 0 || invitations > 0 {
                 return Err(RepositoryError::NotFound("replacement role"));
             };
-            Self::delete_role_on(&mut tx, role_id).await?;
+            Self::delete_role_on(&mut tx, workspace_id, role_id).await?;
             advance_generation(&mut tx, workspace_id, Generation::Access).await?;
             self.commit_mutation(tx).await?;
             return Ok(());
@@ -511,7 +513,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
                 return Err(RepositoryError::NotFound("replacement role"));
             }
         }
-        sqlx::query("DELETE FROM role_grants old USING role_grants replacement WHERE old.role_id = $1 AND replacement.role_id = $2 AND replacement.workspace_id = old.workspace_id AND replacement.membership_id = old.membership_id AND replacement.scope_type = old.scope_type AND replacement.scope_target_id = old.scope_target_id").bind(role_id).bind(replacement).execute(&mut *tx).await?;
+        sqlx::query("DELETE FROM role_grants old USING role_grants replacement WHERE old.role_id = $1 AND old.workspace_id = $3 AND replacement.role_id = $2 AND replacement.workspace_id = old.workspace_id AND replacement.membership_id = old.membership_id AND replacement.scope_type = old.scope_type AND replacement.scope_target_id = old.scope_target_id").bind(role_id).bind(replacement).bind(workspace_id).execute(&mut *tx).await?;
         sqlx::query("UPDATE role_grants SET role_id = $1 WHERE role_id = $2 AND workspace_id = $3")
             .bind(replacement)
             .bind(role_id)
@@ -526,7 +528,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         .bind(workspace_id)
         .execute(&mut *tx)
         .await?;
-        Self::delete_role_on(&mut tx, role_id).await?;
+        Self::delete_role_on(&mut tx, workspace_id, role_id).await?;
         advance_generation(&mut tx, workspace_id, Generation::Access).await?;
         self.commit_mutation(tx).await?;
         Ok(())

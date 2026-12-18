@@ -100,7 +100,7 @@ impl AttricatRepository {
         attribute_code: &str,
         context_id: Uuid,
     ) -> Result<(), RepositoryError> {
-        let attributes = Self::status_attributes(transaction, record).await?;
+        let attributes = self.status_attributes(transaction, record).await?;
         if !attributes
             .iter()
             .any(|attribute| has_record_controls(&attribute.schema))
@@ -109,12 +109,13 @@ impl AttricatRepository {
         }
         let tree = ContextTree::load(transaction, self.workspace_id.0).await?;
         let inherit = sqlx::query_scalar::<_, String>(
-            "SELECT context_fallback FROM attributes WHERE code = $4 AND ((blueprint_id = $1 AND blueprint_version = $2) OR record_id = $3) AND deleted_at IS NULL",
+            "SELECT context_fallback FROM attributes WHERE code = $4 AND ((blueprint_id = $1 AND blueprint_version = $2) OR record_id = $3) AND workspace_id = $5 AND deleted_at IS NULL",
         )
         .bind(record.blueprint_id)
         .bind(record.blueprint_version)
         .bind(record.id)
         .bind(attribute_code)
+        .bind(self.workspace_id.0)
         .fetch_optional(&mut **transaction)
         .await?
         .is_none_or(|fallback| fallback != ContextFallback::None.as_str());
@@ -142,7 +143,7 @@ impl AttricatRepository {
         transaction: &mut Transaction<'_, Postgres>,
         record: &Record,
     ) -> Result<(), RepositoryError> {
-        let attributes = Self::status_attributes(transaction, record).await?;
+        let attributes = self.status_attributes(transaction, record).await?;
         if !attributes
             .iter()
             .any(|attribute| has_record_controls(&attribute.schema))

@@ -145,10 +145,11 @@ impl AttricatRepository {
         )
         .await?;
         sqlx::query(
-            "UPDATE record_comments SET body=$2,revision=revision+1,updated_at=now() WHERE id=$1",
+            "UPDATE record_comments SET body=$2,revision=revision+1,updated_at=now() WHERE id=$1 AND workspace_id=$3",
         )
         .bind(comment)
         .bind(body)
+        .bind(self.workspace_id())
         .execute(&mut *transaction)
         .await?;
         self.commit_mutation(transaction).await?;
@@ -171,8 +172,9 @@ impl AttricatRepository {
         if current.ok_or(RepositoryError::NotFound("comment"))? != revision {
             return Err(RepositoryError::CommentConflict);
         }
-        sqlx::query("DELETE FROM record_comments WHERE id=$1")
+        sqlx::query("DELETE FROM record_comments WHERE id=$1 AND workspace_id=$2")
             .bind(comment)
+            .bind(self.workspace_id())
             .execute(&mut *transaction)
             .await?;
         self.commit_mutation(transaction).await?;
