@@ -160,6 +160,7 @@ password, cookie, CSRF, expiry, and revocation contract is documented in
 | `GET`, `PATCH` | `/workspace/tag-colors` | Read (`records.read`) or change (`tag_colors.manage`) record system tag colors, stored in `workspaces.settings.tag_colors` as overrides of the Core defaults; `PATCH` takes `{"set": {tag: color}, "reset": [tag]}` under a row lock, so concurrent changes to different tags both apply. |
 | `POST` | `/workspace/catalog-reset` | Return the workspace's catalog to that of a new workspace (`workspace.manage`); see [Start over](solution-packs.md#start-over). Takes `{"dry_run": bool, "confirm": login_identifier}`: `confirm` must equal the workspace's login identifier (`catalog_reset_not_confirmed` otherwise) unless `dry_run`, which rolls the deletes back. Without `ATTRICAT_SETUP_MODE` only the dry run is allowed (`403 setup_mode_required`). Returns `{"dry_run", "deleted": {table: rows}, "updated": {table: rows}}`; one transaction, recorded as the first event of the new audit log. |
 | `GET`, `PUT` | `/workspace/agent-settings` | Read or replace how agent bulk value edits are approved (`agents.manage`): `bulk_edits` is `per_proposal` (default; one approval per `bulk_set_record_values` proposal) or `per_record` (the tool is not offered), and `bulk_edit_max_records` (1–5000, default 500) bounds one proposal. Out-of-range values return `422 invalid_input`. |
+| `GET` | `/workspace/agent-usage` | The agent's [usage](#agent-usage-and-budget) in one month (`agents.manage`). `?month=YYYY-MM` picks a UTC calendar month, the current one by default; another form returns `422 invalid_input`. |
 | `GET` | `/workspace/navigation/sidebar` | Read the caller-visible shortcuts in sidebar order, each with `blueprint_code`, `blueprint_name` and its `section` when it has one: shortcuts without a section first, then each section in its configured order. Sections without visible shortcuts are left out. |
 | `POST` | `/workspace/roles` | Create a workspace-local role. |
 | `PUT` | `/workspace/roles/{role_id}` | Update a workspace-local role. Fixed roles are immutable. |
@@ -983,6 +984,8 @@ at the proxy so that only trusted networks reach it.
 | `GET` | `/operator/workspaces/{id}` | One workspace. |
 | `POST` | `/operator/workspaces/{id}/owner-invitation` | Replace the owner invitation. |
 | `GET`, `PUT`, `PATCH`, `DELETE` | `/operator/workspaces/{id}/identity-provider` | Manage a workspace's [identity provider](#identity-provider). |
+| `GET` | `/operator/workspaces/{id}/agent-usage` | A workspace's [agent usage](#agent-usage-and-budget) in one month, `?month=YYYY-MM` as for members. |
+| `GET`, `PUT` | `/operator/workspaces/{id}/agent-budget` | Read or set a workspace's monthly agent token budget. |
 
 `PUT` takes `name`, `login_identifier`, `owner_email` and an optional
 `owner_display_name`. The caller generates the UUID, which makes a retry safe:
@@ -1011,6 +1014,48 @@ The operator's actions appear in the workspace's audit log as
 `workspace.create` and `workspace.owner_invitation.create`, with no actor user
 and `metadata.actor` set to `operator`. The bootstrap workspace is listed like
 any other. Workspaces cannot yet be suspended or deleted through this API.
+
+### Agent usage and budget
+
+Attricat meters what each workspace's agent uses, for billing it per month:
+runs, model calls (and how many failed), input and output tokens per model,
+and the tool calls the model asked for, each attributed to the member who made
+the request and to its conversation. A run counts once, when it is accepted;
+each request to the model during it is a model call, and so are naming a
+conversation and proposing form values. Months are UTC calendar months.
+Tokens are those the provider reports: Chat Completions streams report them
+only with `LLM_STREAM_USAGE=true` (see [configuration](configuration.md)), the
+Responses API and replies that are not streamed always do. A failed call
+counts without tokens.
+
+Both usage routes return:
+
+```json
+{
+  "month": "2026-12",
+  "budget_tokens": 2000000,
+  "used_tokens": 1520400,
+  "totals": { "runs": 41, "model_calls": 133, "failed_model_calls": 2, "input_tokens": 1480000, "output_tokens": 40400, "tool_calls": 96 },
+  "models": [{ "model": "gpt-4o-mini", "runs": 41, "model_calls": 133, "...": "..." }],
+  "users": [{ "user_id": "…", "display_name": "Ada", "email": "ada@example.com", "runs": 30, "...": "..." }]
+}
+```
+
+`used_tokens` is input and output tokens together, which is what the budget
+counts. `models` is sorted by name and `users` by tokens, most first; a member
+who left keeps their row. Usage stays when conversations, runs or members are
+deleted, and when the catalog is reset.
+
+The operator sets the budget with `PUT .../agent-budget` and
+`{ "monthly_token_budget": 2000000 }`, or `null` for none, which is the default
+and means unlimited. The field is required, and a value must be from 1 to
+9007199254740991. The change is audited as `workspace.agent_token_budget.update`.
+Once a month's tokens reach the budget, new agent requests and form-value
+proposals are refused with `409 agent_token_budget_reached`; runs already
+accepted, including those waiting for an approval, finish, so a month can end
+slightly over its budget. When a month's tokens first reach 80% and then 100%
+of a budget, its owners get an `agent.token_budget` notification with
+`threshold_percent`, `budget_tokens`, `used_tokens` and `month` in its `data`.
 
 ## Errors
 
@@ -1052,6 +1097,7 @@ results report the same `code`, `message` and `details`.
 | `403` | `status_transition_forbidden` | `attribute`, `context`, `from`, `to`, `reason` |
 | `403` | `status_separation_of_duties` | `attribute`, `context`, `edge` (the earlier transition made by this user); never returned to holders of `records.unlock` |
 | `409` | `record_locked` | `attribute`, `context`, `status` (the locking status) |
+| `409` | `agent_token_budget_reached` | `budget_tokens` and `used_tokens`: the workspace's monthly agent token budget and this month's tokens; see [Agent usage and budget](#agent-usage-and-budget) |
 | `409` | `status_not_locked` | `attribute`, `context`, `status`; an unlock named a status that does not lock the record |
 | `409` | `unique_key_conflict` | `key`, `context`, normalized `values`, `conflicting_record_id` |
 | `409` | `unique_key_duplicates` | `duplicates` (up to 20 `{ key, context, values, record_ids }`) and `total`; returned by blueprint publication and context reparenting |

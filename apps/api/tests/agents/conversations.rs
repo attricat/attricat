@@ -131,6 +131,7 @@ async fn completed_conversation_gets_a_provider_generated_title(pool: PgPool) {
         &repository,
         &provider,
         conversation.id,
+        BOOTSTRAP_OWNER_ID.parse().unwrap(),
     )
     .await;
     let updated = repository.get_conversation(conversation.id).await.unwrap();
@@ -157,6 +158,7 @@ async fn completed_conversation_gets_a_provider_generated_title(pool: PgPool) {
         &repository,
         &provider,
         draft.id,
+        BOOTSTRAP_OWNER_ID.parse().unwrap(),
     )
     .await;
     assert_eq!(

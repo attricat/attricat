@@ -37,6 +37,29 @@ describe('notificationMessage', () => {
     ).toBe('Ada assigned your team QA to a Task record');
   });
 
+  it('words a token budget warning by the share it reached', () => {
+    const budget = (data: Notification['data']) =>
+      notificationMessage(
+        t,
+        notification({
+          kind: 'agent.token_budget',
+          title: 'Stored title',
+          actor_user_id: null,
+          actor_display_name: null,
+          actor_email: null,
+          subject: null,
+          data,
+        }),
+      );
+    expect(budget({ threshold_percent: 80 })).toBe(
+      'The workspace used 80% of its agent token budget for this month',
+    );
+    expect(budget({ threshold_percent: 100 })).toBe(
+      'The workspace used its agent token budget for this month. New agent requests wait until next month',
+    );
+    expect(budget({})).toBe('Stored title');
+  });
+
   it('translates each known kind and falls back to the stored title', async () => {
     expect(
       notificationMessage(

@@ -61,7 +61,7 @@ impl AgentSettings {
 }
 
 impl AttricatRepository {
-    async fn require_agent_settings_permission(
+    pub(super) async fn require_agent_settings_permission(
         &self,
         actor_id: Uuid,
         workspace_id: Uuid,

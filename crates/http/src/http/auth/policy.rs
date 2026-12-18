@@ -276,7 +276,7 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
     {
         return Some(workspace(Permission::WorkspaceManage));
     }
-    if path == "/workspace/agent-settings" {
+    if path == "/workspace/agent-settings" || path == "/workspace/agent-usage" {
         return Some(workspace(Permission::AgentsManage));
     }
     if path == "/workspace/token-permissions" {
@@ -554,6 +554,10 @@ mod tests {
                 Some(Permission::AgentsManage)
             );
         }
+        assert_eq!(
+            policy(&Method::GET, "/workspace/agent-usage").map(|policy| policy.permission),
+            Some(Permission::AgentsManage)
+        );
     }
 
     #[test]

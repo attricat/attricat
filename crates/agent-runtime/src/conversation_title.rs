@@ -1,6 +1,7 @@
 use crate::{
     agent_provider::{ChatMessage, OpenAiCompatibleClient},
-    repository::AttricatRepository,
+    metering::{CallResult, MeteredCall},
+    repository::{AgentUsagePurpose, AttricatRepository},
 };
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -25,10 +26,13 @@ fn normalize_title(raw: &str) -> Option<String> {
     Some(title.chars().take(MAX_TITLE_CHARS).collect())
 }
 
+/// Names a conversation still waiting for a title, after a reply to `user_id`,
+/// whose usage the naming counts as.
 pub async fn maybe_generate_title(
     repository: &AttricatRepository,
     provider: &OpenAiCompatibleClient,
     conversation_id: Uuid,
+    user_id: Uuid,
 ) {
     let Ok(conversation) = repository.get_conversation(conversation_id).await else {
         return;
@@ -88,6 +92,24 @@ pub async fn maybe_generate_title(
             None,
         )
         .await;
+    MeteredCall {
+        purpose: AgentUsagePurpose::ConversationTitle,
+        user_id,
+        conversation_id: Some(conversation_id),
+        run_id: None,
+    }
+    .record_or_log(
+        repository,
+        provider,
+        match &result {
+            Ok(completion) => CallResult::Replied {
+                usage: completion.usage,
+                tool_calls: 0,
+            },
+            Err(_) => CallResult::Failed,
+        },
+    )
+    .await;
     match result {
         Ok(completion) => {
             if let Some(title) = completion

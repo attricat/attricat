@@ -96,7 +96,7 @@ fn workspace_slug(login_identifier: &str) -> String {
     login_identifier.replace('.', "_")
 }
 
-fn operator_metadata(fields: Value) -> Value {
+pub(super) fn operator_metadata(fields: Value) -> Value {
     let mut metadata = json!({ "actor": OPERATOR_ACTOR });
     if let (Some(metadata), Value::Object(fields)) = (metadata.as_object_mut(), fields) {
         metadata.extend(fields);

@@ -54,6 +54,7 @@ or inaccessible configured bucket.
 | `LLM_REQUEST_TIMEOUT_SECONDS` | `60` | API only | Per-provider-request timeout, 1–3600 seconds. It covers reading the whole reply, so a streamed reply must finish within it. |
 | `LLM_RUN_TIMEOUT_SECONDS` | `300` | API only | Total agent-run timeout, 1–3600 seconds. |
 | `LLM_MAX_TOOL_ROUNDS` | `25` | API only | Model and tool round trips one agent run may take between human approvals, 1–100. A run that exceeds it fails with `tool_limit`. |
+| `LLM_STREAM_USAGE` | `false` | API only | `true` sends `stream_options: {"include_usage": true}` with streamed Chat Completions requests, so the provider reports the tokens each reply used for [agent usage](api.md#agent-usage-and-budget). OpenAI reports them only when asked; turn it on when a workspace has a token budget. Off by default because some compatible providers refuse the option. The Responses API always reports usage. |
 | `PREVIEW_MAX_RELATIONSHIP_DEPTH` | `3` | API | Maximum recursive relationship preview depth. |
 | `PREVIEW_MAX_RELATIONSHIP_ITEMS` | `10` | API | Maximum inline targets per relationship. |
 | `RECORD_MAX_PAGE_SIZE` | `100` | API | Maximum page size for relationship browsing. |

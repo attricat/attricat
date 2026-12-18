@@ -29,7 +29,11 @@ export const notificationKinds = {
   agentApprovalRequired: 'agent.approval_required',
   agentRunCompleted: 'agent.run_completed',
   agentRunFailed: 'agent.run_failed',
+  agentTokenBudget: 'agent.token_budget',
   teamMemberAdded: 'team.member_added',
   invitationAccepted: 'workspace.invitation_accepted',
   ruleNotApplicable: 'rule.not_applicable',
 } as const;
+
+/** The share of its token budget at which a workspace has used it up. */
+export const tokenBudgetReachedPercent = 100;

@@ -14,10 +14,11 @@ use crate::{
     agent_tools::{self, ToolKind},
     agents::MAX_INLINE_ATTACHMENT_BYTES,
     bulk_edits, documents, extension_actions,
+    metering::{CallResult, MeteredCall},
     record_form::{self, RecordForm},
     repository::{
-        AgentAuditAttribution, AgentSettings, AttricatRepository, AuditContext, BulkEditPolicy,
-        FileObject, RepositoryError,
+        AgentAuditAttribution, AgentSettings, AgentUsagePurpose, AttricatRepository, AuditContext,
+        BulkEditPolicy, FileObject, RepositoryError,
     },
     storage::ObjectStore,
 };
@@ -321,6 +322,24 @@ async fn drive_round(
         }
     };
     flush_deltas(repository, run_id, &pending).await?;
+    MeteredCall {
+        purpose: AgentUsagePurpose::AgentRun,
+        user_id: actor,
+        conversation_id: Some(conversation_id),
+        run_id: Some(run_id),
+    }
+    .record(
+        repository,
+        provider,
+        match &result {
+            Ok(answer) => CallResult::Replied {
+                usage: answer.usage,
+                tool_calls: answer.tool_calls.len(),
+            },
+            Err(_) => CallResult::Failed,
+        },
+    )
+    .await?;
     let answer = match result {
         Ok(answer) => answer,
         Err(error) => {
@@ -338,6 +357,7 @@ async fn drive_round(
         content,
         tool_calls,
         provider_items,
+        ..
     } = answer;
     if let Some(content) = content {
         repository
@@ -586,6 +606,7 @@ async fn drive_round(
             &title_repository,
             &title_provider,
             conversation_id,
+            actor,
         )
         .await;
     });

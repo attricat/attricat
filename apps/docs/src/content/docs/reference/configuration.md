@@ -244,6 +244,7 @@ Agents are off until the `llm_api_key` [secret](#secrets) is provided. The rest 
 | `LLM_REQUEST_TIMEOUT_SECONDS` | `60` | Timeout for one provider request, 1 to 3600, including reading the whole streamed reply. |
 | `LLM_RUN_TIMEOUT_SECONDS` | `300` | Timeout for a whole agent run, 1 to 3600. |
 | `LLM_MAX_TOOL_ROUNDS` | `25` | How many times an agent may call tools and continue before it stops, counted again after each approval, 1 to 100. |
+| `LLM_STREAM_USAGE` | `false` | `true` asks Chat Completions streams to report the tokens they used, which [agent usage](/guides/agents/#usage) counts. OpenAI reports them only when asked. Leave it off for providers that refuse the option. The Responses API always reports them. |
 
 These agent limits are fixed: 32 KiB per user message, 16 attachments per message, 5 MiB per inline image, 64 KiB per serialized tool result, and 32 tool calls per provider response. A provider reply may carry up to 32 KiB of text and 16 KiB of arguments per tool call; a longer one fails the run as too large.
 

@@ -20,6 +20,7 @@ const kindIcons: Record<string, LucideIcon> = {
   [notificationKinds.agentApprovalRequired]: AgentIcon,
   [notificationKinds.agentRunCompleted]: AgentIcon,
   [notificationKinds.agentRunFailed]: AgentIcon,
+  [notificationKinds.agentTokenBudget]: AgentIcon,
   [notificationKinds.teamMemberAdded]: TeamIcon,
   [notificationKinds.invitationAccepted]: InvitationIcon,
   [notificationKinds.ruleNotApplicable]: RuleIcon,

@@ -89,6 +89,7 @@ where
 }
 
 mod agent_settings;
+mod agent_usage;
 mod agents;
 mod audit_events;
 mod authorization;
@@ -207,6 +208,11 @@ fn summarize_violations(violations: &[CheckViolation]) -> String {
 
 pub use agent_settings::{
     AgentSettings, BulkEditPolicy, DEFAULT_BULK_EDIT_MAX_RECORDS, MAX_BULK_EDIT_MAX_RECORDS,
+};
+pub use agent_usage::{
+    AGENT_BUDGET_WARNING_PERCENTS, AgentModelUsage, AgentUsagePurpose, AgentUsageReport,
+    AgentUsageTotals, AgentUserUsage, MAX_AGENT_MONTHLY_TOKEN_BUDGET, ModelCallOutcome,
+    ModelCallUsage, USAGE_MONTH_FORMAT, parse_usage_month, usage_month_of,
 };
 pub use catalog_reset::{
     CATALOG_RESET_AUDIT_KEY, CATALOG_RESET_TABLES, CATALOG_SETTINGS, CatalogResetHandling,

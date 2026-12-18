@@ -557,6 +557,8 @@ impl AttricatRepository {
         record_form_draft: Option<&Value>,
     ) -> Result<AgentRun, RepositoryError> {
         let workspace_id = self.workspace_id.0;
+        // Runs already accepted finish; only new ones wait for the budget.
+        self.check_agent_token_budget_on(tx).await?;
         let token_id = self
             .authorization_actor
             .filter(|principal| principal.user_id == actor)
@@ -564,6 +566,8 @@ impl AttricatRepository {
         let run: AgentRun = sqlx::query_as(AssertSqlSafe(format!("INSERT INTO agent_runs (id, workspace_id, conversation_id, origin, status, provider_api, provider_base_url, model, initiated_by_user_id, initiated_by_token_id, authority_recorded, record_form_draft) SELECT $1, $2, $3, 'interactive', 'queued', $9, $4, $5, $6, $7, true, $8 WHERE EXISTS (SELECT 1 FROM conversations WHERE id = $3 AND workspace_id = $2) RETURNING {AGENT_RUN_COLUMNS}")))
             .bind(Uuid::new_v4()).bind(workspace_id).bind(conversation_id).bind(provider.base_url).bind(provider.model).bind(actor).bind(token_id).bind(record_form_draft).bind(provider.api.as_str())
             .fetch_optional(&mut **tx).await?.ok_or(RepositoryError::NotFound("conversation"))?;
+        self.record_agent_run_usage_on(tx, run.id, conversation_id, actor, provider.model)
+            .await?;
         self.enqueue_agent_run_task(tx, run.id, 0).await?;
         Ok(run)
     }

@@ -30,7 +30,7 @@ A missing or expired sign-in returns `401`. A signed-in person without the permi
 | `contexts.write` | Creating, changing, and deleting contexts; enabling publication channels. | ✓ | ✓ | ✓ | |
 | `data_health.read` | Data health, background processing, and the running build (`GET /system/health`); export status counts and the Explorer's **Export status** filter. | ✓ | ✓ | ✓ | ✓ |
 | `agents.run` | Agent conversations and approvals. | ✓ | ✓ | | |
-| `agents.manage` | How the agent proposes and applies changes, such as how its bulk edits are approved (`GET`/`PUT /workspace/agent-settings`, `acli workspace agent set`). | ✓ | ✓ | | |
+| `agents.manage` | How the agent proposes and applies changes, such as how its bulk edits are approved (`GET`/`PUT /workspace/agent-settings`, `acli workspace agent set`), and what the agent used each month (`GET /workspace/agent-usage`). | ✓ | ✓ | | |
 | `rules.read` | Rules, runs, and findings. | ✓ | ✓ | | |
 | `rules.manage` | Creating, changing, enabling, and running rules; acknowledging findings. | ✓ | ✓ | | |
 | `workflows.read` | Workflows and run history. | ✓ | ✓ | | |

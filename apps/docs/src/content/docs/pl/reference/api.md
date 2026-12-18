@@ -504,6 +504,7 @@ Trasy `GET` reguł, wykonań i ustaleń wymagają `rules.read`; pozostałe trasy
 | `POST` | `/workspace/users` | Tworzy użytkownika. |
 | `GET`, `PUT` | `/workspace/navigation`; `GET /workspace/navigation/sidebar` | Skróty na pasku bocznym. |
 | `GET`, `PUT` | `/workspace/agent-settings` | Sposób zatwierdzania edycji zbiorczych agenta (`agents.manage`): `{"bulk_edits": "per_proposal" \| "per_record", "bulk_edit_max_records": 1–5000}`. |
+| `GET` | `/workspace/agent-usage` | Prośby, wywołania modelu, tokeny i wywołania narzędzi agenta w jednym miesiącu UTC: łącznie, według modelu i według członka, z miesięcznym budżetem tokenów (`agents.manage`). `?month=YYYY-MM`, domyślnie bieżący miesiąc. |
 | `GET`, `PATCH` | `/workspace/tag-colors` | Kolory tagów systemowych rekordów. `GET` (`records.read`) zwraca `{"defaults": {tag: kolor}, "overrides": {tag: kolor}}`; kolorem tagu jest jego nadpisanie, a w razie jego braku kolor domyślny. `PATCH` (`tag_colors.manage`) przyjmuje `{"set": {tag: kolor}, "reset": [tag]}` i zwraca wynik. Kolory: `gray`, `blue`, `teal`, `green`, `yellow`, `orange`, `red`, `purple`, `pink`. |
 | `POST` | `/workspace/catalog-reset` | Przywraca katalog obszaru roboczego do stanu nowego obszaru (`workspace.manage`); zobacz [Zacznij od nowa](/pl/builders/solution-packs/#zacznij-od-nowa). Przyjmuje `{"dry_run": bool, "confirm": identyfikator_logowania}`. Bez `dry_run` pole `confirm` musi być równe identyfikatorowi logowania obszaru roboczego, w przeciwnym razie żądanie kończy się błędem `catalog_reset_not_confirmed`. Jeśli serwer nie działa z `ATTRICAT_SETUP_MODE=true`, dozwolona jest tylko próba (`403 setup_mode_required`). Zwraca `{"dry_run": bool, "deleted": {tabela: wiersze}, "updated": {tabela: wiersze}}`; próba (`dry_run`) niczego nie zmienia. |
 | `GET` | `/directory` | Użytkownicy i zespoły, do których mogą odwoływać się atrybuty użytkownika lub zespołu (`records.read`). |
@@ -593,10 +594,14 @@ Te trasy obsługują całe wdrożenie, a nie jeden obszar roboczy, i istnieją t
 | `GET` | `/operator/workspaces` | Obszary robocze, od najstarszego. |
 | `GET` | `/operator/workspaces/{id}` | Jeden obszar roboczy z `has_active_owner` i `owner_invitation_expires_at`. |
 | `POST` | `/operator/workspaces/{id}/owner-invitation` | Zastąp zaproszenie właściciela, opcjonalnie nowym `owner_email` lub `owner_display_name`, dopóki obszar roboczy nie ma aktywnego właściciela. W przeciwnym razie zwraca `409 workspace_owner_exists`. |
+| `GET` | `/operator/workspaces/{id}/agent-usage` | Użycie agenta w obszarze roboczym w jednym miesiącu, tak jak podaje je `/workspace/agent-usage`, do rozliczeń. |
+| `GET`, `PUT` | `/operator/workspaces/{id}/agent-budget` | Odczytaj lub ustaw miesięczny budżet tokenów agenta: `{"monthly_token_budget": 2000000}` albo `null`, aby go nie było. Pole jest wymagane. |
 
 UUID obszaru roboczego generujesz samodzielnie, dzięki czemu ponowienie jest bezpieczne: `201` oznacza utworzenie, `200` oznacza, że identyczne wcześniejsze żądanie obowiązuje, a niedokończone kroki zostały dokończone, a `409 workspace_conflict` oznacza, że identyfikator istnieje z innymi wartościami. `409 login_identifier_taken` oznacza, że identyfikator logowania należy do innego obszaru roboczego. Attricat nie sprawdza, czy domena identyfikatora należy do Ciebie, a identyfikatora nie można zmienić, więc najpierw zweryfikuj własność domeny.
 
 Nowy obszar roboczy nie ma właściciela, dopóki ktoś nie przyjmie zaproszenia ważnego przez siedem dni, a samo wskazanie niczego wcześniej nie przyznaje. Jeśli wysłanie wiadomości się nie powiedzie, zaproszenie zostaje wycofane, a odpowiedź to `502 invitation_delivery_failed`, więc powtórz żądanie.
+
+Bez budżetu, czyli domyślnie, użycie agenta nie jest ograniczone. Z budżetem nowe prośby do agenta są odrzucane z `409 agent_token_budget_reached`, gdy tokeny wejściowe i wyjściowe z bieżącego miesiąca go osiągną, a rozpoczęte prace są kończone. Zobacz [użycie agenta](/pl/guides/agents/#użycie).
 
 ### Stan i operacje
 

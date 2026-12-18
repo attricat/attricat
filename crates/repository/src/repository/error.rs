@@ -107,6 +107,13 @@ pub enum RepositoryError {
     WorkspaceConflict,
     #[error("the workspace already has an active owner")]
     WorkspaceOwnerExists,
+    #[error(
+        "the workspace used its monthly agent token budget ({used_tokens} of {budget_tokens} tokens)"
+    )]
+    AgentTokenBudgetReached {
+        budget_tokens: i64,
+        used_tokens: i64,
+    },
     #[error("this workspace signs in through its identity provider")]
     PasswordSignInDisabled,
     #[error("this sign-in cannot change an account that also belongs to other workspaces")]

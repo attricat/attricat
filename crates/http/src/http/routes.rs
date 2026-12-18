@@ -620,6 +620,7 @@ fn workspace_routes() -> Router<AppState> {
             "/workspace/agent-settings",
             get(agent_settings::configured).put(agent_settings::update),
         )
+        .route("/workspace/agent-usage", get(agent_settings::usage))
         .route(
             "/workspace/tag-colors",
             get(tag_colors::get).patch(tag_colors::update),

@@ -1,6 +1,7 @@
 {
   "codes": [
     "account_change_refused",
+    "agent_token_budget_reached",
     "ambiguous_reverse_relationship",
     "annotation_namespace_adoption_required",
     "annotation_revision_conflict",

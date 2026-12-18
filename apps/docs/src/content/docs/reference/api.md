@@ -504,6 +504,7 @@ See [Translate labels](/builders/translations/).
 | `POST` | `/workspace/users` | Create a user. |
 | `GET`, `PUT` | `/workspace/navigation`; `GET /workspace/navigation/sidebar` | Sidebar shortcuts. |
 | `GET`, `PUT` | `/workspace/agent-settings` | How agent bulk edits are approved (`agents.manage`): `{"bulk_edits": "per_proposal" \| "per_record", "bulk_edit_max_records": 1–5000}`. |
+| `GET` | `/workspace/agent-usage` | The agent's runs, model calls, tokens and tool calls in one UTC month, in total, by model and by member, with the monthly token budget (`agents.manage`). `?month=YYYY-MM`, the current month by default. |
 | `GET`, `PATCH` | `/workspace/tag-colors` | Colors of record system tags. `GET` (`records.read`) returns `{"defaults": {tag: color}, "overrides": {tag: color}}`; a tag's color is its override, else its default. `PATCH` (`tag_colors.manage`) takes `{"set": {tag: color}, "reset": [tag]}` and returns the result. Colors: `gray`, `blue`, `teal`, `green`, `yellow`, `orange`, `red`, `purple`, `pink`. |
 | `POST` | `/workspace/catalog-reset` | Return the workspace's catalog to that of a new workspace (`workspace.manage`); see [Start over](/builders/solution-packs/#start-over). Takes `{"dry_run": bool, "confirm": login_identifier}`. Without `dry_run`, `confirm` must equal the workspace's login identifier, otherwise the request fails with `catalog_reset_not_confirmed`. Unless the server runs with `ATTRICAT_SETUP_MODE=true`, only the dry run is allowed (`403 setup_mode_required`). Returns `{"dry_run": bool, "deleted": {table: rows}, "updated": {table: rows}}`; a dry run changes nothing. |
 | `GET` | `/directory` | Users and teams that user or team attributes can reference (`records.read`). |
@@ -593,10 +594,14 @@ These routes run the deployment rather than one workspace, and exist only when t
 | `GET` | `/operator/workspaces` | Workspaces, oldest first. |
 | `GET` | `/operator/workspaces/{id}` | One workspace, with `has_active_owner` and `owner_invitation_expires_at`. |
 | `POST` | `/operator/workspaces/{id}/owner-invitation` | Replace the owner invitation, optionally with a new `owner_email` or `owner_display_name`, while the workspace has no active owner. Otherwise returns `409 workspace_owner_exists`. |
+| `GET` | `/operator/workspaces/{id}/agent-usage` | The workspace's agent usage in one month, as `/workspace/agent-usage` reports it, for invoicing. |
+| `GET`, `PUT` | `/operator/workspaces/{id}/agent-budget` | Read or set the monthly agent token budget: `{"monthly_token_budget": 2000000}`, or `null` for none. The field is required. |
 
 You generate the workspace UUID, so a retry is safe: `201` means it was created, `200` means an identical earlier request stands and any unfinished step was completed, and `409 workspace_conflict` means the ID exists with other values. `409 login_identifier_taken` means another workspace holds the identifier. Attricat does not check that you own an identifier's domain, and an identifier cannot change, so check ownership first.
 
 A new workspace has no owner until someone accepts the seven-day invitation, and being named grants nothing before that. If the email fails, the invitation is withdrawn and the response is `502 invitation_delivery_failed`, so repeat the request.
+
+Without a budget, which is the default, agent use is unlimited. With one, new agent requests are refused with `409 agent_token_budget_reached` once the month's input and output tokens reach it, while runs already started finish. See [agent usage](/guides/agents/#usage).
 
 ### Health and operations
 

@@ -396,6 +396,8 @@ pub mod kinds {
     pub const AGENT_APPROVAL_REQUIRED: &str = "agent.approval_required";
     pub const AGENT_RUN_COMPLETED: &str = "agent.run_completed";
     pub const AGENT_RUN_FAILED: &str = "agent.run_failed";
+    /// The month's agent tokens reached a share of the workspace's budget.
+    pub const AGENT_TOKEN_BUDGET: &str = "agent.token_budget";
     pub const TEAM_MEMBER_ADDED: &str = "team.member_added";
     pub const INVITATION_ACCEPTED: &str = "workspace.invitation_accepted";
     pub const RULE_NOT_APPLICABLE: &str = "rule.not_applicable";

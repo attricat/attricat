@@ -17,9 +17,10 @@ use crate::{
         MAX_CONVERSATION_ATTACHMENTS, MAX_CONVERSATION_MESSAGE_BYTES, MAX_TOOL_CALL_ARGUMENT_BYTES,
     },
     documents::{self, DocumentTextError},
+    metering::{CallResult, MeteredCall},
     provider_config::AgentProviderConfig,
     record_form::{self, RecordForm, RecordFormError},
-    repository::{AttricatRepository, FileObject, RepositoryError},
+    repository::{AgentUsagePurpose, AttricatRepository, FileObject, RepositoryError},
 };
 use attricat_storage::ObjectStore;
 
@@ -182,6 +183,8 @@ pub async fn propose_record_form_values(
             .verify_conversation_uploads(id, user, &input.attachment_ids)
             .await?;
     }
+    // A proposal is new agent work, so it waits for the budget like a run.
+    repository.check_agent_token_budget().await?;
     let history = if let Some(id) = input.conversation_id {
         let conversation = repository.get_conversation(id).await?;
         if conversation.record_id != Some(input.record_id)
@@ -333,8 +336,30 @@ pub async fn propose_record_form_values(
             vec![record_form::propose_tool_definition()],
             Some(ToolChoice::function(record_form::PROPOSE_TOOL)),
         )
-        .await
-        .map_err(|_| SmartFillError::Unavailable("agent provider is unavailable"))?;
+        .await;
+    MeteredCall {
+        purpose: AgentUsagePurpose::SmartFill,
+        user_id: user,
+        conversation_id: input.conversation_id,
+        run_id: None,
+    }
+    .record(
+        repository,
+        &provider,
+        match &completion {
+            Ok(completion) => CallResult::Replied {
+                usage: completion.usage,
+                tool_calls: completion
+                    .choices
+                    .first()
+                    .map_or(0, |choice| choice.message.tool_calls.len()),
+            },
+            Err(_) => CallResult::Failed,
+        },
+    )
+    .await?;
+    let completion =
+        completion.map_err(|_| SmartFillError::Unavailable("agent provider is unavailable"))?;
     let arguments = smart_fill_arguments(
         completion
             .choices
@@ -366,7 +391,8 @@ pub async fn propose_record_form_values(
             .await?;
         let title_repository = repository.clone();
         tokio::spawn(async move {
-            crate::conversation_title::maybe_generate_title(&title_repository, &provider, id).await;
+            crate::conversation_title::maybe_generate_title(&title_repository, &provider, id, user)
+                .await;
         });
     }
     Ok(SmartFillProposal {

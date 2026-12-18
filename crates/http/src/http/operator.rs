@@ -11,13 +11,14 @@ use axum::{
     routing::{get, post, put},
 };
 use chrono::{Duration, Utc};
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer, Serialize};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use uuid::Uuid;
 
 use super::{
     AppState,
+    agent_settings::UsageQuery,
     auth::bearer_credentials,
     error::ApiError,
     extractors::{ApiJson, ApiPath, ApiQuery},
@@ -29,7 +30,7 @@ use super::{
     pagination::{ArrayPage, array_response},
 };
 use crate::repository::{
-    AttricatRepository, NewOperatorWorkspace, OperatorWorkspace, OwnerInvitation,
+    AgentUsageReport, AttricatRepository, NewOperatorWorkspace, OperatorWorkspace, OwnerInvitation,
     OwnerInvitationPolicy,
 };
 
@@ -64,6 +65,14 @@ pub(super) fn routes(state: AppState) -> Router<AppState> {
         .route(
             "/operator/workspaces/{workspace_id}/owner-invitation",
             post(replace_owner_invitation),
+        )
+        .route(
+            "/operator/workspaces/{workspace_id}/agent-budget",
+            get(get_agent_budget).put(put_agent_budget),
+        )
+        .route(
+            "/operator/workspaces/{workspace_id}/agent-usage",
+            get(get_agent_usage),
         )
         .route(
             "/operator/workspaces/{workspace_id}/identity-provider",
@@ -201,6 +210,54 @@ async fn workspace_repository(
 ) -> Result<AttricatRepository, ApiError> {
     load_workspace(state, workspace_id).await?;
     Ok(state.repository.for_workspace(workspace_id))
+}
+
+/// A workspace's monthly agent token budget; `null` is unlimited.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct AgentBudget {
+    /// Required, so that a request that forgets it cannot lift the budget.
+    #[serde(default, deserialize_with = "present")]
+    monthly_token_budget: Option<Option<i64>>,
+}
+
+/// Tells a field sent as `null` from one left out.
+fn present<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Option<i64>>, D::Error> {
+    Option::<i64>::deserialize(deserializer).map(Some)
+}
+
+async fn get_agent_budget(
+    State(state): State<AppState>,
+    ApiPath(workspace_id): ApiPath<Uuid>,
+) -> Result<Json<AgentBudget>, ApiError> {
+    let repository = workspace_repository(&state, workspace_id).await?;
+    Ok(Json(AgentBudget {
+        monthly_token_budget: Some(repository.agent_monthly_token_budget().await?),
+    }))
+}
+
+async fn put_agent_budget(
+    State(state): State<AppState>,
+    ApiPath(workspace_id): ApiPath<Uuid>,
+    ApiJson(input): ApiJson<AgentBudget>,
+) -> Result<Json<AgentBudget>, ApiError> {
+    let budget = input.monthly_token_budget.ok_or_else(|| {
+        ApiError::invalid_input("monthly_token_budget is required; send null for no budget".into())
+    })?;
+    let repository = workspace_repository(&state, workspace_id).await?;
+    Ok(Json(AgentBudget {
+        monthly_token_budget: Some(repository.set_agent_monthly_token_budget(budget).await?),
+    }))
+}
+
+async fn get_agent_usage(
+    State(state): State<AppState>,
+    ApiPath(workspace_id): ApiPath<Uuid>,
+    ApiQuery(query): ApiQuery<UsageQuery>,
+) -> Result<Json<AgentUsageReport>, ApiError> {
+    let month = query.month()?;
+    let repository = workspace_repository(&state, workspace_id).await?;
+    Ok(Json(repository.agent_usage(month).await?))
 }
 
 async fn get_identity_provider(

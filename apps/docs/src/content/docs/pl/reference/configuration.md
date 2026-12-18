@@ -244,6 +244,7 @@ Agenci są wyłączeni, dopóki nie podasz [sekretu](#sekrety) `llm_api_key`. Re
 | `LLM_REQUEST_TIMEOUT_SECONDS` | `60` | Limit czasu jednego żądania do dostawcy, od 1 do 3600, łącznie z odczytaniem całej strumieniowanej odpowiedzi. |
 | `LLM_RUN_TIMEOUT_SECONDS` | `300` | Limit czasu całego wykonania agenta, od 1 do 3600. |
 | `LLM_MAX_TOOL_ROUNDS` | `25` | Ile razy agent może wywołać narzędzia i kontynuować, zanim się zatrzyma; licznik zaczyna się od nowa po każdym zatwierdzeniu. Od 1 do 100. |
+| `LLM_STREAM_USAGE` | `false` | `true` prosi strumienie Chat Completions o podanie zużytych tokenów, które liczy [użycie agenta](/pl/guides/agents/#użycie). OpenAI podaje je tylko na prośbę. Zostaw wyłączone dla dostawców, którzy odrzucają tę opcję. Responses API zawsze je podaje. |
 
 Te limity agentów są stałe: 32 KiB na wiadomość użytkownika, 16 załączników na wiadomość, 5 MiB na obraz osadzony w wiadomości, 64 KiB na zserializowany wynik narzędzia i 32 wywołania narzędzi na odpowiedź dostawcy. Odpowiedź dostawcy może zawierać do 32 KiB tekstu i 16 KiB argumentów na wywołanie narzędzia; dłuższa kończy wykonanie błędem zbyt dużej odpowiedzi.
 

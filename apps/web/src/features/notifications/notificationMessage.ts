@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import { lexiconText } from '../lexicon/lexicon';
-import { notificationKinds } from './constants';
+import { notificationKinds, tokenBudgetReachedPercent } from './constants';
 import type { Notification } from './schemas';
 
 const dataText = (notification: Notification, key: string) => {
@@ -48,6 +48,13 @@ export const notificationMessage = (
       return t('inbox.messages.runCompleted', { conversation });
     case notificationKinds.agentRunFailed:
       return t('inbox.messages.runFailed', { conversation });
+    case notificationKinds.agentTokenBudget: {
+      const percent = notification.data.threshold_percent;
+      if (typeof percent !== 'number') return notification.title;
+      return percent >= tokenBudgetReachedPercent
+        ? t('inbox.messages.tokenBudgetReached')
+        : t('inbox.messages.tokenBudgetWarning', { percent });
+    }
     case notificationKinds.teamMemberAdded:
       return team
         ? t('inbox.messages.teamMemberAdded', { actor, team })

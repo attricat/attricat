@@ -11,6 +11,7 @@ mod support;
 mod agent_bulk_edits;
 mod agent_extension_actions;
 mod agent_stream_security;
+mod agent_usage;
 mod agents;
 mod api_errors;
 mod assignments;

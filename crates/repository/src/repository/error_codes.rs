@@ -39,6 +39,7 @@ macro_rules! error_codes {
 }
 
 error_codes! {
+    AgentTokenBudgetReached = "agent_token_budget_reached",
     AmbiguousReverseRelationship = "ambiguous_reverse_relationship",
     AnnotationNamespaceAdoptionRequired = "annotation_namespace_adoption_required",
     AnnotationRevisionConflict = "annotation_revision_conflict",
@@ -448,6 +449,13 @@ impl RepositoryError {
             Self::LoginIdentifierTaken => plain(Conflict, Code::LoginIdentifierTaken),
             Self::WorkspaceConflict => plain(Conflict, Code::WorkspaceConflict),
             Self::WorkspaceOwnerExists => plain(Conflict, Code::WorkspaceOwnerExists),
+            Self::AgentTokenBudgetReached {
+                budget_tokens,
+                used_tokens,
+            } => plain(Conflict, Code::AgentTokenBudgetReached).with_details(json!({
+                "budget_tokens": budget_tokens,
+                "used_tokens": used_tokens,
+            })),
             Self::PasswordSignInDisabled => plain(Forbidden, Code::PasswordSignInDisabled),
             Self::AccountChangeRefused => plain(Forbidden, Code::AccountChangeRefused),
             Self::IdentityLinkedElsewhere => plain(Conflict, Code::OidcIdentityLinkedElsewhere),
