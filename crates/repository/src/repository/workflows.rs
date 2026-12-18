@@ -201,6 +201,16 @@ impl AttricatRepository {
         if !published {
             return Err(RepositoryError::WorkflowNotPublished);
         };
+        // Lock the lifecycle before the outbox boundary. A running action
+        // holds the lifecycle shared and takes the boundary when its record
+        // write appends an event, so the opposite order could deadlock.
+        sqlx::query(
+            "SELECT 1 FROM workflow_lifecycles WHERE workflow_id=$1 AND workspace_id=$2 FOR UPDATE",
+        )
+        .bind(id)
+        .bind(ws)
+        .execute(&mut **tx)
+        .await?;
         // Event enqueue acquires this same transaction-scoped workspace lock before
         // allocating an outbox sequence. Holding it through the high-water read and
         // lifecycle update prevents a later-committing event from falling below the
@@ -239,8 +249,8 @@ impl AttricatRepository {
     pub async fn disable_workflow(&self, id: Uuid) -> Result<Workflow, RepositoryError> {
         let ws = self.workspace_id.0;
         let mut tx = self.pool.begin().await?;
-        // This conflicts with fan-out's shared lock and action execution's
-        // exclusive lifecycle check, making disable a durable execution fence.
+        // This conflicts with the shared lock that fan-out and action
+        // execution hold, making disable a durable execution fence.
         let lifecycle_id: Option<Uuid> = sqlx::query_scalar(
             "SELECT workflow_id FROM workflow_lifecycles WHERE workflow_id=$1 AND workspace_id=$2 FOR UPDATE",
         )

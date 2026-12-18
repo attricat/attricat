@@ -1954,3 +1954,104 @@ async fn the_scheduler_finds_workspaces_with_due_workflow_schedules(pool: PgPool
     );
     server.abort();
 }
+
+/// Sessions of this test database waiting on a lock.
+async fn lock_waiters(pool: &PgPool) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+/// A running action holds its workflow's lifecycle shared: a fan-out for the
+/// same workflow goes ahead, while disabling waits for the action and then
+/// cancels the run the fan-out queued.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_running_action_lets_fan_out_proceed_and_holds_off_disable(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let repository = AttricatRepository::new(
+        pool.clone(),
+        support::BOOTSTRAP_WORKSPACE_ID.parse().unwrap(),
+    );
+    let blueprint = create_blueprint(
+        &client,
+        &base_url,
+        "format_version: 1\ncode: locking_item\nname: Locking item\nkind: record\nviews:\n  dropdown_option:\n    type: dropdown_option\n    fields: [title]\nattributes:\n  - code: title\n    value_type: string\n",
+    )
+    .await;
+    let workflow_id = enabled_workflow(&client, &base_url, DEFINITION).await;
+    let running = create_record(&client, &base_url, &blueprint).await;
+    let running_id = running["id"].as_str().unwrap().to_owned();
+    assert_eq!(fan_out_latest_event(&pool, &running_id).await.1, 1);
+
+    // Keep the run's action waiting for its record, inside its lifecycle lock.
+    let mut record_lock = pool.begin().await.unwrap();
+    sqlx::query("SELECT 1 FROM records WHERE id = $1 FOR UPDATE")
+        .bind(Uuid::parse_str(&running_id).unwrap())
+        .execute(&mut *record_lock)
+        .await
+        .unwrap();
+    let action = tokio::spawn({
+        let repository = repository.clone();
+        async move { handle_workflow_task_once(&repository).await }
+    });
+    while lock_waiters(&pool).await < 1 {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+
+    let queued = create_record(&client, &base_url, &blueprint).await;
+    let queued_id = queued["id"].as_str().unwrap().to_owned();
+    let fanned_out = tokio::time::timeout(
+        Duration::from_secs(10),
+        fan_out_latest_event(&pool, &queued_id),
+    )
+    .await
+    .expect("fan-out waited for the running action");
+    assert_eq!(fanned_out.1, 1);
+
+    let disable = tokio::spawn(
+        client
+            .post(format!("{base_url}/workflows/{workflow_id}/disable"))
+            .send(),
+    );
+    while lock_waiters(&pool).await < 2 {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(
+        !disable.is_finished(),
+        "disable did not wait for the action"
+    );
+    record_lock.commit().await.unwrap();
+    assert!(action.await.unwrap(), "the running action failed");
+    disable.await.unwrap().unwrap().error_for_status().unwrap();
+
+    // The running action committed before disable went ahead; disable then
+    // cancelled the queued run before any of its actions.
+    let runs: Vec<(Uuid, String, bool)> = sqlx::query_as(
+        "SELECT (r.trigger_event->>'aggregate_id')::uuid, r.status, EXISTS (SELECT 1 FROM workflow_run_actions a WHERE a.run_id = r.id) FROM workflow_runs r WHERE r.workflow_id = $1",
+    )
+    .bind(workflow_id)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let run = |id: &str| {
+        runs.iter()
+            .find(|(record, _, _)| record.to_string() == id)
+            .map(|(_, status, acted)| (status.as_str(), *acted))
+    };
+    assert!(matches!(
+        run(&running_id),
+        Some(("completed" | "cancelled", true))
+    ));
+    assert_eq!(run(&queued_id), Some(("cancelled", false)));
+    let tags: Vec<String> = sqlx::query_scalar("SELECT system_tags FROM records WHERE id = $1")
+        .bind(Uuid::parse_str(&running_id).unwrap())
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(tags.iter().any(|tag| tag == "new"));
+    server.abort();
+}

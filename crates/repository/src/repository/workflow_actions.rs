@@ -189,9 +189,13 @@ impl AttricatRepository {
         let ws = self.workspace_id.0;
         // Every path that changes workflow state takes this lock before a run
         // lock. Keeping that order aligned with disable avoids a run/lifecycle
-        // deadlock while making disable a durable execution fence.
+        // deadlock while making disable a durable execution fence. Actions
+        // hold it shared, like fan-out: enable and disable lock it
+        // exclusively, so they wait for running actions and later actions
+        // wait for them, while runs of one workflow and its fan-out do not
+        // wait for each other.
         let enabled_version: Option<i64> = sqlx::query_scalar::<_, Option<i64>>(
-            "SELECT enabled_version FROM workflow_lifecycles WHERE workflow_id=$1 AND workspace_id=$2 FOR UPDATE",
+            "SELECT enabled_version FROM workflow_lifecycles WHERE workflow_id=$1 AND workspace_id=$2 FOR SHARE",
         )
         .bind(run.run.workflow_id)
         .bind(ws)
