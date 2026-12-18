@@ -226,15 +226,28 @@ error_codes! {
     SignInDomainTaken = "sign_in_domain_taken",
     SignInDomainUnknown = "sign_in_domain_unknown",
     SignInExpired = "sign_in_expired",
+    SolutionPackAlreadyUndone = "solution_pack_already_undone",
     SolutionPackApplicationFailed = "solution_pack_application_failed",
     SolutionPackApplicationInvalid = "solution_pack_application_invalid",
+    SolutionPackExtensionUnusable = "solution_pack_extension_unusable",
+    SolutionPackInstallActive = "solution_pack_install_active",
     SolutionPackInstallBlocked = "solution_pack_install_blocked",
     SolutionPackInstallConflict = "solution_pack_install_conflict",
+    // Not an error response: why an install stopped, in its `diagnostic_code`.
+    SolutionPackInstallForbidden = "solution_pack_install_forbidden",
+    SolutionPackInstallNotStartable = "solution_pack_install_not_startable",
+    // Also only in `diagnostic_code`: starting the install again accepts.
+    SolutionPackInstallReviewNeeded = "solution_pack_install_review_needed",
     SolutionPackInstallRunning = "solution_pack_install_running",
     SolutionPackNotInCatalog = "solution_pack_not_in_catalog",
+    SolutionPackNotOffered = "solution_pack_not_offered",
     SolutionPackPlanExpired = "solution_pack_plan_expired",
     SolutionPackPlanNotReady = "solution_pack_plan_not_ready",
     SolutionPackPlanStale = "solution_pack_plan_stale",
+    SolutionPackRegistryUnavailable = "solution_pack_registry_unavailable",
+    SolutionPackReleaseMismatch = "solution_pack_release_mismatch",
+    SolutionPackUndoBlocked = "solution_pack_undo_blocked",
+    SolutionPackUndoChanged = "solution_pack_undo_changed",
     StaleRecord = "stale_record",
     StaleRule = "stale_rule",
     StatusNotLocked = "status_not_locked",
@@ -752,6 +765,35 @@ impl RepositoryError {
                     "plan_id": plan_id,
                     "findings": findings,
                 }))
+            }
+            Self::SolutionPackRegistryUnavailable => {
+                plain(Unavailable, Code::SolutionPackRegistryUnavailable)
+            }
+            Self::SolutionPackNotOffered { pack_id } => {
+                plain(Conflict, Code::SolutionPackNotOffered)
+                    .with_details(json!({ "pack_id": pack_id }))
+            }
+            Self::SolutionPackReleaseMismatch { pack_id } => {
+                plain(Conflict, Code::SolutionPackReleaseMismatch)
+                    .with_details(json!({ "pack_id": pack_id }))
+            }
+            Self::SolutionPackExtensionUnusable(_) => {
+                plain(Conflict, Code::SolutionPackExtensionUnusable)
+            }
+            Self::SolutionPackAlreadyUndone => plain(Conflict, Code::SolutionPackAlreadyUndone),
+            Self::SolutionPackUndoBlocked(kinds) => plain(Conflict, Code::SolutionPackUndoBlocked)
+                .with_details(json!({ "blockers": kinds })),
+            Self::SolutionPackUndoChanged => plain(Conflict, Code::SolutionPackUndoChanged),
+            Self::SolutionPackInstallActive => plain(Conflict, Code::SolutionPackInstallActive),
+            Self::SolutionPackInstallNotStartable => {
+                plain(Conflict, Code::SolutionPackInstallNotStartable)
+            }
+            Self::SolutionPackInstallReviewNeeded { pack_id } => {
+                plain(Conflict, Code::SolutionPackInstallReviewNeeded)
+                    .with_details(json!({ "pack_id": pack_id }))
+            }
+            Self::SolutionPackInstallForbidden => {
+                plain(Forbidden, Code::SolutionPackInstallForbidden)
             }
             Self::InvalidStoredAttributeValue => ErrorDescription::new(
                 Internal,

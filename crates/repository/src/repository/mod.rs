@@ -394,9 +394,13 @@ pub use search_scope::{
 };
 pub use solution_packs::SolutionPackCheckResult;
 pub use solution_packs::{
-    CreateSolutionPackPlanRequest, CurrentSolutionPackApplication, PlannedExtensionInstall,
-    SolutionPackApplication, SolutionPackApplicationSummary, SolutionPackCheckRun,
-    SolutionPackCheckRunSummary, SolutionPackInstallLock, SolutionPackPlan,
+    CreateSolutionPackPlanRequest, CurrentSolutionPackApplication, NewSolutionPackInstallPack,
+    PlannedExtensionInstall, SolutionPackApplication, SolutionPackApplicationSummary,
+    SolutionPackCheckRun, SolutionPackCheckRunSummary, SolutionPackInstall,
+    SolutionPackInstallLock, SolutionPackInstallPack, SolutionPackInstallRun, SolutionPackPlan,
+    SolutionPackPlanSource, SolutionPackUndoBlocker, SolutionPackUndoBlockerKind,
+    SolutionPackUndoPack, SolutionPackUndoPreview, SolutionPackUndoRecords,
+    SolutionPackUndoResource,
 };
 pub use status::{
     ApprovalCause, RECORD_CONTROL_PAGE_SIZE, RecordApproval, StatusTransitionAccess,

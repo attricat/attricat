@@ -1,7 +1,7 @@
 use attricat_domain::canonical_json::canonical_json_sha256;
 use attricat_domain::navigation::is_valid_section_label;
 use attricat_domain::states::{
-    RevisionStatus, SolutionPackApplicationState, SolutionPackStepState,
+    RevisionStatus, SolutionPackApplicationState, SolutionPackSourceKind, SolutionPackStepState,
 };
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
@@ -51,11 +51,23 @@ use super::{
 
 mod apply;
 mod checks;
+mod installs;
 mod operator_installs;
 mod plan;
 mod revalidate;
 mod staging;
+mod undo;
 mod workspace_merge;
+
+pub use installs::{
+    NewSolutionPackInstallPack, SolutionPackInstall, SolutionPackInstallPack,
+    SolutionPackInstallRun,
+};
+
+pub use undo::{
+    SolutionPackUndoBlocker, SolutionPackUndoBlockerKind, SolutionPackUndoPack,
+    SolutionPackUndoPreview, SolutionPackUndoRecords, SolutionPackUndoResource,
+};
 
 use apply::*;
 use checks::*;
@@ -63,6 +75,10 @@ pub use operator_installs::{CurrentSolutionPackApplication, SolutionPackInstallL
 use plan::*;
 use staging::*;
 use workspace_merge::*;
+
+/// The workspace settings a pack appends to, as plan target codes.
+const EXPLORE_NAVIGATION_TARGET: &str = "explore_navigation";
+const EXTENSION_LAYOUT_TARGET: &str = "extension_layout";
 
 /// Length of a hex-encoded SHA-256 digest.
 const SHA256_HEX_LEN: usize = 64;
@@ -81,6 +97,31 @@ const SAMPLE_STAGING_CLEANUP_BATCH: usize = 64;
 /// Longest step failure diagnostic stored on an application, in characters.
 const MAX_STEP_DIAGNOSTIC_CHARS: usize = 1024;
 
+/// Where a planned pack's archive came from, kept with the plan.
+#[derive(Clone, Copy, Debug)]
+pub enum SolutionPackPlanSource<'a> {
+    LocalArchive,
+    Registry { repository: &'a str, tag: &'a str },
+}
+
+impl SolutionPackPlanSource<'_> {
+    fn kind(self) -> SolutionPackSourceKind {
+        match self {
+            Self::LocalArchive => SolutionPackSourceKind::LocalArchive,
+            Self::Registry { .. } => SolutionPackSourceKind::Registry,
+        }
+    }
+
+    fn metadata(self) -> Value {
+        match self {
+            Self::LocalArchive => serde_json::json!({"side_loaded": true}),
+            Self::Registry { repository, tag } => {
+                serde_json::json!({"repository": repository, "tag_name": tag})
+            }
+        }
+    }
+}
+
 pub struct CreateSolutionPackPlanRequest<'a> {
     pub prefix: &'a str,
     pub publication: BlueprintPublication,
@@ -92,6 +133,7 @@ pub struct CreateSolutionPackPlanRequest<'a> {
     /// Official releases of missing extensions, in dependency order, that the
     /// plan may install. See [`crate::solution_pack_extensions`].
     pub official_extensions: &'a [ResolvedExtensionRelease],
+    pub source: SolutionPackPlanSource<'a>,
 }
 
 /// A pinned official release a reviewed plan installs before its steps run.
@@ -469,6 +511,7 @@ pub struct SolutionPackApplication {
     pub source_metadata: Value,
     pub archive_sha256: String,
     pub pack_id: String,
+    pub pack_name: String,
     pub pack_version: String,
     #[sqlx(try_from = "String")]
     pub blueprint_publication: BlueprintPublication,
@@ -539,6 +582,7 @@ pub struct SolutionPackApplicationSummary {
     pub source_metadata: Value,
     pub archive_sha256: String,
     pub pack_id: String,
+    pub pack_name: String,
     pub pack_version: String,
     #[sqlx(try_from = "String")]
     pub blueprint_publication: BlueprintPublication,

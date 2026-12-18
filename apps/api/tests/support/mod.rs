@@ -21,7 +21,8 @@ use tokio::sync::Mutex;
 
 use api::{
     extension_registry::{
-        DiscoveredRelease, GitHubRegistry, GitHubRepository, RegistryError, ReleaseAsset,
+        DiscoveredRelease, DiscoveredSolutionPack, GitHubRegistry, GitHubRepository, RegistryError,
+        ReleaseAsset, ReviewedSolutionPackVersion, parse_solution_packs,
     },
     extension_runtime::{ExtensionRuntime, ExtensionRuntimeConfig},
     file_access::{AllowFileAccess, FileAccessPolicy},
@@ -30,6 +31,7 @@ use api::{
     mail::{MailDelivery, MailError},
     repository::AttricatRepository,
     solution_pack_extensions::OfficialExtensionReleases,
+    solution_pack_installs::SolutionPackReleases,
     storage::{FakeObjectStore, ObjectStore},
     telemetry::init_metrics,
 };
@@ -40,6 +42,90 @@ pub use serde_json::{Value, json};
 pub use sqlx::PgPool;
 pub use tokio::{net::TcpListener, task::JoinHandle};
 pub use uuid::Uuid;
+
+/// An in-memory solution-pack catalogue. It lists nothing until a test
+/// publishes packs.
+#[derive(Default)]
+pub struct FakeSolutionPacks {
+    packs: std::sync::Mutex<Vec<(Value, Vec<u8>)>>,
+    unavailable: std::sync::atomic::AtomicBool,
+}
+
+impl FakeSolutionPacks {
+    /// Lists version 1.0.0 of a pack; its digest is that of `archive`.
+    pub fn publish(&self, id: &str, prefix: &str, prerequisites: &[&str], archive: Vec<u8>) {
+        use sha2::Digest as _;
+        let entry = json!({
+            "id": id, "name": format!("{id} pack"), "description": "Test pack",
+            "repository": "attricat/solution-packs", "default_prefix": prefix,
+            "sample_data": true,
+            "versions": [{
+                "version": "1.0.0", "tag": format!("{prefix}-v1.0.0"),
+                "asset": format!("{prefix}.tar.zst"),
+                "sha256": hex::encode(sha2::Sha256::digest(&archive)),
+                "host_api": "*", "attricat": "*",
+                "prerequisites": prerequisites.iter()
+                    .map(|id| json!({"id": id, "version": "^1.0"})).collect::<Vec<_>>(),
+            }],
+        });
+        self.packs.lock().unwrap().push((entry, archive));
+    }
+
+    /// Replaces a listed archive without reviewing it again.
+    pub fn replace_archive(&self, id: &str, archive: Vec<u8>) {
+        let mut packs = self.packs.lock().unwrap();
+        packs
+            .iter_mut()
+            .find(|(entry, _)| entry["id"] == id)
+            .unwrap()
+            .1 = archive;
+    }
+
+    pub fn set_unavailable(&self, unavailable: bool) {
+        self.unavailable
+            .store(unavailable, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    fn check_available(&self) -> Result<(), RegistryError> {
+        if self.unavailable.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(RegistryError::Unavailable);
+        }
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl SolutionPackReleases for FakeSolutionPacks {
+    async fn packs(&self) -> Result<Vec<DiscoveredSolutionPack>, RegistryError> {
+        self.check_available()?;
+        let entries: Vec<Value> = self
+            .packs
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(entry, _)| entry.clone())
+            .collect();
+        parse_solution_packs(
+            &serde_json::to_vec(&json!({"registry_version": 2, "solution_packs": entries}))
+                .unwrap(),
+        )
+    }
+
+    async fn download(
+        &self,
+        pack: &DiscoveredSolutionPack,
+        _: &ReviewedSolutionPackVersion,
+    ) -> Result<Vec<u8>, RegistryError> {
+        self.check_available()?;
+        let packs = self.packs.lock().unwrap();
+        Ok(packs
+            .iter()
+            .find(|(entry, _)| entry["id"] == pack.id)
+            .unwrap()
+            .1
+            .clone())
+    }
+}
 
 /// An in-memory official extension registry. It lists no extensions until a
 /// test publishes releases, so tests never reach GitHub.
@@ -564,6 +650,7 @@ async fn start_configured_server(
             .parse::<GitHubRepository>()
             .unwrap(),
         official_extension_releases: Arc::new(FakeOfficialExtensions::default()),
+        solution_pack_releases: Arc::new(FakeSolutionPacks::default()),
         extension_runtime: ExtensionRuntime::new(
             object_store.clone(),
             ExtensionRuntimeConfig::default(),

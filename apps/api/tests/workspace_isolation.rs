@@ -97,6 +97,7 @@ fn param(route: &str, name: &str) -> Option<Param> {
         "asset_id" => Id("presentation_asset"),
         "plan_id" => Id("plan"),
         "application_id" => Id("application"),
+        "install_id" => Id("solution_pack_install"),
         "notification_id" => Id("notification"),
         "token_id" => Id("token"),
         "member_id" => Id("member"),
@@ -579,6 +580,7 @@ pub(crate) async fn seed(
         "plan",
         "application",
         "check_run",
+        "solution_pack_install",
         "notification",
         "consumer",
         "finding",
@@ -650,6 +652,7 @@ pub(crate) async fn seed(
         "INSERT INTO solution_pack_plans (id, workspace_id, source_kind, source_metadata, archive_sha256, manifest_version, pack_id, pack_name, pack_version, pack_description, host_api, prefix, blueprint_publication, ready, expires_at) VALUES ('{plan}', $1, 'local_archive', '{}', repeat('0', 64), 1, 'acme.pack', $3, '1.0.0', 'Pack', '^1.0', 'pack', 'draft', false, now() + interval '1 hour')",
         "INSERT INTO solution_pack_applications (id, workspace_id, plan_id, request_id, correlation_id, source_kind, source_metadata, archive_sha256, pack_id, pack_version, blueprint_publication, state, mapping_snapshot) VALUES ('{application}', $1, '{plan}', gen_random_uuid(), gen_random_uuid(), 'local_archive', '{\"side_loaded\": true}', repeat('0', 64), 'acme.pack', '1.0.0', 'draft', 'running', '[]')",
         "INSERT INTO solution_pack_check_runs (id, workspace_id, application_id, request_id, correlation_id, trigger, total_count, passed_count, failed_count, started_at, completed_at) VALUES ('{check_run}', $1, '{application}', gen_random_uuid(), gen_random_uuid(), 'manual', 0, 0, 0, now(), now())",
+        "INSERT INTO solution_pack_installs (id, workspace_id, actor_user_id, request_id, correlation_id, state, include_sample_data) VALUES ('{solution_pack_install}', $1, $2, gen_random_uuid(), gen_random_uuid(), 'review', false)",
         "INSERT INTO user_notifications (id, workspace_id, recipient_user_id, kind, title) VALUES ('{notification}', $1, $2, 'test.kind', $3)",
         "INSERT INTO event_consumers (id, workspace_id, name, watermark) VALUES ('{consumer}', $1, 'isolation.test', 0)",
         "INSERT INTO event_deliveries (consumer_id, event_id, status, attempts, last_error, failed_at) VALUES ('{consumer}', '{event}', 'dead_letter', 5, $3, clock_timestamp())",
@@ -799,6 +802,9 @@ fn body(method: &Method, route: &str, own: &Seed) -> Body {
             "attribute_code": "title", "context_id": null, "to": "draft",
             "expected_updated_at": chrono::Utc::now(),
         }),
+        ("POST", "/solution-packs/applications/{application_id}/undo") => {
+            json!({"fingerprint": "isolation"})
+        }
         ("POST", "/files/{file_id}/retention-holds") => json!({"days": 5, "reason": "Audit"}),
         ("POST", "/v1/records/{record_id}/comments") => json!({"body": "Hello"}),
         ("POST", "/v1/record-imports/{import_id}/preview") => json!({

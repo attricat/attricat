@@ -15,14 +15,17 @@ to extend the design system. Check both light and dark modes.
 
 # Solution-pack documentation boundary
 
-Public documentation in this repository covers installing and operating existing
-solution packs only: inspection, planning, application, checks, recovery, and
-sample-data safety. Keep pack-authoring tutorials, manifest/resource examples,
-packaging recipes, and pack-development design notes in the private
-`attricat/solution-packs` repository, not here or in either
-language of the public docs site. Generic Core blueprint/extension documentation
-and runtime/conformance-test contracts remain in Core; do not remove validation
-or tests to hide the format.
+Public documentation in this repository covers installing, operating and
+undoing solution packs: the catalogue, inspection, planning, application,
+checks, recovery, undo, and sample-data safety. Pack-authoring tutorials,
+manifest/resource examples, packaging recipes, and pack-development design
+notes live with the public packs in the MIT-licensed `attricat/solution-packs`
+repository, not here or in either language of the public docs site; link to it
+instead. Packs built for one customer live in the private
+`attricat/solution-packs-custom` repository and are never published to the
+registry. Generic Core blueprint/extension documentation and
+runtime/conformance-test contracts remain in Core; do not remove validation or
+tests to hide the format.
 
 # No customer specifics
 

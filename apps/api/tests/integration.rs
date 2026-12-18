@@ -123,6 +123,7 @@ mod sign_in_steps;
 mod signed_movements;
 mod solution_pack_migrations;
 mod solution_pack_seeds;
+mod solution_pack_undo;
 mod solution_packs;
 mod staged_file_uploads;
 mod status_control;

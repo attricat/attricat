@@ -17,6 +17,7 @@ mod preparation_backoff;
 pub mod record_import_worker;
 pub mod rule_runtime;
 pub mod solution_pack_housekeeping;
+pub mod solution_pack_install_worker;
 pub mod task_worker;
 pub mod usage_maintenance;
 pub mod workflow_runtime;

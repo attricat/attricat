@@ -35,13 +35,14 @@ pub use attricat_http::{http, mail, telemetry};
 pub use attricat_repository::{
     activity_metrics, attricat_service, extension_installer, extension_registry, file_access,
     pool_metrics, repository, resource_metrics, round_trips, solution_pack_extensions,
+    solution_pack_installs,
 };
 pub use attricat_solution_pack::solution_packs;
 pub use attricat_storage as storage;
 pub use attricat_workers::{
     blueprint_migration_worker, event_dispatcher, file_worker, maintenance, malware_scan,
-    record_import_worker, rule_runtime, solution_pack_housekeeping, task_worker, usage_maintenance,
-    workflow_runtime, workspace_deletion, workspace_export_worker,
+    record_import_worker, rule_runtime, solution_pack_housekeeping, solution_pack_install_worker,
+    task_worker, usage_maintenance, workflow_runtime, workspace_deletion, workspace_export_worker,
 };
 
 pub mod config;

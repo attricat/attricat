@@ -128,6 +128,11 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
         return Some(read(TargetKind::None));
     }
     if path == "/solution-packs/inspect"
+        || (method == Method::GET && path == "/solution-packs/catalog")
+        || path == "/solution-packs/installs"
+        || path == "/solution-packs/applications/{application_id}/undo"
+        || (method == Method::GET && path == "/solution-packs/installs/{install_id}")
+        || (method == Method::POST && path == "/solution-packs/installs/{install_id}/start")
         || (method == Method::GET && path == "/presentation-assets")
         || (method == Method::GET && path == "/presentation-assets/{asset_id}")
         || (method == Method::GET && path == "/presentation-assets/{asset_id}/content")
@@ -769,6 +774,19 @@ mod tests {
     fn solution_pack_inspection_requires_manage_permission() {
         for (method, path) in [
             (Method::POST, "/solution-packs/inspect"),
+            (Method::GET, "/solution-packs/catalog"),
+            (
+                Method::GET,
+                "/solution-packs/applications/{application_id}/undo",
+            ),
+            (
+                Method::POST,
+                "/solution-packs/applications/{application_id}/undo",
+            ),
+            (Method::GET, "/solution-packs/installs"),
+            (Method::POST, "/solution-packs/installs"),
+            (Method::GET, "/solution-packs/installs/{install_id}"),
+            (Method::POST, "/solution-packs/installs/{install_id}/start"),
             (Method::GET, "/presentation-assets"),
             (Method::GET, "/presentation-assets/{asset_id}"),
             (Method::GET, "/presentation-assets/{asset_id}/content"),

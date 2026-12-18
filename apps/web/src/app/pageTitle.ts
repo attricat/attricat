@@ -54,6 +54,15 @@ const extensionManagementPageKeys: Record<string, string> = {
   sideload: 'extensions.uploadTitle',
 };
 
+/** Solutions pages; one pack's name is known only once it loads. */
+const solutionsTitle = (t: TFunction, [page, id]: Segments) => {
+  const solutions = t('navigation.solutions');
+  if (!page) return solutions;
+  if (page === 'installs' || page === 'installed')
+    return joinTitle(solutions, shortId(id ?? ''));
+  return joinTitle(solutions, page);
+};
+
 const extensionsManagementTitle = (t: TFunction, [page]: Segments) => {
   if (!page) return t('navigation.extensions');
   const key = extensionManagementPageKeys[page];
@@ -96,6 +105,8 @@ const managementTitle = (t: TFunction, [group, ...rest]: Segments) => {
       return workflowsTitle(t, rest);
     case 'extensions':
       return extensionsManagementTitle(t, rest);
+    case 'solutions':
+      return solutionsTitle(t, rest);
     case 'workspace':
       return item
         ? joinTitle(

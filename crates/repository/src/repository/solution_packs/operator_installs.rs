@@ -14,9 +14,10 @@ const OPERATOR_INSTALL_LOCK: &str = "solution-pack-operator-install";
 
 /// Application states that no longer hold a workspace: a new install may
 /// start after them.
-const RELEASED_APPLICATION_STATES: [SolutionPackApplicationState; 2] = [
+const RELEASED_APPLICATION_STATES: [SolutionPackApplicationState; 3] = [
     SolutionPackApplicationState::Abandoned,
     SolutionPackApplicationState::Invalid,
+    SolutionPackApplicationState::Undone,
 ];
 
 /// Held while an operator install decides what to do and starts its

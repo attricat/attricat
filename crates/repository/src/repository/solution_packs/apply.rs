@@ -84,7 +84,9 @@ impl AttricatRepository {
         }
         if matches!(
             state,
-            SolutionPackApplicationState::Completed | SolutionPackApplicationState::Invalid
+            SolutionPackApplicationState::Completed
+                | SolutionPackApplicationState::Invalid
+                | SolutionPackApplicationState::Undone
         ) {
             return Err(RepositoryError::SolutionPackApplicationInvalid);
         }
@@ -186,7 +188,8 @@ impl AttricatRepository {
             Some(
                 SolutionPackApplicationState::Completed
                 | SolutionPackApplicationState::Invalid
-                | SolutionPackApplicationState::Abandoned,
+                | SolutionPackApplicationState::Abandoned
+                | SolutionPackApplicationState::Undone,
             ) => return Ok(Vec::new()),
             Some(_) => {}
             None if !ready => return Err(RepositoryError::SolutionPackPlanNotReady),
@@ -282,7 +285,9 @@ impl AttricatRepository {
             }
             if matches!(
                 state,
-                SolutionPackApplicationState::Invalid | SolutionPackApplicationState::Abandoned
+                SolutionPackApplicationState::Invalid
+                    | SolutionPackApplicationState::Abandoned
+                    | SolutionPackApplicationState::Undone
             ) {
                 return Err(RepositoryError::SolutionPackApplicationInvalid);
             }
@@ -414,7 +419,10 @@ impl AttricatRepository {
         .await
         .map_err(RepositoryError::from)
         .and_then(stored_code::<SolutionPackApplicationState>)?;
-        if state == SolutionPackApplicationState::Invalid {
+        if matches!(
+            state,
+            SolutionPackApplicationState::Invalid | SolutionPackApplicationState::Undone
+        ) {
             return Err(RepositoryError::SolutionPackApplicationInvalid);
         }
         if state != SolutionPackApplicationState::Completed {
@@ -495,7 +503,9 @@ impl AttricatRepository {
         }
         if matches!(
             state,
-            SolutionPackApplicationState::Invalid | SolutionPackApplicationState::Abandoned
+            SolutionPackApplicationState::Invalid
+                | SolutionPackApplicationState::Abandoned
+                | SolutionPackApplicationState::Undone
         ) {
             return Err(RepositoryError::SolutionPackApplicationInvalid);
         }
@@ -965,7 +975,7 @@ impl AttricatRepository {
             .execute(&mut *tx)
             .await?;
         let Some(mut application) = sqlx::query_as::<_, SolutionPackApplication>(
-            "SELECT id,workspace_id,plan_id,request_id,correlation_id,source_kind,source_metadata,archive_sha256,pack_id,pack_version,blueprint_publication,state,diagnostic_code,diagnostic_message,mapping_snapshot,readme_markdown,release_notes_markdown,setup_checklist,started_at,updated_at,completed_at,resumable_until,abandoned_at FROM solution_pack_applications WHERE workspace_id=$1 AND id=$2",
+            "SELECT (SELECT p.pack_name FROM solution_pack_plans p WHERE p.id=solution_pack_applications.plan_id) AS pack_name,id,workspace_id,plan_id,request_id,correlation_id,source_kind,source_metadata,archive_sha256,pack_id,pack_version,blueprint_publication,state,diagnostic_code,diagnostic_message,mapping_snapshot,readme_markdown,release_notes_markdown,setup_checklist,started_at,updated_at,completed_at,resumable_until,abandoned_at FROM solution_pack_applications WHERE workspace_id=$1 AND id=$2",
         )
         .bind(workspace_id).bind(application_id).fetch_optional(&mut *tx).await? else {
             tx.commit().await?;
@@ -989,7 +999,7 @@ impl AttricatRepository {
     ) -> Result<Vec<SolutionPackApplicationSummary>, RepositoryError> {
         let workspace_id = self.workspace_id.0;
         Ok(sqlx::query_as::<_, SolutionPackApplicationSummary>(
-            "SELECT id,plan_id,request_id,correlation_id,source_kind,source_metadata,archive_sha256,pack_id,pack_version,blueprint_publication,state,diagnostic_code,diagnostic_message,started_at,updated_at,completed_at,resumable_until,abandoned_at FROM solution_pack_applications WHERE workspace_id=$1 ORDER BY started_at DESC,id DESC LIMIT $2 OFFSET $3",
+            "SELECT (SELECT p.pack_name FROM solution_pack_plans p WHERE p.id=solution_pack_applications.plan_id) AS pack_name,id,plan_id,request_id,correlation_id,source_kind,source_metadata,archive_sha256,pack_id,pack_version,blueprint_publication,state,diagnostic_code,diagnostic_message,started_at,updated_at,completed_at,resumable_until,abandoned_at FROM solution_pack_applications WHERE workspace_id=$1 ORDER BY started_at DESC,id DESC LIMIT $2 OFFSET $3",
         ).bind(workspace_id).bind(limit).bind(offset).fetch_all(&self.pool).await?)
     }
 }

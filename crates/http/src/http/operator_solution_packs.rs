@@ -26,7 +26,7 @@ use super::{
 use crate::{
     repository::{
         AttricatRepository, CatalogResetSummary, CreateSolutionPackPlanRequest, RepositoryError,
-        SolutionPackApplication, SolutionPackInstallLock, SolutionPackPlan,
+        SolutionPackApplication, SolutionPackInstallLock, SolutionPackPlan, SolutionPackPlanSource,
     },
     solution_pack_extensions::{install_planned_extensions, resolve_official_extensions},
     solution_packs::{BlueprintPublication, RequirementStatus},
@@ -165,6 +165,8 @@ async fn start_install(
                 context_mappings: &[],
                 include_sample_data,
                 official_extensions: &official_extensions,
+                // The operator catalog's archives are files on this server.
+                source: SolutionPackPlanSource::LocalArchive,
             },
             state.object_store.as_ref(),
         )

@@ -8,13 +8,42 @@ samples. A pack only provisions a new installation.
 
 After applying a pack, users work with its resources through normal Attricat
 features. There is no pack service to keep running, and packs do not retain
-ownership, synchronize resources, or uninstall them later.
+ownership or synchronize resources. An installation can be undone while
+nothing outside the pack depends on it; see [Undo an installation](#undo-an-installation).
+
+## Install from the web
+
+**Manage → Solutions** lists the packs the official Attricat registry offers
+and those installed in the workspace. A new workspace offers the same list as
+the first step of its getting-started page.
+
+1. Choose **Set up** on a pack. Decide whether to add its sample records and,
+   if its default code prefix is taken, choose another.
+2. **Review installation** plans the pack without changing the workspace. The
+   review lists what is created and every extension the pack installs with the
+   permissions it is granted. Conflicts are listed instead, with a way back to
+   change the options.
+3. **Install** runs in the background; the page shows each pack's progress and
+   can be left. A pack that needs other packs installs them first, in order,
+   and stops at the first failure. When a pack installed after the first one
+   needs an extension, the install pauses before granting anything and shows
+   that pack's review; **Continue installing** accepts it.
+4. When it finishes, **Next steps** shows the pack's setup checklist and guide.
+
+Only packs that the registry has reviewed, at the version and SHA-256 digest
+it pins, are offered or installed. If the registry cannot be reached, the
+installed list still shows and the install retries; a downloaded archive that
+does not match its pinned digest is refused with
+`solution_pack_release_mismatch`. **Try again** on a stopped install continues
+it from the first pack not yet installed. One install runs at a time per
+workspace. Packs applied with `acli` appear in the installed list too.
+Installing needs `solution_packs.manage` and is unavailable in demo mode.
 
 ## Before you start
 
-- Obtain an immutable archive from a trusted publisher and review its release
-  notes and compatibility requirements. Attricat does not discover packs, fetch
-  repository URLs, or download releases on your behalf.
+- For `acli`, obtain an immutable archive from a trusted publisher and review
+  its release notes and compatibility requirements. Only the web install
+  downloads packs, and only the releases the official registry pins.
 - Use an authenticated `acli` session or personal token for the intended
   workspace. Pack administration requires `solution_packs.manage`, granted to
   the workspace owner and administrator roles by default. See [CLI](cli.md) and
@@ -329,15 +358,48 @@ entries afterwards with `acli lexicon` ([CLI](cli.md#translations)).
 
 Packs cannot alter membership or role grants, change existing contexts or
 channels, install extensions from anywhere but the official registry, upgrade
-installed extensions, run executable installers, install prerequisite packs, or
+installed extensions, run executable installers, or
 update existing blueprints, rules, workflows, or saved searches. There is no
 generic settings replacement or continuing resource ownership.
 
-There is no pack-level uninstall or rollback command. Administrators may edit or
+`acli` applies only the archive it is given; it does not install prerequisite
+packs. The web install does, from the registry. Beyond
+[undoing an installation](#undo-an-installation), administrators may edit or
 remove individual resources through normal operations, subject to permissions,
-dependencies, publication, and retention rules. Review business data before any
-removal; never assume everything mentioned in an application record is disposable.
-Removing application history is not a supported way to remove resources.
+dependencies, publication, and retention rules. Removing application history is
+not a supported way to remove resources.
+
+## Undo an installation
+
+**Undo installation**, on an installed pack's page or a finished install,
+removes what that pack created: its blueprints with their records, contexts,
+publication channels, rules, workflows, saved searches, navigation entries,
+extension layout entries, and translations it supplied. Blueprints and other
+resources it reused from earlier packs or the workspace stay. Packs installed
+together with it, such as its prerequisites, can be removed in the same step
+when nothing else needs them.
+
+The dialog first shows exactly what goes, including resources edited since
+installation and the number of records people added or changed, which must be
+confirmed separately. The undo is refused with `solution_pack_undo_changed`
+when the workspace changed after that preview, and runs in one transaction:
+everything listed goes, or nothing does.
+
+An undo is refused with `solution_pack_undo_blocked` while anything outside the
+pack depends on it: another installed pack, blueprints, rules, or workflows
+that refer to its resources, contexts added under its contexts, records outside
+it linked to its records, records under a retention hold, or more than 10,000
+records. The dialog names what blocks it. While an install is running, an undo
+waits for it.
+
+Extensions the pack installed stay installed and enabled; remove them under
+**Extensions** if nothing else uses them. An extension keeps the configuration the pack gave it, so installing the pack again with another prefix is blocked (`configuration_mismatch`) until that extension is removed. Audit entries and events stay, and
+each removed record emits `record.deleted.v1`. Installing the pack again later
+creates new resources with new IDs. Saved searches of other people that refer
+to removed blueprints remain, and return nothing.
+
+The API is `GET` and `POST /solution-packs/applications/{application-id}/undo`;
+see [API](api.md).
 
 ## Start over
 

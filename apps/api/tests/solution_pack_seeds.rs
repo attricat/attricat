@@ -116,7 +116,7 @@ pub(crate) fn manifest(id: &str, version: &str) -> Value {
     })
 }
 
-fn seed_archive() -> Vec<u8> {
+pub(crate) fn seed_archive() -> Vec<u8> {
     seed_archive_version("1.0.0")
 }
 
@@ -153,7 +153,7 @@ fn seed_archive_with(version: &str, pl_context: &[u8]) -> Vec<u8> {
     )
 }
 
-async fn create_plan(
+pub(crate) async fn create_plan(
     client: &Client,
     base_url: &str,
     archive: Vec<u8>,
@@ -181,7 +181,7 @@ async fn create_plan(
     client.post(url).multipart(form).send().await.unwrap()
 }
 
-async fn apply(client: &Client, base_url: &str, plan: &Value) -> Value {
+pub(crate) async fn apply(client: &Client, base_url: &str, plan: &Value) -> Value {
     let response = client
         .post(format!(
             "{base_url}/solution-packs/plans/{}/apply",
@@ -568,7 +568,7 @@ async fn installers_map_pack_contexts_to_existing_contexts_and_channels(pool: Pg
     server.abort();
 }
 
-fn base_archive(version: &str) -> Vec<u8> {
+pub(crate) fn base_archive(version: &str) -> Vec<u8> {
     let mut manifest = manifest("attricat.base", version);
     manifest["resources"]["blueprints"] = json!([resource(
         "blueprints/category",
@@ -741,7 +741,7 @@ async fn seeds_reuse_exact_blueprints_from_applied_prerequisites(pool: PgPool) {
     server.abort();
 }
 
-fn sample_archive() -> (Vec<u8>, Vec<u8>) {
+pub(crate) fn sample_archive() -> (Vec<u8>, Vec<u8>) {
     let sample = serde_json::to_vec(&json!({
         "format_version": 1,
         "kind": "solution_pack_sample_data",

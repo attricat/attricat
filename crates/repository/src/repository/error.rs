@@ -555,6 +555,30 @@ pub enum RepositoryError {
         /// Boxed for the same reason as `UniqueKeyConflict::values`.
         findings: Box<Value>,
     },
+    #[error("the official registry is unavailable")]
+    SolutionPackRegistryUnavailable,
+    #[error(
+        "the official registry offers no release of solution pack '{pack_id}' that this server can install"
+    )]
+    SolutionPackNotOffered { pack_id: String },
+    #[error("the release of solution pack '{pack_id}' is not the one the registry reviewed")]
+    SolutionPackReleaseMismatch { pack_id: String },
+    #[error("an extension the solution pack needs cannot be installed: {0}")]
+    SolutionPackExtensionUnusable(String),
+    #[error("another solution pack is being installed in this workspace")]
+    SolutionPackInstallActive,
+    #[error("the solution pack install is not waiting to be started")]
+    SolutionPackInstallNotStartable,
+    #[error("solution pack '{pack_id}' installs extensions that must be reviewed first")]
+    SolutionPackInstallReviewNeeded { pack_id: String },
+    #[error("the person who started the install may no longer manage solution packs")]
+    SolutionPackInstallForbidden,
+    #[error("the solution pack was already undone")]
+    SolutionPackAlreadyUndone,
+    #[error("the workspace uses the solution pack: {}", .0.join(", "))]
+    SolutionPackUndoBlocked(Vec<String>),
+    #[error("the workspace changed since the undo was reviewed")]
+    SolutionPackUndoChanged,
     #[error("global relationship search exceeded its {dimension} budget")]
     RelationshipSearchBudgetExceeded { dimension: &'static str },
     #[error("global relationship search exceeded its PostgreSQL statement timeout")]

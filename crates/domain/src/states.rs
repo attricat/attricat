@@ -48,6 +48,8 @@ crate::code_enum! {
         /// A resumable sample-data application stopped by an operator or at
         /// its resumability deadline.
         Abandoned => "abandoned",
+        /// What it created was removed again.
+        Undone => "undone",
     }
 }
 
@@ -57,6 +59,43 @@ crate::code_enum! {
         Pending => "pending",
         Completed => "completed",
         Failed => "failed",
+    }
+}
+
+crate::code_enum! {
+    /// Where a solution pack came from.
+    pub enum SolutionPackSourceKind (UnknownSolutionPackSourceKind: "solution pack source kind") {
+        /// An archive uploaded with the request.
+        LocalArchive => "local_archive",
+        /// A release the official registry lists.
+        Registry => "registry",
+    }
+}
+
+crate::code_enum! {
+    /// Where installing a registry pack and its prerequisites stands.
+    pub enum SolutionPackInstallState (UnknownSolutionPackInstallState: "solution pack install state") {
+        /// Planned and waiting for someone to start it.
+        Review => "review",
+        Queued => "queued",
+        Running => "running",
+        Completed => "completed",
+        /// Stopped by a failure; starting it again resumes it.
+        Failed => "failed",
+    }
+}
+
+crate::code_enum! {
+    /// Where one pack of an install stands.
+    pub enum SolutionPackInstallPackState (UnknownSolutionPackInstallPackState: "solution pack install pack state") {
+        Pending => "pending",
+        Installing => "installing",
+        Completed => "completed",
+        /// Something else installed the pack first, so this install left it.
+        Skipped => "skipped",
+        Failed => "failed",
+        /// Installed, and removed again since.
+        Undone => "undone",
     }
 }
 
@@ -430,6 +469,21 @@ mod tests {
             SolutionPackStepState::ALL,
             SolutionPackStepState::as_str,
             SolutionPackStepState::parse,
+        );
+        crate::codes::assert_codes_round_trip(
+            SolutionPackSourceKind::ALL,
+            SolutionPackSourceKind::as_str,
+            SolutionPackSourceKind::parse,
+        );
+        crate::codes::assert_codes_round_trip(
+            SolutionPackInstallState::ALL,
+            SolutionPackInstallState::as_str,
+            SolutionPackInstallState::parse,
+        );
+        crate::codes::assert_codes_round_trip(
+            SolutionPackInstallPackState::ALL,
+            SolutionPackInstallPackState::as_str,
+            SolutionPackInstallPackState::parse,
         );
         crate::codes::assert_codes_round_trip(
             RevisionStatus::ALL,

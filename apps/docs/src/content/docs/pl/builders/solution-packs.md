@@ -5,11 +5,26 @@ description: Bezpieczne sprawdzanie, planowanie, stosowanie i obsługa istnieją
 
 Pakiet rozwiązania to wersjonowane archiwum `.tar.zst` dostarczone przez wydawcę. Przygotowuje nową instalację do konkretnego zastosowania: może dostarczać Schematy, konteksty i kanały publikacji, reguły, przepływy pracy, zapisane wyszukiwania, nawigację, układ rozszerzeń, tłumaczenia etykiet, zasoby graficzne, wskazówki i opcjonalne dane przykładowe.
 
-Po zastosowaniu pakietu użytkownicy pracują z jego zasobami przez zwykłe funkcje Attricat. Nie trzeba utrzymywać działającej usługi pakietu. Pakiet nie jest właścicielem zasobów, nie synchronizuje ich ani nie usuwa ich później.
+Po zastosowaniu pakietu użytkownicy pracują z jego zasobami przez zwykłe funkcje Attricat. Nie trzeba utrzymywać działającej usługi pakietu. Pakiet nie jest właścicielem zasobów i ich nie synchronizuje. Instalację można wycofać, dopóki nic poza pakietem od niej nie zależy; zobacz [Wycofanie instalacji](#wycofanie-instalacji).
+
+Oficjalne pakiety wraz ze źródłami i przewodnikiem tworzenia własnych są w [repozytorium solution-packs](https://github.com/attricat/solution-packs) na licencji MIT.
+
+## Instalacja w przeglądarce
+
+**Zarządzanie → Rozwiązania** pokazuje pakiety oferowane przez oficjalny rejestr Attricat i pakiety zainstalowane w obszarze roboczym. Nowy obszar roboczy proponuje tę samą listę jako pierwszy krok strony powitalnej.
+
+1. Wybierz **Skonfiguruj** przy pakiecie. Zdecyduj, czy dodać jego przykładowe rekordy, a jeśli domyślny prefiks kodów jest zajęty, wybierz inny.
+2. **Sprawdź instalację** planuje pakiet bez zmieniania obszaru roboczego. Podsumowanie pokazuje, co zostanie utworzone, oraz każde rozszerzenie instalowane przez pakiet wraz z nadawanymi mu uprawnieniami. W razie konfliktów pokazuje je zamiast tego i pozwala wrócić do opcji.
+3. **Zainstaluj** działa w tle; strona pokazuje postęp każdego pakietu i można ją opuścić. Pakiet wymagający innych pakietów najpierw instaluje je po kolei i zatrzymuje się przy pierwszym błędzie. Jeśli pakiet instalowany po pierwszym potrzebuje rozszerzenia, instalacja zatrzymuje się, zanim cokolwiek nada, i pokazuje podsumowanie tego pakietu; **Kontynuuj instalację** je akceptuje.
+4. Po zakończeniu **Następne kroki** pokazują listę kontrolną i przewodnik pakietu.
+
+Oferowane i instalowane są tylko wydania sprawdzone przez rejestr, w przypiętej przez niego wersji i z przypiętym skrótem. **Spróbuj ponownie** przy zatrzymanej instalacji kontynuuje ją od pierwszego niezainstalowanego pakietu. W obszarze roboczym trwa naraz tylko jedna instalacja. Pakiety zastosowane przez CLI również pojawiają się na liście zainstalowanych.
+
+Dalsza część strony opisuje te same kroki w CLI, które stosuje dostarczone przez Ciebie archiwum.
 
 ## Zanim zaczniesz
 
-- Pobierz archiwum od zaufanego wydawcy i przeczytaj informacje o wydaniu. Attricat nie pobiera pakietów ani zawartości repozytoriów.
+- Do pracy z CLI pobierz archiwum od zaufanego wydawcy i przeczytaj informacje o wydaniu. Pakiety pobiera tylko instalacja w przeglądarce i tylko w wydaniach przypiętych w oficjalnym rejestrze.
 - Zaloguj się przez CLI do odpowiedniego obszaru roboczego. Obsługa pakietów wymaga `solution_packs.manage`, domyślnie dostępnego właścicielom i administratorom.
 - Nieznane pakiety testuj w jednorazowym obszarze roboczym, szczególnie z danymi przykładowymi.
 - Pakiet może zainstalować wymagane rozszerzenia z oficjalnego rejestru rozszerzeń Attricat. Zastosowanie pakietu instaluje je, konfiguruje, nadaje im uprawnienia i włącza je bez osobnego zatwierdzania. Zobacz [Rozszerzenia](#rozszerzenia).
@@ -156,9 +171,19 @@ Pakiet może zawierać [tłumaczenia etykiet](/pl/builders/translations/), widoc
 
 ## Ograniczenia i usuwanie
 
-Pakiety nie mogą zmieniać istniejących kontekstów ani kanałów, zmieniać członkostwa lub ról, instalować rozszerzeń spoza oficjalnego rejestru, aktualizować zainstalowanych rozszerzeń, uruchamiać wykonywalnych instalatorów, instalować wymaganych pakietów ani aktualizować istniejących Schematów, reguł, przepływów pracy czy zapisanych wyszukiwań.
+Pakiety nie mogą zmieniać istniejących kontekstów ani kanałów, zmieniać członkostwa lub ról, instalować rozszerzeń spoza oficjalnego rejestru, aktualizować zainstalowanych rozszerzeń, uruchamiać wykonywalnych instalatorów ani aktualizować istniejących Schematów, reguł, przepływów pracy czy zapisanych wyszukiwań.
 
-Nie ma odinstalowania ani wycofania całego pakietu. Administratorzy mogą edytować lub usuwać pojedyncze zasoby zwykłymi operacjami, z uwzględnieniem autoryzacji, zależności, publikacji i zasad przechowywania. Przed usunięciem sprawdź dane biznesowe; zasoby wskazane w historii zastosowania mogą być współdzielone lub zmodyfikowane.
+CLI stosuje tylko podane archiwum; instalacja w przeglądarce instaluje też wymagane pakiety z rejestru. Poza [wycofaniem instalacji](#wycofanie-instalacji) administratorzy mogą edytować lub usuwać pojedyncze zasoby zwykłymi operacjami, z uwzględnieniem autoryzacji, zależności, publikacji i zasad przechowywania.
+
+## Wycofanie instalacji
+
+**Wycofaj instalację**, na stronie zainstalowanego pakietu lub zakończonej instalacji, usuwa to, co pakiet utworzył: jego Schematy wraz z rekordami, konteksty, kanały publikacji, reguły, przepływy pracy, zapisane wyszukiwania, nawigację, wpisy układu rozszerzeń i dostarczone przez niego tłumaczenia. Zasoby ponownie użyte z wcześniejszych pakietów lub z obszaru roboczego pozostają. Pakiety zainstalowane razem z nim, na przykład wymagane przez niego pakiety, można usunąć w tym samym kroku, jeśli nic innego ich nie potrzebuje.
+
+Okno najpierw pokazuje dokładnie, co zostanie usunięte, w tym zasoby zmienione od instalacji i liczbę rekordów dodanych lub zmienionych przez użytkowników, którą potwierdzasz osobno. Jeśli obszar roboczy zmieni się w międzyczasie, wycofanie zostanie odrzucone, a okno pokaże nowy stan. Usuwane jest wszystko, co pokazano, albo nic.
+
+Wycofanie jest odrzucane, dopóki coś poza pakietem od niego zależy: inny zainstalowany pakiet, Schematy, reguły lub przepływy pracy odwołujące się do jego zasobów, konteksty dodane pod jego kontekstami, rekordy spoza pakietu powiązane z jego rekordami, rekordy objęte blokadą usuwania albo ponad 10 000 rekordów. Okno wskazuje, co blokuje wycofanie.
+
+Rozszerzenia zainstalowane przez pakiet pozostają zainstalowane; usuń je w sekcji **Rozszerzenia**, jeśli nic innego z nich nie korzysta. Rozszerzenie zachowuje ustawienia nadane przez pakiet, więc ponowna instalacja pakietu jest zablokowana, dopóki go nie usuniesz. Historia audytu pozostaje. Ponowna instalacja pakietu tworzy nowe zasoby.
 
 ## Zacznij od nowa
 

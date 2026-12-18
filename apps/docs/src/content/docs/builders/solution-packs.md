@@ -5,11 +5,26 @@ description: Inspect, plan, apply, and operate existing solution packs safely.
 
 A solution pack is a versioned `.tar.zst` archive supplied by a publisher. It sets up a new installation for a use case with blueprints, contexts and publication channels, rules, workflows, saved searches, navigation, extension layouts, label translations, presentation assets, guidance, and optional sample data.
 
-After applying a pack, users work with its resources through normal Attricat features. There is no pack service to keep running, and packs do not own, synchronize, or remove those resources later.
+After applying a pack, users work with its resources through normal Attricat features. There is no pack service to keep running, and packs do not own or synchronize those resources. An installation can be undone while nothing outside the pack depends on it; see [Undo an installation](#undo-an-installation).
+
+The official packs, with their sources and a guide to building your own, are in the MIT-licensed [solution-packs repository](https://github.com/attricat/solution-packs).
+
+## Install from the web
+
+**Manage → Solutions** lists the packs the official Attricat registry offers and those installed in the workspace. A new workspace offers the same list as the first step of its getting-started page.
+
+1. Choose **Set up** on a pack. Decide whether to add its sample records and, if its default code prefix is taken, choose another.
+2. **Review installation** plans the pack without changing the workspace. The review lists what is created and every extension the pack installs with the permissions it is granted. Conflicts are listed instead, with a way back to change the options.
+3. **Install** runs in the background; the page shows each pack's progress and can be left. A pack that needs other packs installs them first, in order, and stops at the first failure. When a pack installed after the first one needs an extension, the install pauses before granting anything and shows that pack's review; **Continue installing** accepts it.
+4. When it finishes, **Next steps** shows the pack's setup checklist and guide.
+
+Only releases that the registry has reviewed, at the version and digest it pins, are offered or installed. **Try again** on a stopped install continues it from the first pack not yet installed. One install runs at a time per workspace. Packs applied with the CLI also appear in the installed list.
+
+The rest of this page describes the same steps with the CLI, which applies an archive you supply.
 
 ## Before you start
 
-- Obtain an archive from a trusted publisher and review its release notes. Attricat does not download packs or fetch repository URLs.
+- For the CLI, obtain an archive from a trusted publisher and review its release notes. Only the web install downloads packs, and only the releases the official registry pins.
 - Authenticate the CLI to the intended workspace. Pack administration requires `solution_packs.manage`, available to owners and administrators by default.
 - Test unfamiliar packs in a disposable workspace, especially when selecting sample data.
 - A pack may install the extensions it requires from the official Attricat extension registry. Applying it installs, configures, grants permissions to, and enables them without a separate approval. See [Extensions](#extensions).
@@ -156,9 +171,19 @@ A pack can ship [label translations](/builders/translations/), shown as the `wor
 
 ## Limits and removal
 
-Packs cannot change existing contexts or channels, change membership or role grants, install extensions from anywhere but the official registry, upgrade installed extensions, run executable installers, install required packs, or update existing blueprints, rules, workflows, or saved searches.
+Packs cannot change existing contexts or channels, change membership or role grants, install extensions from anywhere but the official registry, upgrade installed extensions, run executable installers, or update existing blueprints, rules, workflows, or saved searches.
 
-There is no pack-level uninstall or rollback. Administrators may edit or remove individual resources through ordinary operations, subject to authorization, dependencies, publication, and retention rules. Review business data before deleting anything; resources referenced by application history may be shared or modified.
+The CLI applies only the archive it is given; the web install also installs required packs from the registry. Beyond [undoing an installation](#undo-an-installation), administrators may edit or remove individual resources through ordinary operations, subject to authorization, dependencies, publication, and retention rules.
+
+## Undo an installation
+
+**Undo installation**, on an installed pack's page or a finished install, removes what that pack created: its blueprints with their records, contexts, publication channels, rules, workflows, saved searches, navigation, extension layout entries, and translations it supplied. Resources it reused from earlier packs or the workspace stay. Packs installed together with it, such as the packs it needs, can be removed in the same step when nothing else needs them.
+
+The dialog first shows exactly what goes, including resources edited since installation and the number of records people added or changed, which you confirm separately. If the workspace changes after that, the undo is refused and the dialog shows the new state. Everything listed goes, or nothing does.
+
+An undo is refused while anything outside the pack depends on it: another installed pack, blueprints, rules, or workflows that refer to its resources, contexts added under its contexts, records outside it linked to its records, records under a retention hold, or more than 10,000 records. The dialog names what blocks it.
+
+Extensions the pack installed stay installed; remove them under **Extensions** if nothing else uses them. An extension keeps the settings the pack gave it, so installing the pack again is blocked until you remove that extension. Audit history stays. Installing the pack again later creates new resources.
 
 ## Start over
 

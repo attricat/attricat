@@ -50,6 +50,7 @@ mod saved_views;
 mod sessions;
 mod sign_in_metrics;
 mod solution_pack_catalog;
+mod solution_pack_installs;
 mod solution_packs;
 mod streams;
 mod system;
@@ -78,6 +79,7 @@ use crate::{
     mail::MailDelivery,
     repository::SystemRepository,
     solution_pack_extensions::OfficialExtensionReleases,
+    solution_pack_installs::SolutionPackReleases,
     solution_packs::MAX_SOLUTION_PACK_ARCHIVE_BYTES,
     storage::ObjectStore,
     telemetry::{PROMETHEUS_CONTENT_TYPE, register_request_timing, unregister_request_timing},
@@ -112,6 +114,8 @@ pub struct AppState {
     pub official_registry: GitHubRepository,
     /// Release source for extensions that solution packs install.
     pub official_extension_releases: Arc<dyn OfficialExtensionReleases>,
+    /// The solution packs the official registry lists, and their archives.
+    pub solution_pack_releases: Arc<dyn SolutionPackReleases>,
     /// Storage is injected at startup so future file routes never construct a
     /// provider client from request data.
     pub object_store: Arc<dyn ObjectStore>,

@@ -38,7 +38,7 @@ A missing or expired sign-in returns `401`. A signed-in person without the permi
 | `workflows.manage` | Creating, publishing, enabling, running, and replaying workflows. | ✓ | ✓ | | |
 | `extensions.read` | Browsing extension registries and installed extensions, with their export status, connections (without secrets), and request budgets. | ✓ | ✓ | | |
 | `extensions.manage` | Installing, configuring, granting, enabling, and removing extensions; registries, layout, secrets, operations, and connector jobs; connections, request budgets, export retries, and resyncs. | ✓ | ✓ | | |
-| `solution_packs.manage` | Inspecting, planning, and applying solution packs; presentation assets. | ✓ | ✓ | | |
+| `solution_packs.manage` | Installing, inspecting, planning, applying, and undoing solution packs; presentation assets. | ✓ | ✓ | | |
 | `files.hold` | Placing and releasing explicit retention holds on files. | ✓ | ✓ | | |
 | `records.unlock` | Overriding status controls: unlocking a record whose status locks it, to any status, outside the blueprint's transitions, and making a transition that separation of duties would leave to someone else. | ✓ | ✓ | | |
 

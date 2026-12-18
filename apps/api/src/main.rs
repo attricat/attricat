@@ -28,7 +28,10 @@ use api::{
     solution_pack_extensions::{
         LocalExtensionReleases, OfficialExtensionRegistry, OfficialExtensionReleases,
     },
-    solution_pack_housekeeping,
+    solution_pack_housekeeping, solution_pack_install_worker,
+    solution_pack_installs::{
+        LocalSolutionPacks, OfficialSolutionPacks, SolutionPackReleases, SolutionPackSources,
+    },
     task_worker::{self, TaskHandlerRegistry},
     telemetry::{init_metrics, init_tracing},
     usage_maintenance, workflow_runtime, workspace_deletion, workspace_export_worker,
@@ -302,6 +305,14 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             )),
         };
 
+    let solution_pack_releases: Arc<dyn SolutionPackReleases> = match extensions.local_packs_dir {
+        Some(directory) => Arc::new(LocalSolutionPacks::new(directory)),
+        None => Arc::new(OfficialSolutionPacks::new(
+            registry.clone(),
+            official_registry.clone(),
+        )),
+    };
+
     // One query cache shared by request handlers and background workers.
     // With CACHE_BACKEND=redis, replicas also share cached values and
     // extension network rate limits; Redis failures degrade to process
@@ -408,6 +419,17 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         blueprint_migration_worker::BlueprintMigrationBatchTaskHandler::with_config(
             task_repository.clone(),
             blueprint_migration_config,
+        ),
+    ));
+
+    task_handlers.push(Arc::new(
+        solution_pack_install_worker::SolutionPackInstallTaskHandler::new(
+            task_repository.clone(),
+            SolutionPackSources {
+                packs: solution_pack_releases.clone(),
+                extensions: official_extension_releases.clone(),
+                object_store: object_store.clone(),
+            },
         ),
     ));
 
@@ -520,6 +542,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 .with_upload_scanning(upload_scanning),
             agent_provider,
             official_extension_releases,
+            solution_pack_releases,
             registry,
             official_registry,
             object_store,

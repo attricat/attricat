@@ -27,10 +27,11 @@ pub enum TaskKind {
     ExtensionOperationRunV1,
     RecordImportV1,
     WorkspaceExportV1,
+    SolutionPackInstallV1,
 }
 
 impl TaskKind {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::AgentRunV1,
         Self::EventDeliveryV1,
         Self::WorkflowRunV1,
@@ -39,6 +40,7 @@ impl TaskKind {
         Self::ExtensionOperationRunV1,
         Self::RecordImportV1,
         Self::WorkspaceExportV1,
+        Self::SolutionPackInstallV1,
     ];
 
     /// Kinds that keep running while the operator has the workspace
@@ -56,6 +58,7 @@ impl TaskKind {
             Self::ExtensionOperationRunV1 => "extension_operation_run.v1",
             Self::RecordImportV1 => "record_import.v1",
             Self::WorkspaceExportV1 => "workspace_export.v1",
+            Self::SolutionPackInstallV1 => "solution_pack_install.v1",
         }
     }
 
@@ -77,6 +80,9 @@ impl TaskKind {
             // Each uploaded part commits the archive's progress, so a retry
             // resumes after the last part.
             Self::WorkspaceExportV1 => TaskPolicy::new(60, 8, false, false),
+            // Every plan step commits with its own evidence, so a reclaimed
+            // install resumes where it stopped.
+            Self::SolutionPackInstallV1 => TaskPolicy::new(30, 5, false, false),
         }
     }
 }
@@ -104,6 +110,7 @@ impl FromStr for TaskKind {
             "extension_operation_run.v1" => Ok(Self::ExtensionOperationRunV1),
             "record_import.v1" => Ok(Self::RecordImportV1),
             "workspace_export.v1" => Ok(Self::WorkspaceExportV1),
+            "solution_pack_install.v1" => Ok(Self::SolutionPackInstallV1),
             _ => Err(ParseTaskKindError(value.to_owned())),
         }
     }

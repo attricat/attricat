@@ -18,9 +18,10 @@ mod application;
 mod checks;
 mod extensions;
 mod inspection;
+pub(crate) mod installs;
 mod planning;
 mod sample_data;
-mod workspace_settings;
+pub(crate) mod workspace_settings;
 
 const SAMPLE: &[u8] = br#"{"format_version":1,"kind":"solution_pack_sample_data","classification":"synthetic","records":[{"key":"sample-records/navy-shirt","blueprint":"blueprints/product","facts":[{"attribute":"blueprints/product/attributes/name","value":"Sample Navy Shirt"}],"relationships":[]}]}"#;
 pub(crate) const PRODUCT_BLUEPRINT: &[u8] = br#"
@@ -523,7 +524,7 @@ fn archive_with_both_workspace_settings(extension_layout_first: bool) -> Vec<u8>
     zstd::stream::encode_all(Cursor::new(tar_bytes), 0).unwrap()
 }
 
-fn archive_with_explore_navigation() -> Vec<u8> {
+pub(crate) fn archive_with_explore_navigation() -> Vec<u8> {
     archive_with_explore_navigation_roles(&[])
 }
 

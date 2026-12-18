@@ -25,6 +25,7 @@ import {
   ProfileIcon,
   ReusableAttributeIcon,
   RuleIcon,
+  SolutionPackIcon,
   SystemHealthIcon,
   WorkflowIcon,
   WorkspaceIcon,
@@ -228,6 +229,20 @@ const animatedNavigationIcons = new Map<LucideIcon, AnimatedIcon>([
           d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"
           variants={wiggle(10)}
         />
+      ),
+    },
+  ],
+  // The box is lifted.
+  [
+    SolutionPackIcon,
+    {
+      body: (
+        <m.g variants={lift()}>
+          <path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" />
+          <path d="M12 22V12" />
+          <polyline points="3.29 7 12 12 20.71 7" />
+          <path d="m7.5 4.27 9 5.15" />
+        </m.g>
       ),
     },
   ],

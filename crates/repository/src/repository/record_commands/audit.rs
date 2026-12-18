@@ -17,7 +17,7 @@ pub(super) fn tag_changes(before: &[String], after: &[String]) -> (Vec<String>, 
 impl AttricatRepository {
     /// A `record.created`, `record.updated` or `record.deleted` event for
     /// `record`.
-    pub(super) fn record_mutation_event(
+    pub(in super::super) fn record_mutation_event(
         &self,
         event_type: &str,
         record: &Record,
