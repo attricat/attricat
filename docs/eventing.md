@@ -31,6 +31,17 @@ claiming the same active delivery. A lease that expires is eligible to be
 claimed again. Completion and retry updates are conditional on the lease owner,
 so a late worker cannot acknowledge a lease now owned by another worker.
 
+Each poll first asks, in one statement per handler, which workspaces have an
+event after the handler's watermark or a delivery it can claim now
+(`workspaces_with_unread_events`, `workspaces_with_claimable_deliveries`),
+and visits only those. Extension event intake and the rule and workflow
+schedulers do the same (`workspaces_with_due_rule_schedules`,
+`workspaces_with_due_workflow_schedules`), so an idle workspace costs no
+statement per tick and a busy one is reached without first polling every idle
+workspace. `event_deliveries_open_consumer_idx` keeps both a workspace's claim
+and the claimable-delivery check from reading past another workspace's
+backlog.
+
 ## Envelope and producer contract
 
 The durable envelope has these fields:

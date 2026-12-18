@@ -1861,7 +1861,26 @@ async fn a_record_run_does_not_stop_a_scheduled_run(pool: PgPool) {
         .await
         .unwrap();
     };
+    let system = AttricatRepository::system(pool.clone());
+    assert!(
+        system
+            .workspaces_with_due_rule_schedules()
+            .await
+            .unwrap()
+            .is_empty(),
+        "an hourly cursor is not due yet"
+    );
     due(pool.clone()).await;
+    assert_eq!(
+        system
+            .workspaces_with_due_rule_schedules()
+            .await
+            .unwrap()
+            .into_iter()
+            .collect::<Vec<_>>(),
+        vec![BOOTSTRAP_WORKSPACE_ID.parse::<Uuid>().unwrap()],
+        "the scheduler finds the workspace with a due cursor"
+    );
 
     assert_eq!(repository.schedule_rule_runs().await.unwrap(), 1);
 

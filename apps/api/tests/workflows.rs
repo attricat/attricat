@@ -1881,3 +1881,76 @@ async fn a_manual_run_waiting_for_an_enable_runs_the_enabled_revision(pool: PgPo
     run.await.unwrap().unwrap().error_for_status().unwrap();
     server.abort();
 }
+
+/// The scheduler asks once per tick which workspaces have a due cursor, so an
+/// idle tick does not grow with the number of workspaces.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn the_scheduler_finds_workspaces_with_due_workflow_schedules(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let blueprint = create_blueprint(
+        &client,
+        &base_url,
+        "format_version: 1\ncode: scheduled_target\nname: Scheduled target\nkind: record\nviews:\n  dropdown_option:\n    type: dropdown_option\n    fields: [title]\nattributes:\n  - code: title\n    value_type: string\n",
+    )
+    .await;
+    let record = create_record(&client, &base_url, &blueprint).await;
+    let definition = format!(
+        "format_version: 2\ncode: hourly_retag\nname: Hourly retag\ntriggers:\n  - type: schedule\n    cron: '0 0 * * * *'\n    timezone: UTC\n    target_record_id: '{}'\nactions:\n  - type: system_tags_add\n    tags: [hourly]",
+        record["id"].as_str().unwrap()
+    );
+    let workflow: Value = client
+        .post(format!("{base_url}/workflows"))
+        .json(&json!({ "definition": definition }))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let workflow_id = workflow["id"].as_str().unwrap();
+    for step in ["publish", "enable"] {
+        client
+            .post(format!(
+                "{base_url}/workflows/{workflow_id}/versions/1/{step}"
+            ))
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap();
+    }
+    let system = AttricatRepository::system(pool.clone());
+    let workspace: Uuid = support::BOOTSTRAP_WORKSPACE_ID.parse().unwrap();
+    // A full pass creates the cursor, at the next hour.
+    system
+        .for_workspace(workspace)
+        .schedule_workflow_runs()
+        .await
+        .unwrap();
+    assert!(
+        system
+            .workspaces_with_due_workflow_schedules()
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    sqlx::query(
+        "UPDATE workflow_schedule_states SET next_run_at = clock_timestamp() - interval '1 second'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        system
+            .workspaces_with_due_workflow_schedules()
+            .await
+            .unwrap()
+            .into_iter()
+            .collect::<Vec<_>>(),
+        vec![workspace]
+    );
+    server.abort();
+}

@@ -115,6 +115,25 @@ fn safe_snapshot(
 
 const PROJECTION: &str = "id,extension_id,installed_release_id,operation_id,interval_seconds,next_at,enabled,paused_reason,created_at,updated_at";
 
+impl<S: super::RepositoryScope> AttricatRepository<S> {
+    /// Workspaces holding anything the extension coordinator's periodic
+    /// sweep looks after: operation runs and artifacts, operation schedules
+    /// and connector jobs. Asked once per pass, so the sweep skips the
+    /// workspaces that have never used extension operations.
+    pub async fn workspaces_with_extension_operations(
+        &self,
+    ) -> Result<std::collections::HashSet<Uuid>, RepositoryError> {
+        Ok(sqlx::query_scalar(
+            // no-workspace-filter: background scheduling returns only workspace ids; each is then visited through a workspace-scoped repository
+            "SELECT w.id FROM workspaces w WHERE w.deleted_at IS NULL AND (EXISTS (SELECT 1 FROM extension_operation_runs r WHERE r.workspace_id = w.id) OR EXISTS (SELECT 1 FROM extension_operation_artifacts a WHERE a.workspace_id = w.id) OR EXISTS (SELECT 1 FROM extension_operation_schedules s WHERE s.workspace_id = w.id) OR EXISTS (SELECT 1 FROM blueprint_connector_jobs j WHERE j.workspace_id = w.id AND j.code IS NOT NULL))",
+        )
+        .fetch_all(&self.pool)
+        .await?
+        .into_iter()
+        .collect())
+    }
+}
+
 impl AttricatRepository {
     pub async fn create_extension_operation_schedule(
         &self,

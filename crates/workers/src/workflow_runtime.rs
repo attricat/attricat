@@ -15,7 +15,7 @@ use attricat_domain::states::RunStatus;
 use attricat_repository::round_trips::measure;
 use serde_json::Value;
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -189,6 +189,19 @@ pub fn start_schedule_coordinator(
                         (Vec::new(), DISCOVERY_ERROR_BACKOFF)
                     }
                 };
+                // One statement finds every workspace with a due cursor, so
+                // an idle tick does not grow with the number of workspaces.
+                let due = if workspaces.is_empty() {
+                    HashSet::new()
+                } else {
+                    repository
+                        .workspaces_with_due_workflow_schedules()
+                        .await
+                        .unwrap_or_else(|error| {
+                            tracing::error!(%error, "workflow schedule poll failed");
+                            HashSet::new()
+                        })
+                };
                 for workspace in workspaces {
                     let scoped = repository.for_workspace(workspace);
                         // A full pass schedules every workflow of a
@@ -208,15 +221,10 @@ pub fn start_schedule_coordinator(
                         // enabled before cursors were created on enable.
                         let full = retry_ready
                             && last_full.is_none_or(|last| last.elapsed() >= FULL_SCHEDULE_PASS);
-                        let run = if full {
-                            Ok(true)
+                        let result = if full || due.contains(&workspace) {
+                            scoped.schedule_workflow_runs().await.map(drop)
                         } else {
-                            scoped.workflow_schedules_due().await
-                        };
-                        let result = match run {
-                            Ok(true) => scoped.schedule_workflow_runs().await.map(drop),
-                            Ok(false) => Ok(()),
-                            Err(error) => Err(error),
+                            Ok(())
                         };
                         if let Err(error) = &result {
                             tracing::error!(%error, "workflow schedule poll failed");

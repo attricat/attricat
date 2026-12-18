@@ -436,19 +436,6 @@ impl AttricatRepository {
         }
     }
 
-    /// Whether any enabled workflow's schedule cursor is due. Schedulers check
-    /// this first so an idle tick costs one statement; a periodic full pass
-    /// still creates cursors that predate enable-time creation.
-    pub async fn workflow_schedules_due(&self) -> Result<bool, RepositoryError> {
-        Ok(sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM workflow_schedule_states s JOIN workflow_lifecycles l ON l.workflow_id = s.workflow_id AND l.workspace_id = s.workspace_id AND l.enabled_version = s.workflow_version WHERE s.workspace_id = $1 AND s.next_run_at <= $2)",
-        )
-        .bind(self.workspace_id.0)
-        .bind(Utc::now())
-        .fetch_one(&self.pool)
-        .await?)
-    }
-
     /// Advances schedule cursors; it is a producer only. Each created run and
     /// task envelope is committed together, while active task/run state keeps
     /// the existing no-overlap semantics.
@@ -634,6 +621,26 @@ fn workflow_trigger_matches(trigger: &attricat_workflow::Trigger, event: &Domain
             super::workflow_actions::workflow_event_path(&event.payload, key)
                 .is_some_and(|actual| actual == expected)
         })
+}
+
+impl<S: super::RepositoryScope> AttricatRepository<S> {
+    /// Workspaces with a due schedule cursor of an enabled workflow. The
+    /// scheduler asks this once per tick instead of asking every workspace;
+    /// its periodic full pass still creates cursors that predate
+    /// enable-time creation.
+    pub async fn workspaces_with_due_workflow_schedules(
+        &self,
+    ) -> Result<std::collections::HashSet<Uuid>, RepositoryError> {
+        Ok(sqlx::query_scalar(
+            // no-workspace-filter: background scheduling returns only workspace ids; each is then visited through a workspace-scoped repository
+            "SELECT DISTINCT s.workspace_id FROM workflow_schedule_states s JOIN workflow_lifecycles l ON l.workflow_id = s.workflow_id AND l.workspace_id = s.workspace_id AND l.enabled_version = s.workflow_version WHERE s.next_run_at <= $1",
+        )
+        .bind(Utc::now())
+        .fetch_all(&self.pool)
+        .await?
+        .into_iter()
+        .collect())
+    }
 }
 
 #[cfg(test)]

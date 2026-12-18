@@ -215,14 +215,36 @@ async fn dispatch_handler(
     if publish_health {
         state.last_health = Some(std::time::Instant::now());
     }
-    for workspace_id in repository.polled_workspace_ids().await?.as_ref().clone() {
-        let repository = repository.for_workspace(workspace_id);
+    let workspaces = repository.polled_workspace_ids().await?;
+    // A new consumer starts at the high-water mark, so register it before
+    // anything else delays that.
+    for &workspace_id in workspaces.iter() {
         if !state.registered.contains(&workspace_id) {
-            repository.ensure_event_consumer(handler.name()).await?;
+            repository
+                .for_workspace(workspace_id)
+                .ensure_event_consumer(handler.name())
+                .await?;
             state.registered.insert(workspace_id);
         }
+    }
+    // Two statements find the workspaces with work, so an idle tick does not
+    // grow with the number of workspaces and a busy workspace is reached
+    // without first polling every idle one.
+    let mut busy = repository
+        .workspaces_with_unread_events(handler.name())
+        .await?;
+    busy.extend(
+        repository
+            .workspaces_with_claimable_deliveries(handler.name())
+            .await?,
+    );
+    for &workspace_id in workspaces.iter() {
+        let repository = repository.for_workspace(workspace_id);
         if publish_health {
             record_delivery_health(&repository, workspace_id).await?;
+        }
+        if !busy.contains(&workspace_id) {
+            continue;
         }
         for _ in 0..MAX_DELIVERIES_PER_TICK {
             let Some(delivery) = repository

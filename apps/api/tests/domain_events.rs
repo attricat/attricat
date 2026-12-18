@@ -706,3 +706,119 @@ async fn dead_letter_can_be_replayed_without_changing_event(pool: sqlx::PgPool) 
         ("pending".to_owned(), 5, "context.created.v1".to_owned())
     );
 }
+
+/// Background loops ask once per pass which workspaces have work, so idle
+/// workspaces cost nothing: only a workspace with an event after the
+/// consumer's watermark, or a delivery the consumer can claim now, is named.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn only_workspaces_with_event_work_are_polled(pool: sqlx::PgPool) {
+    const CONSUMER: &str = "test.busy_workspaces";
+    let system = AttricatRepository::system(pool.clone());
+    let busy: Uuid = support::BOOTSTRAP_WORKSPACE_ID.parse().unwrap();
+    let idle = Uuid::new_v4();
+    sqlx::query("INSERT INTO workspaces (id, slug, name, login_identifier) VALUES ($1, 'idle-events', 'Idle', 'idle-events.example')")
+        .bind(idle)
+        .execute(&pool)
+        .await
+        .unwrap();
+    system.initialize_workspace(idle).await.unwrap();
+    for workspace in [busy, idle] {
+        system
+            .for_workspace(workspace)
+            .ensure_event_consumer(CONSUMER)
+            .await
+            .unwrap();
+    }
+    assert!(
+        system
+            .workspaces_with_unread_events(CONSUMER)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    sqlx::query("INSERT INTO domain_events (id, workspace_id, event_type, aggregate_kind, aggregate_id, correlation_id, source_kind, source_name, payload) VALUES ($1, $2, 'context.created.v1', 'context', $3, $4, 'api', 'attricat_api', '{}'::jsonb)")
+        .bind(Uuid::new_v4())
+        .bind(busy)
+        .bind(Uuid::new_v4())
+        .bind(Uuid::new_v4())
+        .execute(&pool)
+        .await
+        .unwrap();
+    let unread = system
+        .workspaces_with_unread_events(CONSUMER)
+        .await
+        .unwrap();
+    assert_eq!(unread.into_iter().collect::<Vec<_>>(), vec![busy]);
+
+    // Claiming moves the watermark; the leased delivery is not claimable
+    // until its lease runs out.
+    let repository = system.for_workspace(busy);
+    let delivery = repository
+        .claim_event_delivery(
+            CONSUMER,
+            &[CONTEXT_CREATED_V1],
+            "owner",
+            Duration::from_secs(30),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(
+        system
+            .workspaces_with_unread_events(CONSUMER)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        system
+            .workspaces_with_claimable_deliveries(CONSUMER)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    sqlx::query(
+        "UPDATE event_deliveries SET lease_until = clock_timestamp() - interval '1 second'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let claimable = system
+        .workspaces_with_claimable_deliveries(CONSUMER)
+        .await
+        .unwrap();
+    assert_eq!(claimable.into_iter().collect::<Vec<_>>(), vec![busy]);
+    let retry = repository
+        .claim_event_delivery(
+            CONSUMER,
+            &[CONTEXT_CREATED_V1],
+            "recovery",
+            Duration::from_secs(30),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(retry.event.id, delivery.event.id);
+    repository.complete_event_delivery(&retry).await.unwrap();
+    assert!(
+        system
+            .workspaces_with_claimable_deliveries(CONSUMER)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    // Another consumer of the same workspace has its own watermark.
+    system
+        .for_workspace(busy)
+        .ensure_event_consumer("test.other_consumer")
+        .await
+        .unwrap();
+    assert!(
+        system
+            .workspaces_with_unread_events("test.other_consumer")
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}

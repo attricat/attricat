@@ -15,7 +15,11 @@ use crate::{
 use async_trait::async_trait;
 use attricat_repository::round_trips::measure;
 use chrono::Utc;
-use std::{collections::HashMap, sync::Arc, time::Instant};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+    time::Instant,
+};
 use tokio::sync::watch;
 use uuid::Uuid;
 
@@ -279,26 +283,34 @@ pub fn start_schedule_coordinator(
                         (Vec::new(), DISCOVERY_ERROR_BACKOFF)
                     }
                 };
+                // One statement finds every workspace with a due cursor, so
+                // an idle tick does not grow with the number of workspaces.
+                let due = if workspaces.is_empty() {
+                    HashSet::new()
+                } else {
+                    repository
+                        .workspaces_with_due_rule_schedules()
+                        .await
+                        .unwrap_or_else(|error| {
+                            tracing::error!(%error, "rule schedule poll failed");
+                            HashSet::new()
+                        })
+                };
                 for workspace in workspaces {
                     let scoped = repository.for_workspace(workspace);
                     // The first pass schedules every rule of a workspace;
-                    // afterwards an idle tick only checks whether any
-                    // schedule cursor is due. A workspace counts as prepared
-                    // once that first full pass succeeds; a failure is
-                    // retried after a per-workspace backoff.
+                    // afterwards a tick runs only workspaces with a due
+                    // schedule cursor. A workspace counts as prepared once
+                    // that first full pass succeeds; a failure is retried
+                    // after a per-workspace backoff.
                     let first = !prepared.contains_key(&workspace);
                     if first && !backoff.ready(workspace, Instant::now()) {
                         continue;
                     }
-                    let run = if first {
-                        Ok(true)
+                    let result = if first || due.contains(&workspace) {
+                        scoped.schedule_rule_runs().await.map(drop)
                     } else {
-                        scoped.rule_schedules_due().await
-                    };
-                    let result = match run {
-                        Ok(true) => scoped.schedule_rule_runs().await.map(drop),
-                        Ok(false) => Ok(()),
-                        Err(error) => Err(error),
+                        Ok(())
                     };
                     if let Err(error) = &result {
                         tracing::error!(%error, "rule schedule poll failed");

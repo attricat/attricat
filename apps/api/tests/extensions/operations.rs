@@ -295,7 +295,16 @@ async fn operation_http_routes_start_list_and_cancel_without_exposing_input(pool
 async fn operation_schedules_are_workspace_scoped_and_occurrences_deduplicated(pool: sqlx::PgPool) {
     use api::repository::CreateExtensionOperationSchedule;
     let workspace = Uuid::from_u128(0x00000000000040008000000000000002);
-    let repository = AttricatRepository::system(pool.clone()).for_workspace(workspace);
+    let system = AttricatRepository::system(pool.clone());
+    let repository = system.for_workspace(workspace);
+    // The coordinator's sweep skips workspaces without operation state.
+    assert!(
+        system
+            .workspaces_with_extension_operations()
+            .await
+            .unwrap()
+            .is_empty()
+    );
     let store = Arc::new(FakeObjectStore::available());
     ExtensionInstaller::new(repository.clone(), store.clone())
         .install("test", &operation_release_archive("acme.schedule"))
@@ -320,6 +329,15 @@ async fn operation_schedules_are_workspace_scoped_and_occurrences_deduplicated(p
         .await
         .unwrap();
     assert!(schedule.enabled);
+    assert_eq!(
+        system
+            .workspaces_with_extension_operations()
+            .await
+            .unwrap()
+            .into_iter()
+            .collect::<Vec<_>>(),
+        vec![workspace]
+    );
     let (base, server) = start_server_with_object_store(pool.clone(), store).await;
     let response = authenticated_client()
         .get(format!("{base}/extension-operation-schedules"))

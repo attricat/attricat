@@ -887,6 +887,24 @@ pub fn start_event_delivery_coordinator(
                 }
             }
             measure("worker:extension_coordinator", async {
+                // One statement finds the workspaces with events to take in,
+                // so idle workspaces cost nothing between sweeps.
+                let unread = repository
+                    .workspaces_with_unread_events(WASM_EVENT_CONSUMER)
+                    .await
+                    .unwrap_or_else(|error| {
+                        tracing::error!(%error, "extension event-delivery intake failed");
+                        Default::default()
+                    });
+                // Likewise for the periodic sweep. When the question fails,
+                // every workspace is swept as before.
+                let with_operations = repository
+                    .workspaces_with_extension_operations()
+                    .await
+                    .map_err(|error| {
+                        tracing::error!(%error, "extension operation sweep failed");
+                    })
+                    .ok();
                 for workspace_id in repository
                     .polled_workspace_ids()
                     .await
@@ -894,8 +912,19 @@ pub fn start_event_delivery_coordinator(
                     .unwrap_or_default()
                 {
                     let state = workspaces.entry(workspace_id).or_default();
-                    let result =
-                        coordinate_workspace(&repository, &object_store, workspace_id, state).await;
+                    let result = coordinate_workspace(
+                        &repository,
+                        &object_store,
+                        workspace_id,
+                        state,
+                        Pending {
+                            events: unread.contains(&workspace_id),
+                            operations: with_operations
+                                .as_ref()
+                                .is_none_or(|workspaces| workspaces.contains(&workspace_id)),
+                        },
+                    )
+                    .await;
                     if let Err(error) = result {
                         tracing::error!(%error, "extension event-delivery intake failed");
                     }

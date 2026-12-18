@@ -365,18 +365,6 @@ impl AttricatRepository {
         Ok(dependents)
     }
 
-    /// Whether any enabled rule's schedule cursor is due. Schedulers check
-    /// this first so an idle tick costs one statement.
-    pub async fn rule_schedules_due(&self) -> Result<bool, RepositoryError> {
-        Ok(sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM rule_schedule_states s JOIN rule_lifecycles l ON l.rule_id = s.rule_id AND l.workspace_id = s.workspace_id AND l.current_version = s.rule_version AND l.enabled WHERE s.workspace_id = $1 AND s.next_run_at <= $2)",
-        )
-        .bind(self.workspace_id.0)
-        .bind(Utc::now())
-        .fetch_one(&self.pool)
-        .await?)
-    }
-
     /// Materialize due cron occurrences as durable runs. The occurrence timestamp is the
     /// idempotency key, while schedule state is the only timer/cursor held by the system.
     pub async fn schedule_rule_runs(&self) -> Result<u64, RepositoryError> {
@@ -914,4 +902,24 @@ fn changed_relationship_targets(event: &DomainEvent, attribute_code: &str) -> Ve
     targets.sort();
     targets.dedup();
     targets
+}
+
+impl<S: RepositoryScope> AttricatRepository<S> {
+    /// Workspaces with a due schedule cursor of an enabled rule's current
+    /// revision. The scheduler asks this once per tick instead of asking
+    /// every workspace, so an idle tick costs one statement however many
+    /// workspaces there are.
+    pub async fn workspaces_with_due_rule_schedules(
+        &self,
+    ) -> Result<std::collections::HashSet<Uuid>, RepositoryError> {
+        Ok(sqlx::query_scalar(
+            // no-workspace-filter: background scheduling returns only workspace ids; each is then visited through a workspace-scoped repository
+            "SELECT DISTINCT s.workspace_id FROM rule_schedule_states s JOIN rule_lifecycles l ON l.rule_id = s.rule_id AND l.workspace_id = s.workspace_id AND l.current_version = s.rule_version AND l.enabled WHERE s.next_run_at <= $1",
+        )
+        .bind(Utc::now())
+        .fetch_all(&self.pool)
+        .await?
+        .into_iter()
+        .collect())
+    }
 }

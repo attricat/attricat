@@ -1,7 +1,7 @@
 use crate::persistence_rows::{Db, IntoDomain};
 use async_trait::async_trait;
 use sqlx::AssertSqlSafe;
-use std::time::Duration;
+use std::{collections::HashSet, time::Duration};
 
 const EVENT_DELIVERY_MATERIALIZATION_BATCH_SIZE: i64 = 100;
 /// How long background loops share one read of the active workspace ids.
@@ -609,6 +609,43 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
                 || self.active_workspace_ids(),
             )
             .await
+    }
+
+    /// Workspaces with an event after `consumer_name`'s watermark. A
+    /// background loop asks this once per pass instead of asking every
+    /// workspace, so an idle installation with many workspaces costs one
+    /// query per pass rather than one or two per workspace.
+    pub async fn workspaces_with_unread_events(
+        &self,
+        consumer_name: &str,
+    ) -> Result<HashSet<Uuid>, RepositoryError> {
+        Ok(sqlx::query_scalar(
+            // no-workspace-filter: background scheduling returns only workspace ids; each is then visited through a workspace-scoped repository
+            "SELECT c.workspace_id FROM event_consumers c WHERE c.name = $1 AND EXISTS (SELECT 1 FROM domain_events e WHERE e.workspace_id = c.workspace_id AND e.sequence > c.watermark)",
+        )
+        .bind(consumer_name)
+        .fetch_all(&self.pool)
+        .await?
+        .into_iter()
+        .collect())
+    }
+
+    /// Workspaces where `consumer_name` has a delivery that
+    /// [`AttricatRepository::claim_event_delivery`] would claim now: one due
+    /// for its first or next attempt, or one whose lease ran out.
+    pub async fn workspaces_with_claimable_deliveries(
+        &self,
+        consumer_name: &str,
+    ) -> Result<HashSet<Uuid>, RepositoryError> {
+        Ok(sqlx::query_scalar(
+            // no-workspace-filter: background scheduling returns only workspace ids; each is then visited through a workspace-scoped repository
+            "SELECT c.workspace_id FROM event_consumers c WHERE c.name = $1 AND EXISTS (SELECT 1 FROM event_deliveries d WHERE d.consumer_id = c.id AND d.task_id IS NULL AND ((d.status = 'pending' AND d.next_attempt_at <= clock_timestamp()) OR (d.status = 'leased' AND d.lease_until <= clock_timestamp())))",
+        )
+        .bind(consumer_name)
+        .fetch_all(&self.pool)
+        .await?
+        .into_iter()
+        .collect())
     }
 }
 

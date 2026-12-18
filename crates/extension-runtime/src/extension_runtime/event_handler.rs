@@ -550,13 +550,17 @@ pub(super) async fn coordinate_workspace(
     object_store: &Arc<dyn ObjectStore>,
     workspace_id: Uuid,
     state: &mut CoordinatedWorkspace,
+    pending: Pending,
 ) -> Result<(), RepositoryError> {
     let scoped = repository.for_workspace(workspace_id);
-    if state
+    let sweep_due = state
         .last_sweep
-        .is_none_or(|last| last.elapsed() >= COORDINATOR_SWEEP_INTERVAL)
-    {
+        .is_none_or(|last| last.elapsed() >= COORDINATOR_SWEEP_INTERVAL);
+    if sweep_due {
         state.last_sweep = Some(Instant::now());
+    }
+    // A workspace that never used extension operations has nothing to sweep.
+    if sweep_due && pending.operations {
         // Incomplete operation output has no committed object key; this
         // periodic lifecycle sweep makes interrupted streams unavailable even
         // when no subsequent operation task runs.
@@ -571,9 +575,30 @@ pub(super) async fn coordinate_workspace(
         scoped.produce_due_extension_operation_schedules().await?;
         scoped.produce_due_blueprint_connector_jobs().await?;
     }
+    intake(&scoped, state, pending.events).await
+}
+
+/// What the coordinator found waiting in one workspace.
+pub(super) struct Pending {
+    /// Events after the intake consumer's watermark.
+    pub(super) events: bool,
+    /// Extension operation state the periodic sweep looks after.
+    pub(super) operations: bool,
+}
+
+async fn intake(
+    scoped: &AttricatRepository,
+    state: &mut CoordinatedWorkspace,
+    has_unread_events: bool,
+) -> Result<(), RepositoryError> {
     if !state.registered {
         scoped.ensure_event_consumer(WASM_EVENT_CONSUMER).await?;
         state.registered = true;
+    }
+    // A consumer created just now starts at the high-water mark, so it was
+    // not behind when the coordinator looked.
+    if !has_unread_events {
+        return Ok(());
     }
     let event_types = scoped.enabled_extension_event_types().await?;
     scoped
