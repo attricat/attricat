@@ -313,11 +313,10 @@ async fn a_slow_provider_is_called_once_and_its_late_answer_is_kept(pool: sqlx::
         .unwrap();
     assert_eq!(ask().await["incomplete"], true);
     // Asking again, as the web app does, waits for the running call instead
-    // of starting another.
+    // of starting another: the provider's call count below proves it. A
+    // wall-clock bound here failed when the whole suite loaded the machine.
     for _ in 0..3 {
-        let started = std::time::Instant::now();
         assert_eq!(ask().await["incomplete"], true);
-        assert!(started.elapsed() < std::time::Duration::from_secs(1));
     }
     lock.commit().await.unwrap();
 
