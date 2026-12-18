@@ -370,7 +370,7 @@ export default async () => {
     await page.waitForURL(`${e2eWebUrl}/login/${e2eLoginIdentifier}`);
     await page.getByLabel('Email').fill(bootstrapOwnerEmail);
     await page.getByLabel('Password').fill(bootstrapOwnerPassword);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(`${e2eWebUrl}/`);
     await provisionUser(context, fixtureEmail, fixturePassword);
     await provisionUser(context, resetEmail, resetPassword);

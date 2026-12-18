@@ -25,7 +25,7 @@ const withClientConfig = async (
 const signInAsFixture = async (page: Page) => {
   await page.getByLabel('Email').fill('fixture@example.test');
   await page.getByLabel('Password').fill('e2e-only-fixture-password');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Account' })).toBeVisible();
 };
 

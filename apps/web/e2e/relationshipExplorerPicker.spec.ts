@@ -303,6 +303,11 @@ test('a record created for a scoped relationship starts in its scope', async ({
   await expect(
     explorer.getByRole('complementary', { name: barName }),
   ).toBeVisible();
+  // The Explorer looks the new record up before selecting it; until then the
+  // bar still counts Hammer alone.
+  await expect(
+    explorer.getByRole('checkbox', { name: 'Select Saw' }),
+  ).toBeChecked();
 
   // A single-target field replaces its earlier choice with the new record.
   await Promise.all([

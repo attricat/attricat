@@ -9,7 +9,7 @@ test('signs in and signs out through browser cookies', async ({ page }) => {
   // An account in one workspace needs no identifier.
   await page.getByLabel('Email').fill('fixture@example.test');
   await page.getByLabel('Password').fill('e2e-only-fixture-password');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('button', { name: 'Account' })).toBeVisible();
 
@@ -32,7 +32,7 @@ test('returns to an authenticated deep link after sign in', async ({
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Email').fill('fixture@example.test');
   await page.getByLabel('Password').fill('e2e-only-fixture-password');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
   await expect(page).toHaveURL(
     /\/manage\/data-health\?staleAfterDays=45#freshness$/,
@@ -55,7 +55,7 @@ test('signs in again and returns to the page after the session ends', async ({
     await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByLabel('Email').fill('fixture@example.test');
     await page.getByLabel('Password').fill('e2e-only-fixture-password');
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   };
   await page.context().clearCookies();
   // Signing in as soon as the form shows, as a person might.
@@ -140,6 +140,6 @@ test('resets a password using a Mailpit-delivered one-time link', async ({
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Email').fill('reset@example.test');
   await page.getByLabel('Password').fill('new-e2e-reset-password');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
 });

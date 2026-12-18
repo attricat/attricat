@@ -363,7 +363,7 @@ export const signInAsMember = async (browser: Browser, roleCode: string) => {
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Email').fill(member.email);
   await page.getByLabel('Password').fill(member.password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   return page;
 };
