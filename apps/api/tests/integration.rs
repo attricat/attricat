@@ -133,6 +133,7 @@ mod workflows;
 mod workspace_controls;
 mod workspace_custom_roles;
 mod workspace_isolation;
+mod workspace_lifecycle;
 mod workspace_members_invitations;
 mod workspace_pool_strategy;
 mod workspace_tenancy;

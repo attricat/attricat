@@ -223,17 +223,17 @@ fn every_route_parameter_has_a_fixture() {
 }
 
 /// One workspace's data, by the key [`param`] uses.
-struct Seed {
-    ids: BTreeMap<&'static str, Uuid>,
+pub(crate) struct Seed {
+    pub(crate) ids: BTreeMap<&'static str, Uuid>,
 }
 
 impl Seed {
-    fn id(&self, key: &str) -> Uuid {
+    pub(crate) fn id(&self, key: &str) -> Uuid {
         self.ids[key]
     }
 }
 
-fn client(workspace: Uuid) -> Client {
+pub(crate) fn client(workspace: Uuid) -> Client {
     let mut headers = HeaderMap::new();
     headers.insert(
         "x-attricat-user-id",
@@ -247,7 +247,7 @@ fn client(workspace: Uuid) -> Client {
 }
 
 /// A second workspace owned by the bootstrap owner.
-async fn second_workspace(pool: &PgPool) -> Uuid {
+pub(crate) async fn second_workspace(pool: &PgPool) -> Uuid {
     let workspace = Uuid::new_v4();
     let membership = Uuid::new_v4();
     sqlx::query("INSERT INTO workspaces (id, slug, name, login_identifier) VALUES ($1, 'isolation-other', 'Other', 'isolation-other.example')")
@@ -330,7 +330,7 @@ const REUSABLE_ATTRIBUTE: &str = "code: weight\nname: Weight\nvalue_type: number
 
 /// Fills `workspace` with one of everything a route can name. Free text holds
 /// `marker`, so a response that shows it names the workspace it came from.
-async fn seed(
+pub(crate) async fn seed(
     pool: &PgPool,
     base: &str,
     store: &Arc<FakeObjectStore>,
@@ -864,7 +864,10 @@ fn query(method: &Method, route: &str, own: &Seed) -> String {
 }
 
 /// A digest of every row `workspace` owns, by table.
-async fn fingerprint(pool: &PgPool, workspace: Uuid) -> BTreeMap<String, Option<String>> {
+pub(crate) async fn fingerprint(
+    pool: &PgPool,
+    workspace: Uuid,
+) -> BTreeMap<String, Option<String>> {
     let tables: Vec<String> = sqlx::query_scalar(
         "SELECT c.table_name::text FROM information_schema.columns c JOIN information_schema.tables t USING (table_schema, table_name) WHERE c.table_schema = 'public' AND c.column_name = 'workspace_id' AND t.table_type = 'BASE TABLE'",
     )
