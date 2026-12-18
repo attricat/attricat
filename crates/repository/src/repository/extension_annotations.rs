@@ -281,7 +281,13 @@ impl AttricatRepository {
         // A first claim counts existing data under its name before claiming
         // it. Locking every name this write touches serializes the two: the
         // claim either sees this write's data or this write sees the claim.
-        for name in touched_namespaces(before_tags, before_metadata, after_tags, after_metadata) {
+        let touched = touched_namespaces(before_tags, before_metadata, after_tags, after_metadata);
+        // A write that touches no namespace leaves every claimed one as it
+        // was, whatever is claimed.
+        if touched.is_empty() {
+            return Ok(());
+        }
+        for name in touched {
             self.lock_annotation_namespace(&mut *connection, &name)
                 .await?;
         }
