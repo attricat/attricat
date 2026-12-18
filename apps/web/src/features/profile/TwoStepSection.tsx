@@ -103,29 +103,35 @@ export const TwoStepSection = ({
 };
 
 /**
- * Sets up two-step login. It can be cancelled until the recovery codes are
- * shown; from then on only saving them closes it.
+ * Sets up two-step login. It can be cancelled until the code is sent: from
+ * then on two-step login may be on, and only saving the recovery codes
+ * closes it.
  */
 const EnrolDialog = ({ onClose }: { onClose: () => void }) => {
   const { t } = useTranslation();
   const [codesShown, setCodesShown] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const closable = !codesShown && !confirming;
   return (
     <Dialog
       fullWidth
       maxWidth="sm"
-      onClose={codesShown ? undefined : onClose}
+      onClose={closable ? onClose : undefined}
       open
     >
       <DialogTitle>{t('twoStep.setUpTitle')}</DialogTitle>
       <DialogContent>
         <TotpEnrolment
           onCodesShown={() => setCodesShown(true)}
+          onConfirmingChange={setConfirming}
           onEnabled={onClose}
         />
       </DialogContent>
       {!codesShown && (
         <DialogActions>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button disabled={confirming} onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
         </DialogActions>
       )}
     </Dialog>

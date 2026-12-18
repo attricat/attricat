@@ -68,14 +68,18 @@ export const RecoveryCodes = ({
 
 /**
  * Sets up an authenticator app: a new secret, then a code from the app to
- * prove it was saved, then the recovery codes. `onCodesShown` runs when the
- * recovery codes replace the form, which can no longer be cancelled.
+ * prove it was saved, then the recovery codes. `onConfirmingChange` reports
+ * while the code is checked, which turns two-step login on, and
+ * `onCodesShown` runs when the recovery codes replace the form: from either
+ * point on, closing would lose the one-time codes.
  */
 export const TotpEnrolment = ({
   onCodesShown,
+  onConfirmingChange,
   onEnabled,
 }: {
   onCodesShown?: () => void;
+  onConfirmingChange?: (confirming: boolean) => void;
   onEnabled: () => void;
 }) => {
   const { t } = useTranslation();
@@ -89,6 +93,8 @@ export const TotpEnrolment = ({
   const confirm = useExclusiveMutation({
     meta: { toast: false },
     mutationFn: (value: string) => confirmTotpEnrolment(value.trim()),
+    onError: () => onConfirmingChange?.(false),
+    onMutate: () => onConfirmingChange?.(true),
     onSuccess: () => onCodesShown?.(),
   });
   // Focuses the code field once "Set up" has fetched the secret.

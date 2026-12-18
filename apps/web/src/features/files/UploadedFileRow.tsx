@@ -64,7 +64,6 @@ export const UploadedFileRow = ({
           style={statusChips[file.status]}
         />
         <IconButton
-          aria-describedby={infected ? noticeId : undefined}
           aria-label={t('files.downloadFile', { filename: file.filename })}
           component="a"
           disabled={held}
@@ -85,7 +84,7 @@ export const UploadedFileRow = ({
         )}
       </Stack>
       {infected && (
-        <Typography color="error" id={noticeId} variant="body2">
+        <Typography color="error" id={noticeId} role="status" variant="body2">
           {t('apiErrors.file_infected')}
         </Typography>
       )}

@@ -1,6 +1,7 @@
 import { Alert, Button, Stack, TextField, Typography } from '@mui/material';
 import { useForm } from '@tanstack/react-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { NarrowPage } from '../../components/CenteredPage';
@@ -56,6 +57,11 @@ const PasswordInvitationForm = ({
     defaultValues: { email: '', password: '' },
     onSubmit: ({ value }) => signIn.mutate(value),
   });
+  // Each "Start over" focuses the password form again.
+  const [restarts, setRestarts] = useState(0);
+  const passwordFormRef = useInitialFocus<HTMLFormElement>(
+    steps.pending ? null : String(restarts),
+  );
   // The invitation names its workspace, so only a second step can follow.
   if (steps.pending)
     return (
@@ -63,6 +69,7 @@ const PasswordInvitationForm = ({
         onRestart={() => {
           signIn.reset();
           steps.restart();
+          setRestarts((count) => count + 1);
         }}
         onResult={steps.handle}
         pending={steps.pending}
@@ -76,6 +83,7 @@ const PasswordInvitationForm = ({
         event.preventDefault();
         form.handleSubmit();
       }}
+      ref={passwordFormRef}
       spacing={2}
     >
       <Typography color="textSecondary" variant="body2">
