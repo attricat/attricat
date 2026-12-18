@@ -178,6 +178,8 @@ pub const CATALOG_RESET_TABLES: &[(&str, CatalogResetHandling)] = {
         ("rule_schedule_states", Wiped),
         ("rules", Wiped),
         ("saved_views", Wiped),
+        ("sign_in_devices", Kept),
+        ("sign_in_tickets", Kept),
         ("solution_pack_application_check_definitions", Wiped),
         ("solution_pack_application_steps", Wiped),
         ("solution_pack_applications", Wiped),
@@ -199,7 +201,9 @@ pub const CATALOG_RESET_TABLES: &[(&str, CatalogResetHandling)] = {
         ("team_members", Kept),
         ("teams", Kept),
         ("user_lifecycle_action_tokens", Kept),
+        ("user_recovery_codes", Kept),
         ("user_notifications", Wiped),
+        ("user_totp_credentials", Kept),
         ("users", Kept),
         ("workflow_lifecycles", Wiped),
         ("workflow_run_action_targets", Wiped),
@@ -215,6 +219,7 @@ pub const CATALOG_RESET_TABLES: &[(&str, CatalogResetHandling)] = {
         ("workspace_invitation_onboarding", Kept),
         ("workspace_invitations", Partial),
         ("workspace_memberships", Kept),
+        ("workspace_sign_in_domains", Kept),
         ("workspaces", Partial),
     ]
 };
