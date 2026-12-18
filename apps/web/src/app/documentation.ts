@@ -16,6 +16,7 @@ const documentationPages = {
   searchSyntax: 'guides/search-syntax/',
   permissions: 'reference/permissions/',
   extensions: 'builders/extensions/',
+  solutionPacks: 'builders/solution-packs/',
   workspaces: 'operate/workspaces/',
 } as const;
 

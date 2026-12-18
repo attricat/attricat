@@ -58,6 +58,8 @@ import { Route as ManageRulesIndexRouteImport } from './routes/manage/rules/inde
 import { Route as ManageRulesFindingsRouteImport } from './routes/manage/rules/findings'
 import { Route as ManageRulesNewRouteImport } from './routes/manage/rules/new'
 import { Route as ManageRulesRunsRouteImport } from './routes/manage/rules/runs'
+import { Route as ManageSolutionsIndexRouteImport } from './routes/manage/solutions/index'
+import { Route as ManageSolutionsPackIdRouteImport } from './routes/manage/solutions/$packId'
 import { Route as ManageWorkflowsIndexRouteImport } from './routes/manage/workflows/index'
 import { Route as ManageWorkflowsWorkflowIdRouteImport } from './routes/manage/workflows/$workflowId'
 import { Route as ManageWorkflowsNewRouteImport } from './routes/manage/workflows/new'
@@ -82,6 +84,8 @@ import { Route as ManageExtensionsOwnerRepositoryRouteImport } from './routes/ma
 import { Route as ManageRulesRuleIdIndexRouteImport } from './routes/manage/rules/$ruleId/index'
 import { Route as ManageRulesRuleIdChangelogRouteImport } from './routes/manage/rules/$ruleId/changelog'
 import { Route as ManageRulesRuleIdEditRouteImport } from './routes/manage/rules/$ruleId/edit'
+import { Route as ManageSolutionsInstalledApplicationIdRouteImport } from './routes/manage/solutions/installed/$applicationId'
+import { Route as ManageSolutionsInstallsInstallIdRouteImport } from './routes/manage/solutions/installs/$installId'
 import { Route as ManageWorkflowsWorkflowIdIndexRouteImport } from './routes/manage/workflows/$workflowId/index'
 import { Route as ManageBlueprintsBlueprintIdRevisionsVersionNewRouteImport } from './routes/manage/blueprints/$blueprintId/revisions/$version/new'
 import { Route as ManageWorkflowsWorkflowIdRevisionsVersionNewRouteImport } from './routes/manage/workflows/$workflowId/revisions/$version/new'
@@ -342,6 +346,16 @@ const ManageRulesRunsRoute = ManageRulesRunsRouteImport.update({
   path: '/manage/rules/runs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ManageSolutionsIndexRoute = ManageSolutionsIndexRouteImport.update({
+  id: '/manage/solutions/',
+  path: '/manage/solutions/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ManageSolutionsPackIdRoute = ManageSolutionsPackIdRouteImport.update({
+  id: '/manage/solutions/$packId',
+  path: '/manage/solutions/$packId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ManageWorkflowsIndexRoute = ManageWorkflowsIndexRouteImport.update({
   id: '/manage/workflows/',
   path: '/manage/workflows/',
@@ -473,6 +487,18 @@ const ManageRulesRuleIdEditRoute = ManageRulesRuleIdEditRouteImport.update({
   path: '/manage/rules/$ruleId/edit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ManageSolutionsInstalledApplicationIdRoute =
+  ManageSolutionsInstalledApplicationIdRouteImport.update({
+    id: '/manage/solutions/installed/$applicationId',
+    path: '/manage/solutions/installed/$applicationId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ManageSolutionsInstallsInstallIdRoute =
+  ManageSolutionsInstallsInstallIdRouteImport.update({
+    id: '/manage/solutions/installs/$installId',
+    path: '/manage/solutions/installs/$installId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ManageWorkflowsWorkflowIdIndexRoute =
   ManageWorkflowsWorkflowIdIndexRouteImport.update({
     id: '/',
@@ -537,6 +563,7 @@ export interface FileRoutesByFullPath {
   '/manage/rules/findings': typeof ManageRulesFindingsRoute
   '/manage/rules/new': typeof ManageRulesNewRoute
   '/manage/rules/runs': typeof ManageRulesRunsRoute
+  '/manage/solutions/$packId': typeof ManageSolutionsPackIdRoute
   '/manage/workflows/$workflowId': typeof ManageWorkflowsWorkflowIdRouteWithChildren
   '/manage/workflows/new': typeof ManageWorkflowsNewRoute
   '/manage/workspace/agent': typeof ManageWorkspaceAgentRoute
@@ -556,6 +583,7 @@ export interface FileRoutesByFullPath {
   '/manage/extensions/': typeof ManageExtensionsIndexRoute
   '/manage/reusable-attributes/': typeof ManageReusableAttributesIndexRoute
   '/manage/rules/': typeof ManageRulesIndexRoute
+  '/manage/solutions/': typeof ManageSolutionsIndexRoute
   '/manage/workflows/': typeof ManageWorkflowsIndexRoute
   '/manage/workspace/': typeof ManageWorkspaceIndexRoute
   '/profile/extension-runs/': typeof ProfileExtensionRunsIndexRoute
@@ -564,6 +592,8 @@ export interface FileRoutesByFullPath {
   '/manage/extensions/$owner/$repository': typeof ManageExtensionsOwnerRepositoryRoute
   '/manage/rules/$ruleId/changelog': typeof ManageRulesRuleIdChangelogRoute
   '/manage/rules/$ruleId/edit': typeof ManageRulesRuleIdEditRoute
+  '/manage/solutions/installed/$applicationId': typeof ManageSolutionsInstalledApplicationIdRoute
+  '/manage/solutions/installs/$installId': typeof ManageSolutionsInstallsInstallIdRoute
   '/manage/blueprints/$blueprintId/': typeof ManageBlueprintsBlueprintIdIndexRoute
   '/manage/rules/$ruleId/': typeof ManageRulesRuleIdIndexRoute
   '/manage/workflows/$workflowId/': typeof ManageWorkflowsWorkflowIdIndexRoute
@@ -611,6 +641,7 @@ export interface FileRoutesByTo {
   '/manage/rules/findings': typeof ManageRulesFindingsRoute
   '/manage/rules/new': typeof ManageRulesNewRoute
   '/manage/rules/runs': typeof ManageRulesRunsRoute
+  '/manage/solutions/$packId': typeof ManageSolutionsPackIdRoute
   '/manage/workflows/new': typeof ManageWorkflowsNewRoute
   '/manage/workspace/agent': typeof ManageWorkspaceAgentRoute
   '/manage/workspace/invitations': typeof ManageWorkspaceInvitationsRoute
@@ -629,6 +660,7 @@ export interface FileRoutesByTo {
   '/manage/extensions': typeof ManageExtensionsIndexRoute
   '/manage/reusable-attributes': typeof ManageReusableAttributesIndexRoute
   '/manage/rules': typeof ManageRulesIndexRoute
+  '/manage/solutions': typeof ManageSolutionsIndexRoute
   '/manage/workflows': typeof ManageWorkflowsIndexRoute
   '/manage/workspace': typeof ManageWorkspaceIndexRoute
   '/profile/extension-runs': typeof ProfileExtensionRunsIndexRoute
@@ -637,6 +669,8 @@ export interface FileRoutesByTo {
   '/manage/extensions/$owner/$repository': typeof ManageExtensionsOwnerRepositoryRoute
   '/manage/rules/$ruleId/changelog': typeof ManageRulesRuleIdChangelogRoute
   '/manage/rules/$ruleId/edit': typeof ManageRulesRuleIdEditRoute
+  '/manage/solutions/installed/$applicationId': typeof ManageSolutionsInstalledApplicationIdRoute
+  '/manage/solutions/installs/$installId': typeof ManageSolutionsInstallsInstallIdRoute
   '/manage/blueprints/$blueprintId': typeof ManageBlueprintsBlueprintIdIndexRoute
   '/manage/rules/$ruleId': typeof ManageRulesRuleIdIndexRoute
   '/manage/workflows/$workflowId': typeof ManageWorkflowsWorkflowIdIndexRoute
@@ -689,6 +723,7 @@ export interface FileRoutesById {
   '/manage/rules/findings': typeof ManageRulesFindingsRoute
   '/manage/rules/new': typeof ManageRulesNewRoute
   '/manage/rules/runs': typeof ManageRulesRunsRoute
+  '/manage/solutions/$packId': typeof ManageSolutionsPackIdRoute
   '/manage/workflows/$workflowId': typeof ManageWorkflowsWorkflowIdRouteWithChildren
   '/manage/workflows/new': typeof ManageWorkflowsNewRoute
   '/manage/workspace/agent': typeof ManageWorkspaceAgentRoute
@@ -708,6 +743,7 @@ export interface FileRoutesById {
   '/manage/extensions/': typeof ManageExtensionsIndexRoute
   '/manage/reusable-attributes/': typeof ManageReusableAttributesIndexRoute
   '/manage/rules/': typeof ManageRulesIndexRoute
+  '/manage/solutions/': typeof ManageSolutionsIndexRoute
   '/manage/workflows/': typeof ManageWorkflowsIndexRoute
   '/manage/workspace/': typeof ManageWorkspaceIndexRoute
   '/profile/extension-runs/': typeof ProfileExtensionRunsIndexRoute
@@ -716,6 +752,8 @@ export interface FileRoutesById {
   '/manage/extensions/$owner/$repository': typeof ManageExtensionsOwnerRepositoryRoute
   '/manage/rules/$ruleId/changelog': typeof ManageRulesRuleIdChangelogRoute
   '/manage/rules/$ruleId/edit': typeof ManageRulesRuleIdEditRoute
+  '/manage/solutions/installed/$applicationId': typeof ManageSolutionsInstalledApplicationIdRoute
+  '/manage/solutions/installs/$installId': typeof ManageSolutionsInstallsInstallIdRoute
   '/manage/blueprints/$blueprintId/': typeof ManageBlueprintsBlueprintIdIndexRoute
   '/manage/rules/$ruleId/': typeof ManageRulesRuleIdIndexRoute
   '/manage/workflows/$workflowId/': typeof ManageWorkflowsWorkflowIdIndexRoute
@@ -769,6 +807,7 @@ export interface FileRouteTypes {
     | '/manage/rules/findings'
     | '/manage/rules/new'
     | '/manage/rules/runs'
+    | '/manage/solutions/$packId'
     | '/manage/workflows/$workflowId'
     | '/manage/workflows/new'
     | '/manage/workspace/agent'
@@ -788,6 +827,7 @@ export interface FileRouteTypes {
     | '/manage/extensions/'
     | '/manage/reusable-attributes/'
     | '/manage/rules/'
+    | '/manage/solutions/'
     | '/manage/workflows/'
     | '/manage/workspace/'
     | '/profile/extension-runs/'
@@ -796,6 +836,8 @@ export interface FileRouteTypes {
     | '/manage/extensions/$owner/$repository'
     | '/manage/rules/$ruleId/changelog'
     | '/manage/rules/$ruleId/edit'
+    | '/manage/solutions/installed/$applicationId'
+    | '/manage/solutions/installs/$installId'
     | '/manage/blueprints/$blueprintId/'
     | '/manage/rules/$ruleId/'
     | '/manage/workflows/$workflowId/'
@@ -843,6 +885,7 @@ export interface FileRouteTypes {
     | '/manage/rules/findings'
     | '/manage/rules/new'
     | '/manage/rules/runs'
+    | '/manage/solutions/$packId'
     | '/manage/workflows/new'
     | '/manage/workspace/agent'
     | '/manage/workspace/invitations'
@@ -861,6 +904,7 @@ export interface FileRouteTypes {
     | '/manage/extensions'
     | '/manage/reusable-attributes'
     | '/manage/rules'
+    | '/manage/solutions'
     | '/manage/workflows'
     | '/manage/workspace'
     | '/profile/extension-runs'
@@ -869,6 +913,8 @@ export interface FileRouteTypes {
     | '/manage/extensions/$owner/$repository'
     | '/manage/rules/$ruleId/changelog'
     | '/manage/rules/$ruleId/edit'
+    | '/manage/solutions/installed/$applicationId'
+    | '/manage/solutions/installs/$installId'
     | '/manage/blueprints/$blueprintId'
     | '/manage/rules/$ruleId'
     | '/manage/workflows/$workflowId'
@@ -920,6 +966,7 @@ export interface FileRouteTypes {
     | '/manage/rules/findings'
     | '/manage/rules/new'
     | '/manage/rules/runs'
+    | '/manage/solutions/$packId'
     | '/manage/workflows/$workflowId'
     | '/manage/workflows/new'
     | '/manage/workspace/agent'
@@ -939,6 +986,7 @@ export interface FileRouteTypes {
     | '/manage/extensions/'
     | '/manage/reusable-attributes/'
     | '/manage/rules/'
+    | '/manage/solutions/'
     | '/manage/workflows/'
     | '/manage/workspace/'
     | '/profile/extension-runs/'
@@ -947,6 +995,8 @@ export interface FileRouteTypes {
     | '/manage/extensions/$owner/$repository'
     | '/manage/rules/$ruleId/changelog'
     | '/manage/rules/$ruleId/edit'
+    | '/manage/solutions/installed/$applicationId'
+    | '/manage/solutions/installs/$installId'
     | '/manage/blueprints/$blueprintId/'
     | '/manage/rules/$ruleId/'
     | '/manage/workflows/$workflowId/'
@@ -996,6 +1046,7 @@ export interface RootRouteChildren {
   ManageRulesFindingsRoute: typeof ManageRulesFindingsRoute
   ManageRulesNewRoute: typeof ManageRulesNewRoute
   ManageRulesRunsRoute: typeof ManageRulesRunsRoute
+  ManageSolutionsPackIdRoute: typeof ManageSolutionsPackIdRoute
   ManageWorkflowsWorkflowIdRoute: typeof ManageWorkflowsWorkflowIdRouteWithChildren
   ManageWorkflowsNewRoute: typeof ManageWorkflowsNewRoute
   ManageWorkspaceAgentRoute: typeof ManageWorkspaceAgentRoute
@@ -1011,11 +1062,14 @@ export interface RootRouteChildren {
   ManageExtensionsIndexRoute: typeof ManageExtensionsIndexRoute
   ManageReusableAttributesIndexRoute: typeof ManageReusableAttributesIndexRoute
   ManageRulesIndexRoute: typeof ManageRulesIndexRoute
+  ManageSolutionsIndexRoute: typeof ManageSolutionsIndexRoute
   ManageWorkflowsIndexRoute: typeof ManageWorkflowsIndexRoute
   ManageWorkspaceIndexRoute: typeof ManageWorkspaceIndexRoute
   ManageExtensionsOwnerRepositoryRoute: typeof ManageExtensionsOwnerRepositoryRoute
   ManageRulesRuleIdChangelogRoute: typeof ManageRulesRuleIdChangelogRoute
   ManageRulesRuleIdEditRoute: typeof ManageRulesRuleIdEditRoute
+  ManageSolutionsInstalledApplicationIdRoute: typeof ManageSolutionsInstalledApplicationIdRoute
+  ManageSolutionsInstallsInstallIdRoute: typeof ManageSolutionsInstallsInstallIdRoute
   ManageRulesRuleIdIndexRoute: typeof ManageRulesRuleIdIndexRoute
 }
 
@@ -1364,6 +1418,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ManageRulesRunsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/manage/solutions/': {
+      id: '/manage/solutions/'
+      path: '/manage/solutions'
+      fullPath: '/manage/solutions/'
+      preLoaderRoute: typeof ManageSolutionsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/manage/solutions/$packId': {
+      id: '/manage/solutions/$packId'
+      path: '/manage/solutions/$packId'
+      fullPath: '/manage/solutions/$packId'
+      preLoaderRoute: typeof ManageSolutionsPackIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/manage/workflows/': {
       id: '/manage/workflows/'
       path: '/manage/workflows'
@@ -1532,6 +1600,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ManageRulesRuleIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/manage/solutions/installed/$applicationId': {
+      id: '/manage/solutions/installed/$applicationId'
+      path: '/manage/solutions/installed/$applicationId'
+      fullPath: '/manage/solutions/installed/$applicationId'
+      preLoaderRoute: typeof ManageSolutionsInstalledApplicationIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/manage/solutions/installs/$installId': {
+      id: '/manage/solutions/installs/$installId'
+      path: '/manage/solutions/installs/$installId'
+      fullPath: '/manage/solutions/installs/$installId'
+      preLoaderRoute: typeof ManageSolutionsInstallsInstallIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/manage/workflows/$workflowId/': {
       id: '/manage/workflows/$workflowId/'
       path: '/'
@@ -1683,6 +1765,7 @@ const rootRouteChildren: RootRouteChildren = {
   ManageRulesFindingsRoute: ManageRulesFindingsRoute,
   ManageRulesNewRoute: ManageRulesNewRoute,
   ManageRulesRunsRoute: ManageRulesRunsRoute,
+  ManageSolutionsPackIdRoute: ManageSolutionsPackIdRoute,
   ManageWorkflowsWorkflowIdRoute: ManageWorkflowsWorkflowIdRouteWithChildren,
   ManageWorkflowsNewRoute: ManageWorkflowsNewRoute,
   ManageWorkspaceAgentRoute: ManageWorkspaceAgentRoute,
@@ -1698,11 +1781,15 @@ const rootRouteChildren: RootRouteChildren = {
   ManageExtensionsIndexRoute: ManageExtensionsIndexRoute,
   ManageReusableAttributesIndexRoute: ManageReusableAttributesIndexRoute,
   ManageRulesIndexRoute: ManageRulesIndexRoute,
+  ManageSolutionsIndexRoute: ManageSolutionsIndexRoute,
   ManageWorkflowsIndexRoute: ManageWorkflowsIndexRoute,
   ManageWorkspaceIndexRoute: ManageWorkspaceIndexRoute,
   ManageExtensionsOwnerRepositoryRoute: ManageExtensionsOwnerRepositoryRoute,
   ManageRulesRuleIdChangelogRoute: ManageRulesRuleIdChangelogRoute,
   ManageRulesRuleIdEditRoute: ManageRulesRuleIdEditRoute,
+  ManageSolutionsInstalledApplicationIdRoute:
+    ManageSolutionsInstalledApplicationIdRoute,
+  ManageSolutionsInstallsInstallIdRoute: ManageSolutionsInstallsInstallIdRoute,
   ManageRulesRuleIdIndexRoute: ManageRulesRuleIdIndexRoute,
 }
 export const routeTree = rootRouteImport

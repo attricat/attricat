@@ -20,6 +20,7 @@ pub mod repository;
 pub mod resource_metrics;
 pub mod round_trips;
 pub mod solution_pack_extensions;
+pub mod solution_pack_installs;
 
 /// The API migrations, which readiness compares with the database. Tests use
 /// this too: a bare `#[sqlx::test]` embeds every migration again in each test.

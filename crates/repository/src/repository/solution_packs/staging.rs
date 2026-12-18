@@ -193,7 +193,7 @@ pub(super) async fn validate_sample_staging_integrity(
     }
     if stage_rows.is_empty() {
         let terminal: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM solution_pack_applications WHERE workspace_id=$1 AND plan_id=$2 AND state IN ('completed','invalid','abandoned'))",
+            "SELECT EXISTS(SELECT 1 FROM solution_pack_applications WHERE workspace_id=$1 AND plan_id=$2 AND state IN ('completed','invalid','abandoned','undone'))",
         )
         .bind(workspace_id)
         .bind(plan_id)

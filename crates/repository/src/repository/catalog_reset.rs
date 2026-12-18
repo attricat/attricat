@@ -51,12 +51,13 @@ pub const CATALOG_RESET_AUDIT_KEY: &str = "catalog_reset";
 
 /// Task kinds whose subjects the reset deletes. Agent runs keep their
 /// envelopes: their conversations stay, and the next claimant settles them.
-const RESET_TASK_KINDS: [TaskKind; 5] = [
+const RESET_TASK_KINDS: [TaskKind; 6] = [
     TaskKind::EventDeliveryV1,
     TaskKind::WorkflowRunV1,
     TaskKind::RuleRunV1,
     TaskKind::BlueprintMigrationBatchV1,
     TaskKind::ExtensionOperationRunV1,
+    TaskKind::SolutionPackInstallV1,
 ];
 
 /// What happens to a table's rows in a reset.
@@ -178,6 +179,8 @@ pub const CATALOG_RESET_TABLES: &[(&str, CatalogResetHandling)] = {
         ("solution_pack_applications", Wiped),
         ("solution_pack_check_results", Wiped),
         ("solution_pack_check_runs", Wiped),
+        ("solution_pack_install_packs", Wiped),
+        ("solution_pack_installs", Wiped),
         ("solution_pack_plan_actions", Wiped),
         ("solution_pack_plan_asset_objects", Wiped),
         ("solution_pack_plan_check_definitions", Wiped),
@@ -268,6 +271,8 @@ const WIPED_IN_ORDER: &[&str] = &[
     "blueprints",
     "publication_channels",
     "saved_views",
+    "solution_pack_install_packs",
+    "solution_pack_installs",
     "solution_pack_check_results",
     "solution_pack_check_runs",
     "solution_pack_application_check_definitions",

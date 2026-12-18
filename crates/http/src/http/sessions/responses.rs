@@ -93,6 +93,7 @@ session_capabilities! {
     workspace_manage => WorkspaceManage,
     extensions_read => ExtensionsRead,
     extensions_manage => ExtensionsManage,
+    solution_packs_manage => SolutionPacksManage,
     workflows_read => WorkflowsRead,
     workflows_manage => WorkflowsManage,
     rules_read => RulesRead,

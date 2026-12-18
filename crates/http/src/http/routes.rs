@@ -409,6 +409,26 @@ fn solution_packs_routes() -> Router<AppState> {
             )),
         )
         .route(
+            "/solution-packs/catalog",
+            get(solution_pack_installs::catalog),
+        )
+        .route(
+            "/solution-packs/installs",
+            get(solution_pack_installs::list).post(solution_pack_installs::create),
+        )
+        .route(
+            "/solution-packs/installs/{install_id}",
+            get(solution_pack_installs::get),
+        )
+        .route(
+            "/solution-packs/installs/{install_id}/start",
+            post(solution_pack_installs::start),
+        )
+        .route(
+            "/solution-packs/applications/{application_id}/undo",
+            get(solution_pack_installs::preview_undo).post(solution_pack_installs::undo),
+        )
+        .route(
             "/solution-packs/plans",
             post(solution_packs::create_plan).layer(axum::extract::DefaultBodyLimit::max(
                 MAX_SOLUTION_PACK_ARCHIVE_BYTES + SOLUTION_PACK_PLAN_FIELDS_BYTES,
