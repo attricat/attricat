@@ -191,7 +191,32 @@ delivered in order, and the load produces events faster than one dispatcher
 loop per handler delivers them (12 to 14 workflow deliveries per second
 here), so each workspace builds a backlog of its own: 25 minutes after the
 run, 184 small workspaces still had 6,505 workflow deliveries waiting. The
-task queue itself stayed short: at most five queued tasks.
+task queue itself stayed short: at most five queued tasks. That was the
+dispatcher before the change described under **Event dispatch** below, which
+keeps up with this load; the delay now comes from the task queue.
+
+**Event dispatch.** Measured on 2026-12-18 on the same host (load average 5
+to 16 from other work), with a smaller dataset: 200 small workspaces of 100
+items and 10 receipts and a large one of 5,000 items and 500 receipts. Both
+builds started from the same database snapshot:
+
+| Measurement | Before | After |
+| --- | --- | --- |
+| Draining 31,000 queued deliveries per handler, no requests (workflow / rule handler) | 12.4 / 9.4 per s | about 610 / 100 per s; the workflow backlog was gone within a minute |
+| Baseline phase: workflow deliveries | 8.2 per s; 9,148 deliveries waiting in 200 workspaces after it | 37 to 57 per s, as fast as the load produced events; none waiting after it |
+| Baseline phase: workflow tag after create (p50 / p95) | 6.6 s / 77 s, 4 of 9 probes timed out | 1.5 to 2.5 s / 81 to 108 s, 0 to 4 of 17 to 30 timed out |
+
+The backlog drain runs the handlers on events from setup, which created no
+workflow runs, so it measures the dispatcher itself. Under load the
+dispatcher now keeps up, but tags are still late at p95: the workflow and
+rule runs it creates now reach the task queue as fast as events arrive, and
+the task worker completes about 40 to 50 tasks per second here, so 2,000 to
+3,500 tasks were queued after each run (rule runs about three quarters of
+them). The database sessions were waiting on WAL flushes (`WalSync`,
+`WALWrite`) while writing about 240 KB of WAL per second, so on this host
+the task queue is bound by commit latency. Raising
+`TASK_WORKER_CONCURRENCY` to 16, with claims sent four at a time, did not
+change task throughput measurably here.
 
 **Background loops.** With 209 workspaces and nothing happening, the
 background loops made about 930 database round trips per second and kept
@@ -224,6 +249,19 @@ round trips per second, several dispatcher passes per second, and 7% CPU.
   statements now run unprepared, which costs a few milliseconds of planning
   each.
 
+- **Event dispatch throughput.** A handler delivers up to four workspaces
+  at once (`EVENT_DISPATCHER_WORKSPACE_CONCURRENCY`) through its own
+  connection pool (`DATABASE_DISPATCHER_POOL_CONNECTIONS`), leases up to 16
+  deliveries of a workspace in one transaction and acknowledges them in one
+  statement, and starts the next round at once while a backlog remains.
+  Each workspace's deliveries stay one at a time; see
+  [eventing](eventing.md#dispatch). Draining went from 12 to about 610
+  workflow deliveries per second.
+- **Workflow fan-out no longer waits for running actions.** An action now
+  holds the workflow lifecycle `FOR SHARE` instead of `FOR UPDATE`; enable
+  and disable still lock it exclusively, so they wait for running actions
+  and remain an execution fence.
+
 #### Not fixed
 
 - **Writes in a workspace are serialized.** Every relationship write, and
@@ -239,18 +277,16 @@ round trips per second, several dispatcher passes per second, and 7% CPU.
   are metadata reads that repeat per record in a batch (attribute contexts,
   unique keys, movements, hierarchy attributes, grants, token permissions).
   This sets bulk-load throughput: about 6 hours for 250,000 items here.
-- **Event dispatch throughput.** One sequential loop per handler and process
-  delivers 12 to 14 workflow events per second here. A delivery is a claim,
-  the handler's transaction and a completion, each committed in turn, so the
-  loop is bound by commit latency rather than database work (PostgreSQL
-  spent about 1.5 s executing statements in 30 s of draining). Under load a
-  workflow fan-out also waits on the workflow lifecycle, read `FOR SHARE`
-  (50 ms mean) while runs hold it `FOR UPDATE` as their actions execute.
-  Under the baseline load the backlog grows and workflow tags arrive 15 to
-  100 s late. Claiming several deliveries per commit, or dispatching several
-  workspaces at once, would raise it; the latter needs its own connection
-  budget, since the dispatcher shares the 10-connection task pool with the
-  task workers.
+- **Task queue throughput.** With dispatch fixed, every record write's rule
+  and workflow runs reach the task queue at once, and the task worker
+  completes about 40 to 50 tasks per second on this host's storage, about
+  the rate the baseline load produces them. A workspace's tasks run in
+  order, so a new workflow run waits behind its workspace's queued rule
+  runs: workflow tags took 81 to 108 s at p95 under the baseline load. Each
+  task commits several times in sequence, and more worker concurrency did
+  not help here, since the sessions waited on WAL flushes; storage with
+  faster commits, fewer commits per task, or running workflow runs ahead of
+  rule runs would.
 - **No per-workspace share of request capacity.** All workspaces share one
   request pool and the in-flight cap; see the large-neighbour result above.
 - **Queue-depth gauges** still run one query per workspace every 5 s (about
