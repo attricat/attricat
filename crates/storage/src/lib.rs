@@ -8,7 +8,7 @@ use std::{
     collections::BTreeMap,
     path::Path,
     pin::Pin,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering},
     time::Duration,
 };
 
@@ -25,6 +25,7 @@ use url::Url;
 const UPLOAD_OPERATION: &str = "upload";
 const DOWNLOAD_OPERATION: &str = "download";
 const DELETE_OPERATION: &str = "delete";
+const MULTIPART_OPERATION: &str = "multipart upload";
 const READINESS_OPERATION: &str = "readiness";
 
 /// What S3 assumes for an object stored without a content type.
@@ -199,7 +200,53 @@ pub trait ObjectStore: Send + Sync {
     ) -> Result<StoredObjectStream, ObjectStoreError>;
     async fn delete(&self, key: &str) -> Result<(), ObjectStoreError>;
     async fn readiness(&self) -> Result<(), ObjectStoreError>;
+
+    /// Starts a multipart upload that callers fill one part at a time,
+    /// possibly across processes, and returns its upload ID. Every part but
+    /// the last must be at least [`MIN_MULTIPART_PART_BYTES`].
+    async fn start_multipart(
+        &self,
+        _key: &str,
+        _content_type: &str,
+    ) -> Result<String, ObjectStoreError> {
+        Err(ObjectStoreError::Operation(MULTIPART_OPERATION))
+    }
+
+    /// Uploads part `number` (from 1) and returns its entity tag, which
+    /// [`ObjectStore::complete_multipart`] needs. Uploading a number again
+    /// replaces that part.
+    async fn put_part(
+        &self,
+        _key: &str,
+        _upload_id: &str,
+        _number: u32,
+        _bytes: Bytes,
+    ) -> Result<String, ObjectStoreError> {
+        Err(ObjectStoreError::Operation(MULTIPART_OPERATION))
+    }
+
+    /// Joins `parts`, as `(number, entity tag)` in ascending order, into the
+    /// object.
+    async fn complete_multipart(
+        &self,
+        _key: &str,
+        _upload_id: &str,
+        _parts: &[(u32, String)],
+    ) -> Result<(), ObjectStoreError> {
+        Err(ObjectStoreError::Operation(MULTIPART_OPERATION))
+    }
+
+    /// Discards an unfinished upload and its parts.
+    async fn abort_multipart(&self, _key: &str, _upload_id: &str) -> Result<(), ObjectStoreError> {
+        Err(ObjectStoreError::Operation(MULTIPART_OPERATION))
+    }
 }
+
+/// The smallest part S3 accepts in a multipart upload, except for the last.
+pub const MIN_MULTIPART_PART_BYTES: usize = 5 * 1024 * 1024;
+
+/// The most parts one S3 multipart upload may have.
+pub const MAX_MULTIPART_PARTS: u32 = 10_000;
 
 /// `rust-s3`-backed implementation for AWS S3 and compatible endpoints.
 pub struct S3ObjectStore {
@@ -599,6 +646,69 @@ impl ObjectStore for S3ObjectStore {
         Ok(())
     }
 
+    async fn start_multipart(
+        &self,
+        key: &str,
+        content_type: &str,
+    ) -> Result<String, ObjectStoreError> {
+        let result = self
+            .upload_step(self.bucket.initiate_multipart_upload(key, content_type))
+            .await
+            .map(|initiated| initiated.upload_id);
+        record_operation(MULTIPART_OPERATION, outcome(&result));
+        result
+    }
+
+    async fn put_part(
+        &self,
+        key: &str,
+        upload_id: &str,
+        number: u32,
+        bytes: Bytes,
+    ) -> Result<String, ObjectStoreError> {
+        let result = self
+            .upload_step(self.bucket.put_multipart_chunk(
+                bytes.to_vec(),
+                key,
+                number,
+                upload_id,
+                DEFAULT_CONTENT_TYPE,
+            ))
+            .await
+            .map(|part| part.etag);
+        record_operation(MULTIPART_OPERATION, outcome(&result));
+        result
+    }
+
+    async fn complete_multipart(
+        &self,
+        key: &str,
+        upload_id: &str,
+        parts: &[(u32, String)],
+    ) -> Result<(), ObjectStoreError> {
+        let parts = parts
+            .iter()
+            .map(|(part_number, etag)| Part {
+                part_number: *part_number,
+                etag: etag.clone(),
+            })
+            .collect();
+        let result = self
+            .upload_step(self.bucket.complete_multipart_upload(key, upload_id, parts))
+            .await
+            .map(|_| ());
+        record_operation(MULTIPART_OPERATION, outcome(&result));
+        result
+    }
+
+    async fn abort_multipart(&self, key: &str, upload_id: &str) -> Result<(), ObjectStoreError> {
+        let result = self
+            .upload_step(self.bucket.abort_upload(key, upload_id))
+            .await;
+        record_operation(MULTIPART_OPERATION, outcome(&result));
+        result
+    }
+
     /// Lists at most one key. `rust-s3` has no HEAD bucket call; listing
     /// needs the same `s3:ListBucket` permission.
     async fn readiness(&self) -> Result<(), ObjectStoreError> {
@@ -613,6 +723,10 @@ impl ObjectStore for S3ObjectStore {
         record_readiness(result.is_ok());
         result.map(|_| ())
     }
+}
+
+fn outcome<T>(result: &Result<T, ObjectStoreError>) -> &'static str {
+    if result.is_ok() { "success" } else { "failure" }
 }
 
 fn record_operation(operation: &'static str, outcome: &'static str) {
@@ -630,18 +744,61 @@ fn record_readiness(ready: bool) {
 
 /// Deterministic in-memory storage for tests. It is intentionally not enabled
 /// by configuration: production startup always validates the configured bucket.
-#[derive(Default)]
 pub struct FakeObjectStore {
     objects: Mutex<BTreeMap<String, StoredObject>>,
+    uploads: Mutex<BTreeMap<String, FakeUpload>>,
     available: AtomicBool,
+    /// Parts still accepted before uploads fail; negative accepts all.
+    parts_until_failure: AtomicI64,
+    largest_part: AtomicUsize,
+}
+
+/// An unfinished multipart upload of the fake store.
+struct FakeUpload {
+    key: String,
+    content_type: String,
+    parts: BTreeMap<u32, Bytes>,
+}
+
+/// The entity tag the fake store gives a part: its length and a digest of
+/// its bytes, so a replaced part has another tag.
+fn fake_part_tag(bytes: &[u8]) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut hasher);
+    format!("{}-{:016x}", bytes.len(), hasher.finish())
+}
+
+impl Default for FakeObjectStore {
+    /// An unavailable store, until [`FakeObjectStore::set_available`].
+    fn default() -> Self {
+        let store = Self::available();
+        store.set_available(false);
+        store
+    }
 }
 
 impl FakeObjectStore {
     pub fn available() -> Self {
         Self {
             objects: Mutex::new(BTreeMap::new()),
+            uploads: Mutex::new(BTreeMap::new()),
             available: AtomicBool::new(true),
+            parts_until_failure: AtomicI64::new(-1),
+            largest_part: AtomicUsize::new(0),
         }
+    }
+
+    /// Accepts `parts` more uploaded parts, then fails each until called
+    /// again; `None` accepts all. Tests use it to stop a writer mid-upload.
+    pub fn fail_parts_after(&self, parts: Option<u32>) {
+        self.parts_until_failure
+            .store(parts.map_or(-1, i64::from), Ordering::Relaxed);
+    }
+
+    /// The largest part uploaded so far, in bytes.
+    pub fn largest_part(&self) -> usize {
+        self.largest_part.load(Ordering::Relaxed)
     }
 
     pub fn set_available(&self, available: bool) {
@@ -650,6 +807,16 @@ impl FakeObjectStore {
 
     pub async fn object_count(&self) -> usize {
         self.objects.lock().await.len()
+    }
+
+    /// Multipart uploads started and neither completed nor aborted.
+    pub async fn unfinished_upload_count(&self) -> usize {
+        self.uploads.lock().await.len()
+    }
+
+    /// Keys of every stored object.
+    pub async fn keys(&self) -> Vec<String> {
+        self.objects.lock().await.keys().cloned().collect()
     }
 
     fn ensure_available(&self) -> Result<(), ObjectStoreError> {
@@ -768,6 +935,104 @@ impl ObjectStore for FakeObjectStore {
         }
         self.objects.lock().await.remove(key);
         record_operation(DELETE_OPERATION, "success");
+        Ok(())
+    }
+
+    async fn start_multipart(
+        &self,
+        key: &str,
+        content_type: &str,
+    ) -> Result<String, ObjectStoreError> {
+        self.ensure_available()?;
+        let upload_id = format!("upload-{}", self.uploads.lock().await.len() + 1);
+        let upload_id = format!("{upload_id}-{}", fake_part_tag(key.as_bytes()));
+        self.uploads.lock().await.insert(
+            upload_id.clone(),
+            FakeUpload {
+                key: key.to_owned(),
+                content_type: content_type.to_owned(),
+                parts: BTreeMap::new(),
+            },
+        );
+        Ok(upload_id)
+    }
+
+    async fn put_part(
+        &self,
+        key: &str,
+        upload_id: &str,
+        number: u32,
+        bytes: Bytes,
+    ) -> Result<String, ObjectStoreError> {
+        self.ensure_available()?;
+        let left = self.parts_until_failure.load(Ordering::Relaxed);
+        if left == 0 {
+            return Err(ObjectStoreError::Operation(MULTIPART_OPERATION));
+        }
+        if left > 0 {
+            self.parts_until_failure.store(left - 1, Ordering::Relaxed);
+        }
+        let mut uploads = self.uploads.lock().await;
+        let upload = uploads
+            .get_mut(upload_id)
+            .filter(|upload| upload.key == key)
+            .ok_or(ObjectStoreError::Operation(MULTIPART_OPERATION))?;
+        self.largest_part.fetch_max(bytes.len(), Ordering::Relaxed);
+        let tag = fake_part_tag(&bytes);
+        upload.parts.insert(number, bytes);
+        Ok(tag)
+    }
+
+    /// Checks what S3 checks: the parts ascend, each tag matches the stored
+    /// part, and every part but the last has the minimum size.
+    async fn complete_multipart(
+        &self,
+        key: &str,
+        upload_id: &str,
+        parts: &[(u32, String)],
+    ) -> Result<(), ObjectStoreError> {
+        self.ensure_available()?;
+        let mut uploads = self.uploads.lock().await;
+        let upload = uploads
+            .get(upload_id)
+            .filter(|upload| upload.key == key && !parts.is_empty())
+            .ok_or(ObjectStoreError::Operation(MULTIPART_OPERATION))?;
+        let mut joined = Vec::new();
+        let mut previous = 0;
+        for (index, (number, tag)) in parts.iter().enumerate() {
+            let bytes = upload
+                .parts
+                .get(number)
+                .filter(|bytes| *number > previous && fake_part_tag(bytes) == *tag)
+                .ok_or(ObjectStoreError::Operation(MULTIPART_OPERATION))?;
+            if index + 1 < parts.len() && bytes.len() < MIN_MULTIPART_PART_BYTES {
+                return Err(ObjectStoreError::Operation(MULTIPART_OPERATION));
+            }
+            previous = *number;
+            joined.extend_from_slice(bytes);
+        }
+        let content_type = upload.content_type.clone();
+        uploads.remove(upload_id);
+        drop(uploads);
+        self.objects.lock().await.insert(
+            key.to_owned(),
+            StoredObject {
+                bytes: Bytes::from(joined),
+                content_type: Some(content_type),
+            },
+        );
+        Ok(())
+    }
+
+    async fn abort_multipart(&self, key: &str, upload_id: &str) -> Result<(), ObjectStoreError> {
+        self.ensure_available()?;
+        let mut uploads = self.uploads.lock().await;
+        if uploads
+            .get(upload_id)
+            .is_some_and(|upload| upload.key == key)
+        {
+            uploads.remove(upload_id);
+        }
         Ok(())
     }
 
@@ -1049,6 +1314,62 @@ mod tests {
             store.download_bucket(Some("bytes=0-\n6")),
             Err(ObjectStoreError::Operation(DOWNLOAD_OPERATION))
         ));
+    }
+
+    #[tokio::test]
+    async fn fake_multipart_uploads_join_parts_and_check_what_s3_checks() {
+        let store = FakeObjectStore::available();
+        let upload = store
+            .start_multipart("archive", "application/zip")
+            .await
+            .unwrap();
+        let first = Bytes::from(vec![1; MIN_MULTIPART_PART_BYTES]);
+        let first_tag = store
+            .put_part("archive", &upload, 1, first.clone())
+            .await
+            .unwrap();
+        let last_tag = store
+            .put_part("archive", &upload, 2, Bytes::from_static(b"end"))
+            .await
+            .unwrap();
+        // A stale tag, as when another worker replaced the part, is refused.
+        assert!(
+            store
+                .complete_multipart(
+                    "archive",
+                    &upload,
+                    &[(1, "stale".into()), (2, last_tag.clone())]
+                )
+                .await
+                .is_err()
+        );
+        store
+            .complete_multipart("archive", &upload, &[(1, first_tag), (2, last_tag)])
+            .await
+            .unwrap();
+        let object = store.get("archive").await.unwrap();
+        assert_eq!(object.bytes.len(), MIN_MULTIPART_PART_BYTES + 3);
+        assert!(object.bytes.ends_with(b"end"));
+        assert_eq!(store.unfinished_upload_count().await, 0);
+
+        let small = store.start_multipart("other", "text/plain").await.unwrap();
+        let tag = store
+            .put_part("other", &small, 1, Bytes::from_static(b"tiny"))
+            .await
+            .unwrap();
+        let end = store
+            .put_part("other", &small, 2, Bytes::from_static(b"end"))
+            .await
+            .unwrap();
+        assert!(
+            store
+                .complete_multipart("other", &small, &[(1, tag), (2, end)])
+                .await
+                .is_err(),
+            "a part before the last is below the minimum size"
+        );
+        store.abort_multipart("other", &small).await.unwrap();
+        assert_eq!(store.unfinished_upload_count().await, 0);
     }
 
     #[tokio::test]
