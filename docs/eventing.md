@@ -38,9 +38,17 @@ and visits only those. Extension event intake and the rule and workflow
 schedulers do the same (`workspaces_with_due_rule_schedules`,
 `workspaces_with_due_workflow_schedules`), so an idle workspace costs no
 statement per tick and a busy one is reached without first polling every idle
-workspace. `event_deliveries_open_consumer_idx` keeps both a workspace's claim
-and the claimable-delivery check from reading past another workspace's
-backlog.
+workspace; the extension operation sweep likewise skips workspaces with no
+extension operation, schedule or connector job
+(`workspaces_with_extension_operations`).
+`event_deliveries_open_consumer_idx` keeps both a workspace's claim and the
+claimable-delivery check from reading past another workspace's backlog.
+
+Workspaces are visited in turn. A handler delivers at most 64 events of one
+workspace per tick and stops early once it has spent 250 ms there, so a
+workspace with a backlog of slow deliveries delays the others' events by
+about one time slice rather than a whole batch. Deliveries within one
+workspace keep their order.
 
 ## Envelope and producer contract
 

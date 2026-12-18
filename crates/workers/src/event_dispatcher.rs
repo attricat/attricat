@@ -150,6 +150,11 @@ impl EventHandlerRegistry {
 /// Deliveries one handler processes per workspace before yielding to the
 /// next workspace.
 const MAX_DELIVERIES_PER_TICK: usize = 64;
+/// Time one handler spends on a workspace's deliveries per tick before
+/// yielding to the next workspace. Slow deliveries in a workspace with a
+/// backlog would otherwise hold every other workspace's events for
+/// `MAX_DELIVERIES_PER_TICK` of them.
+const WORKSPACE_DELIVERY_SLICE: Duration = Duration::from_millis(250);
 /// How often queue-depth gauges are refreshed.
 const HEALTH_INTERVAL: Duration = Duration::from_secs(5);
 
@@ -246,7 +251,11 @@ async fn dispatch_handler(
         if !busy.contains(&workspace_id) {
             continue;
         }
+        let slice = std::time::Instant::now();
         for _ in 0..MAX_DELIVERIES_PER_TICK {
+            if slice.elapsed() >= WORKSPACE_DELIVERY_SLICE {
+                break;
+            }
             let Some(delivery) = repository
                 .claim_event_delivery(
                     handler.name(),

@@ -822,3 +822,106 @@ async fn only_workspaces_with_event_work_are_polled(pool: sqlx::PgPool) {
             .is_empty()
     );
 }
+
+/// Records which workspace each delivery came from, taking a while for each.
+struct SlowRecordingHandler {
+    handled: Arc<std::sync::Mutex<Vec<Uuid>>>,
+}
+
+#[async_trait]
+impl EventHandler for SlowRecordingHandler {
+    fn name(&self) -> &'static str {
+        "test.slow_recording"
+    }
+    fn event_types(&self) -> &'static [&'static str] {
+        &[CONTEXT_CREATED_V1]
+    }
+    async fn handle(
+        &self,
+        event: api::domain_events::DomainEvent,
+        _context: EventHandlerCommandContext,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        tokio::time::sleep(SLOW_DELIVERY).await;
+        self.handled.lock().unwrap().push(event.workspace_id);
+        Ok(())
+    }
+}
+
+const SLOW_DELIVERY: Duration = Duration::from_millis(40);
+
+/// A workspace with a backlog of slow deliveries yields to the next
+/// workspace after a time slice instead of after a full batch, so one busy
+/// workspace does not delay every other workspace's events by seconds.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_workspace_backlog_yields_to_other_workspaces(pool: sqlx::PgPool) {
+    const BACKLOG: usize = 40;
+    let system = AttricatRepository::system(pool.clone());
+    let first: Uuid = support::BOOTSTRAP_WORKSPACE_ID.parse().unwrap();
+    let second = Uuid::new_v4();
+    sqlx::query("INSERT INTO workspaces (id, slug, name, login_identifier) VALUES ($1, 'second-backlog', 'Second', 'second-backlog.example')")
+        .bind(second)
+        .execute(&pool)
+        .await
+        .unwrap();
+    system.initialize_workspace(second).await.unwrap();
+    for workspace in [first, second] {
+        system
+            .for_workspace(workspace)
+            .ensure_event_consumer("test.slow_recording")
+            .await
+            .unwrap();
+        for _ in 0..BACKLOG {
+            sqlx::query("INSERT INTO domain_events (id, workspace_id, event_type, aggregate_kind, aggregate_id, correlation_id, source_kind, source_name, payload) VALUES ($1, $2, 'context.created.v1', 'context', $3, $4, 'api', 'attricat_api', '{}'::jsonb)")
+                .bind(Uuid::new_v4())
+                .bind(workspace)
+                .bind(Uuid::new_v4())
+                .bind(Uuid::new_v4())
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+    }
+    let handled = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let registry = EventHandlerRegistry::new(vec![Arc::new(SlowRecordingHandler {
+        handled: handled.clone(),
+    })])
+    .unwrap();
+    let (shutdown, receiver) = tokio::sync::watch::channel(());
+    let handles = api::event_dispatcher::start(
+        system,
+        registry,
+        DispatcherConfig::new(
+            Duration::from_secs(30),
+            Duration::from_millis(5),
+            Duration::from_millis(20),
+            3,
+            Duration::from_millis(5),
+        )
+        .unwrap(),
+        receiver,
+    );
+    tokio::time::timeout(Duration::from_secs(30), async {
+        while handled.lock().unwrap().len() < 2 * BACKLOG {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap();
+    shutdown.send(()).unwrap();
+    for handle in handles {
+        handle.await.unwrap();
+    }
+
+    let handled = handled.lock().unwrap();
+    let visited_first = handled[0];
+    let before_switch = handled
+        .iter()
+        .take_while(|workspace| **workspace == visited_first)
+        .count();
+    // A 250 ms slice fits about six 40 ms deliveries; a whole batch would be
+    // every one of the backlog.
+    assert!(
+        before_switch <= 10,
+        "{before_switch} deliveries before switching"
+    );
+}
