@@ -665,6 +665,7 @@ fn trigger_changes_sql(
          AND e.event_type=ANY({events})"
     );
     format!(
+        // no-workspace-filter: `{window}` constrains e.workspace_id to the `{workspace}` parameter
         "SELECT e.sequence,e.occurred_at,r.id AS record_id FROM domain_events e \
            JOIN records r ON r.workspace_id=e.workspace_id AND r.id=e.aggregate_id \
          WHERE {window} AND r.blueprint_id={blueprint} \

@@ -282,6 +282,7 @@ impl AttricatRepository {
                 let files = CreateFileValues::staged(files, uploaded_by)?;
                 let record_id = record_id.unwrap_or_else(Uuid::new_v4);
                 let taken = sqlx::query_scalar::<_, bool>(
+                    // no-workspace-filter: record ids are global primary keys, so a chosen id must be free in every workspace
                     "SELECT EXISTS (SELECT 1 FROM records WHERE id = $1)",
                 )
                 .bind(record_id)

@@ -452,6 +452,7 @@ impl AttricatRepository {
         task: &super::ClaimedTask,
     ) -> Result<Option<TaskEventDelivery>, RepositoryError> {
         let row: Option<TaskEventDeliveryRow> = sqlx::query_as(
+            // no-workspace-filter: the task join is fenced by the id and lease token of a task this worker claimed
             "WITH receipt AS (UPDATE event_deliveries d SET status = 'leased', attempts = $4, lease_owner = $2, lease_until = $5 FROM tasks t WHERE d.id = $1 AND d.task_id = t.id AND t.id = $3 AND t.status = 'leased' AND t.lease_owner = $2 AND t.lease_token = $6 AND t.lease_until > now() AND d.status <> 'completed' RETURNING d.id, d.event_id) SELECT r.id AS delivery_id, e.id, e.sequence, e.workspace_id, e.occurred_at, e.event_type, e.aggregate_kind, e.aggregate_id, e.correlation_id, e.causation_id, e.source_kind, e.source_name, e.metadata, e.payload FROM receipt r JOIN domain_events e ON e.id = r.event_id",
         )
         .bind(task.subject_id).bind(&task.lease_owner).bind(task.id).bind(task.attempts).bind(task.lease_until).bind(task.lease_token)
@@ -465,6 +466,7 @@ impl AttricatRepository {
         &self,
         task: &super::ClaimedTask,
     ) -> Result<(), RepositoryError> {
+        // no-workspace-filter: the task join is fenced by the id and lease token of a task this worker claimed
         let changed = sqlx::query("UPDATE event_deliveries d SET status = 'completed', completed_at = clock_timestamp(), lease_owner = NULL, lease_until = NULL FROM tasks t WHERE d.id = $1 AND d.task_id = t.id AND t.id = $2 AND t.status = 'leased' AND t.lease_owner = $3 AND t.lease_token = $4 AND t.lease_until > now()")
             .bind(task.subject_id).bind(task.id).bind(&task.lease_owner).bind(task.lease_token)
             .execute(&self.pool).await?.rows_affected();

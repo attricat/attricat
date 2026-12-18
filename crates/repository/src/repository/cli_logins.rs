@@ -66,6 +66,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         request: &NewCliLoginRequest<'_>,
     ) -> Result<bool, RepositoryError> {
         let mut tx = self.pool.begin().await?;
+        // no-workspace-filter: a command-line sign-in request belongs to no workspace until it is approved; the secret user code or verifier selects it
         let inserted = sqlx::query("INSERT INTO cli_login_requests (id, user_code, verifier_digest, client_name, callback_port, expires_at) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING")
             .bind(request.id)
             .bind(request.user_code)
@@ -77,6 +78,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             .await?
             .rows_affected()
             == 1;
+        // no-workspace-filter: bounds the global table of pending command-line sign-in requests, which belong to no workspace yet
         sqlx::query("DELETE FROM cli_login_requests WHERE id IN (SELECT id FROM cli_login_requests ORDER BY expires_at DESC OFFSET $1)")
             .bind(MAX_PENDING_REQUESTS)
             .execute(&mut *tx)
@@ -91,6 +93,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
     ) -> Result<Option<CliLoginRequest>, RepositoryError> {
         #[allow(clippy::type_complexity)]
         let row: Option<(String, Option<i32>, Option<String>, DateTime<Utc>)> = sqlx::query_as(
+            // no-workspace-filter: a command-line sign-in request belongs to no workspace until it is approved; the secret user code or verifier selects it
             "SELECT client_name, callback_port, decision, expires_at FROM cli_login_requests WHERE user_code = $1 AND expires_at > clock_timestamp()",
         )
         .bind(user_code)
@@ -127,6 +130,7 @@ impl AttricatRepository {
         approval_code_digest: &[u8],
     ) -> Result<Option<Option<u16>>, RepositoryError> {
         let mut tx = self.pool.begin().await?;
+        // no-workspace-filter: a command-line sign-in request belongs to no workspace until it is approved; the secret user code or verifier selects it
         let row: Option<(Option<i32>, String)> = sqlx::query_as("UPDATE cli_login_requests SET decision = $2, decided_at = clock_timestamp(), user_id = $3, workspace_id = $4, approval_code_digest = CASE WHEN callback_port IS NULL THEN NULL ELSE $5 END WHERE user_code = $1 AND decision IS NULL AND expires_at > clock_timestamp() RETURNING callback_port, client_name")
             .bind(user_code)
             .bind(CliLoginDecision::Approved.as_str())
@@ -156,6 +160,7 @@ impl AttricatRepository {
         user_code: &str,
     ) -> Result<Option<Option<u16>>, RepositoryError> {
         let mut tx = self.pool.begin().await?;
+        // no-workspace-filter: a command-line sign-in request belongs to no workspace until it is approved; the secret user code or verifier selects it
         let row: Option<(Option<i32>, String)> = sqlx::query_as("UPDATE cli_login_requests SET decision = $2, decided_at = clock_timestamp() WHERE user_code = $1 AND decision IS NULL AND expires_at > clock_timestamp() RETURNING callback_port, client_name")
             .bind(user_code)
             .bind(CliLoginDecision::Denied.as_str())
@@ -199,6 +204,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             Option<Uuid>,
             Option<Uuid>,
             Option<Vec<u8>>,
+        // no-workspace-filter: a command-line sign-in request belongs to no workspace until it is approved; the secret user code or verifier selects it
         )> = sqlx::query_as("SELECT id, client_name, decision, user_id, workspace_id, approval_code_digest FROM cli_login_requests WHERE verifier_digest = $1 AND expires_at > clock_timestamp() FOR UPDATE")
             .bind(verifier_digest)
             .fetch_optional(&mut *tx)
@@ -211,6 +217,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         let (user_id, workspace_id) = match (decision, user_id, workspace_id) {
             (None, ..) => return Ok(CliLoginRedemption::Pending),
             (Some(Some(CliLoginDecision::Denied)), ..) => {
+                // no-workspace-filter: a command-line sign-in request belongs to no workspace until it is approved; the secret user code or verifier selects it
                 sqlx::query("DELETE FROM cli_login_requests WHERE id = $1")
                     .bind(request_id)
                     .execute(&mut *tx)
@@ -230,6 +237,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         if stored_code.is_some() && stored_code.as_deref() != approval_code_digest {
             return Ok(CliLoginRedemption::Invalid);
         }
+        // no-workspace-filter: a command-line sign-in request belongs to no workspace until it is approved; the secret user code or verifier selects it
         // Refusing keeps the request, so the client can redeem it if the
         // workspace is resumed before it expires.
         Self::lock_usable_workspace_on(

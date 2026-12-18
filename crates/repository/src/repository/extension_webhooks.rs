@@ -282,6 +282,7 @@ impl AttricatRepository<super::SystemScope> {
         &self,
         token_sha256: &[u8; 32],
     ) -> Result<Option<ResolvedWebhookEndpoint>, RepositoryError> {
+        // no-workspace-filter: public route: the secret webhook token selects the endpoint and so its workspace
         Ok(sqlx::query_as("SELECT id,workspace_id,extension_id,webhook,endpoint FROM extension_webhook_endpoints WHERE token_sha256=$1")
             .bind(token_sha256.as_slice())
             .fetch_optional(&self.pool).await?)

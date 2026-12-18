@@ -1369,6 +1369,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         // Locking the current envelope makes this check a fence for every
         // subsequent domain write in this transaction. A reclaimer cannot
         // replace the token until this transaction commits or rolls back.
+        // no-workspace-filter: fenced by the id and lease token of a task this worker claimed
         let valid: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM tasks t WHERE t.id = $1 AND t.status = 'leased' AND t.lease_owner = $2 AND t.lease_token = $3 AND t.lease_until > clock_timestamp() FOR KEY SHARE OF t)")
             .bind(fence.task_id).bind(&fence.lease_owner).bind(fence.lease_token)
             .fetch_one(&mut **transaction).await?;

@@ -159,6 +159,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             .execute(&mut *transaction)
             .await?;
         let role_id: Uuid =
+            // no-workspace-filter: system roles are shared by all workspaces
             sqlx::query_scalar("SELECT id FROM roles WHERE code = $1 AND is_system")
                 .bind(role_code)
                 .fetch_one(&mut *transaction)

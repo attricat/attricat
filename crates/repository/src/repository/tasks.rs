@@ -246,6 +246,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             seconds.push(lease_seconds(*lease)?);
         }
         let row = sqlx::query_as::<_, ClaimedTaskRow>(
+            // no-workspace-filter: the queue claims due work from every serviced workspace
             "WITH policy AS (SELECT * FROM UNNEST($4::text[], $3::bigint[]) AS p(kind, lease_seconds)), candidate AS (SELECT t.id, t.workspace_id, p.lease_seconds FROM tasks t JOIN policy p ON p.kind = t.kind JOIN task_workspace_service s ON s.workspace_id = t.workspace_id JOIN workspaces w ON w.id = t.workspace_id AND w.suspended_at IS NULL WHERE ((t.status = 'queued' AND t.available_at <= now()) OR (t.status = 'leased' AND t.lease_until <= now())) ORDER BY s.last_served_at ASC, t.available_at ASC, t.created_at ASC, t.id ASC FOR UPDATE OF t, s SKIP LOCKED LIMIT 1), service AS (UPDATE task_workspace_service s SET last_served_at = now(), updated_at = now() FROM candidate c WHERE s.workspace_id = c.workspace_id RETURNING s.workspace_id) UPDATE tasks t SET status = 'leased', attempts = t.attempts + 1, failures = t.failures + CASE WHEN t.status = 'leased' AND t.kind <> 'event_delivery.v1' THEN 1 ELSE 0 END, lease_owner = $1, lease_token = $2, lease_until = now() + (c.lease_seconds * interval '1 second'), started_at = COALESCE(t.started_at, now()), updated_at = now() FROM candidate c JOIN service s ON s.workspace_id = c.workspace_id WHERE t.id = c.id RETURNING t.id, t.workspace_id, t.kind, t.subject_id, t.generation, t.payload, t.attempts, t.failures, t.max_failures, t.lease_owner, t.lease_token, t.lease_until, t.correlation_id, t.causation_id",
         )
         .bind(worker_id)
@@ -283,6 +284,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             .execute(&mut *transaction)
             .await?;
         let row = sqlx::query_as::<_, ClaimedTaskRow>(
+            // no-workspace-filter: the queue claims due work from every serviced workspace
             "WITH candidate AS (SELECT t.id, t.workspace_id FROM tasks t JOIN task_workspace_service s ON s.workspace_id = t.workspace_id JOIN workspaces w ON w.id = t.workspace_id AND w.suspended_at IS NULL WHERE t.kind = ANY($4) AND ((t.status = 'queued' AND t.available_at <= now()) OR (t.status = 'leased' AND t.lease_until <= now())) ORDER BY s.last_served_at ASC, t.available_at ASC, t.created_at ASC, t.id ASC FOR UPDATE OF t, s SKIP LOCKED LIMIT 1), service AS (UPDATE task_workspace_service s SET last_served_at = now(), updated_at = now() FROM candidate c WHERE s.workspace_id = c.workspace_id RETURNING s.workspace_id) UPDATE tasks t SET status = 'leased', attempts = t.attempts + 1, failures = t.failures + CASE WHEN t.status = 'leased' AND t.kind <> 'event_delivery.v1' THEN 1 ELSE 0 END, lease_owner = $1, lease_token = $2, lease_until = now() + ($3 * interval '1 second'), started_at = COALESCE(t.started_at, now()), updated_at = now() FROM candidate c JOIN service s ON s.workspace_id = c.workspace_id WHERE t.id = c.id RETURNING t.id, t.workspace_id, t.kind, t.subject_id, t.generation, t.payload, t.attempts, t.failures, t.max_failures, t.lease_owner, t.lease_token, t.lease_until, t.correlation_id, t.causation_id",
         )
         .bind(worker_id)
@@ -304,6 +306,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
     ) -> Result<(), TaskError> {
         let lease_seconds = lease_seconds(lease_duration)?;
         let changed = sqlx::query(
+            // no-workspace-filter: fenced by the id and lease token of a task this worker claimed
             "UPDATE tasks SET lease_until = now() + ($4 * interval '1 second'), updated_at = now() WHERE id = $1 AND status = 'leased' AND lease_until > now() AND lease_owner = $2 AND lease_token = $3",
         )
         .bind(task_id)
@@ -338,6 +341,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         lease_owner: &str,
         lease_token: Uuid,
     ) -> Result<(), TaskError> {
+        // no-workspace-filter: fenced by the id and lease token of a task this worker claimed
         let changed = sqlx::query("UPDATE tasks SET status = 'succeeded', lease_owner = NULL, lease_token = NULL, lease_until = NULL, completed_at = now(), updated_at = now() WHERE id = $1 AND status = 'leased' AND lease_until > clock_timestamp() AND lease_owner = $2 AND lease_token = $3")
             .bind(task_id).bind(lease_owner).bind(lease_token).execute(&mut **transaction).await?.rows_affected();
         lease_held(changed)
@@ -352,6 +356,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         lease_token: Uuid,
         available_at: DateTime<Utc>,
     ) -> Result<(), TaskError> {
+        // no-workspace-filter: fenced by the id and lease token of a task this worker claimed
         let changed = sqlx::query("UPDATE tasks SET status = 'queued', available_at = $4, lease_owner = NULL, lease_token = NULL, lease_until = NULL, updated_at = now() WHERE id = $1 AND status = 'leased' AND lease_until > now() AND lease_owner = $2 AND lease_token = $3")
             .bind(task_id).bind(lease_owner).bind(lease_token).bind(available_at).execute(&self.pool).await?.rows_affected();
         lease_held(changed)
@@ -398,6 +403,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         error_message: &str,
     ) -> Result<TaskStatus, TaskError> {
         check_error_bounds(error_code, error_message)?;
+        // no-workspace-filter: fenced by the id and lease token of a task this worker claimed
         let status: Option<String> = sqlx::query_scalar("UPDATE tasks SET status = CASE WHEN failures + 1 >= max_failures THEN 'dead_letter' ELSE 'queued' END, failures = failures + 1, available_at = CASE WHEN failures + 1 >= max_failures THEN available_at ELSE $4 END, lease_owner = NULL, lease_token = NULL, lease_until = NULL, last_error_code = $5, last_error_message = $6, failed_at = CASE WHEN failures + 1 >= max_failures THEN now() ELSE failed_at END, updated_at = now() WHERE id = $1 AND status = 'leased' AND lease_until > clock_timestamp() AND lease_owner = $2 AND lease_token = $3 RETURNING status")
             .bind(task_id).bind(lease_owner).bind(lease_token).bind(available_at).bind(error_code).bind(error_message).fetch_optional(&mut **transaction).await?;
         match status.as_deref() {
@@ -434,6 +440,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         error_message: &str,
     ) -> Result<(), TaskError> {
         check_error_bounds(error_code, error_message)?;
+        // no-workspace-filter: fenced by the id and lease token of a task this worker claimed
         let changed = sqlx::query("UPDATE tasks SET status='dead_letter',failures=max_failures,lease_owner=NULL,lease_token=NULL,lease_until=NULL,last_error_code=$4,last_error_message=$5,failed_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=$1 AND status='leased' AND lease_owner=$2 AND lease_token=$3 AND lease_until>clock_timestamp()")
             .bind(task.id).bind(&task.lease_owner).bind(task.lease_token).bind(error_code).bind(error_message).execute(&mut **transaction).await?.rows_affected();
         lease_held(changed)
@@ -510,6 +517,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             return Ok(Vec::new());
         }
         Ok(sqlx::query_as(
+            // no-workspace-filter: process-wide queue metrics without payloads, counted over all workspaces
             "SELECT kind,status,count(*)::bigint,COALESCE(extract(epoch FROM (clock_timestamp()-min(created_at))),0)::float8,COALESCE(sum(failures),0)::bigint FROM tasks WHERE kind=ANY($1) AND status IN ('queued','leased','dead_letter') GROUP BY kind,status",
         )
         .bind(kinds)
@@ -527,6 +535,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         &self,
     ) -> Result<Vec<(String, String, i64, f64, i64)>, TaskError> {
         Ok(sqlx::query_as(
+            // no-workspace-filter: process-wide extension operation metrics without payloads, counted over all workspaces
             "SELECT extension_id,status,count(*)::bigint,COALESCE(extract(epoch FROM (clock_timestamp()-min(created_at))),0)::float8,COALESCE(sum(GREATEST(attempts-1,0)),0)::bigint FROM extension_operation_runs WHERE status IN ('pending','leased','dead_letter') AND NOT (status='dead_letter' AND outputs_expired) GROUP BY extension_id,status",
         )
         .fetch_all(&self.pool)

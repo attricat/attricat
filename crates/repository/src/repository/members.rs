@@ -249,6 +249,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         }
         let mut tx: Transaction<'_, Postgres> = self.pool.begin().await?;
         Self::lock_invitation_acceptance_on(&mut tx, invitation_digest).await?;
+        // no-workspace-filter: the secret invitation token selects the invitation and so its workspace
         let row = sqlx::query("SELECT i.id invitation_id, i.workspace_id, i.role_id, i.scope_type, i.scope_target_id, o.user_id, u.security_version FROM workspace_invitations i JOIN workspace_invitation_onboarding o ON o.invitation_id = i.id AND o.workspace_id = i.workspace_id JOIN user_lifecycle_action_tokens a ON a.token_digest = o.action_token_digest AND a.user_id = o.user_id AND a.purpose = 'password_setup' JOIN users u ON u.id = o.user_id LEFT JOIN local_password_credentials c ON c.user_id = o.user_id WHERE i.token_digest = $1 AND o.action_token_digest = $2 AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > clock_timestamp() AND a.consumed_at IS NULL AND a.revoked_at IS NULL AND a.expires_at > clock_timestamp() AND a.issued_security_version = u.security_version AND a.issued_credential_version = coalesce(c.credential_version, 0) AND u.state = 'active' AND u.email_verified_at IS NOT NULL FOR UPDATE OF i, o, a, u")
             .bind(invitation_digest).bind(action_digest).fetch_optional(&mut *tx).await?.ok_or(RepositoryError::InvitationInvalid)?;
         let user_id: Uuid = row.try_get("user_id")?;
@@ -310,6 +311,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         // Discover the destination without locking the invitation first. The
         // caller must reread and validate it after acquiring the workspace lock.
         let workspace_id = sqlx::query_scalar(
+            // no-workspace-filter: the secret invitation token selects the invitation and so its workspace
             "SELECT workspace_id FROM workspace_invitations WHERE token_digest = $1",
         )
         .bind(digest)
@@ -775,6 +777,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         Self::lock_invitation_acceptance_on(&mut tx, digest).await?;
         let membership_id = self.accept_invitation_on(&mut tx, digest, user_id).await?;
         let workspace_id: Uuid = sqlx::query_scalar(
+            // no-workspace-filter: the secret invitation token selects the invitation and so its workspace
             "SELECT workspace_id FROM workspace_invitations WHERE token_digest = $1",
         )
         .bind(digest)
@@ -815,6 +818,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         digest: &[u8],
         user_id: Uuid,
     ) -> Result<Uuid, RepositoryError> {
+        // no-workspace-filter: the secret invitation token selects the invitation and so its workspace
         let invitation = sqlx::query("SELECT id, workspace_id, invitee_email, role_id, scope_type, scope_target_id FROM workspace_invitations WHERE token_digest = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > clock_timestamp() FOR UPDATE").bind(digest).fetch_optional(&mut **tx).await?.ok_or(RepositoryError::InvitationInvalid)?;
         let email: String = invitation.try_get("invitee_email")?;
         let user_ok: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND kind = 'person' AND state = 'active' AND email = $2 AND email_verified_at IS NOT NULL)").bind(user_id).bind(&email).fetch_one(&mut **tx).await?;

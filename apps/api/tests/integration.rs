@@ -136,4 +136,5 @@ mod workspace_isolation;
 mod workspace_lifecycle;
 mod workspace_members_invitations;
 mod workspace_pool_strategy;
+mod workspace_sql_filters;
 mod workspace_tenancy;

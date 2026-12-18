@@ -150,6 +150,7 @@ impl AttricatRepository {
             // snapshot finds no token left; the rows revoked so far stay
             // locked, so a later issuance from them fails its recheck.
             loop {
+                // no-workspace-filter: delegated tokens end with the token that issued them, which a request already scoped
                 let revoked_descendants = sqlx::query("WITH RECURSIVE issued (id) AS (SELECT id FROM personal_api_tokens WHERE issuer_token_id = $1 UNION SELECT token.id FROM personal_api_tokens token JOIN issued ON token.issuer_token_id = issued.id) UPDATE personal_api_tokens SET revoked_at = clock_timestamp() WHERE id IN (SELECT id FROM issued) AND revoked_at IS NULL").bind(token_id).execute(&mut *tx).await?.rows_affected();
                 if revoked_descendants == 0 {
                     break;

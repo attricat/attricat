@@ -41,6 +41,7 @@ impl SystemRepository {
     ) -> Result<u64, RepositoryError> {
         let mut transaction = self.pool.begin().await?;
         let candidates: Vec<Uuid> = sqlx::query_scalar(AssertSqlSafe(format!(
+            // no-workspace-filter: maintenance reclaims unreferenced files of every workspace
             "SELECT f.id FROM files f WHERE f.deleted_at IS NULL AND {FILE_UNREFERENCED} ORDER BY f.id LIMIT $1 FOR UPDATE OF f SKIP LOCKED"
         )))
         .bind(RECONCILE_BATCH)
@@ -50,6 +51,7 @@ impl SystemRepository {
             return Ok(0);
         }
         let marked = sqlx::query(AssertSqlSafe(format!(
+            // no-workspace-filter: maintenance reclaims unreferenced files of every workspace; ids come from the locked batch above
             "UPDATE files f SET status = 'deleted', deleted_at = now(), purge_after = now() + make_interval(secs => $1), updated_at = now() WHERE f.id = ANY($2) AND f.deleted_at IS NULL AND {FILE_UNREFERENCED}"
         )))
         .bind(grace_seconds)
@@ -69,6 +71,7 @@ impl SystemRepository {
         // against duplicate purge jobs; ON CONFLICT handles that race.
         let mut transaction = self.pool.begin().await?;
         let due: Vec<(Uuid, Uuid, DateTime<Utc>)> = sqlx::query_as(
+            // no-workspace-filter: maintenance queues purges of deleted files of every workspace
             r#"SELECT f.workspace_id, f.id, f.purge_after FROM files f
             WHERE f.deleted_at IS NOT NULL AND f.purge_after <= now()
               AND NOT EXISTS (SELECT 1 FROM file_processing_jobs j WHERE j.file_id = f.id AND j.kind = 'purge' AND (j.status IN ('queued','running','retryable','completed') OR (j.status = 'failed' AND j.updated_at > now() - ($2 * interval '1 second'))))
@@ -127,6 +130,7 @@ impl SystemRepository {
         .map(|status| status.as_str().to_owned());
         let mut transaction = self.pool.begin().await?;
         let due: Vec<(Uuid, Uuid)> = sqlx::query_as(
+            // no-workspace-filter: maintenance backfills text extraction for files of every workspace
             r#"SELECT f.workspace_id, f.id FROM files f
             WHERE f.deleted_at IS NULL AND f.mime_type = ANY($1)
               AND NOT EXISTS (SELECT 1 FROM file_text_extractions e WHERE e.file_id = f.id AND e.extractor_version >= $2

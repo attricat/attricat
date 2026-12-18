@@ -52,6 +52,11 @@ call workspace data methods. Derive a workspace repository from the authenticate
 workspace or claimed task before accessing catalog data. There is no fallback to
 the bootstrap workspace.
 
+Every statement on a table with a `workspace_id` column filters by it, or
+names why it cannot in a `// no-workspace-filter: <reason>` comment; the
+`workspace_sql_filters` test enforces this. See
+[Workspace filters](database.md#workspace-filters).
+
 `for_workspace` shares the bounded pool and performs no SQL. Provision default
 contexts explicitly with `initialize_workspace`; startup repairs existing active
 workspaces once, rather than attempting writes during every request. Transaction-owning

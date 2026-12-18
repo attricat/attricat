@@ -55,6 +55,45 @@ so a request never uses cached state older than what it read:
 
 Attricat tables carry a required `workspace_id`. Composite foreign keys keep blueprint revisions, attributes, records, contexts, values, history, relationships, and migration records in the same workspace. Every repository query and mutation binds the server-derived workspace ID explicitly; the application never accepts a tenant ID from a client body or header as authorization input.
 
+### Workspace filters
+
+Nothing in the database keeps a query inside its workspace: there is no
+row-level security, so the `workspace_id` filter in each statement is the
+tenant boundary. Every SQL statement in the Rust sources that reads or writes a
+table with a `workspace_id` column must constrain that column, in a `WHERE`,
+`ON` or `HAVING` condition, in the column list of an `INSERT`, or in an
+`ON CONFLICT` target. Add the filter even when an earlier statement in the same
+transaction already checked the workspace; it costs one indexed comparison and
+keeps a later edit from turning the statement into a cross-workspace one.
+
+The integration test `workspace_sql_filters` enforces this. It reads the tables
+that have a `workspace_id` column from the migrated database, so a new table is
+covered by its migration alone, and then reads every SQL string literal in
+`crates/` and `apps/api/src`, outside test code. `{NAME}` placeholders that name
+a `const` or `let` string literal of the same file are expanded first, so a
+shared filter fragment counts where it is used. Selecting, setting or ordering
+by `workspace_id` is not a filter, and neither is `a.workspace_id =
+b.workspace_id`, which only keeps a join inside one workspace.
+
+A statement that must not filter by workspace carries the reason in a comment
+directly above its SQL text (up to three code lines, such as
+`let rows = sqlx::query_as(`, may come between):
+
+```rust
+// no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
+"WITH expired AS (SELECT id FROM browser_sessions WHERE ...) DELETE FROM ..."
+```
+
+Valid reasons are deliberate cross-workspace work (retention, queue claiming,
+reconciliation, process-wide metrics), a row fenced by the lease token of a task
+the worker claimed, a secret token that selects the row and so its workspace
+(public links, sign-in and invitation tokens), and user-wide credential changes
+such as revoking a user's sessions after a password reset. The test also fails
+on an exemption that no statement needs, that no statement follows, or that has
+no reason. The check is lexical: it reads one literal as one statement and is
+satisfied by one filtering mention anywhere in it, so SQL assembled from
+runtime strings still needs review.
+
 ### Identity and seeded RBAC
 
 `users` are provider-neutral and store one canonical email: it is trimmed and lowercased before persistence, and unique in that normalized form. `email_verified_at` and `security_version` capture account lifecycle state without placing a credential or provider identifier on the user.

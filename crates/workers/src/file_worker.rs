@@ -137,6 +137,7 @@ impl FileWorker {
     /// its slot.
     pub async fn claim(&self) -> Result<Option<ClaimedJob>, sqlx::Error> {
         let job = sqlx::query_as::<_, (Uuid, Uuid, Uuid, String, i32, Uuid)>(
+            // no-workspace-filter: the file worker claims due jobs of every workspace
             r#"WITH candidate AS (
                  SELECT j.id FROM file_processing_jobs j
                  JOIN workspaces w ON w.id = j.workspace_id AND w.suspended_at IS NULL
@@ -343,6 +344,7 @@ impl FileWorker {
     }
 
     async fn renew_lease(&self, job: &ClaimedJob) -> Result<bool, sqlx::Error> {
+        // no-workspace-filter: fenced by the id and lease token of a file job this worker claimed
         Ok(sqlx::query("UPDATE file_processing_jobs SET locked_at = now() WHERE id = $1 AND status = 'running' AND worker_id = $2 AND lease_token = $3 AND locked_at > now() - make_interval(secs => $4)")
             .bind(job.id).bind(&self.config.worker_id).bind(job.lease_token).bind(STALE_LOCK_SECONDS)
             .execute(&self.pool).await?.rows_affected() == 1)
@@ -354,6 +356,7 @@ impl FileWorker {
         // the end of the SELECT statement, allowing reconciliation to delete
         // the file between the read and the processing-state update.
         let mut transaction = self.pool.begin().await?;
+        // no-workspace-filter: fenced by the id and lease token of a file job this worker claimed
         let still_owned: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM file_processing_jobs WHERE id = $1 AND status = 'running' AND lease_token = $2 AND locked_at > now() - make_interval(secs => $3) FOR UPDATE)")
             .bind(job.id).bind(job.lease_token).bind(STALE_LOCK_SECONDS)
             .fetch_one(&mut *transaction).await?;
@@ -483,6 +486,7 @@ impl FileWorker {
             Err(failure) => Err(*failure),
         };
         let mut transaction = self.pool.begin().await?;
+        // no-workspace-filter: fenced by the id and lease token of a file job this worker claimed
         let still_owned: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM file_processing_jobs WHERE id = $1 AND status = $3 AND lease_token = $2 FOR UPDATE)")
             .bind(job.id).bind(job.lease_token).bind(FileJobStatus::Running.as_str()).fetch_one(&mut *transaction).await?;
         if !still_owned {
@@ -596,9 +600,11 @@ impl FileWorker {
     }
 
     pub async fn retry_job(&self, id: Uuid) -> Result<bool, sqlx::Error> {
+        // no-workspace-filter: operator command-line retry of a job by id, outside any workspace
         Ok(sqlx::query("UPDATE file_processing_jobs SET status = 'queued', attempts = 0, available_at = now(), locked_at = NULL, worker_id = NULL, lease_token = NULL, last_error = NULL, updated_at = now() WHERE id = $1 AND status = 'failed'").bind(id).execute(&self.pool).await?.rows_affected() == 1)
     }
     async fn complete(&self, job: &ClaimedJob) -> Result<(), sqlx::Error> {
+        // no-workspace-filter: fenced by the id and lease token of a file job this worker claimed
         let changed = sqlx::query("UPDATE file_processing_jobs SET status = 'completed', locked_at = NULL, worker_id = NULL, lease_token = NULL, updated_at = now() WHERE id = $1 AND status = 'running' AND worker_id = $2 AND lease_token = $3")
             .bind(job.id).bind(&self.config.worker_id).bind(job.lease_token).execute(&self.pool).await?.rows_affected();
         if changed == 1 {
@@ -610,6 +616,7 @@ impl FileWorker {
     }
     /// Releases a job to run again later without spending its attempt.
     async fn defer(&self, job: &ClaimedJob, error: &str) -> Result<(), sqlx::Error> {
+        // no-workspace-filter: fenced by the id and lease token of a file job this worker claimed
         let changed = sqlx::query("UPDATE file_processing_jobs SET status = $2, attempts = attempts - 1, available_at = now() + make_interval(secs => $3), locked_at = NULL, worker_id = NULL, lease_token = NULL, last_error = $4, updated_at = now() WHERE id = $1 AND status = 'running' AND worker_id = $5 AND lease_token = $6")
             .bind(job.id).bind(FileJobStatus::Retryable.as_str()).bind(STORAGE_OUTAGE_RETRY_SECONDS).bind(error).bind(&self.config.worker_id).bind(job.lease_token).execute(&self.pool).await?.rows_affected();
         if changed != 1 {
@@ -622,6 +629,7 @@ impl FileWorker {
     async fn fail(&self, job: &ClaimedJob, error: &str) -> Result<(), sqlx::Error> {
         let terminal = job.attempts >= self.config.max_attempts;
         let backoff = (1_i64 << job.attempts.min(8)).min(MAX_BACKOFF_SECONDS);
+        // no-workspace-filter: fenced by the id and lease token of a file job this worker claimed
         let changed = sqlx::query("UPDATE file_processing_jobs SET status = $2, available_at = now() + make_interval(secs => $3), locked_at = NULL, worker_id = NULL, lease_token = NULL, last_error = $4, updated_at = now() WHERE id = $1 AND status = 'running' AND worker_id = $5 AND lease_token = $6")
             .bind(job.id).bind(if terminal { FileJobStatus::Failed } else { FileJobStatus::Retryable }.as_str()).bind(backoff).bind(error).bind(&self.config.worker_id).bind(job.lease_token).execute(&self.pool).await?.rows_affected();
         if changed != 1 {
@@ -654,6 +662,7 @@ impl FileWorker {
             gauge!("attricat_file_worker_retries", "status" => status).set(0.0);
         }
         let rows: Vec<(String, i64, f64, i64)> = sqlx::query_as(
+            // no-workspace-filter: process-wide file job metrics, counted over all workspaces
             "SELECT status,count(*)::bigint,COALESCE(extract(epoch FROM (clock_timestamp()-min(created_at))),0)::float8,COALESCE(sum(GREATEST(attempts-1,0)),0)::bigint FROM file_processing_jobs WHERE status IN ('queued','running','retryable','failed') GROUP BY status",
         )
         .fetch_all(&self.pool)

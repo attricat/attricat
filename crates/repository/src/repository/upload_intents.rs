@@ -44,6 +44,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
     /// System maintenance claims at most one key without holding a database
     /// connection during S3 I/O. Expired cleaner leases are safely retryable.
     pub async fn claim_abandoned_upload(&self) -> Result<Option<AbandonedUpload>, RepositoryError> {
+        // no-workspace-filter: maintenance cleans abandoned upload keys of every workspace
         Ok(sqlx::query_as("WITH candidate AS (SELECT object_key FROM file_upload_intents WHERE cleanup_after <= clock_timestamp() ORDER BY cleanup_after, object_key FOR UPDATE SKIP LOCKED LIMIT 1) UPDATE file_upload_intents i SET state = 'cleaning', lease_token = $1, attempts = attempts + 1, cleanup_after = clock_timestamp() + interval '5 minutes' FROM candidate c WHERE i.object_key = c.object_key RETURNING i.object_key, i.lease_token")
             .bind(Uuid::new_v4()).fetch_optional(&self.pool).await?)
     }
@@ -52,6 +53,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         &self,
         upload: &AbandonedUpload,
     ) -> Result<(), RepositoryError> {
+        // no-workspace-filter: fenced by the object key and lease token of an upload this cleaner claimed
         sqlx::query("DELETE FROM file_upload_intents WHERE object_key = $1 AND state = 'cleaning' AND lease_token = $2")
             .bind(&upload.object_key).bind(upload.lease_token).execute(&self.pool).await?;
         Ok(())

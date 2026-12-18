@@ -977,6 +977,7 @@ impl AttricatRepository<super::SystemScope> {
         &self,
         state_sha256: &str,
     ) -> Result<Option<(Uuid, String, String)>, RepositoryError> {
+        // no-workspace-filter: the secret authorization state digest selects the connection and so its workspace
         Ok(sqlx::query_as("SELECT workspace_id,extension_id,connection FROM extension_connections WHERE authorization_state_sha256=$1 AND authorization_expires_at>clock_timestamp()")
             .bind(state_sha256)
             .fetch_optional(&self.pool).await?)

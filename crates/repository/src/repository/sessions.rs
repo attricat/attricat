@@ -293,12 +293,14 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             .bind(token_user_id)
             .execute(&mut *tx)
             .await?;
+        // no-workspace-filter: a password reset ends the user's sessions in every workspace
         sqlx::query("UPDATE browser_sessions SET revoked_at = clock_timestamp() WHERE user_id = $1 AND revoked_at IS NULL")
             .bind(token_user_id)
             .execute(&mut *tx)
             .await?;
         Self::revoke_outstanding_lifecycle_tokens(&mut tx, token_user_id, None).await?;
         // Recovering an account must also lock out a token an attacker made.
+        // no-workspace-filter: account recovery revokes the user's tokens in every workspace
         sqlx::query("UPDATE personal_api_tokens SET revoked_at = clock_timestamp() WHERE user_id = $1 AND revoked_at IS NULL")
             .bind(token_user_id)
             .execute(&mut *tx)
@@ -362,6 +364,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         if user_updated != 1 || credential_updated != 1 {
             return Err(RepositoryError::NotFound(STALE_PASSWORD_CREDENTIAL));
         }
+        // no-workspace-filter: a password change ends the user's sessions in every workspace
         sqlx::query("UPDATE browser_sessions SET revoked_at = clock_timestamp() WHERE user_id = $1 AND revoked_at IS NULL")
             .bind(credential.user_id)
             .execute(&mut *tx)

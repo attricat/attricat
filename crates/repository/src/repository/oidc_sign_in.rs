@@ -386,6 +386,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         invitation_digest: &[u8],
     ) -> Result<bool, RepositoryError> {
         Ok(sqlx::query_scalar(
+            // no-workspace-filter: the secret invitation token selects the invitation and so its workspace
             "SELECT i.role_id = $3 OR NOT EXISTS (SELECT 1 FROM workspace_identity_providers p WHERE p.workspace_id = i.workspace_id AND p.enabled AND p.password_sign_in = $2) FROM workspace_invitations i WHERE i.token_digest = $1",
         )
         .bind(invitation_digest)

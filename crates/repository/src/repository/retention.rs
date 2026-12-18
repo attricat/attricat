@@ -80,6 +80,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         limit: i64,
     ) -> Result<u64, RepositoryError> {
         self.purge_with(
+            // no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
             "WITH expired AS (SELECT workspace_id, id, archived_at FROM attribute_value_history WHERE archived_at < now() - ($2 * interval '1 day') ORDER BY archived_at, id LIMIT $1 FOR UPDATE SKIP LOCKED) DELETE FROM attribute_value_history h USING expired e WHERE h.workspace_id = e.workspace_id AND h.id = e.id AND h.archived_at = e.archived_at",
             Some(days),
             limit,
@@ -100,6 +101,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         limit: i64,
     ) -> Result<u64, RepositoryError> {
         self.purge_with(
+            // no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
             "WITH expired AS (SELECT t.id FROM tasks t WHERE t.status IN ('succeeded', 'cancelled', 'dead_letter') AND t.kind <> 'event_delivery.v1' AND t.created_at < now() - ($2 * interval '1 day') AND COALESCE(t.completed_at, t.cancelled_at, t.failed_at, t.updated_at) < now() - ($2 * interval '1 day') AND (t.status <> 'dead_letter' OR EXISTS (SELECT 1 FROM tasks newer WHERE newer.workspace_id = t.workspace_id AND newer.kind = t.kind AND newer.subject_id = t.subject_id AND newer.generation > t.generation)) ORDER BY t.created_at, t.id LIMIT $1 FOR UPDATE SKIP LOCKED) DELETE FROM tasks t USING expired e WHERE t.id = e.id",
             Some(days),
             limit,
@@ -121,6 +123,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
     ) -> Result<u64, RepositoryError> {
         let mut tx = self.begin_purge().await?;
         let expired: Vec<(Uuid, Uuid)> = sqlx::query_as(
+            // no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
             "SELECT r.workspace_id, r.id FROM rule_runs r \
              WHERE r.status IN ('completed', 'cancelled', 'dead_letter') \
              AND r.created_at < now() - (LEAST($2, $3) * interval '1 day') \
@@ -149,6 +152,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
     ) -> Result<u64, RepositoryError> {
         let mut tx = self.begin_purge().await?;
         let expired: Vec<(Uuid, Uuid)> = sqlx::query_as(
+            // no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
             "SELECT r.workspace_id, r.id FROM workflow_runs r \
              WHERE r.status IN ('completed', 'cancelled', 'dead_letter') \
              AND r.created_at < now() - ($2 * interval '1 day') \
@@ -176,6 +180,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
     ) -> Result<u64, RepositoryError> {
         let mut tx = self.begin_purge().await?;
         let expired: Vec<(Uuid, Uuid)> = sqlx::query_as(
+            // no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
             "SELECT r.workspace_id, r.id FROM extension_operation_runs r \
              WHERE r.outputs_expired AND r.status IN ('completed', 'cancelled', 'dead_letter') \
              AND r.created_at < now() - ($2 * interval '1 day') \
@@ -225,6 +230,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         limit: i64,
     ) -> Result<u64, RepositoryError> {
         self.purge_with(
+            // no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
             "WITH expired AS (SELECT e.id FROM agent_run_events e JOIN agent_runs r ON r.id = e.run_id WHERE e.created_at < now() - ($2 * interval '1 day') AND r.finished_at < now() - ($2 * interval '1 day') ORDER BY e.created_at, e.id LIMIT $1 FOR UPDATE OF e SKIP LOCKED) DELETE FROM agent_run_events e USING expired x WHERE e.id = x.id",
             Some(days),
             limit,
@@ -241,6 +247,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         limit: i64,
     ) -> Result<u64, RepositoryError> {
         self.purge_with(
+            // no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
             "WITH expired AS (SELECT id FROM file_processing_jobs WHERE kind <> 'purge' AND status IN ('completed', 'failed') AND created_at < now() - ($2 * interval '1 day') AND updated_at < now() - ($2 * interval '1 day') ORDER BY created_at, id LIMIT $1 FOR UPDATE SKIP LOCKED) DELETE FROM file_processing_jobs j USING expired e WHERE j.id = e.id",
             Some(days),
             limit,
@@ -296,6 +303,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
             .collect();
         // A delivery may have been added since the scan; check again under the lock.
         let locked: Vec<(Uuid, Uuid, i64)> = sqlx::query_as(AssertSqlSafe(format!(
+            // no-workspace-filter: retention: ids come from the per-workspace scan above in this transaction
             "SELECT e.workspace_id, e.id, e.sequence FROM domain_events e WHERE e.id = ANY($1) AND {UNHELD_EVENT} FOR UPDATE OF e SKIP LOCKED"
         )))
         .bind(&candidates)
@@ -303,6 +311,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         .await?;
         let ids: Vec<Uuid> = locked.iter().map(|(_, id, _)| *id).collect();
         let deliveries: Vec<(Uuid, Option<Uuid>)> = sqlx::query_as(
+            // no-workspace-filter: retention: ids were locked by the per-workspace scan above in this transaction
             "DELETE FROM event_deliveries d USING domain_events e WHERE d.event_id = e.id AND e.id = ANY($1) AND d.status = 'completed' RETURNING e.workspace_id, d.id",
         )
         .bind(&ids)
@@ -312,6 +321,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
             .into_iter()
             .filter_map(|(workspace, id)| id.map(|id| (workspace, id)))
             .unzip();
+        // no-workspace-filter: retention: pairs each delivery with its own workspace from the rows deleted above
         sqlx::query("DELETE FROM tasks t USING unnest($1::uuid[], $2::uuid[]) AS d(workspace_id, id) WHERE t.workspace_id = d.workspace_id AND t.kind = 'event_delivery.v1' AND t.subject_id = d.id")
             .bind(&delivery_workspaces)
             .bind(&delivery_ids)
@@ -319,10 +329,12 @@ impl<S: RepositoryScope> AttricatRepository<S> {
             .await?;
         // Retrying and debouncing handlers keep their delivery open, so only
         // settled outcomes are left here, and they name the event.
+        // no-workspace-filter: retention: event ids were locked by the per-workspace scan above in this transaction
         sqlx::query("DELETE FROM extension_handler_attempts WHERE event_id = ANY($1)")
             .bind(&ids)
             .execute(&mut *tx)
             .await?;
+        // no-workspace-filter: retention: event ids were locked by the per-workspace scan above in this transaction
         let deleted = sqlx::query("DELETE FROM domain_events WHERE id = ANY($1)")
             .bind(&ids)
             .execute(&mut *tx)
@@ -373,6 +385,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         limit: i64,
     ) -> Result<u64, RepositoryError> {
         self.purge_with(
+            // no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
             "WITH expired AS (SELECT a.workspace_id, a.event_id, a.extension_id, a.handler_id FROM extension_handler_attempts a WHERE a.updated_at < clock_timestamp() - interval '30 days' AND (a.status IN ('rejected', 'exhausted') OR NOT EXISTS (SELECT 1 FROM event_deliveries d WHERE d.event_id = a.event_id AND d.status IN ('pending', 'leased'))) ORDER BY a.updated_at LIMIT $1 FOR UPDATE OF a SKIP LOCKED) DELETE FROM extension_handler_attempts a USING expired e WHERE a.workspace_id = e.workspace_id AND a.event_id = e.event_id AND a.extension_id = e.extension_id AND a.handler_id = e.handler_id",
             None,
             limit,
@@ -386,6 +399,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         limit: i64,
     ) -> Result<u64, RepositoryError> {
         self.purge_with(
+            // no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
             "WITH expired AS (SELECT id FROM extension_file_links WHERE expires_at < clock_timestamp() - interval '1 day' ORDER BY expires_at LIMIT $1 FOR UPDATE SKIP LOCKED) DELETE FROM extension_file_links l USING expired e WHERE l.id = e.id",
             None,
             limit,
@@ -401,6 +415,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         limit: i64,
     ) -> Result<u64, RepositoryError> {
         self.purge_with(
+            // no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
             "WITH expired AS (SELECT id FROM extension_connections WHERE authorization_expires_at < clock_timestamp() ORDER BY authorization_expires_at LIMIT $1 FOR UPDATE SKIP LOCKED) UPDATE extension_connections c SET authorization_state_sha256 = NULL, authorization_verifier_ciphertext = NULL, authorization_session_sha256 = NULL, authorization_expires_at = NULL FROM expired e WHERE c.id = e.id",
             None,
             limit,
@@ -415,6 +430,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         limit: i64,
     ) -> Result<u64, RepositoryError> {
         self.purge_with(
+            // no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
             AssertSqlSafe(format!("WITH expired AS (SELECT id FROM extension_webhook_receipts WHERE received_at < clock_timestamp() - interval '{} days' ORDER BY received_at LIMIT $1 FOR UPDATE SKIP LOCKED) DELETE FROM extension_webhook_receipts r USING expired e WHERE r.id = e.id", super::WEBHOOK_RECEIPT_RETENTION_DAYS)),
             None,
             limit,
@@ -429,6 +445,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         limit: i64,
     ) -> Result<u64, RepositoryError> {
         self.purge_with(
+            // no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
             "WITH expired AS (SELECT workspace_id, extension_id, request_key FROM extension_export_retry_requests WHERE created_at < now() - interval '7 days' ORDER BY created_at LIMIT $1 FOR UPDATE SKIP LOCKED) DELETE FROM extension_export_retry_requests r USING expired e WHERE r.workspace_id = e.workspace_id AND r.extension_id = e.extension_id AND r.request_key = e.request_key",
             None,
             limit,
@@ -456,6 +473,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         // Sign-ins abandoned at an identity provider are as short-lived.
         deleted += self
             .purge_with(
+                // no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
                 "WITH expired AS (SELECT state_digest FROM oidc_login_requests WHERE expires_at <= clock_timestamp() LIMIT $1 FOR UPDATE SKIP LOCKED) DELETE FROM oidc_login_requests WHERE state_digest IN (SELECT state_digest FROM expired)",
                 None,
                 limit,
@@ -464,6 +482,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         // As are command-line logins nobody redeemed.
         deleted += self
             .purge_with(
+                // no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
                 "WITH expired AS (SELECT id FROM cli_login_requests WHERE expires_at <= clock_timestamp() LIMIT $1 FOR UPDATE SKIP LOCKED) DELETE FROM cli_login_requests WHERE id IN (SELECT id FROM expired)",
                 None,
                 limit,
@@ -480,6 +499,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         limit: i64,
     ) -> Result<u64, RepositoryError> {
         self.purge_with(
+            // no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
             "WITH expired AS (SELECT id FROM browser_sessions WHERE expires_at < now() - ($2 * interval '1 day') OR revoked_at < now() - ($2 * interval '1 day') LIMIT $1 FOR UPDATE SKIP LOCKED) DELETE FROM browser_sessions s USING expired e WHERE s.id = e.id",
             Some(days),
             limit,
@@ -511,6 +531,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         limit: i64,
     ) -> Result<u64, RepositoryError> {
         self.purge_with(
+            // no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
             "WITH expired AS (SELECT id FROM workspace_invitations WHERE accepted_at IS NULL AND (expires_at < now() - ($2 * interval '1 day') OR revoked_at < now() - ($2 * interval '1 day')) LIMIT $1 FOR UPDATE SKIP LOCKED) DELETE FROM workspace_invitations i USING expired e WHERE i.id = e.id",
             Some(days),
             limit,
@@ -527,6 +548,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
     ) -> Result<u64, RepositoryError> {
         let mut tx = self.begin_purge().await?;
         let expired: Vec<(Uuid, Uuid)> = sqlx::query_as(
+            // no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
             "SELECT r.workspace_id, r.id FROM solution_pack_check_runs r WHERE r.trigger <> 'post_apply' AND r.completed_at < now() - ($2 * interval '1 day') AND EXISTS (SELECT 1 FROM solution_pack_check_runs newer WHERE newer.workspace_id = r.workspace_id AND newer.application_id = r.application_id AND (newer.completed_at, newer.id) > (r.completed_at, r.id)) ORDER BY r.completed_at, r.id LIMIT $1 FOR UPDATE OF r SKIP LOCKED",
         )
         .bind(limit)
@@ -534,11 +556,13 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         .fetch_all(&mut *tx)
         .await?;
         let (workspaces, ids): (Vec<_>, Vec<_>) = expired.into_iter().unzip();
+        // no-workspace-filter: retention: pairs each run with its own workspace from the rows selected above
         sqlx::query("DELETE FROM solution_pack_check_results r USING unnest($1::uuid[], $2::uuid[]) AS e(workspace_id, id) WHERE r.workspace_id = e.workspace_id AND r.run_id = e.id")
             .bind(&workspaces)
             .bind(&ids)
             .execute(&mut *tx)
             .await?;
+        // no-workspace-filter: retention: pairs each run with its own workspace from the rows selected above
         let deleted = sqlx::query("DELETE FROM solution_pack_check_runs r USING unnest($1::uuid[], $2::uuid[]) AS e(workspace_id, id) WHERE r.workspace_id = e.workspace_id AND r.id = e.id")
             .bind(&workspaces)
             .bind(&ids)
@@ -556,6 +580,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         limit: i64,
     ) -> Result<u64, RepositoryError> {
         self.purge_with(
+            // no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
             "WITH expired AS (SELECT id FROM user_notifications WHERE read_at < now() - ($2 * interval '1 day') ORDER BY read_at, id LIMIT $1 FOR UPDATE SKIP LOCKED) DELETE FROM user_notifications n USING expired e WHERE n.id = e.id",
             Some(days),
             limit,
@@ -572,16 +597,19 @@ impl<S: RepositoryScope> AttricatRepository<S> {
     ) -> Result<u64, RepositoryError> {
         let mut tx = self.begin_purge().await?;
         let ids: Vec<Uuid> = sqlx::query_scalar(
+            // no-workspace-filter: retention purges expired rows of every workspace in one maintenance batch
             "SELECT id FROM audit_events WHERE occurred_at < now() - ($2 * interval '1 day') ORDER BY occurred_at, id LIMIT $1 FOR UPDATE SKIP LOCKED",
         )
         .bind(limit)
         .bind(days.get())
         .fetch_all(&mut *tx)
         .await?;
+        // no-workspace-filter: retention: audit event ids were locked by the batch select above in this transaction
         sqlx::query("DELETE FROM audit_event_changes WHERE audit_event_id = ANY($1)")
             .bind(&ids)
             .execute(&mut *tx)
             .await?;
+        // no-workspace-filter: retention: audit event ids were locked by the batch select above in this transaction
         let deleted = sqlx::query("DELETE FROM audit_events WHERE id = ANY($1)")
             .bind(&ids)
             .execute(&mut *tx)
@@ -604,6 +632,7 @@ async fn delete_runs_with_tasks(
     runs: Vec<(Uuid, Uuid)>,
 ) -> Result<u64, RepositoryError> {
     let (workspaces, ids): (Vec<Uuid>, Vec<Uuid>) = runs.into_iter().unzip();
+    // no-workspace-filter: retention: pairs each run with its own workspace from the rows deleted above
     sqlx::query("DELETE FROM tasks t USING unnest($1::uuid[], $2::uuid[]) AS e(workspace_id, id) WHERE t.workspace_id = e.workspace_id AND t.kind = $3 AND t.subject_id = e.id")
         .bind(&workspaces)
         .bind(&ids)

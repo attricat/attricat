@@ -1228,6 +1228,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
     pub async fn recover_interrupted_agent_runs(&self) -> Result<(), RepositoryError> {
         loop {
             let mut tx = self.pool.begin().await?;
+            // no-workspace-filter: startup recovery finds interrupted agent runs in every workspace
             let candidate: Option<(Uuid, Uuid, Uuid)> = sqlx::query_as("SELECT t.id,t.workspace_id,t.subject_id FROM tasks t JOIN agent_runs r ON r.id=t.subject_id AND r.workspace_id=t.workspace_id JOIN workspaces w ON w.id=t.workspace_id AND w.suspended_at IS NULL WHERE t.kind='agent_run.v1' AND t.status='leased' AND t.lease_until<=now() AND r.status='running' AND t.generation=(SELECT max(newer.generation) FROM tasks newer WHERE newer.workspace_id=t.workspace_id AND newer.kind=t.kind AND newer.subject_id=t.subject_id) AND NOT EXISTS (SELECT 1 FROM tasks active WHERE active.workspace_id=t.workspace_id AND active.kind=t.kind AND active.subject_id=t.subject_id AND active.status='leased' AND active.lease_until>now()) FOR UPDATE OF t,r SKIP LOCKED LIMIT 1")
                 .fetch_optional(&mut *tx).await?;
             let Some((task_id, workspace_id, run_id)) = candidate else {
@@ -1236,11 +1237,13 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
             };
             let owner = format!("agent-recovery:{}", Uuid::new_v4());
             let token = Uuid::new_v4();
+            // no-workspace-filter: startup recovery re-leases a task it selected above by id and expired lease
             if sqlx::query("UPDATE tasks SET lease_owner=$2,lease_token=$3,lease_until=now()+interval '60 seconds',updated_at=now() WHERE id=$1 AND status='leased' AND lease_until<=now()")
                 .bind(task_id).bind(&owner).bind(token).execute(&mut *tx).await?.rows_affected() != 1 {
                 tx.rollback().await?;
                 continue;
             }
+            // no-workspace-filter: fenced by the id and lease token of a task this worker claimed
             let fenced: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM tasks WHERE id=$1 AND status='leased' AND lease_owner=$2 AND lease_token=$3 AND lease_until>now() FOR KEY SHARE)")
                 .bind(task_id).bind(&owner).bind(token).fetch_one(&mut *tx).await?;
             if !fenced {

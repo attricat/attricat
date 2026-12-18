@@ -862,6 +862,7 @@ impl AttricatRepository {
         if limit.is_some_and(|limit| deferrals >= limit) {
             return Ok(false);
         }
+        // no-workspace-filter: fenced by the id and lease token of a task this worker claimed
         let task_changed = sqlx::query("UPDATE tasks SET status='queued',available_at=$4,lease_owner=NULL,lease_token=NULL,lease_until=NULL,updated_at=now() WHERE id=$1 AND status='leased' AND lease_owner=$2 AND lease_token=$3")
             .bind(task.id).bind(&task.lease_owner).bind(task.lease_token).bind(at)
             .execute(&mut *transaction).await?.rows_affected();

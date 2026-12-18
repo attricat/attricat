@@ -224,6 +224,7 @@ const FACET_CONTEXT_PATH_SQL: &str = r#"context_path AS (
 /// size of `allowed` rather than the whole relationship.
 fn facet_sources_sql(allowed: &str, blueprint: &str, field: &str) -> String {
     format!(
+        // no-workspace-filter: a fragment: `{allowed}` is the caller's workspace-scoped record set
         r#"SELECT source.id
            FROM {allowed}
            JOIN attribute_values av ON av.relationship_target_record_id = {allowed}.id

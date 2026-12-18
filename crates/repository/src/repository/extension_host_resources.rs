@@ -115,6 +115,7 @@ impl AttricatRepository<super::SystemScope> {
         &self,
         token_sha256: &str,
     ) -> Result<Option<(Uuid, Uuid, String, Uuid)>, RepositoryError> {
+        // no-workspace-filter: public route: the secret link token selects the file link and so its workspace
         Ok(sqlx::query_as("SELECT l.workspace_id,l.file_id,l.extension_id,l.record_id FROM extension_file_links l JOIN files f ON f.id=l.file_id AND f.workspace_id=l.workspace_id WHERE l.token_sha256=$1 AND l.revoked_at IS NULL AND l.expires_at>clock_timestamp() AND f.deleted_at IS NULL")
             .bind(token_sha256)
             .fetch_optional(&self.pool).await?)
