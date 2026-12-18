@@ -144,14 +144,31 @@ changes 325 MB. The 250,000-item target was not reached: see setup
 throughput below.
 
 **Setup.** Creating and onboarding 201 workspaces took 19 s. Record loading
-is slow. A 50-record batch costs about 2,100 database round trips, the same
+was slow. A 50-record batch cost about 2,100 database round trips, the same
 42 per record as single creates, and every write in one workspace is
 serialized (see the list below), so parallel batches into one workspace do
 not add throughput. The large workspace loaded items at 11 per second at
 first, falling to 5.5 per second at 15,000 items until the index fix below,
 and 12 per second after it; receipts loaded at about one per second (five
-records and four movements each). 250,000 items would take about six hours
-at that rate.
+records and four movements each). 250,000 items would have taken about six
+hours at that rate.
+
+**Bulk writes, after sharing a batch's reads.** A later run on the same
+host (load average below 4) compared the builds before and after the batch
+memo below, each with its own database and the same settings: two small
+workspaces and the large one loaded for 300 s, then a 2,000-row CSV import
+of a three-column blueprint into the large workspace while its workflow
+backlog drained:
+
+| | Before | After |
+| --- | ---: | ---: |
+| Items, first 10,000 | 27 per second | 132 per second |
+| Receipts (five records, four movements each) | 1.6 per second | 12 per second |
+| CSV import | 53 rows per second | 214 rows per second |
+
+Items loaded at about 90 per second before until the workflow tagging new
+items began writing to the same workspace, then at about 19; after, at 100
+to 165 throughout. 250,000 items would now take about half an hour.
 
 **Latency.** The same users before and after the fixes below (requests per
 second, then p50 / p95 / p99 in ms over all requests of the tier):
@@ -227,6 +244,16 @@ round trips per second, several dispatcher passes per second, and 7% CPU.
 
 #### Fixed
 
+- **A batch's operations share their reads.** A record batch (and each CSV
+  import chunk) read the catalog, grants, token permissions, usage and
+  locks again for every record, and wrote each record's usage, audit event
+  and domain event on its own: about 42 round trips per record. It now
+  reads each once per batch and writes those rows in one multi-row insert
+  each before it commits. Per record in a 50-operation batch: item creates
+  45 to 9.6, updates 31 to 11.4, receipts with movement lines 79 to 31,
+  CSV import 37 to 9.8. `apps/api/tests/bulk_write_round_trips.rs` fails
+  if they grow back. Throughput is in the table above.
+
 - **Background polling is no longer linear in workspaces.** The event
   dispatcher, extension event intake, and the rule, workflow and extension
   operation schedulers ask once per tick which workspaces have work (see
@@ -273,10 +300,13 @@ round trips per second, several dispatcher passes per second, and 7% CPU.
   statement with the most total time (23 to 62 ms mean wait). Narrowing it to
   the attributes or targets being written touches about 15 call sites and
   their lock order.
-- **About 42 database round trips per record write**, batched or not. Many
-  are metadata reads that repeat per record in a batch (attribute contexts,
-  unique keys, movements, hierarchy attributes, grants, token permissions).
-  This sets bulk-load throughput: about 6 hours for 250,000 items here.
+- **Round trips per record that remain in a batch.** Each record still
+  inserts its row and values, reads its values back for validation,
+  unique keys and the audit snapshot, and writes its preview: about 10 per
+  created item, 11 per updated one and 10 per imported row, plus a
+  savepoint and its release per import row. A receipt line costs more,
+  since its movement updates a different item each time (about 31 per
+  record in a receipt batch).
 - **Task queue throughput.** With dispatch fixed, every record write's rule
   and workflow runs reach the task queue at once, and the task worker
   completes about 40 to 50 tasks per second on this host's storage, about

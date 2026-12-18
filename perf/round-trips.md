@@ -50,3 +50,18 @@ workflow and rule event-dispatcher handlers 8.0 and 7.8 (the computed-field
 handler was removed), task claim 4.0, rule schedule 4.0, workflow schedule
 3.9, task metrics 0.6. Schedule coordinators run only on the replica holding
 their advisory lock.
+
+## Bulk record writes
+
+`apps/api/tests/bulk_write_round_trips.rs` counts the statements of a
+measured 50-operation batch (run normally, not `--ignored`); set
+`BULK_WRITE_LOG=sqlx::query=debug,bulk_write_round_trips=info` to list them
+between batch markers. Per record, before and after batches shared their
+reads (see [Performance validation](../docs/performance-validation.md)):
+
+| Scenario | Before | After |
+| --- | ---: | ---: |
+| Item create (unique key, relationship, balance) | 45.1 | 9.6 |
+| Item update, 2 values | 31.1 | 11.4 |
+| Receipt with owned lines posting movements | 79.3 | 31.4 |
+| CSV import, simple blueprint | 37.4 | 9.8 |
