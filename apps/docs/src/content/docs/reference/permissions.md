@@ -18,6 +18,7 @@ A missing or expired sign-in returns `401`. A signed-in person without the permi
 | `tokens.manage` | Creating and revoking your personal API tokens. | ✓ | ✓ | | |
 | `workspace_navigation.manage` | Explorer sidebar shortcuts. | ✓ | ✓ | | |
 | `tag_colors.manage` | The colors of record system tags. | ✓ | ✓ | | |
+| `usage.read` | Workspace [usage](/operate/workspaces/#usage) against its limits, and usage warnings. | ✓ | ✓ | | |
 | `audit.read` | The audit log. | ✓ | ✓ | | |
 | `blueprints.read` | Blueprints and reusable attributes. | ✓ | ✓ | ✓ | ✓ |
 | `blueprints.write` | Creating blueprint drafts and revisions; reusable attributes. | ✓ | ✓ | ✓ | |

@@ -54,6 +54,7 @@ transaction for producers that have none. Both apply these rules:
 | `agent.run_completed` | The user who started the run | Agent conversation | Reserved for runs outside a conversation, which nothing starts today; interactive completions are visible in the conversation |
 | `team.member_added` | Users added to a team | None | Team creation and member changes |
 | `workspace.invitation_accepted` | The member who sent the invitation | None | Invitation acceptance and invited-user onboarding |
+| `workspace.usage_limit` | Members with `usage.read` (owners and admins by default) | None | Usage maintenance (`refresh_usage`), once when a meter reaches 80% and once at 100% of its limit; `data` holds `meter`, `percent`, `used` and `limit`. See [usage limits](usage-limits.md#warnings). |
 | `rule.not_applicable` | Members who hold `rules.manage` for the workspace | Rule | Publishing a blueprint revision that an enabled rule does not fit; `data` holds `rule_name`, `blueprint_id`, `blueprint_name`, `blueprint_version` and the `reason`, and `body` the rule's message. See [Rules](rules.md#blueprint-revisions). |
 
 To add a producer:

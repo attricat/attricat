@@ -5,7 +5,7 @@ description: Zarządzaj członkami, zespołami, rolami, zaproszeniami, nawigacj�
 
 Obszar roboczy to jeden katalog z własnymi członkami, schematami, rekordami, kontekstami i rozszerzeniami. Obszary robocze są całkowicie odseparowane: nic nie jest między nimi współdzielone.
 
-Większość zadań administracyjnych wykonasz w **Zarządzanie → Zarządzanie obszarem roboczym**, gdzie jest do ośmiu kart, zależnie od Twoich uprawnień: **Członkowie**, **Zespoły**, **Role**, **Zaproszenia**, **Nawigacja**, **Kolory znaczników**, **Agent** i **Logowanie**.
+Większość zadań administracyjnych wykonasz w **Zarządzanie → Zarządzanie obszarem roboczym**, gdzie jest do dziewięciu kart, zależnie od Twoich uprawnień: **Członkowie**, **Zespoły**, **Role**, **Zaproszenia**, **Nawigacja**, **Kolory znaczników**, **Agent**, **Logowanie** i **Wykorzystanie**.
 
 ## Logowanie
 
@@ -122,7 +122,23 @@ Własne tagi Attricat mają domyślny kolor: *wymaga uwagi* jest żółty. Może
 
 Kolory widzi każdy, kto może odczytywać rekordy. Ich zmiana wymaga uprawnienia `tag_colors.manage`; możesz też użyć `acli workspace tag-color set <tag> <kolor>`.
 
-## Twój profil
+## Wykorzystanie
+
+Karta **Wykorzystanie** pokazuje, ile rekordów ma obszar roboczy i ile miejsca zajmują jego pliki, w porównaniu z limitami ustawionymi przez operatora wdrożenia. Wymaga uprawnienia `usage.read`, które mają właściciele i administratorzy. Obszar roboczy bez limitów pokazuje tylko te wartości; wdrożenia samodzielnie hostowane nie mają limitów, chyba że operator ustawi je przez [API operatora](/pl/reference/api/#api-operatora).
+
+Rekord jest liczony, dopóki istnieje i jest samodzielnym rekordem katalogu. Nie są liczone:
+
+- rekordy będące częścią innego rekordu, np. pozycje zamówienia;
+- pozycje ruchów magazynowych, np. pozycje przyjęcia towaru (tworzone przez nie pozycje magazynowe są liczone);
+- [dane przykładowe](/pl/builders/solution-packs/#opcjonalne-dane-przykładowe) zainstalowane przez pakiet rozwiązań, dopóki nie usuniesz ich znacznika, aby je zachować;
+- usunięte rekordy i historia.
+
+Miejsce na pliki obejmuje każdy przechowywany plik wraz z podglądami i wyodrębnionym tekstem. Usunięty plik przestaje być liczony, gdy jego przechowywane kopie zostaną usunięte, chwilę po usunięciu pliku. Plik, w którym skanowanie wykryło złośliwe oprogramowanie, przestaje być liczony, gdy tylko jego kopie zostaną usunięte.
+
+Właściciele i administratorzy dostają powiadomienie w skrzynce, gdy obszar roboczy osiągnie 80% limitu i ponownie przy 100%, a dopóki tak pozostaje, widzą komunikat u góry aplikacji.
+
+Gdy wykorzystanie po raz pierwszy przekroczy limit, przez 30 dni obszar roboczy może wykorzystać do 10% więcej. Potem, lub gdy ten zapas się wyczerpie, nikt nie może tworzyć nowych rekordów (ani przesyłać plików, w przypadku limitu miejsca), dopóki wykorzystanie nie spadnie poniżej limitu albo operator go nie podniesie. Edytowanie, eksportowanie i usuwanie zawsze działają, więc usunięcie niepotrzebnych rekordów zwalnia miejsce.
+
 
 **Profil → Konto** pokazuje, jak widzą Cię inne osoby w obszarze roboczym.
 

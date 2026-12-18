@@ -18,6 +18,7 @@ Brak zalogowania lub wygasła sesja zwraca `401`. Zalogowana osoba bez uprawnien
 | `tokens.manage` | Tworzenie i odwoływanie własnych osobistych tokenów API. | ✓ | ✓ | | |
 | `workspace_navigation.manage` | Skróty na pasku bocznym przeglądarki rekordów. | ✓ | ✓ | | |
 | `tag_colors.manage` | Kolory tagów systemowych rekordów. | ✓ | ✓ | | |
+| `usage.read` | [Wykorzystanie](/pl/operate/workspaces/#wykorzystanie) obszaru roboczego względem limitów i ostrzeżenia o wykorzystaniu. | ✓ | ✓ | | |
 | `audit.read` | Dziennik audytu. | ✓ | ✓ | | |
 | `blueprints.read` | Schematy i atrybuty wielokrotnego użytku. | ✓ | ✓ | ✓ | ✓ |
 | `blueprints.write` | Tworzenie szkiców i wersji schematów; atrybuty wielokrotnego użytku. | ✓ | ✓ | ✓ | |

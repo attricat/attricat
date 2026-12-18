@@ -5,7 +5,7 @@ description: Manage members, teams, roles, invitations, sidebar navigation, API 
 
 A workspace is one catalog with its own members, blueprints, records, contexts, and extensions. Workspaces are fully separated: nothing is shared between them.
 
-Most administration happens under **Manage → Workspace management**, which has up to eight tabs, depending on your permissions: **Members**, **Teams**, **Roles**, **Invitations**, **Navigation**, **Tag colors**, **Agent**, and **Sign-in**.
+Most administration happens under **Manage → Workspace management**, which has up to nine tabs, depending on your permissions: **Members**, **Teams**, **Roles**, **Invitations**, **Navigation**, **Tag colors**, **Agent**, **Sign-in**, and **Usage**.
 
 ## Signing in
 
@@ -122,7 +122,23 @@ Attricat's own tags start with a default color: *needs attention* is yellow. You
 
 Everyone who can read records sees the colors. Changing them needs `tag_colors.manage`, or use `acli workspace tag-color set <tag> <color>`.
 
-## Your profile
+## Usage
+
+**Usage** shows how many records the workspace has and how much file storage it uses, against any limits the deployment's operator has set. It needs `usage.read`, which owners and admins have. A workspace without limits only shows the amounts; self-hosted deployments have none unless their operator sets them through the [operator API](/reference/api/#operator-api).
+
+Records count while they exist and are catalog records of their own. These do not count:
+
+- records that are part of another record, such as an order's lines;
+- stock movement lines, such as goods receipt lines (the stock items they create do count);
+- [sample data](/builders/solution-packs/#optional-sample-data) installed by a solution pack, until you remove its sample marker to keep it;
+- deleted records, and history.
+
+File storage counts each stored file with its previews and extracted text. A deleted file stops counting once its stored copies are removed, a while after it was deleted. A file the malware scan finds infected stops counting as soon as its copies are removed.
+
+Owners and admins get an inbox notification when the workspace reaches 80% of a limit and again at 100%, and see a notice at the top of the app while it stays there.
+
+When usage first goes over a limit, the workspace may use up to 10% more for 30 days. After that, or once that extra is used up, nobody can create new records (or upload files, for the storage limit) until usage is back under the limit or the operator raises it. Editing, exporting, and deleting always work, so deleting records you no longer need makes room again.
+
 
 **Profile → Account** shows how other people see you in the workspace.
 

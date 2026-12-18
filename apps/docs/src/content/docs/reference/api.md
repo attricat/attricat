@@ -624,8 +624,11 @@ These routes run the deployment rather than one workspace, and exist only when t
 | `POST` | `/operator/workspaces/{id}/resume` | Resume a suspended workspace. |
 | `DELETE` | `/operator/workspaces/{id}` | Start deleting a suspended workspace. Returns `202` with the deletion. |
 | `GET` | `/operator/workspaces/{id}/deletion` | A deletion's progress, also after it finished. |
+| `PUT` | `/operator/workspaces/{id}/usage-limits` | Set `record_limit` and `file_bytes_limit` (in bytes). A missing or `null` limit is unlimited. |
 
 You generate the workspace UUID, so a retry is safe: `201` means it was created, `200` means an identical earlier request stands and any unfinished step was completed, and `409 workspace_conflict` means the ID exists with other values. `409 login_identifier_taken` means another workspace holds the identifier. Attricat does not check that you own an identifier's domain, and an identifier cannot change, so check ownership first.
+
+Every workspace response includes `usage`, the same as `GET /workspace/usage` returns to the workspace's administrators: for `records` and `files` (in bytes), `used`, `limit`, `allowed`, `state` (`ok`, `warning`, `over_limit` or `blocked`), `exceeded_at` and `grace_ends_at`. After a limit is first exceeded, the workspace may use 10% more for 30 days; then creating records fails with `409 record_limit_reached`, or uploading with `409 file_storage_limit_reached`. Attricat never changes a limit on its own.
 
 A new workspace has no owner until someone accepts the seven-day invitation, and being named grants nothing before that. If the email fails, the invitation is withdrawn and the response is `502 invitation_delivery_failed`, so repeat the request.
 

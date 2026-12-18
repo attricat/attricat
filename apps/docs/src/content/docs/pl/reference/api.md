@@ -624,8 +624,11 @@ Te trasy obsługują całe wdrożenie, a nie jeden obszar roboczy, i istnieją t
 | `POST` | `/operator/workspaces/{id}/resume` | Wznów zawieszony obszar roboczy. |
 | `DELETE` | `/operator/workspaces/{id}` | Rozpocznij usuwanie zawieszonego obszaru roboczego. Zwraca `202` z usuwaniem. |
 | `GET` | `/operator/workspaces/{id}/deletion` | Postęp usuwania, także po jego zakończeniu. |
+| `PUT` | `/operator/workspaces/{id}/usage-limits` | Ustaw `record_limit` i `file_bytes_limit` (w bajtach). Brakujący lub `null` limit oznacza brak limitu. |
 
 UUID obszaru roboczego generujesz samodzielnie, dzięki czemu ponowienie jest bezpieczne: `201` oznacza utworzenie, `200` oznacza, że identyczne wcześniejsze żądanie obowiązuje, a niedokończone kroki zostały dokończone, a `409 workspace_conflict` oznacza, że identyfikator istnieje z innymi wartościami. `409 login_identifier_taken` oznacza, że identyfikator logowania należy do innego obszaru roboczego. Attricat nie sprawdza, czy domena identyfikatora należy do Ciebie, a identyfikatora nie można zmienić, więc najpierw zweryfikuj własność domeny.
+
+Każda odpowiedź z obszarem roboczym zawiera `usage`, to samo, co `GET /workspace/usage` zwraca administratorom obszaru roboczego: dla `records` i `files` (w bajtach) pola `used`, `limit`, `allowed`, `state` (`ok`, `warning`, `over_limit` lub `blocked`), `exceeded_at` i `grace_ends_at`. Po pierwszym przekroczeniu limitu obszar roboczy może przez 30 dni wykorzystać o 10% więcej; potem tworzenie rekordów kończy się błędem `409 record_limit_reached`, a przesyłanie plików błędem `409 file_storage_limit_reached`. Attricat nigdy sam nie zmienia limitu.
 
 Nowy obszar roboczy nie ma właściciela, dopóki ktoś nie przyjmie zaproszenia ważnego przez siedem dni, a samo wskazanie niczego wcześniej nie przyznaje. Jeśli wysłanie wiadomości się nie powiedzie, zaproszenie zostaje wycofane, a odpowiedź to `502 invitation_delivery_failed`, więc powtórz żądanie.
 

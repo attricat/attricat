@@ -1026,6 +1026,16 @@ unproven. Changing the name or the secret does not. Turning it off also restores
 password sign-in. These changes are audited as `workspace.identity_provider.update`
 and `workspace.identity_provider.delete`.
 
+## Workspace usage
+
+`GET /workspace/usage` (`usage.read`) returns the workspace's records and
+stored file bytes against its limits: `{ "records", "files", "reconciled_at" }`,
+each meter `{ "used", "limit", "allowed", "state", "exceeded_at",
+"grace_ends_at" }`. When a limit and its grace allowance are used up, creating
+a counted record fails with `409 record_limit_reached` and uploading with
+`409 file_storage_limit_reached`; edits, exports and deletes never do. See
+[Workspace usage and limits](usage-limits.md).
+
 ## Operator API
 
 Below `/api/operator`, for whoever runs the deployment rather than a member of
@@ -1052,6 +1062,7 @@ at the proxy so that only trusted networks reach it.
 | `GET`, `PUT` | `/operator/workspaces/{id}/controls` | Read or replace a workspace's [controls](#workspace-controls): its extension allowlist and agent switch. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/sign-in-domains` | Read or replace `{ "domains": [...] }`, the email domains whose single sign-on starts in this workspace (at most 50). Domains are lowercased and deduplicated; `422 invalid_sign_in_domain` for one that is not a domain name, `409 sign_in_domain_taken` when another workspace has it. Audited as `workspace.sign_in_domains.update`. See [Email-domain routing](authentication.md#email-domain-routing). |
 | `DELETE` | `/operator/workspaces/{id}/members/{user_id}/two-step` | Remove a member's two-step login, for someone who lost their app and recovery codes. It belongs to the account, so it changes every workspace the account is in. `404` for someone who is not a member, `409 two_step_not_enabled` without one. Audited as `auth.two_step.reset`. |
+| `PUT` | `/operator/workspaces/{id}/usage-limits` | Set `record_limit` and `file_bytes_limit` (bytes); a missing or `null` limit is unlimited. Returns the workspace. |
 
 `PUT` takes `name`, `login_identifier`, `owner_email` and an optional
 `owner_display_name`. The caller generates the UUID, which makes a retry safe:
@@ -1064,7 +1075,8 @@ identifier cannot change, so a control plane must check ownership first.
 
 Each response is `{ "id", "name", "login_identifier", "state", "suspended_at",
 "owner_email", "has_active_owner", "owner_invitation_expires_at", "created_at",
-"updated_at" }`. `state` is `active`, `suspended` or `deleting`.
+"updated_at", "usage" }`. `state` is `active`, `suspended` or `deleting`, and
+`usage` is the workspace's [usage](#workspace-usage) for invoicing.
 A new workspace has no owner until someone accepts the invitation, which lasts
 seven days. Being named grants nothing before that. Attricat emails the owner:
 an onboarding link for a new address, an acceptance link for an existing
@@ -1108,8 +1120,8 @@ Workspace administrators see the allowlist read-only at
 
 The operator's actions appear in the workspace's audit log as
 `workspace.create`, `workspace.owner_invitation.create` and
-`workspace.controls.update`, with no actor user and `metadata.actor` set to
-`operator`. The bootstrap workspace is listed like
+`workspace.controls.update` and `workspace.usage_limits.update`, with no actor
+user and `metadata.actor` set to `operator`. The bootstrap workspace is listed like
 any other.
 
 ### Suspending and deleting a workspace
