@@ -13,10 +13,11 @@ use semver::{Version, VersionReq};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    EXTENSION_ARCHIVE_SUFFIX, GitHubRegistry, GitHubRepository, MAX_REGISTRY_DESCRIPTION_BYTES,
-    MAX_REGISTRY_ENTRIES, MAX_REGISTRY_HOST_API_BYTES, MAX_REGISTRY_ID_BYTES,
-    MAX_REGISTRY_NAME_BYTES, MAX_REGISTRY_VERSION_BYTES, MAX_REGISTRY_VERSIONS,
-    REGISTRY_INDEX_VERSION, RegistryError, valid_sha256_hex,
+    EXTENSION_ARCHIVE_SUFFIX, ExtensionIcon, GitHubRegistry, GitHubRepository, IconMediaType,
+    MAX_REGISTRY_DESCRIPTION_BYTES, MAX_REGISTRY_ENTRIES, MAX_REGISTRY_HOST_API_BYTES,
+    MAX_REGISTRY_ICON_BYTES, MAX_REGISTRY_ID_BYTES, MAX_REGISTRY_NAME_BYTES,
+    MAX_REGISTRY_VERSION_BYTES, MAX_REGISTRY_VERSIONS, REGISTRY_INDEX_VERSION, RegistryError,
+    valid_icon_path, valid_sha256_hex,
 };
 
 /// Longest release tag or asset file name an entry may name.
@@ -42,6 +43,9 @@ struct SolutionPackEntry {
     id: String,
     name: String,
     description: String,
+    /// A path inside the pack's repository to its SVG or PNG icon.
+    #[serde(default)]
+    icon: Option<String>,
     repository: String,
     default_prefix: String,
     #[serde(default)]
@@ -79,6 +83,9 @@ pub struct DiscoveredSolutionPack {
     pub id: String,
     pub name: String,
     pub description: String,
+    /// The path inside the pack's repository its icon is at, as listed. Use
+    /// [`Self::icon_path`] to read it.
+    pub icon: Option<String>,
     /// Canonical GitHub identity of the repository that releases the pack.
     pub repository: String,
     pub default_prefix: String,
@@ -87,6 +94,13 @@ pub struct DiscoveredSolutionPack {
 }
 
 impl DiscoveredSolutionPack {
+    /// The pack's icon path and format, when it names one this host serves:
+    /// an SVG or PNG at a plain path inside its repository.
+    pub fn icon_path(&self) -> Option<(&str, IconMediaType)> {
+        let path = self.icon.as_deref().filter(|path| valid_icon_path(path))?;
+        Some((path, IconMediaType::of_path(path)?))
+    }
+
     /// The highest version this server can run that `range` accepts.
     pub fn latest_compatible(
         &self,
@@ -178,6 +192,10 @@ pub fn parse_solution_packs(bytes: &[u8]) -> Result<Vec<DiscoveredSolutionPack>,
                 && entry.name.len() <= MAX_REGISTRY_NAME_BYTES
                 && !entry.description.trim().is_empty()
                 && entry.description.len() <= MAX_REGISTRY_DESCRIPTION_BYTES
+                && entry
+                    .icon
+                    .as_ref()
+                    .is_none_or(|icon| icon.len() <= MAX_REGISTRY_ICON_BYTES)
                 && valid_default_prefix(&entry.default_prefix)
                 && !entry.versions.is_empty()
                 && entry.versions.len() <= MAX_REGISTRY_VERSIONS
@@ -193,6 +211,7 @@ pub fn parse_solution_packs(bytes: &[u8]) -> Result<Vec<DiscoveredSolutionPack>,
                 id: entry.id,
                 name: entry.name,
                 description: entry.description,
+                icon: entry.icon,
                 default_prefix: entry.default_prefix,
                 sample_data: entry.sample_data,
                 versions: entry.versions,
@@ -228,6 +247,18 @@ impl GitHubRegistry {
         .parse()
         .map_err(|_| RegistryError::InvalidResponse)?;
         self.download_checked(url, Some(&release.sha256)).await
+    }
+
+    /// The icon a listed pack names, read from the default branch of its
+    /// repository. A pack without one, or whose `icon` this host does not
+    /// serve, has none.
+    pub async fn solution_pack_icon(
+        &self,
+        pack: &DiscoveredSolutionPack,
+    ) -> Result<ExtensionIcon, RegistryError> {
+        let (path, media_type) = pack.icon_path().ok_or(RegistryError::NotFound)?;
+        self.repository_icon(&pack.repository.parse()?, path, media_type)
+            .await
     }
 }
 
@@ -273,6 +304,28 @@ mod tests {
         );
         let newer = VersionReq::parse(">=0.3.0").unwrap();
         assert!(pack.latest_compatible(Some(&newer)).is_none());
+    }
+
+    #[test]
+    fn a_pack_icon_is_served_only_from_a_plain_path() {
+        let pack = parse_solution_packs(&index(|_| {})).unwrap().remove(0);
+        assert!(pack.icon_path().is_none());
+        let pack =
+            parse_solution_packs(&index(|entry| entry["icon"] = "packs/plm/icon.svg".into()))
+                .unwrap()
+                .remove(0);
+        assert_eq!(
+            pack.icon_path(),
+            Some(("packs/plm/icon.svg", IconMediaType::Svg))
+        );
+        for unsafe_path in ["../icon.svg", "packs/plm/icon.html"] {
+            let pack = parse_solution_packs(&index(|entry| entry["icon"] = unsafe_path.into()))
+                .unwrap()
+                .remove(0);
+            assert!(pack.icon_path().is_none(), "{unsafe_path}");
+        }
+        let long = "a".repeat(MAX_REGISTRY_ICON_BYTES + 1);
+        assert!(parse_solution_packs(&index(|entry| entry["icon"] = long.into())).is_err());
     }
 
     #[test]

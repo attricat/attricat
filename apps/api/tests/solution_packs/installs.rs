@@ -528,3 +528,62 @@ async fn a_later_pack_waits_for_its_extensions_to_be_reviewed(pool: PgPool) {
     assert_eq!(blueprint_codes(&pool).await, ["plm_product"]);
     installer.server.abort();
 }
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn the_catalog_serves_the_icon_a_pack_names(pool: PgPool) {
+    let installer = Installer::start(&pool, false).await;
+    for (id, prefix) in [(PLM, "plm"), (PIM, "pim")] {
+        installer.packs.publish(
+            id,
+            prefix,
+            &[],
+            pack(id, ("product", PRODUCT_BLUEPRINT), &[]),
+        );
+    }
+    installer.packs.set_icon(PLM, "packs/plm/icon.svg");
+
+    let catalog = installer.get("/solution-packs/catalog").await;
+    let has_icon = |id: &str| {
+        catalog
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["id"] == id)
+            .unwrap()["has_icon"]
+            .clone()
+    };
+    assert_eq!(has_icon(PLM), true);
+    assert_eq!(has_icon(PIM), false);
+
+    let icon = |id: &str| {
+        installer
+            .client
+            .get(format!(
+                "{}/solution-packs/catalog/{id}/icon",
+                installer.base_url
+            ))
+            .send()
+    };
+    let response = icon(PLM).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()["content-type"], "image/svg+xml");
+    assert!(
+        response
+            .headers()
+            .contains_key(reqwest::header::CONTENT_SECURITY_POLICY)
+    );
+    assert_eq!(response.text().await.unwrap(), FAKE_PACK_ICON);
+    for missing in [PIM, "attricat.unlisted"] {
+        assert_eq!(
+            icon(missing).await.unwrap().status(),
+            StatusCode::NOT_FOUND,
+            "{missing}"
+        );
+    }
+
+    installer.packs.set_unavailable(true);
+    assert_eq!(
+        icon(PLM).await.unwrap().status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+}

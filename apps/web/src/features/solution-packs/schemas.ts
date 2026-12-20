@@ -51,6 +51,8 @@ export const catalogEntrySchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string(),
+  /** Whether `catalogIconUrl` serves an icon for the pack. */
+  has_icon: z.boolean(),
   repository: z.string(),
   default_prefix: z.string(),
   sample_data: z.boolean(),

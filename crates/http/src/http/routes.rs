@@ -418,6 +418,10 @@ fn solution_packs_routes() -> Router<AppState> {
             get(solution_pack_installs::catalog),
         )
         .route(
+            "/solution-packs/catalog/{pack_id}/icon",
+            get(solution_pack_installs::catalog_icon),
+        )
+        .route(
             "/solution-packs/installs",
             get(solution_pack_installs::list).post(solution_pack_installs::create),
         )

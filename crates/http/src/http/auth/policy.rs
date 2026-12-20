@@ -129,6 +129,7 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
     }
     if path == "/solution-packs/inspect"
         || (method == Method::GET && path == "/solution-packs/catalog")
+        || (method == Method::GET && path == "/solution-packs/catalog/{pack_id}/icon")
         || path == "/solution-packs/installs"
         || path == "/solution-packs/applications/{application_id}/undo"
         || (method == Method::GET && path == "/solution-packs/installs/{install_id}")
@@ -775,6 +776,7 @@ mod tests {
         for (method, path) in [
             (Method::POST, "/solution-packs/inspect"),
             (Method::GET, "/solution-packs/catalog"),
+            (Method::GET, "/solution-packs/catalog/{pack_id}/icon"),
             (
                 Method::GET,
                 "/solution-packs/applications/{application_id}/undo",

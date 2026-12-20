@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{Json, extract::State, http::StatusCode, response::Response};
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -16,7 +16,7 @@ use crate::{
     repository::{SolutionPackInstall, SolutionPackUndoPreview},
     solution_pack_installs::{
         ReviewSolutionPackInstall, SolutionPackCatalogEntry, SolutionPackSources,
-        review_solution_pack_install, solution_pack_catalog,
+        review_solution_pack_install, solution_pack_catalog, solution_pack_icon,
     },
 };
 
@@ -35,6 +35,17 @@ pub(super) async fn catalog(
     Ok(Json(
         solution_pack_catalog(&repository, &sources(&state)).await?,
     ))
+}
+
+/// The icon a listed pack names, from the pack's repository.
+pub(super) async fn catalog_icon(
+    State(state): State<AppState>,
+    ApiPath(pack_id): ApiPath<String>,
+) -> Result<Response, ApiError> {
+    let icon = solution_pack_icon(&sources(&state), &pack_id)
+        .await?
+        .ok_or_else(|| ApiError::not_found("solution-pack icon"))?;
+    Ok(super::extension_registries::icon_response(icon))
 }
 
 #[derive(Deserialize)]

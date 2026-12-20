@@ -17,7 +17,7 @@ use super::{
     extractors::{ApiJson, ApiPath},
 };
 use crate::{
-    extension_registry::{DiscoveredExtension, GitHubRepository, RegistryError},
+    extension_registry::{DiscoveredExtension, ExtensionIcon, GitHubRepository, RegistryError},
     repository::{AttricatRepository, ExtensionRegistrySource},
 };
 
@@ -244,6 +244,12 @@ pub(super) async fn extension_icon(
             RegistryError::NotFound => ApiError::not_found("extension icon"),
             error => catalogue_error(error),
         })?;
+    Ok(icon_response(icon))
+}
+
+/// A registry icon for an `img`: cached briefly, and sandboxed, since an SVG
+/// opened on its own could otherwise run script on this origin.
+pub(super) fn icon_response(icon: ExtensionIcon) -> Response {
     let mut response = Response::new(Body::from(icon.bytes));
     let headers = response.headers_mut();
     headers.insert(
@@ -258,7 +264,7 @@ pub(super) async fn extension_icon(
         header::CONTENT_SECURITY_POLICY,
         HeaderValue::from_static(super::extensions::SANDBOXED_CONTENT_POLICY),
     );
-    Ok(response)
+    response
 }
 
 /// Registry sources in trust order: the official registry, then the

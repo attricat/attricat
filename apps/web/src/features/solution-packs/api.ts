@@ -18,6 +18,9 @@ const applicationPath = (id: string) =>
 
 export const solutionPackCatalog = () =>
   request(`${solutionPacksPath}/catalog`, z.array(catalogEntrySchema));
+/** The icon the registry names for a listed pack, for an `img` to load. */
+export const catalogIconUrl = (packId: string) =>
+  `${solutionPacksPath}/catalog/${encodeURIComponent(packId)}/icon`;
 
 export type InstallOptions = {
   pack_id: string;

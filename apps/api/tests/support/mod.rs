@@ -21,8 +21,8 @@ use tokio::sync::Mutex;
 
 use api::{
     extension_registry::{
-        DiscoveredRelease, DiscoveredSolutionPack, GitHubRegistry, GitHubRepository, RegistryError,
-        ReleaseAsset, ReviewedSolutionPackVersion, parse_solution_packs,
+        DiscoveredRelease, DiscoveredSolutionPack, ExtensionIcon, GitHubRegistry, GitHubRepository,
+        RegistryError, ReleaseAsset, ReviewedSolutionPackVersion, parse_solution_packs,
     },
     extension_runtime::{ExtensionRuntime, ExtensionRuntimeConfig},
     file_access::{AllowFileAccess, FileAccessPolicy},
@@ -42,6 +42,9 @@ pub use serde_json::{Value, json};
 pub use sqlx::PgPool;
 pub use tokio::{net::TcpListener, task::JoinHandle};
 pub use uuid::Uuid;
+
+/// The icon every fake pack that names one serves.
+pub const FAKE_PACK_ICON: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>"#;
 
 /// An in-memory solution-pack catalogue. It lists nothing until a test
 /// publishes packs.
@@ -79,6 +82,17 @@ impl FakeSolutionPacks {
             .find(|(entry, _)| entry["id"] == id)
             .unwrap()
             .1 = archive;
+    }
+
+    /// Names an icon for a listed pack, which the catalogue then serves as
+    /// [`FAKE_PACK_ICON`].
+    pub fn set_icon(&self, id: &str, path: &str) {
+        let mut packs = self.packs.lock().unwrap();
+        packs
+            .iter_mut()
+            .find(|(entry, _)| entry["id"] == id)
+            .unwrap()
+            .0["icon"] = json!(path);
     }
 
     pub fn set_unavailable(&self, unavailable: bool) {
@@ -124,6 +138,15 @@ impl SolutionPackReleases for FakeSolutionPacks {
             .unwrap()
             .1
             .clone())
+    }
+
+    async fn icon(&self, pack: &DiscoveredSolutionPack) -> Result<ExtensionIcon, RegistryError> {
+        self.check_available()?;
+        let (_, media_type) = pack.icon_path().ok_or(RegistryError::NotFound)?;
+        Ok(ExtensionIcon {
+            media_type,
+            bytes: FAKE_PACK_ICON.as_bytes().to_vec().into(),
+        })
     }
 }
 

@@ -584,7 +584,16 @@ impl GitHubRegistry {
             .filter(|path| valid_icon_path(path))
             .ok_or(RegistryError::NotFound)?;
         let media_type = IconMediaType::of_path(path).ok_or(RegistryError::NotFound)?;
-        let repository = extension.github_repository()?;
+        self.repository_icon(&extension.github_repository()?, path, media_type)
+            .await
+    }
+    /// The file at a validated icon `path` on `repository`'s default branch.
+    async fn repository_icon(
+        &self,
+        repository: &GitHubRepository,
+        path: &str,
+        media_type: IconMediaType,
+    ) -> Result<ExtensionIcon, RegistryError> {
         let key = format!("{}#{path}", repository.identity());
         if let Some(icon) = self.icons.get(&key).await {
             return Ok(icon);

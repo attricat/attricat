@@ -9,6 +9,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { QueryErrorNotice } from '../../components/QueryErrorNotice';
 import { RouterButton, RouterLink } from '../../components/RouterLink';
 import { SolutionPackIcon } from '../../components/systemIcons';
+import { CatalogSolutionIcon } from './CatalogSolutionIcon';
 import { applicationsOptions, catalogOptions } from './queryOptions';
 import type { ApplicationSummary, CatalogEntry } from './schemas';
 
@@ -24,8 +25,11 @@ const gridStyles = {
 
 const InstalledPack = ({
   application,
+  hasIcon,
 }: {
   application: ApplicationSummary;
+  /** Whether the catalogue lists the pack with an icon. */
+  hasIcon: boolean;
 }) => {
   const { t } = useTranslation();
   return (
@@ -35,20 +39,25 @@ const InstalledPack = ({
         spacing={2}
         sx={{ alignItems: 'center', justifyContent: 'space-between' }}
       >
-        <Box sx={{ minWidth: 0 }}>
-          <Typography component="h3" variant="h6">
-            <RouterLink
-              params={{ applicationId: application.id }}
-              to="/manage/solutions/installed/$applicationId"
-              underline="hover"
-            >
-              {application.pack_name}
-            </RouterLink>
-          </Typography>
-          <Typography color="textSecondary" variant="body2">
-            {t('common.versionNumber', { version: application.pack_version })}
-          </Typography>
-        </Box>
+        <Stack direction="row" spacing={2} sx={{ minWidth: 0 }}>
+          <CatalogSolutionIcon hasIcon={hasIcon} packId={application.pack_id} />
+          <Box sx={{ minWidth: 0 }}>
+            <Typography component="h3" variant="h6">
+              <RouterLink
+                params={{ applicationId: application.id }}
+                to="/manage/solutions/installed/$applicationId"
+                underline="hover"
+              >
+                {application.pack_name}
+              </RouterLink>
+            </Typography>
+            <Typography color="textSecondary" variant="body2">
+              {t('common.versionNumber', {
+                version: application.pack_version,
+              })}
+            </Typography>
+          </Box>
+        </Stack>
         {application.state !== 'completed' && (
           <Chip
             color="warning"
@@ -65,8 +74,9 @@ const AvailablePack = ({ pack }: { pack: CatalogEntry }) => {
   const { t } = useTranslation();
   const missing = pack.prerequisites.filter(({ installed }) => !installed);
   return (
-    <Paper component="li" sx={{ display: 'flex', p: 2.5 }}>
-      <Stack spacing={1} sx={{ flexGrow: 1 }}>
+    <Paper component="li" sx={{ display: 'flex', gap: 2, p: 2.5 }}>
+      <CatalogSolutionIcon hasIcon={pack.has_icon} packId={pack.id} />
+      <Stack spacing={1} sx={{ flexGrow: 1, minWidth: 0 }}>
         <Typography component="h3" variant="h6">
           {pack.name}
         </Typography>
@@ -129,7 +139,16 @@ export const SolutionsPage = () => {
             </Typography>
             <Box component="ul" sx={gridStyles}>
               {installed.map((application) => (
-                <InstalledPack application={application} key={application.id} />
+                <InstalledPack
+                  application={application}
+                  hasIcon={
+                    catalog.data?.some(
+                      (pack) =>
+                        pack.id === application.pack_id && pack.has_icon,
+                    ) ?? false
+                  }
+                  key={application.id}
+                />
               ))}
             </Box>
           </section>

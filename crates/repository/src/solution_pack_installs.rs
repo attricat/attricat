@@ -17,7 +17,7 @@ use uuid::Uuid;
 
 use crate::{
     extension_registry::{
-        DiscoveredSolutionPack, GitHubRegistry, GitHubRepository, RegistryError,
+        DiscoveredSolutionPack, ExtensionIcon, GitHubRegistry, GitHubRepository, RegistryError,
         ReviewedSolutionPackVersion, parse_solution_packs,
     },
     repository::{
@@ -46,6 +46,9 @@ pub trait SolutionPackReleases: Send + Sync {
         pack: &DiscoveredSolutionPack,
         release: &ReviewedSolutionPackVersion,
     ) -> Result<Vec<u8>, RegistryError>;
+    /// The icon the pack names; `NotFound` when it names none this host
+    /// serves.
+    async fn icon(&self, pack: &DiscoveredSolutionPack) -> Result<ExtensionIcon, RegistryError>;
 }
 
 pub struct OfficialSolutionPacks {
@@ -71,6 +74,10 @@ impl SolutionPackReleases for OfficialSolutionPacks {
         release: &ReviewedSolutionPackVersion,
     ) -> Result<Vec<u8>, RegistryError> {
         self.registry.download_solution_pack(pack, release).await
+    }
+
+    async fn icon(&self, pack: &DiscoveredSolutionPack) -> Result<ExtensionIcon, RegistryError> {
+        self.registry.solution_pack_icon(pack).await
     }
 }
 
@@ -106,6 +113,38 @@ impl SolutionPackReleases for LocalSolutionPacks {
             .await
             .map_err(|_| RegistryError::Unavailable)
     }
+
+    /// Read below the directory, where the packs' repository layout puts it.
+    async fn icon(&self, pack: &DiscoveredSolutionPack) -> Result<ExtensionIcon, RegistryError> {
+        let (path, media_type) = pack.icon_path().ok_or(RegistryError::NotFound)?;
+        // The path is relative with no `..`, so it stays inside the root.
+        let bytes = tokio::fs::read(self.root.join(path))
+            .await
+            .map_err(|_| RegistryError::NotFound)?;
+        Ok(ExtensionIcon {
+            media_type,
+            bytes: bytes.into(),
+        })
+    }
+}
+
+/// The icon of the listed pack `pack_id`.
+pub async fn solution_pack_icon(
+    sources: &SolutionPackSources,
+    pack_id: &str,
+) -> Result<Option<ExtensionIcon>, RepositoryError> {
+    let packs = listed_packs(sources).await?;
+    let Some(pack) = packs.iter().find(|pack| pack.id == pack_id) else {
+        return Ok(None);
+    };
+    match sources.packs.icon(pack).await {
+        Ok(icon) => Ok(Some(icon)),
+        Err(RegistryError::NotFound) => Ok(None),
+        Err(error) => {
+            tracing::warn!(%error, pack_id, "solution pack icon fetch failed");
+            Err(RepositoryError::SolutionPackRegistryUnavailable)
+        }
+    }
 }
 
 /// Everything installing a pack reads or writes outside the database.
@@ -122,6 +161,9 @@ pub struct SolutionPackCatalogEntry {
     pub id: String,
     pub name: String,
     pub description: String,
+    /// Whether the pack names an icon, which `GET
+    /// /solution-packs/catalog/{pack_id}/icon` serves.
+    pub has_icon: bool,
     pub repository: String,
     pub default_prefix: String,
     pub sample_data: bool,
@@ -221,6 +263,7 @@ pub async fn solution_pack_catalog(
                 id: pack.id.clone(),
                 name: pack.name.clone(),
                 description: pack.description.clone(),
+                has_icon: pack.icon_path().is_some(),
                 repository: pack.repository.clone(),
                 default_prefix: pack.default_prefix.clone(),
                 sample_data: pack.sample_data,
