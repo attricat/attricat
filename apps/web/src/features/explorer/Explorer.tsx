@@ -8,6 +8,7 @@ import {
   SavedSearchesButton,
   ShareSearchButton,
 } from '../saved-views/SavedSearchControls';
+import { SavedSearchTabs } from '../saved-views/SavedSearchTabs';
 import type { SavedView } from '../saved-views/schemas';
 import { ExplorerBrowseRail } from './ExplorerBrowseRail';
 import { ExplorerRecordPanel } from './ExplorerRecordPanel';
@@ -230,6 +231,13 @@ export const Explorer = ({ search: urlSearch, savedView }: Props) => {
             }
             queryInputRef={queryInputRef}
           />
+          {search.blueprint && !blueprintMissing && !isPicker && (
+            <SavedSearchTabs
+              activeId={savedView?.id ?? search.sourceView}
+              blueprint={search.blueprint}
+              locked={search.locked}
+            />
+          )}
           {search.blueprint && !blueprintMissing && (
             <ExplorerFilterBar
               attributes={selectedBlueprint.data?.attributes ?? []}

@@ -125,6 +125,7 @@ Przeglądarka przechowuje wszystko, co w niej ustawisz, w adresie URL strony, wi
 - **Zapisz wyszukiwanie** zapisuje wyszukiwanie pod nazwą. Wybierz **Prywatne**, aby zachować je dla siebie, albo **Obszar roboczy**, aby udostępnić je każdemu członkowi, który może odczytywać rekordy. Zapisane wyszukiwania otwierasz z listy **Zapisane wyszukiwania**. Nazwa musi się różnić od nazw wszystkich zapisanych wyszukiwań, które już widzisz.
 - Zmiana zapisanego wyszukiwania oznacza je jako mające niezapisane zmiany. **Zapisz zmiany** je aktualizuje, a **Zapisz wyszukiwanie** zapisuje kopię.
 - [Pakiet rozwiązania](/pl/builders/solution-packs/#reguły-przepływy-pracy-i-zapisane-wyszukiwania) może dodać gotowe wyszukiwania z widocznością **Obszar roboczy**, na przykład kolejki do przeglądu. Pojawiają się na tej samej liście, a ich właścicielem jest osoba, która zastosowała pakiet.
+- Zapisane wyszukiwania schematu widać też jako linki nad jego wynikami, obok **Wszystkie** dla zwykłej listy, więc każde jest o jedno kliknięcie. Pokazuje się tam dziesięć najnowszych; przycisk **Zapisane wyszukiwania** wyświetla wszystkie.
 - **Udostępnij wyszukiwanie** kopiuje link. Długie wyszukiwania są zapisywane jako migawka i udostępniane jako krótki link.
 
 Link nigdy nie nadaje dostępu. Osoba, która go otwiera, musi być członkiem obszaru roboczego z uprawnieniem do odczytu rekordów i widzi tylko to, na co pozwala jej rola.

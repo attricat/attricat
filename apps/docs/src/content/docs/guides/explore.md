@@ -125,6 +125,7 @@ The Explorer keeps everything you set up in the page URL, so reloading the page 
 - **Save search** stores the search under a name. Choose **Private** to keep it to yourself, or **Workspace** to share it with every member who can read records. Open saved searches from the **Saved searches** list. The name must differ from every saved search you can already see.
 - Changing a saved search marks it as having unsaved changes. **Save changes** updates it; **Save search** saves a copy.
 - A [solution pack](/builders/solution-packs/#rules-workflows-and-saved-searches) can add ready-made **Workspace** searches, such as review queues. They appear in the same list, and the person who applied the pack owns them.
+- A blueprint's saved searches also show as links above its results, beside **All** for the plain list, so each is one click away. The ten most recent show there; the **Saved searches** button lists every one.
 - **Share search** copies a link. Long searches are stored as a snapshot and shared as a short link.
 
 A link never grants access. The person opening it needs to be a member of the workspace with permission to read records, and sees only what their role allows.

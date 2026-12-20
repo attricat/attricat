@@ -2126,6 +2126,7 @@
     "clearSort": "Wyczyść sortowanie",
     "contextNotFound": "To wyszukiwanie używa kontekstu, który już nie istnieje, więc nie można go uruchomić. Otwórz inne wyszukiwanie.",
     "savedSearches": "Zapisane wyszukiwania",
+    "savedSearchAll": "Wszystkie",
     "filterByCellValue": "Filtruj: {{field}} = {{value}}…",
     "clearSavedSearch": "Wyczyść zapisane wyszukiwanie",
     "filterSavedSearches": "Filtruj zapisane wyszukiwania",
