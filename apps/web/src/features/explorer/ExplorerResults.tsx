@@ -14,6 +14,7 @@ import { useCan } from '../auth/useCan';
 import type { RecordItem } from '../records/api';
 import { SaveSelectionAsSearchDialog } from '../saved-views/SaveSelectionAsSearchDialog';
 import { ExplorerResultsTable } from './ExplorerResultsTable';
+import { narrowsRecords } from './explorerSearchState';
 import { CreateRecordButton } from './CreateRecordButton';
 import { lexiconText } from '../lexicon/lexicon';
 import { HiddenOutdatedNotice } from './HiddenOutdatedNotice';
@@ -199,6 +200,7 @@ export const ExplorerResults = ({
                 />
               }
               key={tableKey}
+              unfiltered={!narrowsRecords(search)}
               resultsKey={shownSearch}
               hasNextPage={results.hasNextPage}
               isFetching={results.isFetching}

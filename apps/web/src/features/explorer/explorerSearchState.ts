@@ -1,4 +1,5 @@
 import { recordQueryKeys } from '../records/queryKeys';
+
 import { explorerSortFields, sortDirections } from './constants';
 import { isRelationshipPath } from './explorerTableColumns';
 import { isOwnedRecords } from '../views/ownedRecords';
@@ -17,6 +18,22 @@ import {
   type RelationshipMatch,
 } from '../records/constants';
 import { attributeValueTypes } from '../records/valueTypes';
+
+/**
+ * Whether the search narrows what the blueprint holds. An empty result of a
+ * search that does not means the blueprint has no records yet, which calls
+ * for another message than a search that matched nothing.
+ */
+export const narrowsRecords = (search: ExplorerSearch) =>
+  Boolean(
+    search.query?.trim() ||
+    search.attributeFilters?.length ||
+    search.relationshipFacets?.length ||
+    search.systemTags?.length ||
+    search.dataQuality ||
+    search.exportStatus ||
+    search.outdated,
+  );
 
 type RelationshipFilter = {
   field: string;

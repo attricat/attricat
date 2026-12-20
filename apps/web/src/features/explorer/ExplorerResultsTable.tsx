@@ -81,6 +81,8 @@ type Props = {
   onFilterCell?: (draft: AttributeFilterDraft) => void;
   /** The next step when the search matches nothing, such as creating a record. */
   emptyAction?: ReactNode;
+  /** The search narrows nothing, so no rows means no records yet. */
+  unfiltered?: boolean;
   /** Adds a clicked system tag to the search's tag filter. */
   onFilterSystemTag?: (tag: string) => void;
   onSaveSelectionAsSearch: (records: RecordItem[]) => void;
@@ -106,6 +108,7 @@ type Props = {
 export const ExplorerResultsTable = ({
   blueprint,
   emptyAction,
+  unfiltered = false,
   hasNextPage,
   isFetching,
   isFetchingNextPage,
@@ -337,8 +340,15 @@ export const ExplorerResultsTable = ({
         {items.length === 0 && (
           <EmptyState
             action={emptyAction}
+            description={
+              unfiltered ? t('explorer.noRecordsYetDescription') : undefined
+            }
             icon={RecordIcon}
-            title={t('explorer.noMatchingRecords')}
+            title={t(
+              unfiltered
+                ? 'explorer.noRecordsYet'
+                : 'explorer.noMatchingRecords',
+            )}
           />
         )}
         {actionMenu && activeActionRecord && (

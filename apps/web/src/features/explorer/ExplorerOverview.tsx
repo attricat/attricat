@@ -74,7 +74,19 @@ export const ExplorerOverview = ({
       <ApiErrorAlert error={rejection} sx={{ mt: 3 }} />
     ) : (
       <Paper sx={{ mt: 3 }}>
-        <EmptyState icon={RecordIcon} title={t('explorer.noMatchingRecords')} />
+        <EmptyState
+          description={
+            search.query?.trim()
+              ? undefined
+              : t('explorer.noRecordsYetOverviewDescription')
+          }
+          icon={RecordIcon}
+          title={t(
+            search.query?.trim()
+              ? 'explorer.noMatchingRecords'
+              : 'explorer.noRecordsYet',
+          )}
+        />
       </Paper>
     );
   }
