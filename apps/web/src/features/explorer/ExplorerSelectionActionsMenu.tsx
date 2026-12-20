@@ -12,7 +12,6 @@ import { ActionMenuItem } from '../../components/ActionMenuItem';
 import { useActionMenuAnchor } from '../extensions/useActionMenuAnchor';
 
 type Props = {
-  disabled: boolean;
   /** Extension actions for the selection, rendered as menu items. */
   extensionActions?: ReactNode;
   onSaveAsSearch: () => void;
@@ -20,7 +19,6 @@ type Props = {
 };
 
 export const ExplorerSelectionActionsMenu = ({
-  disabled,
   extensionActions,
   onSaveAsSearch,
   onSendToAgent,
@@ -34,7 +32,6 @@ export const ExplorerSelectionActionsMenu = ({
     <ActionsMenu
       anchor={anchor}
       buttonProps={{
-        disabled,
         endIcon: <ChevronDownIcon />,
         variant: 'contained',
       }}

@@ -8,12 +8,11 @@ const first = { id: 'first' } as RecordItem;
 const second = { id: 'second' } as RecordItem;
 
 describe('useExplorerSelection', () => {
-  it('keeps selection when loaded results change and clears it on exit', () => {
+  it('keeps selection when loaded results change until it is cleared', () => {
     const { result, rerender } = renderHook(
       ({ items }) => useExplorerSelection('product', items),
       { initialProps: { items: [first, second] } },
     );
-    act(() => result.current.toggleSelectionMode());
     act(() => result.current.toggleLoaded());
     expect(result.current.selectedItems).toEqual([first, second]);
 
@@ -24,8 +23,7 @@ describe('useExplorerSelection', () => {
     act(() => result.current.toggleLoaded());
     expect(result.current.selectedItems).toEqual([first]);
 
-    act(() => result.current.exitSelectionMode());
-    expect(result.current.selectionMode).toBe(false);
+    act(() => result.current.clearSelection());
     expect(result.current.selectedItems).toEqual([]);
   });
 
@@ -34,32 +32,16 @@ describe('useExplorerSelection', () => {
       ({ scope }) => useExplorerSelection(scope, [first]),
       { initialProps: { scope: 'product' } },
     );
-    act(() => result.current.toggleSelectionMode());
     act(() => result.current.toggleRecord(first));
     rerender({ scope: 'category' });
-    expect(result.current.selectionMode).toBe(false);
     expect(result.current.selectedItems).toEqual([]);
     rerender({ scope: 'product' });
-    expect(result.current.selectedItems).toEqual([]);
-  });
-
-  it('starts and stays selecting for a relationship picker', () => {
-    const { result } = renderHook(() =>
-      useExplorerSelection('product', [first, second], {
-        alwaysSelecting: true,
-      }),
-    );
-    expect(result.current.selectionMode).toBe(true);
-    act(() => result.current.toggleRecord(first));
-    act(() => result.current.exitSelectionMode());
-    expect(result.current.selectionMode).toBe(true);
     expect(result.current.selectedItems).toEqual([]);
   });
 
   it('replaces the selected record when only one may be selected', () => {
     const { result } = renderHook(() =>
       useExplorerSelection('product', [first, second], {
-        alwaysSelecting: true,
         maximum: 1,
       }),
     );
@@ -73,7 +55,7 @@ describe('useExplorerSelection', () => {
 
   it('keeps a relationship picker selection across remounts and adds records', () => {
     const token = '4f0c8e3c-9b0d-4f5a-8f6e-2a1b3c4d5e6f';
-    const options = { alwaysSelecting: true, storageToken: token };
+    const options = { storageToken: token };
     const record = (id: string) =>
       ({
         id,

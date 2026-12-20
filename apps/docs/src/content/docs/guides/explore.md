@@ -131,7 +131,7 @@ A link never grants access. The person opening it needs to be a member of the wo
 
 ## Act on several records
 
-**Select records** turns on selection mode. You can select up to 50 records. The selection stays when you change the query, sort, or filters, so you can collect records from several searches of the same blueprint. Click **N selected** to review the list and remove records from it.
+Tick the checkbox at the start of a row to select its record; the checkbox in the table header selects the loaded rows. You can select up to 50 records. The selection stays when you change the query, sort, or filters, so you can collect records from several searches of the same blueprint. Click **N selected** to review the list and remove records from it.
 
 The **Actions** menu works on the selection:
 

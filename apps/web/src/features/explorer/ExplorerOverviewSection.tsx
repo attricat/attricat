@@ -109,7 +109,7 @@ export const ExplorerOverviewSection = ({
           onClose={() => setSavedSearchSelection(null)}
           onSuccess={() => {
             setSavedSearchSelection(null);
-            selection.exitSelectionMode();
+            selection.clearSelection();
           }}
           search={{ blueprint: blueprint.code, context: contextCode, query }}
         />

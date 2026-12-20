@@ -335,10 +335,13 @@ describe('ExplorerResultsTable', () => {
     await userEvent.setup().click(header);
     expect(onSortChange).toHaveBeenCalledWith('blueprint_version');
   });
-  it('shows the localized Sample badge and hides selection by default', () => {
+  it('shows the localized Sample badge and a checkbox on every row', () => {
     renderTable([item]);
     expect(screen.getByText('Sample')).toBeTruthy();
-    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(
+      screen.getByRole('checkbox', { name: 'Select Sample product' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Actions' })).toBeNull();
   });
 
   it('only offers deletion with permission and confirms before deleting', async () => {
@@ -400,10 +403,9 @@ describe('ExplorerResultsTable', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
-  it('selects individual and loaded rows, clears and exits selection mode', async () => {
+  it('selects individual and loaded rows without a mode, and clears them', async () => {
     const user = userEvent.setup();
     renderTable();
-    await user.click(screen.getByRole('button', { name: 'Select records' }));
     const selectAll = screen.getByRole('checkbox', {
       name: 'Select loaded records (up to 50)',
     }) as HTMLInputElement;
@@ -434,21 +436,15 @@ describe('ExplorerResultsTable', () => {
     expect(selectAll.checked).toBe(true);
     expect(screen.getByText('2 selected')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Clear selection' }));
-    expect(screen.getByText('0 selected')).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: 'Actions' }).hasAttribute('disabled'),
-    ).toBe(true);
+    // With nothing selected, the selection's summary and actions go away.
+    expect(screen.queryByText(/selected$/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Actions' })).toBeNull();
     expect(selectAll.checked).toBe(false);
-    await user.click(screen.getByRole('button', { name: 'Exit selection' }));
-    expect(screen.queryByRole('checkbox')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Select records' }));
-    expect(screen.getByText('0 selected')).toBeTruthy();
   });
 
   it('keeps selection across searches and lets it be reviewed', async () => {
     const user = userEvent.setup();
     const { search } = renderTable();
-    await user.click(screen.getByRole('button', { name: 'Select records' }));
     await user.click(
       screen.getByRole('checkbox', { name: 'Select Sample product' }),
     );
@@ -483,7 +479,6 @@ describe('ExplorerResultsTable', () => {
       display: { default: `Product ${index}` },
     }));
     renderTable(items);
-    await user.click(screen.getByRole('button', { name: 'Select records' }));
     await user.click(
       screen.getByRole('checkbox', {
         name: 'Select loaded records (up to 50)',
@@ -510,7 +505,6 @@ describe('ExplorerResultsTable', () => {
     });
     vi.mocked(sendMessage).mockResolvedValue({} as never);
     renderTable();
-    await user.click(screen.getByRole('button', { name: 'Select records' }));
     await user.click(
       screen.getByRole('checkbox', { name: 'Select Sample product' }),
     );
@@ -560,7 +554,6 @@ describe('ExplorerResultsTable', () => {
       'initial',
       onSaveSelectionAsSearch,
     );
-    await user.click(screen.getByRole('button', { name: 'Select records' }));
     await user.click(
       screen.getByRole('checkbox', { name: 'Select Second product' }),
     );
@@ -581,7 +574,6 @@ describe('ExplorerResultsTable', () => {
       .mockRejectedValueOnce(new Error('Network error'))
       .mockResolvedValueOnce({} as never);
     renderTable([item]);
-    await user.click(screen.getByRole('button', { name: 'Select records' }));
     await user.click(
       screen.getByRole('checkbox', { name: 'Select Sample product' }),
     );

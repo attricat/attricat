@@ -360,7 +360,6 @@ test('applies and removes an attribute filter on mobile', async ({ page }) => {
   await expect(filters.locator('.MuiChip-root')).toHaveCount(0);
 
   // The selection toolbar wraps instead of widening the page.
-  await page.getByRole('button', { name: 'Select records' }).click();
   await page
     .getByRole('checkbox', { name: /^Select / })
     .nth(1)

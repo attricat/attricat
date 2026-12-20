@@ -8,13 +8,10 @@ import { maximumAgentSelection } from './constants';
 
 type SelectionState = {
   scope: string | undefined;
-  selectionMode: boolean;
   records: RecordItem[];
 };
 
 type SelectionOptions = {
-  /** Start, and stay, in selection mode, as a relationship picker tab does. */
-  alwaysSelecting?: boolean;
   /** Most records selected at once; selecting another replaces a single one. */
   maximum?: number;
   /**
@@ -24,30 +21,23 @@ type SelectionOptions = {
   storageToken?: string;
 };
 
-const emptySelection = (
-  scope: string | undefined,
-  selectionMode = false,
-): SelectionState => ({
+const emptySelection = (scope: string | undefined): SelectionState => ({
   scope,
-  selectionMode,
   records: [],
 });
 
 /**
- * Tracks bulk selection for one blueprint. Selected records are kept as
+ * Tracks bulk selection for one blueprint; every row can be selected at any
+ * time, without a mode to enter first. Selected records are kept as
  * snapshots so the selection survives query, sort, and filter changes that
  * replace the loaded rows; switching to another blueprint starts afresh.
  */
 export const useExplorerSelection = (
   scope: string | undefined,
   items: RecordItem[],
-  {
-    alwaysSelecting = false,
-    maximum = maximumAgentSelection,
-    storageToken,
-  }: SelectionOptions = {},
+  { maximum = maximumAgentSelection, storageToken }: SelectionOptions = {},
 ) => {
-  const fresh = () => emptySelection(scope, alwaysSelecting);
+  const fresh = () => emptySelection(scope);
   const [state, setState] = useState(() => ({
     ...fresh(),
     records: storageToken
@@ -85,11 +75,6 @@ export const useExplorerSelection = (
       records: change(previous.records),
     }));
   const clearSelection = () => updateRecords(() => []);
-  const exitSelectionMode = () => setState(fresh());
-  const toggleSelectionMode = () =>
-    current.selectionMode
-      ? exitSelectionMode()
-      : setState({ ...current, selectionMode: true });
   const toggleLoaded = () =>
     canSelectLoaded &&
     updateRecords((records) => {
@@ -124,15 +109,12 @@ export const useExplorerSelection = (
     );
 
   return {
-    selectionMode: current.selectionMode,
     selectedItems,
     allLoadedSelected,
     someLoadedSelected,
     canSelectLoaded,
     isSelected: (recordId: string) => selectedIds.has(recordId),
     clearSelection,
-    exitSelectionMode,
-    toggleSelectionMode,
     toggleLoaded,
     toggleRecord,
     addRecords,

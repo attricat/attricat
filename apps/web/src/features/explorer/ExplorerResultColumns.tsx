@@ -242,7 +242,6 @@ export const buildExplorerColumnDefinitions = ({
 export const arrangeExplorerColumns = (
   definitions: ExplorerColumnDef[],
   { hidden, order }: ExplorerColumnPreferences,
-  selectionMode: boolean,
 ): ExplorerColumnDef[] => {
   const actionColumn = definitions.find(
     (definition) => definition.id === explorerColumnIds.actions,
@@ -253,7 +252,7 @@ export const arrangeExplorerColumns = (
     cell: () => null,
   }) as ExplorerColumnDef;
   return [
-    ...(selectionMode ? [selectionColumn] : []),
+    selectionColumn,
     ...order.flatMap((id) => {
       const column = definitions.find((definition) => definition.id === id);
       return column && !hidden.includes(id) ? [column] : [];

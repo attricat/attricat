@@ -1,4 +1,4 @@
-import { Box, Button, Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { Columns3CogIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,13 +16,11 @@ type Props = {
   itemCount: number;
   totalCount: number | null;
   totalCountCapped: boolean;
-  selectionMode: boolean;
   selectedItems: RecordItem[];
   onClearSelection: () => void;
   onRemoveSelected: (recordId: string) => void;
   onSaveSelectionAsSearch: () => void;
   onSendSelection: () => void;
-  onToggleSelection: () => void;
   onOpenColumnPreferences: () => void;
   /** Extension actions, shown beside the column preferences. */
   extensionActions?: ReactNode;
@@ -35,13 +33,11 @@ export const ExplorerResultsToolbar = ({
   itemCount,
   totalCount,
   totalCountCapped,
-  selectionMode,
   selectedItems,
   onClearSelection,
   onRemoveSelected,
   onSaveSelectionAsSearch,
   onSendSelection,
-  onToggleSelection,
   onOpenColumnPreferences,
   extensionActions,
   selectionExtensionActions,
@@ -49,6 +45,8 @@ export const ExplorerResultsToolbar = ({
   const { t } = useTranslation();
   // A relationship picker tab only selects; its bar sends the selection.
   const picking = useRelationshipPickerSession() !== null;
+  // The selection's summary and actions appear with the first selected row.
+  const selecting = !picking && selectedItems.length > 0;
   const resultCount = (count: number, capped: boolean) => {
     const noun = lexiconCountNoun(blueprintName, count);
     if (noun)
@@ -88,14 +86,14 @@ export const ExplorerResultsToolbar = ({
             ? resultCount(itemCount, false)
             : resultCount(totalCount, totalCountCapped)}
         </Typography>
-        {selectionMode && !picking && (
+        {selecting && (
           <ExplorerSelectionSummary
             onClear={onClearSelection}
             onRemove={onRemoveSelected}
             selectedItems={selectedItems}
           />
         )}
-        {selectionMode && selectedItems.length >= maximumAgentSelection && (
+        {selectedItems.length >= maximumAgentSelection && (
           <Typography color="textSecondary" variant="caption">
             {t('explorer.selectionLimit', { count: maximumAgentSelection })}
           </Typography>
@@ -110,22 +108,12 @@ export const ExplorerResultsToolbar = ({
           ml: 'auto',
         }}
       >
-        {selectionMode && !picking && (
+        {selecting && (
           <ExplorerSelectionActionsMenu
-            disabled={selectedItems.length === 0}
             extensionActions={selectionExtensionActions}
             onSaveAsSearch={onSaveSelectionAsSearch}
             onSendToAgent={onSendSelection}
           />
-        )}
-        {!picking && (
-          <Button onClick={onToggleSelection} size="small">
-            {t(
-              selectionMode
-                ? 'explorer.exitSelection'
-                : 'explorer.selectRecords',
-            )}
-          </Button>
         )}
         {extensionActions}
         <LabeledIconButton

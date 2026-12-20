@@ -227,7 +227,6 @@ export const ExplorerResultsTable = ({
       publicationContextId,
       publicationSortAvailable,
       relationshipSortAvailable,
-      selectionMode: selection.selectionMode,
     });
   const table = useLegacyTable({
     data: items,
@@ -264,7 +263,6 @@ export const ExplorerResultsTable = ({
           itemCount={items.length}
           totalCount={totalCount}
           totalCountCapped={totalCountCapped}
-          selectionMode={selection.selectionMode}
           selectedItems={selection.selectedItems}
           onClearSelection={selection.clearSelection}
           onRemoveSelected={selection.removeRecord}
@@ -274,7 +272,6 @@ export const ExplorerResultsTable = ({
           onSendSelection={() =>
             setAgentSelection([...selection.selectedItems])
           }
-          onToggleSelection={selection.toggleSelectionMode}
           onOpenColumnPreferences={() => {
             setColumnPreferencesLoaded(true);
             setColumnPreferencesOpen(true);
@@ -378,7 +375,7 @@ export const ExplorerResultsTable = ({
             onClose={() => setAgentSelection(null)}
             onSuccess={() => {
               setAgentSelection(null);
-              selection.exitSelectionMode();
+              selection.clearSelection();
             }}
           />
         )}

@@ -21,7 +21,6 @@ describe('ExplorerSelectionActionsMenu', () => {
     const user = userEvent.setup();
     render(
       <ExplorerSelectionActionsMenu
-        disabled={false}
         extensionActions={<MenuItem>More actions…</MenuItem>}
         onSaveAsSearch={vi.fn()}
         onSendToAgent={vi.fn()}
@@ -47,7 +46,6 @@ describe('ExplorerSelectionActionsMenu', () => {
     const onSendToAgent = vi.fn();
     render(
       <ExplorerSelectionActionsMenu
-        disabled={false}
         onSaveAsSearch={vi.fn()}
         onSendToAgent={onSendToAgent}
       />,

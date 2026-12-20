@@ -36,7 +36,6 @@ export const useExplorerResultColumns = ({
   publicationContextId,
   publicationSortAvailable,
   relationshipSortAvailable,
-  selectionMode,
 }: {
   blueprint: BlueprintWithAttributes;
   /** The selected context followed by its ancestors. */
@@ -51,7 +50,6 @@ export const useExplorerResultColumns = ({
   publicationContextId: string | undefined;
   publicationSortAvailable: boolean;
   relationshipSortAvailable: boolean;
-  selectionMode: boolean;
 }) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -126,12 +124,8 @@ export const useExplorerResultColumns = ({
   );
   const columns = useMemo(
     () =>
-      arrangeExplorerColumns(
-        columnDefinitions,
-        columnPreferences.preferences,
-        selectionMode,
-      ),
-    [columnDefinitions, columnPreferences.preferences, selectionMode],
+      arrangeExplorerColumns(columnDefinitions, columnPreferences.preferences),
+    [columnDefinitions, columnPreferences.preferences],
   );
   const preferenceColumns = columnIds.map((id) => ({
     id,

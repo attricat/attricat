@@ -110,7 +110,6 @@ export const ExplorerResults = ({
     items,
     picker
       ? {
-          alwaysSelecting: true,
           storageToken: picker.token,
           maximum:
             picker.mode === relationshipPickerModes.one
@@ -235,7 +234,7 @@ export const ExplorerResults = ({
           onClose={() => setSavedSearchSelection(null)}
           onSuccess={() => {
             setSavedSearchSelection(null);
-            selection.exitSelectionMode();
+            selection.clearSelection();
           }}
           search={search}
         />

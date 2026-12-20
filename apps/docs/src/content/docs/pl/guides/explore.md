@@ -131,7 +131,7 @@ Link nigdy nie nadaje dostępu. Osoba, która go otwiera, musi być członkiem o
 
 ## Działania na wielu rekordach
 
-**Wybierz rekordy** włącza tryb zaznaczania. Możesz zaznaczyć do 50 rekordów. Zaznaczenie zostaje po zmianie zapytania, sortowania lub filtrów, więc możesz zebrać rekordy z kilku wyszukiwań tego samego schematu. Kliknij **Wybrano N rekordów**, aby przejrzeć listę i usunąć z niej rekordy.
+Zaznacz pole wyboru na początku wiersza, aby wybrać jego rekord; pole w nagłówku tabeli zaznacza wczytane wiersze. Możesz zaznaczyć do 50 rekordów. Zaznaczenie zostaje po zmianie zapytania, sortowania lub filtrów, więc możesz zebrać rekordy z kilku wyszukiwań tego samego schematu. Kliknij **Wybrano N rekordów**, aby przejrzeć listę i usunąć z niej rekordy.
 
 Menu **Akcje** działa na zaznaczeniu:
 
