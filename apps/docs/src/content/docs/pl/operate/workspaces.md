@@ -163,11 +163,11 @@ Błędne obecne hasła wliczają się do tego samego limitu co nieudane logowani
 
 Nie możesz usunąć konta, dopóki jesteś jedynym właścicielem obszaru roboczego. Najpierw przekaż własność innemu członkowi albo poproś osobę, która prowadzi Twoją instalację Attricat, o usunięcie obszaru roboczego. Jeśli Twoje konto należy do kilku obszarów roboczych, a zalogowano Cię przez logowanie jednokrotne, zaloguj się hasłem, aby je usunąć.
 
-Jeśli Twoja instalacja Attricat rozlicza obszary robocze, w menu konta są **Rozliczenia**, prowadzone osobno od Twojego konta. Usunięcie konta nie anuluje subskrypcji ani nie zamyka konta rozliczeniowego, więc jeśli płacisz za obszar roboczy, najpierw załatw to w **Rozliczeniach**. Jeśli jesteś jedynym właścicielem obszaru roboczego, zamknięcie tam konta rozliczeniowego usuwa obszar roboczy, a razem z nim Twoje konto, o ile nie należy ono do innego obszaru roboczego. Aby odejść, gdy obszar roboczy ma działać dalej, przed usunięciem konta przekaż komuś innemu zarówno własność, jak i rozliczenia.
+Jeśli Twoja instalacja Attricat rozlicza obszary robocze, w menu konta są **Rozliczenia**, prowadzone osobno od Twojego konta. Nie możesz usunąć konta, dopóki jesteś kontaktem rozliczeniowym obszaru roboczego, bo jego subskrypcja nadal by Cię obciążała. W **Rozliczeniach** przekaż rozliczenia innej osobie albo zamknij konto rozliczeniowe, co usuwa obszar roboczy. Jeśli jesteś też jedynym właścicielem obszaru roboczego, a ma on działać dalej, przed usunięciem konta przekaż zarówno własność, jak i rozliczenia.
 
 Twój adres e-mail jest potem znowu wolny. Osoba zaproszona później na ten adres dostaje nowe konto, które nie ma nic wspólnego ze starym.
 
-Jeśli nie możesz się już zalogować, zwróć się do osoby, która prowadzi Twoją instalację Attricat. Może ona usunąć konto poleceniem `acli operator account erase <email>` albo przez [API operatora](/pl/reference/api/#api-operatora), na tych samych zasadach. Administratorzy obszaru roboczego nie mogą usunąć konta, bo może ono należeć do innych obszarów roboczych; zamiast tego dezaktywują członka w sekcji **Członkowie**.
+Jeśli nie możesz się już zalogować, zwróć się do osoby, która prowadzi Twoją instalację Attricat. Może ona usunąć konto poleceniem `acli operator account erase <email>` albo przez [API operatora](/pl/reference/api/#api-operatora). Dotyczy to także kontaktu rozliczeniowego; odpowiedź wskazuje wtedy obszary robocze, których rozliczenia trzeba jeszcze uporządkować. Administratorzy obszaru roboczego nie mogą usunąć konta, bo może ono należeć do innych obszarów roboczych; zamiast tego dezaktywują członka w sekcji **Członkowie**.
 
 ## Osobiste tokeny API
 

@@ -21,7 +21,17 @@ export const tokenInputSchema = z.object({
   expires_at: z.string().datetime({ offset: true }).optional(),
 });
 
-/** `details` of the API's `account_sole_owner` refusal. */
-export const accountSoleOwnerDetailsSchema = z.object({
-  workspaces: z.array(z.object({ id: uuid, name: z.string() })),
+/**
+ * `details` of the API's `account_sole_owner` and `account_billing_contact`
+ * refusals.
+ */
+export const accountWorkspacesDetailsSchema = z.object({
+  workspaces: z.array(
+    z.object({
+      id: uuid,
+      name: z.string(),
+      /** Only on `account_sole_owner`: somebody else pays for it. */
+      has_billing_contact: z.boolean().optional(),
+    }),
+  ),
 });

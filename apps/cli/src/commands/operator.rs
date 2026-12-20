@@ -23,7 +23,8 @@ pub(crate) enum OperatorCommand {
 pub(crate) enum OperatorAccountCommand {
     /// Erase a person's account in every workspace, at their request. It
     /// cannot be undone, and is refused while the account is a workspace's
-    /// only owner.
+    /// only owner. Prints the workspaces the address was the billing
+    /// contact of, whose billing is then the operator's to settle.
     Erase {
         /// The account's email address.
         email: String,

@@ -94,6 +94,7 @@
   },
   "apiErrors": {
     "account_change_refused": "Twoje konto należy też do innych obszarów roboczych. Aby to zmienić, zaloguj się hasłem.",
+    "account_billing_contact": "To konto jest kontaktem rozliczeniowym dla: {{workspace_names}}. Najpierw przekaż rozliczenia innej osobie albo zamknij konto rozliczeniowe, kontaktując się z osobą zarządzającą tą instalacją Attricat.",
     "account_sole_owner": "To konto jest jedynym właścicielem: {{workspace_names}}. Najpierw przekaż własność innemu członkowi albo poproś osobę zarządzającą tą instalacją Attricat o usunięcie obszaru roboczego.",
     "agent_token_budget_reached": "Ten obszar roboczy wykorzystał w tym miesiącu budżet tokenów agenta. Nowe prośby do agenta będzie można wysłać w przyszłym miesiącu albo wcześniej, jeśli budżet zostanie zwiększony.",
     "agents_disabled": "Dostawca hostingu wyłączył agentów w tym obszarze roboczym.",
@@ -2603,8 +2604,7 @@
     "deleteAccountConfirmEmail": "Aby potwierdzić, wpisz {{email}}",
     "deleteAccountEmailMismatch": "To nie jest adres e-mail Twojego konta.",
     "accountDeleted": "Twoje konto zostało usunięte.",
-    "deleteAccountBillingNotice": "Rozliczenia są prowadzone osobno od Twojego konta. Usunięcie konta nie anuluje subskrypcji tego obszaru roboczego ani nie zamyka jego konta rozliczeniowego. Jeśli za niego płacisz, najpierw załatw to w Rozliczeniach.",
-    "deleteAccountOpenBilling": "Otwórz Rozliczenia",
+    "deleteAccountBillingContact": "Jesteś kontaktem rozliczeniowym dla: {{workspace_names}}. W Rozliczeniach przekaż rozliczenia innej osobie albo zamknij konto rozliczeniowe, aby usunąć obszar roboczy. Potem usuń swoje konto.",
     "deleteAccountSoleOwnerBilling": "Jesteś jedynym właścicielem: {{workspace_names}}. Aby usunąć obszar roboczy razem z kontem, zamknij jego konto rozliczeniowe w Rozliczeniach. Aby zachować obszar roboczy, najpierw przekaż własność innemu członkowi.",
     "deleteAccountWorkspaceBilling": "Rozliczenia: {{workspace}}"
   },

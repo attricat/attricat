@@ -38,9 +38,7 @@ import {
   profileSkeletonWidth,
   profileValueSkeletonWidth,
 } from './constants';
-import { capabilities } from '../auth/capabilities';
 import { sessionOptions } from '../auth/queryOptions';
-import { useCan } from '../auth/useCan';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { Detail, DetailList } from '../../components/DetailList';
 
@@ -71,7 +69,6 @@ export const ProfilePage = () => {
   const [editingName, setEditingName] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
-  const canManageWorkspace = useCan(capabilities.workspaceManage);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const avatar = account?.avatar;
   const avatarProcessing =
@@ -236,9 +233,6 @@ export const ProfilePage = () => {
           <DeleteAccountDialog
             email={account.email}
             onClose={() => setDeletingAccount(false)}
-            managedWorkspaceId={
-              canManageWorkspace ? account.workspace_id : null
-            }
             passwordAvailable={account.password_change_available}
           />
         )}

@@ -163,11 +163,11 @@ Wrong current passwords count toward the same limit as failed sign-ins. The sect
 
 You cannot delete your account while you are the only owner of a workspace. Transfer ownership to another member first, or ask whoever runs your Attricat to delete the workspace. If your account belongs to several workspaces and you signed in through single sign-on, sign in with your password to delete it.
 
-Where your Attricat bills workspaces, the account menu has **Billing**, and billing is kept apart from your account. Deleting your account does not cancel a subscription or close a billing account, so if you pay for a workspace, settle that under **Billing** first. If you are the workspace's only owner, closing the billing account there deletes the workspace, and your account with it unless it belongs to another workspace. To leave while the workspace carries on, hand both the ownership and the billing to someone else before you delete your account.
+Where your Attricat bills workspaces, the account menu has **Billing**, and billing is kept apart from your account. You cannot delete your account while you are the billing contact of a workspace, because its subscription would go on charging you. Under **Billing**, either hand billing over to someone else or close the billing account, which deletes the workspace. If you are also the workspace's only owner and want it to carry on, hand over both the ownership and the billing before you delete your account.
 
 Your email address is free again afterwards. Someone invited with it later gets a new account that has nothing to do with the old one.
 
-If you can no longer sign in, ask whoever runs your Attricat. They can delete an account with `acli operator account erase <email>` or the [operator API](/reference/api/#operator-api), under the same rules. Workspace administrators cannot delete an account, because it may belong to other workspaces; they deactivate the member under **Members** instead.
+If you can no longer sign in, ask whoever runs your Attricat. They can delete an account with `acli operator account erase <email>` or the [operator API](/reference/api/#operator-api). That works for a billing contact too, and tells them which workspaces' billing is left to settle. Workspace administrators cannot delete an account, because it may belong to other workspaces; they deactivate the member under **Members** instead.
 
 ## Personal API tokens
 

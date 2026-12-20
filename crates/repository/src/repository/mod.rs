@@ -288,7 +288,9 @@ pub use workspace_exports::{
     WorkspaceExportRun, workspace_export_task_id,
 };
 
-pub use account_erasure::{AccountErasureActor, SolelyOwnedWorkspace, erased_account_email};
+pub use account_erasure::{
+    AccountErasureActor, ErasureWorkspace, SolelyOwnedWorkspace, erased_account_email,
+};
 pub use agents::{
     AgentRun, AgentRunEvent, AgentToolCall, ApprovalDecision, Conversation, ConversationMessage,
     ConversationScope, ProviderSnapshot,

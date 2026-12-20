@@ -554,7 +554,7 @@ acli operator workspace invite-owner <id> [--owner-email <email>] [--owner-displ
 acli operator account erase <email>
 ```
 
-Repeat `create` with the same values to finish a request that failed part way. `account erase` [deletes a person's account](/operate/workspaces/#deleting-your-account) in every workspace and cannot be undone.
+Repeat `create` with the same values to finish a request that failed part way. `account erase` [deletes a person's account](/operate/workspaces/#deleting-your-account) in every workspace and cannot be undone. It prints the workspaces the address was the billing contact of, whose billing is then yours to settle.
 
 ### Operations
 

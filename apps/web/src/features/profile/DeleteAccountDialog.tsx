@@ -13,8 +13,8 @@ import { FormDialog } from '../../components/FormDialog';
 import { publicRoutes } from '../../components/navigation';
 import { NewTabIcon } from '../../components/NewTabIcon';
 import { toast } from '../../components/toast';
-import { accountSoleOwnerCode } from './constants';
-import { accountSoleOwnerDetailsSchema } from './schemas';
+import { accountBillingContactCode, accountSoleOwnerCode } from './constants';
+import { accountWorkspacesDetailsSchema } from './schemas';
 
 /** What deleting the account does, in the order a person meets it. */
 const consequenceKeys = [
@@ -25,15 +25,34 @@ const consequenceKeys = [
 
 const confirmationInputId = 'delete-account-confirmation';
 
-/** The workspaces a refused deletion would have left without an owner. */
-const solelyOwnedWorkspaces = (error: Error | null) => {
-  if (
-    !(error instanceof ApiRequestError) ||
-    error.code !== accountSoleOwnerCode
-  )
-    return [];
-  const details = accountSoleOwnerDetailsSchema.safeParse(error.details);
-  return details.success ? details.data.workspaces : [];
+/**
+ * What the dialog says, next to links to billing, about each refusal that
+ * billing can resolve.
+ */
+const billingRefusalKeys = {
+  [accountBillingContactCode]: 'profile.deleteAccountBillingContact',
+  [accountSoleOwnerCode]: 'profile.deleteAccountSoleOwnerBilling',
+} as const;
+
+const isBillingRefusal = (
+  code: string | undefined,
+): code is keyof typeof billingRefusalKeys =>
+  code !== undefined && code in billingRefusalKeys;
+
+/** A refusal that names workspaces, and those workspaces. */
+const refusedWorkspaces = (error: Error | null) => {
+  if (!(error instanceof ApiRequestError) || !isBillingRefusal(error.code))
+    return null;
+  const details = accountWorkspacesDetailsSchema.safeParse(error.details);
+  return details.success
+    ? {
+        messageKey: billingRefusalKeys[error.code],
+        // Somebody else's billing is not the person's to settle.
+        workspaces: details.data.workspaces.filter(
+          (workspace) => !workspace.has_billing_contact,
+        ),
+      }
+    : null;
 };
 
 /** A link to a billing page, which lives outside Attricat. */
@@ -55,20 +74,18 @@ const BillingLink = ({ href, label }: { href: string; label: string }) => (
  * single sign-on types its email address instead, so that a stray click
  * cannot delete it.
  *
- * Where the deployment bills workspaces, the subscription is managed outside
- * Attricat and outlives the account. Someone who manages the workspace is
- * told so first, and an only owner, who cannot leave the workspace behind,
- * is sent to its billing, where closing the account deletes both.
+ * Where the deployment bills workspaces, billing is managed outside
+ * Attricat. Two refusals are resolved there, so the dialog links to it:
+ * whoever pays for a workspace hands billing over or closes the billing
+ * account first, and an only owner, who cannot leave the workspace behind,
+ * can close the billing account to delete both.
  */
 export const DeleteAccountDialog = ({
   email,
-  managedWorkspaceId,
   onClose,
   passwordAvailable,
 }: {
   email: string;
-  /** The active workspace, when the person manages it and so its billing. */
-  managedWorkspaceId: string | null;
   onClose: () => void;
   /** The account signs in with a password, which deleting must prove. */
   passwordAvailable: boolean;
@@ -89,10 +106,8 @@ export const DeleteAccountDialog = ({
     },
   });
   const { config } = useClientConfig();
-  const billingUrl = managedWorkspaceId
-    ? workspaceBillingUrl(config, managedWorkspaceId)
-    : null;
-  const billedSoleOwnerships = solelyOwnedWorkspaces(remove.error).flatMap(
+  const refusal = refusedWorkspaces(remove.error);
+  const billedWorkspaces = (refusal?.workspaces ?? []).flatMap(
     ({ id, name }) => {
       const url = workspaceBillingUrl(config, id);
       return url ? [{ id, name, url }] : [];
@@ -107,7 +122,7 @@ export const DeleteAccountDialog = ({
       description={t('profile.deleteAccountWarning')}
       destructive
       // Said below instead, with the way out through billing.
-      error={billedSoleOwnerships.length > 0 ? null : remove.error}
+      error={billedWorkspaces.length > 0 ? null : remove.error}
       isPending={remove.isPending}
       onClose={onClose}
       onSubmit={() => void form.handleSubmit()}
@@ -121,17 +136,6 @@ export const DeleteAccountDialog = ({
           </Typography>
         ))}
       </Box>
-      {billingUrl && (
-        <Alert severity="warning" sx={{ mb: 3 }}>
-          <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
-            <span>{t('profile.deleteAccountBillingNotice')}</span>
-            <BillingLink
-              href={billingUrl}
-              label={t('profile.deleteAccountOpenBilling')}
-            />
-          </Stack>
-        </Alert>
-      )}
       {passwordAvailable && <AccountUsernameField email={email} />}
       <form.Field
         name="confirmation"
@@ -169,17 +173,17 @@ export const DeleteAccountDialog = ({
           />
         )}
       </form.Field>
-      {billedSoleOwnerships.length > 0 && (
+      {refusal && billedWorkspaces.length > 0 && (
         <Alert severity="error" sx={{ mt: 2 }}>
           <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
             <span>
-              {t('profile.deleteAccountSoleOwnerBilling', {
-                workspace_names: billedSoleOwnerships
+              {t(refusal.messageKey, {
+                workspace_names: billedWorkspaces
                   .map(({ name }) => name)
                   .join(', '),
               })}
             </span>
-            {billedSoleOwnerships.map(({ id, name, url }) => (
+            {billedWorkspaces.map(({ id, name, url }) => (
               <BillingLink
                 href={url}
                 key={id}

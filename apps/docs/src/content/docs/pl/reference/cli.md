@@ -554,7 +554,7 @@ acli operator workspace invite-owner <id> [--owner-email <email>] [--owner-displ
 acli operator account erase <email>
 ```
 
-Powtórz `create` z tymi samymi wartościami, aby dokończyć żądanie przerwane w połowie. `account erase` [usuwa konto osoby](/pl/operate/workspaces/#usuwanie-konta) ze wszystkich obszarów roboczych i nie można tego cofnąć.
+Powtórz `create` z tymi samymi wartościami, aby dokończyć żądanie przerwane w połowie. `account erase` [usuwa konto osoby](/pl/operate/workspaces/#usuwanie-konta) ze wszystkich obszarów roboczych i nie można tego cofnąć. Wypisuje obszary robocze, których kontaktem rozliczeniowym był ten adres; ich rozliczenia trzeba wtedy uporządkować samodzielnie.
 
 ### Operacje
 

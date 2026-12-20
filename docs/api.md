@@ -168,7 +168,7 @@ password, cookie, CSRF, expiry, and revocation contract is documented in
 | `POST` | `/auth/password-reset/confirm` | Consume a password-reset secret and set a new password. |
 | `PATCH` | `/auth/preferences` | Change the authenticated user's display preferences and return the updated session payload: `time_zone` (IANA name), `language` (`en` or `pl`), `color_mode` (`light` or `dark`) and `format_locale` (BCP 47 locale for number formatting, such as `pl-PL`). A field left out keeps its value and `null` clears it; unknown values return `422`. See [User preferences](authentication.md#user-preferences). Use `acli auth preferences`. |
 | `POST` | `/auth/password` | Change the signed-in account's password with `{ "current_password", "new_password" }`. Browser sessions only. Wrong current passwords count toward a limit of the account's own (`429 rate_limited`) and return `422 current_password_incorrect`; an equal new password returns `422 password_unchanged`, and the password policy codes apply. One transaction bumps the credential and security versions, revokes every browser session and unused lifecycle token of the account, and issues the replacement session it returns with new cookies. Personal API tokens keep working. A "password changed" email follows. `403 password_not_available` without a usable local password; `403 disabled_in_demo` in demo mode. The session payload's `password_change_available` reports whether the profile should offer it. |
-| `POST` | `/auth/account/delete` | Erase the signed-in person's own account in every workspace, with `{ "current_password" }` when the account has a password it may use here. Browser sessions only, under the rule for [account-wide changes](authentication.md#account-wide-changes) (`403 account_change_refused`). Wrong passwords count toward the limit of password changes (`429 rate_limited`) and return `422 current_password_incorrect`. `409 account_sole_owner` while the account is the only active owner of a workspace; `403 disabled_in_demo` for a demo account or in a demo workspace. Returns `204` and clears the session cookies. See [Deleting an account](authentication.md#deleting-an-account). |
+| `POST` | `/auth/account/delete` | Erase the signed-in person's own account in every workspace, with `{ "current_password" }` when the account has a password it may use here. Browser sessions only, under the rule for [account-wide changes](authentication.md#account-wide-changes) (`403 account_change_refused`). Wrong passwords count toward the limit of password changes (`429 rate_limited`) and return `422 current_password_incorrect`. `409 account_billing_contact` while the account's address is a workspace's billing contact, and `409 account_sole_owner` while the account is the only active owner of a workspace; `403 disabled_in_demo` for a demo account or in a demo workspace. Returns `204` and clears the session cookies. See [Deleting an account](authentication.md#deleting-an-account). |
 | `PUT` | `/auth/display-name` | Change the authenticated user's display name, `{ "display_name": "Ada Lovelace" }`, and return the updated session payload. Names are 2–64 letters, digits, and spaces with no leading or trailing space; others return `422`. Use `acli auth display-name`. |
 | `DELETE` | `/auth/display-name` | Remove the authenticated user's display name, so people see their email, and return the updated session payload. |
 | `PUT`, `DELETE` | `/auth/avatar` | Upload (multipart `file`, PNG or JPEG) or remove the caller's avatar in the active workspace. Upload returns `201` with `{ "file_id", "status" }`; the file worker produces the square `avatar` variant. See [Avatars](authentication.md#avatars). |
@@ -1096,9 +1096,10 @@ at the proxy so that only trusted networks reach it.
 | `GET`, `PUT`, `PATCH`, `DELETE` | `/operator/workspaces/{id}/identity-provider` | Manage a workspace's [identity provider](#identity-provider). |
 | `GET` | `/operator/workspaces/{id}/agent-usage` | A workspace's [agent usage](#agent-usage-and-budget) in one month, `?month=YYYY-MM` as for members. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/agent-budget` | Read or set a workspace's monthly agent token budget. |
+| `PUT` | `/operator/workspaces/{id}/billing-contact` | `{ "email" }`: name whoever pays for the workspace, or `null` for nobody. The address need not be a member's. Its account cannot be deleted by its owner meanwhile; see [Deleting an account](authentication.md#deleting-an-account). Returns the workspace. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/controls` | Read or replace a workspace's [controls](#workspace-controls): its extension allowlist, agent switch and demo switch. |
 | `GET`, `PUT`, `DELETE` | `/operator/workspaces/{id}/sample-accounts` | Read, give or withdraw a demo workspace's [sample accounts](demo-workspaces.md#sample-accounts) and their shared password. |
-| `POST` | `/operator/accounts/erase` | `{ "email" }`: [erase a person's account](authentication.md#deleting-an-account) in every workspace, for a request the person cannot make themselves. `204`; `404 not_found` for an address no person's account holds, an already erased account or a sample account; `409 account_sole_owner` while the account is a workspace's only active owner. |
+| `POST` | `/operator/accounts/erase` | `{ "email" }`: [erase a person's account](authentication.md#deleting-an-account) in every workspace, for a request the person cannot make themselves. `200` with `billing_contact_workspaces`, the `id` and `name` of each workspace whose billing contact was the erased address, for the operator to settle; `404 not_found` for an address no person's account holds, an already erased account or a sample account; `409 account_sole_owner` while the account is a workspace's only active owner. |
 | `POST` | `/operator/workspaces/{id}/demo-reset` | [Reset a demo workspace](demo-workspaces.md#resetting-a-demo) to its starting state and reinstall its solution pack. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/sign-in-domains` | Read or replace `{ "domains": [...] }`, the email domains whose single sign-on starts in this workspace (at most 50). Domains are lowercased and deduplicated; `422 invalid_sign_in_domain` for one that is not a domain name, `409 sign_in_domain_taken` when another workspace has it. Audited as `workspace.sign_in_domains.update`. See [Email-domain routing](authentication.md#email-domain-routing). |
 | `GET` | `/operator/solution-packs/catalog` | The [solution packs](#solution-pack-installs) this installation can install. |
@@ -1121,9 +1122,13 @@ Attricat does not verify that a caller owns an identifier's domain, and an
 identifier cannot change, so a control plane must check ownership first.
 
 Each response is `{ "id", "name", "login_identifier", "state", "suspended_at",
-"owner_email", "has_active_owner", "owner_invitation_expires_at", "created_at",
-"updated_at", "usage" }`. `state` is `active`, `suspended` or `deleting`, and
-`usage` is the workspace's [usage](#workspace-usage) for invoicing.
+"owner_email", "billing_contact_email", "has_active_owner",
+"owner_invitation_expires_at", "created_at", "updated_at", "usage" }`. `state`
+is `active`, `suspended` or `deleting`, and `usage` is the workspace's
+[usage](#workspace-usage) for invoicing. `owner_email` is the address the
+workspace was created for, `null` once that person's account is erased, and
+`billing_contact_email` is whoever pays for it, `null` until the operator
+names someone.
 A new workspace has no owner until someone accepts the invitation, which lasts
 seven days. Being named grants nothing before that. Attricat emails the owner:
 an onboarding link for a new address, an acceptance link for an existing
@@ -1448,7 +1453,8 @@ results report the same `code`, `message` and `details`.
 | `409` | `solution_pack_install_conflict` | `install_id`, `pack_id` and `include_sample_data` of the workspace's existing install |
 | `409` | `solution_pack_install_running` | `install_id`: the workspace's install still running; see [Resetting a demo](demo-workspaces.md#resetting-a-demo) |
 | `409` | `sample_account_taken` | `email`: a sample account address that belongs to a member or invitee of another workspace |
-| `409` | `account_sole_owner` | `workspaces`: the `id` and `name` of each workspace the account is the only active owner of, and `workspace_names`: those names in one string |
+| `409` | `account_billing_contact` | `workspaces`: the `id` and `name` of each workspace whose billing contact is the account's address, and `workspace_names`: those names in one string |
+| `409` | `account_sole_owner` | `workspaces`: the `id`, `name` and `has_billing_contact` (somebody else is named as paying for it) of each workspace the account is the only active owner of, and `workspace_names`: those names in one string |
 | `409` | `solution_pack_install_blocked` | `plan_id` and `findings`: the plan's `conflicts` and blocked `extension_requirements` |
 | `409` | `agent_token_budget_reached` | `budget_tokens` and `used_tokens`: the workspace's monthly agent token budget and this month's tokens; see [Agent usage and budget](#agent-usage-and-budget) |
 | `409` | `workspace_export_not_ready` | `status`: the export's status, `expired` also for a `ready` export past `expires_at`; see [Workspace exports](#workspace-exports) |

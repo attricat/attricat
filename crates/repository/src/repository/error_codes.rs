@@ -188,6 +188,7 @@ error_codes! {
     PasswordResetInvalid = "password_reset_invalid",
     PasswordSignInDisabled = "password_sign_in_disabled",
     AccountChangeRefused = "account_change_refused",
+    AccountBillingContact = "account_billing_contact",
     AccountSoleOwner = "account_sole_owner",
     PasswordTooLong = "password_too_long",
     PasswordTooShort = "password_too_short",
@@ -449,7 +450,12 @@ impl RepositoryError {
             Self::AccountSoleOwner(workspaces) => plain(Conflict, Code::AccountSoleOwner)
                 .with_details(json!({
                     "workspaces": workspaces,
-                    "workspace_names": super::account_erasure::workspace_names(workspaces),
+                    "workspace_names": super::SolelyOwnedWorkspace::names(workspaces),
+                })),
+            Self::AccountBillingContact(workspaces) => plain(Conflict, Code::AccountBillingContact)
+                .with_details(json!({
+                    "workspaces": workspaces,
+                    "workspace_names": super::ErasureWorkspace::names(workspaces),
                 })),
             Self::RolePermissionsRequired => plain(Unprocessable, Code::RolePermissionsRequired),
             Self::SavedSearchNameTaken => plain(Conflict, Code::SavedSearchNameTaken),

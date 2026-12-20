@@ -97,6 +97,8 @@ export const displayNameCharacters = /^[\p{Alphabetic}\p{N} ]*$/u;
 export const avatarMimeTypes = ['image/png', 'image/jpeg'];
 export const avatarMaxBytes = 10 * 1024 * 1024;
 export const avatarMaxMegabytes = avatarMaxBytes / (1024 * 1024);
+/** The API's refusal to delete an account that pays for a workspace. */
+export const accountBillingContactCode = 'account_billing_contact';
 /** The API's refusal to delete an account that alone owns a workspace. */
 export const accountSoleOwnerCode = 'account_sole_owner';
 /** How often the session refreshes while an uploaded avatar is processed. */

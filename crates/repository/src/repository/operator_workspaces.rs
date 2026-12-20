@@ -23,8 +23,10 @@ const WORKSPACE_CREATED_ACTION: &str = "workspace.create";
 const OWNER_INVITED_ACTION: &str = "workspace.owner_invitation.create";
 const WORKSPACE_SUSPENDED_ACTION: &str = "workspace.suspend";
 const WORKSPACE_RESUMED_ACTION: &str = "workspace.resume";
+const BILLING_CONTACT_CHANGED_ACTION: &str = "workspace.billing_contact.update";
 
 const OPERATOR_WORKSPACE_COLUMNS: &str = "w.id, w.name, w.login_identifier, w.bootstrap_owner_email AS owner_email, \
+     w.billing_contact_email, \
      EXISTS (SELECT 1 FROM role_grants g JOIN workspace_memberships m ON m.id = g.membership_id \
              WHERE g.workspace_id = w.id AND g.role_id = $1 AND m.state = 'active') AS has_active_owner, \
      (SELECT max(i.expires_at) FROM workspace_invitations i \
@@ -41,6 +43,9 @@ pub struct OperatorWorkspace {
     pub name: String,
     pub login_identifier: String,
     pub owner_email: Option<String>,
+    /// The address of whoever pays for the workspace, when the operator
+    /// has named one. Its account cannot be deleted by its owner meanwhile.
+    pub billing_contact_email: Option<String>,
     pub has_active_owner: bool,
     pub owner_invitation_expires_at: Option<DateTime<Utc>>,
     #[sqlx(try_from = "String")]
@@ -233,6 +238,36 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
                 WORKSPACE_RESUMED_ACTION,
                 json!({ "type": "workspace", "id": workspace_id }),
                 operator_metadata(json!({})),
+            )
+            .commit_mutation(tx)
+            .await
+    }
+
+    /// Names whoever pays for the workspace, or nobody. The address need not
+    /// belong to a member. Repeating the same value changes nothing, and the
+    /// audit entry leaves the address out, since the log outlives it.
+    pub async fn set_billing_contact(
+        &self,
+        workspace_id: Uuid,
+        email: Option<&str>,
+    ) -> Result<(), RepositoryError> {
+        let mut tx = self.pool.begin().await?;
+        Self::lock_operator_workspace_on(&mut tx, workspace_id).await?;
+        let changed = sqlx::query("UPDATE workspaces SET billing_contact_email = $2, updated_at = clock_timestamp() WHERE id = $1 AND billing_contact_email IS DISTINCT FROM $2")
+            .bind(workspace_id)
+            .bind(email)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected()
+            == 1;
+        if !changed {
+            return Ok(());
+        }
+        self.for_workspace(workspace_id)
+            .with_workspace_audit_action(
+                BILLING_CONTACT_CHANGED_ACTION,
+                json!({ "type": "workspace", "id": workspace_id }),
+                operator_metadata(json!({ "named": email.is_some() })),
             )
             .commit_mutation(tx)
             .await

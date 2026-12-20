@@ -321,7 +321,7 @@ async fn the_only_owner_cannot_delete_their_account(pool: PgPool) {
     assert_eq!(
         refused["details"],
         json!({
-            "workspaces": [{ "id": bootstrap_workspace_id(), "name": workspace_name }],
+            "workspaces": [{ "id": bootstrap_workspace_id(), "name": workspace_name, "has_billing_contact": false }],
             "workspace_names": workspace_name,
         })
     );
@@ -399,9 +399,11 @@ async fn the_operator_erases_an_account_by_email(pool: PgPool) {
         StatusCode::NOT_FOUND
     );
 
+    let erased = erase(MEMBER_EMAIL).await.unwrap();
+    assert_eq!(erased.status(), StatusCode::OK);
     assert_eq!(
-        erase(MEMBER_EMAIL).await.unwrap().status(),
-        StatusCode::NO_CONTENT
+        erased.json::<Value>().await.unwrap(),
+        json!({ "billing_contact_workspaces": [] })
     );
     assert_erased(&pool, member_id).await;
     assert_eq!(
@@ -434,5 +436,145 @@ async fn the_operator_erases_an_account_by_email(pool: PgPool) {
         erase(MEMBER_EMAIL).await.unwrap().status(),
         StatusCode::NOT_FOUND
     );
+    server.abort();
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn the_billing_contact_cannot_delete_their_account(pool: PgPool) {
+    let mail = std::sync::Arc::new(TestMailDelivery::default());
+    let (base_url, server) =
+        start_configured_session_server(pool.clone(), mail, with_operator_token).await;
+    let member_id = add_member(&pool).await;
+    let workspace_id = bootstrap_workspace_id();
+    let name_contact = |email: Value| {
+        operator_request(
+            reqwest::Method::PUT,
+            format!("{base_url}/operator/workspaces/{workspace_id}/billing-contact"),
+        )
+        .json(&json!({ "email": email }))
+        .send()
+    };
+    let named = name_contact(json!(" Leaving-Member@example.test "))
+        .await
+        .unwrap();
+    assert_eq!(named.status(), StatusCode::OK);
+    let workspace: Value = named.json().await.unwrap();
+    assert_eq!(workspace["billing_contact_email"], MEMBER_EMAIL);
+    // Leaving the field out names nobody by accident, so it is refused.
+    assert_eq!(
+        operator_request(
+            reqwest::Method::PUT,
+            format!("{base_url}/operator/workspaces/{workspace_id}/billing-contact"),
+        )
+        .json(&json!({}))
+        .send()
+        .await
+        .unwrap()
+        .status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    // The audit log outlives the contact, so it does not name them.
+    let metadata: Value = sqlx::query_scalar(
+        "SELECT metadata FROM audit_events WHERE action = 'workspace.billing_contact.update' AND workspace_id = $1",
+    )
+    .bind(workspace_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(metadata, json!({ "actor": "operator", "named": true }));
+
+    let member = Browser::sign_in(&base_url, MEMBER_EMAIL).await;
+    let (status, refused) = error(
+        member
+            .delete_account(&base_url, json!({ "current_password": PASSWORD }))
+            .await,
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(refused["code"], "account_billing_contact");
+    let workspace_name: String = sqlx::query_scalar("SELECT name FROM workspaces WHERE id = $1")
+        .bind(workspace_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        refused["details"],
+        json!({
+            "workspaces": [{ "id": workspace_id, "name": workspace_name }],
+            "workspace_names": workspace_name,
+        })
+    );
+    assert_eq!(
+        member
+            .get(format!("{base_url}/auth/session"))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+
+    // Once billing is in someone else's name, the account can go.
+    let handed_over = name_contact(json!(OWNER_EMAIL)).await.unwrap();
+    assert_eq!(handed_over.status(), StatusCode::OK);
+    assert_eq!(
+        member
+            .delete_account(&base_url, json!({ "current_password": PASSWORD }))
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_erased(&pool, member_id).await;
+    let cleared = name_contact(Value::Null).await.unwrap();
+    assert_eq!(
+        cleared.json::<Value>().await.unwrap()["billing_contact_email"],
+        Value::Null
+    );
+    server.abort();
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn the_operator_erases_a_billing_contact_and_learns_which_workspaces_it_billed(pool: PgPool) {
+    let mail = std::sync::Arc::new(TestMailDelivery::default());
+    let (base_url, server) =
+        start_configured_session_server(pool.clone(), mail, with_operator_token).await;
+    let member_id = add_member(&pool).await;
+    let workspace_id = bootstrap_workspace_id();
+    // The workspace was created for the member, who also pays for it.
+    sqlx::query("UPDATE workspaces SET billing_contact_email = $2, bootstrap_owner_email = $2 WHERE id = $1")
+        .bind(workspace_id)
+        .bind(MEMBER_EMAIL)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let erased = operator_request(
+        reqwest::Method::POST,
+        format!("{base_url}{OPERATOR_ERASE_ROUTE}"),
+    )
+    .json(&json!({ "email": MEMBER_EMAIL }))
+    .send()
+    .await
+    .unwrap();
+    assert_eq!(erased.status(), StatusCode::OK);
+    let workspace_name: String = sqlx::query_scalar("SELECT name FROM workspaces WHERE id = $1")
+        .bind(workspace_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        erased.json::<Value>().await.unwrap(),
+        json!({ "billing_contact_workspaces": [{ "id": workspace_id, "name": workspace_name }] })
+    );
+    assert_erased(&pool, member_id).await;
+    // Billing is the operator's to settle, so the contact stays until they
+    // change it; the address the workspace was created for is forgotten.
+    let (billing_contact, created_for): (Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT billing_contact_email, bootstrap_owner_email FROM workspaces WHERE id = $1",
+    )
+    .bind(workspace_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(billing_contact.as_deref(), Some(MEMBER_EMAIL));
+    assert_eq!(created_for, None);
     server.abort();
 }

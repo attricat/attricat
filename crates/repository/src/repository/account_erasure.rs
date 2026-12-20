@@ -36,20 +36,40 @@ pub fn erased_account_email(user_id: Uuid) -> String {
     format!("{ERASED_ACCOUNT_EMAIL_PREFIX}{user_id}{RESERVED_EMAIL_DOMAIN}")
 }
 
-/// A workspace that would be left without an owner.
+/// A workspace that stands in the way of erasing an account, or is affected
+/// by it.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, sqlx::FromRow)]
-pub struct SolelyOwnedWorkspace {
+pub struct ErasureWorkspace {
     pub id: Uuid,
     pub name: String,
 }
 
-/// The workspaces' names as one phrase, for messages and translations.
-pub(super) fn workspace_names(workspaces: &[SolelyOwnedWorkspace]) -> String {
-    workspaces
-        .iter()
-        .map(|workspace| workspace.name.as_str())
-        .collect::<Vec<_>>()
-        .join(", ")
+/// A workspace the account alone owns.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, sqlx::FromRow)]
+pub struct SolelyOwnedWorkspace {
+    pub id: Uuid,
+    pub name: String,
+    /// Somebody is named as paying for the workspace. It is never the
+    /// account being erased, which is refused as a billing contact first,
+    /// so the owner cannot close the workspace's billing themselves.
+    pub has_billing_contact: bool,
+}
+
+/// Names as one phrase, for messages and translations.
+pub(super) fn workspace_names<'a>(names: impl IntoIterator<Item = &'a str>) -> String {
+    names.into_iter().collect::<Vec<_>>().join(", ")
+}
+
+impl ErasureWorkspace {
+    pub(super) fn names(workspaces: &[Self]) -> String {
+        workspace_names(workspaces.iter().map(|workspace| workspace.name.as_str()))
+    }
+}
+
+impl SolelyOwnedWorkspace {
+    pub(super) fn names(workspaces: &[Self]) -> String {
+        workspace_names(workspaces.iter().map(|workspace| workspace.name.as_str()))
+    }
 }
 
 /// Who asked for an account to be erased, which the audit entry records.
@@ -82,11 +102,19 @@ impl<S: RepositoryScope> AttricatRepository<S> {
     /// is the only active owner of a workspace, which would otherwise be
     /// left with nobody able to manage it. An unknown, already erased,
     /// system or sample account is `NotFound`.
+    ///
+    /// The person themselves is also refused, with
+    /// [`RepositoryError::AccountBillingContact`], while their address is a
+    /// workspace's billing contact: whoever bills for the workspace would
+    /// go on charging somebody who can no longer sign in to it. The
+    /// operator is not refused, since the request may come from someone who
+    /// cannot hand billing over, and gets those workspaces back to settle
+    /// their billing.
     pub async fn erase_account(
         &self,
         user_id: Uuid,
         actor: AccountErasureActor,
-    ) -> Result<(), RepositoryError> {
+    ) -> Result<Vec<ErasureWorkspace>, RepositoryError> {
         let mut tx = self.pool.begin().await?;
         // Workspaces before memberships and credentials, as every
         // authority-changing path locks them.
@@ -100,9 +128,20 @@ impl<S: RepositoryScope> AttricatRepository<S> {
         .await?
         .ok_or(RepositoryError::NotFound("account"))?;
 
+        let billed: Vec<ErasureWorkspace> = sqlx::query_as(
+            // Of any workspace: a billing contact need not be a member.
+            "SELECT id, name FROM workspaces WHERE billing_contact_email = $1 AND deleted_at IS NULL AND deletion_requested_at IS NULL ORDER BY lower(name), id",
+        )
+        .bind(&email)
+        .fetch_all(&mut *tx)
+        .await?;
+        if actor == AccountErasureActor::Account && !billed.is_empty() {
+            return Err(RepositoryError::AccountBillingContact(billed));
+        }
+
         let solely_owned: Vec<SolelyOwnedWorkspace> = sqlx::query_as(
             // no-workspace-filter: an account's ownership is checked in every workspace it belongs to
-            "SELECT w.id, w.name FROM workspace_memberships m \
+            "SELECT w.id, w.name, w.billing_contact_email IS NOT NULL AS has_billing_contact FROM workspace_memberships m \
              JOIN workspaces w ON w.id = m.workspace_id \
              JOIN role_grants g ON g.workspace_id = m.workspace_id AND g.membership_id = m.id \
                   AND g.role_id = $2 AND g.scope_type = 'workspace' AND g.scope_target_id = m.workspace_id \
@@ -140,7 +179,7 @@ impl<S: RepositoryScope> AttricatRepository<S> {
             .collect();
         insert_audit_events(&mut tx, &events).await?;
         tx.commit().await?;
-        Ok(())
+        Ok(billed)
     }
 }
 
@@ -282,6 +321,14 @@ async fn remove_personal_data(
     .bind(&erased_email)
     .execute(&mut **tx)
     .await?;
+    // The address a workspace was created for is only needed until its
+    // first owner has joined.
+    sqlx::query(
+        "UPDATE workspaces SET bootstrap_owner_email = NULL, updated_at = clock_timestamp() WHERE bootstrap_owner_email = $1",
+    )
+    .bind(email)
+    .execute(&mut **tx)
+    .await?;
     sqlx::query(
         "UPDATE users SET email = $2, display_name = NULL, state = 'inactive', email_verified_at = NULL, time_zone = NULL, language = NULL, color_mode = NULL, format_locale = NULL, security_version = security_version + 1, erased_at = clock_timestamp(), updated_at = clock_timestamp() WHERE id = $1",
     )
@@ -342,12 +389,12 @@ mod tests {
 
     #[test]
     fn workspace_names_are_listed_in_order() {
-        let workspace = |name: &str| SolelyOwnedWorkspace {
+        let workspace = |name: &str| ErasureWorkspace {
             id: Uuid::new_v4(),
             name: name.to_owned(),
         };
         assert_eq!(
-            workspace_names(&[workspace("Acme"), workspace("Globex")]),
+            ErasureWorkspace::names(&[workspace("Acme"), workspace("Globex")]),
             "Acme, Globex"
         );
     }

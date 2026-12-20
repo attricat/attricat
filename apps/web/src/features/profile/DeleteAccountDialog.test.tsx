@@ -26,10 +26,7 @@ const email = 'ada@example.test';
 const workspaceId = '0b0e6a5c-6d0e-4a55-9d2b-3f1f4f5a6b7c';
 const billingUrl = 'https://billing.example.com/workspaces/{workspace_id}';
 
-const renderDialog = (
-  passwordAvailable: boolean,
-  managedWorkspaceId: string | null = null,
-) => {
+const renderDialog = (passwordAvailable: boolean) => {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false } },
   });
@@ -40,7 +37,6 @@ const renderDialog = (
     <QueryClientProvider client={client}>
       <DeleteAccountDialog
         email={email}
-        managedWorkspaceId={managedWorkspaceId}
         onClose={onClose}
         passwordAvailable={passwordAvailable}
       />
@@ -116,21 +112,71 @@ describe('DeleteAccountDialog', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('tells someone who manages a billed workspace that billing is separate', () => {
-    clientConfig.billing_url = billingUrl;
-    renderDialog(true, workspaceId);
-    expect(
-      screen.getByText(/does not cancel this workspace's subscription/),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('link', { name: /Open Billing/ }).getAttribute('href'),
-    ).toBe(`https://billing.example.com/workspaces/${workspaceId}`);
-  });
-
-  it('says nothing about billing to other members or without billing', () => {
+  it('says nothing about billing before a refusal', () => {
     clientConfig.billing_url = billingUrl;
     renderDialog(true);
-    expect(screen.queryByText(/subscription/)).toBeNull();
+    expect(screen.queryByText(/[Bb]illing/)).toBeNull();
+  });
+
+  it('sends the billing contact to the billing of the workspace they pay for', async () => {
+    clientConfig.billing_url = billingUrl;
+    const user = userEvent.setup();
+    renderDialog(true);
+    vi.mocked(deleteAccount).mockRejectedValue(
+      new ApiRequestError(409, 'billing contact', 'account_billing_contact', {
+        workspaces: [{ id: workspaceId, name: 'Acme' }],
+        workspace_names: 'Acme',
+      }),
+    );
+    await user.type(screen.getByLabelText(/Current password/), 'my password');
+    await submit(user);
+    expect(
+      await screen.findByText(/You are the billing contact for Acme\./),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('link', { name: /Billing for Acme/ })
+        .getAttribute('href'),
+    ).toBe(`https://billing.example.com/workspaces/${workspaceId}`);
+    // The generic refusal is not repeated beside it.
+    expect(screen.queryByText(/with whoever runs this Attricat/)).toBeNull();
+  });
+
+  it('does not send an only owner to billing somebody else pays', async () => {
+    clientConfig.billing_url = billingUrl;
+    const user = userEvent.setup();
+    renderDialog(true);
+    vi.mocked(deleteAccount).mockRejectedValue(
+      new ApiRequestError(409, 'only owner', 'account_sole_owner', {
+        workspaces: [
+          { id: workspaceId, name: 'Acme', has_billing_contact: true },
+        ],
+        workspace_names: 'Acme',
+      }),
+    );
+    await user.type(screen.getByLabelText(/Current password/), 'my password');
+    await submit(user);
+    expect(
+      await screen.findByText(/This account is the only owner of Acme\./),
+    ).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('explains a billing contact refusal where no billing page is known', async () => {
+    const user = userEvent.setup();
+    renderDialog(true);
+    vi.mocked(deleteAccount).mockRejectedValue(
+      new ApiRequestError(409, 'billing contact', 'account_billing_contact', {
+        workspaces: [{ id: workspaceId, name: 'Acme' }],
+        workspace_names: 'Acme',
+      }),
+    );
+    await user.type(screen.getByLabelText(/Current password/), 'my password');
+    await submit(user);
+    expect(
+      await screen.findByText(/This account is the billing contact for Acme\./),
+    ).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('sends an only owner to the billing of the workspace they pay for', async () => {

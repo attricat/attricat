@@ -34,9 +34,10 @@ use super::{
 use crate::{
     account::validate_password,
     repository::{
-        AccountErasureActor, AgentUsageReport, AttricatRepository, NewOperatorWorkspace,
-        OperatorWorkspace, OwnerInvitation, OwnerInvitationPolicy, RepositoryError, UsageLimits,
-        WorkspaceControls, WorkspaceDeletion, WorkspaceExport, WorkspaceSampleLogins,
+        AccountErasureActor, AgentUsageReport, AttricatRepository, ErasureWorkspace,
+        NewOperatorWorkspace, OperatorWorkspace, OwnerInvitation, OwnerInvitationPolicy,
+        RepositoryError, UsageLimits, WorkspaceControls, WorkspaceDeletion, WorkspaceExport,
+        WorkspaceSampleLogins,
     },
 };
 use attricat_domain::states::WorkspaceState;
@@ -120,6 +121,10 @@ pub(super) fn routes(state: AppState) -> Router<AppState> {
         .route(
             "/operator/workspaces/{workspace_id}/usage-limits",
             put(put_usage_limits),
+        )
+        .route(
+            "/operator/workspaces/{workspace_id}/billing-contact",
+            put(put_billing_contact),
         )
         .route("/operator/accounts/erase", post(erase_account))
         .route(
@@ -455,6 +460,31 @@ async fn put_usage_limits(
     Ok(Json(load_workspace(&state, workspace_id).await?))
 }
 
+/// The field is required, so that leaving it out cannot clear the contact by
+/// accident: `null` names nobody.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PutBillingContactRequest {
+    #[serde(deserialize_with = "Option::deserialize")]
+    email: Option<String>,
+}
+
+/// Names whoever pays for the workspace and returns the workspace. A control
+/// plane sets it whenever billing changes hands; repeating the same address
+/// changes nothing, so a retry is safe.
+async fn put_billing_contact(
+    State(state): State<AppState>,
+    ApiPath(workspace_id): ApiPath<Uuid>,
+    ApiJson(input): ApiJson<PutBillingContactRequest>,
+) -> Result<Json<OperatorWorkspace>, ApiError> {
+    let email = input.email.as_deref().map(deliverable_email).transpose()?;
+    state
+        .repository
+        .set_billing_contact(workspace_id, email.as_deref())
+        .await?;
+    Ok(Json(load_workspace(&state, workspace_id).await?))
+}
+
 /// Starts a full export of the workspace, suspended or not, so its data can
 /// be handed over; see `docs/workspace-exports.md`.
 async fn start_workspace_export(
@@ -655,23 +685,33 @@ struct EraseAccountRequest {
     email: String,
 }
 
+/// What erasing an account left for the operator to settle.
+#[derive(Serialize)]
+struct ErasedAccount {
+    /// Workspaces whose billing contact was the erased account's address.
+    /// Their billing still names the person, outside Attricat.
+    billing_contact_workspaces: Vec<ErasureWorkspace>,
+}
+
 /// Erases a person's account in every workspace, for a request the person
 /// cannot make themselves, such as one from somebody who can no longer sign
 /// in. Refused while the account is a workspace's only owner.
 async fn erase_account(
     State(state): State<AppState>,
     ApiJson(input): ApiJson<EraseAccountRequest>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<Json<ErasedAccount>, ApiError> {
     let user_id = state
         .repository
         .erasable_account_id(&input.email)
         .await?
         .ok_or_else(|| ApiError::not_found("account"))?;
-    state
+    let billing_contact_workspaces = state
         .repository
         .erase_account(user_id, AccountErasureActor::Operator)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(ErasedAccount {
+        billing_contact_workspaces,
+    }))
 }
 
 async fn get_sign_in_domains(

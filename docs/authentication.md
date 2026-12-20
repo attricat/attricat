@@ -159,9 +159,8 @@ the account in:
 Records, comments, agent conversations, searches saved for the workspace and
 audit entries stay, attributed to the placeholder, which the web app shows as
 **Deleted user**. The text of audit entries and comments is not rewritten, so
-an address someone typed there remains. A workspace keeps the address it was
-created for (`owner_email` in the operator API) until the workspace itself is
-deleted.
+an address someone typed there remains. The address a workspace was created
+for (`owner_email` in the operator API) is cleared when it is the erased one.
 
 Erasure is refused with `409 account_sole_owner` while the account is the only
 active owner of a workspace that is not being deleted, since nobody could then
@@ -169,15 +168,28 @@ manage it. The owner transfers ownership first, or the operator deletes the
 workspace, which removes an account that belongs nowhere else. System users
 and demo sample accounts are not people's accounts and answer `404`.
 
-Attricat does not know who pays for a workspace: with `ATTRICAT_BILLING_URL`
-set, the subscription and its billing account live in another service and
-outlive the erased account. So the web app's dialog tells anyone with
-`workspace.manage` that billing is separate and links to it, and when the
-refusal names workspaces it links to each one's billing instead of repeating
-the generic message. Closing the billing account there is expected to delete
-the workspace through the operator API, which removes the owner's account
-with it. The service that bills must itself forget a payer who erased their
-Attricat account after handing the workspace on.
+Attricat bills nobody, but the operator can tell it who pays for a workspace:
+`PUT /operator/workspaces/{id}/billing-contact` `{"email"}` stores that
+address in `workspaces.billing_contact_email`, and a control plane sets it
+again whenever billing changes hands. The address need not belong to a
+member. While an account's address is a workspace's billing contact, the
+person's own request is refused with `409 account_billing_contact`: the
+subscription lives in another service and would go on charging somebody who
+can no longer sign in. They hand billing over to someone else there, or close
+the billing account, which is expected to delete the workspace through the
+operator API. The operator's erasure is not refused, because the request may
+come from someone who cannot do either; its response lists the workspaces the
+address was the billing contact of, and the contact stays until the operator
+changes it. A deployment that never sets a billing contact refuses nobody for
+this reason.
+
+With `ATTRICAT_BILLING_URL` set, the web app's dialog answers a refusal by
+linking to the billing page of each workspace the person can settle there,
+instead of repeating the generic message: every workspace they are the
+billing contact of, and each one they alone own that has no billing contact
+(`has_billing_contact` in the refusal's details), where closing the billing
+account deletes the workspace. An only owner of a workspace somebody else
+pays for gets the generic message, since that billing page is not theirs.
 
 Each workspace the account belonged to records `auth.account_delete`, with the
 account as actor, or `metadata.actor = "operator"` and no actor when the

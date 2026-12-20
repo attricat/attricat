@@ -514,7 +514,7 @@ While the deployment operator has agents off for the workspace, these routes ret
 | `POST` | `/auth/two-step/disable` | `{"code", "password"}`: turn two-step login off. `409 two_step_required` while a workspace of the account requires it. Returns `204`. |
 | `POST` | `/auth/two-step/verify` | `{"code"}`: pass the second step for this session in a workspace that requires it. Returns the session. |
 | `POST` | `/auth/password` | Change your own password from a signed-in browser, `{"current_password", "new_password"}`. Ends your other browser sessions, keeps personal API tokens, and returns the replacement session. |
-| `POST` | `/auth/account/delete` | Delete your own account in every workspace from a signed-in browser, with `{"current_password"}` if the account has a password. `409 account_sole_owner` while you are a workspace's only owner. It cannot be undone; see [Deleting your account](/operate/workspaces/#deleting-your-account). |
+| `POST` | `/auth/account/delete` | Delete your own account in every workspace from a signed-in browser, with `{"current_password"}` if the account has a password. `409 account_billing_contact` while you are a workspace's billing contact, and `409 account_sole_owner` while you are its only owner. It cannot be undone; see [Deleting your account](/operate/workspaces/#deleting-your-account). |
 | `POST` | `/auth/password-reset`, `/auth/password-reset/confirm` | Request a reset link with `{"email"}`, then set the password with `{"token", "password"}`. Both return `204`. |
 | `POST` | `/auth/password-reset/inspect` | Return `{"email"}` of the account a reset link's `{"token"}` would change, without using the link up. An unusable link returns `422 password_reset_invalid`. |
 | `POST` | `/onboarding/complete` | Set a new user's password from their onboarding link: `{"invitation_secret", "onboarding_secret", "password"}`. |
@@ -633,7 +633,7 @@ These routes run the deployment rather than one workspace, and exist only when t
 | `GET` | `/operator/workspaces/{id}` | One workspace, with `has_active_owner` and `owner_invitation_expires_at`. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/controls` | Read or replace the workspace's [controls](#workspace-controls). |
 | `GET`, `PUT`, `DELETE` | `/operator/workspaces/{id}/sample-accounts` | Read, give or withdraw a demo workspace's [sample accounts](#demo-workspaces). |
-| `POST` | `/operator/accounts/erase` | `{"email"}`: delete a person's account in every workspace at their request, as [Deleting your account](/operate/workspaces/#deleting-your-account) describes. `404` for an address no person's account holds; `409 account_sole_owner` while the account is a workspace's only owner. |
+| `POST` | `/operator/accounts/erase` | `{"email"}`: delete a person's account in every workspace at their request, as [Deleting your account](/operate/workspaces/#deleting-your-account) describes. Answers with `billing_contact_workspaces`, the workspaces the address was the billing contact of. `404` for an address no person's account holds; `409 account_sole_owner` while the account is a workspace's only owner. |
 | `POST` | `/operator/workspaces/{id}/demo-reset` | [Reset a demo workspace](#demo-workspaces) and install its solution pack again. |
 | `GET`, `PUT` | `/operator/workspaces/{id}/sign-in-domains` | Read or replace `{"domains": [...]}`, the email domains whose single sign-on starts in this workspace (at most 50). Domains are lowercased and deduplicated; `422 invalid_sign_in_domain` for one that is not a domain name, `409 sign_in_domain_taken` when another workspace has it. |
 | `DELETE` | `/operator/workspaces/{id}/members/{user_id}/two-step` | Remove a member's two-step login, for someone who lost their app and recovery codes. It belongs to the account, so it changes every workspace the account is in. `404` for someone who is not a member, `409 two_step_not_enabled` without one. |
@@ -644,6 +644,7 @@ These routes run the deployment rather than one workspace, and exist only when t
 | `POST` | `/operator/workspaces/{id}/resume` | Resume a suspended workspace. |
 | `DELETE` | `/operator/workspaces/{id}` | Start deleting a suspended workspace. Returns `202` with the deletion. |
 | `GET` | `/operator/workspaces/{id}/deletion` | A deletion's progress, also after it finished. |
+| `PUT` | `/operator/workspaces/{id}/billing-contact` | `{"email"}`: name whoever pays for the workspace, or `null` for nobody. That person cannot delete their own account until billing is in someone else's name. |
 | `PUT` | `/operator/workspaces/{id}/usage-limits` | Set `record_limit` and `file_bytes_limit` (in bytes). A missing or `null` limit is unlimited. |
 | `GET` | `/operator/solution-packs/catalog` | The [solution packs](#solution-pack-installs) the deployment offers. |
 | `POST` | `/operator/workspaces/{id}/solution-pack-installs` | Install a pack from the catalog: `{"pack_id", "include_sample_data"}`. |
