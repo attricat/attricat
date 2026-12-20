@@ -1,5 +1,6 @@
 import { Box, Chip, Paper, Stack, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DocumentationButton } from '../../components/DocumentationButton';
 import { EmptyState } from '../../components/EmptyState';
@@ -8,6 +9,7 @@ import { PageContainer } from '../../components/PageContainer';
 import { PageHeader } from '../../components/PageHeader';
 import { QueryErrorNotice } from '../../components/QueryErrorNotice';
 import { RouterButton, RouterLink } from '../../components/RouterLink';
+import { SearchField } from '../../components/SearchField';
 import { SolutionPackIcon } from '../../components/systemIcons';
 import { CatalogSolutionIcon } from './CatalogSolutionIcon';
 import { applicationsOptions, catalogOptions } from './queryOptions';
@@ -80,6 +82,14 @@ const AvailablePack = ({ pack }: { pack: CatalogEntry }) => {
         <Typography component="h3" variant="h6">
           {pack.name}
         </Typography>
+        {pack.sample_data && (
+          <Chip
+            label={t('solutions.hasSampleData')}
+            size="small"
+            sx={{ alignSelf: 'flex-start' }}
+            variant="outlined"
+          />
+        )}
         <Typography color="textSecondary" sx={{ flexGrow: 1 }}>
           {pack.description}
         </Typography>
@@ -118,6 +128,11 @@ export const SolutionsPage = () => {
     ({ state }) => state !== 'undone' && state !== 'running',
   );
   const available = catalog.data?.filter((pack) => !pack.installed);
+  const [filter, setFilter] = useState('');
+  const needle = filter.trim().toLocaleLowerCase();
+  const matching = available?.filter((pack) =>
+    `${pack.name} ${pack.description}`.toLocaleLowerCase().includes(needle),
+  );
   return (
     <PageContainer>
       <PageHeader
@@ -154,9 +169,28 @@ export const SolutionsPage = () => {
           </section>
         )}
         <section>
-          <Typography component="h2" sx={{ mb: 2 }} variant="h5">
-            {t('solutions.available')}
-          </Typography>
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={2}
+            sx={{
+              alignItems: { sm: 'center' },
+              justifyContent: 'space-between',
+              mb: 2,
+            }}
+          >
+            <Typography component="h2" variant="h5">
+              {t('solutions.available')}
+            </Typography>
+            {available && available.length > 0 && (
+              <SearchField
+                label={t('solutions.filter')}
+                onChange={(event) => setFilter(event.target.value)}
+                size="small"
+                type="search"
+                value={filter}
+              />
+            )}
+          </Stack>
           <QueryErrorNotice
             error={catalog.error}
             isRetrying={catalog.isFetching}
@@ -173,9 +207,15 @@ export const SolutionsPage = () => {
               />
             </Paper>
           )}
+          {/* Rendered before it has text, so screen readers announce it. */}
           {available && available.length > 0 && (
+            <Typography color="textSecondary" role="status">
+              {matching?.length ? null : t('solutions.noMatches')}
+            </Typography>
+          )}
+          {matching && matching.length > 0 && (
             <Box component="ul" sx={gridStyles}>
-              {available.map((pack) => (
+              {matching.map((pack) => (
                 <AvailablePack key={pack.id} pack={pack} />
               ))}
             </Box>
