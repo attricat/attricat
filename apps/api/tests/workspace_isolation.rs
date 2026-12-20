@@ -151,6 +151,8 @@ fn param(route: &str, name: &str) -> Option<Param> {
         "name" => Shared("api_key"),
         "kind" => Shared("thumbnail"),
         "version" => Shared("1"),
+        // A registry pack, the same for every workspace.
+        "pack_id" => Shared("acme.pack"),
         "scope_type" => Shared("record"),
         "attribute_code" if route.contains("/file-") => Shared("photos"),
         "attribute_code" => Shared("number"),
@@ -1033,6 +1035,10 @@ const UNREAD: &[(&str, &str)] = &[
         "public: the state it carries is the authorization; `404` or, once a test has configured it, a redirect",
     ),
     ("/auth/oidc/link", "single sign-on is off in this server"),
+    (
+        "/solution-packs/catalog/{pack_id}/icon",
+        "the test catalogue lists no packs; the icon comes from the registry, not the workspace",
+    ),
     (
         "/auth/workspaces",
         "needs a browser session, and lists every workspace of the signed-in account by design; sign_in_steps covers it",
