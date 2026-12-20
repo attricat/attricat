@@ -19,7 +19,25 @@ export const clientConfigSchema = z.object({
     .catch(null),
   /** The deployment's own address; `null` when it has not set one. */
   web_url: z.string().nullable().catch(null),
+  /**
+   * Where a workspace's billing is managed, with {@link billingWorkspacePlaceholder}
+   * for its ID; `null` offers no billing link.
+   */
+  billing_url: z.string().nullable().catch(null),
 });
+
+/** Stands for the workspace's ID in `billing_url`. */
+export const billingWorkspacePlaceholder = '{workspace_id}';
+
+/** The workspace's billing page, or `null` when the deployment has none. */
+export const workspaceBillingUrl = (
+  config: ClientConfig | null,
+  workspaceId: string,
+) =>
+  config?.billing_url?.replaceAll(
+    billingWorkspacePlaceholder,
+    encodeURIComponent(workspaceId),
+  ) ?? null;
 
 export type ClientConfig = z.infer<typeof clientConfigSchema>;
 export type FaroClientConfig = NonNullable<ClientConfig['faro']>;

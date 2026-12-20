@@ -2,6 +2,7 @@
 import { ThemeProvider } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -15,6 +16,7 @@ import type {
   ReactNode,
 } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { clientConfigQueryKey, type ClientConfig } from '../app/clientConfig';
 import { makeTheme } from '../app/theme';
 import '../i18n';
 import { currentSession } from '../features/auth/api';
@@ -149,14 +151,18 @@ const renderNavigation = (
   onNavigate = vi.fn(),
   {
     compact = false,
+    clientConfig,
     ...props
-  }: { compact?: boolean } & Partial<
+  }: { compact?: boolean; clientConfig?: ClientConfig } & Partial<
     ComponentProps<typeof CompactSideNavigation>
   > = {},
 ) => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  if (clientConfig) {
+    client.setQueryData(clientConfigQueryKey, clientConfig);
+  }
 
   render(
     <Providers client={client}>
@@ -325,6 +331,51 @@ describe('SideNavigation', () => {
     fireEvent.click(screen.getByRole('link', { name: /Documentation/ }));
 
     expect(onNavigate).toHaveBeenCalledOnce();
+  });
+
+  it('links workspace managers to billing where the deployment has it', async () => {
+    const workspaceId = '223e4567-e89b-12d3-a456-426614174000';
+    const clientConfig: ClientConfig = {
+      default_language: null,
+      sign_in_workspace: null,
+      faro: null,
+      web_url: null,
+      billing_url: 'https://billing.example.test/workspaces/{workspace_id}',
+    };
+    for (const workspaceManage of [true, false]) {
+      vi.mocked(currentSession).mockResolvedValue({
+        capabilities: { workspace_manage: workspaceManage },
+        email: 'ada@example.test',
+        workspace_id: workspaceId,
+      } as never);
+      renderNavigation(vi.fn(), { compact: true, clientConfig });
+      fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+      await screen.findByText('ada@example.test');
+
+      const billing = screen.queryByRole('menuitem', { name: /Billing/ });
+      if (workspaceManage) {
+        expect(billing?.getAttribute('href')).toBe(
+          `https://billing.example.test/workspaces/${workspaceId}`,
+        );
+        expect(billing?.getAttribute('target')).toBe('_blank');
+      } else {
+        expect(billing).toBeNull();
+      }
+      cleanup();
+    }
+  });
+
+  it('offers no billing without a billing address', async () => {
+    vi.mocked(currentSession).mockResolvedValue({
+      capabilities: { workspace_manage: true },
+      email: 'ada@example.test',
+      workspace_id: '223e4567-e89b-12d3-a456-426614174000',
+    } as never);
+    renderNavigation(vi.fn(), { compact: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+    await screen.findByText('ada@example.test');
+
+    expect(screen.queryByRole('menuitem', { name: /Billing/ })).toBeNull();
   });
 
   it('opens the profile and signs out from the account menu', async () => {

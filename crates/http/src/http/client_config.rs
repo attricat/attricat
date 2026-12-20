@@ -51,6 +51,10 @@ pub struct ClientConfig {
     /// `ATTRICAT_WEB_URL`: the web app's origin, which extensions build links
     /// from. The address a browser happens to use may be an internal one.
     pub web_url: Option<String>,
+    /// `ATTRICAT_BILLING_URL`: where a workspace's billing is managed, with
+    /// `{workspace_id}` standing for the workspace's ID. `null` offers no
+    /// billing link.
+    pub billing_url: Option<String>,
 }
 
 /// The deployment's Grafana Faro collector, set by `ATTRICAT_FARO_URL`.

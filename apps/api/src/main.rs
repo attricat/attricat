@@ -593,6 +593,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 sign_in_workspace: single_workspace.then(|| bootstrap_login_identifier.clone()),
                 faro: http.faro.clone().map(Into::into),
                 web_url: http.web_url.clone(),
+                billing_url: http.billing_url.clone(),
             },
             build_info: BuildInfo {
                 version: env!("CARGO_PKG_VERSION"),

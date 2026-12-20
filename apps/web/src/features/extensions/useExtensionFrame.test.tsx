@@ -110,6 +110,7 @@ describe('useExtensionFrame', () => {
       sign_in_workspace: null,
       faro: null,
       web_url: webUrl,
+      billing_url: null,
     });
     // Nothing observes the settings, and frames may open much later.
     expect(

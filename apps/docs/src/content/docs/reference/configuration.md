@@ -64,6 +64,7 @@ The file worker reads the same configuration and also needs the `file_worker_met
 | `BIND_ADDR` | `127.0.0.1:3000` | Address the API listens on. The container image sets `0.0.0.0:3000`. |
 | `ATTRICAT_AUTO_MIGRATE` | `true` | Apply database migrations when the API starts. Set `false` in production and run the image's `migrate` role once before rolling out API replicas. |
 | `ATTRICAT_WEB_URL` | Unset | The address people open Attricat at, such as `https://attricat.example.com`, with no path. Email links, `CLI_LOGIN_URL`, `EXTENSION_PUBLIC_FILE_BASE_URL`, `EXTENSION_WEBHOOK_BASE_URL` and `EXTENSION_OAUTH_CALLBACK_URL` default to their paths on it, and so does `OIDC_CALLBACK_URL` when the `identity_provider_credential_key` secret exists. Set one of those only when it is served from another address. |
+| `ATTRICAT_BILLING_URL` | Unset | Where a workspace's subscription is managed, such as `https://billing.example.com/account/workspaces/{workspace_id}`, where `{workspace_id}` stands for the workspace's ID. When set, the account menu offers **Billing** to people who can manage the workspace. |
 | `WEB_DIST_DIR` | Unset | Directory containing the compiled web app. When set, the API serves the app for every path outside `/api` and the health probes. The container image sets `/srv/attricat/web`. |
 | `ATTRICAT_SECRETS_DIR` | `/run/secrets` | Directory holding the [secret files](#secrets). |
 | `RUST_LOG` | `info` | Log filter, for example `api=debug`. |

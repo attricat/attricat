@@ -67,6 +67,9 @@ pub const MAX_FILE_WORKER_CONCURRENCY: usize = 32;
 const DEFAULT_WORKSPACE_ID: Uuid = Uuid::from_u128(0x00000000_0000_4000_8000_000000000002);
 const DEFAULT_BOOTSTRAP_OWNER_EMAIL: &str = "owner@example.test";
 const DEFAULT_BOOTSTRAP_LOGIN_IDENTIFIER: &str = "default.local";
+/// Stands for the workspace's ID in `ATTRICAT_BILLING_URL`.
+pub const BILLING_WORKSPACE_PLACEHOLDER: &str = "{workspace_id}";
+
 /// Sign-in identifier of the bootstrap workspace in `ATTRICAT_DEMO_MODE`.
 const DEMO_LOGIN_IDENTIFIER: &str = "demo.attricat.com";
 // Local development defaults: a mail catcher and the Vite dev server.
@@ -231,6 +234,10 @@ pub struct HttpConfig {
     /// `ATTRICAT_WEB_URL`: the origin people open the web app at. The other
     /// public URLs default to their paths below it.
     pub web_url: Option<String>,
+    /// `ATTRICAT_BILLING_URL`: where a workspace's billing is managed, with
+    /// [`BILLING_WORKSPACE_PLACEHOLDER`] for the workspace's ID. `None`
+    /// offers no billing link.
+    pub billing_url: Option<String>,
     /// `CLI_LOGIN_URL`: the web page that approves `acli login`. Defaults to
     /// `/cli-login` on `ATTRICAT_WEB_URL`, or beside `WORKSPACE_INVITATION_URL`.
     pub cli_login_url: url::Url,
@@ -478,6 +485,7 @@ impl Config {
                 faro: faro(source)?,
                 session_cookie_secure: source.boolean("SESSION_COOKIE_SECURE", true)?,
                 web_url: web_url.map(|url| url.origin().ascii_serialization()),
+                billing_url: billing_url(source)?,
                 cli_login_url: cli_login_url(source, web_url)?,
                 devtools_enabled,
                 setup_mode: source.boolean("ATTRICAT_SETUP_MODE", false)?,
@@ -787,6 +795,26 @@ fn web_url(source: &Source) -> Result<Option<url::Url>, ConfigError> {
                 .ok_or_else(|| {
                     ConfigError::from(
                         "ATTRICAT_WEB_URL must be the web app's HTTP(S) origin, such as https://attricat.example.com",
+                    )
+                })
+        })
+        .transpose()
+}
+
+/// `ATTRICAT_BILLING_URL`, checked with a workspace ID in place of
+/// [`BILLING_WORKSPACE_PLACEHOLDER`] and kept as given, for the web app to
+/// fill in.
+fn billing_url(source: &Source) -> Result<Option<String>, ConfigError> {
+    source
+        .var("ATTRICAT_BILLING_URL")
+        .map(|value| {
+            let value = value.trim();
+            let example = value.replace(BILLING_WORKSPACE_PLACEHOLDER, &Uuid::nil().to_string());
+            plain_http_url(&example)
+                .map(|_| value.to_owned())
+                .ok_or_else(|| {
+                    ConfigError::from(
+                        "ATTRICAT_BILLING_URL must be an http(s) URL without credentials, query or fragment; {workspace_id} stands for the workspace's ID",
                     )
                 })
         })

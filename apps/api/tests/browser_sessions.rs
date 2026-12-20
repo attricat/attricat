@@ -700,7 +700,7 @@ async fn client_config_is_public_and_follows_the_deployment(pool: PgPool) {
     let (base_url, server) = start_server_with_config(pool.clone(), |_| {}).await;
     assert_eq!(
         client_config(base_url).await,
-        json!({ "default_language": null, "sign_in_workspace": null, "faro": null, "web_url": null })
+        json!({ "default_language": null, "sign_in_workspace": null, "faro": null, "web_url": null, "billing_url": null })
     );
     server.abort();
 
@@ -716,6 +716,7 @@ async fn client_config_is_public_and_follows_the_deployment(pool: PgPool) {
                 .into(),
             ),
             web_url: Some("https://attricat.example.test".to_owned()),
+            billing_url: Some("https://billing.example.test/workspaces/{workspace_id}".to_owned()),
         };
     })
     .await;
@@ -730,6 +731,7 @@ async fn client_config_is_public_and_follows_the_deployment(pool: PgPool) {
                 "version": env!("CARGO_PKG_VERSION"),
             },
             "web_url": "https://attricat.example.test",
+            "billing_url": "https://billing.example.test/workspaces/{workspace_id}",
         })
     );
     server.abort();

@@ -11,7 +11,10 @@ import { LogOutIcon, MoonIcon, SunIcon } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useChooseColorMode } from '../app/accountPreferences';
+import { useClientConfig, workspaceBillingUrl } from '../app/clientConfig';
 import { useDocumentationUrl } from '../app/documentation';
+import { capabilities } from '../features/auth/capabilities';
+import { useCan } from '../features/auth/useCan';
 import {
   accountWorkspacesOptions,
   sessionOptions,
@@ -25,7 +28,11 @@ import { NavigationItem } from './NavigationItem';
 import { NewTabIcon } from './NewTabIcon';
 import { RouterMenuItem } from './RouterLink';
 import { isWithinRoute } from './sideNavigationLayout';
-import { DocumentationIcon, SwitchWorkspaceIcon } from './systemIcons';
+import {
+  BillingIcon,
+  DocumentationIcon,
+  SwitchWorkspaceIcon,
+} from './systemIcons';
 import { SwitchWorkspaceDialog } from '../features/auth/SwitchWorkspaceDialog';
 import { userAvatarSizes } from './userAvatars';
 
@@ -45,8 +52,8 @@ const menuPlacement = {
 
 /**
  * The signed-in user's item in the navigation footer. It opens a menu that
- * says who is signed in, leads to their profile and the documentation,
- * switches between the light and dark themes, and signs out.
+ * says who is signed in, leads to their profile, the workspace's billing
+ * where the deployment bills workspaces, and the documentation, switches between the light and dark themes, and signs out.
  */
 export const AccountNavigationItem = ({
   compact,
@@ -77,6 +84,13 @@ export const AccountNavigationItem = ({
     enabled: open || switching,
   });
   const canSwitch = (workspaces.data?.workspaces.length ?? 0) > 1;
+  // Billing is managed outside Attricat, by those who manage the workspace.
+  const { config } = useClientConfig();
+  const canManageWorkspace = useCan(capabilities.workspaceManage);
+  const billingUrl =
+    account && canManageWorkspace
+      ? workspaceBillingUrl(config, account.workspace_id)
+      : null;
 
   return (
     <Box ref={anchor} sx={{ width: '100%' }}>
@@ -152,6 +166,19 @@ export const AccountNavigationItem = ({
             {t(darkMode ? 'navigation.lightMode' : 'navigation.darkMode')}
           </ActionMenuItem>
           <Divider />
+          {billingUrl && (
+            <AnchorMenuItem
+              href={billingUrl}
+              onClick={close}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              <ActionMenuItemContent icon={BillingIcon}>
+                {t('navigation.billing')}
+              </ActionMenuItemContent>
+              <NewTabIcon />
+            </AnchorMenuItem>
+          )}
           <AnchorMenuItem
             href={documentationUrl('home')}
             onClick={close}

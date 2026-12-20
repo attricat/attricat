@@ -399,6 +399,7 @@
     "lexicon": "Translations",
     "backgroundProcessing": "Background processing",
     "documentation": "Documentation",
+    "billing": "Billing",
     "systemHealth": "System health",
     "managementGroups": {
       "dataModel": "Data model",

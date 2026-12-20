@@ -64,6 +64,7 @@ Proces roboczy plików odczytuje tę samą konfigurację, a gdy jego nasłuch op
 | `BIND_ADDR` | `127.0.0.1:3000` | Adres, na którym nasłuchuje API. Obraz kontenera ustawia `0.0.0.0:3000`. |
 | `ATTRICAT_AUTO_MIGRATE` | `true` | Stosuje migracje bazy danych przy starcie API. W produkcji ustaw `false` i uruchom raz rolę `migrate` obrazu przed wdrożeniem replik API. |
 | `ATTRICAT_WEB_URL` | Nieustawiona | Adres, pod którym użytkownicy otwierają Attricat, np. `https://attricat.example.com`, bez ścieżki. Linki w e-mailach, `CLI_LOGIN_URL`, `EXTENSION_PUBLIC_FILE_BASE_URL`, `EXTENSION_WEBHOOK_BASE_URL` i `EXTENSION_OAUTH_CALLBACK_URL` domyślnie wskazują swoje ścieżki pod tym adresem, podobnie jak `OIDC_CALLBACK_URL`, gdy istnieje sekret `identity_provider_credential_key`. Ustaw którąś z tych zmiennych tylko wtedy, gdy jest dostępna pod innym adresem. |
+| `ATTRICAT_BILLING_URL` | Nieustawiona | Adres, pod którym zarządza się subskrypcją obszaru roboczego, np. `https://billing.example.com/account/workspaces/{workspace_id}`, gdzie `{workspace_id}` oznacza identyfikator obszaru roboczego. Gdy jest ustawiona, menu konta oferuje **Rozliczenia** osobom, które mogą zarządzać obszarem roboczym. |
 | `WEB_DIST_DIR` | Nieustawiona | Katalog ze skompilowaną aplikacją webową. Gdy jest ustawiona, API serwuje aplikację pod każdą ścieżką poza `/api` i sondami stanu. Obraz kontenera ustawia `/srv/attricat/web`. |
 | `ATTRICAT_SECRETS_DIR` | `/run/secrets` | Katalog z [plikami sekretów](#sekrety). |
 | `RUST_LOG` | `info` | Filtr logów, np. `api=debug`. |

@@ -115,6 +115,7 @@ const clientConfig = {
   sign_in_workspace: null as string | null,
   faro: null,
   web_url: null,
+  billing_url: null as string | null,
 };
 
 const renderAppLayout = () => {
