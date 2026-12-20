@@ -195,6 +195,7 @@ async fn session_response_payload_with_identifier(
         account,
         avatar,
         mut capabilities,
+        demo,
         controls,
     ) = tokio::try_join!(
         login_identifier,
@@ -203,6 +204,7 @@ async fn session_response_payload_with_identifier(
         async { Ok(state.repository.user_account(user_id).await?) },
         async { Ok(state.repository.own_avatar(user_id, workspace_id).await?) },
         session_capabilities(state, user_id, workspace_id),
+        super::super::demo::is_demo_workspace(state, workspace_id),
         async {
             state
                 .repository
@@ -215,6 +217,10 @@ async fn session_response_payload_with_identifier(
     // hides every place that starts one.
     if !controls.agents_enabled {
         capabilities.restrict(|permission| permission != Permission::AgentsRun);
+    }
+    // A demo workspace installs no solutions, so the web app hides them.
+    if demo {
+        capabilities.restrict(|permission| permission != Permission::SolutionPacksManage);
     }
     Ok(SessionResponse {
         user_id,

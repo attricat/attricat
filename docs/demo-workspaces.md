@@ -22,8 +22,11 @@ There are two ways to run a demo:
 Requests in a demo workspace (the session's or token's active workspace)
 return `403 disabled_in_demo` for:
 
-- installing, side-loading or upgrading extensions, applying a solution pack
-  that installs extensions, and adding extension registries;
+- installing, side-loading or upgrading extensions, and adding extension
+  registries;
+- installing, starting, applying or undoing solution packs (session payloads
+  report `capabilities.solution_packs_manage: false`, so the web app hides
+  Solutions);
 - changing a member's state, granting or revoking roles, transferring
   ownership, inviting people and creating users;
 - configuring single sign-on (`/workspace/identity-provider` changes), linking

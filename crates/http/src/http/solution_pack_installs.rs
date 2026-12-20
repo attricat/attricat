@@ -55,7 +55,7 @@ pub(super) async fn create(
     ScopedRepository(repository): ScopedRepository,
     ApiJson(input): ApiJson<CreateInstallRequest>,
 ) -> Result<(StatusCode, Json<SolutionPackInstall>), ApiError> {
-    refuse_in_demo(&state)?;
+    super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     let install = review_solution_pack_install(
         &repository,
         &sources(&state),
@@ -75,7 +75,7 @@ pub(super) async fn start(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(install_id): ApiPath<Uuid>,
 ) -> Result<(StatusCode, Json<SolutionPackInstall>), ApiError> {
-    refuse_in_demo(&state)?;
+    super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     Ok((
         StatusCode::ACCEPTED,
         Json(repository.start_solution_pack_install(install_id).await?),
@@ -140,7 +140,7 @@ pub(super) async fn undo(
     ApiPath(application_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<UndoRequest>,
 ) -> Result<Json<SolutionPackUndoPreview>, ApiError> {
-    refuse_in_demo(&state)?;
+    super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     Ok(Json(
         repository
             .undo_solution_pack(
@@ -150,12 +150,4 @@ pub(super) async fn undo(
             )
             .await?,
     ))
-}
-
-/// Demo visitors share one workspace and cannot undo what a pack adds.
-fn refuse_in_demo(state: &AppState) -> Result<(), ApiError> {
-    if state.demo_mode {
-        return Err(ApiError::disabled_in_demo());
-    }
-    Ok(())
 }

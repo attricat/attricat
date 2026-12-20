@@ -699,7 +699,7 @@ Changes appear in the workspace's audit log as `workspace.controls.update`.
 
 A public demo can be one workspace of a shared installation. Visitors sign in with sample accounts whose password the sign-in page shows, so the demo refuses what would let one visitor lock out the others, send email or run code on the server.
 
-In a demo workspace these requests return `403 disabled_in_demo`: installing, uploading or upgrading extensions, adding extension registries, applying a pack that installs extensions, changing members, role grants, ownership and invitations, creating users, single sign-on settings and linking, the two-step login requirement, and changing a password or two-step login. Its sign-in page offers no single sign-on, and its agent can only read.
+In a demo workspace these requests return `403 disabled_in_demo`: installing, uploading or upgrading extensions, adding extension registries, installing, applying or undoing solution packs, changing members, role grants, ownership and invitations, creating users, single sign-on settings and linking, the two-step login requirement, and changing a password or two-step login. Its sign-in page offers no single sign-on, the web app hides Solutions, and its agent can only read.
 
 Passwords and two-step login belong to an account, not a workspace. They are refused for a *demo account* everywhere: a sample account, or an account whose only workspaces are demos. A password reset for a demo account answers like any other but sends no email. Someone who is also a member of a normal workspace changes them from there.
 

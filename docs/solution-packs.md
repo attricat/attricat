@@ -37,7 +37,8 @@ does not match its pinned digest is refused with
 `solution_pack_release_mismatch`. **Try again** on a stopped install continues
 it from the first pack not yet installed. One install runs at a time per
 workspace. Packs applied with `acli` appear in the installed list too.
-Installing needs `solution_packs.manage` and is unavailable in demo mode.
+Installing needs `solution_packs.manage` and is unavailable in demo mode and
+in [demo workspaces](demo-workspaces.md).
 
 ## Before you start
 

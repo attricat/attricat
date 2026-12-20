@@ -529,15 +529,8 @@ pub(super) async fn apply_plan(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(plan_id): ApiPath<Uuid>,
 ) -> Result<Response, ApiError> {
-    // Demo visitors can't install extensions directly, so a pack can't either.
-    if super::demo::is_demo_workspace(&state, repository.workspace_id()).await?
-        && !repository
-            .solution_pack_extension_installs(plan_id)
-            .await?
-            .is_empty()
-    {
-        return Err(ApiError::disabled_in_demo());
-    }
+    // Demo visitors share the workspace and cannot undo what a pack adds.
+    super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     // Extensions come first: reviewed steps may reference their contributions.
     install_planned_extensions(
         &repository,

@@ -118,6 +118,9 @@ fn restricted_requests(
     let member = Uuid::new_v4();
     let grant = Uuid::new_v4();
     let role = Uuid::new_v4();
+    let install = Uuid::new_v4();
+    let application = Uuid::new_v4();
+    let plan = Uuid::new_v4();
     vec![
         client
             .put(format!("{base}/workspace/members/{member}"))
@@ -145,6 +148,14 @@ fn restricted_requests(
             .put(format!("{base}/workspace/two-step-requirement"))
             .json(&json!({ "required": false })),
         client.delete(format!("{base}/workspace/identity-provider")),
+        client
+            .post(format!("{base}/solution-packs/installs"))
+            .json(&json!({ "pack_id": "acme.crm" })),
+        client.post(format!("{base}/solution-packs/installs/{install}/start")),
+        client
+            .post(format!("{base}/solution-packs/applications/{application}/undo"))
+            .json(&json!({ "fingerprint": "unknown" })),
+        client.post(format!("{base}/solution-packs/plans/{plan}/apply")),
     ]
 }
 
@@ -176,6 +187,20 @@ async fn demo_restrictions_apply_only_to_the_demo_workspace(pool: PgPool) {
         .await
         .unwrap();
     expect_status(changed, StatusCode::OK).await;
+
+    // The web app offers no solutions in the demo workspace.
+    for (workspace, offered) in [(demo, false), (normal, true)] {
+        let response = client(workspace)
+            .get(format!("{base}/auth/session"))
+            .send()
+            .await
+            .unwrap();
+        let body = expect_status(response, StatusCode::OK).await;
+        assert_eq!(
+            body["capabilities"]["solution_packs_manage"], offered,
+            "{body}"
+        );
+    }
 
     // The agent only reads in the demo workspace.
     for (workspace, read_only) in [(demo, true), (normal, false)] {
