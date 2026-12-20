@@ -185,21 +185,34 @@ describe('DashboardPage', () => {
     expect(shown()).toEqual(['Orders', 'Leads', 'Notes']);
   });
 
-  it('offers setting up shortcuts only to those who may', async () => {
+  it('offers a solution to those who may install one', async () => {
     vi.mocked(listSidebarExploreNavigation).mockResolvedValue([]);
-    signInWith({ workspace_navigation_manage: true });
+    signInWith({ solution_packs_manage: true, blueprints_write: true });
     renderPage();
 
-    const setUp = await screen.findByRole('link', { name: 'Set up shortcuts' });
-    expect(setUp.getAttribute('href')).toBe('/manage/workspace/navigation');
+    const start = await screen.findByRole('link', {
+      name: 'Start from a solution',
+    });
+    expect(start.getAttribute('href')).toBe('/manage/solutions');
+  });
+
+  it('offers a first blueprint to those who may only write blueprints', async () => {
+    vi.mocked(listSidebarExploreNavigation).mockResolvedValue([]);
+    signInWith({ blueprints_write: true });
+    renderPage();
+
+    const start = await screen.findByRole('link', {
+      name: 'Create a blueprint',
+    });
+    expect(start.getAttribute('href')).toBe('/manage/blueprints/new');
   });
 
   it('explains an empty dashboard to everyone else', async () => {
     vi.mocked(listSidebarExploreNavigation).mockResolvedValue([]);
     renderPage();
 
-    expect(await screen.findByText('No shortcuts yet')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Set up shortcuts' })).toBeNull();
+    expect(await screen.findByText('Nothing to browse yet')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Start|Create/ })).toBeNull();
   });
 
   it('links to the documentation in a new tab', async () => {
@@ -218,6 +231,6 @@ describe('DashboardPage', () => {
     renderPage();
 
     expect(await screen.findByRole('alert')).toBeTruthy();
-    expect(screen.queryByText('No shortcuts yet')).toBeNull();
+    expect(screen.queryByText('Nothing to browse yet')).toBeNull();
   });
 });

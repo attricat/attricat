@@ -233,19 +233,18 @@ impl AttricatRepository {
                 .iter()
                 .map(|entry| entry.blueprint_code.as_str())
                 .collect();
-            let names = if codes.is_empty() {
-                HashMap::new()
-            } else {
-                sqlx::query_as::<_, (String, String)>(
-                    "SELECT DISTINCT ON (code) code, name FROM blueprints WHERE workspace_id = $1 AND code = ANY($2) AND kind = 'record' AND status = 'published' AND deleted_at IS NULL ORDER BY code, version DESC",
-                )
-                .bind(workspace_id)
-                .bind(&codes)
-                .fetch_all(&self.pool)
-                .await?
-                .into_iter()
-                .collect()
-            };
+            if entries.is_empty() {
+                return self.default_explore_navigation(workspace_id).await;
+            }
+            let names = sqlx::query_as::<_, (String, String)>(
+                "SELECT DISTINCT ON (code) code, name FROM blueprints WHERE workspace_id = $1 AND code = ANY($2) AND kind = 'record' AND status = 'published' AND deleted_at IS NULL ORDER BY code, version DESC",
+            )
+            .bind(workspace_id)
+            .bind(&codes)
+            .fetch_all(&self.pool)
+            .await?
+            .into_iter()
+            .collect();
             Ok::<_, RepositoryError>(ExploreNavigationConfiguration { entries, names })
         };
         // The generations belong to this repository's workspace.
@@ -268,6 +267,34 @@ impl AttricatRepository {
             }
             None => load().await.map(Arc::new),
         }
+    }
+
+    /// What a workspace with no shortcuts shows: every published record
+    /// blueprint the Explorer lists, by name, so a new workspace's sidebar
+    /// and dashboard lead to its records before anyone arranges them.
+    /// Archived blueprints and those with `views.explorer.listed: false`
+    /// are left out, as in the Explorer's blueprint select.
+    async fn default_explore_navigation(
+        &self,
+        workspace_id: Uuid,
+    ) -> Result<ExploreNavigationConfiguration, RepositoryError> {
+        let rows = sqlx::query_as::<_, (String, String)>(
+            "SELECT latest.code, latest.name FROM (SELECT DISTINCT ON (code) id, code, name, views FROM blueprints WHERE workspace_id = $1 AND kind = 'record' AND status = 'published' AND deleted_at IS NULL ORDER BY code, version DESC) latest LEFT JOIN blueprint_archives ar ON ar.workspace_id = $1 AND ar.blueprint_id = latest.id WHERE ar.blueprint_id IS NULL AND COALESCE(latest.views->'explorer'->>'listed', 'true') <> 'false' ORDER BY lower(latest.name), latest.code",
+        )
+        .bind(workspace_id)
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(ExploreNavigationConfiguration {
+            entries: rows
+                .iter()
+                .map(|(code, _)| ExploreNavigationEntry {
+                    blueprint_code: code.clone(),
+                    visible_to_role_codes: Vec::new(),
+                    section: None,
+                })
+                .collect(),
+            names: rows.into_iter().collect(),
+        })
     }
 
     /// The shortcuts and declared sections. Sections a shortcut uses but that

@@ -259,8 +259,19 @@ async fn explore_navigation_writes_and_publications_apply_to_the_next_request(po
         assert_eq!(status, StatusCode::OK, "{body}");
         body
     };
-    assert_eq!(sidebar().await, json!([]));
-    assert_eq!(sidebar().await, json!([]));
+    // With no shortcuts configured, the sidebar lists every published
+    // record blueprint the Explorer lists, and leaves out unlisted ones.
+    let unlisted = DEFINITION
+        .replace("generation_item", "generation_line")
+        .replace(
+            "views:\n",
+            "views:\n  explorer:\n    type: explorer\n    listed: false\n",
+        );
+    create_blueprint(&client, &base, &unlisted).await;
+    let default =
+        json!([{ "blueprint_code": "generation_item", "blueprint_name": "Generation item" }]);
+    assert_eq!(sidebar().await, default);
+    assert_eq!(sidebar().await, default);
 
     let (status, body) = send(
         client

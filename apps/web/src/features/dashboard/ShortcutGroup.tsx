@@ -5,27 +5,36 @@ import type { ExploreNavigationItem } from '../workspace/schemas';
 import { shortcutCardMinWidth } from './constants';
 import { ShortcutCard } from './ShortcutCard';
 
-/** One navigation section's shortcuts as a grid of cards under its name. */
+/**
+ * One navigation section's shortcuts as a grid of cards under its name; a
+ * workspace without sections shows the one grid without a heading.
+ */
 export const ShortcutGroup = ({
   shortcuts,
   title,
 }: {
   shortcuts: readonly ExploreNavigationItem[];
-  title: string;
+  title?: string;
 }) => {
   const titleId = useId();
   const views = useBlueprintViews();
   return (
-    <Box aria-labelledby={titleId} component="section" sx={{ mt: 6 }}>
-      <Typography
-        color="textSecondary"
-        component="h3"
-        id={titleId}
-        sx={{ overflowWrap: 'anywhere' }}
-        variant="h6"
-      >
-        {title}
-      </Typography>
+    <Box
+      aria-labelledby={title ? titleId : undefined}
+      component={title ? 'section' : 'div'}
+      sx={{ mt: 6 }}
+    >
+      {title && (
+        <Typography
+          color="textSecondary"
+          component="h3"
+          id={titleId}
+          sx={{ overflowWrap: 'anywhere' }}
+          variant="h6"
+        >
+          {title}
+        </Typography>
+      )}
       <Box
         component="ul"
         sx={{
