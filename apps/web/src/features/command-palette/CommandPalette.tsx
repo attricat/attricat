@@ -1,22 +1,23 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { useActionPaletteStore } from './actionPaletteStore';
+import { useActionPaletteStore } from '../extensions/actionPaletteStore';
 
 /** The key that opens the palette, with Ctrl or ⌘. */
 const paletteKey = 'k';
 
 // Loaded when the palette first opens, so the dialog and the action code it
 // runs stay out of the app's initial JavaScript.
-const ActionPaletteDialog = lazy(() =>
-  import('./ActionPaletteDialog').then(({ ActionPaletteDialog }) => ({
-    default: ActionPaletteDialog,
+const CommandPaletteDialog = lazy(() =>
+  import('./CommandPaletteDialog').then(({ CommandPaletteDialog }) => ({
+    default: CommandPaletteDialog,
   })),
 );
 
 /**
- * Ctrl/⌘+K lists the extension actions the current page offers, the same
- * ones its menus and buttons show, and runs the chosen one.
+ * Ctrl/⌘+K opens the command palette: a search of every record, the pages
+ * and blueprints to jump to, and the extension actions the current page
+ * offers.
  */
-export const ActionPalette = () => {
+export const CommandPalette = () => {
   const open = useActionPaletteStore((state) => state.open);
   const setOpen = useActionPaletteStore((state) => state.setOpen);
   const [query, setQuery] = useState('');
@@ -41,7 +42,7 @@ export const ActionPalette = () => {
   if (!loaded) return null;
   return (
     <Suspense fallback={null}>
-      <ActionPaletteDialog
+      <CommandPaletteDialog
         onClose={() => setOpen(false)}
         onQueryChange={setQuery}
         open={open}

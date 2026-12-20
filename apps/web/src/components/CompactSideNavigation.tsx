@@ -7,6 +7,7 @@ import { navigationRoutes } from './navigation';
 import { useAgentsUnavailableReason } from '../features/agents/useAgentsUnavailableReason';
 import { NavigationFlyout } from './NavigationFlyout';
 import { NavigationFooter } from './NavigationFooter';
+import { SearchNavigationItem } from './SearchNavigationItem';
 import { NavigationIcon } from './NavigationIcon';
 import { NavigationItem } from './NavigationItem';
 import { QueryErrorNotice } from './QueryErrorNotice';
@@ -188,11 +189,14 @@ export const CompactSideNavigation = ({
       <NavigationFooter
         compact
         leading={
-          <InboxNavigationItem
-            compact
-            onClick={panels.closeAll}
-            pathname={pathname}
-          />
+          <>
+            <SearchNavigationItem compact onClick={panels.closeAll} />
+            <InboxNavigationItem
+              compact
+              onClick={panels.closeAll}
+              pathname={pathname}
+            />
+          </>
         }
         onProfileClick={panels.closeAll}
         onSignOut={onSignOut}

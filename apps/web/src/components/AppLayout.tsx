@@ -34,7 +34,7 @@ import { SessionErrorState, SignOutErrorState } from './SessionErrorStates';
 import { isWithinRoute } from './sideNavigationLayout';
 import { sessionOptions } from '../features/auth/queryOptions';
 import { isWorkspaceSuspended } from '../features/auth/sessionExpiry';
-import { ActionPalette } from '../features/extensions/ActionPalette';
+import { CommandPalette } from '../features/command-palette/CommandPalette';
 import { UsageLimitBanner } from '../features/usage/UsageLimitBanner';
 import { mainContentId, SkipToContentLink } from './SkipToContentLink';
 
@@ -237,7 +237,7 @@ export const AppLayout = () => {
       <ExtensionActionDialogHost />
       <ExtensionActionConfirmHost />
       <ExtensionRecordPickerHost />
-      <ActionPalette />
+      <CommandPalette />
       <ExtensionRunWatcher />
       <NativeWarmup />
     </Fragment>

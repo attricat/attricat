@@ -7,6 +7,7 @@ import { ManagementNavigationLinks } from './ManagementNavigationLinks';
 import { navigationRoutes } from './navigation';
 import { useAgentsUnavailableReason } from '../features/agents/useAgentsUnavailableReason';
 import { NavigationFooter } from './NavigationFooter';
+import { SearchNavigationItem } from './SearchNavigationItem';
 import { NavigationIcon } from './NavigationIcon';
 import { NavigationItem } from './NavigationItem';
 import { QueryErrorNotice } from './QueryErrorNotice';
@@ -191,11 +192,14 @@ export const MobileSideNavigation = ({
         <NavigationFooter
           compact={false}
           leading={
-            <InboxNavigationItem
-              compact={false}
-              onClick={onNavigate}
-              pathname={pathname}
-            />
+            <>
+              <SearchNavigationItem compact={false} onClick={onNavigate} />
+              <InboxNavigationItem
+                compact={false}
+                onClick={onNavigate}
+                pathname={pathname}
+              />
+            </>
           }
           onProfileClick={() => onNavigate?.()}
           onSignOut={onSignOut}

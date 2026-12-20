@@ -20,7 +20,7 @@ type NavigationItemProps = {
   accessibleLabel?: string;
   ariaControls?: string;
   ariaExpanded?: boolean;
-  ariaHasPopup?: 'menu';
+  ariaHasPopup?: 'menu' | 'dialog';
   compact: boolean;
   /** Disables the item and says why in its tooltip. */
   disabledReason?: string;
