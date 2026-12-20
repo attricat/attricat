@@ -9,6 +9,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { getVisibleManagementNavigationItems } from '../../components/navigation';
 import { ManagementIcon } from '../../components/systemIcons';
 import { sessionOptions } from '../auth/queryOptions';
+import { ManagementAttention } from '../management-dashboard/ManagementAttention';
 
 export const ManagementDashboardPage = () => {
   const { t } = useTranslation();
@@ -26,6 +27,7 @@ export const ManagementDashboardPage = () => {
         icon={ManagementIcon}
         title={t('management.dashboardTitle')}
       />
+      <ManagementAttention />
       <Box
         sx={{
           display: 'grid',

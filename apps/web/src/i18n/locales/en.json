@@ -2384,6 +2384,15 @@
     "solutionsDescription": "Set up the workspace from ready-made solutions.",
     "dashboardTitle": "Management dashboard",
     "dashboardDescription": "A central place for catalog administration.",
+    "attention": {
+      "title": "Needs attention",
+      "failedTasks_one": "{{count}} background task failed",
+      "failedTasks_other": "{{count}} background tasks failed",
+      "openFindings_one": "{{count}} open data quality finding",
+      "openFindings_other": "{{count}} open data quality findings",
+      "drafts_one": "{{count}} blueprint has a draft that is not published",
+      "drafts_other": "{{count}} blueprints have drafts that are not published"
+    },
     "blueprintsDescription": "Define the record schemas used by your catalog.",
     "contextsDescription": "Configure contexts for scoped record values.",
     "exportsDescription": "Configure export channels and publish catalog records.",
