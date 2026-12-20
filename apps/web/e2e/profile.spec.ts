@@ -56,7 +56,8 @@ test('keeps the number format and color mode on the account', async ({
     ).toBeVisible();
 
     saved = preferencesSaved(page);
-    await page.getByRole('button', { name: 'Account' }).click();
+    // Exact, since the profile page also has a "Delete account" button.
+    await page.getByRole('button', { name: 'Account', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Dark mode' }).click();
     await saved;
     await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
