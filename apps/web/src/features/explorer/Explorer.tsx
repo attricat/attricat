@@ -146,6 +146,13 @@ export const Explorer = ({ search: urlSearch, savedView }: Props) => {
     (blueprints.isLoading ||
       selectedBlueprint.isLoading ||
       (canSearch && results.isPending && !searchBlockedOnContext));
+  // The loaded rows in order, for stepping through them in the panel.
+  const resultPages = search.blueprint ? results.data?.pages : undefined;
+  const resultIds = useMemo(
+    () =>
+      (resultPages ?? []).flatMap((page) => page.items.map((item) => item.id)),
+    [resultPages],
+  );
   const showInPanel = (record: string | undefined) =>
     void navigate({
       to: navigationRoutes.explore,
@@ -335,6 +342,7 @@ export const Explorer = ({ search: urlSearch, savedView }: Props) => {
           contextId={data.contextId}
           onClose={closePanel}
           onOpenRecord={showInPanel}
+          resultIds={resultIds}
         />
       )}
     </Box>
@@ -346,10 +354,12 @@ const ExplorerPanelSlot = ({
   contextId,
   onClose,
   onOpenRecord,
+  resultIds,
 }: {
   contextId: string | undefined;
   onClose: () => void;
   onOpenRecord: (recordId: string) => void;
+  resultIds: readonly string[];
 }) => {
   const recordId = usePanelRecordId();
   if (recordId === undefined) return null;
@@ -360,6 +370,7 @@ const ExplorerPanelSlot = ({
       key={recordId}
       onClose={onClose}
       onOpenRecord={onOpenRecord}
+      resultIds={resultIds}
     />
   );
 };

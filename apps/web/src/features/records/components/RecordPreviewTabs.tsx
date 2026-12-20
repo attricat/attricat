@@ -47,11 +47,18 @@ const TabLabel = ({
  * being written survive switching tabs.
  */
 export const RecordPreviewTabs = ({
+  compact = false,
   tabs,
   value,
   onChange,
   panelRef,
 }: {
+  /**
+   * In a panel beside another page, only the selected tab shows its name:
+   * the others show their icon and count, named by a tooltip, so every tab
+   * fits without scrolling.
+   */
+  compact?: boolean;
   tabs: readonly RecordPreviewTab[];
   /** The selected tab; the first one is shown when it is not available. */
   value: RecordPreviewTabKey;
@@ -75,22 +82,41 @@ export const RecordPreviewTabs = ({
         value={selected}
         variant="scrollable"
       >
-        {tabs.map((tab) => (
-          <Tab
-            aria-controls={`${id}-tabpanel-${tab.key}`}
-            icon={<tab.icon aria-hidden size={compactIconSize} />}
-            id={`${id}-tab-${tab.key}`}
-            key={tab.key}
-            label={
-              <TabLabel
-                count={tab.count}
-                countLoading={tab.countLoading}
-                label={tab.label}
-              />
-            }
-            value={tab.key}
-          />
-        ))}
+        {tabs.map((tab) => {
+          const iconOnly = compact && tab.key !== selected;
+          return (
+            <Tab
+              aria-controls={`${id}-tabpanel-${tab.key}`}
+              aria-label={
+                iconOnly
+                  ? tab.count
+                    ? t('records.tabWithCount', {
+                        label: tab.label,
+                        count: tab.count,
+                      })
+                    : tab.label
+                  : undefined
+              }
+              icon={<tab.icon aria-hidden size={compactIconSize} />}
+              id={`${id}-tab-${tab.key}`}
+              key={tab.key}
+              label={
+                iconOnly ? (
+                  tab.count || undefined
+                ) : (
+                  <TabLabel
+                    count={tab.count}
+                    countLoading={tab.countLoading}
+                    label={tab.label}
+                  />
+                )
+              }
+              sx={iconOnly ? { minWidth: 0 } : undefined}
+              title={iconOnly ? tab.label : undefined}
+              value={tab.key}
+            />
+          );
+        })}
       </Tabs>
       {tabs.map((tab) => (
         <Box

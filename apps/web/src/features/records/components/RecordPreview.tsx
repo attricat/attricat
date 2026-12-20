@@ -472,6 +472,7 @@ export const RecordPreview = ({
                   <>
                     {!dataShown && dataContent(true)}
                     <RecordPreviewTabs
+                      compact={compact}
                       onChange={(key) =>
                         openTab(
                           key === recordPreviewTabs.extensions

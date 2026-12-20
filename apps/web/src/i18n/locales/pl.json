@@ -2127,6 +2127,8 @@
     "contextNotFound": "To wyszukiwanie używa kontekstu, który już nie istnieje, więc nie można go uruchomić. Otwórz inne wyszukiwanie.",
     "savedSearches": "Zapisane wyszukiwania",
     "savedSearchAll": "Wszystkie",
+    "previousRecord": "Poprzedni rekord ({{key}})",
+    "nextRecord": "Następny rekord ({{key}})",
     "filterByCellValue": "Filtruj: {{field}} = {{value}}…",
     "clearSavedSearch": "Wyczyść zapisane wyszukiwanie",
     "filterSavedSearches": "Filtruj zapisane wyszukiwania",

@@ -1,6 +1,6 @@
 import { Box, ClickAwayListener, Paper } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
-import { Maximize2Icon } from 'lucide-react';
+import { ChevronDownIcon, ChevronUpIcon, Maximize2Icon } from 'lucide-react';
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RouterButton } from '../../components/RouterLink';
@@ -10,6 +10,7 @@ import { refreshStaleRecordSearches } from '../records/invalidateRecord';
 import { lexiconText } from '../lexicon/lexicon';
 import { recordPanelOpenerAttribute, recordPanelWidth } from './constants';
 import { CloseIconButton } from '../../components/CloseIconButton';
+import { LabeledIconButton } from '../../components/LabeledIconButton';
 
 /** Another result's link switches the panel instead of closing it. */
 const closesPanelOnClick = (event: MouseEvent | TouchEvent) =>
@@ -28,6 +29,19 @@ const closesPanelOnEscape = (event: KeyboardEvent<HTMLElement>) =>
     'input, textarea, [contenteditable="true"], [role="combobox"]',
   );
 
+/** Keys that step through the results while no field is being edited. */
+const stepKeys = { next: 'j', previous: 'k' } as const;
+
+const outsideField = (event: KeyboardEvent<HTMLElement>) =>
+  !event.defaultPrevented &&
+  !event.altKey &&
+  !event.ctrlKey &&
+  !event.metaKey &&
+  event.target instanceof Element &&
+  !event.target.closest(
+    'input, textarea, select, [contenteditable="true"], [role="combobox"], [role="textbox"]',
+  );
+
 type Props = {
   /** The Explorer's context, shown until another is chosen in the panel. */
   contextId?: string;
@@ -35,6 +49,11 @@ type Props = {
   onClose: () => void;
   /** Shows another record in the panel, such as a new duplicate. */
   onOpenRecord: (recordId: string) => void;
+  /**
+   * The loaded results in order, so the panel can step to the record before
+   * or after this one without going back to the table.
+   */
+  resultIds?: readonly string[];
 };
 
 /**
@@ -46,8 +65,12 @@ export const ExplorerRecordPanel = ({
   recordId,
   onClose,
   onOpenRecord,
+  resultIds = [],
 }: Props) => {
   const { t } = useTranslation();
+  const position = resultIds.indexOf(recordId);
+  const previousId = position > 0 ? resultIds[position - 1] : undefined;
+  const nextId = position >= 0 ? resultIds[position + 1] : undefined;
   const client = useQueryClient();
   const panelRef = useRef<HTMLElement>(null);
 
@@ -120,6 +143,11 @@ export const ExplorerRecordPanel = ({
               elevation={16}
               onKeyDown={(event) => {
                 if (closesPanelOnEscape(event)) onClose();
+                else if (!outsideField(event)) return;
+                else if (event.key === stepKeys.next && nextId)
+                  onOpenRecord(nextId);
+                else if (event.key === stepKeys.previous && previousId)
+                  onOpenRecord(previousId);
               }}
               ref={panelRef}
               sx={{
@@ -149,11 +177,39 @@ export const ExplorerRecordPanel = ({
                 }}
               >
                 {headerActions}
+                {position >= 0 && resultIds.length > 1 && (
+                  <Box sx={{ display: 'flex', ml: 'auto' }}>
+                    <LabeledIconButton
+                      disabled={!previousId}
+                      label={t('explorer.previousRecord', {
+                        key: stepKeys.previous.toUpperCase(),
+                      })}
+                      onClick={() => previousId && onOpenRecord(previousId)}
+                      size="small"
+                    >
+                      <ChevronUpIcon size={compactIconSize} />
+                    </LabeledIconButton>
+                    <LabeledIconButton
+                      disabled={!nextId}
+                      label={t('explorer.nextRecord', {
+                        key: stepKeys.next.toUpperCase(),
+                      })}
+                      onClick={() => nextId && onOpenRecord(nextId)}
+                      size="small"
+                    >
+                      <ChevronDownIcon size={compactIconSize} />
+                    </LabeledIconButton>
+                  </Box>
+                )}
                 <RouterButton
                   params={{ recordId }}
                   size="small"
                   startIcon={<Maximize2Icon size={compactIconSize} />}
-                  sx={{ ml: 'auto' }}
+                  sx={
+                    position >= 0 && resultIds.length > 1
+                      ? undefined
+                      : { ml: 'auto' }
+                  }
                   to="/records/$recordId"
                 >
                   {t('explorer.openFullPage')}

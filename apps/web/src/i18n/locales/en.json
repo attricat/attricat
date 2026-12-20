@@ -2039,6 +2039,8 @@
     "contextNotFound": "This search uses a context that no longer exists, so it can't run. Open another search.",
     "savedSearches": "Saved searches",
     "savedSearchAll": "All",
+    "previousRecord": "Previous record ({{key}})",
+    "nextRecord": "Next record ({{key}})",
     "filterByCellValue": "Filter by {{field}} = {{value}}…",
     "clearSavedSearch": "Clear saved search",
     "filterSavedSearches": "Filter saved searches",
