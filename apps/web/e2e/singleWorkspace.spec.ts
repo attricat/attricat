@@ -37,6 +37,7 @@ test('the server publishes the defaults it was started with', async () => {
     sign_in_workspace: null,
     faro: null,
     web_url: e2eWebUrl,
+    billing_url: null,
   });
 });
 
