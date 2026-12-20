@@ -206,6 +206,12 @@ pub enum RepositoryError {
     ContextInUse,
     #[error("the workspace's last owner cannot be removed; transfer ownership first")]
     LastWorkspaceOwner,
+    /// Erasing the account would leave these workspaces without an owner.
+    #[error(
+        "the account is the only owner of {}; transfer ownership or have the workspace deleted first",
+        super::account_erasure::workspace_names(.0)
+    )]
+    AccountSoleOwner(Vec<super::SolelyOwnedWorkspace>),
     #[error("a role needs at least one permission")]
     RolePermissionsRequired,
     #[error("a saved search with this name already exists")]

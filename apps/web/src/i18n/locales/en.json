@@ -92,6 +92,7 @@
   },
   "apiErrors": {
     "account_change_refused": "Your account also belongs to other workspaces. Sign in with your password to change this.",
+    "account_sole_owner": "This account is the only owner of {{workspace_names}}. Transfer ownership to another member first, or ask whoever runs this Attricat to delete the workspace.",
     "agent_token_budget_reached": "This workspace has used its agent token budget for this month. New agent requests can start again next month, or sooner if the budget is raised.",
     "agents_disabled": "Agents are turned off for this workspace by its hosting provider.",
     "ambiguous_reverse_relationship": "“{{path}}” is ambiguous: {{blueprint}} links to {{target}} through more than one relationship.",
@@ -2487,7 +2488,21 @@
     "passwordDescription": "Change the password you sign in with. Every other browser signed in to your account is signed out; your personal API tokens keep working.",
     "changePassword": "Change password",
     "currentPassword": "Current password",
-    "passwordChanged": "Password changed. Other browsers were signed out."
+    "passwordChanged": "Password changed. Other browsers were signed out.",
+    "deleteAccount": "Delete account",
+    "deleteAccountDescription": "Permanently delete your account and personal details from every workspace you belong to. What you created in a workspace stays there.",
+    "deleteAccountTitle": "Delete your account?",
+    "deleteAccountWarning": "This deletes your account in every workspace you belong to. It cannot be undone.",
+    "deleteAccountSignIn": "You are signed out everywhere, and your password, sign-in methods and personal API tokens stop working.",
+    "deleteAccountDetails": "Your name, email address, avatar and preferences are removed.",
+    "deleteAccountWork": "Records, comments and other work you did stay in their workspaces, shown as done by a deleted user.",
+    "deleteAccountConfirmEmail": "Type {{email}} to confirm",
+    "deleteAccountEmailMismatch": "This is not your account's email address.",
+    "accountDeleted": "Your account was deleted.",
+    "deleteAccountBillingNotice": "Billing is separate from your account. Deleting your account does not cancel this workspace's subscription or close its billing account. If you pay for it, settle that under Billing first.",
+    "deleteAccountOpenBilling": "Open Billing",
+    "deleteAccountSoleOwnerBilling": "You are the only owner of {{workspace_names}}. To delete the workspace together with your account, close its billing account under Billing. To keep the workspace, transfer ownership to another member first.",
+    "deleteAccountWorkspaceBilling": "Billing for {{workspace}}"
   },
   "files": {
     "noImages": "No images attached.",
@@ -3925,6 +3940,7 @@
     "noTeams": "Not a member of any team",
     "editOwnProfile": "Edit your profile",
     "userProfile": "User profile",
+    "deletedUser": "Deleted user",
     "notFoundTitle": "User not found",
     "notFound": "This user is not a member of the workspace."
   },

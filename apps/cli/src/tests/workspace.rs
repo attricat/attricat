@@ -74,6 +74,17 @@ fn operator_workspace_commands_parse() {
         .is_ok()
     );
     assert!(Cli::try_parse_from(["acli", "operator", "workspace", "get", &id]).is_ok());
+    assert!(
+        Cli::try_parse_from([
+            "acli",
+            "operator",
+            "account",
+            "erase",
+            "someone@acme.example"
+        ])
+        .is_ok()
+    );
+    assert!(Cli::try_parse_from(["acli", "operator", "account", "erase"]).is_err());
     assert!(Cli::try_parse_from(["acli", "operator", "workspace", "list", "--limit", "5"]).is_ok());
     assert!(Cli::try_parse_from(["acli", "operator", "workspace", "invite-owner", &id]).is_ok());
     assert!(

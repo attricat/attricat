@@ -1,5 +1,5 @@
 import { useResourcePageTitle } from '../../app/useResourcePageTitle';
-import { personName } from '../../components/personName';
+import { isErasedAccount, personName } from '../../components/personName';
 import { useQuery } from '@tanstack/react-query';
 import {
   Alert,
@@ -97,9 +97,11 @@ export const UserProfilePage = ({ userId }: { userId: string }) => {
                   sx={{ flexShrink: 0 }}
                 />
                 <DetailList sx={{ flex: 1 }}>
-                  <Detail label={t('users.email')}>
-                    <Link href={`mailto:${user.email}`}>{user.email}</Link>
-                  </Detail>
+                  {!isErasedAccount(user.email) && (
+                    <Detail label={t('users.email')}>
+                      <Link href={`mailto:${user.email}`}>{user.email}</Link>
+                    </Detail>
+                  )}
                   <Detail label={t('users.membership')}>
                     {user.active ? (
                       t('users.activeMember')

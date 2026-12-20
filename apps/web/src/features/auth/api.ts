@@ -266,6 +266,16 @@ export const changePassword = (currentPassword: string, newPassword: string) =>
     }),
   );
 
+/**
+ * Deletes the signed-in person's account, in every workspace. An account
+ * with a password proves it again.
+ */
+export const deleteAccount = (currentPassword?: string) =>
+  requestNoContent(
+    '/api/auth/account/delete',
+    jsonRequest('POST', { current_password: currentPassword }),
+  );
+
 export const clearDisplayName = () =>
   request('/api/auth/display-name', sessionSchema, { method: 'DELETE' });
 

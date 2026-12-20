@@ -153,6 +153,22 @@ Zdjęcie należy do bieżącego obszaru roboczego: ustaw je w każdym obszarze, 
 
 Błędne obecne hasła wliczają się do tego samego limitu co nieudane logowania. Sekcja nie jest widoczna, jeśli logujesz się wyłącznie przez [logowanie jednokrotne](#logowanie-jednokrotne) albo obszar roboczy pozwala używać hasła tylko właścicielom, a Ty nim nie jesteś.
 
+### Usuwanie konta
+
+**Profil → Usuń konto** usuwa Twoje konto ze wszystkich obszarów roboczych, do których należysz. Prosi o hasło, a jeśli logujesz się wyłącznie przez [logowanie jednokrotne](#logowanie-jednokrotne), o Twój adres e-mail. Tej operacji nie można cofnąć.
+
+- Następuje wylogowanie ze wszystkich przeglądarek. Hasło, logowanie dwuetapowe, powiązania z logowaniem jednokrotnym i osobiste tokeny API przestają działać.
+- Twoja nazwa, adres e-mail, awatar, preferencje, powiadomienia i prywatne zapisane wyszukiwania zostają usunięte. Oczekujące zaproszenia na Twój adres zostają wycofane.
+- Rekordy, komentarze i inne efekty Twojej pracy pozostają w swoich obszarach roboczych, oznaczone jako wykonane przez **Usuniętego użytkownika**. Pozostają też wpisy dziennika audytu o Twoich działaniach oraz wszystko, co inni napisali o Tobie.
+
+Nie możesz usunąć konta, dopóki jesteś jedynym właścicielem obszaru roboczego. Najpierw przekaż własność innemu członkowi albo poproś osobę, która prowadzi Twoją instalację Attricat, o usunięcie obszaru roboczego. Jeśli Twoje konto należy do kilku obszarów roboczych, a zalogowano Cię przez logowanie jednokrotne, zaloguj się hasłem, aby je usunąć.
+
+Jeśli Twoja instalacja Attricat rozlicza obszary robocze, w menu konta są **Rozliczenia**, prowadzone osobno od Twojego konta. Usunięcie konta nie anuluje subskrypcji ani nie zamyka konta rozliczeniowego, więc jeśli płacisz za obszar roboczy, najpierw załatw to w **Rozliczeniach**. Jeśli jesteś jedynym właścicielem obszaru roboczego, zamknięcie tam konta rozliczeniowego usuwa obszar roboczy, a razem z nim Twoje konto, o ile nie należy ono do innego obszaru roboczego. Aby odejść, gdy obszar roboczy ma działać dalej, przed usunięciem konta przekaż komuś innemu zarówno własność, jak i rozliczenia.
+
+Twój adres e-mail jest potem znowu wolny. Osoba zaproszona później na ten adres dostaje nowe konto, które nie ma nic wspólnego ze starym.
+
+Jeśli nie możesz się już zalogować, zwróć się do osoby, która prowadzi Twoją instalację Attricat. Może ona usunąć konto poleceniem `acli operator account erase <email>` albo przez [API operatora](/pl/reference/api/#api-operatora), na tych samych zasadach. Administratorzy obszaru roboczego nie mogą usunąć konta, bo może ono należeć do innych obszarów roboczych; zamiast tego dezaktywują członka w sekcji **Członkowie**.
+
 ## Osobiste tokeny API
 
 Skrypty, CLI i integracje uwierzytelniają się osobistymi tokenami API. Utwórz token w **Profil → Osobiste tokeny API** albo poleceniem `acli token create`.
@@ -199,7 +215,7 @@ We wdrożeniu z wieloma obszarami roboczymi osoba, która je prowadzi, może zaw
 
 **Usunięcie** wymaga dwóch kroków: najpierw zawieś obszar roboczy, potem go usuń. Obszaru roboczego, od którego wdrożenie się zaczęło, nie można usunąć. Attricat usuwa wtedy w tle każdy rekord, schemat, plik, rozszerzenie, ustawienie i wpis dziennika obszaru roboczego oraz zapisane pliki i artefakty, które wskazują. Usuwanie przetrwa ponowne uruchomienie i przeczeka niedostępność magazynu obiektów, a API operatora pokazuje jego postęp. Zostaje tylko zapis, że obszar roboczy istniał, kiedy został usunięty i że usunął go operator, a jego identyfikatora nie można użyć ponownie.
 
-Konta są wspólne dla obszarów roboczych. Konto zostaje usunięte razem z obszarem roboczym tylko wtedy, gdy jego właściciel nie należy do żadnego innego obszaru roboczego i nie ma oczekującego zaproszenia do innego. Pozostali zachowują konta i tracą tylko członkostwo w usuniętym obszarze roboczym.
+Konta są wspólne dla obszarów roboczych. Konto zostaje usunięte razem z obszarem roboczym tylko wtedy, gdy jego właściciel nie należy do żadnego innego obszaru roboczego i nie ma oczekującego zaproszenia do innego. Pozostali zachowują konta i tracą tylko członkostwo w usuniętym obszarze roboczym. Każdy może też [usunąć własne konto](#usuwanie-konta).
 
 ## Dziennik audytu
 

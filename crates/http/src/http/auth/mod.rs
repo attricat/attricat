@@ -365,6 +365,7 @@ fn is_self_service_route(route: &str) -> bool {
             | LOGOUT_ROUTE
             | "/auth/renew"
             | "/auth/password"
+            | "/auth/account/delete"
             | "/auth/workspaces"
             | "/auth/workspaces/switch"
             | "/auth/two-step"

@@ -188,6 +188,7 @@ error_codes! {
     PasswordResetInvalid = "password_reset_invalid",
     PasswordSignInDisabled = "password_sign_in_disabled",
     AccountChangeRefused = "account_change_refused",
+    AccountSoleOwner = "account_sole_owner",
     PasswordTooLong = "password_too_long",
     PasswordTooShort = "password_too_short",
     PasswordUnchanged = "password_unchanged",
@@ -445,6 +446,11 @@ impl RepositoryError {
             Self::ContextCycle => plain(Unprocessable, Code::ContextCycle),
             Self::ContextInUse => plain(Unprocessable, Code::ContextInUse),
             Self::LastWorkspaceOwner => plain(Conflict, Code::LastWorkspaceOwner),
+            Self::AccountSoleOwner(workspaces) => plain(Conflict, Code::AccountSoleOwner)
+                .with_details(json!({
+                    "workspaces": workspaces,
+                    "workspace_names": super::account_erasure::workspace_names(workspaces),
+                })),
             Self::RolePermissionsRequired => plain(Unprocessable, Code::RolePermissionsRequired),
             Self::SavedSearchNameTaken => plain(Conflict, Code::SavedSearchNameTaken),
             Self::CatalogResetNotConfirmed => plain(Unprocessable, Code::CatalogResetNotConfirmed),

@@ -14,6 +14,20 @@ pub(crate) enum OperatorCommand {
     /// Workspaces of this deployment.
     #[command(subcommand)]
     Workspace(OperatorWorkspaceCommand),
+    /// People's accounts, which span workspaces.
+    #[command(subcommand)]
+    Account(OperatorAccountCommand),
+}
+
+#[derive(Subcommand)]
+pub(crate) enum OperatorAccountCommand {
+    /// Erase a person's account in every workspace, at their request. It
+    /// cannot be undone, and is refused while the account is a workspace's
+    /// only owner.
+    Erase {
+        /// The account's email address.
+        email: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -59,6 +73,7 @@ pub(crate) enum OperatorWorkspaceCommand {
 }
 
 const WORKSPACES_PATH: &str = "/operator/workspaces";
+const ACCOUNT_ERASE_PATH: &str = "/operator/accounts/erase";
 
 fn workspace_path(id: Uuid) -> String {
     format!("{WORKSPACES_PATH}/{}", segment(id))
@@ -68,7 +83,14 @@ pub(crate) async fn operator_command(
     api: &Api,
     command: OperatorCommand,
 ) -> Result<String, CliError> {
-    let OperatorCommand::Workspace(command) = command;
+    let command = match command {
+        OperatorCommand::Workspace(command) => command,
+        OperatorCommand::Account(OperatorAccountCommand::Erase { email }) => {
+            return api
+                .post_json(ACCOUNT_ERASE_PATH, json!({ "email": email }))
+                .await;
+        }
+    };
     match command {
         OperatorWorkspaceCommand::Create {
             id,

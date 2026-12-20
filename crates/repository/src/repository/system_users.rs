@@ -10,20 +10,20 @@ use super::{AttricatRepository, RepositoryError};
 /// The system user's display name in every workspace.
 pub const SYSTEM_USER_DISPLAY_NAME: &str = "Attricat";
 
-/// The domain of system users' addresses, under the reserved `.invalid`
-/// top-level domain.
-const SYSTEM_USER_EMAIL_DOMAIN: &str = "@attricat.invalid";
+/// The domain of addresses no person holds: system users' and erased
+/// accounts', under the reserved `.invalid` top-level domain.
+pub(super) const RESERVED_EMAIL_DOMAIN: &str = "@attricat.invalid";
 
 /// The system user's address: unique per workspace and, under the reserved
 /// `.invalid` top-level domain, never deliverable.
 pub fn system_user_email(workspace_id: Uuid) -> String {
-    format!("system+{workspace_id}{SYSTEM_USER_EMAIL_DOMAIN}")
+    format!("system+{workspace_id}{RESERVED_EMAIL_DOMAIN}")
 }
 
-/// Whether an address belongs to the domain reserved for system users, which
-/// no person may be created or invited with.
+/// Whether an address belongs to the reserved domain, which no person may be
+/// created or invited with.
 pub(super) fn is_reserved_email(email: &str) -> bool {
-    email.ends_with(SYSTEM_USER_EMAIL_DOMAIN)
+    email.ends_with(RESERVED_EMAIL_DOMAIN)
 }
 
 impl<S: super::RepositoryScope> AttricatRepository<S> {

@@ -20,3 +20,8 @@ export const tokenInputSchema = z.object({
   }),
   expires_at: z.string().datetime({ offset: true }).optional(),
 });
+
+/** `details` of the API's `account_sole_owner` refusal. */
+export const accountSoleOwnerDetailsSchema = z.object({
+  workspaces: z.array(z.object({ id: uuid, name: z.string() })),
+});

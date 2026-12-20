@@ -34,9 +34,9 @@ use super::{
 use crate::{
     account::validate_password,
     repository::{
-        AgentUsageReport, AttricatRepository, NewOperatorWorkspace, OperatorWorkspace,
-        OwnerInvitation, OwnerInvitationPolicy, RepositoryError, UsageLimits, WorkspaceControls,
-        WorkspaceDeletion, WorkspaceExport, WorkspaceSampleLogins,
+        AccountErasureActor, AgentUsageReport, AttricatRepository, NewOperatorWorkspace,
+        OperatorWorkspace, OwnerInvitation, OwnerInvitationPolicy, RepositoryError, UsageLimits,
+        WorkspaceControls, WorkspaceDeletion, WorkspaceExport, WorkspaceSampleLogins,
     },
 };
 use attricat_domain::states::WorkspaceState;
@@ -121,6 +121,7 @@ pub(super) fn routes(state: AppState) -> Router<AppState> {
             "/operator/workspaces/{workspace_id}/usage-limits",
             put(put_usage_limits),
         )
+        .route("/operator/accounts/erase", post(erase_account))
         .route(
             "/operator/solution-packs/catalog",
             get(operator_solution_packs::catalog),
@@ -644,6 +645,31 @@ async fn reset_member_two_step(
     workspace_repository(&state, workspace_id)
         .await?
         .reset_member_two_step(user_id)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EraseAccountRequest {
+    email: String,
+}
+
+/// Erases a person's account in every workspace, for a request the person
+/// cannot make themselves, such as one from somebody who can no longer sign
+/// in. Refused while the account is a workspace's only owner.
+async fn erase_account(
+    State(state): State<AppState>,
+    ApiJson(input): ApiJson<EraseAccountRequest>,
+) -> Result<StatusCode, ApiError> {
+    let user_id = state
+        .repository
+        .erasable_account_id(&input.email)
+        .await?
+        .ok_or_else(|| ApiError::not_found("account"))?;
+    state
+        .repository
+        .erase_account(user_id, AccountErasureActor::Operator)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }

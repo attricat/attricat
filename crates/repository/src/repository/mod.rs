@@ -88,6 +88,7 @@ where
     T::try_from(code).map_err(|error| sqlx::Error::Decode(Box::new(error)).into())
 }
 
+mod account_erasure;
 mod agent_settings;
 mod agent_usage;
 mod agents;
@@ -287,6 +288,7 @@ pub use workspace_exports::{
     WorkspaceExportRun, workspace_export_task_id,
 };
 
+pub use account_erasure::{AccountErasureActor, SolelyOwnedWorkspace, erased_account_email};
 pub use agents::{
     AgentRun, AgentRunEvent, AgentToolCall, ApprovalDecision, Conversation, ConversationMessage,
     ConversationScope, ProviderSnapshot,

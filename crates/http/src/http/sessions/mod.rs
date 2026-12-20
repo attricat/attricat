@@ -17,7 +17,9 @@ use crate::{
         ActionTokenSecret, LifecycleActionPurpose, SessionDigest, SessionSecret, validate_password,
     },
     constants::SESSION_LIFETIME_HOURS,
-    repository::{DiscoveredWorkspace, RepositoryError, STALE_PASSWORD_CREDENTIAL},
+    repository::{
+        AccountErasureActor, DiscoveredWorkspace, RepositoryError, STALE_PASSWORD_CREDENTIAL,
+    },
 };
 
 mod access;
@@ -67,6 +69,14 @@ pub(super) struct PasswordResetRequest {
 pub(super) struct PasswordChangeRequest {
     current_password: String,
     new_password: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct AccountDeletionRequest {
+    /// Required when the account has a password it may use here.
+    #[serde(default)]
+    current_password: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -554,6 +564,34 @@ pub(super) async fn clear_display_name(
         None,
     )
     .await
+}
+
+/// `POST /auth/account/delete`: erases the signed-in person's own account,
+/// in every workspace. Only a browser session may ask, under the rule for
+/// every account-wide change, and an account with a password proves it
+/// again, so a borrowed session cannot delete it. The account's sessions
+/// end with it, this one included.
+pub(super) async fn delete_account(
+    State(state): State<AppState>,
+    AuthenticatedPrincipal(user_id, _): AuthenticatedPrincipal,
+    session: AuthenticatedSession,
+    ActiveWorkspace(workspace_id): ActiveWorkspace,
+    ApiJson(request): ApiJson<AccountDeletionRequest>,
+) -> Result<Response, ApiError> {
+    super::demo::refuse_demo_account(&state, user_id, workspace_id).await?;
+    require_account_authority(&state, user_id, workspace_id, Some(Extension(session))).await?;
+    if state
+        .repository
+        .may_use_local_password(user_id, workspace_id)
+        .await?
+    {
+        verify_current_password(&state, user_id, request.current_password).await?;
+    }
+    state
+        .repository
+        .erase_account(user_id, AccountErasureActor::Account)
+        .await?;
+    Ok(clear_session_response(state.session_cookie_secure))
 }
 
 /// Display names are letters and digits in words separated by spaces, with no

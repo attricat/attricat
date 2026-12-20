@@ -437,6 +437,8 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         Ok(())
     }
 
+    /// The workspace's members. Erased accounts are left out: they kept an
+    /// inactive membership only so that what they did still names someone.
     pub async fn list_workspace_members(
         &self,
         actor_id: Uuid,
@@ -444,7 +446,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
     ) -> Result<Vec<WorkspaceMember>, RepositoryError> {
         self.require_member_permission(actor_id, workspace_id, Permission::MembersManage)
             .await?;
-        Ok(sqlx::query_as("SELECT m.id, m.user_id, u.email, u.display_name, avatar.id AS avatar_file_id, m.state, m.created_at, m.updated_at, EXISTS (SELECT 1 FROM external_identities e WHERE e.workspace_id = m.workspace_id AND e.user_id = m.user_id) AS identity_linked, coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'role_id', g.role_id, 'role_code', r.code, 'scope_type', g.scope_type, 'scope_target_id', g.scope_target_id) ORDER BY g.created_at) FILTER (WHERE g.id IS NOT NULL), '[]'::jsonb) AS grants FROM workspace_memberships m JOIN users u ON u.id = m.user_id LEFT JOIN files avatar ON m.state = 'active' AND avatar.workspace_id = m.workspace_id AND avatar.id = m.avatar_file_id AND avatar.purpose = 'avatar' AND avatar.status = 'ready' AND avatar.deleted_at IS NULL LEFT JOIN role_grants g ON g.membership_id = m.id AND g.workspace_id = m.workspace_id LEFT JOIN roles r ON r.id = g.role_id WHERE m.workspace_id = $1 GROUP BY m.id, u.id, avatar.id ORDER BY u.email").bind(workspace_id).fetch_all(&self.pool).await?)
+        Ok(sqlx::query_as("SELECT m.id, m.user_id, u.email, u.display_name, avatar.id AS avatar_file_id, m.state, m.created_at, m.updated_at, EXISTS (SELECT 1 FROM external_identities e WHERE e.workspace_id = m.workspace_id AND e.user_id = m.user_id) AS identity_linked, coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'role_id', g.role_id, 'role_code', r.code, 'scope_type', g.scope_type, 'scope_target_id', g.scope_target_id) ORDER BY g.created_at) FILTER (WHERE g.id IS NOT NULL), '[]'::jsonb) AS grants FROM workspace_memberships m JOIN users u ON u.id = m.user_id LEFT JOIN files avatar ON m.state = 'active' AND avatar.workspace_id = m.workspace_id AND avatar.id = m.avatar_file_id AND avatar.purpose = 'avatar' AND avatar.status = 'ready' AND avatar.deleted_at IS NULL LEFT JOIN role_grants g ON g.membership_id = m.id AND g.workspace_id = m.workspace_id LEFT JOIN roles r ON r.id = g.role_id WHERE m.workspace_id = $1 AND u.erased_at IS NULL GROUP BY m.id, u.id, avatar.id ORDER BY u.email").bind(workspace_id).fetch_all(&self.pool).await?)
     }
     pub async fn set_workspace_membership_state(
         &self,
@@ -519,7 +521,7 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
                 return Err(RepositoryError::LastWorkspaceOwner);
             }
         }
-        let user = sqlx::query("UPDATE workspace_memberships SET state = $1, updated_at = clock_timestamp() WHERE id = $2 AND workspace_id = $3 RETURNING user_id").bind(state.as_str()).bind(id).bind(workspace_id).fetch_optional(&mut *tx).await?;
+        let user = sqlx::query("UPDATE workspace_memberships SET state = $1, updated_at = clock_timestamp() WHERE id = $2 AND workspace_id = $3 AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = workspace_memberships.user_id AND u.erased_at IS NOT NULL) RETURNING user_id").bind(state.as_str()).bind(id).bind(workspace_id).fetch_optional(&mut *tx).await?;
         if let Some(user) = user {
             if state == MembershipState::Inactive {
                 let user_id: Uuid = user.try_get("user_id")?;

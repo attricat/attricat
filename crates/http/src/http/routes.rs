@@ -561,6 +561,7 @@ fn account_routes() -> Router<AppState> {
         .route("/auth/logout", post(sessions::logout))
         .route("/auth/renew", post(sessions::renew))
         .route("/auth/password", post(sessions::change_password))
+        .route("/auth/account/delete", post(sessions::delete_account))
         .route("/onboarding/complete", post(members::complete_onboarding))
         .route(
             "/personal-access-tokens",

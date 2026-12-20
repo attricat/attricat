@@ -10,7 +10,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { PencilIcon } from 'lucide-react';
+import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
@@ -26,6 +26,7 @@ import { fileStatuses, THUMBNAIL_POLLING_STATUSES } from '../files/constants';
 import { AvatarControls } from './AvatarControls';
 import { ChangeDisplayNameDialog } from './ChangeDisplayNameDialog';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
+import { DeleteAccountDialog } from './DeleteAccountDialog';
 import { ProfileSection } from './ProfileSection';
 import { SingleSignOnSection } from './SingleSignOnSection';
 import { TwoStepSection } from './TwoStepSection';
@@ -37,7 +38,9 @@ import {
   profileSkeletonWidth,
   profileValueSkeletonWidth,
 } from './constants';
+import { capabilities } from '../auth/capabilities';
 import { sessionOptions } from '../auth/queryOptions';
+import { useCan } from '../auth/useCan';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { Detail, DetailList } from '../../components/DetailList';
 
@@ -67,6 +70,8 @@ export const ProfilePage = () => {
   const name = personName(account?.display_name, account?.email);
   const [editingName, setEditingName] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const canManageWorkspace = useCan(capabilities.workspaceManage);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const avatar = account?.avatar;
   const avatarProcessing =
@@ -212,6 +217,32 @@ export const ProfilePage = () => {
         <TwoStepSection passwordAvailable={account.password_change_available} />
       )}
       <SingleSignOnSection />
+      <ProfileSection
+        description={t('profile.deleteAccountDescription')}
+        icon={Trash2Icon}
+        title={t('profile.deleteAccount')}
+      >
+        <Button
+          color="error"
+          disabled={!account}
+          onClick={() => setDeletingAccount(true)}
+          startIcon={<Trash2Icon />}
+          sx={{ alignSelf: 'flex-start' }}
+          variant="outlined"
+        >
+          {t('profile.deleteAccount')}
+        </Button>
+        {deletingAccount && account && (
+          <DeleteAccountDialog
+            email={account.email}
+            onClose={() => setDeletingAccount(false)}
+            managedWorkspaceId={
+              canManageWorkspace ? account.workspace_id : null
+            }
+            passwordAvailable={account.password_change_available}
+          />
+        )}
+      </ProfileSection>
     </Stack>
   );
 };

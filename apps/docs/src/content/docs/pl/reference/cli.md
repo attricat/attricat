@@ -551,9 +551,10 @@ acli operator workspace create --id <uuid> --name <nazwa> --login-identifier <id
 acli operator workspace get <id>
 acli operator workspace list [--limit <n>] [--offset <n>]
 acli operator workspace invite-owner <id> [--owner-email <email>] [--owner-display-name <nazwa>]
+acli operator account erase <email>
 ```
 
-Powtórz `create` z tymi samymi wartościami, aby dokończyć żądanie przerwane w połowie.
+Powtórz `create` z tymi samymi wartościami, aby dokończyć żądanie przerwane w połowie. `account erase` [usuwa konto osoby](/pl/operate/workspaces/#usuwanie-konta) ze wszystkich obszarów roboczych i nie można tego cofnąć.
 
 ### Operacje
 

@@ -120,6 +120,69 @@ provider says, and a personal token may have been issued by one, so when the acc
 is also an active member elsewhere, both get `403 account_change_refused`. A password
 session can still make the change.
 
+### Deleting an account
+
+`POST /auth/account/delete` erases the signed-in person's own account, and
+`POST /operator/accounts/erase` `{"email"}` does it for a person who cannot,
+such as one who can no longer sign in. Workspace administrators cannot: an
+account spans workspaces, so they deactivate a member instead.
+
+The self-service route takes a browser session only and follows the rule for
+account-wide changes above. An account with a password it may use in the
+workspace also sends `current_password`; wrong ones spend the budget of
+password changes. A demo account, and any account in a demo workspace, gets
+`403 disabled_in_demo`.
+
+What the person wrote and did belongs to the workspaces it happened in, and
+keeps pointing at the account. So `erase_account`
+(`crates/repository/src/repository/account_erasure.rs`) keeps the `users` row
+and removes, in one transaction, everything that identifies the person or lets
+the account in:
+
+- The row's address becomes `deleted+<user id>@attricat.invalid`, which is
+  under the reserved domain and so cannot be invited or sign in. The display
+  name, time zone, language, color mode and number format are cleared, the
+  state becomes `inactive`, and `erased_at` is set. The original address is
+  free for a new account, which shares nothing with the erased one.
+- The password, two-step login, recovery codes, provider links, browser
+  sessions, remembered browsers, pending sign-ins and command-line logins,
+  onboarding and reset links are deleted. Personal API tokens are revoked
+  rather than deleted, because agent runs name the token that started them.
+- Every membership becomes inactive and loses its roles, teams and avatar.
+  The membership row stays so that assignments, comments and history still
+  resolve to someone; the member list leaves erased accounts out, and such a
+  membership cannot be reactivated.
+- The person's notifications and private saved searches are deleted.
+  Invitations to their address are revoked if pending and renamed to the
+  placeholder address.
+
+Records, comments, agent conversations, searches saved for the workspace and
+audit entries stay, attributed to the placeholder, which the web app shows as
+**Deleted user**. The text of audit entries and comments is not rewritten, so
+an address someone typed there remains. A workspace keeps the address it was
+created for (`owner_email` in the operator API) until the workspace itself is
+deleted.
+
+Erasure is refused with `409 account_sole_owner` while the account is the only
+active owner of a workspace that is not being deleted, since nobody could then
+manage it. The owner transfers ownership first, or the operator deletes the
+workspace, which removes an account that belongs nowhere else. System users
+and demo sample accounts are not people's accounts and answer `404`.
+
+Attricat does not know who pays for a workspace: with `ATTRICAT_BILLING_URL`
+set, the subscription and its billing account live in another service and
+outlive the erased account. So the web app's dialog tells anyone with
+`workspace.manage` that billing is separate and links to it, and when the
+refusal names workspaces it links to each one's billing instead of repeating
+the generic message. Closing the billing account there is expected to delete
+the workspace through the operator API, which removes the owner's account
+with it. The service that bills must itself forget a payer who erased their
+Attricat account after handing the workspace on.
+
+Each workspace the account belonged to records `auth.account_delete`, with the
+account as actor, or `metadata.actor = "operator"` and no actor when the
+operator erased it.
+
 ### Offboarding
 
 Attricat is not told when a provider disables someone. New sign-ins stop at once,

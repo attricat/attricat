@@ -551,9 +551,10 @@ acli operator workspace create --id <uuid> --name <name> --login-identifier <ide
 acli operator workspace get <id>
 acli operator workspace list [--limit <n>] [--offset <n>]
 acli operator workspace invite-owner <id> [--owner-email <email>] [--owner-display-name <name>]
+acli operator account erase <email>
 ```
 
-Repeat `create` with the same values to finish a request that failed part way.
+Repeat `create` with the same values to finish a request that failed part way. `account erase` [deletes a person's account](/operate/workspaces/#deleting-your-account) in every workspace and cannot be undone.
 
 ### Operations
 

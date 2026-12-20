@@ -153,6 +153,22 @@ Your photo belongs to the current workspace: set one in each workspace you use. 
 
 Wrong current passwords count toward the same limit as failed sign-ins. The section is not shown if you sign in only through [single sign-on](#single-sign-on), or if the workspace lets only owners use a password and you are not one.
 
+### Deleting your account
+
+**Profile → Delete account** deletes your account in every workspace you belong to. It asks for your password, or, if you sign in only through [single sign-on](#single-sign-on), for your email address. It cannot be undone.
+
+- You are signed out everywhere. Your password, two-step login, single sign-on links, and personal API tokens stop working.
+- Your name, email address, avatar, preferences, notifications, and private saved searches are removed. Pending invitations to your address are withdrawn.
+- Records, comments, and other work you did stay in their workspaces, shown as done by **Deleted user**. So do the audit log's entries about what you did, and anything other people wrote that mentions you.
+
+You cannot delete your account while you are the only owner of a workspace. Transfer ownership to another member first, or ask whoever runs your Attricat to delete the workspace. If your account belongs to several workspaces and you signed in through single sign-on, sign in with your password to delete it.
+
+Where your Attricat bills workspaces, the account menu has **Billing**, and billing is kept apart from your account. Deleting your account does not cancel a subscription or close a billing account, so if you pay for a workspace, settle that under **Billing** first. If you are the workspace's only owner, closing the billing account there deletes the workspace, and your account with it unless it belongs to another workspace. To leave while the workspace carries on, hand both the ownership and the billing to someone else before you delete your account.
+
+Your email address is free again afterwards. Someone invited with it later gets a new account that has nothing to do with the old one.
+
+If you can no longer sign in, ask whoever runs your Attricat. They can delete an account with `acli operator account erase <email>` or the [operator API](/reference/api/#operator-api), under the same rules. Workspace administrators cannot delete an account, because it may belong to other workspaces; they deactivate the member under **Members** instead.
+
 ## Personal API tokens
 
 Scripts, the CLI, and integrations authenticate with personal API tokens. Create one under **Profile → Personal API tokens**, or with `acli token create`.
@@ -199,7 +215,7 @@ On a deployment with several workspaces, whoever runs it can suspend, resume, an
 
 **Deleting** takes two steps: suspend the workspace first, then delete it. The workspace the deployment started with cannot be deleted. Attricat then removes, in the background, every record, blueprint, file, extension, setting, and log entry of the workspace, and the stored files and artifacts they name. The deletion survives restarts and waits out object storage outages, and the operator API shows its progress. Only a record that the workspace existed, when it was deleted, and that the operator deleted it is kept, and its ID cannot be used again.
 
-Accounts are shared between workspaces. Someone's account is deleted with the workspace only when they belong to no other workspace and have no pending invitation to one. Everyone else keeps their account and loses only their membership in the deleted workspace.
+Accounts are shared between workspaces. Someone's account is deleted with the workspace only when they belong to no other workspace and have no pending invitation to one. Everyone else keeps their account and loses only their membership in the deleted workspace. A person can also [delete their own account](#deleting-your-account).
 
 ## Audit log
 

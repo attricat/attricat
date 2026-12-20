@@ -8,6 +8,7 @@
 
 mod support;
 
+mod account_erasure;
 mod agent_bulk_edits;
 mod agent_extension_actions;
 mod agent_stream_security;
