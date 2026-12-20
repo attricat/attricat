@@ -1314,6 +1314,20 @@
     "readOnly": "Możesz przeglądać kanały eksportu, ale nie możesz ich zmieniać. Zmiana wymaga uprawnienia do edycji kontekstów."
   },
   "blueprints": {
+    "quickAdd": {
+      "menuItem": "Dodaj pole",
+      "title": "Dodaj pole",
+      "description": "Pole zostanie dodane do schematu jako nowa opublikowana wersja, a istniejące rekordy zostaną do niej przeniesione. Ich dane się nie zmienią.",
+      "submit": "Dodaj pole",
+      "adding": "Dodawanie…",
+      "loading": "Wczytywanie schematu…",
+      "hasDraft": "Ten schemat ma szkic, który nie został jeszcze opublikowany. Opublikuj go lub odrzuć na stronie schematu, a potem dodaj pole.",
+      "unreadable": "Ten schemat można zmienić tylko w jego edytorze.",
+      "openBlueprint": "Otwórz schemat",
+      "done": "Dodano pole „{{field}}”.",
+      "running": "Dodano pole „{{field}}”. Istniejące rekordy są jeszcze przenoszone do nowej wersji i pojawią się po przeniesieniu.",
+      "blocked": "Dodano pole „{{field}}”, ale istniejących rekordów nie udało się automatycznie przenieść do nowej wersji. Otwórz schemat, aby je zmigrować."
+    },
     "review": {
       "title": "Zmiany względem wersji {{version}}",
       "summaryPending": "Podsumowanie atrybutów pojawi się, gdy definicja przejdzie kontrole zapisu.",

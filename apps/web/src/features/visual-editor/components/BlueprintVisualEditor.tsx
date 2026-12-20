@@ -14,20 +14,17 @@ import { BlueprintIcon } from '../../../components/systemIcons';
 import { blueprintKinds } from '../../blueprints/constants';
 import { attributeLabel } from '../../records/recordDisplay';
 import {
-  addAttribute,
   moveAttribute,
   removeAttribute,
   setRequired,
 } from '../definitionEdits';
-import { setDropdownFields } from '../viewEdits';
-import { appendListPath, insertBlock } from '../layoutEdits';
 import type { LayoutPath } from '../layoutModel';
-import { viewBlockTypes } from '../../views/schemas';
 import { blueprintEditorTabs, type BlueprintEditorTab } from '../editorPlace';
 import { useMixinLabels } from '../includedAttribute';
 import { parseVisualBlueprint, type BlueprintAttribute } from '../visualModel';
-import { definitionKeys, fieldKinds, type VisualViewName } from '../constants';
+import { definitionKeys, type VisualViewName } from '../constants';
 import { listItemIds } from '../listOrder';
+import { withNewAttribute } from '../newAttribute';
 import { AddAttributeDialog } from './AddAttributeDialog';
 import { AttributeRow } from './AttributeRow';
 import { AttributeSettings } from './AttributeSettings';
@@ -333,26 +330,7 @@ export const BlueprintVisualEditor = ({
         <AddAttributeDialog
           canRequire={isRecord && blueprint.recordSchemaReadable}
           onAdd={(attribute) => {
-            let next = addAttribute(definition, attribute);
-            // A record page layout shows the new attribute too.
-            const layout = blueprint.views.detail;
-            const appendTo =
-              layout && appendListPath(layout.type, layout.groups?.length ?? 0);
-            if (appendTo)
-              next = insertBlock(next, appendTo, {
-                field: attribute.code,
-                type:
-                  attribute.kind === fieldKinds.link
-                    ? viewBlockTypes.relationshipList
-                    : viewBlockTypes.field,
-              });
-            // A record needs a label in pickers; its first text is a good one.
-            if (
-              isRecord &&
-              !blueprint.views.dropdownOption?.fields.length &&
-              attribute.kind === fieldKinds.text
-            )
-              next = setDropdownFields(next, [attribute.code]);
+            const next = withNewAttribute(definition, blueprint, attribute);
             onChange(next);
             onExpandedChange(
               (current) => new Set([...current, attribute.code]),

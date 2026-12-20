@@ -7,7 +7,7 @@ description: Znajduj rekordy za pomocą wyszukiwania, filtrów, faset relacji i 
 
 ## Wybierz, co chcesz przeglądać
 
-Wybierz schemat z selektora, w którym wpisanie fragmentu nazwy lub kodu zawęża listę, lub ze skrótu na pasku bocznym. Administratorzy obszaru roboczego decydują, które schematy pojawiają się jako skróty na pasku bocznym, i mogą grupować je w sekcje. Sekcje są początkowo zwinięte; wybierz nazwę sekcji, aby ją rozwinąć, co zwija sekcję rozwiniętą wcześniej. Przeglądarka zapamiętuje ostatnio rozwiniętą sekcję.
+Wybierz schemat z selektora, w którym wpisanie fragmentu nazwy lub kodu zawęża listę, lub ze skrótu na pasku bocznym. Dopóki administrator nie skonfiguruje skrótów, pasek boczny i pulpit pokazują wszystkie schematy, które możesz odczytać. **Szukaj** w nawigacji lub Ctrl+K (⌘K) otwiera paletę, która przechodzi do strony lub schematu, zaczyna nowy rekord albo szuka wpisanego tekstu we wszystkich rekordach. Administratorzy obszaru roboczego decydują, które schematy pojawiają się jako skróty na pasku bocznym, i mogą grupować je w sekcje. Sekcje są początkowo zwinięte; wybierz nazwę sekcji, aby ją rozwinąć, co zwija sekcję rozwiniętą wcześniej. Przeglądarka zapamiętuje ostatnio rozwiniętą sekcję.
 
 ### Pulpit
 
@@ -25,7 +25,7 @@ Selektor **Zakres wersji** określa, które wersje schematu widzisz:
 
 ## Wyszukiwanie
 
-Wpisz tekst w polu wyszukiwania i naciśnij Enter. Zwykły termin, taki jak `linen`, dopasowuje wartości własnych atrybutów wybranego schematu. Nie przeszukuje powiązanych rekordów.
+Wpisz tekst w polu wyszukiwania. Wyniki pojawiają się, gdy przerwiesz pisanie; Enter lub **Szukaj** uruchamia wyszukiwanie od razu. Zwykły termin, taki jak `linen`, dopasowuje wartości własnych atrybutów wybranego schematu. Nie przeszukuje powiązanych rekordów.
 
 Aby wyszukiwać szerzej, dodaj kwalifikator do terminu:
 
@@ -152,6 +152,12 @@ Wykonanie akcji tworzy zadanie działające w tle. Możesz zamknąć okno lub op
 
 Twoje wykonania widzisz tylko Ty oraz członkowie zarządzający rozszerzeniami. Wyniki możesz pobrać tylko wtedy, gdy nadal masz dostęp do odczytu każdego rekordu z wykonania. Wyniki są dostępne po zakończeniu wykonania i przechowywane przez 30 dni.
 
+## Dodawanie pola
+
+Jeśli możesz zmieniać schemat, **Akcje → Dodaj pole** dodaje pole bez opuszczania listy. Podaj etykietę i wybierz, co pole przechowuje; Attricat zapisze następną wersję schematu, opublikuje ją i przeniesie do niej istniejące rekordy, a pole pojawi się na stronie rekordu oraz, gdy tabela ma skonfigurowane kolumny, jako kolumna. Dane rekordów się nie zmieniają.
+
+Pole dodane w ten sposób jest opcjonalne. Aby je uczynić wymaganym, ustawić wartość domyślną lub zmienić cokolwiek innego, otwórz schemat z tego samego menu. Schemat z nieopublikowanym szkicem jest tam kierowany najpierw, aby szkic został świadomie opublikowany lub odrzucony. Zobacz [Wersje i migracja](/pl/builders/revisions/).
+
 ## Otwieranie rekordu
 
-Kliknij wynik, aby otworzyć jego podgląd. Stamtąd możesz edytować rekord, zobaczyć jego historię lub otworzyć powiązane rekordy; **Szczegóły** obok relacji jednokrotnego wyboru pokazują wartości powiązanego rekordu także w podglądzie. Zobacz [Praca z rekordami](/pl/guides/records/).
+Kliknij wynik, aby otworzyć jego podgląd. W panelu obok wyników klawisze **J** i **K** albo strzałki w jego nagłówku otwierają następny i poprzedni wynik. Stamtąd możesz edytować rekord, zobaczyć jego historię lub otworzyć powiązane rekordy; **Szczegóły** obok relacji jednokrotnego wyboru pokazują wartości powiązanego rekordu także w podglądzie. Zobacz [Praca z rekordami](/pl/guides/records/).

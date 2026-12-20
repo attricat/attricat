@@ -6,7 +6,7 @@ import {
   Stack,
   TextField,
 } from '@mui/material';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormDialog } from '../../../components/FormDialog';
 import { IconLabel } from '../../../components/IconLabel';
@@ -25,7 +25,7 @@ import {
 } from '../../records/fieldKindIcons';
 import { TargetBlueprintsField } from './TargetBlueprintsField';
 
-type NewAttribute = {
+export type NewAttribute = {
   code: string;
   kind: PickableFieldKind;
   name: string;
@@ -39,15 +39,28 @@ type NewAttribute = {
  */
 export const AddAttributeDialog = ({
   canRequire,
+  description,
+  error,
+  isPending = false,
   onAdd,
   onClose,
+  submitLabel,
   takenCodes,
+  title,
 }: {
   /** Whether the blueprint can require values, as record blueprints can. */
   canRequire: boolean;
+  /** Says what adding does when it does more than change a draft. */
+  description?: ReactNode;
+  /** Why adding failed, when the caller saves at once. */
+  error?: Error | null;
+  /** The caller is saving the attribute; the dialog stays open meanwhile. */
+  isPending?: boolean;
   onAdd: (attribute: NewAttribute) => void;
   onClose: () => void;
+  submitLabel?: ReactNode;
   takenCodes: ReadonlySet<string>;
+  title?: ReactNode;
 }) => {
   const { t } = useTranslation();
   const [name, setName] = useState('');
@@ -71,7 +84,9 @@ export const AddAttributeDialog = ({
 
   return (
     <FormDialog
-      isPending={false}
+      description={description}
+      error={error}
+      isPending={isPending}
       onClose={onClose}
       onSubmit={() => {
         setSubmitted(true);
@@ -89,10 +104,10 @@ export const AddAttributeDialog = ({
           },
         });
       }}
-      submitLabel={t('blueprintVisual.addDialog.submit')}
-      title={t('blueprintVisual.addDialog.title')}
+      submitLabel={submitLabel ?? t('blueprintVisual.addDialog.submit')}
+      title={title ?? t('blueprintVisual.addDialog.title')}
     >
-      <Stack spacing={2.5} sx={{ pt: 1 }}>
+      <Stack spacing={2.5} sx={{ pt: description ? 2.5 : 1 }}>
         <TextField
           error={submitted && Boolean(nameProblem)}
           helperText={

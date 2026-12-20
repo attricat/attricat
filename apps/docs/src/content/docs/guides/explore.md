@@ -7,7 +7,7 @@ The **Record explorer** lists the records of one blueprint at a time, or a previ
 
 ## Choose what to browse
 
-Pick a blueprint from the selector, where typing part of a name or code narrows the list, or from a shortcut in the sidebar. Workspace administrators decide which blueprints appear as sidebar shortcuts and may group them into sections. Sections start collapsed; select a section's name to open it, which closes the section that was open. Your browser remembers the last section you opened.
+Pick a blueprint from the selector, where typing part of a name or code narrows the list, or from a shortcut in the sidebar. Until an administrator sets shortcuts up, the sidebar and the dashboard list every blueprint you can read. **Search** in the navigation, or Ctrl+K (⌘K), opens a palette that jumps to a page or a blueprint, starts a new record, or searches every record for what you type. Workspace administrators decide which blueprints appear as sidebar shortcuts and may group them into sections. Sections start collapsed; select a section's name to open it, which closes the section that was open. Your browser remembers the last section you opened.
 
 ### Dashboard
 
@@ -25,7 +25,7 @@ The **Version scope** selector controls which blueprint revisions you see:
 
 ## Search
 
-Type in the search box and press Enter. A plain term such as `linen` matches values on the chosen blueprint's own attributes. It does not look inside related records.
+Type in the search box. Results follow once you pause; Enter or **Search** runs the search at once. A plain term such as `linen` matches values on the chosen blueprint's own attributes. It does not look inside related records.
 
 To search further, qualify the term:
 
@@ -152,6 +152,12 @@ Starting the action creates a run in the background. You can close the dialog or
 
 Only you, and workspace members who manage extensions, can see your runs. You can download results only while you can still read every record in the run. Results become available when the run completes and are kept for 30 days.
 
+## Add a field
+
+If you may change the blueprint, **Actions → Add field** adds a field without leaving the list. Give it a label and choose what it holds; Attricat saves the blueprint's next revision, publishes it and moves the existing records to it, and the field appears on the record page and, where the table has configured columns, as a column. Nothing the records hold changes.
+
+A field added this way is optional. To require it, set a default or change anything else, open the blueprint from the same menu. A blueprint with an unpublished draft is sent there first, so the draft is published or discarded on purpose. See [Revisions and migration](/builders/revisions/).
+
 ## Open a record
 
-Click a result to open its preview. From there you can edit it, see its history, or open related records; **Details** next to a single-select relationship shows the linked record's values in the preview too. See [Work with records](/guides/records/).
+Click a result to open its preview. In the panel beside the results, **J** and **K**, or the arrows in its header, open the next and the previous result. From there you can edit it, see its history, or open related records; **Details** next to a single-select relationship shows the linked record's values in the preview too. See [Work with records](/guides/records/).

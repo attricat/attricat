@@ -1246,6 +1246,20 @@
     "readOnly": "You can view export channels but not change them. Changing them needs permission to edit contexts."
   },
   "blueprints": {
+    "quickAdd": {
+      "menuItem": "Add field",
+      "title": "Add field",
+      "description": "The field is added to the blueprint as a new published version, and existing records move to it. Nothing they hold changes.",
+      "submit": "Add field",
+      "adding": "Adding…",
+      "loading": "Loading the blueprint…",
+      "hasDraft": "This blueprint has a draft that is not published yet. Publish or discard it on the blueprint page, then add the field.",
+      "unreadable": "This blueprint can only be changed in its editor.",
+      "openBlueprint": "Open blueprint",
+      "done": "“{{field}}” was added.",
+      "running": "“{{field}}” was added. Existing records are still moving to the new version and show up as they arrive.",
+      "blocked": "“{{field}}” was added, but existing records could not move to the new version on their own. Open the blueprint to migrate them."
+    },
     "review": {
       "title": "Changes from version {{version}}",
       "summaryPending": "The attribute summary appears once the definition passes the save checks.",
