@@ -12,6 +12,8 @@ export const maximumSystemTagFilters = 20;
 export const systemTagSearchDebounceMs = 250;
 /** How long listed tag counts stay fresh while the filter is reopened. */
 export const systemTagFacetStaleTimeMs = 30_000;
+/** How long typing in the query field pauses before the search runs. */
+export const searchAsYouTypeDelayMs = 350;
 export const maximumAgentSelection = 50;
 export const maximumAgentInstructionsLength = 1_000;
 export const maximumAgentConversationBlueprintNameLength = 120;

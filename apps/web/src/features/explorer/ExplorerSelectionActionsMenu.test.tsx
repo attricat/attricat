@@ -22,6 +22,7 @@ describe('ExplorerSelectionActionsMenu', () => {
     render(
       <ExplorerSelectionActionsMenu
         extensionActions={<MenuItem>More actions…</MenuItem>}
+        selectedCount={1}
         onSaveAsSearch={vi.fn()}
         onSendToAgent={vi.fn()}
       />,
@@ -46,6 +47,7 @@ describe('ExplorerSelectionActionsMenu', () => {
     const onSendToAgent = vi.fn();
     render(
       <ExplorerSelectionActionsMenu
+        selectedCount={1}
         onSaveAsSearch={vi.fn()}
         onSendToAgent={onSendToAgent}
       />,
@@ -59,5 +61,34 @@ describe('ExplorerSelectionActionsMenu', () => {
     ).toBe('true');
     access.canRun = false;
     access.unavailableReason = undefined;
+  });
+
+  it('offers deleting the selection only when it is passed', async () => {
+    const user = userEvent.setup();
+    const onDelete = vi.fn();
+    const { rerender } = render(
+      <ExplorerSelectionActionsMenu
+        selectedCount={2}
+        onSaveAsSearch={vi.fn()}
+        onSendToAgent={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(
+      screen.queryByRole('menuitem', { name: 'Delete 2 records' }),
+    ).toBeNull();
+
+    rerender(
+      <ExplorerSelectionActionsMenu
+        selectedCount={2}
+        onDelete={onDelete}
+        onSaveAsSearch={vi.fn()}
+        onSendToAgent={vi.fn()}
+      />,
+    );
+    await user.click(
+      screen.getByRole('menuitem', { name: 'Delete 2 records' }),
+    );
+    expect(onDelete).toHaveBeenCalledOnce();
   });
 });

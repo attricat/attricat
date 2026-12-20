@@ -137,6 +137,8 @@ Menu **Akcje** działa na zaznaczeniu:
 
 - **Wyślij do rozmowy z agentem** wysyła rekordy do [rozmowy z agentem](/pl/guides/agents/) wraz z instrukcjami.
 - **Utwórz zapisane wyszukiwanie** zapisuje wyszukiwanie obejmujące dokładnie te rekordy.
+- **Eksportuj do CSV** zapisuje zaznaczone rekordy w pliku, który czyta import.
+- **Usuń N rekordów** usuwa je po potwierdzeniu, jeśli masz uprawnienie do usuwania rekordów. Usuwane są wszystkie albo żaden: gdy któregoś nie można usunąć, okno podaje powód.
 - Zainstalowane rozszerzenia mogą dodać własne działania zbiorcze.
 
 **Wybór zaawansowany…** w polu relacji otwiera Przeglądarkę w nowej karcie, aby wybrać cele; zobacz [Relacje](/pl/guides/records/#relacje). Ta karta zaczyna w trybie zaznaczania dla schematu docelowego, a pasek nad tabelą przekazuje zaznaczone rekordy przyciskiem **Dodaj zaznaczone rekordy**, a **Utwórz** dodaje do zaznaczenia nowy rekord. Zapisywanie zaznaczenia jako wyszukiwania, wysyłanie go do agenta i inne akcje na zaznaczeniu nie są tam dostępne, a karta, także otwarty z niej formularz rekordu, nie pokazuje bocznej nawigacji aplikacji.

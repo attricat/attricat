@@ -1,5 +1,5 @@
 import { Tooltip } from '@mui/material';
-import { ChevronDownIcon } from 'lucide-react';
+import { ChevronDownIcon, Trash2Icon } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu } from '../../components/ActionsMenu';
@@ -10,18 +10,28 @@ import { capabilities } from '../auth/capabilities';
 import { ActionMenuCloseContext } from '../extensions/actions';
 import { ActionMenuItem } from '../../components/ActionMenuItem';
 import { useActionMenuAnchor } from '../extensions/useActionMenuAnchor';
+import { ExportRecordsMenuItem } from '../record-imports/ExportRecordsMenuItem';
+import type { RecordSearchScope } from '../records/api';
 
 type Props = {
   /** Extension actions for the selection, rendered as menu items. */
   extensionActions?: ReactNode;
+  /** A search for exactly the selected records, to save them as CSV. */
+  exportScope?: RecordSearchScope;
+  /** Deletes the selection; left out when the person may not delete. */
+  onDelete?: () => void;
   onSaveAsSearch: () => void;
   onSendToAgent: () => void;
+  selectedCount: number;
 };
 
 export const ExplorerSelectionActionsMenu = ({
   extensionActions,
+  exportScope,
+  onDelete,
   onSaveAsSearch,
   onSendToAgent,
+  selectedCount,
 }: Props) => {
   const { t } = useTranslation();
   const canSendToAgent = useCan(capabilities.agentsRun);
@@ -69,9 +79,24 @@ export const ExplorerSelectionActionsMenu = ({
       >
         {t('explorer.saveSelectionAsSearch')}
       </ActionMenuItem>
+      {exportScope && (
+        <ExportRecordsMenuItem onDone={close} scope={exportScope} selection />
+      )}
       <ActionMenuCloseContext value={close}>
         {extensionActions}
       </ActionMenuCloseContext>
+      {onDelete && (
+        <ActionMenuItem
+          icon={Trash2Icon}
+          onClick={() => {
+            close();
+            onDelete();
+          }}
+          tone="destructive"
+        >
+          {t('records.deleteRecords', { count: selectedCount })}
+        </ActionMenuItem>
+      )}
     </ActionsMenu>
   );
 };

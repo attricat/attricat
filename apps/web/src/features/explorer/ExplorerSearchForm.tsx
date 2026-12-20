@@ -14,8 +14,10 @@ import {
   useTheme,
 } from '@mui/material';
 import {
+  useCallback,
   useEffect,
   useId,
+  useRef,
   useState,
   type ReactNode,
   type RefObject,
@@ -70,7 +72,11 @@ type Props = {
   revisionsLoading?: boolean;
   search: ExplorerSearch;
   onRetryRevisions?: () => void;
-  onSubmit: (value: ExplorerSearch) => void;
+  /**
+   * Runs a search. `replace` marks one that followed typing, which should
+   * replace the history entry instead of adding one for every pause.
+   */
+  onSubmit: (value: ExplorerSearch, options?: { replace: boolean }) => void;
   lockedBlueprint?: boolean;
   /** Applies a blueprint choice at once instead of on submit. */
   onBlueprintChange?: (blueprint: string) => void;
@@ -116,9 +122,12 @@ export const ExplorerSearchForm = ({
   const scopePopoverId = useId();
   const [queryErrorContainer, setQueryErrorContainer] =
     useState<HTMLElement | null>(null);
-  const submitValues = (value: SearchFormValues) => {
+  const submitValues = (
+    value: SearchFormValues,
+    options?: { replace: boolean },
+  ) => {
     const historicalVersion = Number(value.versionScope);
-    onSubmit({
+    const next = {
       blueprint: value.blueprint || undefined,
       ...(value.versionScope === versionScopes.all
         ? { allVersions: true }
@@ -126,20 +135,39 @@ export const ExplorerSearchForm = ({
           ? { version: historicalVersion }
           : {}),
       query: value.query || undefined,
-    });
+    };
+    if (options) onSubmit(next, options);
+    else onSubmit(next);
   };
+  // The query a pause in typing searched for. When the URL catches up with
+  // it, the field keeps what has been typed since.
+  const settledQuery = useRef<string | undefined>(undefined);
+  const submitRef = useRef(submitValues);
+  useEffect(() => {
+    submitRef.current = submitValues;
+  });
   const form = useForm({
     defaultValues: searchFormValues(search, currentVersion),
     onSubmit: ({ value }) => submitValues(value),
   });
 
+  const settleQuery = useCallback(
+    (query: string) => {
+      settledQuery.current = query;
+      submitRef.current({ ...form.state.values, query }, { replace: true });
+    },
+    [form],
+  );
+
   useEffect(() => {
+    const typedSince = settledQuery.current === (search.query ?? '');
+    settledQuery.current = undefined;
     form.reset(
       searchFormValues(
         {
           allVersions: search.allVersions,
           blueprint: search.blueprint,
-          query: search.query,
+          query: typedSince ? form.state.values.query : search.query,
           version: search.version,
         },
         currentVersion,
@@ -258,8 +286,10 @@ export const ExplorerSearchForm = ({
             <ExplorerQueryInput
               blueprint={blueprintSchema}
               blueprints={blueprints}
+              committedValue={search.query ?? ''}
               errorContainer={queryErrorContainer}
               onChange={field.handleChange}
+              onSettle={settleQuery}
               onShowSyntax={setSyntaxAnchor}
               queryInputRef={queryInputRef}
               value={field.state.value}

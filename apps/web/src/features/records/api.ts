@@ -15,6 +15,7 @@ import type {
 } from './schemas';
 import {
   CSV_SEPARATOR_PARAM,
+  recordBatchOperations,
   RECORD_CHANGES_PAGE_SIZE,
   RECORD_SEARCH_PAGE_SIZE,
   type RelationshipMatch,
@@ -54,6 +55,8 @@ import {
   recordsPublicationsResponseSchema,
   recordBatchCreateRequestSchema,
   recordBatchCreateResponseSchema,
+  recordBatchDeleteRequestSchema,
+  recordBatchDeleteResponseSchema,
 } from './schemas';
 
 import { uuidSegment, versionSegment } from '../../api/pathSegments';
@@ -348,6 +351,21 @@ export const createRecords = (
     jsonRequest('POST', payload),
   );
 };
+/** Deletes several records at once: either all of them, or none. */
+export const deleteRecords = (ids: readonly string[]) =>
+  request(
+    '/api/v1/records/batch',
+    recordBatchDeleteResponseSchema,
+    jsonRequest(
+      'POST',
+      recordBatchDeleteRequestSchema.parse({
+        operations: ids.map((record_id) => ({
+          op: recordBatchOperations.delete,
+          record_id,
+        })),
+      }),
+    ),
+  );
 export const deleteRecord = (id: string) =>
   requestNoContent(`/api/records/${uuidSegment(id)}`, {
     method: 'DELETE',

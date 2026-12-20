@@ -126,7 +126,10 @@ export const MAX_RELATIONSHIP_PICKER_SELECTION = 50;
 export const MAX_RECORD_BATCH_OPERATIONS = 50;
 
 /** The `op` of a record batch operation (`POST /v1/records/batch`). */
-export const recordBatchOperations = { create: 'create' } as const;
+export const recordBatchOperations = {
+  create: 'create',
+  delete: 'delete',
+} as const;
 
 /**
  * How many records an Explorer tab opened from a relationship picker

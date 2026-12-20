@@ -687,6 +687,10 @@
     "extensionActions": "More actions…",
     "recordActions": "Actions",
     "deleteRecordConfirmation": "Delete this record? It will disappear from searches and previews, but its history will be retained.",
+    "deleteRecords_one": "Delete {{count}} record",
+    "deleteRecords_other": "Delete {{count}} records",
+    "deleteRecordsConfirmation_one": "Delete the selected record? It will disappear from searches and previews, but its history will be retained.",
+    "deleteRecordsConfirmation_other": "Delete the {{count}} selected records? They will disappear from searches and previews, but their history will be retained. If one of them cannot be deleted, none are.",
     "duplicateRecordConfirmation": "Create a copy of this record with its values, relationships, and files? Unique key values are left out; fill them in on the copy.",
     "duplicateOwnedRecords_one": "The record that is part of it is copied too: {{records}}.",
     "duplicateOwnedRecords_other": "The {{count}} records that are part of it are copied too: {{records}}.",
@@ -1144,6 +1148,7 @@
     "export": "Export to CSV",
     "exporting": "Exporting…",
     "exportHint": "The records the search finds, in the format import reads",
+    "exportSelectionHint": "The selected records, in the format import reads",
     "discard": "Discard file",
     "upload": {
       "title": "Choose a file",

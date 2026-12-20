@@ -13,15 +13,18 @@ import { csvSeparatorFor } from './csvSeparator';
 const CSV_EXTENSION = '.csv';
 
 /**
- * Saves every record the current search finds as a CSV file that an import
- * reads back.
+ * Saves every record the `scope` search finds as a CSV file that an import
+ * reads back: the current search, or with `selection` the selected records.
  */
 export const ExportRecordsMenuItem = ({
   onDone,
   scope,
+  selection = false,
 }: {
   onDone: () => void;
   scope: RecordSearchScope;
+  /** The scope names selected records, not what a search finds. */
+  selection?: boolean;
 }) => {
   const { t } = useTranslation();
   const { show } = useToast();
@@ -44,7 +47,11 @@ export const ExportRecordsMenuItem = ({
       disabled={exportRecords.isPending}
       icon={DownloadIcon}
       onClick={() => exportRecords.mutate()}
-      secondary={t('recordImports.exportHint')}
+      secondary={t(
+        selection
+          ? 'recordImports.exportSelectionHint'
+          : 'recordImports.exportHint',
+      )}
     >
       {exportRecords.isPending
         ? t('recordImports.exporting')

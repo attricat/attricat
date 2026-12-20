@@ -31,10 +31,11 @@ export const useExplorerSearchActions = (
   const queryClient = useQueryClient();
   const canReadRules = useCan(capabilities.rulesRead);
   // The record side panel stays open while the search changes.
-  const go = (nextSearch: ExplorerSearch) =>
+  const go = (nextSearch: ExplorerSearch, replace = false) =>
     void navigate({
       to: navigationRoutes.explore,
       search: ({ record }) => ({ ...nextSearch, record }),
+      replace,
     });
 
   const setAttributeFilters = (attributeFilters: AttributeFilter[]) =>
@@ -135,7 +136,8 @@ export const useExplorerSearchActions = (
       }),
     toggleSort: (field: string) =>
       go({ ...search, sort: toggledSort(search.sort, field) }),
-    submit: (value: ExplorerSearch) => {
+    /** `replace` keeps searches that follow typing out of the history. */
+    submit: (value: ExplorerSearch, options?: { replace: boolean }) => {
       const { nextSearch } = submittedExplorerSearch(
         search,
         value,
@@ -153,7 +155,7 @@ export const useExplorerSearchActions = (
           canReadRules,
         ),
       });
-      go(nextSearch);
+      go(nextSearch, options?.replace);
     },
   };
 };

@@ -14,6 +14,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import type { BlueprintWithAttributes, RecordItem } from '../records/api';
 import { DeleteRecordDialog } from '../records/components/DeleteRecordDialog';
+import { DeleteRecordsDialog } from '../records/components/DeleteRecordsDialog';
 import { DuplicateRecordDialog } from '../records/components/DuplicateRecordDialog';
 import { useRecordBlueprintRevision } from '../records/useRecordPreviewData';
 import {
@@ -22,6 +23,7 @@ import {
   resultRowOverscan,
 } from './constants';
 import { ExplorerSortContext } from './explorerSortContext';
+import { recordIdsQuery } from './querySyntax';
 import { RecordActionsMenu } from './RecordActionsMenu';
 import { useRelationshipPickerSession } from './relationshipPickerSession';
 import {
@@ -131,6 +133,7 @@ export const ExplorerResultsTable = ({
   const picking = useRelationshipPickerSession() !== null;
   const navigate = useNavigate();
   const [deleteRecordId, setDeleteRecordId] = useState<string | null>(null);
+  const [deleteSelection, setDeleteSelection] = useState<string[] | null>(null);
   const [duplicateRecordId, setDuplicateRecordId] = useState<string | null>(
     null,
   );
@@ -196,6 +199,9 @@ export const ExplorerResultsTable = ({
     activeActionRecord?.id,
   );
   const canCreateRecords = useCan(capabilities.recordsWrite);
+  // Offered to those who may delete any record; the server still checks
+  // each selected one.
+  const canDeleteSelection = useCan(capabilities.recordsDelete);
   const {
     error,
     publicationsByRecordId,
@@ -272,6 +278,22 @@ export const ExplorerResultsTable = ({
           onSendSelection={() =>
             setAgentSelection([...selection.selectedItems])
           }
+          onDeleteSelection={
+            canDeleteSelection && !picking
+              ? () =>
+                  setDeleteSelection(
+                    selection.selectedItems.map((record) => record.id),
+                  )
+              : undefined
+          }
+          selectionExportScope={{
+            blueprint: blueprint.blueprint.code,
+            contextCode: publicationContextCode,
+            // No version: the selection may span revisions.
+            query: recordIdsQuery(
+              selection.selectedItems.map((record) => record.id),
+            ),
+          }}
           onOpenColumnPreferences={() => {
             setColumnPreferencesLoaded(true);
             setColumnPreferencesOpen(true);
@@ -365,6 +387,16 @@ export const ExplorerResultsTable = ({
             onDeleted={() => {
               selection.removeRecord(deleteRecordId);
               setDeleteRecordId(null);
+            }}
+          />
+        )}
+        {deleteSelection && (
+          <DeleteRecordsDialog
+            recordIds={deleteSelection}
+            onClose={() => setDeleteSelection(null)}
+            onDeleted={() => {
+              selection.clearSelection();
+              setDeleteSelection(null);
             }}
           />
         )}

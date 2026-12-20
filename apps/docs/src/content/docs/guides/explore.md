@@ -137,6 +137,8 @@ The **Actions** menu works on the selection:
 
 - **Send to agent conversation** sends the records to an [agent conversation](/guides/agents/) with instructions.
 - **Create saved search** saves a search that matches exactly these records.
+- **Export to CSV** saves the selected records as a file that import reads.
+- **Delete N records** deletes them after you confirm, if you may delete records. Either all are deleted or none: when one cannot be deleted, the dialog says why.
 - Installed extensions can add their own bulk actions.
 
 A relationship field's **Advanced selection…** opens the Explorer in a new tab to choose its targets; see [Relationships](/guides/records/#relationships). That tab starts in selection mode for the target blueprint, and a bar above the table sends the selected records back with **Use selected records**, and **Create** adds a new record to the selection. Saving the selection as a search, sending it to an agent, and other selection actions are not offered there, and the tab, including a record form opened from it, leaves out the app's side navigation.

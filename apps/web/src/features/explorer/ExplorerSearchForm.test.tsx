@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render as renderElement, screen } from '@testing-library/react';
+import {
+  render as renderElement,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import '../../i18n';
 import type { ReactElement, ReactNode } from 'react';
 import type { Blueprint, BlueprintWithAttributes } from '../records/api';
+import { searchAsYouTypeDelayMs } from './constants';
 import { ExplorerSearchForm } from './ExplorerSearchForm';
 
 const revisions = [
@@ -507,6 +512,34 @@ describe('ExplorerSearchForm query autocomplete', () => {
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ query: 'title:linen' }),
     );
+  });
+
+  it('searches once typing pauses, without adding a history entry', async () => {
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    renderQuery(onSubmit);
+
+    await user.type(screen.getByRole('combobox', { name: 'Query' }), 'linen');
+    expect(onSubmit).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ query: 'linen' }),
+        { replace: true },
+      ),
+    );
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the value of a term that is still being typed', async () => {
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    renderQuery(onSubmit);
+
+    await user.type(screen.getByRole('combobox', { name: 'Query' }), 'sku:');
+    await new Promise((resolve) =>
+      setTimeout(resolve, searchAsYouTypeDelayMs * 2),
+    );
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it('explains unknown fields', async () => {

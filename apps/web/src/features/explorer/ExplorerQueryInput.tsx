@@ -10,6 +10,7 @@ import {
 } from '@mui/material';
 import { CircleQuestionMarkIcon } from 'lucide-react';
 import {
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -28,7 +29,10 @@ import { useSuggestionListbox } from '../../components/useSuggestionListbox';
 import { compactIconSize, smallIconSize } from '../../components/iconSizes';
 import type { Blueprint, BlueprintWithAttributes } from '../records/api';
 import { isNumericValueType } from '../records/valueTypes';
-import { querySuggestionListMaxHeight } from './constants';
+import {
+  querySuggestionListMaxHeight,
+  searchAsYouTypeDelayMs,
+} from './constants';
 import {
   firstQueryError,
   highlightQuery,
@@ -52,6 +56,13 @@ import { useCursorPlacement } from '../../components/useCursorPlacement';
 type Props = {
   value: string;
   onChange: (value: string) => void;
+  /** The query the shown results answer; a different valid one is settled. */
+  committedValue?: string;
+  /**
+   * Called with a valid query that differs from `committedValue` once typing
+   * pauses, so results follow the query without pressing Search.
+   */
+  onSettle?: (value: string) => void;
   /** Selected blueprint schema; highlighting and completion need it. */
   blueprint?: BlueprintWithAttributes;
   blueprints: Blueprint[];
@@ -68,6 +79,8 @@ type Props = {
 export const ExplorerQueryInput = ({
   value,
   onChange,
+  committedValue,
+  onSettle,
   blueprint,
   blueprints,
   onShowSyntax,
@@ -90,6 +103,13 @@ export const ExplorerQueryInput = ({
     [value, schema],
   );
   const error = firstQueryError(segments, value, focused ? cursor : undefined);
+  // A term still being typed is an error here: it waits for its value.
+  const settleable = !firstQueryError(segments, value);
+  useEffect(() => {
+    if (!onSettle || !settleable || value === (committedValue ?? value)) return;
+    const timer = setTimeout(() => onSettle(value), searchAsYouTypeDelayMs);
+    return () => clearTimeout(timer);
+  }, [committedValue, onSettle, settleable, value]);
   const completion = schema
     ? querySuggestions(
         schema,
