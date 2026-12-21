@@ -118,6 +118,12 @@ To bring the records that need attention to the top, use the **Data quality** fi
 
 Records that need attention also carry the `attricat.needs_attention` [system tag](/builders/modeling/#system-tags-and-metadata), shown in the **System tags** column, so anyone can filter by it with **Tag**, even without `rules.read`. A record's own page lists its findings.
 
+## Board
+
+When the blueprint has a status or another field with fixed choices, **Table** and **Board** above the results switch between the table and a board. The board has a column for each value of the field, listing the records the current search finds that hold it, with their count; records without a value get a **Not set** column when there are any. With several such fields, **Group by** chooses one.
+
+A column lists its first 20 records; narrow the search to see the rest. Click a card to open the record. The board only reads: to move a record to another column, change the field on the record. Your choice of layout is kept in your browser for each blueprint and is not part of a saved or shared search.
+
 ## Save and share searches
 
 The Explorer keeps everything you set up in the page URL, so reloading the page or sending the link restores it.

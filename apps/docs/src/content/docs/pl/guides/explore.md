@@ -118,6 +118,12 @@ Aby zobaczyć rekordy wymagające uwagi, użyj filtra **Jakość danych** z opcj
 
 Rekordy wymagające uwagi mają też [tag systemowy](/pl/builders/modeling/#tagi-systemowe-i-metadane) `attricat.needs_attention`, widoczny w kolumnie **Znaczniki systemowe**, więc każdy może filtrować według niego przez **Znacznik**, także bez `rules.read`. Strona rekordu pokazuje jego ustalenia.
 
+## Tablica
+
+Gdy schemat ma status lub inne pole o stałych wartościach, przyciski **Tabela** i **Tablica** nad wynikami przełączają między tabelą a tablicą. Tablica ma kolumnę dla każdej wartości pola, a w niej rekordy znalezione przez bieżące wyszukiwanie, które tę wartość mają, wraz z ich liczbą; rekordy bez wartości trafiają do kolumny **Nie ustawiono**, jeśli takie są. Gdy takich pól jest kilka, **Grupuj według** wybiera jedno.
+
+Kolumna pokazuje pierwsze 20 rekordów; zawęź wyszukiwanie, aby zobaczyć pozostałe. Kliknij kartę, aby otworzyć rekord. Tablica służy tylko do przeglądania: aby przenieść rekord do innej kolumny, zmień pole w rekordzie. Wybrany układ jest zapamiętywany w przeglądarce osobno dla każdego schematu i nie jest częścią zapisanego ani udostępnionego wyszukiwania.
+
 ## Zapisywanie i udostępnianie wyszukiwań
 
 Przeglądarka przechowuje wszystko, co w niej ustawisz, w adresie URL strony, więc przeładowanie strony lub wysłanie linku odtwarza ten stan.

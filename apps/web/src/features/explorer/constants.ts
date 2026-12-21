@@ -27,6 +27,8 @@ export const columnPreferencesStorageKeyPrefix =
 export const blueprintViewsStorageKeyPrefix =
   'attricat.explorer.blueprint-views.';
 export const browseByStorageKeyPrefix = 'attricat.explorer.browse-by.';
+/** Local storage of the results layout chosen for a blueprint, by its ID. */
+export const resultsLayoutStorageKeyPrefix = 'attricat.explorer.layout.';
 /** Session storage of a relationship picker tab, followed by its token. */
 export const relationshipPickerStorageKeyPrefix =
   'attricat.relationshipPicker.';
@@ -136,6 +138,11 @@ export const columnPreferencesListMaxHeight = 480;
 export const agentRecordListMaxHeight = 140;
 export const selectedRecordListMaxHeight = 360;
 export const selectedRecordListWidth = 360;
+/** A board column, wide enough for a record label on two lines. */
+export const boardColumnWidth = 280;
+export const boardGroupSelectWidth = 220;
+/** The records a board column lists; its count says how many there are. */
+export const boardColumnPageSize = 20;
 export const agentInstructionsRows = 3;
 export const pendingVersionPlaceholder = '…';
 export const loadMoreRowKey = 'load-more';

@@ -1,4 +1,4 @@
-import { Box, Button } from '@mui/material';
+import { Box, Button, Paper } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { ApiRequestError } from '../../api/request';
 import { isClientErrorStatus } from '../../api/httpStatus';
@@ -13,7 +13,11 @@ import { useLatestCallback } from '../../components/useLatestCallback';
 import { useCan } from '../auth/useCan';
 import type { RecordItem } from '../records/api';
 import { SaveSelectionAsSearchDialog } from '../saved-views/SaveSelectionAsSearchDialog';
+import { boardGroupFields } from './boardGrouping';
+import { ExplorerBoard } from './ExplorerBoard';
+import { ExplorerLayoutSwitch } from './ExplorerLayoutSwitch';
 import { ExplorerResultsTable } from './ExplorerResultsTable';
+import { resultsLayouts, useResultsLayout } from './resultsLayout';
 import { narrowsRecords } from './explorerSearchState';
 import { CreateRecordButton } from './CreateRecordButton';
 import { lexiconText } from '../lexicon/lexicon';
@@ -146,6 +150,18 @@ export const ExplorerResults = ({
       });
     return () => controller.abort();
   }, [addCreated, blueprintCode, pickerToken]);
+  // A board needs a field with fixed values; a picker tab only selects rows.
+  const boardFields = useMemo(
+    () => (picker ? [] : boardGroupFields(resultBlueprint?.attributes ?? [])),
+    [picker, resultBlueprint],
+  );
+  const [layoutPreference, setLayoutPreference] = useResultsLayout(
+    resultBlueprint?.blueprint.id ?? '',
+  );
+  const boardField =
+    boardFields.find((field) => field.code === layoutPreference.groupBy) ??
+    boardFields.at(0);
+  const layout = boardField ? layoutPreference.layout : resultsLayouts.table;
   const [savedSearchSelection, setSavedSearchSelection] = useState<
     RecordItem[] | null
   >(null);
@@ -187,7 +203,27 @@ export const ExplorerResults = ({
                 onShowAllVersions={onShowAllVersions}
               />
             )}
-          {resultBlueprint && (
+          {resultBlueprint && boardField && (
+            <ExplorerLayoutSwitch
+              field={boardField}
+              fields={boardFields}
+              layout={layout}
+              onChange={(next, groupBy) =>
+                setLayoutPreference({ layout: next, groupBy })
+              }
+            />
+          )}
+          {resultBlueprint && boardField && layout === resultsLayouts.board && (
+            <Paper>
+              <ExplorerBoard
+                contextCodes={contextCodes}
+                field={boardField}
+                onOpenPanel={onOpenPanel}
+                scope={data.searchScope}
+              />
+            </Paper>
+          )}
+          {resultBlueprint && layout === resultsLayouts.table && (
             <ExplorerResultsTable
               blueprint={resultBlueprint}
               emptyAction={
