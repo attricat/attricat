@@ -14,7 +14,6 @@ import {
   useTheme,
 } from '@mui/material';
 import {
-  useCallback,
   useEffect,
   useId,
   useRef,
@@ -27,6 +26,7 @@ import { ExternalLinkIcon, RotateCcwIcon, SearchIcon } from 'lucide-react';
 import { useDocumentationUrl } from '../../app/documentation';
 import { smallIconSize } from '../../components/iconSizes';
 import { SearchScopeIcon } from '../../components/systemIcons';
+import { useLatestCallback } from '../../components/useLatestCallback';
 import type { AttributeContext } from '../contexts/api';
 import { defaultContextCode } from '../contexts/constants';
 import { contextLabel } from '../contexts/defaultContext';
@@ -76,7 +76,7 @@ type Props = {
    * Runs a search. `replace` marks one that followed typing, which should
    * replace the history entry instead of adding one for every pause.
    */
-  onSubmit: (value: ExplorerSearch, options?: { replace: boolean }) => void;
+  onSubmit: (value: ExplorerSearch, options: { replace: boolean }) => void;
   lockedBlueprint?: boolean;
   /** Applies a blueprint choice at once instead of on submit. */
   onBlueprintChange?: (blueprint: string) => void;
@@ -122,10 +122,7 @@ export const ExplorerSearchForm = ({
   const scopePopoverId = useId();
   const [queryErrorContainer, setQueryErrorContainer] =
     useState<HTMLElement | null>(null);
-  const submitValues = (
-    value: SearchFormValues,
-    options?: { replace: boolean },
-  ) => {
+  const submitValues = (value: SearchFormValues, replace = false) => {
     const historicalVersion = Number(value.versionScope);
     const next = {
       blueprint: value.blueprint || undefined,
@@ -136,32 +133,30 @@ export const ExplorerSearchForm = ({
           : {}),
       query: value.query || undefined,
     };
-    if (options) onSubmit(next, options);
-    else onSubmit(next);
+    onSubmit(next, { replace });
   };
   // The query a pause in typing searched for. When the URL catches up with
   // it, the field keeps what has been typed since.
   const settledQuery = useRef<string | undefined>(undefined);
-  const submitRef = useRef(submitValues);
-  useEffect(() => {
-    submitRef.current = submitValues;
-  });
   const form = useForm({
     defaultValues: searchFormValues(search, currentVersion),
     onSubmit: ({ value }) => submitValues(value),
   });
 
-  const settleQuery = useCallback(
-    (query: string) => {
-      settledQuery.current = query;
-      submitRef.current({ ...form.state.values, query }, { replace: true });
-    },
-    [form],
-  );
+  const settleQuery = useLatestCallback((query: string) => {
+    settledQuery.current = query;
+    submitValues({ ...form.state.values, query }, true);
+  });
 
+  // The URL's query the field last showed. Anything else that resets the
+  // form, such as the blueprint's revisions arriving, leaves typed text alone.
+  const shownQuery = useRef(search.query ?? '');
   useEffect(() => {
-    const typedSince = settledQuery.current === (search.query ?? '');
+    const urlQuery = search.query ?? '';
+    const typedSince =
+      settledQuery.current === urlQuery || shownQuery.current === urlQuery;
     settledQuery.current = undefined;
+    shownQuery.current = urlQuery;
     form.reset(
       searchFormValues(
         {
@@ -172,6 +167,9 @@ export const ExplorerSearchForm = ({
         },
         currentVersion,
       ),
+      // The form's defaults stay what the URL says. Were they the kept text,
+      // the next render would see them differ and put the URL's query back.
+      { keepDefaultValues: true },
     );
   }, [
     currentVersion,

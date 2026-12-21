@@ -137,7 +137,7 @@ export const useExplorerSearchActions = (
     toggleSort: (field: string) =>
       go({ ...search, sort: toggledSort(search.sort, field) }),
     /** `replace` keeps searches that follow typing out of the history. */
-    submit: (value: ExplorerSearch, options?: { replace: boolean }) => {
+    submit: (value: ExplorerSearch, { replace }: { replace: boolean }) => {
       const { nextSearch } = submittedExplorerSearch(
         search,
         value,
@@ -155,7 +155,7 @@ export const useExplorerSearchActions = (
           canReadRules,
         ),
       });
-      go(nextSearch, options?.replace);
+      go(nextSearch, replace);
     },
   };
 };

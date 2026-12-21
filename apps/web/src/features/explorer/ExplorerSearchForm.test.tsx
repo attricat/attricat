@@ -366,11 +366,10 @@ describe('ExplorerSearchForm version scope', () => {
     await user.click(screen.getByRole('option', { name: 'Version 2' }));
 
     expect(onSubmit).toHaveBeenCalledOnce();
-    expect(onSubmit).toHaveBeenCalledWith({
-      blueprint: 'product',
-      version: 2,
-      query: undefined,
-    });
+    expect(onSubmit).toHaveBeenCalledWith(
+      { blueprint: 'product', version: 2, query: undefined },
+      { replace: false },
+    );
   });
 
   it('selects the current scope when the URL names the current version', async () => {
@@ -434,11 +433,10 @@ describe('ExplorerSearchForm version scope', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Search' }));
-    expect(onSubmit).toHaveBeenCalledWith({
-      blueprint: 'product',
-      allVersions: true,
-      query: undefined,
-    });
+    expect(onSubmit).toHaveBeenCalledWith(
+      { blueprint: 'product', allVersions: true, query: undefined },
+      { replace: false },
+    );
   });
 });
 
@@ -511,6 +509,7 @@ describe('ExplorerSearchForm query autocomplete', () => {
     await user.type(input, 'linen{Enter}');
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ query: 'title:linen' }),
+      { replace: false },
     );
   });
 
@@ -528,6 +527,30 @@ describe('ExplorerSearchForm query autocomplete', () => {
       ),
     );
     expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps typed text when the blueprint finishes loading under it', async () => {
+    const user = userEvent.setup();
+    const props = {
+      blueprintSchema: productSchema,
+      blueprints: revisions,
+      lockedBlueprint: true,
+      onSubmit: vi.fn(),
+      revisions,
+      search: { blueprint: 'product' },
+    };
+    const { rerender } = render(
+      <ExplorerSearchForm {...props} currentVersion={undefined} />,
+    );
+    const input = screen.getByRole<HTMLInputElement>('combobox', {
+      name: 'Query',
+    });
+    await user.type(input, 'sku:');
+
+    rerender(<ExplorerSearchForm {...props} currentVersion={3} />);
+    // Any later render, such as results arriving.
+    rerender(<ExplorerSearchForm {...props} currentVersion={3} />);
+    expect(input.value).toBe('sku:');
   });
 
   it('waits for the value of a term that is still being typed', async () => {
