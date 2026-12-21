@@ -1,5 +1,6 @@
 import { ListItemIcon, ListItemText, MenuItem } from '@mui/material';
 import { compactIconSize } from '../../components/iconSizes';
+import { containsNeedle } from '../../components/textSearch';
 import type { PaletteSurface } from './actionPaletteStore';
 import { useContributionTitle } from './contributionTitle';
 import { renderHostIcon } from './hostIcons';
@@ -9,7 +10,8 @@ import { useOfferedActions } from './useOfferedActions';
 
 /**
  * One page surface's extension actions as items of the command palette's
- * menu, narrowed to those whose title contains `needle` (lower case).
+ * menu, narrowed to those whose title contains `needle`, as `searchNeedle`
+ * returns it.
  */
 export const PaletteSurfaceActions = ({
   needle,
@@ -24,9 +26,7 @@ export const PaletteSurfaceActions = ({
   const invoke = useInvokeExtensionAction();
   const titleOf = useContributionTitle();
   return actions
-    .filter(({ action }) =>
-      titleOf(action).toLocaleLowerCase().includes(needle),
-    )
+    .filter(({ action }) => containsNeedle(titleOf(action), needle))
     .map(({ action, availability }) => (
       <MenuItem
         disabled={availability.disabledReason !== undefined}

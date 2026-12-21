@@ -1,3 +1,4 @@
+import { containsNeedle, searchNeedle } from '../../components/textSearch';
 import { lexiconText } from '../lexicon/lexicon';
 import type { ExploreNavigationItem } from '../workspace/schemas';
 
@@ -9,11 +10,11 @@ export const filterShortcuts = (
   shortcuts: readonly ExploreNavigationItem[],
   filter: string,
 ) => {
-  const needle = filter.trim().toLocaleLowerCase();
+  const needle = searchNeedle(filter);
   if (!needle) return shortcuts;
   return shortcuts.filter(({ blueprint_name, section }) =>
     [blueprint_name, section ?? ''].some((name) =>
-      lexiconText(name).toLocaleLowerCase().includes(needle),
+      containsNeedle(lexiconText(name), needle),
     ),
   );
 };

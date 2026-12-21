@@ -10,6 +10,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { QueryErrorNotice } from '../../components/QueryErrorNotice';
 import { RouterButton, RouterLink } from '../../components/RouterLink';
 import { SearchField } from '../../components/SearchField';
+import { containsNeedle, searchNeedle } from '../../components/textSearch';
 import { SolutionPackIcon } from '../../components/systemIcons';
 import { CatalogSolutionIcon } from './CatalogSolutionIcon';
 import { applicationsOptions, catalogOptions } from './queryOptions';
@@ -129,9 +130,9 @@ export const SolutionsPage = () => {
   );
   const available = catalog.data?.filter((pack) => !pack.installed);
   const [filter, setFilter] = useState('');
-  const needle = filter.trim().toLocaleLowerCase();
+  const needle = searchNeedle(filter);
   const matching = available?.filter((pack) =>
-    `${pack.name} ${pack.description}`.toLocaleLowerCase().includes(needle),
+    containsNeedle(`${pack.name} ${pack.description}`, needle),
   );
   return (
     <PageContainer>

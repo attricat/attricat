@@ -24,6 +24,7 @@ import {
 } from '../../components/navigation';
 import { SearchField } from '../../components/SearchField';
 import { DashboardIcon, ManagementIcon } from '../../components/systemIcons';
+import { containsNeedle, searchNeedle } from '../../components/textSearch';
 import { capabilities } from '../auth/capabilities';
 import { sessionOptions } from '../auth/queryOptions';
 import { useCan } from '../auth/useCan';
@@ -38,9 +39,6 @@ const unfilteredBlueprintLimit = 8;
 
 /** What marks an entry of the palette's list. */
 const itemSelector = '[role="menuitem"]';
-
-const matches = (label: string, needle: string) =>
-  label.toLocaleLowerCase().includes(needle);
 
 const Group = ({ children, title }: { children: ReactNode; title: string }) => (
   <>
@@ -105,7 +103,7 @@ export const CommandPaletteDialog = ({
     [],
   );
   const text = query.trim();
-  const needle = text.toLocaleLowerCase();
+  const needle = searchNeedle(text);
   const granted = session.data?.capabilities;
 
   const pages = [
@@ -125,14 +123,17 @@ export const CommandPaletteDialog = ({
     ...getVisibleManagementNavigationItems(granted),
   ]
     .map(({ icon, labelKey, to }) => ({ icon, label: t(labelKey), to }))
-    .filter(({ label }) => matches(label, needle));
+    .filter(({ label }) => containsNeedle(label, needle));
 
   const matchingBlueprints = (shortcuts.data ?? [])
     .map((shortcut) => ({
       code: shortcut.blueprint_code,
       name: lexiconText(shortcut.blueprint_name),
     }))
-    .filter(({ code, name }) => matches(name, needle) || matches(code, needle));
+    .filter(
+      ({ code, name }) =>
+        containsNeedle(name, needle) || containsNeedle(code, needle),
+    );
   const blueprints = needle
     ? matchingBlueprints
     : matchingBlueprints.slice(0, unfilteredBlueprintLimit);

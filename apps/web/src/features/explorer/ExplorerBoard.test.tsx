@@ -1,14 +1,8 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRouter,
-  RouterProvider,
-} from '@tanstack/react-router';
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import '../../i18n';
+import { renderInRouter } from '../../test/renderInRouter';
 import { searchRecordCards } from '../records/api';
 import { ExplorerBoard } from './ExplorerBoard';
 
@@ -25,39 +19,24 @@ const record = (id: string, label: string) => ({
 const page = (items: unknown[], total = items.length) =>
   ({ items, total_count: total }) as never;
 
-const renderBoard = () => {
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routeTree: createRootRoute({
-      component: () => (
-        <ExplorerBoard
-          contextCodes={['default']}
-          field={{
-            code: 'state',
-            label: 'State',
-            options: [
-              { code: 'draft', label: 'Draft' },
-              { code: 'released', label: 'Released' },
-            ],
-          }}
-          scope={{
-            blueprint: 'revision',
-            filters: [{ field: 'title', operator: 'contains', value: 'shoe' }],
-          }}
-        />
-      ),
-    }),
-  });
-  render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
-      <RouterProvider router={router as never} />
-    </QueryClientProvider>,
-  );
-};
+const renderBoard = () =>
+  renderInRouter(() => (
+    <ExplorerBoard
+      contextCodes={['default']}
+      field={{
+        code: 'state',
+        label: 'State',
+        options: [
+          { code: 'draft', label: 'Draft' },
+          { code: 'released', label: 'Released' },
+        ],
+      }}
+      scope={{
+        blueprint: 'revision',
+        filters: [{ field: 'title', operator: 'contains', value: 'shoe' }],
+      }}
+    />
+  ));
 
 describe('ExplorerBoard', () => {
   it('lists the search results under each value and hides an empty Not set column', async () => {

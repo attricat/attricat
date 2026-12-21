@@ -1,14 +1,8 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRouter,
-  RouterProvider,
-} from '@tanstack/react-router';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n';
+import { renderInRouter } from '../../test/renderInRouter';
 import { currentSession } from '../auth/api';
 import { getBackgroundProcessingStatus } from '../background-processing/api';
 import { listBlueprints } from '../blueprints/api';
@@ -31,21 +25,7 @@ vi.mock('../rules/api', async (importOriginal) => ({
   countFindings: vi.fn(),
 }));
 
-const renderSection = () => {
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routeTree: createRootRoute({ component: ManagementAttention }),
-  });
-  render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
-      <RouterProvider router={router as never} />
-    </QueryClientProvider>,
-  );
-};
+const renderSection = () => renderInRouter(ManagementAttention);
 
 const signInWith = (capabilities: Record<string, boolean>) =>
   vi.mocked(currentSession).mockResolvedValue({ capabilities } as never);
