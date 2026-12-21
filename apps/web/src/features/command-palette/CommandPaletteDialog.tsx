@@ -41,7 +41,13 @@ const matches = (label: string, needle: string) =>
 
 const Group = ({ children, title }: { children: ReactNode; title: string }) => (
   <>
-    <ListSubheader disableSticky role="presentation">
+    <ListSubheader
+      disableSticky
+      role="presentation"
+      // A page can offer action surfaces that hold no action right now, or
+      // none the query matches; a heading with nothing under it is left out.
+      sx={{ '&:not(:has(+ [role="menuitem"]))': { display: 'none' } }}
+    >
       {title}
     </ListSubheader>
     {children}
