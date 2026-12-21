@@ -106,9 +106,15 @@ export const estimatedResultRowHeight = 53;
 export const resultRowOverscan = 5;
 /** Records previewed per blueprint when no blueprint is chosen. */
 export const overviewRecordsPerBlueprint = 5;
-/** Overview searches sent at once; the rest wait their turn. */
-export const overviewConcurrentSearches = 4;
-/** How long an overview stays fresh through focus changes and remounts. */
+/**
+ * Searches sent at once by a view that runs one per blueprint or per board
+ * column; the rest wait their turn.
+ */
+export const concurrentFanOutSearches = 4;
+/**
+ * How long an overview or a board column stays fresh through focus changes
+ * and remounts.
+ */
 export const overviewStaleTimeMs = 30_000;
 
 // Layout dimensions.

@@ -40,7 +40,8 @@ export const ExplorerOverview = ({
   search,
 }: Props) => {
   const { t } = useTranslation();
-  const blueprints = search.query?.trim()
+  const hasQuery = Boolean(search.query?.trim());
+  const blueprints = hasQuery
     ? allBlueprints
     : allBlueprints?.filter(isExplorerListed);
   const results = useExplorerOverview(blueprints ?? [], {
@@ -76,15 +77,11 @@ export const ExplorerOverview = ({
       <Paper sx={{ mt: 3 }}>
         <EmptyState
           description={
-            search.query?.trim()
-              ? undefined
-              : t('explorer.noRecordsYetOverviewDescription')
+            hasQuery ? undefined : t('explorer.noRecordsYetOverviewDescription')
           }
           icon={RecordIcon}
           title={t(
-            search.query?.trim()
-              ? 'explorer.noMatchingRecords'
-              : 'explorer.noRecordsYet',
+            hasQuery ? 'explorer.noMatchingRecords' : 'explorer.noRecordsYet',
           )}
         />
       </Paper>

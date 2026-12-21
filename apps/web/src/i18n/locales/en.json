@@ -418,6 +418,16 @@
       "help": "Help"
     }
   },
+  "commandPalette": {
+    "title": "Go to or run",
+    "search": "Search pages, records and actions",
+    "hint": "Press ↓ to move through the list and Enter to open the first match.",
+    "actions": "On this page",
+    "records": "Records",
+    "pages": "Pages",
+    "searchRecords": "Search all records for “{{query}}”",
+    "create": "New: {{blueprint}}"
+  },
   "auth": {
     "notAuthorized": {
       "solution_packs_manage": "You are not authorized to manage solutions in this workspace.",
@@ -2834,15 +2844,6 @@
     },
     "actionDialogTitle": "Extension action",
     "actionFailed": "“{{action}}” could not be completed.",
-    "paletteTitle": "Go to or run",
-    "paletteSearch": "Search pages, records and actions",
-    "paletteHint": "Press ↓ to move through the list and Enter to open the first match.",
-    "paletteEmpty": "Nothing to open yet.",
-    "paletteActions": "On this page",
-    "paletteRecords": "Records",
-    "palettePages": "Pages",
-    "paletteSearchRecords": "Search all records for “{{query}}”",
-    "paletteCreate": "New: {{blueprint}}",
     "actionConfirm": "Continue",
     "recordPicker": {
       "title": "Choose a record",

@@ -34,21 +34,20 @@ const pause = (milliseconds: number) =>
 export const publishAndMigrate = async (
   blueprintId: string,
   definition: string,
-): Promise<{ migration: QuickAddMigration; version: number }> => {
+): Promise<QuickAddMigration> => {
   const draft = await createBlueprintRevision(blueprintId, definition);
   const { version } = draft.blueprint;
   await publishBlueprintRevision(blueprintId, version);
   const impact = await getSafeBlueprintMigrationImpact(blueprintId, version);
   if (impact.blockers.length > 0 || impact.requires_removal_disposition)
-    return { migration: quickAddMigrations.blocked, version };
-  if (impact.eligible_records === 0)
-    return { migration: quickAddMigrations.done, version };
+    return quickAddMigrations.blocked;
+  if (impact.eligible_records === 0) return quickAddMigrations.done;
   await startSafeBlueprintMigrationBatch(blueprintId, version);
   for (let attempt = 0; attempt < MIGRATION_WAIT_ATTEMPTS; attempt += 1) {
     await pause(MIGRATION_WAIT_INTERVAL_MS);
     const batches = await listBlueprintMigrationBatches(blueprintId);
     if (!hasActiveMigrationForVersion(batches, version))
-      return { migration: quickAddMigrations.done, version };
+      return quickAddMigrations.done;
   }
-  return { migration: quickAddMigrations.running, version };
+  return quickAddMigrations.running;
 };

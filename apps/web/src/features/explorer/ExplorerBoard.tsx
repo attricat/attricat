@@ -1,15 +1,20 @@
 import { Box, Chip, Paper, Typography } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { LoadingSpinner } from '../../components/LoadingState';
 import { useNumberFormat } from '../../numbers/useNumberFormat';
-import { searchRecords, type RecordSearchScope } from '../records/api';
+import { searchRecordCards, type RecordSearchScope } from '../records/api';
 import { attributeFilterOperators } from '../records/constants';
 import { recordQueryKeys } from '../records/queryKeys';
 import type { BoardGroupField, BoardGroupOption } from './boardGrouping';
-import { boardColumnPageSize, boardColumnWidth } from './constants';
+import {
+  boardColumnPageSize,
+  boardColumnWidth,
+  overviewStaleTimeMs,
+} from './constants';
 import { RecordDisplayCell, type OpenRecordPanel } from './ExplorerTableCells';
+import { limitedSearch } from './limitedSearch';
 
 /** The column of records whose grouping field has no value. */
 const unsetGroup = 'unset' as const;
@@ -31,30 +36,27 @@ const BoardColumn = ({
   const { t } = useTranslation();
   const { format } = useNumberFormat();
   const formatCount = (count: number) => format(count, { style: 'count' });
-  const filter =
-    group === unsetGroup
-      ? {
-          field: field.code,
-          operator: attributeFilterOperators.isSet,
-          value: false,
-        }
-      : {
-          field: field.code,
-          operator: attributeFilterOperators.eq,
-          value: group.code,
-        };
+  const filter = {
+    field: field.code,
+    ...(group === unsetGroup
+      ? { operator: attributeFilterOperators.isSet, value: false }
+      : { operator: attributeFilterOperators.eq, value: group.code }),
+  };
   const records = useQuery({
-    // Under searches, so a record change that refreshes results moves its
-    // card to the right column.
-    queryKey: [...recordQueryKeys.searches(), 'board', scope, filter],
+    queryKey: recordQueryKeys.boardColumn(scope, filter),
     queryFn: ({ signal }) =>
-      searchRecords({
-        ...scope,
-        filters: [...(scope.filters ?? []), filter],
-        includeTotal: true,
-        pageSize: boardColumnPageSize,
-        signal,
-      }),
+      limitedSearch(signal, () =>
+        searchRecordCards({
+          ...scope,
+          filters: [...(scope.filters ?? []), filter],
+          includeTotal: true,
+          pageSize: boardColumnPageSize,
+          signal,
+        }),
+      ),
+    // A changed search keeps the cards in place until its own arrive.
+    placeholderData: keepPreviousData,
+    staleTime: overviewStaleTimeMs,
   });
   const items = records.data?.items ?? [];
   const total = records.data?.total_count ?? items.length;

@@ -9,12 +9,12 @@ import {
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import '../../i18n';
-import { searchRecords } from '../records/api';
+import { searchRecordCards } from '../records/api';
 import { ExplorerBoard } from './ExplorerBoard';
 
 vi.mock('../records/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../records/api')>()),
-  searchRecords: vi.fn(),
+  searchRecordCards: vi.fn(),
 }));
 
 const record = (id: string, label: string) => ({
@@ -61,7 +61,7 @@ const renderBoard = () => {
 
 describe('ExplorerBoard', () => {
   it('lists the search results under each value and hides an empty Not set column', async () => {
-    vi.mocked(searchRecords).mockImplementation(({ filters }) => {
+    vi.mocked(searchRecordCards).mockImplementation(({ filters }) => {
       const group = filters?.at(-1);
       if (group?.value === 'draft')
         return Promise.resolve(
@@ -91,7 +91,7 @@ describe('ExplorerBoard', () => {
     ).toBeTruthy();
     expect(screen.queryByText('Not set')).toBeNull();
     // Each column narrows the search the table would show by its value.
-    expect(searchRecords).toHaveBeenCalledWith(
+    expect(searchRecordCards).toHaveBeenCalledWith(
       expect.objectContaining({
         blueprint: 'revision',
         filters: [
@@ -100,7 +100,7 @@ describe('ExplorerBoard', () => {
         ],
       }),
     );
-    expect(searchRecords).toHaveBeenCalledWith(
+    expect(searchRecordCards).toHaveBeenCalledWith(
       expect.objectContaining({
         filters: [
           { field: 'title', operator: 'contains', value: 'shoe' },

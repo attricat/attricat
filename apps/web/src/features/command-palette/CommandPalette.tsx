@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { useActionPaletteStore } from '../extensions/actionPaletteStore';
+import { useCommandPaletteStore } from './commandPaletteStore';
 
 /** The key that opens the palette, with Ctrl or ⌘. */
 const paletteKey = 'k';
@@ -18,8 +18,8 @@ const CommandPaletteDialog = lazy(() =>
  * offers.
  */
 export const CommandPalette = () => {
-  const open = useActionPaletteStore((state) => state.open);
-  const setOpen = useActionPaletteStore((state) => state.setOpen);
+  const open = useCommandPaletteStore((state) => state.open);
+  const setOpen = useCommandPaletteStore((state) => state.setOpen);
   const [query, setQuery] = useState('');
   // Stays mounted once loaded, so closing keeps the dialog's exit transition.
   const [loaded, setLoaded] = useState(open);

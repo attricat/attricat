@@ -71,6 +71,7 @@ export const ExplorerRecordPanel = ({
   const position = resultIds.indexOf(recordId);
   const previousId = position > 0 ? resultIds[position - 1] : undefined;
   const nextId = position >= 0 ? resultIds[position + 1] : undefined;
+  const canStep = position >= 0 && resultIds.length > 1;
   const client = useQueryClient();
   const panelRef = useRef<HTMLElement>(null);
 
@@ -177,7 +178,7 @@ export const ExplorerRecordPanel = ({
                 }}
               >
                 {headerActions}
-                {position >= 0 && resultIds.length > 1 && (
+                {canStep && (
                   <Box sx={{ display: 'flex', ml: 'auto' }}>
                     <LabeledIconButton
                       disabled={!previousId}
@@ -205,11 +206,7 @@ export const ExplorerRecordPanel = ({
                   params={{ recordId }}
                   size="small"
                   startIcon={<Maximize2Icon size={compactIconSize} />}
-                  sx={
-                    position >= 0 && resultIds.length > 1
-                      ? undefined
-                      : { ml: 'auto' }
-                  }
+                  sx={canStep ? undefined : { ml: 'auto' }}
                   to="/records/$recordId"
                 >
                   {t('explorer.openFullPage')}

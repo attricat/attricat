@@ -36,10 +36,9 @@ describe('publishAndMigrate', () => {
 
   it('publishes the new revision and has nothing to move without records', async () => {
     impact({});
-    await expect(publishAndMigrate(blueprintId, 'code: a')).resolves.toEqual({
-      migration: 'done',
-      version: 4,
-    });
+    await expect(publishAndMigrate(blueprintId, 'code: a')).resolves.toBe(
+      'done',
+    );
     expect(createBlueprintRevision).toHaveBeenCalledWith(
       blueprintId,
       'code: a',
@@ -60,7 +59,7 @@ describe('publishAndMigrate', () => {
     const result = publishAndMigrate(blueprintId, 'code: a');
     await vi.runAllTimersAsync();
 
-    await expect(result).resolves.toEqual({ migration: 'done', version: 4 });
+    await expect(result).resolves.toBe('done');
     expect(startSafeBlueprintMigrationBatch).toHaveBeenCalledWith(
       blueprintId,
       4,
@@ -76,15 +75,14 @@ describe('publishAndMigrate', () => {
     const result = publishAndMigrate(blueprintId, 'code: a');
     await vi.runAllTimersAsync();
 
-    await expect(result).resolves.toEqual({ migration: 'running', version: 4 });
+    await expect(result).resolves.toBe('running');
   });
 
   it('leaves records where they are when the move needs a decision', async () => {
     impact({ blockers: [{ code: 'x' }], eligible_records: 3 });
-    await expect(publishAndMigrate(blueprintId, 'code: a')).resolves.toEqual({
-      migration: 'blocked',
-      version: 4,
-    });
+    await expect(publishAndMigrate(blueprintId, 'code: a')).resolves.toBe(
+      'blocked',
+    );
     expect(startSafeBlueprintMigrationBatch).not.toHaveBeenCalled();
   });
 });

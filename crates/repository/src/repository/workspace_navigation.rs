@@ -210,7 +210,8 @@ impl AttricatRepository {
     }
 
     /// The configured entries and their blueprints' latest published names,
-    /// the same for every member. Navigation writes and publications advance
+    /// or every listed blueprint while nothing is configured; the same for
+    /// every member. Navigation writes and publications advance
     /// the attricat generation the cache key carries.
     async fn explore_navigation_configuration(
         &self,
@@ -229,13 +230,13 @@ impl AttricatRepository {
             .unwrap_or(serde_json::json!({}));
             let navigation = read_navigation_settings(&settings);
             let entries = in_sidebar_order(navigation.explore_navigation, &navigation.sections);
+            if entries.is_empty() {
+                return self.default_explore_navigation(workspace_id).await;
+            }
             let codes: Vec<&str> = entries
                 .iter()
                 .map(|entry| entry.blueprint_code.as_str())
                 .collect();
-            if entries.is_empty() {
-                return self.default_explore_navigation(workspace_id).await;
-            }
             let names = sqlx::query_as::<_, (String, String)>(
                 "SELECT DISTINCT ON (code) code, name FROM blueprints WHERE workspace_id = $1 AND code = ANY($2) AND kind = 'record' AND status = 'published' AND deleted_at IS NULL ORDER BY code, version DESC",
             )

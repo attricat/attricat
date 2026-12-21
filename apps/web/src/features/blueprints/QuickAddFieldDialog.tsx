@@ -86,7 +86,7 @@ export const QuickAddFieldDialog = ({
         }),
         invalidateRecordSearches(client),
       ]),
-    onSuccess: ({ migration }, attribute) => {
+    onSuccess: (migration, attribute) => {
       show({
         message: t(`blueprints.quickAdd.${migration}`, {
           field: attribute.name,

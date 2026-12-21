@@ -1,6 +1,6 @@
 import { SearchIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useActionPaletteStore } from '../features/extensions/actionPaletteStore';
+import { useCommandPaletteStore } from '../features/command-palette/commandPaletteStore';
 import { NavigationItem } from './NavigationItem';
 
 /**
@@ -15,7 +15,7 @@ export const SearchNavigationItem = ({
   onClick?: () => void;
 }) => {
   const { t } = useTranslation();
-  const setOpen = useActionPaletteStore((state) => state.setOpen);
+  const setOpen = useCommandPaletteStore((state) => state.setOpen);
   return (
     <NavigationItem
       accessibleLabel={t('navigation.searchShortcut')}

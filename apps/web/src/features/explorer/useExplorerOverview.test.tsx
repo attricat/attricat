@@ -4,7 +4,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { expect, it, vi } from 'vitest';
 import { searchRecords, type Blueprint } from '../records/api';
-import { overviewConcurrentSearches } from './constants';
+import { concurrentFanOutSearches } from './constants';
 import { useExplorerOverview } from './useExplorerOverview';
 
 vi.mock('../records/api', async (importOriginal) => ({
@@ -13,7 +13,7 @@ vi.mock('../records/api', async (importOriginal) => ({
 }));
 
 const blueprints = Array.from(
-  { length: overviewConcurrentSearches + 2 },
+  { length: concurrentFanOutSearches + 2 },
   (_, index): Blueprint => ({
     code: `blueprint_${index}`,
     id: crypto.randomUUID(),
@@ -43,11 +43,11 @@ it('sends a limited number of overview searches at once', async () => {
   );
 
   await waitFor(() =>
-    expect(searchRecords).toHaveBeenCalledTimes(overviewConcurrentSearches),
+    expect(searchRecords).toHaveBeenCalledTimes(concurrentFanOutSearches),
   );
   running.shift()!();
   await waitFor(() =>
-    expect(searchRecords).toHaveBeenCalledTimes(overviewConcurrentSearches + 1),
+    expect(searchRecords).toHaveBeenCalledTimes(concurrentFanOutSearches + 1),
   );
   while (running.length) running.shift()!();
   await waitFor(() =>

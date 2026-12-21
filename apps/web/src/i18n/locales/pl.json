@@ -422,6 +422,16 @@
       "help": "Pomoc"
     }
   },
+  "commandPalette": {
+    "title": "Przejdź lub uruchom",
+    "search": "Szukaj stron, rekordów i akcji",
+    "hint": "Naciśnij ↓, aby poruszać się po liście, i Enter, aby otworzyć pierwszy wynik.",
+    "actions": "Na tej stronie",
+    "records": "Rekordy",
+    "pages": "Strony",
+    "searchRecords": "Szukaj „{{query}}” we wszystkich rekordach",
+    "create": "Nowy: {{blueprint}}"
+  },
   "auth": {
     "notAuthorized": {
       "solution_packs_manage": "Nie masz uprawnień do zarządzania rozwiązaniami w tym obszarze roboczym.",
@@ -2960,15 +2970,6 @@
     },
     "actionDialogTitle": "Akcja rozszerzenia",
     "actionFailed": "Nie udało się wykonać akcji „{{action}}”.",
-    "paletteTitle": "Przejdź lub uruchom",
-    "paletteSearch": "Szukaj stron, rekordów i akcji",
-    "paletteHint": "Naciśnij ↓, aby poruszać się po liście, i Enter, aby otworzyć pierwszy wynik.",
-    "paletteEmpty": "Nie ma jeszcze nic do otwarcia.",
-    "paletteActions": "Na tej stronie",
-    "paletteRecords": "Rekordy",
-    "palettePages": "Strony",
-    "paletteSearchRecords": "Szukaj „{{query}}” we wszystkich rekordach",
-    "paletteCreate": "Nowy: {{blueprint}}",
     "actionConfirm": "Kontynuuj",
     "recordPicker": {
       "title": "Wybierz rekord",

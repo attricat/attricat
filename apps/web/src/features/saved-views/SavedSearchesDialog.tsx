@@ -20,12 +20,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { smallIconSize } from '../../components/iconSizes';
 import type { ExplorerSearch } from '../explorer/search';
-import { listSavedViews } from './api';
 import {
   SAVED_VIEW_SEARCH_DEBOUNCE_MS,
   SAVED_VIEW_SEARCH_MAX_LENGTH,
 } from './constants';
-import { savedViewQueryKeys } from './queryKeys';
+import { savedViewListOptions } from './queryOptions';
 import type { SavedSearchActions } from './useSavedSearchActions';
 import { useDebouncedValue } from '../../components/useDebouncedValue';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
@@ -57,8 +56,7 @@ export const SavedSearchesDialog = ({
     SAVED_VIEW_SEARCH_DEBOUNCE_MS,
   );
   const list = useQuery({
-    queryKey: savedViewQueryKeys.list(searchText),
-    queryFn: ({ signal }) => listSavedViews(searchText, signal),
+    ...savedViewListOptions(searchText),
     enabled: open,
     placeholderData: keepPreviousData,
   });

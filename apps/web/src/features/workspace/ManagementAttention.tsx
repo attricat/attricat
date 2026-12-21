@@ -8,8 +8,7 @@ import { RouterLink } from '../../components/RouterLink';
 import { capabilities } from '../auth/capabilities';
 import { sessionOptions } from '../auth/queryOptions';
 import { useCan } from '../auth/useCan';
-import { getBackgroundProcessingStatus } from '../background-processing/api';
-import { backgroundProcessingQueryKeys } from '../background-processing/queryKeys';
+import { backgroundProcessingStatusOptions } from '../background-processing/queryOptions';
 import { blueprintCatalogueOptions } from '../blueprints/queryOptions';
 import { findingStates } from '../rules/constants';
 import { findingsCountOptions } from '../rules/queryOptions';
@@ -36,8 +35,7 @@ export const ManagementAttention = () => {
     enabled: canReadRules,
   });
   const tasks = useQuery({
-    queryKey: backgroundProcessingQueryKeys.status(session.data?.workspace_id),
-    queryFn: getBackgroundProcessingStatus,
+    ...backgroundProcessingStatusOptions(session.data?.workspace_id),
     enabled: canReadHealth,
   });
 

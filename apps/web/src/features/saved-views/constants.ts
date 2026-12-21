@@ -21,3 +21,5 @@ export const VIEW_STATE_PARAM = 'viewState';
 export const SAVED_VIEWS_PATH = '/api/saved-views';
 export const VIEW_STATE_LINKS_PATH = '/api/view-state-links';
 export const EXPLORER_SEARCH_KIND = 'explorer_search';
+/** How long the saved searches above the results stay fresh. */
+export const SAVED_SEARCH_TABS_STALE_TIME_MS = 30_000;

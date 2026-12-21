@@ -1,3 +1,4 @@
+import type { RecordSearchScope } from './api';
 import type { RelationshipTargetFilter } from './components/relationshipScope';
 import type { DataQualityFilter } from '../rules/constants';
 import { ruleQueryKeys } from '../rules/queryKeys';
@@ -70,6 +71,12 @@ export const recordQueryKeys = {
    */
   duplicatePreview: (recordId: string) =>
     [...recordQueryKeys.searches(), 'duplicate-preview', recordId] as const,
+  /**
+   * The records of `scope` in one board column. Under searches, so a record
+   * change that refreshes results moves its card to the right column.
+   */
+  boardColumn: (scope: RecordSearchScope, filter: RecordSearchFilter) =>
+    [...recordQueryKeys.searches(), 'board', scope, filter] as const,
   /** Under searches, so record changes that refresh results refresh it too. */
   systemTagFacet: (input: SystemTagFacetRequest) =>
     [...recordQueryKeys.searches(), 'system-tag-facet', input] as const,

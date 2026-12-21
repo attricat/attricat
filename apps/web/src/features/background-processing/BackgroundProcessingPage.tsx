@@ -13,13 +13,12 @@ import { PageContainer } from '../../components/PageContainer';
 import { PageHeader } from '../../components/PageHeader';
 import { Timestamp } from '../../time/Timestamp';
 import { RequireCapability } from '../auth/RequireCapability';
-import { getBackgroundProcessingStatus } from './api';
+import { backgroundProcessingStatusOptions } from './queryOptions';
 import { BackgroundProcessingTable } from './BackgroundProcessingTable';
 import {
   backgroundProcessingRefreshInterval,
   backgroundProcessingRefreshSeconds,
 } from './constants';
-import { backgroundProcessingQueryKeys } from './queryKeys';
 import { EmptyState } from '../../components/EmptyState';
 import { BackgroundProcessingIcon } from '../../components/systemIcons';
 import { sessionOptions } from '../auth/queryOptions';
@@ -29,8 +28,7 @@ const BackgroundProcessingStatus = () => {
   const { t } = useTranslation();
   const session = useQuery(sessionOptions());
   const status = useQuery({
-    queryKey: backgroundProcessingQueryKeys.status(session.data?.workspace_id),
-    queryFn: getBackgroundProcessingStatus,
+    ...backgroundProcessingStatusOptions(session.data?.workspace_id),
     refetchInterval: backgroundProcessingRefreshInterval,
   });
   const rows = status.data;

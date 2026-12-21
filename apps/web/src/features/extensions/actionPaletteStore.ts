@@ -7,15 +7,12 @@ export type PaletteSurface = Omit<ActionsProps, 'states'>;
 
 type ActionPaletteStore = {
   surfaces: Record<string, PaletteSurface>;
-  open: boolean;
   register: (id: string, surface: PaletteSurface) => void;
   unregister: (id: string) => void;
-  setOpen: (open: boolean) => void;
 };
 
 export const useActionPaletteStore = create<ActionPaletteStore>((set) => ({
   surfaces: {},
-  open: false,
   register: (id, surface) =>
     set((state) => ({ surfaces: { ...state.surfaces, [id]: surface } })),
   unregister: (id) =>
@@ -24,7 +21,6 @@ export const useActionPaletteStore = create<ActionPaletteStore>((set) => ({
         Object.entries(state.surfaces).filter(([key]) => key !== id),
       ),
     })),
-  setOpen: (open) => set({ open }),
 }));
 
 /**

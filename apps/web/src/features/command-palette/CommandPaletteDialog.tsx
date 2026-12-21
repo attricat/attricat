@@ -7,7 +7,6 @@ import {
   ListSubheader,
   MenuItem,
   MenuList,
-  Typography,
 } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -27,6 +26,7 @@ import { SearchField } from '../../components/SearchField';
 import { DashboardIcon, ManagementIcon } from '../../components/systemIcons';
 import { capabilities } from '../auth/capabilities';
 import { sessionOptions } from '../auth/queryOptions';
+import { useCan } from '../auth/useCan';
 import { lexiconText } from '../lexicon/lexicon';
 import { shortcutExploreSearch } from '../workspace/exploreNavigationSections';
 import { sidebarExploreNavigationOptions } from '../workspace/queryOptions';
@@ -36,6 +36,9 @@ import { PaletteSurfaceActions } from '../extensions/PaletteSurfaceActions';
 /** The most blueprints listed before a query narrows them. */
 const unfilteredBlueprintLimit = 8;
 
+/** What marks an entry of the palette's list. */
+const itemSelector = '[role="menuitem"]';
+
 const matches = (label: string, needle: string) =>
   label.toLocaleLowerCase().includes(needle);
 
@@ -44,14 +47,30 @@ const Group = ({ children, title }: { children: ReactNode; title: string }) => (
     <ListSubheader
       disableSticky
       role="presentation"
-      // A page can offer action surfaces that hold no action right now, or
-      // none the query matches; a heading with nothing under it is left out.
-      sx={{ '&:not(:has(+ [role="menuitem"]))': { display: 'none' } }}
+      // The query can leave a group without entries, and a page can offer
+      // action surfaces that hold no action right now; a heading with
+      // nothing under it is left out.
+      sx={{ [`&:not(:has(+ ${itemSelector}))`]: { display: 'none' } }}
     >
       {title}
     </ListSubheader>
     {children}
   </>
+);
+
+const Item = ({
+  icon,
+  label,
+  onChoose,
+}: {
+  icon: ReactNode;
+  label: string;
+  onChoose: () => void;
+}) => (
+  <MenuItem onClick={onChoose}>
+    <ListItemIcon>{icon}</ListItemIcon>
+    <ListItemText primary={label} />
+  </MenuItem>
 );
 
 type Props = {
@@ -78,20 +97,21 @@ export const CommandPaletteDialog = ({
   const surfaces = useActionPaletteStore((state) => state.surfaces);
   const session = useQuery(sessionOptions());
   const shortcuts = useQuery(sidebarExploreNavigationOptions());
+  const canCreate = useCan(capabilities.recordsWrite);
   const list = useRef<HTMLUListElement>(null);
   // Focuses the search field once, when the dialog opens.
   const focusOnOpen = useCallback(
     (input: HTMLInputElement | null) => input?.focus(),
     [],
   );
-  const needle = query.trim().toLocaleLowerCase();
+  const text = query.trim();
+  const needle = text.toLocaleLowerCase();
   const granted = session.data?.capabilities;
-  const canCreate = Boolean(granted?.[capabilities.recordsWrite]);
 
   const pages = [
     {
       icon: DashboardIcon,
-      label: t('navigation.dashboard'),
+      labelKey: 'navigation.dashboard' as const,
       to: navigationRoutes.dashboard,
     },
     ...getVisiblePrimaryNavigationItems(granted),
@@ -99,16 +119,12 @@ export const CommandPaletteDialog = ({
     profileNavigationItem,
     {
       icon: ManagementIcon,
-      label: t('navigation.manage'),
+      labelKey: 'navigation.manage' as const,
       to: navigationRoutes.manage,
     },
     ...getVisibleManagementNavigationItems(granted),
   ]
-    .map((item) => ({
-      icon: item.icon,
-      label: 'label' in item ? item.label : t(item.labelKey),
-      to: item.to,
-    }))
+    .map(({ icon, labelKey, to }) => ({ icon, label: t(labelKey), to }))
     .filter(({ label }) => matches(label, needle));
 
   const matchingBlueprints = (shortcuts.data ?? [])
@@ -123,19 +139,23 @@ export const CommandPaletteDialog = ({
 
   const firstItem = () =>
     list.current?.querySelector<HTMLElement>(
-      '[role="menuitem"]:not([aria-disabled="true"])',
+      `${itemSelector}:not([aria-disabled="true"])`,
     );
-  const surfaceEntries = Object.entries(surfaces);
+  /** Closes the palette, then goes where the chosen entry leads. */
+  const leaving = (go: () => Promise<void>) => () => {
+    close();
+    void go();
+  };
 
   return (
     <Dialog fullWidth maxWidth="sm" onClose={close} open={open}>
-      <DialogTitle>{t('extensions.paletteTitle')}</DialogTitle>
+      <DialogTitle>{t('commandPalette.title')}</DialogTitle>
       <DialogContent>
         <SearchField
           fullWidth
-          helperText={t('extensions.paletteHint')}
+          helperText={t('commandPalette.hint')}
           inputRef={focusOnOpen}
-          label={t('extensions.paletteSearch')}
+          label={t('commandPalette.search')}
           onChange={(event) => onQueryChange(event.target.value)}
           onKeyDown={(event) => {
             // The list is a menu: the arrows move through it once inside.
@@ -151,107 +171,72 @@ export const CommandPaletteDialog = ({
           sx={{ mt: 1 }}
           value={query}
         />
-        <MenuList aria-label={t('extensions.paletteTitle')} dense ref={list}>
-          {needle && (
-            <MenuItem
-              onClick={() => {
-                close();
-                void navigate({
-                  search: { query: query.trim() },
-                  to: '/explore',
-                });
-              }}
-            >
-              <ListItemIcon>
-                <SearchIcon aria-hidden size={compactIconSize} />
-              </ListItemIcon>
-              <ListItemText
-                primary={t('extensions.paletteSearchRecords', {
-                  query: query.trim(),
-                })}
+        <MenuList aria-label={t('commandPalette.title')} dense ref={list}>
+          {text && (
+            <Item
+              icon={<SearchIcon aria-hidden size={compactIconSize} />}
+              label={t('commandPalette.searchRecords', { query: text })}
+              onChoose={leaving(() =>
+                navigate({
+                  search: { query: text },
+                  to: navigationRoutes.explore,
+                }),
+              )}
+            />
+          )}
+          <Group title={t('commandPalette.actions')}>
+            {Object.entries(surfaces).map(([id, surface]) => (
+              <PaletteSurfaceActions
+                key={id}
+                needle={needle}
+                onChosen={close}
+                surface={surface}
               />
-            </MenuItem>
-          )}
-          {surfaceEntries.length > 0 && (
-            <Group title={t('extensions.paletteActions')}>
-              {surfaceEntries.map(([id, surface]) => (
-                <PaletteSurfaceActions
-                  key={id}
-                  needle={needle}
-                  onChosen={close}
-                  surface={surface}
+            ))}
+          </Group>
+          <Group title={t('commandPalette.records')}>
+            {blueprints.flatMap(({ code, name }) => [
+              <Item
+                icon={
+                  <BlueprintTile code={code} name={name} size="navigation" />
+                }
+                key={code}
+                label={name}
+                onChoose={leaving(() =>
+                  navigate({
+                    search: shortcutExploreSearch(code),
+                    to: navigationRoutes.explore,
+                  }),
+                )}
+              />,
+              // Creating is offered once a query names the blueprint, so
+              // the unfiltered list stays short.
+              needle && canCreate && (
+                <Item
+                  icon={<PlusIcon aria-hidden size={compactIconSize} />}
+                  key={`${code}:new`}
+                  label={t('commandPalette.create', { blueprint: name })}
+                  onChoose={leaving(() =>
+                    navigate({
+                      search: { blueprint: code },
+                      to: '/records/new',
+                    }),
+                  )}
                 />
-              ))}
-            </Group>
-          )}
-          {blueprints.length > 0 && (
-            <Group title={t('extensions.paletteRecords')}>
-              {blueprints.flatMap(({ code, name }) => [
-                <MenuItem
-                  key={code}
-                  onClick={() => {
-                    close();
-                    void navigate({
-                      search: shortcutExploreSearch(code),
-                      to: '/explore',
-                    });
-                  }}
-                >
-                  <ListItemIcon>
-                    <BlueprintTile code={code} name={name} size="navigation" />
-                  </ListItemIcon>
-                  <ListItemText primary={name} />
-                </MenuItem>,
-                // Creating is offered once a query names the blueprint, so
-                // the unfiltered list stays short.
-                needle && canCreate && (
-                  <MenuItem
-                    key={`${code}:new`}
-                    onClick={() => {
-                      close();
-                      void navigate({
-                        search: { blueprint: code },
-                        to: '/records/new',
-                      });
-                    }}
-                  >
-                    <ListItemIcon>
-                      <PlusIcon aria-hidden size={compactIconSize} />
-                    </ListItemIcon>
-                    <ListItemText
-                      primary={t('extensions.paletteCreate', {
-                        blueprint: name,
-                      })}
-                    />
-                  </MenuItem>
-                ),
-              ])}
-            </Group>
-          )}
-          {pages.length > 0 && (
-            <Group title={t('extensions.palettePages')}>
-              {pages.map(({ icon: Icon, label, to }) => (
-                <MenuItem
-                  key={to}
-                  onClick={() => {
-                    close();
-                    void navigate({ to });
-                  }}
-                >
-                  <ListItemIcon>
-                    <Icon aria-hidden size={compactIconSize} />
-                  </ListItemIcon>
-                  <ListItemText primary={label} />
-                </MenuItem>
-              ))}
-            </Group>
-          )}
+              ),
+            ])}
+          </Group>
+          <Group title={t('commandPalette.pages')}>
+            {pages.map(({ icon: Icon, label, to }) => (
+              <Item
+                icon={<Icon aria-hidden size={compactIconSize} />}
+                key={to}
+                label={label}
+                onChoose={leaving(() => navigate({ to }))}
+              />
+            ))}
+          </Group>
         </MenuList>
-        {!needle && !pages.length && (
-          <Typography color="textSecondary" variant="body2">
-            {t('extensions.paletteEmpty')}
-          </Typography>
-        )}
       </DialogContent>
     </Dialog>
   );

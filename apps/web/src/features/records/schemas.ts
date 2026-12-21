@@ -636,24 +636,16 @@ export const recordBatchCreateResponseSchema = z.object({
     }),
   ),
 });
+const recordBatchDeleteOperationSchema = z.object({
+  op: z.literal(recordBatchOperations.delete),
+  record_id: uuidSchema,
+});
 /** A batch that only deletes records; the server takes 1–50 operations. */
 export const recordBatchDeleteRequestSchema = z.object({
-  operations: z
-    .array(
-      z.object({
-        op: z.literal(recordBatchOperations.delete),
-        record_id: uuidSchema,
-      }),
-    )
-    .min(1),
+  operations: z.array(recordBatchDeleteOperationSchema).min(1),
 });
 export const recordBatchDeleteResponseSchema = z.object({
-  operations: z.array(
-    z.object({
-      op: z.literal(recordBatchOperations.delete),
-      record_id: uuidSchema,
-    }),
-  ),
+  operations: z.array(recordBatchDeleteOperationSchema),
 });
 /** What a failed batch adds to its operation's own `error.details`. */
 export const recordBatchErrorDetailsSchema = z.object({

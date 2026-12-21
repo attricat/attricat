@@ -57,12 +57,12 @@ type Props = {
   value: string;
   onChange: (value: string) => void;
   /** The query the shown results answer; a different valid one is settled. */
-  committedValue?: string;
+  committedValue: string;
   /**
    * Called with a valid query that differs from `committedValue` once typing
    * pauses, so results follow the query without pressing Search.
    */
-  onSettle?: (value: string) => void;
+  onSettle: (value: string) => void;
   /** Selected blueprint schema; highlighting and completion need it. */
   blueprint?: BlueprintWithAttributes;
   blueprints: Blueprint[];
@@ -106,7 +106,7 @@ export const ExplorerQueryInput = ({
   // A term still being typed is an error here: it waits for its value.
   const settleable = !firstQueryError(segments, value);
   useEffect(() => {
-    if (!onSettle || !settleable || value === (committedValue ?? value)) return;
+    if (!settleable || value === committedValue) return;
     const timer = setTimeout(() => onSettle(value), searchAsYouTypeDelayMs);
     return () => clearTimeout(timer);
   }, [committedValue, onSettle, settleable, value]);

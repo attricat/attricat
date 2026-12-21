@@ -3,50 +3,8 @@ import { invalidInputErrorCode } from '../../api/errors';
 import { keepPreviousData, useQueries } from '@tanstack/react-query';
 import { ApiRequestError, searchRecords, type Blueprint } from '../records/api';
 import { recordQueryKeys } from '../records/queryKeys';
-import {
-  overviewConcurrentSearches,
-  overviewRecordsPerBlueprint,
-  overviewStaleTimeMs,
-} from './constants';
-
-// One search per blueprint would otherwise all reach the server at once.
-let runningSearches = 0;
-const waitingSearches: Array<() => void> = [];
-
-// Hands the slot straight to the next waiting search so no new caller can take
-// it in between.
-const releaseSearch = () => {
-  const next = waitingSearches.shift();
-  if (next) next();
-  else runningSearches -= 1;
-};
-
-/** Runs `search` once fewer than the allowed overview searches are running. */
-const limitedSearch = async <T>(
-  signal: AbortSignal,
-  search: () => Promise<T>,
-): Promise<T> => {
-  signal.throwIfAborted();
-  if (runningSearches >= overviewConcurrentSearches)
-    await new Promise<void>((resolve, reject) => {
-      const start = () => {
-        signal.removeEventListener('abort', cancel);
-        resolve();
-      };
-      const cancel = () => {
-        waitingSearches.splice(waitingSearches.indexOf(start), 1);
-        reject(signal.reason);
-      };
-      waitingSearches.push(start);
-      signal.addEventListener('abort', cancel, { once: true });
-    });
-  else runningSearches += 1;
-  try {
-    return await search();
-  } finally {
-    releaseSearch();
-  }
-};
+import { overviewRecordsPerBlueprint, overviewStaleTimeMs } from './constants';
+import { limitedSearch } from './limitedSearch';
 
 /**
  * The first matching records of every blueprint. A query can name fields that

@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeProvider } from '@mui/material';
 import { makeTheme } from '../../app/theme';
@@ -90,10 +91,11 @@ beforeEach(() => {
   ]);
 });
 
-const openPalette = async () => {
+const openPalette = async (page?: ReactNode) => {
   render(
     <ThemeProvider theme={makeTheme('light')}>
       <QueryClientProvider client={new QueryClient()}>
+        {page}
         <CommandPalette />
       </QueryClientProvider>
     </ThemeProvider>,
@@ -112,20 +114,8 @@ describe('CommandPalette', () => {
       action('documents', 'Generate documents'),
       action('recalculate', 'Recalculate formulas'),
     ]);
-    render(
-      <ThemeProvider theme={makeTheme('light')}>
-        <QueryClientProvider client={new QueryClient()}>
-          <Page />
-          <CommandPalette />
-        </QueryClientProvider>
-      </ThemeProvider>,
-    );
-    const user = userEvent.setup();
-    await user.keyboard('{Control>}k{/Control}');
-    await user.type(
-      await screen.findByLabelText('Search pages, records and actions'),
-      'recal',
-    );
+    const { search, user } = await openPalette(<Page />);
+    await user.type(search, 'recal');
 
     expect(
       screen.queryByRole('menuitem', { name: /Generate documents/ }),

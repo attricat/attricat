@@ -218,6 +218,20 @@ export const searchRecordTablePage = (options: SearchRecordsOptions) =>
     }),
   );
 
+/**
+ * The first records of a search as cards: without the blueprint, previews or
+ * related records, which a card does not show.
+ */
+export const searchRecordCards = (options: SearchRecordsOptions) =>
+  request(
+    '/api/v1/records/search',
+    recordSearchPageSchema,
+    searchRecordsInit(options, {
+      include_blueprint: false,
+      include_previews: false,
+    }),
+  );
+
 /** The search's options without what only one results page needs. */
 export type RecordSearchScope = Omit<
   SearchRecordsOptions,

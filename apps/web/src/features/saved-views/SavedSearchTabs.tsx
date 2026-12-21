@@ -4,9 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { navigationRoutes } from '../../components/navigation';
 import { RouterChip } from '../../components/RouterLink';
 import { lexiconText } from '../lexicon/lexicon';
-import { listSavedViews } from './api';
-import { MAX_SAVED_SEARCH_TABS } from './constants';
-import { savedViewQueryKeys } from './queryKeys';
+import {
+  MAX_SAVED_SEARCH_TABS,
+  SAVED_SEARCH_TABS_STALE_TIME_MS,
+} from './constants';
+import { savedViewListOptions } from './queryOptions';
 
 /**
  * The blueprint's saved searches as a row of links above the results, so a
@@ -27,8 +29,10 @@ export const SavedSearchTabs = ({
 }) => {
   const { t } = useTranslation();
   const list = useQuery({
-    queryKey: savedViewQueryKeys.list(''),
-    queryFn: ({ signal }) => listSavedViews('', signal),
+    ...savedViewListOptions(''),
+    // Saving, renaming or deleting a search refreshes the list; opening the
+    // Explorer again within this time does not.
+    staleTime: SAVED_SEARCH_TABS_STALE_TIME_MS,
   });
   const views = (list.data ?? [])
     .filter((view) => view.state.blueprint === blueprint && view.name)

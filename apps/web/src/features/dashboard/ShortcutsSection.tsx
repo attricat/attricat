@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { EmptyState } from '../../components/EmptyState';
 import { LoadingState } from '../../components/LoadingState';
 import { QueryErrorNotice } from '../../components/QueryErrorNotice';
+import { navigationRoutes } from '../../components/navigation';
 import { RouterButton } from '../../components/RouterLink';
 import { SearchField } from '../../components/SearchField';
 import {
@@ -30,7 +31,7 @@ const StartButton = ({ start }: { start: Start }) => {
   return start === starts.solution ? (
     <RouterButton
       startIcon={<SolutionPackIcon />}
-      to="/manage/solutions"
+      to={navigationRoutes.solutions}
       variant="contained"
     >
       {t('dashboard.startFromSolution')}

@@ -9,7 +9,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { getVisibleManagementNavigationItems } from '../../components/navigation';
 import { ManagementIcon } from '../../components/systemIcons';
 import { sessionOptions } from '../auth/queryOptions';
-import { ManagementAttention } from '../management-dashboard/ManagementAttention';
+import { ManagementAttention } from './ManagementAttention';
 
 export const ManagementDashboardPage = () => {
   const { t } = useTranslation();
