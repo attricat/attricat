@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { FormDialog } from '../../../components/FormDialog';
 import { IconLabel } from '../../../components/IconLabel';
 import { invalidCodeProblem } from '../../definition-editor/definitionNames';
-import type { KindSettings } from '../definitionEdits';
+import type { NewAttribute } from '../newAttribute';
 import { unusedCode } from '../../definition-editor/unusedCode';
 import { codeFromLabel, newChoiceOption } from '../codes';
 import {
@@ -24,14 +24,6 @@ import {
   fieldKindLabelKey,
 } from '../../records/fieldKindIcons';
 import { TargetBlueprintsField } from './TargetBlueprintsField';
-
-export type NewAttribute = {
-  code: string;
-  kind: PickableFieldKind;
-  name: string;
-  required: boolean;
-  settings: KindSettings;
-};
 
 /**
  * Asks for what a new attribute needs: a label, what it holds and whether

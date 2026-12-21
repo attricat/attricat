@@ -1,11 +1,19 @@
 import { blueprintKinds } from '../blueprints/constants';
 import { viewBlockTypes } from '../views/schemas';
-import type { NewAttribute } from './components/AddAttributeDialog';
-import { fieldKinds } from './constants';
-import { addAttribute } from './definitionEdits';
+import { fieldKinds, type PickableFieldKind } from './constants';
+import { addAttribute, type KindSettings } from './definitionEdits';
 import { appendListPath, insertBlock } from './layoutEdits';
 import { addTableColumn, setDropdownFields } from './viewEdits';
 import type { VisualBlueprint } from './visualModel';
+
+/** What a person says about a field they add. */
+export type NewAttribute = {
+  code: string;
+  kind: PickableFieldKind;
+  name: string;
+  required: boolean;
+  settings: KindSettings;
+};
 
 /**
  * Adds an attribute to a definition the way the visual editor does: at the

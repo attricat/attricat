@@ -7,7 +7,6 @@ import { navigationRoutes } from './navigation';
 import { useAgentsUnavailableReason } from '../features/agents/useAgentsUnavailableReason';
 import { NavigationFlyout } from './NavigationFlyout';
 import { NavigationFooter } from './NavigationFooter';
-import { SearchNavigationItem } from './SearchNavigationItem';
 import { NavigationIcon } from './NavigationIcon';
 import { NavigationItem } from './NavigationItem';
 import { QueryErrorNotice } from './QueryErrorNotice';
@@ -19,7 +18,6 @@ import {
 } from './sideNavigationLayout';
 import { AppsIcon, ManagementIcon } from './systemIcons';
 import { useCompactNavigationPanels } from './useCompactNavigationPanels';
-import { InboxNavigationItem } from './InboxNavigationItem';
 import { useSideNavigation } from './useSideNavigation';
 import { extensionOutlets } from '../features/extensions/constants';
 
@@ -188,17 +186,7 @@ export const CompactSideNavigation = ({
       <Box sx={{ flexGrow: 1 }} />
       <NavigationFooter
         compact
-        leading={
-          <>
-            <SearchNavigationItem compact onClick={panels.closeAll} />
-            <InboxNavigationItem
-              compact
-              onClick={panels.closeAll}
-              pathname={pathname}
-            />
-          </>
-        }
-        onProfileClick={panels.closeAll}
+        onItemClick={panels.closeAll}
         onSignOut={onSignOut}
         pathname={pathname}
       />

@@ -7,7 +7,6 @@ import { ManagementNavigationLinks } from './ManagementNavigationLinks';
 import { navigationRoutes } from './navigation';
 import { useAgentsUnavailableReason } from '../features/agents/useAgentsUnavailableReason';
 import { NavigationFooter } from './NavigationFooter';
-import { SearchNavigationItem } from './SearchNavigationItem';
 import { NavigationIcon } from './NavigationIcon';
 import { NavigationItem } from './NavigationItem';
 import { QueryErrorNotice } from './QueryErrorNotice';
@@ -24,7 +23,6 @@ import {
   mobileSectionTitleKeys,
   useMobileNavigationSection,
 } from './useMobileNavigationSection';
-import { InboxNavigationItem } from './InboxNavigationItem';
 import { useSideNavigation } from './useSideNavigation';
 import { extensionOutlets } from '../features/extensions/constants';
 
@@ -191,17 +189,7 @@ export const MobileSideNavigation = ({
       {primary && (
         <NavigationFooter
           compact={false}
-          leading={
-            <>
-              <SearchNavigationItem compact={false} onClick={onNavigate} />
-              <InboxNavigationItem
-                compact={false}
-                onClick={onNavigate}
-                pathname={pathname}
-              />
-            </>
-          }
-          onProfileClick={() => onNavigate?.()}
+          onItemClick={onNavigate}
           onSignOut={onSignOut}
           pathname={pathname}
         />

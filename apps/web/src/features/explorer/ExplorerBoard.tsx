@@ -165,7 +165,7 @@ export const ExplorerBoard = ({
           contextCodes={contextCodes}
           field={field}
           group={group}
-          key={group === unsetGroup ? '' : group.code}
+          key={group === unsetGroup ? unsetGroup : `option:${group.code}`}
           onOpenPanel={onOpenPanel}
           scope={scope}
         />

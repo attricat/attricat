@@ -156,7 +156,7 @@ export const ExplorerResults = ({
     [picker, resultBlueprint],
   );
   const [layoutPreference, setLayoutPreference] = useResultsLayout(
-    resultBlueprint?.blueprint.id ?? '',
+    resultBlueprint?.blueprint.id,
   );
   const boardField =
     boardFields.find((field) => field.code === layoutPreference.groupBy) ??
@@ -203,7 +203,7 @@ export const ExplorerResults = ({
                 onShowAllVersions={onShowAllVersions}
               />
             )}
-          {resultBlueprint && boardField && (
+          {boardField && (
             <ExplorerLayoutSwitch
               field={boardField}
               fields={boardFields}
@@ -213,7 +213,7 @@ export const ExplorerResults = ({
               }
             />
           )}
-          {resultBlueprint && boardField && layout === resultsLayouts.board && (
+          {boardField && layout === resultsLayouts.board && (
             <Paper>
               <ExplorerBoard
                 contextCodes={contextCodes}

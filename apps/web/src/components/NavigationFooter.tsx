@@ -1,20 +1,19 @@
 import { Divider, List } from '@mui/material';
-import type { ReactNode } from 'react';
 import { AccountNavigationItem } from './AccountNavigationItem';
+import { InboxNavigationItem } from './InboxNavigationItem';
+import { SearchNavigationItem } from './SearchNavigationItem';
 
 type NavigationFooterProps = {
   compact: boolean;
-  /** Items shown above the account item. */
-  leading?: ReactNode;
-  onProfileClick: () => void;
+  /** Called when an item is chosen, to close whatever holds the footer. */
+  onItemClick?: () => void;
   onSignOut?: () => void;
   pathname: string;
 };
 
 export const NavigationFooter = ({
   compact,
-  leading,
-  onProfileClick,
+  onItemClick,
   onSignOut,
   pathname,
 }: NavigationFooterProps) => (
@@ -29,10 +28,15 @@ export const NavigationFooter = ({
         py: 1.5,
       }}
     >
-      {leading}
+      <SearchNavigationItem compact={compact} onClick={onItemClick} />
+      <InboxNavigationItem
+        compact={compact}
+        onClick={onItemClick}
+        pathname={pathname}
+      />
       <AccountNavigationItem
         compact={compact}
-        onProfileClick={onProfileClick}
+        onProfileClick={() => onItemClick?.()}
         onSignOut={onSignOut}
         pathname={pathname}
       />

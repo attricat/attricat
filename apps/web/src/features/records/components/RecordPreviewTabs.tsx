@@ -87,33 +87,31 @@ export const RecordPreviewTabs = ({
           return (
             <Tab
               aria-controls={`${id}-tabpanel-${tab.key}`}
-              aria-label={
-                iconOnly
-                  ? tab.count
-                    ? t('records.tabWithCount', {
-                        label: tab.label,
-                        count: tab.count,
-                      })
-                    : tab.label
-                  : undefined
-              }
               icon={<tab.icon aria-hidden size={compactIconSize} />}
               id={`${id}-tab-${tab.key}`}
               key={tab.key}
-              label={
-                iconOnly ? (
-                  tab.count || undefined
-                ) : (
-                  <TabLabel
-                    count={tab.count}
-                    countLoading={tab.countLoading}
-                    label={tab.label}
-                  />
-                )
-              }
-              sx={iconOnly ? { minWidth: 0 } : undefined}
-              title={iconOnly ? tab.label : undefined}
               value={tab.key}
+              {...(iconOnly
+                ? {
+                    'aria-label': tab.count
+                      ? t('records.tabWithCount', {
+                          label: tab.label,
+                          count: tab.count,
+                        })
+                      : tab.label,
+                    label: tab.count || undefined,
+                    sx: { minWidth: 0 },
+                    title: tab.label,
+                  }
+                : {
+                    label: (
+                      <TabLabel
+                        count={tab.count}
+                        countLoading={tab.countLoading}
+                        label={tab.label}
+                      />
+                    ),
+                  })}
             />
           );
         })}

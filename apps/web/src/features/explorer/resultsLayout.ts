@@ -26,25 +26,29 @@ const defaultPreference: ResultsLayoutPreference = {
 const storageKey = (blueprintId: string) =>
   `${resultsLayoutStorageKeyPrefix}${blueprintId}`;
 
-const stored = (blueprintId: string) => ({
+const stored = (blueprintId: string | undefined) => ({
   blueprintId,
   preference:
-    readStoredJson(
-      storageAreas.local,
-      storageKey(blueprintId),
-      preferenceSchema,
-    ) ?? defaultPreference,
+    (blueprintId &&
+      readStoredJson(
+        storageAreas.local,
+        storageKey(blueprintId),
+        preferenceSchema,
+      )) ||
+    defaultPreference,
 });
 
 /**
  * The layout a person chose for a blueprint's results, kept in this browser
  * like their column choices. It is not part of the search, so a saved or
- * shared search opens in each person's own layout.
+ * shared search opens in each person's own layout. Without a blueprint, as
+ * while one loads, it is the table.
  */
-export const useResultsLayout = (blueprintId: string) => {
+export const useResultsLayout = (blueprintId: string | undefined) => {
   const [state, setState] = useState(() => stored(blueprintId));
   if (state.blueprintId !== blueprintId) setState(stored(blueprintId));
   const change = (preference: ResultsLayoutPreference) => {
+    if (!blueprintId) return;
     writeStoredJson(storageAreas.local, storageKey(blueprintId), preference);
     setState({ blueprintId, preference });
   };

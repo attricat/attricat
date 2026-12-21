@@ -15,11 +15,11 @@ import { LoadingSpinner } from '../../components/LoadingState';
 import { RouterButton } from '../../components/RouterLink';
 import { useToast } from '../../components/useToast';
 import { invalidateRecordSearches } from '../records/invalidateRecord';
+import { AddAttributeDialog } from '../visual-editor/components/AddAttributeDialog';
 import {
-  AddAttributeDialog,
+  withNewAttribute,
   type NewAttribute,
-} from '../visual-editor/components/AddAttributeDialog';
-import { withNewAttribute } from '../visual-editor/newAttribute';
+} from '../visual-editor/newAttribute';
 import { parseVisualBlueprint } from '../visual-editor/visualModel';
 import { invalidateBlueprintLists } from './invalidateBlueprints';
 import { blueprintQueryKeys } from './queryKeys';
