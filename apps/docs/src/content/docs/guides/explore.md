@@ -122,7 +122,9 @@ Records that need attention also carry the `attricat.needs_attention` [system ta
 
 When the blueprint has a status or another field with fixed choices, **Table** and **Board** above the results switch between the table and a board. The board has a column for each value of the field, listing the records the current search finds that hold it, with their count; records without a value get a **Not set** column when there are any. With several such fields, **Group by** chooses one.
 
-A column lists its first 20 records; narrow the search to see the rest. Click a card to open the record. The board only reads: to move a record to another column, change the field on the record. Your choice of layout is kept in your browser for each blueprint and is not part of a saved or shared search.
+A column lists its first 20 records; narrow the search to see the rest. Click a card to open the record. Your choice of layout is kept in your browser for each blueprint and is not part of a saved or shared search.
+
+If you may change records, drag a card by its handle to another column to save that column's value on the record. With the keyboard, press Space on the handle, choose a column with the left and right arrow keys, and press Space again. A status moves only along its transitions: while you drag, the columns it cannot go to are dimmed, and a move the server refuses, such as one that needs a role you do not hold, puts the card back and says why. To clear the value, edit the field on the record.
 
 ## Save and share searches
 

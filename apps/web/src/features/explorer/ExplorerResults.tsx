@@ -2,7 +2,7 @@ import { Box, Button, Paper } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { ApiRequestError } from '../../api/request';
 import { isClientErrorStatus } from '../../api/httpStatus';
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { searchRecords } from '../records/api';
 import { recordIdsQuery } from './querySyntax';
 import {
@@ -14,7 +14,6 @@ import { useCan } from '../auth/useCan';
 import type { RecordItem } from '../records/api';
 import { SaveSelectionAsSearchDialog } from '../saved-views/SaveSelectionAsSearchDialog';
 import { boardGroupFields } from './boardGrouping';
-import { ExplorerBoard } from './ExplorerBoard';
 import { ExplorerLayoutSwitch } from './ExplorerLayoutSwitch';
 import { ExplorerResultsTable } from './ExplorerResultsTable';
 import { resultsLayouts, useResultsLayout } from './resultsLayout';
@@ -39,6 +38,14 @@ import {
   resultsShowBlueprintRevision,
   singleResultVersionScope,
 } from '../records/schemas';
+
+// The board brings dnd-kit, which the table most searches open with does
+// not need.
+const ExplorerBoard = lazy(() =>
+  import('./ExplorerBoard').then(({ ExplorerBoard }) => ({
+    default: ExplorerBoard,
+  })),
+);
 
 type Props = {
   data: ExplorerData;
@@ -215,12 +222,15 @@ export const ExplorerResults = ({
           )}
           {boardField && layout === resultsLayouts.board && (
             <Paper>
-              <ExplorerBoard
-                contextCodes={contextCodes}
-                field={boardField}
-                onOpenPanel={onOpenPanel}
-                scope={data.searchScope}
-              />
+              <Suspense fallback={null}>
+                <ExplorerBoard
+                  contextCodes={contextCodes}
+                  contextId={contextId}
+                  field={boardField}
+                  onOpenPanel={onOpenPanel}
+                  scope={data.searchScope}
+                />
+              </Suspense>
             </Paper>
           )}
           {resultBlueprint && layout === resultsLayouts.table && (

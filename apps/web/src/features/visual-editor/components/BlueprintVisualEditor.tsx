@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EmptyState } from '../../../components/EmptyState';
 import { compactIconSize } from '../../../components/iconSizes';
-import { sortablePlugins } from '../../../components/sortableAccessibility';
+import { dragAnnouncementPlugins } from '../../../components/dragAccessibility';
 import { useTabAccessibility } from '../../../components/useTabAccessibility';
 import { BlueprintIcon } from '../../../components/systemIcons';
 import { blueprintKinds } from '../../blueprints/constants';
@@ -109,7 +109,7 @@ export const BlueprintVisualEditor = ({
   }, [attributes]);
   const plugins = useMemo(
     () =>
-      sortablePlugins({
+      dragAnnouncementPlugins({
         count: ids.length,
         describe: (id) => ({ attribute: labels.get(id) ?? id }),
         messages: {

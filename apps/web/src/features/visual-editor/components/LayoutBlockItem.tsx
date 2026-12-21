@@ -1,3 +1,4 @@
+import { dropTargetOutline } from '../../../components/dragStyles';
 import type { Draggable } from '@dnd-kit/abstract';
 import { useDroppable } from '@dnd-kit/react';
 import { SortableKeyboardPlugin } from '@dnd-kit/dom/sortable';
@@ -526,7 +527,7 @@ const BlockItem = ({
             minWidth: 0,
             py: 0.75,
             '&:focus-visible': {
-              outline: (theme) => `2px solid ${theme.palette.primary.main}`,
+              outline: dropTargetOutline,
               outlineOffset: 2,
             },
           }}

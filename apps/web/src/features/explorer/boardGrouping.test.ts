@@ -24,7 +24,7 @@ describe('boardGroupFields', () => {
       }),
     ]);
 
-    expect(fields).toEqual([
+    expect(fields).toMatchObject([
       {
         code: 'state',
         label: 'state',
@@ -42,5 +42,30 @@ describe('boardGroupFields', () => {
         ],
       },
     ]);
+  });
+
+  it('moves a status along its transitions and any other choice freely', () => {
+    const [state, size] = boardGroupFields([
+      attribute('size', { enum: ['s', 'm'] }),
+      attribute('state', {
+        'x-attricat-status': {
+          version: 1,
+          options: [
+            { code: 'draft', label: 'Draft' },
+            { code: 'released', label: 'Released' },
+          ],
+          transitions: [
+            { from: null, to: 'draft' },
+            { from: 'draft', to: 'released' },
+          ],
+        },
+      }),
+    ]);
+
+    expect(state.canMove('draft', 'released')).toBe(true);
+    expect(state.canMove(null, 'draft')).toBe(true);
+    expect(state.canMove('released', 'draft')).toBe(false);
+    expect(state.canMove(null, 'released')).toBe(false);
+    expect(size.canMove('m', 's')).toBe(true);
   });
 });

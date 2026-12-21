@@ -2346,7 +2346,14 @@
       "unset": "Nie ustawiono",
       "empty": "Brak rekordów.",
       "loading": "Wczytywanie: {{title}}…",
-      "more": "Pokazano {{shown}} z {{total}}. Zawęź wyszukiwanie, aby zobaczyć pozostałe."
+      "more": "Pokazano {{shown}} z {{total}}. Zawęź wyszukiwanie, aby zobaczyć pozostałe.",
+      "dragCard": "Przenieś rekord {{record}} do innej kolumny",
+      "cardDragInstructions": "Aby przenieść rekord do innej kolumny, naciśnij spację lub Enter na jego uchwycie, wybierz kolumnę strzałkami w lewo i w prawo, a następnie naciśnij spację lub Enter, aby go upuścić. Naciśnij Escape, aby anulować.",
+      "cardDragStart": "Podniesiono rekord.",
+      "ownColumn": "jego własna kolumna",
+      "cardDragOver": "Nad: {{column}}.",
+      "cardDragEnd": "Upuszczono rekord: {{column}}.",
+      "cardDragCancel": "Anulowano przenoszenie. Rekord zostaje w swojej kolumnie."
     },
     "noRecordsYetDescription": "Utwórz tutaj pierwszy rekord albo zaimportuj kilka z pliku CSV z menu Akcje powyżej.",
     "noRecordsYetOverviewDescription": "Wybierz schemat i utwórz jego pierwszy rekord. Rekordy wszystkich schematów pojawią się tutaj.",

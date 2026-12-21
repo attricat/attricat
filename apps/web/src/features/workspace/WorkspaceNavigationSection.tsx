@@ -16,7 +16,7 @@ import { recordBlueprintsOptions } from '../records/queryOptions';
 import { randomUuid } from '../../components/randomUuid';
 import { UnsavedChangesGuard } from '../drafts/UnsavedChangesGuard';
 import { useBeforeUnloadWarning } from '../drafts/useBeforeUnloadWarning';
-import { sortablePlugins } from '../../components/sortableAccessibility';
+import { dragAnnouncementPlugins } from '../../components/dragAccessibility';
 import {
   addSection,
   canMoveRow,
@@ -167,7 +167,7 @@ export const WorkspaceNavigationSection = ({
     const labels = new Map<string, string>(
       JSON.parse(dragLabelsKey) as [string, string][],
     );
-    return sortablePlugins({
+    return dragAnnouncementPlugins({
       count: shortcutCount,
       describe: (id) => ({ item: labels.get(id) ?? id }),
       messages: {

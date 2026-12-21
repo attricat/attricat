@@ -273,12 +273,22 @@ implementation. Follow it for any new drag interaction.
 - dnd-kit's built-in keyboard support works on the handle: Space or Enter picks
   up, the arrow keys move, Space or Enter drops, and Escape cancels. Its
   default screen reader instructions and announcements are English and name
-  raw item IDs. Replace them with `sortablePlugins` from
-  `src/components/sortableAccessibility.ts`, which announces translated text
+  raw item IDs. Replace them with `dragAnnouncementPlugins` from
+  `src/components/dragAccessibility.ts`, which announces translated text
   with item labels and positions.
 - Update state once, in `onDragEnd`. Ignore cancelled drags and apply
   `move(items, event)`. Let dnd-kit's optimistic sorting move items during the
   drag, and do not persist on `dragover`.
+- To drop an item on a target instead of reordering a list, as the Explorer
+  board does with cards and columns, use `useDraggable` and `useDroppable`
+  from `@dnd-kit/react`. Let the target decide what it takes with `accept`,
+  which reads the dragged item's `data`, not with React state set in
+  `onDragStart`, which is a render late for a keyboard drop. Make targets as
+  large as the area people aim at, and set the keyboard sensor's `offset` to
+  the distance between targets so one arrow key reaches the next. When a drop
+  removes the item from where it was, turn the drop animation off
+  (`Feedback.configure({ dropAnimation: null })`): dnd-kit waits for the
+  animation of an element that is gone and ignores the next drag.
 - Constrain list drags to one axis (`RestrictToVerticalAxis` from
   `@dnd-kit/abstract/modifiers`). Lift the dragged item with theme tokens: a
   `boxShadow` plus a `divider` outline, because shadows barely show in dark

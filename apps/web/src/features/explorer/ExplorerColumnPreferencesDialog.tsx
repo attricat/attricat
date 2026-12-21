@@ -24,7 +24,7 @@ import { ValueTypeIcon } from '../records/components/ValueTypeLabel';
 import type { AttributeValueType } from '../records/valueTypeIcons';
 import type { ExplorerColumnPreferences } from './columnPreferences';
 import { columnPreferencesListMaxHeight } from './constants';
-import { sortablePlugins } from '../../components/sortableAccessibility';
+import { dragAnnouncementPlugins } from '../../components/dragAccessibility';
 
 type Props = {
   columns: { id: string; label: string; valueType?: AttributeValueType }[];
@@ -160,7 +160,7 @@ export const ExplorerColumnPreferencesDialog = ({
   // and positions in the user's language instead.
   const plugins = useMemo(
     () =>
-      sortablePlugins({
+      dragAnnouncementPlugins({
         count,
         describe: (id) => ({ column: labels.get(id) ?? id }),
         messages: {

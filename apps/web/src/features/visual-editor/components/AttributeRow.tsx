@@ -1,3 +1,4 @@
+import { dropTargetOutline } from '../../../components/dragStyles';
 import { useSortable } from '@dnd-kit/react/sortable';
 import {
   Box,
@@ -147,7 +148,7 @@ export const AttributeRow = ({
             minWidth: 0,
             py: 1,
             '&:focus-visible': {
-              outline: (theme) => `2px solid ${theme.palette.primary.main}`,
+              outline: dropTargetOutline,
               outlineOffset: 2,
             },
           }}

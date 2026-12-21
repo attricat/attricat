@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { createRecord, createRecordBlueprint, scalar, suffix } from './helpers';
+import {
+  createRecord,
+  createRecordBlueprint,
+  recordSave,
+  scalar,
+  suffix,
+} from './helpers';
 
 test('adds a field from the Explorer, publishing and migrating in one step', async ({
   page,
@@ -35,6 +41,25 @@ test('adds a field from the Explorer, publishing and migrating in one step', asy
   await expect(page.getByRole('link', { name: 'Existing item' })).toBeVisible();
 });
 
+// A status, so a card moved on the board is saved as a status change.
+const stageSchema = JSON.stringify({
+  type: 'string',
+  enum: ['todo', 'done'],
+  'x-attricat-status': {
+    version: 1,
+    options: [
+      { code: 'todo', label: 'todo' },
+      { code: 'done', label: 'done' },
+    ],
+    transitions: [
+      { from: null, to: 'todo' },
+      { from: null, to: 'done' },
+      { from: 'todo', to: 'done' },
+      { from: 'done', to: 'todo' },
+    ],
+  },
+});
+
 test('searches while typing, groups records on a board and jumps with the palette', async ({
   page,
 }) => {
@@ -42,13 +67,13 @@ test('searches while typing, groups records on a board and jumps with the palett
   const blueprint = await createRecordBlueprint(
     code,
     'Board tasks',
-    'attributes:\n  - code: title\n    value_type: string\n    tags: [searchable]\n  - code: stage\n    value_type: string\n    value_schema: \'{"type":"string","enum":["todo","done"]}\'',
+    `attributes:\n  - code: title\n    value_type: string\n    tags: [searchable]\n  - code: stage\n    value_type: string\n    value_schema: '${stageSchema}'`,
   );
-  await createRecord(blueprint, [
+  const report = await createRecord(blueprint, [
     scalar('title', 'Write report'),
     scalar('stage', 'todo'),
   ]);
-  await createRecord(blueprint, [
+  const invoice = await createRecord(blueprint, [
     scalar('title', 'Send invoice'),
     scalar('stage', 'done'),
   ]);
@@ -71,6 +96,41 @@ test('searches while typing, groups records on a board and jumps with the palett
     page
       .getByRole('region', { name: 'done, 1 record' })
       .getByRole('link', { name: 'Send invoice' }),
+  ).toBeVisible();
+
+  // Dropping a card in another column saves that column's value.
+  const reportSaved = recordSave(page, report.id);
+  await page
+    .getByRole('button', { name: 'Move Write report to another column' })
+    .dragTo(page.getByRole('region', { name: 'done, 1 record' }));
+  const done = page.getByRole('region', { name: 'done, 2 records' });
+  await expect(done.getByRole('link', { name: 'Write report' })).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'todo, 0 records' }),
+  ).toBeVisible();
+  await reportSaved;
+  // The keyboard moves a card one column per arrow key.
+  await page
+    .getByRole('button', { name: 'Move Send invoice to another column' })
+    .focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByText('Picked up the record.')).toBeAttached();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByText('Over todo.')).toBeAttached();
+  const invoiceSaved = recordSave(page, invoice.id);
+  await page.keyboard.press('Space');
+  await expect(
+    page
+      .getByRole('region', { name: 'todo, 1 record' })
+      .getByRole('link', { name: 'Send invoice' }),
+  ).toBeVisible();
+  // The cards moved before their saves answered; the saves hold.
+  await invoiceSaved;
+  await page.reload();
+  await expect(
+    page
+      .getByRole('region', { name: 'done, 1 record' })
+      .getByRole('link', { name: 'Write report' }),
   ).toBeVisible();
 
   await page.keyboard.press('Control+k');

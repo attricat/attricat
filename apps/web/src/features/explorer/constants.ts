@@ -146,6 +146,8 @@ export const selectedRecordListMaxHeight = 360;
 export const selectedRecordListWidth = 360;
 /** A board column, wide enough for a record label on two lines. */
 export const boardColumnWidth = 280;
+/** Between board columns, in theme spacing units. */
+export const boardColumnGap = 2;
 export const boardGroupSelectWidth = 220;
 /** The records a board column lists; its count says how many there are. */
 export const boardColumnPageSize = 20;

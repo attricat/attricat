@@ -23,7 +23,7 @@ import { ActionMenuItem } from '../../components/ActionMenuItem';
 import { smallIconSize } from '../../components/iconSizes';
 import { ImageGallery, type GalleryFile } from './ImageGallery';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { sortablePlugins } from '../../components/sortableAccessibility';
+import { dragAnnouncementPlugins } from '../../components/dragAccessibility';
 
 // The handle sits among the tile's actions, away from the hook that owns it.
 const DragHandleContext = createContext<{
@@ -207,7 +207,7 @@ export const ImageGalleryEditor = ({
   // positions in the user's language instead.
   const plugins = useMemo(() => {
     const names = new Map(shown.map((file) => [file.id, file.filename]));
-    return sortablePlugins({
+    return dragAnnouncementPlugins({
       count,
       describe: (id) => ({ filename: names.get(id) ?? id }),
       messages: {

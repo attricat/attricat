@@ -23,7 +23,7 @@ import { useTranslation } from 'react-i18next';
 import { compactIconSize } from '../../../components/iconSizes';
 import { lexiconText } from '../../lexicon/lexicon';
 import { attributeLabel } from '../../records/recordDisplay';
-import { sortablePlugins } from '../../../components/sortableAccessibility';
+import { dragAnnouncementPlugins } from '../../../components/dragAccessibility';
 import { fieldKinds, labelFieldKinds } from '../constants';
 import {
   appendListPath,
@@ -270,7 +270,7 @@ export const DetailLayoutEditor = ({
   const announced = useMemo(() => new Map<string, BlockAnnouncement>(), []);
   const plugins = useMemo(
     () =>
-      sortablePlugins({
+      dragAnnouncementPlugins({
         // Blocks are in many lists; each is counted with the list it is in.
         count: 0,
         describe: (id) => {

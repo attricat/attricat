@@ -3,13 +3,20 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import '../../i18n';
 import { renderInRouter } from '../../test/renderInRouter';
-import { searchRecordCards } from '../records/api';
+import { useAccess } from '../auth/useCan';
+import { searchRecordCards, type Attribute } from '../records/api';
 import { ExplorerBoard } from './ExplorerBoard';
 
 vi.mock('../records/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../records/api')>()),
   searchRecordCards: vi.fn(),
 }));
+
+const access = (granted: boolean) => ({
+  can: () => granted,
+  isPending: false,
+});
+vi.mock('../auth/useCan', () => ({ useAccess: vi.fn(() => access(false)) }));
 
 const record = (id: string, label: string) => ({
   id,
@@ -23,7 +30,10 @@ const renderBoard = () =>
   renderInRouter(() => (
     <ExplorerBoard
       contextCodes={['default']}
+      contextId="33333333-3333-4333-8333-333333333333"
       field={{
+        attribute: { code: 'state', value_type: 'string' } as Attribute,
+        canMove: () => true,
         code: 'state',
         label: 'State',
         options: [
@@ -87,5 +97,26 @@ describe('ExplorerBoard', () => {
         ],
       }),
     );
+  });
+
+  it('offers a drag handle on each card only when the record may be changed', async () => {
+    vi.mocked(searchRecordCards).mockImplementation(({ filters }) =>
+      Promise.resolve(
+        page(
+          filters?.at(-1)?.value === 'draft'
+            ? [record('11111111-1111-4111-8111-111111111111', 'Revision A')]
+            : [],
+        ),
+      ),
+    );
+    const handle = { name: 'Move Revision A to another column' };
+    const reader = renderBoard();
+    await screen.findByRole('link', { name: 'Revision A' });
+    expect(screen.queryByRole('button', handle)).toBeNull();
+    reader.unmount();
+
+    vi.mocked(useAccess).mockReturnValue(access(true));
+    renderBoard();
+    expect(await screen.findByRole('button', handle)).toBeTruthy();
   });
 });

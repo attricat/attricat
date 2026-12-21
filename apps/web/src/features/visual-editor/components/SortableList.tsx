@@ -17,7 +17,7 @@ import { SeeInYamlMenuItem } from './SeeInYamlChip';
 import type { DefinitionPath } from './showInYamlContext';
 import { compactIconSize } from '../../../components/iconSizes';
 import { LabeledIconButton } from '../../../components/LabeledIconButton';
-import { sortablePlugins } from '../../../components/sortableAccessibility';
+import { dragAnnouncementPlugins } from '../../../components/dragAccessibility';
 
 /** One item of a `SortableList`. */
 export type SortableListItem = {
@@ -204,7 +204,7 @@ export const SortableList = ({
   const announced = JSON.stringify(items.map(({ id, label }) => [id, label]));
   const plugins = useMemo(() => {
     const labels = new Map<string, string>(JSON.parse(announced));
-    return sortablePlugins({
+    return dragAnnouncementPlugins({
       count: labels.size,
       describe: (id) => ({ item: labels.get(id) ?? id }),
       messages: {

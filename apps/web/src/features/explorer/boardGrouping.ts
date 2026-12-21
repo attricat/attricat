@@ -1,16 +1,28 @@
 import type { Attribute } from '../records/api';
 import { choiceOptions } from '../records/choices';
 import { attributeLabel } from '../records/recordDisplay';
-import { statusConfiguration, statusOptionLabel } from '../records/status';
+import {
+  statusConfiguration,
+  statusOptionLabel,
+  statusTransitionAllowed,
+} from '../records/status';
 
 /** A value of the grouping field, which heads one column of the board. */
 export type BoardGroupOption = { code: string; label: string };
 
 /** A field whose fixed values can group records into board columns. */
 export type BoardGroupField = {
+  /** The attribute a card dropped in another column is saved to. */
+  attribute: Attribute;
   code: string;
   label: string;
   options: BoardGroupOption[];
+  /**
+   * Whether a record may move from the column of `from`, `null` being the
+   * column of records without a value, to the column of `to`. A status
+   * follows its declared transitions; who may take one is the server's call.
+   */
+  canMove: (from: string | null, to: string) => boolean;
 };
 
 /**
@@ -27,6 +39,8 @@ export const boardGroupFields = (
     const status = statusConfiguration(attribute);
     if (status) {
       statuses.push({
+        attribute,
+        canMove: (from, to) => statusTransitionAllowed(status, from, to),
         code: attribute.code,
         label: attributeLabel(attribute),
         options: status.options.map((option) => ({
@@ -39,6 +53,8 @@ export const boardGroupFields = (
     const options = choiceOptions(attribute);
     if (options)
       choices.push({
+        attribute,
+        canMove: () => true,
         code: attribute.code,
         label: attributeLabel(attribute),
         options,

@@ -122,7 +122,9 @@ Rekordy wymagające uwagi mają też [tag systemowy](/pl/builders/modeling/#tagi
 
 Gdy schemat ma status lub inne pole o stałych wartościach, przyciski **Tabela** i **Tablica** nad wynikami przełączają między tabelą a tablicą. Tablica ma kolumnę dla każdej wartości pola, a w niej rekordy znalezione przez bieżące wyszukiwanie, które tę wartość mają, wraz z ich liczbą; rekordy bez wartości trafiają do kolumny **Nie ustawiono**, jeśli takie są. Gdy takich pól jest kilka, **Grupuj według** wybiera jedno.
 
-Kolumna pokazuje pierwsze 20 rekordów; zawęź wyszukiwanie, aby zobaczyć pozostałe. Kliknij kartę, aby otworzyć rekord. Tablica służy tylko do przeglądania: aby przenieść rekord do innej kolumny, zmień pole w rekordzie. Wybrany układ jest zapamiętywany w przeglądarce osobno dla każdego schematu i nie jest częścią zapisanego ani udostępnionego wyszukiwania.
+Kolumna pokazuje pierwsze 20 rekordów; zawęź wyszukiwanie, aby zobaczyć pozostałe. Kliknij kartę, aby otworzyć rekord. Wybrany układ jest zapamiętywany w przeglądarce osobno dla każdego schematu i nie jest częścią zapisanego ani udostępnionego wyszukiwania.
+
+Jeśli możesz zmieniać rekordy, przeciągnij kartę za uchwyt do innej kolumny, aby zapisać w rekordzie wartość tej kolumny. Z klawiatury naciśnij spację na uchwycie, wybierz kolumnę strzałkami w lewo i w prawo i naciśnij spację ponownie. Status zmienia się tylko zgodnie ze swoimi przejściami: podczas przeciągania kolumny, do których karta nie może trafić, są przygaszone, a gdy serwer odmówi zmiany, na przykład wymagającej roli, której nie masz, karta wraca na miejsce z wyjaśnieniem. Aby wyczyścić wartość, zmień pole w rekordzie.
 
 ## Zapisywanie i udostępnianie wyszukiwań
 

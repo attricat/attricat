@@ -2250,7 +2250,14 @@
       "unset": "Not set",
       "empty": "No records.",
       "loading": "Loading {{title}}…",
-      "more": "Showing {{shown}} of {{total}}. Narrow the search to see the rest."
+      "more": "Showing {{shown}} of {{total}}. Narrow the search to see the rest.",
+      "dragCard": "Move {{record}} to another column",
+      "cardDragInstructions": "To move a record to another column, press space or enter on its drag handle, use the left and right arrow keys to choose a column, then press space or enter to drop it. Press escape to cancel.",
+      "cardDragStart": "Picked up the record.",
+      "ownColumn": "its own column",
+      "cardDragOver": "Over {{column}}.",
+      "cardDragEnd": "Dropped the record in {{column}}.",
+      "cardDragCancel": "Move cancelled. The record stays in its column."
     },
     "noRecordsYetDescription": "Create the first one here, or import several from a CSV file through the Actions menu above.",
     "noRecordsYetOverviewDescription": "Choose a blueprint and create its first record. Records of every blueprint then show here.",
