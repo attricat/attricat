@@ -348,7 +348,7 @@ attributes:
             { "code": "review", "label": "In review" },
             { "code": "approved", "label": "Approved",
               "approval": { "covers": ["title", "procedure"], "void_to": "review" } },
-            { "code": "released", "label": "Released", "tone": "success",
+            { "code": "released", "label": "Released", "color": "success",
               "lock": "all", "retention_days": 3650 }
           ],
           "transitions": [

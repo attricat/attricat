@@ -45,14 +45,16 @@ pub struct ConfiguredExploreNavigation {
 struct ExploreNavigationConfiguration {
     /// Shortcuts in sidebar order: ungrouped first, then by declared section.
     entries: Vec<ExploreNavigationEntry>,
-    /// Latest published name by blueprint code.
-    names: HashMap<String, String>,
+    /// Latest published name and tile color by blueprint code.
+    names: HashMap<String, (String, Option<String>)>,
 }
 
 #[derive(Debug, Serialize)]
 pub struct ExploreNavigationItem {
     pub blueprint_code: String,
     pub blueprint_name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub section: Option<String>,
 }
@@ -198,8 +200,9 @@ impl AttricatRepository {
             if !readable.contains(&entry.blueprint_code) {
                 continue;
             }
-            if let Some(blueprint_name) = names.get(&entry.blueprint_code) {
+            if let Some((blueprint_name, color)) = names.get(&entry.blueprint_code) {
                 items.push(ExploreNavigationItem {
+                    color: color.clone(),
                     blueprint_name: blueprint_name.clone(),
                     blueprint_code: entry.blueprint_code.clone(),
                     section: entry.section.clone(),
@@ -237,14 +240,15 @@ impl AttricatRepository {
                 .iter()
                 .map(|entry| entry.blueprint_code.as_str())
                 .collect();
-            let names = sqlx::query_as::<_, (String, String)>(
-                "SELECT DISTINCT ON (code) code, name FROM blueprints WHERE workspace_id = $1 AND code = ANY($2) AND kind = 'record' AND status = 'published' AND deleted_at IS NULL ORDER BY code, version DESC",
+            let names = sqlx::query_as::<_, (String, String, Option<String>)>(
+                "SELECT DISTINCT ON (code) code, name, color FROM blueprints WHERE workspace_id = $1 AND code = ANY($2) AND kind = 'record' AND status = 'published' AND deleted_at IS NULL ORDER BY code, version DESC",
             )
             .bind(workspace_id)
             .bind(&codes)
             .fetch_all(&self.pool)
             .await?
             .into_iter()
+            .map(|(code, name, color)| (code, (name, color)))
             .collect();
             Ok::<_, RepositoryError>(ExploreNavigationConfiguration { entries, names })
         };
@@ -279,8 +283,8 @@ impl AttricatRepository {
         &self,
         workspace_id: Uuid,
     ) -> Result<ExploreNavigationConfiguration, RepositoryError> {
-        let rows = sqlx::query_as::<_, (String, String)>(
-            "SELECT latest.code, latest.name FROM (SELECT DISTINCT ON (code) id, code, name, views FROM blueprints WHERE workspace_id = $1 AND kind = 'record' AND status = 'published' AND deleted_at IS NULL ORDER BY code, version DESC) latest LEFT JOIN blueprint_archives ar ON ar.workspace_id = $1 AND ar.blueprint_id = latest.id WHERE ar.blueprint_id IS NULL AND COALESCE(latest.views->'explorer'->>'listed', 'true') <> 'false' ORDER BY lower(latest.name), latest.code",
+        let rows = sqlx::query_as::<_, (String, String, Option<String>)>(
+            "SELECT latest.code, latest.name, latest.color FROM (SELECT DISTINCT ON (code) id, code, name, color, views FROM blueprints WHERE workspace_id = $1 AND kind = 'record' AND status = 'published' AND deleted_at IS NULL ORDER BY code, version DESC) latest LEFT JOIN blueprint_archives ar ON ar.workspace_id = $1 AND ar.blueprint_id = latest.id WHERE ar.blueprint_id IS NULL AND COALESCE(latest.views->'explorer'->>'listed', 'true') <> 'false' ORDER BY lower(latest.name), latest.code",
         )
         .bind(workspace_id)
         .fetch_all(&self.pool)
@@ -288,13 +292,16 @@ impl AttricatRepository {
         Ok(ExploreNavigationConfiguration {
             entries: rows
                 .iter()
-                .map(|(code, _)| ExploreNavigationEntry {
+                .map(|(code, _, _)| ExploreNavigationEntry {
                     blueprint_code: code.clone(),
                     visible_to_role_codes: Vec::new(),
                     section: None,
                 })
                 .collect(),
-            names: rows.into_iter().collect(),
+            names: rows
+                .into_iter()
+                .map(|(code, name, color)| (code, (name, color)))
+                .collect(),
         })
     }
 

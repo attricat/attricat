@@ -58,6 +58,7 @@ const ShortcutLinks = ({
         <ListItemIcon>
           <BlueprintTile
             code={item.blueprint_code}
+            color={item.color}
             name={name}
             size="navigation"
           />

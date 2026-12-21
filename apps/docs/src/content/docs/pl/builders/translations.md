@@ -36,7 +36,7 @@ Ponieważ leksykon jest oddzielony od schematów, możesz poprawić tłumaczenie
 | Opis atrybutu | `description` atrybutu zdefiniowanego w `attributes` schematu |
 | Nazwa atrybutu wielokrotnego użytku | `name` w jego definicji |
 | Etykieta opcji statusu | `label` każdej opcji w adnotacji `x-attricat-status`, w atrybutach zdefiniowanych w schemacie i wielokrotnego użytku |
-| Etykieta listy wyboru | Każda etykieta w mapie `x-attricat-enum-labels`, w atrybutach zdefiniowanych w schemacie i wielokrotnego użytku |
+| Etykieta listy wyboru | Każda etykieta w `x-attricat-enum-options` lub w mapie `x-attricat-enum-labels`, w atrybutach zdefiniowanych w schemacie i wielokrotnego użytku |
 | Wskazówka wzorca | `x-attricat-pattern-hint` w schemacie wartości, w atrybutach zdefiniowanych w schemacie i wielokrotnego użytku |
 | Etykieta karty i sekcji akordeonu | `label` w blokach `tabs` i `accordion` |
 | Nagłówek kolumny tabeli | `label` w `views.table.columns` |
@@ -51,7 +51,7 @@ Pozostały tekst, na przykład bloki `heading` i `text`, separatory wyświetlani
 ```json
 "options": [
   { "code": "draft", "label": "{{Draft|status}}" },
-  { "code": "live", "label": "{{Live}}", "tone": "success" }
+  { "code": "live", "label": "{{Live}}", "color": "success" }
 ]
 ```
 

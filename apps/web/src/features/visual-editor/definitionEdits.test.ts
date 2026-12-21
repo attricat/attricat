@@ -47,8 +47,42 @@ describe('blueprint edits', () => {
     expect(status?.statusOptions).toContainEqual({
       code: 'active',
       label: 'Active',
-      tone: 'success',
+      color: 'green',
     });
+  });
+
+  it('sets and clears tile and status colors without changing transitions', () => {
+    const source = productDefinition.replace(
+      '"color": "success"',
+      '"tone": "success"',
+    );
+    const index = blueprint(source).attributes.findIndex(
+      ({ code }) => code === 'status',
+    );
+    const colored = changeAttribute(
+      setBlueprintProperties(source, { color: 'pink' }),
+      index,
+      { statusColor: { code: 'active', color: 'purple' } },
+    );
+    expect(blueprint(colored).color).toBe('pink');
+    expect(blueprint(colored).attributes[index].statusOptions).toContainEqual({
+      code: 'active',
+      label: 'Active',
+      color: 'purple',
+    });
+    expect(colored).not.toContain('"tone"');
+    const cleared = changeAttribute(
+      setBlueprintProperties(colored, { color: '' }),
+      index,
+      { statusColor: { code: 'active' } },
+    );
+    expect(blueprint(cleared).color).toBeUndefined();
+    expect(
+      blueprint(cleared).attributes[index].statusOptions?.find(
+        ({ code }) => code === 'active',
+      )?.color,
+    ).toBeUndefined();
+    expect(cleared).toContain('transitions');
   });
 
   it('quotes labels that start with a lexicon reference', () => {
@@ -107,6 +141,30 @@ describe('blueprint edits', () => {
     expect(blueprint(changed).attributes[2].choices).toEqual([
       { code: 'm', label: 'Medium' },
     ]);
+  });
+
+  it('preserves stored codes and untranslated labels when coloring a choice', () => {
+    const options = [
+      { code: 's', label: '{{Small}}' },
+      { code: 'l', label: '' },
+    ];
+    const source = addAttribute(basicDefinition, {
+      code: 'size',
+      name: 'Size',
+      kind: fieldKinds.choice,
+      required: false,
+      settings: { choices: options },
+    });
+    const colored = changeAttribute(source, 2, {
+      choices: [{ ...options[0], color: 'teal' }, options[1]],
+    });
+    expect(colored).not.toContain('x-attricat-enum-labels');
+    expect(blueprint(colored).attributes[2].choices).toEqual([
+      { ...options[0], color: 'teal' },
+      options[1],
+    ]);
+    const reset = changeAttribute(colored, 2, { choices: options });
+    expect(blueprint(reset).attributes[2].choices).toEqual(options);
   });
 
   it('sets and clears limits in a JSON string schema', () => {

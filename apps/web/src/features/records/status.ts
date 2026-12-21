@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tagColorSchema } from '../tag-colors/schemas';
 import { lexiconText } from '../lexicon/lexicon';
 import type {
   Attribute,
@@ -39,7 +40,12 @@ const statusColors = {
   error: 'red',
   info: 'teal',
 } as const satisfies Record<StatusTone, string | undefined>;
-export const statusColor = (tone?: StatusTone) => tone && statusColors[tone];
+export const statusColorSchema = z.union([tagColorSchema, statusToneSchema]);
+export type StatusColor = z.infer<typeof statusColorSchema>;
+export const isStatusTone = (color?: StatusColor): color is StatusTone =>
+  color !== undefined && Object.hasOwn(statusColors, color);
+export const statusColor = (color?: StatusColor) =>
+  isStatusTone(color) ? statusColors[color] : color;
 
 const statusConfigurationSchema = z
   .object({
@@ -50,6 +56,7 @@ const statusConfigurationSchema = z
           .object({
             code: codeSchema,
             label: z.string().trim().min(1).max(200),
+            color: statusColorSchema.optional(),
             tone: statusToneSchema.optional(),
             lock: coverageSchema.optional(),
             approval: z
@@ -58,7 +65,11 @@ const statusConfigurationSchema = z
               .optional(),
             retention_days: z.number().int().min(1).max(36600).optional(),
           })
-          .strict(),
+          .strict()
+          .refine(({ color, tone }) => !color || !tone)
+          .transform(({ tone, ...option }) =>
+            tone ? { ...option, color: tone } : option,
+          ),
       )
       .min(1)
       .max(100),

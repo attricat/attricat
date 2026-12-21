@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BlueprintDefinition {
+    pub color: Option<attricat_domain::tag_colors::TagColor>,
     pub format_version: u32,
     pub code: String,
     pub name: String,
@@ -992,6 +993,7 @@ pub struct EffectiveAttribute {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct CompiledBlueprint {
+    pub color: Option<attricat_domain::tag_colors::TagColor>,
     pub code: String,
     pub name: String,
     pub description: Option<String>,

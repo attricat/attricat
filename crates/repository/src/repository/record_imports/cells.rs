@@ -179,7 +179,10 @@ pub fn choices(value_schema: Option<&Value>) -> Vec<(String, Vec<String>)> {
     let Some(codes) = schema.get("enum").and_then(Value::as_array) else {
         return Vec::new();
     };
-    let enum_labels = schema.get("x-attricat-enum-labels");
+    let enum_labels: std::collections::HashMap<_, _> =
+        attricat_validation::choices::enum_value_labels(schema)
+            .into_iter()
+            .collect();
     let status_options = schema
         .get("x-attricat-status")
         .and_then(|status| status.get("options"))
@@ -189,10 +192,7 @@ pub fn choices(value_schema: Option<&Value>) -> Vec<(String, Vec<String>)> {
         .filter_map(Value::as_str)
         .map(|code| {
             let mut labels = Vec::new();
-            if let Some(label) = enum_labels
-                .and_then(|labels| labels.get(code))
-                .and_then(Value::as_str)
-            {
+            if let Some(&label) = enum_labels.get(code) {
                 labels.push(label.to_owned());
             }
             if let Some(label) = status_options

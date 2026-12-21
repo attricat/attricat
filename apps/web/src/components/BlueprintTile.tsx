@@ -1,4 +1,5 @@
 import { Box } from '@mui/material';
+import type { TagColor } from '../app/tagColors';
 import {
   blueprintTileColor,
   blueprintTileLetters,
@@ -12,10 +13,12 @@ import { BlueprintIcon } from './systemIcons';
  */
 export const BlueprintTile = ({
   code,
+  color,
   name,
   size,
 }: {
   code: string;
+  color?: TagColor;
   /** The name as shown, with its lexicon references resolved. */
   name: string;
   size: keyof typeof blueprintTileSizes;
@@ -25,7 +28,7 @@ export const BlueprintTile = ({
     component="span"
     sx={(theme) => {
       const { background, text } =
-        theme.palette.tagColors[blueprintTileColor(code)];
+        theme.palette.tagColors[color ?? blueprintTileColor(code)];
       const { radius, side, typography } = blueprintTileSizes[size];
       return {
         ...theme.typography[typography],

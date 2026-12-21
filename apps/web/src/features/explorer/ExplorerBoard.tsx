@@ -234,8 +234,8 @@ const BoardColumn = ({
           }}
           variant="subtitle2"
         >
-          {group !== unsetGroup && statusColor(group.tone) ? (
-            <StatusOptionChip label={title} tone={group.tone} />
+          {group !== unsetGroup && statusColor(group.color) ? (
+            <StatusOptionChip label={title} color={group.color} />
           ) : (
             title
           )}

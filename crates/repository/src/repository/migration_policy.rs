@@ -12,6 +12,7 @@ use crate::model::{
 use attricat_blueprint::FilePolicy;
 use attricat_domain::attribute_options::{Cardinality, ContextEditable};
 use attricat_validation::predicate::CHECKS_KEY;
+use attricat_validation::status::{COLOR_KEY, LEGACY_TONE_KEY, STATUS_KEY};
 use serde_json::{Map, Value};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -27,7 +28,8 @@ const ANNOTATION_KEYWORDS: &[&str] = &[
     "readOnly",
     "title",
     "writeOnly",
-    "x-attricat-enum-labels",
+    attricat_validation::choices::ENUM_LABELS_KEY,
+    attricat_validation::choices::ENUM_OPTIONS_KEY,
     "x-attricat-pattern-hint",
 ];
 /// Keywords that act together: removing one alone can change what another
@@ -362,6 +364,18 @@ pub(super) fn schema_widens(source: Option<&Value>, target: Option<&Value>) -> b
     subschema_widens(source.unwrap_or(&empty), target)
 }
 
+/// Compare every status rule, ignoring only the presentation of each option.
+fn without_status_colors(status: &Value) -> Value {
+    let mut status = status.clone();
+    if let Some(options) = status.get_mut("options").and_then(Value::as_array_mut) {
+        for option in options.iter_mut().filter_map(Value::as_object_mut) {
+            option.remove(COLOR_KEY);
+            option.remove(LEGACY_TONE_KEY);
+        }
+    }
+    status
+}
+
 fn subschema_widens(source: &Value, target: &Value) -> bool {
     if source == target {
         return true;
@@ -400,6 +414,8 @@ fn subschema_widens(source: &Value, target: &Value) -> bool {
             return source_value.is_some_and(|source| number_at_most(source, target_value));
         }
         match keyword {
+            STATUS_KEY => source_value
+                .is_some_and(|s| without_status_colors(s) == without_status_colors(target_value)),
             ENUM_KEYWORD => {
                 source_value.is_some_and(|source| array_contains_all(target_value, source))
             }
@@ -508,6 +524,23 @@ mod tests {
 
     fn widens(source: Value, target: Value) -> bool {
         schema_widens(Some(&source), Some(&target))
+    }
+
+    #[test]
+    fn option_colors_do_not_block_carry_over() {
+        let plain = json!({"enum":["a"]});
+        let colored = json!({"enum":["a"], attricat_validation::choices::ENUM_OPTIONS_KEY: [{"code":"a","color":"purple"}]});
+        assert!(widens(plain.clone(), colored.clone()) && widens(colored, plain));
+        let base = json!({STATUS_KEY:{"version":1,"options":[{"code":"a","label":"A"}]}});
+        let mut old = base.clone();
+        old[STATUS_KEY]["options"][0][LEGACY_TONE_KEY] = json!("warning");
+        let mut new = base.clone();
+        new[STATUS_KEY]["options"][0][COLOR_KEY] = json!("blue");
+        assert!(widens(base.clone(), new.clone()));
+        assert!(widens(old.clone(), new.clone()));
+        assert!(widens(new.clone(), base));
+        new[STATUS_KEY]["options"][0]["lock"] = json!("all");
+        assert!(!widens(old, new));
     }
 
     #[test]

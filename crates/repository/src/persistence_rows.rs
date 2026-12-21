@@ -143,6 +143,7 @@ domain_row!(attricat_events::DomainEvent {
 
 domain_row!(Blueprint {
     id,
+    color,
     code,
     name,
     kind,

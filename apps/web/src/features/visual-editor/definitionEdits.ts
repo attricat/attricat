@@ -9,7 +9,13 @@ import {
   nameUsages,
   renameProblem,
 } from '../definition-editor/definitionNames';
-import { ENUM_LABELS_SCHEMA_KEY } from '../records/enumLabels';
+import { isJsonObject } from '../../api/jsonObject';
+import type { TagColor } from '../../app/tagColors';
+import { STATUS_SCHEMA_KEY } from '../../domain/attributes/fieldKinds';
+import {
+  ENUM_LABELS_SCHEMA_KEY,
+  ENUM_OPTIONS_SCHEMA_KEY,
+} from '../records/enumLabels';
 import { attributeCardinalities } from '../records/constants';
 import { PRINCIPAL_SCHEMA_KEY, principalKinds } from '../principals/constants';
 import type { ChoiceOption } from '../records/choices';
@@ -120,7 +126,10 @@ export const setBlueprintProperties = (
   definition: string,
   values: Partial<
     Record<
-      typeof keys.name | typeof keys.description | typeof keys.code,
+      | typeof keys.name
+      | typeof keys.description
+      | typeof keys.code
+      | typeof keys.color,
       string
     >
   >,
@@ -128,7 +137,7 @@ export const setBlueprintProperties = (
   editYaml(definition, (document) => {
     const root = rootMap(document);
     for (const [key, value] of Object.entries(values))
-      if (key === keys.description)
+      if (key === keys.description || key === keys.color)
         setValue(document, root, key, value, blueprintKeyOrder);
       else setRequiredText(document, root, key, value, blueprintKeyOrder);
   });
@@ -156,6 +165,7 @@ export type AttributeChange = {
   maximum?: number | null;
   format?: TextFormat | null;
   choices?: ChoiceOption[];
+  statusColor?: { code: string; color?: TagColor };
   /** Blueprints a link may point to; empty for any blueprint. */
   targets?: string[];
   cardinality?: string;
@@ -187,6 +197,15 @@ const withChoices = (schema: JsonObject, choices: ChoiceOption[]) => {
     [schemaKeywords.type]: jsonSchemaTypes.string,
     [schemaKeywords.enum]: choices.map(({ code }) => code),
   };
+  if (choices.some(({ color }) => color) || ENUM_OPTIONS_SCHEMA_KEY in schema) {
+    delete next[ENUM_LABELS_SCHEMA_KEY];
+    next[ENUM_OPTIONS_SCHEMA_KEY] = choices.map(({ code, label, color }) => ({
+      code,
+      ...(label.trim() ? { label } : {}),
+      ...(color ? { color } : {}),
+    }));
+    return next;
+  }
   if (Object.keys(labels).length > 0) next[ENUM_LABELS_SCHEMA_KEY] = labels;
   else delete next[ENUM_LABELS_SCHEMA_KEY];
   return next;
@@ -254,6 +273,7 @@ export const changeAttribute = (
     if (
       limits.length > 0 ||
       change.choices !== undefined ||
+      change.statusColor !== undefined ||
       change.principalKinds !== undefined
     )
       changeEmbeddedSchema(
@@ -268,6 +288,22 @@ export const changeAttribute = (
             else next[key] = value;
           }
           if (change.choices) next = withChoices(next, change.choices);
+          const status = next[STATUS_SCHEMA_KEY];
+          const update = change.statusColor;
+          if (update && isJsonObject(status) && Array.isArray(status.options)) {
+            next[STATUS_SCHEMA_KEY] = {
+              ...status,
+              options: status.options.map((option) => {
+                if (!isJsonObject(option) || option.code !== update.code)
+                  return option;
+                const edited = { ...option };
+                delete edited.tone;
+                if (update.color) edited.color = update.color;
+                else delete edited.color;
+                return edited;
+              }),
+            };
+          }
           if (change.principalKinds)
             next[PRINCIPAL_SCHEMA_KEY] = {
               version: principalAnnotationVersion,

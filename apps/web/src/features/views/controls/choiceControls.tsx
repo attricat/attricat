@@ -5,6 +5,7 @@ import {
   FormControlLabel,
   FormHelperText,
   FormLabel,
+  InputAdornment,
   Radio,
   RadioGroup,
   TextField,
@@ -13,6 +14,8 @@ import {
 } from '@mui/material';
 import { useContext, useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { TagColorDot } from '../../tag-colors/TagColorDot';
+import { StatusOptionChip } from '../../records/components/StatusOptionChip';
 import type { ChoiceOption } from '../../records/choices';
 import { CompactFieldsContext } from '../../records/components/compactFields';
 import { booleanFieldValues } from '../../records/constants';
@@ -156,7 +159,14 @@ export const ChoiceEditor = ({
 }: ValueEditorProps & { options: readonly ChoiceOption[] }) => {
   const { t } = useTranslation();
   const compact = useContext(CompactFieldsContext);
-  const known = !value || options.some((option) => option.code === value);
+  const selected = options.find((option) => option.code === value);
+  const known = !value || Boolean(selected);
+  const optionLabel = (option: ChoiceOption) =>
+    option.color ? (
+      <StatusOptionChip color={option.color} label={option.label} />
+    ) : (
+      option.label
+    );
   const problem =
     error ?? (known ? undefined : t('records.choiceUnknown', { value }));
   const change = (next: string) => {
@@ -182,9 +192,35 @@ export const ChoiceEditor = ({
           ...options.map((option) => option.code),
           ...(known ? [] : [value]),
         ]}
+        renderOption={({ key, ...props }, code) => {
+          const option = options.find((item) => item.code === code);
+          return (
+            <li key={key} {...props}>
+              {option ? optionLabel(option) : code}
+            </li>
+          );
+        }}
         renderInput={(params) => (
           <TextField
             {...params}
+            slotProps={
+              selected?.color
+                ? {
+                    ...params.slotProps,
+                    input: {
+                      ...params.slotProps.input,
+                      startAdornment: (
+                        <>
+                          <InputAdornment position="start">
+                            <TagColorDot color={selected.color} />
+                          </InputAdornment>
+                          {params.slotProps.input.startAdornment}
+                        </>
+                      ),
+                    },
+                  }
+                : params.slotProps
+            }
             error={Boolean(problem)}
             helperText={
               problem ?? (helperText && <FieldHint>{helperText}</FieldHint>)
@@ -222,7 +258,7 @@ export const ChoiceEditor = ({
             <FormControlLabel
               control={<Radio />}
               key={option.code}
-              label={option.label}
+              label={optionLabel(option)}
               value={option.code}
             />
           ))}

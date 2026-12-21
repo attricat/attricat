@@ -85,9 +85,9 @@ attributes:
         "x-attricat-status": {
           "version": 1,
           "options": [
-            { "code": "draft", "label": "Draft", "tone": "info" },
-            { "code": "active", "label": "Active", "tone": "success" },
-            { "code": "retired", "label": "Retired", "tone": "warning" }
+            { "code": "draft", "label": "Draft", "color": "info" },
+            { "code": "active", "label": "Active", "color": "success" },
+            { "code": "retired", "label": "Retired", "color": "warning" }
           ],
           "transitions": [
             { "from": null, "to": "draft" },

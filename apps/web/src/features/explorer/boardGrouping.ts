@@ -5,14 +5,14 @@ import {
   statusConfiguration,
   statusOptionLabel,
   statusTransitionAllowed,
-  type StatusTone,
+  type StatusColor,
 } from '../records/status';
 
 /** A value of the grouping field, which heads one column of the board. */
 export type BoardGroupOption = {
   code: string;
   label: string;
-  tone?: StatusTone;
+  color?: StatusColor;
 };
 
 /** A field whose fixed values can group records into board columns. */
@@ -51,7 +51,7 @@ export const boardGroupFields = (
         options: status.options.map((option) => ({
           code: option.code,
           label: statusOptionLabel(option),
-          tone: option.tone,
+          color: option.color,
         })),
       });
       continue;

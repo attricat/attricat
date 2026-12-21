@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tagColorSchema } from '../tag-colors/schemas';
 import i18n from 'i18next';
 import {
   bulkEditPolicies,
@@ -73,7 +74,11 @@ export const exploreNavigationItemSchema = exploreNavigationEntrySchema
   .pick({
     blueprint_code: true,
   })
-  .extend({ blueprint_name: z.string(), section: z.string().optional() });
+  .extend({
+    blueprint_name: z.string(),
+    color: tagColorSchema.optional(),
+    section: z.string().optional(),
+  });
 
 export const permissionCodesSchema = z
   .array(z.string())

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tagColorSchema } from '../tag-colors/schemas';
 import { dataQualityFilters } from '../rules/constants';
 import { checkViolationSchema } from '../../api/checkViolations';
 import { attributeContextSchema } from '../contexts/schemas';
@@ -182,6 +183,7 @@ export const movementSchema = z.object({
 });
 export const blueprintSchema = z
   .object({
+    color: tagColorSchema.optional(),
     id: uuidSchema,
     code: z.string(),
     name: z.string(),

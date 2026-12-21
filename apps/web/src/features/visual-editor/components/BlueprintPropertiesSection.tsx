@@ -10,6 +10,7 @@ import { setBlueprintProperties } from '../definitionEdits';
 import type { VisualBlueprint } from '../visualModel';
 import { codeFromLabel } from '../codes';
 import { CommitTextField } from './CommitTextField';
+import { ColorSelect } from './ColorSelect';
 import { EditorSection } from './EditorSection';
 
 const noCodes: ReadonlySet<string> = new Set();
@@ -100,6 +101,13 @@ export const BlueprintPropertiesSection = ({
           }
           size="small"
           value={blueprint.description ?? ''}
+        />
+        <ColorSelect
+          disabled={readOnly}
+          value={blueprint.color}
+          onChange={(color) =>
+            onChange(setBlueprintProperties(definition, { color: color ?? '' }))
+          }
         />
         <Box>
           <Chip

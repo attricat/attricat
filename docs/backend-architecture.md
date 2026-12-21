@@ -161,7 +161,10 @@ Classify each change of a new option as one of:
 
 - **No effect on stored data.** Options that only change presentation,
   reads, or later writes (labels, views, read fallbacks, write locks) never
-  block migration. Do not add them to the gate.
+  block migration. Adding, changing or clearing `color` on a blueprint,
+  choice or status (including replacing legacy status `tone`) carries the
+  stored code over unchanged. Ignore only presentation keys when comparing
+  status options, not transitions, approvals or locks.
 - **Widening.** The target accepts everything the source accepted, such as a
   new relationship target, `one` → `many`, a larger limit, or a removed
   requirement. Widening never blocks migration, and stored values carry over

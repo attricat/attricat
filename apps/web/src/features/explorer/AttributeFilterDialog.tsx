@@ -20,7 +20,7 @@ import { StatusOptionChip } from '../records/components/StatusOptionChip';
 import {
   statusConfiguration,
   statusOptionLabel,
-  type StatusTone,
+  type StatusColor,
 } from '../records/status';
 import { CURRENT_USER_FILTER_VALUE } from '../principals/constants';
 import {
@@ -146,7 +146,7 @@ export const AttributeFilterDialog = ({
   // Filters may target former members and deleted teams, unlike assignment.
   // Attributes with a closed set of values are filtered by choosing one.
   const valueChoices = (():
-    { value: string; label: string; tone?: StatusTone }[] | undefined => {
+    { value: string; label: string; color?: StatusColor }[] | undefined => {
     if (presence)
       return [
         { value: booleanFilterValues.true, label: t('explorer.valueIsSet') },
@@ -172,11 +172,12 @@ export const AttributeFilterDialog = ({
       return status.options.map((option) => ({
         value: option.code,
         label: statusOptionLabel(option),
-        tone: option.tone,
+        color: option.color,
       }));
     return choices?.map((option) => ({
       value: option.code,
       label: option.label,
+      color: option.color,
     }));
   })();
   const submit = () => void form.handleSubmit();
@@ -320,10 +321,10 @@ export const AttributeFilterDialog = ({
                   >
                     {valueChoices.map((choice) => (
                       <MenuItem key={choice.value} value={choice.value}>
-                        {status && !presence ? (
+                        {(status && !presence) || choice.color ? (
                           <StatusOptionChip
                             label={choice.label}
-                            tone={choice.tone}
+                            color={choice.color}
                           />
                         ) : (
                           choice.label

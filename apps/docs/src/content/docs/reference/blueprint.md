@@ -37,6 +37,7 @@ Record blueprints use `kind: record`.
 | `code` | code | Yes | Identifier of the blueprint family. It cannot change between revisions. |
 | `name` | string | Yes | Display name. Can change between revisions. |
 | `description` | string | No | What the blueprint's records are, up to 500 characters, such as "Product groupings, such as Basic tools". The agent reads it to match people's words to records; the web app does not show it yet. |
+| `color` | string | No | Tile color: `gray`, `blue`, `teal`, `green`, `yellow`, `orange`, `red`, `purple` or `pink`. Omit to derive it from `code`. |
 | `kind` | `"record"` or `"mixin"` | Yes | A `record` blueprint can have records. A `mixin` only supplies attributes to other blueprints through `includes`. |
 | `attributes` | list of mappings | Yes | At least one attribute. See [Attributes](#attributes). |
 | `includes` | list of mappings | No | Mixins this blueprint pulls attributes from. See [Includes](#includes). |
@@ -128,6 +129,8 @@ An optional `x-attricat-pattern-hint` string describes the schema's `pattern` in
 
 A `string` attribute whose `value_schema` has an `enum` is edited by choosing one value: radio buttons for up to five values, a searchable list for more. An optional `x-attricat-enum-labels` object maps enum values to display labels; every key must be an enum value, and labels are 1 to 200 characters. It cannot be combined with `x-attricat-status`. See [Choice lists](/builders/validation/#choice-lists).
 
+For colored choices use `x-attricat-enum-options` **instead of** `x-attricat-enum-labels`. Each entry names a unique `code` from the string `enum` and can set a `label` (1–200 characters) and a `color` from the tile palette. Omitted choices keep their codes and have no color. For statuses use `x-attricat-status` instead.
+
 ### Statuses
 
 A `string` attribute whose `value_schema` has an `enum` and an `x-attricat-status` annotation is a status. See [Statuses](/builders/validation/#statuses) for how they behave.
@@ -146,7 +149,7 @@ attributes:
             { "code": "draft", "label": "Draft" },
             { "code": "review", "label": "In review",
               "approval": { "covers": "all", "void_to": "draft" } },
-            { "code": "released", "label": "Released", "tone": "success",
+            { "code": "released", "label": "Released", "color": "success",
               "lock": "all", "retention_days": 3650 }
           ],
           "transitions": [
@@ -172,7 +175,7 @@ Each option:
 | --- | --- | --- |
 | `code` | code, up to 128 characters | Required. Must match exactly one `enum` value. |
 | `label` | string, 1 to 200 characters | Required. Can contain [lexicon references](/builders/translations/#status-and-choice-labels). |
-| `tone` | `default`, `success`, `warning`, `error`, or `info` | Color of the status chip. |
+| `color` | Tile palette or `default`, `success`, `warning`, `error`, `info` | Color of the status chip. Existing definitions can use `tone` for the five semantic values. Never set both keys. |
 | `lock` | `"all"`, or 1 to 500 attribute codes | Makes the listed attributes read-only while the record has this status. `"all"` covers every attribute, relationship, and file except the status itself. A reusable attribute is written `namespace:code`. Covering an [`owned_records`](#owned-records) attribute also locks the records that are part of this one. A record with a locking status cannot be deleted. Owners and admins can always unlock it to another status. Requires `transitions`. |
 | `approval` | mapping with `covers` and `void_to` | Records an approval when the record enters this status. `covers` is `"all"` or 1 to 500 attribute codes; `void_to` is another option the record moves to when covered content changes. |
 | `retention_days` | integer, 1 to 36,600 | Places a retention hold on the locked attributes' files when the record enters this status. Requires `lock`. |

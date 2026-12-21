@@ -2,6 +2,8 @@
 import { ThemeProvider } from '@mui/material';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { tagColorSwatches } from '../../../../app/tagColors';
+import { hexToRgb } from '../../../tag-colors/testColors';
 import { makeTheme } from '../../../../app/theme';
 import '../../../../i18n';
 import { STATUS_SCHEMA_KEY } from '../../../records/status';
@@ -52,6 +54,44 @@ describe('RecordHeading', () => {
     expect(
       screen.getByRole('heading', { name: 'Product 001' }).textContent,
     ).toBe('SOProduct 001');
+  });
+
+  it('uses the explicit tile color and the choice color independently', () => {
+    const size = {
+      code: 'size',
+      value_type: 'string',
+      value_schema: {
+        enum: ['s'],
+        'x-attricat-enum-options': [
+          { code: 's', label: 'Small', color: 'purple' },
+        ],
+      },
+    } satisfies Attribute;
+    render(
+      <ThemeProvider theme={makeTheme('dark')}>
+        <RecordHeading
+          attributes={[...attributes, size]}
+          blueprint={{
+            code: 'sales_order',
+            name: 'Sales orders',
+            color: 'pink',
+          }}
+          recordId="record-1"
+          values={{ title: { value: 'Order' }, size: { value: 's' } }}
+          view={{
+            ...view,
+            children: [...view.children, { type: 'field', field: 'size' }],
+          }}
+        />
+      </ThemeProvider>,
+    );
+    expect(getComputedStyle(screen.getByText('SO')).backgroundColor).toBe(
+      hexToRgb(tagColorSwatches.dark.pink.background),
+    );
+    expect(
+      getComputedStyle(screen.getByText('Small').closest('.MuiChip-root')!)
+        .backgroundColor,
+    ).toBe(hexToRgb(tagColorSwatches.dark.purple.background));
   });
 
   it('renders a status field as its chip', () => {

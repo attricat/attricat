@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { compactIconSize } from '../../../components/iconSizes';
 import type { ChoiceOption } from '../../records/choices';
+import { ColorSelect } from './ColorSelect';
 import { newChoiceOption } from '../codes';
 import { LabeledIconButton } from '../../../components/LabeledIconButton';
 
@@ -61,7 +62,7 @@ export const ChoiceOptionsEditor = ({
                     position !== index
                       ? item
                       : codesFollowLabels && label.trim()
-                        ? newChoiceOption(label, others)
+                        ? { ...item, ...newChoiceOption(label, others) }
                         : { ...item, label },
                   ),
                 );
@@ -70,6 +71,18 @@ export const ChoiceOptionsEditor = ({
               size="small"
               sx={{ flexGrow: 1 }}
               value={option.label}
+            />
+            <ColorSelect
+              disabled={disabled}
+              option={option.label || option.code}
+              value={option.color}
+              onChange={(color) =>
+                onChange(
+                  options.map((item, position) =>
+                    position === index ? { ...item, color } : item,
+                  ),
+                )
+              }
             />
             <LabeledIconButton
               label={t('blueprintVisual.choices.remove', {

@@ -1,12 +1,17 @@
 import { Box, Typography } from '@mui/material';
 import type { LucideIcon } from 'lucide-react';
 import { createElement, type ReactNode } from 'react';
+import type { TagColor } from '../app/tagColors';
 import { BlueprintTile } from './BlueprintTile';
 
 export type PageTitleVariant = 'h2' | 'h3' | 'h4';
 
 /** A blueprint whose tile leads a title; `name` is the name as shown. */
-export type PageTitleBlueprint = { code: string; name: string };
+export type PageTitleBlueprint = {
+  code: string;
+  name: string;
+  color?: TagColor;
+};
 
 // The page's h1, prefixed with the icon of the system concept it presents.
 // The icon scales with the heading's font size and is hidden from assistive

@@ -12,6 +12,8 @@ import { NewTabIcon } from '../../../../components/NewTabIcon';
 import { AttributeValueText } from './AttributeValueText';
 import { formatAttributeValue } from './formatAttributeValue';
 import { attributeValueTypes } from '../../../records/valueTypes';
+import { choiceOptions } from '../../../records/choices';
+import { StatusOptionChip } from '../../../records/components/StatusOptionChip';
 import { statusConfiguration } from '../../../records/status';
 import { StatusValue } from '../../controls/statusControl';
 import { principalConfiguration } from '../../../principals/principal';
@@ -69,6 +71,9 @@ export const AttributeValue = ({
   const preview = useRelatedRecordPreview(attribute, linkedRecord?.id);
   const status = statusConfiguration(attribute);
   if (status) return <StatusValue config={status} value={value} />;
+  const choice = choiceOptions(attribute)?.find(({ code }) => code === value);
+  if (choice?.color)
+    return <StatusOptionChip label={choice.label} color={choice.color} />;
   if (principalConfiguration(attribute))
     return <PrincipalValue value={value} />;
   if (

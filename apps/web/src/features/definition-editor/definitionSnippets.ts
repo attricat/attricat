@@ -46,7 +46,7 @@ const statusSchema = `|-
       "version": 1,
       "options": [
         { "code": "\${3}", "label": "\${5:Draft}" },
-        { "code": "\${4}", "label": "\${6:Live}", "tone": "success" }
+        { "code": "\${4}", "label": "\${6:Live}", "color": "success" }
       ],
       "transitions": [
         { "from": null, "to": "\${3}" },
@@ -83,7 +83,7 @@ const blueprintSnippets: DefinitionSnippet[] = [
   ),
   attributeSnippet(
     'choiceAttribute',
-    'value_type: string\nvalue_schema: \'{"type":"string","enum":["${3:s}","${4:l}"],"x-attricat-enum-labels":{"${3}":"${5:Small}","${4}":"${6:Large}"}}\'',
+    'value_type: string\nvalue_schema: \'{"type":"string","enum":["${3:s}","${4:l}"],"x-attricat-enum-options":[{"code":"${3}","label":"${5:Small}","color":"teal"},{"code":"${4}","label":"${6:Large}","color":"purple"}]}\'',
   ),
   attributeSnippet(
     'statusAttribute',
@@ -159,7 +159,7 @@ const valueSchema = (id: string, body: string): DefinitionSnippet => ({
 const reusableAttributeSnippets: DefinitionSnippet[] = [
   valueSchema(
     'allowedValues',
-    '  type: string\n  enum: [${1:s}, ${2:l}]\n  x-attricat-enum-labels: { ${1}: ${3:Small}, ${2}: ${4:Large} }',
+    '  type: string\n  enum: [${1:s}, ${2:l}]\n  x-attricat-enum-options:\n    - { code: ${1}, label: ${3:Small}, color: teal }\n    - { code: ${2}, label: ${4:Large}, color: purple }',
   ),
   valueSchema(
     'numberRange',
@@ -171,7 +171,7 @@ const reusableAttributeSnippets: DefinitionSnippet[] = [
   ),
   valueSchema(
     'status',
-    '  type: string\n  enum: [${1:draft}, ${2:live}]\n  x-attricat-status:\n    version: 1\n    options:\n      - { code: ${1}, label: ${3:Draft} }\n      - { code: ${2}, label: ${4:Live}, tone: success }',
+    '  type: string\n  enum: [${1:draft}, ${2:live}]\n  x-attricat-status:\n    version: 1\n    options:\n      - { code: ${1}, label: ${3:Draft} }\n      - { code: ${2}, label: ${4:Live}, color: success }',
   ),
   valueSchema(
     'assignee',

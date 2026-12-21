@@ -7,6 +7,8 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ThemeProvider } from '@mui/material/styles';
+import { makeTheme } from '../../../app/theme';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../i18n';
 import type { Attribute } from '../../records/api';
@@ -51,6 +53,39 @@ describe('enum choices', () => {
     expect(onChange).toHaveBeenCalledWith('s');
   });
 
+  it('colors options without changing their submitted or filtered code', () => {
+    const attribute = {
+      ...size,
+      value_schema: {
+        type: 'string',
+        enum: ['s', 'l'],
+        'x-attricat-enum-options': [
+          { code: 's', label: 'Small', color: 'pink' },
+        ],
+      },
+    } as Attribute;
+    const onChange = vi.fn();
+    render(
+      <ScalarAttributeEditor
+        attribute={attribute}
+        disabled={false}
+        onChange={onChange}
+        value=""
+      />,
+    );
+    expect(screen.getByText('Small').closest('.MuiChip-root')).toBeTruthy();
+    expect(screen.getByText('l').closest('.MuiChip-root')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Small' }));
+    expect(onChange).toHaveBeenCalledWith('s');
+    expect(
+      attributeFilterValueLabel(
+        i18n.t,
+        { field: 'size', operator: 'eq', value: 's' },
+        attribute,
+      ),
+    ).toBe('Small');
+  });
+
   it('offers no way back to unset when a value is required', () => {
     render(
       <ScalarAttributeEditor
@@ -74,23 +109,30 @@ describe('enum choices', () => {
       value_schema: {
         type: 'string',
         enum: ['pl', 'de', 'fr', 'es', 'it', 'nl'],
-        'x-attricat-enum-labels': { pl: 'Poland', nl: 'Netherlands' },
+        'x-attricat-enum-options': [
+          { code: 'pl', label: 'Poland', color: 'pink' },
+          { code: 'nl', label: 'Netherlands', color: 'orange' },
+        ],
       },
     } as Attribute;
     render(
-      <ScalarAttributeEditor
-        attribute={country}
-        disabled={false}
-        onChange={onChange}
-        value="pl"
-      />,
+      <ThemeProvider theme={makeTheme('light')}>
+        <ScalarAttributeEditor
+          attribute={country}
+          disabled={false}
+          onChange={onChange}
+          value="pl"
+        />
+      </ThemeProvider>,
     );
     const input = screen.getByRole('combobox', { name: 'Country' });
     expect(input).toHaveProperty('value', 'Poland');
     await user.clear(input);
     expect(onChange).not.toHaveBeenCalled();
     await user.type(input, 'nether');
-    await user.click(screen.getByRole('option', { name: 'Netherlands' }));
+    const option = screen.getByRole('option', { name: 'Netherlands' });
+    expect(option.querySelector('.MuiChip-root')).toBeTruthy();
+    await user.click(option);
     expect(onChange).toHaveBeenCalledWith('nl');
   });
 

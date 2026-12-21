@@ -1,5 +1,11 @@
 import { parseStrictYaml } from '../../components/yamlSyntax';
-import { ENUM_LABELS_SCHEMA_KEY } from '../records/enumLabels';
+import type { TagColor } from '../../app/tagColors';
+import { tagColorSchema } from '../tag-colors/schemas';
+import {
+  ENUM_LABELS_SCHEMA_KEY,
+  ENUM_OPTIONS_SCHEMA_KEY,
+  enumPresentation,
+} from '../records/enumLabels';
 import {
   fieldKind,
   PRINCIPAL_SCHEMA_KEY,
@@ -23,7 +29,7 @@ import {
 } from './constants';
 import { isJsonObject } from '../../api/jsonObject';
 import { attributeDialect } from './attributeDialects';
-import { statusToneSchema, type StatusTone } from '../records/status';
+import { statusColor, statusColorSchema } from '../records/status';
 import type { ChoiceOption } from '../records/choices';
 import type { JsonObject } from './embeddedSchema';
 import { strings, text } from './jsonValues';
@@ -55,7 +61,7 @@ export type VisualAttribute = {
   /** A file's upload settings, for the file kinds. */
   files?: FileSettings;
   principalKinds?: string[];
-  statusOptions?: StatusOption[];
+  statusOptions?: ChoiceOption[];
   /** Keys the visual editor leaves to YAML, such as `tags`. */
   advancedKeys: string[];
   /** Whether `value_schema` says more than the visual editor shows. */
@@ -71,6 +77,7 @@ export type BlueprintAttribute = VisualAttribute & { location: number };
 
 /** A blueprint definition as the visual editor shows it. */
 export type VisualBlueprint = {
+  color?: TagColor;
   code: string;
   name: string;
   description?: string;
@@ -108,6 +115,7 @@ const shownKeywords: Partial<Record<FieldKind, readonly string[]>> = {
     schemaKeywords.type,
     schemaKeywords.enum,
     ENUM_LABELS_SCHEMA_KEY,
+    ENUM_OPTIONS_SCHEMA_KEY,
   ],
   [fieldKinds.number]: [
     schemaKeywords.type,
@@ -137,24 +145,24 @@ const fileSettings = (settings: JsonObject): FileSettings => ({
 });
 
 const choiceOptions = (schema: JsonObject): ChoiceOption[] => {
-  const labels = isJsonObject(schema[ENUM_LABELS_SCHEMA_KEY])
-    ? schema[ENUM_LABELS_SCHEMA_KEY]
-    : {};
+  const options = enumPresentation(schema);
   return strings(schema[schemaKeywords.enum]).map((code) => ({
     code,
-    label: text(labels[code]) ?? '',
+    label: options.get(code)?.label ?? '',
+    color: options.get(code)?.color,
   }));
 };
 
-type StatusOption = ChoiceOption & { tone?: StatusTone };
-const statusOptions = (schema: JsonObject): StatusOption[] => {
+const statusOptions = (schema: JsonObject): ChoiceOption[] => {
   const status = schema[STATUS_SCHEMA_KEY];
   const options =
     isJsonObject(status) && Array.isArray(status.options) ? status.options : [];
   return options.filter(isJsonObject).map((option) => ({
     code: text(option.code) ?? '',
     label: text(option.label) ?? '',
-    tone: statusToneSchema.safeParse(option.tone).data,
+    color: statusColor(
+      statusColorSchema.safeParse(option.color ?? option.tone).data,
+    ),
   }));
 };
 
@@ -298,6 +306,7 @@ export const parseVisualBlueprint = (
       ),
       code: text(root[keys.code]) ?? '',
       description: text(root[keys.description]),
+      color: tagColorSchema.optional().safeParse(root[keys.color]).data,
       kind: text(root[keys.kind]) ?? '',
       name: text(root[keys.name]) ?? '',
       recordSchemaReadable: recordSchema !== undefined,

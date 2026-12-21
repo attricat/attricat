@@ -28,6 +28,24 @@
       "minLength": 1,
       "maxLength": 500
     },
+    "color": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Tile color. Omit for a stable color derived from the blueprint code.",
+      "enum": [
+        "gray",
+        "blue",
+        "teal",
+        "green",
+        "yellow",
+        "orange",
+        "red",
+        "purple",
+        "pink"
+      ]
+    },
     "kind": {
       "$ref": "#/$defs/BlueprintKind"
     },

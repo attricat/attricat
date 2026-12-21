@@ -1,29 +1,29 @@
 import { Chip } from '@mui/material';
 import { tagColorSwatches } from '../../../app/tagColors';
-import { statusColor, type StatusTone } from '../status';
+import { statusColor, isStatusTone, type StatusColor } from '../status';
 
-/** A blueprint status, including neutral or retired values. */
+/** A blueprint option, including neutral or retired statuses. */
 export const StatusOptionChip = ({
   label,
-  tone,
+  color,
 }: {
   label: string;
-  tone?: StatusTone;
+  color?: StatusColor;
 }) => {
-  const color = statusColor(tone);
+  const swatch = statusColor(color);
   return (
     <Chip
       component="span"
       label={label}
       title={label}
-      color={tone}
+      color={isStatusTone(color) ? color : undefined}
       size="small"
-      variant={color ? 'filled' : 'outlined'}
+      variant={swatch ? 'filled' : 'outlined'}
       sx={
-        color
+        swatch
           ? (theme) => {
               const { background, text } =
-                tagColorSwatches[theme.palette.mode][color];
+                tagColorSwatches[theme.palette.mode][swatch];
               // Override the filled warning chip's on-main text as well.
               return {
                 '&.MuiChip-filled': { bgcolor: background, color: text },

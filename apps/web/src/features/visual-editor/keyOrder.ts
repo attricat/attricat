@@ -10,6 +10,7 @@ export const blueprintKeyOrder: KeyOrder = [
   keys.code,
   keys.name,
   keys.description,
+  keys.color,
   keys.kind,
   keys.includes,
   keys.recordSchema,

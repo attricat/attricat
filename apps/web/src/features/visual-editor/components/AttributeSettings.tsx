@@ -19,6 +19,7 @@ import { IconLabel } from '../../../components/IconLabel';
 import { compactIconSize } from '../../../components/iconSizes';
 import { lexiconText } from '../../lexicon/lexicon';
 import { principalKinds } from '../../principals/constants';
+import { ColorSelect } from './ColorSelect';
 import { StatusOptionChip } from '../../records/components/StatusOptionChip';
 import { attributeCardinalities } from '../../records/constants';
 import {
@@ -414,14 +415,31 @@ export const AttributeSettings = ({
           <Typography component="h4" variant="subtitle2">
             {t('blueprintVisual.settings.statusOptions')}
           </Typography>
-          <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.5 }}>
-            {attribute.statusOptions.map(({ code, label, tone }) => (
-              <StatusOptionChip
-                key={code}
-                label={label ? lexiconText(label) : code}
-                tone={tone}
-              />
-            ))}
+          <Stack spacing={1} sx={{ mt: 1 }}>
+            {attribute.statusOptions.map(({ code, label, color }) => {
+              const name = label ? lexiconText(label) : code;
+              return (
+                <Stack
+                  key={code}
+                  direction="row"
+                  sx={{
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 1,
+                  }}
+                >
+                  <StatusOptionChip label={name} color={color} />
+                  <ColorSelect
+                    disabled={disabled}
+                    option={name}
+                    value={color}
+                    onChange={(color) =>
+                      change({ statusColor: { code, color } })
+                    }
+                  />
+                </Stack>
+              );
+            })}
           </Stack>
         </Box>
       )}
@@ -545,11 +563,22 @@ const DefaultValueField = ({
         value={typeof value === 'string' ? value : ''}
       >
         <MenuItem value="">{t('blueprintVisual.settings.noDefault')}</MenuItem>
-        {(attribute.choices ?? []).map(({ code, label: optionLabel }) => (
-          <MenuItem key={code} value={code}>
-            {optionLabel ? lexiconText(optionLabel) : code}
-          </MenuItem>
-        ))}
+        {(attribute.choices ?? []).map(
+          ({ code, label: optionLabel, color }) => (
+            <MenuItem key={code} value={code}>
+              {color ? (
+                <StatusOptionChip
+                  label={optionLabel ? lexiconText(optionLabel) : code}
+                  color={color}
+                />
+              ) : optionLabel ? (
+                lexiconText(optionLabel)
+              ) : (
+                code
+              )}
+            </MenuItem>
+          ),
+        )}
       </TextField>
     );
   const numeric = rangeKinds.has(attribute.kind);

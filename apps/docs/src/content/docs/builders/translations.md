@@ -36,7 +36,7 @@ Because the lexicon is separate from blueprints, you can fix a translation or ad
 | Attribute description | `description` of an inline attribute in `attributes` |
 | Reusable attribute name | `name` in its definition |
 | Status option label | `label` of each option in an `x-attricat-status` annotation, on inline and reusable attributes |
-| Choice label | Each label in an `x-attricat-enum-labels` map, on inline and reusable attributes |
+| Choice label | Each label in `x-attricat-enum-options` or an `x-attricat-enum-labels` map, on inline and reusable attributes |
 | Pattern hint | `x-attricat-pattern-hint` in a value schema, on inline and reusable attributes |
 | Tab and accordion section label | `label` in `tabs` and `accordion` blocks |
 | Table column heading | `label` in `views.table.columns` |
@@ -51,7 +51,7 @@ A [status](/builders/validation/#statuses) or a [choice list](/builders/validati
 ```json
 "options": [
   { "code": "draft", "label": "{{Draft|status}}" },
-  { "code": "live", "label": "{{Live}}", "tone": "success" }
+  { "code": "live", "label": "{{Live}}", "color": "success" }
 ]
 ```
 

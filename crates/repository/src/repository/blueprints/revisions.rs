@@ -251,8 +251,8 @@ impl AttricatRepository {
             .as_ref()
             .map(|policy| serde_json::to_value(policy).expect("duplicate policy serializes"));
         let blueprint = sqlx::query_as::<_, Db<Blueprint>>(
-            AssertSqlSafe(format!(r#"INSERT INTO blueprints (id, workspace_id, code, name, kind, version, includes, views, record_schema, status, definition, definition_hash, unique_keys, movements, duplicate)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'draft', $10, $11, $12, $13, $14)
+            AssertSqlSafe(format!(r#"INSERT INTO blueprints (id, workspace_id, code, name, kind, version, includes, views, record_schema, status, definition, definition_hash, unique_keys, movements, duplicate, color)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'draft', $10, $11, $12, $13, $14, $15)
                RETURNING {BLUEPRINT_COLUMNS}"#)),
         )
         .bind(blueprint_id)
@@ -269,6 +269,7 @@ impl AttricatRepository {
         .bind(unique_keys)
         .bind(movements)
         .bind(duplicate)
+        .bind(compiled.color.map(|color| color.as_str()))
         .fetch_one(&mut **transaction)
         .await?
         .into_domain();

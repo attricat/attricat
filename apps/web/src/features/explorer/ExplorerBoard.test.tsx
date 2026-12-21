@@ -37,7 +37,7 @@ const renderBoard = () =>
         code: 'state',
         label: 'State',
         options: [
-          { code: 'draft', label: 'Draft', tone: 'info' },
+          { code: 'draft', label: 'Draft', color: 'info' },
           { code: 'released', label: 'Released' },
         ],
       }}

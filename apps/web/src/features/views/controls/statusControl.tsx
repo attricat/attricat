@@ -120,7 +120,7 @@ export const StatusEditor = ({
       )}
       {config.options.map((option) => {
         const label = statusOptionLabel(option);
-        const display = <StatusOptionChip label={label} tone={option.tone} />;
+        const display = <StatusOptionChip label={label} color={option.color} />;
         const denied = denial(option.code);
         const waived =
           !denied &&
@@ -181,7 +181,7 @@ export const StatusValue = ({
   const label = statusCodeLabel(config, value) ?? String(value);
   return (
     <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
-      <StatusOptionChip label={label} tone={option?.tone} />
+      <StatusOptionChip label={label} color={option?.color} />
       {!option && (
         <Typography color="textSecondary" variant="caption">
           {t('records.statusUnknown', { value: label })}

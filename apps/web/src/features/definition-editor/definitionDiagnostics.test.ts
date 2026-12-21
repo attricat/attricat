@@ -96,7 +96,17 @@ describe('definitionDiagnostics', () => {
       },
     ]);
     expect(diagnose(`${header}colour: red\n${attribute}`)).toEqual([
-      { message: 'Unknown key “colour”.', source: 'colour' },
+      {
+        message: 'Unknown key “colour”. Did you mean “color”?',
+        source: 'colour',
+      },
+    ]);
+  });
+
+  it('accepts palette colors on blueprint tiles', () => {
+    expect(diagnose(`${header}color: teal\n${attribute}`)).toEqual([]);
+    expect(diagnose(`${header}color: lime\n${attribute}`)).toEqual([
+      expect.objectContaining({ source: 'color' }),
     ]);
   });
 

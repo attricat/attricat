@@ -5,6 +5,7 @@ import { CreateRecordButton } from './CreateRecordButton';
 import { PageHeader } from '../../components/PageHeader';
 import { ExplorerIcon } from '../../components/systemIcons';
 import { ExplorerActionsMenu } from './ExplorerActionsMenu';
+import type { PageTitleBlueprint } from '../../components/PageTitle';
 import { BlueprintMigrationBadge } from '../blueprints/BlueprintMigrationBadge';
 import { useCan } from '../auth/useCan';
 import { capabilities } from '../auth/capabilities';
@@ -14,7 +15,7 @@ type Props = {
   /** Name of the selected blueprint, which titles the page. */
   blueprintName: string | undefined;
   /** The selected blueprint, opened from the Actions menu once it has loaded. */
-  blueprintRecord?: { id: string; name: string };
+  blueprintRecord?: Pick<PageTitleBlueprint, 'name' | 'color'> & { id: string };
   locked: boolean;
   /** The search's relationship facets; a picker's new record starts from them. */
   relationshipFacets?: ExplorerSearch['relationshipFacets'];
@@ -67,7 +68,11 @@ export const ExplorerPageHeader = ({
       description={blueprintName ? undefined : t('explorer.description')}
       blueprint={
         blueprint && blueprintName
-          ? { code: blueprint, name: blueprintName }
+          ? {
+              code: blueprint,
+              name: blueprintName,
+              color: blueprintRecord?.color,
+            }
           : undefined
       }
       icon={ExplorerIcon}

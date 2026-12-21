@@ -32,7 +32,11 @@ export const RecordImportPage = ({
   return (
     <PageContainer>
       <PageHeader
-        blueprint={{ code: blueprint, name }}
+        blueprint={{
+          code: blueprint,
+          name,
+          color: definition.data?.blueprint.color,
+        }}
         description={t('recordImports.description')}
         icon={ExplorerIcon}
         title={t('recordImports.title', { blueprint: name })}

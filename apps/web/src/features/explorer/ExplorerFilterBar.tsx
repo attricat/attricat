@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { compactOutlinedActionButtonSx } from '../../components/CompactOutlinedActionButton';
 import type { Attribute, Blueprint } from '../records/api';
 import { attributeLabel } from '../records/recordDisplay';
+import { choiceOptions } from '../records/choices';
 import { statusColor, statusConfiguration } from '../records/status';
 import { systemTagLabel } from '../records/systemTags';
 import { tagColorsOptions } from '../tag-colors/queryOptions';
@@ -266,7 +267,14 @@ export const ExplorerFilterBar = ({
         return (
           <ExplorerFilterChip
             chipRef={chipRef(key)}
-            color={statusColor(status?.tone)}
+            color={
+              status
+                ? statusColor(status.color)
+                : attribute &&
+                  choiceOptions(attribute)?.find(
+                    ({ code }) => code === filter.value,
+                  )?.color
+            }
             key={key}
             label={label}
             onClick={() => openFilter(filter, index)}

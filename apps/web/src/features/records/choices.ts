@@ -3,14 +3,16 @@ import { resolveValueEditor } from '../views/components/registry';
 import type { Attribute, ComponentReference } from './api';
 import { STATUS_SCHEMA_KEY } from './status';
 import { attributeValueTypes } from './valueTypes';
-import { enumValueLabel } from './enumLabels';
+import { enumPresentation } from './enumLabels';
+import type { TagColor } from '../../app/tagColors';
+import { lexiconText } from '../lexicon/lexicon';
 
-export type ChoiceOption = { code: string; label: string };
+export type ChoiceOption = { code: string; label: string; color?: TagColor };
 
 /**
  * The fixed values of a string attribute whose `value_schema` has an `enum`,
- * labelled by `x-attricat-enum-labels` where given and by the value
- * otherwise. Statuses and user-or-team attributes have their own controls.
+ * with optional display labels and colors. Statuses and user-or-team
+ * attributes have their own controls.
  */
 export const choiceOptions = (
   attribute: Attribute,
@@ -31,10 +33,15 @@ export const choiceOptions = (
     !values.every((value): value is string => typeof value === 'string')
   )
     return undefined;
-  return values.map((code) => ({
-    code,
-    label: enumValueLabel(schema, code) ?? code,
-  }));
+  const presentation = enumPresentation(schema);
+  return values.map((code) => {
+    const option = presentation.get(code);
+    return {
+      code,
+      label: option?.label?.trim() ? lexiconText(option.label) : code,
+      color: option?.color,
+    };
+  });
 };
 
 /** The configured label of an `enum` attribute's value, if it has one. */

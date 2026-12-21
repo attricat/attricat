@@ -55,6 +55,9 @@ struct RawBlueprintDefinition {
     /// from the workspace lexicon.
     #[schemars(length(min = 1, max = MAX_DESCRIPTION_CHARS))]
     description: Option<String>,
+    /// Tile color. Omit for a stable color derived from the blueprint code.
+    #[schemars(with = "Option<String>", extend("enum" = attricat_domain::tag_colors::TagColor::ALL))]
+    color: Option<attricat_domain::tag_colors::TagColor>,
     kind: BlueprintKind,
     /// Exact, version-pinned mixins whose attributes can be selected with `from`.
     #[serde(default)]
@@ -446,6 +449,7 @@ pub fn parse(source: &str) -> Result<BlueprintDefinition, BlueprintError> {
         code: raw.code,
         name: raw.name,
         description: raw.description,
+        color: raw.color,
         kind: raw.kind,
         includes: raw.includes,
         views: raw.views,

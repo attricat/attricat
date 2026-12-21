@@ -77,11 +77,27 @@ attributes:
 - Etykietę pokazują pole wyboru, strony rekordów, tabela i wartości filtrów w Przeglądarce rekordów oraz etykiety filtrów. Wyszukiwanie, zapisane wyszukiwania, API i eksporty używają zapisanej wartości, więc zmiana etykiety nigdy nie zmienia danych.
 - Wartość, której nie ma już w `enum`, pozostaje widoczna i jest oznaczona, aby można było wybrać nową.
 
-Jeśli wartości to etapy, przez które przechodzi rekord, użyj [statusu](#statusy): dodaje kolory, przejścia i kontrolę rekordu.
+Jeśli wartości to etapy, przez które przechodzi rekord, użyj [statusu](#statusy): dodaje przejścia i kontrolę rekordu.
+
+Klucz `color` określa kolor kafelka schematu, opcji wyboru lub statusu. Aby nadać opcjom kolory, zastąp mapę etykiet listą opcji w `value_schema`:
+
+```json
+{
+  "type": "string",
+  "enum": ["s", "m", "l"],
+  "x-attricat-enum-options": [
+    { "code": "s", "label": "Small", "color": "teal" },
+    { "code": "m", "label": "Medium", "color": "blue" },
+    { "code": "l", "label": "{{Large}}", "color": "purple" }
+  ]
+}
+```
+
+W edytorze wizualnym służy do tego pole **Kolor**. Wybierz **Domyślny**, aby usunąć ustawienie. Sama zmiana koloru nie zmienia zapisanych kodów ani nie blokuje automatycznej migracji rekordów.
 
 ## Statusy
 
-Status to atrybut `string`, którego `value_schema` ma `enum` ze stałymi kodami oraz adnotację `x-attricat-status`. Adnotacja nadaje każdemu kodowi etykietę, opcjonalny odcień koloru i opcjonalnie dozwolone przejścia między kodami:
+Status to atrybut `string`, którego `value_schema` ma `enum` ze stałymi kodami oraz adnotację `x-attricat-status`. Adnotacja nadaje każdemu kodowi etykietę, opcjonalny kolor i opcjonalnie dozwolone przejścia między kodami:
 
 ```yaml
 attributes:
@@ -95,7 +111,7 @@ attributes:
           "version": 1,
           "options": [
             { "code": "draft", "label": "Draft" },
-            { "code": "live", "label": "Live", "tone": "success" },
+            { "code": "live", "label": "Live", "color": "success" },
             { "code": "retired", "label": "Retired" }
           ],
           "transitions": [
@@ -108,7 +124,7 @@ attributes:
 ```
 
 - Każdy kod z `enum` musi mieć dokładnie jedną opcję, podaną w kolejności wyświetlania. Kody składają się z liter, cyfr, `_` i `-`. Etykiety to tekst, który można [przetłumaczyć](/pl/builders/translations/#etykiety-statusów-i-list-wyboru) odwołaniami do leksykonu `{{…}}`.
-- `tone` przyjmuje wartość `default`, `success`, `warning`, `error` lub `info`. Etykieta jest zawsze widoczna, więc kolor nigdy nie jest jedyną informacją.
+- `color` przyjmuje kolor z [palety kafelków](/pl/reference/blueprint/#poziom-główny) albo `default`, `success`, `warning`, `error` lub `info`. Starszy klucz `tone` nadal obsługuje tych pięć wartości. Podaj tylko jeden klucz. Etykieta jest zawsze widoczna.
 - Pomiń `transitions`, aby zezwolić na każdą zmianę. Z `transitions` dozwolone są tylko wymienione zmiany; pusta tablica nie zezwala na żadną. `null` oznacza „brak wartości”: przejście z `null` pozwala ustawić pierwszą wartość (także domyślną), a przejście do `null` pozwala ją wyczyścić. Pozostawienie tej samej wartości jest zawsze dozwolone.
 
 Aplikacja internetowa pokazuje status jako etykietę i edytuje go listą wyboru, w której niedozwolone opcje są wyłączone. Przejścia sprawdza serwer dla każdego zapisu, także z API, CLI, przepływów pracy, przywracania historii i migracji. Porównywane są wartości efektywne, więc wartość odziedziczona z kontekstu nadrzędnego jest punktem wyjścia. Niedozwolona zmiana zwraca `422 attribute_value_schema_mismatch`.
@@ -129,7 +145,7 @@ attributes:
           "version": 1,
           "options": [
             { "code": "open", "label": "Open" },
-            { "code": "closed", "label": "Closed", "tone": "success" }
+            { "code": "closed", "label": "Closed", "color": "success" }
           ],
           "transitions": [
             { "from": null, "to": "open" },

@@ -1,4 +1,6 @@
 import i18n from '../../i18n';
+import { tagColorCodes } from '../../app/tagColors';
+import { ENUM_OPTIONS_SCHEMA_KEY } from '../records/enumLabels';
 import principalContract from '../../../../../contracts/principal-attribute-v1.schema.json';
 import statusContract from '../../../../../contracts/status-control-v1.schema.json';
 import {
@@ -179,6 +181,20 @@ export const embeddedJsonSchemas = (): Record<EmbeddedJsonKind, SchemaNode> => {
       $defs,
       properties: {
         ...keywordsByName,
+        [ENUM_OPTIONS_SCHEMA_KEY]: {
+          description: i18n.t('definitionEditor.jsonSchema.enumOptions'),
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['code'],
+            properties: {
+              code: { type: 'string' },
+              label: { type: 'string' },
+              color: { enum: [...tagColorCodes] },
+            },
+          },
+        },
         [schemaAnnotations.enumLabels]: {
           additionalProperties: { type: 'string' },
           description: i18n.t('definitionEditor.jsonSchema.enumLabels'),

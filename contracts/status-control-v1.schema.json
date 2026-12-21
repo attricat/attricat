@@ -24,6 +24,12 @@
           "code",
           "label"
         ],
+        "not": {
+          "required": [
+            "color",
+            "tone"
+          ]
+        },
         "properties": {
           "code": {
             "type": "string",
@@ -38,6 +44,25 @@
             "maxLength": 200,
             "description": "Name shown for the status. May use `{{key}}` lexicon references."
           },
+          "color": {
+            "enum": [
+              "default",
+              "success",
+              "warning",
+              "error",
+              "info",
+              "gray",
+              "blue",
+              "teal",
+              "green",
+              "yellow",
+              "orange",
+              "red",
+              "purple",
+              "pink"
+            ],
+            "description": "Color of the status chip."
+          },
           "tone": {
             "enum": [
               "default",
@@ -46,7 +71,8 @@
               "error",
               "info"
             ],
-            "description": "Colour the status is shown in."
+            "deprecated": true,
+            "description": "Legacy spelling of color. Do not specify both."
           },
           "lock": {
             "description": "Makes the covered attributes read-only in this status and blocks deleting the record: `\"all\"` or attribute codes (`namespace:code` for reusable attributes). Requires `transitions`.",

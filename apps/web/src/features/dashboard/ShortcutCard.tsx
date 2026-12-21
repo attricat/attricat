@@ -32,7 +32,12 @@ export const ShortcutCard = ({
         }}
         to={navigationRoutes.explore}
       >
-        <BlueprintTile code={shortcut.blueprint_code} name={name} size="card" />
+        <BlueprintTile
+          color={shortcut.color}
+          code={shortcut.blueprint_code}
+          name={name}
+          size="card"
+        />
         <Box sx={{ flexGrow: 1, minWidth: 0 }}>
           <Typography
             sx={{ fontWeight: 'fontWeightBold', overflowWrap: 'anywhere' }}

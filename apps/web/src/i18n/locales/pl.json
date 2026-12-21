@@ -1640,7 +1640,10 @@
       "users": "Użytkownicy",
       "teams": "Zespoły",
       "statusOptions": "Statusy",
-      "statusInYaml": "Statusy i przejścia między nimi edytuje się w YAML.",
+      "statusInYaml": "Kody, etykiety i przejścia między statusami edytuje się w YAML.",
+      "color": "Kolor",
+      "colorFor": "Kolor opcji {{option}}",
+      "defaultColor": "Domyślny",
       "defaultValue": "Wartość domyślna",
       "datetimeHelper": "Data i godzina w formacie ISO 8601, na przykład 2026-01-31T09:00:00Z.",
       "noDefault": "Brak wartości domyślnej",
@@ -2016,6 +2019,7 @@
       "status": "Zamienia atrybut w status: nazywa opcje `enum` i określa, które zmiany są dozwolone.",
       "principal": "Sprawia, że atrybut `string` przechowuje użytkownika lub zespół obszaru roboczego.",
       "patternHint": "Wyjaśnia `pattern` zwykłymi słowami; formularze pokazują go zamiast wyrażenia regularnego. Od 1 do 200 znaków.",
+      "enumOptions": "Etykiety i kolory kodów enum. Użyj zamiast x-attricat-enum-labels.",
       "enumLabels": "Etykiety niektórych lub wszystkich wartości `enum`, według wartości. Etykiety mogą odwoływać się do leksykonu obszaru roboczego."
     },
     "layout": {

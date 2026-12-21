@@ -29,7 +29,7 @@ mod revisions;
 use cached::{describe_attributes, selected_descriptions};
 
 /// The `blueprints` columns a [`Blueprint`] row is read from.
-const BLUEPRINT_COLUMNS: &str = "id, code, name, kind, version, includes, views, record_schema, status, published_at, created_at, updated_at, deleted_at, definition, definition_hash, movements, duplicate";
+const BLUEPRINT_COLUMNS: &str = "id, code, name, kind, version, includes, views, record_schema, status, published_at, created_at, updated_at, deleted_at, definition, definition_hash, movements, duplicate, color";
 
 /// The `attributes` columns an [`Attribute`] row is read from.
 pub(crate) const ATTRIBUTE_COLUMNS: &str = "id, blueprint_id, blueprint_version, code, name, value_type, value_schema, extension_type, default_value, default_from, file_policy, target_blueprint_code, target_blueprint_codes, cardinality, target_cardinality, hierarchy, tags, context_fallback, context_editable, readonly, lock_when_referenced, owned_blueprint_code, back_link, generated, balance, target_scope, picker_filter, position, created_at, updated_at, deleted_at";

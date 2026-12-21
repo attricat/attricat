@@ -128,6 +128,7 @@ export const CommandPaletteDialog = ({
   const matchingBlueprints = (shortcuts.data ?? [])
     .map((shortcut) => ({
       code: shortcut.blueprint_code,
+      color: shortcut.color,
       name: lexiconText(shortcut.blueprint_name),
     }))
     .filter(
@@ -196,10 +197,15 @@ export const CommandPaletteDialog = ({
             ))}
           </Group>
           <Group title={t('commandPalette.records')}>
-            {blueprints.flatMap(({ code, name }) => [
+            {blueprints.flatMap(({ code, name, color }) => [
               <Item
                 icon={
-                  <BlueprintTile code={code} name={name} size="navigation" />
+                  <BlueprintTile
+                    code={code}
+                    color={color}
+                    name={name}
+                    size="navigation"
+                  />
                 }
                 key={code}
                 label={name}

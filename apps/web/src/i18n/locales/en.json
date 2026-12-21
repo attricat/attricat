@@ -1560,7 +1560,10 @@
       "users": "Users",
       "teams": "Teams",
       "statusOptions": "Statuses",
-      "statusInYaml": "Statuses and their transitions are edited in YAML.",
+      "statusInYaml": "Edit status codes, labels and transitions in YAML.",
+      "color": "Color",
+      "colorFor": "Color for {{option}}",
+      "defaultColor": "Default",
       "defaultValue": "Default value",
       "datetimeHelper": "An ISO 8601 date and time, such as 2026-01-31T09:00:00Z.",
       "noDefault": "No default",
@@ -1930,6 +1933,7 @@
       "status": "Makes the attribute a status: names its `enum` options and controls which changes are allowed.",
       "principal": "Makes a `string` attribute hold a workspace user or team.",
       "patternHint": "Explains `pattern` in plain language; forms show it instead of the regular expression. 1 to 200 characters.",
+      "enumOptions": "Labels and colors for enum codes. Use instead of x-attricat-enum-labels.",
       "enumLabels": "Labels for some or all `enum` values, by value. Labels may reference the workspace lexicon."
     },
     "layout": {

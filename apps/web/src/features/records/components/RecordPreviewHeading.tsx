@@ -41,6 +41,7 @@ export const RecordPreviewHeading = ({
         attributes={blueprint.attributes}
         blueprint={{
           code: blueprint.blueprint.code,
+          color: blueprint.blueprint.color,
           name: lexiconText(blueprint.blueprint.name),
         }}
         compact={compact}

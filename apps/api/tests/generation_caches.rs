@@ -252,7 +252,9 @@ async fn revoked_workspace_access_applies_to_the_next_request(pool: PgPool) {
 async fn explore_navigation_writes_and_publications_apply_to_the_next_request(pool: PgPool) {
     let (base, server) = start_server(pool.clone()).await;
     let client = authenticated_client();
-    let blueprint = create_blueprint(&client, &base, DEFINITION).await;
+    let colored = format!("{DEFINITION}\ncolor: teal\n");
+    let blueprint = create_blueprint(&client, &base, &colored).await;
+    assert_eq!(blueprint["blueprint"]["color"], "teal");
     let blueprint_id = blueprint["blueprint"]["id"].as_str().unwrap().to_owned();
     let sidebar = || async {
         let (status, body) = send(client.get(format!("{base}/workspace/navigation/sidebar"))).await;
@@ -268,8 +270,7 @@ async fn explore_navigation_writes_and_publications_apply_to_the_next_request(po
             "views:\n  explorer:\n    type: explorer\n    listed: false\n",
         );
     create_blueprint(&client, &base, &unlisted).await;
-    let default =
-        json!([{ "blueprint_code": "generation_item", "blueprint_name": "Generation item" }]);
+    let default = json!([{ "blueprint_code": "generation_item", "blueprint_name": "Generation item", "color": "teal" }]);
     assert_eq!(sidebar().await, default);
     assert_eq!(sidebar().await, default);
 
@@ -282,7 +283,8 @@ async fn explore_navigation_writes_and_publications_apply_to_the_next_request(po
     assert!(status.is_success(), "{body}");
     assert_eq!(sidebar().await[0]["blueprint_name"], "Generation item");
 
-    // A newly published revision renames the entry.
+    assert_eq!(sidebar().await[0]["color"], "teal");
+    // A newly published revision renames the entry and resets the tile color.
     let (status, body) = send(
         client
             .post(format!("{base}/blueprints/{blueprint_id}/versions"))
@@ -297,5 +299,6 @@ async fn explore_navigation_writes_and_publications_apply_to_the_next_request(po
     .await;
     assert!(status.is_success(), "{body}");
     assert_eq!(sidebar().await[0]["blueprint_name"], "Generation item v2");
+    assert!(sidebar().await[0].get("color").is_none());
     server.abort();
 }

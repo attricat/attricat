@@ -15,7 +15,7 @@ const config: StatusConfiguration = {
   version: 1,
   options: [
     { code: 'draft', label: 'Draft' },
-    { code: 'live', label: 'Live', tone: 'success' },
+    { code: 'live', label: 'Live', color: 'success' },
     { code: 'done', label: 'Done' },
   ],
   transitions: [
@@ -28,6 +28,7 @@ afterEach(cleanup);
 describe('status presentation and input', () => {
   for (const mode of ['light', 'dark'] as const) {
     it.each([
+      ['purple', 'purple'],
       ['success', 'green'],
       ['warning', 'yellow'],
       ['info', 'teal'],
@@ -40,7 +41,7 @@ describe('status presentation and input', () => {
             <StatusValue
               config={{
                 version: 1,
-                options: [{ code: 'live', label: 'Live', tone }],
+                options: [{ code: 'live', label: 'Live', color: tone }],
               }}
               value="live"
             />

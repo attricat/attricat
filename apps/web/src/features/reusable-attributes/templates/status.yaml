@@ -13,10 +13,10 @@ context_editable: default
 value_schema:
   type: string
   enum: [draft, in_review, approved]
-  # Each status code gets a label and an optional colour tone.
+  # Each status code gets a label and an optional color.
   x-attricat-status:
     version: 1
     options:
       - { code: draft, label: Draft }
-      - { code: in_review, label: In review, tone: info }
-      - { code: approved, label: Approved, tone: success }
+      - { code: in_review, label: In review, color: info }
+      - { code: approved, label: Approved, color: success }

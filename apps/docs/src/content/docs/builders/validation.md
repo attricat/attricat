@@ -77,11 +77,27 @@ attributes:
 - The choice field, record pages, Explorer table, filter values, and filter pills show the label. Searches, saved searches, the API, and exports use the stored value, so relabelling never changes data.
 - A value that is no longer in the `enum` stays visible and is flagged, so you can choose a new one.
 
-If the values are stages a record moves through, use a [status](#statuses) instead: it adds colors, transitions, and record controls.
+If the values are stages a record moves through, use a [status](#statuses) instead: it adds transitions and record controls.
+
+Use `color` for blueprint tiles, choices and statuses. To color choices, replace the labels map with an options list inside `value_schema`:
+
+```json
+{
+  "type": "string",
+  "enum": ["s", "m", "l"],
+  "x-attricat-enum-options": [
+    { "code": "s", "label": "Small", "color": "teal" },
+    { "code": "m", "label": "Medium", "color": "blue" },
+    { "code": "l", "label": "{{Large}}", "color": "purple" }
+  ]
+}
+```
+
+The visual editor offers the same **Color** selector for each. Choose **Default** to clear an override. Changing colors alone does not affect stored codes or block automatic record migration.
 
 ## Statuses
 
-A status is a `string` attribute whose `value_schema` has an `enum` of stable codes plus an `x-attricat-status` annotation. The annotation gives each code a label, an optional color tone, and optionally the transitions allowed between them:
+A status is a `string` attribute whose `value_schema` has an `enum` of stable codes plus an `x-attricat-status` annotation. The annotation gives each code a label, an optional color, and optionally the transitions allowed between them:
 
 ```yaml
 attributes:
@@ -95,7 +111,7 @@ attributes:
           "version": 1,
           "options": [
             { "code": "draft", "label": "Draft" },
-            { "code": "live", "label": "Live", "tone": "success" },
+            { "code": "live", "label": "Live", "color": "success" },
             { "code": "retired", "label": "Retired" }
           ],
           "transitions": [
@@ -108,7 +124,7 @@ attributes:
 ```
 
 - Every `enum` code needs exactly one option, listed in display order. Codes use letters, digits, `_`, and `-`. Labels are text, and can be [translated](/builders/translations/#status-and-choice-labels) with `{{…}}` lexicon references.
-- `tone` is `default`, `success`, `warning`, `error`, or `info`. The label is always shown, so color is never the only signal.
+- `color` accepts the [tile palette](/reference/blueprint/#top-level) or `default`, `success`, `warning`, `error`, `info`. The old `tone` key still works for those five values. Use only one key. The label is always shown.
 - Omit `transitions` to allow any change. With `transitions`, only the listed changes are allowed; an empty array allows none. `null` means "no value": an edge from `null` allows setting the first value (including defaults), and an edge to `null` allows clearing it. Keeping the same value is always allowed.
 
 The web app shows a status as a labeled chip and edits it with a select that disables forbidden choices. Transitions are checked by the server for every writer, including the API, CLI, workflows, history restores, and migrations. They compare effective values, so a value inherited from a parent context counts as the starting point. A forbidden change returns `422 attribute_value_schema_mismatch`.
@@ -129,7 +145,7 @@ attributes:
           "version": 1,
           "options": [
             { "code": "open", "label": "Open" },
-            { "code": "closed", "label": "Closed", "tone": "success" }
+            { "code": "closed", "label": "Closed", "color": "success" }
           ],
           "transitions": [
             { "from": null, "to": "open" },

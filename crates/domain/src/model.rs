@@ -68,6 +68,8 @@ pub struct Workspace {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Blueprint {
     pub id: Uuid,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     pub code: String,
     pub name: String,
     pub kind: String,

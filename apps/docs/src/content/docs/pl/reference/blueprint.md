@@ -37,6 +37,7 @@ Schematy rekordów mają `kind: record`.
 | `code` | kod | Tak | Identyfikator rodziny schematów. Nie może się zmieniać między wersjami. |
 | `name` | ciąg znaków | Tak | Nazwa wyświetlana. Może się zmieniać między wersjami. |
 | `description` | ciąg znaków | Nie | Czym są rekordy schematu, do 500 znaków, np. „Grupy produktów, np. Narzędzia podstawowe”. Agent czyta go, by dopasować słowa użytkowników do rekordów; aplikacja webowa jeszcze go nie wyświetla. |
+| `color` | string | Nie | Kolor kafelka: `gray`, `blue`, `teal`, `green`, `yellow`, `orange`, `red`, `purple` lub `pink`. Jeśli go pominiesz, wynika z `code`. |
 | `kind` | `"record"` lub `"mixin"` | Tak | Schemat `record` może mieć rekordy. Mixin jedynie dostarcza atrybuty innym schematom przez `includes`. |
 | `attributes` | lista mapowań | Tak | Co najmniej jeden atrybut. Zobacz [Atrybuty](#atrybuty). |
 | `includes` | lista mapowań | Nie | Mixiny, z których ten schemat pobiera atrybuty. Zobacz [Include](#include). |
@@ -128,6 +129,8 @@ Opcjonalny łańcuch `x-attricat-pattern-hint` opisuje słowami `pattern` schema
 
 Atrybut `string`, którego `value_schema` ma `enum`, edytuje się przez wybór jednej wartości: przyciski opcji dla najwyżej pięciu wartości, lista z wyszukiwaniem dla większej liczby. Opcjonalny obiekt `x-attricat-enum-labels` przypisuje wartościom `enum` etykiety; każdy klucz musi być wartością `enum`, a etykieta ma od 1 do 200 znaków. Nie można go łączyć z `x-attricat-status`. Zobacz [Listy wyboru](/pl/builders/validation/#listy-wyboru).
 
+Aby nadać opcjom kolory, użyj `x-attricat-enum-options` **zamiast** `x-attricat-enum-labels`. Każdy wpis podaje unikatowy `code` z tekstowych wartości `enum` oraz opcjonalnie `label` (1–200 znaków) i `color` z palety kafelków. Pominięte opcje wyświetlają kod bez koloru. Dla statusów użyj zamiast tego `x-attricat-status`.
+
 ### Statusy
 
 Atrybut `string`, którego `value_schema` ma `enum` i adnotację `x-attricat-status`, jest statusem. Działanie statusów opisuje sekcja [Statusy](/pl/builders/validation/#statusy).
@@ -146,7 +149,7 @@ attributes:
             { "code": "draft", "label": "Draft" },
             { "code": "review", "label": "In review",
               "approval": { "covers": "all", "void_to": "draft" } },
-            { "code": "released", "label": "Released", "tone": "success",
+            { "code": "released", "label": "Released", "color": "success",
               "lock": "all", "retention_days": 3650 }
           ],
           "transitions": [
@@ -172,7 +175,7 @@ Każda opcja:
 | --- | --- | --- |
 | `code` | kod, do 128 znaków | Wymagany. Musi odpowiadać dokładnie jednej wartości z `enum`. |
 | `label` | ciąg znaków, od 1 do 200 znaków | Wymagany. Może zawierać [odwołania do leksykonu](/pl/builders/translations/#etykiety-statusów-i-list-wyboru). |
-| `tone` | `default`, `success`, `warning`, `error` lub `info` | Kolor znacznika statusu. |
+| `color` | Paleta kafelków lub `default`, `success`, `warning`, `error`, `info` | Kolor znacznika statusu. Starsze definicje mogą używać `tone` dla pięciu wartości semantycznych. Nie podawaj obu kluczy. |
 | `lock` | `"all"` lub od 1 do 500 kodów atrybutów | Sprawia, że wymienione atrybuty są tylko do odczytu, dopóki rekord ma ten status. `"all"` obejmuje wszystkie atrybuty, relacje i pliki oprócz samego statusu. Atrybut wielokrotnego użytku zapisuje się jako `namespace:code`. Objęcie atrybutu [`owned_records`](#rekordy-składowe) blokuje też rekordy, które są częścią tego rekordu. Rekordu ze statusem z blokadą nie można usunąć. Właściciele i administratorzy zawsze mogą go odblokować, zmieniając status. Wymaga `transitions`. |
 | `approval` | mapowanie z `covers` i `void_to` | Rejestruje zatwierdzenie, gdy rekord przechodzi do tego statusu. `covers` to `"all"` lub od 1 do 500 kodów atrybutów; `void_to` to inna opcja, do której rekord przechodzi, gdy objęta treść się zmieni. |
 | `retention_days` | liczba całkowita od 1 do 36 600 | Zakłada blokadę retencji na pliki zablokowanych atrybutów, gdy rekord przechodzi do tego statusu. Wymaga `lock`. |

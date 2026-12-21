@@ -10,6 +10,8 @@ import {
   type Attribute,
   type ViewDefinition,
 } from '../../../records/api';
+import { choiceOptions } from '../../../records/choices';
+import { StatusOptionChip } from '../../../records/components/StatusOptionChip';
 import { statusConfiguration } from '../../../records/status';
 import { StatusValue } from '../../controls/statusControl';
 import { FieldErrorBoundary } from '../boundaries/FieldErrorBoundary';
@@ -100,6 +102,17 @@ export const RecordHeading = ({
                   value={value}
                 />
               </FieldErrorBoundary>
+            );
+          const choice = choiceOptions(attribute)?.find(
+            ({ code }) => code === value,
+          );
+          if (choice?.color)
+            return (
+              <StatusOptionChip
+                key={index}
+                label={choice.label}
+                color={choice.color}
+              />
             );
           const status = statusConfiguration(attribute);
           if (status)

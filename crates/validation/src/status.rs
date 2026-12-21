@@ -5,6 +5,9 @@ use serde_json::Value;
 use std::collections::HashSet;
 
 pub const STATUS_KEY: &str = "x-attricat-status";
+pub const COLOR_KEY: &str = "color";
+pub const LEGACY_TONE_KEY: &str = "tone";
+const STATUS_TONES: &[&str] = &["default", "success", "warning", "error", "info"];
 /// Attribute selectors in lock and approval lists: a blueprint attribute code
 /// or a qualified `namespace:code` reusable attribute.
 const ATTRIBUTE_SELECTOR_PATTERN: &str = "^[A-Za-z0-9_-]+(:[A-Za-z0-9_-]+)?$";
@@ -125,6 +128,12 @@ pub fn transition_requirements(
 }
 
 pub(crate) fn status_configuration_schema() -> Value {
+    let mut colors = STATUS_TONES.to_vec();
+    colors.extend(
+        attricat_domain::tag_colors::TagColor::ALL
+            .iter()
+            .map(|color| color.as_str()),
+    );
     let code = serde_json::json!({"type": "string", "minLength": 1, "maxLength": 128, "pattern": super::CODE_PATTERN});
     let coverage = |description: &str| {
         serde_json::json!({"description": description, "oneOf": [
@@ -162,12 +171,14 @@ pub(crate) fn status_configuration_schema() -> Value {
                 "description": "One option per `enum` code, in display order.",
                 "items": {
                 "type": "object", "additionalProperties": false, "required": ["code", "label"],
+                "not": {"required": [COLOR_KEY, LEGACY_TONE_KEY]},
                 "properties": {
                     "code": described(&code, "The `enum` value this option describes."),
                     "label": {"type": "string", "minLength": 1, "maxLength": 200,
                         "description": "Name shown for the status. May use `{{key}}` lexicon references."},
-                    "tone": {"enum": ["default", "success", "warning", "error", "info"],
-                        "description": "Colour the status is shown in."},
+                    COLOR_KEY: {"enum": colors, "description": "Color of the status chip."},
+                    LEGACY_TONE_KEY: {"enum": STATUS_TONES, "deprecated": true,
+                        "description": "Legacy spelling of color. Do not specify both."},
                     "lock": coverage("Makes the covered attributes read-only in this status and blocks deleting the record: `\"all\"` or attribute codes (`namespace:code` for reusable attributes). Requires `transitions`."),
                     "approval": {
                         "type": "object", "additionalProperties": false, "required": ["covers", "void_to"],
@@ -490,6 +501,21 @@ mod tests {
             "version":1, "options":[{"code":"draft","label":"Draft"},{"code":"live","label":"Live"},{"code":"done","label":"Done"}],
             "transitions":[{"from":null,"to":"draft"},{"from":"draft","to":"live"},{"from":"live","to":"done"}]
         }})
+    }
+    #[test]
+    fn color_accepts_presets_and_legacy_tones_but_not_both_keys() {
+        let mut s = schema();
+        for color in ["purple", "success"] {
+            s[STATUS_KEY]["options"][0][COLOR_KEY] = json!(color);
+            validate_status_definition(&s).unwrap();
+        }
+        s[STATUS_KEY]["options"][0][LEGACY_TONE_KEY] = json!("success");
+        assert!(validate_status_definition(&s).is_err());
+        s[STATUS_KEY]["options"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove(COLOR_KEY);
+        validate_status_definition(&s).unwrap();
     }
     #[test]
     fn validates_edges_initial_terminal_and_unchanged_states() {
