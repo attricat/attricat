@@ -7,10 +7,10 @@
   },
   "light": {
     "brand":{"primary":"#006EE0","accent":"#B4501F","onPrimary":"#FFFFFF"},
-    "background":{"default":"#F6F9FC","surface":"#FFFFFF","elevated":"#FFFFFF","inset":"#FAFCFE","navigation":"#EDF1F6","navigationRail":"#EDF1F6"},
+    "background":{"default":"#F6F9FC","surface":"#FFFFFF","elevated":"#FFFFFF","inset":"#FAFCFE","navigation":"#DCE2EA","navigationRail":"#DCE2EA"},
     "text":{"primary":"#0A2540","secondary":"#425466","disabled":"#687385","inverse":"#FFFFFF"},
     "border":{"default":"#E3E8EE","subtle":"#EDF1F6","strong":"#8792A2"},
-    "action":{"hover":"#F3F8FE","navigationHover":"#E3E8EE","selected":"#DCEAFA","focus":"#006EE0","disabled":"#EDF1F6","changed":"#2F86E0"},
+    "action":{"hover":"#F3F8FE","navigationHover":"#CDD5E0","selected":"#DCEAFA","focus":"#006EE0","disabled":"#EDF1F6","changed":"#2F86E0"},
     "semantic":{"success":{"main":"#1A7F4B","tint":"#E7F6EE"},"warning":{"main":"#E0A030","tint":"#FFF6DE","foreground":"#7A5200","onMain":"#0A2540"},"error":{"main":"#C23A3A","tint":"#FDECEC"},"info":{"main":"#0E7490","tint":"#E4F5F8"}}
   },
   "dark": {

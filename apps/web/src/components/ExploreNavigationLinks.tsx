@@ -156,13 +156,7 @@ export const ExploreNavigationLinks = ({
       ) : null}
       <ShortcutLinks {...links} shortcuts={ungrouped} />
       {/* Every blueprint at once comes after the workspace's own shortcuts. */}
-      {hasShortcuts && (
-        <Divider
-          component="div"
-          // The theme's subtle divider matches the sidebar's background.
-          sx={{ borderColor: 'divider', my: 1 }}
-        />
-      )}
+      {hasShortcuts && <Divider component="div" sx={{ my: 1 }} />}
       <ListItemButton
         component={Link}
         onClick={onNavigate}

@@ -220,15 +220,22 @@ const animatedNavigationIcons = new Map<LucideIcon, AnimatedIcon>([
       ),
     },
   ],
-  // The piece wiggles as if being fitted.
+  // The loose block steps out and clicks back into place.
   [
     ExtensionIcon,
     {
       body: (
-        <m.path
-          d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"
-          variants={wiggle(10)}
-        />
+        <>
+          <path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2" />
+          <m.rect
+            height="8"
+            rx="1"
+            variants={nudge(1.5, -1.5)}
+            width="8"
+            x="14"
+            y="2"
+          />
+        </>
       ),
     },
   ],
@@ -324,23 +331,19 @@ const animatedNavigationIcons = new Map<LucideIcon, AnimatedIcon>([
       ),
     },
   ],
-  // The loose block steps out and clicks back into place.
+  // The arrows swap places, half a turn round the loop.
   [
     ReusableAttributeIcon,
     {
       body: (
         <>
-          <path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2" />
-          <m.rect
-            height="8"
-            rx="1"
-            variants={nudge(1.5, -1.5)}
-            width="8"
-            x="14"
-            y="2"
-          />
+          <path d="m2 9 3-3 3 3" />
+          <path d="M13 18H7a2 2 0 0 1-2-2V6" />
+          <path d="m22 15-3 3-3-3" />
+          <path d="M11 6h6a2 2 0 0 1 2 2v10" />
         </>
       ),
+      svg: turn(180),
     },
   ],
   // The check is drawn.
