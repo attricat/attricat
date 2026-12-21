@@ -17,6 +17,7 @@ import { ExplorerRecordPanel } from './ExplorerRecordPanel';
 
 const recordId = '123e4567-e89b-12d3-a456-426614174001';
 const copyId = '123e4567-e89b-12d3-a456-426614174002';
+const previousId = '123e4567-e89b-12d3-a456-426614174003';
 
 const preview = vi.hoisted(() => ({
   blueprint: undefined as RecordPreviewFrame['blueprint'],
@@ -69,7 +70,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 const activateClickAway = () =>
   act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
-const renderPanel = () => {
+const renderPanel = (resultIds?: readonly string[]) => {
   const onClose = vi.fn();
   const onOpenRecord = vi.fn();
   render(
@@ -82,6 +83,7 @@ const renderPanel = () => {
         recordId={recordId}
         onClose={onClose}
         onOpenRecord={onOpenRecord}
+        resultIds={resultIds}
       />
     </>,
     { wrapper },
@@ -138,6 +140,35 @@ describe('ExplorerRecordPanel', () => {
     );
 
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('steps to the next and previous result with J and K', () => {
+    const { onOpenRecord } = renderPanel([previousId, recordId, copyId]);
+    const panel = screen.getByRole('complementary');
+
+    fireEvent.keyDown(panel, { key: 'j' });
+    expect(onOpenRecord).toHaveBeenLastCalledWith(copyId);
+
+    fireEvent.keyDown(panel, { key: 'k' });
+    expect(onOpenRecord).toHaveBeenLastCalledWith(previousId);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next record (J)' }));
+    expect(onOpenRecord).toHaveBeenCalledTimes(3);
+  });
+
+  it('leaves J and K to a field and to portalled content', () => {
+    const { onOpenRecord } = renderPanel([previousId, recordId, copyId]);
+
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Title' }), {
+      key: 'j',
+    });
+    // A letter in an open menu moves through its items.
+    fireEvent.keyDown(
+      screen.getByRole('button', { name: 'Portalled option' }),
+      { key: 'k' },
+    );
+
+    expect(onOpenRecord).not.toHaveBeenCalled();
   });
 
   it('closes on a click outside but not on another result', async () => {

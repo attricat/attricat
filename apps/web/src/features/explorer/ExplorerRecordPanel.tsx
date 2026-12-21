@@ -32,12 +32,18 @@ const closesPanelOnEscape = (event: KeyboardEvent<HTMLElement>) =>
 /** Keys that step through the results while no field is being edited. */
 const stepKeys = { next: 'j', previous: 'k' } as const;
 
+/**
+ * A key pressed in the panel itself and not in a field. Dialogs and menus
+ * opened from the panel are portalled; their keys are their own, such as a
+ * letter that moves through a menu's items.
+ */
 const outsideField = (event: KeyboardEvent<HTMLElement>) =>
   !event.defaultPrevented &&
   !event.altKey &&
   !event.ctrlKey &&
   !event.metaKey &&
   event.target instanceof Element &&
+  event.currentTarget.contains(event.target) &&
   !event.target.closest(
     'input, textarea, select, [contenteditable="true"], [role="combobox"], [role="textbox"]',
   );

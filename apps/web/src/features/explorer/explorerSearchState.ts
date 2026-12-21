@@ -1,5 +1,4 @@
 import { recordQueryKeys } from '../records/queryKeys';
-
 import { explorerSortFields, sortDirections } from './constants';
 import { isRelationshipPath } from './explorerTableColumns';
 import { isOwnedRecords } from '../views/ownedRecords';

@@ -81,10 +81,17 @@ export const invalidateRecord = (client: QueryClient, id: string) => {
   ]);
 };
 
-/** Do not refetch a deleted record; discard its cached projections instead. */
-export const removeRecord = (client: QueryClient, id: string) => {
-  for (const queryKey of recordProjections(id)) {
-    client.removeQueries({ queryKey });
-  }
+/**
+ * Do not refetch deleted records; discard their cached projections instead,
+ * and refresh the searches that listed them once for all of them.
+ */
+export const removeRecords = (client: QueryClient, ids: readonly string[]) => {
+  for (const id of ids)
+    for (const queryKey of recordProjections(id))
+      client.removeQueries({ queryKey });
   return invalidateRecordSearches(client);
 };
+
+/** `removeRecords` for one deleted record. */
+export const removeRecord = (client: QueryClient, id: string) =>
+  removeRecords(client, [id]);

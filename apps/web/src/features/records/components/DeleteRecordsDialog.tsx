@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { deleteRecords } from '../api';
-import { removeRecord } from '../invalidateRecord';
+import { removeRecords } from '../invalidateRecord';
 
 /**
  * Confirms deleting several records at once. The server deletes all of them
@@ -24,7 +24,7 @@ export const DeleteRecordsDialog = ({
     mutationFn: () => deleteRecords(recordIds),
     onSuccess: () => {
       onDeleted();
-      for (const id of recordIds) void removeRecord(client, id);
+      void removeRecords(client, recordIds);
     },
   });
   const count = recordIds.length;
