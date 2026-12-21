@@ -1,5 +1,4 @@
 import {
-  Chip,
   ListItemText,
   MenuItem,
   Stack,
@@ -10,6 +9,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyValue } from '../../../components/EmptyValue';
 import { FieldHint } from '../../../components/FieldHint';
+import { StatusOptionChip } from '../../records/components/StatusOptionChip';
 import type { StatusTransitionAccess } from '../../records/api';
 import { attributeLabel } from '../../records/recordDisplay';
 import {
@@ -119,6 +119,8 @@ export const StatusEditor = ({
         </MenuItem>
       )}
       {config.options.map((option) => {
+        const label = statusOptionLabel(option);
+        const display = <StatusOptionChip label={label} tone={option.tone} />;
         const denied = denial(option.code);
         const waived =
           !denied &&
@@ -142,7 +144,7 @@ export const StatusEditor = ({
           >
             {denied?.kind === statusDenialKinds.access ? (
               <ListItemText
-                primary={statusOptionLabel(option)}
+                primary={label}
                 secondary={denialText(denied)}
                 slotProps={{
                   primary: { sx: { color: 'text.disabled' } },
@@ -151,12 +153,12 @@ export const StatusEditor = ({
               />
             ) : waived ? (
               <ListItemText
-                primary={statusOptionLabel(option)}
+                primary={display}
                 secondary={t('records.statusSeparationWaived')}
                 slotProps={{ secondary: { sx: { color: 'text.secondary' } } }}
               />
             ) : (
-              statusOptionLabel(option)
+              display
             )}
           </MenuItem>
         );
@@ -179,12 +181,7 @@ export const StatusValue = ({
   const label = statusCodeLabel(config, value) ?? String(value);
   return (
     <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
-      <Chip
-        label={label}
-        color={option?.tone ?? 'default'}
-        title={label}
-        variant="outlined"
-      />
+      <StatusOptionChip label={label} tone={option?.tone} />
       {!option && (
         <Typography color="textSecondary" variant="caption">
           {t('records.statusUnknown', { value: label })}

@@ -22,6 +22,25 @@ const coverageSchema = z.union([
 ]);
 /** Attributes locked by a status or covered by its approval. */
 export type StatusCoverage = z.infer<typeof coverageSchema>;
+export const statusToneSchema = z.enum([
+  'default',
+  'success',
+  'warning',
+  'error',
+  'info',
+]);
+export type StatusTone = z.infer<typeof statusToneSchema>;
+
+/** Reuse the accessible semantic pairs from the tag palette. */
+const statusColors = {
+  default: undefined,
+  success: 'green',
+  warning: 'yellow',
+  error: 'red',
+  info: 'teal',
+} as const satisfies Record<StatusTone, string | undefined>;
+export const statusColor = (tone?: StatusTone) => tone && statusColors[tone];
+
 const statusConfigurationSchema = z
   .object({
     version: z.literal(1),
@@ -31,9 +50,7 @@ const statusConfigurationSchema = z
           .object({
             code: codeSchema,
             label: z.string().trim().min(1).max(200),
-            tone: z
-              .enum(['default', 'success', 'warning', 'error', 'info'])
-              .optional(),
+            tone: statusToneSchema.optional(),
             lock: coverageSchema.optional(),
             approval: z
               .object({ covers: coverageSchema, void_to: codeSchema })

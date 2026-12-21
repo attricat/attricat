@@ -39,6 +39,18 @@ describe('blueprint edits', () => {
     expect(renamed).toContain('# Lexicon references such as {{Product}}');
   });
 
+  it('keeps status tones visible after a blueprint edit', () => {
+    const renamed = setBlueprintProperties(productDefinition, { name: 'Item' });
+    const status = blueprint(renamed).attributes.find(
+      ({ code }) => code === 'status',
+    );
+    expect(status?.statusOptions).toContainEqual({
+      code: 'active',
+      label: 'Active',
+      tone: 'success',
+    });
+  });
+
   it('quotes labels that start with a lexicon reference', () => {
     const named = changeAttribute(basicDefinition, 0, { name: '{{Title}}' });
     expect(named).toContain("name: '{{Title}}'");

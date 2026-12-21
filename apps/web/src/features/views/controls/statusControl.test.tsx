@@ -2,6 +2,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ThemeProvider } from '@mui/material/styles';
+import { tagColorSwatches } from '../../../app/tagColors';
+import { hexToRgb } from '../../tag-colors/testColors';
 import { makeTheme } from '../../../app/theme';
 import '../../../i18n';
 import type { StatusConfiguration } from '../../records/status';
@@ -25,16 +27,35 @@ const config: StatusConfiguration = {
 afterEach(cleanup);
 describe('status presentation and input', () => {
   for (const mode of ['light', 'dark'] as const) {
-    it(`renders noninteractive status labels in ${mode} mode`, () => {
-      render(
-        <ThemeProvider theme={makeTheme(mode)}>
-          <StatusValue config={config} value="live" />
-        </ThemeProvider>,
-      );
-      expect(screen.getByText('Live')).toBeTruthy();
-      expect(screen.queryByRole('button')).toBeNull();
-      expect(screen.queryByRole('combobox')).toBeNull();
-    });
+    it.each([
+      ['success', 'green'],
+      ['warning', 'yellow'],
+      ['info', 'teal'],
+      ['error', 'red'],
+    ] as const)(
+      `renders a noninteractive %s status in ${mode} mode`,
+      (tone, color) => {
+        render(
+          <ThemeProvider theme={makeTheme(mode)}>
+            <StatusValue
+              config={{
+                version: 1,
+                options: [{ code: 'live', label: 'Live', tone }],
+              }}
+              value="live"
+            />
+          </ThemeProvider>,
+        );
+        const chip = screen.getByText('Live').closest('.MuiChip-root')!;
+        const { background, text } = tagColorSwatches[mode][color];
+        expect(getComputedStyle(chip).backgroundColor).toBe(
+          hexToRgb(background),
+        );
+        expect(getComputedStyle(chip).color).toBe(hexToRgb(text));
+        expect(screen.queryByRole('button')).toBeNull();
+        expect(screen.queryByRole('combobox')).toBeNull();
+      },
+    );
   }
   it('preserves unknown values visibly', () => {
     render(<StatusValue config={config} value="retired" />);
@@ -55,6 +76,11 @@ describe('status presentation and input', () => {
       />,
     );
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Status' }));
+    expect(
+      screen
+        .getByRole('option', { name: 'Live' })
+        .querySelector('.MuiChip-colorSuccess'),
+    ).toBeTruthy();
     expect(
       screen
         .getByRole('option', { name: 'Done' })

@@ -18,7 +18,7 @@ describe('boardGroupFields', () => {
           version: 1,
           options: [
             { code: 'draft', label: 'Draft' },
-            { code: 'released', label: 'Released' },
+            { code: 'released', label: 'Released', tone: 'success' },
           ],
         },
       }),
@@ -30,7 +30,7 @@ describe('boardGroupFields', () => {
         label: 'state',
         options: [
           { code: 'draft', label: 'Draft' },
-          { code: 'released', label: 'Released' },
+          { code: 'released', label: 'Released', tone: 'success' },
         ],
       },
       {

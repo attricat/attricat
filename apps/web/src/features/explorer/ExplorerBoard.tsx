@@ -35,6 +35,8 @@ import {
   type RecordItem,
   type RecordSearchScope,
 } from '../records/api';
+import { StatusOptionChip } from '../records/components/StatusOptionChip';
+import { statusColor } from '../records/status';
 import { attributeFilterOperators } from '../records/constants';
 import {
   invalidateRecord,
@@ -223,10 +225,20 @@ const BoardColumn = ({
       <Box sx={{ alignItems: 'center', display: 'flex', gap: 1 }}>
         <Typography
           component="h3"
-          sx={{ flexGrow: 1, overflowWrap: 'anywhere' }}
+          sx={{
+            flexGrow: 1,
+            minWidth: 0,
+            overflowWrap: 'anywhere',
+            '& .MuiChip-root': { height: 'auto' },
+            '& .MuiChip-label': { whiteSpace: 'normal', py: 0.5 },
+          }}
           variant="subtitle2"
         >
-          {title}
+          {group !== unsetGroup && statusColor(group.tone) ? (
+            <StatusOptionChip label={title} tone={group.tone} />
+          ) : (
+            title
+          )}
         </Typography>
         {records.data && <Chip label={formatCount(total)} size="small" />}
       </Box>

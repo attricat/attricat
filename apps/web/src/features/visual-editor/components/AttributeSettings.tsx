@@ -19,6 +19,7 @@ import { IconLabel } from '../../../components/IconLabel';
 import { compactIconSize } from '../../../components/iconSizes';
 import { lexiconText } from '../../lexicon/lexicon';
 import { principalKinds } from '../../principals/constants';
+import { StatusOptionChip } from '../../records/components/StatusOptionChip';
 import { attributeCardinalities } from '../../records/constants';
 import {
   changeAttribute,
@@ -413,11 +414,15 @@ export const AttributeSettings = ({
           <Typography component="h4" variant="subtitle2">
             {t('blueprintVisual.settings.statusOptions')}
           </Typography>
-          <Typography variant="body2">
-            {attribute.statusOptions
-              .map(({ code, label }) => (label ? lexiconText(label) : code))
-              .join(' · ')}
-          </Typography>
+          <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.5 }}>
+            {attribute.statusOptions.map(({ code, label, tone }) => (
+              <StatusOptionChip
+                key={code}
+                label={label ? lexiconText(label) : code}
+                tone={tone}
+              />
+            ))}
+          </Stack>
         </Box>
       )}
 

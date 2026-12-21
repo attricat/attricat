@@ -37,7 +37,7 @@ const renderBoard = () =>
         code: 'state',
         label: 'State',
         options: [
-          { code: 'draft', label: 'Draft' },
+          { code: 'draft', label: 'Draft', tone: 'info' },
           { code: 'released', label: 'Released' },
         ],
       }}
@@ -72,6 +72,8 @@ describe('ExplorerBoard', () => {
     expect(
       within(draft).getByRole('link', { name: 'Revision A' }),
     ).toBeTruthy();
+    const heading = within(draft).getByRole('heading', { name: 'Draft' });
+    expect(heading.querySelector('.MuiChip-colorInfo')).toBeTruthy();
     expect(within(draft).getByText(/Showing 2 of 40/)).toBeTruthy();
     expect(
       within(

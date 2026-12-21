@@ -23,6 +23,7 @@ import {
 } from './constants';
 import { isJsonObject } from '../../api/jsonObject';
 import { attributeDialect } from './attributeDialects';
+import { statusToneSchema, type StatusTone } from '../records/status';
 import type { ChoiceOption } from '../records/choices';
 import type { JsonObject } from './embeddedSchema';
 import { strings, text } from './jsonValues';
@@ -54,7 +55,7 @@ export type VisualAttribute = {
   /** A file's upload settings, for the file kinds. */
   files?: FileSettings;
   principalKinds?: string[];
-  statusOptions?: ChoiceOption[];
+  statusOptions?: StatusOption[];
   /** Keys the visual editor leaves to YAML, such as `tags`. */
   advancedKeys: string[];
   /** Whether `value_schema` says more than the visual editor shows. */
@@ -145,13 +146,15 @@ const choiceOptions = (schema: JsonObject): ChoiceOption[] => {
   }));
 };
 
-const statusOptions = (schema: JsonObject): ChoiceOption[] => {
+type StatusOption = ChoiceOption & { tone?: StatusTone };
+const statusOptions = (schema: JsonObject): StatusOption[] => {
   const status = schema[STATUS_SCHEMA_KEY];
   const options =
     isJsonObject(status) && Array.isArray(status.options) ? status.options : [];
   return options.filter(isJsonObject).map((option) => ({
     code: text(option.code) ?? '',
     label: text(option.label) ?? '',
+    tone: statusToneSchema.safeParse(option.tone).data,
   }));
 };
 

@@ -5,7 +5,7 @@ import type { TagColor } from '../../app/tagColors';
 import { tagChipSx } from '../tag-colors/tagColors';
 
 type Props = {
-  /** The workspace color of the tag a tag filter requires. */
+  /** A workspace tag color or the blueprint tone of a status value. */
   color?: TagColor;
   chipRef: Ref<HTMLDivElement>;
   label: string;

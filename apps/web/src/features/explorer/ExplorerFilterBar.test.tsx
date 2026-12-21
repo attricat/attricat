@@ -5,6 +5,8 @@ import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import '../../i18n';
+import { ThemeProvider } from '@mui/material/styles';
+import { makeTheme } from '../../app/theme';
 import { tagColorSwatches } from '../../app/tagColors';
 import { TagColorsTestProvider } from '../tag-colors/TagColorsTestProvider';
 import { hexToRgb } from '../tag-colors/testColors';
@@ -276,20 +278,31 @@ describe('ExplorerFilterBar', () => {
                   version: 1,
                   options: [
                     { code: 'draft', label: 'Draft' },
-                    { code: 'live', label: 'Live' },
+                    { code: 'live', label: 'Live', tone: 'success' },
                   ],
                 },
               },
             },
           ]}
           blueprint="product"
-          filters={[]}
+          filters={[{ field: 'state', operator: 'eq', value: 'live' }]}
           onAdd={vi.fn()}
           onRemove={vi.fn()}
           onUpdate={vi.fn()}
           pathAttributes={[{ code: 'state', value_type: 'string' }]}
         />
       </QueryClientProvider>,
+      {
+        wrapper: ({ children }) => (
+          <ThemeProvider theme={makeTheme('light')}>{children}</ThemeProvider>
+        ),
+      },
+    );
+    const chip = screen
+      .getByText(/Workflow state.*Live/)
+      .closest('.MuiChip-root')!;
+    expect(getComputedStyle(chip).backgroundColor).toBe(
+      hexToRgb(tagColorSwatches.light.green.background),
     );
 
     await user.click(screen.getByRole('button', { name: 'Add filter' }));
@@ -298,7 +311,8 @@ describe('ExplorerFilterBar', () => {
       await screen.findByRole('option', { name: /Workflow state/ }),
     );
     await user.click(screen.getByRole('combobox', { name: 'Value' }));
-    expect(await screen.findByRole('option', { name: 'Live' })).toBeTruthy();
+    const live = await screen.findByRole('option', { name: 'Live' });
+    expect(live.querySelector('.MuiChip-colorSuccess')).toBeTruthy();
   });
 
   it('names the blueprints a path field is only on', async () => {

@@ -16,7 +16,12 @@ import { attributeFilterOperators } from '../records/constants';
 import { ValueTypeIcon } from '../records/components/ValueTypeLabel';
 import { attributeLabel } from '../records/recordDisplay';
 import { choiceOptions } from '../records/choices';
-import { statusConfiguration, statusOptionLabel } from '../records/status';
+import { StatusOptionChip } from '../records/components/StatusOptionChip';
+import {
+  statusConfiguration,
+  statusOptionLabel,
+  type StatusTone,
+} from '../records/status';
 import { CURRENT_USER_FILTER_VALUE } from '../principals/constants';
 import {
   directoryOptions,
@@ -140,7 +145,8 @@ export const AttributeFilterDialog = ({
   const directory = usePrincipalDirectory(Boolean(principal) && !presence);
   // Filters may target former members and deleted teams, unlike assignment.
   // Attributes with a closed set of values are filtered by choosing one.
-  const valueChoices = ((): { value: string; label: string }[] | undefined => {
+  const valueChoices = (():
+    { value: string; label: string; tone?: StatusTone }[] | undefined => {
     if (presence)
       return [
         { value: booleanFilterValues.true, label: t('explorer.valueIsSet') },
@@ -166,6 +172,7 @@ export const AttributeFilterDialog = ({
       return status.options.map((option) => ({
         value: option.code,
         label: statusOptionLabel(option),
+        tone: option.tone,
       }));
     return choices?.map((option) => ({
       value: option.code,
@@ -313,7 +320,14 @@ export const AttributeFilterDialog = ({
                   >
                     {valueChoices.map((choice) => (
                       <MenuItem key={choice.value} value={choice.value}>
-                        {choice.label}
+                        {status && !presence ? (
+                          <StatusOptionChip
+                            label={choice.label}
+                            tone={choice.tone}
+                          />
+                        ) : (
+                          choice.label
+                        )}
                       </MenuItem>
                     ))}
                   </TextField>
