@@ -26,7 +26,7 @@ test('records a browser edit and filters the audit log', async ({ page }) => {
     .getByRole('row')
     .filter({ hasText: `id: ${record.id}, type: record` });
   await expect(update).toContainText('owner@example.test');
-  await expect(update).toContainText('attricat.v1.records.record_id.update');
+  await expect(update).toContainText('attricat.records.record_id.update');
   await expect(update).toContainText('success');
 
   await update.getByRole('button', { name: /^View details for/ }).click();
