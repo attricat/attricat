@@ -17,6 +17,11 @@ overrides:
   # uses 0.11, and a build that bundles both cannot render a code block in
   # an API operation's description. Remove once Starlight moves to 0.11.
   '@astrojs/starlight>satteri': '0.11.7'
+  # starlight-openapi's httpsnippet pins form-data 4.0.0-4.0.5, which does
+  # not escape multipart field names and filenames (GHSA-hmw2-7cc7-3qxx).
+  # The docs build never sends a form. Remove once httpsnippet depends on a
+  # patched form-data.
+  httpsnippet>form-data: '^4.0.6'
   # monaco-editor pins a release with known sanitizer bypasses.
   dompurify: '>=3.5.0'
   # testcontainers 12.2 still needs archiver 7, whose archiver-utils 5.0.2
