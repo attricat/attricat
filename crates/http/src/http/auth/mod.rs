@@ -408,7 +408,7 @@ fn is_two_step_setup_route(route: &str) -> bool {
     )
 }
 
-fn is_public_route(path: &str) -> bool {
+pub(in crate::http) fn is_public_route(path: &str) -> bool {
     // Routes whose one trailing path segment names what they serve.
     let segment_routes = [
         // Extension-issued public file links carry their own unguessable token.
@@ -477,7 +477,8 @@ mod route_tests {
     fn registered_routes() -> Vec<(String, Method)> {
         let source = concat!(include_str!("../mod.rs"), include_str!("../routes.rs"));
         let mut routes = Vec::new();
-        for call in source.split(".route(").skip(1) {
+        // Described routes use `.api_route(`; `.route(` ends both spellings.
+        for call in source.split("route(").skip(1) {
             let Some(rest) = call.trim_start().strip_prefix('"') else {
                 continue;
             };

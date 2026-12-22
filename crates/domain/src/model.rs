@@ -65,7 +65,7 @@ pub struct Workspace {
     pub deleted_at: Option<DateTime<Utc>>,
 }
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Blueprint {
     pub id: Uuid,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -96,7 +96,7 @@ pub struct Blueprint {
 }
 
 /// A blueprint's current revision as blueprint lists show it.
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct BlueprintListing {
     #[serde(flatten)]
     pub blueprint: Blueprint,
@@ -109,7 +109,7 @@ fn empty_json_array() -> Value {
     Value::Array(Vec::new())
 }
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Attribute {
     pub id: Uuid,
     pub blueprint_id: Uuid,
@@ -200,7 +200,7 @@ pub fn declared_target_codes(single: Option<&String>, allowed: &[String]) -> Vec
     }
 }
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct ReusableAttribute {
     pub id: Uuid,
     pub definition_id: Uuid,
@@ -226,13 +226,13 @@ pub struct ReusableAttribute {
     pub definition: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateReusableAttribute {
     pub definition: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateReusableAttributeGroup {
     pub code: String,
@@ -244,7 +244,7 @@ pub struct CreateReusableAttributeGroup {
 }
 
 /// Fields left out keep their value. A group's code cannot change.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateReusableAttributeGroup {
     pub name: Option<String>,
@@ -253,13 +253,13 @@ pub struct UpdateReusableAttributeGroup {
     pub reusable_attribute_codes: Option<Vec<String>>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AttachReusableAttribute {
     pub reusable_attribute_revision_id: Uuid,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct ReusableAttributeGroup {
     pub id: Uuid,
     pub code: String,
@@ -269,7 +269,7 @@ pub struct ReusableAttributeGroup {
     pub reusable_attribute_codes: Vec<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RecordReusableAttribute {
     pub attachment_id: Uuid,
     pub attribute_id: Uuid,
@@ -297,7 +297,7 @@ pub struct RecordReusableAttribute {
 
 /// The records of one blueprint that a duplicate copies along with the
 /// record they are part of (its `owned_records`), at any depth.
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct OwnedRecordCount {
     pub blueprint_code: String,
     /// The blueprint's name; may contain lexicon references.
@@ -306,7 +306,7 @@ pub struct OwnedRecordCount {
 }
 
 /// A duplicate's copy of a record, and what it copied with it.
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct DuplicatedRecord {
     #[serde(flatten)]
     pub record: Record,
@@ -315,7 +315,7 @@ pub struct DuplicatedRecord {
 }
 
 /// What duplicating a record would copy along with it.
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct DuplicatePreview {
     pub owned_records: Vec<OwnedRecordCount>,
     /// Codes of the unique key attributes the record schema requires that
@@ -326,7 +326,7 @@ pub struct DuplicatePreview {
 
 /// Values a duplicate gives its copy in place of the unique key values it
 /// leaves out, such as a new SKU.
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DuplicateRecordRequest {
     /// Default-context values of the record's unique key attributes, shaped
@@ -335,7 +335,7 @@ pub struct DuplicateRecordRequest {
     pub values: Vec<NewAttributeValue>,
 }
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Record {
     pub id: Uuid,
     pub blueprint_id: Uuid,
@@ -353,7 +353,7 @@ pub struct Record {
     pub content_revision: Option<i64>,
 }
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct AttributeContext {
     pub id: Uuid,
     pub code: String,
@@ -361,7 +361,7 @@ pub struct AttributeContext {
     pub parent_id: Option<Uuid>,
 }
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct AttributeValue {
     pub id: Uuid,
     pub record_id: Uuid,
@@ -386,7 +386,7 @@ pub struct AttributeValueHistory {
     pub archived_at: DateTime<Utc>,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct PublicationChannel {
     pub context_id: Uuid,
     pub context_code: String,
@@ -397,7 +397,7 @@ pub struct PublicationChannel {
     pub require_valid_record: bool,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct RecordPublicationStatus {
     pub context_id: Uuid,
     pub context_code: String,
@@ -408,20 +408,20 @@ pub struct RecordPublicationStatus {
     pub published_by_name: Option<String>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PublicationContextRequest {
     pub context_id: Uuid,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct BlueprintRecordPublicationSummary {
     pub record_count: i64,
     pub channel_count: i64,
     pub publication_count: i64,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct UpdatePublicationChannel {
     pub enabled: bool,
@@ -466,13 +466,13 @@ pub struct RecordAuditChange {
     pub deleted_file_ids: Vec<Uuid>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateBlueprint {
     pub definition: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateAttributeContext {
     pub code: String,
@@ -480,14 +480,14 @@ pub struct CreateAttributeContext {
     pub parent_id: Option<Uuid>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateAttributeContext {
     pub parent_id: Uuid,
     pub data: Value,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum NewAttributeValue {
@@ -505,20 +505,20 @@ pub enum NewAttributeValue {
     },
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AppendAttributeValues {
     pub expected_updated_at: Option<DateTime<Utc>>,
     pub values: Vec<NewAttributeValue>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RelationshipMutation {
     pub relationships: Vec<RelationshipTargets>,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RelationshipTargets {
     pub attribute_id: Option<Uuid>,
@@ -527,14 +527,14 @@ pub struct RelationshipTargets {
     pub target_record_ids: Vec<Uuid>,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AttributeValueSelector {
     pub attribute_code: String,
     pub context_id: Option<Uuid>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct BlueprintWithAttributes {
     pub blueprint: Blueprint,
     pub attributes: Vec<Attribute>,
@@ -549,7 +549,7 @@ pub struct BlueprintWithAttributes {
 
 /// An `owned_records` attribute of another published blueprint that owns a
 /// blueprint's records.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct BlueprintOwner {
     /// The owner blueprint's code.
     pub blueprint: String,
@@ -563,7 +563,7 @@ pub struct BlueprintOwner {
 /// fits, and the other blueprints' record pickers it no longer fits.
 /// Publishing is never refused for them; the rules skip the revision's
 /// records, and those pickers fail until their blueprints are fixed.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct PublishedBlueprint {
     #[serde(flatten)]
     pub blueprint: BlueprintWithAttributes,
@@ -572,7 +572,7 @@ pub struct PublishedBlueprint {
 }
 
 /// The setting of a relationship that names attributes of its target.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum TargetReferenceSetting {
     PickerFilter,
@@ -582,7 +582,7 @@ pub enum TargetReferenceSetting {
 /// A relationship of a published blueprint whose `picker_filter` or
 /// `target_scope` names what the newly published target revision no longer
 /// has, and why.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ReferenceWarning {
     pub blueprint_id: Uuid,
     pub blueprint_code: String,
@@ -593,7 +593,7 @@ pub struct ReferenceWarning {
 }
 
 /// An enabled rule that does not apply to a blueprint revision, and why.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct RuleWarning {
     pub rule_id: Uuid,
     pub code: String,
@@ -602,7 +602,7 @@ pub struct RuleWarning {
     pub message: String,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct TablePathAttribute {
     pub code: String,
     pub value_type: crate::value_type::ValueType,
@@ -620,7 +620,7 @@ pub struct TablePathAttribute {
     pub blueprint_name: Option<String>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateRecordFormRequest {
     pub blueprint: SearchBlueprint,
@@ -638,7 +638,7 @@ pub struct CreateRecordFormRequest {
 
 /// The ordered files of one file attribute in one context (the default
 /// context when omitted), written as a single value.
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NewFileAttributeValue {
     pub attribute_code: String,
@@ -646,7 +646,7 @@ pub struct NewFileAttributeValue {
     pub file_ids: Vec<Uuid>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateRecordFormRequest {
     pub expected_updated_at: Option<DateTime<Utc>>,
@@ -701,7 +701,7 @@ fn empty_json_object() -> Value {
     Value::Object(Default::default())
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum FormAttributeValue {
     Scalar {
@@ -723,14 +723,14 @@ pub enum FormAttributeValue {
 
 /// A value an attribute's `default_from` would copy from a chosen
 /// relationship target.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct DefaultValuePreview {
     pub attribute_code: String,
     pub value: Value,
 }
 
 /// Public metadata for a file attached to a record attribute.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct FileMetadata {
     pub id: Uuid,
     pub filename: String,
@@ -741,7 +741,7 @@ pub struct FileMetadata {
     pub variants: Vec<FileVariantMetadata>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct FileVariantMetadata {
     pub kind: String,
     pub mime_type: String,
@@ -751,7 +751,7 @@ pub struct FileVariantMetadata {
     pub sha256: String,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RecordFormResponse {
     pub can_write: bool,
     pub record: Record,
@@ -782,7 +782,7 @@ pub struct RecordFormResponse {
 }
 
 /// A record that is part of another, with the records that are part of it.
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct OwnedRecord {
     pub record: Record,
     /// By `owned_records` attribute code; empty when it owns none.
@@ -795,7 +795,7 @@ pub struct OwnedRecord {
 pub const OWNED_RECORDS_INCLUDE: &str = "owned_records";
 
 /// Lines of one blueprint, linking through `relationship`, that are settled.
-#[derive(Clone, Debug, Serialize, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, Serialize, PartialEq, Eq, PartialOrd, Ord, schemars::JsonSchema)]
 pub struct SettledLines {
     pub blueprint: String,
     pub relationship: String,
@@ -803,7 +803,7 @@ pub struct SettledLines {
 
 /// One movement that changed a balance of a target record, in the order the
 /// target's balances changed.
-#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 pub struct MovementLedgerEntry {
     /// Position in the target's history, from 1, gapless and assigned under
     /// the target's row lock.
@@ -823,7 +823,7 @@ pub struct MovementLedgerEntry {
 }
 
 /// A page of a target's movement history after a sequence.
-#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 pub struct MovementLedgerPage {
     pub items: Vec<MovementLedgerEntry>,
     /// The `after` to pass for the next page; absent on the last one.

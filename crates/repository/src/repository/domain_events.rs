@@ -616,7 +616,7 @@ fn delivery_keys(deliveries: &[EventDelivery]) -> (Vec<Uuid>, Vec<Uuid>, Vec<&st
     (consumer_ids, event_ids, lease_owners)
 }
 
-#[derive(Debug, serde::Serialize, sqlx::FromRow)]
+#[derive(Debug, serde::Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct FailedEventDelivery {
     pub consumer_id: Uuid,
     pub event_id: Uuid,

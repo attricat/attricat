@@ -14,7 +14,7 @@ fn incomplete() -> ApiError {
 }
 
 /// Continues a list ordered by a timestamp and an ID.
-#[derive(Default, Deserialize)]
+#[derive(Default, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct PageQuery {
     before_time: Option<DateTime<Utc>>,
@@ -33,7 +33,7 @@ impl PageQuery {
 
 /// Continues a list ordered by a timestamp, an ID and a handler, for keys
 /// that have no ID of their own.
-#[derive(Default, Deserialize)]
+#[derive(Default, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct HandlerPageQuery {
     before_time: Option<DateTime<Utc>>,
@@ -73,7 +73,7 @@ impl HandlerPageQuery {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct Page<T> {
     pub items: Vec<T>,
     pub has_more: bool,

@@ -1,6 +1,9 @@
+use crate::http::openapi::EmptyResponse;
+use crate::http::openapi::JsonResponse;
 use crate::repository::ErrorCode;
 use attricat_domain::states::{PasswordSignIn, SessionAuthMethod};
-use axum::{Extension, Json, extract::State, response::Response};
+use axum::response::NoContent;
+use axum::{Extension, Json, extract::State};
 use chrono::{Duration, Utc};
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
@@ -30,7 +33,7 @@ mod sign_in;
 pub(super) use access::check_access;
 pub(super) use password::hash_password;
 pub(super) use preferences::{update_preferences, validate_format_locale, validate_time_zone};
-pub(in crate::http) use responses::SessionResponse;
+pub(in crate::http) use responses::{OnboardingSessionResponse, SessionResponse};
 use responses::{clear_session_response, session_response, session_response_payload};
 pub(super) use responses::{onboarding_session_response, session_redirect};
 pub(super) use sign_in::{
@@ -40,7 +43,7 @@ pub(super) use sign_in::{
 
 const PASSWORD_RESET_LIFETIME_MINUTES: i64 = 30;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct LoginRequest {
     /// Names the workspace to sign in to. Without it the account's
     /// workspaces are offered once the password, and any second step, is
@@ -54,24 +57,24 @@ pub(super) struct LoginRequest {
     invitation_secret: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct DiscoveryRequest {
     login_identifier: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct PasswordResetRequest {
     email: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct PasswordChangeRequest {
     current_password: String,
     new_password: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct AccountDeletionRequest {
     /// Required when the account has a password it may use here.
@@ -79,24 +82,24 @@ pub(super) struct AccountDeletionRequest {
     current_password: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct PasswordResetInspection {
     token: String,
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, schemars::JsonSchema)]
 pub(super) struct PasswordResetAccount {
     email: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct PasswordResetConfirmation {
     token: String,
     password: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct DisplayNameRequest {
     display_name: String,
@@ -105,12 +108,12 @@ pub(super) struct DisplayNameRequest {
 const DISPLAY_NAME_MIN_CHARS: usize = 2;
 const DISPLAY_NAME_MAX_CHARS: usize = 64;
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, schemars::JsonSchema)]
 pub(super) struct DiscoveryOidc {
     pub(super) display_name: String,
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, schemars::JsonSchema)]
 pub(super) struct DiscoveryResponse {
     login_identifier: String,
     /// The workspace's display name, shown on its sign-in page.
@@ -125,7 +128,7 @@ pub(super) struct DiscoveryResponse {
 /// Seeded accounts of a demo or development deployment, or of a demo
 /// workspace, one per built-in role and sharing one password. These values
 /// are deliberately public.
-#[derive(Clone, Debug, serde::Serialize)]
+#[derive(Clone, Debug, serde::Serialize, schemars::JsonSchema)]
 pub struct SampleLogins {
     /// The workspace is a public demo: visitors share these accounts, so the
     /// sign-in page starts at the editor and offers no password reset.
@@ -136,13 +139,13 @@ pub struct SampleLogins {
     pub accounts: Vec<SampleAccount>,
 }
 
-#[derive(Clone, Debug, serde::Serialize)]
+#[derive(Clone, Debug, serde::Serialize, schemars::JsonSchema)]
 pub struct SampleAccount {
     pub role: String,
     pub email: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct SampleLoginsQuery {
     /// The sign-in page's workspace.
@@ -247,7 +250,7 @@ pub(super) async fn discover(
 pub(super) async fn request_password_reset(
     State(state): State<AppState>,
     ApiJson(request): ApiJson<PasswordResetRequest>,
-) -> Result<axum::http::StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     if state.demo_mode {
         return Err(ApiError::disabled_in_demo());
     }
@@ -258,18 +261,18 @@ pub(super) async fn request_password_reset(
         .reserve_password_reset_attempt(&rate_key)
         .await?
     {
-        return Ok(axum::http::StatusCode::NO_CONTENT);
+        return Ok(NoContent);
     }
     let credential = state.repository.local_login_credential(&email).await?;
     let Some(credential) =
         credential.filter(|credential| credential.active && credential.email_verified)
     else {
-        return Ok(axum::http::StatusCode::NO_CONTENT);
+        return Ok(NoContent);
     };
     // A demo account's password may be public, and its address may not be
     // anyone's mailbox: no link is sent, and the answer stays the same.
     if state.repository.is_demo_account(credential.user_id).await? {
-        return Ok(axum::http::StatusCode::NO_CONTENT);
+        return Ok(NoContent);
     }
     // The repository captures the user's current security and credential
     // versions when it stores the token.
@@ -299,7 +302,7 @@ pub(super) async fn request_password_reset(
             tracing::error!(%error, "password reset email delivery failed");
         }
     });
-    Ok(axum::http::StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 async fn refuse_demo_account_email(state: &AppState, email: &str) -> Result<(), ApiError> {
@@ -335,7 +338,7 @@ pub(super) async fn inspect_password_reset(
 pub(super) async fn confirm_password_reset(
     State(state): State<AppState>,
     ApiJson(request): ApiJson<PasswordResetConfirmation>,
-) -> Result<axum::http::StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     if state.demo_mode {
         return Err(ApiError::disabled_in_demo());
     }
@@ -359,7 +362,7 @@ pub(super) async fn confirm_password_reset(
             RepositoryError::NotFound(_) => ApiError::password_reset_invalid(),
             error => error.into(),
         })?;
-    Ok(axum::http::StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 /// `POST /auth/password`: changes the signed-in account's own password. The
@@ -374,7 +377,7 @@ pub(super) async fn change_password(
     AuthenticatedSession(previous_session): AuthenticatedSession,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
     ApiJson(request): ApiJson<PasswordChangeRequest>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<SessionResponse>, ApiError> {
     super::demo::refuse_demo_account(&state, user_id, workspace_id).await?;
     if !state
         .repository
@@ -453,6 +456,7 @@ pub(super) async fn change_password(
         &csrf,
     )
     .await
+    .map(JsonResponse::new)
 }
 
 /// Proves the account's current password, when it has one it may use, for a
@@ -577,7 +581,7 @@ pub(super) async fn delete_account(
     session: AuthenticatedSession,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
     ApiJson(request): ApiJson<AccountDeletionRequest>,
-) -> Result<Response, ApiError> {
+) -> Result<EmptyResponse, ApiError> {
     super::demo::refuse_demo_account(&state, user_id, workspace_id).await?;
     require_account_authority(&state, user_id, workspace_id, Some(Extension(session))).await?;
     if state
@@ -591,7 +595,9 @@ pub(super) async fn delete_account(
         .repository
         .erase_account(user_id, AccountErasureActor::Account)
         .await?;
-    Ok(clear_session_response(state.session_cookie_secure))
+    Ok(EmptyResponse(clear_session_response(
+        state.session_cookie_secure,
+    )))
 }
 
 /// Display names are letters and digits in words separated by spaces, with no
@@ -626,14 +632,16 @@ pub(super) async fn logout(
     AuthenticatedPrincipal(user_id, _): AuthenticatedPrincipal,
     AuthenticatedSession(session): AuthenticatedSession,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
-) -> Result<Response, ApiError> {
+) -> Result<EmptyResponse, ApiError> {
     state
         .repository
         .for_workspace(workspace_id)
         .audited_as_sign_out(user_id)
         .revoke_browser_session(&session, workspace_id)
         .await?;
-    Ok(clear_session_response(state.session_cookie_secure))
+    Ok(EmptyResponse(clear_session_response(
+        state.session_cookie_secure,
+    )))
 }
 
 pub(super) async fn renew(
@@ -641,7 +649,7 @@ pub(super) async fn renew(
     AuthenticatedPrincipal(user_id, _): AuthenticatedPrincipal,
     AuthenticatedSession(previous): AuthenticatedSession,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<SessionResponse>, ApiError> {
     let (session, csrf, expires_at) = issue_session();
     state
         .repository
@@ -672,6 +680,7 @@ pub(super) async fn renew(
         &csrf,
     )
     .await
+    .map(JsonResponse::new)
 }
 
 pub(super) fn issue_session() -> (SessionSecret, SessionSecret, chrono::DateTime<Utc>) {

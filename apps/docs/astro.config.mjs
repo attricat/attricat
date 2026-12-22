@@ -1,5 +1,6 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import starlightOpenAPI, { openAPISidebarGroups } from 'starlight-openapi';
 
 const polish = (label) => ({ pl: label });
 
@@ -29,6 +30,16 @@ export default defineConfig({
         alt: 'Attricat',
         replacesTitle: true,
       },
+      plugins: [
+        // Operation pages generated from the API's own OpenAPI description.
+        starlightOpenAPI([
+          {
+            base: 'reference/api-operations',
+            schema: '../../contracts/openapi.json',
+            sidebar: { label: 'API operations' },
+          },
+        ]),
+      ],
       customCss: ['./src/styles/brand.css'],
       components: {
         SocialIcons: './src/components/SocialIcons.astro',
@@ -249,6 +260,7 @@ export default defineConfig({
             },
           ],
         },
+        ...openAPISidebarGroups,
       ],
     }),
   ],

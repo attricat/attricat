@@ -146,7 +146,7 @@ impl TransitionChannel {
 }
 
 /// Whether the current principal may take one declared edge, for the status control.
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, schemars::JsonSchema)]
 pub struct StatusTransitionAccess {
     pub attribute_code: String,
     pub from: Option<String>,
@@ -166,7 +166,7 @@ pub struct StatusTransitionAccess {
 }
 
 /// Leaves a locking status outside the declared transitions.
-#[derive(Debug, serde::Deserialize)]
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct UnlockRecordStatus {
     pub attribute_code: String,

@@ -25,7 +25,7 @@ pub const MAX_TEAM_MEMBERS: usize = 1000;
 const MAX_TEAM_CODE_BYTES: usize = 128;
 const MAX_TEAM_NAME_CHARS: usize = 200;
 
-#[derive(Debug, Serialize, sqlx::FromRow)]
+#[derive(Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct Team {
     pub id: Uuid,
     pub code: String,
@@ -38,7 +38,7 @@ pub struct Team {
 
 /// A workspace member as an assignment target. Inactive members are listed
 /// so existing assignments keep their names, but cannot be newly assigned.
-#[derive(Debug, Serialize, sqlx::FromRow)]
+#[derive(Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct DirectoryUser {
     pub id: Uuid,
     pub display_name: Option<String>,
@@ -46,7 +46,7 @@ pub struct DirectoryUser {
     pub active: bool,
 }
 
-#[derive(Debug, Serialize, sqlx::FromRow)]
+#[derive(Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct DirectoryTeam {
     pub id: Uuid,
     pub code: String,
@@ -56,7 +56,7 @@ pub struct DirectoryTeam {
 }
 
 /// A team named on a member's profile.
-#[derive(Debug, Serialize, sqlx::FromRow)]
+#[derive(Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct DirectoryUserTeam {
     pub id: Uuid,
     pub code: String,
@@ -64,7 +64,7 @@ pub struct DirectoryUserTeam {
 }
 
 /// A workspace member as shown on their profile to every catalog reader.
-#[derive(Debug, Serialize, sqlx::FromRow)]
+#[derive(Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct DirectoryUserProfile {
     pub id: Uuid,
     pub display_name: Option<String>,
@@ -78,7 +78,7 @@ pub struct DirectoryUserProfile {
     pub teams: Vec<DirectoryUserTeam>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct WorkspaceDirectory {
     pub users: Vec<DirectoryUser>,
     pub teams: Vec<DirectoryTeam>,

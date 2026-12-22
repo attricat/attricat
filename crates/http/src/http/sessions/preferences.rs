@@ -48,7 +48,7 @@ impl FromStr for ColorMode {
 /// A change to the preferences. A field left out keeps its stored value and
 /// `null` clears it, so one client never overwrites a preference it does not
 /// know.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(in crate::http) struct PreferencesRequest {
     #[serde(default, deserialize_with = "present")]

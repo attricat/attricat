@@ -4,6 +4,7 @@ use super::{
     error::ApiError,
     extractors::{ApiJson, ApiPath, ApiQuery},
 };
+use crate::http::openapi::{Accepted, Created};
 use crate::{
     attricat_service::AttricatMutationService,
     model::{
@@ -13,11 +14,11 @@ use crate::{
         PublicationContextRequest, PublishedBlueprint, StartBlueprintMigrationBatchRequest,
     },
 };
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{Json, extract::State};
 use serde::Deserialize;
 use uuid::Uuid;
 
-#[derive(Default, Deserialize)]
+#[derive(Default, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct BlueprintQuery {
     #[serde(default)]
@@ -31,12 +32,12 @@ pub(super) async fn create_blueprint(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiJson(input): ApiJson<CreateBlueprint>,
-) -> Result<(StatusCode, Json<BlueprintWithAttributes>), ApiError> {
+) -> Result<Created<BlueprintWithAttributes>, ApiError> {
     let blueprint = AttricatMutationService::new(&repository)
         .create_blueprint(input)
         .await?;
     invalidate_data_health(&state, &repository);
-    Ok((StatusCode::CREATED, Json(blueprint)))
+    Ok(Created(blueprint))
 }
 /// Checks a first blueprint definition without storing it.
 pub(super) async fn validate_blueprint(
@@ -99,12 +100,12 @@ pub(super) async fn create_blueprint_revision(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(blueprint_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<CreateBlueprint>,
-) -> Result<(StatusCode, Json<BlueprintWithAttributes>), ApiError> {
+) -> Result<Created<BlueprintWithAttributes>, ApiError> {
     let blueprint = AttricatMutationService::new(&repository)
         .create_blueprint_revision(blueprint_id, input)
         .await?;
     invalidate_data_health(&state, &repository);
-    Ok((StatusCode::CREATED, Json(blueprint)))
+    Ok(Created(blueprint))
 }
 pub(super) async fn list_blueprint_revisions(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
@@ -161,7 +162,7 @@ pub(super) async fn start_safe_blueprint_migration_batch(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath((blueprint_id, version)): ApiPath<(Uuid, i64)>,
     input: Option<ApiJson<StartBlueprintMigrationBatchRequest>>,
-) -> Result<(StatusCode, Json<BlueprintMigrationBatch>), ApiError> {
+) -> Result<Accepted<BlueprintMigrationBatch>, ApiError> {
     let batch = repository
         .start_safe_blueprint_migration_batch_with_removal_disposition(
             blueprint_id,
@@ -172,7 +173,7 @@ pub(super) async fn start_safe_blueprint_migration_batch(
         )
         .await?;
     invalidate_data_health(&state, &repository);
-    Ok((StatusCode::ACCEPTED, Json(batch)))
+    Ok(Accepted(batch))
 }
 
 pub(super) async fn publish_blueprint_revision(

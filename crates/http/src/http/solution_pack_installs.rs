@@ -1,8 +1,10 @@
 //! The solution-pack catalogue, and installing from it.
 
+use crate::http::openapi::FileResponse;
+use crate::http::openapi::{Accepted, Created};
 use std::collections::BTreeMap;
 
-use axum::{Json, extract::State, http::StatusCode, response::Response};
+use axum::{Json, extract::State};
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -41,14 +43,16 @@ pub(super) async fn catalog(
 pub(super) async fn catalog_icon(
     State(state): State<AppState>,
     ApiPath(pack_id): ApiPath<String>,
-) -> Result<Response, ApiError> {
+) -> Result<FileResponse, ApiError> {
     let icon = solution_pack_icon(&sources(&state), &pack_id)
         .await?
         .ok_or_else(|| ApiError::not_found("solution-pack icon"))?;
-    Ok(super::extension_registries::icon_response(icon))
+    Ok(FileResponse(super::extension_registries::icon_response(
+        icon,
+    )))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct CreateInstallRequest {
     pack_id: String,
@@ -65,7 +69,7 @@ pub(super) async fn create(
     State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
     ApiJson(input): ApiJson<CreateInstallRequest>,
-) -> Result<(StatusCode, Json<SolutionPackInstall>), ApiError> {
+) -> Result<Created<SolutionPackInstall>, ApiError> {
     super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     let install = review_solution_pack_install(
         &repository,
@@ -77,7 +81,7 @@ pub(super) async fn create(
         },
     )
     .await?;
-    Ok((StatusCode::CREATED, Json(install)))
+    Ok(Created(install))
 }
 
 /// Starts a reviewed install, or a failed one again, in the background.
@@ -85,11 +89,10 @@ pub(super) async fn start(
     State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
     ApiPath(install_id): ApiPath<Uuid>,
-) -> Result<(StatusCode, Json<SolutionPackInstall>), ApiError> {
+) -> Result<Accepted<SolutionPackInstall>, ApiError> {
     super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
-    Ok((
-        StatusCode::ACCEPTED,
-        Json(repository.start_solution_pack_install(install_id).await?),
+    Ok(Accepted(
+        repository.start_solution_pack_install(install_id).await?,
     ))
 }
 
@@ -116,7 +119,7 @@ pub(super) async fn list(
     ))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct UndoPreviewQuery {
     /// Also cover the packs installed along with this one.
     #[serde(default)]
@@ -136,7 +139,7 @@ pub(super) async fn preview_undo(
     ))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct UndoRequest {
     #[serde(default)]

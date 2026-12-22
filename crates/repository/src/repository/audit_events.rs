@@ -23,7 +23,7 @@ pub struct AuditEventFilter {
     pub agent_tool_call_id: Option<Uuid>,
 }
 
-#[derive(Debug, FromRow, Serialize)]
+#[derive(Debug, FromRow, Serialize, schemars::JsonSchema)]
 pub struct AuditEvent {
     pub id: Uuid,
     pub occurred_at: DateTime<Utc>,
@@ -51,7 +51,7 @@ pub struct AuditEvent {
     pub approved_by_avatar_file_id: Option<Uuid>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct AuditEventPage {
     pub events: Vec<AuditEvent>,
     pub total: i64,

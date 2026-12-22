@@ -3,7 +3,7 @@
 use super::*;
 
 /// Files uploaded for a blueprint's file attribute before the record exists.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct StagedUploadResult {
     pub attribute_code: String,
     pub context_id: Uuid,

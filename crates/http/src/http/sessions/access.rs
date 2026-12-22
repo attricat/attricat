@@ -14,7 +14,7 @@ use attricat_domain::permissions::Permission;
 /// Targets one access check may name; a page of explorer rows fits.
 const MAX_ACCESS_TARGETS: usize = 500;
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub(in super::super) enum AccessTargetKind {
     Record,
@@ -53,7 +53,7 @@ impl From<AccessTargetKind> for AuthorizationTargetKind {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(in super::super) struct AccessRequest {
     permission: Permission,
@@ -61,7 +61,7 @@ pub(in super::super) struct AccessRequest {
     ids: Vec<Uuid>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(in super::super) struct AccessResponse {
     /// The requested IDs the caller may act on, in request order.
     granted: Vec<Uuid>,

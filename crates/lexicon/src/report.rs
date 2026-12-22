@@ -16,7 +16,7 @@ pub struct UsedReference {
     pub counted: bool,
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Report {
     /// Distinct references used by catalog text.
     pub reference_count: usize,
@@ -25,7 +25,7 @@ pub struct Report {
     pub orphaned: Vec<OrphanedEntry>,
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct LanguageReport {
     pub language: String,
     /// References with at least one entry in this language.
@@ -36,14 +36,14 @@ pub struct LanguageReport {
     pub missing_plural_categories: Vec<MissingPluralCategories>,
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct MissingPluralCategories {
     pub key: String,
     pub context: Option<String>,
     pub missing: Vec<&'static str>,
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct OrphanedEntry {
     pub key: String,
     pub context: Option<String>,

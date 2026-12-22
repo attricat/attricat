@@ -149,6 +149,8 @@ Public routes that need no credentials: `/health`, `/health/live`, `/health/read
 
 ## Routes
 
+The [operation reference](/reference/api-operations/) lists every route with its parameters, request body and responses, generated from the API itself. The tables below group the routes by area and explain what they do.
+
 ### Blueprints
 
 | Method | Path | Description |

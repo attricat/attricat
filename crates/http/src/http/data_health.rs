@@ -1,8 +1,15 @@
-use super::{AppState, auth::ActiveWorkspace, error::ApiError, extractors::ApiQuery};
+use super::{
+    AppState, auth::ActiveWorkspace, error::ApiError, extractors::ApiQuery, openapi::JsonResponse,
+};
+use crate::model::{
+    BlueprintHealth, CompletenessHealth, ContextHealth, DataHealthSummary, FreshnessBand,
+    RelationshipHealth, StorageHealth,
+};
 use crate::{
     constants::{DEFAULT_STALE_AFTER_DAYS, MAX_STALE_AFTER_DAYS},
     repository::{AttricatRepository, RepositoryError},
 };
+use axum::response::NoContent;
 use axum::{
     Json,
     extract::State,
@@ -72,7 +79,7 @@ fn not_ready() -> Response {
     )
         .into_response()
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct DataHealthQuery {
     stale_after_days: Option<u16>,
@@ -165,7 +172,7 @@ async fn cached_data_health<T>(
     workspace_id: Uuid,
     key: String,
     load: impl std::future::Future<Output = Result<T, RepositoryError>>,
-) -> Result<Response, ApiError>
+) -> Result<JsonResponse<T>, ApiError>
 where
     T: Serialize,
 {
@@ -200,7 +207,7 @@ where
             _ => unreachable!("cache status is fixed above"),
         }),
     );
-    Ok(response)
+    Ok(JsonResponse::new(response))
 }
 fn to_json(value: impl Serialize) -> Result<Value, ApiError> {
     serde_json::to_value(value)
@@ -217,7 +224,7 @@ pub(super) async fn data_health_summary(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
     ApiQuery(query): ApiQuery<DataHealthQuery>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<DataHealthSummary>, ApiError> {
     let days = stale_after_days(query)?;
     cached_data_health(
         &state,
@@ -233,7 +240,7 @@ pub(super) async fn data_health_blueprints(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
     ApiQuery(query): ApiQuery<DataHealthQuery>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<Vec<BlueprintHealth>>, ApiError> {
     let days = stale_after_days(query)?;
     cached_data_health(
         &state,
@@ -248,7 +255,7 @@ pub(super) async fn data_health_freshness(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<Vec<FreshnessBand>>, ApiError> {
     cached_data_health(
         &state,
         &repository,
@@ -262,7 +269,7 @@ pub(super) async fn data_health_completeness(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<Vec<CompletenessHealth>>, ApiError> {
     cached_data_health(
         &state,
         &repository,
@@ -276,7 +283,7 @@ pub(super) async fn data_health_contexts(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<Vec<ContextHealth>>, ApiError> {
     cached_data_health(
         &state,
         &repository,
@@ -290,7 +297,7 @@ pub(super) async fn data_health_relationships(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<Vec<RelationshipHealth>>, ApiError> {
     cached_data_health(
         &state,
         &repository,
@@ -304,7 +311,7 @@ pub(super) async fn data_health_storage(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<Vec<StorageHealth>>, ApiError> {
     cached_data_health(
         &state,
         &repository,
@@ -317,9 +324,9 @@ pub(super) async fn data_health_storage(
 pub(super) async fn refresh_data_health(
     State(state): State<AppState>,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
-) -> StatusCode {
+) -> NoContent {
     state.data_health_cache.invalidate(workspace_id);
-    StatusCode::NO_CONTENT
+    NoContent
 }
 
 #[cfg(test)]

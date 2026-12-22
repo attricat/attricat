@@ -24,7 +24,7 @@ use crate::{
 };
 use attricat_storage::ObjectStore;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SmartFillRequest {
     pub record_id: Uuid,
@@ -42,7 +42,7 @@ pub struct SmartFillRequest {
     pub language: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub struct SmartFillProposal {
     pub fields: BTreeMap<String, String>,
     pub explanation: String,

@@ -1,10 +1,14 @@
+use super::openapi::JsonResponse;
 use super::{
     error::ApiError,
     extractors::{ApiJson, ApiPath, ApiQuery},
     pagination::{ArrayPage, array_response},
 };
+use crate::http::openapi::{Accepted, Created};
 use crate::model::{CreateManualWorkflowRun, CreateWorkflow, Workflow};
-use axum::{Json, http::StatusCode, response::Response};
+use crate::repository::WorkflowRun;
+use axum::Json;
+use axum::response::NoContent;
 use uuid::Uuid;
 
 pub(super) async fn validate(
@@ -21,11 +25,8 @@ pub(super) async fn list(
 pub(super) async fn create(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiJson(input): ApiJson<CreateWorkflow>,
-) -> Result<(StatusCode, Json<Workflow>), ApiError> {
-    Ok((
-        StatusCode::CREATED,
-        Json(repo.create_workflow(input).await?),
-    ))
+) -> Result<Created<Workflow>, ApiError> {
+    Ok(Created(repo.create_workflow(input).await?))
 }
 pub(super) async fn get(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
@@ -46,11 +47,8 @@ pub(super) async fn create_revision(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<CreateWorkflow>,
-) -> Result<(StatusCode, Json<Workflow>), ApiError> {
-    Ok((
-        StatusCode::CREATED,
-        Json(repo.create_workflow_revision(id, input).await?),
-    ))
+) -> Result<Created<Workflow>, ApiError> {
+    Ok(Created(repo.create_workflow_revision(id, input).await?))
 }
 pub(super) async fn get_version(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
@@ -77,14 +75,11 @@ pub(super) async fn run_now(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<CreateManualWorkflowRun>,
-) -> Result<(StatusCode, Json<serde_json::Value>), ApiError> {
+) -> Result<Accepted<serde_json::Value>, ApiError> {
     let run_id = repo
         .create_manual_workflow_run(id, input.record_id, &input.idempotency_key)
         .await?;
-    Ok((
-        StatusCode::ACCEPTED,
-        Json(serde_json::json!({ "id": run_id })),
-    ))
+    Ok(Accepted(serde_json::json!({ "id": run_id })))
 }
 pub(super) async fn disable(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
@@ -95,7 +90,7 @@ pub(super) async fn disable(
 
 /// Diagnostics intentionally expose run state and trigger references, never the
 /// internal domain-event payload snapshot.
-#[derive(serde::Deserialize)]
+#[derive(serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct RunsQuery {
     workflow_id: Option<Uuid>,
@@ -105,7 +100,7 @@ pub(super) struct RunsQuery {
 pub(super) async fn list_runs(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiQuery(query): ApiQuery<RunsQuery>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<Vec<WorkflowRun>>, ApiError> {
     let (limit, offset) = ArrayPage::new(query.limit, query.offset).bounds()?;
     let page_items = repo
         .workflow_runs_page(query.workflow_id, limit, offset)
@@ -120,9 +115,9 @@ pub(super) async fn run_summaries(
 pub(super) async fn replay_run(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     if repo.replay_workflow_run(id).await? {
-        Ok(StatusCode::NO_CONTENT)
+        Ok(NoContent)
     } else {
         Err(ApiError::not_found("terminal workflow run"))
     }

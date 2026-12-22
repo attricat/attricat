@@ -316,7 +316,7 @@ const WIPED_IN_ORDER: &[&str] = &[
 
 /// What a reset removed or changed, by table. A dry run reports the same
 /// counts and changes nothing.
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, schemars::JsonSchema)]
 pub struct CatalogResetSummary {
     pub dry_run: bool,
     /// Rows deleted, by table; tables with none are left out.

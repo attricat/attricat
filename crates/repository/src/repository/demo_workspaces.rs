@@ -39,7 +39,7 @@ const SAMPLE_ACCOUNTS_WITHDRAWN_ACTION: &str = "workspace.sample_accounts.withdr
 const DEMO_RESET_ACTION: &str = "workspace.demo_reset";
 
 /// Sample sign-ins a demo workspace publishes. These values are public.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct WorkspaceSampleLogins {
     pub login_identifier: String,
     pub password: String,
@@ -47,7 +47,7 @@ pub struct WorkspaceSampleLogins {
     pub accounts: Vec<WorkspaceSampleAccount>,
 }
 
-#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct WorkspaceSampleAccount {
     pub role: String,
     pub email: String,

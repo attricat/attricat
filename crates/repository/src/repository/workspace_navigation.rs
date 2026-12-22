@@ -13,7 +13,7 @@ use super::{AttricatRepository, RepositoryError};
 use attricat_domain::navigation::{MAX_EXPLORE_NAVIGATION_SECTION_CHARS, is_valid_section_label};
 use attricat_domain::permissions::Permission;
 
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 pub struct ExploreNavigationEntry {
     pub blueprint_code: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -32,7 +32,7 @@ pub(super) const SECTIONS_SETTING: &str = "explore_navigation_sections";
 
 /// Workspace navigation as administrators edit it: the shortcuts, and the
 /// sections in sidebar order, including those without shortcuts yet.
-#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ConfiguredExploreNavigation {
     pub explore_navigation: Vec<ExploreNavigationEntry>,
@@ -49,7 +49,7 @@ struct ExploreNavigationConfiguration {
     names: HashMap<String, (String, Option<String>)>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct ExploreNavigationItem {
     pub blueprint_code: String,
     pub blueprint_name: String,

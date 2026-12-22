@@ -21,7 +21,7 @@ use crate::repository::{ExtensionRunFailure, HandlerFailure, RunFailureState};
 /// How many failures one page lists.
 const FAILURE_PAGE_SIZE: usize = 50;
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct RunFailure {
     id: Uuid,
     extension_id: String,

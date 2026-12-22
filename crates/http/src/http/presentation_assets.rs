@@ -1,3 +1,6 @@
+use crate::http::openapi::FileResponse;
+use crate::http::openapi::JsonResponse;
+use axum::response::IntoResponse as _;
 use axum::{
     Json,
     body::Body,
@@ -22,7 +25,7 @@ use crate::{
     storage::{ObjectStoreError, get_object_for_integrity},
 };
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ListQuery {
     limit: Option<i64>,
@@ -43,26 +46,32 @@ fn private_cache_headers() -> HeaderMap {
 pub(super) async fn list(
     ScopedRepository(repository): ScopedRepository,
     ApiQuery(query): ApiQuery<ListQuery>,
-) -> Result<(HeaderMap, Json<Vec<PresentationAsset>>), ApiError> {
+) -> Result<JsonResponse<Vec<PresentationAsset>>, ApiError> {
     let (limit, offset) = page_bounds(
         query.limit,
         query.offset,
         DEFAULT_PAGE_SIZE,
         MAX_PRESENTATION_ASSET_PAGE_SIZE,
     )?;
-    Ok((
-        private_cache_headers(),
-        Json(repository.list_presentation_assets(limit, offset).await?),
+    Ok(JsonResponse::new(
+        (
+            private_cache_headers(),
+            Json(repository.list_presentation_assets(limit, offset).await?),
+        )
+            .into_response(),
     ))
 }
 
 pub(super) async fn get(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
-) -> Result<(HeaderMap, Json<PresentationAsset>), ApiError> {
-    Ok((
-        private_cache_headers(),
-        Json(repository.get_presentation_asset(id).await?),
+) -> Result<JsonResponse<PresentationAsset>, ApiError> {
+    Ok(JsonResponse::new(
+        (
+            private_cache_headers(),
+            Json(repository.get_presentation_asset(id).await?),
+        )
+            .into_response(),
     ))
 }
 
@@ -71,16 +80,16 @@ pub(super) async fn content(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
     request_headers: HeaderMap,
-) -> Result<Response, ApiError> {
+) -> Result<FileResponse, ApiError> {
     let asset = repository.get_presentation_asset(id).await?;
     // Assets are insert-only, so the digest identifies this URL's content.
     let etag = conditional::entity_tag(&asset.sha256)
         .ok_or_else(|| ApiError::internal("stored presentation asset digest is invalid"))?;
     if conditional::not_modified(&request_headers, &etag) {
-        return Ok(conditional::not_modified_response(
+        return Ok(FileResponse(conditional::not_modified_response(
             etag,
             conditional::IMMUTABLE,
-        ));
+        )));
     }
     let expected_size = usize::try_from(asset.byte_size)
         .map_err(|_| ApiError::internal("presentation asset size is invalid"))?;
@@ -129,7 +138,7 @@ pub(super) async fn content(
         header::CONTENT_SECURITY_POLICY,
         HeaderValue::from_static("default-src 'none'"),
     );
-    Ok(response)
+    Ok(FileResponse(response))
 }
 
 fn hex_sha256(bytes: &[u8]) -> String {

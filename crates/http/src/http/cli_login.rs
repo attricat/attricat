@@ -9,6 +9,7 @@
 //! sent you a link to cannot give them a token. A client without a browser on
 //! its machine polls instead, and the person types the user code it shows.
 
+use crate::http::openapi::Created;
 use attricat_domain::{
     constants::{
         CLI_LOGIN_POLL_INTERVAL_SECONDS, CLI_LOGIN_REQUEST_LIFETIME_MINUTES,
@@ -17,7 +18,7 @@ use attricat_domain::{
     permissions::Permission,
     states::CliLoginDecision,
 };
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{Json, extract::State};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, Duration, Utc};
 use rand::{TryRng as _, rngs::SysRng};
@@ -59,7 +60,7 @@ const ACCESS_DENIED_ERROR: &str = "access_denied";
 /// Ports below this need privileges a command-line client does not have.
 const MIN_CALLBACK_PORT: u16 = 1024;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct StartRequest {
     /// Names the client in the browser and in the token's label, such as the
@@ -71,7 +72,7 @@ pub(super) struct StartRequest {
     callback_port: Option<u16>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct StartedLogin {
     user_code: String,
     /// The page to approve this request on, with its code filled in.
@@ -81,7 +82,7 @@ pub(super) struct StartedLogin {
     interval: u64,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct RedeemRequest {
     code_verifier: String,
@@ -89,7 +90,7 @@ pub(super) struct RedeemRequest {
     approval_code: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct IssuedToken {
     token_id: Uuid,
     /// The only response that includes the secret. It is never stored.
@@ -99,7 +100,7 @@ pub(super) struct IssuedToken {
     workspace_id: Uuid,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct PendingLogin {
     user_code: String,
     client_name: String,
@@ -109,7 +110,7 @@ pub(super) struct PendingLogin {
     expires_at: DateTime<Utc>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct Decided {
     /// Where the browser goes next to tell a listening client the decision,
     /// with the approval code when approved; `null` when the client polls.
@@ -120,7 +121,7 @@ pub(super) struct Decided {
 pub(super) async fn start(
     State(state): State<AppState>,
     ApiJson(input): ApiJson<StartRequest>,
-) -> Result<(StatusCode, Json<StartedLogin>), ApiError> {
+) -> Result<Created<StartedLogin>, ApiError> {
     let client_name = input.client_name.trim();
     if client_name.is_empty() || client_name.chars().count() > MAX_CLIENT_NAME_CHARS {
         return Err(ApiError::text_length(
@@ -166,15 +167,12 @@ pub(super) async fn start(
             verification_url
                 .query_pairs_mut()
                 .append_pair(CODE_QUERY_PARAMETER, &user_code);
-            return Ok((
-                StatusCode::CREATED,
-                Json(StartedLogin {
-                    user_code,
-                    verification_url: verification_url.into(),
-                    expires_at,
-                    interval: CLI_LOGIN_POLL_INTERVAL_SECONDS,
-                }),
-            ));
+            return Ok(Created(StartedLogin {
+                user_code,
+                verification_url: verification_url.into(),
+                expires_at,
+                interval: CLI_LOGIN_POLL_INTERVAL_SECONDS,
+            }));
         }
     }
     // A taken verifier also lands here: a client reusing one has to start over.

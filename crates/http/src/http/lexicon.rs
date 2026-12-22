@@ -1,7 +1,8 @@
 use attricat_lexicon::{
     DEFAULT_PLURAL_CATEGORY, Entry, EntryIdentity, LexiconFile, Report, canonical_language,
 };
-use axum::{Json, http::StatusCode};
+use axum::Json;
+use axum::response::NoContent;
 use serde::Deserialize;
 
 use super::{
@@ -16,17 +17,17 @@ pub(super) const MAX_IMPORT_BYTES: usize = 16 * 1024 * 1024;
 /// Upper bound for `languages` in a report request.
 const MAX_REPORT_LANGUAGES: usize = 32;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct LanguageQuery {
     language: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct ExportQuery {
     language: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct ReportQuery {
     /// Comma-separated BCP 47 tags. Defaults to `en` plus every language with
     /// entries.
@@ -34,7 +35,7 @@ pub(super) struct ReportQuery {
     languages: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct ImportQuery {
     #[serde(default = "default_import_mode")]
     mode: LexiconImportMode,
@@ -48,7 +49,7 @@ fn default_plural_category() -> String {
     DEFAULT_PLURAL_CATEGORY.to_owned()
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct EntryInput {
     key: String,
@@ -59,7 +60,7 @@ pub(super) struct EntryInput {
     text: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct IdentityQuery {
     key: String,
     context: Option<String>,
@@ -104,7 +105,7 @@ pub(super) async fn upsert(
 pub(super) async fn delete(
     ScopedRepository(repository): ScopedRepository,
     ApiQuery(query): ApiQuery<IdentityQuery>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     let identity = EntryIdentity::validated(
         &query.key,
         query.context.as_deref(),
@@ -115,7 +116,7 @@ pub(super) async fn delete(
     if !repository.delete_lexicon_entry(&identity).await? {
         return Err(ApiError::not_found("lexicon entry"));
     }
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 pub(super) async fn export(

@@ -1,3 +1,5 @@
+use crate::http::openapi::Created;
+use axum::response::NoContent;
 use std::{collections::BTreeMap, str::FromStr};
 
 use axum::{
@@ -66,13 +68,13 @@ pub(super) use operations::{
     start_operation, update_operation_schedule,
 };
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct RuntimeQuery {
     blueprint_id: Option<Uuid>,
     blueprint_version: Option<i64>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct RuntimeContribution {
     contribution_key: String,
     display_order: u32,
@@ -121,7 +123,7 @@ pub(super) struct RuntimeContribution {
     artifact_revision: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct InstallationResponse {
     id: Uuid,
     extension_id: String,
@@ -160,7 +162,7 @@ impl From<InstalledExtension> for InstallationResponse {
         }
     }
 }
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct LifecycleResponse {
     id: Uuid,
     operation: String,
@@ -193,7 +195,7 @@ impl From<ExtensionLifecycleRecord> for LifecycleResponse {
         }
     }
 }
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct ExtensionDetailResponse {
     installation: InstallationResponse,
     grants: Vec<ExtensionGrant>,
@@ -202,7 +204,7 @@ pub(super) struct ExtensionDetailResponse {
     destinations: Vec<HostPermissionDestination>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct HostPermissionDestination {
     host_permission_id: String,
     /// The `host:port` to approve; `None` while the configuration names no
@@ -214,19 +216,19 @@ pub(super) struct HostPermissionDestination {
     approved: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ReleaseRequest {
     owner: String,
     repository: String,
     release_id: u64,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ConfigurationRequest {
     configuration: Value,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct GrantRequest {
     grant_kind: String,
@@ -235,19 +237,19 @@ pub(super) struct GrantRequest {
     #[serde(default)]
     destination: Option<String>,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct QuarantineRequest {
     diagnostic_code: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct WorkspaceExtensionsModeRequest {
     enabled: bool,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct WorkspaceExtensionsModeResponse {
     enabled: bool,
 }
@@ -424,7 +426,7 @@ pub(super) async fn sideload(
     ScopedRepository(repository): ScopedRepository,
     headers: HeaderMap,
     archive: Bytes,
-) -> Result<(StatusCode, Json<InstallationResponse>), ApiError> {
+) -> Result<Created<InstallationResponse>, ApiError> {
     // Demo visitors share an administrator account, so they cannot run their own
     // code on the host.
     super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
@@ -435,7 +437,7 @@ pub(super) async fn sideload(
         .await
         .map_err(install_error)?;
     let response = installation_response(&repository, &installation.extension_id).await?;
-    Ok((StatusCode::CREATED, response))
+    Ok(Created(response.0))
 }
 
 fn require_zstd_archive(headers: &HeaderMap) -> Result<(), ApiError> {
@@ -451,7 +453,7 @@ pub(super) async fn install(
     State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
     ApiJson(input): ApiJson<ReleaseRequest>,
-) -> Result<(StatusCode, Json<InstallationResponse>), ApiError> {
+) -> Result<Created<InstallationResponse>, ApiError> {
     super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     let release = selected_release(&state, &repository, &input).await?;
     let archive = state
@@ -467,7 +469,7 @@ pub(super) async fn install(
         .await
         .map_err(install_error)?;
     let response = installation_response(&repository, &installation.extension_id).await?;
-    Ok((StatusCode::CREATED, response))
+    Ok(Created(response.0))
 }
 pub(super) async fn upgrade(
     State(state): State<AppState>,
@@ -536,7 +538,7 @@ pub(super) async fn grant(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(extension_id): ApiPath<String>,
     ApiJson(input): ApiJson<GrantRequest>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     repository
         .grant_extension_destination(
             &extension_id,
@@ -545,16 +547,16 @@ pub(super) async fn grant(
             input.destination.as_deref(),
         )
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 pub(super) async fn revoke(
     ScopedRepository(repository): ScopedRepository,
     ApiPath((extension_id, grant_kind, grant_id)): ApiPath<(String, String, String)>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     repository
         .revoke_extension_grant(&extension_id, &grant_kind, &grant_id)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 pub(super) async fn enable(
     ScopedRepository(repository): ScopedRepository,
@@ -583,14 +585,14 @@ pub(super) async fn quarantine(
 pub(super) async fn remove(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(extension_id): ApiPath<String>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     repository.remove_extension(&extension_id).await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 /// The operator's extension allowlist for the workspace, read-only, so
 /// administrators can tell why an extension is refused or stopped.
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct WorkspaceExtensionAllowlistResponse {
     /// `null` when the workspace has no allowlist.
     extension_ids: Option<Vec<String>>,
@@ -614,9 +616,9 @@ pub(super) async fn workspace_extension_layout(
 pub(super) async fn update_workspace_extension_layout(
     ScopedRepository(repository): ScopedRepository,
     ApiJson(layout): ApiJson<Value>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     repository.update_workspace_extension_layout(layout).await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 pub(super) async fn runtime(

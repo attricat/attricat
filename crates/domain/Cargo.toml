@@ -19,3 +19,4 @@ sha2.workspace = true
 subtle.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
+schemars.workspace = true

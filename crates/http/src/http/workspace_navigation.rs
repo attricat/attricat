@@ -1,4 +1,5 @@
-use axum::{Json, http::StatusCode};
+use axum::Json;
+use axum::response::NoContent;
 
 use super::{
     auth::{ActiveWorkspace, AuthenticatedPrincipal, ScopedRepository},
@@ -34,9 +35,9 @@ pub(super) async fn update(
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiJson(input): ApiJson<ConfiguredExploreNavigation>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     repository
         .update_explore_navigation(actor, workspace, &input)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }

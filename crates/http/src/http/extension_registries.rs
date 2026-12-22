@@ -1,10 +1,13 @@
+use crate::http::openapi::Created;
+use crate::http::openapi::FileResponse;
+use axum::response::NoContent;
 use std::str::FromStr;
 
 use axum::{
     Json,
     body::Body,
     extract::State,
-    http::{HeaderValue, StatusCode, header},
+    http::{HeaderValue, header},
     response::Response,
 };
 use serde::{Deserialize, Serialize};
@@ -39,12 +42,12 @@ pub(super) fn catalogue_error(error: RegistryError) -> ApiError {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct CreateSourceRequest {
     source: String,
 }
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct SourceResponse {
     id: Option<Uuid>,
     kind: &'static str,
@@ -88,7 +91,7 @@ pub(super) async fn create(
     State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
     ApiJson(input): ApiJson<CreateSourceRequest>,
-) -> Result<(StatusCode, Json<SourceResponse>), ApiError> {
+) -> Result<Created<SourceResponse>, ApiError> {
     super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     let source = GitHubRepository::from_str(&input.source)
         .map_err(|error| ApiError::invalid_input(error.to_string()))?;
@@ -118,19 +121,16 @@ pub(super) async fn create(
             ));
         }
     }
-    Ok((
-        StatusCode::CREATED,
-        Json(SourceResponse::custom(
-            repository.add_extension_registry_source(&source).await?,
-        )),
-    ))
+    Ok(Created(SourceResponse::custom(
+        repository.add_extension_registry_source(&source).await?,
+    )))
 }
 pub(super) async fn remove(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     repository.remove_extension_registry_source(id).await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 pub(super) async fn discover(
@@ -141,7 +141,7 @@ pub(super) async fn discover(
 }
 
 /// An installed registry extension's newest version its registry reviewed.
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct ExtensionUpdate {
     extension_id: String,
     installed_version: String,
@@ -231,7 +231,7 @@ pub(super) async fn extension_icon(
     State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
     ApiPath((owner, repository_name)): ApiPath<(String, String)>,
-) -> Result<Response, ApiError> {
+) -> Result<FileResponse, ApiError> {
     let target = GitHubRepository::from_str(&format!("{owner}/{repository_name}"))
         .map_err(|error| ApiError::invalid_input(error.to_string()))?
         .identity();
@@ -244,7 +244,7 @@ pub(super) async fn extension_icon(
             RegistryError::NotFound => ApiError::not_found("extension icon"),
             error => catalogue_error(error),
         })?;
-    Ok(icon_response(icon))
+    Ok(FileResponse(icon_response(icon)))
 }
 
 /// A registry icon for an `img`: cached briefly, and sandboxed, since an SVG

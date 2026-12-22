@@ -11,6 +11,7 @@ license = "AGPL-3.0-only"
 publish = false
 
 [workspace.dependencies]
+aide = { version = "=0.16.0-alpha.4", features = ["axum", "axum-json", "axum-multipart", "axum-query"] }
 async-stream = "0.3"
 async-trait = "0.1"
 axum = { version = "0.8", features = ["multipart"] }
@@ -51,7 +52,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "mul
 # Attricat never uses.
 rust-s3 = { version = "0.38", default-features = false, features = ["fail-on-err", "with-tokio"] }
 rust_decimal = { version = "1", features = ["serde"] }
-schemars = "1"
+schemars = { version = "1", features = ["chrono04", "rust_decimal1", "semver1", "url2", "uuid1"] }
 secrecy = "0.10"
 semver = "1"
 serde = { version = "1", features = ["derive"] }

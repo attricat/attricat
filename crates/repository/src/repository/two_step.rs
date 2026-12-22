@@ -98,7 +98,7 @@ pub struct TotpEnrolment {
 }
 
 /// The account's two-step login, as its owner sees it.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct TwoStepStatus {
     pub enabled: bool,
     pub recovery_codes_remaining: i64,
@@ -108,7 +108,7 @@ pub struct TwoStepStatus {
 }
 
 /// A workspace's requirement, as its owners see it.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct TwoStepRequirement {
     pub required: bool,
     /// Active members who have not turned on two-step login.

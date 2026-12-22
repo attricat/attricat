@@ -3,12 +3,14 @@
 //! wire, so every use refers to a variant instead of a string literal.
 
 #[doc(hidden)]
+pub use schemars as __schemars;
+#[doc(hidden)]
 pub use serde as __serde;
 
 /// Declares a `Copy` enum of codes with `ALL`, `as_str`, `parse`,
 /// `TryFrom<String>` (for `#[sqlx(try_from = "String")]`), `FromStr`,
-/// `Display`, and serde as the code string, plus an error type naming the
-/// unknown code.
+/// `Display`, serde as the code string and a JSON Schema listing the codes,
+/// plus an error type naming the unknown code.
 #[macro_export]
 macro_rules! code_enum {
     (
@@ -97,6 +99,21 @@ macro_rules! code_enum {
                 let code = <String as $crate::codes::__serde::Deserialize>::deserialize(deserializer)?;
                 Self::parse(&code)
                     .ok_or_else(|| <D::Error as $crate::codes::__serde::de::Error>::custom($error(code)))
+            }
+        }
+
+        impl $crate::codes::__schemars::JsonSchema for $name {
+            fn schema_name() -> ::std::borrow::Cow<'static, str> {
+                stringify!($name).into()
+            }
+
+            fn json_schema(
+                _: &mut $crate::codes::__schemars::SchemaGenerator,
+            ) -> $crate::codes::__schemars::Schema {
+                $crate::codes::__schemars::json_schema!({
+                    "type": "string",
+                    "enum": Self::codes(),
+                })
             }
         }
     };

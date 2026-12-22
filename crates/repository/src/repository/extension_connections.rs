@@ -115,7 +115,7 @@ fn open_optional(
 }
 
 /// A connection as operators and the component see it: never a secret.
-#[derive(Clone, Debug, FromRow, Serialize)]
+#[derive(Clone, Debug, FromRow, Serialize, schemars::JsonSchema)]
 pub struct ExtensionConnection {
     pub id: Uuid,
     pub extension_id: String,

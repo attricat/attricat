@@ -470,16 +470,25 @@ impl From<RepositoryError> for ApiError {
         }
     }
 }
-#[derive(Serialize)]
-struct ErrorBody<'a> {
+/// The envelope of every failed API response.
+#[derive(Serialize, schemars::JsonSchema)]
+#[schemars(rename = "Error")]
+pub(super) struct ErrorBody<'a> {
     error: ErrorDetail<'a>,
 }
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
+#[schemars(rename = "ErrorDetail")]
 struct ErrorDetail<'a> {
     code: ErrorCode,
     message: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(schema_with = "details_schema")]
     details: Option<&'a serde_json::Value>,
+}
+
+/// Details are always an object; its members depend on the code.
+fn details_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::json_schema!({ "type": "object" })
 }
 
 impl IntoResponse for ApiError {

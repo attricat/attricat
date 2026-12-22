@@ -1,9 +1,9 @@
 //! Secrets of installed extensions: management of named, write-only values a
 //! component reads through `secrets.get.v1` or names in mediated requests.
 
+use axum::response::NoContent;
 use std::collections::HashMap;
 
-use axum::http::StatusCode;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -17,7 +17,7 @@ use crate::{
     repository::ExtensionSecret,
 };
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct SecretRequest {
     value: String,
@@ -25,7 +25,7 @@ pub(super) struct SecretRequest {
 
 /// A secret the installed release declares, one an operator has set, or
 /// both. Never carries a value.
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct SecretResponse {
     name: String,
     /// Whether the installed release's manifest declares the secret.
@@ -107,23 +107,23 @@ pub(super) async fn put(
     ScopedRepository(repository): ScopedRepository,
     ApiPath((extension_id, name)): ApiPath<(String, String)>,
     ApiJson(input): ApiJson<SecretRequest>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     repository
         .put_extension_secret(&extension_id, &name, &input.value)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 /// `DELETE /extensions/{extension_id}/secrets/{name}`
 pub(super) async fn delete(
     ScopedRepository(repository): ScopedRepository,
     ApiPath((extension_id, name)): ApiPath<(String, String)>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     if repository
         .delete_extension_secret(&extension_id, &name)
         .await?
     {
-        Ok(StatusCode::NO_CONTENT)
+        Ok(NoContent)
     } else {
         Err(ApiError::not_found("extension secret"))
     }

@@ -4,43 +4,44 @@ use super::{
     extractors::{ApiJson, ApiPath, ApiQuery},
 };
 use crate::repository::{COMMENT_PAGE_SIZE, RecordComment};
-use axum::{Json, http::StatusCode};
+use axum::Json;
+use axum::response::NoContent;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-#[derive(Default, Deserialize)]
+#[derive(Default, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct PageQuery {
     before_time: Option<DateTime<Utc>>,
     before_id: Option<Uuid>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct CommentPage {
     items: Vec<RecordComment>,
     has_more: bool,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct CommentCount {
     count: i64,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct CreateComment {
     body: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct UpdateComment {
     body: String,
     revision: i64,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct DeleteCommentQuery {
     revision: i64,
@@ -79,11 +80,11 @@ pub(super) async fn create(
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ApiPath(record): ApiPath<Uuid>,
     ApiJson(input): ApiJson<CreateComment>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     repository
         .create_record_comment(record, actor, &input.body)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 pub(super) async fn update(
@@ -91,11 +92,11 @@ pub(super) async fn update(
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ApiPath((record, comment)): ApiPath<(Uuid, Uuid)>,
     ApiJson(input): ApiJson<UpdateComment>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     repository
         .update_record_comment(record, comment, actor, input.revision, &input.body)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 pub(super) async fn delete(
@@ -103,9 +104,9 @@ pub(super) async fn delete(
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ApiPath((record, comment)): ApiPath<(Uuid, Uuid)>,
     ApiQuery(query): ApiQuery<DeleteCommentQuery>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     repository
         .delete_record_comment(record, comment, actor, query.revision)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }

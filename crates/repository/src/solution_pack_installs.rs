@@ -156,7 +156,7 @@ pub struct SolutionPackSources {
 }
 
 /// A listed pack as one workspace sees it.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct SolutionPackCatalogEntry {
     pub id: String,
     pub name: String,
@@ -175,14 +175,14 @@ pub struct SolutionPackCatalogEntry {
     pub installed: Option<InstalledSolutionPack>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct CatalogPrerequisite {
     pub id: String,
     pub name: String,
     pub installed: bool,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct InstalledSolutionPack {
     pub version: String,
     pub application_id: Uuid,

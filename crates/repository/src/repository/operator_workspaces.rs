@@ -37,7 +37,7 @@ const OPERATOR_WORKSPACE_COLUMNS: &str = "w.id, w.name, w.login_identifier, w.bo
      w.suspended_at, w.created_at, w.updated_at";
 
 /// A workspace as the operator sees it.
-#[derive(Debug, Serialize, sqlx::FromRow)]
+#[derive(Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct OperatorWorkspace {
     pub id: Uuid,
     pub name: String,

@@ -348,7 +348,7 @@ pub struct InstalledExtension {
     pub source: String,
 }
 
-#[derive(Clone, Debug, FromRow, serde::Serialize)]
+#[derive(Clone, Debug, FromRow, serde::Serialize, schemars::JsonSchema)]
 pub struct ExtensionGrant {
     pub grant_kind: String,
     pub grant_id: String,
@@ -360,7 +360,7 @@ pub struct ExtensionGrant {
 
 /// An export destination of an enabled extension, as the export status
 /// surfaces name it.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
 pub struct ExportDestinationDescriptor {
     pub extension_id: String,
     pub extension_name: String,

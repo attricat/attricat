@@ -8,7 +8,7 @@ use sqlx::AssertSqlSafe;
 use sqlx::FromRow;
 use uuid::Uuid;
 
-#[derive(Clone, Debug, FromRow, Serialize)]
+#[derive(Clone, Debug, FromRow, Serialize, schemars::JsonSchema)]
 pub struct SavedView {
     pub id: Uuid,
     pub owner_user_id: Uuid,

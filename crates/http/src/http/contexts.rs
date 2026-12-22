@@ -5,6 +5,7 @@ use super::{
     error::ApiError,
     extractors::{ApiJson, ApiPath},
 };
+use crate::http::openapi::Created;
 use crate::{
     attricat_service::AttricatMutationService,
     model::{
@@ -12,18 +13,19 @@ use crate::{
         UpdatePublicationChannel,
     },
 };
-use axum::{Json, extract::State, http::StatusCode};
+use axum::response::NoContent;
+use axum::{Json, extract::State};
 use uuid::Uuid;
 pub(super) async fn create_context(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiJson(input): ApiJson<CreateAttributeContext>,
-) -> Result<(StatusCode, Json<AttributeContext>), ApiError> {
+) -> Result<Created<AttributeContext>, ApiError> {
     let context = AttricatMutationService::new(&repository)
         .create_context(input)
         .await?;
     invalidate_data_health(&state, &repository);
-    Ok((StatusCode::CREATED, Json(context)))
+    Ok(Created(context))
 }
 pub(super) async fn list_contexts(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
@@ -80,10 +82,10 @@ pub(super) async fn delete_context(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     AttricatMutationService::new(&repository)
         .delete_context(id)
         .await?;
     invalidate_data_health(&state, &repository);
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }

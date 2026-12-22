@@ -7,6 +7,8 @@
 //! holds a device cookie and spends a budget of its own for that account.
 //! Every other browser shares the account's budget and its client address's.
 
+use super::responses::SessionResponse;
+use crate::http::openapi::JsonResponse;
 use attricat_domain::states::SessionAuthMethod;
 use axum::{
     Json,
@@ -159,7 +161,7 @@ impl Throttle {
 }
 
 /// A workspace the signed-in account may choose.
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(in crate::http) struct WorkspaceChoice {
     id: Uuid,
     name: String,
@@ -184,10 +186,20 @@ fn workspace_choice(state: &AppState, workspace: AccountWorkspace) -> WorkspaceC
     }
 }
 
+/// What a sign-in request answers: the session it started, or the step it
+/// still needs. Only the API description uses this type.
+#[derive(schemars::JsonSchema)]
+#[schemars(untagged)]
+#[allow(dead_code)]
+pub(in crate::http) enum SignInResponse {
+    Session(Box<super::responses::SessionResponse>),
+    Pending(PendingStep),
+}
+
 /// A sign-in that needs another step before it has a session.
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 #[serde(tag = "sign_in_step", rename_all = "snake_case")]
-enum PendingStep {
+pub(in crate::http) enum PendingStep {
     /// Send a two-step code to `POST /auth/login/two-step`.
     TwoStep {
         ticket: String,
@@ -207,27 +219,27 @@ struct Ticket {
     expires_at: DateTime<Utc>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(in crate::http) struct TwoStepRequest {
     ticket: String,
     code: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(in crate::http) struct ChooseWorkspaceRequest {
     ticket: String,
     workspace_id: Uuid,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(in crate::http) struct SwitchWorkspaceRequest {
     workspace_id: Uuid,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(in crate::http) struct AccountWorkspaceEntry {
     #[serde(flatten)]
     workspace: WorkspaceChoice,
@@ -238,7 +250,7 @@ pub(in crate::http) struct AccountWorkspaceEntry {
     switchable: bool,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(in crate::http) struct AccountWorkspaces {
     workspaces: Vec<AccountWorkspaceEntry>,
 }
@@ -253,10 +265,10 @@ pub(in crate::http) async fn login(
     State(state): State<AppState>,
     headers: HeaderMap,
     ApiJson(request): ApiJson<LoginRequest>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<SignInResponse>, ApiError> {
     let result = password_step(&state, &headers, request).await;
     SignInOutcome::of(&result).count(SessionAuthMethod::LocalPassword);
-    result
+    result.map(JsonResponse::new)
 }
 
 async fn password_step(
@@ -446,10 +458,10 @@ pub(in crate::http) async fn login_two_step(
     State(state): State<AppState>,
     headers: HeaderMap,
     ApiJson(request): ApiJson<TwoStepRequest>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<SignInResponse>, ApiError> {
     let result = two_step_step(&state, &headers, request).await;
     SignInOutcome::of(&result).count(SessionAuthMethod::LocalPassword);
-    result
+    result.map(JsonResponse::new)
 }
 
 async fn two_step_step(
@@ -504,7 +516,7 @@ pub(in crate::http) async fn login_workspace(
     State(state): State<AppState>,
     headers: HeaderMap,
     ApiJson(request): ApiJson<ChooseWorkspaceRequest>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<SignInResponse>, ApiError> {
     let result = async {
         let digest = ticket_digest(request.ticket)?;
         let ticket = state
@@ -517,7 +529,7 @@ pub(in crate::http) async fn login_workspace(
     }
     .await;
     SignInOutcome::of(&result).count(SessionAuthMethod::LocalPassword);
-    result
+    result.map(JsonResponse::new)
 }
 
 /// `GET /auth/workspaces`: the signed-in account's workspaces, for switching.
@@ -555,7 +567,7 @@ pub(in crate::http) async fn switch_workspace(
     AuthenticatedPrincipal(user_id, _): AuthenticatedPrincipal,
     AuthenticatedSession(previous): AuthenticatedSession,
     ApiJson(request): ApiJson<SwitchWorkspaceRequest>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<SessionResponse>, ApiError> {
     let (session, csrf, expires_at) = issue_session();
     state
         .repository
@@ -586,6 +598,7 @@ pub(in crate::http) async fn switch_workspace(
         &csrf,
     )
     .await
+    .map(JsonResponse::new)
 }
 
 #[cfg(test)]

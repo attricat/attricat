@@ -2,7 +2,8 @@
 //! workspace's owners set. Codes are checked against a budget of the
 //! account's own, so a borrowed session cannot be used to guess them.
 
-use axum::{Extension, Json, extract::State, http::StatusCode};
+use axum::response::NoContent;
+use axum::{Extension, Json, extract::State};
 use serde::{Deserialize, Serialize};
 
 use super::{
@@ -14,7 +15,7 @@ use super::{
 };
 use crate::repository::{TwoStepRequirement, TwoStepStatus, two_step_available};
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct StatusResponse {
     /// The deployment can offer two-step login.
     available: bool,
@@ -22,7 +23,7 @@ pub(super) struct StatusResponse {
     status: TwoStepStatus,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct EnrolmentResponse {
     /// The secret in base32, for typing into an authenticator app.
     secret: String,
@@ -30,19 +31,19 @@ pub(super) struct EnrolmentResponse {
     otpauth_uri: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct RecoveryCodesResponse {
     /// Shown once; only digests are kept.
     recovery_codes: Vec<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct CodeRequest {
     code: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct DisableRequest {
     code: String,
@@ -51,7 +52,7 @@ pub(super) struct DisableRequest {
     password: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct RequirementRequest {
     required: bool,
@@ -172,7 +173,7 @@ pub(super) async fn disable(
     session: AuthenticatedSession,
     ScopedRepository(repository): ScopedRepository,
     ApiJson(request): ApiJson<DisableRequest>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     require_session_authority(&state, user_id, workspace_id, &session).await?;
     verify_current_password(&state, user_id, request.password).await?;
     with_code_budget(
@@ -181,7 +182,7 @@ pub(super) async fn disable(
         repository.disable_two_step(user_id, &request.code),
     )
     .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 /// `POST /auth/two-step/verify`: proves a code for this session, which a

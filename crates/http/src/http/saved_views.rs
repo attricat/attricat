@@ -1,4 +1,6 @@
-use axum::{Json, http::StatusCode};
+use crate::http::openapi::Created;
+use axum::Json;
+use axum::response::NoContent;
 use serde::Deserialize;
 use serde_json::Value;
 use uuid::Uuid;
@@ -12,7 +14,7 @@ use crate::repository::SavedView;
 use attricat_domain::states::SavedViewVisibility;
 use attricat_validation::saved_search;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ViewInput {
     kind: String,
@@ -22,7 +24,7 @@ pub(super) struct ViewInput {
     state: Value,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct ListQuery {
     #[serde(default)]
     q: String,
@@ -32,7 +34,7 @@ const MAX_LIST_SEARCH_LENGTH: usize = 120;
 const MAX_NAME_BYTES: usize = 120;
 const MAX_DESCRIPTION_BYTES: usize = 500;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct LinkInput {
     kind: String,
@@ -112,42 +114,36 @@ pub(super) async fn create(
     ScopedRepository(repository): ScopedRepository,
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ApiJson(input): ApiJson<ViewInput>,
-) -> Result<(StatusCode, Json<SavedView>), ApiError> {
+) -> Result<Created<SavedView>, ApiError> {
     let (name, description, visibility) = validate_named(&input)?;
-    Ok((
-        StatusCode::CREATED,
-        Json(
-            repository
-                .create_saved_view(
-                    actor,
-                    Some(name),
-                    description,
-                    visibility,
-                    &normalized_state(&input.state),
-                )
-                .await?,
-        ),
+    Ok(Created(
+        repository
+            .create_saved_view(
+                actor,
+                Some(name),
+                description,
+                visibility,
+                &normalized_state(&input.state),
+            )
+            .await?,
     ))
 }
 pub(super) async fn create_link(
     ScopedRepository(repository): ScopedRepository,
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ApiJson(input): ApiJson<LinkInput>,
-) -> Result<(StatusCode, Json<SavedView>), ApiError> {
+) -> Result<Created<SavedView>, ApiError> {
     validate_state(&input.kind, &input.state)?;
-    Ok((
-        StatusCode::CREATED,
-        Json(
-            repository
-                .create_saved_view(
-                    actor,
-                    None,
-                    None,
-                    SavedViewVisibility::Link,
-                    &normalized_state(&input.state),
-                )
-                .await?,
-        ),
+    Ok(Created(
+        repository
+            .create_saved_view(
+                actor,
+                None,
+                None,
+                SavedViewVisibility::Link,
+                &normalized_state(&input.state),
+            )
+            .await?,
     ))
 }
 pub(super) async fn update(
@@ -175,11 +171,11 @@ pub(super) async fn delete(
     ScopedRepository(repository): ScopedRepository,
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ApiPath(id): ApiPath<Uuid>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     if !repository.delete_saved_view(actor, id).await? {
         return Err(ApiError::not_found("saved view"));
     }
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 #[cfg(test)]

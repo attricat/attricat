@@ -5,6 +5,7 @@ use super::{
     extractors::{ApiJson, ApiPath, ApiQuery},
     pagination::{next_offset, page_bounds},
 };
+use crate::http::openapi::Created;
 use crate::{
     attricat_read_service::AttricatReadService,
     attricat_service::AttricatMutationService,
@@ -18,7 +19,8 @@ use crate::{
     },
     repository::decode_search_cursor,
 };
-use axum::{Json, extract::State, http::StatusCode};
+use axum::response::NoContent;
+use axum::{Json, extract::State};
 use chrono::DateTime;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -75,25 +77,25 @@ pub(super) async fn delete_record(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     AttricatMutationService::new(&repository)
         .delete_record(record_id)
         .await?;
     invalidate_data_health(&state, &repository);
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 pub(super) async fn create_record_form(
     State(state): State<AppState>,
     principal @ super::auth::AuthenticatedPrincipal(user_id, _): super::auth::AuthenticatedPrincipal,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiJson(input): ApiJson<CreateRecordFormRequest>,
-) -> Result<(StatusCode, Json<Record>), ApiError> {
+) -> Result<Created<Record>, ApiError> {
     let repository = repository.with_authorization_actor(principal.actor());
     let record = AttricatMutationService::new(&repository)
         .create_record(input, Some(user_id))
         .await?;
     invalidate_data_health(&state, &repository);
-    Ok((StatusCode::CREATED, Json(record)))
+    Ok(Created(record))
 }
 /// Applies creates, updates (including status transitions) and deletes to
 /// several records in one transaction. Every operation is authorized against
@@ -124,14 +126,14 @@ pub(super) async fn duplicate_record(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
     input: Option<ApiJson<DuplicateRecordRequest>>,
-) -> Result<(StatusCode, Json<DuplicatedRecord>), ApiError> {
+) -> Result<Created<DuplicatedRecord>, ApiError> {
     let repository = repository.with_authorization_actor(principal.actor());
     let values = input.map(|ApiJson(input)| input.values).unwrap_or_default();
     let record = AttricatMutationService::new(&repository)
         .duplicate_record(record_id, values)
         .await?;
     invalidate_data_health(&state, &repository);
-    Ok((StatusCode::CREATED, Json(record)))
+    Ok(Created(record))
 }
 
 /// What duplicating the record would copy along with it.
@@ -145,7 +147,7 @@ pub(super) async fn duplicate_record_preview(
 }
 
 /// What a record read includes besides the record itself.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct RecordFormQuery {
     /// `owned_records`: the records that are part of it.
@@ -326,12 +328,12 @@ pub(super) async fn unpublish_record(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<PublicationContextRequest>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     AttricatMutationService::new(&repository)
         .unpublish_record(record_id, input.context_id)
         .await?;
     invalidate_data_health(&state, &repository);
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 pub(super) async fn preview_record_migration(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
@@ -360,13 +362,13 @@ pub(super) async fn append_values(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<AppendAttributeValues>,
-) -> Result<(StatusCode, Json<Vec<AttributeValue>>), ApiError> {
+) -> Result<Created<Vec<AttributeValue>>, ApiError> {
     let repository = repository.with_authorization_actor(principal.actor());
     let values = AttricatMutationService::new(&repository)
         .append_values(record_id, input)
         .await?;
     invalidate_data_health(&state, &repository);
-    Ok((StatusCode::CREATED, Json(values)))
+    Ok(Created(values))
 }
 pub(super) async fn get_current_values(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
@@ -377,7 +379,7 @@ pub(super) async fn get_current_values(
     }
     Ok(Json(repository.current_values(record_id).await?))
 }
-#[derive(Deserialize, Default)]
+#[derive(Deserialize, Default, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct HistoryPageQuery {
     limit: Option<i64>,
@@ -414,7 +416,7 @@ pub(super) async fn get_record_changes(
         json!({"items": items, "next_offset": next_offset(has_more, (limit, offset))}),
     ))
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct MovementLedgerQuery {
     after: Option<i64>,
@@ -460,7 +462,7 @@ pub(super) async fn get_value_history(
         json!({"items": items, "next_offset": next_offset(has_more, (limit, offset))}),
     ))
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct RecordVersionQuery {
     expected_updated_at: Option<DateTime<chrono::Utc>>,
@@ -472,13 +474,13 @@ pub(super) async fn restore_value(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath((record_id, history_id)): ApiPath<(Uuid, Uuid)>,
     ApiQuery(input): ApiQuery<RecordVersionQuery>,
-) -> Result<(StatusCode, Json<AttributeValue>), ApiError> {
+) -> Result<Created<AttributeValue>, ApiError> {
     let repository = repository.with_authorization_actor(principal.actor());
     let value = AttricatMutationService::new(&repository)
         .restore_value_checked(record_id, history_id, input.expected_updated_at)
         .await?;
     invalidate_data_health(&state, &repository);
-    Ok((StatusCode::CREATED, Json(value)))
+    Ok(Created(value))
 }
 pub(super) async fn replace_relationships(
     State(state): State<AppState>,
@@ -486,23 +488,23 @@ pub(super) async fn replace_relationships(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<RelationshipMutation>,
-) -> Result<(StatusCode, Json<Vec<AttributeValue>>), ApiError> {
+) -> Result<Created<Vec<AttributeValue>>, ApiError> {
     let repository = repository.with_authorization_actor(principal.actor());
     let values = AttricatMutationService::new(&repository)
         .replace_relationships(record_id, input)
         .await?;
     invalidate_data_health(&state, &repository);
-    Ok((StatusCode::CREATED, Json(values)))
+    Ok(Created(values))
 }
 pub(super) async fn remove_relationships(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<RelationshipMutation>,
-) -> Result<(StatusCode, Json<Vec<AttributeValue>>), ApiError> {
+) -> Result<Created<Vec<AttributeValue>>, ApiError> {
     let values = AttricatMutationService::new(&repository)
         .remove_relationships(record_id, input)
         .await?;
     invalidate_data_health(&state, &repository);
-    Ok((StatusCode::CREATED, Json(values)))
+    Ok(Created(values))
 }

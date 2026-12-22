@@ -2,7 +2,7 @@
 
 use super::*;
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RecordPreview {
     pub id: Uuid,
     pub blueprint_version: i64,
@@ -37,13 +37,13 @@ pub struct RecordPreview {
 }
 
 /// A relationship-path table value and the record that holds it.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct TableLink {
     pub id: Uuid,
     pub value: Value,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RelatedRecordPreview {
     pub id: Uuid,
     pub blueprint_id: Uuid,
@@ -55,20 +55,20 @@ pub struct RelatedRecordPreview {
     pub preview: Value,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RecordPreviewPage {
     pub items: Vec<RecordPreview>,
     pub next_cursor: Option<Uuid>,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct IncomingRelationshipSelector {
     pub source_blueprint: String,
     pub field: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct IncomingRelationshipsRequest {
     pub relationships: Vec<IncomingRelationshipSelector>,
@@ -84,7 +84,7 @@ pub struct IncomingRelationshipField {
     pub source_count: i64,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct IncomingRelationshipItem {
     pub id: Uuid,
     pub blueprint_code: String,
@@ -94,26 +94,26 @@ pub struct IncomingRelationshipItem {
 }
 
 /// Display labels of one record, per context, for naming it in other views.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RecordLabel {
     pub id: Uuid,
     pub blueprint_code: String,
     pub display: Value,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct IncomingRelationshipsPage {
     pub items: Vec<IncomingRelationshipItem>,
     pub next_cursor: Option<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RecordPreviewResponse {
     pub record: RecordIdentity,
     pub context: Value,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct ResolvedRecordPreviewResponse {
     pub record: RecordIdentity,
     pub requested_context: AttributeContext,
@@ -129,13 +129,13 @@ pub struct ResolvedRecordPreviewResponse {
     pub suffix_values: serde_json::Map<String, Value>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RecordHierarchyItem {
     pub id: Uuid,
     pub display: String,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RecordHierarchyResponse {
     pub items: Vec<RecordHierarchyItem>,
     pub paths: Vec<Vec<RecordHierarchyItem>>,
@@ -144,7 +144,7 @@ pub struct RecordHierarchyResponse {
     pub cycle_detected: bool,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RecordIdentity {
     pub id: Uuid,
     pub blueprint_id: Uuid,

@@ -63,7 +63,7 @@ const WORKSPACE_DELETION_FAILURE: (&str, &str) = (
 );
 
 /// An export as members and the operator see it.
-#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct WorkspaceExport {
     pub id: Uuid,
     #[sqlx(try_from = "String")]

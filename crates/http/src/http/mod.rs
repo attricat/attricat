@@ -31,6 +31,7 @@ mod members;
 mod multipart_limit;
 mod notifications;
 mod oidc;
+mod openapi;
 mod operator;
 mod operator_solution_packs;
 mod page_cursor;
@@ -90,7 +91,7 @@ use axum::{
     http::{HeaderMap, HeaderName, HeaderValue, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::{get, post, put},
+    routing::get,
 };
 use metrics_exporter_prometheus::PrometheusHandle;
 use tokio::sync::Semaphore;
@@ -288,7 +289,7 @@ pub fn router(state: AppState) -> Router {
         .route("/health/live", get(data_health::liveness))
         .route("/health/ready", get(data_health::readiness))
         .with_state(state.clone());
-    let api = routes::member_routes()
+    let api = openapi::routes_without_description(routes::member_routes())
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth::authorize,

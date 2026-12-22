@@ -1,19 +1,23 @@
+use super::openapi::JsonResponse;
 use super::{
     error::ApiError,
     extractors::{ApiJson, ApiPath, ApiQuery},
     pagination::{ArrayPage, array_response},
 };
+use crate::http::openapi::{Accepted, Created};
+use crate::model::RuleRun;
 use crate::model::{
     CreateManualRuleRun, CreateRule, EnableRule, Rule, RuleDetails, RuleFinding, RuleRevision,
     RuleRunDetails, UpdateRule,
 };
 use crate::repository::{FindingSelection, MAX_BULK_ACKNOWLEDGE, RuleFindingFilter, RuleRunFilter};
 use attricat_domain::states::{RuleFindingSeverity, RuleFindingState};
-use axum::{Json, http::StatusCode, response::Response};
+use axum::Json;
+use axum::response::NoContent;
 use serde::Deserialize;
 use uuid::Uuid;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub struct RuleQuery {
     pub blueprint_id: Option<Uuid>,
 }
@@ -32,8 +36,8 @@ pub(super) async fn list(
 pub(super) async fn create(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiJson(input): ApiJson<CreateRule>,
-) -> Result<(StatusCode, Json<Rule>), ApiError> {
-    Ok((StatusCode::CREATED, Json(repo.create_rule(input).await?)))
+) -> Result<Created<Rule>, ApiError> {
+    Ok(Created(repo.create_rule(input).await?))
 }
 /// Saves a changed definition as the rule's new current revision.
 pub(super) async fn update(
@@ -80,19 +84,19 @@ pub(super) async fn run_now(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<CreateManualRuleRun>,
-) -> Result<(StatusCode, Json<serde_json::Value>), ApiError> {
+) -> Result<Accepted<serde_json::Value>, ApiError> {
     let id = repo.create_manual_rule_run(id, input).await?;
-    Ok((StatusCode::ACCEPTED, Json(serde_json::json!({ "id": id }))))
+    Ok(Accepted(serde_json::json!({ "id": id })))
 }
 /// Which runs a run list keeps: those over every record, or those that
 /// checked one record.
-#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum RunScope {
     AllRecords,
     Record,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub struct RunsQuery {
     rule_id: Option<Uuid>,
     record_id: Option<Uuid>,
@@ -103,7 +107,7 @@ pub struct RunsQuery {
 pub(super) async fn list_runs(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiQuery(query): ApiQuery<RunsQuery>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<Vec<RuleRun>>, ApiError> {
     let (limit, offset) = ArrayPage::new(query.limit, query.offset).bounds()?;
     let page_items = repo
         .rule_runs_page(
@@ -131,9 +135,9 @@ pub(super) async fn get_run(
 pub(super) async fn replay_run(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     if repo.replay_rule_run(id).await? {
-        Ok(StatusCode::NO_CONTENT)
+        Ok(NoContent)
     } else {
         Err(ApiError::not_found("dead-letter rule run"))
     }
@@ -144,7 +148,7 @@ pub(super) async fn disable(
 ) -> Result<Json<Rule>, ApiError> {
     Ok(Json(repo.disable_rule(id).await?))
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FindingsQuery {
     record_id: Option<Uuid>,
@@ -162,7 +166,7 @@ pub struct FindingsQuery {
 pub(super) async fn findings(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiQuery(query): ApiQuery<FindingsQuery>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<Vec<RuleFinding>>, ApiError> {
     let (limit, offset) = ArrayPage::new(query.limit, query.offset).bounds()?;
     let filter = RuleFindingFilter {
         record_id: query.record_id,
@@ -176,7 +180,7 @@ pub(super) async fn findings(
     let page_items = repo.rule_findings_page(&filter, limit, offset).await?;
     Ok(array_response(page_items, (limit, offset)))
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FindingCountQuery {
     record_id: Option<Uuid>,
@@ -209,13 +213,13 @@ pub(super) async fn finding_count(
 }
 /// The findings to acknowledge at once: listed ones, or the open ones the
 /// findings list's filters match.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AcknowledgeFindings {
     finding_ids: Option<Vec<Uuid>>,
     matching: Option<FindingMatch>,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FindingMatch {
     record_id: Option<Uuid>,
@@ -256,7 +260,7 @@ pub(super) async fn acknowledge(
 ) -> Result<Json<RuleFinding>, ApiError> {
     Ok(Json(repo.acknowledge_rule_finding(id).await?))
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RecordPageQuery {
     limit: Option<i64>,
@@ -268,7 +272,7 @@ pub(super) async fn record_findings(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
     ApiQuery(query): ApiQuery<RecordPageQuery>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<Vec<RuleFinding>>, ApiError> {
     let (limit, offset) = ArrayPage::new(query.limit, query.offset).bounds()?;
     let filter = RuleFindingFilter {
         record_id: Some(record_id),
@@ -291,7 +295,7 @@ pub(super) async fn record_runs(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
     ApiQuery(query): ApiQuery<RecordPageQuery>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<Vec<RuleRun>>, ApiError> {
     let (limit, offset) = ArrayPage::new(query.limit, query.offset).bounds()?;
     let page_items = repo
         .rule_runs_page(
@@ -312,7 +316,7 @@ pub(super) async fn record_rules(
 ) -> Result<Json<Vec<RuleDetails>>, ApiError> {
     Ok(Json(repo.list_record_rules(record_id).await?))
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RecheckRecord {
     record_id: Uuid,
@@ -322,12 +326,9 @@ pub struct RecheckRecord {
 pub(super) async fn recheck_record(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiJson(input): ApiJson<RecheckRecord>,
-) -> Result<(StatusCode, Json<serde_json::Value>), ApiError> {
+) -> Result<Accepted<serde_json::Value>, ApiError> {
     let ids = repo
         .create_record_rule_runs(input.record_id, &input.idempotency_key)
         .await?;
-    Ok((
-        StatusCode::ACCEPTED,
-        Json(serde_json::json!({ "run_ids": ids })),
-    ))
+    Ok(Accepted(serde_json::json!({ "run_ids": ids })))
 }

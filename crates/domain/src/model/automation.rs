@@ -2,7 +2,7 @@
 
 use super::*;
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Workflow {
     pub id: Uuid,
     pub code: String,
@@ -18,14 +18,14 @@ pub struct Workflow {
     pub manual_enabled: bool,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateWorkflow {
     pub definition: String,
 }
 
 /// Bounded manual workflow input: the target is an existing record and no caller payload is persisted.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateManualWorkflowRun {
     pub record_id: Uuid,
@@ -35,7 +35,7 @@ pub struct CreateManualWorkflowRun {
 
 /// A data quality rule of a blueprint: its current definition and whether it
 /// runs. It applies to the records of every blueprint revision it fits.
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct Rule {
     pub id: Uuid,
     pub blueprint_id: Uuid,
@@ -56,7 +56,7 @@ pub struct Rule {
 
 /// A rule with the blueprint revisions it does not apply to: the latest
 /// published revision and those with live records.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RuleDetails {
     #[serde(flatten)]
     pub rule: Rule,
@@ -70,7 +70,7 @@ pub struct RuleDetails {
 }
 
 /// A blueprint revision whose records a rule skips, and why.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct RevisionNotApplicable {
     pub blueprint_version: i64,
     pub reason: crate::states::RuleInapplicability,
@@ -78,7 +78,7 @@ pub struct RevisionNotApplicable {
 }
 
 /// One saved definition of a rule, kept for its changelog.
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct RuleRevision {
     pub rule_id: Uuid,
     pub version: i64,
@@ -91,7 +91,7 @@ pub struct RuleRevision {
     pub created_at: DateTime<Utc>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateRule {
     pub blueprint_id: Uuid,
@@ -100,7 +100,7 @@ pub struct CreateRule {
 }
 
 /// A changed definition for a rule, saved as its new current revision.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateRule {
     pub definition: String,
@@ -114,7 +114,7 @@ pub struct UpdateRule {
     pub accept_existing_violations: bool,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateManualRuleRun {
     pub record_id: Option<Uuid>,
@@ -127,7 +127,7 @@ pub struct CreateManualRuleRun {
 }
 
 /// Options for enabling a rule.
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EnableRule {
     /// Enable an enforcing rule although its completed dry run found
@@ -136,7 +136,7 @@ pub struct EnableRule {
     pub accept_existing_violations: bool,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RuleRun {
     pub id: Uuid,
     pub rule_id: Uuid,
@@ -164,7 +164,7 @@ pub struct RuleRun {
 }
 
 /// A record a dry run would flag, with what it would report.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RuleDryRunFailure {
     pub record_id: Uuid,
     pub message: String,
@@ -172,7 +172,7 @@ pub struct RuleDryRunFailure {
 }
 
 /// A run with, for a dry run, the first records it would flag.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RuleRunDetails {
     #[serde(flatten)]
     pub run: RuleRun,
@@ -181,7 +181,7 @@ pub struct RuleRunDetails {
     pub dry_run_failures: Vec<RuleDryRunFailure>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RuleFinding {
     pub id: Uuid,
     pub rule_id: Uuid,

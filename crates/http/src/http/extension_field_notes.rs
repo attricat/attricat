@@ -5,6 +5,7 @@
 //! the rest itself; no extension code runs beside a field. Client-side
 //! providers are listed for the web app, which runs them in sandboxed frames.
 
+use crate::http::openapi::FileResponse;
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap, HashSet, hash_map::Entry},
     hash::{DefaultHasher, Hash, Hasher},
@@ -13,7 +14,7 @@ use std::{
 };
 
 use attricat_domain::permissions::Permission;
-use axum::{Json, extract::State, http::HeaderMap, response::Response};
+use axum::{Json, extract::State, http::HeaderMap};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::task::JoinSet;
@@ -91,7 +92,7 @@ impl Drop for Asking {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct FieldNotesRequest {
     record_ids: Vec<Uuid>,
@@ -102,7 +103,7 @@ pub(super) struct FieldNotesRequest {
     locale: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct FieldNotesResponse {
     /// Each readable record's notes, one entry per extension that answered,
     /// in extension ID order; empty when no extension provides notes.
@@ -114,7 +115,7 @@ pub(super) struct FieldNotesResponse {
     client_sources: Vec<ClientSource>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 struct ClientSource {
     extension_id: String,
     extension_name: String,
@@ -123,7 +124,7 @@ struct ClientSource {
     capabilities: Vec<String>,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Serialize, schemars::JsonSchema)]
 struct ExtensionRecordNotes {
     extension_id: String,
     extension_name: String,
@@ -138,7 +139,7 @@ struct Answer {
     cacheable: bool,
 }
 
-#[derive(Clone, Default, Deserialize, Serialize)]
+#[derive(Clone, Default, Deserialize, Serialize, schemars::JsonSchema)]
 struct RecordNotes {
     #[serde(default)]
     attributes: BTreeMap<String, AttributeNote>,
@@ -154,7 +155,7 @@ impl RecordNotes {
     }
 }
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize, schemars::JsonSchema)]
 struct AttributeNote {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     badge: Option<Badge>,
@@ -162,7 +163,7 @@ struct AttributeNote {
     note: Option<String>,
 }
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize, schemars::JsonSchema)]
 struct Badge {
     label: String,
     #[serde(default = "default_tone")]
@@ -179,7 +180,7 @@ fn default_tone() -> String {
     DEFAULT_BADGE_TONE.into()
 }
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize, schemars::JsonSchema)]
 struct FileNote {
     note: String,
 }
@@ -618,7 +619,7 @@ pub(super) async fn client_source(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(extension_id): ApiPath<String>,
     request_headers: HeaderMap,
-) -> Result<Response, ApiError> {
+) -> Result<FileResponse, ApiError> {
     let installation = repository
         .enabled_field_note_providers()
         .await?
@@ -639,4 +640,5 @@ pub(super) async fn client_source(
         &installed_artifact_key(installation.installed_release_id, artifact),
     )
     .await
+    .map(FileResponse)
 }

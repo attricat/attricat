@@ -17,7 +17,7 @@ use attricat_domain::permissions::Permission;
 
 pub(super) type WorkspaceUserInvitation = (Uuid, Uuid, String, Uuid, Vec<u8>, DateTime<Utc>);
 
-#[derive(Debug, Serialize, sqlx::FromRow)]
+#[derive(Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct WorkspaceMember {
     pub id: Uuid,
     pub user_id: Uuid,
@@ -33,7 +33,7 @@ pub struct WorkspaceMember {
     pub identity_linked: bool,
     pub grants: Value,
 }
-#[derive(Debug, Serialize, sqlx::FromRow)]
+#[derive(Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct WorkspaceInvitation {
     pub id: Uuid,
     pub invitee_email: String,

@@ -4,12 +4,9 @@
 //! published, and nothing existing is mapped. The writes are audited as the
 //! operator's, because the workspace may have no owner yet.
 
-use axum::{
-    Json,
-    extract::State,
-    http::StatusCode,
-    response::{IntoResponse, Response},
-};
+use crate::http::openapi::CREATED;
+use crate::http::openapi::JsonResponse;
+use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -35,7 +32,7 @@ use attricat_domain::states::{
     SolutionPackApplicationState, SolutionPackStepState, WorkspaceState,
 };
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct CatalogEntry<'a> {
     id: &'a str,
     version: &'a str,
@@ -48,7 +45,7 @@ pub(super) struct CatalogEntry<'a> {
     prerequisites: Vec<CatalogPrerequisite<'a>>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct CatalogPrerequisite<'a> {
     id: &'a str,
     /// The semver range of the prerequisite's applied version.
@@ -56,7 +53,9 @@ pub(super) struct CatalogPrerequisite<'a> {
 }
 
 /// The packs this installation can install, by ID.
-pub(super) async fn catalog(State(state): State<AppState>) -> Response {
+pub(super) async fn catalog(
+    State(state): State<AppState>,
+) -> JsonResponse<Vec<CatalogEntry<'static>>> {
     let packs = state
         .solution_pack_catalog
         .packs()
@@ -78,10 +77,10 @@ pub(super) async fn catalog(State(state): State<AppState>) -> Response {
                 .collect(),
         })
         .collect::<Vec<_>>();
-    Json(packs).into_response()
+    JsonResponse::new(Json(packs).into_response())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct InstallRequest {
     pack_id: String,
@@ -95,7 +94,7 @@ pub(super) async fn create_install(
     State(state): State<AppState>,
     ApiPath(workspace_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<InstallRequest>,
-) -> Result<(StatusCode, Json<InstallResponse>), ApiError> {
+) -> Result<JsonResponse<InstallResponse, CREATED>, ApiError> {
     match load_workspace(&state, workspace_id).await?.state {
         WorkspaceState::Active => {}
         WorkspaceState::Suspended => return Err(RepositoryError::WorkspaceSuspended.into()),
@@ -116,7 +115,7 @@ pub(super) async fn create_install(
     let lock = repository.lock_operator_solution_pack_installs().await?;
     let (status, install) =
         start_install(&state, &repository, entry, input.include_sample_data, lock).await?;
-    Ok((status, Json(install)))
+    Ok(JsonResponse::new((status, Json(install)).into_response()))
 }
 
 /// Starts the install while holding the workspace's install lock, or returns
@@ -193,7 +192,7 @@ async fn start_install(
     ))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct DemoResetRequest {
     /// The starting state's pack, installed again after the reset, or `null`
@@ -203,7 +202,7 @@ pub(super) struct DemoResetRequest {
     solution_pack: Option<InstallRequest>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct DemoResetResponse {
     /// What the reset removed or changed, by table.
     reset: CatalogResetSummary,
@@ -360,7 +359,7 @@ fn blocked(plan: &SolutionPackPlan) -> RepositoryError {
 }
 
 /// An install's progress, for a control plane that polls it.
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct InstallResponse {
     /// The ID of the workspace's solution-pack application.
     id: Uuid,
@@ -379,7 +378,7 @@ pub(super) struct InstallResponse {
     completed_at: Option<DateTime<Utc>>,
 }
 
-#[derive(Default, Serialize)]
+#[derive(Default, Serialize, schemars::JsonSchema)]
 struct StepCounts {
     total: usize,
     completed: usize,
@@ -387,7 +386,7 @@ struct StepCounts {
     pending: usize,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 struct StepError {
     logical_key: String,
     resource_kind: String,

@@ -1,12 +1,14 @@
 //! CSV imports into a blueprint's records, and the CSV export of a record
 //! search in the format imports read.
 
+use crate::http::openapi::FileResponse;
+use crate::http::openapi::{Accepted, Created};
 use axum::{
     Extension, Json,
     body::Bytes,
     extract::State,
-    http::{HeaderValue, StatusCode, header},
-    response::{IntoResponse, Response},
+    http::{HeaderValue, header},
+    response::IntoResponse,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -28,28 +30,28 @@ use crate::repository::RepositoryError;
 /// The media type of an export.
 const CSV_CONTENT_TYPE: &str = "text/csv; charset=utf-8";
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct UploadQuery {
     blueprint: String,
     file_name: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ListQuery {
     #[serde(default)]
     blueprint: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ExportQuery {
     #[serde(default)]
     separator: Option<CsvSeparator>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct OptionsQuery {
     blueprint: String,
@@ -72,7 +74,7 @@ pub(super) async fn upload(
     ScopedRepository(repository): ScopedRepository,
     ApiQuery(query): ApiQuery<UploadQuery>,
     body: Bytes,
-) -> Result<(StatusCode, Json<RecordImport>), ApiError> {
+) -> Result<Created<RecordImport>, ApiError> {
     let length = query.file_name.trim().chars().count();
     if length == 0 || length > MAX_RECORD_IMPORT_FILE_NAME_CHARS {
         return Err(ApiError::text_length(
@@ -84,7 +86,7 @@ pub(super) async fn upload(
     let import = repository
         .create_record_import(principal.actor(), &query.blueprint, &query.file_name, &body)
         .await?;
-    Ok((StatusCode::CREATED, Json(import)))
+    Ok(Created(import))
 }
 
 pub(super) async fn list(
@@ -113,22 +115,22 @@ pub(super) async fn preview(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(import_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<PreviewRecordImportRequest>,
-) -> Result<(StatusCode, Json<RecordImport>), ApiError> {
+) -> Result<Accepted<RecordImport>, ApiError> {
     let import = repository
         .preview_record_import(principal.0, import_id, input.mapping)
         .await?;
-    Ok((StatusCode::ACCEPTED, Json(import)))
+    Ok(Accepted(import))
 }
 
 pub(super) async fn start(
     principal: AuthenticatedPrincipal,
     ScopedRepository(repository): ScopedRepository,
     ApiPath(import_id): ApiPath<Uuid>,
-) -> Result<(StatusCode, Json<RecordImport>), ApiError> {
+) -> Result<Accepted<RecordImport>, ApiError> {
     let import = repository
         .start_record_import(principal.0, import_id)
         .await?;
-    Ok((StatusCode::ACCEPTED, Json(import)))
+    Ok(Accepted(import))
 }
 
 pub(super) async fn cancel(
@@ -152,7 +154,7 @@ pub(super) async fn export(
     Extension(timing): Extension<RequestTiming>,
     ApiQuery(query): ApiQuery<ExportQuery>,
     ApiJson(input): ApiJson<SearchRecordsRequest>,
-) -> Result<Response, ApiError> {
+) -> Result<FileResponse, ApiError> {
     let blueprint = input.blueprint.code.clone();
     let mut ids = Vec::new();
     let mut cursor = None;
@@ -206,5 +208,5 @@ pub(super) async fn export(
     if let Ok(value) = HeaderValue::from_str(&disposition) {
         headers.insert(header::CONTENT_DISPOSITION, value);
     }
-    Ok(response)
+    Ok(FileResponse(response))
 }

@@ -1,8 +1,9 @@
 //! Calls from client contributions: commands, storage and frame failure reports.
 
 use super::*;
+use axum::response::NoContent;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(in super::super) struct CommandRequest {
     release_id: Uuid,
@@ -17,7 +18,7 @@ pub(in super::super) struct CommandRequest {
     time_zone: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
 pub(in super::super) enum StorageRequest {
     Get {
@@ -39,14 +40,14 @@ pub(in super::super) enum StorageRequest {
     },
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(in super::super) struct StoragePageResponse {
     entries: Vec<ExtensionStorageEntry>,
     cursor: Option<String>,
 }
 
 /// One response shape per storage operation; `Deleted` serializes as `null`.
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 #[serde(untagged)]
 pub(in super::super) enum StorageResponse {
     Entry(Option<ExtensionStorageEntry>),
@@ -438,7 +439,7 @@ pub const FRAME_FAILURES_METRIC: &str = "attricat_extension_frame_failures_total
 
 /// How an extension frame failed in the browser, the `kind` label of
 /// [`FRAME_FAILURES_METRIC`].
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub(in super::super) enum FrameFailureKind {
     /// The frame reported an error before it was ready.
@@ -456,7 +457,7 @@ impl FrameFailureKind {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(in super::super) struct FrameFailureReport {
     kind: FrameFailureKind,
@@ -470,7 +471,7 @@ pub(in super::super) async fn frame_failure(
     ScopedRepository(repository): ScopedRepository,
     ApiPath((extension_id, contribution_id)): ApiPath<(String, String)>,
     ApiJson(input): ApiJson<FrameFailureReport>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     let contribution = repository
         .client_extension_contribution(&extension_id, &contribution_id)
         .await?;
@@ -481,5 +482,5 @@ pub(in super::super) async fn frame_failure(
         "kind" => input.kind.label()
     )
     .increment(1);
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }

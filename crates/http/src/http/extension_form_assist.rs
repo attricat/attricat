@@ -82,7 +82,7 @@ impl FormAssistPermits {
 }
 
 /// How a form assist call ended.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 enum Outcome {
     /// The command answered; its valid proposals are returned.
@@ -94,19 +94,19 @@ enum Outcome {
     TimedOut,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct FormAssistsQuery {
     blueprint_id: Uuid,
     blueprint_version: i64,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct FormAssistsResponse {
     assists: Vec<FormAssistSummary>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 struct FormAssistSummary {
     extension_id: String,
     extension_name: String,
@@ -118,7 +118,7 @@ struct FormAssistSummary {
     proposes: Vec<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct FormAssistRequest {
     extension_id: String,
@@ -143,13 +143,13 @@ pub(super) struct FormAssistRequest {
     edited: BTreeSet<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct FormAssistResponse {
     outcome: Outcome,
     proposals: Vec<Proposal>,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, schemars::JsonSchema)]
 struct Proposal {
     attribute_code: String,
     value: Value,

@@ -7,12 +7,13 @@ use super::{
     extractors::{ApiJson, ApiPath, ApiQuery},
 };
 use crate::repository::{NOTIFICATION_PAGE_SIZE, Notification};
-use axum::{Json, http::StatusCode};
+use axum::Json;
+use axum::response::NoContent;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-#[derive(Default, Deserialize)]
+#[derive(Default, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ListQuery {
     #[serde(default)]
@@ -21,25 +22,25 @@ pub(super) struct ListQuery {
     before_id: Option<Uuid>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct NotificationPage {
     items: Vec<Notification>,
     has_more: bool,
     unread_count: i64,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct UnreadCount {
     count: i64,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct UpdateNotification {
     read: bool,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Default, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct MarkAllRead {
     /// Only notifications created at or before this instant are marked, so
@@ -47,7 +48,7 @@ pub(super) struct MarkAllRead {
     up_to: Option<DateTime<Utc>>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct MarkAllReadResult {
     updated: u64,
 }
@@ -100,11 +101,11 @@ pub(super) async fn update(
     AuthenticatedPrincipal(user, _): AuthenticatedPrincipal,
     ApiPath(notification): ApiPath<Uuid>,
     ApiJson(input): ApiJson<UpdateNotification>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     repository
         .set_notification_read(user, notification, input.read)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 pub(super) async fn mark_all_read(
@@ -121,7 +122,7 @@ pub(super) async fn delete(
     ScopedRepository(repository): ScopedRepository,
     AuthenticatedPrincipal(user, _): AuthenticatedPrincipal,
     ApiPath(notification): ApiPath<Uuid>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     repository.delete_notification(user, notification).await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }

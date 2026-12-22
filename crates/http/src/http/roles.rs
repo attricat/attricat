@@ -1,4 +1,6 @@
-use axum::{Json, http::StatusCode};
+use crate::http::openapi::Created;
+use axum::Json;
+use axum::response::NoContent;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -9,26 +11,26 @@ use super::{
 };
 use crate::repository::{PermissionInfo, WorkspaceGrantTarget, WorkspaceRole};
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct RoleInput {
     code: String,
     permissions: Vec<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct DuplicateRoleInput {
     code: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct RetireRoleInput {
     replacement_role_id: Option<Uuid>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct CreatedRole {
     id: Uuid,
 }
@@ -97,11 +99,11 @@ pub(super) async fn create(
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiJson(input): ApiJson<RoleInput>,
-) -> Result<(StatusCode, Json<CreatedRole>), ApiError> {
+) -> Result<Created<CreatedRole>, ApiError> {
     let id = repository
         .create_workspace_role(actor, workspace, &input.code, &input.permissions)
         .await?;
-    Ok((StatusCode::CREATED, Json(CreatedRole { id })))
+    Ok(Created(CreatedRole { id }))
 }
 
 pub(super) async fn update(
@@ -110,11 +112,11 @@ pub(super) async fn update(
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiPath(role_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<RoleInput>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     repository
         .update_workspace_role(actor, workspace, role_id, &input.code, &input.permissions)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 pub(super) async fn duplicate(
@@ -123,11 +125,11 @@ pub(super) async fn duplicate(
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiPath(role_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<DuplicateRoleInput>,
-) -> Result<(StatusCode, Json<CreatedRole>), ApiError> {
+) -> Result<Created<CreatedRole>, ApiError> {
     let id = repository
         .duplicate_workspace_role(actor, workspace, role_id, &input.code)
         .await?;
-    Ok((StatusCode::CREATED, Json(CreatedRole { id })))
+    Ok(Created(CreatedRole { id }))
 }
 
 pub(super) async fn retire(
@@ -136,9 +138,9 @@ pub(super) async fn retire(
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiPath(role_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<RetireRoleInput>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     repository
         .retire_workspace_role(actor, workspace, role_id, input.replacement_role_id)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }

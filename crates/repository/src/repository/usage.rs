@@ -299,7 +299,7 @@ impl Meter {
 }
 
 /// One measure as clients see it. Records are a count, files are bytes.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct MeterUsage {
     pub used: i64,
     /// `None` means unlimited.
@@ -313,7 +313,7 @@ pub struct MeterUsage {
 }
 
 /// A workspace's usage against its limits.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct WorkspaceUsage {
     pub records: MeterUsage,
     pub files: MeterUsage,

@@ -55,7 +55,7 @@ attricat_domain::code_enum! {
 }
 
 /// An application an undo removes, or leaves because others need it.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct SolutionPackUndoPack {
     pub application_id: Uuid,
     pub pack_id: String,
@@ -64,7 +64,7 @@ pub struct SolutionPackUndoPack {
 }
 
 /// A definition the undo deletes.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct SolutionPackUndoResource {
     pub kind: PlanResourceKind,
     pub code: String,
@@ -72,7 +72,7 @@ pub struct SolutionPackUndoResource {
     pub changed: bool,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct SolutionPackUndoBlocker {
     pub kind: SolutionPackUndoBlockerKind,
     pub count: usize,
@@ -81,7 +81,7 @@ pub struct SolutionPackUndoBlocker {
 }
 
 /// Records the undo deletes with the pack's blueprints.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct SolutionPackUndoRecords {
     /// Sample records as the pack created them.
     pub sample: usize,
@@ -90,7 +90,7 @@ pub struct SolutionPackUndoRecords {
 }
 
 /// What undoing a pack would remove.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct SolutionPackUndoPreview {
     /// The packs to remove, in the order they go.
     pub packs: Vec<SolutionPackUndoPack>,

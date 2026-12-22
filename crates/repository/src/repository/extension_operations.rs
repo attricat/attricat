@@ -129,7 +129,7 @@ pub struct ExtensionRunFailure {
 }
 
 /// Whether a failed run has stopped or will try again.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum RunFailureState {
     /// Dead-lettered: it runs again only when someone replays it.

@@ -81,7 +81,7 @@ pub struct ModelCallUsage<'a> {
 }
 
 /// Usage summed over some rows of a month.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, FromRow)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, FromRow, schemars::JsonSchema)]
 pub struct AgentUsageTotals {
     pub runs: i64,
     pub model_calls: i64,
@@ -106,7 +106,7 @@ impl AgentUsageTotals {
     }
 }
 
-#[derive(Clone, Debug, Serialize, FromRow)]
+#[derive(Clone, Debug, Serialize, FromRow, schemars::JsonSchema)]
 pub struct AgentModelUsage {
     pub model: String,
     #[serde(flatten)]
@@ -114,7 +114,7 @@ pub struct AgentModelUsage {
     pub usage: AgentUsageTotals,
 }
 
-#[derive(Clone, Debug, Serialize, FromRow)]
+#[derive(Clone, Debug, Serialize, FromRow, schemars::JsonSchema)]
 pub struct AgentUserUsage {
     pub user_id: Uuid,
     pub display_name: Option<String>,
@@ -125,7 +125,7 @@ pub struct AgentUserUsage {
 }
 
 /// A workspace's agent usage in one month.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct AgentUsageReport {
     /// `YYYY-MM`, in UTC.
     pub month: String,

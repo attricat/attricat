@@ -7,6 +7,9 @@
 //! redirect URI per workspace keeps one workspace's provider from receiving a
 //! code meant for another's.
 
+use crate::http::openapi::JsonResponse;
+use crate::http::openapi::RedirectResponse;
+use axum::response::NoContent;
 use std::{
     collections::HashMap,
     future::Future,
@@ -21,7 +24,7 @@ use attricat_extension_manifest::extensions::is_public_destination;
 use axum::{
     Json,
     extract::State,
-    http::{HeaderMap, HeaderValue, StatusCode, header},
+    http::{HeaderMap, HeaderValue, header},
     response::{IntoResponse, Response},
 };
 use chrono::Utc;
@@ -121,7 +124,7 @@ impl StartingMetadataCache {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct StartRequest {
     /// The workspace, by its identifier.
@@ -135,18 +138,18 @@ pub(super) struct StartRequest {
     invitation_secret: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct StartResponse {
     authorization_url: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct LinkStatus {
     display_name: String,
     linked: bool,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Default, Deserialize, schemars::JsonSchema)]
 pub(super) struct CallbackQuery {
     state: Option<String>,
     code: Option<String>,
@@ -414,13 +417,13 @@ pub(super) async fn start(
     State(state): State<AppState>,
     headers: HeaderMap,
     ApiJson(input): ApiJson<StartRequest>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<StartResponse>, ApiError> {
     let started = start_sign_in(&state, &headers, input).await;
     // A sign-in that starts ends at the callback, which counts it.
     if started.is_err() {
         SignInOutcome::of(&started).count(SessionAuthMethod::Oidc);
     }
-    started
+    started.map(JsonResponse::new)
 }
 
 async fn start_sign_in(
@@ -515,13 +518,13 @@ async fn workspace_for_email(state: &AppState, email: &str) -> Result<Uuid, ApiE
     )
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct InvitationOptionsRequest {
     secret: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct InvitationOptions {
     login_identifier: String,
     /// The workspace's provider, when an invitee can accept by signing in.
@@ -567,7 +570,7 @@ pub(super) async fn link(
     State(state): State<AppState>,
     AuthenticatedSession(session): AuthenticatedSession,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<StartResponse>, ApiError> {
     super::demo::refuse_in_demo_workspace(&state, workspace_id).await?;
     settings(&state)?;
     let provider = state
@@ -585,6 +588,7 @@ pub(super) async fn link(
         None,
     )
     .await
+    .map(JsonResponse::new)
 }
 
 /// `GET /auth/oidc/link`: whether the caller can link, and already has.
@@ -613,9 +617,9 @@ pub(super) async fn link_status(
 pub(super) async fn unlink_member(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(member_id): ApiPath<Uuid>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     if repository.unlink_member_identity(member_id).await? {
-        Ok(StatusCode::NO_CONTENT)
+        Ok(NoContent)
     } else {
         Err(ApiError::not_found("linked identity"))
     }
@@ -861,7 +865,7 @@ pub(super) async fn callback(
     ApiPath(workspace_id): ApiPath<Uuid>,
     query: Result<ApiQuery<CallbackQuery>, ApiError>,
     headers: HeaderMap,
-) -> Result<Response, ApiError> {
+) -> Result<RedirectResponse, ApiError> {
     let settings = settings(&state)?.clone();
     // A query that cannot be read names no request, like one with no state.
     let query = query.map_or_else(|_| CallbackQuery::default(), |ApiQuery(query)| query);
@@ -896,5 +900,5 @@ pub(super) async fn callback(
             login_cookie("", state.session_cookie_secure, 0),
         );
     }
-    Ok(response)
+    Ok(RedirectResponse(response))
 }

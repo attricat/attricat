@@ -8,7 +8,7 @@ use uuid::Uuid;
 pub const MAX_COMMENT_LENGTH: usize = 10_000;
 pub const COMMENT_PAGE_SIZE: i64 = 30;
 
-#[derive(Debug, Serialize, FromRow)]
+#[derive(Debug, Serialize, FromRow, schemars::JsonSchema)]
 pub struct RecordComment {
     pub id: Uuid,
     pub author_user_id: Uuid,

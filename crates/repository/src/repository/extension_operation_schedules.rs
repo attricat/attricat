@@ -27,7 +27,7 @@ pub struct CreateExtensionOperationSchedule {
     pub interval_seconds: i32,
 }
 
-#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct ExtensionOperationSchedule {
     pub id: Uuid,
     pub extension_id: String,

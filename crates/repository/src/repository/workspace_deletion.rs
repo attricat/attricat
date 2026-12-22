@@ -131,7 +131,7 @@ pub const NOT_OBJECT_KEY_COLUMNS: &[(&str, &str)] = &[
 ];
 
 /// A deletion as the operator sees it.
-#[derive(Debug, Serialize, sqlx::FromRow)]
+#[derive(Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct WorkspaceDeletion {
     #[sqlx(rename = "id")]
     pub workspace_id: Uuid,

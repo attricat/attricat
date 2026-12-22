@@ -1,6 +1,8 @@
 //! Stored client modules, development builds and extension-produced downloads.
 
 use super::*;
+use crate::http::openapi::FileResponse;
+use axum::response::NoContent;
 
 /// Extension-chosen media must never run as active content on the API origin.
 pub(in super::super) const SANDBOXED_CONTENT_POLICY: &str = "sandbox; default-src 'none'";
@@ -74,7 +76,7 @@ pub(in super::super) async fn dev_artifact(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(extension_id): ApiPath<String>,
     bundle: Bytes,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     if !state.devtools_enabled {
         return Err(ApiError::not_found("extension development build"));
     }
@@ -88,7 +90,7 @@ pub(in super::super) async fn dev_artifact(
     repository
         .record_extension_dev_artifact(release_id, &revision)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 /// Stores a development build beside its release and returns its revision,
@@ -125,7 +127,7 @@ pub(in super::super) async fn dev_server_artifact(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(extension_id): ApiPath<String>,
     component: Bytes,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     if !state.devtools_enabled {
         return Err(ApiError::not_found("extension development build"));
     }
@@ -139,7 +141,7 @@ pub(in super::super) async fn dev_server_artifact(
     repository
         .record_extension_dev_server_artifact(release_id, &revision)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 pub(in super::super) async fn artifact(
@@ -147,12 +149,14 @@ pub(in super::super) async fn artifact(
     ScopedRepository(repository): ScopedRepository,
     ApiPath((extension_id, contribution_id)): ApiPath<(String, String)>,
     request_headers: HeaderMap,
-) -> Result<Response, ApiError> {
+) -> Result<FileResponse, ApiError> {
     let contribution = repository
         .client_extension_contribution(&extension_id, &contribution_id)
         .await
         .map_err(ApiError::from)?;
-    contribution_module_response(&state, &request_headers, contribution).await
+    contribution_module_response(&state, &request_headers, contribution)
+        .await
+        .map(FileResponse)
 }
 
 /// A contribution's stored client module.
@@ -203,12 +207,14 @@ pub(in super::super) async fn configuration_editor_artifact(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(extension_id): ApiPath<String>,
     request_headers: HeaderMap,
-) -> Result<Response, ApiError> {
+) -> Result<FileResponse, ApiError> {
     let editor = repository
         .extension_configuration_editor(&extension_id)
         .await?
         .ok_or_else(|| ApiError::not_found("extension configuration editor"))?;
-    contribution_module_response(&state, &request_headers, editor).await
+    contribution_module_response(&state, &request_headers, editor)
+        .await
+        .map(FileResponse)
 }
 
 /// A stored client module, revalidated against its release-scoped `tag`.

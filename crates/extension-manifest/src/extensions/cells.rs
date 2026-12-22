@@ -7,7 +7,7 @@ use super::*;
 /// selectors from an extension.
 /// How the host shows an attribute value in an Explorer table column that
 /// names this cell. The host renders it; no extension code runs per cell.
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CellDeclaration {
     /// Scalar value types a column using this cell may show.
@@ -19,7 +19,7 @@ pub struct CellDeclaration {
 }
 
 /// The type of a value a table column passes as a cell prop.
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum CellProp {
     Integer {
@@ -35,7 +35,7 @@ pub enum CellProp {
 
 /// A host-owned way to show a value. Each setting is a literal or names a
 /// prop the column passes.
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum CellDisplay {
     /// Each numeric value in the viewer's locale, right-aligned, with a fixed
@@ -49,14 +49,14 @@ pub enum CellDisplay {
 }
 
 /// A display setting: a literal, or the value of a declared prop.
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum CellSetting<T> {
     Prop(CellPropReference),
     Value(T),
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CellPropReference {
     pub prop: String,
@@ -198,7 +198,7 @@ impl CellDeclaration {
 /// An input control a blueprint field may use in place of the default one
 /// for its value type. The extension's native UI draws it with UI kit
 /// components; the host owns the label, errors and saving.
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EditorDeclaration {
     /// Scalar value types a field using this editor may have.

@@ -2,13 +2,19 @@
 //! routes bypass member authorization and carry their own bearer check. They
 //! do not exist unless the deployment configures an operator token.
 
+use crate::http::openapi::{ACCEPTED, Accepted, CREATED, FileResponse, JsonResponse};
+use aide::axum::{
+    ApiRouter,
+    routing::{delete, get, post, put},
+};
+use axum::response::IntoResponse as _;
+use axum::response::NoContent;
 use axum::{
     Json, Router,
     extract::{Request, State},
     http::{HeaderMap, StatusCode},
     middleware::{self, Next},
     response::Response,
-    routing::{delete, get, post, put},
 };
 use chrono::{Duration, Utc};
 use serde::{Deserialize, Serialize};
@@ -63,106 +69,113 @@ impl OperatorToken {
     }
 }
 
+/// The operator API, behind the operator token.
 pub(super) fn routes(state: AppState) -> Router<AppState> {
-    Router::new()
-        .route("/operator/workspaces", get(list_workspaces))
-        .route(
+    super::openapi::routes_without_description(documented_routes())
+        .route_layer(middleware::from_fn_with_state(state, require_operator))
+}
+
+/// The operator routes without their token check, as the API description
+/// reads them.
+pub(super) fn documented_routes() -> ApiRouter<AppState> {
+    ApiRouter::new()
+        .api_route("/operator/workspaces", get(list_workspaces))
+        .api_route(
             "/operator/workspaces/{workspace_id}",
             put(put_workspace)
                 .get(get_workspace)
                 .delete(delete_workspace),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/suspend",
             post(suspend_workspace),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/resume",
             post(resume_workspace),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/deletion",
             get(get_workspace_deletion),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/owner-invitation",
             post(replace_owner_invitation),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/agent-budget",
             get(get_agent_budget).put(put_agent_budget),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/agent-usage",
             get(get_agent_usage),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/controls",
             get(get_workspace_controls).put(put_workspace_controls),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/sample-accounts",
             get(get_sample_accounts)
                 .put(put_sample_accounts)
                 .delete(delete_sample_accounts),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/demo-reset",
             post(operator_solution_packs::reset_demo),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/members/{user_id}/two-step",
             delete(reset_member_two_step),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/sign-in-domains",
             get(get_sign_in_domains).put(put_sign_in_domains),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/usage-limits",
             put(put_usage_limits),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/billing-contact",
             put(put_billing_contact),
         )
-        .route("/operator/accounts/erase", post(erase_account))
-        .route(
+        .api_route("/operator/accounts/erase", post(erase_account))
+        .api_route(
             "/operator/solution-packs/catalog",
             get(operator_solution_packs::catalog),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/solution-pack-installs",
             post(operator_solution_packs::create_install),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/solution-pack-installs/{install_id}",
             get(operator_solution_packs::get_install),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/solution-pack-installs/{install_id}/abandon",
             post(operator_solution_packs::abandon_install),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/identity-provider",
             get(get_identity_provider)
                 .put(put_identity_provider)
                 .patch(patch_identity_provider)
                 .delete(delete_identity_provider),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/exports",
             get(list_workspace_exports).post(start_workspace_export),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/exports/{export_id}",
             get(get_workspace_export),
         )
-        .route(
+        .api_route(
             "/operator/workspaces/{workspace_id}/exports/{export_id}/download",
             get(download_workspace_export),
         )
-        .route_layer(middleware::from_fn_with_state(state, require_operator))
 }
 
 async fn require_operator(
@@ -182,7 +195,7 @@ async fn require_operator(
     Ok(next.run(request).await)
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct PutWorkspaceRequest {
     name: String,
@@ -191,7 +204,7 @@ struct PutWorkspaceRequest {
     owner_display_name: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct ReplaceOwnerInvitationRequest {
     owner_email: Option<String>,
@@ -204,7 +217,7 @@ async fn put_workspace(
     State(state): State<AppState>,
     ApiPath(workspace_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<PutWorkspaceRequest>,
-) -> Result<(StatusCode, Json<OperatorWorkspace>), ApiError> {
+) -> Result<JsonResponse<OperatorWorkspace, CREATED>, ApiError> {
     let name = input.name.trim();
     if name.is_empty() || name.chars().count() > WORKSPACE_NAME_MAX_CHARS {
         return Err(ApiError::invalid_input(format!(
@@ -235,7 +248,9 @@ async fn put_workspace(
     } else {
         StatusCode::OK
     };
-    Ok((status, Json(load_workspace(&state, workspace_id).await?)))
+    Ok(JsonResponse::new(
+        (status, Json(load_workspace(&state, workspace_id).await?)).into_response(),
+    ))
 }
 
 async fn get_workspace(
@@ -248,7 +263,7 @@ async fn get_workspace(
 async fn list_workspaces(
     State(state): State<AppState>,
     ApiQuery(page): ApiQuery<ArrayPage>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<Vec<OperatorWorkspace>>, ApiError> {
     let (limit, offset) = page.bounds()?;
     Ok(array_response(
         state
@@ -262,7 +277,7 @@ async fn list_workspaces(
 /// Every field is required, so a request that names only some cannot reset
 /// the others by leaving them out: `extension_allowlist` is `null` for no
 /// allowlist or an array of extension IDs.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct PutWorkspaceControlsRequest {
     #[serde(deserialize_with = "Option::deserialize")]
@@ -305,7 +320,7 @@ async fn put_workspace_controls(
     ))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct PutSampleAccountsRequest {
     /// The shared password; left out, a new one is generated. It is
@@ -394,12 +409,12 @@ async fn get_sample_accounts(
 async fn delete_sample_accounts(
     State(state): State<AppState>,
     ApiPath(workspace_id): ApiPath<Uuid>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     state
         .repository
         .withdraw_workspace_sample_accounts(workspace_id)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 /// Sends a new invitation while the workspace has no owner, optionally to a
@@ -427,7 +442,7 @@ async fn replace_owner_invitation(
 }
 
 /// The workspace's limits; a missing or `null` limit is unlimited.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct PutUsageLimitsRequest {
     #[serde(default)]
@@ -462,7 +477,7 @@ async fn put_usage_limits(
 
 /// The field is required, so that leaving it out cannot clear the contact by
 /// accident: `null` names nobody.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct PutBillingContactRequest {
     #[serde(deserialize_with = "Option::deserialize")]
@@ -490,11 +505,11 @@ async fn put_billing_contact(
 async fn start_workspace_export(
     State(state): State<AppState>,
     ApiPath(workspace_id): ApiPath<Uuid>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<WorkspaceExport, ACCEPTED>, ApiError> {
     let repository = workspace_repository(&state, workspace_id).await?;
-    Ok(workspace_exports::started(
+    Ok(JsonResponse::new(workspace_exports::started(
         repository.start_workspace_export(None).await?,
-    ))
+    )))
 }
 
 async fn list_workspace_exports(
@@ -517,9 +532,11 @@ async fn download_workspace_export(
     State(state): State<AppState>,
     ApiPath((workspace_id, export_id)): ApiPath<(Uuid, Uuid)>,
     headers: HeaderMap,
-) -> Result<Response, ApiError> {
+) -> Result<FileResponse, ApiError> {
     let repository = workspace_repository(&state, workspace_id).await?;
-    workspace_exports::serve(&state, &repository, export_id, true, &headers).await
+    workspace_exports::serve(&state, &repository, export_id, true, &headers)
+        .await
+        .map(FileResponse)
 }
 
 /// A repository for a workspace that exists, because the operator's path is
@@ -536,7 +553,7 @@ pub(super) async fn workspace_repository(
 }
 
 /// A workspace's monthly agent token budget; `null` is unlimited.
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct AgentBudget {
     /// Required, so that a request that forgets it cannot lift the budget.
@@ -605,12 +622,12 @@ async fn resume_workspace(
 async fn delete_workspace(
     State(state): State<AppState>,
     ApiPath(workspace_id): ApiPath<Uuid>,
-) -> Result<(StatusCode, Json<WorkspaceDeletion>), ApiError> {
+) -> Result<Accepted<WorkspaceDeletion>, ApiError> {
     let deletion = state
         .repository
         .request_workspace_deletion(workspace_id, state.bootstrap_workspace_id)
         .await?;
-    Ok((StatusCode::ACCEPTED, Json(deletion)))
+    Ok(Accepted(deletion))
 }
 
 async fn get_workspace_deletion(
@@ -654,12 +671,12 @@ async fn patch_identity_provider(
 async fn delete_identity_provider(
     State(state): State<AppState>,
     ApiPath(workspace_id): ApiPath<Uuid>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     let repository = workspace_repository(&state, workspace_id).await?;
     delete_provider(&repository).await
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct SignInDomains {
     /// Email domains whose people sign on through this workspace's provider.
@@ -671,22 +688,22 @@ struct SignInDomains {
 async fn reset_member_two_step(
     State(state): State<AppState>,
     ApiPath((workspace_id, user_id)): ApiPath<(Uuid, Uuid)>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     workspace_repository(&state, workspace_id)
         .await?
         .reset_member_two_step(user_id)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct EraseAccountRequest {
     email: String,
 }
 
 /// What erasing an account left for the operator to settle.
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 struct ErasedAccount {
     /// Workspaces whose billing contact was the erased account's address.
     /// Their billing still names the person, outside Attricat.

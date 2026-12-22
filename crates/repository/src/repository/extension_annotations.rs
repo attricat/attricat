@@ -35,7 +35,7 @@ const RESERVED_NAMESPACES: &[&str] = &["attricat", SAMPLE_SYSTEM_TAG, "catalog",
 /// A bounded, explicit patch of one extension's annotation namespace. Setting
 /// a key replaces that key's whole JSON value; JSON `null` is a valid value,
 /// so removals are listed separately.
-#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ExtensionAnnotationPatch {
     #[serde(default)]
@@ -53,7 +53,7 @@ pub struct ExtensionAnnotationPatch {
 }
 
 /// One extension's view of its own annotations on a record.
-#[derive(Clone, Debug, Default, Serialize, PartialEq)]
+#[derive(Clone, Debug, Default, Serialize, PartialEq, schemars::JsonSchema)]
 pub struct ExtensionAnnotations {
     pub tags: Vec<String>,
     pub metadata: Map<String, Value>,
@@ -61,7 +61,7 @@ pub struct ExtensionAnnotations {
 }
 
 /// Operator inventory of a namespace before or after it is claimed.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct ExtensionAnnotationNamespace {
     pub extension_id: String,
     pub claimed: bool,

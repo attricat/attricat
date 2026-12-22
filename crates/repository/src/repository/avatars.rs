@@ -10,7 +10,7 @@ pub const AVATAR_VARIANT_KIND: &str = "avatar";
 /// The caller's own avatar, including one still being processed, so the
 /// uploader can follow its progress. Other people's avatars are exposed only
 /// once ready, as a bare file id.
-#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct OwnAvatar {
     pub file_id: Uuid,
     pub status: String,

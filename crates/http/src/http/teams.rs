@@ -1,4 +1,6 @@
-use axum::{Json, http::StatusCode};
+use crate::http::openapi::Created;
+use axum::Json;
+use axum::response::NoContent;
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -9,7 +11,7 @@ use super::{
 };
 use crate::repository::{DirectoryUserProfile, Team, WorkspaceDirectory};
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct CreateTeamRequest {
     code: String,
@@ -18,7 +20,7 @@ pub(super) struct CreateTeamRequest {
     member_user_ids: Vec<Uuid>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct UpdateTeamRequest {
     name: Option<String>,
@@ -47,11 +49,11 @@ pub(super) async fn list(
 pub(super) async fn create(
     ScopedRepository(repository): ScopedRepository,
     ApiJson(input): ApiJson<CreateTeamRequest>,
-) -> Result<(StatusCode, Json<Team>), ApiError> {
+) -> Result<Created<Team>, ApiError> {
     let team = repository
         .create_team(&input.code, &input.name, &input.member_user_ids)
         .await?;
-    Ok((StatusCode::CREATED, Json(team)))
+    Ok(Created(team))
 }
 
 pub(super) async fn update(
@@ -69,7 +71,7 @@ pub(super) async fn update(
 pub(super) async fn delete(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     repository.delete_team(id).await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }

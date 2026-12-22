@@ -6,7 +6,10 @@
 //! Requests with `scope=own` (all extension frame requests) see only the
 //! caller's own runs.
 
-use axum::{Json, extract::State, http::StatusCode, response::Response};
+use crate::http::openapi::Accepted;
+use crate::http::openapi::FileResponse;
+use axum::response::NoContent;
+use axum::{Json, extract::State};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
@@ -33,7 +36,7 @@ use attricat_domain::permissions::Permission;
 /// The frame never supplies a workspace, actor or installation; the host
 /// derives those from the session and the resolved contribution. The
 /// selection comes from the host-owned outlet context captured by the parent.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct StartInteractiveRequest {
     release_id: Uuid,
@@ -46,7 +49,7 @@ pub(super) struct StartInteractiveRequest {
     input_file_id: Option<Uuid>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct SelectionRequest {
     blueprint_id: Uuid,
@@ -55,17 +58,17 @@ pub(super) struct SelectionRequest {
     record_ids: Vec<Uuid>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct RunListQuery {
     extension_id: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct StartRunResponse {
     run_id: Uuid,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct RunDetailResponse {
     #[serde(flatten)]
     run: RunResponse,
@@ -75,7 +78,7 @@ pub(super) struct RunDetailResponse {
 /// Which runs a request may address. Extension frames send `scope=own`
 /// through the browser broker: a frame acts for the signed-in user and never
 /// sees another user's run, even when that user is an operator.
-#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum RunScope {
     /// The caller's own runs, and every run for `extensions.manage` holders.
@@ -85,7 +88,7 @@ pub(super) enum RunScope {
     Own,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct RunScopeQuery {
     #[serde(default)]
     scope: RunScope,
@@ -149,7 +152,7 @@ async fn visible_run(
 }
 
 /// A run with whether the signed-in user started it.
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct RunResponse {
     #[serde(flatten)]
     run: InteractiveRun,
@@ -175,7 +178,7 @@ pub(super) async fn start(
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiPath((extension_id, contribution_id)): ApiPath<(String, String)>,
     ApiJson(input): ApiJson<StartInteractiveRequest>,
-) -> Result<(StatusCode, Json<StartRunResponse>), ApiError> {
+) -> Result<Accepted<StartRunResponse>, ApiError> {
     if input.operation_id.len() > MAX_EXTENSION_IDENTIFIER_BYTES {
         return Err(ApiError::invalid_input(
             "invalid extension operation request".into(),
@@ -283,7 +286,7 @@ pub(super) async fn start(
             RepositoryError::ActorNotAuthorized => ApiError::forbidden(),
             error => error.into(),
         })?;
-    Ok((StatusCode::ACCEPTED, Json(StartRunResponse { run_id })))
+    Ok(Accepted(StartRunResponse { run_id }))
 }
 
 /// The signed-in user's own recent interactive runs whose selection they can
@@ -335,7 +338,7 @@ pub(super) async fn cancel(
     workspace: ActiveWorkspace,
     ApiPath(run_id): ApiPath<Uuid>,
     ApiQuery(query): ApiQuery<RunScopeQuery>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     // The initiator may always stop their own run: cancelling reveals nothing
     // about the selection, and a run continues for members still readable
     // after the initiator loses access to one of them.
@@ -364,7 +367,7 @@ pub(super) async fn cancel(
     };
     // The run may finish between the read and the cancellation.
     if run.can_cancel && repository.cancel_extension_operation(run_id).await? {
-        Ok(StatusCode::NO_CONTENT)
+        Ok(NoContent)
     } else {
         Err(ApiError::conflict(
             "extension run can no longer be cancelled",
@@ -397,7 +400,7 @@ pub(super) async fn download(
     workspace: ActiveWorkspace,
     ApiPath((run_id, artifact_id)): ApiPath<(Uuid, Uuid)>,
     ApiQuery(query): ApiQuery<RunScopeQuery>,
-) -> Result<Response, ApiError> {
+) -> Result<FileResponse, ApiError> {
     visible_run(
         &state,
         &repository,
@@ -437,6 +440,7 @@ pub(super) async fn download(
         ),
         super::conditional::NO_STORE,
     )
+    .map(FileResponse)
 }
 
 /// Operator inventory of an extension's annotation namespace.

@@ -43,7 +43,7 @@ struct CatalogIndexEntry {
 }
 
 /// A pack's name in each language of the web app.
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PackNames {
     pub en: String,

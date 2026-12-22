@@ -1,8 +1,13 @@
 //! Operation runs, schedules, connector jobs and their output.
 
 use super::*;
+use crate::http::openapi::AcceptedResponse;
+use crate::http::openapi::FileResponse;
+use crate::http::openapi::{Accepted, Created};
+use axum::response::IntoResponse as _;
+use axum::response::NoContent;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(in super::super) struct StartOperationRequest {
     operation_id: String,
@@ -14,7 +19,7 @@ pub(in super::super) struct StartOperationRequest {
     idempotency_key: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(in super::super) struct CreateScheduleRequest {
     operation_id: String,
@@ -26,14 +31,14 @@ pub(in super::super) struct CreateScheduleRequest {
     interval_seconds: i32,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(in super::super) struct UpdateScheduleRequest {
     enabled: bool,
     interval_seconds: i32,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(in super::super) struct OperationRunResponse {
     id: Uuid,
     schedule_id: Option<Uuid>,
@@ -83,7 +88,7 @@ pub(in super::super) async fn start_operation(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(extension_id): ApiPath<String>,
     ApiJson(input): ApiJson<StartOperationRequest>,
-) -> Result<(StatusCode, Json<Value>), ApiError> {
+) -> Result<Accepted<Value>, ApiError> {
     if input.operation_id.len() > MAX_EXTENSION_IDENTIFIER_BYTES {
         return Err(ApiError::invalid_input(
             "invalid extension operation request".into(),
@@ -125,14 +130,14 @@ pub(in super::super) async fn start_operation(
             configuration_snapshot: None,
         })
         .await?;
-    Ok((StatusCode::ACCEPTED, Json(json!({"id": id}))))
+    Ok(Accepted(json!({"id": id})))
 }
 
 pub(in super::super) async fn create_operation_schedule(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(extension_id): ApiPath<String>,
     ApiJson(input): ApiJson<CreateScheduleRequest>,
-) -> Result<(StatusCode, Json<ExtensionOperationSchedule>), ApiError> {
+) -> Result<Created<ExtensionOperationSchedule>, ApiError> {
     let release = repository
         .installed_extension(&extension_id)
         .await?
@@ -148,10 +153,10 @@ pub(in super::super) async fn create_operation_schedule(
             interval_seconds: input.interval_seconds,
         })
         .await?;
-    Ok((StatusCode::CREATED, Json(schedule)))
+    Ok(Created(schedule))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(in super::super) struct RunConnectorJobRequest {
     idempotency_key: String,
@@ -172,11 +177,11 @@ pub(in super::super) async fn run_blueprint_connector_job(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<RunConnectorJobRequest>,
-) -> Result<(StatusCode, Json<Value>), ApiError> {
+) -> Result<Accepted<Value>, ApiError> {
     let runs = repository
         .run_blueprint_connector_job(id, &input.idempotency_key)
         .await?;
-    Ok((StatusCode::ACCEPTED, Json(json!({"run_ids":runs}))))
+    Ok(Accepted(json!({"run_ids":runs})))
 }
 
 pub(in super::super) async fn list_operation_schedules(
@@ -224,9 +229,9 @@ pub(in super::super) async fn get_operation_run(
 pub(in super::super) async fn cancel_operation(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     if repository.cancel_extension_operation(id).await? {
-        Ok(StatusCode::NO_CONTENT)
+        Ok(NoContent)
     } else {
         Err(ApiError::not_found("extension operation run"))
     }
@@ -235,7 +240,7 @@ pub(in super::super) async fn cancel_operation(
 pub(in super::super) async fn replay_operation(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<AcceptedResponse, ApiError> {
     let replayed =
         repository
             .replay_extension_operation(id)
@@ -247,13 +252,13 @@ pub(in super::super) async fn replay_operation(
                 error => error.into(),
             })?;
     if replayed {
-        Ok(StatusCode::ACCEPTED)
+        Ok(AcceptedResponse(StatusCode::ACCEPTED.into_response()))
     } else {
         Err(ApiError::not_found("dead-lettered extension operation run"))
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(in super::super) struct OperationArtifactResponse {
     id: Uuid,
     media_type: String,
@@ -304,7 +309,7 @@ pub(in super::super) async fn download_operation_artifact(
     State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
     ApiPath((run_id, artifact_id)): ApiPath<(Uuid, Uuid)>,
-) -> Result<Response, ApiError> {
+) -> Result<FileResponse, ApiError> {
     let artifact = repository
         .completed_extension_operation_artifact(run_id, artifact_id)
         .await?;
@@ -333,5 +338,5 @@ pub(in super::super) async fn download_operation_artifact(
             })?,
         );
     }
-    Ok(response)
+    Ok(FileResponse(response))
 }

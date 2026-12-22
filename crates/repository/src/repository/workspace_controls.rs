@@ -53,7 +53,17 @@ macro_rules! extension_allowlist_admits {
 pub(crate) use extension_allowlist_admits;
 
 /// The operator's switches for one workspace.
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, sqlx::FromRow)]
+#[derive(
+    Clone,
+    Debug,
+    Default,
+    Deserialize,
+    Eq,
+    PartialEq,
+    Serialize,
+    sqlx::FromRow,
+    schemars::JsonSchema,
+)]
 pub struct WorkspaceControls {
     /// The extension IDs the workspace may install, enable and run, sorted;
     /// `None` allows every extension the deployment allows.

@@ -33,7 +33,7 @@ fn secret_context(workspace_id: Uuid) -> String {
 }
 
 /// A provider as administrators see it: never its secret.
-#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct IdentityProvider {
     pub issuer: String,
     pub client_id: String,

@@ -138,6 +138,28 @@ errors by it, so a code is part of the API contract:
 - Give a failure the web UI can trigger its own code. `invalid_input` is for
   malformed requests the UI already prevents.
 
+## API description
+
+`contracts/openapi.json` describes every route of the member and operator
+APIs, and the docs site renders it as the operation reference. It is generated
+from the routes themselves, so it changes with the code:
+
+- Add a route with `.api_route(...)` in `crates/http/src/http/routes.rs` (or
+  `operator.rs`). Its extractors describe the request and its return type the
+  responses, so request, query, path-struct and response types derive
+  `schemars::JsonSchema`.
+- Return a type that states the response: `Json<T>` for `200`, `Created<T>`,
+  `Accepted<T>` and axum's `NoContent` for `201`, `202` and `204`,
+  `JsonResponse<T>` for JSON a handler assembles itself, `FileResponse` for
+  other content, and `EventStream` for server-sent events. A bare
+  `StatusCode`, a status tuple or a `Response` compiles but leaves the
+  success response out of the description.
+- Tags, operation identifiers, default summaries, path-parameter names and
+  the credential an operation takes are derived from the route in
+  `crates/http/src/http/openapi/document.rs`.
+- Run `just contracts` after changing a route or a type it uses;
+  `openapi_contract_is_current` fails while the file is stale.
+
 ## Blueprint migration policy
 
 Every blueprint authoring option has a migration policy: what happens to

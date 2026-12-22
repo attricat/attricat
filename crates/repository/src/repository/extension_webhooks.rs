@@ -50,7 +50,7 @@ fn new_webhook_token() -> Result<(String, [u8; 32]), RepositoryError> {
 }
 
 /// An endpoint as operators see it: never its token.
-#[derive(Clone, Debug, FromRow, Serialize)]
+#[derive(Clone, Debug, FromRow, Serialize, schemars::JsonSchema)]
 pub struct ExtensionWebhookEndpoint {
     pub id: Uuid,
     pub extension_id: String,

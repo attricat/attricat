@@ -1,9 +1,14 @@
+use super::openapi::{CREATED, JsonResponse};
+use crate::http::openapi::Created;
+use crate::repository::{
+    SolutionPackApplication, SolutionPackApplicationSummary, SolutionPackCheckRun,
+    SolutionPackCheckRunSummary,
+};
 use axum::{
-    Json,
     body::to_bytes,
     extract::{FromRequest, Multipart, Request, State},
     http::{HeaderMap, StatusCode, header},
-    response::{IntoResponse, Response},
+    response::IntoResponse,
 };
 use bytes::Bytes;
 use serde::{Deserialize, Serialize};
@@ -34,7 +39,7 @@ use crate::{
     },
 };
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct InspectionResponse {
     archive_sha256: String,
     manifest: ManifestSummary,
@@ -47,7 +52,7 @@ pub(super) struct InspectionResponse {
     warnings: Vec<&'static str>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 struct SampleDataInspectionSummary {
     key: String,
     classification: &'static str,
@@ -58,7 +63,7 @@ struct SampleDataInspectionSummary {
     canonical_sha256: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 struct ManifestSummary {
     manifest_version: u32,
     id: String,
@@ -68,19 +73,19 @@ struct ManifestSummary {
     attricat: AttricatSummary,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 struct AttricatSummary {
     host_api: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 struct ResourceSummaries {
     blueprints: Vec<BlueprintSummary>,
     workspace_settings: Vec<WorkspaceSettingSummary>,
     presentation_assets: Vec<PresentationAssetSummary>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 struct PresentationAssetSummary {
     key: String,
     purpose: String,
@@ -94,7 +99,7 @@ struct PresentationAssetSummary {
     height: Option<u32>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 struct BlueprintSummary {
     key: String,
     code: String,
@@ -103,13 +108,13 @@ struct BlueprintSummary {
     includes: Vec<BlueprintIncludeSummary>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 struct BlueprintIncludeSummary {
     alias: String,
     key: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 struct WorkspaceSettingSummary {
     key: String,
     required: bool,
@@ -118,7 +123,7 @@ struct WorkspaceSettingSummary {
     entry_count: usize,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 struct ExtensionRequirementSummary {
     key: String,
     id: String,
@@ -127,13 +132,13 @@ struct ExtensionRequirementSummary {
     configuration_template: Option<ConfigurationTemplateSummary>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 struct ConfigurationTemplateSummary {
     path: String,
     sha256: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 struct GuidanceInspectionSummary {
     readme_bytes: Option<usize>,
     release_notes_bytes: Option<usize>,
@@ -141,7 +146,7 @@ struct GuidanceInspectionSummary {
     checks: Vec<CheckInspectionSummary>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 struct CheckInspectionSummary {
     key: String,
     title: String,
@@ -164,7 +169,7 @@ pub(super) async fn inspect(
     ScopedRepository(_repository): ScopedRepository,
     headers: HeaderMap,
     ApiBytes(archive): ApiBytes,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<InspectionResponse>, ApiError> {
     require_zstd(&headers)?;
 
     let pack = unpack_solution_pack(archive).await?;
@@ -297,7 +302,7 @@ pub(super) async fn inspect(
     inspection_json(&response)
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct CreatePlanQuery {
     prefix: String,
@@ -314,7 +319,7 @@ pub(super) async fn create_plan(
     ScopedRepository(repository): ScopedRepository,
     ApiQuery(query): ApiQuery<CreatePlanQuery>,
     request: Request,
-) -> Result<(StatusCode, Json<SolutionPackPlan>), ApiError> {
+) -> Result<Created<SolutionPackPlan>, ApiError> {
     let (archive, mappings, asset_mappings, context_mappings) = parse_plan_request(request).await?;
     let pack = unpack_solution_pack(archive).await?;
     let official_extensions = resolve_official_extensions(
@@ -340,7 +345,7 @@ pub(super) async fn create_plan(
             state.object_store.as_ref(),
         )
         .await?;
-    Ok((StatusCode::CREATED, Json(plan)))
+    Ok(Created(plan))
 }
 
 async fn parse_plan_request(
@@ -528,7 +533,7 @@ pub(super) async fn apply_plan(
     State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
     ApiPath(plan_id): ApiPath<Uuid>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<SolutionPackApplication>, ApiError> {
     // Demo visitors share the workspace and cannot undo what a pack adds.
     super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     // Extensions come first: reviewed steps may reference their contributions.
@@ -562,7 +567,7 @@ pub(super) fn extension_error(error: SolutionPackExtensionError) -> ApiError {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ListApplicationsQuery {
     limit: Option<i64>,
@@ -586,7 +591,7 @@ impl ListApplicationsQuery {
 pub(super) async fn list_applications(
     ScopedRepository(repository): ScopedRepository,
     ApiQuery(query): ApiQuery<ListApplicationsQuery>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<Vec<SolutionPackApplicationSummary>>, ApiError> {
     let (limit, offset) = query.bounds()?;
     let applications = repository
         .list_solution_pack_applications(limit, offset)
@@ -597,7 +602,7 @@ pub(super) async fn list_applications(
 pub(super) async fn get_application(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(application_id): ApiPath<Uuid>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<SolutionPackApplication>, ApiError> {
     let application = repository
         .get_solution_pack_application(application_id)
         .await?
@@ -609,7 +614,7 @@ pub(super) async fn abandon_application(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(application_id): ApiPath<Uuid>,
     ApiBytes(body): ApiBytes,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<SolutionPackApplication>, ApiError> {
     require_empty_body(&body, "solution-pack abandonment")?;
     let application = repository
         .abandon_solution_pack_application(application_id)
@@ -621,19 +626,19 @@ pub(super) async fn rerun_checks(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(application_id): ApiPath<Uuid>,
     ApiBytes(body): ApiBytes,
-) -> Result<(StatusCode, Response), ApiError> {
+) -> Result<JsonResponse<SolutionPackCheckRun, CREATED>, ApiError> {
     require_empty_body(&body, "solution-pack check rerun")?;
     let run = repository
         .rerun_solution_pack_checks(application_id)
         .await?;
-    Ok((StatusCode::CREATED, check_json(&run)?))
+    Ok(check_json(&run)?.with_status())
 }
 
 pub(super) async fn list_check_runs(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(application_id): ApiPath<Uuid>,
     ApiQuery(query): ApiQuery<ListApplicationsQuery>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<Vec<SolutionPackCheckRunSummary>>, ApiError> {
     let (limit, offset) = query.bounds()?;
     let runs = repository
         .list_solution_pack_check_runs(application_id, limit, offset)
@@ -644,7 +649,7 @@ pub(super) async fn list_check_runs(
 pub(super) async fn get_check_run(
     ScopedRepository(repository): ScopedRepository,
     ApiPath((application_id, run_id)): ApiPath<(Uuid, Uuid)>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<SolutionPackCheckRun>, ApiError> {
     let run = repository
         .get_solution_pack_check_run(application_id, run_id)
         .await?
@@ -655,7 +660,7 @@ pub(super) async fn get_check_run(
 pub(super) async fn get_plan(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(plan_id): ApiPath<Uuid>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<SolutionPackPlan>, ApiError> {
     let plan = repository
         .get_solution_pack_plan(plan_id)
         .await?
@@ -672,7 +677,9 @@ fn require_zstd(headers: &HeaderMap) -> Result<(), ApiError> {
 
 /// The inspection summary is derived from the uploaded archive, so an
 /// oversized one is the client's input problem.
-fn inspection_json(response: &InspectionResponse) -> Result<Response, ApiError> {
+fn inspection_json(
+    response: &InspectionResponse,
+) -> Result<JsonResponse<InspectionResponse>, ApiError> {
     bounded_json(
         response,
         MAX_SOLUTION_PACK_INSPECTION_RESPONSE_BYTES,
@@ -684,7 +691,7 @@ fn inspection_json(response: &InspectionResponse) -> Result<Response, ApiError> 
 
 // The remaining guards cover server-stored state (possibly after a committed
 // mutation), so exceeding them is a server fault rather than a client error.
-fn application_json(response: &impl Serialize) -> Result<Response, ApiError> {
+fn application_json<T: Serialize>(response: &T) -> Result<JsonResponse<T>, ApiError> {
     bounded_json(
         response,
         MAX_SOLUTION_PACK_PLAN_RESPONSE_BYTES,
@@ -692,7 +699,7 @@ fn application_json(response: &impl Serialize) -> Result<Response, ApiError> {
     )
 }
 
-fn check_json(response: &impl Serialize) -> Result<Response, ApiError> {
+fn check_json<T: Serialize>(response: &T) -> Result<JsonResponse<T>, ApiError> {
     bounded_json(
         response,
         MAX_SOLUTION_PACK_CHECK_RUN_RESPONSE_BYTES,
@@ -700,7 +707,7 @@ fn check_json(response: &impl Serialize) -> Result<Response, ApiError> {
     )
 }
 
-fn plan_json(response: &SolutionPackPlan) -> Result<Response, ApiError> {
+fn plan_json(response: &SolutionPackPlan) -> Result<JsonResponse<SolutionPackPlan>, ApiError> {
     bounded_json(
         response,
         MAX_SOLUTION_PACK_PLAN_RESPONSE_BYTES,
@@ -709,17 +716,19 @@ fn plan_json(response: &SolutionPackPlan) -> Result<Response, ApiError> {
 }
 
 /// Encodes `response` once, refusing it when the JSON exceeds `limit`.
-fn bounded_json(
-    response: &impl Serialize,
+fn bounded_json<T: Serialize>(
+    response: &T,
     limit: usize,
     exceeded: ApiError,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<T>, ApiError> {
     let response_bytes = serde_json::to_vec(response)
         .map_err(|_| ApiError::internal("solution-pack response could not be encoded"))?;
     if response_bytes.len() > limit {
         return Err(exceeded);
     }
-    Ok(([(header::CONTENT_TYPE, "application/json")], response_bytes).into_response())
+    Ok(JsonResponse::new(
+        ([(header::CONTENT_TYPE, "application/json")], response_bytes).into_response(),
+    ))
 }
 
 /// Commands that take no input still reject a body, so a client cannot

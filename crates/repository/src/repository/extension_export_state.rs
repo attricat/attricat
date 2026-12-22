@@ -103,7 +103,7 @@ pub struct HandlerAttemptOutcome<'a> {
 }
 
 /// A failed (rejected or exhausted) handler delivery, for operators.
-#[derive(Clone, Debug, FromRow, Serialize)]
+#[derive(Clone, Debug, FromRow, Serialize, schemars::JsonSchema)]
 pub struct HandlerFailure {
     pub event_id: Uuid,
     pub extension_id: String,
@@ -128,7 +128,7 @@ pub struct HandlerFailureCursor {
 }
 
 /// One record's mapping to a destination.
-#[derive(Clone, Debug, FromRow, Serialize)]
+#[derive(Clone, Debug, FromRow, Serialize, schemars::JsonSchema)]
 pub struct ExportMapping {
     pub extension_id: String,
     pub connection: Option<String>,
@@ -198,7 +198,7 @@ pub struct ExportMappingUpdate {
 }
 
 /// The kind and display name of a connection an export status names.
-#[derive(Clone, Debug, FromRow, Serialize)]
+#[derive(Clone, Debug, FromRow, Serialize, schemars::JsonSchema)]
 pub struct ExportConnectionLabel {
     pub extension_id: String,
     pub connection: String,
@@ -207,7 +207,7 @@ pub struct ExportConnectionLabel {
 }
 
 /// Counts of one connection's statuses.
-#[derive(Clone, Debug, FromRow, Serialize)]
+#[derive(Clone, Debug, FromRow, Serialize, schemars::JsonSchema)]
 pub struct ExportStatusCount {
     pub extension_id: String,
     pub connection: Option<String>,

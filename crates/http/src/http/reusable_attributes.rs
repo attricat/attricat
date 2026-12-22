@@ -2,6 +2,7 @@ use super::{
     error::ApiError,
     extractors::{ApiJson, ApiPath, ApiQuery},
 };
+use crate::http::openapi::Created;
 use crate::{
     attricat_service::AttricatMutationService,
     model::{
@@ -10,11 +11,12 @@ use crate::{
         UpdateReusableAttributeGroup,
     },
 };
-use axum::{Json, http::StatusCode};
+use axum::Json;
+use axum::response::NoContent;
 use serde::Deserialize;
 use uuid::Uuid;
 
-#[derive(Default, Deserialize)]
+#[derive(Default, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ReusableAttributeQuery {
     #[serde(default)]
@@ -32,7 +34,7 @@ pub(super) async fn list(
     ))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct BlueprintFilterFieldsQuery {
     blueprint: String,
@@ -61,14 +63,11 @@ pub(super) async fn list_blueprint_filter_fields(
 pub(super) async fn create(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiJson(input): ApiJson<CreateReusableAttribute>,
-) -> Result<(StatusCode, Json<ReusableAttribute>), ApiError> {
-    Ok((
-        StatusCode::CREATED,
-        Json(
-            AttricatMutationService::new(&repository)
-                .create_reusable_attribute(input)
-                .await?,
-        ),
+) -> Result<Created<ReusableAttribute>, ApiError> {
+    Ok(Created(
+        AttricatMutationService::new(&repository)
+            .create_reusable_attribute(input)
+            .await?,
     ))
 }
 
@@ -99,14 +98,11 @@ pub(super) async fn create_revision(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(definition_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<CreateReusableAttribute>,
-) -> Result<(StatusCode, Json<ReusableAttribute>), ApiError> {
-    Ok((
-        StatusCode::CREATED,
-        Json(
-            AttricatMutationService::new(&repository)
-                .create_reusable_attribute_revision(definition_id, input)
-                .await?,
-        ),
+) -> Result<Created<ReusableAttribute>, ApiError> {
+    Ok(Created(
+        AttricatMutationService::new(&repository)
+            .create_reusable_attribute_revision(definition_id, input)
+            .await?,
     ))
 }
 
@@ -130,14 +126,11 @@ pub(super) async fn list_groups(
 pub(super) async fn create_group(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiJson(input): ApiJson<CreateReusableAttributeGroup>,
-) -> Result<(StatusCode, Json<ReusableAttributeGroup>), ApiError> {
-    Ok((
-        StatusCode::CREATED,
-        Json(
-            AttricatMutationService::new(&repository)
-                .create_reusable_attribute_group(input)
-                .await?,
-        ),
+) -> Result<Created<ReusableAttributeGroup>, ApiError> {
+    Ok(Created(
+        AttricatMutationService::new(&repository)
+            .create_reusable_attribute_group(input)
+            .await?,
     ))
 }
 
@@ -156,38 +149,32 @@ pub(super) async fn update_group(
 pub(super) async fn delete_group(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(group_id): ApiPath<Uuid>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     AttricatMutationService::new(&repository)
         .delete_reusable_attribute_group(group_id)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 pub(super) async fn attach(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<AttachReusableAttribute>,
-) -> Result<(StatusCode, Json<RecordReusableAttribute>), ApiError> {
-    Ok((
-        StatusCode::CREATED,
-        Json(
-            AttricatMutationService::new(&repository)
-                .attach_reusable_attribute(record_id, input)
-                .await?,
-        ),
+) -> Result<Created<RecordReusableAttribute>, ApiError> {
+    Ok(Created(
+        AttricatMutationService::new(&repository)
+            .attach_reusable_attribute(record_id, input)
+            .await?,
     ))
 }
 
 pub(super) async fn attach_group(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath((record_id, group_id)): ApiPath<(Uuid, Uuid)>,
-) -> Result<(StatusCode, Json<Vec<RecordReusableAttribute>>), ApiError> {
-    Ok((
-        StatusCode::CREATED,
-        Json(
-            AttricatMutationService::new(&repository)
-                .attach_reusable_attribute_group(record_id, group_id)
-                .await?,
-        ),
+) -> Result<Created<Vec<RecordReusableAttribute>>, ApiError> {
+    Ok(Created(
+        AttricatMutationService::new(&repository)
+            .attach_reusable_attribute_group(record_id, group_id)
+            .await?,
     ))
 }

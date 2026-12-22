@@ -8,7 +8,7 @@ use super::{
 };
 use attricat_domain::permissions::Permission;
 
-#[derive(Debug, serde::Serialize, FromRow)]
+#[derive(Debug, serde::Serialize, FromRow, schemars::JsonSchema)]
 pub struct WorkspaceRole {
     pub id: Uuid,
     pub code: String,
@@ -18,13 +18,13 @@ pub struct WorkspaceRole {
 }
 
 /// A permission code with its description, as listed for role editing.
-#[derive(Debug, serde::Serialize, FromRow)]
+#[derive(Debug, serde::Serialize, FromRow, schemars::JsonSchema)]
 pub struct PermissionInfo {
     pub code: String,
     pub description: String,
 }
 
-#[derive(Debug, serde::Serialize, FromRow)]
+#[derive(Debug, serde::Serialize, FromRow, schemars::JsonSchema)]
 pub struct WorkspaceGrantTarget {
     pub id: Uuid,
     pub label: String,

@@ -8,7 +8,7 @@ use super::{AttricatRepository, RepositoryError, StartExtensionOperation};
 use attricat_blueprint::parse;
 use sqlx::{Postgres, Transaction};
 
-#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct BlueprintConnectorJob {
     pub id: Uuid,
     pub blueprint_id: Uuid,

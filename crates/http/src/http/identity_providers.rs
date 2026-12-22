@@ -2,7 +2,8 @@
 //! by the deployment operator through the same operations.
 
 use attricat_domain::states::PasswordSignIn;
-use axum::{Json, extract::State, http::StatusCode};
+use axum::response::NoContent;
+use axum::{Json, extract::State};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
@@ -14,7 +15,7 @@ const CLIENT_ID_MAX_CHARS: usize = 512;
 const CLIENT_SECRET_MAX_BYTES: usize = 4096;
 const DISPLAY_NAME_MAX_CHARS: usize = 64;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct PutProviderRequest {
     issuer: String,
@@ -23,14 +24,14 @@ pub(super) struct PutProviderRequest {
     display_name: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct UpdateProviderStateRequest {
     enabled: Option<bool>,
     password_sign_in: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct ProviderResponse {
     #[serde(flatten)]
     provider: IdentityProvider,
@@ -141,9 +142,9 @@ pub(super) async fn update_provider_state(
 
 pub(super) async fn delete_provider(
     repository: &AttricatRepository,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     if repository.delete_identity_provider().await? {
-        Ok(StatusCode::NO_CONTENT)
+        Ok(NoContent)
     } else {
         Err(ApiError::not_found("identity provider"))
     }
@@ -178,7 +179,7 @@ pub(super) async fn patch(
 pub(super) async fn delete(
     State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     delete_provider(&repository).await
 }

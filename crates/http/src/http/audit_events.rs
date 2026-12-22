@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 const MAX_AUDIT_EVENT_PAGE_SIZE: i64 = 100;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct AuditEventsQuery {
     limit: Option<i64>,

@@ -2,6 +2,9 @@
 //! workspace (`workspace.manage`); the operator does the same for any
 //! workspace, including a suspended one, through `/operator/workspaces`.
 
+use crate::http::openapi::ACCEPTED;
+use crate::http::openapi::FileResponse;
+use crate::http::openapi::JsonResponse;
 use axum::{
     Json,
     extract::State,
@@ -25,10 +28,10 @@ use crate::repository::{
 pub(super) async fn start(
     ScopedRepository(repository): ScopedRepository,
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
-) -> Result<Response, ApiError> {
-    Ok(started(
+) -> Result<JsonResponse<WorkspaceExport, ACCEPTED>, ApiError> {
+    Ok(JsonResponse::new(started(
         repository.start_workspace_export(Some(actor)).await?,
-    ))
+    )))
 }
 
 pub(super) async fn list(
@@ -49,8 +52,10 @@ pub(super) async fn download(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(export_id): ApiPath<Uuid>,
     headers: HeaderMap,
-) -> Result<Response, ApiError> {
-    serve(&state, &repository, export_id, false, &headers).await
+) -> Result<FileResponse, ApiError> {
+    serve(&state, &repository, export_id, false, &headers)
+        .await
+        .map(FileResponse)
 }
 
 /// `202 Accepted` for a new export; `200 OK` with the one already running.

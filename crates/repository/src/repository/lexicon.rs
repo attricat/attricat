@@ -11,7 +11,7 @@ use super::{AttricatRepository, RepositoryError};
 /// A stored translation. `source` is `workspace` for entries written through
 /// the API or `solution_pack` for entries a pack supplied and nobody has
 /// edited since.
-#[derive(Clone, Debug, FromRow, Serialize)]
+#[derive(Clone, Debug, FromRow, Serialize, schemars::JsonSchema)]
 pub struct LexiconEntry {
     pub key: String,
     pub context: Option<String>,
@@ -35,7 +35,7 @@ impl From<LexiconEntry> for Entry {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum LexiconImportMode {
     /// Upsert the imported entries and keep every other entry.
@@ -44,7 +44,7 @@ pub enum LexiconImportMode {
     Replace,
 }
 
-#[derive(Debug, Default, PartialEq, Serialize)]
+#[derive(Debug, Default, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct LexiconImportSummary {
     pub created: u64,
     pub updated: u64,

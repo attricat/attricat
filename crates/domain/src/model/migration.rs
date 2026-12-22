@@ -2,7 +2,7 @@
 
 use super::*;
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MigrateRecordRequest {
     pub migration_id: Uuid,
@@ -27,28 +27,28 @@ pub struct MigrateRecordRequest {
     pub removal_policy: Option<BlueprintMigrationRemovalPolicy>,
 }
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BlueprintMigrationRemovalPolicy {
     pub disposition: String,
     pub attribute_codes: Vec<String>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StartBlueprintMigrationBatchRequest {
     #[serde(default)]
     pub removal_disposition: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, schemars::JsonSchema)]
 pub struct BlueprintMigrationBlocker {
     pub kind: BlueprintMigrationBlockerKind,
     /// The changed attribute; absent for a record schema change.
     pub attribute_code: Option<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct BlueprintMigrationImpact {
     pub eligible_records: i64,
     pub removed_attribute_codes: Vec<String>,
@@ -75,7 +75,7 @@ crate::code_enum! {
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct MigrationIssue {
     pub attribute_code: Option<String>,
     /// The context of the stored value at issue, for an incompatible value.
@@ -84,7 +84,7 @@ pub struct MigrationIssue {
     pub message: String,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RecordMigrationPreview {
     pub source_updated_at: DateTime<Utc>,
     pub migration_id: Uuid,
@@ -98,7 +98,7 @@ pub struct RecordMigrationPreview {
 /// The counter behind one generated attribute of a blueprint family, in one
 /// period. `period` is empty unless numbering restarts each year, month or
 /// day.
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct GeneratedSequence {
     pub attribute_code: String,
     pub period: String,
@@ -109,7 +109,7 @@ pub struct GeneratedSequence {
     pub updated_at: Option<DateTime<Utc>>,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AdvanceGeneratedSequence {
     /// The number the next record receives. It must not be lower than the
@@ -120,7 +120,7 @@ pub struct AdvanceGeneratedSequence {
     pub period: Option<String>,
 }
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct GeneratedSequenceAdvance {
     pub attribute_code: String,
     pub period: String,
@@ -128,7 +128,7 @@ pub struct GeneratedSequenceAdvance {
     pub next_value: i64,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct BlueprintMigrationBatch {
     pub id: Uuid,
     pub blueprint_id: Uuid,
@@ -140,7 +140,7 @@ pub struct BlueprintMigrationBatch {
     pub completed_at: Option<DateTime<Utc>>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct BlueprintMigrationBatchStatus {
     pub id: Uuid,
     pub blueprint_id: Uuid,

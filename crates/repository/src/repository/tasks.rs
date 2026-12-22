@@ -14,7 +14,7 @@ use crate::task_queue::{
 };
 
 /// Workspace-scoped aggregate diagnostics; never includes task payloads or errors.
-#[derive(Debug, serde::Serialize, sqlx::FromRow)]
+#[derive(Debug, serde::Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct BackgroundProcessingStatus {
     pub kind: String,
     pub queued: i64,

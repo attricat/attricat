@@ -35,7 +35,7 @@ pub(super) async fn update(
 }
 
 /// The month a usage report covers.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct UsageQuery {
     /// `YYYY-MM` in UTC; the current month when left out.

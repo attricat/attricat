@@ -7,7 +7,7 @@ use axum::{Json, extract::State};
 use super::AppState;
 
 /// A language the web app is translated into.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum InterfaceLanguage {
     En,
@@ -38,7 +38,7 @@ impl FromStr for InterfaceLanguage {
 
 /// Published to anyone who can reach the server: it holds nothing the
 /// sign-in page would not show anyway.
-#[derive(Clone, Debug, Default, serde::Serialize)]
+#[derive(Clone, Debug, Default, serde::Serialize, schemars::JsonSchema)]
 pub struct ClientConfig {
     /// `ATTRICAT_DEFAULT_LANGUAGE`: shown unless the person picked another.
     /// `null` leaves the choice to the browser language.
@@ -66,7 +66,7 @@ pub struct FaroConfig {
 }
 
 /// What the web app needs to report to Faro.
-#[derive(Clone, Debug, serde::Serialize)]
+#[derive(Clone, Debug, serde::Serialize, schemars::JsonSchema)]
 pub struct FaroClientConfig {
     pub url: String,
     pub environment: Option<String>,

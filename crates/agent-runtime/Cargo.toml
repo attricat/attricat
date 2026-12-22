@@ -31,6 +31,7 @@ tokio.workspace = true
 tracing.workspace = true
 url.workspace = true
 uuid.workspace = true
+schemars.workspace = true
 
 [dev-dependencies]
 axum.workspace = true

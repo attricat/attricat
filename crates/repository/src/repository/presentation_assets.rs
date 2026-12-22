@@ -6,7 +6,7 @@ use super::{AttricatRepository, RepositoryError};
 
 pub const MAX_PRESENTATION_ASSET_PAGE_SIZE: i64 = 100;
 
-#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct PresentationAsset {
     pub id: Uuid,
     pub purpose: String,

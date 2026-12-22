@@ -20,7 +20,7 @@ pub const MAX_NOTIFICATION_TITLE_LENGTH: usize = 300;
 pub const MAX_NOTIFICATION_BODY_LENGTH: usize = 2_000;
 
 /// What a notification is about, so clients can link to it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum NotificationSubjectKind {
     Record,
@@ -47,7 +47,7 @@ impl NotificationSubjectKind {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct NotificationSubject {
     pub kind: NotificationSubjectKind,
     pub id: Uuid,
@@ -66,7 +66,7 @@ pub struct NewNotification {
     pub data: Value,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct Notification {
     pub id: Uuid,
     pub kind: String,

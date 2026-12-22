@@ -19,6 +19,7 @@ use super::{
     auth::{ActiveWorkspace, AuthenticatedPrincipal, AuthenticatedSession, ScopedRepository},
     error::ApiError,
     extractors::ApiPath,
+    openapi::EventStream,
     streams::{require_live_session, stream_failed},
 };
 use crate::repository::AttricatRepository;
@@ -100,7 +101,7 @@ pub(super) async fn stream_record_changes(
     ActiveWorkspace(workspace): ActiveWorkspace,
     ScopedRepository(repository): ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
-) -> Result<Sse<impl tokio_stream::Stream<Item = Result<Event, Infallible>>>, ApiError> {
+) -> Result<EventStream<impl tokio_stream::Stream<Item = Result<Event, Infallible>>>, ApiError> {
     let session = session.map(|Extension(session)| session);
     let mut seen = repository
         .record_updated_at(record_id)
@@ -149,5 +150,7 @@ pub(super) async fn stream_record_changes(
         }
     };
     let bounded = state.record_stream_control.bound(permit, events);
-    Ok(Sse::new(bounded).keep_alive(KeepAlive::default()))
+    Ok(EventStream(
+        Sse::new(bounded).keep_alive(KeepAlive::default()),
+    ))
 }

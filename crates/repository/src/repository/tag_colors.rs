@@ -20,14 +20,14 @@ pub const MAX_TAG_COLORS: usize = 200;
 
 /// A workspace's tag colors. A tag's color is its override, else its default;
 /// a tag in neither has no color.
-#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct TagColors {
     pub defaults: BTreeMap<String, TagColor>,
     pub overrides: BTreeMap<String, TagColor>,
 }
 
 /// One change to a workspace's tag colors.
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TagColorsPatch {
     /// Colors to give tags. A Core tag's default color clears its override.

@@ -5,7 +5,7 @@ use sqlx::AssertSqlSafe;
 
 /// A retention hold keeps a file's exact bytes: storage reclamation skips the
 /// file while any hold is active.
-#[derive(Debug, serde::Serialize, sqlx::FromRow)]
+#[derive(Debug, serde::Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct FileRetentionHold {
     pub id: Uuid,
     pub file_id: Uuid,

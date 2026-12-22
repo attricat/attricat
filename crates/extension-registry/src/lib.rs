@@ -154,7 +154,7 @@ struct RegistryIndexEntry {
 
 /// One release a registry has reviewed: its version, the host ABIs it runs on,
 /// and the lowercase hexadecimal SHA-256 of the archive that was reviewed.
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct ReviewedVersion {
     pub version: String,
     pub host_api: String,
@@ -196,7 +196,7 @@ pub fn release_version(tag: &str) -> Option<Version> {
     Version::parse(tag.strip_prefix('v').unwrap_or(tag)).ok()
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct DiscoveredExtension {
     pub registry_source: String,
     pub id: String,
@@ -237,13 +237,13 @@ impl DiscoveredExtension {
             .parse()
     }
 }
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct ExtensionDetails {
     pub extension: DiscoveredExtension,
     pub readme: String,
     pub releases: Vec<DiscoveredRelease>,
 }
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct DiscoveredRelease {
     pub source: String,
     pub release_id: u64,
@@ -261,7 +261,7 @@ impl DiscoveredRelease {
         version.is_some() && version == Version::parse(manifest_version).ok()
     }
 }
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct ReleaseAsset {
     pub id: u64,
     pub name: String,

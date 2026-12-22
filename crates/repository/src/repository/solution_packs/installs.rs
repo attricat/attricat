@@ -25,7 +25,7 @@ pub struct NewSolutionPackInstallPack {
     pub prefix: String,
 }
 
-#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct SolutionPackInstall {
     pub id: Uuid,
     #[sqlx(try_from = "String")]
@@ -44,7 +44,7 @@ pub struct SolutionPackInstall {
     pub packs: Vec<SolutionPackInstallPack>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct SolutionPackInstallPack {
     pub position: i32,
     pub pack_id: String,

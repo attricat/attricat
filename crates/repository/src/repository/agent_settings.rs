@@ -15,7 +15,9 @@ pub const DEFAULT_BULK_EDIT_MAX_RECORDS: u32 = 500;
 pub const MAX_BULK_EDIT_MAX_RECORDS: u32 = 5_000;
 
 /// How bulk value edits the agent proposes are approved.
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(
+    Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum BulkEditPolicy {
     /// One approval covers every record of a `bulk_set_record_values`
@@ -27,7 +29,7 @@ pub enum BulkEditPolicy {
     PerRecord,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AgentSettings {
     #[serde(default)]

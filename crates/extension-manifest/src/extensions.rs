@@ -337,7 +337,7 @@ pub enum ArtifactKind {
 }
 
 /// Who draws a contribution that runs extension code in the browser.
-#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum RenderingMode {
     /// The extension's own HTML in a sandboxed frame.
@@ -427,7 +427,7 @@ pub struct HostPermission {
 
 /// A token bucket: `requests` tokens refill every `per_seconds`, and up to
 /// `burst` (default `requests`) may be spent at once. Operators may lower it.
-#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RateLimit {
     pub requests: u32,
@@ -795,7 +795,9 @@ fn is_zero(value: &u32) -> bool {
 }
 
 /// What an interactive run may reach, besides what its initiator may do.
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(
+    Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum InteractiveScope {
     /// The records selected when the run starts.
@@ -886,7 +888,7 @@ pub struct UiContribution {
 
 /// Declarative conditions the host checks before offering an action. Every
 /// condition holds for every record the action would apply to.
-#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ActionCondition {
     /// Blueprint codes the action applies to; empty means every blueprint.
@@ -908,7 +910,7 @@ pub struct ActionCondition {
     pub missing_tags: Vec<String>,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ActionConfirmation {
     pub message: String,
@@ -917,7 +919,7 @@ pub struct ActionConfirmation {
     pub destructive: bool,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ContributionTranslation {
     pub title: String,
@@ -925,7 +927,7 @@ pub struct ContributionTranslation {
 
 /// An interactive operation an action starts for its records, with input
 /// fixed in the manifest.
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct OperationInvocation {
     pub id: String,
@@ -985,7 +987,7 @@ pub const MAX_TRANSLATED_TITLE_CHARS: usize = 128;
 /// The single effect of a host-rendered action. Both receive the action
 /// context: the outlet, the blueprint revision, the value context and the
 /// records the action applies to.
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum ActionInvocation {
     /// Opens this extension's `dialog` contribution with that ID.
@@ -996,7 +998,7 @@ pub enum ActionInvocation {
     Operation(OperationInvocation),
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum UiContributionKind {
     Route,
@@ -1028,7 +1030,7 @@ pub enum UiContributionKind {
 }
 
 /// A blueprint view whose `extensions` list places contributions.
-#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ContributionView {
     /// The record page and its form.
@@ -1047,7 +1049,7 @@ impl ContributionView {
     }
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum UiOutlet {
     Navigation,

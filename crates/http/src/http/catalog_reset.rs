@@ -13,7 +13,7 @@ use super::{
 };
 use crate::repository::CatalogResetSummary;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct CatalogResetRequest {
     /// Report what a reset would delete without changing anything.

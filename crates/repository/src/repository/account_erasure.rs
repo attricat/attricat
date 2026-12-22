@@ -38,7 +38,7 @@ pub fn erased_account_email(user_id: Uuid) -> String {
 
 /// A workspace that stands in the way of erasing an account, or is affected
 /// by it.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct ErasureWorkspace {
     pub id: Uuid,
     pub name: String,

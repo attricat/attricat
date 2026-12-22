@@ -1,6 +1,10 @@
+use crate::http::openapi::Created;
+use crate::http::openapi::JsonResponse;
+use crate::http::sessions::OnboardingSessionResponse;
 use crate::repository::ErrorCode;
 use attricat_domain::states::MembershipState;
-use axum::{Json, extract::State, http::StatusCode, response::Response};
+use axum::response::NoContent;
+use axum::{Json, extract::State};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, Utc};
 use rand::{TryRng as _, rngs::SysRng};
@@ -20,7 +24,7 @@ use crate::{
     repository::{RepositoryError, WorkspaceInvitation, WorkspaceMember},
 };
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct CreateInvitationRequest {
     email: String,
@@ -29,32 +33,32 @@ pub(super) struct CreateInvitationRequest {
     scope_target_id: Uuid,
     expires_at: DateTime<Utc>,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct AcceptInvitationRequest {
     secret: String,
 }
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct AcceptedInvitation {
     membership_id: Uuid,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct UpdateMemberRequest {
     state: String,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct GrantRoleRequest {
     role_id: Uuid,
     scope_type: String,
     scope_target_id: Uuid,
 }
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct GrantedRole {
     id: Uuid,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct CreateWorkspaceUserRequest {
     email: String,
@@ -64,12 +68,12 @@ pub(super) struct CreateWorkspaceUserRequest {
     scope_target_id: Option<Uuid>,
     expires_at: Option<DateTime<Utc>>,
 }
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct CreatedWorkspaceUser {
     user_id: Uuid,
     invitation: Option<WorkspaceInvitation>,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct CompleteOnboardingRequest {
     invitation_secret: String,
@@ -82,7 +86,7 @@ pub(super) async fn create_workspace_user(
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiJson(input): ApiJson<CreateWorkspaceUserRequest>,
-) -> Result<(StatusCode, Json<CreatedWorkspaceUser>), ApiError> {
+) -> Result<Created<CreatedWorkspaceUser>, ApiError> {
     // Demo visitors share seeded accounts, so membership, grants and invitations
     // are fixed there; invitations would also send mail on the visitor's behalf.
     super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
@@ -110,13 +114,10 @@ pub(super) async fn create_workspace_user(
                     None,
                 )
                 .await?;
-            return Ok((
-                StatusCode::CREATED,
-                Json(CreatedWorkspaceUser {
-                    user_id: user.user_id,
-                    invitation: None,
-                }),
-            ));
+            return Ok(Created(CreatedWorkspaceUser {
+                user_id: user.user_id,
+                invitation: None,
+            }));
         }
         (Some(role_id), Some(scope_type), Some(scope_target_id), Some(expires_at)) => {
             (role_id, scope_type, scope_target_id, expires_at)
@@ -161,19 +162,16 @@ pub(super) async fn create_workspace_user(
             withdraw_undelivered_invitation(&repository, actor, workspace, invitation_id).await,
         );
     }
-    Ok((
-        StatusCode::CREATED,
-        Json(CreatedWorkspaceUser {
-            user_id: user.user_id,
-            invitation: Some(invitation),
-        }),
-    ))
+    Ok(Created(CreatedWorkspaceUser {
+        user_id: user.user_id,
+        invitation: Some(invitation),
+    }))
 }
 
 pub(super) async fn complete_onboarding(
     State(state): State<AppState>,
     ApiJson(input): ApiJson<CompleteOnboardingRequest>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<OnboardingSessionResponse>, ApiError> {
     validate_password(&input.password).map_err(ApiError::password_policy)?;
     let password_hash = super::sessions::hash_password(input.password).await?;
     let onboarding = state
@@ -211,6 +209,7 @@ pub(super) async fn complete_onboarding(
         &csrf,
     )
     .await
+    .map(JsonResponse::new)
 }
 
 /// Normalizes an invitee address and rejects any the mail transport could not
@@ -320,7 +319,7 @@ pub(super) async fn update_member(
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<UpdateMemberRequest>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     let membership_state = MembershipState::parse(&input.state)
         .ok_or(RepositoryError::NotFound("membership state"))?;
@@ -328,7 +327,7 @@ pub(super) async fn update_member(
         .set_workspace_membership_state(id, actor, workspace, membership_state)
         .await?
     {
-        Ok(StatusCode::NO_CONTENT)
+        Ok(NoContent)
     } else {
         Err(ApiError::not_found("workspace member"))
     }
@@ -341,7 +340,7 @@ pub(super) async fn grant_role(
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiPath(member_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<GrantRoleRequest>,
-) -> Result<(StatusCode, Json<GrantedRole>), ApiError> {
+) -> Result<Created<GrantedRole>, ApiError> {
     super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     let id = repository
         .grant_workspace_member_role(
@@ -353,7 +352,7 @@ pub(super) async fn grant_role(
             input.scope_target_id,
         )
         .await?;
-    Ok((StatusCode::CREATED, Json(GrantedRole { id })))
+    Ok(Created(GrantedRole { id }))
 }
 
 pub(super) async fn revoke_role(
@@ -362,12 +361,12 @@ pub(super) async fn revoke_role(
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiPath((member_id, grant_id)): ApiPath<(Uuid, Uuid)>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     repository
         .revoke_workspace_member_role(actor, workspace, member_id, grant_id)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 pub(super) async fn transfer_ownership(
@@ -376,12 +375,12 @@ pub(super) async fn transfer_ownership(
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiPath(id): ApiPath<Uuid>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     repository
         .transfer_workspace_ownership(actor, workspace, id)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 /// Only the emailed link holds an invitation's secret, so one that was never
@@ -407,7 +406,7 @@ pub(super) async fn create_invitation(
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiJson(input): ApiJson<CreateInvitationRequest>,
-) -> Result<(StatusCode, Json<WorkspaceInvitation>), ApiError> {
+) -> Result<Created<WorkspaceInvitation>, ApiError> {
     super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     let email = deliverable_email(&input.email)?;
     let secret = opaque_secret(INVITATION_SECRET_PREFIX);
@@ -438,7 +437,7 @@ pub(super) async fn create_invitation(
         tracing::error!(%error, "workspace invitation email delivery failed");
         return Err(withdraw_undelivered_invitation(&repository, actor, workspace, id).await);
     }
-    Ok((StatusCode::CREATED, Json(invitation)))
+    Ok(Created(invitation))
 }
 
 pub(super) async fn list_invitations(
@@ -458,12 +457,12 @@ pub(super) async fn revoke_invitation(
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiPath(id): ApiPath<Uuid>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     if repository
         .revoke_workspace_invitation(id, actor, workspace)
         .await?
     {
-        Ok(StatusCode::NO_CONTENT)
+        Ok(NoContent)
     } else {
         Err(ApiError::not_found("workspace invitation"))
     }

@@ -154,7 +154,7 @@ pub struct PlannedExtensionInstall {
     pub configuration: Value,
 }
 
-#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct SolutionPackPlan {
     pub id: Uuid,
     #[serde(skip_serializing)]
@@ -193,7 +193,7 @@ pub struct SolutionPackPlan {
     pub checks: Vec<SolutionPackCheckSummary>,
 }
 
-#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct SolutionPackCheckSummary {
     pub position: i64,
     pub key: String,
@@ -201,7 +201,7 @@ pub struct SolutionPackCheckSummary {
     pub predicate_type: String,
 }
 
-#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct SolutionPackPlanMapping {
     pub position: i64,
     #[sqlx(try_from = "String")]
@@ -216,7 +216,7 @@ pub struct SolutionPackPlanMapping {
     pub snapshot: Option<Value>,
 }
 
-#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct SolutionPackPlanAction {
     pub position: i64,
     #[sqlx(try_from = "String")]
@@ -318,7 +318,7 @@ struct PlanEvidenceExtensionRequirement {
     evaluation_template: Value,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct SolutionPackPlanConflict {
     pub position: i64,
     pub resource_kind: PlanResourceKind,
@@ -327,7 +327,7 @@ pub struct SolutionPackPlanConflict {
     pub reason_code: String,
 }
 
-#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct SolutionPackPlanExtensionRequirement {
     pub position: i64,
     pub logical_key: String,
@@ -499,7 +499,7 @@ struct StagedSampleFile {
     sha256: String,
 }
 
-#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct SolutionPackApplication {
     pub id: Uuid,
     #[serde(skip_serializing)]
@@ -539,7 +539,7 @@ pub struct SolutionPackApplication {
     pub latest_check_run: Option<SolutionPackCheckRunSummary>,
 }
 
-#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct SolutionPackCheckRunSummary {
     pub id: Uuid,
     pub application_id: Uuid,
@@ -553,14 +553,14 @@ pub struct SolutionPackCheckRunSummary {
     pub completed_at: DateTime<Utc>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct SolutionPackCheckRun {
     #[serde(flatten)]
     pub summary: SolutionPackCheckRunSummary,
     pub results: Vec<SolutionPackCheckResult>,
 }
 
-#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct SolutionPackCheckResult {
     pub position: i64,
     pub key: String,
@@ -575,7 +575,7 @@ pub struct SolutionPackCheckResult {
     pub evaluated_at: DateTime<Utc>,
 }
 
-#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct SolutionPackApplicationSummary {
     pub id: Uuid,
     pub plan_id: Uuid,
@@ -600,7 +600,7 @@ pub struct SolutionPackApplicationSummary {
     pub abandoned_at: Option<DateTime<Utc>>,
 }
 
-#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct SolutionPackApplicationStep {
     pub position: i64,
     #[sqlx(try_from = "String")]

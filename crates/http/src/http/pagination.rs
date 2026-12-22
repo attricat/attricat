@@ -1,9 +1,10 @@
 //! Bounds for list endpoints whose contract is a bare JSON array.
 
+use super::openapi::JsonResponse;
 use axum::{
     Json,
     http::{HeaderName, HeaderValue},
-    response::{IntoResponse, Response},
+    response::IntoResponse,
 };
 use serde::{Deserialize, Serialize};
 
@@ -17,7 +18,7 @@ const NEXT_OFFSET: HeaderName = HeaderName::from_static("x-next-offset");
 /// Optional `limit`/`offset`. Omitting both returns the newest
 /// [`MAX_ARRAY_LIMIT`] items, so a growing table never produces an unbounded
 /// response.
-#[derive(Clone, Copy, Default, Deserialize)]
+#[derive(Clone, Copy, Default, Deserialize, schemars::JsonSchema)]
 pub(super) struct ArrayPage {
     limit: Option<i64>,
     offset: Option<i64>,
@@ -63,14 +64,14 @@ pub(super) fn next_offset(has_more: bool, (limit, offset): (i64, i64)) -> Option
 pub(super) fn array_response<T: Serialize>(
     (items, has_more): (Vec<T>, bool),
     (limit, offset): (i64, i64),
-) -> Response {
+) -> JsonResponse<Vec<T>> {
     let mut response = Json(items).into_response();
     if let Some(next) = next_offset(has_more, (limit, offset)) {
         response
             .headers_mut()
             .insert(NEXT_OFFSET, HeaderValue::from(next));
     }
-    response
+    JsonResponse::new(response)
 }
 
 #[cfg(test)]
@@ -96,9 +97,9 @@ mod tests {
 
     #[test]
     fn next_offset_is_advertised_only_when_more_items_exist() {
-        let more = array_response((vec![1, 2], true), (2, 4));
+        let more = array_response((vec![1, 2], true), (2, 4)).into_response();
         assert_eq!(more.headers()[NEXT_OFFSET], "6");
-        let last = array_response((vec![1], false), (2, 4));
+        let last = array_response((vec![1], false), (2, 4)).into_response();
         assert!(last.headers().get(NEXT_OFFSET).is_none());
     }
 }

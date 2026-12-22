@@ -1,11 +1,13 @@
+use crate::http::openapi::{Accepted, Created};
 use attricat_domain::states::AgentRunStatus;
+use axum::response::NoContent;
 use std::convert::Infallible;
 
 use async_stream::stream;
 use axum::{
     Extension, Json,
     extract::State,
-    http::{HeaderMap, StatusCode},
+    http::HeaderMap,
     response::sse::{Event, KeepAlive, Sse},
 };
 use serde::{Deserialize, Serialize};
@@ -17,6 +19,7 @@ use super::{
     auth::{ActiveWorkspace, AuthenticatedPrincipal, AuthenticatedSession, ScopedRepository},
     error::ApiError,
     extractors::{ApiJson, ApiPath, ApiQuery},
+    openapi::EventStream,
 };
 use crate::{
     agents::{
@@ -26,7 +29,7 @@ use crate::{
 };
 use attricat_domain::permissions::Permission;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct CreateConversation {
     #[serde(default)]
@@ -36,7 +39,7 @@ pub(super) struct CreateConversation {
     #[serde(default)]
     context_id: Option<Uuid>,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct SendMessage {
     pub content: String,
@@ -50,26 +53,26 @@ pub(super) struct SendMessage {
     #[serde(default)]
     pub draft_values: Option<std::collections::BTreeMap<String, String>>,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct SetAutoApproval {
     enabled: bool,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct UpdateConversation {
     title: String,
 }
-#[derive(Deserialize, Default)]
+#[derive(Deserialize, Default, schemars::JsonSchema)]
 pub(super) struct ApprovalQuery {
     conversation_id: Option<Uuid>,
 }
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct ConversationResponse {
     id: Uuid,
     title: String,
 }
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct RunResponse {
     id: Uuid,
     status: AgentRunStatus,
@@ -123,7 +126,7 @@ pub(super) async fn create_conversation(
     ActiveWorkspace(workspace): ActiveWorkspace,
     ScopedRepository(repository): ScopedRepository,
     ApiJson(input): ApiJson<CreateConversation>,
-) -> Result<(StatusCode, Json<ConversationResponse>), ApiError> {
+) -> Result<Created<ConversationResponse>, ApiError> {
     validate_title(&input.title)?;
     if input.context_id.is_some() && input.record_id.is_none() {
         return Err(ApiError::invalid_input(
@@ -157,13 +160,10 @@ pub(super) async fn create_conversation(
             .create_conversation(Some(user), &input.title)
             .await?
     };
-    Ok((
-        StatusCode::CREATED,
-        Json(ConversationResponse {
-            id: conversation.id,
-            title: conversation.title,
-        }),
-    ))
+    Ok(Created(ConversationResponse {
+        id: conversation.id,
+        title: conversation.title,
+    }))
 }
 
 fn request_actor(
@@ -254,7 +254,7 @@ async fn retain_readable<T>(
         .collect())
 }
 
-#[derive(Deserialize, Default)]
+#[derive(Deserialize, Default, schemars::JsonSchema)]
 pub(super) struct ConversationSearchQuery {
     #[serde(default)]
     q: String,
@@ -268,7 +268,7 @@ pub(super) struct ConversationSearchQuery {
 }
 
 /// Which conversations a listing without `record_id` includes.
-#[derive(Deserialize, Default, Clone, Copy)]
+#[derive(Deserialize, Default, Clone, Copy, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum ConversationListScope {
     /// Conversations about a record are listed on that record instead.
@@ -277,7 +277,7 @@ pub(super) enum ConversationListScope {
     All,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct ConversationSearchPage {
     items: Vec<crate::repository::Conversation>,
     next_cursor: Option<String>,
@@ -362,7 +362,7 @@ pub(super) async fn search_conversations(
     Ok(Json(ConversationSearchPage { items, next_cursor }))
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct ConversationDetail {
     #[serde(flatten)]
     conversation: crate::repository::Conversation,
@@ -440,10 +440,10 @@ pub(super) async fn delete_conversation(
     ActiveWorkspace(workspace): ActiveWorkspace,
     ScopedRepository(repository): ScopedRepository,
     ApiPath(conversation_id): ApiPath<Uuid>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     readable_conversation(&repository, user, workspace, conversation_id).await?;
     repository.archive_conversation(conversation_id).await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 pub(super) async fn list_messages(
@@ -493,7 +493,7 @@ pub(super) async fn send_message(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(conversation_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<SendMessage>,
-) -> Result<(StatusCode, Json<RunResponse>), ApiError> {
+) -> Result<Accepted<RunResponse>, ApiError> {
     if (input.content.trim().is_empty() && input.attachment_ids.is_empty())
         || input.content.len() > MAX_CONVERSATION_MESSAGE_BYTES
     {
@@ -550,13 +550,10 @@ pub(super) async fn send_message(
             input.draft_values.map(|values| json!(values)).as_ref(),
         )
         .await?;
-    Ok((
-        StatusCode::ACCEPTED,
-        Json(RunResponse {
-            id: run.id,
-            status: run.status,
-        }),
-    ))
+    Ok(Accepted(RunResponse {
+        id: run.id,
+        status: run.status,
+    }))
 }
 
 pub(super) async fn list_pending_approvals(
@@ -699,7 +696,7 @@ pub(super) async fn stream_events(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(run_id): ApiPath<Uuid>,
     headers: HeaderMap,
-) -> Result<Sse<impl tokio_stream::Stream<Item = Result<Event, Infallible>>>, ApiError> {
+) -> Result<EventStream<impl tokio_stream::Stream<Item = Result<Event, Infallible>>>, ApiError> {
     let run = repository.get_agent_run(run_id).await?;
     let session = session.map(|Extension(session)| session);
     authorize_event_stream(
@@ -803,5 +800,7 @@ pub(super) async fn stream_events(
         }
     };
     let bounded = state.stream_control.bound(permit, events);
-    Ok(Sse::new(bounded).keep_alive(KeepAlive::default()))
+    Ok(EventStream(
+        Sse::new(bounded).keep_alive(KeepAlive::default()),
+    ))
 }

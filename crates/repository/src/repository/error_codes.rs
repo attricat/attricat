@@ -296,6 +296,22 @@ impl Serialize for ErrorCode {
     }
 }
 
+/// The schema lists every code, so API descriptions stay in step with
+/// [`ErrorCode::ALL`].
+impl schemars::JsonSchema for ErrorCode {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "ErrorCode".into()
+    }
+
+    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        let codes = Self::ALL
+            .iter()
+            .map(|code| code.as_str())
+            .collect::<Vec<_>>();
+        schemars::json_schema!({ "type": "string", "enum": codes })
+    }
+}
+
 /// Transport-neutral severity of a repository error. The HTTP layer maps each
 /// class to exactly one status code.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

@@ -3,6 +3,7 @@ use super::{
     error::ApiError,
     extractors::{ApiJson, ApiPath, ApiQuery},
 };
+use crate::http::openapi::JsonResponse;
 use crate::{
     constants::{DEFAULT_PAGE_SIZE, DEFAULT_PREVIEW_RELATIONSHIP_ITEMS},
     model::{
@@ -25,31 +26,31 @@ use attricat_validation::saved_search;
 use axum::{
     Json,
     extract::{Extension, State},
-    response::{IntoResponse, Response},
+    response::IntoResponse,
 };
 use serde::Deserialize;
 use std::time::Instant;
 use tracing::Instrument;
 use uuid::Uuid;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct PreviewQuery {
     relationship_depth: Option<u8>,
     relationship_limit: Option<u32>,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ResolvedPreviewQuery {
     context_id: Uuid,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct HierarchyQuery {
     context_id: Uuid,
     field: String,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ListPreviewsQuery {
     blueprint: String,
@@ -172,12 +173,12 @@ pub(super) async fn search_record_previews(
     workspace: super::auth::ActiveWorkspace,
     Extension(timing): Extension<RequestTiming>,
     ApiJson(input): ApiJson<SearchRecordsRequest>,
-) -> Result<Response, ApiError> {
+) -> Result<JsonResponse<crate::model::RecordSearchResponse>, ApiError> {
     let response = search_records(&state, repository, principal, workspace, &timing, input).await?;
     let serialization_started = Instant::now();
     let response = Json(response).into_response();
     timing.record("serialize", serialization_started);
-    Ok(response)
+    Ok(JsonResponse::new(response))
 }
 
 /// One page of a record search, as `POST /v1/records/search` answers it.
@@ -608,18 +609,18 @@ pub(super) fn distinct_record_ids(
 /// Most records one publication status lookup may name.
 const MAX_RECORD_PUBLICATION_IDS: usize = 100;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct RecordPublicationsRequest {
     record_ids: Vec<Uuid>,
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, schemars::JsonSchema)]
 pub(super) struct RecordPublicationsResponse {
     items: Vec<RecordPublications>,
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, schemars::JsonSchema)]
 struct RecordPublications {
     record_id: Uuid,
     publications: Vec<crate::model::RecordPublicationStatus>,
@@ -659,7 +660,7 @@ pub(super) async fn record_publications(
 /// Most records one label lookup may name.
 const MAX_RECORD_LABEL_IDS: usize = 100;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct DefaultValuesRequest {
     blueprint_id: Uuid,
@@ -673,7 +674,7 @@ pub(super) struct DefaultValuesRequest {
     target_record_id: Uuid,
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, schemars::JsonSchema)]
 pub(super) struct DefaultValuesResponse {
     values: Vec<crate::model::DefaultValuePreview>,
     /// The suffix paths of the layouts and table columns that start with the
@@ -714,13 +715,13 @@ pub(super) async fn default_values(
     }))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct RecordLabelsRequest {
     record_ids: Vec<Uuid>,
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, schemars::JsonSchema)]
 pub(super) struct RecordLabelsResponse {
     items: Vec<crate::model::RecordLabel>,
 }

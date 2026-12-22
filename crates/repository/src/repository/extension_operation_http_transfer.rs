@@ -28,7 +28,7 @@ const DELIVERY_KIND: &str = "delivery";
 /// `ExtensionHttpDelivery::kind`: an `exchange-v1` transfer.
 const EXCHANGE_KIND: &str = "exchange";
 
-#[derive(Debug, Serialize, sqlx::FromRow)]
+#[derive(Debug, Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct ExtensionHttpDelivery {
     pub id: Uuid,
     /// `delivery` or `exchange`.

@@ -6,29 +6,30 @@ use super::{
     error::ApiError,
     extractors::{ApiJson, ApiPath, ApiQuery},
 };
+use crate::http::openapi::Created;
 use crate::model::Record;
 use crate::repository::{
     FileRetentionHold, RECORD_CONTROL_PAGE_SIZE, RecordApproval, StatusTransitionAccess,
     UnlockRecordStatus,
 };
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{Json, extract::State};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-#[derive(Default, Deserialize)]
+#[derive(Default, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct TransitionQuery {
     context_id: Option<Uuid>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct Items<T> {
     items: Vec<T>,
 }
 
 /// Continues a newest-first list before the timestamp and ID of its last item.
-#[derive(Default, Deserialize)]
+#[derive(Default, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct PageQuery {
     before_time: Option<DateTime<Utc>>,
@@ -47,7 +48,7 @@ impl PageQuery {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct Page<T> {
     items: Vec<T>,
     has_more: bool,
@@ -62,7 +63,7 @@ impl<T> Page<T> {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct PlaceHold {
     days: i64,
@@ -160,11 +161,11 @@ pub(super) async fn place_hold(
     AuthenticatedPrincipal(user_id, _): AuthenticatedPrincipal,
     ApiPath(file_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<PlaceHold>,
-) -> Result<(StatusCode, Json<FileRetentionHold>), ApiError> {
+) -> Result<Created<FileRetentionHold>, ApiError> {
     let hold = repository
         .place_file_retention_hold(file_id, input.days, &input.reason, user_id)
         .await?;
-    Ok((StatusCode::CREATED, Json(hold)))
+    Ok(Created(hold))
 }
 
 pub(super) async fn release_hold(

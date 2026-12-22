@@ -25,7 +25,7 @@ pub(super) fn valid_manual_idempotency_key(key: &str) -> bool {
 }
 
 /// What the workflow list shows about one workflow's runs.
-#[derive(Clone, Debug, serde::Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, serde::Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct WorkflowRunSummary {
     pub workflow_id: Uuid,
     pub dead_letters: i64,
@@ -33,7 +33,7 @@ pub struct WorkflowRunSummary {
     pub latest_created_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, serde::Serialize, sqlx::FromRow)]
+#[derive(Debug, Clone, serde::Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct WorkflowRun {
     pub id: Uuid,
     pub workflow_id: Uuid,
@@ -55,7 +55,7 @@ pub struct WorkflowRun {
 
 /// Per-target outcome of a `referencing_records_update` action. Failed rows
 /// keep the latest error while the run retries; they never expose payloads.
-#[derive(Debug, Clone, serde::Serialize, sqlx::FromRow)]
+#[derive(Debug, Clone, serde::Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct WorkflowRunTarget {
     pub action_index: i32,
     pub record_id: Uuid,

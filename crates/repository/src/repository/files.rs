@@ -47,7 +47,7 @@ pub struct NewUploadedFile {
     pub object_key: String,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct UploadedFile {
     pub id: Uuid,
     pub filename: String,
@@ -57,7 +57,7 @@ pub struct UploadedFile {
     pub status: FileStatus,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct FileUploadResult {
     pub attribute_code: String,
     pub context_id: Uuid,

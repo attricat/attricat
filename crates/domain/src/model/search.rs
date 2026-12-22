@@ -2,7 +2,7 @@
 
 use super::*;
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SearchRecordsRequest {
     pub blueprint: SearchBlueprint,
@@ -57,7 +57,7 @@ fn default_true() -> bool {
 
 /// Records whose export to `extension_id` (and `connection`, or its default
 /// destination) has `status`.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ExportStatusFilter {
     pub extension_id: String,
@@ -66,7 +66,7 @@ pub struct ExportStatusFilter {
     pub status: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RelationshipTreeFacetRequest {
     /// Relationship whose targets form the tree, or a dotted path of up to
@@ -84,7 +84,7 @@ pub struct RelationshipTreeFacetRequest {
     pub selected_target_ids: Vec<Uuid>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RelationshipTreeFacetChildrenRequest {
     pub blueprint: SearchBlueprint,
@@ -109,7 +109,7 @@ pub struct RelationshipTreeFacetChildrenRequest {
     pub include_ids: Vec<Uuid>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RelationshipTreeFacetChildItem {
     pub id: Uuid,
     pub display: String,
@@ -117,7 +117,7 @@ pub struct RelationshipTreeFacetChildItem {
     pub has_children: bool,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RelationshipTreeFacetChildrenResponse {
     pub items: Vec<RelationshipTreeFacetChildItem>,
     pub selected_items: Vec<RecordHierarchyItem>,
@@ -128,7 +128,7 @@ pub struct RelationshipTreeFacetChildrenResponse {
 }
 
 /// Lists the system tags carried by a blueprint's records, most used first.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SystemTagFacetRequest {
     pub blueprint: SearchBlueprint,
@@ -139,27 +139,27 @@ pub struct SystemTagFacetRequest {
     pub limit: Option<u32>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct SystemTagCount {
     pub tag: String,
     pub count: i64,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct SystemTagFacetResponse {
     pub items: Vec<SystemTagCount>,
     /// More tags match than `items` lists.
     pub truncated: bool,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SearchBlueprint {
     pub code: String,
     pub version: Option<i64>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SearchFilter {
     pub field: String,
@@ -167,7 +167,7 @@ pub struct SearchFilter {
     pub value: Value,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RelationshipFilter {
     pub field: String,
@@ -179,7 +179,7 @@ pub struct RelationshipFilter {
     pub match_mode: Option<String>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SearchSort {
     pub field: String,
@@ -189,14 +189,14 @@ pub struct SearchSort {
     pub context_code: Option<String>,
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SearchPage {
     pub size: Option<u32>,
     pub cursor: Option<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SearchResultVersionScope {
     Empty,
@@ -204,7 +204,7 @@ pub enum SearchResultVersionScope {
     Multiple,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RecordSearchResponse {
     /// Omitted when the request excludes it.
     #[serde(skip_serializing_if = "Option::is_none")]

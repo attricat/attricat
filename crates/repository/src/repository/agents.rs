@@ -79,7 +79,7 @@ async fn fail_agent_run(
     Ok(())
 }
 
-#[derive(Clone, Debug, serde::Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, serde::Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct Conversation {
     pub id: Uuid,
     pub workspace_id: Uuid,
@@ -113,7 +113,7 @@ pub enum ConversationScope {
     },
 }
 
-#[derive(Clone, Debug, serde::Serialize)]
+#[derive(Clone, Debug, serde::Serialize, schemars::JsonSchema)]
 pub struct ConversationMessage {
     pub id: Uuid,
     pub conversation_id: Uuid,
@@ -158,7 +158,7 @@ impl From<ConversationMessageRow> for ConversationMessage {
     }
 }
 
-#[derive(Clone, Debug, serde::Serialize)]
+#[derive(Clone, Debug, serde::Serialize, schemars::JsonSchema)]
 pub struct ConversationMessageAttachment {
     pub id: Uuid,
     pub filename: String,
@@ -209,7 +209,7 @@ impl<'a> ProviderSnapshot<'a> {
     }
 }
 
-#[derive(Clone, Debug, serde::Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, serde::Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct AgentRun {
     pub id: Uuid,
     pub conversation_id: Uuid,
@@ -227,7 +227,7 @@ pub struct AgentRun {
     pub created_at: DateTime<Utc>,
 }
 
-#[derive(Clone, Debug, serde::Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, serde::Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct AgentToolCall {
     pub id: Uuid,
     pub run_id: Uuid,

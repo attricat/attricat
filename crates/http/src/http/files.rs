@@ -5,6 +5,8 @@ use super::{
     extractors::{ApiJson, ApiPath},
 };
 use crate::extensions::CLIENT_FILES_UPLOAD_CAPABILITY;
+use crate::http::openapi::Created;
+use crate::http::openapi::FileResponse;
 use crate::{
     file_access::{FileAccessDecision, FileAccessOperation, authorize_file_read},
     repository::{
@@ -14,6 +16,7 @@ use crate::{
 };
 use attricat_domain::attribute_options::Cardinality;
 use attricat_domain::states::FileStatus;
+use axum::response::NoContent;
 use axum::{
     Json,
     body::Body,
@@ -128,7 +131,7 @@ pub(super) async fn upload(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath((record_id, attribute_code)): ApiPath<(Uuid, String)>,
     mut multipart: Multipart,
-) -> Result<(StatusCode, Json<crate::repository::FileUploadResult>), ApiError> {
+) -> Result<Created<crate::repository::FileUploadResult>, ApiError> {
     let span = info_span!("file.upload", %record_id, attribute_code = %attribute_code);
     let result = async {
         authorize(&state, FileAccessOperation::Upload { record_id }).await?;
@@ -143,7 +146,7 @@ pub(super) async fn upload(
             .await?;
         count_upload("success");
         invalidate_data_health(&state, &repository);
-        Ok((StatusCode::CREATED, Json(result)))
+        Ok(Created(result))
     }
     .instrument(span)
     .await;
@@ -165,7 +168,7 @@ pub(super) async fn upload_staged(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath((blueprint_id, attribute_code)): ApiPath<(Uuid, String)>,
     mut multipart: Multipart,
-) -> Result<(StatusCode, Json<crate::repository::StagedUploadResult>), ApiError> {
+) -> Result<Created<crate::repository::StagedUploadResult>, ApiError> {
     let span = info_span!("file.upload_staged", %blueprint_id, attribute_code = %attribute_code);
     let result = async {
         authorize(&state, FileAccessOperation::StagedUpload { blueprint_id }).await?;
@@ -186,7 +189,7 @@ pub(super) async fn upload_staged(
             .await?;
         count_upload("success");
         invalidate_data_health(&state, &repository);
-        Ok((StatusCode::CREATED, Json(result)))
+        Ok(Created(result))
     }
     .instrument(span)
     .await;
@@ -196,7 +199,7 @@ pub(super) async fn upload_staged(
     result
 }
 
-#[derive(serde::Deserialize)]
+#[derive(serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct UpdateFileReferences {
     context_id: Option<Uuid>,
@@ -236,7 +239,7 @@ pub(super) async fn upload_conversation(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(conversation_id): ApiPath<Uuid>,
     mut multipart: Multipart,
-) -> Result<(StatusCode, Json<serde_json::Value>), ApiError> {
+) -> Result<Created<serde_json::Value>, ApiError> {
     authorize(
         &state,
         FileAccessOperation::ConversationUpload { conversation_id },
@@ -251,10 +254,7 @@ pub(super) async fn upload_conversation(
         .await?;
     count_upload("success");
     invalidate_data_health(&state, &repository);
-    Ok((
-        StatusCode::CREATED,
-        Json(serde_json::json!({ "files": files })),
-    ))
+    Ok(Created(serde_json::json!({ "files": files })))
 }
 
 /// Stores the file a person chose for an extension action. It shares the
@@ -268,7 +268,7 @@ pub(super) async fn upload_extension_input(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath((extension_id, contribution_id)): ApiPath<(String, String)>,
     mut multipart: Multipart,
-) -> Result<(StatusCode, Json<serde_json::Value>), ApiError> {
+) -> Result<Created<serde_json::Value>, ApiError> {
     authorize(&state, FileAccessOperation::ExtensionInputUpload).await?;
     let contribution = repository
         .client_extension_contribution(&extension_id, &contribution_id)
@@ -293,10 +293,7 @@ pub(super) async fn upload_extension_input(
         .persist_extension_input_upload(&extension_id, user_id, record)
         .await?;
     count_upload("success");
-    Ok((
-        StatusCode::CREATED,
-        Json(serde_json::json!({ "file": uploaded })),
-    ))
+    Ok(Created(serde_json::json!({ "file": uploaded })))
 }
 
 /// Reads a multipart upload: every `file` or `files` part is streamed to a
@@ -476,7 +473,7 @@ pub(super) async fn upload_avatar(
     super::auth::AuthenticatedPrincipal(user_id, _): super::auth::AuthenticatedPrincipal,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     mut multipart: Multipart,
-) -> Result<(StatusCode, Json<crate::repository::OwnAvatar>), ApiError> {
+) -> Result<Created<crate::repository::OwnAvatar>, ApiError> {
     authorize(&state, FileAccessOperation::AvatarUpload { user_id }).await?;
     let mut staged: Option<StagedFile> = None;
     while let Some(field) = multipart
@@ -502,15 +499,15 @@ pub(super) async fn upload_avatar(
     let avatar = repository.persist_avatar_upload(user_id, record).await?;
     count_upload("success");
     invalidate_data_health(&state, &repository);
-    Ok((StatusCode::CREATED, Json(avatar)))
+    Ok(Created(avatar))
 }
 
 pub(super) async fn delete_avatar(
     super::auth::AuthenticatedPrincipal(user_id, _): super::auth::AuthenticatedPrincipal,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     repository.clear_avatar(user_id).await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 pub(super) async fn metadata(
@@ -543,7 +540,7 @@ pub(super) async fn download_original(
     super::auth::ActiveWorkspace(workspace): super::auth::ActiveWorkspace,
     ApiPath(file_id): ApiPath<Uuid>,
     headers: HeaderMap,
-) -> Result<Response, ApiError> {
+) -> Result<FileResponse, ApiError> {
     authorize_read(
         &state,
         &repository,
@@ -563,6 +560,7 @@ pub(super) async fn download_original(
         &headers,
     )
     .await
+    .map(FileResponse)
 }
 
 pub(super) async fn download_variant(
@@ -572,7 +570,7 @@ pub(super) async fn download_variant(
     super::auth::ActiveWorkspace(workspace): super::auth::ActiveWorkspace,
     ApiPath((file_id, kind)): ApiPath<(Uuid, String)>,
     headers: HeaderMap,
-) -> Result<Response, ApiError> {
+) -> Result<FileResponse, ApiError> {
     // Members may see each other's processed avatars. The original upload is
     // never served this way: it may carry EXIF metadata such as location.
     if kind == AVATAR_VARIANT_KIND && repository.is_member_avatar(file_id).await? {
@@ -598,6 +596,7 @@ pub(super) async fn download_variant(
         &headers,
     )
     .await
+    .map(FileResponse)
 }
 
 async fn authorize(state: &AppState, operation: FileAccessOperation) -> Result<(), ApiError> {

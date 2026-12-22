@@ -1,4 +1,4 @@
-use axum::{Json, http::StatusCode};
+use axum::{Json, response::NoContent};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -9,12 +9,13 @@ use super::{
     error::ApiError,
     extractors::{ApiJson, ApiPath},
     members::opaque_secret,
+    openapi::Created,
 };
 use crate::repository::PersonalApiToken;
 
 const PERSONAL_TOKEN_PREFIX: &str = "cat_pat_";
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct CreateTokenRequest {
     label: String,
@@ -22,7 +23,7 @@ pub(super) struct CreateTokenRequest {
     expires_at: Option<DateTime<Utc>>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct CreatedToken {
     #[serde(flatten)]
     token: TokenMetadata,
@@ -30,7 +31,7 @@ pub(super) struct CreatedToken {
     secret: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct TokenMetadata {
     id: Uuid,
     label: String,
@@ -60,7 +61,7 @@ pub(super) async fn create(
     AuthenticatedPrincipal(user_id, issuer_token_id): AuthenticatedPrincipal,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
     ApiJson(input): ApiJson<CreateTokenRequest>,
-) -> Result<(StatusCode, Json<CreatedToken>), ApiError> {
+) -> Result<Created<CreatedToken>, ApiError> {
     let secret = opaque_secret(PERSONAL_TOKEN_PREFIX);
     let digest = Sha256::digest(secret.as_bytes());
     let token_id = Uuid::new_v4();
@@ -85,7 +86,7 @@ pub(super) async fn create(
         last_used_at: None,
         created_at: Utc::now(),
     };
-    Ok((StatusCode::CREATED, Json(CreatedToken { token, secret })))
+    Ok(Created(CreatedToken { token, secret }))
 }
 
 pub(super) async fn list(
@@ -108,12 +109,12 @@ pub(super) async fn revoke(
     AuthenticatedPrincipal(user_id, _): AuthenticatedPrincipal,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
     ApiPath(token_id): ApiPath<Uuid>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     if repository
         .revoke_personal_api_token(token_id, user_id, workspace_id)
         .await?
     {
-        Ok(StatusCode::NO_CONTENT)
+        Ok(NoContent)
     } else {
         Err(ApiError::not_found("personal API token"))
     }

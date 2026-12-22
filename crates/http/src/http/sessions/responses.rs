@@ -10,7 +10,7 @@ use super::{ApiError, AppState, SessionSecret};
 use crate::constants::{CSRF_COOKIE, SECONDS_PER_HOUR, SESSION_COOKIE, SESSION_LIFETIME_HOURS};
 use attricat_domain::permissions::Permission;
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(in crate::http) struct SessionResponse {
     pub(super) user_id: Uuid,
     pub(super) display_name: Option<String>,
@@ -50,8 +50,8 @@ pub(in crate::http) struct SessionResponse {
     pub(super) two_step_pending: bool,
 }
 
-#[derive(Serialize)]
-struct OnboardingSessionResponse {
+#[derive(Serialize, schemars::JsonSchema)]
+pub(in crate::http) struct OnboardingSessionResponse {
     #[serde(flatten)]
     session: SessionResponse,
     membership_id: Uuid,
@@ -62,7 +62,7 @@ struct OnboardingSessionResponse {
 /// token's restriction of them cannot drift apart.
 macro_rules! session_capabilities {
     ($($(#[$doc:meta])* $flag:ident => $permission:ident,)+) => {
-        #[derive(Serialize)]
+        #[derive(Serialize, schemars::JsonSchema)]
         pub(super) struct SessionCapabilities {
             $($(#[$doc])* $flag: bool,)+
         }

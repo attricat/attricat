@@ -6,7 +6,7 @@ use super::*;
 pub const RECORD_CONTROL_PAGE_SIZE: i64 = 20;
 
 /// One recorded approval decision.
-#[derive(Debug, serde::Serialize, sqlx::FromRow)]
+#[derive(Debug, serde::Serialize, sqlx::FromRow, schemars::JsonSchema)]
 pub struct RecordApproval {
     pub id: Uuid,
     pub attribute_code: String,
@@ -31,7 +31,7 @@ pub struct RecordApproval {
 }
 
 /// The recorded status change behind an approval.
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, schemars::JsonSchema)]
 pub struct ApprovalCause {
     /// The effective status before; `None` when the status was unset.
     pub from: Option<String>,

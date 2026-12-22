@@ -7,6 +7,9 @@
 //! the component keeps is stored, with its `webhook.received.v1` event, before
 //! the response is sent; the component's event handlers process it later.
 
+use crate::http::openapi::Created;
+use crate::http::openapi::FileResponse;
+use axum::response::NoContent;
 use axum::{
     Json,
     body::Body,
@@ -79,7 +82,7 @@ impl RequestOutcome {
 /// An endpoint with its public URL, which only a create or rotate response
 /// carries. `path` is always present; `url` needs
 /// `EXTENSION_WEBHOOK_BASE_URL`.
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct IssuedEndpointResponse {
     #[serde(flatten)]
     endpoint: ExtensionWebhookEndpoint,
@@ -97,7 +100,7 @@ impl From<IssuedWebhookEndpoint> for IssuedEndpointResponse {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct CreateEndpointRequest {
     webhook: String,
@@ -138,7 +141,7 @@ pub(super) async fn create_endpoint(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(extension_id): ApiPath<String>,
     ApiJson(input): ApiJson<CreateEndpointRequest>,
-) -> Result<(StatusCode, Json<IssuedEndpointResponse>), ApiError> {
+) -> Result<Created<IssuedEndpointResponse>, ApiError> {
     let installed = repository.installed_extension(&extension_id).await?;
     let manifest = installed_manifest(&installed.manifest)?;
     if declared_webhook(&manifest, &input.webhook).is_none() {
@@ -149,7 +152,7 @@ pub(super) async fn create_endpoint(
     let issued = repository
         .create_extension_webhook_endpoint(&extension_id, &input.webhook, &input.endpoint)
         .await?;
-    Ok((StatusCode::CREATED, Json(issued.into())))
+    Ok(Created(issued.into()))
 }
 
 /// `POST /extensions/{extension_id}/webhook-endpoints/{endpoint}/rotate`:
@@ -168,12 +171,12 @@ pub(super) async fn rotate_endpoint(
 pub(super) async fn delete_endpoint(
     ScopedRepository(repository): ScopedRepository,
     ApiPath((extension_id, endpoint)): ApiPath<(String, String)>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     if repository
         .delete_extension_webhook_endpoint(&extension_id, &endpoint)
         .await?
     {
-        Ok(StatusCode::NO_CONTENT)
+        Ok(NoContent)
     } else {
         Err(ApiError::not_found("webhook endpoint"))
     }
@@ -191,7 +194,7 @@ pub(super) async fn receive(
     State(state): State<AppState>,
     ApiPath(token): ApiPath<String>,
     request: Request,
-) -> Result<Response, ApiError> {
+) -> Result<FileResponse, ApiError> {
     if token.is_empty() || token.len() > MAX_WEBHOOK_TOKEN_BYTES {
         RequestOutcome::UnknownEndpoint.count(UNKNOWN_EXTENSION_LABEL);
         return Err(ApiError::not_found("webhook endpoint"));
@@ -224,7 +227,7 @@ pub(super) async fn receive(
     {
         tracing::warn!(endpoint = %endpoint.id, %error, "webhook request could not be noted");
     }
-    response
+    response.map(FileResponse)
 }
 
 async fn answer(

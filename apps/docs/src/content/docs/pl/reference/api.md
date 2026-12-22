@@ -149,6 +149,8 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 
 ## Trasy
 
+[Opis operacji](/reference/api-operations/) (po angielsku) wymienia każdą trasę wraz z parametrami, treścią żądania i odpowiedziami; jest generowany z samego API. Poniższe tabele grupują trasy według obszaru i wyjaśniają, do czego służą.
+
 ### Schematy
 
 | Metoda | Ścieżka | Opis |

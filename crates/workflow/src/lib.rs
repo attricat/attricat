@@ -36,7 +36,7 @@ pub struct WorkflowDefinition {
     pub actions: Vec<Action>,
 }
 /// A deliberately closed trigger set.  v1 event syntax is retained for stored revisions.
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, schemars::JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Trigger {
     Event {
@@ -82,7 +82,7 @@ pub enum Trigger {
         contract_version: u32,
     },
 }
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, schemars::JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Action {
     SystemTagsAdd {
@@ -111,13 +111,13 @@ pub enum Action {
         actions: Vec<Action>,
     },
 }
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum ScalarSource {
     Fixed { fixed: Value },
     Event { event_field: String },
 }
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, schemars::JsonSchema)]
 pub struct CompiledWorkflow {
     pub code: String,
     pub name: String,

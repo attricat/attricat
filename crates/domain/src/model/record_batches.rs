@@ -10,13 +10,13 @@ pub const MAX_RECORD_BATCH_VALUES: usize = 1000;
 
 /// Writes, status transitions and deletions applied to several records in
 /// one transaction: every operation commits, or none does.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RecordBatchRequest {
     pub operations: Vec<RecordBatchOperation>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum RecordBatchOperation {
     /// Creates a record. A caller-chosen `record_id` lets later operations
@@ -106,12 +106,12 @@ impl RecordBatchOperation {
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RecordBatchResponse {
     pub operations: Vec<RecordBatchOperationResult>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum RecordBatchOperationResult {
     Create { record: Record },

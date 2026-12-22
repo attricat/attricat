@@ -2,13 +2,18 @@
 //! credential connections and their OAuth flows, request budgets, connector
 //! resyncs, payload previews and public file links.
 
+use crate::http::openapi::FileResponse;
+use crate::http::openapi::RedirectResponse;
+use crate::http::openapi::{ACCEPTED, JsonResponse};
+use crate::http::openapi::{Accepted, Created};
 use crate::repository::ErrorCode;
 use attricat_domain::states::ExportStatus;
+use axum::response::IntoResponse as _;
+use axum::response::NoContent;
 use axum::{
     Json,
     extract::State,
     http::{HeaderMap, StatusCode},
-    response::Response,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -85,7 +90,7 @@ fn token_error(error: TokenError) -> ApiError {
 
 // ---- export status --------------------------------------------------------
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct RecordExportStatus {
     statuses: Vec<ExportMapping>,
     destinations: Vec<ExportDestinationDescriptor>,
@@ -110,7 +115,7 @@ pub(super) async fn record_export_status(
     }))
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct WorkspaceExportStatus {
     counts: Vec<ExportStatusCount>,
     destinations: Vec<ExportDestinationDescriptor>,
@@ -126,7 +131,7 @@ pub(super) async fn workspace_export_status(
     }))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct ExportStatusQuery {
     #[serde(default)]
     connection: Option<String>,
@@ -138,7 +143,7 @@ pub(super) struct ExportStatusQuery {
     limit: Option<u32>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct ExtensionExportStatus {
     counts: Vec<ExportStatusCount>,
     mappings: Vec<ExportMapping>,
@@ -194,7 +199,7 @@ pub(super) async fn extension_export_status(
     }))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct RetryRequest {
     #[serde(default)]
@@ -224,7 +229,7 @@ pub(super) async fn retry_export(
     workspace: ActiveWorkspace,
     ApiPath(extension_id): ApiPath<String>,
     ApiJson(input): ApiJson<RetryRequest>,
-) -> Result<(StatusCode, Json<Value>), ApiError> {
+) -> Result<Accepted<Value>, ApiError> {
     principal
         .require_workspace_permission(&state.repository, workspace.0, Permission::RecordsRead)
         .await?;
@@ -247,7 +252,7 @@ pub(super) async fn retry_export(
             },
         )
         .await?;
-    Ok((StatusCode::ACCEPTED, Json(json!(outcome))))
+    Ok(Accepted(json!(outcome)))
 }
 
 // ---- connections ----------------------------------------------------------
@@ -283,7 +288,7 @@ pub(super) async fn list_connections(
     ))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct CreateConnectionRequest {
     connection: String,
@@ -398,7 +403,7 @@ pub(super) async fn create_connection(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(extension_id): ApiPath<String>,
     ApiJson(input): ApiJson<CreateConnectionRequest>,
-) -> Result<(StatusCode, Json<ExtensionConnection>), ApiError> {
+) -> Result<Created<ExtensionConnection>, ApiError> {
     let installed = repository.installed_extension(&extension_id).await?;
     let manifest = installed_manifest(&installed.manifest)?;
     let kind = manifest
@@ -489,10 +494,10 @@ pub(super) async fn create_connection(
             refresh_token: input.refresh_token,
         })
         .await?;
-    Ok((StatusCode::CREATED, Json(with_redirect_uri(created))))
+    Ok(Created(with_redirect_uri(created)))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct UpdateConnectionRequest {
     #[serde(default)]
@@ -617,12 +622,12 @@ pub(super) async fn update_connection(
 pub(super) async fn delete_connection(
     ScopedRepository(repository): ScopedRepository,
     ApiPath((extension_id, connection)): ApiPath<(String, String)>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     if repository
         .delete_extension_connection(&extension_id, &connection)
         .await?
     {
-        Ok(StatusCode::NO_CONTENT)
+        Ok(NoContent)
     } else {
         Err(ApiError::not_found("extension connection"))
     }
@@ -652,7 +657,7 @@ pub(super) async fn poll_device_authorization(
     ))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct AuthorizationCodeRequest {
     code: String,
@@ -686,7 +691,7 @@ pub(super) async fn exchange_authorization_code(
     ))
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct BrowserAuthorization {
     /// Where to send the operator to approve the app at the provider.
     authorization_url: String,
@@ -728,7 +733,7 @@ const AUTHORIZATION_SIGNED_OUT: &str = "signed_out";
 
 /// The provider's redirect after an operator approved or declined an app.
 /// Providers may add parameters of their own, such as `iss` or `scope`.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct OAuthCallbackQuery {
     #[serde(default)]
     state: Option<String>,
@@ -751,7 +756,7 @@ pub(super) async fn oauth_callback(
     State(state): State<AppState>,
     ApiQuery(query): ApiQuery<OAuthCallbackQuery>,
     headers: HeaderMap,
-) -> Result<Response, ApiError> {
+) -> Result<RedirectResponse, ApiError> {
     let callback =
         connections::oauth_callback().ok_or_else(|| ApiError::not_found("OAuth callback"))?;
     let redirect = |extension_id: Option<&str>, connection: Option<&str>, outcome: &str| {
@@ -774,7 +779,7 @@ pub(super) async fn oauth_callback(
         .as_deref()
         .filter(|value| !value.is_empty() && value.len() <= MAX_OPAQUE_TOKEN_BYTES)
     else {
-        return redirect(None, None, AUTHORIZATION_EXPIRED);
+        return redirect(None, None, AUTHORIZATION_EXPIRED).map(RedirectResponse);
     };
     let digest = connections::authorization_state_digest(oauth_state);
     let Some((workspace_id, extension_id, connection)) = state
@@ -782,7 +787,7 @@ pub(super) async fn oauth_callback(
         .resolve_extension_authorization_state(&digest)
         .await?
     else {
-        return redirect(None, None, AUTHORIZATION_EXPIRED);
+        return redirect(None, None, AUTHORIZATION_EXPIRED).map(RedirectResponse);
     };
     state
         .repository
@@ -792,11 +797,11 @@ pub(super) async fn oauth_callback(
     // authorization layer would: live, for this workspace, and still allowed
     // to manage extensions. Nothing is changed for a browser without one.
     let Some(session) = auth::session_cookie_digest(&headers) else {
-        return redirect(None, None, AUTHORIZATION_SIGNED_OUT);
+        return redirect(None, None, AUTHORIZATION_SIGNED_OUT).map(RedirectResponse);
     };
     let operator = match state.repository.validate_browser_session(&session).await? {
         Some(operator) if operator.workspace_id == workspace_id => operator,
-        _ => return redirect(None, None, AUTHORIZATION_SIGNED_OUT),
+        _ => return redirect(None, None, AUTHORIZATION_SIGNED_OUT).map(RedirectResponse),
     };
     if !state
         .repository
@@ -812,7 +817,7 @@ pub(super) async fn oauth_callback(
         )
         .await?
     {
-        return redirect(None, None, AUTHORIZATION_SIGNED_OUT);
+        return redirect(None, None, AUTHORIZATION_SIGNED_OUT).map(RedirectResponse);
     }
     let binding = connections::authorization_session_binding(session.as_bytes());
     let repository = state.repository.for_workspace(workspace_id);
@@ -837,10 +842,13 @@ pub(super) async fn oauth_callback(
                         Some(&extension_id),
                         Some(&connection),
                         AUTHORIZATION_CONNECTED,
-                    );
+                    )
+                    .map(RedirectResponse);
                 }
                 // Not pending for this session: change nothing.
-                Ok(None) => return redirect(None, None, AUTHORIZATION_EXPIRED),
+                Ok(None) => {
+                    return redirect(None, None, AUTHORIZATION_EXPIRED).map(RedirectResponse);
+                }
                 Err(error) => error.to_string(),
             },
             Err(_) => "the extension must be enabled and fully granted".to_owned(),
@@ -853,7 +861,7 @@ pub(super) async fn oauth_callback(
                 .await?
                 .is_none()
             {
-                return redirect(None, None, AUTHORIZATION_EXPIRED);
+                return redirect(None, None, AUTHORIZATION_EXPIRED).map(RedirectResponse);
             }
             // Only a short, plain error code from the provider is kept.
             let reason = error
@@ -870,7 +878,7 @@ pub(super) async fn oauth_callback(
     repository
         .fail_extension_authorization(&extension_id, &connection, &failure)
         .await?;
-    redirect(Some(&extension_id), Some(&connection), AUTHORIZATION_FAILED)
+    redirect(Some(&extension_id), Some(&connection), AUTHORIZATION_FAILED).map(RedirectResponse)
 }
 
 /// Obtains (or reuses) an access token, to check a connection.
@@ -891,14 +899,14 @@ pub(super) async fn test_connection(
 
 // ---- request budgets ------------------------------------------------------
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct HostPermissionBudget {
     host_permission_id: String,
     declared: Option<RateLimit>,
     lowered: Option<LoweredBudget>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct LoweredBudget {
     requests: i32,
@@ -942,7 +950,7 @@ pub(super) async fn set_budget(
     ScopedRepository(repository): ScopedRepository,
     ApiPath((extension_id, host_permission_id)): ApiPath<(String, String)>,
     ApiJson(input): ApiJson<LoweredBudget>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     let installed = repository.installed_extension(&extension_id).await?;
     let manifest = installed_manifest(&installed.manifest)?;
     let rule = manifest
@@ -976,13 +984,13 @@ pub(super) async fn set_budget(
         &extension_id,
         &host_permission_id,
     );
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 pub(super) async fn clear_budget(
     ScopedRepository(repository): ScopedRepository,
     ApiPath((extension_id, host_permission_id)): ApiPath<(String, String)>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<NoContent, ApiError> {
     repository
         .set_extension_host_permission_budget(&extension_id, &host_permission_id, None)
         .await?;
@@ -991,12 +999,12 @@ pub(super) async fn clear_budget(
         &extension_id,
         &host_permission_id,
     );
-    Ok(StatusCode::NO_CONTENT)
+    Ok(NoContent)
 }
 
 // ---- resync ---------------------------------------------------------------
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ResyncRequest {
     idempotency_key: String,
@@ -1014,7 +1022,7 @@ pub(super) async fn resync_connector_job(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<ResyncRequest>,
-) -> Result<(StatusCode, Json<Value>), ApiError> {
+) -> Result<JsonResponse<Value, ACCEPTED>, ApiError> {
     // The idempotency key covers the request's selection, not the records
     // a status resolves to now, so a retried request finds its run.
     let selection = match (&input.record_ids, &input.status) {
@@ -1053,7 +1061,9 @@ pub(super) async fn resync_connector_job(
                     ))
                 })?;
             if ids.is_empty() {
-                return Ok((StatusCode::OK, Json(json!({"run_ids": []}))));
+                return Ok(JsonResponse::new(
+                    Json(json!({"run_ids": []})).into_response(),
+                ));
             }
             Some(ids)
         }
@@ -1067,12 +1077,14 @@ pub(super) async fn resync_connector_job(
             record_ids,
         )
         .await?;
-    Ok((StatusCode::ACCEPTED, Json(json!({"run_ids": runs}))))
+    Ok(JsonResponse::new(
+        (StatusCode::ACCEPTED, Json(json!({"run_ids": runs}))).into_response(),
+    ))
 }
 
 // ---- preview --------------------------------------------------------------
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct PreviewRequest {
     record_id: Uuid,
@@ -1174,7 +1186,7 @@ pub(super) async fn public_file(
     State(state): State<AppState>,
     ApiPath(token): ApiPath<String>,
     headers: HeaderMap,
-) -> Result<Response, ApiError> {
+) -> Result<FileResponse, ApiError> {
     if token.is_empty() || token.len() > MAX_OPAQUE_TOKEN_BYTES {
         return Err(ApiError::not_found("file"));
     }
@@ -1215,5 +1227,7 @@ pub(super) async fn public_file(
         return Err(ApiError::not_found("file"));
     }
     let file = repository.file_object(file_id, None).await?;
-    super::files::download(&state, file, &headers).await
+    super::files::download(&state, file, &headers)
+        .await
+        .map(FileResponse)
 }

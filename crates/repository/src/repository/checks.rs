@@ -36,7 +36,7 @@ pub const MAX_REPORTED_VIOLATIONS: usize = 50;
 const UNIQUE_CANDIDATE_BATCH: i64 = 500;
 
 /// The declaration that produced a violation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CheckSource {
     /// An `x-attricat-checks` entry in the blueprint's record schema.
@@ -49,7 +49,7 @@ pub enum CheckSource {
     RecordSchema,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct CheckTransition {
     pub attribute_code: String,
     pub from: Option<String>,
@@ -57,7 +57,7 @@ pub struct CheckTransition {
 }
 
 /// One failed check, condition or rule, reported in `error.details.violations`.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct CheckViolation {
     pub source: CheckSource,
     /// Check, condition or rule code.
@@ -76,7 +76,7 @@ pub struct CheckViolation {
 }
 
 /// Whether a record can be published to an enabled channel right now.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct PublicationReadiness {
     pub context_id: Uuid,
     pub context_code: String,

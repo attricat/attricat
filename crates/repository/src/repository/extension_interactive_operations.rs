@@ -119,7 +119,7 @@ struct InteractiveRunRow {
 
 /// Execution status of an interactive run. The extension's domain outcome is
 /// reported separately, in its progress.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum InteractiveRunStatus {
     Queued,
@@ -131,7 +131,7 @@ pub enum InteractiveRunStatus {
 }
 
 /// Why a [`InteractiveRunStatus::Failed`] run failed, safe to show its user.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum InteractiveRunFailure {
     /// The initiator lost access to the workspace while the run was queued.
@@ -143,7 +143,7 @@ pub enum InteractiveRunFailure {
 /// checkpoints, storage keys and component diagnostics, except the text
 /// message of a rejection that failed the run, which the component wrote for
 /// the person who started it.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct InteractiveRun {
     pub id: Uuid,
     pub extension_id: String,
@@ -170,7 +170,7 @@ pub struct InteractiveRun {
     pub outputs_expired: bool,
 }
 
-#[derive(Clone, Debug, FromRow, Serialize)]
+#[derive(Clone, Debug, FromRow, Serialize, schemars::JsonSchema)]
 pub struct InteractiveRunArtifact {
     pub id: Uuid,
     pub name: Option<String>,

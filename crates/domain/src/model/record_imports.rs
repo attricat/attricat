@@ -103,7 +103,7 @@ crate::code_enum! {
 }
 
 /// One column of the file written to one attribute in one context.
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RecordImportColumn {
     /// The column's position in the file, from 0.
@@ -118,7 +118,7 @@ pub struct RecordImportColumn {
 }
 
 /// How a file's columns become record values. Columns left out are ignored.
-#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RecordImportMapping {
     pub columns: Vec<RecordImportColumn>,
@@ -129,7 +129,7 @@ pub struct RecordImportMapping {
 }
 
 /// One problem with one row, and the column it is about when known.
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, schemars::JsonSchema)]
 pub struct RecordImportIssue {
     /// The row's number as a spreadsheet shows it: the header is row 1.
     pub row: usize,
@@ -143,7 +143,7 @@ pub struct RecordImportIssue {
 }
 
 /// What a finished preview found.
-#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 pub struct RecordImportPreview {
     /// Rows that would create a record.
     pub create_count: usize,
@@ -154,7 +154,7 @@ pub struct RecordImportPreview {
 }
 
 /// A column of an uploaded file.
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 pub struct RecordImportFileColumn {
     pub column: usize,
     pub header: String,
@@ -163,7 +163,7 @@ pub struct RecordImportFileColumn {
 }
 
 /// A CSV import and its progress.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RecordImport {
     pub id: Uuid,
     pub blueprint_code: String,
@@ -194,14 +194,14 @@ pub struct RecordImport {
     pub completed_at: Option<DateTime<Utc>>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RecordImportFailure {
     pub code: String,
     pub message: String,
 }
 
 /// What a mapping into a blueprint may use.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RecordImportOptions {
     pub blueprint_code: String,
     /// The attributes a column can fill, in blueprint order.
@@ -213,7 +213,7 @@ pub struct RecordImportOptions {
     pub unique_keys: Vec<RecordImportKeyOption>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RecordImportAttributeOption {
     pub code: String,
     /// The author's name, which may hold lexicon references.
@@ -225,14 +225,14 @@ pub struct RecordImportAttributeOption {
     pub relationship_matches: Vec<RelationshipMatch>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct RecordImportKeyOption {
     pub code: String,
     pub attributes: Vec<String>,
 }
 
 /// Starts checking every row with a mapping.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PreviewRecordImportRequest {
     pub mapping: RecordImportMapping,

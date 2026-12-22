@@ -165,7 +165,7 @@ fn param(route: &str, name: &str) -> Option<Param> {
 /// Every `(route, method)` of `routes.rs`.
 fn member_routes() -> Vec<(&'static str, Method)> {
     let mut routes = Vec::new();
-    for call in ROUTES.split(".route(").skip(1) {
+    for call in ROUTES.split(".api_route(").skip(1) {
         let (path, handlers) = call
             .trim_start()
             .strip_prefix('"')
