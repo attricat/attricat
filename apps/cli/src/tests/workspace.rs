@@ -153,15 +153,11 @@ fn notification_commands_build_requests() {
             "notification",
             "list",
             "--unread",
-            "--before-time",
-            "2026-10-08T10:00:00Z",
-            "--before-id",
-            id
+            "--cursor",
+            "next"
         ])
         .1,
-        format!(
-            "/notifications?unread_only=true&before_time=2026-10-08T10%3A00%3A00Z&before_id={id}"
-        )
+        "/notifications?unread_only=true&cursor=next"
     );
     assert!(Cli::try_parse_from(["acli", "notification", "list", "--before-id", id]).is_err());
     assert_eq!(

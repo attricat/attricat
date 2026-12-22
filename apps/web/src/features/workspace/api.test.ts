@@ -21,17 +21,17 @@ const respond = (body: unknown) =>
 
 describe('workspace API client', () => {
   it('loads management catalogues through their feature routes', async () => {
-    respond([]);
+    respond({ items: [] });
     await listMembers();
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/workspace/members');
 
-    respond([]);
+    respond({ items: [] });
     await listRoles();
     expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/workspace/roles');
   });
 
   it('rejects malformed API data before it reaches the UI', async () => {
-    respond([{ id }]);
+    respond({ items: [{ id }] });
     await expect(listMembers()).rejects.toThrow();
   });
 

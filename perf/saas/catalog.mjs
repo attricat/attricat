@@ -14,7 +14,7 @@ export const BLUEPRINTS = {
 /** Lines per receipt; each line is one stock movement. */
 export const LINES_PER_RECEIPT = 4;
 
-/** `POST /v1/records/batch` accepts at most this many operations. */
+/** `POST /records/batch` accepts at most this many operations. */
 export const MAX_BATCH_OPERATIONS = 50;
 
 const CATEGORY = `

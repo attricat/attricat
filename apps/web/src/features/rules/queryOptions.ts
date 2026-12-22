@@ -1,4 +1,5 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import { firstPageCursor, nextPageCursor } from '../../api/listResponse';
 import { readAheadStaleTimeMs } from '../records/queryOptions';
 import {
   countFindings,
@@ -25,8 +26,8 @@ export const ruleRunsOptions = (search: RunsSearch = {}) =>
   infiniteQueryOptions({
     queryKey: ruleQueryKeys.runsPage(search),
     queryFn: ({ pageParam }) => listRuleRuns(search, pageParam),
-    initialPageParam: undefined as number | undefined,
-    getNextPageParam: (page) => page.nextOffset,
+    initialPageParam: firstPageCursor,
+    getNextPageParam: nextPageCursor,
     refetchInterval: (query) =>
       query.state.data?.pages.some((page) => page.items.some(isActiveRun))
         ? RULE_RUN_POLL_MS
@@ -79,8 +80,8 @@ export const findingsPageOptions = (search: FindingsSearch) =>
   infiniteQueryOptions({
     queryKey: ruleQueryKeys.findingsPage(search),
     queryFn: ({ pageParam }) => listFindingsPage(search, pageParam),
-    initialPageParam: 0,
-    getNextPageParam: (page) => page.nextOffset,
+    initialPageParam: firstPageCursor,
+    getNextPageParam: nextPageCursor,
   });
 
 /** How many findings match `search`; refreshed with every finding list. */
@@ -106,8 +107,8 @@ export const recordFindingsOptions = (recordId: string) =>
     queryKey: ruleQueryKeys.findings(recordId),
     queryFn: ({ pageParam }) =>
       listUnresolvedRecordFindings(recordId, pageParam),
-    initialPageParam: 0,
-    getNextPageParam: (page) => page.nextOffset,
+    initialPageParam: firstPageCursor,
+    getNextPageParam: nextPageCursor,
     staleTime: readAheadStaleTimeMs,
   });
 

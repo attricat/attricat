@@ -818,7 +818,7 @@ async fn interactive_run_reads_its_selection_and_annotates_through_the_v15_world
         .json::<Value>()
         .await
         .unwrap();
-    assert_eq!(runs[0]["id"], run_id.as_str());
+    assert_eq!(runs["items"][0]["id"], run_id.as_str());
     server.abort();
 }
 
@@ -1027,7 +1027,7 @@ async fn interactive_runs_are_authorized_per_record_and_fail_closed(pool: sqlx::
         .json::<Value>()
         .await
         .unwrap();
-    assert_eq!(own.as_array().unwrap().len(), 1);
+    assert_eq!(own["items"].as_array().unwrap().len(), 1);
     let cancelled_run = client_for(viewer)
         .post(&start_url)
         .json(&start_body(release, "viewer-2", blueprint, &[visible]))
@@ -1133,7 +1133,7 @@ async fn interactive_runs_are_authorized_per_record_and_fail_closed(pool: sqlx::
         .json::<Value>()
         .await
         .unwrap();
-    assert_eq!(listed, json!([]));
+    assert_eq!(listed, json!({"items": []}));
     // An initiator who is also an operator keeps operator access to the run.
     let operator_role = create_role(&pool, "run-operator", &["extensions.manage"]).await;
     grant_role(
@@ -1364,7 +1364,7 @@ async fn extension_annotation_namespaces_are_patched_and_protected_on_every_writ
 
     let (base, server) =
         start_server_with_object_store(pool.clone(), Arc::new(FakeObjectStore::available())).await;
-    let record_url = format!("{base}/v1/records/{first}");
+    let record_url = format!("{base}/records/{first}");
     // Whole-field writes that drop or alter a protected namespace are rejected.
     let dropped = authenticated_client()
         .put(&record_url)

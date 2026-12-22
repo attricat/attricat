@@ -63,10 +63,11 @@ test('side-loads the example extension and recalculates a blueprint formula', as
     .poll(
       () =>
         page.evaluate(async () => {
-          const runtime: Array<{ extension_id: string }> = await fetch(
-            '/api/extensions/runtime',
-          ).then((response) => response.json());
-          return runtime.some(
+          const runtime: { items: Array<{ extension_id: string }> } =
+            await fetch('/api/extensions/runtime').then((response) =>
+              response.json(),
+            );
+          return runtime.items.some(
             (contribution) =>
               contribution.extension_id === 'attricat-extension-example',
           );
@@ -128,7 +129,7 @@ test('side-loads the example extension and recalculates a blueprint formula', as
     )
     .toBe(true);
   const saved = page.waitForResponse((response) =>
-    response.url().endsWith('/configure'),
+    response.url().endsWith('/configuration'),
   );
   await page.getByRole('button', { name: 'Save configuration' }).click();
   const response = await saved;

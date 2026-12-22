@@ -5,6 +5,7 @@ import {
   requestNoContent,
   requestUpload,
 } from '../../api/request';
+import { itemsResponseSchema } from '../../api/listResponse';
 import { extensionRunScopes, extensionRunsPath } from './constants';
 import {
   extensionRunDetailSchema,
@@ -75,7 +76,7 @@ export const listExtensionRuns = (extensionId?: string) =>
     extensionId
       ? `${extensionRunsPath}?extension_id=${encodeURIComponent(extensionId)}`
       : extensionRunsPath,
-    z.array(extensionRunSchema),
+    itemsResponseSchema(extensionRunSchema),
   );
 
 export const getExtensionRun = (

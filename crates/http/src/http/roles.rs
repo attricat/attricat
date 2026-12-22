@@ -1,5 +1,5 @@
+use crate::http::lists::List;
 use crate::http::openapi::Created;
-use axum::Json;
 use axum::response::NoContent;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -39,8 +39,8 @@ pub(super) async fn list(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ActiveWorkspace(workspace): ActiveWorkspace,
-) -> Result<Json<Vec<WorkspaceRole>>, ApiError> {
-    Ok(Json(
+) -> Result<List<WorkspaceRole>, ApiError> {
+    Ok(List(
         repository.list_workspace_roles(actor, workspace).await?,
     ))
 }
@@ -49,8 +49,8 @@ pub(super) async fn list_assignable_roles(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ActiveWorkspace(workspace): ActiveWorkspace,
-) -> Result<Json<Vec<WorkspaceRole>>, ApiError> {
-    Ok(Json(
+) -> Result<List<WorkspaceRole>, ApiError> {
+    Ok(List(
         repository
             .list_workspace_assignable_roles(actor, workspace)
             .await?,
@@ -61,8 +61,8 @@ pub(super) async fn list_permissions(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ActiveWorkspace(workspace): ActiveWorkspace,
-) -> Result<Json<Vec<PermissionInfo>>, ApiError> {
-    Ok(Json(
+) -> Result<List<PermissionInfo>, ApiError> {
+    Ok(List(
         repository
             .list_workspace_permissions(actor, workspace)
             .await?,
@@ -73,8 +73,8 @@ pub(super) async fn list_token_permissions(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ActiveWorkspace(workspace): ActiveWorkspace,
-) -> Result<Json<Vec<PermissionInfo>>, ApiError> {
-    Ok(Json(
+) -> Result<List<PermissionInfo>, ApiError> {
+    Ok(List(
         repository
             .list_workspace_token_permissions(actor, workspace)
             .await?,
@@ -86,8 +86,8 @@ pub(super) async fn list_grant_targets(
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ActiveWorkspace(workspace): ActiveWorkspace,
     ApiPath(scope_type): ApiPath<String>,
-) -> Result<Json<Vec<WorkspaceGrantTarget>>, ApiError> {
-    Ok(Json(
+) -> Result<List<WorkspaceGrantTarget>, ApiError> {
+    Ok(List(
         repository
             .list_workspace_grant_targets(actor, workspace, &scope_type)
             .await?,

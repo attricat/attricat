@@ -140,6 +140,7 @@ describe('RecordFindingsPanel', () => {
     vi.mocked(currentSession).mockResolvedValue(manager);
     vi.mocked(listRecordRules).mockResolvedValue([rule]);
     vi.mocked(listUnresolvedRecordFindings).mockResolvedValue({
+      next_cursor: null,
       items: [finding],
     });
     vi.mocked(listRecordRuleRuns).mockResolvedValue([]);
@@ -193,6 +194,7 @@ describe('RecordFindingsPanel', () => {
 
   it('keeps the server’s severity order and names fields by their labels', async () => {
     vi.mocked(listUnresolvedRecordFindings).mockResolvedValue({
+      next_cursor: null,
       items: [
         {
           ...finding,
@@ -227,6 +229,7 @@ describe('RecordFindingsPanel', () => {
     const user = userEvent.setup();
     const revealField = vi.fn();
     vi.mocked(listUnresolvedRecordFindings).mockResolvedValue({
+      next_cursor: null,
       items: [
         {
           ...finding,
@@ -268,6 +271,7 @@ describe('RecordFindingsPanel', () => {
     const user = userEvent.setup();
     const onRevealField = vi.fn();
     vi.mocked(listUnresolvedRecordFindings).mockResolvedValue({
+      next_cursor: null,
       items: [
         {
           ...finding,
@@ -294,7 +298,10 @@ describe('RecordFindingsPanel', () => {
     vi.mocked(listRecordRuleRuns)
       .mockResolvedValueOnce([run('pending', null)])
       .mockResolvedValue([run('completed', '2026-10-20T10:01:00Z')]);
-    vi.mocked(listUnresolvedRecordFindings).mockResolvedValue({ items: [] });
+    vi.mocked(listUnresolvedRecordFindings).mockResolvedValue({
+      next_cursor: null,
+      items: [],
+    });
     await user.click(screen.getByRole('button', { name: 'Re-run checks' }));
     expect(recheckRecord).toHaveBeenCalledWith(recordId);
     const invalidated = seedRecordState(client);
@@ -317,13 +324,12 @@ describe('RecordFindingsPanel', () => {
       id: '00000000-0000-4000-8000-000000000006',
       message: 'summary is too long',
     };
-    vi.mocked(listUnresolvedRecordFindings).mockImplementation(
-      (_, offset = 0) =>
-        Promise.resolve(
-          offset === 0
-            ? { items: [finding], nextOffset: 20 }
-            : { items: [older] },
-        ),
+    vi.mocked(listUnresolvedRecordFindings).mockImplementation((_, cursor) =>
+      Promise.resolve(
+        cursor === undefined
+          ? { items: [finding], next_cursor: 'page-2' }
+          : { items: [older], next_cursor: null },
+      ),
     );
     renderPanel();
     await screen.findByText('title is required');
@@ -331,7 +337,10 @@ describe('RecordFindingsPanel', () => {
       screen.getByRole('button', { name: 'Load more findings' }),
     );
     expect(await screen.findByText('summary is too long')).toBeTruthy();
-    expect(listUnresolvedRecordFindings).toHaveBeenLastCalledWith(recordId, 20);
+    expect(listUnresolvedRecordFindings).toHaveBeenLastCalledWith(
+      recordId,
+      'page-2',
+    );
     expect(screen.queryByRole('button', { name: 'Load more findings' })).toBe(
       null,
     );
@@ -339,7 +348,10 @@ describe('RecordFindingsPanel', () => {
 
   it('says when no rule applies and nothing is reported', async () => {
     vi.mocked(listRecordRules).mockResolvedValue([{ ...rule, enabled: false }]);
-    vi.mocked(listUnresolvedRecordFindings).mockResolvedValue({ items: [] });
+    vi.mocked(listUnresolvedRecordFindings).mockResolvedValue({
+      next_cursor: null,
+      items: [],
+    });
     renderPanel();
     expect(await screen.findByText('No open findings.')).toBeTruthy();
     expect(
@@ -363,7 +375,10 @@ describe('RecordFindingsPanel', () => {
         ],
       },
     ]);
-    vi.mocked(listUnresolvedRecordFindings).mockResolvedValue({ items: [] });
+    vi.mocked(listUnresolvedRecordFindings).mockResolvedValue({
+      next_cursor: null,
+      items: [],
+    });
     renderPanel();
     expect(
       await screen.findByText(

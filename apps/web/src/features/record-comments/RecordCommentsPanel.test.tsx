@@ -40,7 +40,7 @@ beforeEach(() => {
 describe('record comments', () => {
   it('shows system comments with a system badge and without an edit action', async () => {
     vi.mocked(listComments).mockResolvedValue({
-      has_more: false,
+      next_cursor: null,
       items: [
         {
           ...comment,
@@ -98,8 +98,8 @@ describe('record comment order', () => {
       revision: 2,
     };
     vi.mocked(listComments)
-      .mockResolvedValueOnce({ has_more: false, items: [own] })
-      .mockResolvedValue({ has_more: false, items: [] });
+      .mockResolvedValueOnce({ next_cursor: null, items: [own] })
+      .mockResolvedValue({ next_cursor: null, items: [] });
     vi.mocked(deleteComment).mockResolvedValue(undefined);
     const user = userEvent.setup();
     render(
@@ -133,7 +133,7 @@ describe('record comment order', () => {
     };
     // The API pages comments newest first.
     vi.mocked(listComments).mockResolvedValue({
-      has_more: true,
+      next_cursor: 'page-2',
       items: [
         {
           ...person,

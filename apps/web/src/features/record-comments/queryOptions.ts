@@ -2,11 +2,7 @@ import { infiniteQueryOptions } from '@tanstack/react-query';
 import { readAheadStaleTimeMs } from '../records/queryOptions';
 import { listComments } from './api';
 import { commentQueryKeys } from './queryKeys';
-import {
-  createdAtCursor,
-  nextKeysetCursor,
-  type KeysetCursor,
-} from '../../api/keysetCursor';
+import { firstPageCursor, nextPageCursor } from '../../api/listResponse';
 
 /** A record's comments, newest page first, as seen by the signed-in user. */
 export const recordCommentsOptions = (
@@ -20,8 +16,8 @@ export const recordCommentsOptions = (
       recordId,
     ),
     queryFn: ({ pageParam }) => listComments(recordId, pageParam),
-    initialPageParam: undefined as KeysetCursor | undefined,
-    getNextPageParam: (page) => nextKeysetCursor(page, createdAtCursor),
+    initialPageParam: firstPageCursor,
+    getNextPageParam: nextPageCursor,
     staleTime: readAheadStaleTimeMs,
     enabled: Boolean(session),
   });

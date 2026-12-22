@@ -1,5 +1,5 @@
-import { z } from 'zod';
 import { request, requestNoContent, jsonRequest } from '../../api/request';
+import { itemsResponseSchema } from '../../api/listResponse';
 import { DIRECTORY_PATH, TEAMS_PATH } from './constants';
 import { directorySchema, teamSchema } from './schemas';
 import { uuidSegment } from '../../api/pathSegments';
@@ -14,7 +14,8 @@ export type TeamInput = {
 
 export const getDirectory = (signal?: AbortSignal) =>
   request(DIRECTORY_PATH, directorySchema, { signal });
-export const listTeams = () => request(TEAMS_PATH, z.array(teamSchema));
+export const listTeams = () =>
+  request(TEAMS_PATH, itemsResponseSchema(teamSchema));
 export const createTeam = (input: TeamInput) =>
   request(TEAMS_PATH, teamSchema, jsonRequest('POST', input));
 export const updateTeam = (

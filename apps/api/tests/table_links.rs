@@ -77,7 +77,7 @@ async fn link(client: &Client, base_url: &str, source: &Value, code: &str, targe
 /// The search items keyed by title.
 async fn search_by_title(client: &Client, base_url: &str) -> HashMap<String, Value> {
     let response: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": {"code": "link_product"},
             "page": {"size": 25}

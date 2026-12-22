@@ -159,11 +159,11 @@ pub(crate) async fn rule_command(api: &Api, command: RuleCommand) -> Result<Stri
         }
         RuleCommand::Get { rule_id } => api.get(&format!("/rules/{}", segment(rule_id))).await,
         RuleCommand::Revisions { rule_id } => {
-            api.get(&format!("/rules/{}/revisions", segment(rule_id)))
+            api.get(&format!("/rules/{}/versions", segment(rule_id)))
                 .await
         }
         RuleCommand::Revision { rule_id, version } => {
-            api.get(&format!("/rules/{}/revisions/{version}", segment(rule_id)))
+            api.get(&format!("/rules/{}/versions/{version}", segment(rule_id)))
                 .await
         }
         RuleCommand::Validate {
@@ -241,7 +241,7 @@ pub(crate) async fn rule_command(api: &Api, command: RuleCommand) -> Result<Stri
             scope,
             page,
         } => {
-            let [limit, offset] = page.query();
+            let [limit, cursor] = page.query();
             api.get(&with_query(
                 RUNS_PATH,
                 [
@@ -249,7 +249,7 @@ pub(crate) async fn rule_command(api: &Api, command: RuleCommand) -> Result<Stri
                     ("record_id", record_id.map(|id| id.to_string())),
                     ("scope", scope.map(|scope| scope.as_str().to_owned())),
                     limit,
-                    offset,
+                    cursor,
                 ],
             ))
             .await

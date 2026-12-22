@@ -20,11 +20,7 @@ import {
 } from './constants';
 import { NotificationListItem } from './NotificationListItem';
 import { notificationQueryKeys } from './queryKeys';
-import {
-  createdAtCursor,
-  nextKeysetCursor,
-  type KeysetCursor,
-} from '../../api/keysetCursor';
+import { firstPageCursor, nextPageCursor } from '../../api/listResponse';
 import { useInboxActions } from './useInboxActions';
 import { useInboxIdentity } from './useInboxIdentity';
 import { LoadingState } from '../../components/LoadingState';
@@ -43,8 +39,8 @@ export const InboxPage = ({ filter }: { filter: InboxFilter }) => {
     queryKey: notificationQueryKeys.list(workspaceId, userId, filter),
     queryFn: ({ pageParam, signal }) =>
       listNotifications(filter === inboxFilters.unread, pageParam, signal),
-    initialPageParam: undefined as KeysetCursor | undefined,
-    getNextPageParam: (page) => nextKeysetCursor(page, createdAtCursor),
+    initialPageParam: firstPageCursor,
+    getNextPageParam: nextPageCursor,
     enabled: Boolean(workspaceId && userId),
   });
   const { isBusy, markAllRead, remove, setRead } = useInboxActions(

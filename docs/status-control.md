@@ -87,7 +87,7 @@ a `code`, an optional `message` and a `predicate`.
 
 ### Available destinations
 
-`GET /v1/records/{id}/status-transitions?context_id=` (described under
+`GET /records/{id}/status-transitions?context_id=` (described under
 [controlled records](#controlled-records)) also evaluates each declared edge's
 conditions and the enforcing rules that guard it, on the saved state plus the
 edge's destination. Each item has `unmet` in the violation shape. When the
@@ -227,7 +227,7 @@ Denials return `403 status_transition_forbidden` or
 edges behave as before. Every effective change is recorded in
 `record_status_transitions` with its edge code, actor and token.
 
-`GET /v1/records/{record_id}/status-transitions?context_id=…` returns the
+`GET /records/{record_id}/status-transitions?context_id=…` returns the
 declared edges from the saved effective status in that context (default context
 when omitted), each with `allowed`, `denial_code` and `denial_reason` for the
 caller, `waives_separation` for allowed edges that override separation of
@@ -269,7 +269,7 @@ change away from a locking status is recorded with `unlocked = true` and audited
 as `record.unlock` with the attribute, context, endpoints and edge code.
 
 Owners and administrators hold `records.unlock` and can always leave a locking
-status, whatever the blueprint declares: `POST /v1/records/{id}/status-unlock`
+status, whatever the blueprint declares: `POST /records/{id}/status-unlock`
 with `attribute_code`, optional `context_id` (default context), `to` (any
 option of the status) and `expected_updated_at`. It writes only the status in
 that context, so it is a pure status change. Edge roles, permissions,
@@ -297,8 +297,8 @@ still equals the approved option, the same transaction writes the option's
 inherit the void status) and records an `approval_void` transition. This
 automatic change bypasses edge and permission checks by design. Audit actions
 are `record.approval.record` and `record.approval.void`.
-`GET /v1/records/{record_id}/approvals` lists approvals newest first, at least
-20 per page; continue with `before_time` and `before_id` from the last item. A
+`GET /records/{record_id}/approvals` lists approvals newest first, at least
+20 per page; continue with `cursor`, the page's `next_cursor`. A
 page never ends between approvals with the same `approved_at`, so the copies
 one write records across contexts arrive together; the Record control tab
 shows each such decision once, listing its contexts.

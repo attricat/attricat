@@ -7,6 +7,7 @@
 //! the component keeps is stored, with its `webhook.received.v1` event, before
 //! the response is sent; the component's event handlers process it later.
 
+use crate::http::lists::List;
 use crate::http::openapi::Created;
 use crate::http::openapi::FileResponse;
 use axum::response::NoContent;
@@ -125,9 +126,9 @@ fn declared_webhook<'a>(manifest: &'a Manifest, webhook: &str) -> Option<&'a Web
 pub(super) async fn list_endpoints(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(extension_id): ApiPath<String>,
-) -> Result<Json<Vec<ExtensionWebhookEndpoint>>, ApiError> {
+) -> Result<List<ExtensionWebhookEndpoint>, ApiError> {
     repository.installed_extension(&extension_id).await?;
-    Ok(Json(
+    Ok(List(
         repository
             .list_extension_webhook_endpoints(&extension_id)
             .await?,

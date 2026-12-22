@@ -49,7 +49,7 @@ async fn status_transitions_are_atomic_and_stale_edits_are_rejected(pool: PgPool
         .unwrap();
     let create = |status: &str| {
         client
-            .post(format!("{base}/v1/records"))
+            .post(format!("{base}/records"))
             .json(&json!({"blueprint":{"code":"status_item"},"values":[value(status)]}))
     };
     assert_eq!(
@@ -65,7 +65,7 @@ async fn status_transitions_are_atomic_and_stale_edits_are_rejected(pool: PgPool
         .json()
         .await
         .unwrap();
-    let url = format!("{base}/v1/records/{}", record["id"].as_str().unwrap());
+    let url = format!("{base}/records/{}", record["id"].as_str().unwrap());
     let version = &record["updated_at"];
     // Intermediate writes cannot turn draft -> live -> done into one valid save.
     let denied = client
@@ -163,7 +163,7 @@ async fn inherited_status_and_removing_an_override_use_effective_values(pool: Pg
         .await
         .unwrap();
     let record: Value = client
-        .post(format!("{base}/v1/records"))
+        .post(format!("{base}/records"))
         .json(&json!({"blueprint":{"code":"status_item"},"values":[value("draft")]}))
         .send()
         .await
@@ -173,7 +173,7 @@ async fn inherited_status_and_removing_an_override_use_effective_values(pool: Pg
         .json()
         .await
         .unwrap();
-    let url = format!("{base}/v1/records/{}", record["id"].as_str().unwrap());
+    let url = format!("{base}/records/{}", record["id"].as_str().unwrap());
     let mut live_value = value("live");
     live_value["context_id"] = context["id"].clone();
     let live: Value = client
@@ -200,7 +200,7 @@ async fn concurrent_status_edits_have_one_winner(pool: PgPool) {
     let client = authenticated_client();
     create_blueprint(&client, &base, DEFINITION).await;
     let record: Value = client
-        .post(format!("{base}/v1/records"))
+        .post(format!("{base}/records"))
         .json(&json!({"blueprint":{"code":"status_item"},"values":[value("draft")]}))
         .send()
         .await
@@ -210,7 +210,7 @@ async fn concurrent_status_edits_have_one_winner(pool: PgPool) {
         .json()
         .await
         .unwrap();
-    let url = format!("{base}/v1/records/{}", record["id"].as_str().unwrap());
+    let url = format!("{base}/records/{}", record["id"].as_str().unwrap());
     let body = json!({"expected_updated_at":record["updated_at"],"values":[value("live")]});
     let (a, b) = tokio::join!(
         client.put(&url).json(&body).send(),
@@ -237,7 +237,7 @@ async fn migration_does_not_silently_clear_a_status(pool: PgPool) {
     let client = authenticated_client();
     let blueprint = create_blueprint(&client, &base, DEFINITION).await;
     let record: Value = client
-        .post(format!("{base}/v1/records"))
+        .post(format!("{base}/records"))
         .json(&json!({"blueprint":{"code":"status_item"},"values":[value("draft")]}))
         .send()
         .await
@@ -267,7 +267,7 @@ async fn migration_does_not_silently_clear_a_status(pool: PgPool) {
         .error_for_status()
         .unwrap();
     let url = format!(
-        "{base}/v1/records/{}/blueprint-migration",
+        "{base}/records/{}/blueprint-migration",
         record["id"].as_str().unwrap()
     );
     let preview: Value = client

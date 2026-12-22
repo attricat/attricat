@@ -50,7 +50,7 @@ attributes:
         let mut found = Vec::new();
         loop {
             let response: Value = client
-                .post(format!("{base_url}/v1/records/search"))
+                .post(format!("{base_url}/records/search"))
                 .json(&json!({
                     "blueprint": {"code": "schema_sort_product"},
                     "sort": {"field": "blueprint_version", "direction": direction},
@@ -85,7 +85,7 @@ attributes:
     }
 
     let single_version: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": {"code": "schema_sort_product", "version": 1},
             "sort": {"field": "blueprint_version", "direction": "asc"},

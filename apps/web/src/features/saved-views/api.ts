@@ -1,5 +1,5 @@
-import { z } from 'zod';
 import { request, requestNoContent, jsonRequest } from '../../api/request';
+import { itemsResponseSchema } from '../../api/listResponse';
 import { inlineExplorerSearch, type ExplorerSearch } from '../explorer/search';
 import {
   EXPLORER_SEARCH_KIND,
@@ -20,7 +20,7 @@ export const listSavedViews = (search: string, signal?: AbortSignal) =>
     search
       ? `${SAVED_VIEWS_PATH}?${new URLSearchParams({ q: search })}`
       : SAVED_VIEWS_PATH,
-    z.array(savedViewSchema),
+    itemsResponseSchema(savedViewSchema),
     { signal },
   );
 export const getSavedView = (id: string, link: boolean, signal?: AbortSignal) =>

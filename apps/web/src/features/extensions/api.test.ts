@@ -45,7 +45,7 @@ describe('extension runtime API', () => {
   it('validates runtime descriptors before exposing them to a frame', async () => {
     fetchMock.mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve([contribution]),
+      json: () => Promise.resolve({ items: [contribution] }),
     });
     await expect(getExtensionRuntime()).resolves.toEqual([contribution]);
     const action = {
@@ -57,7 +57,7 @@ describe('extension runtime API', () => {
     };
     fetchMock.mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve([action]),
+      json: () => Promise.resolve({ items: [action] }),
     });
     await expect(getExtensionRuntime()).resolves.toEqual([action]);
     const tableCell = {
@@ -74,24 +74,27 @@ describe('extension runtime API', () => {
     };
     fetchMock.mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve([tableCell]),
+      json: () => Promise.resolve({ items: [tableCell] }),
     });
     await expect(getExtensionRuntime()).resolves.toEqual([tableCell]);
     // A display the host does not draw is refused.
     fetchMock.mockResolvedValue({
       ok: true,
       json: () =>
-        Promise.resolve([
-          {
-            ...tableCell,
-            cell: { ...tableCell.cell, display: { type: 'html' } },
-          },
-        ]),
+        Promise.resolve({
+          items: [
+            {
+              ...tableCell,
+              cell: { ...tableCell.cell, display: { type: 'html' } },
+            },
+          ],
+        }),
     });
     await expect(getExtensionRuntime()).rejects.toThrow();
     fetchMock.mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve([{ ...contribution, id: undefined }]),
+      json: () =>
+        Promise.resolve({ items: [{ ...contribution, id: undefined }] }),
     });
     await expect(getExtensionRuntime()).rejects.toThrow();
   });

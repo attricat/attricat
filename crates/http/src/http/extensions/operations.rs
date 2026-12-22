@@ -1,9 +1,11 @@
 //! Operation runs, schedules, connector jobs and their output.
 
 use super::*;
+use crate::http::lists::List;
 use crate::http::openapi::AcceptedResponse;
 use crate::http::openapi::FileResponse;
 use crate::http::openapi::{Accepted, Created};
+use crate::http::responses::{StartedRun, StartedRuns};
 use axum::response::IntoResponse as _;
 use axum::response::NoContent;
 
@@ -88,7 +90,7 @@ pub(in super::super) async fn start_operation(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(extension_id): ApiPath<String>,
     ApiJson(input): ApiJson<StartOperationRequest>,
-) -> Result<Accepted<Value>, ApiError> {
+) -> Result<Accepted<StartedRun>, ApiError> {
     if input.operation_id.len() > MAX_EXTENSION_IDENTIFIER_BYTES {
         return Err(ApiError::invalid_input(
             "invalid extension operation request".into(),
@@ -130,7 +132,7 @@ pub(in super::super) async fn start_operation(
             configuration_snapshot: None,
         })
         .await?;
-    Ok(Accepted(json!({"id": id})))
+    Ok(Accepted(StartedRun { id }))
 }
 
 pub(in super::super) async fn create_operation_schedule(
@@ -165,8 +167,8 @@ pub(in super::super) struct RunConnectorJobRequest {
 pub(in super::super) async fn list_blueprint_connector_jobs(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(blueprint_id): ApiPath<Uuid>,
-) -> Result<Json<Vec<BlueprintConnectorJob>>, ApiError> {
-    Ok(Json(
+) -> Result<List<BlueprintConnectorJob>, ApiError> {
+    Ok(List(
         repository
             .list_blueprint_connector_jobs(blueprint_id)
             .await?,
@@ -177,17 +179,17 @@ pub(in super::super) async fn run_blueprint_connector_job(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<RunConnectorJobRequest>,
-) -> Result<Accepted<Value>, ApiError> {
+) -> Result<Accepted<StartedRuns>, ApiError> {
     let runs = repository
         .run_blueprint_connector_job(id, &input.idempotency_key)
         .await?;
-    Ok(Accepted(json!({"run_ids":runs})))
+    Ok(Accepted(StartedRuns { run_ids: runs }))
 }
 
 pub(in super::super) async fn list_operation_schedules(
     ScopedRepository(repository): ScopedRepository,
-) -> Result<Json<Vec<ExtensionOperationSchedule>>, ApiError> {
-    Ok(Json(repository.list_extension_operation_schedules().await?))
+) -> Result<List<ExtensionOperationSchedule>, ApiError> {
+    Ok(List(repository.list_extension_operation_schedules().await?))
 }
 
 pub(in super::super) async fn update_operation_schedule(
@@ -204,8 +206,8 @@ pub(in super::super) async fn update_operation_schedule(
 
 pub(in super::super) async fn list_operation_runs(
     ScopedRepository(repository): ScopedRepository,
-) -> Result<Json<Vec<OperationRunResponse>>, ApiError> {
-    Ok(Json(
+) -> Result<List<OperationRunResponse>, ApiError> {
+    Ok(List(
         repository
             .list_extension_operation_runs()
             .await?
@@ -282,8 +284,8 @@ impl From<ExtensionOperationArtifact> for OperationArtifactResponse {
 pub(in super::super) async fn list_operation_deliveries(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(run_id): ApiPath<Uuid>,
-) -> Result<Json<Vec<ExtensionHttpDelivery>>, ApiError> {
-    Ok(Json(
+) -> Result<List<ExtensionHttpDelivery>, ApiError> {
+    Ok(List(
         repository.list_extension_http_deliveries(run_id).await?,
     ))
 }
@@ -291,8 +293,8 @@ pub(in super::super) async fn list_operation_deliveries(
 pub(in super::super) async fn list_operation_artifacts(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(run_id): ApiPath<Uuid>,
-) -> Result<Json<Vec<OperationArtifactResponse>>, ApiError> {
-    Ok(Json(
+) -> Result<List<OperationArtifactResponse>, ApiError> {
+    Ok(List(
         repository
             .list_completed_extension_operation_artifacts(run_id)
             .await?

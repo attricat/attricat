@@ -51,8 +51,14 @@ async fn agent_conversation_reads_and_persisted_sse_replay(pool: PgPool) {
         .json()
         .await
         .unwrap();
-    assert_eq!(messages[0]["attachments"][0]["id"], file_id.to_string());
-    assert_eq!(messages[0]["attachments"][0]["filename"], "report.pdf");
+    assert_eq!(
+        messages["items"][0]["attachments"][0]["id"],
+        file_id.to_string()
+    );
+    assert_eq!(
+        messages["items"][0]["attachments"][0]["filename"],
+        "report.pdf"
+    );
 
     let run_id = Uuid::new_v4();
     sqlx::query("INSERT INTO agent_runs (id, workspace_id, conversation_id, origin, status, provider_base_url, model, finished_at) VALUES ($1, $2, $3, 'manual', 'skipped', 'https://provider.test/v1', 'test', now())")

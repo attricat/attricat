@@ -450,10 +450,12 @@ async fn current_values(client: &Client, base_url: &str, record: &Value) -> Vec<
         .unwrap()
         .error_for_status()
         .unwrap()
-        .json::<Vec<Value>>()
+        .json::<Value>()
         .await
+        .unwrap()["items"]
+        .as_array()
         .unwrap()
-        .into_iter()
+        .iter()
         .map(|value| value["value"].clone())
         .collect()
 }
@@ -502,7 +504,7 @@ attributes:
     let duplicate = |record: &Value| {
         client
             .post(format!(
-                "{base_url}/v1/records/{}/duplicate",
+                "{base_url}/records/{}/duplicate",
                 record["id"].as_str().unwrap()
             ))
             .send()
@@ -614,7 +616,7 @@ attributes:
 
     let response = client
         .post(format!(
-            "{base_url}/v1/records/{}/duplicate",
+            "{base_url}/records/{}/duplicate",
             source["id"].as_str().unwrap()
         ))
         .send()
@@ -665,7 +667,7 @@ attributes:
     )
     .await;
     let path = format!(
-        "{base_url}/v1/records/{}/duplicate",
+        "{base_url}/records/{}/duplicate",
         source["id"].as_str().unwrap()
     );
     let duplicate = |values: Value| client.post(&path).json(&json!({ "values": values })).send();
@@ -876,7 +878,7 @@ attributes:
     // X resolves a/b under default and b/a under Polish.
     client
         .put(format!(
-            "{base_url}/contexts/id/{}",
+            "{base_url}/contexts/{}",
             moved["id"].as_str().unwrap()
         ))
         .json(&json!({ "parent_id": polish["id"], "data": {} }))

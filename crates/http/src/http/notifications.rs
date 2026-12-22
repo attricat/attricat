@@ -5,6 +5,7 @@ use super::{
     auth::{AuthenticatedPrincipal, ScopedRepository},
     error::ApiError,
     extractors::{ApiJson, ApiPath, ApiQuery},
+    lists::{Page, position},
 };
 use crate::repository::{NOTIFICATION_PAGE_SIZE, Notification};
 use axum::Json;
@@ -15,17 +16,19 @@ use uuid::Uuid;
 
 #[derive(Default, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(rename = "NotificationListQuery")]
 pub(super) struct ListQuery {
     #[serde(default)]
     unread_only: bool,
-    before_time: Option<DateTime<Utc>>,
-    before_id: Option<Uuid>,
+    /// The `next_cursor` of the previous page.
+    cursor: Option<String>,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct NotificationPage {
     items: Vec<Notification>,
-    has_more: bool,
+    /// Pass it back as `cursor` for the next page; `null` on the last page.
+    next_cursor: Option<String>,
     unread_count: i64,
 }
 
@@ -58,24 +61,17 @@ pub(super) async fn list(
     AuthenticatedPrincipal(user, _): AuthenticatedPrincipal,
     ApiQuery(query): ApiQuery<ListQuery>,
 ) -> Result<Json<NotificationPage>, ApiError> {
-    let before = match (query.before_time, query.before_id) {
-        (Some(time), Some(id)) => Some((time, id)),
-        (None, None) => None,
-        _ => {
-            return Err(ApiError::invalid_input(
-                "both cursor fields are required".to_owned(),
-            ));
-        }
-    };
-    let mut items = repository
+    let before = position::<(DateTime<Utc>, Uuid)>(query.cursor.as_deref())?;
+    let items = repository
         .list_notifications(user, query.unread_only, before, NOTIFICATION_PAGE_SIZE)
         .await?;
-    let has_more = items.len() > NOTIFICATION_PAGE_SIZE as usize;
-    items.truncate(NOTIFICATION_PAGE_SIZE as usize);
+    let page = Page::from_rows(items, NOTIFICATION_PAGE_SIZE as usize, |item| {
+        (item.created_at, item.id)
+    });
     let unread_count = repository.count_unread_notifications(user).await?;
     Ok(Json(NotificationPage {
-        items,
-        has_more,
+        items: page.items,
+        next_cursor: page.next_cursor,
         unread_count,
     }))
 }

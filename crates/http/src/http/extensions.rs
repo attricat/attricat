@@ -1,3 +1,4 @@
+use crate::http::lists::List;
 use crate::http::openapi::Created;
 use axum::response::NoContent;
 use std::{collections::BTreeMap, str::FromStr};
@@ -21,7 +22,7 @@ use super::{
     error::ApiError,
     extension_field_notes::valid_locale,
     extractors::{ApiJson, ApiPath, ApiQuery, ZSTD_MEDIA_TYPE, media_type},
-    page_cursor::{Page, PageQuery},
+    lists::{Page, PageQuery},
     sessions::{validate_format_locale, validate_time_zone},
 };
 use crate::extension_runtime::ExtensionRuntimeError;
@@ -298,8 +299,8 @@ pub(super) async fn set_workspace_mode(
 
 pub(super) async fn list(
     ScopedRepository(repository): ScopedRepository,
-) -> Result<Json<Vec<InstallationResponse>>, ApiError> {
-    Ok(Json(
+) -> Result<List<InstallationResponse>, ApiError> {
+    Ok(List(
         repository
             .installed_extensions()
             .await?
@@ -361,7 +362,8 @@ pub(super) async fn lifecycle(
         )
         .await?;
     Ok(Json(
-        Page::from_rows(rows, LIFECYCLE_PAGE_SIZE).map(LifecycleResponse::from),
+        Page::from_rows(rows, LIFECYCLE_PAGE_SIZE, |row| (row.created_at, row.id))
+            .map(LifecycleResponse::from),
     ))
 }
 
@@ -624,7 +626,7 @@ pub(super) async fn update_workspace_extension_layout(
 pub(super) async fn runtime(
     ApiQuery(query): ApiQuery<RuntimeQuery>,
     ScopedRepository(repository): ScopedRepository,
-) -> Result<Json<Vec<RuntimeContribution>>, ApiError> {
+) -> Result<List<RuntimeContribution>, ApiError> {
     let blueprint = match (query.blueprint_id, query.blueprint_version) {
         (Some(id), Some(version)) if version > 0 => Some((id, version)),
         (None, None) => None,
@@ -638,7 +640,7 @@ pub(super) async fn runtime(
         .client_extension_contributions_for_blueprint(blueprint)
         .await
         .map_err(ApiError::from)?;
-    Ok(Json(
+    Ok(List(
         contributions
             .into_iter()
             // A record form asks for its assists itself; see

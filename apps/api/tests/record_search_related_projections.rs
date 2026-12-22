@@ -162,7 +162,7 @@ attributes:
     ] {
         client
             .put(format!(
-                "{base_url}/v1/records/{}",
+                "{base_url}/records/{}",
                 record["id"].as_str().unwrap()
             ))
             .json(&json!({
@@ -176,7 +176,7 @@ attributes:
     }
 
     let search: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "search_projection_product" },
             "page": { "size": 25 }
@@ -231,7 +231,7 @@ attributes:
     // Without extension renderers, excluded previews drop row previews and
     // related records; table values and labels remain.
     let lean: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "search_projection_product" },
             "include_blueprint": false,
@@ -280,7 +280,7 @@ attributes:
     }
 
     let ascending_direct: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "search_projection_product" },
             "sort": { "field": "rank", "direction": "asc" },
@@ -296,7 +296,7 @@ attributes:
         .unwrap();
     assert_eq!(ascending_direct["items"][0]["id"], old_source["id"]);
     let ascending_direct_next: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "search_projection_product" },
             "sort": { "field": "rank", "direction": "asc" },
@@ -313,7 +313,7 @@ attributes:
     assert_eq!(ascending_direct_next["items"][0]["id"], first_source["id"]);
 
     let descending_direct: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "search_projection_product" },
             "sort": { "field": "rank", "direction": "desc" },
@@ -332,7 +332,7 @@ attributes:
     // Related typed scalar ordering scans indexed leaves first, then reuses page-only hydration.
     // An unlinked record in the selected revision has an explicit NULL-last position.
     let first_page: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "search_projection_product", "version": 2 },
             "sort": { "field": "categories.name", "direction": "asc" },
@@ -351,7 +351,7 @@ attributes:
         "sorted page: {first_page}"
     );
     let second_page: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "search_projection_product", "version": 2 },
             "sort": { "field": "categories.name", "direction": "asc" },
@@ -367,7 +367,7 @@ attributes:
         .unwrap();
     assert_eq!(second_page["items"][0]["id"], second_source["id"]);
     let third_page: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "search_projection_product", "version": 2 },
             "sort": { "field": "categories.name", "direction": "asc" },
@@ -385,7 +385,7 @@ attributes:
     assert!(third_page["next_cursor"].is_null());
 
     let descending: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "search_projection_product", "version": 2 },
             "sort": { "field": "categories.name", "direction": "desc" },
@@ -404,7 +404,7 @@ attributes:
     assert_eq!(descending["items"][2]["id"], unlinked_current_source["id"]);
 
     let invalid = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "search_projection_product" },
             "sort": { "field": "title", "direction": "up" }

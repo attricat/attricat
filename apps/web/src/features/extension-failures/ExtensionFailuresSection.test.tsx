@@ -77,11 +77,11 @@ describe('ExtensionFailuresSection', () => {
           error_message: 'Fakturownia is unavailable',
         }),
       ],
-      has_more: false,
+      next_cursor: null,
     });
     vi.mocked(listDeliveryFailures).mockResolvedValue({
       items: [delivery],
-      has_more: false,
+      next_cursor: null,
     });
     renderSection();
 
@@ -97,7 +97,7 @@ describe('ExtensionFailuresSection', () => {
 
   it('loads the next page of runs before the last one shown', async () => {
     vi.mocked(listRunFailures)
-      .mockResolvedValueOnce({ items: [run()], has_more: true })
+      .mockResolvedValueOnce({ items: [run()], next_cursor: 'page-2' })
       .mockResolvedValueOnce({
         items: [
           run({
@@ -106,11 +106,11 @@ describe('ExtensionFailuresSection', () => {
             updated_at: '2026-11-27T10:00:00Z',
           }),
         ],
-        has_more: false,
+        next_cursor: null,
       });
     vi.mocked(listDeliveryFailures).mockResolvedValue({
       items: [],
-      has_more: false,
+      next_cursor: null,
     });
     renderSection();
 
@@ -120,20 +120,17 @@ describe('ExtensionFailuresSection', () => {
     expect(
       await screen.findByText('client_rejected: An older failure'),
     ).toBeTruthy();
-    expect(listRunFailures).toHaveBeenLastCalledWith(extensionId, {
-      before_time: '2026-11-28T10:00:00Z',
-      before_id: '00000000-0000-4000-8000-000000000001',
-    });
+    expect(listRunFailures).toHaveBeenLastCalledWith(extensionId, 'page-2');
   });
 
   it('says so when nothing failed', async () => {
     vi.mocked(listRunFailures).mockResolvedValue({
       items: [],
-      has_more: false,
+      next_cursor: null,
     });
     vi.mocked(listDeliveryFailures).mockResolvedValue({
       items: [],
-      has_more: false,
+      next_cursor: null,
     });
     renderSection();
 
@@ -150,11 +147,11 @@ describe('ExtensionFailuresSection', () => {
           failed_records: 2,
         }),
       ],
-      has_more: false,
+      next_cursor: null,
     });
     vi.mocked(listDeliveryFailures).mockResolvedValue({
       items: [delivery],
-      has_more: false,
+      next_cursor: null,
     });
     renderSection({ every: true });
 

@@ -1,6 +1,6 @@
 // Creates the load-test workspaces through the operator API, completes each
 // owner's onboarding from the invitation email, issues a personal token, and
-// loads a catalog through `POST /v1/records/batch`. Progress is kept in the
+// loads a catalog through `POST /records/batch`. Progress is kept in the
 // state file, so an interrupted setup resumes where it stopped.
 //
 // Settings (environment): see docs/performance-validation.md.
@@ -223,7 +223,7 @@ const publishBlueprints = async (workspace) => {
 
 const batch = (api, operations, label) =>
   withRetry(label, () =>
-    api.call("POST", "/v1/records/batch", { body: { operations } }),
+    api.call("POST", "/records/batch", { body: { operations } }),
   );
 
 const create = (blueprint, values, record_id = randomUUID()) => ({

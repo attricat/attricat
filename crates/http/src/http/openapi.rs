@@ -229,6 +229,8 @@ impl<S> OperationOutput for EventStream<S> {
 
 #[cfg(test)]
 mod document;
+#[cfg(test)]
+mod prose;
 
 // These extractors read the session, not a documented part of the request.
 impl OperationInput for AuthenticatedPrincipal {}

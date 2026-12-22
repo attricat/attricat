@@ -14,9 +14,15 @@ describe('publication channel API client', () => {
     fetchMock.mockResolvedValue({
       ok: true,
       json: () =>
-        Promise.resolve([
-          { context_id: contextId, context_code: 'storefront', enabled: true },
-        ]),
+        Promise.resolve({
+          items: [
+            {
+              context_id: contextId,
+              context_code: 'storefront',
+              enabled: true,
+            },
+          ],
+        }),
     });
 
     await expect(listPublicationChannels()).resolves.toEqual([

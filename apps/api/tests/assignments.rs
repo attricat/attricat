@@ -172,7 +172,7 @@ async fn assignment_attributes_reference_members_and_teams(pool: PgPool) {
 
     let search = |value: &str| {
         client
-            .post(format!("{base}/v1/records/search"))
+            .post(format!("{base}/records/search"))
             .json(&json!({
                 "blueprint": {"code": "task"},
                 "filters": [{"field": "assignee", "operator": "eq", "value": value}],
@@ -219,7 +219,7 @@ async fn assignment_attributes_reference_members_and_teams(pool: PgPool) {
             .status(),
         StatusCode::NO_CONTENT
     );
-    let record_url = format!("{base}/v1/records/{}", ids[1]);
+    let record_url = format!("{base}/records/{}", ids[1]);
     let record: Value = client
         .get(&record_url)
         .send()
@@ -295,10 +295,7 @@ async fn reparenting_a_context_keeps_inherited_assignments_of_departed_members(p
 
     // The moved context now inherits the departed member's assignment.
     let reparented = client
-        .put(format!(
-            "{base}/contexts/id/{}",
-            moved["id"].as_str().unwrap()
-        ))
+        .put(format!("{base}/contexts/{}", moved["id"].as_str().unwrap()))
         .json(&json!({"parent_id": polish["id"], "data": {}}))
         .send()
         .await

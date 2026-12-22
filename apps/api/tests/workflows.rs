@@ -331,7 +331,7 @@ attributes:
     let ordinary = create_record(&client, &base_url, &blueprint).await;
     let ordinary_id = Uuid::parse_str(ordinary["id"].as_str().unwrap()).unwrap();
     let rejected = client
-        .put(format!("{base_url}/v1/records/{ordinary_id}"))
+        .put(format!("{base_url}/records/{ordinary_id}"))
         .json(&json!({"system_tags":["attricat.sample"]}))
         .send()
         .await
@@ -367,14 +367,14 @@ attributes:
     assert!(tags.contains(&"new".to_owned()));
 
     let preserved = client
-        .put(format!("{base_url}/v1/records/{sample_id}"))
+        .put(format!("{base_url}/records/{sample_id}"))
         .json(&json!({"system_tags":["attricat.sample","new","manual"]}))
         .send()
         .await
         .unwrap();
     assert_eq!(preserved.status(), StatusCode::OK);
     let removed = client
-        .put(format!("{base_url}/v1/records/{sample_id}"))
+        .put(format!("{base_url}/records/{sample_id}"))
         .json(&json!({"system_tags":["new","manual"]}))
         .send()
         .await
@@ -983,7 +983,7 @@ actions:
     let id = document["id"].as_str().unwrap();
     let set_tags = |tags: Value| {
         client
-            .put(format!("{base_url}/v1/records/{id}"))
+            .put(format!("{base_url}/records/{id}"))
             .json(&json!({ "system_tags": tags }))
     };
 
@@ -1202,7 +1202,7 @@ async fn licensed_product(
     let id = record["id"].as_str().unwrap();
     if status != "draft" {
         client
-            .put(format!("{base_url}/v1/records/{id}"))
+            .put(format!("{base_url}/records/{id}"))
             .json(&json!({"expected_updated_at":record["updated_at"],"values":[scalar("status", status)]}))
             .send()
             .await
@@ -1345,7 +1345,7 @@ actions:
         format!("{base_url}/workflow-runs/{run_id}/targets"),
     )
     .await;
-    let targets = targets.as_array().unwrap();
+    let targets = targets["items"].as_array().unwrap();
     assert_eq!(targets.len(), 3);
     let target = |id: Uuid| {
         targets
@@ -1380,7 +1380,7 @@ actions:
         format!("{base_url}/workflow-runs/{run_id}/targets"),
     )
     .await;
-    let retried = retried.as_array().unwrap();
+    let retried = retried["items"].as_array().unwrap();
     let attempts = |id: Uuid| {
         retried
             .iter()
@@ -1717,9 +1717,12 @@ async fn runs_can_be_listed_and_summarized_per_workflow(pool: PgPool) {
         .unwrap()
         .error_for_status()
         .unwrap()
-        .json()
+        .json::<Value>()
         .await
-        .unwrap();
+        .unwrap()["items"]
+        .as_array()
+        .unwrap()
+        .clone();
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0]["workflow_id"], json!(quiet));
 
@@ -1730,9 +1733,12 @@ async fn runs_can_be_listed_and_summarized_per_workflow(pool: PgPool) {
         .unwrap()
         .error_for_status()
         .unwrap()
-        .json()
+        .json::<Value>()
         .await
-        .unwrap();
+        .unwrap()["items"]
+        .as_array()
+        .unwrap()
+        .clone();
     let of = |id: Uuid| {
         summaries
             .iter()

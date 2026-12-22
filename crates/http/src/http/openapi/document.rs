@@ -1,13 +1,18 @@
 //! Builds the OpenAPI document and keeps `contracts/openapi.json` current.
 
 use aide::openapi::{
-    Info, OpenApi, Operation, Parameter, ParameterData, ParameterSchemaOrContent, PathStyle,
-    ReferenceOr, SchemaObject, SecurityRequirement, SecurityScheme, Server,
+    ApiKeyLocation, Info, OpenApi, Operation, Parameter, ParameterData, ParameterSchemaOrContent,
+    PathStyle, ReferenceOr, SchemaObject, SecurityRequirement, SecurityScheme, Server, Tag,
 };
 use axum::http::Method;
 use serde_json::Value;
+use std::collections::BTreeMap;
+
+mod conventions;
+mod details;
 
 use super::PATH_VALUE_SCHEMAS;
+use super::prose::{self, OperationProse};
 use crate::http::auth::is_public_route;
 
 const TITLE: &str = "Attricat API";
@@ -21,8 +26,13 @@ const OPERATOR_SCHEME_DESCRIPTION: &str =
     "The deployment's operator token, sent as `Authorization: Bearer …`.";
 const TOKEN_SCHEME: &str = "personal_api_token";
 const TOKEN_SCHEME_DESCRIPTION: &str = "A personal API token, sent as `Authorization: Bearer cat_pat_…`. The token decides the workspace.";
+const SESSION_SCHEME: &str = "browser_session";
+const SESSION_COOKIE: &str = "attricat_session";
+const SESSION_SCHEME_DESCRIPTION: &str = "The HttpOnly session cookie `POST /auth/login` sets. Every request with it other than `GET`, `HEAD` and `OPTIONS` must also send `X-Attricat-Csrf` with the value of the readable `attricat_csrf` cookie.";
 const CONTRACT: &str = "contracts/openapi.json";
 const UPDATE_CONTRACTS: &str = "UPDATE_CONTRACTS";
+/// Where the summaries and descriptions are written.
+const OPERATIONS: &str = "crates/http/src/http/openapi/operations/*.md";
 
 /// The description of every route of the member and operator APIs.
 fn document() -> Value {
@@ -59,9 +69,20 @@ fn document() -> Value {
             }),
         );
     }
-    api.security = vec![requirement(TOKEN_SCHEME)];
+    api.security = vec![requirement(TOKEN_SCHEME), requirement(SESSION_SCHEME)];
+    let schemes = &mut api.components.get_or_insert_default().security_schemes;
+    schemes.insert(
+        SESSION_SCHEME.to_owned(),
+        ReferenceOr::Item(SecurityScheme::ApiKey {
+            location: ApiKeyLocation::Cookie,
+            name: SESSION_COOKIE.to_owned(),
+            description: Some(SESSION_SCHEME_DESCRIPTION.to_owned()),
+            extensions: Default::default(),
+        }),
+    );
     let mut document = serde_json::to_value(&api).expect("the description serializes");
     open_any_value_schemas(&mut document, false);
+    details::describe(&mut document);
     document
 }
 
@@ -69,9 +90,26 @@ fn requirement(scheme: &str) -> SecurityRequirement {
     [(scheme.to_owned(), Vec::new())].into_iter().collect()
 }
 
-/// Names each operation's path values and gives it the tag, identifier,
-/// summary and credentials its route implies.
+/// Names each operation's path values and gives it the area, summary and
+/// description written for it, an identifier, and the credentials its
+/// route implies. Every operation needs an entry in `operations/*.md`, and
+/// every entry an operation.
 fn describe_operations(api: &mut OpenApi) {
+    let mut written: BTreeMap<(String, String), (String, OperationProse)> = BTreeMap::new();
+    for area in prose::areas() {
+        api.tags.push(Tag {
+            name: area.name.clone(),
+            description: Some(area.description),
+            ..Tag::default()
+        });
+        for operation in area.operations {
+            let route = (operation.method.clone(), operation.path.clone());
+            let repeated = written.insert(route, (area.name.clone(), operation));
+            if let Some((_, repeated)) = repeated {
+                panic!("{} {} is described twice", repeated.method, repeated.path);
+            }
+        }
+    }
     let Some(paths) = api.paths.as_mut() else {
         return;
     };
@@ -95,15 +133,15 @@ fn describe_operations(api: &mut OpenApi) {
                 continue;
             };
             name_operation_path_values(path, &names, operation);
-            if operation.tags.is_empty() {
-                operation.tags.push(tag(path));
-            }
+            let (area, prose) = written
+                .remove(&(method.as_str().to_owned(), path.clone()))
+                .unwrap_or_else(|| panic!("{method} {path} has no entry in {OPERATIONS}"));
+            operation.tags = vec![area];
+            operation.summary = Some(prose.summary);
+            operation.description = prose.description;
             operation
                 .operation_id
                 .get_or_insert_with(|| operation_id(&method, path));
-            operation
-                .summary
-                .get_or_insert_with(|| format!("{method} {path}"));
             if path.starts_with(OPERATOR_PREFIX) {
                 operation.security = vec![requirement(OPERATOR_SCHEME)];
             } else if is_public_route(path) {
@@ -112,26 +150,14 @@ fn describe_operations(api: &mut OpenApi) {
             }
         }
     }
-}
-
-/// Groups operations by the resource their path starts with, after any
-/// version segment such as `v1`.
-fn tag(path: &str) -> String {
-    let resource = path
-        .split('/')
-        .find(|segment| !segment.is_empty() && !is_version(segment))
-        .unwrap_or(path);
-    let mut words = resource.replace('-', " ");
-    if let Some(first) = words.get_mut(..1) {
-        first.make_ascii_uppercase();
-    }
-    words
-}
-
-fn is_version(segment: &str) -> bool {
-    segment.strip_prefix('v').is_some_and(|number| {
-        !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
-    })
+    let unknown: Vec<String> = written
+        .keys()
+        .map(|(method, path)| format!("{method} {path}"))
+        .collect();
+    assert!(
+        unknown.is_empty(),
+        "{OPERATIONS} describes routes that do not exist: {unknown:?}"
+    );
 }
 
 /// A stable identifier from the method and path, such as
@@ -227,6 +253,16 @@ fn placeholders(path: &str) -> Vec<&str> {
         .filter_map(|segment| segment.strip_prefix('{')?.strip_suffix('}'))
         .map(|name| name.trim_start_matches('*'))
         .collect()
+}
+
+#[test]
+fn openapi_follows_the_conventions() {
+    let problems = conventions::problems(&document());
+    assert!(
+        problems.is_empty(),
+        "routes depart from the API conventions:\n{}",
+        problems.join("\n")
+    );
 }
 
 #[test]

@@ -20,7 +20,7 @@ async fn post(client: &Client, url: String) -> reqwest::Response {
 }
 
 fn listed_codes(listing: &Value) -> Vec<&str> {
-    listing
+    listing["items"]
         .as_array()
         .unwrap()
         .iter()
@@ -51,8 +51,8 @@ async fn archived_blueprints_take_no_new_records_but_keep_their_records_editable
     );
     let with_archived = get_json(&client, format!("{base}/blueprints?include_archived=true")).await;
     assert!(listed_codes(&with_archived).contains(&"retired"));
-    let catalogue = get_json(&client, format!("{base}/blueprints/catalogue")).await;
-    let entry = catalogue
+    let catalogue = get_json(&client, format!("{base}/blueprints/catalog")).await;
+    let entry = catalogue["items"]
         .as_array()
         .unwrap()
         .iter()
@@ -61,7 +61,7 @@ async fn archived_blueprints_take_no_new_records_but_keep_their_records_editable
     assert!(entry["archived_at"].is_string());
 
     let refused = client
-        .post(format!("{base}/v1/records"))
+        .post(format!("{base}/records"))
         .json(&json!({ "blueprint": { "code": "retired" }, "values": [] }))
         .send()
         .await

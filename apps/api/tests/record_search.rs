@@ -71,7 +71,7 @@ attributes:
         let base_url = base_url.clone();
         async move {
             client
-                .post(format!("{base_url}/v1/records/search"))
+                .post(format!("{base_url}/records/search"))
                 .json(&json!({
                     "blueprint": { "code": "product", "version": version },
                     "include_total": true,
@@ -118,7 +118,7 @@ attributes:
     );
 
     let outdated: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "product" },
             "outdated": true,
@@ -213,7 +213,7 @@ attributes:
     }
 
     let response: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "filter_product" },
             "filters": [
@@ -238,7 +238,7 @@ attributes:
     assert_eq!(response["total_count"], 1);
 
     let invalid = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "filter_product" },
             "filters": [{ "field": "available", "operator": "gt", "value": true }]
@@ -360,7 +360,7 @@ attributes:
     ] {
         client
             .put(format!(
-                "{base_url}/v1/records/{}",
+                "{base_url}/records/{}",
                 record["id"].as_str().unwrap()
             ))
             .json(&json!({
@@ -374,7 +374,7 @@ attributes:
     }
 
     let search: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "facet_product" },
             "relationship_tree_facets": [{
@@ -395,7 +395,7 @@ attributes:
     assert_eq!(search["items"].as_array().unwrap().len(), 2);
 
     let intersected: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "facet_product" },
             "relationship_tree_facets": [{
@@ -439,7 +439,7 @@ attributes:
     assert!(hierarchy["multiple_parents"].as_bool().unwrap());
 
     let text_filtered: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "facet_product" },
             "query": "First",
@@ -462,7 +462,7 @@ attributes:
 
     let root_page: Value = client
         .post(format!(
-            "{base_url}/v1/records/facets/relationship-tree/children"
+            "{base_url}/records/facets/relationship-tree/children"
         ))
         .json(&json!({
             "blueprint": { "code": "facet_product" },
@@ -494,7 +494,7 @@ attributes:
 
     let child_page: Value = client
         .post(format!(
-            "{base_url}/v1/records/facets/relationship-tree/children"
+            "{base_url}/records/facets/relationship-tree/children"
         ))
         .json(&json!({
             "blueprint": { "code": "facet_product" },
@@ -534,7 +534,7 @@ attributes:
     );
 
     let flat_search: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "facet_product" },
             "relationship_tree_facets": [{
@@ -556,7 +556,7 @@ attributes:
 
     let flat_page: Value = client
         .post(format!(
-            "{base_url}/v1/records/facets/relationship-tree/children"
+            "{base_url}/records/facets/relationship-tree/children"
         ))
         .json(&json!({
             "blueprint": { "code": "facet_product" },
@@ -581,7 +581,7 @@ attributes:
     assert_eq!(flat_root["has_children"], false);
 
     let relationship_path_search: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "facet_product" },
             "relationship_filters": [{
@@ -604,7 +604,7 @@ attributes:
     assert_eq!(relationship_path_search["items"][0]["id"], first["id"]);
 
     let invalid_relationship_path = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "facet_product" },
             "relationship_filters": [{
@@ -623,7 +623,7 @@ attributes:
     // Without a source relationship, the facet walks the blueprint's own tree:
     // a selected node matches itself and its descendants.
     let own_tree: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "facet_category" },
             "relationship_tree_facets": [{
@@ -653,7 +653,7 @@ attributes:
 
     let own_roots: Value = client
         .post(format!(
-            "{base_url}/v1/records/facets/relationship-tree/children"
+            "{base_url}/records/facets/relationship-tree/children"
         ))
         .json(&json!({
             "blueprint": { "code": "facet_category" },
@@ -677,7 +677,7 @@ attributes:
     }
     let own_children: Value = client
         .post(format!(
-            "{base_url}/v1/records/facets/relationship-tree/children"
+            "{base_url}/records/facets/relationship-tree/children"
         ))
         .json(&json!({
             "blueprint": { "code": "facet_category" },
@@ -699,7 +699,7 @@ attributes:
 
     for (path, body) in [
         (
-            "/v1/records/search",
+            "/records/search",
             json!({
                 "blueprint": { "code": "facet_category" },
                 "relationship_tree_facets": [{
@@ -709,7 +709,7 @@ attributes:
             }),
         ),
         (
-            "/v1/records/facets/relationship-tree/children",
+            "/records/facets/relationship-tree/children",
             json!({
                 "blueprint": { "code": "facet_category" },
                 "context_id": context["id"],
@@ -805,7 +805,7 @@ attributes:
     ] {
         client
             .put(format!(
-                "{base_url}/v1/records/{}",
+                "{base_url}/records/{}",
                 record["id"].as_str().unwrap()
             ))
             .json(&json!({
@@ -828,7 +828,7 @@ attributes:
         let selected = selected["id"].clone();
         async move {
             let response: Value = client
-                .post(format!("{base_url}/v1/records/search"))
+                .post(format!("{base_url}/records/search"))
                 .json(&json!({
                     "blueprint": { "code": "nearest_product" },
                     "relationship_tree_facets": [{
@@ -890,7 +890,7 @@ attributes:
 
     let roots: Value = client
         .post(format!(
-            "{base_url}/v1/records/facets/relationship-tree/children"
+            "{base_url}/records/facets/relationship-tree/children"
         ))
         .json(&json!({
             "blueprint": { "code": "nearest_product" },
@@ -976,7 +976,7 @@ attributes:
         async move {
             client
                 .put(format!(
-                    "{base_url}/v1/records/{}",
+                    "{base_url}/records/{}",
                     record["id"].as_str().unwrap()
                 ))
                 .json(&json!({
@@ -1012,7 +1012,7 @@ attributes:
             }
             let page: Value = client
                 .post(format!(
-                    "{base_url}/v1/records/facets/relationship-tree/children"
+                    "{base_url}/records/facets/relationship-tree/children"
                 ))
                 .json(&body)
                 .send()
@@ -1099,7 +1099,7 @@ attributes:
     loop {
         let page: Value = client
             .post(format!(
-                "{base_url}/v1/records/facets/relationship-tree/children"
+                "{base_url}/records/facets/relationship-tree/children"
             ))
             .json(&json!({
                 "blueprint": { "code": "paged_category" },
@@ -1134,7 +1134,7 @@ attributes:
     let children = |include_ids: Value| {
         client
             .post(format!(
-                "{base_url}/v1/records/facets/relationship-tree/children"
+                "{base_url}/records/facets/relationship-tree/children"
             ))
             .json(&json!({
                 "blueprint": { "code": "paged_category" },
@@ -1300,7 +1300,7 @@ attributes:
     ] {
         client
             .put(format!(
-                "{base_url}/v1/records/{}",
+                "{base_url}/records/{}",
                 record["id"].as_str().unwrap()
             ))
             .json(&json!({
@@ -1343,7 +1343,7 @@ attributes:
         }
         async move {
             let response: Value = client
-                .post(format!("{base_url}/v1/records/search"))
+                .post(format!("{base_url}/records/search"))
                 .json(&json!({
                     "blueprint": { "code": "path_vehicle" },
                     "relationship_tree_facets": [facet],
@@ -1431,7 +1431,7 @@ attributes:
         async move {
             let page: Value = client
                 .post(format!(
-                    "{base_url}/v1/records/facets/relationship-tree/children"
+                    "{base_url}/records/facets/relationship-tree/children"
                 ))
                 .json(&request)
                 .send()
@@ -1504,7 +1504,7 @@ attributes:
     ] {
         let response = client
             .post(format!(
-                "{base_url}/v1/records/facets/relationship-tree/children"
+                "{base_url}/records/facets/relationship-tree/children"
             ))
             .json(&json!({
                 "blueprint": { "code": "path_vehicle" },
@@ -1539,7 +1539,7 @@ async fn percent_and_underscore_in_a_term_are_literal(pool: PgPool) {
     let code = blueprint["blueprint"]["code"].as_str().unwrap();
     let save = |title: &'static str| {
         client
-            .post(format!("{base_url}/v1/records"))
+            .post(format!("{base_url}/records"))
             .json(&json!({
                 "blueprint": { "code": code },
                 "values": [{ "kind": "scalar", "attribute_code": "title", "value": title }],
@@ -1550,7 +1550,7 @@ async fn percent_and_underscore_in_a_term_are_literal(pool: PgPool) {
     save("ABX12").await.unwrap().error_for_status().unwrap();
 
     let found: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": code },
             "query": "AB_12",
@@ -1585,7 +1585,7 @@ async fn filtering_by_export_status_needs_data_health_read(pool: PgPool) {
     grant_role(&pool, membership, role, GrantScope::Workspace).await;
     let search = |client: Client| {
         client
-            .post(format!("{base_url}/v1/records/search"))
+            .post(format!("{base_url}/records/search"))
             .json(&json!({
                 "blueprint": { "code": "export_item" },
                 "query": "",
@@ -1651,7 +1651,7 @@ attributes:
         let base_url = base_url.clone();
         async move {
             client
-                .post(format!("{base_url}/v1/records/search"))
+                .post(format!("{base_url}/records/search"))
                 .json(&body)
                 .send()
                 .await

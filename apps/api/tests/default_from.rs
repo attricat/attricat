@@ -88,8 +88,7 @@ async fn catalog(pool: PgPool) -> Catalog {
     let product = create_blueprint(&client, &base_url, PRODUCT).await;
     create_blueprint(&client, &base_url, SERVICE).await;
     let line = create_blueprint(&client, &base_url, LINE).await;
-    let default_context = get_json(&client, format!("{base_url}/contexts"))
-        .await
+    let default_context = get_json(&client, format!("{base_url}/contexts")).await["items"]
         .as_array()
         .unwrap()
         .iter()
@@ -131,7 +130,7 @@ impl Catalog {
         get_json(
             &self.client,
             format!(
-                "{}/v1/records/{}",
+                "{}/records/{}",
                 self.base_url,
                 record["id"].as_str().unwrap()
             ),
@@ -148,7 +147,7 @@ impl Catalog {
         expect_success(
             self.client
                 .put(format!(
-                    "{}/v1/records/{}",
+                    "{}/records/{}",
                     self.base_url,
                     record["id"].as_str().unwrap()
                 ))
@@ -169,10 +168,10 @@ impl Catalog {
                 record["id"].as_str().unwrap()
             ),
         )
-        .await
-        .as_array()
-        .unwrap()
-        .clone()
+        .await["items"]
+            .as_array()
+            .unwrap()
+            .clone()
     }
 }
 
@@ -396,7 +395,7 @@ async fn imports_default_like_single_writes(pool: PgPool) {
     expect_success(
         catalog
             .client
-            .post(format!("{}/v1/records/batch", catalog.base_url))
+            .post(format!("{}/records/batch", catalog.base_url))
             .json(&json!({"operations": [{
                 "op": "create",
                 "record_id": line_id,
@@ -582,7 +581,7 @@ async fn the_form_previews_the_values_a_save_would_default(pool: PgPool) {
     let preview = |relationship: &str, target: &Value| {
         let request = catalog
             .client
-            .post(format!("{}/v1/records/default-values", catalog.base_url))
+            .post(format!("{}/records/default-values", catalog.base_url))
             .json(&json!({
                 "blueprint_id": catalog.line["blueprint"]["id"],
                 "blueprint_version": catalog.line["blueprint"]["version"],

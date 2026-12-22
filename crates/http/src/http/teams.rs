@@ -1,3 +1,4 @@
+use crate::http::lists::List;
 use crate::http::openapi::Created;
 use axum::Json;
 use axum::response::NoContent;
@@ -42,8 +43,8 @@ pub(super) async fn directory_user(
 
 pub(super) async fn list(
     ScopedRepository(repository): ScopedRepository,
-) -> Result<Json<Vec<Team>>, ApiError> {
-    Ok(Json(repository.list_teams().await?))
+) -> Result<List<Team>, ApiError> {
+    Ok(List(repository.list_teams().await?))
 }
 
 pub(super) async fn create(

@@ -507,7 +507,7 @@ async fn runs_an_approved_edit_through_either_provider_api(pool: PgPool) {
             .await
             .unwrap();
         assert_eq!(
-            messages.as_array().unwrap().last().unwrap()["content"],
+            messages["items"].as_array().unwrap().last().unwrap()["content"],
             "Done."
         );
         // Reasoning goes back to the provider and nowhere else.

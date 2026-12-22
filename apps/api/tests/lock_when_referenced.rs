@@ -39,7 +39,7 @@ attributes:
 async fn update(client: &Client, base_url: &str, record: &Value, body: Value) -> Response {
     client
         .put(format!(
-            "{base_url}/v1/records/{}",
+            "{base_url}/records/{}",
             record["id"].as_str().unwrap()
         ))
         .json(&body)
@@ -51,7 +51,7 @@ async fn update(client: &Client, base_url: &str, record: &Value, body: Value) ->
 async fn referenced(client: &Client, base_url: &str, record: &Value) -> bool {
     get_json(
         client,
-        format!("{base_url}/v1/records/{}", record["id"].as_str().unwrap()),
+        format!("{base_url}/records/{}", record["id"].as_str().unwrap()),
     )
     .await["referenced"]
         .as_bool()
@@ -170,7 +170,7 @@ async fn a_batch_may_link_to_a_record_and_change_it_together(pool: PgPool) {
 
     expect_success(
         client
-            .post(format!("{base_url}/v1/records/batch"))
+            .post(format!("{base_url}/records/batch"))
             .json(&json!({"operations": [
                 {
                     "op": "create",

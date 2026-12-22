@@ -50,7 +50,7 @@ async fn channel_publication_is_authorized_and_record_changes_withdraw_approval(
     let record_id = record["id"].as_str().unwrap();
     let publish = || {
         client
-            .post(format!("{base_url}/v1/records/{record_id}/publications"))
+            .post(format!("{base_url}/records/{record_id}/publications"))
             .json(&json!({ "context_id": context_id }))
     };
 
@@ -69,7 +69,7 @@ async fn channel_publication_is_authorized_and_record_changes_withdraw_approval(
     assert!(published.get("revision").is_none());
 
     client
-        .put(format!("{base_url}/v1/records/{record_id}"))
+        .put(format!("{base_url}/records/{record_id}"))
         .json(&json!({
             "values": [{
                 "kind": "scalar",
@@ -87,22 +87,22 @@ async fn channel_publication_is_authorized_and_record_changes_withdraw_approval(
         .unwrap();
 
     let statuses = client
-        .get(format!("{base_url}/v1/records/{record_id}/publications"))
+        .get(format!("{base_url}/records/{record_id}/publications"))
         .send()
         .await
         .unwrap()
         .error_for_status()
         .unwrap()
-        .json::<Vec<Value>>()
+        .json::<Value>()
         .await
         .unwrap();
-    assert_eq!(statuses[0]["status"], "not_published");
-    assert!(statuses[0]["published_at"].is_null());
-    assert!(statuses[0]["published_by_user_id"].is_null());
+    assert_eq!(statuses["items"][0]["status"], "not_published");
+    assert!(statuses["items"][0]["published_at"].is_null());
+    assert!(statuses["items"][0]["published_by_user_id"].is_null());
 
     publish().send().await.unwrap().error_for_status().unwrap();
     client
-        .put(format!("{base_url}/contexts/id/{context_id}"))
+        .put(format!("{base_url}/contexts/{context_id}"))
         .json(&json!({ "parent_id": context["parent_id"], "data": { "changed": true } }))
         .send()
         .await
@@ -110,16 +110,16 @@ async fn channel_publication_is_authorized_and_record_changes_withdraw_approval(
         .error_for_status()
         .unwrap();
     let statuses = client
-        .get(format!("{base_url}/v1/records/{record_id}/publications"))
+        .get(format!("{base_url}/records/{record_id}/publications"))
         .send()
         .await
         .unwrap()
         .error_for_status()
         .unwrap()
-        .json::<Vec<Value>>()
+        .json::<Value>()
         .await
         .unwrap();
-    assert_eq!(statuses[0]["status"], "not_published");
+    assert_eq!(statuses["items"][0]["status"], "not_published");
 
     client
         .delete(format!("{base_url}/records/{record_id}"))
@@ -171,7 +171,7 @@ async fn trusted_blueprint_role_retains_publication_after_an_record_edit(pool: P
     let record = create_record(&client, &base_url, &blueprint).await;
     let record_id = record["id"].as_str().unwrap();
     client
-        .post(format!("{base_url}/v1/records/{record_id}/publications"))
+        .post(format!("{base_url}/records/{record_id}/publications"))
         .json(&json!({ "context_id": context_id }))
         .send()
         .await
@@ -179,7 +179,7 @@ async fn trusted_blueprint_role_retains_publication_after_an_record_edit(pool: P
         .error_for_status()
         .unwrap();
     client
-        .put(format!("{base_url}/v1/records/{record_id}"))
+        .put(format!("{base_url}/records/{record_id}"))
         .json(&json!({
             "values": [{
                 "kind": "scalar",
@@ -196,16 +196,16 @@ async fn trusted_blueprint_role_retains_publication_after_an_record_edit(pool: P
         .error_for_status()
         .unwrap();
     let statuses = client
-        .get(format!("{base_url}/v1/records/{record_id}/publications"))
+        .get(format!("{base_url}/records/{record_id}/publications"))
         .send()
         .await
         .unwrap()
         .error_for_status()
         .unwrap()
-        .json::<Vec<Value>>()
+        .json::<Value>()
         .await
         .unwrap();
-    assert_eq!(statuses[0]["status"], "published");
+    assert_eq!(statuses["items"][0]["status"], "published");
     server.abort();
 }
 
@@ -299,7 +299,7 @@ async fn blueprint_revision_can_publish_its_records_by_channel(pool: PgPool) {
     for record in [&first, &second] {
         let statuses = client
             .get(format!(
-                "{base_url}/v1/records/{}/publications",
+                "{base_url}/records/{}/publications",
                 record["id"].as_str().unwrap()
             ))
             .send()
@@ -307,11 +307,13 @@ async fn blueprint_revision_can_publish_its_records_by_channel(pool: PgPool) {
             .unwrap()
             .error_for_status()
             .unwrap()
-            .json::<Vec<Value>>()
+            .json::<Value>()
             .await
             .unwrap();
         assert!(
-            statuses
+            statuses["items"]
+                .as_array()
+                .unwrap()
                 .iter()
                 .all(|status| status["status"] == "published")
         );
@@ -324,7 +326,7 @@ async fn publication_endpoints_require_an_authenticated_publisher(pool: PgPool) 
     let (base_url, server) = start_server(pool).await;
     let response = Client::new()
         .get(format!(
-            "{base_url}/v1/records/{}/publications",
+            "{base_url}/records/{}/publications",
             Uuid::new_v4()
         ))
         .send()
@@ -362,7 +364,7 @@ async fn deleting_a_context_announces_its_withdrawn_publications(pool: PgPool) {
     let record = create_record(&client, &base_url, &blueprint).await;
     let record_id: Uuid = record["id"].as_str().unwrap().parse().unwrap();
     client
-        .post(format!("{base_url}/v1/records/{record_id}/publications"))
+        .post(format!("{base_url}/records/{record_id}/publications"))
         .json(&json!({ "context_id": context_id }))
         .send()
         .await
@@ -371,7 +373,7 @@ async fn deleting_a_context_announces_its_withdrawn_publications(pool: PgPool) {
         .unwrap();
 
     client
-        .delete(format!("{base_url}/contexts/id/{context_id}"))
+        .delete(format!("{base_url}/contexts/{context_id}"))
         .send()
         .await
         .unwrap()
@@ -418,7 +420,7 @@ async fn deleting_an_record_announces_its_withdrawn_publications(pool: PgPool) {
     let record = create_record(&client, &base_url, &blueprint).await;
     let record_id: Uuid = record["id"].as_str().unwrap().parse().unwrap();
     client
-        .post(format!("{base_url}/v1/records/{record_id}/publications"))
+        .post(format!("{base_url}/records/{record_id}/publications"))
         .json(&json!({ "context_id": context_id }))
         .send()
         .await
@@ -486,7 +488,7 @@ async fn publication_lookup_reports_only_live_records_the_caller_may_read(pool: 
     }
     let (published, unpublished, deleted) = (ids[0], ids[1], ids[2]);
     client
-        .post(format!("{base_url}/v1/records/{published}/publications"))
+        .post(format!("{base_url}/records/{published}/publications"))
         .json(&json!({ "context_id": context_id }))
         .send()
         .await
@@ -502,7 +504,7 @@ async fn publication_lookup_reports_only_live_records_the_caller_may_read(pool: 
         .unwrap();
     let lookup = |client: &Client, record_ids: Vec<Uuid>| {
         client
-            .post(format!("{base_url}/v1/records/publications"))
+            .post(format!("{base_url}/records/publications"))
             .json(&json!({ "record_ids": record_ids }))
             .send()
     };
@@ -523,7 +525,7 @@ async fn publication_lookup_reports_only_live_records_the_caller_may_read(pool: 
     for item in items {
         let single: Value = client
             .get(format!(
-                "{base_url}/v1/records/{}/publications",
+                "{base_url}/records/{}/publications",
                 item["record_id"].as_str().unwrap()
             ))
             .send()
@@ -534,7 +536,7 @@ async fn publication_lookup_reports_only_live_records_the_caller_may_read(pool: 
             .json()
             .await
             .unwrap();
-        assert_eq!(item["publications"], single);
+        assert_eq!(item["publications"], single["items"]);
     }
     let status_of = |id: Uuid| {
         items

@@ -302,7 +302,7 @@ arrange shared outlets, such as navigation and panels.
 acli solution-pack apply <plan-id>
 acli solution-pack applications list
 acli solution-pack applications get <application-id>
-acli solution-pack checks list <application-id> --limit 25 --offset 0
+acli solution-pack checks list <application-id> --limit 25
 acli solution-pack checks get <application-id> <run-id>
 acli solution-pack checks rerun <application-id>
 ```

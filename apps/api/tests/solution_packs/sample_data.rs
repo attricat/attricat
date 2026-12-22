@@ -417,7 +417,7 @@ async fn sample_data_requires_opt_in_and_applies_with_ordinary_audit_and_event(p
         "Sample Navy Shirt"
     );
     let detail = client
-        .get(format!("{base_url}/v1/records/{record_id}"))
+        .get(format!("{base_url}/records/{record_id}"))
         .send()
         .await
         .unwrap();
@@ -427,7 +427,7 @@ async fn sample_data_requires_opt_in_and_applies_with_ordinary_audit_and_event(p
         true
     );
     let search = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({"blueprint":{"code":"samples_product"},"page":{"size":25}}))
         .send()
         .await
@@ -438,7 +438,7 @@ async fn sample_data_requires_opt_in_and_applies_with_ordinary_audit_and_event(p
         true
     );
     let edited = client
-        .put(format!("{base_url}/v1/records/{record_id}"))
+        .put(format!("{base_url}/records/{record_id}"))
         .json(&json!({"values":[],"relationships":[],"remove_values":[],"system_tags":[]}))
         .send()
         .await
@@ -612,7 +612,7 @@ attributes:
     .unwrap();
     expect_success(
         client
-            .put(format!("{base_url}/v1/records/{sample}"))
+            .put(format!("{base_url}/records/{sample}"))
             .json(&json!({"system_tags": []}))
             .send()
             .await

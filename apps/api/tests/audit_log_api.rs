@@ -23,9 +23,9 @@ async fn owner_lists_tenant_scoped_audit_events_with_filters(pool: sqlx::PgPool)
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let page: support::Value = response.json().await.unwrap();
-    assert_eq!(page["limit"], 1);
+    assert_eq!(page["items"].as_array().unwrap().len(), 1);
     assert!(page["total"].as_i64().unwrap() >= 1);
-    let event = &page["events"][0];
+    let event = &page["items"][0];
     assert_eq!(event["executor_type"], "human");
     assert_eq!(event["outcome"], "success");
     assert!(event["request_id"].is_string());

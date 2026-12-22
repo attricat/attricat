@@ -24,7 +24,7 @@ describe('profile API client', () => {
   it('manages personal tokens through the profile feature endpoints', async () => {
     fetchMock.mockResolvedValueOnce({
       ok: true,
-      json: () => Promise.resolve([{ ...token }]),
+      json: () => Promise.resolve({ items: [{ ...token }] }),
     });
     await listTokens();
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/personal-access-tokens');

@@ -1,5 +1,6 @@
 //! The solution-pack catalogue, and installing from it.
 
+use crate::http::lists::{List, Page, full_offset_page};
 use crate::http::openapi::FileResponse;
 use crate::http::openapi::{Accepted, Created};
 use std::collections::BTreeMap;
@@ -33,8 +34,8 @@ fn sources(state: &AppState) -> SolutionPackSources {
 pub(super) async fn catalog(
     State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
-) -> Result<Json<Vec<SolutionPackCatalogEntry>>, ApiError> {
-    Ok(Json(
+) -> Result<List<SolutionPackCatalogEntry>, ApiError> {
+    Ok(List(
         solution_pack_catalog(&repository, &sources(&state)).await?,
     ))
 }
@@ -110,13 +111,14 @@ pub(super) async fn get(
 pub(super) async fn list(
     ScopedRepository(repository): ScopedRepository,
     ApiQuery(query): ApiQuery<super::solution_packs::ListApplicationsQuery>,
-) -> Result<Json<Vec<SolutionPackInstall>>, ApiError> {
-    let (limit, offset) = query.bounds()?;
-    Ok(Json(
+) -> Result<Json<Page<SolutionPackInstall>>, ApiError> {
+    let bounds = query.bounds()?;
+    Ok(Json(full_offset_page(
         repository
-            .list_solution_pack_installs(limit, offset)
+            .list_solution_pack_installs(bounds.0, bounds.1)
             .await?,
-    ))
+        bounds,
+    )))
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]

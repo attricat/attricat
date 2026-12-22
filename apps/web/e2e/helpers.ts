@@ -149,8 +149,14 @@ export const enableRule = (rule: Rule) =>
     body: '{}',
   });
 
+/** The items of a list the API answers as `{ items: [...] }`. */
+export const requestItems = async <T>(
+  path: string,
+  init?: RequestInit,
+): Promise<T[]> => (await request<{ items: T[] }>(path, init)).items;
+
 export const defaultContext = async () => {
-  const contexts = await request<Context[]>('/contexts');
+  const contexts = await requestItems<Context>('/contexts');
   const context = contexts.find(({ code }) => code === 'default');
   if (!context) throw new Error('E2E setup did not create the default context');
   return context;
@@ -168,7 +174,7 @@ export const createRecord = async (
   values: NewValue[] = [],
 ) => {
   const context = await defaultContext();
-  return request<AttricatRecord>('/v1/records', {
+  return request<AttricatRecord>('/records', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -235,7 +241,7 @@ export const createMember = async (roleCode: string) => {
   const email = `${roleCode}-${suffix()}@example.test`;
   const password = `${roleCode}-e2e-password`;
   const session = await request<{ workspace_id: string }>('/auth/session');
-  const roles = await request<Array<{ id: string; code: string }>>(
+  const roles = await requestItems<{ id: string; code: string }>(
     '/workspace/assignable-roles',
   );
   const role = roles.find(({ code }) => code === roleCode);
@@ -288,7 +294,7 @@ export type RecordFormResponse = {
 };
 
 export const recordForm = (recordId: string) =>
-  request<RecordFormResponse>(`/v1/records/${recordId}`);
+  request<RecordFormResponse>(`/records/${recordId}`);
 
 /** A record form's saved value of `code`, if it has one. */
 export const formValue = (form: RecordFormResponse, code: string) =>
@@ -384,7 +390,7 @@ export const recordSave = (page: Page, recordId: string) =>
   page.waitForResponse(
     (response) =>
       response.request().method() === 'PUT' &&
-      new URL(response.url()).pathname === `/api/v1/records/${recordId}`,
+      new URL(response.url()).pathname === `/api/records/${recordId}`,
   );
 
 /**

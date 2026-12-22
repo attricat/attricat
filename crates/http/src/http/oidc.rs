@@ -126,6 +126,7 @@ impl StartingMetadataCache {
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(rename = "SingleSignOnStartRequest")]
 pub(super) struct StartRequest {
     /// The workspace, by its identifier.
     #[serde(default)]

@@ -207,12 +207,30 @@ pub(super) struct UpdateFileReferences {
     file_ids: Vec<Uuid>,
 }
 
+/// When the record changed with its file list.
+#[derive(serde::Serialize, schemars::JsonSchema)]
+pub(super) struct UpdatedReferences {
+    record_updated_at: chrono::DateTime<chrono::Utc>,
+}
+
+/// The attachments a conversation upload stored.
+#[derive(serde::Serialize, schemars::JsonSchema)]
+pub(super) struct ConversationUploads {
+    files: Vec<crate::repository::UploadedFile>,
+}
+
+/// The input file an extension action upload stored.
+#[derive(serde::Serialize, schemars::JsonSchema)]
+pub(super) struct ExtensionInputUpload {
+    file: crate::repository::UploadedFile,
+}
+
 pub(super) async fn update_references(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath((record_id, attribute_code)): ApiPath<(Uuid, String)>,
     ApiJson(input): ApiJson<UpdateFileReferences>,
-) -> Result<Json<serde_json::Value>, ApiError> {
+) -> Result<Json<UpdatedReferences>, ApiError> {
     authorize(&state, FileAccessOperation::UpdateReferences { record_id }).await?;
     let record_updated_at = repository
         .update_file_references(
@@ -224,9 +242,7 @@ pub(super) async fn update_references(
         )
         .await?;
     invalidate_data_health(&state, &repository);
-    Ok(Json(
-        serde_json::json!({ "record_updated_at": record_updated_at }),
-    ))
+    Ok(Json(UpdatedReferences { record_updated_at }))
 }
 
 /// Stores standalone files for a conversation. It deliberately shares the
@@ -239,7 +255,7 @@ pub(super) async fn upload_conversation(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(conversation_id): ApiPath<Uuid>,
     mut multipart: Multipart,
-) -> Result<Created<serde_json::Value>, ApiError> {
+) -> Result<Created<ConversationUploads>, ApiError> {
     authorize(
         &state,
         FileAccessOperation::ConversationUpload { conversation_id },
@@ -254,7 +270,7 @@ pub(super) async fn upload_conversation(
         .await?;
     count_upload("success");
     invalidate_data_health(&state, &repository);
-    Ok(Created(serde_json::json!({ "files": files })))
+    Ok(Created(ConversationUploads { files }))
 }
 
 /// Stores the file a person chose for an extension action. It shares the
@@ -268,7 +284,7 @@ pub(super) async fn upload_extension_input(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath((extension_id, contribution_id)): ApiPath<(String, String)>,
     mut multipart: Multipart,
-) -> Result<Created<serde_json::Value>, ApiError> {
+) -> Result<Created<ExtensionInputUpload>, ApiError> {
     authorize(&state, FileAccessOperation::ExtensionInputUpload).await?;
     let contribution = repository
         .client_extension_contribution(&extension_id, &contribution_id)
@@ -293,7 +309,7 @@ pub(super) async fn upload_extension_input(
         .persist_extension_input_upload(&extension_id, user_id, record)
         .await?;
     count_upload("success");
-    Ok(Created(serde_json::json!({ "file": uploaded })))
+    Ok(Created(ExtensionInputUpload { file: uploaded }))
 }
 
 /// Reads a multipart upload: every `file` or `files` part is streamed to a

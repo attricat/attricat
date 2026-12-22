@@ -72,14 +72,14 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
         Permission::BlueprintsWrite
     };
     // This POST carries read selectors in its body; it is not a record edit.
-    if method == Method::POST && path == "/v1/records/{record_id}/incoming-relationships" {
+    if method == Method::POST && path == "/records/{record_id}/incoming-relationships" {
         return Some(read(TargetKind::RecordId));
     }
     // Commenting is available to every record reader, including viewers.
     // Editing additionally enforces authorship in the repository transaction.
-    if path == "/v1/records/{record_id}/comments"
-        || path == "/v1/records/{record_id}/comments/count"
-        || path == "/v1/records/{record_id}/comments/{comment_id}"
+    if path == "/records/{record_id}/comments"
+        || path == "/records/{record_id}/comments/count"
+        || path == "/records/{record_id}/comments/{comment_id}"
     {
         return Some(read(TargetKind::RecordId));
     }
@@ -87,10 +87,10 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
     // people who fix the data see what to fix. The workspace-wide lists stay
     // behind `rules.read`.
     if method == Method::GET
-        && (path == "/v1/records/{record_id}/rule-findings"
-            || path == "/v1/records/{record_id}/rule-findings/count"
-            || path == "/v1/records/{record_id}/rule-runs"
-            || path == "/v1/records/{record_id}/rules")
+        && (path == "/records/{record_id}/rule-findings"
+            || path == "/records/{record_id}/rule-findings/count"
+            || path == "/records/{record_id}/rule-runs"
+            || path == "/records/{record_id}/rules")
     {
         return Some(read(TargetKind::RecordId));
     }
@@ -121,9 +121,9 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
         )));
     }
     if path == "/saved-views"
-        || path == "/saved-views/{id}"
+        || path == "/saved-views/{saved_view_id}"
         || path == "/view-state-links"
-        || path == "/view-state-links/{id}"
+        || path == "/view-state-links/{link_id}"
     {
         return Some(read(TargetKind::None));
     }
@@ -329,8 +329,8 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
             Permission::BlueprintsWrite,
         )));
     }
-    if path == "/v1/records/{record_id}/reusable-attributes"
-        || path == "/v1/records/{record_id}/reusable-attribute-groups/{group_id}"
+    if path == "/records/{record_id}/reusable-attributes"
+        || path == "/records/{record_id}/reusable-attribute-groups/{group_id}"
     {
         return Some(write(TargetKind::RecordId));
     }
@@ -343,7 +343,7 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
         });
     }
     // Files uploaded before their record exists are part of creating it, so
-    // they need the same permission as `POST /v1/records`.
+    // they need the same permission as `POST /records`.
     if path == "/blueprints/{blueprint_id}/file-attributes/{attribute_code}/staged-uploads" {
         return Some(write(TargetKind::None));
     }
@@ -359,7 +359,7 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
             target: TargetKind::BlueprintId,
         });
     }
-    if path == "/blueprints" || path == "/blueprints/catalogue" || path == "/blueprints/validate" {
+    if path == "/blueprints" || path == "/blueprints/catalog" || path == "/blueprints/validate" {
         return Some(workspace(blueprint));
     }
     if path == "/publication-channels" {
@@ -371,13 +371,13 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
             target: TargetKind::PublicationChannelContext,
         });
     }
-    if path == "/contexts/{code}" {
+    if path == "/contexts/by-code/{code}" {
         return Some(Policy {
             permission: by_method(Permission::ContextsRead, Permission::ContextsWrite),
             target: TargetKind::ContextCode,
         });
     }
-    if path == "/contexts/id/{id}" {
+    if path == "/contexts/{context_id}" {
         return Some(Policy {
             permission: by_method(Permission::ContextsRead, Permission::ContextsWrite),
             target: TargetKind::ContextId,
@@ -401,23 +401,23 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
     if path.starts_with("/files/{file_id}") {
         return Some(read(TargetKind::FileRead));
     }
-    if path == "/v1/records/{record_id}/status-unlock" {
+    if path == "/records/{record_id}/status-unlock" {
         return Some(Policy {
             permission: Permission::RecordsUnlock,
             target: TargetKind::RecordId,
         });
     }
-    if path.starts_with("/v1/records/{record_id}/publications") && method != Method::GET {
+    if path.starts_with("/records/{record_id}/publications") && method != Method::GET {
         return Some(Policy {
             permission: Permission::RecordsPublish,
             target: TargetKind::RecordId,
         });
     }
     // Duplicating creates a record, which needs a workspace grant like any create.
-    if path == "/v1/records/{record_id}/duplicate" {
+    if path == "/records/{record_id}/duplicate" {
         return Some(write(TargetKind::None));
     }
-    if path.starts_with("/v1/records/{record_id}") || path.starts_with("/records/{record_id}") {
+    if path.starts_with("/records/{record_id}") {
         return Some(if method == Method::DELETE {
             Policy {
                 permission: Permission::RecordsDelete,
@@ -429,35 +429,39 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
             write(TargetKind::RecordId)
         });
     }
-    if path == "/v1/records" {
-        return Some(write(TargetKind::None));
+    // Creating a record needs a workspace grant; browsing records is a read.
+    if path == "/records" {
+        return Some(if method == Method::GET {
+            read(TargetKind::None)
+        } else {
+            write(TargetKind::None)
+        });
     }
-    if path == "/v1/records/batch" {
+    if path == "/records/batch" {
         return Some(write(TargetKind::RecordBatch));
     }
     // An import writes through record batches as its uploader, whose
     // permissions every chunk checks again; creating needs a workspace grant.
-    if path.starts_with("/v1/record-imports") || path == "/v1/record-import-options" {
+    if path.starts_with("/record-imports") || path == "/record-import-options" {
         return Some(write(TargetKind::None));
     }
     // An export reads what the same search would list.
-    if path == "/v1/records/export" {
+    if path == "/records/export" {
         return Some(read(TargetKind::None));
     }
-    if path == "/v1/records/labels"
-        || path == "/v1/records/publications"
+    if path == "/records/labels"
+        || path == "/records/publications"
         || path == "/records/extension-field-notes"
     {
         return Some(read(TargetKind::RecordList));
     }
-    if path == "/v1/records/search"
-        || path == "/v1/records/default-values"
-        || path == "/v1/records/form-assists"
-        || path == "/v1/records/form-assist"
-        || path == "/v1/records/facets/relationship-tree/children"
-        || path == "/v1/records/facets/system-tags"
-        || path == "/v1/records/reusable-attributes"
-        || path == "/records"
+    if path == "/records/search"
+        || path == "/records/default-values"
+        || path == "/records/form-assists"
+        || path == "/records/form-assist"
+        || path == "/records/facets/relationship-tree/children"
+        || path == "/records/facets/system-tags"
+        || path == "/records/reusable-attributes"
     {
         return Some(read(TargetKind::None));
     }
@@ -487,7 +491,7 @@ pub(super) fn target(route: &str, path: &str, kind: TargetKind) -> (Option<Uuid>
         TargetKind::BlueprintId => (id("blueprint_id"), None),
         TargetKind::BlueprintCode => (None, code("code")),
         TargetKind::RecordId => (id("record_id"), None),
-        TargetKind::ContextId => (id("id"), None),
+        TargetKind::ContextId => (id("context_id"), None),
         TargetKind::PublicationChannelContext => (id("context_id"), None),
         TargetKind::ContextCode => (None, code("code")),
         TargetKind::ContextList => (None, Some("__context_list__".to_owned())),
@@ -500,33 +504,25 @@ mod tests {
 
     #[test]
     fn incoming_relationship_queries_are_record_reads() {
-        let policy = policy(
-            &Method::POST,
-            "/v1/records/{record_id}/incoming-relationships",
-        )
-        .unwrap();
+        let policy = policy(&Method::POST, "/records/{record_id}/incoming-relationships").unwrap();
         assert_eq!(policy.permission, Permission::RecordsRead);
         assert!(matches!(policy.target, TargetKind::RecordId));
     }
 
     #[test]
     fn record_publication_lookups_are_reads_filtered_by_the_handler() {
-        let lookup = policy(&Method::POST, "/v1/records/publications").unwrap();
+        let lookup = policy(&Method::POST, "/records/publications").unwrap();
         assert_eq!(lookup.permission, Permission::RecordsRead);
         assert!(matches!(lookup.target, TargetKind::RecordList));
     }
 
     #[test]
     fn record_labels_are_reads_filtered_by_the_handler() {
-        let labels = policy(&Method::POST, "/v1/records/labels").unwrap();
+        let labels = policy(&Method::POST, "/records/labels").unwrap();
         assert_eq!(labels.permission, Permission::RecordsRead);
         assert!(matches!(labels.target, TargetKind::RecordList));
         assert_eq!(
-            target(
-                "/v1/records/labels",
-                "/v1/records/labels",
-                TargetKind::RecordList
-            ),
+            target("/records/labels", "/records/labels", TargetKind::RecordList),
             (None, None)
         );
     }
@@ -661,15 +657,11 @@ mod tests {
 
     #[test]
     fn record_batches_are_authorized_per_operation_by_their_handler() {
-        let batch = policy(&Method::POST, "/v1/records/batch").unwrap();
+        let batch = policy(&Method::POST, "/records/batch").unwrap();
         assert_eq!(batch.permission, Permission::RecordsWrite);
         assert!(matches!(batch.target, TargetKind::RecordBatch));
         assert_eq!(
-            target(
-                "/v1/records/batch",
-                "/v1/records/batch",
-                TargetKind::RecordBatch
-            ),
+            target("/records/batch", "/records/batch", TargetKind::RecordBatch),
             (None, None)
         );
     }
@@ -681,7 +673,7 @@ mod tests {
             "/blueprints/{blueprint_id}/file-attributes/{attribute_code}/staged-uploads",
         )
         .unwrap();
-        let create = policy(&Method::POST, "/v1/records").unwrap();
+        let create = policy(&Method::POST, "/records").unwrap();
         assert_eq!(staged.permission, create.permission);
         assert!(matches!(staged.target, TargetKind::None));
         assert!(matches!(create.target, TargetKind::None));
@@ -755,7 +747,7 @@ mod tests {
     #[test]
     fn record_publication_routes_require_publish_permission() {
         assert_eq!(
-            policy(&Method::POST, "/v1/records/{record_id}/publications")
+            policy(&Method::POST, "/records/{record_id}/publications")
                 .unwrap()
                 .permission,
             Permission::RecordsPublish
@@ -763,7 +755,7 @@ mod tests {
         assert_eq!(
             policy(
                 &Method::POST,
-                "/v1/records/{record_id}/publications/publish-all"
+                "/records/{record_id}/publications/publish-all"
             )
             .unwrap()
             .permission,
@@ -867,9 +859,9 @@ mod tests {
     fn extension_management_routes_require_extension_permissions() {
         for path in [
             "/blueprints/{blueprint_id}/connector-jobs",
-            "/blueprint-connector-jobs/{id}/run",
+            "/blueprint-connector-jobs/{job_id}/run",
             "/extension-operation-schedules",
-            "/extension-operation-schedules/{id}",
+            "/extension-operation-schedules/{schedule_id}",
             "/extensions/{extension_id}/operation-schedules",
         ] {
             assert_eq!(
@@ -939,8 +931,8 @@ mod tests {
         for path in [
             "/extensions/{extension_id}/operations",
             "/extension-operation-runs",
-            "/extension-operation-runs/{id}/cancel",
-            "/extension-operation-runs/{id}/replay",
+            "/extension-operation-runs/{run_id}/cancel",
+            "/extension-operation-runs/{run_id}/replay",
         ] {
             assert_eq!(
                 policy(&Method::POST, path).unwrap().permission,

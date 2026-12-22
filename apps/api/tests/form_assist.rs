@@ -136,7 +136,7 @@ impl Form {
         for _ in 0..60 {
             let answer = expect_success(
                 self.client
-                    .post(format!("{}/v1/records/form-assist", self.base_url))
+                    .post(format!("{}/records/form-assist", self.base_url))
                     .json(&request)
                     .send()
                     .await
@@ -213,7 +213,7 @@ async fn saving_checks_assists_against_the_enabled_release(pool: PgPool) {
         let listed = get_json(
             &form.client,
             format!(
-                "{}/v1/records/form-assists?blueprint_id={}&blueprint_version={}",
+                "{}/records/form-assists?blueprint_id={}&blueprint_version={}",
                 form.base_url,
                 saved["blueprint"]["id"].as_str().unwrap(),
                 saved["blueprint"]["version"]
@@ -256,7 +256,7 @@ async fn the_form_lists_and_runs_its_assists(pool: PgPool) {
     let listed = get_json(
         &form.client,
         format!(
-            "{}/v1/records/form-assists?blueprint_id={}&blueprint_version={}",
+            "{}/records/form-assists?blueprint_id={}&blueprint_version={}",
             form.base_url,
             form.blueprint["blueprint"]["id"].as_str().unwrap(),
             form.blueprint["blueprint"]["version"]
@@ -321,7 +321,7 @@ async fn the_form_lists_and_runs_its_assists(pool: PgPool) {
     outside["values"]["customer"] = json!("ACME");
     expect_error(
         form.client
-            .post(format!("{}/v1/records/form-assist", form.base_url))
+            .post(format!("{}/records/form-assist", form.base_url))
             .json(&json!({
                 "extension_id": EXTENSION, "id": "customer_price",
                 "blueprint_id": form.blueprint["blueprint"]["id"],
@@ -346,7 +346,7 @@ async fn the_form_lists_and_runs_its_assists(pool: PgPool) {
     let listed = get_json(
         &form.client,
         format!(
-            "{}/v1/records/form-assists?blueprint_id={}&blueprint_version={}",
+            "{}/records/form-assists?blueprint_id={}&blueprint_version={}",
             form.base_url,
             form.blueprint["blueprint"]["id"].as_str().unwrap(),
             form.blueprint["blueprint"]["version"]
@@ -356,7 +356,7 @@ async fn the_form_lists_and_runs_its_assists(pool: PgPool) {
     assert_eq!(listed["assists"], json!([]));
     expect_error(
         form.client
-            .post(format!("{}/v1/records/form-assist", form.base_url))
+            .post(format!("{}/records/form-assist", form.base_url))
             .json(&json!({
                 "extension_id": EXTENSION, "id": "customer_price",
                 "blueprint_id": form.blueprint["blueprint"]["id"],

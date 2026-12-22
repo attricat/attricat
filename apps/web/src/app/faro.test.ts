@@ -25,8 +25,8 @@ describe('withoutQuery', () => {
     expect(withoutQuery('https://catalog.example.test/?query=secret#x')).toBe(
       'https://catalog.example.test/',
     );
-    expect(withoutQuery('/api/v1/records?search=secret')).toBe(
-      `${window.location.origin}/api/v1/records`,
+    expect(withoutQuery('/api/records?search=secret')).toBe(
+      `${window.location.origin}/api/records`,
     );
   });
 

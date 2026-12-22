@@ -642,7 +642,7 @@ attributes:
     let (base_url, _server) = start_server(pool.clone()).await;
     authenticated_client()
         .post(format!(
-            "{base_url}/v1/records/{}/blueprint-migration",
+            "{base_url}/records/{}/blueprint-migration",
             record.id
         ))
         .json(&json!({

@@ -171,7 +171,7 @@ describe('RecordPreviewPage', () => {
     vi.mocked(api.getRecordLabels).mockResolvedValue({ items: [] });
     vi.mocked(api.getRecordForm).mockReset();
     vi.mocked(api.getRecordForm).mockRejectedValue(new Error('not loaded'));
-    const emptyPage = { items: [], has_more: false };
+    const emptyPage = { items: [], next_cursor: null };
     vi.mocked(api.getRecordApprovals).mockResolvedValue(emptyPage);
     vi.mocked(api.getRecordRetentionHolds).mockResolvedValue(emptyPage);
     // Every reader of a record sees its data quality.
@@ -179,6 +179,7 @@ describe('RecordPreviewPage', () => {
     vi.mocked(rules.listRecordRules).mockResolvedValue([]);
     vi.mocked(rules.listRecordRuleRuns).mockResolvedValue([]);
     vi.mocked(rules.listUnresolvedRecordFindings).mockResolvedValue({
+      next_cursor: null,
       items: [],
     });
     vi.mocked(rules.getUnresolvedRecordFindingCount).mockResolvedValue({
@@ -761,7 +762,7 @@ describe('RecordPreviewPage', () => {
           active: true,
         },
       ],
-      has_more: false,
+      next_cursor: null,
     } as never);
     renderPage();
 
@@ -895,6 +896,7 @@ describe('RecordPreviewPage', () => {
       blueprint: { version: 1 },
     } as never);
     vi.mocked(rules.listUnresolvedRecordFindings).mockResolvedValue({
+      next_cursor: null,
       items: [
         {
           id: '00000000-0000-4000-8000-000000000004',

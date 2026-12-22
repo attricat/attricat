@@ -45,7 +45,7 @@ describe('loadRecordPublications', () => {
     expect(secondStatuses).toEqual([]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/records/publications',
+      '/api/records/publications',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ record_ids: [first, second] }),

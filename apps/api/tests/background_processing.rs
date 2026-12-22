@@ -53,7 +53,10 @@ async fn background_processing_requires_identity_and_data_health_permission(pool
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(response.json::<Value>().await.unwrap(), json!([]));
+    assert_eq!(
+        response.json::<Value>().await.unwrap(),
+        json!({"items": []})
+    );
     server.abort();
 }
 
@@ -99,7 +102,7 @@ async fn background_processing_is_workspace_scoped_and_excludes_finished_tasks_a
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body: Value = response.json().await.unwrap();
-    let rows = body.as_array().unwrap();
+    let rows = body["items"].as_array().unwrap();
     assert_eq!(rows.len(), 2);
     let row = &rows[0];
     assert_eq!(row["kind"], "rule_run.v1");
@@ -140,8 +143,8 @@ async fn background_processing_is_workspace_scoped_and_excludes_finished_tasks_a
         .json()
         .await
         .unwrap();
-    assert_eq!(refreshed.as_array().unwrap().len(), 1);
-    assert_eq!(refreshed[0]["queued"], 0);
-    assert_eq!(refreshed[0]["oldest_due_seconds"], Value::Null);
+    assert_eq!(refreshed["items"].as_array().unwrap().len(), 1);
+    assert_eq!(refreshed["items"][0]["queued"], 0);
+    assert_eq!(refreshed["items"][0]["oldest_due_seconds"], Value::Null);
     server.abort();
 }

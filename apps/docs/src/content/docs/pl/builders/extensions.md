@@ -148,7 +148,7 @@ Każdy wpis ma kod i komunikat błędu od samego rozszerzenia, np. powód, dla k
 - **Usuń** odinstalowuje rozszerzenie. Jego historia pozostaje w dzienniku audytu.
 - Przełącznik **trybu rozszerzeń** obszaru roboczego wyłącza naraz wszystkie rozszerzenia w obszarze roboczym, bez zmieniania żadnej instalacji. Włącz go ponownie, aby przywrócić te, które były włączone.
 
-Operatorzy wdrożenia mają dodatkowe mechanizmy: `EXTENSIONS_MODE=disabled` zatrzymuje rozszerzenia w całym wdrożeniu, a `EXTENSION_DENYLIST` blokuje wybrane rozszerzenia lub wydania (zobacz [dokumentację konfiguracji](/pl/reference/configuration/#rozszerzenia)). Operator może też ustawić obszarowi roboczemu listę dozwolonych rozszerzeń przez [API operatora](/pl/reference/api/#ustawienia-obszaru-roboczego). Strony rozszerzeń pokazują wtedy, które rozszerzenia są dozwolone. Innych nie można zainstalować ani włączyć, a zainstalowane spoza listy jest oznaczone jako **Niedozwolone** i nie działa, ale zachowuje ustawienia i dane.
+Operatorzy wdrożenia mają dodatkowe mechanizmy: `EXTENSIONS_MODE=disabled` zatrzymuje rozszerzenia w całym wdrożeniu, a `EXTENSION_DENYLIST` blokuje wybrane rozszerzenia lub wydania (zobacz [dokumentację konfiguracji](/pl/reference/configuration/#rozszerzenia)). Operator może też ustawić obszarowi roboczemu listę dozwolonych rozszerzeń przez [API operatora](/reference/api-operations/operations/put_operator_workspaces_workspace_id_controls/). Strony rozszerzeń pokazują wtedy, które rozszerzenia są dozwolone. Innych nie można zainstalować ani włączyć, a zainstalowane spoza listy jest oznaczone jako **Niedozwolone** i nie działa, ale zachowuje ustawienia i dane.
 
 Otwarte ramki interfejsu wykrywają te zmiany w ciągu 15 sekund i zamykają się.
 

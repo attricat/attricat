@@ -133,10 +133,12 @@ async fn context_updates_and_deletes_emit_lifecycle_events(pool: sqlx::PgPool) {
         .send()
         .await
         .unwrap()
-        .json::<Vec<support::Value>>()
+        .json::<support::Value>()
         .await
         .unwrap();
-    let default_id = contexts
+    let default_id = contexts["items"]
+        .as_array()
+        .unwrap()
         .iter()
         .find(|context| context["code"] == "default")
         .unwrap()["id"]
@@ -152,7 +154,7 @@ async fn context_updates_and_deletes_emit_lifecycle_events(pool: sqlx::PgPool) {
         .unwrap();
     let id = context["id"].as_str().unwrap();
     client
-        .put(format!("{base_url}/contexts/id/{id}"))
+        .put(format!("{base_url}/contexts/{id}"))
         .json(&support::json!({"parent_id": default_id, "data": {"changed": true}}))
         .send()
         .await
@@ -160,7 +162,7 @@ async fn context_updates_and_deletes_emit_lifecycle_events(pool: sqlx::PgPool) {
         .error_for_status()
         .unwrap();
     client
-        .delete(format!("{base_url}/contexts/id/{id}"))
+        .delete(format!("{base_url}/contexts/{id}"))
         .send()
         .await
         .unwrap()

@@ -274,7 +274,7 @@ async fn an_install_before_the_owner_joins_applies_every_step_kind(pool: PgPool)
     // can delete it.
     let (cookie, csrf) = complete_onboarding(&base, &mail, SECOND_OWNER).await;
     let listed = get_json(&base, "/saved-views", &cookie).await;
-    let listed = listed.as_array().unwrap();
+    let listed = listed["items"].as_array().unwrap();
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0]["owner_user_id"], second_owner.to_string());
     assert_eq!(listed[0]["visibility"], "workspace");
@@ -331,11 +331,11 @@ async fn the_catalog_names_the_packs_a_pack_needs_first(pool: PgPool) {
         .json()
         .await
         .unwrap();
-    assert_eq!(catalog[0]["id"], FULL_PACK);
-    assert_eq!(catalog[0]["prerequisites"], json!([]));
-    assert_eq!(catalog[1]["id"], DEPENDENT_PACK);
+    assert_eq!(catalog["items"][0]["id"], FULL_PACK);
+    assert_eq!(catalog["items"][0]["prerequisites"], json!([]));
+    assert_eq!(catalog["items"][1]["id"], DEPENDENT_PACK);
     assert_eq!(
-        catalog[1]["prerequisites"],
+        catalog["items"][1]["prerequisites"],
         json!([{"id": "attricat.base", "version": ">=1.0.0, <2.0.0"}])
     );
 

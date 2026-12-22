@@ -1059,7 +1059,7 @@ attributes:
         .await
         .unwrap();
     let revision_of = |id: &str| {
-        runtime
+        runtime["items"]
             .as_array()
             .unwrap()
             .iter()

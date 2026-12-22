@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cursorPageSchema } from '../../api/listResponse';
 import { notificationSubjectKinds } from './constants';
 
 const notificationSubjectSchema = z.object({
@@ -21,9 +22,9 @@ const notificationSchema = z.object({
   created_at: z.string().datetime(),
 });
 
-export const notificationPageSchema = z.object({
-  items: z.array(notificationSchema),
-  has_more: z.boolean(),
+export const notificationPageSchema = cursorPageSchema(
+  notificationSchema,
+).extend({
   unread_count: z.number().int().nonnegative(),
 });
 

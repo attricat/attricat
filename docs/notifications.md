@@ -40,7 +40,7 @@ transaction for producers that have none. Both apply these rules:
   once.
 - Titles name a record by its blueprint, never by its label: labels can contain
   values a recipient may not read. Clients resolve the current label through the
-  authorized `POST /v1/records/labels` and fall back to the blueprint name.
+  authorized `POST /records/labels` and fall back to the blueprint name.
 
 ## Producers
 

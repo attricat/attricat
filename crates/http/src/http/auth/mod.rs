@@ -559,7 +559,7 @@ mod route_tests {
             ))));
         }
         let record = Uuid::new_v4();
-        for route in ["/records/{record_id}", "/v1/records/{record_id}/values"] {
+        for route in ["/records/{record_id}", "/records/{record_id}/values"] {
             let path = route.replace("{record_id}", &record.to_string());
             assert_eq!(
                 policy::target(route, &path, policy::TargetKind::RecordId).0,

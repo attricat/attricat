@@ -40,9 +40,12 @@ attributes:
         .unwrap()
         .error_for_status()
         .unwrap()
-        .json()
+        .json::<Value>()
         .await
-        .unwrap();
+        .unwrap()["items"]
+        .as_array()
+        .unwrap()
+        .clone();
     assert_eq!(values.len(), 2);
     assert!(values.iter().any(|value| value["value"] == "Untitled"));
     assert!(values.iter().any(|value| value["value"] == 0));
@@ -74,7 +77,7 @@ attributes:
     )
     .await;
     let record: Value = client
-        .post(format!("{base_url}/v1/records"))
+        .post(format!("{base_url}/records"))
         .json(&json!({
             "blueprint": {
                 "code": blueprint["blueprint"]["code"],
@@ -102,9 +105,12 @@ attributes:
         .unwrap()
         .error_for_status()
         .unwrap()
-        .json()
+        .json::<Value>()
         .await
-        .unwrap();
+        .unwrap()["items"]
+        .as_array()
+        .unwrap()
+        .clone();
     assert_eq!(values.len(), 1);
     assert_eq!(values[0]["value"], "Specified title");
     let history: Vec<Value> = client
@@ -114,9 +120,12 @@ attributes:
         .unwrap()
         .error_for_status()
         .unwrap()
-        .json()
+        .json::<Value>()
         .await
-        .unwrap();
+        .unwrap()["items"]
+        .as_array()
+        .unwrap()
+        .clone();
     assert!(history.is_empty());
 
     server.abort();
@@ -142,53 +151,27 @@ async fn paginates_record_changes_and_value_history_without_breaking_legacy_read
     }
     for path in ["changes", "values/history"] {
         let url = format!("{base_url}/records/{id}/{path}");
-        let legacy: Vec<Value> = client
-            .get(&url)
-            .send()
-            .await
-            .unwrap()
-            .error_for_status()
-            .unwrap()
-            .json()
-            .await
-            .unwrap();
-        assert!(legacy.len() >= 3);
-        let first: Value = client
-            .get(format!("{url}?limit=2&offset=0"))
-            .send()
-            .await
-            .unwrap()
-            .error_for_status()
-            .unwrap()
-            .json()
-            .await
-            .unwrap();
-        let second: Value = client
-            .get(format!("{url}?limit=2&offset=2"))
-            .send()
-            .await
-            .unwrap()
-            .error_for_status()
-            .unwrap()
-            .json()
-            .await
-            .unwrap();
+        // Without `limit` the read is one page, here the whole list.
+        let whole = get_json(&client, &url).await;
+        let whole = whole["items"].as_array().unwrap();
+        assert!(whole.len() >= 3);
+        let first = get_json(&client, format!("{url}?limit=2")).await;
         assert_eq!(first["items"].as_array().unwrap().len(), 2);
-        assert_eq!(first["next_offset"], 2);
+        let mut next_cursor = first["next_cursor"].as_str().unwrap().to_owned();
+        let second = get_json(&client, format!("{url}?limit=2&cursor={next_cursor}")).await;
         assert_ne!(first["items"], second["items"]);
         assert!(!second["items"].as_array().unwrap().is_empty());
-        let tail: Value = client
-            .get(format!("{url}?limit=2&offset={}", legacy.len()))
-            .send()
-            .await
-            .unwrap()
-            .error_for_status()
-            .unwrap()
-            .json()
-            .await
-            .unwrap();
-        assert!(tail["items"].as_array().unwrap().is_empty());
-        assert_eq!(tail["next_offset"], Value::Null);
+        // Following the cursors reads every item once, and then they end.
+        let mut paged = first["items"].as_array().unwrap().clone();
+        loop {
+            let page = get_json(&client, format!("{url}?limit=2&cursor={next_cursor}")).await;
+            paged.extend(page["items"].as_array().unwrap().iter().cloned());
+            match page["next_cursor"].as_str() {
+                Some(cursor) => next_cursor = cursor.to_owned(),
+                None => break,
+            }
+        }
+        assert_eq!(&paged, whole);
         assert_eq!(
             client
                 .get(format!("{url}?limit=51"))
@@ -235,9 +218,12 @@ async fn restores_a_scalar_value_from_synchronous_history(pool: PgPool) {
         .unwrap()
         .error_for_status()
         .unwrap()
-        .json()
+        .json::<Value>()
         .await
-        .unwrap();
+        .unwrap()["items"]
+        .as_array()
+        .unwrap()
+        .clone();
     assert_eq!(history.len(), 1);
     assert_eq!(history[0]["value"], "Original title");
     let history_id = history[0]["id"].as_str().unwrap();
@@ -259,9 +245,12 @@ async fn restores_a_scalar_value_from_synchronous_history(pool: PgPool) {
         .unwrap()
         .error_for_status()
         .unwrap()
-        .json()
+        .json::<Value>()
         .await
-        .unwrap();
+        .unwrap()["items"]
+        .as_array()
+        .unwrap()
+        .clone();
     assert_eq!(current.len(), 1);
     assert_eq!(current[0]["value"], "Original title");
     assert_eq!(
@@ -338,9 +327,12 @@ attributes:
         .unwrap()
         .error_for_status()
         .unwrap()
-        .json()
+        .json::<Value>()
         .await
-        .unwrap();
+        .unwrap()["items"]
+        .as_array()
+        .unwrap()
+        .clone();
     assert!(values.iter().any(|value| value["value"] == json!(true)));
     assert!(values.iter().any(|value| value["value"] == json!(12.50)));
     assert!(
@@ -563,7 +555,7 @@ attributes:
     let record_id = record["id"].as_str().unwrap();
     let put = |values: Value| {
         let client = client.clone();
-        let url = format!("{base_url}/v1/records/{record_id}");
+        let url = format!("{base_url}/records/{record_id}");
         async move {
             client
                 .put(url)

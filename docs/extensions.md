@@ -114,7 +114,7 @@ immutable manifest and source identity alongside its workspace-owned
 installation; raw archives are not retained.
 
 Registry source APIs expose `GET/POST /extension-registries`,
-`DELETE /extension-registries/{id}`, `GET /extension-registries/discover`, and
+`DELETE /extension-registries/{registry_id}`, `GET /extension-registries/discover`, and
 `GET /extension-registries/extensions/{owner}/{repository}`. The final endpoint
 rejects a repository unless the current trusted index lists it, then returns its
 README and release assets. `extensions.read` authorizes discovery while
@@ -477,7 +477,7 @@ returning an arbitrary match. `movements` returns a record's
 [movement history](movements.md#movement-history) after a sequence, 1 to
 `MAX_MOVEMENT_LEDGER_PAGE` entries. `incoming` pages the live records whose
 named relationship fields link to a record, such as an order's lines, exactly
-like `POST /v1/records/{id}/incoming-relationships` (1 to
+like `POST /records/{id}/incoming-relationships` (1 to
 `MAX_EXTENSION_ATTRICAT_PAGE_SIZE` a page). `attricat.command.v1` accepts a bounded,
 idempotent batch of typed `create`, `update`, `relationships`, or `upsert`
 intents. Each intent runs the ordinary record create or update path (validation,
@@ -788,7 +788,7 @@ schedule with `operation_id`, bounded validated `input`, optional
 `source_reference: {"input_file_id":"<uuid>"}`, empty `destination_reference`,
 and `interval_seconds` (60–2592000). `GET /extension-operation-schedules`
 lists schedule IDs/status without returning inputs/configuration. `PATCH
-/extension-operation-schedules/{id}` accepts `{enabled,interval_seconds}`.
+/extension-operation-schedules/{schedule_id}` accepts `{enabled,interval_seconds}`.
 Each due tick enqueues an occurrence-specific idempotent run through the normal
 task queue. Missed intervals and overlaps are skipped; disabled, quarantined
 or grant-revoked releases pause occurrence creation, as does a schedule an upgrade
@@ -851,7 +851,7 @@ publication channels. Interval jobs accept 60–2592000 seconds.
 
 ```http
 GET /blueprints/{blueprint_id}/connector-jobs
-POST /blueprint-connector-jobs/{id}/run
+POST /blueprint-connector-jobs/{job_id}/run
 {"idempotency_key":"manual-2026-01-01"}
 ```
 
@@ -1241,10 +1241,10 @@ not enabled is kept and ignored until it is.
 While a new record is entered, in the record form or a new row of an editable
 incoming relationship table, a change the user makes to a watched field calls
 the assist once the user pauses (400 ms). The web app lists a revision's
-assists with `GET /v1/records/form-assists?blueprint_id=&blueprint_version=`,
+assists with `GET /records/form-assists?blueprint_id=&blueprint_version=`,
 which answers `{"assists": [{"extension_id", "extension_name", "id", "version",
 "watch", "proposes"}]}` for the assists of enabled releases granted
-`client.form_assist`, and calls one with `POST /v1/records/form-assist`:
+`client.form_assist`, and calls one with `POST /records/form-assist`:
 
 ```json
 {
@@ -2027,7 +2027,7 @@ counts as a change of the linking record, because `page-v2` can embed it. A
 records', including linked records since deleted. Runs record their mode:
 `incremental`, `triggered` or `resync`.
 
-`POST /blueprint-connector-jobs/{id}/resync` `{idempotency_key, record_ids? |
+`POST /blueprint-connector-jobs/{job_id}/resync` `{idempotency_key, record_ids? |
 status?}` is the backfill action: it re-exports every published record of the
 job, or only the given records or the records with an export status on the
 job's connection. In a resync run `begin` leases records settled before the
@@ -2585,7 +2585,7 @@ passes that same object to `mount`. It may use only granted operations:
   `context` was `true`. It resolves to `null` when the person cancels, presses
   Escape or clicks outside the dialog; focus then returns to the caller. To
   read the chosen record, call
-  `attricat.request('/api/v1/records/' + record_id)` (needs `attricat.read`).
+  `attricat.request('/api/records/' + record_id)` (needs `attricat.read`).
   Values resolved in a context are not available through `request` yet.
 - `attricat.blueprints.pick({ title? })` requires `client.blueprints.pick`
   (host ABI 1.6) and works in frames and native UI alike. Attricat opens its
@@ -2611,7 +2611,7 @@ passes that same object to `mount`. It may use only granted operations:
   extension was given, by a picker, in a record it read or kept from before;
   there is no way to list blueprints.
 - `attricat.request(path)` requires `attricat.read` and is limited to `GET`
-  reads of `/api/records`, `/api/v1/records/:uuid`, or the exact revision
+  reads of `/api/records`, `/api/records/:uuid`, or the exact revision
   route `/api/blueprints/:uuid/versions/:positive-version`. Responses are
   limited to 1 MiB measured as UTF-8 bytes. Revision reads are bound to the
   `blueprint_attribute_configuration` outlet's blueprint ID and revision.
@@ -2957,7 +2957,7 @@ schema, whether the viewer lacks `extensions.manage`, and the translated reason
 the last save was refused. The editor proposes a whole configuration
 (`configuration.propose` with `{ "configuration" }`); the host replaces the
 draft with it, and **Save configuration** validates and saves the draft
-through `PUT /extensions/{id}/configure` as before. A proposal from a viewer
+through `PUT /extensions/{id}/configuration` as before. A proposal from a viewer
 who cannot manage the extension is ignored.
 
 Unlike every other outlet, the editor is drawn for an installation in any
@@ -3107,7 +3107,7 @@ S3-backed deployment, side-load the same archive via `acli extension sideload
 `artifacts.write`, enable the release, then POST an export or import to
 `/extensions/attricat-connector-csv/operations` and inspect the run and
 `/extension-operation-runs/{run_id}/artifacts` afterward. The run list returns
-the most recent 200; `GET /extension-operation-runs/{id}` retrieves an older
+the most recent 200; `GET /extension-operation-runs/{run_id}` retrieves an older
 run by ID. Run history includes `schedule_id` and `outputs_expired`
 without exposing input or secrets. `last_error_code` names the host's category
 of the last failure (`rejected`, `retry` or `operation`) and
@@ -3124,10 +3124,10 @@ messages lose the secret values the same way. A committed batch clears the
 run's last failure. The run's page shows the failure's message to the person
 who started it, and lists the records a completed run reports as failed in
 `progress.results` (`[{record_id?, outcome, message?}]`, `outcome` being
-`succeeded`, `failed` or `skipped`). The extension's Failures tab, backed by
-`GET /extensions/{extension_id}/failures/runs` and `/failures/deliveries`, and
-**Manage → Extensions → Failures** for every extension, backed by
-`GET /extension-failures/runs` and `/extension-failures/deliveries`, list
+`succeeded`, `failed` or `skipped`). The extension's Failures tab and
+**Manage → Extensions → Failures** for every extension, both backed by
+`GET /extension-failures/runs` and `/extension-failures/deliveries` (the tab
+passes `extension_id`), list
 failed and retrying runs and completed runs with failed records, with their
 messages, beside rejected and exhausted handler deliveries. Reject with a
 specific code and a message a person can act on, and never put a secret in

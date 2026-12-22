@@ -682,7 +682,7 @@ async fn operators_manage_connections_without_seeing_credentials(pool: sqlx::PgP
     )
     .await;
     let listed = get_json(&client, &connections).await;
-    assert_eq!(listed[0]["connection"], "allegro-pl");
+    assert_eq!(listed["items"][0]["connection"], "allegro-pl");
     for secret in ["s3cret", "tok-device", "dev-1", "\"rd\""] {
         assert!(!listed.to_string().contains(secret), "{secret}");
     }
@@ -702,7 +702,7 @@ async fn operators_manage_connections_without_seeing_credentials(pool: sqlx::PgP
         format!("{base_url}/extensions/{EXTENSION}/host-permission-budgets"),
     )
     .await;
-    let admin = budgets
+    let admin = budgets["items"]
         .as_array()
         .unwrap()
         .iter()
@@ -1307,7 +1307,7 @@ async fn operators_authorize_connections_in_the_browser(pool: sqlx::PgPool) {
     assert_eq!(created["status"], "pending_authorization");
     assert_eq!(created["redirect_uri"], OAUTH_CALLBACK);
     assert_eq!(
-        get_json(&client, &connections).await[0]["redirect_uri"],
+        get_json(&client, &connections).await["items"][0]["redirect_uri"],
         OAUTH_CALLBACK
     );
 
@@ -1365,7 +1365,7 @@ async fn operators_authorize_connections_in_the_browser(pool: sqlx::PgPool) {
         returned("expired")
     );
     assert_eq!(
-        get_json(&client, &connections).await[0]["status"],
+        get_json(&client, &connections).await["items"][0]["status"],
         "pending_authorization"
     );
     // The operator's own browser completes it.
@@ -1376,9 +1376,9 @@ async fn operators_authorize_connections_in_the_browser(pool: sqlx::PgPool) {
         )
     );
     let active = get_json(&client, &connections).await;
-    assert_eq!(active[0]["status"], "active");
-    assert_eq!(active[0]["has_refresh_token"], true);
-    assert!(active[0]["authorization_expires_at"].is_null());
+    assert_eq!(active["items"][0]["status"], "active");
+    assert_eq!(active["items"][0]["has_refresh_token"], true);
+    assert!(active["items"][0]["authorization_expires_at"].is_null());
     // A state works once: replaying the redirect changes nothing.
     assert_eq!(
         callback(approved, Some(cookie.clone())).await,
@@ -1401,7 +1401,7 @@ async fn operators_authorize_connections_in_the_browser(pool: sqlx::PgPool) {
         callback(refused.clone(), Some(other_cookie)).await,
         returned("expired")
     );
-    assert!(get_json(&client, &connections).await[0]["last_error"].is_null());
+    assert!(get_json(&client, &connections).await["items"][0]["last_error"].is_null());
     assert_eq!(
         callback(refused, Some(cookie.clone())).await,
         format!(
@@ -1409,9 +1409,9 @@ async fn operators_authorize_connections_in_the_browser(pool: sqlx::PgPool) {
         )
     );
     let after = get_json(&client, &connections).await;
-    assert_eq!(after[0]["status"], "active");
+    assert_eq!(after["items"][0]["status"], "active");
     assert!(
-        after[0]["last_error"]
+        after["items"][0]["last_error"]
             .as_str()
             .unwrap()
             .contains("access_denied")

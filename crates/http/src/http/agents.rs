@@ -1,3 +1,4 @@
+use crate::http::lists::List;
 use crate::http::openapi::{Accepted, Created};
 use attricat_domain::states::AgentRunStatus;
 use axum::response::NoContent;
@@ -73,6 +74,7 @@ pub(super) struct ConversationResponse {
     title: String,
 }
 #[derive(Serialize, schemars::JsonSchema)]
+#[schemars(rename = "AgentRunResponse")]
 pub(super) struct RunResponse {
     id: Uuid,
     status: AgentRunStatus,
@@ -451,9 +453,9 @@ pub(super) async fn list_messages(
     ActiveWorkspace(workspace): ActiveWorkspace,
     ScopedRepository(repository): ScopedRepository,
     ApiPath(conversation_id): ApiPath<Uuid>,
-) -> Result<Json<Vec<crate::repository::ConversationMessage>>, ApiError> {
+) -> Result<List<crate::repository::ConversationMessage>, ApiError> {
     readable_conversation(&repository, user, workspace, conversation_id).await?;
-    Ok(Json(
+    Ok(List(
         repository.conversation_messages(conversation_id).await?,
     ))
 }
@@ -463,9 +465,9 @@ pub(super) async fn list_runs(
     ActiveWorkspace(workspace): ActiveWorkspace,
     ScopedRepository(repository): ScopedRepository,
     ApiPath(conversation_id): ApiPath<Uuid>,
-) -> Result<Json<Vec<crate::repository::AgentRun>>, ApiError> {
+) -> Result<List<crate::repository::AgentRun>, ApiError> {
     readable_conversation(&repository, user, workspace, conversation_id).await?;
-    Ok(Json(
+    Ok(List(
         repository
             .agent_runs_for_conversation(conversation_id)
             .await?,
@@ -561,7 +563,7 @@ pub(super) async fn list_pending_approvals(
     ActiveWorkspace(workspace): ActiveWorkspace,
     ScopedRepository(repository): ScopedRepository,
     ApiQuery(query): ApiQuery<ApprovalQuery>,
-) -> Result<Json<Vec<crate::repository::AgentToolCall>>, ApiError> {
+) -> Result<List<crate::repository::AgentToolCall>, ApiError> {
     if let Some(id) = query.conversation_id {
         readable_conversation(&repository, user, workspace, id).await?;
     }
@@ -577,7 +579,7 @@ pub(super) async fn list_pending_approvals(
         .into_iter()
         .filter(|call| run_records.contains_key(&call.run_id))
         .collect();
-    Ok(Json(
+    Ok(List(
         retain_readable(&repository, user, workspace, calls, |call| {
             run_records.get(&call.run_id).copied().flatten()
         })
@@ -591,7 +593,7 @@ pub(super) async fn approve(
     ActiveWorkspace(workspace_id): ActiveWorkspace,
     ScopedRepository(repository): ScopedRepository,
     ApiPath(tool_call_id): ApiPath<Uuid>,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<Json<ToolCallDecision>, ApiError> {
     decide_and_enqueue(
         &state,
         repository.with_authorization_actor(principal.actor()),
@@ -608,7 +610,7 @@ pub(super) async fn reject(
     ActiveWorkspace(workspace_id): ActiveWorkspace,
     ScopedRepository(repository): ScopedRepository,
     ApiPath(tool_call_id): ApiPath<Uuid>,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<Json<ToolCallDecision>, ApiError> {
     decide_and_enqueue(
         &state,
         repository,
@@ -619,6 +621,14 @@ pub(super) async fn reject(
     )
     .await
 }
+/// A tool call after it was approved or rejected.
+#[derive(Serialize, schemars::JsonSchema)]
+pub(super) struct ToolCallDecision {
+    tool_call_id: Uuid,
+    state: attricat_domain::states::AgentToolCallState,
+    run_id: Uuid,
+}
+
 async fn decide_and_enqueue(
     state: &AppState,
     repository: crate::repository::AttricatRepository,
@@ -626,7 +636,7 @@ async fn decide_and_enqueue(
     user: Uuid,
     workspace_id: Uuid,
     decision: ApprovalDecision,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<Json<ToolCallDecision>, ApiError> {
     let call = repository.get_agent_tool_call(tool_call_id).await?;
     let run = repository.get_agent_run(call.run_id).await?;
     readable_conversation(&repository, user, workspace_id, run.conversation_id).await?;
@@ -646,9 +656,11 @@ async fn decide_and_enqueue(
     let call = repository
         .decide_tool_call(tool_call_id, user, decision)
         .await?;
-    Ok(Json(
-        json!({"tool_call_id": call.id, "state": call.state, "run_id": call.run_id}),
-    ))
+    Ok(Json(ToolCallDecision {
+        tool_call_id: call.id,
+        state: call.state,
+        run_id: call.run_id,
+    }))
 }
 
 #[derive(Serialize)]

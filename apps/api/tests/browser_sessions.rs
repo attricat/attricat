@@ -297,7 +297,7 @@ async fn session_workspace_selects_the_explicit_attricat_scope(pool: PgPool) {
 
     let default_cookie = format!("{default_session}; {default_csrf}");
     let default_catalogue: Value = client
-        .get(format!("{base_url}/blueprints/catalogue"))
+        .get(format!("{base_url}/blueprints/catalog"))
         .header("cookie", default_cookie)
         .send()
         .await
@@ -308,7 +308,7 @@ async fn session_workspace_selects_the_explicit_attricat_scope(pool: PgPool) {
         .await
         .unwrap();
     let second_catalogue: Value = client
-        .get(format!("{base_url}/blueprints/catalogue"))
+        .get(format!("{base_url}/blueprints/catalog"))
         .header("cookie", second_cookie)
         .send()
         .await
@@ -319,14 +319,14 @@ async fn session_workspace_selects_the_explicit_attricat_scope(pool: PgPool) {
         .await
         .unwrap();
     assert!(
-        !default_catalogue
+        !default_catalogue["items"]
             .as_array()
             .unwrap()
             .iter()
             .any(|blueprint| blueprint["code"] == "second_only")
     );
     assert!(
-        second_catalogue
+        second_catalogue["items"]
             .as_array()
             .unwrap()
             .iter()

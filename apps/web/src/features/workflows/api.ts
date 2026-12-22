@@ -1,10 +1,10 @@
 import { z } from 'zod';
+import { request, requestNoContent, jsonRequest } from '../../api/request';
 import {
-  request,
-  requestNoContent,
-  requestOffsetPage,
-  jsonRequest,
-} from '../../api/request';
+  cursorPageSchema,
+  cursorParam,
+  itemsResponseSchema,
+} from '../../api/listResponse';
 import {
   compiledWorkflowSchema,
   workflowRunSchema,
@@ -20,12 +20,12 @@ const definitionRequest = (definition: string) =>
   jsonRequest('POST', { definition });
 
 export const listWorkflows = (): Promise<Workflow[]> =>
-  request('/api/workflows', z.array(workflowSchema));
+  request('/api/workflows', itemsResponseSchema(workflowSchema));
 
 export const listWorkflowRevisions = (id: string): Promise<Workflow[]> =>
   request(
     `/api/workflows/${uuidSegment(id)}/versions`,
-    z.array(workflowSchema),
+    itemsResponseSchema(workflowSchema),
   );
 
 export const getWorkflowRevision = (
@@ -103,18 +103,21 @@ export const disableWorkflow = (id: string): Promise<Workflow> =>
   });
 
 /** One page of a workflow's runs, newest first. */
-export const listWorkflowRuns = (workflowId: string, offset?: number) =>
-  requestOffsetPage(
+export const listWorkflowRuns = (workflowId: string, cursor?: string) =>
+  request(
     `/api/workflow-runs?${new URLSearchParams({
       workflow_id: z.uuid().parse(workflowId),
-      ...(offset === undefined ? {} : { offset: String(offset) }),
+      ...(cursor === undefined ? {} : { [cursorParam]: cursor }),
     })}`,
-    z.array(workflowRunSchema),
+    cursorPageSchema(workflowRunSchema),
   );
 
 /** Each workflow's dead letters and latest run, over all its runs. */
 export const listWorkflowRunSummaries = () =>
-  request('/api/workflow-runs/summary', z.array(workflowRunSummarySchema));
+  request(
+    '/api/workflow-runs/summary',
+    itemsResponseSchema(workflowRunSummarySchema),
+  );
 
 export const replayWorkflowRun = (id: string) =>
   requestNoContent(`/api/workflow-runs/${uuidSegment(id)}/replay`, {

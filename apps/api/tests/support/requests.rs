@@ -1,5 +1,6 @@
 //! Request bodies and response checks shared by the HTTP integration tests.
 
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use reqwest::{Client, IntoUrl, Response, StatusCode, header::SET_COOKIE};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -41,6 +42,13 @@ pub async fn expect_success(response: Response) -> Value {
     let (status, body) = status_json(response).await;
     assert!(status.is_success(), "{status}: {body}");
     body
+}
+
+/// The `cursor` that continues a list after `position`, as the server encodes
+/// it in `next_cursor`. Only for a test that must continue from a position no
+/// page ended at; otherwise pass a returned `next_cursor` back.
+pub fn page_cursor(position: &Value) -> String {
+    URL_SAFE_NO_PAD.encode(serde_json::to_vec(position).unwrap())
 }
 
 /// The `Cookie` header and CSRF value a sign-in response set.
@@ -110,7 +118,7 @@ pub async fn post_record(
     values: Value,
 ) -> Response {
     client
-        .post(format!("{base_url}/v1/records"))
+        .post(format!("{base_url}/records"))
         .json(&json!({"blueprint": {"code": blueprint}, "values": values}))
         .send()
         .await

@@ -6,6 +6,7 @@ import {
   requestNoContent,
   jsonRequest,
 } from '../../api/request';
+import { itemsResponseSchema } from '../../api/listResponse';
 import { uuidSegment } from '../../api/pathSegments';
 import { scopeTypes } from './constants';
 import {
@@ -92,7 +93,7 @@ export const grantInputFromForm = (
   );
 
 export const listMembers = () =>
-  request('/api/workspace/members', z.array(memberSchema));
+  request('/api/workspace/members', itemsResponseSchema(memberSchema));
 export const grantMemberRole = (memberId: string, input: GrantInput) =>
   request(
     `/api/workspace/members/${uuidSegment(memberId)}/grants`,
@@ -136,7 +137,7 @@ export const completeOnboarding = (input: {
   );
 
 export const listInvitations = () =>
-  request('/api/workspace/invitations', z.array(invitationSchema));
+  request('/api/workspace/invitations', itemsResponseSchema(invitationSchema));
 export const createInvitation = (
   input: z.input<typeof invitationInputSchema>,
 ) =>
@@ -157,13 +158,13 @@ export const acceptInvitation = (secret: string) =>
   );
 
 export const listRoles = () =>
-  request('/api/workspace/roles', z.array(roleSchema));
+  request('/api/workspace/roles', itemsResponseSchema(roleSchema));
 export const listExploreNavigation = () =>
   request('/api/workspace/navigation', exploreNavigationConfigurationSchema);
 export const listSidebarExploreNavigation = () =>
   request(
     '/api/workspace/navigation/sidebar',
-    z.array(exploreNavigationItemSchema),
+    itemsResponseSchema(exploreNavigationItemSchema),
   );
 export const updateExploreNavigation = (
   configuration: z.input<typeof exploreNavigationConfigurationSchema>,
@@ -228,13 +229,13 @@ export const updateIdentityProviderState = (input: {
 export const deleteIdentityProvider = () =>
   requestNoContent('/api/workspace/identity-provider', { method: 'DELETE' });
 export const listAssignableRoles = () =>
-  request('/api/workspace/assignable-roles', z.array(roleSchema));
+  request('/api/workspace/assignable-roles', itemsResponseSchema(roleSchema));
 export const listPermissions = () =>
-  request('/api/workspace/permissions', z.array(permissionSchema));
+  request('/api/workspace/permissions', itemsResponseSchema(permissionSchema));
 export const listGrantTargets = (scope: ScopeType) =>
   request(
     `/api/workspace/grant-targets/${scopeTypeSchema.parse(scope)}`,
-    z.array(grantTargetSchema),
+    itemsResponseSchema(grantTargetSchema),
   );
 export const createRole = (input: z.input<typeof roleInputSchema>) =>
   request(
@@ -270,7 +271,7 @@ export const retireRole = (id: string, replacement_role_id?: string) =>
 
 /** The workspace's most recent full exports, newest first (owners only). */
 export const listWorkspaceExports = () =>
-  request('/api/workspace/exports', z.array(workspaceExportSchema));
+  request('/api/workspace/exports', itemsResponseSchema(workspaceExportSchema));
 
 /** Starts a full export, or returns the one already running. */
 export const startWorkspaceExport = () =>

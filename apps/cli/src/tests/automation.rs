@@ -408,13 +408,13 @@ async fn operation_commands_forward_bounded_requests() {
             ),
         )
         .route(
-            "/extension-operation-schedules/{id}",
+            "/extension-operation-schedules/{schedule_id}",
             axum::routing::patch(
                 |axum::Json(body): axum::Json<Value>| async move { axum::Json(body) },
             ),
         )
         .route(
-            "/blueprint-connector-jobs/{id}/run",
+            "/blueprint-connector-jobs/{job_id}/run",
             axum::routing::post(
                 |axum::Json(body): axum::Json<Value>| async move { axum::Json(body) },
             ),
@@ -610,13 +610,13 @@ async fn rule_finding_and_connector_job_commands_build_requests() {
             None,
         ),
         (
-            vec!["record", "rule", "runs", id, "--offset", "10"],
+            vec!["record", "rule", "runs", id, "--cursor", "next"],
             "rule-runs",
-            Some("offset=10"),
+            Some("cursor=next"),
         ),
     ] {
         let request = echo(&args).await;
-        assert_eq!(request["path"], format!("/v1/records/{id}/{path}"));
+        assert_eq!(request["path"], format!("/records/{id}/{path}"));
         assert_eq!(request["query"], json!(query));
     }
     let run = echo(&["rule", "run-get", id]).await;

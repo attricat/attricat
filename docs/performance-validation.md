@@ -76,7 +76,7 @@ items) make every item write queue background tasks.
 
 Each owner completes onboarding from the invitation email, read from Mailpit's
 API (`MAILPIT_UI_URL`), and issues a personal token. Records are written with
-`POST /v1/records/batch`, 50 operations per batch; the large workspace loads
+`POST /records/batch`, 50 operations per batch; the large workspace loads
 items and receipts in alternating chunks, so a load stopped by
 `LOADTEST_LARGE_BUDGET_SECONDS` still has lines and movements in proportion.
 Progress, workspace IDs and tokens are kept in `perf/saas/.state/state.json`

@@ -2,6 +2,7 @@
 //! workspace (`workspace.manage`); the operator does the same for any
 //! workspace, including a suspended one, through `/operator/workspaces`.
 
+use crate::http::lists::List;
 use crate::http::openapi::ACCEPTED;
 use crate::http::openapi::FileResponse;
 use crate::http::openapi::JsonResponse;
@@ -36,8 +37,8 @@ pub(super) async fn start(
 
 pub(super) async fn list(
     ScopedRepository(repository): ScopedRepository,
-) -> Result<Json<Vec<WorkspaceExport>>, ApiError> {
-    Ok(Json(repository.list_workspace_exports().await?))
+) -> Result<List<WorkspaceExport>, ApiError> {
+    Ok(List(repository.list_workspace_exports().await?))
 }
 
 pub(super) async fn get(

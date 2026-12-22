@@ -159,9 +159,10 @@ const provisionUser = async (
   const session = await ownerRequest(context, '/auth/session').then(
     (response) => response.json(),
   );
-  const roles = await ownerRequest(context, '/workspace/assignable-roles').then(
-    (response) => response.json(),
-  );
+  const { items: roles } = await ownerRequest(
+    context,
+    '/workspace/assignable-roles',
+  ).then((response) => response.json());
   const ownerRole = roles.find(
     (role: { code: string }) => role.code === 'owner',
   );

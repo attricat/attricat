@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cursorPageSchema } from '../../api/listResponse';
 import { handlerFailureSchema } from '../extension-exports/schemas';
 
 export const runFailureStates = {
@@ -29,15 +30,9 @@ export const runFailureSchema = z.object({
 });
 export type RunFailure = z.infer<typeof runFailureSchema>;
 
-export const runFailurePageSchema = z.object({
-  items: z.array(runFailureSchema),
-  has_more: z.boolean(),
-});
+export const runFailurePageSchema = cursorPageSchema(runFailureSchema);
 
-export const deliveryFailurePageSchema = z.object({
-  items: z.array(handlerFailureSchema),
-  has_more: z.boolean(),
-});
+export const deliveryFailurePageSchema = cursorPageSchema(handlerFailureSchema);
 
 /** The server sections whose work can fail in the background. */
 const manifestBackgroundWorkSchema = z.looseObject({

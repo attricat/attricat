@@ -83,9 +83,8 @@ describe('AuditLogPage', () => {
   it('opens event details with a labelled button by mouse and keyboard', async () => {
     await i18n.changeLanguage('en');
     vi.mocked(listAuditEvents).mockResolvedValue({
-      events: [event],
-      limit: 50,
-      offset: 0,
+      items: [event],
+      next_cursor: null,
       total: 1,
     });
     const user = userEvent.setup();
@@ -117,9 +116,8 @@ describe('AuditLogPage', () => {
 
   it('waits to request text filters until they are applied', async () => {
     vi.mocked(listAuditEvents).mockResolvedValue({
-      events: [],
-      limit: 50,
-      offset: 0,
+      items: [],
+      next_cursor: null,
       total: 0,
     });
     const user = userEvent.setup();
@@ -138,7 +136,7 @@ describe('AuditLogPage', () => {
       expect(listAuditEvents).toHaveBeenLastCalledWith({
         action_category: 'attricat',
         limit: 50,
-        offset: 0,
+        cursor: undefined,
       }),
     );
   });
@@ -146,9 +144,8 @@ describe('AuditLogPage', () => {
   it('applies filters on Enter and holds back IDs the API cannot parse', async () => {
     await i18n.changeLanguage('en');
     vi.mocked(listAuditEvents).mockResolvedValue({
-      events: [],
-      limit: 50,
-      offset: 0,
+      items: [],
+      next_cursor: null,
       total: 0,
     });
     const user = userEvent.setup();
@@ -170,7 +167,7 @@ describe('AuditLogPage', () => {
       expect(listAuditEvents).toHaveBeenLastCalledWith({
         actor_user_id: event.actor_user_id,
         limit: 50,
-        offset: 0,
+        cursor: undefined,
       }),
     );
   });
@@ -178,9 +175,8 @@ describe('AuditLogPage', () => {
   it('finds an actor by name or email', async () => {
     await i18n.changeLanguage('en');
     vi.mocked(listAuditEvents).mockResolvedValue({
-      events: [],
-      limit: 50,
-      offset: 0,
+      items: [],
+      next_cursor: null,
       total: 0,
     });
     const user = userEvent.setup();
@@ -200,7 +196,7 @@ describe('AuditLogPage', () => {
       expect(listAuditEvents).toHaveBeenLastCalledWith({
         actor_user_id: event.actor_user_id,
         limit: 50,
-        offset: 0,
+        cursor: undefined,
       }),
     );
   });
@@ -209,13 +205,12 @@ describe('AuditLogPage', () => {
     await i18n.changeLanguage('en');
     const second = { ...event, id: `${event.id.slice(0, -1)}9` };
     vi.mocked(listAuditEvents)
-      .mockResolvedValueOnce({ events: [event], limit: 1, offset: 0, total: 2 })
       .mockResolvedValueOnce({
-        events: [second],
-        limit: 1,
-        offset: 1,
+        items: [event],
+        next_cursor: 'page-2',
         total: 2,
-      });
+      })
+      .mockResolvedValueOnce({ items: [second], next_cursor: null, total: 2 });
     const user = userEvent.setup();
 
     renderPage();
@@ -223,7 +218,10 @@ describe('AuditLogPage', () => {
     expect(await screen.findByText('Showing 1-1 of 2')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Load more' }));
     expect(await screen.findByText('Showing 1-2 of 2')).toBeTruthy();
-    expect(listAuditEvents).toHaveBeenLastCalledWith({ limit: 50, offset: 1 });
+    expect(listAuditEvents).toHaveBeenLastCalledWith({
+      limit: 50,
+      cursor: 'page-2',
+    });
     expect(
       screen.getAllByRole('button', { name: /^View details for/ }),
     ).toHaveLength(2);
@@ -236,7 +234,7 @@ describe('AuditLogPage', () => {
   it('uses the resolved locale for dates and translates Polish fallback labels', async () => {
     await i18n.changeLanguage('pl');
     vi.mocked(listAuditEvents).mockResolvedValue({
-      events: [
+      items: [
         {
           ...event,
           actor_display_name: null,
@@ -245,8 +243,7 @@ describe('AuditLogPage', () => {
           target: {},
         },
       ],
-      limit: 50,
-      offset: 0,
+      next_cursor: null,
       total: 1,
     });
 
@@ -268,7 +265,7 @@ describe('AuditLogPage', () => {
   it('translates fallback labels in English', async () => {
     await i18n.changeLanguage('en');
     vi.mocked(listAuditEvents).mockResolvedValue({
-      events: [
+      items: [
         {
           ...event,
           actor_display_name: null,
@@ -277,8 +274,7 @@ describe('AuditLogPage', () => {
           target: {},
         },
       ],
-      limit: 50,
-      offset: 0,
+      next_cursor: null,
       total: 1,
     });
 

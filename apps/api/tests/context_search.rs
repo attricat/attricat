@@ -72,10 +72,7 @@ async fn write_in_context(
     value["context_id"] = context["id"].clone();
     expect_status(
         client
-            .put(format!(
-                "{base}/v1/records/{}",
-                record["id"].as_str().unwrap()
-            ))
+            .put(format!("{base}/records/{}", record["id"].as_str().unwrap()))
             .json(&json!({ "values": [value] }))
             .send()
             .await
@@ -95,7 +92,7 @@ async fn search(client: &Client, base: &str, context: Option<&str>, extra: Value
     }
     expect_status(
         client
-            .post(format!("{base}/v1/records/search"))
+            .post(format!("{base}/records/search"))
             .json(&body)
             .send()
             .await
@@ -247,7 +244,7 @@ async fn search_resolves_filters_sorting_and_table_values_for_the_requested_cont
 
     expect_error(
         client
-            .post(format!("{base}/v1/records/search"))
+            .post(format!("{base}/records/search"))
             .json(&json!({"blueprint": {"code": "ctx_item"}, "context_code": "missing"}))
             .send()
             .await

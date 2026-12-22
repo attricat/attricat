@@ -98,7 +98,7 @@ async fn gallery_references_are_ordered_conflict_checked_and_archived(pool: PgPo
         StatusCode::OK
     );
     let form: Value = client
-        .get(format!("{base}/v1/records/{record_id}"))
+        .get(format!("{base}/records/{record_id}"))
         .send()
         .await
         .unwrap()
@@ -142,7 +142,7 @@ async fn gallery_references_are_ordered_conflict_checked_and_archived(pool: PgPo
         StatusCode::OK
     );
     let form: Value = client
-        .get(format!("{base}/v1/records/{record_id}"))
+        .get(format!("{base}/records/{record_id}"))
         .send()
         .await
         .unwrap()
@@ -426,7 +426,7 @@ async fn gallery_changes_return_the_version_an_open_form_saves_against(pool: PgP
         .unwrap();
     let save = |version: &Value| {
         client
-            .put(format!("{base}/v1/records/{record_id}"))
+            .put(format!("{base}/records/{record_id}"))
             .json(&json!({"expected_updated_at":version,"values":[]}))
     };
     assert_eq!(
@@ -549,7 +549,7 @@ async fn duplicating_a_gallery_writes_its_list_once_without_history(pool: PgPool
         .unwrap();
 
     let copy: Value = client
-        .post(format!("{base}/v1/records/{record_id}/duplicate"))
+        .post(format!("{base}/records/{record_id}/duplicate"))
         .send()
         .await
         .unwrap()

@@ -18,9 +18,9 @@ pub(crate) enum ExportCommand {
         connection: Option<String>,
         #[arg(long, value_enum)]
         status: Option<ExportState>,
-        /// Continue after a page: its `next` value.
+        /// Continue after a page: its `next_cursor`.
         #[arg(long)]
-        after: Option<Uuid>,
+        cursor: Option<String>,
         #[arg(long)]
         limit: Option<u32>,
     },
@@ -58,7 +58,7 @@ pub(crate) async fn export_command(api: &Api, command: ExportCommand) -> Result<
             extension_id,
             connection,
             status,
-            after,
+            cursor,
             limit,
         } => {
             api.get(&with_query(
@@ -66,7 +66,7 @@ pub(crate) async fn export_command(api: &Api, command: ExportCommand) -> Result<
                 [
                     ("connection", connection),
                     ("status", status.map(|status| status.as_str().to_owned())),
-                    ("after", after.map(|after| after.to_string())),
+                    ("cursor", cursor),
                     ("limit", limit.map(|limit| limit.to_string())),
                 ],
             ))

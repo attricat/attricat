@@ -13,6 +13,10 @@ minimumReleaseAgeExclude:
   - '@remote-dom/polyfill@1.7.0'
 
 overrides:
+  # Starlight 0.43 asks for satteri 0.10 while Astro's Markdown processor
+  # uses 0.11, and a build that bundles both cannot render a code block in
+  # an API operation's description. Remove once Starlight moves to 0.11.
+  '@astrojs/starlight>satteri': '0.11.7'
   # monaco-editor pins a release with known sanitizer bypasses.
   dompurify: '>=3.5.0'
   # testcontainers 12.2 still needs archiver 7, whose archiver-utils 5.0.2

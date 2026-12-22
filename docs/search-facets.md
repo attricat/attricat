@@ -144,7 +144,7 @@ without `targetBlueprint`; see
 
 ## API Contract
 
-Add `relationship_tree_facets` to `POST /v1/records/search`:
+Add `relationship_tree_facets` to `POST /records/search`:
 
 ```json
 {
@@ -189,7 +189,7 @@ separately so searching does not transfer an entire taxonomy.
 }
 ```
 
-`POST /v1/records/facets/relationship-tree/children` accepts the search
+`POST /records/facets/relationship-tree/children` accepts the search
 blueprint/query, facet fields and context, plus an optional `hierarchy_field`,
 `parent_id`, and cursor. Omit `hierarchy_field` for a one-level picker. It
 returns one configured-size page of direct children with `count`,

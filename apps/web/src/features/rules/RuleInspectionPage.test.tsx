@@ -168,6 +168,7 @@ describe('RuleInspectionPage', () => {
       capabilities: { rules_read: true, rules_manage: true },
     } as Awaited<ReturnType<typeof currentSession>>);
     vi.mocked(listFindingsPage).mockResolvedValue({
+      next_cursor: null,
       items: [
         {
           id,
@@ -204,6 +205,7 @@ describe('RuleInspectionPage', () => {
   it('names the attribute a finding is about by its label', async () => {
     vi.mocked(currentSession).mockResolvedValue(manager);
     vi.mocked(listFindingsPage).mockResolvedValue({
+      next_cursor: null,
       items: [
         {
           ...finding,
@@ -252,7 +254,10 @@ describe('RuleInspectionPage', () => {
 
   it('shows why an acknowledgement was refused', async () => {
     vi.mocked(currentSession).mockResolvedValue(manager);
-    vi.mocked(listFindingsPage).mockResolvedValue({ items: [finding] });
+    vi.mocked(listFindingsPage).mockResolvedValue({
+      next_cursor: null,
+      items: [finding],
+    });
     vi.mocked(acknowledgeFinding).mockRejectedValue(
       new Error('finding was already resolved'),
     );
@@ -348,6 +353,7 @@ describe('RuleInspectionPage', () => {
     const recordId = '223e4567-e89b-42d3-a456-426614174000';
     vi.mocked(currentSession).mockResolvedValue(manager);
     vi.mocked(listFindingsPage).mockResolvedValue({
+      next_cursor: null,
       items: [{ ...finding, record_id: recordId }],
     });
     vi.mocked(getRecordLabels).mockResolvedValue({
@@ -374,7 +380,10 @@ describe('RuleInspectionPage', () => {
     const user = userEvent.setup();
     const second = { ...finding, id: '323e4567-e89b-42d3-a456-426614174000' };
     vi.mocked(currentSession).mockResolvedValue(manager);
-    vi.mocked(listFindingsPage).mockResolvedValue({ items: [finding, second] });
+    vi.mocked(listFindingsPage).mockResolvedValue({
+      next_cursor: null,
+      items: [finding, second],
+    });
     vi.mocked(countFindings).mockResolvedValue({ count: 7 });
     vi.mocked(acknowledgeFindings).mockResolvedValue({ acknowledged: 1 });
     renderPage('findings');
@@ -409,7 +418,10 @@ describe('RuleInspectionPage', () => {
 
   it('offers to acknowledge all open findings only while they are listed', async () => {
     vi.mocked(currentSession).mockResolvedValue(manager);
-    vi.mocked(listFindingsPage).mockResolvedValue({ items: [] });
+    vi.mocked(listFindingsPage).mockResolvedValue({
+      next_cursor: null,
+      items: [],
+    });
     vi.mocked(countFindings).mockResolvedValue({ count: 7 });
     renderPage('findings', { state: findingStates.resolved });
     expect(await screen.findByText('7 findings')).toBeTruthy();
@@ -422,6 +434,7 @@ describe('RuleInspectionPage', () => {
   it('names the rule revision and scope of each run', async () => {
     vi.mocked(currentSession).mockResolvedValue(manager);
     vi.mocked(listRuleRuns).mockResolvedValue({
+      next_cursor: null,
       items: [
         {
           id,
@@ -480,18 +493,24 @@ describe('RuleInspectionPage', () => {
 
   it('lists the findings that match the filters in the URL', async () => {
     vi.mocked(currentSession).mockResolvedValue(manager);
-    vi.mocked(listFindingsPage).mockResolvedValue({ items: [] });
+    vi.mocked(listFindingsPage).mockResolvedValue({
+      next_cursor: null,
+      items: [],
+    });
     renderPage('findings', { severity: 'error', rule: id });
     expect(await screen.findByText('No findings match these filters.'));
     expect(listFindingsPage).toHaveBeenCalledWith(
       { severity: 'error', rule: id },
-      0,
+      undefined,
     );
   });
 
   it('keeps a changed filter in the URL', async () => {
     vi.mocked(currentSession).mockResolvedValue(manager);
-    vi.mocked(listFindingsPage).mockResolvedValue({ items: [finding] });
+    vi.mocked(listFindingsPage).mockResolvedValue({
+      next_cursor: null,
+      items: [finding],
+    });
     renderPage('findings', { state: 'resolved' });
     const user = userEvent.setup();
     await user.click(await screen.findByRole('combobox', { name: 'Severity' }));
@@ -533,6 +552,7 @@ describe('RuleInspectionPage', () => {
       created_at: '2026-10-24T11:59:00Z',
     };
     vi.mocked(listRuleRuns).mockResolvedValue({
+      next_cursor: null,
       items: [
         run,
         {
@@ -558,7 +578,10 @@ describe('RuleInspectionPage', () => {
 
   it('names blueprints and the default context in their filters', async () => {
     vi.mocked(currentSession).mockResolvedValue(manager);
-    vi.mocked(listFindingsPage).mockResolvedValue({ items: [] });
+    vi.mocked(listFindingsPage).mockResolvedValue({
+      next_cursor: null,
+      items: [],
+    });
     vi.mocked(listBlueprints).mockResolvedValueOnce([
       { id, kind: 'record', name: '{{Brand}}' } as Blueprint,
     ]);
@@ -580,15 +603,15 @@ describe('RuleInspectionPage', () => {
     vi.mocked(currentSession).mockResolvedValue(manager);
     const second = { ...finding, id: crypto.randomUUID(), message: 'Later' };
     vi.mocked(listFindingsPage)
-      .mockResolvedValueOnce({ items: [finding], nextOffset: 1 })
-      .mockResolvedValueOnce({ items: [second] });
+      .mockResolvedValueOnce({ items: [finding], next_cursor: 'page-2' })
+      .mockResolvedValueOnce({ next_cursor: null, items: [second] });
     renderPage('findings');
     await userEvent
       .setup()
       .click(await screen.findByRole('button', { name: 'Load more' }));
     expect(await screen.findByText('Later')).toBeTruthy();
     expect(screen.getByText('Check failed')).toBeTruthy();
-    expect(listFindingsPage).toHaveBeenLastCalledWith({}, 1);
+    expect(listFindingsPage).toHaveBeenLastCalledWith({}, 'page-2');
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   });
 });

@@ -326,7 +326,7 @@ export const layoutValidationMessages = {
 // by the blueprint-configuration outlet. They cannot supply methods, query
 // strings, arbitrary URLs, or credentials.
 export const attricatReadPathPattern =
-  /^\/api\/(?:records|v1\/records\/[0-9a-f-]{36}|blueprints\/[0-9a-f-]{36}\/versions\/[1-9][0-9]*)$/;
+  /^\/api\/(?:records|records\/[0-9a-f-]{36}|blueprints\/[0-9a-f-]{36}\/versions\/[1-9][0-9]*)$/;
 export const blueprintRevisionPathPattern =
   /^\/api\/blueprints\/([0-9a-f-]{36})\/versions\/([1-9][0-9]*)$/;
 

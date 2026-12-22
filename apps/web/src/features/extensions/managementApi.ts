@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import {
   jsonRequest,
   nullWhenNotFound,
@@ -6,7 +5,7 @@ import {
   requestNoContent,
   requestText,
 } from '../../api/request';
-import { keysetQuery, type KeysetCursor } from '../../api/keysetCursor';
+import { cursorQuery, itemsResponseSchema } from '../../api/listResponse';
 import {
   extensionArchiveMediaType,
   manualQuarantineDiagnosticCode,
@@ -34,9 +33,15 @@ export type {
 } from './schemas';
 
 export const discoverExtensions = () =>
-  request('/api/extension-registries/discover', z.array(discoveredSchema));
+  request(
+    '/api/extension-registries/discover',
+    itemsResponseSchema(discoveredSchema),
+  );
 export const extensionUpdates = () =>
-  request('/api/extension-registries/updates', z.array(extensionUpdateSchema));
+  request(
+    '/api/extension-registries/updates',
+    itemsResponseSchema(extensionUpdateSchema),
+  );
 const registryExtensionPath = (owner: string, repository: string) =>
   `/api/extension-registries/extensions/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}`;
 export const registryDetails = (owner: string, repository: string) =>
@@ -45,7 +50,7 @@ export const registryDetails = (owner: string, repository: string) =>
 export const registryIconUrl = (owner: string, repository: string) =>
   `${registryExtensionPath(owner, repository)}/icon`;
 export const installedExtensions = () =>
-  request(extensionsApiPath, z.array(installationSchema));
+  request(extensionsApiPath, itemsResponseSchema(installationSchema));
 /**
  * The extension IDs the deployment operator lets this workspace use, or
  * `null` when it sets no allowlist.
@@ -70,7 +75,10 @@ const extensionSecretPath = (extensionId: string, name: string) =>
   `${extensionSecretsPath(extensionId)}/${encodeURIComponent(name)}`;
 /** The secrets the extension declares and those set for it, without values. */
 export const extensionSecrets = (extensionId: string) =>
-  request(extensionSecretsPath(extensionId), z.array(extensionSecretSchema));
+  request(
+    extensionSecretsPath(extensionId),
+    itemsResponseSchema(extensionSecretSchema),
+  );
 /** Creates the secret, or replaces the value of one with the same name. */
 export const putExtensionSecret = ({
   extensionId,
@@ -99,9 +107,9 @@ export const extensionDetail = (id: string) =>
   request(extensionPath(id), detailSchema);
 
 /** A page of the installation's lifecycle records, newest first. */
-export const extensionLifecycle = (id: string, cursor?: KeysetCursor) =>
+export const extensionLifecycle = (id: string, cursor?: string) =>
   request(
-    `${extensionPath(id)}/lifecycle${keysetQuery(cursor)}`,
+    `${extensionPath(id)}/lifecycle${cursorQuery(cursor)}`,
     lifecyclePageSchema,
   );
 export const installExtension = (input: ExtensionReleaseReference) =>
@@ -148,7 +156,7 @@ export const extensionConfigurationEditorArtifact = (id: string) =>
   requestText(`${extensionPath(id)}/configuration-editor-artifact`);
 export const configureExtension = (id: string, configuration: unknown) =>
   request(
-    `${extensionPath(id)}/configure`,
+    `${extensionPath(id)}/configuration`,
     installationSchema,
     jsonRequest('PUT', { configuration }),
   );

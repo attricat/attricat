@@ -207,7 +207,7 @@ impl Stock {
 }
 
 async fn default_context_id(client: &Client, base_url: &str) -> String {
-    get_json(client, format!("{base_url}/contexts/default")).await["id"]
+    get_json(client, format!("{base_url}/contexts/by-code/default")).await["id"]
         .as_str()
         .unwrap()
         .to_owned()
@@ -249,7 +249,7 @@ async fn search(
     code: &str,
 ) -> (reqwest::header::HeaderMap, HashMap<String, Value>) {
     let response = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({"blueprint": {"code": code}, "page": {"size": 50}}))
         .send()
         .await
@@ -445,7 +445,7 @@ async fn the_form_reads_the_suffixes_of_a_chosen_relationship(pool: PgPool) {
         async move {
             expect_success(
                 client
-                    .post(format!("{base_url}/v1/records/default-values"))
+                    .post(format!("{base_url}/records/default-values"))
                     .json(&body)
                     .send()
                     .await
@@ -720,7 +720,7 @@ async fn incoming_lines(
 ) -> HashMap<String, Value> {
     let body = expect_success(
         client
-            .post(format!("{base_url}/v1/records/search"))
+            .post(format!("{base_url}/records/search"))
             .json(&json!({
                 "blueprint": {"code": "sx_document_line"},
                 "relationship_filters": [{"field": "document", "selected_target_ids": [document["id"]]}],
@@ -877,7 +877,7 @@ async fn an_incoming_table_reads_the_source_table_suffixes(pool: PgPool) {
     let line_blueprint = &catalog.blueprints["sx_document_line"]["blueprint"];
     let chosen = expect_success(
         client
-            .post(format!("{base_url}/v1/records/default-values"))
+            .post(format!("{base_url}/records/default-values"))
             .json(&json!({
                 "blueprint_id": line_blueprint["id"],
                 "blueprint_version": line_blueprint["version"],

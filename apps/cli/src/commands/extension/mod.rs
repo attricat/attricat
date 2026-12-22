@@ -418,7 +418,7 @@ pub(crate) async fn extension_command(
         } => {
             let configuration = json_input(&configuration, "--configuration")?;
             api.put_json(
-                &extension_path(&extension_id, "/configure"),
+                &extension_path(&extension_id, "/configuration"),
                 json!({ "configuration": configuration }),
             )
             .await

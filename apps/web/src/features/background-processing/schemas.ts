@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { itemsResponseSchema } from '../../api/listResponse';
 
-export const backgroundProcessingStatusSchema = z.array(
+export const backgroundProcessingStatusSchema = itemsResponseSchema(
   z.object({
     kind: z.string(),
     queued: z.number().int().nonnegative(),

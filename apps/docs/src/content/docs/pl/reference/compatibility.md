@@ -7,7 +7,7 @@ Od wersji 1.0 Attricat stosuje [wersjonowanie semantyczne](https://semver.org/la
 
 ## Stabilne
 
-- **API HTTP:** trasy, pola żądań i pola odpowiedzi opisane w [dokumentacji API](/pl/reference/api/). Nowe opcjonalne pola żądań i nowe pola odpowiedzi mogą pojawić się w każdym wydaniu, więc klienci muszą ignorować pola, których nie rozpoznają.
+- **API HTTP:** trasy, pola żądań i pola odpowiedzi opisane w [dokumentacji API](/pl/reference/api/). Nowe opcjonalne pola żądań i nowe pola odpowiedzi mogą pojawić się w każdym wydaniu, więc klienci muszą ignorować pola, których nie rozpoznają. Nie należą do niego trasy z obszaru [Aplikacja internetowa i narzędzia deweloperskie](/reference/api-operations/operations/tags/web-app-and-development/).
 - **Kody błędów:** pole `code` błędu API. Angielska treść `message` może się zmienić, więc dopasowuj kod.
 - **Format schematu:** schemat poprawny dzisiaj pozostaje poprawny.
 - **CLI:** polecenia i opcje z [dokumentacji CLI](/pl/reference/cli/) oraz pola ich wyniku JSON.

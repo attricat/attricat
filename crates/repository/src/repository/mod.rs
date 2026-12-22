@@ -298,7 +298,7 @@ pub use agents::{
 pub use attricat_cache::QueryCache;
 pub use attricat_domain::model::{FileMetadata, FileVariantMetadata};
 pub use attricat_domain::navigation::MAX_EXPLORE_NAVIGATION_SECTION_CHARS;
-pub use audit_events::{AuditEventFilter, AuditEventPage};
+pub use audit_events::{AuditEvent, AuditEventFilter, AuditEventPage};
 pub use authorization::AuthorizationTargetKind;
 pub(crate) use authorization::GrantCodes;
 pub use avatars::{AVATAR_VARIANT_KIND, OwnAvatar};
@@ -373,7 +373,7 @@ pub use extensions::{
 };
 pub use files::{
     FileObject, FilePolicy, FileScanFence, FileScanTarget, FileTextExtraction, FileTextOutcome,
-    FileUploadResult, MalwareScanOutcome, NewUploadedFile, StagedUploadResult,
+    FileUploadResult, MalwareScanOutcome, NewUploadedFile, StagedUploadResult, UploadedFile,
 };
 pub use generations::WorkspaceGenerations;
 pub use leadership::CoordinatorLeadership;

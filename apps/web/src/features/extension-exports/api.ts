@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { request, requestNoContent, jsonRequest } from '../../api/request';
+import { cursorParam, itemsResponseSchema } from '../../api/listResponse';
 import {
   exportStatusPath,
   exportStatusPageSize,
@@ -30,7 +31,7 @@ export const extensionExportStatus = (
   filter: {
     connection: string | null;
     status: ExportStatus | null;
-    after?: string | null;
+    cursor?: string | null;
     /** Rows per page; a caller that needs only the counts asks for one. */
     limit?: number;
   },
@@ -40,7 +41,7 @@ export const extensionExportStatus = (
   });
   if (filter.connection) params.set('connection', filter.connection);
   if (filter.status) params.set('status', filter.status);
-  if (filter.after) params.set('after', filter.after);
+  if (filter.cursor) params.set(cursorParam, filter.cursor);
   return request(
     `${extensionPath(extensionId)}/export-status?${params}`,
     extensionExportStatusSchema,
@@ -86,7 +87,7 @@ export const previewExport = (
 export const listConnections = (extensionId: string) =>
   request(
     `${extensionPath(extensionId)}/connections`,
-    z.array(extensionConnectionSchema),
+    itemsResponseSchema(extensionConnectionSchema),
   );
 
 export type NewConnection = {
@@ -170,7 +171,7 @@ export const exchangeAuthorizationCode = (
 export const listBudgets = (extensionId: string) =>
   request(
     `${extensionPath(extensionId)}/host-permission-budgets`,
-    z.array(hostPermissionBudgetSchema),
+    itemsResponseSchema(hostPermissionBudgetSchema),
   );
 
 const budgetPath = (extensionId: string, hostPermissionId: string) =>

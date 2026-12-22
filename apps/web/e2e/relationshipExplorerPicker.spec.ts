@@ -14,7 +14,7 @@ type FormValue = { attribute_code: string; target_record_id?: string };
 
 /** The records a relationship of a saved record links to. */
 const linked = async (recordId: string, code: string) =>
-  (await request<{ values: FormValue[] }>(`/v1/records/${recordId}`)).values
+  (await request<{ values: FormValue[] }>(`/records/${recordId}`)).values
     .filter((value) => value.attribute_code === code)
     .map((value) => value.target_record_id)
     .sort();

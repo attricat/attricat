@@ -1,7 +1,7 @@
 # Relationship-Aware Explore Search
 
 > **Status: deployed.** This document describes the relationship-aware search
-> behavior used by the Explorer and `POST /v1/records/search`.
+> behavior used by the Explorer and `POST /records/search`.
 
 Explore finds records of the selected blueprint from values on the record
 itself and values on records connected to it through relationships. It uses a typed query language parsed and validated before candidate resolution.
@@ -247,7 +247,7 @@ are out of scope. `*:` remains the only global multi-hop mode.
 
 ## API and UI Contract
 
-`POST /v1/records/search` continues to take the query in its existing `query`
+`POST /records/search` continues to take the query in its existing `query`
 string field. An empty or absent query preserves current browse behavior. The Explore query field and URL query parameter preserve the supplied
 query text. The UI shows selector and wildcard examples. API errors
 are rendered in the Explore error alert.

@@ -983,6 +983,6 @@ async fn plan_routes_require_solution_pack_permission_and_isolate_workspaces(poo
         .json::<Value>()
         .await
         .unwrap();
-    assert_eq!(visible_list, json!([]));
+    assert_eq!(visible_list, json!({"items": [], "next_cursor": null}));
     server.abort();
 }

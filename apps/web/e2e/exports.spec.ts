@@ -100,7 +100,7 @@ predicate:
   await page.keyboard.press('Escape');
   // The disabled menu item is a hint; the API enforces the channel's checks.
   await expect(
-    request(`/v1/records/${record.id}/publications`, {
+    request(`/records/${record.id}/publications`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ context_id: channel.id }),

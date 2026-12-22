@@ -43,12 +43,12 @@ const respond = (body: unknown) => {
 
 describe('blueprint API client', () => {
   it('loads the catalogue, history, and a selected revision', async () => {
-    respond([blueprint]);
+    respond({ items: [blueprint] });
     await listBlueprints();
-    expect(fetchMock).toHaveBeenLastCalledWith('/api/blueprints/catalogue');
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/blueprints/catalog');
 
     const controller = new AbortController();
-    respond([blueprint]);
+    respond({ items: [blueprint] });
     await listBlueprintRevisions(blueprintId, controller.signal);
     expect(fetchMock).toHaveBeenLastCalledWith(
       `/api/blueprints/${blueprintId}/versions`,
@@ -114,16 +114,18 @@ describe('blueprint API client', () => {
       started_at: null,
       completed_at: null,
     };
-    respond([
-      {
-        ...migrationBatch,
-        total_records: 10_000,
-        processed_records: 42,
-        migrated_records: 40,
-        needs_input_records: 1,
-        failed_records: 1,
-      },
-    ]);
+    respond({
+      items: [
+        {
+          ...migrationBatch,
+          total_records: 10_000,
+          processed_records: 42,
+          migrated_records: 40,
+          needs_input_records: 1,
+          failed_records: 1,
+        },
+      ],
+    });
     await expect(
       listBlueprintMigrationBatches(blueprintId),
     ).resolves.toMatchObject([

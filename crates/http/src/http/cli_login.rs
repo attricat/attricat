@@ -62,6 +62,7 @@ const MIN_CALLBACK_PORT: u16 = 1024;
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(rename = "CliLoginStartRequest")]
 pub(super) struct StartRequest {
     /// Names the client in the browser and in the token's label, such as the
     /// machine's host name.

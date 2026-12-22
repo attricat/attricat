@@ -8,7 +8,7 @@ use reqwest::Method;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::cli::{BeforeArgs, DEFAULT_LIST_LIMIT, PageArgs};
+use crate::cli::{CursorArgs, DEFAULT_LIST_LIMIT, PageArgs};
 use crate::commands::extension::connector_job::ExportState;
 use crate::error::CliError;
 use crate::input::{
@@ -21,6 +21,8 @@ use rule::{RecordRuleCommand, record_rule_command};
 
 /// What `record get --include` adds: the records that are part of it.
 const OWNED_RECORDS_INCLUDE: &str = "owned_records";
+/// The record inside a record form response.
+const RECORD_FIELD: &str = "record";
 
 /// A migration preview's status when the record can migrate as it is.
 const MIGRATION_READY: &str = "ready";
@@ -302,9 +304,9 @@ pub(crate) enum RecordCommand {
     /// item's receipts and issues, in the order they changed them.
     Movements {
         record_id: Uuid,
-        /// Only movements after this sequence.
+        /// Continue after a page: its `next_cursor`.
         #[arg(long)]
-        after: Option<i64>,
+        cursor: Option<String>,
         /// Movements per page (1-500, default 100).
         #[arg(long)]
         limit: Option<i64>,
@@ -378,13 +380,13 @@ pub(crate) enum RecordCommand {
     Approvals {
         record_id: Uuid,
         #[command(flatten)]
-        before: BeforeArgs,
+        before: CursorArgs,
     },
     /// List the retention holds on a record's files, newest first.
     RetentionHolds {
         record_id: Uuid,
         #[command(flatten)]
-        before: BeforeArgs,
+        before: CursorArgs,
     },
     /// Read and write a record's comments.
     Comment {
@@ -463,17 +465,22 @@ pub(crate) async fn record_command(api: &Api, command: RecordCommand) -> Result<
                 "files": json_array_argument(files.as_deref(), "--files")?,
             });
             add_system_fields(&mut body, system_tags, system_metadata)?;
-            api.post_json("/v1/records", body).await
+            api.post_json("/records", body).await
         }
         RecordCommand::Get { record_id, include } => match include {
             Some(include) => {
                 api.get(&format!(
-                    "/v1/records/{}?include={include}",
+                    "/records/{}?include={include}",
                     segment(record_id)
                 ))
                 .await
             }
-            None => api.get(&format!("/records/{}", segment(record_id))).await,
+            // The API answers with the record's form; without `--include`
+            // the command prints the record alone.
+            None => api
+                .get_value(&format!("/records/{}", segment(record_id)))
+                .await
+                .map(|mut form| form[RECORD_FIELD].take().to_string()),
         },
         RecordCommand::Delete { record_id } => {
             api.delete(&format!("/records/{}", segment(record_id)))
@@ -481,7 +488,7 @@ pub(crate) async fn record_command(api: &Api, command: RecordCommand) -> Result<
         }
         RecordCommand::Batch { operations } => {
             api.post_json(
-                "/v1/records/batch",
+                "/records/batch",
                 json!({ "operations": json_array_input(&operations, "--operations")? }),
             )
             .await
@@ -595,11 +602,10 @@ pub(crate) async fn record_command(api: &Api, command: RecordCommand) -> Result<
             if let Some(tags) = system_tags {
                 body["system_tags"] = json_string_array_input(&tags, "--system-tags")?;
             }
-            api.post_json("/v1/records/search", body).await
+            api.post_json("/records/search", body).await
         }
         RecordCommand::Form { record_id } => {
-            api.get(&format!("/v1/records/{}", segment(record_id)))
-                .await
+            api.get(&format!("/records/{}", segment(record_id))).await
         }
         RecordCommand::Update {
             record_id,
@@ -619,7 +625,7 @@ pub(crate) async fn record_command(api: &Api, command: RecordCommand) -> Result<
             )?;
             add_system_fields(&mut body, system_tags, system_metadata)?;
             body["expected_updated_at"] = json!(expected_updated_at);
-            api.put_json(&format!("/v1/records/{}", segment(record_id)), body)
+            api.put_json(&format!("/records/{}", segment(record_id)), body)
                 .await
         }
         RecordCommand::Hierarchy {
@@ -643,7 +649,7 @@ pub(crate) async fn record_command(api: &Api, command: RecordCommand) -> Result<
             cursor,
         } => {
             api.post_json(
-                &format!("/v1/records/{}/incoming-relationships", segment(record_id)),
+                &format!("/records/{}/incoming-relationships", segment(record_id)),
                 json!({
                     "relationships": json_array_input(&relationships, "--relationships")?,
                     "page": { "size": size, "cursor": cursor },
@@ -658,7 +664,7 @@ pub(crate) async fn record_command(api: &Api, command: RecordCommand) -> Result<
             limit,
         } => {
             api.post_json(
-                "/v1/records/facets/system-tags",
+                "/records/facets/system-tags",
                 json!({
                     "blueprint": { "code": blueprint, "version": version },
                     "prefix": prefix,
@@ -680,7 +686,7 @@ pub(crate) async fn record_command(api: &Api, command: RecordCommand) -> Result<
             include_ids,
         } => {
             api.post_json(
-                "/v1/records/facets/relationship-tree/children",
+                "/records/facets/relationship-tree/children",
                 json!({
                     "blueprint": { "code": blueprint, "version": version },
                     "query": query,
@@ -715,13 +721,13 @@ pub(crate) async fn record_command(api: &Api, command: RecordCommand) -> Result<
         }
         RecordCommand::Movements {
             record_id,
-            after,
+            cursor,
             limit,
         } => {
             api.get(&with_query(
-                &format!("/v1/records/{}/movements", segment(record_id)),
+                &format!("/records/{}/movements", segment(record_id)),
                 [
-                    ("after", after.map(|after| after.to_string())),
+                    ("cursor", cursor),
                     ("limit", limit.map(|limit| limit.to_string())),
                 ],
             ))
@@ -747,7 +753,7 @@ pub(crate) async fn record_command(api: &Api, command: RecordCommand) -> Result<
             preview,
             values,
         } => {
-            let path = format!("/v1/records/{}/duplicate", segment(record_id));
+            let path = format!("/records/{}/duplicate", segment(record_id));
             if preview {
                 api.get(&format!("{path}/preview")).await
             } else {
@@ -759,7 +765,7 @@ pub(crate) async fn record_command(api: &Api, command: RecordCommand) -> Result<
             }
         }
         RecordCommand::Labels { record_ids } => {
-            api.post_json("/v1/records/labels", json!({ "record_ids": record_ids }))
+            api.post_json("/records/labels", json!({ "record_ids": record_ids }))
                 .await
         }
         RecordCommand::Transitions {
@@ -767,7 +773,7 @@ pub(crate) async fn record_command(api: &Api, command: RecordCommand) -> Result<
             context_id,
         } => {
             api.get(&with_query(
-                &format!("/v1/records/{}/status-transitions", segment(record_id)),
+                &format!("/records/{}/status-transitions", segment(record_id)),
                 [("context_id", context_id.map(|id| id.to_string()))],
             ))
             .await
@@ -788,7 +794,7 @@ pub(crate) async fn record_command(api: &Api, command: RecordCommand) -> Result<
                     "value": to,
                 }],
             });
-            api.put_json(&format!("/v1/records/{}", segment(record_id)), body)
+            api.put_json(&format!("/records/{}", segment(record_id)), body)
                 .await
         }
         RecordCommand::Unlock {
@@ -805,21 +811,21 @@ pub(crate) async fn record_command(api: &Api, command: RecordCommand) -> Result<
                 "expected_updated_at": expected_updated_at,
             });
             api.post_json(
-                &format!("/v1/records/{}/status-unlock", segment(record_id)),
+                &format!("/records/{}/status-unlock", segment(record_id)),
                 body,
             )
             .await
         }
         RecordCommand::Approvals { record_id, before } => {
             api.get(&with_query(
-                &format!("/v1/records/{}/approvals", segment(record_id)),
+                &format!("/records/{}/approvals", segment(record_id)),
                 before.query(),
             ))
             .await
         }
         RecordCommand::RetentionHolds { record_id, before } => {
             api.get(&with_query(
-                &format!("/v1/records/{}/retention-holds", segment(record_id)),
+                &format!("/records/{}/retention-holds", segment(record_id)),
                 before.query(),
             ))
             .await
@@ -827,7 +833,7 @@ pub(crate) async fn record_command(api: &Api, command: RecordCommand) -> Result<
         RecordCommand::Comment { command } => comment_command(api, command).await,
         RecordCommand::Rule { command } => record_rule_command(api, command).await,
         RecordCommand::ExportStatus { record_id } => {
-            api.get(&format!("/v1/records/{}/export-status", segment(record_id)))
+            api.get(&format!("/records/{}/export-status", segment(record_id)))
                 .await
         }
         RecordCommand::Migrate {
@@ -876,7 +882,7 @@ pub(crate) async fn record_publication_command(
 ) -> Result<String, CliError> {
     match command {
         RecordPublicationCommand::List { record_id } => {
-            api.get(&format!("/v1/records/{}/publications", segment(record_id)))
+            api.get(&format!("/records/{}/publications", segment(record_id)))
                 .await
         }
         RecordPublicationCommand::Publish {
@@ -884,7 +890,7 @@ pub(crate) async fn record_publication_command(
             context_id,
         } => {
             api.post_json(
-                &format!("/v1/records/{}/publications", segment(record_id)),
+                &format!("/records/{}/publications", segment(record_id)),
                 json!({"context_id":context_id}),
             )
             .await
@@ -894,31 +900,28 @@ pub(crate) async fn record_publication_command(
             context_id,
         } => {
             api.post_json(
-                &format!("/v1/records/{}/publications/unpublish", segment(record_id)),
+                &format!("/records/{}/publications/unpublish", segment(record_id)),
                 json!({"context_id":context_id}),
             )
             .await
         }
         RecordPublicationCommand::PublishAll { record_id } => {
             api.post(&format!(
-                "/v1/records/{}/publications/publish-all",
+                "/records/{}/publications/publish-all",
                 segment(record_id)
             ))
             .await
         }
         RecordPublicationCommand::Readiness { record_id } => {
             api.get(&format!(
-                "/v1/records/{}/publications/readiness",
+                "/records/{}/publications/readiness",
                 segment(record_id)
             ))
             .await
         }
         RecordPublicationCommand::Status { record_ids } => {
-            api.post_json(
-                "/v1/records/publications",
-                json!({ "record_ids": record_ids }),
-            )
-            .await
+            api.post_json("/records/publications", json!({ "record_ids": record_ids }))
+                .await
         }
     }
 }
@@ -952,7 +955,7 @@ pub(crate) async fn migrate_record(
         .send_value(
             Method::POST,
             &format!(
-                "/v1/records/{}/blueprint-migration/preview",
+                "/records/{}/blueprint-migration/preview",
                 segment(record_id)
             ),
             None,
@@ -991,7 +994,7 @@ pub(crate) async fn migrate_record(
         )?,
     });
     let path = with_query(
-        &format!("/v1/records/{}/blueprint-migration", segment(record_id)),
+        &format!("/records/{}/blueprint-migration", segment(record_id)),
         [(
             "expected_updated_at",
             remediation.expected_updated_at.map(str::to_owned),
@@ -1031,7 +1034,7 @@ pub(crate) async fn migrate_records(
         let page = api
             .send_value(
                 Method::POST,
-                "/v1/records/search",
+                "/records/search",
                 Some(json!({
                     "blueprint": { "code": blueprint, "version": from_version },
                     "query": "",

@@ -58,8 +58,8 @@ async fn personal_api_tokens_are_one_time_secrets_and_enforce_permission_subsets
         .json::<Value>()
         .await
         .unwrap();
-    assert_eq!(listed[0]["id"], token_id);
-    assert!(listed[0].get("secret").is_none());
+    assert_eq!(listed["items"][0]["id"], token_id);
+    assert!(listed["items"][0].get("secret").is_none());
     let digest_count: i64 =
         sqlx::query_scalar("SELECT count(*) FROM personal_api_tokens WHERE token_digest = $1")
             .bind(Sha256::digest(secret.as_bytes()).as_slice())
@@ -295,7 +295,7 @@ async fn expired_tokens_fail_and_token_auth_still_obeys_scoped_grants(pool: PgPo
         .unwrap();
     assert_eq!(
         token
-            .get(format!("{base_url}/contexts/token-child"))
+            .get(format!("{base_url}/contexts/by-code/token-child"))
             .send()
             .await
             .unwrap()
@@ -304,7 +304,7 @@ async fn expired_tokens_fail_and_token_auth_still_obeys_scoped_grants(pool: PgPo
     );
     assert_eq!(
         token
-            .get(format!("{base_url}/contexts/token-root"))
+            .get(format!("{base_url}/contexts/by-code/token-root"))
             .send()
             .await
             .unwrap()
@@ -337,7 +337,7 @@ async fn expired_tokens_fail_and_token_auth_still_obeys_scoped_grants(pool: PgPo
         .unwrap();
     assert_eq!(
         expired_client
-            .get(format!("{base_url}/contexts/token-child"))
+            .get(format!("{base_url}/contexts/by-code/token-child"))
             .send()
             .await
             .unwrap()

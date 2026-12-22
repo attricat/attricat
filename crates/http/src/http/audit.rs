@@ -77,7 +77,7 @@ fn action(method: &Method, route: &str) -> String {
 }
 
 fn audit_permission(method: &Method, route: &str) -> Permission {
-    if route.starts_with("/v1/records/{record_id}/comments") {
+    if route.starts_with("/records/{record_id}/comments") {
         Permission::RecordsRead
     } else if route == "/extensions/{extension_id}/{contribution_id}/command" {
         Permission::RecordsWrite
@@ -105,9 +105,9 @@ fn audit_permission(method: &Method, route: &str) -> Permission {
         } else {
             Permission::BlueprintsWrite
         }
-    } else if route.starts_with("/v1/records/{record_id}/publications") {
+    } else if route.starts_with("/records/{record_id}/publications") {
         Permission::RecordsPublish
-    } else if route == "/v1/records/{record_id}/status-unlock" {
+    } else if route == "/records/{record_id}/status-unlock" {
         Permission::RecordsUnlock
     } else if route.starts_with("/contexts") || route.starts_with("/publication-channels") {
         Permission::ContextsWrite

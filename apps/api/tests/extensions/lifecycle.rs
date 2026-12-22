@@ -28,7 +28,7 @@ async fn sideload_installs_a_validated_local_archive(pool: sqlx::PgPool) {
         .json()
         .await
         .unwrap();
-    assert_eq!(installation, listed[0]);
+    assert_eq!(installation, listed["items"][0]);
     assert_eq!(installation["version"], "1.0.0");
     assert_eq!(installation["source"], "sideload");
     assert_eq!(installation["manifest"]["version"], "1.0.0");
@@ -938,7 +938,7 @@ async fn an_unreadable_manifest_only_stops_its_own_extension(pool: sqlx::PgPool)
         .await
         .unwrap();
     let unreadable = |id: &str| {
-        installations
+        installations["items"]
             .as_array()
             .unwrap()
             .iter()

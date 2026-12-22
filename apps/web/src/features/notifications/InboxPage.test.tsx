@@ -96,7 +96,7 @@ describe('InboxPage', () => {
     } as never);
     vi.mocked(listNotifications).mockResolvedValue({
       items: [assigned, joined],
-      has_more: false,
+      next_cursor: null,
       unread_count: 1,
     });
     vi.mocked(setNotificationRead).mockResolvedValue(undefined);
@@ -150,7 +150,7 @@ describe('InboxPage', () => {
     await waitFor(() => expect(markAll.hasAttribute('disabled')).toBe(false));
     vi.mocked(listNotifications).mockResolvedValue({
       items: [{ ...assigned, read: true }, joined],
-      has_more: false,
+      next_cursor: null,
       unread_count: 0,
     });
     markAll.focus();
@@ -172,7 +172,7 @@ describe('InboxPage', () => {
           data: {},
         }),
       ],
-      has_more: false,
+      next_cursor: null,
       unread_count: 1,
     });
     renderPage();
@@ -185,7 +185,7 @@ describe('InboxPage', () => {
   it('switches filters through the URL and explains an empty inbox', async () => {
     vi.mocked(listNotifications).mockResolvedValue({
       items: [],
-      has_more: false,
+      next_cursor: null,
       unread_count: 0,
     });
     const user = userEvent.setup();

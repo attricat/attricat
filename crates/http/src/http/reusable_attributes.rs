@@ -2,6 +2,7 @@ use super::{
     error::ApiError,
     extractors::{ApiJson, ApiPath, ApiQuery},
 };
+use crate::http::lists::{Items, List};
 use crate::http::openapi::Created;
 use crate::{
     attricat_service::AttricatMutationService,
@@ -26,8 +27,8 @@ pub(super) struct ReusableAttributeQuery {
 pub(super) async fn list(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiQuery(query): ApiQuery<ReusableAttributeQuery>,
-) -> Result<Json<Vec<ReusableAttribute>>, ApiError> {
-    Ok(Json(
+) -> Result<List<ReusableAttribute>, ApiError> {
+    Ok(List(
         repository
             .list_reusable_attributes(query.include_drafts)
             .await?,
@@ -45,12 +46,12 @@ pub(super) struct BlueprintFilterFieldsQuery {
 pub(super) async fn list_blueprint_filter_fields(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiQuery(query): ApiQuery<BlueprintFilterFieldsQuery>,
-) -> Result<Json<Vec<ReusableAttribute>>, ApiError> {
+) -> Result<List<ReusableAttribute>, ApiError> {
     let blueprint = repository
         .get_blueprint_by_code(&query.blueprint)
         .await?
         .ok_or_else(|| ApiError::not_found("blueprint"))?;
-    Ok(Json(
+    Ok(List(
         repository
             .facetable_reusable_attributes_for_blueprint(
                 blueprint.blueprint.id,
@@ -119,8 +120,8 @@ pub(super) async fn publish_revision(
 
 pub(super) async fn list_groups(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
-) -> Result<Json<Vec<ReusableAttributeGroup>>, ApiError> {
-    Ok(Json(repository.list_reusable_attribute_groups().await?))
+) -> Result<List<ReusableAttributeGroup>, ApiError> {
+    Ok(List(repository.list_reusable_attribute_groups().await?))
 }
 
 pub(super) async fn create_group(
@@ -171,10 +172,10 @@ pub(super) async fn attach(
 pub(super) async fn attach_group(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath((record_id, group_id)): ApiPath<(Uuid, Uuid)>,
-) -> Result<Created<Vec<RecordReusableAttribute>>, ApiError> {
-    Ok(Created(
-        AttricatMutationService::new(&repository)
+) -> Result<Created<Items<RecordReusableAttribute>>, ApiError> {
+    Ok(Created(Items {
+        items: AttricatMutationService::new(&repository)
             .attach_reusable_attribute_group(record_id, group_id)
             .await?,
-    ))
+    }))
 }

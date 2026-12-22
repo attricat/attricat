@@ -43,5 +43,5 @@ Wybierz powiadomienie o rekordzie, rozmowie z agentem lub regule, aby je otworzy
 ## Powiadomienia w CLI, API i u agenta
 
 - [CLI](/pl/reference/cli/#powiadomienia) ma polecenia `acli notification`.
-- [API](/pl/reference/api/#powiadomienia) udostępnia ścieżki `/notifications`.
+- [API](/reference/api-operations/operations/tags/notifications/) udostępnia ścieżki `/notifications`.
 - [Agent](/pl/guides/agents/) może odczytać Twoje powiadomienia, a po Twoim zatwierdzeniu oznaczyć je jako przeczytane lub nieprzeczytane albo usunąć.

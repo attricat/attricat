@@ -295,7 +295,7 @@ attributes:
         "Shirts"
     );
 
-    let history: Vec<Value> = client
+    let history: Value = client
         .get(format!("{base_url}/records/{shirt_id}/values/history"))
         .send()
         .await
@@ -305,7 +305,9 @@ attributes:
         .json()
         .await
         .unwrap();
-    let removed_sale = history
+    let removed_sale = history["items"]
+        .as_array()
+        .unwrap()
         .iter()
         .find(|value| value["relationship_target_record_id"] == sale["id"])
         .unwrap();

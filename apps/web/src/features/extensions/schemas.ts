@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cursorPageSchema, itemsResponseSchema } from '../../api/listResponse';
 import {
   cellDisplayTypes,
   contributionKinds,
@@ -143,7 +144,7 @@ const contributionSchema = z
   })
   .strict();
 
-export const runtimeSchema = z.array(contributionSchema);
+export const runtimeSchema = itemsResponseSchema(contributionSchema);
 /** One contribution descriptor, such as an installation's configuration editor. */
 export const contributionDescriptorSchema = contributionSchema;
 
@@ -370,10 +371,7 @@ const lifecycleSchema = z.object({
   created_at: z.string(),
 });
 export type LifecycleRecord = z.infer<typeof lifecycleSchema>;
-export const lifecyclePageSchema = z.object({
-  items: z.array(lifecycleSchema),
-  has_more: z.boolean(),
-});
+export const lifecyclePageSchema = cursorPageSchema(lifecycleSchema);
 /**
  * A secret of one installed extension: one its manifest declares, one an
  * operator set, or both. Its value is write-only and never returned.

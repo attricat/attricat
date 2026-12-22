@@ -1379,7 +1379,9 @@ async fn batch_failures_retry_reject_or_fault_by_their_kind(pool: sqlx::PgPool) 
     {
         let (base_url, server) = start_server_with_object_store(pool.clone(), store.clone()).await;
         let failures: serde_json::Value = authenticated_client()
-            .get(format!("{base_url}/extensions/{EXTENSION}/failures/runs"))
+            .get(format!(
+                "{base_url}/extension-failures/runs?extension_id={EXTENSION}"
+            ))
             .send()
             .await
             .unwrap()
@@ -1466,7 +1468,7 @@ async fn batch_failures_retry_reject_or_fault_by_their_kind(pool: sqlx::PgPool) 
                     .unwrap()
             }
         };
-        let own = list(format!("/extensions/{EXTENSION}/failures/runs")).await;
+        let own = list(format!("/extension-failures/runs?extension_id={EXTENSION}")).await;
         let all = list("/extension-failures/runs".to_owned()).await;
         let deliveries = list("/extension-failures/deliveries".to_owned()).await;
         server.abort();
@@ -1628,7 +1630,7 @@ async fn export_status_preview_and_retry_are_served_over_http(pool: sqlx::PgPool
     // The Explorer filters by export status.
     let found = expect_status(
         client
-            .post(format!("{base_url}/v1/records/search"))
+            .post(format!("{base_url}/records/search"))
             .json(&json!({
                 "blueprint": {"code": "export_variant"},
                 "export_status": {"extension_id": EXTENSION, "status": "rejected"},
@@ -1649,7 +1651,7 @@ async fn export_status_preview_and_retry_are_served_over_http(pool: sqlx::PgPool
 
     let record_status = get_json(
         &client,
-        format!("{base_url}/v1/records/{record}/export-status"),
+        format!("{base_url}/records/{record}/export-status"),
     )
     .await;
     let statuses = &record_status["statuses"];
@@ -1669,7 +1671,7 @@ async fn export_status_preview_and_retry_are_served_over_http(pool: sqlx::PgPool
         format!("{base_url}/extensions/{EXTENSION}/export-status?status=rejected"),
     )
     .await;
-    assert_eq!(page["mappings"][0]["record_id"], json!(record));
+    assert_eq!(page["items"][0]["record_id"], json!(record));
 
     let preview = expect_status(
         client

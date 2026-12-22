@@ -260,8 +260,8 @@ async fn new_owner_onboards_into_a_workspace_created_without_a_restart(pool: PgP
     assert_eq!(session["login_identifier"], "acme.example");
     assert_eq!(session["email"], OWNER_EMAIL);
     let contexts = get_json(&base_url, "/contexts", &cookie).await;
-    assert_eq!(contexts.as_array().unwrap().len(), 1);
-    assert_eq!(contexts[0]["code"], "default");
+    assert_eq!(contexts["items"].as_array().unwrap().len(), 1);
+    assert_eq!(contexts["items"][0]["code"], "default");
 
     // The owner can work in the workspace straight away.
     let context = Client::new()
@@ -453,7 +453,7 @@ async fn retries_finish_work_a_crash_left_undone(pool: PgPool) {
     assert_eq!(mail.delivered_count().await, 1);
     let (cookie, _) = complete_onboarding(&base_url, &mail, OWNER_EMAIL).await;
     let contexts = get_json(&base_url, "/contexts", &cookie).await;
-    assert_eq!(contexts[0]["code"], "default");
+    assert_eq!(contexts["items"][0]["code"], "default");
     server.abort();
 }
 
@@ -579,21 +579,24 @@ async fn workspaces_are_listed_in_pages_and_read_by_id(pool: PgPool) {
         .send()
         .await
         .unwrap();
-    assert_eq!(first_page.headers()["x-next-offset"], "2");
     let first_page: Value = first_page.json().await.unwrap();
+    let next_cursor = first_page["next_cursor"].as_str().unwrap();
     // The bootstrap workspace is an ordinary entry, oldest first.
-    assert_eq!(first_page[0]["login_identifier"], "default.local");
-    assert_eq!(first_page[0]["has_active_owner"], true);
-    assert_eq!(first_page[1]["login_identifier"], "first.example");
+    assert_eq!(first_page["items"].as_array().unwrap().len(), 2);
+    assert_eq!(first_page["items"][0]["login_identifier"], "default.local");
+    assert_eq!(first_page["items"][0]["has_active_owner"], true);
+    assert_eq!(first_page["items"][1]["login_identifier"], "first.example");
     let last_page = client
-        .get(format!("{base_url}/operator/workspaces?limit=2&offset=2"))
+        .get(format!(
+            "{base_url}/operator/workspaces?limit=2&cursor={next_cursor}"
+        ))
         .bearer_auth(OPERATOR_SECRET)
         .send()
         .await
         .unwrap();
-    assert!(last_page.headers().get("x-next-offset").is_none());
     let last_page: Value = last_page.json().await.unwrap();
-    assert_eq!(last_page.as_array().unwrap().len(), 1);
+    assert_eq!(last_page["next_cursor"], Value::Null);
+    assert_eq!(last_page["items"].as_array().unwrap().len(), 1);
 
     let missing = client
         .get(format!("{base_url}/operator/workspaces/{}", Uuid::new_v4()))
@@ -631,10 +634,10 @@ async fn created_workspaces_are_isolated_and_reach_background_work(pool: PgPool)
         .unwrap();
     assert_eq!(context.status(), StatusCode::CREATED);
     let contexts = get_json(&base_url, "/contexts", &second_cookie).await;
-    assert_eq!(contexts.as_array().unwrap().len(), 1);
+    assert_eq!(contexts["items"].as_array().unwrap().len(), 1);
     let members = get_json(&base_url, "/workspace/members", &second_cookie).await;
-    assert_eq!(members.as_array().unwrap().len(), 1);
-    assert_eq!(members[0]["email"], second_owner);
+    assert_eq!(members["items"].as_array().unwrap().len(), 1);
+    assert_eq!(members["items"][0]["email"], second_owner);
 
     // The background loops read this list, and a queued task is claimed for
     // the new workspace with no restart.

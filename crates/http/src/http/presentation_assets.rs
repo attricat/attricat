@@ -18,7 +18,7 @@ use super::{
     conditional,
     error::ApiError,
     extractors::{ApiPath, ApiQuery},
-    pagination::page_bounds,
+    lists::{OffsetQuery, Page, full_offset_page},
 };
 use crate::{
     repository::{MAX_PRESENTATION_ASSET_PAGE_SIZE, PresentationAsset},
@@ -27,9 +27,12 @@ use crate::{
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(rename = "PresentationAssetListQuery")]
 pub(super) struct ListQuery {
+    /// How many items to return.
     limit: Option<i64>,
-    offset: Option<i64>,
+    /// The `next_cursor` of the previous page.
+    cursor: Option<String>,
 }
 
 const DEFAULT_PAGE_SIZE: i64 = 25;
@@ -46,17 +49,17 @@ fn private_cache_headers() -> HeaderMap {
 pub(super) async fn list(
     ScopedRepository(repository): ScopedRepository,
     ApiQuery(query): ApiQuery<ListQuery>,
-) -> Result<JsonResponse<Vec<PresentationAsset>>, ApiError> {
-    let (limit, offset) = page_bounds(
-        query.limit,
-        query.offset,
-        DEFAULT_PAGE_SIZE,
-        MAX_PRESENTATION_ASSET_PAGE_SIZE,
-    )?;
+) -> Result<JsonResponse<Page<PresentationAsset>>, ApiError> {
+    let bounds = OffsetQuery::new(query.limit, query.cursor)
+        .bounds_within(DEFAULT_PAGE_SIZE, MAX_PRESENTATION_ASSET_PAGE_SIZE)?;
+    let (limit, offset) = bounds;
     Ok(JsonResponse::new(
         (
             private_cache_headers(),
-            Json(repository.list_presentation_assets(limit, offset).await?),
+            Json(full_offset_page(
+                repository.list_presentation_assets(limit, offset).await?,
+                bounds,
+            )),
         )
             .into_response(),
     ))

@@ -292,7 +292,7 @@ attributes:
       - {field: quantity, operator: gt, value: 0}
 ```
 
-With `picker_filter`, the record picker of `stock_item` lists only stock items whose `quantity` is above zero. Each condition is written like a [record search filter](/reference/api/#search), and a target must meet all of them.
+With `picker_filter`, the record picker of `stock_item` lists only stock items whose `quantity` is above zero. Each condition is written like a [record search filter](/reference/api-operations/operations/post_records_search/), and a target must meet all of them.
 
 - The relationship must have exactly one target blueprint. `field` is an attribute of that blueprint, and `operator` one that suits its type: `eq`, `contains` and `starts_with` for text; `eq`, `gt`, `gte`, `lt` and `lte` for numbers, dates and times; `eq` for booleans; and `is_set`, with `true` or `false`, for any of them and files. `value` must be of the field's type. Publication checks the fields, operators and values when the target blueprint has a published revision, and a solution pack is checked against its own target when it is planned. Publishing a target revision that no longer fits, for example one that removes `quantity`, goes ahead: the response lists the relationship in `reference_warnings`, and the picker fails until the filter is changed.
 - The picker applies the conditions together with a `target_scope` and whatever is typed in its search box. **Advanced selection…** opens the Explorer with the same conditions.
@@ -347,7 +347,7 @@ What owning changes:
 - **Duplicates.** Duplicating an order copies its lines; see [Duplicates](#duplicates).
 - **Creating lines.** The web app adds lines in their order's lines table only. It offers no create form for the owned blueprint on its own: not in the Explorer, the **Create record** list, relationship fields, **New …** actions or **Create another**. The blueprint's API response names its owner in `owner`, with the owner's `blueprint`, its `owned_records` `attribute` and the `back_link`.
 - **Record page.** In the `detail` view, a `field` block shows the attribute as an editable table of the lines, also on the create form, with the columns of the owned blueprint's `table` view; see [Order lines](#order-lines). Without a `detail` view, the table is shown by default. The attribute can only be placed in `detail`, without `editor` or `suffix`, and cannot be a `table` column, a label path, a `browse_by` field or a `suffix` path.
-- **API.** `GET /v1/records/{id}?include=owned_records` returns the record's form with its owned records nested; see [Records](/reference/api/#records).
+- **API.** `GET /records/{id}?include=owned_records` returns the record's form with its owned records nested; see [Records](/reference/api-operations/operations/get_records_record_id/).
 - **Search.** Searching orders for text also finds them by what their lines link to. The Explorer offers a **Lines contain** filter, and a query path can start with the attribute's code, such as `lines.item.name:widget`. See [Plain terms](/guides/search-syntax/#plain-terms) and [Records that link here](/guides/search-syntax/#records-that-link-here).
 
 ### File keys
@@ -1173,7 +1173,7 @@ movements:
 - A negative quantity moves its absolute value the other way: a line of `-3` above takes 3 out of stock. The balance's `min` and reservations apply to the direction the stock moves, so taking more than is available returns `409 balance_below_minimum`, with a positive `requested` amount.
 - A zero or empty quantity moves nothing, and the save succeeds. The movement does not apply: the server finds no target, writes neither `target.relationship` nor `result`, and the record's `applied_movements` leaves it out. Movements whose `requires` names it are skipped.
 - `result` holds `quantity × factor` with its sign, such as `-36` for `-3` boxes of 12. It stays empty when the movement moved nothing.
-- The movement history (`GET /v1/records/{id}/movements`) lists the amount that moved, always positive, with the direction it moved in. Replaying it needs no sign handling.
+- The movement history (`GET /records/{id}/movements`) lists the amount that moved, always positive, with the direction it moved in. Replaying it needs no sign handling.
 - A reversal moves back what applied, in whichever direction that was. A record whose signed movements all moved nothing has nothing to reverse (`409 movement_not_applied`), and it can be deleted.
 - A document's lines are settled once any of them applied, a zero line included: it cannot be deleted or moved to another document. A document whose lines all moved nothing settles none of them.
 - A zero line's values stay editable after its document is posted, because its movement did not apply, and changing its quantity then does not apply it.

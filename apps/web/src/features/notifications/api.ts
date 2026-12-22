@@ -5,7 +5,7 @@ import {
   notificationPageSchema,
   unreadCountSchema,
 } from './schemas';
-import type { KeysetCursor } from '../../api/keysetCursor';
+import { cursorParam } from '../../api/listResponse';
 import { uuidSegment } from '../../api/pathSegments';
 
 const notificationPath = (id: string) =>
@@ -13,10 +13,11 @@ const notificationPath = (id: string) =>
 
 export const listNotifications = (
   unreadOnly: boolean,
-  cursor?: KeysetCursor,
+  cursor?: string,
   signal?: AbortSignal,
 ) => {
-  const params = new URLSearchParams(cursor);
+  const params = new URLSearchParams();
+  if (cursor) params.set(cursorParam, cursor);
   if (unreadOnly) params.set('unread_only', 'true');
   const query = params.size > 0 ? `?${params}` : '';
   return request(`${notificationsPath}${query}`, notificationPageSchema, {

@@ -1,5 +1,5 @@
-import { z } from 'zod';
 import { jsonRequest, request } from '../../api/request';
+import { itemsResponseSchema } from '../../api/listResponse';
 import { installedListLimit } from './constants';
 import {
   applicationSchema,
@@ -17,7 +17,10 @@ const applicationPath = (id: string) =>
   `${solutionPacksPath}/applications/${encodeURIComponent(id)}`;
 
 export const solutionPackCatalog = () =>
-  request(`${solutionPacksPath}/catalog`, z.array(catalogEntrySchema));
+  request(
+    `${solutionPacksPath}/catalog`,
+    itemsResponseSchema(catalogEntrySchema),
+  );
 /** The icon the registry names for a listed pack, for an `img` to load. */
 export const catalogIconUrl = (packId: string) =>
   `${solutionPacksPath}/catalog/${encodeURIComponent(packId)}/icon`;
@@ -48,7 +51,7 @@ export const getPlan = (id: string) =>
 export const listApplications = () =>
   request(
     `${solutionPacksPath}/applications?limit=${installedListLimit}`,
-    z.array(applicationSummarySchema),
+    itemsResponseSchema(applicationSummarySchema),
   );
 export const getApplication = (id: string) =>
   request(applicationPath(id), applicationSchema);

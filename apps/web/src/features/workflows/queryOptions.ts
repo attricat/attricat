@@ -3,6 +3,7 @@ import {
   queryOptions,
   skipToken,
 } from '@tanstack/react-query';
+import { firstPageCursor, nextPageCursor } from '../../api/listResponse';
 import { activeRunStatuses } from '../../api/runStatus';
 import {
   getWorkflowRevision,
@@ -22,8 +23,8 @@ export const workflowRunListOptions = (workflowId: string) =>
   infiniteQueryOptions({
     queryKey: workflowQueryKeys.workflowRuns(workflowId),
     queryFn: ({ pageParam }) => listWorkflowRuns(workflowId, pageParam),
-    initialPageParam: undefined as number | undefined,
-    getNextPageParam: (page) => page.nextOffset,
+    initialPageParam: firstPageCursor,
+    getNextPageParam: nextPageCursor,
     refetchInterval: (query) =>
       query.state.data?.pages.some((page) =>
         page.items.some((run) => activeRunStatuses.includes(run.status)),

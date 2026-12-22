@@ -83,7 +83,7 @@ async fn attaches_published_reusable_attributes_as_distinct_typed_values(pool: P
     let record_id = record["id"].as_str().unwrap();
     let attached: Value = client
         .post(format!(
-            "{base_url}/v1/records/{record_id}/reusable-attributes"
+            "{base_url}/records/{record_id}/reusable-attributes"
         ))
         .json(&json!({ "reusable_attribute_revision_id": published["id"] }))
         .send()
@@ -96,7 +96,7 @@ async fn attaches_published_reusable_attributes_as_distinct_typed_values(pool: P
         .unwrap();
     assert_eq!(attached["code"], "default:weight");
     let form: Value = client
-        .get(format!("{base_url}/v1/records/{record_id}"))
+        .get(format!("{base_url}/records/{record_id}"))
         .send()
         .await
         .unwrap()
@@ -124,13 +124,13 @@ async fn attaches_published_reusable_attributes_as_distinct_typed_values(pool: P
         .unwrap()
         .error_for_status()
         .unwrap();
-    let filtered: Value = client.post(format!("{base_url}/v1/records/search"))
+    let filtered: Value = client.post(format!("{base_url}/records/search"))
         .json(&json!({ "blueprint": { "code": "reusable_product" }, "filters": [{ "field": "default:weight", "operator": "gte", "value": 1 }], "page": { "size": 25 } }))
         .send().await.unwrap().error_for_status().unwrap().json().await.unwrap();
     assert_eq!(filtered["items"].as_array().unwrap().len(), 1);
     let duplicate = client
         .post(format!(
-            "{base_url}/v1/records/{record_id}/reusable-attributes"
+            "{base_url}/records/{record_id}/reusable-attributes"
         ))
         .json(&json!({ "reusable_attribute_revision_id": published["id"] }))
         .send()
@@ -163,7 +163,7 @@ async fn lists_facetable_searchable_attributes_as_blueprint_filter_fields(pool: 
         .await;
         client
             .post(format!(
-                "{base_url}/v1/records/{record_id}/reusable-attributes"
+                "{base_url}/records/{record_id}/reusable-attributes"
             ))
             .json(&json!({ "reusable_attribute_revision_id": published["id"] }))
             .send()
@@ -183,9 +183,9 @@ async fn lists_facetable_searchable_attributes_as_blueprint_filter_fields(pool: 
     )
     .await;
 
-    let fields: Vec<Value> = client
+    let fields: Value = client
         .get(format!(
-            "{base_url}/v1/records/reusable-attributes?blueprint=reusable_product"
+            "{base_url}/records/reusable-attributes?blueprint=reusable_product"
         ))
         .send()
         .await
@@ -195,14 +195,16 @@ async fn lists_facetable_searchable_attributes_as_blueprint_filter_fields(pool: 
         .json()
         .await
         .unwrap();
-    let codes = fields
+    let codes = fields["items"]
+        .as_array()
+        .unwrap()
         .iter()
         .map(|field| field["code"].as_str().unwrap())
         .collect::<Vec<_>>();
     assert_eq!(codes, ["width"]);
     let unknown = client
         .get(format!(
-            "{base_url}/v1/records/reusable-attributes?blueprint=missing"
+            "{base_url}/records/reusable-attributes?blueprint=missing"
         ))
         .send()
         .await
@@ -238,7 +240,7 @@ async fn reusable_relationships_and_group_attachments_use_record_owned_attribute
     let target_id = target["id"].as_str().unwrap();
     client
         .post(format!(
-            "{base_url}/v1/records/{record_id}/reusable-attributes"
+            "{base_url}/records/{record_id}/reusable-attributes"
         ))
         .json(&json!({ "reusable_attribute_revision_id": relationship["id"] }))
         .send()
@@ -246,10 +248,10 @@ async fn reusable_relationships_and_group_attachments_use_record_owned_attribute
         .unwrap()
         .error_for_status()
         .unwrap();
-    client.put(format!("{base_url}/v1/records/{record_id}"))
+    client.put(format!("{base_url}/records/{record_id}"))
         .json(&json!({ "relationships": [{ "attribute_code": "default:related", "target_record_ids": [target_id] }] }))
         .send().await.unwrap().error_for_status().unwrap();
-    let values: Vec<Value> = client
+    let values: Value = client
         .get(format!("{base_url}/records/{record_id}/values/current"))
         .send()
         .await
@@ -260,7 +262,9 @@ async fn reusable_relationships_and_group_attachments_use_record_owned_attribute
         .await
         .unwrap();
     assert!(
-        values
+        values["items"]
+            .as_array()
+            .unwrap()
             .iter()
             .any(|value| value["relationship_target_record_id"] == target_id)
     );
@@ -298,7 +302,7 @@ async fn reusable_relationships_and_group_attachments_use_record_owned_attribute
         .send().await.unwrap().error_for_status().unwrap().json().await.unwrap();
     let atomic = client
         .post(format!(
-            "{base_url}/v1/records/{record_id}/reusable-attribute-groups/{}",
+            "{base_url}/records/{record_id}/reusable-attribute-groups/{}",
             group["id"].as_str().unwrap()
         ))
         .send()
@@ -306,7 +310,7 @@ async fn reusable_relationships_and_group_attachments_use_record_owned_attribute
         .unwrap();
     assert_eq!(atomic.status(), reqwest::StatusCode::CONFLICT);
     let form: Value = client
-        .get(format!("{base_url}/v1/records/{record_id}"))
+        .get(format!("{base_url}/records/{record_id}"))
         .send()
         .await
         .unwrap()
@@ -341,7 +345,7 @@ async fn migration_preserves_reusable_attribute_values(pool: PgPool) {
     let record_id = record["id"].as_str().unwrap();
     client
         .post(format!(
-            "{base_url}/v1/records/{record_id}/reusable-attributes"
+            "{base_url}/records/{record_id}/reusable-attributes"
         ))
         .json(&json!({ "reusable_attribute_revision_id": reusable["id"] }))
         .send()
@@ -386,7 +390,7 @@ async fn migration_preserves_reusable_attribute_values(pool: PgPool) {
         .unwrap();
     let preview: Value = client
         .post(format!(
-            "{base_url}/v1/records/{record_id}/blueprint-migration/preview"
+            "{base_url}/records/{record_id}/blueprint-migration/preview"
         ))
         .send()
         .await
@@ -398,7 +402,7 @@ async fn migration_preserves_reusable_attribute_values(pool: PgPool) {
         .unwrap();
     client
         .post(format!(
-            "{base_url}/v1/records/{record_id}/blueprint-migration"
+            "{base_url}/records/{record_id}/blueprint-migration"
         ))
         .json(&json!({
             "migration_id": preview["migration_id"],
@@ -413,7 +417,7 @@ async fn migration_preserves_reusable_attribute_values(pool: PgPool) {
         .error_for_status()
         .unwrap();
     let record: Value = client
-        .get(format!("{base_url}/v1/records/{record_id}"))
+        .get(format!("{base_url}/records/{record_id}"))
         .send()
         .await
         .unwrap()
@@ -466,7 +470,7 @@ async fn attaching_a_reusable_attribute_audits_its_default_and_emits_an_record_u
     let record_id: Uuid = record["id"].as_str().unwrap().parse().unwrap();
     client
         .post(format!(
-            "{base_url}/v1/records/{record_id}/reusable-attributes"
+            "{base_url}/records/{record_id}/reusable-attributes"
         ))
         .json(&json!({ "reusable_attribute_revision_id": published["id"] }))
         .send()
@@ -531,7 +535,7 @@ async fn validates_definitions_without_storing_them(pool: PgPool) {
     assert_eq!(checked["code"], "checked");
     assert_eq!(checked["value_type"], "number");
     assert_eq!(checked["version"], 1);
-    assert_eq!(list().await.as_array().unwrap().len(), 0);
+    assert_eq!(list().await["items"].as_array().unwrap().len(), 0);
 
     let invalid = client
         .post(format!("{base_url}/reusable-attributes/validate"))
@@ -588,7 +592,7 @@ async fn validates_definitions_without_storing_them(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(renamed.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(list().await.as_array().unwrap().len(), 1);
+    assert_eq!(list().await["items"].as_array().unwrap().len(), 1);
 
     server.abort();
 }
@@ -760,7 +764,7 @@ async fn applying_a_group_uses_each_attributes_latest_published_revision(pool: P
     let record = create_record(&client, &base_url, &blueprint).await;
     let applied: Value = client
         .post(format!(
-            "{base_url}/v1/records/{}/reusable-attribute-groups/{}",
+            "{base_url}/records/{}/reusable-attribute-groups/{}",
             record["id"].as_str().unwrap(),
             group["id"].as_str().unwrap()
         ))
@@ -772,8 +776,8 @@ async fn applying_a_group_uses_each_attributes_latest_published_revision(pool: P
         .json()
         .await
         .unwrap();
-    assert_eq!(applied[0]["revision_id"], published["id"]);
-    assert_eq!(applied[0]["version"], 2);
+    assert_eq!(applied["items"][0]["revision_id"], published["id"]);
+    assert_eq!(applied["items"][0]["version"], 2);
     server.abort();
 }
 
@@ -841,7 +845,7 @@ async fn editing_and_deleting_a_group_leaves_records_alone(pool: PgPool) {
         group["id"].as_str().unwrap()
     );
     let record = create_record(&client, &base_url, &blueprint).await;
-    let record_url = format!("{base_url}/v1/records/{}", record["id"].as_str().unwrap());
+    let record_url = format!("{base_url}/records/{}", record["id"].as_str().unwrap());
     client
         .post(format!(
             "{record_url}/reusable-attribute-groups/{}",
@@ -934,10 +938,10 @@ async fn editing_and_deleting_a_group_leaves_records_alone(pool: PgPool) {
         .json()
         .await
         .unwrap();
-    assert_eq!(groups[0]["name"], "Renamed");
-    assert_eq!(groups[0]["code"], "specs");
+    assert_eq!(groups["items"][0]["name"], "Renamed");
+    assert_eq!(groups["items"][0]["code"], "specs");
     assert_eq!(
-        groups[0]["reusable_attribute_codes"],
+        groups["items"][0]["reusable_attribute_codes"],
         json!(["default:height", "default:width"])
     );
 
@@ -984,7 +988,7 @@ async fn selection_pages_include_attached_reusable_values(pool: PgPool) {
     let record_id = record["id"].as_str().unwrap();
     client
         .post(format!(
-            "{base_url}/v1/records/{record_id}/reusable-attributes"
+            "{base_url}/records/{record_id}/reusable-attributes"
         ))
         .json(&json!({ "reusable_attribute_revision_id": rating["id"] }))
         .send()
@@ -993,7 +997,7 @@ async fn selection_pages_include_attached_reusable_values(pool: PgPool) {
         .error_for_status()
         .unwrap();
     client
-        .put(format!("{base_url}/v1/records/{record_id}"))
+        .put(format!("{base_url}/records/{record_id}"))
         .json(&json!({ "values": [{ "kind": "scalar", "attribute_code": "default:rating", "value": 4 }] }))
         .send()
         .await

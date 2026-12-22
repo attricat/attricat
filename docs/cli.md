@@ -69,7 +69,7 @@ acli auth access --permission <code> --kind record|blueprint|context --id <id> [
 acli auth sample-logins [--login-identifier <identifier>]
 acli metrics get --output metrics.prom
 
-acli audit list [--limit <n>] [--offset <n>] [--occurred-after <rfc3339>] [--occurred-before <rfc3339>] [--actor-user-id <uuid>] [--action-category <category>] [--target-type <type>] [--executor-type human|agent] [--agent-run-id <uuid>] [--agent-tool-call-id <uuid>]
+acli audit list [--limit <n>] [--cursor <next_cursor>] [--occurred-after <rfc3339>] [--occurred-before <rfc3339>] [--actor-user-id <uuid>] [--action-category <category>] [--target-type <type>] [--executor-type human|agent] [--agent-run-id <uuid>] [--agent-tool-call-id <uuid>]
 acli data-health summary [--stale-after-days <days>]
 acli data-health blueprints [--stale-after-days <days>]
 acli data-health freshness|completeness|contexts|relationships|storage|background-processing
@@ -133,19 +133,19 @@ acli record system-tags --blueprint <code> [--version <version>] [--prefix <text
 acli record facet-children --blueprint <code> [--source-relationship-field <field>] --context-id <context-id> [--version <version>] [--query <text>] [--hierarchy-field <field>] [--parent-id <record-id>] [--cursor <record-id>] [--selected-target-ids <json-or-file>] [--include-ids <json-or-file>]
 acli record search --blueprint <code> [--version <version>] [--query <text>] [--size <size>] [--cursor <cursor>] [--system-tags <json>] [--filters <json-or-file>] [--outdated] [--include-total] [--relationship-tree-facets <json-or-file>] [--relationship-filters <json-or-file>] [--export-extension-id <id> [--export-connection <connection>] --export-status pending|retrying|uncertain|rejected|synced|withdrawn] [--data-quality open|acknowledged|clean] [--context-code <code>] [--omit-blueprint] [--omit-previews] [--sort-field <field> [--sort-direction asc|desc] [--sort-context-code <code>]]
 acli record update <record-id> [--values values.yaml] [--relationships relationships.yaml] [--remove-values removals.yaml] [--context-id <context-id>] [--system-tags <json>] [--system-metadata <json>] [--expected-updated-at <rfc3339>]
-acli record changes|value-history <record-id> [--limit <n>] [--offset <n>]
-acli record movements <record-id> [--after <sequence>] [--limit <n>]
+acli record changes|value-history <record-id> [--limit <n>] [--cursor <next_cursor>]
+acli record movements <record-id> [--cursor <next_cursor>] [--limit <n>]
 acli record restore-value <record-id> <history-id> [--expected-updated-at <rfc3339>]
 acli record transitions <record-id> [--context-id <context-id>]
 acli record transition <record-id> --attribute <status-code> --to <option-code> [--context-id <context-id>] [--expected-updated-at <rfc3339>]
 acli record unlock <record-id> --attribute <status-code> --to <option-code> --expected-updated-at <rfc3339> [--context-id <context-id>]
-acli record approvals|retention-holds <record-id> [--before-time <rfc3339> --before-id <id>]
-acli record comment list <record-id> [--before-time <rfc3339> --before-id <id>]
+acli record approvals|retention-holds <record-id> [--cursor <next_cursor>]
+acli record comment list <record-id> [--cursor <next_cursor>]
 acli record comment add <record-id> --body <text>
 acli record comment count <record-id>
 acli record comment edit <record-id> <comment-id> --body <text> --revision <n>
 acli record rule list|finding-count <record-id>
-acli record rule findings|runs <record-id> [--limit <n>] [--offset <n>]
+acli record rule findings|runs <record-id> [--limit <n>] [--cursor <next_cursor>]
 acli record publication list <record-id>
 acli record publication publish <record-id> --context-id <context-id>
 acli record publication unpublish <record-id> --context-id <context-id>
@@ -170,7 +170,7 @@ acli workflow create-version <workflow-id> --file workflow-v2.yaml
 acli workflow publish|enable <workflow-id> <version>
 acli workflow disable <workflow-id>
 acli workflow run-now <workflow-id> --record-id <record-id> --idempotency-key <key>
-acli workflow run-list [--limit <n>] [--offset <n>]
+acli workflow run-list [--limit <n>] [--cursor <next_cursor>]
 acli workflow run-targets <run-id>
 acli workflow run-replay <run-id>
 
@@ -184,10 +184,10 @@ acli rule update <rule-id> [--accept-existing-violations] --file rule-v2.yaml
 acli rule enable <rule-id> [--accept-existing-violations]
 acli rule disable <rule-id>
 acli rule run-now <rule-id> --idempotency-key <key> [--record-id <uuid>] [--dry-run [--definition-file rule-v2.yaml | --definition-stdin]]
-acli rule run-list [--rule-id <uuid>] [--record-id <uuid>] [--scope all-records|record] [--limit <n>] [--offset <n>]
+acli rule run-list [--rule-id <uuid>] [--record-id <uuid>] [--scope all-records|record] [--limit <n>] [--cursor <next_cursor>]
 acli rule run-get <run-id>
 acli rule run-replay <run-id>
-acli rule findings [--record-id <uuid>] [--rule-id <uuid>] [--blueprint-id <uuid>] [--context-id <uuid>] [--severity info|warning|error|critical] [--state open|acknowledged|resolved] [--unresolved] [--limit <n>] [--offset <n>]
+acli rule findings [--record-id <uuid>] [--rule-id <uuid>] [--blueprint-id <uuid>] [--context-id <uuid>] [--severity info|warning|error|critical] [--state open|acknowledged|resolved] [--unresolved] [--limit <n>] [--cursor <next_cursor>]
 acli rule finding-count [--record-id <uuid>] [--rule-id <uuid>] [--blueprint-id <uuid>] [--context-id <uuid>] [--severity info|warning|error|critical] [--state open|acknowledged|resolved | --include-resolved]
 acli rule recheck --record-id <uuid> --idempotency-key <key>
 acli rule acknowledge <finding-id>
@@ -274,7 +274,7 @@ acli extension connection update <extension-id> <connection> [--display-name <na
 acli extension connection delete | device-authorization | poll | authorize | test <extension-id> <connection>
 acli extension connection exchange-code <extension-id> <connection> --code <code> --redirect-uri <url> [--code-verifier <verifier>]
 acli extension export summary
-acli extension export status <extension-id> [--connection <name>] [--status <state>] [--after <id>] [--limit <n>]
+acli extension export status <extension-id> [--connection <name>] [--status <state>] [--cursor <next_cursor>] [--limit <n>]
 acli extension export retry <extension-id> [--connection <name>] [--record-id <id> ... | --status <state>] [--run --idempotency-key <key>]
 acli extension export preview <extension-id> <export-id> --record-id <id> [--connection <name>]
 acli extension budget list <extension-id>
@@ -293,13 +293,13 @@ acli solution-pack inspect --file pack.tar.zst
 acli solution-pack plan create --file pack.tar.zst --prefix ecom --blueprint-publication draft|publish [--include-sample-data] [--map logical_key=existing_code ... --map-asset logical_key=asset_uuid ... --map-context logical_key=existing_code ...]
 acli solution-pack plan get <plan-id>
 acli solution-pack apply <plan-id>
-acli solution-pack applications list [--limit <n>] [--offset <n>]
+acli solution-pack applications list [--limit <n>] [--cursor <next_cursor>]
 acli solution-pack applications get <application-id>
 acli solution-pack applications abandon <application-id>
 acli solution-pack checks rerun <application-id>
-acli solution-pack checks list <application-id> [--limit <n>] [--offset <n>]
+acli solution-pack checks list <application-id> [--limit <n>] [--cursor <next_cursor>]
 acli solution-pack checks get <application-id> <run-id>
-acli presentation-asset list [--limit <n>] [--offset <n>]
+acli presentation-asset list [--limit <n>] [--cursor <next_cursor>]
 acli presentation-asset get <asset-id>
 acli presentation-asset download <asset-id> --output <path>
 
@@ -314,9 +314,10 @@ acli file download-original <file-id> --output original.bin [--range 'bytes=0-10
 acli file download-variant <file-id> <kind> --output preview.webp [--range 'bytes=0-1023']
 ```
 
-Commands that page with `--limit` and `--offset` use the endpoint's default
-page size when you omit them; each endpoint enforces its own maximum, and
-offsets stop at 10,000.
+Every list command prints `{"items": [...]}`. A list that comes in pages
+also prints `next_cursor`: pass it as `--cursor` for the next page, until it
+is `null`. Commands with `--limit` use the endpoint's default page size when
+you omit it; each endpoint enforces its own maximum.
 
 `file stage-upload` stores files for a record that does not exist yet. Pass
 the returned file IDs to `record create --files`, for example
@@ -328,8 +329,8 @@ the record is created.
 that `updated_at`. `record transition` writes the status option as a scalar
 value, so it follows the same workflow and approval rules as the web app;
 `record unlock` needs `records.unlock`. Comment, approval and retention-hold
-lists are newest first: pass the last item's `created_at` and `id` as
-`--before-time` and `--before-id` for the next page.
+lists are newest first: pass a page's `next_cursor` as `--cursor` for the
+next one.
 
 `agent run events` and `agent message send --follow` print one JSON line per
 server-sent run event until the run's `terminal` event, reconnecting with
@@ -383,7 +384,7 @@ Each command acts on the signed-in user's own inbox in the current workspace;
 see [Notifications](notifications.md).
 
 ```sh
-acli notification list [--unread] [--before-time <created_at> --before-id <id>]
+acli notification list [--unread] [--cursor <next_cursor>]
 acli notification count            # {"count": <unread>}
 acli notification get <id>
 acli notification read <id>        # mark as read
@@ -392,8 +393,8 @@ acli notification read-all [--up-to <rfc3339>]  # mark every unread notification
 acli notification delete <id>      # permanent
 ```
 
-`list` returns 30 notifications per page with `has_more` and `unread_count`;
-pass the `created_at` and `id` of the last item to read the next page.
+`list` returns 30 notifications per page with `next_cursor` and
+`unread_count`; pass `next_cursor` as `--cursor` to read the next page.
 
 ## Translations
 
@@ -621,7 +622,7 @@ the supplied relationship sets, and removal files remove scalar overrides.
 retained, while normal reads and relationship previews no longer expose it.
 
 `record batch --operations <json-or-file>` sends a JSON array of create,
-update, and delete operations to `POST /v1/records/batch`. They are applied in
+update, and delete operations to `POST /records/batch`. They are applied in
 order in one transaction: all succeed or none do, and a failure names the
 operation index. See [Record batches](api.md#record-batches) for the operation
 shapes.

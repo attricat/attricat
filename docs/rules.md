@@ -240,13 +240,13 @@ context when publishing and fail with `422 publication_checks_failed`. See
 - `GET /rules?blueprint_id=...` and `GET /rules/{rule_id}` return each rule's current revision with `enabled` and `not_applicable`.
 - `POST /rules` with `{ "blueprint_id": "UUID", "context_id": null, "definition": "..." }` creates a disabled rule with revision 1.
 - `PUT /rules/{rule_id}` with `{ "definition": "...", "expected_version": 3, "accept_existing_violations": false }` saves a new current revision. With `expected_version`, it returns `409 stale_rule` if another revision became current.
-- `GET /rules/{rule_id}/revisions` returns the changelog, newest first; `GET /rules/{rule_id}/revisions/{version}` returns one revision.
+- `GET /rules/{rule_id}/versions` returns the changelog, newest first; `GET /rules/{rule_id}/versions/{version}` returns one revision.
 - `POST /rules/{rule_id}/enable`, with an optional body `{ "accept_existing_violations": true }` for enforcing rules, and `POST /rules/{rule_id}/disable`.
 - `POST /rules/{rule_id}/run-now` with `{ "record_id": "optional UUID", "dry_run": false, "idempotency_key": "...", "definition": "optional YAML" }` runs the current revision; a normal run needs the rule enabled, and only a dry run may send `definition`.
 - `GET /rule-runs?record_id=...` (runs include `definition_hash` and `candidates_skipped`), `POST /rule-runs/{run_id}/replay`, `GET /rule-findings?record_id=...` (add `unresolved=true` to skip resolved findings; also narrows by `rule_id`, `blueprint_id`, `context_id`, `severity` and `state`), `GET /rule-findings/count?record_id=...`
 - `POST /rule-findings/recheck` with `{ "record_id": "UUID", "idempotency_key": "..." }` re-checks one record against every enabled rule of its blueprint and returns `202 { "run_ids": [...] }`, one record-scoped manual run per rule. Repeating the key returns the same runs.
 - `POST /rule-findings/{finding_id}/acknowledge`
-- `POST /v1/records/search` with `rules.read` accepts the `data_quality`
+- `POST /records/search` with `rules.read` accepts the `data_quality`
   filter. Core keeps
   the `attricat.needs_attention` tag on records with open findings, which
   search sorts by with `system_tag:attricat.needs_attention`; see

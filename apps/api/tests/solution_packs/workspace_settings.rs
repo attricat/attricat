@@ -962,7 +962,7 @@ async fn apply_adds_pack_lexicon_entries_without_overriding_workspace_entries(po
         .json()
         .await
         .unwrap();
-    let summary: Vec<_> = listed
+    let summary: Vec<_> = listed["items"]
         .as_array()
         .unwrap()
         .iter()

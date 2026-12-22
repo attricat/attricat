@@ -4,7 +4,7 @@
 
 use axum::{Json, extract::State};
 use chrono::{DateTime, Utc};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use attricat_domain::permissions::Permission;
@@ -13,10 +13,12 @@ use super::{
     AppState,
     auth::{ActiveWorkspace, AuthenticatedPrincipal, ScopedRepository},
     error::ApiError,
-    extractors::{ApiPath, ApiQuery},
-    page_cursor::{HandlerPageQuery, Page, PageQuery},
+    extractors::ApiQuery,
+    lists::{HandlerPosition, Page, position},
 };
-use crate::repository::{ExtensionRunFailure, HandlerFailure, RunFailureState};
+use crate::repository::{
+    ExtensionRunFailure, HandlerFailure, HandlerFailureCursor, RunFailureState,
+};
 
 /// How many failures one page lists.
 const FAILURE_PAGE_SIZE: usize = 50;
@@ -68,82 +70,71 @@ async fn require_records_read(
         .await
 }
 
-async fn run_failure_page(
-    repository: &crate::repository::AttricatRepository,
-    extension_id: Option<&str>,
-    query: PageQuery,
-) -> Result<Json<Page<RunFailure>>, ApiError> {
-    let rows = repository
-        .extension_run_failures(extension_id, query.before()?, FAILURE_PAGE_SIZE as i64 + 1)
-        .await?;
-    Ok(Json(
-        Page::from_rows(rows, FAILURE_PAGE_SIZE).map(RunFailure::from),
-    ))
+/// Which failures to list, and from where.
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct FailuresQuery {
+    /// Lists one extension's failures instead of every extension's.
+    extension_id: Option<String>,
+    /// The `next_cursor` of the previous page.
+    cursor: Option<String>,
 }
 
-async fn delivery_failure_page(
-    repository: &crate::repository::AttricatRepository,
-    extension_id: Option<&str>,
-    query: HandlerPageQuery,
-) -> Result<Json<Page<HandlerFailure>>, ApiError> {
-    let rows = repository
-        .extension_handler_failure_page(
-            extension_id,
-            query.before(extension_id)?,
-            FAILURE_PAGE_SIZE as i64 + 1,
-        )
-        .await?;
-    Ok(Json(Page::from_rows(rows, FAILURE_PAGE_SIZE)))
-}
-
-/// A page of the extension's failed, retrying and partly failed runs.
+/// A page of failed, retrying and partly failed runs, of every extension or
+/// of one.
 pub(super) async fn run_failures(
     State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
     principal: AuthenticatedPrincipal,
     workspace: ActiveWorkspace,
-    ApiPath(extension_id): ApiPath<String>,
-    ApiQuery(query): ApiQuery<PageQuery>,
+    ApiQuery(query): ApiQuery<FailuresQuery>,
 ) -> Result<Json<Page<RunFailure>>, ApiError> {
     require_records_read(&state, &principal, &workspace).await?;
-    run_failure_page(&repository, Some(&extension_id), query).await
+    let before = position::<(DateTime<Utc>, Uuid)>(query.cursor.as_deref())?;
+    let rows = repository
+        .extension_run_failures(
+            query.extension_id.as_deref(),
+            before,
+            FAILURE_PAGE_SIZE as i64 + 1,
+        )
+        .await?;
+    Ok(Json(
+        Page::from_rows(rows, FAILURE_PAGE_SIZE, |run| (run.updated_at, run.id))
+            .map(RunFailure::from),
+    ))
 }
 
-/// A page of the event deliveries the extension's handlers rejected or
-/// gave up on.
+/// A page of the event deliveries handlers rejected or gave up on, of every
+/// extension or of one.
 pub(super) async fn delivery_failures(
     State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
     principal: AuthenticatedPrincipal,
     workspace: ActiveWorkspace,
-    ApiPath(extension_id): ApiPath<String>,
-    ApiQuery(query): ApiQuery<HandlerPageQuery>,
+    ApiQuery(query): ApiQuery<FailuresQuery>,
 ) -> Result<Json<Page<HandlerFailure>>, ApiError> {
     require_records_read(&state, &principal, &workspace).await?;
-    delivery_failure_page(&repository, Some(&extension_id), query).await
-}
-
-/// A page of every extension's failed, retrying and partly failed runs.
-pub(super) async fn all_run_failures(
-    State(state): State<AppState>,
-    ScopedRepository(repository): ScopedRepository,
-    principal: AuthenticatedPrincipal,
-    workspace: ActiveWorkspace,
-    ApiQuery(query): ApiQuery<PageQuery>,
-) -> Result<Json<Page<RunFailure>>, ApiError> {
-    require_records_read(&state, &principal, &workspace).await?;
-    run_failure_page(&repository, None, query).await
-}
-
-/// A page of the event deliveries any extension's handlers rejected or gave
-/// up on.
-pub(super) async fn all_delivery_failures(
-    State(state): State<AppState>,
-    ScopedRepository(repository): ScopedRepository,
-    principal: AuthenticatedPrincipal,
-    workspace: ActiveWorkspace,
-    ApiQuery(query): ApiQuery<HandlerPageQuery>,
-) -> Result<Json<Page<HandlerFailure>>, ApiError> {
-    require_records_read(&state, &principal, &workspace).await?;
-    delivery_failure_page(&repository, None, query).await
+    let before = position::<HandlerPosition>(query.cursor.as_deref())?.map(
+        |(updated_at, event_id, extension_id, handler_id)| HandlerFailureCursor {
+            updated_at,
+            event_id,
+            extension_id,
+            handler_id,
+        },
+    );
+    let rows = repository
+        .extension_handler_failure_page(
+            query.extension_id.as_deref(),
+            before,
+            FAILURE_PAGE_SIZE as i64 + 1,
+        )
+        .await?;
+    Ok(Json(Page::from_rows(rows, FAILURE_PAGE_SIZE, |failure| {
+        (
+            failure.updated_at,
+            failure.event_id,
+            failure.extension_id.clone(),
+            failure.handler_id.clone(),
+        )
+    })))
 }

@@ -234,7 +234,7 @@ async fn apply_asset_pack(client: &Client, base_url: &str, version: &str, svg: &
         .json()
         .await
         .unwrap();
-    listed[0].clone()
+    listed["items"][0].clone()
 }
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
@@ -299,7 +299,7 @@ async fn private_asset_list_metadata_and_content_are_bounded(pool: PgPool) {
         );
     }
     let listed_response = client
-        .get(format!("{base_url}/presentation-assets?limit=1&offset=0"))
+        .get(format!("{base_url}/presentation-assets?limit=1"))
         .send()
         .await
         .unwrap()
@@ -310,9 +310,14 @@ async fn private_asset_list_metadata_and_content_are_bounded(pool: PgPool) {
         "private, no-store"
     );
     let listed: Value = listed_response.json().await.unwrap();
-    assert_eq!(listed.as_array().unwrap().len(), 1);
-    assert!(listed[0].get("object_key").is_none());
-    for query in ["limit=0", "limit=101", "offset=-1", "offset=10001"] {
+    assert_eq!(listed["items"].as_array().unwrap().len(), 1);
+    assert!(listed["items"][0].get("object_key").is_none());
+    for query in [
+        "limit=0".to_owned(),
+        "limit=101".to_owned(),
+        format!("cursor={}", page_cursor(&json!(-1))),
+        format!("cursor={}", page_cursor(&json!(10001))),
+    ] {
         assert_eq!(
             client
                 .get(format!("{base_url}/presentation-assets?{query}"))

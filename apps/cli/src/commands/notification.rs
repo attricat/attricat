@@ -3,7 +3,7 @@ use reqwest::Method;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::cli::BeforeArgs;
+use crate::cli::CursorArgs;
 use crate::error::CliError;
 use crate::transport::{Api, flag, segment, with_query};
 
@@ -15,7 +15,7 @@ pub(crate) enum NotificationCommand {
         #[arg(long)]
         unread: bool,
         #[command(flatten)]
-        before: BeforeArgs,
+        before: CursorArgs,
     },
     /// Print the number of unread notifications.
     Count,
@@ -41,11 +41,8 @@ pub(crate) fn notification_request(
 ) -> (Method, String, Option<Value>) {
     match command {
         NotificationCommand::List { unread, before } => {
-            let [before_time, before_id] = before.query();
-            let path = with_query(
-                "/notifications",
-                [("unread_only", flag(unread)), before_time, before_id],
-            );
+            let [cursor] = before.query();
+            let path = with_query("/notifications", [("unread_only", flag(unread)), cursor]);
             (Method::GET, path, None)
         }
         NotificationCommand::Count => (Method::GET, "/notifications/unread-count".to_owned(), None),

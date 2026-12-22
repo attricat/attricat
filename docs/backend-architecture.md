@@ -154,11 +154,50 @@ from the routes themselves, so it changes with the code:
   other content, and `EventStream` for server-sent events. A bare
   `StatusCode`, a status tuple or a `Response` compiles but leaves the
   success response out of the description.
-- Tags, operation identifiers, default summaries, path-parameter names and
-  the credential an operation takes are derived from the route in
+- Describe the route in `crates/http/src/http/openapi/operations/`, in the
+  file of its area: a `## METHOD /path` heading, a one-line summary, and
+  below it what a caller needs that the types do not say, such as the
+  permission, limits and the error codes specific to the route. The file's
+  `# ` heading and first paragraphs name and describe the area. This is the
+  public reference; the docs site's API page keeps only what applies to
+  every route. A route without an entry, or an entry without a route, fails
+  `openapi_contract_is_current`.
+- Operation identifiers, path-parameter names and the credential an
+  operation takes are derived from the route in
   `crates/http/src/http/openapi/document.rs`.
-- Run `just contracts` after changing a route or a type it uses;
+- Run `just contracts` after changing a route, its description or a type it
+  uses;
   `openapi_contract_is_current` fails while the file is stale.
+
+## API conventions
+
+Every route follows these, and `openapi_follows_the_conventions` fails for
+one that does not:
+
+- **Paths.** Plural, hyphenated nouns below `/api`, with no version segment;
+  the API follows the product's version. A path ID is named after its
+  resource (`{record_id}`, never `{id}`). A resource is addressed by ID at
+  `/things/{thing_id}` and, where it also has a code, at
+  `/things/by-code/{code}`. A resource is created under its parent and then
+  addressed at the top level by its own ID, as operation runs are. An action
+  that is not a plain create, update or delete is `POST .../{verb}`.
+- **Statuses.** `200` with the resource; `201` with the created resource;
+  `202` with the run to follow when the work continues in the background;
+  `204` only when there is nothing to return. Failures use `ApiError` and an
+  `ErrorCode`.
+- **Lists.** A list is an object with `items`, never a bare array: return
+  `List(rows)` from `crates/http/src/http/lists.rs`. A list that can grow
+  without bound comes in pages: it takes `cursor` and, where the caller
+  chooses the page size, `limit`, and answers `Page` with `next_cursor`,
+  which is `null` on the last page. Use `Page::from_rows` for a list ordered
+  by a key, and `OffsetQuery` with `offset_page` for one ordered by offset;
+  the cursor hides which. A search that posts its criteria keeps its page in
+  the body.
+- **Bodies.** Request and response bodies are typed structs that derive
+  `JsonSchema`, not `serde_json::Value`; the few bodies an extension defines
+  are listed in `FREE_FORM`. Two types with the same name need
+  `#[schemars(rename = "...")]`. A route that reads its body as bytes states
+  its media types in `RAW_BODIES`.
 
 ## Blueprint migration policy
 

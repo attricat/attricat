@@ -74,7 +74,7 @@ export type BrowserAuthorizationOutcome =
 
 export const exportStatusPath = '/api/export-status';
 export const recordExportStatusPath = (recordId: string) =>
-  `/api/v1/records/${uuidSegment(recordId)}/export-status`;
+  `/api/records/${uuidSegment(recordId)}/export-status`;
 
 /** Longest connection code a returning OAuth callback may name. */
 export const maximumConnectionCodeLength = 128;

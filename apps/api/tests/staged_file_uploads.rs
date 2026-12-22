@@ -103,7 +103,7 @@ async fn create_with_files(
     files: Value,
 ) -> reqwest::Response {
     client
-        .post(format!("{base_url}/v1/records"))
+        .post(format!("{base_url}/records"))
         .json(&json!({
             "blueprint": {"code": blueprint["blueprint"]["code"]},
             "values": [],
@@ -202,7 +202,7 @@ async fn a_batch_create_claims_staged_files_only_when_the_batch_commits(pool: Pg
     // staged for its uploader.
     let failed = expect_status(
         client
-            .post(format!("{base_url}/v1/records/batch"))
+            .post(format!("{base_url}/records/batch"))
             .json(&json!({"operations": [
                 create,
                 {"op": "create", "blueprint": {"code": "missing_blueprint"}},
@@ -225,7 +225,7 @@ async fn a_batch_create_claims_staged_files_only_when_the_batch_commits(pool: Pg
 
     let applied = expect_status(
         client
-            .post(format!("{base_url}/v1/records/batch"))
+            .post(format!("{base_url}/records/batch"))
             .json(&json!({"operations": [create]}))
             .send()
             .await
@@ -312,7 +312,7 @@ attributes:
     let preview = expect_status(
         client
             .post(format!(
-                "{base_url}/v1/records/{record_id}/blueprint-migration/preview"
+                "{base_url}/records/{record_id}/blueprint-migration/preview"
             ))
             .send()
             .await
@@ -589,7 +589,7 @@ async fn duplicating_a_record_whose_schema_requires_a_file_succeeds(pool: PgPool
     let copy = expect_status(
         client
             .post(format!(
-                "{base_url}/v1/records/{}/duplicate",
+                "{base_url}/records/{}/duplicate",
                 record["id"].as_str().unwrap()
             ))
             .send()
@@ -702,7 +702,7 @@ attributes:
     let preview = expect_status(
         client
             .post(format!(
-                "{base_url}/v1/records/{record_id}/blueprint-migration/preview"
+                "{base_url}/records/{record_id}/blueprint-migration/preview"
             ))
             .send()
             .await
@@ -717,7 +717,7 @@ attributes:
     let migrate = |files: Value| {
         client
             .post(format!(
-                "{base_url}/v1/records/{record_id}/blueprint-migration"
+                "{base_url}/records/{record_id}/blueprint-migration"
             ))
             .json(&json!({
                 "migration_id": preview["migration_id"],
@@ -830,7 +830,7 @@ async fn record_changes_say_when_a_file_is_no_longer_stored(pool: PgPool) {
     )
     .await;
 
-    assert_eq!(changes[0]["deleted_file_ids"], json!([file_id]));
+    assert_eq!(changes["items"][0]["deleted_file_ids"], json!([file_id]));
     server.abort();
 }
 
@@ -871,7 +871,7 @@ attributes:
     let file_id = stage_png(&client, &base_url, &blueprint, "image").await;
     let record = expect_status(
         client
-            .post(format!("{base_url}/v1/records"))
+            .post(format!("{base_url}/records"))
             .json(&json!({
                 "blueprint": {"code": "duplicate_readonly"},
                 "values": [
@@ -898,7 +898,7 @@ attributes:
     let copy = expect_status(
         client
             .post(format!(
-                "{base_url}/v1/records/{}/duplicate",
+                "{base_url}/records/{}/duplicate",
                 record["id"].as_str().unwrap()
             ))
             .send()

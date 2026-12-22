@@ -2,7 +2,7 @@ use clap::Subcommand;
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::cli::BeforeArgs;
+use crate::cli::CursorArgs;
 use crate::error::CliError;
 use crate::transport::{Api, segment, with_query};
 
@@ -12,7 +12,7 @@ pub(crate) enum CommentCommand {
     List {
         record_id: Uuid,
         #[command(flatten)]
-        before: BeforeArgs,
+        before: CursorArgs,
     },
     /// Comment on a record.
     Add {
@@ -67,5 +67,5 @@ pub(crate) async fn comment_command(
 }
 
 fn comments_path(record_id: Uuid) -> String {
-    format!("/v1/records/{}/comments", segment(record_id))
+    format!("/records/{}/comments", segment(record_id))
 }

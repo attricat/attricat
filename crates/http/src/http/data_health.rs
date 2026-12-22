@@ -1,6 +1,7 @@
 use super::{
     AppState, auth::ActiveWorkspace, error::ApiError, extractors::ApiQuery, openapi::JsonResponse,
 };
+use crate::http::lists::{Items, List};
 use crate::model::{
     BlueprintHealth, CompletenessHealth, ContextHealth, DataHealthSummary, FreshnessBand,
     RelationshipHealth, StorageHealth,
@@ -32,8 +33,8 @@ const READINESS_TIMEOUT: Duration = Duration::from_secs(2);
 pub(super) async fn background_processing_status(
     State(state): State<AppState>,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
-) -> Result<Json<Vec<crate::repository::BackgroundProcessingStatus>>, ApiError> {
-    Ok(Json(
+) -> Result<List<crate::repository::BackgroundProcessingStatus>, ApiError> {
+    Ok(List(
         state
             .repository
             .background_processing_status_for_workspace(workspace_id)
@@ -240,14 +241,19 @@ pub(super) async fn data_health_blueprints(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
     ApiQuery(query): ApiQuery<DataHealthQuery>,
-) -> Result<JsonResponse<Vec<BlueprintHealth>>, ApiError> {
+) -> Result<JsonResponse<Items<BlueprintHealth>>, ApiError> {
     let days = stale_after_days(query)?;
     cached_data_health(
         &state,
         &repository,
         workspace_id,
         format!("blueprints:{days}"),
-        repository.data_health_blueprints(days.into()),
+        async {
+            repository
+                .data_health_blueprints(days.into())
+                .await
+                .map(|items| Items { items })
+        },
     )
     .await
 }
@@ -255,13 +261,18 @@ pub(super) async fn data_health_freshness(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
-) -> Result<JsonResponse<Vec<FreshnessBand>>, ApiError> {
+) -> Result<JsonResponse<Items<FreshnessBand>>, ApiError> {
     cached_data_health(
         &state,
         &repository,
         workspace_id,
         "freshness".to_owned(),
-        repository.data_health_freshness(),
+        async {
+            repository
+                .data_health_freshness()
+                .await
+                .map(|items| Items { items })
+        },
     )
     .await
 }
@@ -269,13 +280,18 @@ pub(super) async fn data_health_completeness(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
-) -> Result<JsonResponse<Vec<CompletenessHealth>>, ApiError> {
+) -> Result<JsonResponse<Items<CompletenessHealth>>, ApiError> {
     cached_data_health(
         &state,
         &repository,
         workspace_id,
         "completeness".to_owned(),
-        repository.data_health_completeness(),
+        async {
+            repository
+                .data_health_completeness()
+                .await
+                .map(|items| Items { items })
+        },
     )
     .await
 }
@@ -283,13 +299,18 @@ pub(super) async fn data_health_contexts(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
-) -> Result<JsonResponse<Vec<ContextHealth>>, ApiError> {
+) -> Result<JsonResponse<Items<ContextHealth>>, ApiError> {
     cached_data_health(
         &state,
         &repository,
         workspace_id,
         "contexts".to_owned(),
-        repository.data_health_contexts(),
+        async {
+            repository
+                .data_health_contexts()
+                .await
+                .map(|items| Items { items })
+        },
     )
     .await
 }
@@ -297,13 +318,18 @@ pub(super) async fn data_health_relationships(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
-) -> Result<JsonResponse<Vec<RelationshipHealth>>, ApiError> {
+) -> Result<JsonResponse<Items<RelationshipHealth>>, ApiError> {
     cached_data_health(
         &state,
         &repository,
         workspace_id,
         "relationships".to_owned(),
-        repository.data_health_relationships(),
+        async {
+            repository
+                .data_health_relationships()
+                .await
+                .map(|items| Items { items })
+        },
     )
     .await
 }
@@ -311,13 +337,18 @@ pub(super) async fn data_health_storage(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
-) -> Result<JsonResponse<Vec<StorageHealth>>, ApiError> {
+) -> Result<JsonResponse<Items<StorageHealth>>, ApiError> {
     cached_data_health(
         &state,
         &repository,
         workspace_id,
         "storage".to_owned(),
-        repository.data_health_storage(),
+        async {
+            repository
+                .data_health_storage()
+                .await
+                .map(|items| Items { items })
+        },
     )
     .await
 }

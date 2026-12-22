@@ -69,226 +69,30 @@ password, cookie, CSRF, expiry, and revocation contract is documented in
 
 ## Routes
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `GET` | `/health`, `/health/live` | Process liveness only; dependencies are deliberately not probed. |
-| `GET` | `/health/ready` | Sanitized traffic-readiness check for PostgreSQL and required object storage. |
-| `GET` | `/system/health` | Report the running API version and the source branch and commit it was built from (`data_health.read`). |
-| `POST` | `/solution-packs/inspect` | Inspect an uploaded archive without applying it (`solution_packs.manage`); see [inspection](#solution-pack-plan-upload). |
-| `GET` | `/presentation-assets` | List immutable private asset metadata (`solution_packs.manage`; `limit` 1–100, `offset` 0–10000). Use IDs for explicit `--map-asset` reuse; direct creation is unavailable. |
-| `GET` | `/presentation-assets/{asset-id}` | Return same-workspace metadata only (`solution_packs.manage`); cross-workspace IDs return `404`. Use `acli presentation-asset get <uuid>`. |
-| `GET` | `/presentation-assets/{asset-id}/content` | Download integrity-verified normalized bytes with immutable private caching, a digest ETag, and restrictive content headers (`solution_packs.manage`); see [presentation assets](#presentation-assets). No create/update/delete endpoint exists. |
-| `POST` | `/solution-packs/plans` | Revalidate an uploaded archive and persist an immutable, workspace-scoped dry-run (`solution_packs.manage`). See [plan request and response](#solution-pack-plan-upload). |
-| `GET` | `/solution-packs/plans/{plan-id}` | Read a safe summary of an immutable plan in the authenticated workspace (`solution_packs.manage`). Cross-workspace IDs return `404`. |
-| `POST` | `/solution-packs/plans/{plan-id}/apply` | Start or resume one immutable application without a request body or choice flags (`solution_packs.manage`); see [apply semantics](#solution-pack-plan-upload). Refused in demo mode and demo workspaces. |
-| `GET` | `/solution-packs/applications?limit=25&offset=0` | List compact, bounded, workspace-scoped application provenance without mapping snapshots, steps, or normalized resource payloads (`solution_packs.manage`; limit 1–100, offset 0–10000). |
-| `GET` | `/solution-packs/applications/{application-id}` | Read safe application provenance and ordered step results (`solution_packs.manage`). Blueprint source, normalized resource payloads, archive bytes, and secrets are never returned. |
-| `GET` | `/solution-packs/catalog` | List the packs the official registry offers, with the version this server would install (or `null`), their prerequisites and whether each is installed, `has_icon`, and the pack's installed version (`solution_packs.manage`). `503 solution_pack_registry_unavailable` when the registry cannot be read. |
-| `GET` | `/solution-packs/catalog/{pack-id}/icon` | The SVG or PNG icon a listed pack names, read from the pack's repository like an extension's icon and cached for five minutes (`solution_packs.manage`). `404` when the pack is not listed or names no icon; `503 solution_pack_registry_unavailable` when the registry cannot be read. |
-| `POST` | `/solution-packs/installs` | Plan a registry pack and the prerequisites it still needs for review, without changing the workspace (`solution_packs.manage`). Body `{"pack_id", "prefixes"?: {pack_id: prefix}, "include_sample_data"?: bool}`; returns `201` with the install in state `review` and the first pack's `plan_id`. Refused in demo mode and demo workspaces. |
-| `GET` | `/solution-packs/installs` | List started installs, newest first (`solution_packs.manage`). |
-| `GET` | `/solution-packs/installs/{install-id}` | Read one install: `state` (`review`, `queued`, `running`, `completed`, `failed`), diagnostic, and each pack's `state`, `plan_id`, `application_id` and step progress. |
-| `POST` | `/solution-packs/installs/{install-id}/start` | Queue a reviewed or stopped install (`202`). A start of a review, or of an install paused with `solution_pack_install_review_needed`, accepts the plans shown so far. Refused in demo mode and demo workspaces. One install runs per workspace (`409 solution_pack_install_active`). |
-| `GET` | `/solution-packs/applications/{application-id}/undo?include_prerequisites=false` | Preview an undo: the packs removed and kept, the resources removed (`changed` when edited since), record counts, extensions that stay, `blockers`, and a `fingerprint` (`solution_packs.manage`). |
-| `POST` | `/solution-packs/applications/{application-id}/undo` | Undo with `{"fingerprint", "include_prerequisites"?}` from the preview, in one transaction. `409 solution_pack_undo_changed` when the preview no longer matches, `409 solution_pack_undo_blocked` with `details.blockers` while work outside the pack uses it, `409 solution_pack_already_undone`. Refused in demo mode and demo workspaces. See [Undo an installation](solution-packs.md#undo-an-installation). |
-| `POST` | `/solution-packs/applications/{application-id}/abandon` | Permanently abandon an unfinished application, with or without sample data, and scrub its staged inputs; already committed records remain ordinary workspace data (`solution_packs.manage`). |
-| `GET`, `POST` | `/solution-packs/applications/{application-id}/checks` | List bounded immutable setup-check history, or rerun the application's informational checks against current workspace state (`solution_packs.manage`). Check runs never mutate resources. |
-| `GET` | `/solution-packs/applications/{application-id}/checks/{run-id}` | Read one same-workspace immutable check run and its ordered results (`solution_packs.manage`). |
-| `GET`, `POST` | `/extension-registries` | List the built-in official source and workspace custom sources, or add a trusted GitHub source (`extensions.manage`). |
-| `DELETE` | `/extension-registries/{id}` | Remove one workspace custom source (`extensions.manage`). |
-| `GET` | `/extension-registries/discover` | Load extension metadata from configured trusted registry `registry.json` indexes (`extensions.read`). |
-| `GET` | `/extension-registries/updates` | Report installed registry extensions with a newer compatible version listed in a trusted index, without calling GitHub's release API (`extensions.read`). |
-| `GET` | `/extension-registries/extensions/{owner}/{repository}` | Resolve a repository listed in a current trusted index, returning its README and the non-draft, non-prerelease `.tar.zst` GitHub Release assets of the versions the index lists (`extensions.read`). |
-| `GET` | `/extension-registries/extensions/{owner}/{repository}/icon` | The SVG or PNG `icon` a current trusted index names for that repository, read from its default branch, at most 64 KiB, and served sandboxed; `404` when the entry names none (`extensions.read`). |
-| `GET`, `POST` | `/extensions` | List installed extensions or install a validated release the trusted index lists (`extensions.read` / `extensions.manage`). |
-| `POST` | `/extensions/sideload` | Install a local `.tar.zst` archive supplied as an `application/zstd` request body. The 32 MiB archive limit and normal package validation apply; installations start disabled (`extensions.manage`). |
-| `GET`, `DELETE` | `/extensions/{extension_id}` | Read an installation and its grants, or remove it (`extensions.read` / `extensions.manage`). Each grant has `destination` (the `host:port` approved with a private or configured host permission, otherwise `null`); `destinations` lists every host permission that needs an approved destination as `{host_permission_id, destination, private, host_from, approved}`, with the destination it reaches under the current configuration (`null` while the configuration names no usable origin). |
-| `GET` | `/extensions/{extension_id}/lifecycle` | `?before_time=&before_id=`: the installation's lifecycle records, newest first, 50 a page, as `{items, has_more}`; continue before the last item's `created_at` and `id` (`extensions.read`). |
-| `POST` | `/extensions/{extension_id}/upgrade`, `/enable`, `/disable`, `/quarantine` | Change the installed release or lifecycle state (`extensions.manage`). Every install, upgrade, configuration and lifecycle response is the complete installation that `GET /extensions` lists. |
-| `PUT` | `/extensions/{extension_id}/configure` | Update validated installation configuration (`extensions.manage`). |
-| `POST`; `DELETE` | `/extensions/{extension_id}/grants`; `/grants/{grant_kind}/{grant_id}` | Grant or revoke a declared extension permission (`extensions.manage`). The body is `{grant_kind, grant_id, destination?}`; a host permission that targets a private network or takes its host from configuration needs `destination`, exactly the `host:port` it reaches now (otherwise `422 extension_destination_mismatch`). Granting again with a new destination replaces the approval. |
-| `GET` | `/extensions/{extension_id}/{contribution_id}/artifact` | Fetch a validated client artifact for an enabled release, with a release-scoped ETag and `Cache-Control: private, no-cache`. |
-| `POST` | `/extensions/{extension_id}/{contribution_id}/storage/{release_id}` | Perform a bounded client-mediated extension storage operation. |
-| `POST` | `/extensions/{extension_id}/{contribution_id}/frame-failures` | Count a frame that could not start or stopped working, `{"kind": "start_failed" \| "stopped_working"}`, in `attricat_extension_frame_failures_total`. Only enabled, installed contributions are counted, which keeps the labels bounded; others get `not_found`. Returns `204`. |
-| `PUT` | `/workspace/extensions-mode` | Enable or disable extensions for the current workspace (`extensions.manage`). |
-| `GET` | `/workspace/extension-allowlist` | Read the extension allowlist the [operator](#operator-api) set for the workspace, `{"extension_ids": [...]}`, or `{"extension_ids": null}` without one (`extensions.manage`). Read-only to members. |
-| `GET`, `PUT` | `/workspace/extension-layout` | Read or replace the versioned, host-owned extension outlet layout (`extensions.manage`). Navigation layouts also contain a `promoted` stable-key list; built-ins cannot be referenced. |
-| `GET` | `/extensions/runtime` | Return enabled, client-safe extension contributions, their stable keys, host-computed display order, navigation group, and route target for host-owned navigation links (`records.read`). Pass a published record `blueprint_id` and `blueprint_version` together to overlay that revision's record-owned extension outlets while retaining global workspace rules. |
-| `GET`, `POST` | `/rules` | List rules, one item per rule with its current revision, `enabled` and the blueprint revisions it does not fit (`not_applicable`), or create a disabled rule for a blueprint and optional context (`rules.read` / `rules.manage`). See [Rules](rules.md#blueprint-revisions). |
-| `GET`, `PUT` | `/rules/{rule_id}` | Read one rule like the list, or save a changed definition as its new current revision; body `{definition, accept_existing_violations?}` (`rules.read` / `rules.manage`). |
-| `GET` | `/rules/{rule_id}/revisions`, `/rules/{rule_id}/revisions/{version}` | The rule's changelog, newest first, or one revision, with `created_by_user_id` (`rules.read`). |
-| `POST` | `/rules/validate` | Run the save checks of `POST /rules` on a rule YAML definition, the blueprint's latest published revision and optional context, without storing it (`rules.manage`). |
-| `POST` | `/rules/{rule_id}/run-now` | Enqueue an idempotent bounded manual or dry run of the current revision (`rules.manage`). A normal run needs the rule enabled; a dry run may send an unsaved `definition`. |
-| `POST` | `/rules/{rule_id}/enable`, `/rules/{rule_id}/disable` | Switch the rule (`rules.manage`). `/enable` takes an optional body `{ "accept_existing_violations": true }`; an enforcing rule first needs a completed full dry run of its definition. See [Rules](rules.md#dry-run-gate). |
-| `GET` | `/rule-runs`, `/rule-findings` | Read run diagnostics and active/resolved findings (`rules.read`). Both accept `record_id` to list one record's runs or findings, and `limit`/`offset` pages with an `x-next-offset` header. `/rule-findings` also accepts `unresolved=true` and narrows by `rule_id`, `blueprint_id`, `context_id`, `severity` (`info`, `warning`, `error`, `critical`) and `state` (`open`, `acknowledged`, `resolved`). A run's `truncated` is `true` when it stopped at its candidate cap with candidates left; `candidates_skipped` counts records on a blueprint revision the rule does not fit, and `definition_hash` names the definition it evaluated. |
-| `GET` | `/rule-findings/count` | `{count}` of open and acknowledged findings, optionally of one `record_id` (`rules.read`). |
-| `POST` | `/rule-findings/recheck` | Re-check one record against every enabled rule of its blueprint with idempotent record-scoped runs; body `{record_id, idempotency_key}`, returns `202 {run_ids}` (`rules.manage`). |
-| `GET` | `/v1/records/{record_id}/export-status` | Every export extension's status of one record (`statuses`) and the enabled export destinations (`destinations`) (`records.read`). See [Export platform](extensions.md#per-record-export-status). |
-| `GET` | `/export-status` | Export status counts per extension, connection and status, with the enabled destinations (`data_health.read`). |
-| `GET` | `/extensions/{extension_id}/export-status` | One extension's status counts, a page of its mappings (`?connection=&status=&after=&limit=`, up to 100) and its recent rejected or exhausted handler deliveries (`extensions.read` and a workspace-wide `records.read` grant). |
-| `GET` | `/extensions/{extension_id}/failures/runs` | `?before_time=&before_id=`: the extension's dead-lettered runs, runs waiting to retry, and completed runs whose `progress.outcome.failed` is above zero, newest first, 50 a page, as `{items, has_more}`; continue before the last item's `updated_at` and `id`. Each item is `{id, extension_id, operation_id, state, scheduled, attempts, error_code, error_message, failed_records, updated_at}`, where `state` is `failed`, `retrying` or `completed_with_failures`. A typed failure's own code and text message are shown, other diagnostics whole, with the extension's secret values replaced; a completed run shows its failed record count and the first failed record's message from `progress.results` (`extensions.read` and a workspace-wide `records.read` grant). |
-| `GET` | `/extensions/{extension_id}/failures/deliveries` | `?before_time=&before_id=&before_handler=`: the event deliveries the extension's handlers rejected or gave up on, newest first, 50 a page, as `{items, has_more}`; continue before the last item's `updated_at`, `event_id` and `handler_id`. Each item names its `extension_id` (`extensions.read` and a workspace-wide `records.read` grant). |
-| `GET` | `/extension-failures/runs` | Like `/extensions/{extension_id}/failures/runs`, for every installed extension (`extensions.read` and a workspace-wide `records.read` grant). |
-| `GET` | `/extension-failures/deliveries` | `?before_time=&before_id=&before_extension=&before_handler=`: like `/extensions/{extension_id}/failures/deliveries`, for every installed extension; continue before the last item's `updated_at`, `event_id`, `extension_id` and `handler_id` (`extensions.read` and a workspace-wide `records.read` grant). |
-| `POST` | `/extensions/{extension_id}/export-status/retry` | `{connection?, record_ids? \| status?, run?, idempotency_key?}`: set up to 1,000 mappings to `pending`, emit `export.retry_requested.v1` to that extension, and with `run: true` resync just those records on its export jobs for the connection. Returns `{record_ids, run_ids, job_errors}`; a job that cannot resync is listed in `job_errors` as `{job_id, code, message, details}` rather than failing the retry (`extensions.manage` and a workspace-wide `records.read` grant; `404` unless the extension is installed with `exports.mappings`). |
-| `GET`, `POST` | `/extensions/{extension_id}/connections` | List an extension's credential connections without secrets, or create one (`extensions.read` / `extensions.manage`). Secrets are write-only. |
-| `PATCH`, `DELETE` | `/extensions/{extension_id}/connections/{connection}` | Rename, change the token URL, device authorization URL, scope (an empty string clears it) or parameters, replace a client secret or refresh token, or delete a connection with its credentials; its mappings stay for a connection re-created under the same name (`extensions.manage`). |
-| `POST` | `/extensions/{extension_id}/connections/{connection}/device-authorization`, `/device-authorization/poll`, `/authorization-code`, `/test` | Start or poll the device authorization grant, exchange an authorization code an operator copied (`{code, redirect_uri, code_verifier?}`), or obtain a token to test the connection (`extensions.manage`). |
-| `GET`; `PUT`, `DELETE` | `/extensions/{extension_id}/host-permission-budgets`; `/host-permission-budgets/{host_permission_id}` | List declared and lowered request budgets, or lower one (`{requests, per_seconds}`, never above the declared rate) or reset it (`extensions.read` / `extensions.manage`). |
-| `POST` | `/extensions/{extension_id}/exports/{export_id}/preview` | `{record_id, connection?}`: the destination payload and issues the export's preview command returns for one record, without pushing (`records.write` and a workspace-wide `records.read`; `connection` must be of the export's kind). |
-| `POST` | `/blueprint-connector-jobs/{id}/resync` | `{idempotency_key, record_ids? \| status?}`: re-export every published record of an export job, or the given records, or those with an export status on the job's connection; more than 10,000 such records is a `422` (`extensions.manage`). |
-| `GET` | `/public/extension-files/{token}` | Serve a file through an extension-issued public link while it is live and the extension still holds `attricat.files.public_links` and `attricat.files.read`. No session; the token is the credential. |
-| `GET`, `POST` | `/extensions/{extension_id}/webhook-endpoints` | List an extension's webhook endpoints, with `last_request_at` and `last_reply_status` and never their URLs (`extensions.read`), or create one, `{webhook, endpoint}`, for a webhook the installed release declares (`extensions.manage`). Creation returns `201` with the endpoint, its `path` and, when `EXTENSION_WEBHOOK_BASE_URL` is set, its `url`; neither can be shown again. A taken endpoint name is `409 code_taken` with resource `webhook_endpoint`; an installation has at most 64 endpoints. See [Inbound webhooks](extensions.md#inbound-webhooks-attricathost-12). |
-| `POST`; `DELETE` | `/extensions/{extension_id}/webhook-endpoints/{endpoint}/rotate`; `/extensions/{extension_id}/webhook-endpoints/{endpoint}` | Issue a new URL for an endpoint, returned once like on creation, so the previous one stops working at once; or delete the endpoint (`204`). Payloads it already kept are still delivered (`extensions.manage`). |
-| `GET`, `POST` | `/public/extension-webhooks/{token}` | Let the extension's component answer a webhook request. No session; the token is the credential and the component checks the sender. An unknown token is `404 not_found`; an installation that is not enabled, lacks the `webhooks.receive` grant or no longer declares the webhook is `503 service_unavailable`; a body over the webhook's `max_body_bytes` is `413 payload_too_large`; more than 600 requests a minute to one endpoint is `429 rate_limited`; a component failure is `500 internal_error`. Otherwise the component's reply is returned as it is, with `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` and `text/plain` unless it set a content type. |
-| `POST` | `/extensions/{extension_id}/{contribution_id}/command` | Validate a bounded, manifest-declared client-mediated extension command against the enabled exact release and grants (`records.write`). Optional `locale`, `format_locale` and `time_zone` describe how the caller reads the app; the component reads them through the 1.4 `viewer` import. |
-| `POST` | `/extensions/{extension_id}/{contribution_id}/operations` | Start an interactive extension operation from a selection-aware contribution for the signed-in user. The body is `{release_id, operation_id, input, idempotency_key, selection: {blueprint_id, blueprint_version, context_id, record_ids}}`; every record must be saved, belong to the one revision, and be readable by the caller, otherwise the whole request is rejected. A retried identical request returns the same `run_id`; reusing the key with different input or selection returns `409 idempotency_key_reused`. |
-| `GET` | `/extension-runs` | List the signed-in user's 50 most recent interactive extension runs, optionally filtered by `extension_id`. Runs with a selected record the user can no longer read are omitted. Inputs, configuration and checkpoints are never returned. Every run response, here and on the routes below, includes `initiated_by_me`, which is `true` when the signed-in user started the run. |
-| `GET`; `POST` | `/extension-runs/{run_id}`; `/extension-runs/{run_id}/cancel` | Read or cancel (`204`) one interactive run. Reading is available to the initiator while they can still read every selected record, and to `extensions.manage` operators; the initiator can always cancel their own run. Other users receive `404`. With `?scope=own`, which extension frames always send, an operator gets no wider access: the request addresses only runs the caller started. |
-| `GET` | `/extension-runs/{run_id}/artifacts/{artifact_id}/download` | Download a finalized output of a completed, unexpired interactive run, with the same access rule as the run, including `?scope=own`. Outputs are attachments named by the extension and expire 30 days after completion. |
-| `GET`, `POST` | `/extensions/{extension_id}/annotation-namespace` | Inventory an extension's annotation namespace, or explicitly adopt pre-existing annotations under that name for an installed extension (`extensions.read` / `extensions.manage`). |
-| `POST` | `/extensions/{extension_id}/annotation-namespace/records/{record_id}` | Operator repair or cleanup of one claimed namespace on a record using the extension annotation patch shape (`extensions.manage` and `records.write` on the record). |
-| `POST` | `/auth/discover` | Resolve a normalized workspace identifier and return its display `name` and sign-in methods; rate-limited and intentionally minimal. The name is public to anyone who knows the identifier, as the sign-in page shows it. |
-| `GET` | `/client-config` | Public settings the web app loads before it renders: `default_language` (`en`, `pl` or `null`, from `ATTRICAT_DEFAULT_LANGUAGE`) and `sign_in_workspace` (the bootstrap sign-in identifier when `ATTRICAT_SINGLE_WORKSPACE` or demo mode is on, otherwise `null`), `faro` (browser telemetry, or `null`) `web_url` (the origin from `ATTRICAT_WEB_URL`, or `null`) and `billing_url` (`ATTRICAT_BILLING_URL` with its `{workspace_id}` placeholder, or `null`). |
-| `GET` | `/auth/sample-logins` | Return the sample accounts, their shared password and the workspace identifier when `ATTRICAT_SAMPLE_ACCOUNTS` or `ATTRICAT_DEMO_MODE` is on, otherwise `null`. With `?login_identifier=`, return them only for that workspace: the deployment's when the identifier is theirs, otherwise those of a [demo workspace](demo-workspaces.md#sample-accounts) with sample accounts (`demo: true`), otherwise `null`. Demo mode and demo workspaces also reject password reset and member, role-grant, ownership, invitation and user-creation changes with `403 disabled_in_demo`; see [Demo workspaces](demo-workspaces.md). |
-| `POST` | `/auth/login` | Sign in with `email` and `password`. An optional `login_identifier` names the workspace; without it the account's only workspace is used, or the next step offers its workspaces. An optional `invitation_secret` accepts that workspace's invitation in the same step, for someone not yet a member. Returns the session, or `{ "sign_in_step": "two_step" \| "choose_workspace", "ticket", "expires_at" }` (with `workspaces` for a choice). Wrong or unknown credentials and unknown identifiers return the same `401 invalid_credentials`. See [Workspace sign-in routing](authentication.md#workspace-sign-in-routing) and [Sign-in throttling](authentication.md#sign-in-throttling). |
-| `POST` | `/auth/login/two-step` | `{ "ticket", "code" }`: an authenticator or recovery code for a sign-in that asked for one. Returns the session or the workspace choice; `422 two_step_code_invalid`, or `410 sign_in_expired` once the ticket is spent, expired or out of tries. |
-| `POST` | `/auth/login/workspace` | `{ "ticket", "workspace_id" }`: the workspace an authenticated sign-in enters. `404` for a workspace the account is not in, `410 sign_in_expired` for a spent ticket. |
-| `GET` | `/auth/workspaces` | The signed-in account's active workspaces, with `current` and `switchable`. Browser sessions only. |
-| `POST` | `/auth/workspaces/switch` | `{ "workspace_id" }`: move this password session to another of the account's workspaces, returning the new session with new cookies; the sign-in's age carries over. `404` for a workspace the account is not in, `409 workspace_switch_requires_sign_in` for single-sign-on sessions or workspaces that restrict passwords. See [Switching workspaces](authentication.md#switching-workspaces). |
-| `GET` | `/auth/two-step` | The account's two-step login: `available`, `enabled`, `recovery_codes_remaining`, `required`. |
-| `POST` | `/auth/two-step/totp` | Start setting up an authenticator: returns `secret` and `otpauth_uri`. Browser sessions with account authority. |
-| `POST` | `/auth/two-step/totp/confirm` | `{ "code" }`: turn two-step login on; returns the ten `recovery_codes`, shown once. |
-| `POST` | `/auth/two-step/recovery-codes` | `{ "code" }`: replace the recovery codes. |
-| `POST` | `/auth/two-step/disable` | `{ "code", "password" }`: turn two-step login off; `409 two_step_required` while a workspace of the account requires it. Returns `204`. |
-| `POST` | `/auth/two-step/verify` | `{ "code" }`: prove the second step for this session, in a workspace that requires it; returns the session payload. See [Two-step login](authentication.md#two-step-login). |
-| `GET`, `PUT` | `/workspace/two-step-requirement` | Read or set `{ "required" }`, whether every member signing in with a password needs two-step login (`workspace.manage`; setting it needs an active owner, and turning it on needs that owner to use two-step login, `409 two_step_not_enabled` otherwise). Returns `required` and `members_without_two_step`. |
-| `POST` | `/auth/password-reset` | Request a password-reset message for a local account. |
-| `POST` | `/auth/password-reset/inspect` | Return `{ "email" }` of the account a usable password-reset secret would change, without consuming it; `422 password_reset_invalid` otherwise. |
-| `POST` | `/auth/password-reset/confirm` | Consume a password-reset secret and set a new password. |
-| `PATCH` | `/auth/preferences` | Change the authenticated user's display preferences and return the updated session payload: `time_zone` (IANA name), `language` (`en` or `pl`), `color_mode` (`light` or `dark`) and `format_locale` (BCP 47 locale for number formatting, such as `pl-PL`). A field left out keeps its value and `null` clears it; unknown values return `422`. See [User preferences](authentication.md#user-preferences). Use `acli auth preferences`. |
-| `POST` | `/auth/password` | Change the signed-in account's password with `{ "current_password", "new_password" }`. Browser sessions only. Wrong current passwords count toward a limit of the account's own (`429 rate_limited`) and return `422 current_password_incorrect`; an equal new password returns `422 password_unchanged`, and the password policy codes apply. One transaction bumps the credential and security versions, revokes every browser session and unused lifecycle token of the account, and issues the replacement session it returns with new cookies. Personal API tokens keep working. A "password changed" email follows. `403 password_not_available` without a usable local password; `403 disabled_in_demo` in demo mode. The session payload's `password_change_available` reports whether the profile should offer it. |
-| `POST` | `/auth/account/delete` | Erase the signed-in person's own account in every workspace, with `{ "current_password" }` when the account has a password it may use here. Browser sessions only, under the rule for [account-wide changes](authentication.md#account-wide-changes) (`403 account_change_refused`). Wrong passwords count toward the limit of password changes (`429 rate_limited`) and return `422 current_password_incorrect`. `409 account_billing_contact` while the account's address is a workspace's billing contact, and `409 account_sole_owner` while the account is the only active owner of a workspace; `403 disabled_in_demo` for a demo account or in a demo workspace. Returns `204` and clears the session cookies. See [Deleting an account](authentication.md#deleting-an-account). |
-| `PUT` | `/auth/display-name` | Change the authenticated user's display name, `{ "display_name": "Ada Lovelace" }`, and return the updated session payload. Names are 2–64 letters, digits, and spaces with no leading or trailing space; others return `422`. Use `acli auth display-name`. |
-| `DELETE` | `/auth/display-name` | Remove the authenticated user's display name, so people see their email, and return the updated session payload. |
-| `PUT`, `DELETE` | `/auth/avatar` | Upload (multipart `file`, PNG or JPEG) or remove the caller's avatar in the active workspace. Upload returns `201` with `{ "file_id", "status" }`; the file worker produces the square `avatar` variant. See [Avatars](authentication.md#avatars). |
-| `POST` | `/onboarding/complete` | Complete the public onboarding flow with its verified invitation or lifecycle secret. |
-| `GET` | `/metrics` | Scrape Prometheus service metrics (`Authorization: Bearer`, the `api_metrics_token` secret). |
-| `GET` | `/audit-events` | List workspace audit evidence (`audit.read`). |
-| `GET` | `/event-deliveries/dead-letters` | List terminal event-handler deliveries for the active workspace (`roles.manage`). |
-| `POST` | `/event-deliveries/{consumer_id}/{event_id}/replay` | Reactivate one terminal delivery as pending; it preserves the event and attempts (`roles.manage`). |
-| `GET` | `/workspace/roles` | List fixed and workspace-local roles with permissions (`roles.manage`). |
-| `GET`, `PUT` | `/workspace/navigation` | Read or replace configured workspace navigation (`workspace_navigation.manage`): an object with `explore_navigation` and `sections`. Each `explore_navigation` entry has a `blueprint_code`, optional `visible_to_role_codes`, and an optional `section` naming one of `sections`. `sections` lists section labels in sidebar order, including sections without shortcuts; each label is 1–64 characters, unique, without surrounding whitespace, and may contain lexicon references. An invalid, duplicate or undeclared label returns `422 invalid_input`. `PUT` may omit `sections` when no entry has a section. |
-| `GET`, `PATCH` | `/workspace/tag-colors` | Read (`records.read`) or change (`tag_colors.manage`) record system tag colors, stored in `workspaces.settings.tag_colors` as overrides of the Core defaults; `PATCH` takes `{"set": {tag: color}, "reset": [tag]}` under a row lock, so concurrent changes to different tags both apply. |
-| `POST` | `/workspace/catalog-reset` | Return the workspace's catalog to that of a new workspace (`workspace.manage`); see [Start over](solution-packs.md#start-over). Takes `{"dry_run": bool, "confirm": login_identifier}`: `confirm` must equal the workspace's login identifier (`catalog_reset_not_confirmed` otherwise) unless `dry_run`, which rolls the deletes back. Without `ATTRICAT_SETUP_MODE` only the dry run is allowed (`403 setup_mode_required`). Returns `{"dry_run", "deleted": {table: rows}, "updated": {table: rows}}`; one transaction, recorded as the first event of the new audit log. |
-| `GET`, `POST` | `/workspace/exports` | List the workspace's 20 most recent [exports](#workspace-exports), newest first, or start one (`workspace.manage`). |
-| `GET` | `/workspace/exports/{workspace_export_id}` | One export and its progress (`workspace.manage`). |
-| `GET` | `/workspace/exports/{workspace_export_id}/download` | Stream a finished export's ZIP archive, with `Range` support (`workspace.manage`). |
-| `GET`, `PUT` | `/workspace/agent-settings` | Read or replace how agent bulk value edits are approved (`agents.manage`): `bulk_edits` is `per_proposal` (default; one approval per `bulk_set_record_values` proposal) or `per_record` (the tool is not offered), and `bulk_edit_max_records` (1–5000, default 500) bounds one proposal. Out-of-range values return `422 invalid_input`. |
-| `GET` | `/workspace/agent-usage` | The agent's [usage](#agent-usage-and-budget) in one month (`agents.manage`). `?month=YYYY-MM` picks a UTC calendar month, the current one by default; another form returns `422 invalid_input`. |
-| `GET` | `/workspace/navigation/sidebar` | Read the caller-visible shortcuts in sidebar order, each with `blueprint_code`, `blueprint_name` and its `section` when it has one: shortcuts without a section first, then each section in its configured order. Sections without visible shortcuts are left out. While the workspace has no shortcuts configured, this lists every published record blueprint the caller can read, by name, leaving out archived blueprints and those with `views.explorer.listed: false`. |
-| `POST` | `/workspace/roles` | Create a workspace-local role. |
-| `PUT` | `/workspace/roles/{role_id}` | Update a workspace-local role. Fixed roles are immutable. |
-| `POST` | `/workspace/roles/{role_id}/duplicate` | Duplicate a fixed or local role as a custom role. |
-| `POST` | `/workspace/roles/{role_id}/retire` | Retire a custom role, optionally replacing its grants. `owner` is accepted as the replacement only for an active owner and only when every reassigned grant is workspace-scoped. |
-| `GET` | `/workspace/permissions` | List permissions available for custom roles (`roles.manage`). |
-| `GET` | `/workspace/assignable-roles` | List roles available to member and invitation management (`members.manage`). |
-| `GET` | `/workspace/token-permissions` | List the caller's permissions available to personal-token management (`tokens.manage`). |
-| `GET` | `/workspace/grant-targets/{scope_type}` | List workspace-owned grant targets for a scope (`members.manage`); ownership is checked again when granting. |
-| `GET` | `/workspace/members` | List members and additive grants (`members.manage`). |
-| `PUT` | `/workspace/members/{member_id}` | Set member state to `active` or `inactive`. |
-| `POST` | `/workspace/members/{member_id}/grants` | Add a role grant at one requested scope. |
-| `DELETE` | `/workspace/members/{member_id}/grants/{grant_id}` | Revoke a role grant. |
-| `POST` | `/workspace/members/{member_id}/transfer-ownership` | Transfer ownership to an active member (owner only). |
-| `GET` | `/directory` | Users and teams that [assignment attributes](blueprints.md#user-or-team-assignments) can reference (`records.read`). |
-| `GET` | `/directory/users/{user_id}` | One workspace member's profile with their teams (`records.read`). |
-| `GET`, `POST` | `/workspace/teams` | List or create [teams](#teams) (`members.manage`). |
-| `PATCH`, `DELETE` | `/workspace/teams/{team_id}` | Rename a team or replace its members; delete it (`members.manage`). |
-| `GET`, `POST` | `/workspace/invitations` | List or create expiring email invitations. |
-| `POST` | `/workspace/users` | Create a workspace user and membership (`members.manage`). |
-| `DELETE` | `/workspace/invitations/{invitation_id}` | Revoke a pending invitation. |
-| `POST` | `/workspace/invitations/accept` | Accept `{ "secret": "cat_inv_..." }` as the verified intended account. |
-| `GET`, `POST` | `/personal-access-tokens` | List or issue a personal token; creation returns its secret exactly once. |
-| `DELETE` | `/personal-access-tokens/{token_id}` | Revoke a personal token. |
-| `POST` | `/workflows/validate` | Strictly validate and compile a workflow YAML definition without persisting it, running every save check including trigger blueprint scope (`workflows.manage`). |
-| `GET`, `POST` | `/workflows` | List workflow families/revisions or create the first draft (`workflows.read` / `workflows.manage`). |
-| `GET`, `POST` | `/workflows/{id}/versions` | List immutable revisions or create the next draft. |
-| `GET` | `/workflows/{id}`, `/workflows/{id}/versions/{version}` | Read the latest or exact workflow revision. |
-| `POST` | `/workflows/{id}/versions/{version}/publish`, `/enable`; `/workflows/{id}/disable` | Publish, enable an exact published revision, or disable it. |
-| `GET` | `/blueprints` | List published record blueprints. |
-| `GET` | `/blueprints/catalogue` | List blueprint families and revisions, archived ones included, each with `archived_at`. |
-| `POST` | `/blueprints` | Create the first draft revision from YAML. |
-| `GET`, `POST` | `/blueprints/{id}/versions` | List revisions or create the next draft. |
-| `POST` | `/blueprints/validate`, `/blueprints/{id}/versions/validate` | Run the create (or next-draft) path in a transaction that is rolled back, returning the would-be blueprint and attributes or the same error a save would return (`blueprints.write`). Nothing is stored, audited, or emitted. |
-| `POST` | `/reusable-attributes/validate`, `/reusable-attributes/{id}/versions/validate` | The same for a reusable attribute definition or its next revision (`blueprints.write`). |
-| `GET` | `/blueprints/{id}` | Read the highest published revision. |
-| `GET` | `/blueprints/{id}/versions/{version}` | Read an exact revision, including drafts. |
-| `POST` | `/blueprints/{id}/versions/{version}/publish` | Publish a draft revision. Refused with `blueprint_archived` (`details.blueprint`) when the revision relates to or owns an archived blueprint. |
-| `POST` | `/blueprints/{id}/archive`, `/blueprints/{id}/restore` | Archive or restore a record blueprint family (`blueprints.publish`), returning the listing with `archived_at`. Archived blueprints are left out of `GET /blueprints` unless `include_archived=true`, and every record insert refuses them with `blueprint_archived`; existing records stay writable. Archiving refuses with `blueprint_in_use` (`details.blueprints`) while another non-archived blueprint's latest published revision relates to it or owns it. |
-| `GET` | `/blueprints/{id}/sequences` | List the counters of the family's [generated attributes](blueprints.md#generated-values): `[{attribute_code, period, next_value, updated_at}]`. `next_value` is the number the next record receives; counters no record has used yet are listed at their `start` with `updated_at: null`. |
-| `POST` | `/blueprints/{id}/sequences/{attribute_code}/advance` | Raise a counter with `{ "next_value", "period"? }` (`blueprints.publish`). `period` defaults to the current one (`""`, `2026`, `2026-10` or `2026-10-27` by the attribute's `reset`). Returns `{attribute_code, period, previous, next_value}` and records it in the audit event. A lower value fails with `409 generated_sequence_not_raised`; an equal one changes nothing. |
-| `GET` | `/blueprints/by-code/{code}` | Read the highest published revision by code. |
-| `GET` | `/blueprints/by-code/{code}/versions/{version}` | Read an exact revision by code. |
-| `GET` | `/blueprints/by-code/{code}/incoming-relationships` | List the published record blueprints whose relationships target `code`, as `{ items: [{ blueprint, fields }] }` sorted by code: the reverse hops a search of `code` can start with (one needs exactly one field, or the one named `owned_by`). `owned_by` is the field an [`owned_records`](blueprint-relationships.md#owned-records) attribute of `code` names as its `back_link`, else `null`. |
-| `GET`, `POST` | `/contexts` | List or create contexts. |
-| `GET` | `/contexts/{code}` | Read a context. |
-| `PUT`, `DELETE` | `/contexts/id/{id}` | Update or delete a context. Deletion is rejected while the context has values, child contexts, or a pending or running interactive extension run. |
-| `GET` | `/records` | Browse relationship targets. |
-| `GET`, `DELETE` | `/records/{id}` | Read or soft-delete a record. Deleting soft-deletes its [owned records](blueprint-relationships.md#owned-records) first, deepest first, in the same transaction; one that cannot be deleted aborts the whole delete. |
-| `GET` | `/records/{id}/preview` | Read direct contextual preview values. |
-| `POST` | `/v1/records/{id}/incoming-relationships` | Browse active incoming relationship edges. |
-| `GET` | `/records/{id}/hierarchy` | Read the configured relationship hierarchy for a record. |
-| `GET` | `/records/{id}/changes` | Read record audit changes. |
-| `GET` | `/records/{id}/values/history` | Read retained attribute-value history. |
-| `GET` | `/v1/records/{id}/movements` | Read the movements that changed a record's balances, in order ([movement history](movements.md#movement-history)). |
-| `POST` | `/records/{id}/values/history/{history_id}/restore` | Restore one retained value-history entry. |
-| `GET` | `/records/{id}/resolved-preview` | Resolve values through a requested context's ancestors. |
-| `POST` | `/records/{id}/values` | Append value history. |
-| `GET` | `/records/{id}/values/current` | Read current direct values and edges. |
-| `POST` | `/records/{id}/relationships/replace` | Replace relationship target sets. |
-| `POST` | `/records/{id}/relationships/remove` | Remove relationship targets. |
-| `POST` | `/v1/records/search` | Search a selected blueprint across published revisions by default, or one explicit revision; supports text queries, validated filters, facets, and sorting. |
-| `GET` | `/v1/records/reusable-attributes?blueprint=<code>` | Reusable attributes the Explorer filter picker offers (`records.read`): per qualified code, the revision the search filter resolver picks on the blueprint's current-version records (newest searchable), kept when it is also `facetable`. Returns reusable attribute revisions; filters name them `namespace:code`. |
-| `POST` | `/v1/records/labels` | Display labels for `{"record_ids": [...]}` (1–100 IDs): `{"items": [{"id", "blueprint_code", "display"}]}`, with `display` per context code. Only live records the caller may read are returned; other IDs are omitted. |
-| `POST` | `/v1/records` | Create a record atomically with form values, optional staged `files`, and optional system annotations; see [Files on create](#files-on-create). |
-| `POST` | `/v1/records/batch` | Apply create, update, and delete operations to several records in one transaction; see [Record batches](#record-batches). |
-| `POST` | `/v1/records/export?separator=<separator>` | Every record a `/v1/records/search` body finds, as CSV in the format imports read (`records.read`); see [CSV import and export](#csv-import-and-export). |
-| `GET` | `/v1/record-import-options?blueprint=<code>` | What a CSV import mapping into the blueprint may use: attributes, contexts, unique keys. |
-| `GET`, `POST` | `/v1/record-imports` | List your recent imports (`?blueprint=<code>`), or upload a CSV file (`?blueprint=<code>&file_name=<name>`, raw body); see [CSV import and export](#csv-import-and-export). |
-| `GET` | `/v1/record-imports/{id}` | Read one of your imports with its progress and issues. |
-| `POST` | `/v1/record-imports/{id}/preview` | Check every row with a mapping, writing nothing. |
-| `POST` | `/v1/record-imports/{id}/start` | Import the checked rows. |
-| `POST` | `/v1/record-imports/{id}/cancel` | Stop an import and drop its file. |
-| `GET`, `PUT` | `/v1/records/{id}` | Read or update a record form atomically, including optional system annotations. `GET ?include=owned_records` adds the owned records; see [Owned records in a record read](#owned-records-in-a-record-read). |
-| `POST` | `/v1/records/{id}/duplicate` | Create a copy on the source's blueprint revision, with the records it owns; see [Record duplication](#record-duplication). |
-| `GET` | `/v1/records/{id}/duplicate/preview` | Count the owned records a duplicate would copy along with the record; `422 duplicate_disabled` when the record cannot be duplicated. |
-| `POST` | `/v1/records/{id}/blueprint-migration/preview` | Assess migration to the highest published revision. An issue about a stored value carries that value's `context_id`. |
-| `POST` | `/v1/records/{id}/blueprint-migration` | Migrate a record to that revision. `discard_attributes` archives an attribute in every context; `remove_values` (`attribute_code`, `context_id`) archives it in one; `files` claims staged uploads as in [Files on create](#files-on-create), so a newly required file can be supplied. |
-| `GET`, `POST` | `/v1/records/{id}/publications` | List channel publication status or publish to `{ "context_id": "…" }`. |
-| `POST` | `/v1/records/{id}/publications/unpublish` | Unpublish from `{ "context_id": "…" }`. |
-| `POST` | `/v1/records/{id}/publications/publish-all` | Publish atomically to every enabled channel. |
-| `GET` | `/v1/records/{id}/status-transitions` | Declared status edges from the saved status in `?context_id=`, whether the caller may take each, and `unmet` transition conditions and enforcing rules (`denial_code` `transition_conditions_unmet`). See [status control](status-control.md#controlled-records). |
-| `GET` | `/v1/records/{id}/approvals` | Approval decisions with content digests and void reasons, newest first, 20 per page. Returns `{"items","has_more"}`; continue with `before_time` (`approved_at`) and `before_id` of the last item. |
-| `GET` | `/v1/records/{id}/retention-holds` | Retention holds on the record's files, newest first, 20 per page. Returns `{"items","has_more"}`; continue with `before_time` (`created_at`) and `before_id` of the last item. |
-| `GET`, `POST` | `/files/{id}/retention-holds` | List holds, or place an explicit hold (`files.hold`). |
-| `POST` | `/v1/records/{id}/status-unlock` | Leave a locking status for any option of it, outside the declared transitions (`records.unlock`, held by owners and administrators). Body: `attribute_code`, optional `context_id`, `to`, `expected_updated_at`. See [status control](status-control.md#locks). |
-| `POST` | `/files/{id}/retention-holds/{hold_id}/release` | Release an explicit hold early (`files.hold`). |
-| `GET` | `/v1/records/{id}/publications/readiness` | Evaluate each enabled channel's required checks without publishing: `[{ "context_id", "context_code", "ready", "violations" }]`. |
-| `GET`, `PUT` | `/publication-channels`, `/publication-channels/{context_id}` | List channel contexts or update one with `{ "enabled": true, "required_rule_codes": ["has-sku"], "require_valid_record": true }`. The two check fields are optional; omitting one keeps its current value. |
-| `POST` | `/records/{record_id}/file-attributes/{attribute_code}/uploads` | Stream one or more multipart file parts to a file attribute. |
-| `POST` | `/blueprints/{blueprint_id}/file-attributes/{attribute_code}/staged-uploads` | Stage files for a file attribute before the record exists (`records.write`); see [Files on create](#files-on-create). |
-| `GET` | `/files/{file_id}` | Read safe file metadata and generated variant metadata. |
-| `GET` | `/files/{file_id}/download` | Download the original through the API, with one safe byte range. |
-| `GET` | `/files/{file_id}/variants/{kind}/download` | Download a ready generated variant through the API. |
-| `GET` | `/data-health/summary` | Read aggregate data-health metrics. |
-| `GET` | `/data-health/background-processing` | Read workspace-scoped API task queue counts and lag (`data_health.read`). |
-| `GET` | `/data-health/blueprints` | Read blueprint health metrics. |
-| `GET` | `/data-health/freshness` | Read value freshness metrics. |
-| `GET` | `/data-health/completeness` | Read completeness metrics. |
-| `GET` | `/data-health/contexts` | Read context metrics. |
-| `GET` | `/data-health/relationships` | Read relationship metrics. |
-| `GET` | `/data-health/storage` | Read storage metrics. |
-| `POST` | `/data-health/refresh` | Clear cached data-health responses. |
+Every route, with its parameters, bodies, statuses and what a caller needs to
+know about it, is described in `contracts/openapi.json`, which the docs site
+renders as the operation reference. The summaries and descriptions there are
+written in `crates/http/src/http/openapi/operations/`, one file per area; see
+[API description](backend-architecture.md#api-description) and
+[API conventions](backend-architecture.md#api-conventions). The sections
+below keep the design notes that do not belong to a single route.
+
+The health probes and `/metrics` answer outside the description:
+`GET /health` and `/health/live` report process liveness only, without
+probing dependencies; `GET /health/ready` is a sanitized traffic-readiness
+check for PostgreSQL and required object storage; `GET /metrics` serves
+Prometheus metrics to `Authorization: Bearer` with the `api_metrics_token`
+secret.
+
+### Lists and paging
+
+Every list answers `{"items": [...]}`. A list that comes in pages takes
+`cursor` and, where the caller chooses the page size, `limit`, and answers
+`next_cursor`, `null` on the last page. A cursor is the base64url encoding of
+the position the handler's own ordering continues from (an offset, or the
+timestamp and ID of the last row), so it is only valid for the list and
+filters it came from; an invalid one is `422 invalid_input`. Lists ordered by
+offset stop at offset 10,000.
 
 ### Relationship read safety
 
@@ -325,7 +129,7 @@ readiness route to check beforehand.
 
 ### Record duplication
 
-`POST /v1/records/{id}/duplicate` returns `201` with a new record on the
+`POST /records/{id}/duplicate` returns `201` with a new record on the
 source's blueprint revision. Only records whose revision declares
 [`duplicate`](blueprints.md#duplicates) can be duplicated; others fail with
 `422 duplicate_disabled` and `details.blueprint_code`. Adding or removing it
@@ -395,7 +199,7 @@ blueprint in the order first copied (empty when nothing is owned):
 ] }
 ```
 
-`GET /v1/records/{id}/duplicate/preview` (`records.read` on the record)
+`GET /records/{id}/duplicate/preview` (`records.read` on the record)
 returns `{ "owned_records": [...], "required_values": [...] }` without
 writing anything: the owned records in the same shape, and the codes of the
 required key attributes the duplicate's `values` must supply, in code order. It counts only records the caller can read and does not check
@@ -440,7 +244,7 @@ query per level; each copy is then written by the ordinary create path.
 
 ### Owned records in a record read
 
-`GET /v1/records/{id}?include=owned_records` adds `owned_records` to the
+`GET /records/{id}?include=owned_records` adds `owned_records` to the
 record form: an object keyed by `owned_records` attribute code, each a list in
 creation order of `{ record, owned_records? }`, nested the same way down to
 `MAX_OWNED_RECORD_DEPTH` levels (`owned_record_tree`). Only records the caller
@@ -489,16 +293,12 @@ window focus when the stream is refused.
 
 ### Record change and value-history pagination
 
-`GET /records/{id}/changes` and `GET /records/{id}/values/history` retain
-legacy JSON-array responses when called without pagination parameters. Supply
-`limit` (1–50, default 25) or `offset` (0–10000, default 0) to receive
-`{ "items": [...], "next_offset": number | null }`. Use `next_offset` for the
-next page; the web record-changes screen requests 25 at a time. Value-history
-pages sort by immutable creation time (newest first), rather than the legacy
-archive-time ordering. New writes between offset-based requests can shift
-pages; refresh from offset zero after an edit. Pagination stops at offset
-10000; older records remain available through the legacy response until a
-cursor-based history contract is introduced. Both routes require scoped
+`GET /records/{id}/changes` and `GET /records/{id}/values/history` answer
+`{ "items": [...], "next_cursor": string | null }`, 25 items a page unless
+`limit` (1–50) says otherwise; the web record-changes screen requests 25 at a
+time. Value-history pages sort by immutable creation time (newest first).
+New writes between requests can shift pages; start again from the first page
+after an edit. Paging stops at offset 10,000. Both routes require scoped
 `records.read`. Built-in agent tools use bounded pages without calling these
 HTTP endpoints.
 
@@ -574,8 +374,8 @@ download.
 Blueprint creation and revision routes create drafts. Only published revisions
 can create records or serve as migration targets. See [Blueprint Publication](database.md#blueprint-publication).
 
-`POST /v1/records/search` optionally accepts multiple relationship tree facets;
-`POST /v1/records/facets/relationship-tree/children` loads a facet page. See
+`POST /records/search` optionally accepts multiple relationship tree facets;
+`POST /records/facets/relationship-tree/children` loads a facet page. See
 [Relationship Tree Facets](search-facets.md) for their request and response
 contract. Optional first-page totals are capped at 500 and set
 `total_count_capped = true` when more results exist; keyset result pagination is
@@ -799,7 +599,7 @@ returns `404`.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/notifications` | Newest first, 30 per page. `unread_only=true` skips read notifications; continue with `before_time` and `before_id` from the last item (both or neither). Returns `{"items","has_more","unread_count"}`. |
+| `GET` | `/notifications` | Newest first, 30 per page. `unread_only=true` skips read notifications; continue with `cursor`. Returns `{"items","next_cursor","unread_count"}`. |
 | `GET` | `/notifications/unread-count` | `{"count"}`. |
 | `GET` | `/notifications/{id}` | One notification. |
 | `PATCH` | `/notifications/{id}` | `{"read": true}` marks it read, `false` unread. Returns `204`. |
@@ -827,11 +627,11 @@ All routes require an authenticated workspace principal with `records.read`.
 workspace-visible named views. The optional `q` parameter accepts up to 120
 characters and matches names or descriptions, ignoring case.
 
-`GET /saved-views/{id}` reads a named view; `POST /saved-views` creates one.
-`PUT /saved-views/{id}` and `DELETE /saved-views/{id}` update or delete a view
+`GET /saved-views/{saved_view_id}` reads a named view; `POST /saved-views` creates one.
+`PUT /saved-views/{saved_view_id}` and `DELETE /saved-views/{saved_view_id}` update or delete a view
 owned by the caller. Nonexistent or inaccessible views return 404.
 
-`POST /view-state-links` creates or reuses an unnamed link snapshot. `GET /view-state-links/{id}` reads a snapshot for an authorized workspace member. A link is not anonymous access and does not authorize the subsequent record search.
+`POST /view-state-links` creates or reuses an unnamed link snapshot. `GET /view-state-links/{link_id}` reads a snapshot for an authorized workspace member. A link is not anonymous access and does not authorize the subsequent record search.
 
 Creation and update payloads:
 
@@ -865,7 +665,7 @@ Blueprint migrations and history restores do not apply it.
   relationship replace that defaults a value emits `record.updated.v1` instead
   of `relationship.changed.v1`.
 
-`POST /v1/records/default-values` previews the rule for the record form:
+`POST /records/default-values` previews the rule for the record form:
 `{"blueprint_id", "blueprint_version", "context_id"?, "relationship",
 "target_record_id"}` answers `{"values": [{"attribute_code", "value"}]}`, the
 values a save linking that target would copy, read with the caller's
@@ -885,7 +685,7 @@ relationship's units with them before it saves.
 
 ## Record batches
 
-`POST /v1/records/batch` applies writes, status transitions, and deletions to
+`POST /records/batch` applies writes, status transitions, and deletions to
 several records atomically: either every operation commits, with its audit
 event and domain event, or nothing does.
 
@@ -915,11 +715,11 @@ event and domain event, or nothing does.
 }
 ```
 
-- `create` takes the `POST /v1/records` fields, including staged `files`,
+- `create` takes the `POST /records` fields, including staged `files`,
   plus an optional caller-chosen `record_id`, so later operations can link to
   the new record. Files are claimed only if the batch commits.
   An existing ID returns `409 record_id_taken`.
-- `update` takes the `PUT /v1/records/{id}` fields (`values`,
+- `update` takes the `PUT /records/{id}` fields (`values`,
   `relationships`, `remove_values`, `system_tags`, `system_metadata`, and
   `expected_updated_at`). Status transitions are ordinary values and keep their
   rules, including the `expected_updated_at` requirement.
@@ -953,7 +753,7 @@ targets its record and records `metadata.batch` with `operation_index` and
 
 ## CSV import and export
 
-`POST /v1/records/export` takes a `POST /v1/records/search` body and returns
+`POST /records/export` takes a `POST /records/search` body and returns
 every record the search finds, in its order, as `text/csv` with a UTF-8 byte
 order mark and CRLF line ends. `separator` is `,` (default), `;` or a tab (`%09`).
 More than 50,000 records returns `422 csv_export_too_large`. Columns are
@@ -965,12 +765,12 @@ records, generated values and balances are left out.
 
 An import needs workspace `records.write`, and only its uploader sees it.
 
-1. `POST /v1/record-imports?blueprint=<code>&file_name=<name>` with the file
+1. `POST /record-imports?blueprint=<code>&file_name=<name>` with the file
    as the body (at most 10 MiB, 50,000 rows, 200 columns) parses it and
    returns `201` with `status: "uploaded"`, the file's `columns` with sample
    values, and a `suggested_mapping` from the headers. A file that is not
    UTF-8, empty, malformed, or over a limit returns `422` with a `csv_*` code.
-2. `POST /v1/record-imports/{id}/preview` with
+2. `POST /record-imports/{id}/preview` with
    `{"mapping": {"columns": [{"column", "attribute_code", "context_code"?,
    "relationship_match"?: "label" | "key"}], "update_key"?}}` returns `202`
    and queues a `record_import.v1` task (`status: "previewing"`). It runs
@@ -979,7 +779,7 @@ An import needs workspace `records.write`, and only its uploader sees it.
    update_count, invalid_count}`. With `update_key`, a row whose key value
    matches a record updates it; other rows create records. Empty cells write
    nothing.
-3. `POST /v1/record-imports/{id}/start` returns `202` and imports the
+3. `POST /record-imports/{id}/start` returns `202` and imports the
    previewed rows with the previewed mapping, a batch at a time, as the
    uploader: their permissions are checked again for every batch, and audit
    events carry `action: "attricat.record_import.apply"`. Rows with issues are
@@ -1086,7 +886,7 @@ at the proxy so that only trusted networks reach it.
 | Method | Path | Description |
 | --- | --- | --- |
 | `PUT` | `/operator/workspaces/{id}` | Create a workspace and invite its owner. |
-| `GET` | `/operator/workspaces` | Workspaces, oldest first, with `limit`, `offset` and `x-next-offset`. |
+| `GET` | `/operator/workspaces` | Workspaces, oldest first, in pages of `limit`. |
 | `GET` | `/operator/workspaces/{id}` | One workspace. |
 | `POST` | `/operator/workspaces/{id}/owner-invitation` | Replace the owner invitation. |
 | `POST` | `/operator/workspaces/{id}/suspend` | [Suspend](#suspending-and-deleting-a-workspace) a workspace. |
@@ -1530,8 +1330,8 @@ can store workflow markers and diagnostic data there without changing the
 record's schema. They are returned with record reads and form responses, but never added
 to projections or views.
 
-`POST /v1/records` accepts both fields; omitted values default to `[]` and
-`{}`. `PUT /v1/records/{id}` accepts either field independently; omitted fields
+`POST /records` accepts both fields; omitted values default to `[]` and
+`{}`. `PUT /records/{id}` accepts either field independently; omitted fields
 are retained, while `[]` or `{}` clears the corresponding value.
 
 Tags have three forms. Ordinary tags are free text without the `attricat.`
@@ -1552,7 +1352,7 @@ sets:
 suitable for finding a marked batch before applying a bulk workflow. Search
 result items include each record's `system_tags`.
 
-`POST /v1/records/facets/system-tags` lists the tags a blueprint's live records
+`POST /records/facets/system-tags` lists the tags a blueprint's live records
 carry with their record counts, most used first:
 `{"blueprint": {"code", "version"?}, "prefix"?, "limit"?}` returns
 `{"items": [{"tag", "count"}], "truncated"}`. `prefix` matches the start of a
@@ -1580,7 +1380,7 @@ Claims survive disable, upgrade, and removal; annotations are preserved unless
 an operator removes them through the repair route.
 
 Every other write path treats claimed namespaces as read-only: record create,
-`PUT /v1/records/{id}`, duplicate, workflow tag and metadata actions, and the
+`PUT /records/{id}`, duplicate, workflow tag and metadata actions, and the
 legacy extension `create`/`upsert` fields. A request that changes a claimed
 namespace returns `409 protected_annotation_namespace`; edits that send the
 namespace back unchanged, and edits of unrelated tags or keys, still succeed.
@@ -1630,7 +1430,7 @@ the resolved `context_id`, the `files`, and `expires_at`. Staged files belong
 to the uploading user, blueprint family, attribute, and context, and are
 reclaimed after one hour unless a record claims them.
 
-`POST /v1/records` claims them with an optional `files` list:
+`POST /records` claims them with an optional `files` list:
 
 ```json
 {

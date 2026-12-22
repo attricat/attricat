@@ -38,6 +38,7 @@ pub struct WorkflowDefinition {
 /// A deliberately closed trigger set.  v1 event syntax is retained for stored revisions.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, schemars::JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[schemars(rename = "WorkflowTrigger")]
 pub enum Trigger {
     Event {
         event_type: String,

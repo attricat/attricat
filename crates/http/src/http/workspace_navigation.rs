@@ -1,3 +1,4 @@
+use crate::http::lists::List;
 use axum::Json;
 use axum::response::NoContent;
 
@@ -24,8 +25,8 @@ pub(super) async fn sidebar(
     ScopedRepository(repository): ScopedRepository,
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ActiveWorkspace(workspace): ActiveWorkspace,
-) -> Result<Json<Vec<ExploreNavigationItem>>, ApiError> {
-    Ok(Json(
+) -> Result<List<ExploreNavigationItem>, ApiError> {
+    Ok(List(
         repository.list_explore_navigation(actor, workspace).await?,
     ))
 }

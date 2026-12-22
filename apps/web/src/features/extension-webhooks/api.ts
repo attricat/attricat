@@ -1,5 +1,5 @@
-import { z } from 'zod';
 import { jsonRequest, request, requestNoContent } from '../../api/request';
+import { itemsResponseSchema } from '../../api/listResponse';
 import { extensionPath } from '../extensions/apiPaths';
 import { issuedWebhookEndpointSchema, webhookEndpointSchema } from './schemas';
 
@@ -10,7 +10,10 @@ const endpointPath = (extensionId: string, endpoint: string) =>
   `${endpointsPath(extensionId)}/${encodeURIComponent(endpoint)}`;
 
 export const listWebhookEndpoints = (extensionId: string) =>
-  request(endpointsPath(extensionId), z.array(webhookEndpointSchema));
+  request(
+    endpointsPath(extensionId),
+    itemsResponseSchema(webhookEndpointSchema),
+  );
 
 export const createWebhookEndpoint = (
   extensionId: string,

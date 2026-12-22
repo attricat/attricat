@@ -189,10 +189,10 @@ async fn a_pack_installs_after_the_prerequisite_it_needs(pool: PgPool) {
     );
 
     let catalog = installer.get("/solution-packs/catalog").await;
-    assert_eq!(catalog[1]["version"], "1.0.0");
-    assert_eq!(catalog[1]["prerequisites"][0]["id"], PLM);
-    assert_eq!(catalog[1]["prerequisites"][0]["installed"], false);
-    assert_eq!(catalog[1]["installed"], Value::Null);
+    assert_eq!(catalog["items"][1]["version"], "1.0.0");
+    assert_eq!(catalog["items"][1]["prerequisites"][0]["id"], PLM);
+    assert_eq!(catalog["items"][1]["prerequisites"][0]["installed"], false);
+    assert_eq!(catalog["items"][1]["installed"], Value::Null);
 
     let install = installer
         .review(json!({"pack_id": PIM, "prefixes": {PIM: "media"}}))
@@ -210,7 +210,10 @@ async fn a_pack_installs_after_the_prerequisite_it_needs(pool: PgPool) {
     assert_eq!(plan["source_kind"], "registry");
     assert_eq!(plan["source_metadata"]["tag_name"], "plm-v1.0.0");
     // Nothing is running, so the history is still empty.
-    assert_eq!(installer.get("/solution-packs/installs").await, json!([]));
+    assert_eq!(
+        installer.get("/solution-packs/installs").await,
+        json!({"items": [], "next_cursor": null})
+    );
 
     let (status, started) = installer.begin(&install).await;
     assert_eq!(status, StatusCode::ACCEPTED);
@@ -237,8 +240,8 @@ async fn a_pack_installs_after_the_prerequisite_it_needs(pool: PgPool) {
     assert!(matches!(actors.as_slice(), [Some(_)]), "{actors:?}");
 
     let catalog = installer.get("/solution-packs/catalog").await;
-    assert_eq!(catalog[1]["installed"]["version"], "1.0.0");
-    assert_eq!(catalog[1]["prerequisites"][0]["installed"], true);
+    assert_eq!(catalog["items"][1]["installed"]["version"], "1.0.0");
+    assert_eq!(catalog["items"][1]["prerequisites"][0]["installed"], true);
     let (status, error) = installer.begin(&install).await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
@@ -315,8 +318,8 @@ async fn an_undone_install_takes_its_unused_prerequisites_along(pool: PgPool) {
         "undone"
     );
     let catalog = installer.get("/solution-packs/catalog").await;
-    assert_eq!(catalog[1]["id"], PIM);
-    assert_eq!(catalog[1]["installed"], Value::Null);
+    assert_eq!(catalog["items"][1]["id"], PIM);
+    assert_eq!(catalog["items"][1]["installed"], Value::Null);
 
     // Changing one's mind again works with the same prefix.
     let again = installer.review(json!({"pack_id": PIM})).await;
@@ -443,7 +446,10 @@ async fn demo_visitors_can_browse_but_not_install(pool: PgPool) {
         &[],
         pack(PLM, ("product", PRODUCT_BLUEPRINT), &[]),
     );
-    assert_eq!(installer.get("/solution-packs/catalog").await[0]["id"], PLM);
+    assert_eq!(
+        installer.get("/solution-packs/catalog").await["items"][0]["id"],
+        PLM
+    );
     let (status, error) = installer
         .post("/solution-packs/installs", &json!({"pack_id": PLM}))
         .await;
@@ -544,7 +550,7 @@ async fn the_catalog_serves_the_icon_a_pack_names(pool: PgPool) {
 
     let catalog = installer.get("/solution-packs/catalog").await;
     let has_icon = |id: &str| {
-        catalog
+        catalog["items"]
             .as_array()
             .unwrap()
             .iter()

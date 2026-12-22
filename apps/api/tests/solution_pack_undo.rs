@@ -204,7 +204,7 @@ async fn records_added_since_are_counted_and_go_only_when_confirmed(pool: PgPool
     let record_id = record["id"].as_str().unwrap().to_owned();
     workspace
         .post(
-            &format!("/v1/records/{record_id}/comments"),
+            &format!("/records/{record_id}/comments"),
             json!({"body": "Keep this one?"}),
         )
         .await;

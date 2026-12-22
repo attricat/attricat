@@ -32,7 +32,7 @@ async fn search(
     query: &str,
 ) -> reqwest::Response {
     client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": blueprint["blueprint"]["code"] },
             "query": query,
@@ -301,7 +301,7 @@ async fn global_search_returns_an_exact_three_level_witness(pool: PgPool) {
     )
     .await;
     for (source, target) in [(&one, &leaf), (&two, &one), (&three, &two), (&four, &three)] {
-        client.put(format!("{base_url}/v1/records/{}", source["id"].as_str().unwrap()))
+        client.put(format!("{base_url}/records/{}", source["id"].as_str().unwrap()))
             .json(&json!({ "relationships": [{ "attribute_code": "link_one", "target_record_ids": [target["id"]] }] }))
             .send().await.unwrap().error_for_status().unwrap();
     }

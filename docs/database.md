@@ -301,7 +301,7 @@ Records are catalog items.
   rather than blueprint attributes. They are not versioned, schema-validated as
   record data, or included in projections. Tags use a GIN index so a workflow
   can find records marked with all requested tags. Listing the tags in use
-  (`POST /v1/records/facets/system-tags`) unnests the arrays of every record of
+  (`POST /records/facets/system-tags`) unnests the arrays of every record of
   one blueprint instead; if that grows slow for very large blueprints, keep a
   per-blueprint tag count table current in the repository transactions that
   write tags, as `record_unique_key_values` is kept. Tags starting with
@@ -667,11 +667,11 @@ identity alongside the contextual preview:
 }
 ```
 
-`GET /v1/records/{record_id}` returns the pinned blueprint revision, editable
+`GET /records/{record_id}` returns the pinned blueprint revision, editable
 values (including `context_id`), and the same scalar-only `context` shape.
 
 See [Blueprint Authoring](blueprints.md) for attribute context fallback and edit
-policies. `PUT /v1/records/{record_id}` accepts `remove_values` selectors to
+policies. `PUT /records/{record_id}` accepts `remove_values` selectors to
 atomically remove scalar overrides; relationship sets are removed by submitting
 an empty context-scoped target list.
 
@@ -700,7 +700,7 @@ No count is returned. A null `next_cursor` means the final page was reached.
 
 ## V1 Record Search
 
-`POST /v1/records/search` resolves the supplied blueprint code to its current
+`POST /records/search` resolves the supplied blueprint code to its current
 revision for response metadata. When `blueprint.version` is provided, results
 include only records pinned to that revision; otherwise, results span all
 published revisions. Set `outdated` to `true` to include only records not

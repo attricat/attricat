@@ -110,7 +110,7 @@ attributes:
             .await
             .unwrap();
         client
-            .put(format!("{base_url}/v1/records/{source_id}"))
+            .put(format!("{base_url}/records/{source_id}"))
             .json(&json!({
                 "values": [],
                 "relationships": [
@@ -135,7 +135,7 @@ attributes:
     });
     let first: Value = client
         .post(format!(
-            "{base_url}/v1/records/{target_id}/incoming-relationships"
+            "{base_url}/records/{target_id}/incoming-relationships"
         ))
         .json(&request)
         .send()
@@ -151,7 +151,7 @@ attributes:
 
     let second: Value = client
         .post(format!(
-            "{base_url}/v1/records/{target_id}/incoming-relationships"
+            "{base_url}/records/{target_id}/incoming-relationships"
         ))
         .json(&json!({
             "relationships": request["relationships"],
@@ -342,7 +342,7 @@ attributes:
     assert_eq!(
         client
             .post(format!(
-                "{base_url}/v1/records/{}/incoming-relationships",
+                "{base_url}/records/{}/incoming-relationships",
                 other_target["id"].as_str().unwrap()
             ))
             .json(&json!({
@@ -367,11 +367,11 @@ async fn legacy_record_creation_route_is_unavailable(pool: PgPool) {
     let (base_url, server) = start_server(pool).await;
     let client = authenticated_client();
     let response = client
-        .post(format!("{base_url}/records"))
+        .post(format!("{base_url}/v1/records"))
         .send()
         .await
         .unwrap();
-    assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
 
     server.abort();
 }
@@ -425,7 +425,7 @@ async fn soft_deleted_record_is_hidden_from_reads_and_relationship_previews(pool
     )
     .await;
     let default_context = client
-        .get(format!("{base_url}/contexts/default"))
+        .get(format!("{base_url}/contexts/by-code/default"))
         .send()
         .await
         .unwrap()
@@ -517,7 +517,7 @@ attributes:
 "#,
     )
     .await;
-    let contexts: Vec<Value> = owner
+    let contexts: Value = owner
         .get(format!("{base_url}/contexts"))
         .send()
         .await
@@ -525,7 +525,9 @@ attributes:
         .json()
         .await
         .unwrap();
-    let default_context = contexts
+    let default_context = contexts["items"]
+        .as_array()
+        .unwrap()
         .iter()
         .find(|context| context["code"] == "default")
         .unwrap()["id"]
@@ -533,7 +535,7 @@ attributes:
     let mut ids = Vec::new();
     for title in ["First", "Second", "Deleted"] {
         let record: Value = owner
-            .post(format!("{base_url}/v1/records"))
+            .post(format!("{base_url}/records"))
             .json(&json!({
                 "blueprint": {"code": "labelled_product", "version": blueprint["blueprint"]["version"]},
                 "values": [{"kind": "scalar", "attribute_code": "title", "value": title, "context_id": default_context}],
@@ -558,7 +560,7 @@ attributes:
         .unwrap();
     let labels = |client: &Client, record_ids: Vec<Uuid>| {
         client
-            .post(format!("{base_url}/v1/records/labels"))
+            .post(format!("{base_url}/records/labels"))
             .json(&json!({ "record_ids": record_ids }))
             .send()
     };

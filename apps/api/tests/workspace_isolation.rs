@@ -126,20 +126,18 @@ fn param(route: &str, name: &str) -> Option<Param> {
         "context_id" => Id("context"),
         "run_id" if route.starts_with("/agent/") => Id("agent_run"),
         "run_id" if route.starts_with("/extension-runs/") => Id("interactive_run"),
+        "run_id" if route == "/extension-operation-runs/{run_id}/cancel" => Id("pending_run"),
+        "run_id" if route == "/extension-operation-runs/{run_id}/replay" => Id("failed_run"),
         "run_id" if route.starts_with("/extension-operation-runs/") => Id("operation_run"),
         "run_id" if route.starts_with("/solution-packs/") => Id("check_run"),
         "run_id" if route == "/rule-runs/{run_id}/replay" => Id("failed_rule_run"),
         "run_id" if route.starts_with("/rule-runs/") => Id("rule_run"),
         "run_id" if route.starts_with("/workflow-runs/") => Id("workflow_run"),
-        "id" if route.starts_with("/extension-registries/") => Id("registry_source"),
-        "id" if route == "/extension-operation-runs/{id}/cancel" => Id("pending_run"),
-        "id" if route == "/extension-operation-runs/{id}/replay" => Id("failed_run"),
-        "id" if route.starts_with("/extension-operation-runs/") => Id("operation_run"),
-        "id" if route.starts_with("/extension-operation-schedules/") => Id("schedule"),
-        "id" if route.starts_with("/blueprint-connector-jobs/") => Id("connector_job"),
-        "id" if route.starts_with("/saved-views/") => Id("saved_view"),
-        "id" if route.starts_with("/view-state-links/") => Id("view_state_link"),
-        "id" if route.starts_with("/contexts/id/") => Id("context"),
+        "registry_id" => Id("registry_source"),
+        "schedule_id" => Id("schedule"),
+        "job_id" => Id("connector_job"),
+        "saved_view_id" => Id("saved_view"),
+        "link_id" => Id("view_state_link"),
         "extension_id" => Shared(EXTENSION),
         "contribution_id" => Shared("panel"),
         "connection" => Shared("shop"),
@@ -382,7 +380,7 @@ pub(crate) async fn seed(
             .unwrap(),
     );
     post(
-        &format!("/v1/records/{record}/comments"),
+        &format!("/records/{record}/comments"),
         json!({"body": marker}),
     )
     .await;
@@ -702,16 +700,16 @@ fn body(method: &Method, route: &str, own: &Seed) -> Body {
         ("POST", "/agent/conversations/{conversation_id}/messages") => json!({"content": "Hello"}),
         (
             "POST",
-            "/blueprint-connector-jobs/{id}/run" | "/blueprint-connector-jobs/{id}/resync",
+            "/blueprint-connector-jobs/{job_id}/run" | "/blueprint-connector-jobs/{job_id}/resync",
         ) => {
             json!({"idempotency_key": key})
         }
-        ("PATCH", "/extension-operation-schedules/{id}") => {
+        ("PATCH", "/extension-operation-schedules/{schedule_id}") => {
             json!({"enabled": false, "interval_seconds": 7200})
         }
         ("PUT", "/publication-channels/{context_id}") => json!({"enabled": true}),
         ("PATCH", "/notifications/{notification_id}") => json!({"read": true}),
-        ("PUT", "/saved-views/{id}") => json!({
+        ("PUT", "/saved-views/{saved_view_id}") => json!({
             "kind": "explorer_search", "name": "Renamed", "visibility": "workspace",
             "state": {"blueprint": "isolated", "query": "renamed"},
         }),
@@ -745,32 +743,33 @@ fn body(method: &Method, route: &str, own: &Seed) -> Body {
         ("POST", "/blueprints/{blueprint_id}/versions/{version}/record-publications")
         | (
             "POST",
-            "/v1/records/{record_id}/publications"
-            | "/v1/records/{record_id}/publications/unpublish",
+            "/records/{record_id}/publications" | "/records/{record_id}/publications/unpublish",
         ) => json!({"context_id": own.id("context")}),
         ("POST", "/blueprints/{blueprint_id}/sequences/{attribute_code}/advance") => {
             json!({"next_value": 5000})
         }
-        ("PUT", "/contexts/id/{id}") => json!({"parent_id": own.id("default_context"), "data": {}}),
-        ("POST", "/v1/records/{record_id}/reusable-attributes") => {
+        ("PUT", "/contexts/{context_id}") => {
+            json!({"parent_id": own.id("default_context"), "data": {}})
+        }
+        ("POST", "/records/{record_id}/reusable-attributes") => {
             json!({"reusable_attribute_revision_id": own.id("reusable_revision")})
         }
-        ("PUT", "/v1/records/{record_id}") | ("POST", "/records/{record_id}/values") => {
+        ("PUT", "/records/{record_id}") | ("POST", "/records/{record_id}/values") => {
             json!({"values": [scalar("title", "Changed")]})
         }
-        ("POST", "/v1/records/{record_id}/incoming-relationships") => {
+        ("POST", "/records/{record_id}/incoming-relationships") => {
             json!({
                 "relationships": [{"source_blueprint": "isolated", "field": "parent"}],
                 "page": {"size": 10},
             })
         }
-        ("POST", "/v1/records/{record_id}/blueprint-migration") => {
+        ("POST", "/records/{record_id}/blueprint-migration") => {
             json!({"migration_id": Uuid::new_v4(), "expected_target_version": 1})
         }
         ("PUT", "/records/{record_id}/file-attributes/{attribute_code}/references") => {
             json!({"context_id": null, "expected_file_ids": [own.id("file")], "file_ids": [own.id("file")]})
         }
-        ("POST", "/v1/records/{record_id}/status-unlock") => json!({
+        ("POST", "/records/{record_id}/status-unlock") => json!({
             "attribute_code": "title", "context_id": null, "to": "draft",
             "expected_updated_at": chrono::Utc::now(),
         }),
@@ -778,11 +777,11 @@ fn body(method: &Method, route: &str, own: &Seed) -> Body {
             json!({"fingerprint": "isolation"})
         }
         ("POST", "/files/{file_id}/retention-holds") => json!({"days": 5, "reason": "Audit"}),
-        ("POST", "/v1/records/{record_id}/comments") => json!({"body": "Hello"}),
-        ("POST", "/v1/record-imports/{import_id}/preview") => json!({
+        ("POST", "/records/{record_id}/comments") => json!({"body": "Hello"}),
+        ("POST", "/record-imports/{import_id}/preview") => json!({
             "mapping": {"columns": [{"column": 0, "attribute_code": "title"}]},
         }),
-        ("PATCH", "/v1/records/{record_id}/comments/{comment_id}") => {
+        ("PATCH", "/records/{record_id}/comments/{comment_id}") => {
             json!({"body": "Edited", "revision": 1})
         }
         (
@@ -846,7 +845,7 @@ fn query(method: &Method, route: &str, own: &Seed) -> String {
         "/records/{record_id}/hierarchy" => {
             format!("?context_id={}&field=parent", own.id("default_context"))
         }
-        "/v1/records/{record_id}/comments/{comment_id}" if method == Method::DELETE => {
+        "/records/{record_id}/comments/{comment_id}" if method == Method::DELETE => {
             "?revision=1".to_owned()
         }
         _ => String::new(),
@@ -918,7 +917,7 @@ fn id_params(route: &str) -> u32 {
 /// Routes whose answer to the caller's own ID cannot differ from that to an
 /// unknown one with this seed, with the reason.
 const SAME_FOR_OWN: &[(&str, &str)] = &[(
-    "/v1/records/{record_id}/export-status",
+    "/records/{record_id}/export-status",
     "empty until an extension with the export capability has run",
 )];
 
@@ -944,13 +943,14 @@ async fn no_route_reaches_another_workspace_by_id(pool: PgPool) {
         .filter(|(route, _)| !exempt(route) && id_params(route) > 0)
         .collect();
     // The caller's own requests below change its workspace. Reads come first
-    // and deletions late, so requests still find their targets, and giving up
-    // ownership comes last.
+    // and deletions late, a child before its parent, so requests still find
+    // their targets, and giving up ownership comes last.
     routes.sort_by_key(|(route, method)| {
         (
             route.ends_with("/transfer-ownership"),
             method == Method::DELETE,
             method != Method::GET,
+            (method == Method::DELETE).then(|| std::cmp::Reverse(id_params(route))),
         )
     });
 
@@ -1088,10 +1088,10 @@ async fn lists_and_codes_show_only_their_own_workspace(pool: PgPool) {
                     own.id("record")
                 )
             }
-            "/v1/records/reusable-attributes" | "/v1/record-import-options" => {
+            "/records/reusable-attributes" | "/record-import-options" => {
                 "?blueprint=isolated".to_owned()
             }
-            "/v1/records/form-assists" => {
+            "/records/form-assists" => {
                 format!("?blueprint_id={blueprint}&blueprint_version=1")
             }
             _ => String::new(),
@@ -1157,7 +1157,7 @@ fn carried_requests() -> Vec<Carried> {
     vec![
         carried(
             Method::POST,
-            "/v1/records",
+            "/records",
             Some(json!({
                 "blueprint": {"code": "isolated", "version": 1},
                 "values": values,
@@ -1171,7 +1171,7 @@ fn carried_requests() -> Vec<Carried> {
         ),
         carried(
             Method::PUT,
-            "/v1/records/$record",
+            "/records/$record",
             Some(json!({"values": values, "relationships": relationships["relationships"]})),
         ),
         carried(
@@ -1181,7 +1181,7 @@ fn carried_requests() -> Vec<Carried> {
         ),
         carried(
             Method::POST,
-            "/v1/records/batch",
+            "/records/batch",
             Some(json!({"operations": [
                 {"op": "update", "record_id": "$record", "values": values},
                 {
@@ -1193,7 +1193,7 @@ fn carried_requests() -> Vec<Carried> {
         ),
         carried(
             Method::POST,
-            "/v1/records/search",
+            "/records/search",
             Some(json!({
                 "blueprint": {"code": "isolated"},
                 "relationship_filters": [{"field": "parent", "selected_target_ids": ["$target"]}],
@@ -1201,7 +1201,7 @@ fn carried_requests() -> Vec<Carried> {
         ),
         carried(
             Method::POST,
-            "/v1/records/export",
+            "/records/export",
             Some(json!({
                 "blueprint": {"code": "isolated"},
                 "relationship_filters": [{"field": "parent", "selected_target_ids": ["$target"]}],
@@ -1209,19 +1209,19 @@ fn carried_requests() -> Vec<Carried> {
         ),
         carried(
             Method::POST,
-            "/v1/records/labels",
+            "/records/labels",
             Some(json!({"record_ids": ["$record"]})),
         ),
         carried(
             Method::POST,
-            "/v1/records/publications",
+            "/records/publications",
             Some(json!({"record_ids": ["$record"]})),
         ),
         Carried {
             same_for_own: Some("the blueprint takes no default from a relationship"),
             ..carried(
                 Method::POST,
-                "/v1/records/default-values",
+                "/records/default-values",
                 Some(json!({
                     "blueprint_id": "$blueprint", "blueprint_version": 1,
                     "relationship": "parent", "target_record_id": "$target",
@@ -1230,7 +1230,7 @@ fn carried_requests() -> Vec<Carried> {
         },
         carried(
             Method::POST,
-            "/v1/records/facets/relationship-tree/children",
+            "/records/facets/relationship-tree/children",
             Some(json!({
                 "blueprint": {"code": "isolated"},
                 "source_relationship_field": "parent", "hierarchy_field": "parent",
@@ -1265,22 +1265,22 @@ fn carried_requests() -> Vec<Carried> {
         ),
         carried(
             Method::GET,
-            "/v1/records/$record/status-transitions?context_id=$context",
+            "/records/$record/status-transitions?context_id=$context",
             None,
         ),
         carried(
             Method::POST,
-            "/v1/records/$record/reusable-attributes",
+            "/records/$record/reusable-attributes",
             Some(json!({"reusable_attribute_revision_id": "$reusable_revision"})),
         ),
         carried(
             Method::POST,
-            "/v1/records/$record/publications",
+            "/records/$record/publications",
             Some(json!({"context_id": "$context"})),
         ),
         carried(
             Method::POST,
-            "/v1/records/$record/publications/unpublish",
+            "/records/$record/publications/unpublish",
             Some(json!({"context_id": "$context"})),
         ),
         carried(
@@ -1375,7 +1375,7 @@ fn carried_requests() -> Vec<Carried> {
             same_for_own: Some("the test extension exports nothing"),
             ..carried(
                 Method::GET,
-                "/extensions/acme.isolation/export-status?after=$record",
+                r#"/extensions/acme.isolation/export-status?cursor="$record""#,
                 None,
             )
         },
@@ -1407,7 +1407,7 @@ fn carried_requests() -> Vec<Carried> {
             same_for_own: Some("a cursor is compared by position, not looked up"),
             ..carried(
                 Method::GET,
-                "/notifications?before_time=2099-01-01T00:00:00Z&before_id=$notification",
+                r#"/notifications?cursor=["2099-01-01T00:00:00Z","$notification"]"#,
                 None,
             )
         },
@@ -1415,7 +1415,7 @@ fn carried_requests() -> Vec<Carried> {
             same_for_own: Some("a cursor is compared by position, not looked up"),
             ..carried(
                 Method::GET,
-                "/v1/records/$record/comments?before_time=2099-01-01T00:00:00Z&before_id=$comment",
+                r#"/records/$record/comments?cursor=["2099-01-01T00:00:00Z","$comment"]"#,
                 None,
             )
         },
@@ -1463,11 +1463,13 @@ fn carried_requests() -> Vec<Carried> {
         ),
         carried(
             Method::POST,
-            "/v1/records/batch",
+            "/records/batch",
             Some(json!({"operations": [{"op": "delete", "record_id": "$target"}]})),
         ),
     ]
 }
+
+const CURSOR_QUERY: &str = "cursor=";
 
 /// `text` with its `$key` names replaced: those before `skip_before` and the
 /// own-only path part from `own`, the `foreign`th of the others from `seed`
@@ -1504,7 +1506,8 @@ fn substitute(
 }
 
 /// The path and body of `request`, with the `foreign`th varying ID from
-/// `seed`, and how many IDs vary.
+/// `seed`, and how many IDs vary. A path writes its `cursor` last, as the
+/// position it encodes, so that an ID in it varies too.
 fn carried_request(
     request: &Carried,
     own: &Seed,
@@ -1513,6 +1516,13 @@ fn carried_request(
 ) -> (String, Body, usize) {
     let fixed = request.path.find('?').unwrap_or(request.path.len());
     let (path, in_path) = substitute(request.path, fixed, own, seed, foreign);
+    let path = match path.split_once(CURSOR_QUERY) {
+        Some((before, position)) => format!(
+            "{before}{CURSOR_QUERY}{}",
+            page_cursor(&serde_json::from_str(position).unwrap())
+        ),
+        None => path,
+    };
     let body = request.body.as_ref().map(|body| {
         let (text, in_body) = substitute(
             &body.to_string(),

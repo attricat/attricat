@@ -7,7 +7,7 @@ use crate::http::openapi::JsonResponse;
 use crate::{
     constants::{DEFAULT_PAGE_SIZE, DEFAULT_PREVIEW_RELATIONSHIP_ITEMS},
     model::{
-        Record, RecordIdentity, RecordPreviewPage, RecordPreviewResponse,
+        RecordIdentity, RecordPreviewPage, RecordPreviewResponse,
         RelationshipTreeFacetChildrenRequest, RelationshipTreeFacetChildrenResponse,
         ResolvedRecordPreviewResponse, SearchRecordsRequest, SystemTagFacetRequest,
         SystemTagFacetResponse,
@@ -58,16 +58,6 @@ pub(super) struct ListPreviewsQuery {
     relationship: String,
     limit: Option<u32>,
     cursor: Option<Uuid>,
-}
-pub(super) async fn get_record(
-    super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
-    ApiPath(record_id): ApiPath<Uuid>,
-) -> Result<Json<Record>, ApiError> {
-    repository
-        .get_record(record_id)
-        .await?
-        .map(Json)
-        .ok_or_else(|| ApiError::not_found("record"))
 }
 pub(super) async fn get_preview(
     State(state): State<AppState>,
@@ -181,7 +171,7 @@ pub(super) async fn search_record_previews(
     Ok(JsonResponse::new(response))
 }
 
-/// One page of a record search, as `POST /v1/records/search` answers it.
+/// One page of a record search, as `POST /records/search` answers it.
 pub(super) async fn search_records(
     state: &AppState,
     repository: crate::repository::AttricatRepository,

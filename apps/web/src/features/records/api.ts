@@ -46,8 +46,6 @@ import {
   recordPublicationStatusSchema,
   recordPublicationReadinessSchema,
   recordApprovalSchema,
-  recordControlPageSchema,
-  itemsResponseSchema,
   retentionHoldSchema,
   statusTransitionAccessSchema,
   uuidSchema,
@@ -60,7 +58,12 @@ import {
 } from './schemas';
 
 import { uuidSegment, versionSegment } from '../../api/pathSegments';
-import { keysetQuery, type KeysetCursor } from '../../api/keysetCursor';
+import {
+  cursorPageSchema,
+  cursorParam,
+  cursorQuery,
+  itemsResponseSchema,
+} from '../../api/listResponse';
 export { viewBlockTypes } from '../views/schemas';
 export type {
   ComponentReference,
@@ -102,7 +105,7 @@ export type {
 export { ApiRequestError } from '../../api/request';
 
 /** Path of one record in the versioned record API. */
-const recordPath = (id: string) => `/api/v1/records/${uuidSegment(id)}`;
+const recordPath = (id: string) => `/api/records/${uuidSegment(id)}`;
 /** The record's change stream, read with `EventSource`. */
 export const recordEventsUrl = (id: string) =>
   `/api/records/${uuidSegment(id)}/events`;
@@ -198,7 +201,7 @@ const searchRecordsInit = (
 
 export const searchRecords = (options: SearchRecordsOptions) =>
   request(
-    '/api/v1/records/search',
+    '/api/records/search',
     recordSearchResponseSchema,
     searchRecordsInit(options),
   );
@@ -210,7 +213,7 @@ export const searchRecords = (options: SearchRecordsOptions) =>
  */
 export const searchRecordTablePage = (options: SearchRecordsOptions) =>
   request(
-    '/api/v1/records/search',
+    '/api/records/search',
     recordSearchPageSchema,
     searchRecordsInit(options, {
       include_blueprint: options.cursor == null,
@@ -224,7 +227,7 @@ export const searchRecordTablePage = (options: SearchRecordsOptions) =>
  */
 export const searchRecordCards = (options: SearchRecordsOptions) =>
   request(
-    '/api/v1/records/search',
+    '/api/records/search',
     recordSearchPageSchema,
     searchRecordsInit(options, {
       include_blueprint: false,
@@ -244,7 +247,7 @@ export type RecordSearchScope = Omit<
  */
 export const exportRecordsCsv = (scope: RecordSearchScope, separator: string) =>
   requestBlob(
-    `/api/v1/records/export?${new URLSearchParams({ [CSV_SEPARATOR_PARAM]: separator })}`,
+    `/api/records/export?${new URLSearchParams({ [CSV_SEPARATOR_PARAM]: separator })}`,
     searchRecordsInit(scope),
   );
 
@@ -254,7 +257,7 @@ export const getRelationshipTreeFacetChildren = (
   signal?: AbortSignal,
 ) =>
   request(
-    '/api/v1/records/facets/relationship-tree/children',
+    '/api/records/facets/relationship-tree/children',
     relationshipTreeFacetChildrenResponseSchema,
     {
       ...jsonRequest(
@@ -270,7 +273,7 @@ export const getSystemTagFacet = (
   input: SystemTagFacetRequest,
   signal?: AbortSignal,
 ) =>
-  request('/api/v1/records/facets/system-tags', systemTagFacetResponseSchema, {
+  request('/api/records/facets/system-tags', systemTagFacetResponseSchema, {
     ...jsonRequest('POST', systemTagFacetRequestSchema.parse(input)),
     ...(signal === undefined ? {} : { signal }),
   });
@@ -280,14 +283,18 @@ export const getSystemTagFacet = (
  * their blueprint; choices leave archived ones out with `offeredBlueprints`.
  */
 export const listRecordBlueprints = (signal?: AbortSignal) =>
-  request('/api/blueprints?include_archived=true', z.array(blueprintSchema), {
-    signal,
-  });
+  request(
+    '/api/blueprints?include_archived=true',
+    itemsResponseSchema(blueprintSchema),
+    {
+      signal,
+    },
+  );
 export const getRecordLabels = (
   recordIds: readonly string[],
   signal?: AbortSignal,
 ) =>
-  request('/api/v1/records/labels', recordLabelsResponseSchema, {
+  request('/api/records/labels', recordLabelsResponseSchema, {
     ...jsonRequest('POST', {
       record_ids: z.array(uuidSchema).parse(recordIds),
     }),
@@ -302,7 +309,7 @@ export const getDefaultValues = (
   input: DefaultValuesRequest,
   signal?: AbortSignal,
 ) =>
-  request('/api/v1/records/default-values', defaultValuesResponseSchema, {
+  request('/api/records/default-values', defaultValuesResponseSchema, {
     ...jsonRequest('POST', {
       blueprint_id: uuidSchema.parse(input.blueprintId),
       blueprint_version: input.blueprintVersion,
@@ -342,9 +349,12 @@ export const getBlueprintRevision = (id: string, version: number) =>
   );
 export const getCurrentBlueprint = (id: string) =>
   request(`/api/blueprints/${uuidSegment(id)}`, blueprintWithAttributesSchema);
-export const getRecordChanges = (id: string, offset: number) =>
+export const getRecordChanges = (id: string, cursor?: string) =>
   request(
-    `/api/records/${uuidSegment(id)}/changes?limit=${RECORD_CHANGES_PAGE_SIZE}&offset=${offset}`,
+    `/api/records/${uuidSegment(id)}/changes?${new URLSearchParams({
+      limit: String(RECORD_CHANGES_PAGE_SIZE),
+      ...(cursor === undefined ? {} : { [cursorParam]: cursor }),
+    })}`,
     recordChangesPageSchema,
   );
 export const getRecordForm = (id: string, signal?: AbortSignal) =>
@@ -353,14 +363,14 @@ export const createRecord = (
   input: z.input<typeof createRecordRequestSchema>,
 ) => {
   const payload = createRecordRequestSchema.parse(input);
-  return request('/api/v1/records', recordSchema, jsonRequest('POST', payload));
+  return request('/api/records', recordSchema, jsonRequest('POST', payload));
 };
 export const createRecords = (
   input: z.input<typeof recordBatchCreateRequestSchema>,
 ) => {
   const payload = recordBatchCreateRequestSchema.parse(input);
   return request(
-    '/api/v1/records/batch',
+    '/api/records/batch',
     recordBatchCreateResponseSchema,
     jsonRequest('POST', payload),
   );
@@ -368,7 +378,7 @@ export const createRecords = (
 /** Deletes several records at once: either all of them, or none. */
 export const deleteRecords = (ids: readonly string[]) =>
   request(
-    '/api/v1/records/batch',
+    '/api/records/batch',
     recordBatchDeleteResponseSchema,
     jsonRequest(
       'POST',
@@ -417,7 +427,7 @@ export const updateRecord = (
 export const getRecordPublications = (id: string, signal?: AbortSignal) =>
   request(
     `${recordPath(id)}/publications`,
-    z.array(recordPublicationStatusSchema),
+    itemsResponseSchema(recordPublicationStatusSchema),
     { signal },
   );
 /** Statuses of up to 100 records; unreadable and unknown records are left out. */
@@ -425,7 +435,7 @@ export const getRecordsPublications = (
   recordIds: string[],
   signal?: AbortSignal,
 ) =>
-  request('/api/v1/records/publications', recordsPublicationsResponseSchema, {
+  request('/api/records/publications', recordsPublicationsResponseSchema, {
     ...jsonRequest('POST', { record_ids: recordIds }),
     ...(signal === undefined ? {} : { signal }),
   });
@@ -436,7 +446,7 @@ export const getRecordPublicationReadiness = (
 ) =>
   request(
     `${recordPath(id)}/publications/readiness`,
-    z.array(recordPublicationReadinessSchema),
+    itemsResponseSchema(recordPublicationReadinessSchema),
     { signal },
   );
 export const publishRecord = (id: string, contextId: string) =>
@@ -468,7 +478,7 @@ export const unlockRecordStatus = (
 export const publishRecordAllChannels = (id: string) =>
   request(
     `${recordPath(id)}/publications/publish-all`,
-    z.array(recordPublicationStatusSchema),
+    itemsResponseSchema(recordPublicationStatusSchema),
     { method: 'POST' },
   );
 export const unpublishRecord = (id: string, contextId: string) =>
@@ -516,22 +526,22 @@ export const getStatusTransitions = (
 
 export const getRecordApprovals = (
   id: string,
-  cursor?: KeysetCursor,
+  cursor?: string,
   signal?: AbortSignal,
 ) =>
   request(
-    `${recordPath(id)}/approvals${keysetQuery(cursor)}`,
-    recordControlPageSchema(recordApprovalSchema),
+    `${recordPath(id)}/approvals${cursorQuery(cursor)}`,
+    cursorPageSchema(recordApprovalSchema),
     { signal },
   );
 
 export const getRecordRetentionHolds = (
   id: string,
-  cursor?: KeysetCursor,
+  cursor?: string,
   signal?: AbortSignal,
 ) =>
   request(
-    `${recordPath(id)}/retention-holds${keysetQuery(cursor)}`,
-    recordControlPageSchema(retentionHoldSchema),
+    `${recordPath(id)}/retention-holds${cursorQuery(cursor)}`,
+    cursorPageSchema(retentionHoldSchema),
     { signal },
   );

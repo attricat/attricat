@@ -279,7 +279,7 @@ async fn a_member_deletes_their_own_account(pool: PgPool) {
         .json()
         .await
         .unwrap();
-    let emails: Vec<&str> = members
+    let emails: Vec<&str> = members["items"]
         .as_array()
         .unwrap()
         .iter()

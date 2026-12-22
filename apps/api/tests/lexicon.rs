@@ -145,7 +145,7 @@ async fn lexicon_entries_round_trip_and_report_coverage(pool: PgPool) {
         200,
     )
     .await;
-    let keys: Vec<_> = listed
+    let keys: Vec<_> = listed["items"]
         .as_array()
         .unwrap()
         .iter()

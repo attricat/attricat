@@ -7,7 +7,7 @@ Attricat follows [Semantic Versioning](https://semver.org/) from 1.0. A patch or
 
 ## Stable
 
-- **HTTP API:** the routes, request fields, and response fields in the [API reference](/reference/api/). New optional request fields and new response fields can appear in any release, so clients must ignore fields they don't recognize.
+- **HTTP API:** the routes, request fields, and response fields in the [API reference](/reference/api/). New optional request fields and new response fields can appear in any release, so clients must ignore fields they don't recognize. The [Web app and development](/reference/api-operations/operations/tags/web-app-and-development/) routes are not part of it.
 - **Error codes:** the `code` of an API error. The English `message` can change, so match on the code.
 - **Blueprint format:** a blueprint that is valid today stays valid.
 - **CLI:** the commands and flags in the [CLI reference](/reference/cli/), and the fields of their JSON output.

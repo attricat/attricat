@@ -1,6 +1,7 @@
 //! Secrets of installed extensions: management of named, write-only values a
 //! component reads through `secrets.get.v1` or names in mediated requests.
 
+use crate::http::lists::List;
 use axum::response::NoContent;
 use std::collections::HashMap;
 
@@ -95,11 +96,11 @@ fn merge(declared: Vec<SecretDeclaration>, stored: Vec<ExtensionSecret>) -> Vec<
 pub(super) async fn list(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(extension_id): ApiPath<String>,
-) -> Result<axum::Json<Vec<SecretResponse>>, ApiError> {
+) -> Result<List<SecretResponse>, ApiError> {
     let installed = repository.installed_extension(&extension_id).await?;
     let declared = declarations(&installed.manifest)?;
     let stored = repository.extension_secrets(&extension_id).await?;
-    Ok(axum::Json(merge(declared, stored)))
+    Ok(List(merge(declared, stored)))
 }
 
 /// `PUT /extensions/{extension_id}/secrets/{name}`: sets or replaces a value.

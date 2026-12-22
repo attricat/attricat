@@ -215,7 +215,7 @@ async fn publishes_balances_movements_and_target_scopes(pool: PgPool) {
     }
 
     let stock_items: Value = get_json(&client, format!("{base_url}/blueprints")).await;
-    let stock_item_id = stock_items
+    let stock_item_id = stock_items["items"]
         .as_array()
         .unwrap()
         .iter()
@@ -692,10 +692,10 @@ async fn clients_cannot_write_balances_or_movement_values(pool: PgPool) {
 
     for request in [
         client
-            .put(format!("{base_url}/v1/records/{stock_item}"))
+            .put(format!("{base_url}/records/{stock_item}"))
             .json(&json!({"values": [scalar("quantity", 100)]})),
         client
-            .put(format!("{base_url}/v1/records/{stock_item}"))
+            .put(format!("{base_url}/records/{stock_item}"))
             .json(&json!({"remove_values": [{"attribute_code": "quantity"}]})),
     ] {
         let body = expect_error(
@@ -727,7 +727,7 @@ async fn clients_cannot_write_balances_or_movement_values(pool: PgPool) {
     let receipt_id = receipt["id"].as_str().unwrap();
     expect_error(
         client
-            .put(format!("{base_url}/v1/records/{receipt_id}"))
+            .put(format!("{base_url}/records/{receipt_id}"))
             .json(&json!({"values": [scalar("base_quantity", 1)]}))
             .send()
             .await
@@ -761,7 +761,7 @@ async fn duplicates_apply_their_own_movement(pool: PgPool) {
     let receipt_id = receipt["id"].as_str().unwrap();
     let copy = expect_success(
         client
-            .post(format!("{base_url}/v1/records/{receipt_id}/duplicate"))
+            .post(format!("{base_url}/records/{receipt_id}/duplicate"))
             .send()
             .await
             .unwrap(),
@@ -777,7 +777,7 @@ async fn duplicates_apply_their_own_movement(pool: PgPool) {
     let stock_item = stock_item_of(&pool, &receipt).await;
     let copy = expect_success(
         client
-            .post(format!("{base_url}/v1/records/{stock_item}/duplicate"))
+            .post(format!("{base_url}/records/{stock_item}/duplicate"))
             .send()
             .await
             .unwrap(),
@@ -975,7 +975,7 @@ async fn applied_movement_values_never_change(pool: PgPool) {
     ] {
         let body = expect_error(
             client
-                .put(format!("{base_url}/v1/records/{id}"))
+                .put(format!("{base_url}/records/{id}"))
                 .json(&request)
                 .send()
                 .await
@@ -992,7 +992,7 @@ async fn applied_movement_values_never_change(pool: PgPool) {
     // Other fields stay editable.
     expect_success(
         client
-            .put(format!("{base_url}/v1/records/{id}"))
+            .put(format!("{base_url}/records/{id}"))
             .json(&json!({"values": [scalar("number", "WZ/1")]}))
             .send()
             .await
@@ -1079,7 +1079,7 @@ async fn a_movement_target_keeps_the_key_movements_find_it_by(pool: PgPool) {
 
     let body = expect_error(
         client
-            .put(format!("{base_url}/v1/records/{stock_item}"))
+            .put(format!("{base_url}/records/{stock_item}"))
             .json(&json!({
                 "relationships": [{"attribute_code": "product", "target_record_ids": [nut["id"]]}]
             }))
@@ -1094,7 +1094,7 @@ async fn a_movement_target_keeps_the_key_movements_find_it_by(pool: PgPool) {
     // Other fields of the stock item stay editable.
     expect_success(
         client
-            .put(format!("{base_url}/v1/records/{stock_item}"))
+            .put(format!("{base_url}/records/{stock_item}"))
             .json(&json!({"values": [scalar("label", "Bolts")]}))
             .send()
             .await
@@ -1214,7 +1214,7 @@ movements:
     // A relationship filter can end in a relationship to several blueprints,
     // as a picker scoped by the item does.
     let found: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": {"code": "sm_stock_item"},
             "query": "",
@@ -1277,12 +1277,12 @@ async fn a_targets_movement_history_lists_its_movements_in_order(pool: PgPool) {
     expect_success(reversal(&client, &base_url, "sm_goods_issue", &issued[0], Vec::new()).await)
         .await;
     let stock_item = stock_item_of(&pool, &receipt).await;
-    let url = format!("{base_url}/v1/records/{stock_item}/movements");
+    let url = format!("{base_url}/records/{stock_item}/movements");
 
     let page = get_json(&client, &url).await;
     let items = page["items"].as_array().unwrap();
     assert_eq!(items.len(), 6, "{page}");
-    assert!(page["next_after"].is_null(), "{page}");
+    assert!(page["next_cursor"].is_null(), "{page}");
     let sequences: Vec<i64> = items
         .iter()
         .map(|item| item["sequence"].as_i64().unwrap())
@@ -1319,10 +1319,11 @@ async fn a_targets_movement_history_lists_its_movements_in_order(pool: PgPool) {
     // Pages continue after the last sequence they returned.
     let first = get_json(&client, format!("{url}?limit=4")).await;
     assert_eq!(first["items"].as_array().unwrap().len(), 4);
-    assert_eq!(first["next_after"], 4);
-    let rest = get_json(&client, format!("{url}?after=4&limit=4")).await;
+    assert_eq!(first["items"][3]["sequence"], 4);
+    let next_cursor = first["next_cursor"].as_str().unwrap();
+    let rest = get_json(&client, format!("{url}?cursor={next_cursor}&limit=4")).await;
     assert_eq!(rest["items"][0]["sequence"], 5);
-    assert!(rest["next_after"].is_null());
+    assert!(rest["next_cursor"].is_null());
 
     // A reader of the stock item alone sees the whole history without the
     // records they may not read.
@@ -1348,12 +1349,16 @@ async fn a_targets_movement_history_lists_its_movements_in_order(pool: PgPool) {
     // A record no movement targets has an empty history.
     let empty = get_json(
         &client,
-        format!("{base_url}/v1/records/{}/movements", record_uuid(&bolt)),
+        format!("{base_url}/records/{}/movements", record_uuid(&bolt)),
     )
     .await;
     assert_eq!(empty["items"], json!([]));
 
-    for query in ["limit=0", "limit=501", "after=-1"] {
+    for query in [
+        "limit=0".to_owned(),
+        "limit=501".to_owned(),
+        format!("cursor={}", page_cursor(&json!(-1))),
+    ] {
         expect_error(
             client.get(format!("{url}?{query}")).send().await.unwrap(),
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -1363,10 +1368,7 @@ async fn a_targets_movement_history_lists_its_movements_in_order(pool: PgPool) {
     }
     expect_error(
         client
-            .get(format!(
-                "{base_url}/v1/records/{}/movements",
-                Uuid::new_v4()
-            ))
+            .get(format!("{base_url}/records/{}/movements", Uuid::new_v4()))
             .send()
             .await
             .unwrap(),
@@ -1582,7 +1584,7 @@ async fn an_editable_target_is_picked_and_fills_its_key_values(pool: PgPool) {
     .await;
     let body = expect_error(
         client
-            .put(format!("{base_url}/v1/records/{first_id}"))
+            .put(format!("{base_url}/records/{first_id}"))
             .json(&json!({"relationships": [{"attribute_code": "stock_item", "target_record_ids": [stock_item_of(&pool, &other).await]}]}))
             .send()
             .await
@@ -1699,7 +1701,7 @@ async fn stock_item_search(
     filters: Value,
 ) -> Vec<Uuid> {
     let body: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": {"code": "sm_stock_item"},
             "query": query,

@@ -76,12 +76,12 @@ attributes:
         json!([{ "kind": "scalar", "attribute_code": "sku", "value": "ABC-123" }]),
     )
     .await;
-    client.put(format!("{base_url}/v1/records/{}", item["id"].as_str().unwrap()))
+    client.put(format!("{base_url}/records/{}", item["id"].as_str().unwrap()))
         .json(&json!({ "relationships": [{ "attribute_code": "color", "target_record_ids": [red["id"]] }] }))
         .send().await.unwrap().error_for_status().unwrap();
 
     let bare_response: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({ "blueprint": { "code": "search_product" }, "query": "Crimson", "page": { "size": 25 } }))
         .send()
         .await
@@ -94,13 +94,13 @@ attributes:
     assert!(bare_response["items"].as_array().unwrap().is_empty());
 
     for query in ["ABC", "*:Crimson", "color.name:Crimson", "sku:ABC*"] {
-        let response: Value = client.post(format!("{base_url}/v1/records/search"))
+        let response: Value = client.post(format!("{base_url}/records/search"))
             .json(&json!({ "blueprint": { "code": "search_product" }, "query": query, "page": { "size": 25 } }))
             .send().await.unwrap().error_for_status().unwrap().json().await.unwrap();
         assert_eq!(response["items"].as_array().unwrap().len(), 1, "{query}");
         assert_eq!(response["items"][0]["id"], item["id"], "{query}");
     }
-    let invalid = client.post(format!("{base_url}/v1/records/search"))
+    let invalid = client.post(format!("{base_url}/records/search"))
         .json(&json!({ "blueprint": { "code": "search_product" }, "query": "color.name:bad*middle", "page": { "size": 25 } }))
         .send().await.unwrap();
     assert_eq!(invalid.status(), reqwest::StatusCode::BAD_REQUEST);
@@ -157,7 +157,7 @@ attributes:
     let third = create_record(&client, &base_url, &product).await;
     for (item, target) in [(&first, &red), (&second, &blue)] {
         client
-            .put(format!("{base_url}/v1/records/{}", item["id"].as_str().unwrap()))
+            .put(format!("{base_url}/records/{}", item["id"].as_str().unwrap()))
             .json(&json!({ "relationships": [{ "attribute_code": "color", "target_record_ids": [target["id"]] }] }))
             .send()
             .await
@@ -171,7 +171,7 @@ attributes:
         let base_url = base_url.clone();
         async move {
             client
-                .post(format!("{base_url}/v1/records/search"))
+                .post(format!("{base_url}/records/search"))
                 .json(&json!({ "blueprint": { "code": "id_product" }, "query": query, "page": { "size": 25 } }))
                 .send()
                 .await
@@ -346,7 +346,7 @@ attributes:
     for target in [&nut, &wire] {
         let record = create_record(&client, &base_url, &stock).await;
         client
-            .put(format!("{base_url}/v1/records/{}", record["id"].as_str().unwrap()))
+            .put(format!("{base_url}/records/{}", record["id"].as_str().unwrap()))
             .json(&json!({ "relationships": [{ "attribute_code": "item", "target_record_ids": [target["id"]] }] }))
             .send()
             .await
@@ -360,7 +360,7 @@ attributes:
         let base_url = base_url.clone();
         async move {
             client
-                .post(format!("{base_url}/v1/records/search"))
+                .post(format!("{base_url}/records/search"))
                 .json(&json!({ "blueprint": { "code": "mt_stock" }, "query": query, "page": { "size": 25 } }))
                 .send()
                 .await
@@ -438,7 +438,7 @@ attributes:
         async move {
             client
                 .post(format!(
-                    "{base_url}/v1/records/facets/relationship-tree/children"
+                    "{base_url}/records/facets/relationship-tree/children"
                 ))
                 .json(&body)
                 .send()
@@ -544,7 +544,7 @@ async fn numeric_search_terms_ignore_replaced_values(pool: sqlx::PgPool) {
     .await;
     set_values(&client, &base_url, &record, json!([scalar("amount", 8888)])).await;
     let found = |query: &'static str| {
-        let request = client.post(format!("{base_url}/v1/records/search")).json(
+        let request = client.post(format!("{base_url}/records/search")).json(
             &json!({"blueprint": {"code": "replaced_item"}, "query": query, "page": {"size": 25}}),
         );
         async move {

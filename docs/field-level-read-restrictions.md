@@ -30,7 +30,7 @@ filters by attribute.
   - Collection routes (`TargetKind::None`: search, facets, saved searches,
     `GET /records`) need a **workspace** grant. Narrower grants get `403`.
     The routes never filter rows.
-  - Record label lookups (`TargetKind::RecordList`, `POST /v1/records/labels`)
+  - Record label lookups (`TargetKind::RecordList`, `POST /records/labels`)
     keep only the requested records that `authorized_record_ids` accepts, so
     workspace, blueprint-family and record grants each see their own records.
     Other IDs are omitted, and so are unknown and deleted ones.
@@ -55,15 +55,15 @@ return.
 
 | Surface | Path | Gate | Attribute values exposed |
 | --- | --- | --- | --- |
-| Record form | `GET /v1/records/{id}` (`http/records.rs`, `AttricatReadService::record_with_values`, `values.rs` `form_values`/`reusable_form_values`) | `records.read`, record target | All values, plus the full `projections.preview` (every scalar in every context). |
+| Record form | `GET /records/{id}` (`http/records.rs`, `AttricatReadService::record_with_values`, `values.rs` `form_values`/`reusable_form_values`) | `records.read`, record target | All values, plus the full `projections.preview` (every scalar in every context). |
 | Raw record | `GET /records/{id}` (`record_reads.rs`, `record_commands.rs` `get_record`) | same | `projections` (all scalars in all contexts). |
 | Current values | `GET /records/{id}/values/current` (`values.rs` `current_values`) | same | Every value row. |
 | Previews | `GET /records/{id}/preview`, `/resolved-preview`, `/hierarchy` (`record_projection.rs`) | same | All values of the root, plus previews and display labels of readable related records. |
-| Related and incoming lists | `GET /records?related_from=`, `POST /v1/records/{id}/incoming-relationships` (`record_search.rs`) | workspace grant / record target | Previews of the target or source records. Incoming sources are filtered by record read authority; a page may be empty while still carrying a continuation cursor. |
+| Related and incoming lists | `GET /records?related_from=`, `POST /records/{id}/incoming-relationships` (`record_search.rs`) | workspace grant / record target | Previews of the target or source records. Incoming sources are filtered by record read authority; a page may be empty while still carrying a continuation cursor. |
 | Display labels | `record_projection.rs` `display_label`, `label_paths.rs` | wherever a label is returned | Built at read time from `views.dropdown_option.fields` over the stored preview projection, and path fields over the linked records' previews when the actor may read every record on the path. A sensitive field listed there appears in pickers, facets, related columns, hierarchy and incoming lists. |
 | Write responses | update, append, duplicate, restore, migration preview | `records.write` | The full record or values. |
-| Search | `POST /v1/records/search` (`record_reads.rs`, `record_search.rs`) | `records.read`, workspace grant | Preview, display, table values and related values. |
-| Record labels | `POST /v1/records/labels` (`record_reads.rs`, `record_search.rs`) | `records.read` per record | Display labels per context: the `dropdown_option` view's fields. |
+| Search | `POST /records/search` (`record_reads.rs`, `record_search.rs`) | `records.read`, workspace grant | Preview, display, table values and related values. |
+| Record labels | `POST /records/labels` (`record_reads.rs`, `record_search.rs`) | `records.read` per record | Display labels per context: the `dropdown_option` view's fields. |
 | Facets | relationship-tree facet routes | workspace grant | Target display labels. |
 | Saved searches | `/saved-views`, `/view-state-links` | workspace grant | Stored filter values and query text, shared across the workspace. |
 | Explorer | the web app calls the search and record routes above | — | Client-side column hiding is presentation only. Full previews are in the payload and the query cache. |
@@ -75,7 +75,7 @@ return.
 | Interactive extension runs | `extension_interactive_operations.rs` `interactive_selection_page` | `records.read` per selected record, for the person who started the run | Checks the caller at record level. |
 | Connector exports | `blueprint_connector_jobs.rs` | `extensions.manage` | Through the extension reads above. `schema` lists every attribute. |
 | Connector page v2 and withdrawals | `extension_connector_pages.rs` (`page-v2`, `withdrawn`) | installation capability grants, run scope | Values resolved through the context chain, relationships, file references, and the values of expanded related records. |
-| Export status | `GET /v1/records/{id}/export-status`, `/export-status`, `/extensions/{id}/export-status` (`extension_export_state.rs`) | `records.read` record target; `data_health.read`; `extensions.read` with a workspace-wide `records.read` grant | External IDs and destination error messages, which a destination may build from values. |
+| Export status | `GET /records/{id}/export-status`, `/export-status`, `/extensions/{id}/export-status` (`extension_export_state.rs`) | `records.read` record target; `data_health.read`; `extensions.read` with a workspace-wide `records.read` grant | External IDs and destination error messages, which a destination may build from values. |
 | Export preview | `POST /extensions/{id}/exports/{export_id}/preview` | `records.write`, plus a workspace-wide `records.read` grant (the command reads with the extension's access) | The destination payload an extension builds from the record's values. |
 | Public file links | `GET /public/extension-files/{token}` (`extension_connections.rs`) | none: the unguessable token, while the link is live and the extension holds `attricat.read`, `attricat.files.read` and `attricat.files.public_links`; revoking any of them ends its links | File bytes, to anyone who has the link. |
 | Publication channels | `record_publications.rs` | `records.publish`, `contexts.*` | Flags only. Channel consumers read values through extensions. |

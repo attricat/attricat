@@ -173,7 +173,7 @@ async fn save_draft(client: &Client, base_url: &str, definition: &str) -> reqwes
 
 async fn search(client: &Client, base_url: &str, body: Value) -> reqwest::Response {
     client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&body)
         .send()
         .await

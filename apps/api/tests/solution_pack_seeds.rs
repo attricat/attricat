@@ -322,7 +322,7 @@ async fn seeds_install_contexts_channels_rules_workflows_and_saved_searches(pool
         .json::<Value>()
         .await
         .unwrap();
-    let search = searches
+    let search = searches["items"]
         .as_array()
         .unwrap()
         .iter()
@@ -1062,7 +1062,7 @@ async fn saved_search_seeds_follow_a_relationship_to_several_blueprints(pool: Pg
     apply(&client, &base_url, &plan).await;
 
     let searches = get_json(&client, format!("{base_url}/saved-views")).await;
-    let search = searches
+    let search = searches["items"]
         .as_array()
         .unwrap()
         .iter()
@@ -1094,7 +1094,7 @@ async fn saved_search_seeds_follow_a_relationship_to_several_blueprints(pool: Pg
     }
     let page = expect_success(
         client
-            .post(format!("{base_url}/v1/records/search"))
+            .post(format!("{base_url}/records/search"))
             .json(&json!({
                 "blueprint": {"code": "spec_product"},
                 "filters": search["state"]["attributeFilters"],

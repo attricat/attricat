@@ -202,7 +202,7 @@ async fn order_ids(client: &Client, base_url: &str, body: Value) -> Vec<String> 
     body["page"] = json!({"size": 25});
     let response = expect_success(
         client
-            .post(format!("{base_url}/v1/records/search"))
+            .post(format!("{base_url}/records/search"))
             .json(&body)
             .send()
             .await
@@ -368,7 +368,7 @@ async fn plain_terms_match_what_owned_records_link_to(pool: PgPool) {
     );
     // Items have no owned_records attribute, so `lines` names nothing there.
     let response = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": {"code": "os_item"},
             "relationship_filters": [{
@@ -382,7 +382,7 @@ async fn plain_terms_match_what_owned_records_link_to(pool: PgPool) {
     assert!(response.status().is_client_error(), "{}", response.status());
     // The removed `@contains` field is unknown.
     let response = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": {"code": "os_order"},
             "relationship_filters": [{

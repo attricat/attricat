@@ -15,9 +15,12 @@ async fn registry_sources_include_official_source_and_manage_custom_sources(pool
         .json()
         .await
         .unwrap();
-    assert_eq!(sources.as_array().unwrap().len(), 1);
-    assert_eq!(sources[0]["source"], "github:attricat/attricat-extensions");
-    assert_eq!(sources[0]["official"], true);
+    assert_eq!(sources["items"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        sources["items"][0]["source"],
+        "github:attricat/attricat-extensions"
+    );
+    assert_eq!(sources["items"][0]["official"], true);
 
     let response = client
         .post(format!("{base}/extension-registries"))
@@ -80,7 +83,7 @@ async fn a_registry_source_must_exist_and_lists_nothing_twice(pool: PgPool) {
         .json()
         .await
         .unwrap();
-    let discovered = discovered.as_array().unwrap();
+    let discovered = discovered["items"].as_array().unwrap();
     assert_eq!(discovered.len(), 1);
     assert_eq!(
         discovered[0]["registry_source"],
@@ -247,7 +250,8 @@ async fn updates_report_the_newest_compatible_listed_version(pool: PgPool) {
             .unwrap()
             .json::<serde_json::Value>()
             .await
-            .unwrap()
+            .unwrap()["items"]
+            .take()
     };
     assert_eq!(updates().await, serde_json::json!([]));
 

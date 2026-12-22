@@ -152,7 +152,7 @@ async fn record_schema_checks_compare_attributes_on_every_write(pool: PgPool) {
         ]),
     )
     .await;
-    let url = format!("{base}/v1/records/{}", valid["id"].as_str().unwrap());
+    let url = format!("{base}/records/{}", valid["id"].as_str().unwrap());
     let (status, body) = put(
         &client,
         url.clone(),
@@ -315,7 +315,7 @@ async fn linked_record_checks_read_one_hop_on_save(pool: PgPool) {
     // checks; rules report it as a finding instead.
     let (status, body) = put(
         &client,
-        format!("{base}/v1/records/{}", plant["id"].as_str().unwrap()),
+        format!("{base}/records/{}", plant["id"].as_str().unwrap()),
         json!({"values": [scalar("state", json!("suspended"))]}),
     )
     .await;
@@ -389,7 +389,7 @@ async fn transition_conditions_block_and_explain_status_changes(pool: PgPool) {
         ]),
     )
     .await;
-    let nc_url = format!("{base}/v1/records/{}", nc["id"].as_str().unwrap());
+    let nc_url = format!("{base}/records/{}", nc["id"].as_str().unwrap());
 
     // The documented controlled-records shape: one item per declared edge
     // leaving the saved status.
@@ -427,7 +427,7 @@ async fn transition_conditions_block_and_explain_status_changes(pool: PgPool) {
 
     let (status, body) = put(
         &client,
-        format!("{base}/v1/records/{}", action["id"].as_str().unwrap()),
+        format!("{base}/records/{}", action["id"].as_str().unwrap()),
         json!({"values": [scalar("state", json!("done"))]}),
     )
     .await;
@@ -582,7 +582,7 @@ async fn new_rule_predicates_open_and_resolve_findings(pool: PgPool) {
 
     let (status, body) = put(
         &client,
-        format!("{base}/v1/records/{second_id}"),
+        format!("{base}/records/{second_id}"),
         json!({"values": [scalar("sku", json!("B-2"))]}),
     )
     .await;
@@ -770,8 +770,8 @@ async fn enforcing_rules_dry_run_before_enabling_and_reject_writes(pool: PgPool)
         .await
         .unwrap();
     let runs = get_json(&client, format!("{base}/rule-runs")).await;
-    assert_eq!(runs[0]["dry_run"], true, "{runs}");
-    assert_eq!(runs[0]["truncated"], true, "{runs}");
+    assert_eq!(runs["items"][0]["dry_run"], true, "{runs}");
+    assert_eq!(runs["items"][0]["truncated"], true, "{runs}");
     let (status, body) = post(&client, enable.clone(), json!({})).await;
     assert_eq!(status, StatusCode::CONFLICT, "{body}");
     assert_eq!(body["error"]["code"], "rule_dry_run_required");
@@ -816,7 +816,7 @@ async fn enforcing_rules_dry_run_before_enabling_and_reject_writes(pool: PgPool)
     assert_eq!(violation["attributes"], json!(["price"]));
 
     // The existing violation blocks unrelated edits until it is fixed.
-    let url = format!("{base}/v1/records/{}", negative["id"].as_str().unwrap());
+    let url = format!("{base}/records/{}", negative["id"].as_str().unwrap());
     let (status, _) = put(
         &client,
         url.clone(),
@@ -853,7 +853,7 @@ async fn channels_require_checks_before_publication(pool: PgPool) {
     assert_eq!(status, StatusCode::CREATED, "{created}");
     enable_rule(&client, &base, &created).await;
 
-    let context = get_json(&client, format!("{base}/contexts/default")).await;
+    let context = get_json(&client, format!("{base}/contexts/by-code/default")).await;
     let context_id = context["id"].as_str().unwrap();
     // A code that names no rule would silently disable the gate.
     for codes in [json!(["has-skuu"]), json!(["has-sku", "has-sku"])] {
@@ -876,10 +876,10 @@ async fn channels_require_checks_before_publication(pool: PgPool) {
     assert_eq!(channel["required_rule_codes"], json!(["has-sku"]));
 
     let product = create_record_with(&client, &base, "rule_product", json!([])).await;
-    let record_url = format!("{base}/v1/records/{}", product["id"].as_str().unwrap());
+    let record_url = format!("{base}/records/{}", product["id"].as_str().unwrap());
     let readiness = get_json(&client, format!("{record_url}/publications/readiness")).await;
-    assert_eq!(readiness[0]["ready"], false);
-    assert_eq!(readiness[0]["violations"][0]["code"], "has-sku");
+    assert_eq!(readiness["items"][0]["ready"], false);
+    assert_eq!(readiness["items"][0]["violations"][0]["code"], "has-sku");
 
     let (status, body) = post(
         &client,
@@ -915,7 +915,7 @@ async fn channels_require_checks_before_publication(pool: PgPool) {
     .await;
     assert!(status.is_success(), "{body}");
     let readiness = get_json(&client, format!("{record_url}/publications/readiness")).await;
-    assert_eq!(readiness[0]["ready"], true, "{readiness}");
+    assert_eq!(readiness["items"][0]["ready"], true, "{readiness}");
     let (status, body) = post(
         &client,
         format!("{record_url}/publications"),
@@ -977,7 +977,7 @@ async fn retained_edits_withdraw_publications_whose_channel_checks_now_fail(pool
     )
     .await;
     let record_id: Uuid = product["id"].as_str().unwrap().parse().unwrap();
-    let record_url = format!("{base}/v1/records/{record_id}");
+    let record_url = format!("{base}/records/{record_id}");
     let (status, body) = post(
         &client,
         format!("{record_url}/publications/publish-all"),
@@ -995,7 +995,7 @@ async fn retained_edits_withdraw_publications_whose_channel_checks_now_fail(pool
     .await;
     assert!(status.is_success(), "{body}");
     let published = |statuses: &Value| {
-        statuses
+        statuses["items"]
             .as_array()
             .unwrap()
             .iter()
@@ -1008,7 +1008,7 @@ async fn retained_edits_withdraw_publications_whose_channel_checks_now_fail(pool
 
     // Removing the SKU fails the gated channel's rule: that publication is
     // withdrawn, the ungated one is retained.
-    let default_context = get_json(&client, format!("{base}/contexts/default")).await;
+    let default_context = get_json(&client, format!("{base}/contexts/by-code/default")).await;
     let (status, body) = put(
         &client,
         record_url.clone(),
@@ -1219,7 +1219,7 @@ predicates:
     let reopened_id = reopened["id"].as_str().unwrap();
     let (status, body) = put(
         &client,
-        format!("{base}/v1/records/{reopened_id}"),
+        format!("{base}/records/{reopened_id}"),
         json!({"values": [scalar("state", json!("closed"))]}),
     )
     .await;
@@ -1416,14 +1416,14 @@ predicate:
     let action_id = id_of(&action);
     let (status, preview) = post(
         &client,
-        format!("{base}/v1/records/{action_id}/blueprint-migration/preview"),
+        format!("{base}/records/{action_id}/blueprint-migration/preview"),
         json!({}),
     )
     .await;
     assert!(status.is_success(), "{preview}");
     let (status, body) = post(
         &client,
-        format!("{base}/v1/records/{action_id}/blueprint-migration"),
+        format!("{base}/records/{action_id}/blueprint-migration"),
         json!({
             "migration_id": preview["migration_id"],
             "expected_target_version": 2,
@@ -1484,7 +1484,7 @@ async fn transition_preview_covers_inheriting_contexts(pool: PgPool) {
         ]),
     )
     .await;
-    let nc_url = format!("{base}/v1/records/{}", nc["id"].as_str().unwrap());
+    let nc_url = format!("{base}/records/{}", nc["id"].as_str().unwrap());
 
     let options = get_json(&client, format!("{nc_url}/status-transitions")).await;
     let closed = options["items"]

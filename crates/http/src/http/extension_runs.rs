@@ -6,6 +6,7 @@
 //! Requests with `scope=own` (all extension frame requests) see only the
 //! caller's own runs.
 
+use crate::http::lists::List;
 use crate::http::openapi::Accepted;
 use crate::http::openapi::FileResponse;
 use axum::response::NoContent;
@@ -80,6 +81,7 @@ pub(super) struct RunDetailResponse {
 /// sees another user's run, even when that user is an operator.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(rename = "InteractiveRunScope")]
 pub(super) enum RunScope {
     /// The caller's own runs, and every run for `extensions.manage` holders.
     #[default]
@@ -153,6 +155,7 @@ async fn visible_run(
 
 /// A run with whether the signed-in user started it.
 #[derive(Serialize, schemars::JsonSchema)]
+#[schemars(rename = "InteractiveRunResponse")]
 pub(super) struct RunResponse {
     #[serde(flatten)]
     run: InteractiveRun,
@@ -295,9 +298,9 @@ pub(super) async fn list(
     ScopedRepository(repository): ScopedRepository,
     principal: AuthenticatedPrincipal,
     ApiQuery(query): ApiQuery<RunListQuery>,
-) -> Result<Json<Vec<RunResponse>>, ApiError> {
+) -> Result<List<RunResponse>, ApiError> {
     // The list holds only the caller's own runs, so it ignores `scope`.
-    Ok(Json(
+    Ok(List(
         repository
             .interactive_extension_runs(principal.actor(), query.extension_id.as_deref())
             .await?

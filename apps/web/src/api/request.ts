@@ -104,28 +104,6 @@ export const request = async <T>(
   );
 };
 
-/** Offset of the next page of a list returned as a bare array. */
-const nextOffsetHeader = 'x-next-offset';
-
-/**
- * One page of a list returned as a bare JSON array, with the offset of the
- * next page when there are more items.
- */
-export const requestOffsetPage = async <T>(
-  path: string,
-  schema: z.ZodType<T[]>,
-  init?: RequestInit,
-): Promise<{ items: T[]; nextOffset?: number }> => {
-  const response = await responseFor(path, init);
-  const items = parseResponse(schema, await response.json());
-  // `Number('')` is 0, which would load the first page again.
-  const next = response.headers.get(nextOffsetHeader)?.trim();
-  return {
-    items,
-    nextOffset: next && /^\d+$/.test(next) ? Number(next) : undefined,
-  };
-};
-
 const responseFor = async (path: string, init?: RequestInit) => {
   const response = await (init === undefined
     ? apiFetch(path)

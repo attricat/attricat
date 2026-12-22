@@ -42,7 +42,7 @@ fn value_of(form: &Value, code: &str) -> Value {
 async fn form(client: &Client, base_url: &str, record: &Value) -> Value {
     get_json(
         client,
-        format!("{base_url}/v1/records/{}", record["id"].as_str().unwrap()),
+        format!("{base_url}/records/{}", record["id"].as_str().unwrap()),
     )
     .await
 }
@@ -114,7 +114,7 @@ async fn creates_number_records_gaplessly_inside_the_transaction(pool: PgPool) {
     // A duplicate is numbered like any new record.
     let copy: Value = client
         .post(format!(
-            "{base_url}/v1/records/{}/duplicate",
+            "{base_url}/records/{}/duplicate",
             first["id"].as_str().unwrap()
         ))
         .send()
@@ -132,7 +132,7 @@ async fn creates_number_records_gaplessly_inside_the_transaction(pool: PgPool) {
     // A batch numbers its creates in order, in one transaction.
     let batch = expect_status(
         client
-            .post(format!("{base_url}/v1/records/batch"))
+            .post(format!("{base_url}/records/batch"))
             .json(&json!({ "operations": [
                 {"op": "create", "blueprint": {"code": "gs_invoice"}, "values": [scalar("title", json!("b1"))]},
                 {"op": "create", "blueprint": {"code": "gs_invoice"}, "values": [scalar("title", json!("b2"))]},
@@ -182,10 +182,10 @@ async fn clients_cannot_write_generated_values(pool: PgPool) {
 
     for request in [
         client
-            .put(format!("{base_url}/v1/records/{id}"))
+            .put(format!("{base_url}/records/{id}"))
             .json(&json!({"values": [scalar("position", json!(5))]})),
         client
-            .put(format!("{base_url}/v1/records/{id}"))
+            .put(format!("{base_url}/records/{id}"))
             .json(&json!({"remove_values": [{"attribute_code": "number"}]})),
         client
             .post(format!("{base_url}/records/{id}/values"))
@@ -241,10 +241,10 @@ async fn counters_can_be_listed_and_only_raised(pool: PgPool) {
     // Counters that no record has used yet are listed at their start.
     assert_eq!(
         get_json(&client, &sequences).await,
-        json!([
+        json!({"items": [
             {"attribute_code": "number", "period": "", "next_value": 1, "updated_at": null},
             {"attribute_code": "position", "period": "", "next_value": 1000, "updated_at": null},
-        ])
+        ]})
     );
 
     invoice(&client, &base_url, "first").await;
@@ -308,9 +308,9 @@ async fn counters_can_be_listed_and_only_raised(pool: PgPool) {
     .await;
 
     let listed = get_json(&client, &sequences).await;
-    assert_eq!(listed[0]["next_value"], 501);
-    assert_eq!(listed[1]["next_value"], 1002);
-    assert!(listed[0]["updated_at"].is_string());
+    assert_eq!(listed["items"][0]["next_value"], 501);
+    assert_eq!(listed["items"][1]["next_value"], 1002);
+    assert!(listed["items"][0]["updated_at"].is_string());
 
     server.abort();
 }
@@ -366,7 +366,7 @@ async fn records_are_numbered_when_they_migrate_onto_a_generating_revision(pool:
 
     let preview = get_json_post(
         &client,
-        format!("{base_url}/v1/records/{id}/blueprint-migration/preview"),
+        format!("{base_url}/records/{id}/blueprint-migration/preview"),
     )
     .await;
     // The required generated `number` is filled in when the migration applies.
@@ -378,7 +378,7 @@ async fn records_are_numbered_when_they_migrate_onto_a_generating_revision(pool:
     assert_eq!(preview["issues"], json!([]));
     expect_status(
         client
-            .post(format!("{base_url}/v1/records/{id}/blueprint-migration"))
+            .post(format!("{base_url}/records/{id}/blueprint-migration"))
             .json(&json!({
                 "migration_id": preview["migration_id"],
                 "expected_target_version": version,
@@ -404,7 +404,7 @@ async fn records_are_numbered_when_they_migrate_onto_a_generating_revision(pool:
             &client,
             format!("{base_url}/blueprints/{blueprint_id}/sequences")
         )
-        .await[0]["period"],
+        .await["items"][0]["period"],
         year.to_string()
     );
 
@@ -510,7 +510,7 @@ attributes:
             json!([create("gs_order"), create("gs_invoice")])
         };
         let client = client.clone();
-        let url = format!("{base_url}/v1/records/batch");
+        let url = format!("{base_url}/records/batch");
         work.spawn(async move {
             let response = client
                 .post(url)

@@ -22,7 +22,7 @@ async fn readers_can_comment_but_only_authors_can_edit(pool: PgPool) {
     let blueprint = create_blueprint(&owner, &base, BLUEPRINT).await;
     let record = create_record(&owner, &base, &blueprint).await;
     let id = record["id"].as_str().unwrap();
-    let path = format!("{base}/v1/records/{id}/comments");
+    let path = format!("{base}/records/{id}/comments");
     let user = Uuid::new_v4();
     let membership = Uuid::new_v4();
     let workspace = BOOTSTRAP_WORKSPACE_ID.parse::<Uuid>().unwrap();
@@ -53,7 +53,7 @@ async fn readers_can_comment_but_only_authors_can_edit(pool: PgPool) {
             .await
             .unwrap()
             .status(),
-        StatusCode::NO_CONTENT
+        StatusCode::CREATED
     );
     let page: Value = viewer
         .get(&path)
@@ -130,7 +130,7 @@ async fn readers_can_comment_but_only_authors_can_edit(pool: PgPool) {
     assert_eq!(
         viewer
             .patch(format!(
-                "{base}/v1/records/{}/comments/{comment}",
+                "{base}/records/{}/comments/{comment}",
                 other["id"].as_str().unwrap()
             ))
             .json(&json!({"body":"wrong record","revision":2}))
@@ -216,10 +216,7 @@ async fn comments_have_stable_bounded_pagination(pool: PgPool) {
     let client = authenticated_client();
     let blueprint = create_blueprint(&client, &base, BLUEPRINT).await;
     let record = create_record(&client, &base, &blueprint).await;
-    let path = format!(
-        "{base}/v1/records/{}/comments",
-        record["id"].as_str().unwrap()
-    );
+    let path = format!("{base}/records/{}/comments", record["id"].as_str().unwrap());
     for index in 0..31 {
         client
             .post(&path)
@@ -239,7 +236,7 @@ async fn comments_have_stable_bounded_pagination(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(first["items"].as_array().unwrap().len(), 30);
-    assert_eq!(first["has_more"], true);
+    let next_cursor = first["next_cursor"].as_str().unwrap();
     let count: Value = client
         .get(format!("{path}/count"))
         .send()
@@ -254,10 +251,7 @@ async fn comments_have_stable_bounded_pagination(pool: PgPool) {
     let last = &first["items"][29];
     let second: Value = client
         .get(&path)
-        .query(&[
-            ("before_time", last["created_at"].as_str().unwrap()),
-            ("before_id", last["id"].as_str().unwrap()),
-        ])
+        .query(&[("cursor", next_cursor)])
         .send()
         .await
         .unwrap()
@@ -265,12 +259,12 @@ async fn comments_have_stable_bounded_pagination(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(second["items"].as_array().unwrap().len(), 1);
-    assert_eq!(second["has_more"], false);
+    assert_eq!(second["next_cursor"], Value::Null);
     assert_ne!(second["items"][0]["id"], last["id"]);
     assert_eq!(
         client
             .get(&path)
-            .query(&[("before_id", last["id"].as_str().unwrap())])
+            .query(&[("cursor", last["id"].as_str().unwrap())])
             .send()
             .await
             .unwrap()

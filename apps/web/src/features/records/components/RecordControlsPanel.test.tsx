@@ -85,13 +85,13 @@ describe('RecordControlsPanel', () => {
     vi.mocked(getRecordApprovals).mockImplementation((_, cursor) =>
       Promise.resolve(
         cursor
-          ? { items: [older], has_more: false }
-          : { items: [newest], has_more: true },
+          ? { items: [older], next_cursor: null }
+          : { items: [newest], next_cursor: 'page-2' },
       ),
     );
     vi.mocked(getRecordRetentionHolds).mockResolvedValue({
       items: [hold],
-      has_more: false,
+      next_cursor: null,
     });
     renderPanel();
     const approvals = await screen.findByRole('region', { name: 'Approvals' });
@@ -111,7 +111,7 @@ describe('RecordControlsPanel', () => {
     expect(await within(approvals).findAllByRole('listitem')).toHaveLength(2);
     expect(getRecordApprovals).toHaveBeenLastCalledWith(
       recordId,
-      { before_time: newest.approved_at, before_id: newest.id },
+      'page-2',
       expect.anything(),
     );
     expect(
@@ -155,11 +155,11 @@ describe('RecordControlsPanel', () => {
           '2026-10-18T10:00:00Z',
         ),
       ],
-      has_more: false,
+      next_cursor: null,
     });
     vi.mocked(getRecordRetentionHolds).mockResolvedValue({
       items: [],
-      has_more: false,
+      next_cursor: null,
     });
     renderPanel();
     const approvals = await screen.findByRole('region', { name: 'Approvals' });
@@ -192,11 +192,11 @@ describe('RecordControlsPanel', () => {
           content_digest: 'b'.repeat(64),
         },
       ],
-      has_more: false,
+      next_cursor: null,
     });
     vi.mocked(getRecordRetentionHolds).mockResolvedValue({
       items: [],
-      has_more: false,
+      next_cursor: null,
     });
     renderPanel();
     const approvals = await screen.findByRole('region', { name: 'Approvals' });
@@ -213,7 +213,7 @@ describe('RecordControlsPanel', () => {
   });
 
   it('has controls only when the record has approvals or holds', async () => {
-    const empty = { items: [], has_more: false };
+    const empty = { items: [], next_cursor: null };
     vi.mocked(getRecordApprovals).mockResolvedValue(empty);
     vi.mocked(getRecordRetentionHolds).mockResolvedValue(empty);
     const client = new QueryClient({
@@ -233,7 +233,7 @@ describe('RecordControlsPanel', () => {
 
     vi.mocked(getRecordRetentionHolds).mockResolvedValue({
       items: [hold],
-      has_more: false,
+      next_cursor: null,
     });
     void client.invalidateQueries({
       queryKey: recordQueryKeys.recordControls(recordId),

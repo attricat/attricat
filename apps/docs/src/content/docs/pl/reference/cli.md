@@ -82,6 +82,8 @@ Plik sesji zawiera tylko pliki cookie sesji i CSRF, jest tworzony z trybem `0600
 
 Polecenia, które pobierają pliki, artefakty lub metryki, wymagają `--output <path>` i po powodzeniu wypisują `null`, dzięki czemu standardowe wyjście zawsze zawiera JSON.
 
+Polecenia listujące wypisują `{"items": [...]}`. Lista zwracana stronami ma też `next_cursor`: podaj go w `--cursor`, aby pobrać kolejną stronę, aż będzie równy `null`.
+
 | Kod wyjścia | Znaczenie |
 | --- | --- |
 | `0` | Powodzenie. |
@@ -253,20 +255,20 @@ acli record facet-children --blueprint <code> --context-id <id> [--version <n>] 
 acli record list --blueprint <code> --related-from <record-id> --relationship <attribute> [--limit <n>] [--cursor <c>]
 acli record incoming-relationships <record-id> --relationships <json> [--size <n>] [--cursor <c>]
 acli record hierarchy <record-id> --context-id <id> --field <relationship>
-acli record changes | value-history <record-id> [--limit <n>] [--offset <n>]
-acli record movements <record-id> [--after <sequence>] [--limit <n>]
+acli record changes | value-history <record-id> [--limit <n>] [--cursor <next_cursor>]
+acli record movements <record-id> [--cursor <next_cursor>] [--limit <n>]
 acli record restore-value <record-id> <history-id> [--expected-updated-at <t>]
 acli record migrate <record-id> [--values <json-or-file>] [--relationships <json-or-file>] [--discard-attributes <json-or-file>] [--expected-updated-at <t>]
 acli record transitions <record-id> [--context-id <id>]
 acli record transition <record-id> --attribute <status> --to <option> [--context-id <id>] [--expected-updated-at <t>]
 acli record unlock <record-id> --attribute <status> --to <option> --expected-updated-at <t> [--context-id <id>]
-acli record approvals | retention-holds <record-id> [--before-time <t> --before-id <id>]
-acli record comment list <record-id> [--before-time <t> --before-id <id>]
+acli record approvals | retention-holds <record-id> [--cursor <next_cursor>]
+acli record comment list <record-id> [--cursor <next_cursor>]
 acli record comment add <record-id> --body <text>
 acli record comment count <record-id>
 acli record comment edit <record-id> <comment-id> --body <text> --revision <n>
 acli record rule list | finding-count <record-id>
-acli record rule findings | runs <record-id> [--limit <n>] [--offset <n>]
+acli record rule findings | runs <record-id> [--limit <n>] [--cursor <next_cursor>]
 acli record migrate-bulk --blueprint <code> --from-version <n> [--size <n>] [--dry-run]
 acli record publication list <record-id>
 acli record publication publish | unpublish <record-id> --context-id <channel>
@@ -278,11 +280,11 @@ acli value append <record-id> --file values.yaml [--context-id <id>] [--expected
 acli value replace-relationships | remove-relationships <record-id> --file relationships.yaml [--context-id <id>]
 ```
 
-`record get --include owned_records` zwraca formularz rekordu z zagnieżdżonymi [rekordami składowymi](/pl/reference/blueprint/#rekordy-składowe), tak jak [`?include=owned_records`](/pl/reference/api/#rekordy-składowe-w-odczycie-rekordu); bez `--include` zwraca sam rekord. `record delete` usuwa też rekordy składowe rekordu.
+`record get --include owned_records` zwraca formularz rekordu z zagnieżdżonymi [rekordami składowymi](/pl/reference/blueprint/#rekordy-składowe), tak jak [`?include=owned_records`](/reference/api-operations/operations/get_records_record_id/); bez `--include` zwraca sam rekord. `record delete` usuwa też rekordy składowe rekordu.
 
-`record batch` przyjmuje tablicę JSON z operacjami tworzenia, aktualizacji i usuwania, podaną bezpośrednio lub w pliku, i zapisuje wszystkie albo żadną. Format operacji opisuje sekcja [Zmiany wsadowe](/pl/reference/api/#zmiany-wsadowe).
+`record batch` przyjmuje tablicę JSON z operacjami tworzenia, aktualizacji i usuwania, podaną bezpośrednio lub w pliku, i zapisuje wszystkie albo żadną. Format operacji opisuje sekcja [Zmiany wsadowe](/reference/api-operations/operations/post_records_batch/).
 
-Z `--expected-updated-at` zapis kończy się błędem zamiast nadpisać rekord zmieniony po tej chwili. `record transition` zmienia status tak jak aplikacja webowa, więc obowiązują reguły przepływów i zatwierdzeń; `record unlock` wymaga uprawnienia `records.unlock`. Listy komentarzy, zatwierdzeń i blokad retencji są posortowane od najnowszych: aby pobrać kolejną stronę, podaj `created_at` i `id` ostatniego elementu w `--before-time` i `--before-id`.
+Z `--expected-updated-at` zapis kończy się błędem zamiast nadpisać rekord zmieniony po tej chwili. `record transition` zmienia status tak jak aplikacja webowa, więc obowiązują reguły przepływów i zatwierdzeń; `record unlock` wymaga uprawnienia `records.unlock`. Listy komentarzy, zatwierdzeń i blokad retencji są posortowane od najnowszych: aby pobrać kolejną stronę, podaj `next_cursor` bieżącej strony w `--cursor`.
 
 `record rule` pokazuje reguły rekordu, ich ustalenia i wykonania każdemu, kto może odczytać rekord; polecenia `rule` wymagają uprawnienia `rules.read`, podobnie jak `record search --data-quality`. Sortowanie według statusu publikacji wymaga podania kanału w `--sort-context-code`. `record system-tags` wypisuje tagi systemowe rekordów schematu, od najczęściej używanych.
 
@@ -321,7 +323,7 @@ Stan musi zawierać co najmniej kod schematu, np. `{"blueprint":"product","query
 Polecenia działają na [skrzynce powiadomień](/pl/guides/inbox/) zalogowanego użytkownika.
 
 ```sh
-acli notification list [--unread] [--before-time <created_at> --before-id <id>]
+acli notification list [--unread] [--cursor <next_cursor>]
 acli notification count
 acli notification get <id>
 acli notification read <id>
@@ -330,7 +332,7 @@ acli notification read-all [--up-to <rfc3339>]
 acli notification delete <id>
 ```
 
-`delete` usuwa trwale. `read-all --up-to` oznacza tylko powiadomienia utworzone do tej chwili, więc te, które przyszły po wyświetleniu listy, pozostają nieprzeczytane. `list` zwraca po 30 powiadomień na stronę; aby pobrać kolejną, podaj `created_at` i `id` ostatniego z nich.
+`delete` usuwa trwale. `read-all --up-to` oznacza tylko powiadomienia utworzone do tej chwili, więc te, które przyszły po wyświetleniu listy, pozostają nieprzeczytane. `list` zwraca po 30 powiadomień na stronę; aby pobrać kolejną, podaj `next_cursor` w `--cursor`.
 
 ### Tłumaczenia
 
@@ -357,10 +359,10 @@ acli rule update <rule-id> [--accept-existing-violations] --file rule.yaml
 acli rule enable <rule-id> [--accept-existing-violations]
 acli rule disable <rule-id>
 acli rule run-now <rule-id> --idempotency-key <key> [--record-id <id>] [--dry-run [--definition-file rule.yaml | --definition-stdin]]
-acli rule run-list [--rule-id <id>] [--record-id <id>] [--scope all-records|record] [--limit <n>] [--offset <n>]
+acli rule run-list [--rule-id <id>] [--record-id <id>] [--scope all-records|record] [--limit <n>] [--cursor <next_cursor>]
 acli rule run-get <run-id>
 acli rule run-replay <run-id>
-acli rule findings [--record-id <id>] [--rule-id <id>] [--blueprint-id <id>] [--context-id <id>] [--severity info|warning|error|critical] [--state open|acknowledged|resolved] [--unresolved] [--limit <n>] [--offset <n>]
+acli rule findings [--record-id <id>] [--rule-id <id>] [--blueprint-id <id>] [--context-id <id>] [--severity info|warning|error|critical] [--state open|acknowledged|resolved] [--unresolved] [--limit <n>] [--cursor <next_cursor>]
 acli rule finding-count [--record-id <id>] [--rule-id <id>] [--blueprint-id <id>] [--context-id <id>] [--severity <severity>] [--state <state> | --include-resolved]
 acli rule recheck --record-id <id> --idempotency-key <key>
 acli rule acknowledge <finding-id>
@@ -374,7 +376,7 @@ acli workflow create-version <workflow-id> --file workflow.yaml
 acli workflow publish | enable <workflow-id> <version>
 acli workflow disable <workflow-id>
 acli workflow run-now <workflow-id> --record-id <id> --idempotency-key <key>
-acli workflow run-list [--limit <n>] [--offset <n>]
+acli workflow run-list [--limit <n>] [--cursor <next_cursor>]
 acli workflow run-targets <run-id>
 acli workflow run-replay <run-id>
 ```
@@ -436,7 +438,7 @@ acli team list
 acli team create --code <code> --name <name> [--member <user-id> …]
 acli team update <team-id> [--name <name>] [--member <user-id> … | --clear-members]
 acli team delete <team-id>
-acli audit list [--limit <n>] [--offset <n>] [--occurred-after <t>] [--occurred-before <t>] [--actor-user-id <id>] [--action-category <c>] [--target-type <t>] [--executor-type human|agent] [--agent-run-id <id>] [--agent-tool-call-id <id>]
+acli audit list [--limit <n>] [--cursor <next_cursor>] [--occurred-after <t>] [--occurred-before <t>] [--actor-user-id <id>] [--action-category <c>] [--target-type <t>] [--executor-type human|agent] [--agent-run-id <id>] [--agent-tool-call-id <id>]
 ```
 
 `workspace user set-password` czyta ze standardowego wejścia trzy wiersze: sekret wdrożeniowy, sekret zaproszenia, a potem hasło.
@@ -490,7 +492,7 @@ acli extension connection update <extension-id> <connection> [--display-name <na
 acli extension connection delete | device-authorization | poll | authorize | test <extension-id> <connection>
 acli extension connection exchange-code <extension-id> <connection> --code <code> --redirect-uri <url> [--code-verifier <verifier>]
 acli extension export summary
-acli extension export status <extension-id> [--connection <name>] [--status <state>] [--after <id>] [--limit <n>]
+acli extension export status <extension-id> [--connection <name>] [--status <state>] [--cursor <next_cursor>] [--limit <n>]
 acli extension export retry <extension-id> [--connection <name>] [--record-id <id> ...] [--status <state>] [--run --idempotency-key <key>]
 acli extension export preview <extension-id> <export-id> --record-id <id> [--connection <name>]
 acli extension budget list <extension-id>
@@ -519,12 +521,12 @@ acli solution-pack inspect --file pack.tar.zst
 acli solution-pack plan create --file pack.tar.zst --prefix <prefix> --blueprint-publication draft|publish [--include-sample-data] [--map key=code ... --map-asset key=uuid ... --map-context key=code ...]
 acli solution-pack plan get <plan-id>
 acli solution-pack apply <plan-id>
-acli solution-pack applications list [--limit <n>] [--offset <n>]
+acli solution-pack applications list [--limit <n>] [--cursor <next_cursor>]
 acli solution-pack applications get | abandon <id>
-acli solution-pack checks list <application-id> [--limit <n>] [--offset <n>]
+acli solution-pack checks list <application-id> [--limit <n>] [--cursor <next_cursor>]
 acli solution-pack checks rerun <application-id>
 acli solution-pack checks get <application-id> <run-id>
-acli presentation-asset list [--limit <n>] [--offset <n>]
+acli presentation-asset list [--limit <n>] [--cursor <next_cursor>]
 acli presentation-asset get <id>
 acli presentation-asset download <id> --output <path>
 ```
@@ -549,7 +551,7 @@ Te polecenia obsługują całe wdrożenie, a nie jeden obszar roboczy. Token ope
 ```sh
 acli operator workspace create --id <uuid> --name <nazwa> --login-identifier <identyfikator> --owner-email <email> [--owner-display-name <nazwa>]
 acli operator workspace get <id>
-acli operator workspace list [--limit <n>] [--offset <n>]
+acli operator workspace list [--limit <n>] [--cursor <next_cursor>]
 acli operator workspace invite-owner <id> [--owner-email <email>] [--owner-display-name <nazwa>]
 acli operator account erase <email>
 ```

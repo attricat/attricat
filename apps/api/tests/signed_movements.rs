@@ -373,7 +373,7 @@ impl Fixture {
     async fn ledger(&self, stock_item: Uuid) -> Vec<(Value, String, String)> {
         let page = get_json(
             &self.client,
-            format!("{}/v1/records/{stock_item}/movements", self.base_url),
+            format!("{}/records/{stock_item}/movements", self.base_url),
         )
         .await;
         page["items"]
@@ -392,7 +392,7 @@ impl Fixture {
 
     fn record_url(&self, record: &Value) -> String {
         format!(
-            "{}/v1/records/{}",
+            "{}/records/{}",
             self.base_url,
             record["id"].as_str().unwrap()
         )

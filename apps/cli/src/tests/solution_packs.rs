@@ -137,15 +137,13 @@ fn presentation_asset_parser_supports_bounded_discovery_and_download() {
             "list",
             "--limit",
             "100",
-            "--offset",
-            "10000"
+            "--cursor",
+            "next"
         ])
         .is_ok()
     );
     assert!(Cli::try_parse_from(["acli", "presentation-asset", "list", "--limit", "0"]).is_err());
-    assert!(
-        Cli::try_parse_from(["acli", "presentation-asset", "list", "--offset", "10001"]).is_err()
-    );
+    assert!(Cli::try_parse_from(["acli", "presentation-asset", "list", "--offset", "1"]).is_err());
     assert!(
         Cli::try_parse_from([
             "acli",
@@ -249,8 +247,8 @@ fn solution_pack_plan_parser_supports_create_and_show_shapes() {
             "00000000-0000-4000-8000-000000000002",
             "--limit",
             "100",
-            "--offset",
-            "10000"
+            "--cursor",
+            "next"
         ])
         .is_ok()
     );
@@ -348,14 +346,14 @@ async fn solution_pack_apply_and_history_use_uuid_only_json_routes() {
                 command: SolutionPackApplicationsCommand::List {
                     page: PageArgs {
                         limit: Some(25),
-                        offset: Some(0),
+                        cursor: None,
                     },
                 },
             }
         )
         .await
         .unwrap(),
-        r#"{"query":"limit=25&offset=0"}"#
+        r#"{"query":"limit=25"}"#
     );
     assert_eq!(
         solution_pack_command(
@@ -364,14 +362,14 @@ async fn solution_pack_apply_and_history_use_uuid_only_json_routes() {
                 command: SolutionPackApplicationsCommand::List {
                     page: PageArgs {
                         limit: Some(100),
-                        offset: Some(10_000),
+                        cursor: Some("next".to_owned()),
                     },
                 },
             }
         )
         .await
         .unwrap(),
-        r#"{"query":"limit=100&offset=10000"}"#
+        r#"{"query":"limit=100&cursor=next"}"#
     );
     assert_eq!(
         solution_pack_command(
@@ -414,14 +412,14 @@ async fn solution_pack_apply_and_history_use_uuid_only_json_routes() {
                     application_id,
                     page: PageArgs {
                         limit: Some(25),
-                        offset: Some(0),
+                        cursor: None,
                     },
                 },
             }
         )
         .await
         .unwrap(),
-        format!(r#"{{"id":"{application_id}","query":"limit=25&offset=0"}}"#)
+        format!(r#"{{"id":"{application_id}","query":"limit=25"}}"#)
     );
     let run_id = Uuid::from_u128(3);
     assert_eq!(

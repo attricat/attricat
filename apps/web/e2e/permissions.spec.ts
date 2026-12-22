@@ -7,7 +7,7 @@ import {
   createRecordBlueprint,
   defaultContext,
   replaceDefinition,
-  request,
+  requestItems,
   scalar,
   signInAsMember,
   suffix,
@@ -27,7 +27,7 @@ attributes:
     value_type: string`;
 
 const latestStatus = async (blueprintId: string) => {
-  const [latest] = await request<Array<{ status: string }>>(
+  const [latest] = await requestItems<{ status: string }>(
     `/blueprints/${blueprintId}/versions`,
   );
   return latest.status;
@@ -104,7 +104,7 @@ test('a viewer can browse the catalog but every write is refused', async ({
   );
 
   const context = await defaultContext();
-  await expectRefusedWrite(page, '/v1/records', {
+  await expectRefusedWrite(page, '/records', {
     blueprint: { code, version: blueprint.blueprint.version },
     values: [
       { ...scalar('title', 'Unauthorized product'), context_id: context.id },
@@ -129,7 +129,7 @@ test('a viewer can browse the catalog but every write is refused', async ({
     parent_id: context.id,
     data: {},
   });
-  const contexts = await request<Context[]>('/contexts');
+  const contexts = await requestItems<Context>('/contexts');
   expect(contexts.map(({ code }) => code)).not.toContain(contextCode);
 
   await page.context().close();
@@ -167,7 +167,7 @@ test('an editor saves blueprint drafts and records but cannot publish', async ({
   ).toBeVisible();
 
   await expectPublishHidden(page);
-  const [latest] = await request<Array<{ version: number }>>(
+  const [latest] = await requestItems<{ version: number }>(
     `/blueprints/${blueprintId}/versions`,
   );
   await expectRefusedWrite(

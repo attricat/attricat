@@ -26,7 +26,7 @@ attributes:
     .await;
     let record = create_record(&client, &base_url, &blueprint).await;
     let default_context: Value = client
-        .get(format!("{base_url}/contexts/default"))
+        .get(format!("{base_url}/contexts/by-code/default"))
         .send()
         .await
         .unwrap()
@@ -38,7 +38,7 @@ attributes:
 
     for url in [
         format!("{base_url}/blueprints/by-code/product.type"),
-        format!("{base_url}/contexts/en.GB"),
+        format!("{base_url}/contexts/by-code/en.GB"),
     ] {
         assert_eq!(
             client.get(url).send().await.unwrap().status(),
@@ -47,7 +47,7 @@ attributes:
     }
 
     let invalid_search = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({ "blueprint": { "code": " product-type" } }))
         .send()
         .await
@@ -56,7 +56,7 @@ attributes:
 
     // A query naming an unknown field is a query problem, not a blueprint one.
     let unknown_selector = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({ "blueprint": { "code": "product-type" }, "query": "missing:value" }))
         .send()
         .await
@@ -122,7 +122,7 @@ attributes:
 
     let invalid_remove = client
         .put(format!(
-            "{base_url}/v1/records/{}",
+            "{base_url}/records/{}",
             record["id"].as_str().unwrap()
         ))
         .json(&json!({ "remove_values": [{

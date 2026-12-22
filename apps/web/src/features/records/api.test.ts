@@ -74,7 +74,7 @@ describe('record API client', () => {
       context: { default: {} },
     });
     await getRecordForm(recordId);
-    expect(fetchMock).toHaveBeenCalledWith(`/api/v1/records/${recordId}`, {
+    expect(fetchMock).toHaveBeenCalledWith(`/api/records/${recordId}`, {
       signal: undefined,
     });
   });
@@ -95,10 +95,10 @@ describe('record API client', () => {
       published_at: null,
       published_by_user_id: null,
     };
-    respond([publication]);
+    respond({ items: [publication] });
     await getRecordPublications(recordId);
     expect(fetchMock).toHaveBeenLastCalledWith(
-      `/api/v1/records/${recordId}/publications`,
+      `/api/records/${recordId}/publications`,
       { signal: undefined },
     );
 
@@ -110,7 +110,7 @@ describe('record API client', () => {
     });
     await publishRecord(recordId, recordId);
     expect(fetchMock).toHaveBeenLastCalledWith(
-      `/api/v1/records/${recordId}/publications`,
+      `/api/records/${recordId}/publications`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -118,24 +118,26 @@ describe('record API client', () => {
       },
     );
 
-    respond([
-      {
-        ...publication,
-        status: 'published',
-        published_at: '2026-09-30T12:00:00.000Z',
-        published_by_user_id: recordId,
-      },
-    ]);
+    respond({
+      items: [
+        {
+          ...publication,
+          status: 'published',
+          published_at: '2026-09-30T12:00:00.000Z',
+          published_by_user_id: recordId,
+        },
+      ],
+    });
     await publishRecordAllChannels(recordId);
     expect(fetchMock).toHaveBeenLastCalledWith(
-      `/api/v1/records/${recordId}/publications/publish-all`,
+      `/api/records/${recordId}/publications/publish-all`,
       { method: 'POST' },
     );
 
     respond(undefined);
     await unpublishRecord(recordId, recordId);
     expect(fetchMock).toHaveBeenLastCalledWith(
-      `/api/v1/records/${recordId}/publications/unpublish`,
+      `/api/records/${recordId}/publications/unpublish`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -192,14 +194,18 @@ describe('record API client', () => {
           after_value: 'New title',
         },
       ],
-      next_offset: 25,
+      next_cursor: 'page-2',
     });
-    await expect(getRecordChanges(recordId, 0)).resolves.toMatchObject({
+    await expect(getRecordChanges(recordId)).resolves.toMatchObject({
       items: [expect.any(Object)],
-      next_offset: 25,
+      next_cursor: 'page-2',
     });
     expect(fetchMock).toHaveBeenCalledWith(
-      `/api/records/${recordId}/changes?limit=25&offset=0`,
+      `/api/records/${recordId}/changes?limit=25`,
+    );
+    await getRecordChanges(recordId, 'page-2');
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      `/api/records/${recordId}/changes?limit=25&cursor=page-2`,
     );
   });
 
@@ -247,7 +253,7 @@ describe('record API client', () => {
       blueprint: { code: 'product', version: 2 },
       values: [],
     });
-    expect(fetchMock).toHaveBeenLastCalledWith('/api/v1/records', {
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/records', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -258,7 +264,7 @@ describe('record API client', () => {
 
     respond(record);
     await updateRecord(recordId, { values: [], relationships: [] });
-    expect(fetchMock).toHaveBeenLastCalledWith(`/api/v1/records/${recordId}`, {
+    expect(fetchMock).toHaveBeenLastCalledWith(`/api/records/${recordId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -279,7 +285,7 @@ describe('record API client', () => {
       { signal: controller.signal },
     );
 
-    respond([blueprint]);
+    respond({ items: [blueprint] });
     await listRecordBlueprints(controller.signal);
     expect(fetchMock).toHaveBeenLastCalledWith(
       '/api/blueprints?include_archived=true',
@@ -297,7 +303,7 @@ describe('record API client', () => {
       blueprint: 'product',
       signal: controller.signal,
     });
-    expect(fetchMock).toHaveBeenLastCalledWith('/api/v1/records/search', {
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/records/search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -330,7 +336,7 @@ describe('record API client', () => {
     expect(page.blueprint).toBeUndefined();
     expect(page.items[0]?.preview).toEqual({});
     expect(fetchMock).toHaveBeenLastCalledWith(
-      '/api/v1/records/search',
+      '/api/records/search',
       expect.objectContaining({
         body: JSON.stringify({
           blueprint: { code: 'product' },
@@ -364,7 +370,7 @@ describe('record API client', () => {
       blueprint_version: 1,
       schema_outdated: true,
     });
-    expect(fetchMock).toHaveBeenLastCalledWith('/api/v1/records/search', {
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/records/search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -396,7 +402,7 @@ describe('record API client', () => {
       query: 'color.name:red',
     });
     expect(result.items[0].id).toBe(recordId);
-    expect(fetchMock).toHaveBeenLastCalledWith('/api/v1/records/search', {
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/records/search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -426,7 +432,7 @@ describe('record API client', () => {
       total_count: 500,
       total_count_capped: true,
     });
-    expect(fetchMock).toHaveBeenLastCalledWith('/api/v1/records/search', {
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/records/search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -451,7 +457,7 @@ describe('record API client', () => {
       cursor: 'opaque-next-cursor',
     });
 
-    expect(fetchMock).toHaveBeenLastCalledWith('/api/v1/records/search', {
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/records/search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -475,7 +481,7 @@ describe('record API client', () => {
       sort: { field: 'category.name', direction: 'desc' },
     });
 
-    expect(fetchMock).toHaveBeenLastCalledWith('/api/v1/records/search', {
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/records/search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -522,7 +528,7 @@ describe('record API client', () => {
       filters: [{ field: 'price', operator: 'gte', value: 100 }],
     });
 
-    expect(fetchMock).toHaveBeenLastCalledWith('/api/v1/records/search', {
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/records/search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -548,7 +554,7 @@ describe('record API client', () => {
       ],
     });
 
-    expect(fetchMock).toHaveBeenLastCalledWith('/api/v1/records/search', {
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/records/search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

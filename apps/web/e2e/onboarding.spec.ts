@@ -6,8 +6,8 @@ test('guides an administrator from onboarding to the explorer', async ({
 }) => {
   // The shared E2E workspace accumulates blueprints from other specs, so
   // simulate a fresh workspace for the onboarding half of the journey.
-  await page.route('**/api/blueprints/catalogue', (route) =>
-    route.fulfill({ json: [] }),
+  await page.route('**/api/blueprints/catalog', (route) =>
+    route.fulfill({ json: { items: [] } }),
   );
   // Signing in leads to the dashboard, so both start pages guide.
   for (const path of ['/explore', '/']) {
@@ -28,7 +28,7 @@ test('guides an administrator from onboarding to the explorer', async ({
   await page.getByRole('link', { name: 'Create blueprint' }).click();
   await expect(page).toHaveURL(/\/manage\/blueprints\/new$/);
 
-  await page.unroute('**/api/blueprints/catalogue');
+  await page.unroute('**/api/blueprints/catalog');
   const id = suffix();
   await createRecordBlueprint(
     `onboarding_${id}`,

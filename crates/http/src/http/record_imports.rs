@@ -1,6 +1,7 @@
 //! CSV imports into a blueprint's records, and the CSV export of a record
 //! search in the format imports read.
 
+use crate::http::lists::List;
 use crate::http::openapi::FileResponse;
 use crate::http::openapi::{Accepted, Created};
 use axum::{
@@ -11,7 +12,6 @@ use axum::{
     response::IntoResponse,
 };
 use serde::Deserialize;
-use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::{
@@ -39,6 +39,7 @@ pub(super) struct UploadQuery {
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(rename = "RecordImportListQuery")]
 pub(super) struct ListQuery {
     #[serde(default)]
     blueprint: Option<String>,
@@ -46,6 +47,7 @@ pub(super) struct ListQuery {
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(rename = "RecordExportQuery")]
 pub(super) struct ExportQuery {
     #[serde(default)]
     separator: Option<CsvSeparator>,
@@ -93,11 +95,11 @@ pub(super) async fn list(
     principal: AuthenticatedPrincipal,
     ScopedRepository(repository): ScopedRepository,
     ApiQuery(query): ApiQuery<ListQuery>,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<List<crate::model::RecordImport>, ApiError> {
     let items = repository
         .list_record_imports(principal.0, query.blueprint.as_deref())
         .await?;
-    Ok(Json(json!({ "items": items })))
+    Ok(List(items))
 }
 
 pub(super) async fn get(

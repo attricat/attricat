@@ -59,12 +59,12 @@ pub(crate) async fn audit_command(api: &Api, command: AuditCommand) -> Result<St
             agent_tool_call_id,
         } => {
             let to_string = |value: Uuid| value.to_string();
-            let [limit, offset] = page.query();
+            let [limit, cursor] = page.query();
             api.get(&with_query(
                 "/audit-events",
                 [
                     limit,
-                    offset,
+                    cursor,
                     ("occurred_after", occurred_after),
                     ("occurred_before", occurred_before),
                     ("actor_user_id", actor_user_id.map(to_string)),

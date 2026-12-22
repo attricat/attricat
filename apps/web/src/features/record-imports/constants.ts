@@ -1,8 +1,8 @@
 import type { ApiErrorCode } from '../../api/errors';
 
 /** The API paths of CSV imports. */
-export const RECORD_IMPORTS_PATH = '/api/v1/record-imports';
-export const RECORD_IMPORT_OPTIONS_PATH = '/api/v1/record-import-options';
+export const RECORD_IMPORTS_PATH = '/api/record-imports';
+export const RECORD_IMPORT_OPTIONS_PATH = '/api/record-import-options';
 
 /** The largest CSV file an import accepts; the API's `MAX_CSV_IMPORT_BYTES`. */
 export const MAX_CSV_IMPORT_BYTES = 10 * 1024 * 1024;

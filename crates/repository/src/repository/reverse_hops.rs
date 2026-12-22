@@ -17,7 +17,7 @@ pub(crate) struct ResolvedReverseHop {
 
 /// A blueprint whose relationships target another, as the Explorer offers it
 /// for reverse hops.
-#[derive(Clone, Debug, serde::Serialize)]
+#[derive(Clone, Debug, serde::Serialize, schemars::JsonSchema)]
 pub struct IncomingRelationshipBlueprint {
     /// The linking blueprint's code.
     pub blueprint: String,

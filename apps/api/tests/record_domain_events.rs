@@ -38,9 +38,9 @@ async fn record_and_scalar_value_writes_enqueue_one_normalized_event_each(pool: 
         .unwrap()
         .error_for_status()
         .unwrap()
-        .json::<Vec<Value>>()
+        .json::<Value>()
         .await
-        .unwrap()[0]["id"]
+        .unwrap()["items"][0]["id"]
         .as_str()
         .unwrap()
         .to_owned();
@@ -187,7 +187,7 @@ async fn record_outbox_failure_rolls_back_the_record_write(pool: PgPool) {
     .unwrap();
 
     let response = client
-        .post(format!("{base_url}/v1/records"))
+        .post(format!("{base_url}/records"))
         .json(&json!({
             "blueprint": {
                 "code": blueprint["blueprint"]["code"],

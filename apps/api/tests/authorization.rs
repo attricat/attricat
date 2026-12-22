@@ -163,7 +163,7 @@ async fn context_subtree_grants_allow_descendants_but_not_siblings(pool: PgPool)
         .unwrap();
     assert_eq!(
         editor
-            .get(format!("{base_url}/contexts/scoped-child"))
+            .get(format!("{base_url}/contexts/by-code/scoped-child"))
             .send()
             .await
             .unwrap()
@@ -172,7 +172,7 @@ async fn context_subtree_grants_allow_descendants_but_not_siblings(pool: PgPool)
     );
     assert_eq!(
         editor
-            .get(format!("{base_url}/contexts/scoped-grandchild"))
+            .get(format!("{base_url}/contexts/by-code/scoped-grandchild"))
             .send()
             .await
             .unwrap()
@@ -181,7 +181,7 @@ async fn context_subtree_grants_allow_descendants_but_not_siblings(pool: PgPool)
     );
     assert_eq!(
         editor
-            .get(format!("{base_url}/contexts/scoped-root"))
+            .get(format!("{base_url}/contexts/by-code/scoped-root"))
             .send()
             .await
             .unwrap()
@@ -190,7 +190,7 @@ async fn context_subtree_grants_allow_descendants_but_not_siblings(pool: PgPool)
     );
     assert_eq!(
         editor
-            .get(format!("{base_url}/contexts/scoped-sibling"))
+            .get(format!("{base_url}/contexts/by-code/scoped-sibling"))
             .send()
             .await
             .unwrap()
@@ -205,7 +205,7 @@ async fn context_subtree_grants_allow_descendants_but_not_siblings(pool: PgPool)
         .json::<Value>()
         .await
         .unwrap();
-    assert_eq!(contexts.as_array().unwrap().len(), 2);
+    assert_eq!(contexts["items"].as_array().unwrap().len(), 2);
     assert!(contexts.to_string().contains("scoped-child"));
     assert!(contexts.to_string().contains("scoped-grandchild"));
     assert!(sibling["id"].is_string() && grandchild["id"].is_string());
@@ -474,8 +474,8 @@ async fn explore_navigation_lists_only_readable_published_entries(pool: PgPool) 
         .json::<Value>()
         .await
         .unwrap();
-    assert_eq!(sidebar[0].get("section"), None);
-    assert_eq!(sidebar[2]["section"], "Sales");
+    assert_eq!(sidebar["items"][0].get("section"), None);
+    assert_eq!(sidebar["items"][2]["section"], "Sales");
     // Invalid, duplicate and undeclared sections are rejected.
     for (section, sections) in [
         (json!(""), json!([""])),
@@ -678,7 +678,7 @@ async fn access_checks_report_scoped_grants_per_target(pool: PgPool) {
     // The check reports the same answer the guarded route gives.
     assert_eq!(
         editor
-            .put(format!("{base_url}/contexts/id/{}", id(&sibling)))
+            .put(format!("{base_url}/contexts/{}", id(&sibling)))
             .json(&json!({ "code": "access-sibling", "data": {} }))
             .send()
             .await
@@ -806,7 +806,7 @@ async fn moving_a_context_needs_access_to_its_destination(pool: PgPool) {
     let move_to = |parent: &Value| {
         editor
             .put(format!(
-                "{base_url}/contexts/id/{}",
+                "{base_url}/contexts/{}",
                 inside["id"].as_str().unwrap()
             ))
             .json(&json!({ "parent_id": parent["id"], "data": {} }))

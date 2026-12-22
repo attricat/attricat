@@ -91,7 +91,7 @@ async fn search_response(
 ) -> (StatusCode, Value) {
     status_json(
         client
-            .post(format!("{base_url}/v1/records/search"))
+            .post(format!("{base_url}/records/search"))
             .json(&json!({ "blueprint": { "code": blueprint }, "query": query, "page": { "size": 25 } }))
             .send()
             .await

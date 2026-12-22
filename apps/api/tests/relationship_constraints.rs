@@ -110,7 +110,7 @@ async fn hierarchies_reject_writes_that_close_a_cycle(pool: PgPool) {
 
     // Record creation applies the same check.
     let created = client
-        .post(format!("{base_url}/v1/records"))
+        .post(format!("{base_url}/records"))
         .json(&json!({ "blueprint": { "code": "rc_location" }, "values": [
             {"kind": "relationship", "attribute_code": "parent", "context_id": null, "target_record_id": a},
         ] }))
@@ -435,7 +435,7 @@ attributes:
         "relationship_target_type_mismatch"
     );
     let rejected_create = client
-        .post(format!("{base_url}/v1/records"))
+        .post(format!("{base_url}/records"))
         .json(&json!({ "blueprint": { "code": "rc_assessment" }, "values": [
             {"kind": "relationship", "attribute_code": "subject", "context_id": null, "target_record_id": supplier},
         ] }))
@@ -448,7 +448,7 @@ attributes:
     for target in [&product, &material] {
         let incoming: Value = client
             .post(format!(
-                "{base_url}/v1/records/{target}/incoming-relationships"
+                "{base_url}/records/{target}/incoming-relationships"
             ))
             .json(&json!({
                 "relationships": [{ "source_blueprint": "rc_assessment", "field": "subject" }],

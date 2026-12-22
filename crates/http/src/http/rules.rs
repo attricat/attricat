@@ -1,10 +1,11 @@
-use super::openapi::JsonResponse;
 use super::{
     error::ApiError,
     extractors::{ApiJson, ApiPath, ApiQuery},
-    pagination::{ArrayPage, array_response},
+    lists::{OffsetQuery, Page, offset_page},
 };
+use crate::http::lists::List;
 use crate::http::openapi::{Accepted, Created};
+use crate::http::responses::{Count, StartedRun, StartedRuns};
 use crate::model::RuleRun;
 use crate::model::{
     CreateManualRuleRun, CreateRule, EnableRule, Rule, RuleDetails, RuleFinding, RuleRevision,
@@ -30,8 +31,8 @@ pub(super) async fn validate(
 pub(super) async fn list(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiQuery(query): ApiQuery<RuleQuery>,
-) -> Result<Json<Vec<RuleDetails>>, ApiError> {
-    Ok(Json(repo.list_rules(query.blueprint_id).await?))
+) -> Result<List<RuleDetails>, ApiError> {
+    Ok(List(repo.list_rules(query.blueprint_id).await?))
 }
 pub(super) async fn create(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
@@ -60,8 +61,8 @@ pub(super) async fn get(
 pub(super) async fn revisions(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
-) -> Result<Json<Vec<RuleRevision>>, ApiError> {
-    Ok(Json(repo.list_rule_revisions(id).await?))
+) -> Result<List<RuleRevision>, ApiError> {
+    Ok(List(repo.list_rule_revisions(id).await?))
 }
 pub(super) async fn revision(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
@@ -84,31 +85,35 @@ pub(super) async fn run_now(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<CreateManualRuleRun>,
-) -> Result<Accepted<serde_json::Value>, ApiError> {
+) -> Result<Accepted<StartedRun>, ApiError> {
     let id = repo.create_manual_rule_run(id, input).await?;
-    Ok(Accepted(serde_json::json!({ "id": id })))
+    Ok(Accepted(StartedRun { id }))
 }
 /// Which runs a run list keeps: those over every record, or those that
 /// checked one record.
 #[derive(Clone, Copy, Deserialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(rename = "RuleRunScope")]
 pub enum RunScope {
     AllRecords,
     Record,
 }
 #[derive(Deserialize, schemars::JsonSchema)]
+#[schemars(rename = "RuleRunsQuery")]
 pub struct RunsQuery {
     rule_id: Option<Uuid>,
     record_id: Option<Uuid>,
     scope: Option<RunScope>,
+    /// How many items to return.
     limit: Option<i64>,
-    offset: Option<i64>,
+    /// The `next_cursor` of the previous page.
+    cursor: Option<String>,
 }
 pub(super) async fn list_runs(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiQuery(query): ApiQuery<RunsQuery>,
-) -> Result<JsonResponse<Vec<RuleRun>>, ApiError> {
-    let (limit, offset) = ArrayPage::new(query.limit, query.offset).bounds()?;
+) -> Result<Json<Page<RuleRun>>, ApiError> {
+    let (limit, offset) = OffsetQuery::new(query.limit, query.cursor.clone()).bounds()?;
     let page_items = repo
         .rule_runs_page(
             &RuleRunFilter {
@@ -120,7 +125,7 @@ pub(super) async fn list_runs(
             offset,
         )
         .await?;
-    Ok(array_response(page_items, (limit, offset)))
+    Ok(Json(offset_page(page_items, (limit, offset))))
 }
 /// One run with, for a dry run, the first records it would flag.
 pub(super) async fn get_run(
@@ -160,14 +165,16 @@ pub struct FindingsQuery {
     /// Leaves out resolved findings.
     #[serde(default)]
     unresolved: bool,
+    /// How many items to return.
     limit: Option<i64>,
-    offset: Option<i64>,
+    /// The `next_cursor` of the previous page.
+    cursor: Option<String>,
 }
 pub(super) async fn findings(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiQuery(query): ApiQuery<FindingsQuery>,
-) -> Result<JsonResponse<Vec<RuleFinding>>, ApiError> {
-    let (limit, offset) = ArrayPage::new(query.limit, query.offset).bounds()?;
+) -> Result<Json<Page<RuleFinding>>, ApiError> {
+    let (limit, offset) = OffsetQuery::new(query.limit, query.cursor.clone()).bounds()?;
     let filter = RuleFindingFilter {
         record_id: query.record_id,
         rule_id: query.rule_id,
@@ -178,7 +185,7 @@ pub(super) async fn findings(
         unresolved: query.unresolved,
     };
     let page_items = repo.rule_findings_page(&filter, limit, offset).await?;
-    Ok(array_response(page_items, (limit, offset)))
+    Ok(Json(offset_page(page_items, (limit, offset))))
 }
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -198,7 +205,7 @@ pub struct FindingCountQuery {
 pub(super) async fn finding_count(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiQuery(query): ApiQuery<FindingCountQuery>,
-) -> Result<Json<serde_json::Value>, ApiError> {
+) -> Result<Json<Count>, ApiError> {
     let filter = RuleFindingFilter {
         record_id: query.record_id,
         rule_id: query.rule_id,
@@ -209,7 +216,7 @@ pub(super) async fn finding_count(
         unresolved: query.state.is_none() && query.unresolved.unwrap_or(true),
     };
     let count = repo.rule_finding_count(&filter).await?;
-    Ok(Json(serde_json::json!({ "count": count })))
+    Ok(Json(Count { count }))
 }
 /// The findings to acknowledge at once: listed ones, or the open ones the
 /// findings list's filters match.
@@ -229,10 +236,15 @@ pub struct FindingMatch {
     severity: Option<RuleFindingSeverity>,
 }
 /// Acknowledges many open findings; returns how many it acknowledged.
+/// How many findings a request acknowledged.
+#[derive(serde::Serialize, schemars::JsonSchema)]
+pub(super) struct AcknowledgedFindings {
+    acknowledged: i64,
+}
 pub(super) async fn acknowledge_many(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiJson(input): ApiJson<AcknowledgeFindings>,
-) -> Result<Json<serde_json::Value>, ApiError> {
+) -> Result<Json<AcknowledgedFindings>, ApiError> {
     let selection = match (input.finding_ids, input.matching) {
         (Some(ids), None) if !ids.is_empty() && ids.len() as i64 <= MAX_BULK_ACKNOWLEDGE => {
             FindingSelection::Ids(ids)
@@ -252,7 +264,7 @@ pub(super) async fn acknowledge_many(
         }
     };
     let acknowledged = repo.acknowledge_rule_findings(&selection).await?;
-    Ok(Json(serde_json::json!({ "acknowledged": acknowledged })))
+    Ok(Json(AcknowledgedFindings { acknowledged }))
 }
 pub(super) async fn acknowledge(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
@@ -263,8 +275,10 @@ pub(super) async fn acknowledge(
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RecordPageQuery {
+    /// How many items to return.
     limit: Option<i64>,
-    offset: Option<i64>,
+    /// The `next_cursor` of the previous page.
+    cursor: Option<String>,
 }
 /// One page of a record's open and acknowledged findings, for anyone who
 /// may read the record.
@@ -272,31 +286,31 @@ pub(super) async fn record_findings(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
     ApiQuery(query): ApiQuery<RecordPageQuery>,
-) -> Result<JsonResponse<Vec<RuleFinding>>, ApiError> {
-    let (limit, offset) = ArrayPage::new(query.limit, query.offset).bounds()?;
+) -> Result<Json<Page<RuleFinding>>, ApiError> {
+    let (limit, offset) = OffsetQuery::new(query.limit, query.cursor.clone()).bounds()?;
     let filter = RuleFindingFilter {
         record_id: Some(record_id),
         unresolved: true,
         ..Default::default()
     };
     let page_items = repo.rule_findings_page(&filter, limit, offset).await?;
-    Ok(array_response(page_items, (limit, offset)))
+    Ok(Json(offset_page(page_items, (limit, offset))))
 }
 /// Counts a record's unresolved findings, for anyone who may read the record.
 pub(super) async fn record_finding_count(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
-) -> Result<Json<serde_json::Value>, ApiError> {
+) -> Result<Json<Count>, ApiError> {
     let count = repo.unresolved_rule_finding_count(Some(record_id)).await?;
-    Ok(Json(serde_json::json!({ "count": count })))
+    Ok(Json(Count { count }))
 }
 /// The runs that checked a record, newest first, for anyone who may read it.
 pub(super) async fn record_runs(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
     ApiQuery(query): ApiQuery<RecordPageQuery>,
-) -> Result<JsonResponse<Vec<RuleRun>>, ApiError> {
-    let (limit, offset) = ArrayPage::new(query.limit, query.offset).bounds()?;
+) -> Result<Json<Page<RuleRun>>, ApiError> {
+    let (limit, offset) = OffsetQuery::new(query.limit, query.cursor.clone()).bounds()?;
     let page_items = repo
         .rule_runs_page(
             &RuleRunFilter {
@@ -307,14 +321,14 @@ pub(super) async fn record_runs(
             offset,
         )
         .await?;
-    Ok(array_response(page_items, (limit, offset)))
+    Ok(Json(offset_page(page_items, (limit, offset))))
 }
 /// The rules of a record's blueprint, for anyone who may read the record.
 pub(super) async fn record_rules(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
-) -> Result<Json<Vec<RuleDetails>>, ApiError> {
-    Ok(Json(repo.list_record_rules(record_id).await?))
+) -> Result<List<RuleDetails>, ApiError> {
+    Ok(List(repo.list_record_rules(record_id).await?))
 }
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -326,9 +340,9 @@ pub struct RecheckRecord {
 pub(super) async fn recheck_record(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiJson(input): ApiJson<RecheckRecord>,
-) -> Result<Accepted<serde_json::Value>, ApiError> {
+) -> Result<Accepted<StartedRuns>, ApiError> {
     let ids = repo
         .create_record_rule_runs(input.record_id, &input.idempotency_key)
         .await?;
-    Ok(Accepted(serde_json::json!({ "run_ids": ids })))
+    Ok(Accepted(StartedRuns { run_ids: ids }))
 }

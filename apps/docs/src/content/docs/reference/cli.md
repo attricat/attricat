@@ -82,6 +82,8 @@ The session file holds only the session and CSRF cookies, is created with mode `
 
 Commands that download files, artifacts, or metrics require `--output <path>` and print `null` on success, so standard output is always JSON.
 
+List commands print `{"items": [...]}`. A list that comes in pages also has `next_cursor`: pass it as `--cursor` for the next page, until it is `null`.
+
 | Exit code | Meaning |
 | --- | --- |
 | `0` | Success. |
@@ -253,20 +255,20 @@ acli record facet-children --blueprint <code> --context-id <id> [--version <n>] 
 acli record list --blueprint <code> --related-from <record-id> --relationship <attribute> [--limit <n>] [--cursor <c>]
 acli record incoming-relationships <record-id> --relationships <json> [--size <n>] [--cursor <c>]
 acli record hierarchy <record-id> --context-id <id> --field <relationship>
-acli record changes | value-history <record-id> [--limit <n>] [--offset <n>]
-acli record movements <record-id> [--after <sequence>] [--limit <n>]
+acli record changes | value-history <record-id> [--limit <n>] [--cursor <next_cursor>]
+acli record movements <record-id> [--cursor <next_cursor>] [--limit <n>]
 acli record restore-value <record-id> <history-id> [--expected-updated-at <t>]
 acli record migrate <record-id> [--values <json-or-file>] [--relationships <json-or-file>] [--discard-attributes <json-or-file>] [--expected-updated-at <t>]
 acli record transitions <record-id> [--context-id <id>]
 acli record transition <record-id> --attribute <status> --to <option> [--context-id <id>] [--expected-updated-at <t>]
 acli record unlock <record-id> --attribute <status> --to <option> --expected-updated-at <t> [--context-id <id>]
-acli record approvals | retention-holds <record-id> [--before-time <t> --before-id <id>]
-acli record comment list <record-id> [--before-time <t> --before-id <id>]
+acli record approvals | retention-holds <record-id> [--cursor <next_cursor>]
+acli record comment list <record-id> [--cursor <next_cursor>]
 acli record comment add <record-id> --body <text>
 acli record comment count <record-id>
 acli record comment edit <record-id> <comment-id> --body <text> --revision <n>
 acli record rule list | finding-count <record-id>
-acli record rule findings | runs <record-id> [--limit <n>] [--offset <n>]
+acli record rule findings | runs <record-id> [--limit <n>] [--cursor <next_cursor>]
 acli record migrate-bulk --blueprint <code> --from-version <n> [--size <n>] [--dry-run]
 acli record publication list <record-id>
 acli record publication publish | unpublish <record-id> --context-id <channel>
@@ -278,11 +280,11 @@ acli value append <record-id> --file values.yaml [--context-id <id>] [--expected
 acli value replace-relationships | remove-relationships <record-id> --file relationships.yaml [--context-id <id>]
 ```
 
-`record get --include owned_records` returns the record's form with its [owned records](/reference/blueprint/#owned-records) nested, as [`?include=owned_records`](/reference/api/#owned-records-in-a-record-read) does; without `--include` it returns the plain record. `record delete` also deletes the record's owned records.
+`record get --include owned_records` returns the record's form with its [owned records](/reference/blueprint/#owned-records) nested, as [`?include=owned_records`](/reference/api-operations/operations/get_records_record_id/) does; without `--include` it returns the plain record. `record delete` also deletes the record's owned records.
 
-`record batch` takes a JSON array of create, update, and delete operations, inline or in a file, and saves them all or none. See [Batch changes](/reference/api/#batch-changes) for the operation format.
+`record batch` takes a JSON array of create, update, and delete operations, inline or in a file, and saves them all or none. See [Batch changes](/reference/api-operations/operations/post_records_batch/) for the operation format.
 
-With `--expected-updated-at`, a write fails instead of overwriting a record that changed after that time. `record transition` sets a status like the web app does, so workflow and approval rules apply; `record unlock` needs the `records.unlock` permission. Comment, approval, and retention-hold lists are newest first: pass the last item's `created_at` and `id` as `--before-time` and `--before-id` for the next page.
+With `--expected-updated-at`, a write fails instead of overwriting a record that changed after that time. `record transition` sets a status like the web app does, so workflow and approval rules apply; `record unlock` needs the `records.unlock` permission. Comment, approval, and retention-hold lists are newest first: pass a page's `next_cursor` as `--cursor` for the next one.
 
 `record rule` shows a record's rules, findings, and rule runs to anyone who can read the record; the `rule` commands need `rules.read`, and so does `record search --data-quality`. Sorting by publication status needs `--sort-context-code` to name the channel. `record system-tags` lists the system tags on a blueprint's records, most used first.
 
@@ -321,7 +323,7 @@ The state needs at least a blueprint code, for example `{"blueprint":"product","
 These commands act on the signed-in user's own [inbox](/guides/inbox/).
 
 ```sh
-acli notification list [--unread] [--before-time <created_at> --before-id <id>]
+acli notification list [--unread] [--cursor <next_cursor>]
 acli notification count
 acli notification get <id>
 acli notification read <id>
@@ -330,7 +332,7 @@ acli notification read-all [--up-to <rfc3339>]
 acli notification delete <id>
 ```
 
-`delete` is permanent. `read-all --up-to` marks only notifications created by that time, so ones that arrived after you listed them stay unread. `list` returns 30 notifications per page; pass the `created_at` and `id` of the last one to read the next page.
+`delete` is permanent. `read-all --up-to` marks only notifications created by that time, so ones that arrived after you listed them stay unread. `list` returns 30 notifications per page; pass its `next_cursor` as `--cursor` to read the next page.
 
 ### Translations
 
@@ -357,10 +359,10 @@ acli rule update <rule-id> [--accept-existing-violations] --file rule.yaml
 acli rule enable <rule-id> [--accept-existing-violations]
 acli rule disable <rule-id>
 acli rule run-now <rule-id> --idempotency-key <key> [--record-id <id>] [--dry-run [--definition-file rule.yaml | --definition-stdin]]
-acli rule run-list [--rule-id <id>] [--record-id <id>] [--scope all-records|record] [--limit <n>] [--offset <n>]
+acli rule run-list [--rule-id <id>] [--record-id <id>] [--scope all-records|record] [--limit <n>] [--cursor <next_cursor>]
 acli rule run-get <run-id>
 acli rule run-replay <run-id>
-acli rule findings [--record-id <id>] [--rule-id <id>] [--blueprint-id <id>] [--context-id <id>] [--severity info|warning|error|critical] [--state open|acknowledged|resolved] [--unresolved] [--limit <n>] [--offset <n>]
+acli rule findings [--record-id <id>] [--rule-id <id>] [--blueprint-id <id>] [--context-id <id>] [--severity info|warning|error|critical] [--state open|acknowledged|resolved] [--unresolved] [--limit <n>] [--cursor <next_cursor>]
 acli rule finding-count [--record-id <id>] [--rule-id <id>] [--blueprint-id <id>] [--context-id <id>] [--severity <severity>] [--state <state> | --include-resolved]
 acli rule recheck --record-id <id> --idempotency-key <key>
 acli rule acknowledge <finding-id>
@@ -374,7 +376,7 @@ acli workflow create-version <workflow-id> --file workflow.yaml
 acli workflow publish | enable <workflow-id> <version>
 acli workflow disable <workflow-id>
 acli workflow run-now <workflow-id> --record-id <id> --idempotency-key <key>
-acli workflow run-list [--limit <n>] [--offset <n>]
+acli workflow run-list [--limit <n>] [--cursor <next_cursor>]
 acli workflow run-targets <run-id>
 acli workflow run-replay <run-id>
 ```
@@ -436,7 +438,7 @@ acli team list
 acli team create --code <code> --name <name> [--member <user-id> …]
 acli team update <team-id> [--name <name>] [--member <user-id> … | --clear-members]
 acli team delete <team-id>
-acli audit list [--limit <n>] [--offset <n>] [--occurred-after <t>] [--occurred-before <t>] [--actor-user-id <id>] [--action-category <c>] [--target-type <t>] [--executor-type human|agent] [--agent-run-id <id>] [--agent-tool-call-id <id>]
+acli audit list [--limit <n>] [--cursor <next_cursor>] [--occurred-after <t>] [--occurred-before <t>] [--actor-user-id <id>] [--action-category <c>] [--target-type <t>] [--executor-type human|agent] [--agent-run-id <id>] [--agent-tool-call-id <id>]
 ```
 
 `workspace user set-password` reads three lines from standard input: the onboarding secret, the invitation secret, then the password.
@@ -490,7 +492,7 @@ acli extension connection update <extension-id> <connection> [--display-name <na
 acli extension connection delete | device-authorization | poll | authorize | test <extension-id> <connection>
 acli extension connection exchange-code <extension-id> <connection> --code <code> --redirect-uri <url> [--code-verifier <verifier>]
 acli extension export summary
-acli extension export status <extension-id> [--connection <name>] [--status <state>] [--after <id>] [--limit <n>]
+acli extension export status <extension-id> [--connection <name>] [--status <state>] [--cursor <next_cursor>] [--limit <n>]
 acli extension export retry <extension-id> [--connection <name>] [--record-id <id> ...] [--status <state>] [--run --idempotency-key <key>]
 acli extension export preview <extension-id> <export-id> --record-id <id> [--connection <name>]
 acli extension budget list <extension-id>
@@ -519,12 +521,12 @@ acli solution-pack inspect --file pack.tar.zst
 acli solution-pack plan create --file pack.tar.zst --prefix <prefix> --blueprint-publication draft|publish [--include-sample-data] [--map key=code ... --map-asset key=uuid ... --map-context key=code ...]
 acli solution-pack plan get <plan-id>
 acli solution-pack apply <plan-id>
-acli solution-pack applications list [--limit <n>] [--offset <n>]
+acli solution-pack applications list [--limit <n>] [--cursor <next_cursor>]
 acli solution-pack applications get | abandon <id>
-acli solution-pack checks list <application-id> [--limit <n>] [--offset <n>]
+acli solution-pack checks list <application-id> [--limit <n>] [--cursor <next_cursor>]
 acli solution-pack checks rerun <application-id>
 acli solution-pack checks get <application-id> <run-id>
-acli presentation-asset list [--limit <n>] [--offset <n>]
+acli presentation-asset list [--limit <n>] [--cursor <next_cursor>]
 acli presentation-asset get <id>
 acli presentation-asset download <id> --output <path>
 ```
@@ -549,7 +551,7 @@ These commands run the deployment rather than one workspace. They read the opera
 ```sh
 acli operator workspace create --id <uuid> --name <name> --login-identifier <identifier> --owner-email <email> [--owner-display-name <name>]
 acli operator workspace get <id>
-acli operator workspace list [--limit <n>] [--offset <n>]
+acli operator workspace list [--limit <n>] [--cursor <next_cursor>]
 acli operator workspace invite-owner <id> [--owner-email <email>] [--owner-display-name <name>]
 acli operator account erase <email>
 ```

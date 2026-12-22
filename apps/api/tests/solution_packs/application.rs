@@ -210,9 +210,9 @@ async fn apply_creates_draft_blueprint_once_with_safe_history(pool: PgPool) {
     assert!(!listed_text.contains("BLUEPRINT_SOURCE_SECRET"));
     assert!(!listed_text.contains("normalized_payload"));
     let listed: Value = serde_json::from_str(&listed_text).unwrap();
-    assert_eq!(listed[0]["id"], application["id"]);
-    assert!(listed[0].get("steps").is_none());
-    assert!(listed[0].get("mapping_snapshot").is_none());
+    assert_eq!(listed["items"][0]["id"], application["id"]);
+    assert!(listed["items"][0].get("steps").is_none());
+    assert!(listed["items"][0].get("mapping_snapshot").is_none());
     let shown = client
         .get(format!(
             "{base_url}/solution-packs/applications/{}",
@@ -237,7 +237,12 @@ async fn application_read_contract_rejects_bad_inputs_and_keeps_max_pages_compac
     let (base_url, server) = start_server(pool.clone()).await;
     let client = authenticated_client();
 
-    for query in ["limit=0", "limit=101", "offset=-1", "offset=10001"] {
+    for query in [
+        "limit=0".to_owned(),
+        "limit=101".to_owned(),
+        format!("cursor={}", page_cursor(&json!(-1))),
+        format!("cursor={}", page_cursor(&json!(10001))),
+    ] {
         let response = client
             .get(format!("{base_url}/solution-packs/applications?{query}"))
             .send()
@@ -305,9 +310,7 @@ async fn application_read_contract_rejects_bad_inputs_and_keeps_max_pages_compac
     }
 
     let response = client
-        .get(format!(
-            "{base_url}/solution-packs/applications?limit=100&offset=0"
-        ))
+        .get(format!("{base_url}/solution-packs/applications?limit=100"))
         .send()
         .await
         .unwrap();
@@ -315,8 +318,8 @@ async fn application_read_contract_rejects_bad_inputs_and_keeps_max_pages_compac
     let bytes = response.bytes().await.unwrap();
     assert!(bytes.len() < 1024 * 1024);
     let body: Value = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(body.as_array().unwrap().len(), 100);
-    assert!(body.as_array().unwrap().iter().all(|application| {
+    assert_eq!(body["items"].as_array().unwrap().len(), 100);
+    assert!(body["items"].as_array().unwrap().iter().all(|application| {
         application.get("mapping_snapshot").is_none()
             && application.get("steps").is_none()
             && application.get("normalized_payload").is_none()

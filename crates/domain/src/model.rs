@@ -373,7 +373,7 @@ pub struct AttributeValue {
     pub created_at: DateTime<Utc>,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct AttributeValueHistory {
     pub id: Uuid,
     pub record_id: Uuid,
@@ -433,7 +433,7 @@ pub struct UpdatePublicationChannel {
     pub require_valid_record: Option<bool>,
 }
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct RecordAuditChange {
     pub audit_event_id: Uuid,
     pub occurred_at: DateTime<Utc>,

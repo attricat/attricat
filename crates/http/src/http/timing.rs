@@ -13,8 +13,8 @@ const TIMING_PHASES: [&str; 4] = ["candidate", "page", "related", "serialize"];
 /// Only Explorer requests publish development SQL and phase breakdowns.
 /// Other API responses retain the standard aggregate `app` timing.
 const EXPLORER_TIMING_ROUTES: [&str; 2] = [
-    "/v1/records/search",
-    "/v1/records/facets/relationship-tree/children",
+    "/records/search",
+    "/records/facets/relationship-tree/children",
 ];
 
 /// SQL breakdowns are limited to Explorer result and facet retrieval.

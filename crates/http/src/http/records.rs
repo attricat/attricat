@@ -3,19 +3,20 @@ use super::{
     data_health::invalidate_data_health,
     error::ApiError,
     extractors::{ApiJson, ApiPath, ApiQuery},
-    pagination::{next_offset, page_bounds},
+    lists::{Items, OffsetQuery, Page, cursor, offset_page, position},
 };
+use crate::http::lists::List;
 use crate::http::openapi::Created;
 use crate::{
     attricat_read_service::AttricatReadService,
     attricat_service::AttricatMutationService,
     constants::DEFAULT_PAGE_SIZE,
     model::{
-        AppendAttributeValues, AttributeValue, CreateRecordFormRequest, DuplicatePreview,
-        DuplicateRecordRequest, DuplicatedRecord, IncomingRelationshipsPage,
-        IncomingRelationshipsRequest, MigrateRecordRequest, MovementLedgerPage,
-        PublicationContextRequest, Record, RecordBatchRequest, RecordBatchResponse,
-        RecordFormResponse, RelationshipMutation, UpdateRecordFormRequest,
+        AppendAttributeValues, AttributeValue, AttributeValueHistory, CreateRecordFormRequest,
+        DuplicatePreview, DuplicateRecordRequest, DuplicatedRecord, IncomingRelationshipsPage,
+        IncomingRelationshipsRequest, MigrateRecordRequest, MovementLedgerEntry,
+        PublicationContextRequest, Record, RecordAuditChange, RecordBatchRequest,
+        RecordBatchResponse, RecordFormResponse, RelationshipMutation, UpdateRecordFormRequest,
     },
     repository::decode_search_cursor,
 };
@@ -23,7 +24,6 @@ use axum::response::NoContent;
 use axum::{Json, extract::State};
 use chrono::DateTime;
 use serde::Deserialize;
-use serde_json::{Value, json};
 use uuid::Uuid;
 
 use attricat_agent_runtime::smart_fill::{
@@ -290,15 +290,15 @@ pub(super) async fn list_incoming_relationships(
 pub(super) async fn list_record_publications(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
-) -> Result<Json<Vec<crate::model::RecordPublicationStatus>>, ApiError> {
-    Ok(Json(repository.publication_statuses(record_id).await?))
+) -> Result<List<crate::model::RecordPublicationStatus>, ApiError> {
+    Ok(List(repository.publication_statuses(record_id).await?))
 }
 /// Readiness of the record for each enabled channel's required checks.
 pub(super) async fn record_publication_readiness(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
-) -> Result<Json<Vec<crate::repository::PublicationReadiness>>, ApiError> {
-    Ok(Json(repository.publication_readiness(record_id).await?))
+) -> Result<List<crate::repository::PublicationReadiness>, ApiError> {
+    Ok(List(repository.publication_readiness(record_id).await?))
 }
 pub(super) async fn publish_record(
     State(state): State<AppState>,
@@ -316,12 +316,12 @@ pub(super) async fn publish_record_all_channels(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
-) -> Result<Json<Vec<crate::model::RecordPublicationStatus>>, ApiError> {
+) -> Result<List<crate::model::RecordPublicationStatus>, ApiError> {
     let status = AttricatMutationService::new(&repository)
         .publish_record_all_channels(record_id)
         .await?;
     invalidate_data_health(&state, &repository);
-    Ok(Json(status))
+    Ok(List(status))
 }
 pub(super) async fn unpublish_record(
     State(state): State<AppState>,
@@ -362,105 +362,96 @@ pub(super) async fn append_values(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<AppendAttributeValues>,
-) -> Result<Created<Vec<AttributeValue>>, ApiError> {
+) -> Result<Created<Items<AttributeValue>>, ApiError> {
     let repository = repository.with_authorization_actor(principal.actor());
     let values = AttricatMutationService::new(&repository)
         .append_values(record_id, input)
         .await?;
     invalidate_data_health(&state, &repository);
-    Ok(Created(values))
+    Ok(Created(Items { items: values }))
 }
 pub(super) async fn get_current_values(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
-) -> Result<Json<Vec<AttributeValue>>, ApiError> {
+) -> Result<List<AttributeValue>, ApiError> {
     if !repository.record_exists(record_id).await? {
         return Err(ApiError::not_found("record"));
     }
-    Ok(Json(repository.current_values(record_id).await?))
+    Ok(List(repository.current_values(record_id).await?))
 }
 #[derive(Deserialize, Default, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct HistoryPageQuery {
+    /// How many items to return.
     limit: Option<i64>,
-    offset: Option<i64>,
+    /// The `next_cursor` of the previous page.
+    cursor: Option<String>,
 }
 
-fn checked_history_page(query: &HistoryPageQuery) -> Result<(i64, i64), ApiError> {
-    page_bounds(
-        query.limit,
-        query.offset,
-        DEFAULT_HISTORY_PAGE_SIZE,
-        MAX_HISTORY_PAGE_SIZE,
-    )
+fn checked_history_page(query: HistoryPageQuery) -> Result<(i64, i64), ApiError> {
+    OffsetQuery::new(query.limit, query.cursor)
+        .bounds_within(DEFAULT_HISTORY_PAGE_SIZE, MAX_HISTORY_PAGE_SIZE)
 }
 
 pub(super) async fn get_record_changes(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
     ApiQuery(query): ApiQuery<HistoryPageQuery>,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<Json<Page<RecordAuditChange>>, ApiError> {
     if !repository.record_exists(record_id).await? {
         return Err(ApiError::not_found("record"));
     }
-    if query.limit.is_none() && query.offset.is_none() {
-        return Ok(Json(json!(
-            repository.record_audit_changes(record_id).await?
-        )));
-    }
-    let (limit, offset) = checked_history_page(&query)?;
-    let (items, has_more) = repository
-        .record_audit_changes_page(record_id, limit, offset)
+    let bounds = checked_history_page(query)?;
+    let page = repository
+        .record_audit_changes_page(record_id, bounds.0, bounds.1)
         .await?;
-    Ok(Json(
-        json!({"items": items, "next_offset": next_offset(has_more, (limit, offset))}),
-    ))
+    Ok(Json(offset_page(page, bounds)))
 }
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct MovementLedgerQuery {
-    after: Option<i64>,
+    /// How many movements to return.
     limit: Option<i64>,
+    /// The `next_cursor` of the previous page.
+    cursor: Option<String>,
 }
 
 /// Entries a movement history page holds unless the caller asks otherwise.
 const DEFAULT_MOVEMENT_LEDGER_PAGE: i64 = 100;
 
 /// A record's movement history: the movements that changed its balances, in
-/// the order they changed them, after `after`.
+/// the order they changed them.
 pub(super) async fn get_movement_ledger(
     principal: super::auth::AuthenticatedPrincipal,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
     ApiQuery(query): ApiQuery<MovementLedgerQuery>,
-) -> Result<Json<MovementLedgerPage>, ApiError> {
-    let after = query.after.unwrap_or(0);
+) -> Result<Json<Page<MovementLedgerEntry>>, ApiError> {
+    // The cursor is the sequence of the last movement already read.
+    let after = position::<i64>(query.cursor.as_deref())?.unwrap_or(0);
     let limit = query.limit.unwrap_or(DEFAULT_MOVEMENT_LEDGER_PAGE);
-    Ok(Json(
-        repository
-            .with_authorization_actor(principal.actor())
-            .movement_ledger(record_id, after, limit)
-            .await?,
-    ))
+    let ledger = repository
+        .with_authorization_actor(principal.actor())
+        .movement_ledger(record_id, after, limit)
+        .await?;
+    Ok(Json(Page {
+        items: ledger.items,
+        next_cursor: ledger.next_after.as_ref().map(cursor),
+    }))
 }
 pub(super) async fn get_value_history(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
     ApiQuery(query): ApiQuery<HistoryPageQuery>,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<Json<Page<AttributeValueHistory>>, ApiError> {
     if !repository.record_exists(record_id).await? {
         return Err(ApiError::not_found("record"));
     }
-    if query.limit.is_none() && query.offset.is_none() {
-        return Ok(Json(json!(repository.value_history(record_id).await?)));
-    }
-    let (limit, offset) = checked_history_page(&query)?;
-    let (items, has_more) = repository
-        .value_history_page(record_id, limit, offset)
+    let bounds = checked_history_page(query)?;
+    let page = repository
+        .value_history_page(record_id, bounds.0, bounds.1)
         .await?;
-    Ok(Json(
-        json!({"items": items, "next_offset": next_offset(has_more, (limit, offset))}),
-    ))
+    Ok(Json(offset_page(page, bounds)))
 }
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -488,23 +479,23 @@ pub(super) async fn replace_relationships(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<RelationshipMutation>,
-) -> Result<Created<Vec<AttributeValue>>, ApiError> {
+) -> Result<Created<Items<AttributeValue>>, ApiError> {
     let repository = repository.with_authorization_actor(principal.actor());
     let values = AttricatMutationService::new(&repository)
         .replace_relationships(record_id, input)
         .await?;
     invalidate_data_health(&state, &repository);
-    Ok(Created(values))
+    Ok(Created(Items { items: values }))
 }
 pub(super) async fn remove_relationships(
     State(state): State<AppState>,
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(record_id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<RelationshipMutation>,
-) -> Result<Created<Vec<AttributeValue>>, ApiError> {
+) -> Result<List<AttributeValue>, ApiError> {
     let values = AttricatMutationService::new(&repository)
         .remove_relationships(record_id, input)
         .await?;
     invalidate_data_health(&state, &repository);
-    Ok(Created(values))
+    Ok(List(values))
 }

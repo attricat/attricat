@@ -364,7 +364,7 @@ impl Fixture {
 
     fn record_url(&self, record: &Value) -> String {
         format!(
-            "{}/v1/records/{}",
+            "{}/records/{}",
             self.base_url,
             record["id"].as_str().unwrap()
         )

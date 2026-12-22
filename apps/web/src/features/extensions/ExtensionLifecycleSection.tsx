@@ -1,11 +1,7 @@
 import { Box, Divider, Paper, Stack, Typography } from '@mui/material';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
-import {
-  createdAtCursor,
-  nextKeysetCursor,
-  type KeysetCursor,
-} from '../../api/keysetCursor';
+import { firstPageCursor, nextPageCursor } from '../../api/listResponse';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { NextPageButton } from '../../components/LoadMoreButton';
 import { UserProfileLink } from '../../components/UserProfileLink';
@@ -79,8 +75,8 @@ export const ExtensionLifecycleSection = ({
   const pages = useInfiniteQuery({
     queryKey: extensionManagementQueryKeys.lifecycle(extensionId),
     queryFn: ({ pageParam }) => extensionLifecycle(extensionId, pageParam),
-    initialPageParam: undefined as KeysetCursor | undefined,
-    getNextPageParam: (page) => nextKeysetCursor(page, createdAtCursor),
+    initialPageParam: firstPageCursor,
+    getNextPageParam: nextPageCursor,
   });
   const lifecycle = pages.data?.pages.flatMap((page) => page.items) ?? [];
   return (

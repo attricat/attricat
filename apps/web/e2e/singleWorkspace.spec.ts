@@ -48,9 +48,8 @@ test('the workspace with a configured identifier has its default context', async
   expect((await session.json()).login_identifier).toBe(e2eLoginIdentifier);
   const contexts = await page.request.get('/api/contexts');
   expect(contexts.ok()).toBe(true);
-  const codes = ((await contexts.json()) as { code: string }[]).map(
-    ({ code }) => code,
-  );
+  const { items } = (await contexts.json()) as { items: { code: string }[] };
+  const codes = items.map(({ code }) => code);
   expect(codes).toContain('default');
 });
 

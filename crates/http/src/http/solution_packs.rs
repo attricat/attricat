@@ -19,7 +19,7 @@ use super::{
     auth::ScopedRepository,
     error::ApiError,
     extractors::{ApiBytes, ApiPath, ApiQuery, ZSTD_MEDIA_TYPE, media_type},
-    pagination::page_bounds,
+    lists::{OffsetQuery, Page, full_offset_page},
 };
 use crate::{
     repository::{CreateSolutionPackPlanRequest, SolutionPackPlan, SolutionPackPlanSource},
@@ -570,8 +570,10 @@ pub(super) fn extension_error(error: SolutionPackExtensionError) -> ApiError {
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ListApplicationsQuery {
+    /// How many items to return.
     limit: Option<i64>,
-    offset: Option<i64>,
+    /// The `next_cursor` of the previous page.
+    cursor: Option<String>,
 }
 
 const DEFAULT_HISTORY_PAGE_SIZE: i64 = 25;
@@ -579,24 +581,20 @@ const MAX_HISTORY_PAGE_SIZE: i64 = 100;
 
 impl ListApplicationsQuery {
     pub(super) fn bounds(&self) -> Result<(i64, i64), ApiError> {
-        page_bounds(
-            self.limit,
-            self.offset,
-            DEFAULT_HISTORY_PAGE_SIZE,
-            MAX_HISTORY_PAGE_SIZE,
-        )
+        OffsetQuery::new(self.limit, self.cursor.clone())
+            .bounds_within(DEFAULT_HISTORY_PAGE_SIZE, MAX_HISTORY_PAGE_SIZE)
     }
 }
 
 pub(super) async fn list_applications(
     ScopedRepository(repository): ScopedRepository,
     ApiQuery(query): ApiQuery<ListApplicationsQuery>,
-) -> Result<JsonResponse<Vec<SolutionPackApplicationSummary>>, ApiError> {
+) -> Result<JsonResponse<Page<SolutionPackApplicationSummary>>, ApiError> {
     let (limit, offset) = query.bounds()?;
     let applications = repository
         .list_solution_pack_applications(limit, offset)
         .await?;
-    application_json(&applications)
+    application_json(&full_offset_page(applications, (limit, offset)))
 }
 
 pub(super) async fn get_application(
@@ -638,12 +636,12 @@ pub(super) async fn list_check_runs(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(application_id): ApiPath<Uuid>,
     ApiQuery(query): ApiQuery<ListApplicationsQuery>,
-) -> Result<JsonResponse<Vec<SolutionPackCheckRunSummary>>, ApiError> {
+) -> Result<JsonResponse<Page<SolutionPackCheckRunSummary>>, ApiError> {
     let (limit, offset) = query.bounds()?;
     let runs = repository
         .list_solution_pack_check_runs(application_id, limit, offset)
         .await?;
-    check_json(&runs)
+    check_json(&full_offset_page(runs, (limit, offset)))
 }
 
 pub(super) async fn get_check_run(

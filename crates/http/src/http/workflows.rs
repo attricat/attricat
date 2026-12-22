@@ -1,10 +1,11 @@
-use super::openapi::JsonResponse;
 use super::{
     error::ApiError,
     extractors::{ApiJson, ApiPath, ApiQuery},
-    pagination::{ArrayPage, array_response},
+    lists::{OffsetQuery, Page, offset_page},
 };
+use crate::http::lists::List;
 use crate::http::openapi::{Accepted, Created};
+use crate::http::responses::StartedRun;
 use crate::model::{CreateManualWorkflowRun, CreateWorkflow, Workflow};
 use crate::repository::WorkflowRun;
 use axum::Json;
@@ -19,8 +20,8 @@ pub(super) async fn validate(
 }
 pub(super) async fn list(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
-) -> Result<Json<Vec<Workflow>>, ApiError> {
-    Ok(Json(repo.list_workflows().await?))
+) -> Result<List<Workflow>, ApiError> {
+    Ok(List(repo.list_workflows().await?))
 }
 pub(super) async fn create(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
@@ -40,8 +41,8 @@ pub(super) async fn get(
 pub(super) async fn list_versions(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
-) -> Result<Json<Vec<Workflow>>, ApiError> {
-    Ok(Json(repo.list_workflow_revisions(id).await?))
+) -> Result<List<Workflow>, ApiError> {
+    Ok(List(repo.list_workflow_revisions(id).await?))
 }
 pub(super) async fn create_revision(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
@@ -75,11 +76,11 @@ pub(super) async fn run_now(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<CreateManualWorkflowRun>,
-) -> Result<Accepted<serde_json::Value>, ApiError> {
+) -> Result<Accepted<StartedRun>, ApiError> {
     let run_id = repo
         .create_manual_workflow_run(id, input.record_id, &input.idempotency_key)
         .await?;
-    Ok(Accepted(serde_json::json!({ "id": run_id })))
+    Ok(Accepted(StartedRun { id: run_id }))
 }
 pub(super) async fn disable(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
@@ -92,25 +93,28 @@ pub(super) async fn disable(
 /// internal domain-event payload snapshot.
 #[derive(serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(rename = "WorkflowRunsQuery")]
 pub(super) struct RunsQuery {
     workflow_id: Option<Uuid>,
+    /// How many items to return.
     limit: Option<i64>,
-    offset: Option<i64>,
+    /// The `next_cursor` of the previous page.
+    cursor: Option<String>,
 }
 pub(super) async fn list_runs(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiQuery(query): ApiQuery<RunsQuery>,
-) -> Result<JsonResponse<Vec<WorkflowRun>>, ApiError> {
-    let (limit, offset) = ArrayPage::new(query.limit, query.offset).bounds()?;
+) -> Result<Json<Page<WorkflowRun>>, ApiError> {
+    let (limit, offset) = OffsetQuery::new(query.limit, query.cursor.clone()).bounds()?;
     let page_items = repo
         .workflow_runs_page(query.workflow_id, limit, offset)
         .await?;
-    Ok(array_response(page_items, (limit, offset)))
+    Ok(Json(offset_page(page_items, (limit, offset))))
 }
 pub(super) async fn run_summaries(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
-) -> Result<Json<Vec<crate::repository::WorkflowRunSummary>>, ApiError> {
-    Ok(Json(repo.workflow_run_summaries().await?))
+) -> Result<List<crate::repository::WorkflowRunSummary>, ApiError> {
+    Ok(List(repo.workflow_run_summaries().await?))
 }
 pub(super) async fn replay_run(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
@@ -127,9 +131,9 @@ pub(super) async fn replay_run(
 pub(super) async fn list_run_targets(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
-) -> Result<Json<Vec<crate::repository::WorkflowRunTarget>>, ApiError> {
+) -> Result<List<crate::repository::WorkflowRunTarget>, ApiError> {
     repo.workflow_run_targets(id)
         .await?
-        .map(Json)
+        .map(List)
         .ok_or_else(|| ApiError::not_found("workflow run"))
 }

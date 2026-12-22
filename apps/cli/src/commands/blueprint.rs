@@ -5,7 +5,7 @@ use clap::Subcommand;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::cli::SourceInput;
+use crate::cli::{LIST_ITEMS_FIELD, SourceInput};
 use serde_json::json;
 
 use crate::error::CliError;
@@ -264,7 +264,7 @@ async fn pull_blueprints(
     check: bool,
 ) -> Result<String, CliError> {
     // Archived blueprints keep their definitions under version control too.
-    let listed = api
+    let mut listed = api
         .get_value(&with_query(
             "/blueprints",
             [
@@ -273,8 +273,8 @@ async fn pull_blueprints(
             ],
         ))
         .await?;
-    let blueprints: Vec<ListedBlueprint> =
-        serde_json::from_value(listed).map_err(|_| CliError::InvalidResponse)?;
+    let blueprints: Vec<ListedBlueprint> = serde_json::from_value(listed[LIST_ITEMS_FIELD].take())
+        .map_err(|_| CliError::InvalidResponse)?;
     let entries = plan_pull(&blueprints, codes, dir)?;
     let summary = pull_summary(&entries, dir, check);
     if check {
@@ -364,7 +364,7 @@ pub(crate) async fn blueprint_command(
             ))
             .await
         }
-        BlueprintCommand::Catalogue => api.get("/blueprints/catalogue").await,
+        BlueprintCommand::Catalogue => api.get("/blueprints/catalog").await,
         BlueprintCommand::ListVersions { blueprint_id } => {
             api.get(&format!("/blueprints/{}/versions", segment(blueprint_id)))
                 .await

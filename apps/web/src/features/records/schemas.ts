@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cursorPageSchema } from '../../api/listResponse';
 import { tagColorSchema } from '../tag-colors/schemas';
 import { dataQualityFilters } from '../rules/constants';
 import { checkViolationSchema } from '../../api/checkViolations';
@@ -617,7 +618,7 @@ export const createRecordRequestSchema = z.object({
   system_metadata: jsonObjectSchema.optional(),
 });
 /**
- * Creates several records in one transaction (`POST /v1/records/batch`). A
+ * Creates several records in one transaction (`POST /records/batch`). A
  * caller-chosen `record_id` lets later creates link to an earlier one.
  */
 export const recordBatchCreateRequestSchema = z.object({
@@ -788,19 +789,10 @@ export const retentionHoldSchema = z.object({
 });
 export type RetentionHold = z.infer<typeof retentionHoldSchema>;
 
-/** One newest-first page of a record's approvals or retention holds. */
-export const recordControlPageSchema = <T extends z.ZodType>(item: T) =>
-  z.object({ items: z.array(item), has_more: z.boolean() });
-
-/** Unwraps an `{ items: [...] }` collection response. */
-export const itemsResponseSchema = <T extends z.ZodType>(item: T) =>
-  z.object({ items: z.array(item) }).transform(({ items }) => items);
-
 /** One page of a record's change history. */
-export const recordChangesPageSchema = z.object({
-  items: z.array(recordAuditChangeSchema),
-  next_offset: z.number().int().nonnegative().nullable(),
-});
+export const recordChangesPageSchema = cursorPageSchema(
+  recordAuditChangeSchema,
+);
 
 /** Publication statuses of several records, keyed by record. */
 export const recordsPublicationsResponseSchema = z.object({

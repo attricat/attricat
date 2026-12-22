@@ -292,7 +292,7 @@ attributes:
       - {field: quantity, operator: gt, value: 0}
 ```
 
-Z `picker_filter` wybór rekordu w polu `stock_item` pokazuje tylko pozycje magazynowe, których `quantity` jest większe od zera. Każdy warunek zapisuje się jak [filtr wyszukiwania rekordów](/pl/reference/api/#wyszukiwanie), a cel musi spełnić wszystkie.
+Z `picker_filter` wybór rekordu w polu `stock_item` pokazuje tylko pozycje magazynowe, których `quantity` jest większe od zera. Każdy warunek zapisuje się jak [filtr wyszukiwania rekordów](/reference/api-operations/operations/post_records_search/), a cel musi spełnić wszystkie.
 
 - Relacja musi mieć dokładnie jeden schemat docelowy. `field` jest atrybutem tego schematu, a `operator` musi pasować do jego typu: `eq`, `contains` i `starts_with` dla tekstu; `eq`, `gt`, `gte`, `lt` i `lte` dla liczb, dat i godzin; `eq` dla wartości logicznych; `is_set` z `true` lub `false` dla każdego z nich i dla plików. `value` musi mieć typ pola. Publikacja sprawdza pola, operatory i wartości, gdy schemat docelowy ma opublikowaną wersję, a pakiet rozwiązań jest sprawdzany względem własnego celu podczas planowania. Publikacja rewizji celu, która już nie pasuje, np. usuwa `quantity`, przebiega normalnie: odpowiedź wymienia relację w `reference_warnings`, a wybór rekordów nie działa, dopóki filtr nie zostanie zmieniony.
 - Wybór stosuje warunki razem z `target_scope` i tym, co wpisano w jego polu wyszukiwania. **Wybór zaawansowany…** otwiera przeglądarkę rekordów z tymi samymi warunkami.
@@ -347,7 +347,7 @@ Co zmienia to, że rekordy są składowe:
 - **Duplikaty.** Duplikat zamówienia kopiuje jego pozycje; zobacz [Duplikaty](#duplikaty).
 - **Tworzenie pozycji.** Aplikacja webowa dodaje pozycje tylko w tabeli pozycji ich zamówienia. Nie oferuje osobnego formularza tworzenia schematu składowego: ani w Przeglądarce, ani na liście **Utwórz rekord**, w polach relacji, akcjach **Utwórz: …** czy **Utwórz kolejny rekord**. Odpowiedź API ze schematem podaje jego właściciela w `owner`: `blueprint` właściciela, jego atrybut `owned_records` (`attribute`) i `back_link`.
 - **Strona rekordu.** W widoku `detail` blok `field` pokazuje atrybut jako edytowalną tabelę pozycji, także w formularzu tworzenia, z kolumnami widoku `table` schematu składowego; zobacz [Pozycje zlecenia](#pozycje-zlecenia). Bez widoku `detail` tabela jest pokazywana domyślnie. Atrybut można umieścić tylko w `detail`, bez `editor` i `suffix`, i nie może być kolumną `table`, ścieżką etykiety, polem `browse_by` ani ścieżką `suffix`.
-- **API.** `GET /v1/records/{id}?include=owned_records` zwraca formularz rekordu z zagnieżdżonymi rekordami składowymi; zobacz [Rekordy](/pl/reference/api/#rekordy).
+- **API.** `GET /records/{id}?include=owned_records` zwraca formularz rekordu z zagnieżdżonymi rekordami składowymi; zobacz [Rekordy](/reference/api-operations/operations/get_records_record_id/).
 - **Wyszukiwanie.** Wyszukiwanie tekstu w zamówieniach znajduje je też przez to, na co wskazują ich pozycje. Przeglądarka rekordów ma filtr **Pozycje – zawiera**, a ścieżka w zapytaniu może zaczynać się od kodu atrybutu, np. `lines.item.name:widget`. Zobacz [Zwykłe terminy](/pl/guides/search-syntax/#zwykłe-terminy) i [Rekordy, które wskazują na wybrane](/pl/guides/search-syntax/#rekordy-które-wskazują-na-wybrane).
 
 ### Klucze plików
@@ -1173,7 +1173,7 @@ movements:
 - Ujemna ilość przesuwa swoją wartość bezwzględną w przeciwną stronę: pozycja `-3` powyżej zdejmuje ze stanu 3. `min` salda i rezerwacje dotyczą kierunku, w którym stan faktycznie się zmienia, więc zabranie więcej, niż jest dostępne, zwraca `409 balance_below_minimum` z dodatnią ilością `requested`.
 - Zerowa lub pusta ilość niczego nie przesuwa, a zapis się udaje. Przesunięcie nie jest księgowane: serwer nie szuka celu, nie zapisuje ani `target.relationship`, ani `result`, a `applied_movements` rekordu go nie podaje. Przesunięcia, których `requires` je wymienia, są pomijane.
 - `result` przechowuje `quantity × factor` ze znakiem, np. `-36` dla `-3` opakowań po 12. Pozostaje puste, gdy przesunięcie niczego nie przesunęło.
-- Historia przesunięć (`GET /v1/records/{id}/movements`) podaje przesuniętą ilość, zawsze dodatnią, z kierunkiem, w którym się przesunęła. Odtworzenie historii nie wymaga obsługi znaku.
+- Historia przesunięć (`GET /records/{id}/movements`) podaje przesuniętą ilość, zawsze dodatnią, z kierunkiem, w którym się przesunęła. Odtworzenie historii nie wymaga obsługi znaku.
 - Wycofanie cofa to, co zostało zaksięgowane, w którąkolwiek stronę. Rekord, którego przesunięcia ze znakiem niczego nie przesunęły, nie ma czego wycofać (`409 movement_not_applied`) i można go usunąć.
 - Pozycje dokumentu są zamknięte, gdy którakolwiek z nich została zaksięgowana, także pozycja zerowa: nie można jej usunąć ani przenieść do innego dokumentu. Dokument, którego pozycje niczego nie przesunęły, nie zamyka żadnej z nich.
 - Wartości pozycji zerowej można edytować także po zaksięgowaniu dokumentu, bo jej przesunięcie nie zostało zaksięgowane, a zmiana ilości go wtedy nie zaksięguje.

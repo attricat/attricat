@@ -92,7 +92,7 @@ impl AttricatRepository {
         record: Uuid,
         actor: Uuid,
         body: &str,
-    ) -> Result<(), RepositoryError> {
+    ) -> Result<Uuid, RepositoryError> {
         validate_body(body)?;
         let mut transaction = self.pool.begin().await?;
         self.lock_record(&mut transaction, record).await?;
@@ -108,7 +108,7 @@ impl AttricatRepository {
             .bind(comment).bind(self.workspace_id()).bind(record).bind(actor).bind(body)
             .execute(&mut *transaction).await?;
         self.commit_mutation(transaction).await?;
-        Ok(())
+        Ok(comment)
     }
 
     pub async fn update_record_comment(

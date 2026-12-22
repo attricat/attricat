@@ -1,3 +1,4 @@
+use crate::http::lists::List;
 use crate::http::openapi::Created;
 use crate::http::openapi::JsonResponse;
 use crate::http::sessions::OnboardingSessionResponse;
@@ -306,8 +307,8 @@ pub(super) async fn list_members(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ActiveWorkspace(workspace): ActiveWorkspace,
-) -> Result<Json<Vec<WorkspaceMember>>, ApiError> {
-    Ok(Json(
+) -> Result<List<WorkspaceMember>, ApiError> {
+    Ok(List(
         repository.list_workspace_members(actor, workspace).await?,
     ))
 }
@@ -444,8 +445,8 @@ pub(super) async fn list_invitations(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     AuthenticatedPrincipal(actor, _): AuthenticatedPrincipal,
     ActiveWorkspace(workspace): ActiveWorkspace,
-) -> Result<Json<Vec<WorkspaceInvitation>>, ApiError> {
-    Ok(Json(
+) -> Result<List<WorkspaceInvitation>, ApiError> {
+    Ok(List(
         repository
             .list_workspace_invitations(actor, workspace)
             .await?,

@@ -104,7 +104,7 @@ pub(crate) async fn reusable_attribute_command(
         }
         ReusableAttributeCommand::FilterFields { blueprint } => {
             api.get(&with_query(
-                "/v1/records/reusable-attributes",
+                "/records/reusable-attributes",
                 [("blueprint", Some(blueprint))],
             ))
             .await
@@ -149,7 +149,7 @@ pub(crate) async fn reusable_attribute_command(
             revision_id,
         } => {
             api.post_json(
-                &format!("/v1/records/{}/reusable-attributes", segment(record_id)),
+                &format!("/records/{}/reusable-attributes", segment(record_id)),
                 json!({ "reusable_attribute_revision_id": revision_id }),
             )
             .await
@@ -198,7 +198,7 @@ pub(crate) async fn reusable_attribute_command(
                 group_id,
             } => {
                 api.post(&format!(
-                    "/v1/records/{}/reusable-attribute-groups/{}",
+                    "/records/{}/reusable-attribute-groups/{}",
                     segment(record_id),
                     segment(group_id)
                 ))

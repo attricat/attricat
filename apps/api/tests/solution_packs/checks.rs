@@ -52,7 +52,11 @@ async fn guidance_and_checks_persist_and_reruns_are_informational_and_immutable(
             .status(),
         StatusCode::UNPROCESSABLE_ENTITY
     );
-    for query in ["limit=0", "limit=101", "offset=10001"] {
+    for query in [
+        "limit=0".to_owned(),
+        "limit=101".to_owned(),
+        format!("cursor={}", page_cursor(&json!(10001))),
+    ] {
         assert_eq!(
             client
                 .get(format!("{checks_url}?{query}"))
@@ -112,17 +116,14 @@ async fn guidance_and_checks_persist_and_reruns_are_informational_and_immutable(
     );
     let history = client
         .get(format!(
-            "{base_url}/solution-packs/applications/{application_id}/checks?limit=2&offset=0"
+            "{base_url}/solution-packs/applications/{application_id}/checks?limit=2"
         ))
         .send()
         .await
         .unwrap();
     assert_eq!(history.status(), StatusCode::OK);
     assert_eq!(
-        history
-            .json::<Value>()
-            .await
-            .unwrap()
+        history.json::<Value>().await.unwrap()["items"]
             .as_array()
             .unwrap()
             .len(),

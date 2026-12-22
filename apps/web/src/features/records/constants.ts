@@ -125,7 +125,7 @@ export const MAX_RELATIONSHIP_PICKER_SELECTION = 50;
 /** Most operations in one record batch, as the API's `MAX_RECORD_BATCH_OPERATIONS`. */
 export const MAX_RECORD_BATCH_OPERATIONS = 50;
 
-/** The `op` of a record batch operation (`POST /v1/records/batch`). */
+/** The `op` of a record batch operation (`POST /records/batch`). */
 export const recordBatchOperations = {
   create: 'create',
   delete: 'delete',

@@ -69,7 +69,7 @@ test('shows explorer empty states and configured table fields', async ({
 
   const repeatedButtonSearch = page.waitForResponse(
     (response) =>
-      response.url().endsWith('/api/v1/records/search') &&
+      response.url().endsWith('/api/records/search') &&
       response.request().method() === 'POST',
   );
   await page.getByRole('button', { name: 'Search', exact: true }).click();
@@ -77,7 +77,7 @@ test('shows explorer empty states and configured table fields', async ({
 
   const repeatedKeyboardSearch = page.waitForResponse(
     (response) =>
-      response.url().endsWith('/api/v1/records/search') &&
+      response.url().endsWith('/api/records/search') &&
       response.request().method() === 'POST',
   );
   await page.getByLabel('Query').press('Enter');
@@ -594,7 +594,7 @@ test('opens the browse rail to a selection past the first page', async ({
     title: `Child ${String(index).padStart(3, '0')}`,
   }));
   for (let start = 0; start < children.length; start += 50)
-    await request('/v1/records/batch', {
+    await request('/records/batch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -924,7 +924,7 @@ test('loads additional explorer search pages', async ({ page }) => {
   }
 
   let searchRequests = 0;
-  await page.route('**/api/v1/records/search', async (route) => {
+  await page.route('**/api/records/search', async (route) => {
     searchRequests += 1;
     await new Promise((resolve) => setTimeout(resolve, 300));
     await route.continue();

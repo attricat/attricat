@@ -22,7 +22,7 @@ attributes:
 
 async fn search(client: &reqwest::Client, base_url: &str, query: &str) -> Value {
     client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({ "blueprint": { "code": "fuzzy_part" }, "query": query, "page": { "size": 25 } }))
         .send()
         .await

@@ -741,7 +741,7 @@ enum AttricatReadRequest {
     /// A context by code, or `null`.
     Context { code: String },
     /// A record's movement history after a sequence, as
-    /// `GET /v1/records/{id}/movements` returns it.
+    /// `GET /records/{id}/movements` returns it.
     Movements {
         record_id: String,
         after: Option<i64>,
@@ -749,7 +749,7 @@ enum AttricatReadRequest {
     },
     /// The live records whose named relationship fields link to a record,
     /// such as an order's lines, as
-    /// `POST /v1/records/{id}/incoming-relationships` returns them.
+    /// `POST /records/{id}/incoming-relationships` returns them.
     Incoming {
         record_id: String,
         relationships: Vec<crate::model::IncomingRelationshipSelector>,

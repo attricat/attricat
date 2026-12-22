@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { request, jsonRequest } from '../../api/request';
+import { itemsResponseSchema } from '../../api/listResponse';
 import type { RemovalDisposition } from './constants';
 import {
   blueprintRecordPublicationSummarySchema,
@@ -18,7 +19,7 @@ import { uuidSegment, versionSegment } from '../../api/pathSegments';
 export type { Blueprint, BlueprintWithAttributes } from './schemas';
 
 export const listBlueprints = (): Promise<Blueprint[]> =>
-  request('/api/blueprints/catalogue', z.array(blueprintSchema));
+  request('/api/blueprints/catalog', itemsResponseSchema(blueprintSchema));
 
 /**
  * Archives a record blueprint, which stops offering it while its records
@@ -40,7 +41,7 @@ export const listBlueprintRevisions = (
 ): Promise<Blueprint[]> =>
   request(
     `/api/blueprints/${uuidSegment(id)}/versions`,
-    z.array(blueprintSchema),
+    itemsResponseSchema(blueprintSchema),
     { signal },
   );
 
@@ -97,7 +98,7 @@ export const validateBlueprint = (
 export const listBlueprintMigrationBatches = (id: string) =>
   request(
     `/api/blueprints/${uuidSegment(id)}/migration-batches`,
-    z.array(blueprintMigrationBatchStatusSchema),
+    itemsResponseSchema(blueprintMigrationBatchStatusSchema),
   );
 
 export const getSafeBlueprintMigrationImpact = (id: string, version: number) =>

@@ -149,7 +149,7 @@ attributes:
         }),
     ] {
         let raw = client
-            .post(format!("{base_url}/v1/records/search"))
+            .post(format!("{base_url}/records/search"))
             .json(&body)
             .send()
             .await
@@ -395,7 +395,7 @@ attributes:
         .error_for_status()
         .unwrap();
     let incompatible: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": {"code": "deep_sku"},
             "page": {"size": 25}
@@ -468,7 +468,7 @@ attributes:
     .await;
     let search = async || -> Vec<String> {
         let page: Value = client
-            .post(format!("{base_url}/v1/records/search"))
+            .post(format!("{base_url}/records/search"))
             .json(&json!({
                 "blueprint": {"code": "sort_source"},
                 "sort": {"field": "target.name", "direction": "asc"},
@@ -653,7 +653,7 @@ attributes:
         .send().await.unwrap().error_for_status().unwrap();
 
     let historical_sort = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": {"code": "versioned_sort_source", "version": 1},
             "sort": {"field": "middle.leaf.name", "direction": "asc"},
@@ -665,7 +665,7 @@ attributes:
     assert_eq!(historical_sort.status(), StatusCode::UNPROCESSABLE_ENTITY);
 
     let all_versions: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": {"code": "versioned_sort_source"},
             "page": {"size": 25}
@@ -681,7 +681,7 @@ attributes:
     assert_eq!(all_versions["result_version_scope"]["kind"], "multiple");
 
     let all_version_sort = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": {"code": "versioned_sort_source"},
             "sort": {"field": "middle.leaf.name", "direction": "asc"},
@@ -698,7 +698,7 @@ attributes:
     );
 
     let current_only: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": {"code": "versioned_sort_source", "version": version},
             "sort": {"field": "middle.leaf.name", "direction": "asc"},
@@ -743,7 +743,7 @@ attributes:
         .error_for_status()
         .unwrap();
     let single_version_page: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": {"code": "versioned_sort_source"},
             "sort": {"field": "middle.leaf.name", "direction": "asc"},
@@ -765,7 +765,7 @@ attributes:
         .as_str()
         .expect("two current records produce a cursor");
     let shared_target_next_page: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": {"code": "versioned_sort_source"},
             "sort": {"field": "middle.leaf.name", "direction": "asc"},
@@ -819,7 +819,7 @@ attributes:
     create_record(&client, &base_url, &source_v3).await;
 
     let stale = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": {"code": "versioned_sort_source"},
             "sort": {"field": "middle.leaf.name", "direction": "asc"},
@@ -844,7 +844,7 @@ async fn a_refused_sort_has_its_own_error_code(pool: PgPool) {
     .await;
 
     let refused = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "sorted_item" },
             "query": "",

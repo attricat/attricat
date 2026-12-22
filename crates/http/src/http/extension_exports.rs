@@ -2,19 +2,15 @@
 //! credential connections and their OAuth flows, request budgets, connector
 //! resyncs, payload previews and public file links.
 
+use crate::http::lists::{List, cursor, position};
 use crate::http::openapi::FileResponse;
 use crate::http::openapi::RedirectResponse;
-use crate::http::openapi::{ACCEPTED, JsonResponse};
 use crate::http::openapi::{Accepted, Created};
+use crate::http::responses::StartedRuns;
 use crate::repository::ErrorCode;
 use attricat_domain::states::ExportStatus;
-use axum::response::IntoResponse as _;
 use axum::response::NoContent;
-use axum::{
-    Json,
-    extract::State,
-    http::{HeaderMap, StatusCode},
-};
+use axum::{Json, extract::State, http::HeaderMap};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -116,6 +112,7 @@ pub(super) async fn record_export_status(
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
+#[schemars(rename = "ExportStatusSummary")]
 pub(super) struct WorkspaceExportStatus {
     counts: Vec<ExportStatusCount>,
     destinations: Vec<ExportDestinationDescriptor>,
@@ -137,8 +134,9 @@ pub(super) struct ExportStatusQuery {
     connection: Option<String>,
     #[serde(default)]
     status: Option<String>,
+    /// The `next_cursor` of the previous page of mappings.
     #[serde(default)]
-    after: Option<Uuid>,
+    cursor: Option<String>,
     #[serde(default)]
     limit: Option<u32>,
 }
@@ -146,8 +144,11 @@ pub(super) struct ExportStatusQuery {
 #[derive(Serialize, schemars::JsonSchema)]
 pub(super) struct ExtensionExportStatus {
     counts: Vec<ExportStatusCount>,
-    mappings: Vec<ExportMapping>,
-    next: Option<Uuid>,
+    /// One page of the extension's export mappings.
+    items: Vec<ExportMapping>,
+    /// Pass it back as `cursor` for the next page of mappings; `null` on
+    /// the last page.
+    next_cursor: Option<String>,
     handler_failures: Vec<HandlerFailure>,
 }
 
@@ -165,12 +166,13 @@ pub(super) async fn extension_export_status(
     principal
         .require_workspace_permission(&state.repository, workspace.0, Permission::RecordsRead)
         .await?;
+    let after = position::<Uuid>(query.cursor.as_deref())?;
     let (mappings, next) = repository
         .export_mapping_list(
             &extension_id,
             query.connection.as_deref(),
             query.status.as_deref(),
-            query.after,
+            after,
             query
                 .limit
                 .unwrap_or(DEFAULT_EXPORT_MAPPING_PAGE)
@@ -180,15 +182,15 @@ pub(super) async fn extension_export_status(
         .await?;
     // Counts and failures describe the whole extension, so only the first
     // page computes them; later pages carry only mappings.
-    let first = query.after.is_none();
+    let first = after.is_none();
     Ok(Json(ExtensionExportStatus {
         counts: if first {
             repository.export_status_counts(Some(&extension_id)).await?
         } else {
             Vec::new()
         },
-        mappings,
-        next,
+        items: mappings,
+        next_cursor: next.as_ref().map(cursor),
         handler_failures: if first {
             repository
                 .extension_handler_failures(&extension_id, HANDLER_FAILURE_LIMIT)
@@ -229,7 +231,7 @@ pub(super) async fn retry_export(
     workspace: ActiveWorkspace,
     ApiPath(extension_id): ApiPath<String>,
     ApiJson(input): ApiJson<RetryRequest>,
-) -> Result<Accepted<Value>, ApiError> {
+) -> Result<Accepted<crate::repository::ExportRetryOutcome>, ApiError> {
     principal
         .require_workspace_permission(&state.repository, workspace.0, Permission::RecordsRead)
         .await?;
@@ -252,7 +254,7 @@ pub(super) async fn retry_export(
             },
         )
         .await?;
-    Ok(Accepted(json!(outcome)))
+    Ok(Accepted(outcome))
 }
 
 // ---- connections ----------------------------------------------------------
@@ -263,7 +265,7 @@ pub(super) async fn list_connections(
     principal: AuthenticatedPrincipal,
     workspace: ActiveWorkspace,
     ApiPath(extension_id): ApiPath<String>,
-) -> Result<Json<Vec<ExtensionConnection>>, ApiError> {
+) -> Result<List<ExtensionConnection>, ApiError> {
     let mut connections = repository.list_extension_connections(&extension_id).await?;
     // A pending device code lets whoever enters it bind the connection to
     // their own account, so only operators who may authorize see it.
@@ -283,7 +285,7 @@ pub(super) async fn list_connections(
             connection.device_verification_uri = None;
         }
     }
-    Ok(Json(
+    Ok(List(
         connections.into_iter().map(with_redirect_uri).collect(),
     ))
 }
@@ -916,17 +918,17 @@ pub(super) struct LoweredBudget {
 pub(super) async fn list_budgets(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(extension_id): ApiPath<String>,
-) -> Result<Json<Vec<HostPermissionBudget>>, ApiError> {
+) -> Result<List<HostPermissionBudget>, ApiError> {
     let installed = repository.installed_extension(&extension_id).await?;
     // The extension's page reads this while offering the way out of a release
     // this version can't read.
     let Ok(manifest) = installed_manifest(&installed.manifest) else {
-        return Ok(Json(Vec::new()));
+        return Ok(List(Vec::new()));
     };
     let lowered = repository
         .extension_host_permission_budgets(&extension_id)
         .await?;
-    Ok(Json(
+    Ok(List(
         manifest
             .host_permissions
             .iter()
@@ -1022,7 +1024,7 @@ pub(super) async fn resync_connector_job(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(input): ApiJson<ResyncRequest>,
-) -> Result<JsonResponse<Value, ACCEPTED>, ApiError> {
+) -> Result<Accepted<StartedRuns>, ApiError> {
     // The idempotency key covers the request's selection, not the records
     // a status resolves to now, so a retried request finds its run.
     let selection = match (&input.record_ids, &input.status) {
@@ -1061,9 +1063,9 @@ pub(super) async fn resync_connector_job(
                     ))
                 })?;
             if ids.is_empty() {
-                return Ok(JsonResponse::new(
-                    Json(json!({"run_ids": []})).into_response(),
-                ));
+                return Ok(Accepted(StartedRuns {
+                    run_ids: Vec::new(),
+                }));
             }
             Some(ids)
         }
@@ -1077,9 +1079,7 @@ pub(super) async fn resync_connector_job(
             record_ids,
         )
         .await?;
-    Ok(JsonResponse::new(
-        (StatusCode::ACCEPTED, Json(json!({"run_ids": runs}))).into_response(),
-    ))
+    Ok(Accepted(StartedRuns { run_ids: runs }))
 }
 
 // ---- preview --------------------------------------------------------------

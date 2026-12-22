@@ -29,16 +29,18 @@ describe('workflow API client', () => {
   it('reads only the safe workflow run diagnostic contract', async () => {
     fetchMock.mockResolvedValue({
       ok: true,
-      headers: new Headers({ 'x-next-offset': '25' }),
       json: () =>
-        Promise.resolve([
-          { ...run, trigger_event_payload: { secret: 'never exposed' } },
-        ]),
+        Promise.resolve({
+          items: [
+            { ...run, trigger_event_payload: { secret: 'never exposed' } },
+          ],
+          next_cursor: 'page-2',
+        }),
     });
 
     await expect(listWorkflowRuns(run.workflow_id)).resolves.toEqual({
       items: [run],
-      nextOffset: 25,
+      next_cursor: 'page-2',
     });
     expect(fetchMock).toHaveBeenCalledWith(
       `/api/workflow-runs?workflow_id=${run.workflow_id}`,

@@ -13,7 +13,8 @@ export type AuditEventFilters = {
   agent_run_id?: string;
   agent_tool_call_id?: string;
   limit?: number;
-  offset?: number;
+  /** The previous page's `next_cursor`. */
+  cursor?: string;
 };
 
 export const listAuditEvents = async (filters: AuditEventFilters) => {

@@ -95,7 +95,7 @@ fn extensions_routes() -> ApiRouter<AppState> {
             get(extension_registries::extension_icon),
         )
         .api_route(
-            "/extension-registries/{id}",
+            "/extension-registries/{registry_id}",
             delete(extension_registries::remove),
         )
         .api_route(
@@ -120,7 +120,7 @@ fn extensions_routes() -> ApiRouter<AppState> {
             get(extensions::list_operation_runs),
         )
         .api_route(
-            "/extension-operation-runs/{id}",
+            "/extension-operation-runs/{run_id}",
             get(extensions::get_operation_run),
         )
         .api_route(
@@ -136,11 +136,11 @@ fn extensions_routes() -> ApiRouter<AppState> {
             get(extensions::download_operation_artifact),
         )
         .api_route(
-            "/extension-operation-runs/{id}/cancel",
+            "/extension-operation-runs/{run_id}/cancel",
             post(extensions::cancel_operation),
         )
         .api_route(
-            "/extension-operation-runs/{id}/replay",
+            "/extension-operation-runs/{run_id}/replay",
             post(extensions::replay_operation),
         )
         .api_route(
@@ -168,7 +168,7 @@ fn extensions_routes() -> ApiRouter<AppState> {
             post(extensions::upgrade),
         )
         .api_route(
-            "/extensions/{extension_id}/configure",
+            "/extensions/{extension_id}/configuration",
             put(extensions::configure),
         )
         .api_route("/extensions/{extension_id}/grants", post(extensions::grant))
@@ -201,7 +201,7 @@ fn extensions_routes() -> ApiRouter<AppState> {
             get(extensions::list_blueprint_connector_jobs),
         )
         .api_route(
-            "/blueprint-connector-jobs/{id}/run",
+            "/blueprint-connector-jobs/{job_id}/run",
             post(extensions::run_blueprint_connector_job),
         )
         .api_route(
@@ -209,7 +209,7 @@ fn extensions_routes() -> ApiRouter<AppState> {
             get(extensions::list_operation_schedules),
         )
         .api_route(
-            "/extension-operation-schedules/{id}",
+            "/extension-operation-schedules/{schedule_id}",
             patch(extensions::update_operation_schedule),
         )
         .api_route(
@@ -246,20 +246,12 @@ fn extensions_routes() -> ApiRouter<AppState> {
             get(extension_exports::extension_export_status),
         )
         .api_route(
-            "/extensions/{extension_id}/failures/runs",
+            "/extension-failures/runs",
             get(extension_failures::run_failures),
         )
         .api_route(
-            "/extensions/{extension_id}/failures/deliveries",
-            get(extension_failures::delivery_failures),
-        )
-        .api_route(
-            "/extension-failures/runs",
-            get(extension_failures::all_run_failures),
-        )
-        .api_route(
             "/extension-failures/deliveries",
-            get(extension_failures::all_delivery_failures),
+            get(extension_failures::delivery_failures),
         )
         .api_route(
             "/extensions/{extension_id}/lifecycle",
@@ -311,7 +303,7 @@ fn extensions_routes() -> ApiRouter<AppState> {
             put(extension_exports::set_budget).delete(extension_exports::clear_budget),
         )
         .api_route(
-            "/blueprint-connector-jobs/{id}/resync",
+            "/blueprint-connector-jobs/{job_id}/resync",
             post(extension_exports::resync_connector_job),
         )
         .api_route(
@@ -635,13 +627,13 @@ fn workspace_routes() -> ApiRouter<AppState> {
             get(saved_views::list).post(saved_views::create),
         )
         .api_route(
-            "/saved-views/{id}",
+            "/saved-views/{saved_view_id}",
             get(saved_views::get)
                 .put(saved_views::update)
                 .delete(saved_views::delete),
         )
         .api_route("/view-state-links", post(saved_views::create_link))
-        .api_route("/view-state-links/{id}", get(saved_views::get_link))
+        .api_route("/view-state-links/{link_id}", get(saved_views::get_link))
         .api_route(
             "/event-deliveries/dead-letters",
             get(event_deliveries::list),
@@ -753,8 +745,8 @@ fn automation_routes() -> ApiRouter<AppState> {
         .api_route("/rules", get(rules::list).post(rules::create))
         .api_route("/rules/validate", post(rules::validate))
         .api_route("/rules/{rule_id}", get(rules::get).put(rules::update))
-        .api_route("/rules/{rule_id}/revisions", get(rules::revisions))
-        .api_route("/rules/{rule_id}/revisions/{version}", get(rules::revision))
+        .api_route("/rules/{rule_id}/versions", get(rules::revisions))
+        .api_route("/rules/{rule_id}/versions/{version}", get(rules::revision))
         .api_route("/rules/{rule_id}/enable", post(rules::enable))
         .api_route("/rules/{rule_id}/disable", post(rules::disable))
         .api_route("/rules/{rule_id}/run-now", post(rules::run_now))
@@ -838,7 +830,7 @@ fn blueprints_routes() -> ApiRouter<AppState> {
             "/reusable-attribute-groups/{group_id}",
             patch(reusable_attributes::update_group).delete(reusable_attributes::delete_group),
         )
-        .api_route("/blueprints/catalogue", get(blueprints::list_blueprints))
+        .api_route("/blueprints/catalog", get(blueprints::list_blueprints))
         .api_route(
             "/blueprints/{blueprint_id}/versions",
             get(blueprints::list_blueprint_revisions).post(blueprints::create_blueprint_revision),
@@ -908,9 +900,9 @@ fn blueprints_routes() -> ApiRouter<AppState> {
             "/contexts",
             get(contexts::list_contexts).post(contexts::create_context),
         )
-        .api_route("/contexts/{code}", get(contexts::get_context))
+        .api_route("/contexts/by-code/{code}", get(contexts::get_context))
         .api_route(
-            "/contexts/id/{id}",
+            "/contexts/{context_id}",
             put(contexts::update_context).delete(contexts::delete_context),
         )
         .api_route(
@@ -928,107 +920,109 @@ fn blueprints_routes() -> ApiRouter<AppState> {
 fn records_routes() -> ApiRouter<AppState> {
     ApiRouter::new()
         .api_route(
-            "/v1/records/{record_id}/export-status",
+            "/records/{record_id}/export-status",
             get(extension_exports::record_export_status),
         )
         .api_route(
-            "/v1/records/reusable-attributes",
+            "/records/reusable-attributes",
             get(reusable_attributes::list_blueprint_filter_fields),
         )
         .api_route(
-            "/v1/records/{record_id}/reusable-attributes",
+            "/records/{record_id}/reusable-attributes",
             post(reusable_attributes::attach),
         )
         .api_route(
-            "/v1/records/{record_id}/reusable-attribute-groups/{group_id}",
+            "/records/{record_id}/reusable-attribute-groups/{group_id}",
             post(reusable_attributes::attach_group),
         )
         .api_route(
-            "/v1/records/search",
+            "/records/search",
             post(record_reads::search_record_previews),
         )
-        .api_route("/v1/records/export", post(record_imports::export))
+        .api_route("/records/export", post(record_imports::export))
         .api_route(
-            "/v1/record-imports",
+            "/record-imports",
             get(record_imports::list)
                 .post(record_imports::upload)
                 .layer(axum::extract::DefaultBodyLimit::max(
                     crate::model::MAX_CSV_IMPORT_BYTES,
                 )),
         )
-        .api_route("/v1/record-imports/{import_id}", get(record_imports::get))
-        .api_route("/v1/record-import-options", get(record_imports::options))
+        .api_route("/record-imports/{import_id}", get(record_imports::get))
+        .api_route("/record-import-options", get(record_imports::options))
         .api_route(
-            "/v1/record-imports/{import_id}/preview",
+            "/record-imports/{import_id}/preview",
             post(record_imports::preview),
         )
         .api_route(
-            "/v1/record-imports/{import_id}/start",
+            "/record-imports/{import_id}/start",
             post(record_imports::start),
         )
         .api_route(
-            "/v1/record-imports/{import_id}/cancel",
+            "/record-imports/{import_id}/cancel",
             post(record_imports::cancel),
         )
-        .api_route("/v1/records/labels", post(record_reads::record_labels))
+        .api_route("/records/labels", post(record_reads::record_labels))
         .api_route(
-            "/v1/records/default-values",
+            "/records/default-values",
             post(record_reads::default_values),
         )
-        .api_route("/v1/records/form-assists", get(extension_form_assist::list))
-        .api_route("/v1/records/form-assist", post(extension_form_assist::run))
+        .api_route("/records/form-assists", get(extension_form_assist::list))
+        .api_route("/records/form-assist", post(extension_form_assist::run))
         .api_route(
-            "/v1/records/publications",
+            "/records/publications",
             post(record_reads::record_publications),
         )
         .api_route(
-            "/v1/records/facets/relationship-tree/children",
+            "/records/facets/relationship-tree/children",
             post(record_reads::relationship_tree_facet_children),
         )
         .api_route(
-            "/v1/records/facets/system-tags",
+            "/records/facets/system-tags",
             post(record_reads::system_tag_facet),
         )
-        .api_route("/v1/records", post(records::create_record_form))
-        .api_route("/v1/records/batch", post(records::apply_record_batch))
+        .api_route("/records", post(records::create_record_form))
+        .api_route("/records/batch", post(records::apply_record_batch))
         .api_route(
-            "/v1/records/{record_id}",
-            get(records::get_record_form).put(records::update_record_form),
+            "/records/{record_id}",
+            get(records::get_record_form)
+                .put(records::update_record_form)
+                .delete(records::delete_record),
         )
         .api_route(
-            "/v1/records/{record_id}/duplicate",
+            "/records/{record_id}/duplicate",
             post(records::duplicate_record),
         )
         .api_route(
-            "/v1/records/{record_id}/duplicate/preview",
+            "/records/{record_id}/duplicate/preview",
             get(records::duplicate_record_preview),
         )
         .api_route(
-            "/v1/records/{record_id}/incoming-relationships",
+            "/records/{record_id}/incoming-relationships",
             post(records::list_incoming_relationships),
         )
         .api_route(
-            "/v1/records/{record_id}/publications",
+            "/records/{record_id}/publications",
             get(records::list_record_publications).post(records::publish_record),
         )
         .api_route(
-            "/v1/records/{record_id}/publications/readiness",
+            "/records/{record_id}/publications/readiness",
             get(records::record_publication_readiness),
         )
         .api_route(
-            "/v1/records/{record_id}/publications/unpublish",
+            "/records/{record_id}/publications/unpublish",
             post(records::unpublish_record),
         )
         .api_route(
-            "/v1/records/{record_id}/publications/publish-all",
+            "/records/{record_id}/publications/publish-all",
             post(records::publish_record_all_channels),
         )
         .api_route(
-            "/v1/records/{record_id}/blueprint-migration/preview",
+            "/records/{record_id}/blueprint-migration/preview",
             post(records::preview_record_migration),
         )
         .api_route(
-            "/v1/records/{record_id}/blueprint-migration",
+            "/records/{record_id}/blueprint-migration",
             post(records::migrate_record_to_latest),
         )
         .api_route(
@@ -1044,19 +1038,19 @@ fn records_routes() -> ApiRouter<AppState> {
             put(files::update_references),
         )
         .api_route(
-            "/v1/records/{record_id}/status-transitions",
+            "/records/{record_id}/status-transitions",
             get(record_controls::status_transitions),
         )
         .api_route(
-            "/v1/records/{record_id}/status-unlock",
+            "/records/{record_id}/status-unlock",
             post(record_controls::unlock_status),
         )
         .api_route(
-            "/v1/records/{record_id}/approvals",
+            "/records/{record_id}/approvals",
             get(record_controls::approvals),
         )
         .api_route(
-            "/v1/records/{record_id}/retention-holds",
+            "/records/{record_id}/retention-holds",
             get(record_controls::record_holds),
         )
         .api_route(
@@ -1074,36 +1068,32 @@ fn records_routes() -> ApiRouter<AppState> {
             get(files::download_variant),
         )
         .api_route(
-            "/v1/records/{record_id}/comments",
+            "/records/{record_id}/comments",
             get(record_comments::list).post(record_comments::create),
         )
         .api_route(
-            "/v1/records/{record_id}/comments/count",
+            "/records/{record_id}/comments/count",
             get(record_comments::count),
         )
         .api_route(
-            "/v1/records/{record_id}/comments/{comment_id}",
+            "/records/{record_id}/comments/{comment_id}",
             patch(record_comments::update).delete(record_comments::delete),
         )
         .api_route(
-            "/v1/records/{record_id}/rule-findings",
+            "/records/{record_id}/rule-findings",
             get(rules::record_findings),
         )
         .api_route(
-            "/v1/records/{record_id}/rule-findings/count",
+            "/records/{record_id}/rule-findings/count",
             get(rules::record_finding_count),
         )
-        .api_route("/v1/records/{record_id}/rule-runs", get(rules::record_runs))
-        .api_route("/v1/records/{record_id}/rules", get(rules::record_rules))
+        .api_route("/records/{record_id}/rule-runs", get(rules::record_runs))
+        .api_route("/records/{record_id}/rules", get(rules::record_rules))
         .api_route(
-            "/v1/records/{record_id}/movements",
+            "/records/{record_id}/movements",
             get(records::get_movement_ledger),
         )
         .api_route("/records", get(record_reads::list_previews))
-        .api_route(
-            "/records/{record_id}",
-            get(record_reads::get_record).delete(records::delete_record),
-        )
         .api_route(
             "/records/{record_id}/preview",
             get(record_reads::get_preview),

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { itemsResponseSchema } from '../../api/listResponse';
 import { LEXICON_FILE_FORMAT_VERSION, PLURAL_CATEGORIES } from './constants';
 
 const lexiconEntrySchema = z.object({
@@ -11,7 +12,7 @@ const lexiconEntrySchema = z.object({
 
 export type LexiconEntry = z.infer<typeof lexiconEntrySchema>;
 
-export const lexiconEntriesSchema = z.array(lexiconEntrySchema);
+export const lexiconEntriesSchema = itemsResponseSchema(lexiconEntrySchema);
 
 export const storedLexiconEntrySchema = lexiconEntrySchema.extend({
   source: z.string(),

@@ -57,7 +57,7 @@ async fn released(client: &Client, base_url: &str, label: &str) -> Value {
 
 async fn batch(client: &Client, base_url: &str, operations: Value) -> reqwest::Response {
     client
-        .post(format!("{base_url}/v1/records/batch"))
+        .post(format!("{base_url}/records/batch"))
         .json(&json!({ "operations": operations }))
         .send()
         .await
@@ -65,7 +65,7 @@ async fn batch(client: &Client, base_url: &str, operations: Value) -> reqwest::R
 }
 
 async fn form(client: &Client, base_url: &str, id: &str) -> Value {
-    get_json(client, format!("{base_url}/v1/records/{id}")).await
+    get_json(client, format!("{base_url}/records/{id}")).await
 }
 
 fn value_of(form: &Value, code: &str) -> Value {
@@ -253,7 +253,7 @@ async fn a_failing_operation_rolls_back_the_batch_and_names_the_operation(pool: 
 
     // Nothing from the failed batches was applied, audited or published.
     let missing = client
-        .get(format!("{base_url}/v1/records/{new_id}"))
+        .get(format!("{base_url}/records/{new_id}"))
         .send()
         .await
         .unwrap();

@@ -275,7 +275,7 @@ async fn a_suspended_workspace_refuses_every_way_in_until_it_is_resumed(pool: Pg
     assert_eq!(again["suspended_at"], body["suspended_at"]);
     let (_, listed) = answer(operator(&base, reqwest::Method::GET, "").await).await;
     assert!(
-        listed
+        listed["items"]
             .as_array()
             .unwrap()
             .iter()

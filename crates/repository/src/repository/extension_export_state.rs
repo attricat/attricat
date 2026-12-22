@@ -264,7 +264,7 @@ pub struct ExportRetryRequest {
     pub idempotency_key: Option<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct ExportRetryOutcome {
     pub record_ids: Vec<Uuid>,
     pub run_ids: Vec<Uuid>,
@@ -274,7 +274,7 @@ pub struct ExportRetryOutcome {
 
 /// A job whose resync could not start, reported like an API error so
 /// clients translate it by `code`.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct ExportRetryJobError {
     pub job_id: Uuid,
     /// The cause's own code when it is specific, otherwise

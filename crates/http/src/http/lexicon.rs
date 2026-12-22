@@ -1,3 +1,4 @@
+use crate::http::lists::List;
 use attricat_lexicon::{
     DEFAULT_PLURAL_CATEGORY, Entry, EntryIdentity, LexiconFile, Report, canonical_language,
 };
@@ -23,6 +24,7 @@ pub(super) struct LanguageQuery {
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
+#[schemars(rename = "LexiconExportQuery")]
 pub(super) struct ExportQuery {
     language: String,
 }
@@ -78,9 +80,9 @@ fn language(language: &str) -> Result<String, ApiError> {
 pub(super) async fn list(
     ScopedRepository(repository): ScopedRepository,
     ApiQuery(query): ApiQuery<LanguageQuery>,
-) -> Result<Json<Vec<LexiconEntry>>, ApiError> {
+) -> Result<List<LexiconEntry>, ApiError> {
     let language = query.language.as_deref().map(language).transpose()?;
-    Ok(Json(
+    Ok(List(
         repository.list_lexicon_entries(language.as_deref()).await?,
     ))
 }

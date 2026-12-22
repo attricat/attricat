@@ -131,7 +131,7 @@ receipt or issue line, or only its price. `resolve_movement` reads the sign:
   negative quantity. For zero or empty it stays empty, like the result of any
   movement that has not applied.
 - The application row stores the actual direction and a positive amount, so
-  the movement history, `GET /v1/records/{id}/movements`,
+  the movement history, `GET /records/{id}/movements`,
   `acli record movements` and the extension `movements` read list positive
   amounts with a direction, as before.
 - A reversal moves back the application rows, whichever direction they hold,
@@ -186,7 +186,7 @@ can disagree when two saves wait on one target.
 amount as a decimal string. For an authorization actor it leaves out the
 record, its blueprint and movement code of each entry whose record the actor
 may not read, keeping the entry, so the history stays gapless. It backs
-`GET /v1/records/{id}/movements` (`records.read` on the target, the caller as
+`GET /records/{id}/movements` (`records.read` on the target, the caller as
 actor), `acli record movements` and the extension
 read `{"operation": "movements"}` of `attricat.read.v1`. Replaying a target's
 history rebuilds its balances; derived views such as stock valuation

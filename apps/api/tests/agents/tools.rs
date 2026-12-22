@@ -330,7 +330,7 @@ async fn agent_reads_incoming_links_hierarchies_labels_and_reusable_attributes(p
                 json!({"kind":"relationship","attribute_code":field,"context_id":null,"target_record_id":target})
             }));
             let record: Value = client
-                .post(format!("{base_url}/v1/records"))
+                .post(format!("{base_url}/records"))
                 .json(&json!({"blueprint":{"code":blueprint},"values":values}))
                 .send()
                 .await
@@ -983,7 +983,7 @@ async fn agent_history_reads_and_record_value_edits_use_scoped_attricat_services
         .json()
         .await
         .unwrap();
-    assert!(current.as_array().unwrap().is_empty());
+    assert!(current["items"].as_array().unwrap().is_empty());
     execute_mutation(
         &repository,
         actor,
@@ -1002,7 +1002,7 @@ async fn agent_history_reads_and_record_value_edits_use_scoped_attricat_services
         .json()
         .await
         .unwrap();
-    assert_eq!(current[0]["value"], "second");
+    assert_eq!(current["items"][0]["value"], "second");
     server.abort();
 }
 
@@ -1357,7 +1357,7 @@ async fn agent_finds_a_named_record_and_counts_what_links_to_it(pool: PgPool) {
     )
     .await;
     let create = |blueprint: &Value, values: Value| {
-        let request = client.post(format!("{base_url}/v1/records")).json(&json!({
+        let request = client.post(format!("{base_url}/records")).json(&json!({
             "blueprint": {"code": blueprint["blueprint"]["code"], "version": blueprint["blueprint"]["version"]},
             "values": values,
         }));

@@ -303,9 +303,7 @@ async fn relationship_tree_facet_latency(pool: PgPool) {
             .unwrap();
     for record in attached {
         client
-            .post(format!(
-                "{base_url}/v1/records/{record}/reusable-attributes"
-            ))
+            .post(format!("{base_url}/records/{record}/reusable-attributes"))
             .json(&json!({"reusable_attribute_revision_id": revision["id"]}))
             .send()
             .await
@@ -359,7 +357,7 @@ async fn relationship_tree_facet_latency(pool: PgPool) {
         if let Some(query) = query {
             body["query"] = json!(query);
         }
-        ("/v1/records/facets/relationship-tree/children", body)
+        ("/records/facets/relationship-tree/children", body)
     };
     let search = |source: &str, context: Uuid, selected: Option<Uuid>, version: Option<i64>| {
         let mut body = json!({ "blueprint": { "code": "bench_product" }, "include_total": true });
@@ -374,7 +372,7 @@ async fn relationship_tree_facet_latency(pool: PgPool) {
                 "selected_target_ids": [selected],
             }]);
         }
-        ("/v1/records/search", body)
+        ("/records/search", body)
     };
     let line_node: Uuid = sqlx::query_scalar(
         "SELECT id FROM records WHERE blueprint_id = $1 AND projections -> 'preview' ->> 'name' = 'Line 1'",
@@ -386,7 +384,7 @@ async fn relationship_tree_facet_latency(pool: PgPool) {
     let filter = |field: &str, operator: &str, value: Value| json!({"field": field, "operator": operator, "value": value});
     let filtered = |filters: Vec<Value>, relationship_filters: Value| {
         (
-            "/v1/records/search",
+            "/records/search",
             json!({
                 "blueprint": {"code": "bench_product"},
                 "filters": filters,

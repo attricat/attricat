@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cursorPageSchema } from '../../api/listResponse';
 import { executorTypes } from './constants';
 
 const auditEventSchema = z.object({
@@ -27,11 +28,8 @@ const auditEventSchema = z.object({
   approved_by_avatar_file_id: z.uuid().nullable().default(null),
 });
 
-export const auditEventPageSchema = z.object({
-  events: z.array(auditEventSchema),
+export const auditEventPageSchema = cursorPageSchema(auditEventSchema).extend({
   total: z.number().int().nonnegative(),
-  limit: z.number().int(),
-  offset: z.number().int(),
 });
 
 export type AuditEvent = z.infer<typeof auditEventSchema>;

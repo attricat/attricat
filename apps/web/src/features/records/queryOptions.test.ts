@@ -29,18 +29,15 @@ afterEach(() => {
   fetchMock.mockReset();
 });
 
-const page = (items: unknown[], nextOffset?: number) => ({
+const page = (items: unknown[], nextCursor: string | null = null) => ({
   ok: true,
-  headers: new Headers(
-    nextOffset === undefined ? {} : { 'x-next-offset': String(nextOffset) },
-  ),
-  json: () => Promise.resolve(items),
+  json: () => Promise.resolve({ items, next_cursor: nextCursor }),
 });
 
 describe('recordDiagnosticFindingsOptions', () => {
   it('loads every page of the record’s unresolved findings', async () => {
     fetchMock
-      .mockResolvedValueOnce(page([finding(1), finding(2)], 2))
+      .mockResolvedValueOnce(page([finding(1), finding(2)], 'page-2'))
       .mockResolvedValueOnce(page([finding(3)]));
 
     const findings = await new QueryClient().fetchQuery(
@@ -53,16 +50,16 @@ describe('recordDiagnosticFindingsOptions', () => {
       finding(3).id,
     ]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(String(fetchMock.mock.calls[1]?.[0])).toContain('offset=2');
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain('cursor=page-2');
   });
 
-  it('stops when the next offset does not move on', async () => {
-    fetchMock.mockResolvedValue(page([finding(1)], 0));
+  it('stops when the next cursor does not move on', async () => {
+    fetchMock.mockResolvedValue(page([finding(1)], 'page-2'));
 
     await expect(
       new QueryClient().fetchQuery(recordDiagnosticFindingsOptions(recordId)),
-    ).resolves.toHaveLength(1);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    ).resolves.toHaveLength(2);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('is refreshed with the record’s findings', () => {

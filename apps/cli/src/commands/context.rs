@@ -63,20 +63,23 @@ pub(crate) async fn context_command(
             };
             api.post_json("/contexts", body).await
         }
-        ContextCommand::Get { code } => api.get(&format!("/contexts/{}", segment(&code))).await,
+        ContextCommand::Get { code } => {
+            api.get(&format!("/contexts/by-code/{}", segment(&code)))
+                .await
+        }
         ContextCommand::Update {
             context_id,
             parent_id,
             data,
         } => {
             api.put_json(
-                &format!("/contexts/id/{}", segment(context_id)),
+                &format!("/contexts/{}", segment(context_id)),
                 json!({ "parent_id": parent_id, "data": json_input(&data, "--data")? }),
             )
             .await
         }
         ContextCommand::Delete { context_id } => {
-            api.delete(&format!("/contexts/id/{}", segment(context_id)))
+            api.delete(&format!("/contexts/{}", segment(context_id)))
                 .await
         }
     }

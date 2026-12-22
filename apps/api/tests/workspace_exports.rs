@@ -221,7 +221,7 @@ async fn an_archive_holds_the_workspace_and_its_csv_imports_back(pool: PgPool) {
     )
     .await;
     let contexts = get_json(&client, format!("{base}/contexts")).await;
-    let polish = contexts
+    let polish = contexts["items"]
         .as_array()
         .unwrap()
         .iter()
@@ -230,7 +230,7 @@ async fn an_archive_holds_the_workspace_and_its_csv_imports_back(pool: PgPool) {
         .clone();
     expect_success(
         client
-            .post(format!("{base}/v1/records/batch"))
+            .post(format!("{base}/records/batch"))
             .json(&json!({ "operations": [{
                 "op": "update",
                 "record_id": product["id"],
@@ -244,7 +244,7 @@ async fn an_archive_holds_the_workspace_and_its_csv_imports_back(pool: PgPool) {
     // A replaced value leaves history behind.
     expect_success(
         client
-            .post(format!("{base}/v1/records/batch"))
+            .post(format!("{base}/records/batch"))
             .json(&json!({ "operations": [{
                 "op": "update",
                 "record_id": product["id"],
@@ -258,7 +258,7 @@ async fn an_archive_holds_the_workspace_and_its_csv_imports_back(pool: PgPool) {
     let product_id = product["id"].as_str().unwrap();
     expect_success(
         client
-            .post(format!("{base}/v1/records/{product_id}/comments"))
+            .post(format!("{base}/records/{product_id}/comments"))
             .json(&json!({ "body": "Check the **price**" }))
             .send()
             .await
@@ -317,7 +317,7 @@ async fn an_archive_holds_the_workspace_and_its_csv_imports_back(pool: PgPool) {
     assert_eq!(ready["files_done"], 1);
     assert!(ready["expires_at"].is_string());
     let listed = get_json(&client, format!("{base}/workspace/exports")).await;
-    assert_eq!(listed[0]["id"], export_id.as_str());
+    assert_eq!(listed["items"][0]["id"], export_id.as_str());
 
     let archive = download(
         &client,
@@ -474,7 +474,7 @@ async fn a_large_export_streams_in_bounded_parts_and_resumes_after_failures(pool
             .collect();
         expect_success(
             client
-                .post(format!("{base}/v1/records/batch"))
+                .post(format!("{base}/records/batch"))
                 .json(&json!({ "operations": operations }))
                 .send()
                 .await
@@ -742,7 +742,7 @@ async fn the_operator_exports_a_suspended_workspace_that_members_cannot_reach(po
     .json()
     .await
     .unwrap();
-    assert_eq!(listed[0]["id"], export_id);
+    assert_eq!(listed["items"][0]["id"], export_id);
     let archive = operator_request(
         reqwest::Method::GET,
         format!("{base}/operator/workspaces/{workspace}/exports/{export_id}/download"),
@@ -833,7 +833,7 @@ async fn an_archive_holds_nothing_of_another_workspace(pool: PgPool) {
     let foreign_file = upload_image(&neighbour, &base, foreign_id, "foreign.png").await;
     expect_success(
         neighbour
-            .post(format!("{base}/v1/records/{foreign_id}/comments"))
+            .post(format!("{base}/records/{foreign_id}/comments"))
             .json(&json!({ "body": "foreign-comment" }))
             .send()
             .await
@@ -875,7 +875,7 @@ async fn an_archive_holds_nothing_of_another_workspace(pool: PgPool) {
     )
     .await;
     let listed = get_json(&owner, format!("{base}/workspace/exports")).await;
-    assert_eq!(listed.as_array().unwrap().len(), 1);
+    assert_eq!(listed["items"].as_array().unwrap().len(), 1);
 
     let archive = download(
         &owner,

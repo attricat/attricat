@@ -192,7 +192,7 @@ attributes:
         .unwrap();
     assert_eq!(
         client
-            .get(format!("{base_url}/contexts/en_GB"))
+            .get(format!("{base_url}/contexts/by-code/en_GB"))
             .send()
             .await
             .unwrap()
@@ -213,7 +213,7 @@ attributes:
         .json()
         .await
         .unwrap();
-    assert!(contexts.as_array().unwrap().contains(&context));
+    assert!(contexts["items"].as_array().unwrap().contains(&context));
     for data in [json!([]), json!("en-GB"), Value::Null] {
         let response = client
             .post(format!("{base_url}/contexts"))
@@ -314,8 +314,10 @@ attributes:
             .unwrap()
             .error_for_status()
             .unwrap()
-            .json::<Vec<Value>>()
+            .json::<Value>()
             .await
+            .unwrap()["items"]
+            .as_array()
             .unwrap()
             .len(),
         3
@@ -391,9 +393,12 @@ attributes:
         .unwrap()
         .error_for_status()
         .unwrap()
-        .json()
+        .json::<Value>()
         .await
-        .unwrap();
+        .unwrap()["items"]
+        .as_array()
+        .unwrap()
+        .clone();
     let current_default_title: Vec<_> = current_values
         .iter()
         .filter(|value| {
@@ -447,7 +452,7 @@ attributes:
     );
 
     let search_page: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "product", "version": 1 },
             "query": "red shirt",
@@ -472,7 +477,7 @@ attributes:
     assert!(search_page["next_cursor"].is_null());
 
     let created_from_form: Value = client
-        .post(format!("{base_url}/v1/records"))
+        .post(format!("{base_url}/records"))
         .json(&json!({
             "blueprint": { "code": "product", "version": 1 },
             "values": [{
@@ -491,7 +496,7 @@ attributes:
         .unwrap();
     let form_record_id = created_from_form["id"].as_str().unwrap();
     let form: Value = client
-        .get(format!("{base_url}/v1/records/{form_record_id}"))
+        .get(format!("{base_url}/records/{form_record_id}"))
         .send()
         .await
         .unwrap()
@@ -507,7 +512,7 @@ attributes:
     assert_eq!(form["context"]["default"]["title"], "Created from form");
 
     let updated: Value = client
-        .put(format!("{base_url}/v1/records/{form_record_id}"))
+        .put(format!("{base_url}/records/{form_record_id}"))
         .json(&json!({
             "values": [{
                 "kind": "scalar",
@@ -530,7 +535,7 @@ attributes:
 
     client
         .put(format!(
-            "{base_url}/v1/records/{}",
+            "{base_url}/records/{}",
             source["id"].as_str().unwrap()
         ))
         .json(&json!({

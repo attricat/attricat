@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { request, suffix } from './helpers';
+import { request, requestItems, suffix } from './helpers';
 
 /** The example extension, which requests `secrets.read`. */
 const extensionId = 'attricat-extension-example';
@@ -13,8 +13,7 @@ test('adds, replaces and deletes a secret of one extension', async ({
   // The extension spec may have installed it already. Otherwise it is
   // installed only for this test and removed again, so that spec still
   // side-loads it fresh.
-  const installed =
-    await request<Array<{ extension_id: string }>>('/extensions');
+  const installed = await requestItems<{ extension_id: string }>('/extensions');
   const installedHere = !installed.some(
     (extension) => extension.extension_id === extensionId,
   );
@@ -42,7 +41,7 @@ test('adds, replaces and deletes a secret of one extension', async ({
     await expect(table.getByText(name, { exact: true })).toBeVisible();
     // The value never comes back from the server.
     await expect(page.getByText('first-value')).toHaveCount(0);
-    const listed = await request<Array<Record<string, unknown>>>(
+    const listed = await requestItems<Record<string, unknown>>(
       `/extensions/${extensionId}/secrets`,
     );
     expect(listed.find((secret) => secret.name === name)).toMatchObject({

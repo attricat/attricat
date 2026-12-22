@@ -51,6 +51,7 @@ pub enum CellDisplay {
 /// A display setting: a literal, or the value of a declared prop.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(untagged)]
+#[schemars(rename = "CellSetting_{T}")]
 pub enum CellSetting<T> {
     Prop(CellPropReference),
     Value(T),

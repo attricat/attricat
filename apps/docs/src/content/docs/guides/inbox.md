@@ -43,5 +43,5 @@ Select a notification about a record, an agent conversation, or a rule to open i
 ## Use the inbox from the CLI, API, or an agent
 
 - The [CLI](/reference/cli/#notifications) has `acli notification` commands.
-- The [API](/reference/api/#notifications) has the `/notifications` routes.
+- The [API](/reference/api-operations/operations/tags/notifications/) has the `/notifications` routes.
 - An [agent](/guides/agents/) can list your notifications and read one in full, and with your approval mark notifications as read or unread, or delete them.

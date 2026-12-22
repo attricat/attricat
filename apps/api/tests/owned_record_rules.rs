@@ -158,9 +158,9 @@ async fn delete(client: &Client, base_url: &str, record: &Value) -> reqwest::Res
 
 /// Writes `values` to the record, at its current version.
 async fn put(client: &Client, base_url: &str, record: &Value, values: Value) -> reqwest::Response {
-    let form = get_json(client, format!("{base_url}/v1/records/{}", id(record))).await;
+    let form = get_json(client, format!("{base_url}/records/{}", id(record))).await;
     client
-        .put(format!("{base_url}/v1/records/{}", id(record)))
+        .put(format!("{base_url}/records/{}", id(record)))
         .json(&json!({
             "expected_updated_at": form["record"]["updated_at"],
             "values": values,
@@ -356,10 +356,10 @@ async fn a_line_stays_with_its_order_and_owned_records_hold_no_values(pool: PgPo
     let other = new_order(&client, &base_url, "Second").await;
     let line = new_line(&client, &base_url, &order, "first").await;
 
-    let form = get_json(&client, format!("{base_url}/v1/records/{}", id(&line))).await;
+    let form = get_json(&client, format!("{base_url}/records/{}", id(&line))).await;
     let body = expect_error(
         client
-            .put(format!("{base_url}/v1/records/{}", id(&line)))
+            .put(format!("{base_url}/records/{}", id(&line)))
             .json(&json!({
                 "expected_updated_at": form["record"]["updated_at"],
                 "relationships": [{"attribute_code": "order", "target_record_ids": [other["id"]]}],
@@ -428,12 +428,12 @@ async fn include_owned_records_reads_the_nested_tree_in_creation_order(pool: PgP
     let other = new_order(&client, &base_url, "Other").await;
     new_line(&client, &base_url, &other, "elsewhere").await;
 
-    let plain = get_json(&client, format!("{base_url}/v1/records/{}", id(&order))).await;
+    let plain = get_json(&client, format!("{base_url}/records/{}", id(&order))).await;
     assert!(plain.get("owned_records").is_none(), "{plain}");
 
     let form = get_json(
         &client,
-        format!("{base_url}/v1/records/{}?include=owned_records", id(&order)),
+        format!("{base_url}/records/{}?include=owned_records", id(&order)),
     )
     .await;
     let owned = &form["owned_records"];
@@ -460,10 +460,7 @@ async fn include_owned_records_reads_the_nested_tree_in_creation_order(pool: PgP
     // A line includes its own components.
     let line_form = get_json(
         &client,
-        format!(
-            "{base_url}/v1/records/{}?include=owned_records",
-            id(&second)
-        ),
+        format!("{base_url}/records/{}?include=owned_records", id(&second)),
     )
     .await;
     assert_eq!(
@@ -476,17 +473,14 @@ async fn include_owned_records_reads_the_nested_tree_in_creation_order(pool: PgP
     // A component owns nothing.
     let component_form = get_json(
         &client,
-        format!("{base_url}/v1/records/{}?include=owned_records", id(&nut)),
+        format!("{base_url}/records/{}?include=owned_records", id(&nut)),
     )
     .await;
     assert_eq!(component_form["owned_records"], json!({}));
 
     let (status, body) = status_json(
         client
-            .get(format!(
-                "{base_url}/v1/records/{}?include=values",
-                id(&order)
-            ))
+            .get(format!("{base_url}/records/{}?include=values", id(&order)))
             .send()
             .await
             .unwrap(),
@@ -782,7 +776,7 @@ async fn a_record_grant_on_an_order_covers_its_lines(pool: PgPool) {
     )
     .await;
     let client = client_for(setup.user);
-    let record_url = |record: &Value| format!("{base_url}/v1/records/{}", id(record));
+    let record_url = |record: &Value| format!("{base_url}/records/{}", id(record));
 
     for record in [&setup.order, &setup.line, &setup.component] {
         assert_eq!(
@@ -818,7 +812,7 @@ async fn a_record_grant_on_an_order_covers_its_lines(pool: PgPool) {
     for blueprint in ["ors_order", "ors_line"] {
         expect_error(
             client
-                .post(format!("{base_url}/v1/records/search"))
+                .post(format!("{base_url}/records/search"))
                 .json(&json!({"blueprint": {"code": blueprint}, "page": {"size": 25}}))
                 .send()
                 .await
@@ -913,7 +907,7 @@ async fn a_record_write_grant_on_an_order_writes_and_deletes_its_lines(pool: PgP
     )
     .await;
     let response = client
-        .put(format!("{base_url}/v1/records/{}", id(&setup.other_line)))
+        .put(format!("{base_url}/records/{}", id(&setup.other_line)))
         .json(&json!({"values": [scalar("note", "x")]}))
         .send()
         .await
@@ -993,9 +987,9 @@ async fn a_draft_owner_revision_owns_nothing_yet(pool: PgPool) {
         let base_url = base_url.clone();
         let line = line.clone();
         async move {
-            let form = get_json(&client, format!("{base_url}/v1/records/{}", id(&line))).await;
+            let form = get_json(&client, format!("{base_url}/records/{}", id(&line))).await;
             client
-                .put(format!("{base_url}/v1/records/{}", id(&line)))
+                .put(format!("{base_url}/records/{}", id(&line)))
                 .json(&json!({
                     "expected_updated_at": form["record"]["updated_at"],
                     "relationships": [{"attribute_code": "order", "target_record_ids": [target]}],
@@ -1087,7 +1081,7 @@ async fn duplicating_a_locked_order_copies_its_lines(pool: PgPool) {
 
     let copy = expect_status(
         client
-            .post(format!("{base_url}/v1/records/{}/duplicate", id(&source)))
+            .post(format!("{base_url}/records/{}/duplicate", id(&source)))
             .send()
             .await
             .unwrap(),
@@ -1097,7 +1091,7 @@ async fn duplicating_a_locked_order_copies_its_lines(pool: PgPool) {
     let tree = get_json(
         &client,
         format!(
-            "{base_url}/v1/records/{}?include=owned_records",
+            "{base_url}/records/{}?include=owned_records",
             copy["id"].as_str().unwrap()
         ),
     )

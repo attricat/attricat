@@ -89,7 +89,7 @@ async fn setup(pool: &PgPool) -> (String, JoinHandle<()>, Arc<FakeObjectStore>, 
         json!([scalar("status", "draft"), scalar("title", "Procedure")]),
     )
     .await;
-    let url = format!("{base}/v1/records/{}", record["id"].as_str().unwrap());
+    let url = format!("{base}/records/{}", record["id"].as_str().unwrap());
     (base, server, store, RecordClient { url })
 }
 
@@ -546,26 +546,20 @@ async fn approvals_bind_to_content_and_void_on_change(pool: PgPool) {
     let first: Value = page(vec![]).await.json().await.unwrap();
     let items = first["items"].as_array().unwrap();
     assert_eq!(items.len(), 20);
-    assert_eq!(first["has_more"], true);
+    let next_cursor = first["next_cursor"].as_str().unwrap().to_owned();
     assert_eq!(items[0]["id"], voided[0]["id"]);
     let last = &items[19];
-    let second: Value = page(vec![
-        (
-            "before_time",
-            last["approved_at"].as_str().unwrap().to_owned(),
-        ),
-        ("before_id", last["id"].as_str().unwrap().to_owned()),
-    ])
-    .await
-    .json()
-    .await
-    .unwrap();
+    let second: Value = page(vec![("cursor", next_cursor)])
+        .await
+        .json()
+        .await
+        .unwrap();
     assert_eq!(second["items"].as_array().unwrap().len(), 1);
-    assert_eq!(second["has_more"], false);
+    assert_eq!(second["next_cursor"], Value::Null);
     // Approvals recorded without a transition have no cause.
     assert_eq!(last["cause"], Value::Null);
     expect_error(
-        page(vec![("before_id", last["id"].as_str().unwrap().to_owned())]).await,
+        page(vec![("cursor", last["id"].as_str().unwrap().to_owned())]).await,
         StatusCode::UNPROCESSABLE_ENTITY,
         "invalid_input",
     )
@@ -629,15 +623,10 @@ async fn approval_pages_keep_one_write_together(pool: PgPool) {
     let items = first["items"].as_array().unwrap();
     // The 20th falls inside the batch, so the page runs to its end.
     assert_eq!(items.len(), 25);
-    assert_eq!(first["has_more"], true);
     assert_eq!(items[1]["approved_at"], items[24]["approved_at"]);
-    let last = &items[24];
     let second: Value = owner
         .get(&url)
-        .query(&[
-            ("before_time", last["approved_at"].as_str().unwrap()),
-            ("before_id", last["id"].as_str().unwrap()),
-        ])
+        .query(&[("cursor", first["next_cursor"].as_str().unwrap())])
         .send()
         .await
         .unwrap()
@@ -645,7 +634,7 @@ async fn approval_pages_keep_one_write_together(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(second["items"].as_array().unwrap().len(), 5);
-    assert_eq!(second["has_more"], false);
+    assert_eq!(second["next_cursor"], Value::Null);
     server.abort();
 }
 
@@ -692,7 +681,7 @@ async fn approval_voids_are_not_guarded_by_transition_conditions(pool: PgPool) {
     )
     .await;
     let record = RecordClient {
-        url: format!("{base}/v1/records/{}", record["id"].as_str().unwrap()),
+        url: format!("{base}/records/{}", record["id"].as_str().unwrap()),
     };
     expect_status(record.set_status(&owner, "approved").await, StatusCode::OK).await;
     // A user moving approved -> draft must give a reason ...
@@ -798,15 +787,12 @@ async fn released_files_are_held_and_explicit_holds_are_managed(pool: PgPool) {
         async move { request.send().await.unwrap().json::<Value>().await.unwrap() }
     };
     let first = record_holds(vec![]).await;
-    assert_eq!(first["has_more"], false);
+    assert_eq!(first["next_cursor"], Value::Null);
     let newest = &first["items"][0];
-    let older = record_holds(vec![
-        (
-            "before_time",
-            newest["created_at"].as_str().unwrap().to_owned(),
-        ),
-        ("before_id", newest["id"].as_str().unwrap().to_owned()),
-    ])
+    let older = record_holds(vec![(
+        "cursor",
+        page_cursor(&json!([newest["created_at"], newest["id"]])),
+    )])
     .await;
     assert_eq!(
         older["items"].as_array().unwrap().len(),
@@ -900,7 +886,7 @@ async fn context_reparenting_revalidates_without_status_effects(pool: PgPool) {
     // the record: the approval is neither voided nor is any transition
     // recorded or enforced for the operator who reparents.
     let moved = owner
-        .put(format!("{base}/contexts/id/{c_id}"))
+        .put(format!("{base}/contexts/{c_id}"))
         .json(&json!({"parent_id": b, "data": {}}))
         .send()
         .await

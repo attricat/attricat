@@ -15,7 +15,7 @@ async fn system_annotations_are_persisted_updated_and_searchable(pool: PgPool) {
     .await;
 
     let record: Value = client
-        .post(format!("{base_url}/v1/records"))
+        .post(format!("{base_url}/records"))
         .json(&json!({
             "blueprint": { "code": "annotated_product" },
             "system_tags": ["agent:pending", "debug"],
@@ -34,7 +34,7 @@ async fn system_annotations_are_persisted_updated_and_searchable(pool: PgPool) {
     assert_eq!(record["system_metadata"]["run_id"], "run-42");
 
     let search: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "annotated_product" },
             "filters": [],
@@ -56,7 +56,7 @@ async fn system_annotations_are_persisted_updated_and_searchable(pool: PgPool) {
     );
 
     let updated: Value = client
-        .put(format!("{base_url}/v1/records/{record_id}"))
+        .put(format!("{base_url}/records/{record_id}"))
         .json(&json!({ "system_metadata": { "run_id": "run-42", "result": "ok" } }))
         .send()
         .await
@@ -70,7 +70,7 @@ async fn system_annotations_are_persisted_updated_and_searchable(pool: PgPool) {
     assert_eq!(updated["system_metadata"]["result"], "ok");
 
     let updated: Value = client
-        .put(format!("{base_url}/v1/records/{record_id}"))
+        .put(format!("{base_url}/records/{record_id}"))
         .json(&json!({ "system_tags": ["agent:complete"] }))
         .send()
         .await
@@ -84,7 +84,7 @@ async fn system_annotations_are_persisted_updated_and_searchable(pool: PgPool) {
     assert_eq!(updated["system_metadata"]["result"], "ok");
 
     let search: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "annotated_product" },
             "filters": [],
@@ -103,7 +103,7 @@ async fn system_annotations_are_persisted_updated_and_searchable(pool: PgPool) {
     assert_eq!(search["items"][0]["id"], record["id"]);
 
     let cleared: Value = client
-        .put(format!("{base_url}/v1/records/{record_id}"))
+        .put(format!("{base_url}/records/{record_id}"))
         .json(&json!({ "system_tags": [], "system_metadata": {} }))
         .send()
         .await
@@ -121,7 +121,7 @@ async fn system_annotations_are_persisted_updated_and_searchable(pool: PgPool) {
     let tags = |count: usize| (0..count).map(|i| format!("tag-{i}")).collect::<Vec<_>>();
     let search_tags = |tags: Vec<String>| {
         client
-            .post(format!("{base_url}/v1/records/search"))
+            .post(format!("{base_url}/records/search"))
             .json(&json!({ "blueprint": { "code": "annotated_product" }, "system_tags": tags }))
             .send()
     };
@@ -153,7 +153,7 @@ async fn system_tag_facet_counts_tags_most_used_first(pool: PgPool) {
         let base_url = base_url.clone();
         async move {
             let record: Value = client
-                .post(format!("{base_url}/v1/records"))
+                .post(format!("{base_url}/records"))
                 .json(&json!({ "blueprint": { "code": blueprint }, "system_tags": tags }))
                 .send()
                 .await
@@ -189,7 +189,7 @@ async fn system_tag_facet_counts_tags_most_used_first(pool: PgPool) {
         let base_url = base_url.clone();
         async move {
             client
-                .post(format!("{base_url}/v1/records/facets/system-tags"))
+                .post(format!("{base_url}/records/facets/system-tags"))
                 .json(&body)
                 .send()
                 .await
@@ -273,7 +273,7 @@ async fn system_annotations_require_an_object_and_unique_tags(pool: PgPool) {
     .await;
 
     let response = client
-        .post(format!("{base_url}/v1/records"))
+        .post(format!("{base_url}/records"))
         .json(&json!({
             "blueprint": { "code": "system_annotation_validation" },
             "system_tags": ["duplicate", "duplicate"]
@@ -286,7 +286,7 @@ async fn system_annotations_require_an_object_and_unique_tags(pool: PgPool) {
     assert_eq!(body["error"]["code"], "invalid_system_tags");
 
     let response = client
-        .post(format!("{base_url}/v1/records"))
+        .post(format!("{base_url}/records"))
         .json(&json!({
             "blueprint": { "code": "system_annotation_validation" },
             "system_metadata": []

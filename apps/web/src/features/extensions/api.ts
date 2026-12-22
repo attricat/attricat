@@ -48,7 +48,7 @@ export const getFormAssists = (
   signal?: AbortSignal,
 ) =>
   request(
-    `/api/v1/records/form-assists${scopeQuery(scope)}`,
+    `/api/records/form-assists${scopeQuery(scope)}`,
     formAssistsResponseSchema,
     signal === undefined ? {} : { signal },
   );
@@ -68,7 +68,7 @@ export const runFormAssist = (
   },
   signal?: AbortSignal,
 ) =>
-  request('/api/v1/records/form-assist', formAssistAnswerSchema, {
+  request('/api/records/form-assist', formAssistAnswerSchema, {
     ...jsonRequest('POST', input),
     ...(signal === undefined ? {} : { signal }),
   });

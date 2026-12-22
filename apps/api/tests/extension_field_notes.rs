@@ -257,7 +257,7 @@ async fn attaching_a_reusable_attribute_refreshes_cached_field_notes(pool: sqlx:
         .await
         .unwrap();
     client
-        .post(format!("{base}/v1/records/{record}/reusable-attributes"))
+        .post(format!("{base}/records/{record}/reusable-attributes"))
         .json(&json!({"reusable_attribute_revision_id": published["id"]}))
         .send()
         .await

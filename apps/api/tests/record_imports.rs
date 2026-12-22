@@ -116,7 +116,7 @@ async fn upload(
     csv: impl Into<Vec<u8>>,
 ) -> reqwest::Response {
     client
-        .post(format!("{base}/v1/record-imports"))
+        .post(format!("{base}/record-imports"))
         .query(&[("blueprint", blueprint), ("file_name", "import.csv")])
         .body(csv.into())
         .send()
@@ -135,10 +135,7 @@ async fn uploaded(client: &Client, base: &str, blueprint: &str, csv: impl Into<V
 async fn import_state(client: &Client, base: &str, import: &Value) -> Value {
     get_json(
         client,
-        format!(
-            "{base}/v1/record-imports/{}",
-            import["id"].as_str().unwrap()
-        ),
+        format!("{base}/record-imports/{}", import["id"].as_str().unwrap()),
     )
     .await
 }
@@ -154,7 +151,7 @@ async fn preview(
     let id = import["id"].as_str().unwrap();
     let started = expect_status(
         client
-            .post(format!("{base}/v1/record-imports/{id}/preview"))
+            .post(format!("{base}/record-imports/{id}/preview"))
             .json(&json!({ "mapping": mapping }))
             .send()
             .await
@@ -171,7 +168,7 @@ async fn start(client: &Client, pool: &PgPool, base: &str, import: &Value) -> Va
     let id = import["id"].as_str().unwrap();
     expect_status(
         client
-            .post(format!("{base}/v1/record-imports/{id}/start"))
+            .post(format!("{base}/record-imports/{id}/start"))
             .send()
             .await
             .unwrap(),
@@ -203,7 +200,7 @@ pub(crate) async fn import_file(
 
 pub(crate) async fn export(client: &Client, base: &str, blueprint: &str) -> String {
     let response = client
-        .post(format!("{base}/v1/records/export"))
+        .post(format!("{base}/records/export"))
         .json(&json!({
             "blueprint": { "code": blueprint },
             "sort": { "field": "sku", "direction": "asc" },
@@ -226,7 +223,7 @@ pub(crate) async fn export_sorted_by(
     field: &str,
 ) -> String {
     let response = client
-        .post(format!("{base}/v1/records/export"))
+        .post(format!("{base}/records/export"))
         .json(&json!({
             "blueprint": { "code": blueprint },
             "sort": { "field": field, "direction": "asc" },
@@ -394,7 +391,7 @@ async fn a_spreadsheet_file_previews_every_row_then_creates_and_updates_records(
     assert_eq!(sku_record(&pool, "A-1").await, Some(record_uuid(&existing)));
     let updated = get_json(
         &client,
-        format!("{base}/v1/records/{}", existing["id"].as_str().unwrap()),
+        format!("{base}/records/{}", existing["id"].as_str().unwrap()),
     )
     .await;
     let value = |form: &Value, code: &str| {
@@ -420,7 +417,7 @@ async fn a_spreadsheet_file_previews_every_row_then_creates_and_updates_records(
     assert_eq!(value(&updated, "category"), shoes["id"]);
 
     let created = sku_record(&pool, "B-2").await.expect("row 3 creates B-2");
-    let created = get_json(&client, format!("{base}/v1/records/{created}")).await;
+    let created = get_json(&client, format!("{base}/records/{created}")).await;
     assert_eq!(value(&created, "name"), "Zażółć; gęślą\njaźń");
     assert_eq!(value(&created, "price"), json!(1234.5));
     assert_eq!(value(&created, "active"), false);
@@ -438,7 +435,7 @@ async fn a_spreadsheet_file_previews_every_row_then_creates_and_updates_records(
     );
     let listed = get_json(
         &client,
-        format!("{base}/v1/record-imports?blueprint=ci_product"),
+        format!("{base}/record-imports?blueprint=ci_product"),
     )
     .await;
     assert_eq!(listed["items"].as_array().unwrap().len(), 2);
@@ -494,7 +491,7 @@ async fn unreadable_files_are_refused_with_their_problem(pool: PgPool) {
     expect_error(
         client
             .post(format!(
-                "{base}/v1/record-imports/{}/preview",
+                "{base}/record-imports/{}/preview",
                 import["id"].as_str().unwrap()
             ))
             .json(&json!({ "mapping": { "columns": [{ "column": 0, "attribute_code": "nope" }] } }))
@@ -509,7 +506,7 @@ async fn unreadable_files_are_refused_with_their_problem(pool: PgPool) {
     expect_error(
         client
             .post(format!(
-                "{base}/v1/record-imports/{}/start",
+                "{base}/record-imports/{}/start",
                 import["id"].as_str().unwrap()
             ))
             .send()
@@ -536,7 +533,7 @@ async fn imports_need_write_access_and_are_seen_only_by_their_uploader(pool: PgP
     .await;
     // Reading may export, writing is needed to import.
     let exported = viewer
-        .post(format!("{base}/v1/records/export"))
+        .post(format!("{base}/records/export"))
         .json(&json!({ "blueprint": { "code": "ci_category" } }))
         .send()
         .await
@@ -547,7 +544,7 @@ async fn imports_need_write_access_and_are_seen_only_by_their_uploader(pool: PgP
     let id = import["id"].as_str().unwrap();
     expect_error(
         client
-            .get(format!("{base}/v1/record-imports/{id}"))
+            .get(format!("{base}/record-imports/{id}"))
             .send()
             .await
             .unwrap(),
@@ -555,11 +552,11 @@ async fn imports_need_write_access_and_are_seen_only_by_their_uploader(pool: PgP
         "not_found",
     )
     .await;
-    let others = get_json(&client, format!("{base}/v1/record-imports")).await;
+    let others = get_json(&client, format!("{base}/record-imports")).await;
     assert_eq!(others["items"], json!([]));
     expect_error(
         client
-            .post(format!("{base}/v1/record-imports/{id}/cancel"))
+            .post(format!("{base}/record-imports/{id}/cancel"))
             .send()
             .await
             .unwrap(),
@@ -569,7 +566,7 @@ async fn imports_need_write_access_and_are_seen_only_by_their_uploader(pool: PgP
     .await;
     let cancelled = expect_success(
         editor
-            .post(format!("{base}/v1/record-imports/{id}/cancel"))
+            .post(format!("{base}/record-imports/{id}/cancel"))
             .send()
             .await
             .unwrap(),
@@ -646,7 +643,7 @@ async fn export_and_import_back(pool: PgPool) {
     .await;
     // A value of its own in the Polish context.
     let contexts = get_json(&client, format!("{base}/contexts")).await;
-    let polish = contexts
+    let polish = contexts["items"]
         .as_array()
         .unwrap()
         .iter()
@@ -655,7 +652,7 @@ async fn export_and_import_back(pool: PgPool) {
         .clone();
     expect_success(
         client
-            .post(format!("{base}/v1/records/batch"))
+            .post(format!("{base}/records/batch"))
             .json(&json!({ "operations": [{
                 "op": "update",
                 "record_id": product["id"],
@@ -722,7 +719,7 @@ async fn an_export_uses_the_separator_asked_for(pool: PgPool) {
     let client = authenticated_client();
     create_blueprint(&client, &base, CATEGORY).await;
     let response = client
-        .post(format!("{base}/v1/records/export?separator=%3B"))
+        .post(format!("{base}/records/export?separator=%3B"))
         .json(&json!({ "blueprint": { "code": "ci_category" } }))
         .send()
         .await
@@ -732,7 +729,7 @@ async fn an_export_uses_the_separator_asked_for(pool: PgPool) {
     assert_eq!(text, "\u{feff}code;title\r\n");
     expect_error(
         client
-            .post(format!("{base}/v1/records/export?separator=x"))
+            .post(format!("{base}/records/export?separator=x"))
             .json(&json!({ "blueprint": { "code": "ci_category" } }))
             .send()
             .await
@@ -864,7 +861,7 @@ async fn past_its_record_limit_an_import_updates_rows_but_creates_none(pool: PgP
     assert!(sku_record(&pool, "B-2").await.is_none());
     let updated = get_json(
         &client,
-        format!("{base}/v1/records/{}", existing["id"].as_str().unwrap()),
+        format!("{base}/records/{}", existing["id"].as_str().unwrap()),
     )
     .await;
     assert!(updated.to_string().contains("New name"), "{updated}");

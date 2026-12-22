@@ -27,7 +27,7 @@ attributes:
     value_schema: '{"type":"number","minimum":0}'"#,
     )
     .await;
-    let contexts: Vec<Value> = client
+    let contexts: Value = client
         .get(format!("{base_url}/contexts"))
         .send()
         .await
@@ -35,13 +35,15 @@ attributes:
         .json()
         .await
         .unwrap();
-    let context_id = contexts
+    let context_id = contexts["items"]
+        .as_array()
+        .unwrap()
         .iter()
         .find(|context| context["code"] == "default")
         .unwrap()["id"]
         .clone();
     let create = |values: Value| {
-        client.post(format!("{base_url}/v1/records")).json(&json!({
+        client.post(format!("{base_url}/records")).json(&json!({
             "blueprint": {
                 "code": blueprint["blueprint"]["code"],
                 "version": blueprint["blueprint"]["version"],
@@ -84,7 +86,7 @@ attributes:
     assert_eq!(response.status(), StatusCode::CREATED);
     let record: Value = response.json().await.unwrap();
     let response = client
-        .put(format!("{base_url}/v1/records/{}", record["id"].as_str().unwrap()))
+        .put(format!("{base_url}/records/{}", record["id"].as_str().unwrap()))
         .json(&json!({
             "values": [{ "kind": "scalar", "attribute_code": "price", "context_id": context_id, "value": -1 }]
         }))

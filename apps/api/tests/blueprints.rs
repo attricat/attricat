@@ -38,7 +38,7 @@ async fn blueprint_catalogue_lists_all_kinds_and_revision_history(pool: PgPool) 
     .await;
 
     let catalogue: Value = client
-        .get(format!("{base_url}/blueprints/catalogue"))
+        .get(format!("{base_url}/blueprints/catalog"))
         .send()
         .await
         .unwrap()
@@ -47,13 +47,19 @@ async fn blueprint_catalogue_lists_all_kinds_and_revision_history(pool: PgPool) 
         .json()
         .await
         .unwrap();
-    assert!(catalogue.as_array().unwrap().iter().any(|blueprint| {
-        blueprint["code"] == "catalogued_record"
-            && blueprint["version"] == 2
-            && blueprint["status"] == "draft"
-    }));
     assert!(
-        catalogue
+        catalogue["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|blueprint| {
+                blueprint["code"] == "catalogued_record"
+                    && blueprint["version"] == 2
+                    && blueprint["status"] == "draft"
+            })
+    );
+    assert!(
+        catalogue["items"]
             .as_array()
             .unwrap()
             .iter()
@@ -71,7 +77,7 @@ async fn blueprint_catalogue_lists_all_kinds_and_revision_history(pool: PgPool) 
         .await
         .unwrap();
     assert_eq!(
-        revisions
+        revisions["items"]
             .as_array()
             .unwrap()
             .iter()
@@ -250,7 +256,7 @@ attributes:
     )
     .await;
     let record = client
-        .post(format!("{base_url}/v1/records"))
+        .post(format!("{base_url}/records"))
         .json(&json!({
             "blueprint": {
                 "code": mixin["blueprint"]["code"],
@@ -599,7 +605,7 @@ async fn validates_definitions_without_storing_them(pool: PgPool) {
         .json()
         .await
         .unwrap();
-    assert_eq!(revisions.as_array().unwrap().len(), 1);
+    assert_eq!(revisions["items"].as_array().unwrap().len(), 1);
 
     server.abort();
 }

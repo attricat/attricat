@@ -9,6 +9,7 @@ import {
   fieldByLabel,
   publishRevision,
   request,
+  requestItems,
   scalar,
   suffix,
 } from './helpers';
@@ -88,7 +89,7 @@ test('an upgrade asks about a value in another context', async ({ page }) => {
       context_id: string;
       value: unknown;
     }>;
-  }>(`/v1/records/${record.id}`);
+  }>(`/records/${record.id}`);
   expect(
     values.find(
       ({ attribute_code, context_id }) =>
@@ -121,7 +122,7 @@ test('an upgrade clears a value the user emptied', async ({ page }) => {
 
   const { values } = await request<{
     values: Array<{ attribute_code: string }>;
-  }>(`/v1/records/${record.id}`);
+  }>(`/records/${record.id}`);
   expect(values.map(({ attribute_code }) => attribute_code)).not.toContain(
     'note',
   );
@@ -171,8 +172,9 @@ test('a removed member accepts an invitation with their password', async ({
   browser,
 }) => {
   const { email, password } = await createMember('viewer');
-  const members =
-    await request<Array<{ id: string; email: string }>>('/workspace/members');
+  const members = await requestItems<{ id: string; email: string }>(
+    '/workspace/members',
+  );
   const member = members.find((candidate) => candidate.email === email)!;
   await request(`/workspace/members/${member.id}`, {
     method: 'PUT',
@@ -180,7 +182,7 @@ test('a removed member accepts an invitation with their password', async ({
     body: JSON.stringify({ state: 'inactive' }),
   });
   const session = await request<{ workspace_id: string }>('/auth/session');
-  const roles = await request<Array<{ id: string; code: string }>>(
+  const roles = await requestItems<{ id: string; code: string }>(
     '/workspace/assignable-roles',
   );
   await request('/workspace/invitations', {

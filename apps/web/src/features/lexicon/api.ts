@@ -1,4 +1,5 @@
 import { request, requestNoContent, jsonRequest } from '../../api/request';
+import { itemsResponseSchema } from '../../api/listResponse';
 import {
   LEXICON_ENTRIES_PATH,
   LEXICON_EXPORT_PATH,
@@ -30,7 +31,9 @@ export const listLexiconEntries = (language: string) =>
 
 /** Every stored entry with its source, for lexicon management. */
 export const listStoredLexiconEntries = (signal?: AbortSignal) =>
-  request(LEXICON_ENTRIES_PATH, storedLexiconEntrySchema.array(), { signal });
+  request(LEXICON_ENTRIES_PATH, itemsResponseSchema(storedLexiconEntrySchema), {
+    signal,
+  });
 
 export const getLexiconReport = (language: string, signal?: AbortSignal) =>
   request(

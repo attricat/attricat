@@ -201,10 +201,10 @@ async fn warnings(pool: &PgPool, user: Uuid) -> Vec<Value> {
 /// Posts a draft receipt, which creates the stock item it moves.
 async fn post_receipt(client: &Client, base_url: &str, receipt: &Value) {
     let id = receipt["id"].as_str().unwrap();
-    let form = get_json(client, format!("{base_url}/v1/records/{id}")).await;
+    let form = get_json(client, format!("{base_url}/records/{id}")).await;
     expect_success(
         client
-            .put(format!("{base_url}/v1/records/{id}"))
+            .put(format!("{base_url}/records/{id}"))
             .json(&json!({
                 "expected_updated_at": form["record"]["updated_at"],
                 "values": [scalar("status", "posted")],
@@ -413,9 +413,8 @@ async fn operator_sets_limits_and_reads_usage_for_invoicing(pool: PgPool) {
             .unwrap(),
     )
     .await;
-    let listed = listed
+    let listed = listed["items"]
         .as_array()
-        .or_else(|| listed["workspaces"].as_array())
         .unwrap()
         .iter()
         .find(|entry| entry["id"] == workspace.to_string())
@@ -686,7 +685,7 @@ async fn a_blocked_workspace_refuses_every_creation_path_but_keeps_editing(pool:
     // Batches.
     expect_error(
         client
-            .post(format!("{base_url}/v1/records/batch"))
+            .post(format!("{base_url}/records/batch"))
             .json(&json!({"operations": [
                 {"op": "update", "record_id": existing["id"], "values": [scalar("title", "Batched")]},
                 {"op": "create", "blueprint": {"code": "usage_item"}, "values": []},
@@ -702,7 +701,7 @@ async fn a_blocked_workspace_refuses_every_creation_path_but_keeps_editing(pool:
     expect_error(
         client
             .post(format!(
-                "{base_url}/v1/records/{}/duplicate",
+                "{base_url}/records/{}/duplicate",
                 existing["id"].as_str().unwrap()
             ))
             .send()
@@ -755,7 +754,7 @@ async fn a_blocked_workspace_refuses_every_creation_path_but_keeps_editing(pool:
     expect_success(
         client
             .put(format!(
-                "{base_url}/v1/records/{}",
+                "{base_url}/records/{}",
                 existing["id"].as_str().unwrap()
             ))
             .json(&json!({"values": [scalar("title", "Edited")]}))
@@ -766,7 +765,7 @@ async fn a_blocked_workspace_refuses_every_creation_path_but_keeps_editing(pool:
     .await;
     expect_success(
         client
-            .post(format!("{base_url}/v1/records/batch"))
+            .post(format!("{base_url}/records/batch"))
             .json(&json!({"operations": [
                 {"op": "update", "record_id": existing["id"], "values": [scalar("title", "Batched")]},
             ]}))
@@ -802,12 +801,12 @@ async fn a_blocked_workspace_refuses_every_creation_path_but_keeps_editing(pool:
     );
     get_json(
         &client,
-        format!("{base_url}/v1/records/{}", existing["id"].as_str().unwrap()),
+        format!("{base_url}/records/{}", existing["id"].as_str().unwrap()),
     )
     .await;
     expect_success(
         client
-            .post(format!("{base_url}/v1/records/search"))
+            .post(format!("{base_url}/records/search"))
             .json(&json!({"blueprint": {"code": "usage_item"}}))
             .send()
             .await

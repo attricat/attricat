@@ -55,7 +55,7 @@ Attricat evaluates the checks when someone publishes, in the channel context. It
 
 If a check fails, nothing is published and the request returns `422 publication_checks_failed`. `error.details.context` is the channel code, and `error.details.violations` lists the failing rules and checks in the same shape as [validation errors](/builders/validation/#errors-and-how-to-fix-them). This applies to **Publish**, **Publish to all channels**, and publishing all records of a blueprint. In the bulk case, one failing record rejects the whole request, and each violation's `evidence.record_id` names the record.
 
-When the record is not ready for the selected channel, a **Not ready** chip appears next to the publication icon, with the reasons in its tooltip. **Publish** is then disabled in the **Actions** menu. **Publish to all channels** is disabled while any channel is not ready, and lists those channels. To check readiness from the API without publishing, call `GET /v1/records/{id}/publications/readiness`. It returns each enabled channel with `ready` and its `violations`. Fix the listed attributes, or the linked records the messages name, then publish again.
+When the record is not ready for the selected channel, a **Not ready** chip appears next to the publication icon, with the reasons in its tooltip. **Publish** is then disabled in the **Actions** menu. **Publish to all channels** is disabled while any channel is not ready, and lists those channels. To check readiness from the API without publishing, call `GET /records/{id}/publications/readiness`. It returns each enabled channel with `ready` and its `violations`. Fix the listed attributes, or the linked records the messages name, then publish again.
 
 ## What withdraws a publication
 

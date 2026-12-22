@@ -32,7 +32,7 @@ describe('data health API client', () => {
       '/api/data-health/summary?stale_after_days=180',
     );
 
-    respond([]);
+    respond({ items: [] });
     await getDataHealthBlueprints(30);
     expect(fetchMock).toHaveBeenLastCalledWith(
       '/api/data-health/blueprints?stale_after_days=30',

@@ -17,7 +17,7 @@ async fn migrate_bulk_classifies_needs_input_without_submitting_a_migration() {
         async move {
             let app = axum::Router::new()
                 .route(
-                    "/v1/records/search",
+                    "/records/search",
                     axum::routing::post(|| async {
                         axum::Json(json!({
                             "items": [{ "id": "00000000-0000-0000-0000-000000000001" }],
@@ -26,7 +26,7 @@ async fn migrate_bulk_classifies_needs_input_without_submitting_a_migration() {
                     }),
                 )
                 .route(
-                    "/v1/records/{record_id}/blueprint-migration/preview",
+                    "/records/{record_id}/blueprint-migration/preview",
                     axum::routing::post(|| async {
                         axum::Json(
                             json!({ "status": "needs_input", "issues": [{ "code": "required" }] }),
@@ -34,7 +34,7 @@ async fn migrate_bulk_classifies_needs_input_without_submitting_a_migration() {
                     }),
                 )
                 .route(
-                    "/v1/records/{record_id}/blueprint-migration",
+                    "/records/{record_id}/blueprint-migration",
                     axum::routing::post(move || {
                         let migrations = migrations.clone();
                         async move {
@@ -86,7 +86,7 @@ async fn migrate_bulk_rejects_a_repeated_next_cursor() {
         let requests = requests.clone();
         async move {
             let app = axum::Router::new().route(
-                "/v1/records/search",
+                "/records/search",
                 axum::routing::post(move || {
                     let requests = requests.clone();
                     async move {
@@ -120,7 +120,7 @@ async fn migrate_bulk_rejects_a_malformed_next_cursor() {
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move {
         let app = axum::Router::new().route(
-            "/v1/records/search",
+            "/records/search",
             axum::routing::post(|| async {
                 axum::Json(json!({ "items": [], "next_cursor": true }))
             }),
@@ -157,7 +157,7 @@ async fn record_status_comment_and_history_commands_build_requests() {
         .await,
         json!({
             "method": "PUT",
-            "path": format!("/v1/records/{id}"),
+            "path": format!("/records/{id}"),
             "query": null,
             "body": {
                 "expected_updated_at": null,
@@ -182,7 +182,7 @@ async fn record_status_comment_and_history_commands_build_requests() {
         "2026-10-01T00:00:00Z",
     ])
     .await;
-    assert_eq!(unlock["path"], format!("/v1/records/{id}/status-unlock"));
+    assert_eq!(unlock["path"], format!("/records/{id}/status-unlock"));
     assert_eq!(
         unlock["body"]["expected_updated_at"],
         "2026-10-01T00:00:00Z"
@@ -206,14 +206,14 @@ async fn record_status_comment_and_history_commands_build_requests() {
         id,
         "--limit",
         "10",
-        "--offset",
-        "20",
+        "--cursor",
+        "next",
     ])
     .await;
-    assert_eq!(history["query"], "limit=10&offset=20");
-    let movements = echo(&["record", "movements", id, "--after", "4", "--limit", "50"]).await;
-    assert_eq!(movements["path"], format!("/v1/records/{id}/movements"));
-    assert_eq!(movements["query"], "after=4&limit=50");
+    assert_eq!(history["query"], "limit=10&cursor=next");
+    let movements = echo(&["record", "movements", id, "--cursor", "4", "--limit", "50"]).await;
+    assert_eq!(movements["path"], format!("/records/{id}/movements"));
+    assert_eq!(movements["query"], "cursor=4&limit=50");
     let edit = echo(&[
         "record",
         "comment",
@@ -227,7 +227,7 @@ async fn record_status_comment_and_history_commands_build_requests() {
     ])
     .await;
     assert_eq!(edit["method"], "PATCH");
-    assert_eq!(edit["path"], format!("/v1/records/{id}/comments/{comment}"));
+    assert_eq!(edit["path"], format!("/records/{id}/comments/{comment}"));
     assert_eq!(edit["body"], json!({ "body": "Fixed", "revision": 2 }));
     let labels = echo(&[
         "record",
@@ -315,10 +315,7 @@ async fn reusable_attribute_commands_build_requests() {
     );
     assert_eq!(validate["body"], json!({ "definition": "code: gtin" }));
     let apply = echo(&["reusable-attribute", "apply", id, "--revision-id", id]).await;
-    assert_eq!(
-        apply["path"],
-        format!("/v1/records/{id}/reusable-attributes")
-    );
+    assert_eq!(apply["path"], format!("/records/{id}/reusable-attributes"));
     assert_eq!(
         apply["body"],
         json!({ "reusable_attribute_revision_id": id })
@@ -380,7 +377,7 @@ async fn record_create_attaches_staged_files() {
         &files,
     ])
     .await;
-    assert_eq!(created["path"], "/v1/records");
+    assert_eq!(created["path"], "/records");
     assert_eq!(
         created["body"],
         json!({
@@ -463,7 +460,7 @@ async fn record_search_sends_every_filter_and_option() {
         "web",
     ])
     .await;
-    assert_eq!(search["path"], "/v1/records/search");
+    assert_eq!(search["path"], "/records/search");
     let body = &search["body"];
     assert_eq!(
         body["relationship_filters"],
@@ -587,7 +584,7 @@ async fn record_facet_commands_build_requests() {
         "product",
     ])
     .await;
-    assert_eq!(fields["path"], "/v1/records/reusable-attributes");
+    assert_eq!(fields["path"], "/records/reusable-attributes");
     assert_eq!(fields["query"], "blueprint=product");
     let tags = echo(&[
         "record",
@@ -600,7 +597,7 @@ async fn record_facet_commands_build_requests() {
         "10",
     ])
     .await;
-    assert_eq!(tags["path"], "/v1/records/facets/system-tags");
+    assert_eq!(tags["path"], "/records/facets/system-tags");
     assert_eq!(
         tags["body"],
         json!({

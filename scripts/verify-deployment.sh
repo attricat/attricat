@@ -153,7 +153,7 @@ acli blueprint publish "$blueprint_id" 1 >/dev/null
 record_id="$(acli record create --blueprint release_smoke --values /tmp/smoke-values.yaml \
   --context-id 00000000-0000-4000-8000-000000000001 | jq -r .id)"
 curl --fail --silent --header "Authorization: Bearer $token" \
-  "http://127.0.0.1:3000/api/v1/records/$record_id" | contains 'Release smoke'
+  "http://127.0.0.1:3000/api/records/$record_id" | contains 'Release smoke'
 # A 1x1 PNG, compared byte for byte after going through the object store.
 smoke_png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
 printf '%s' "$smoke_png" | base64 -d | write_in_api smoke.png
@@ -236,9 +236,9 @@ formula_value() {
     '[{kind: "scalar", attribute_code: "price_net", value: $price, context_id: $context}]'
 }
 formula_record="$(jq -n --argjson values "$(formula_value 10)" '{blueprint: {code: "release_formula", version: 1}, values: $values}' \
-  | api_post --data @- http://127.0.0.1:3000/api/v1/records | jq -r .id)"
+  | api_post --data @- http://127.0.0.1:3000/api/records | jq -r .id)"
 jq -n --argjson values "$(formula_value 21)" '{values: $values}' \
-  | api_post --request PUT --data @- "http://127.0.0.1:3000/api/v1/records/$formula_record" >/dev/null
+  | api_post --request PUT --data @- "http://127.0.0.1:3000/api/records/$formula_record" >/dev/null
 for _ in $(seq 1 120); do
   curl --fail --silent --cookie "$session_cookies" \
     "http://127.0.0.1:3000/api/records/$formula_record/resolved-preview?context_id=$default_context" \
@@ -318,7 +318,7 @@ rollback_check() {
     --data '{"login_identifier":"default.local","email":"owner@example.test","password":"test-release-password"}' \
     http://127.0.0.1:3000/api/auth/login
   curl --fail --silent --cookie "$session_cookies" \
-    "http://127.0.0.1:3000/api/v1/records/$record_id" | contains 'Release smoke'
+    "http://127.0.0.1:3000/api/records/$record_id" | contains 'Release smoke'
 }
 if (rollback_check); then
   real_rollback=passed
@@ -333,7 +333,7 @@ curl --fail --silent --output /dev/null --cookie-jar "$session_cookies" \
   --data '{"login_identifier":"default.local","email":"owner@example.test","password":"test-release-password"}' \
   http://127.0.0.1:3000/api/auth/login
 curl --fail --silent --cookie "$session_cookies" \
-  "http://127.0.0.1:3000/api/v1/records/$record_id" | contains 'Release smoke'
+  "http://127.0.0.1:3000/api/records/$record_id" | contains 'Release smoke'
 {
   echo "image=$image"
   echo "image_id=$image_id"

@@ -5,6 +5,7 @@ use super::{
     error::ApiError,
     extractors::{ApiJson, ApiPath},
 };
+use crate::http::lists::List;
 use crate::http::openapi::Created;
 use crate::{
     attricat_service::AttricatMutationService,
@@ -31,8 +32,8 @@ pub(super) async fn list_contexts(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     AuthenticatedPrincipal(user_id, _): AuthenticatedPrincipal,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
-) -> Result<Json<Vec<AttributeContext>>, ApiError> {
-    Ok(Json(
+) -> Result<List<AttributeContext>, ApiError> {
+    Ok(List(
         repository
             .list_authorized_contexts(user_id, workspace_id)
             .await?,
@@ -40,8 +41,8 @@ pub(super) async fn list_contexts(
 }
 pub(super) async fn list_publication_channels(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
-) -> Result<Json<Vec<PublicationChannel>>, ApiError> {
-    Ok(Json(repository.list_publication_channels().await?))
+) -> Result<List<PublicationChannel>, ApiError> {
+    Ok(List(repository.list_publication_channels().await?))
 }
 pub(super) async fn set_publication_channel(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,

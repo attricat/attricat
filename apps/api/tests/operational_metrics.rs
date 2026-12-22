@@ -101,7 +101,7 @@ async fn sign_ins_rate_limits_and_record_mutations_are_counted(pool: PgPool) {
     );
 
     let batch: Value = client
-        .post(format!("{base_url}/v1/records/batch"))
+        .post(format!("{base_url}/records/batch"))
         .json(&json!({ "operations": [
             {"op": "create", "blueprint": {"code": "om_item"}, "values": []},
             {"op": "create", "blueprint": {"code": "om_item"}, "values": []},
@@ -118,7 +118,7 @@ async fn sign_ins_rate_limits_and_record_mutations_are_counted(pool: PgPool) {
     let record = create_record(&client, &base_url, &blueprint).await;
     let id = record["id"].as_str().unwrap();
     client
-        .put(format!("{base_url}/v1/records/{id}"))
+        .put(format!("{base_url}/records/{id}"))
         .json(&json!({ "values": [] }))
         .send()
         .await

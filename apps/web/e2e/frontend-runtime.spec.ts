@@ -22,6 +22,9 @@ const session = {
   },
 };
 
+/** What every list of an empty workspace answers. */
+const emptyList = { items: [], next_cursor: null };
+
 /** Serves an empty signed-in workspace and blocks every external request. */
 const mockApi = (page: Page, baseURL: string, externalScripts: string[] = []) =>
   page.route('**/*', (route) => {
@@ -33,12 +36,7 @@ const mockApi = (page: Page, baseURL: string, externalScripts: string[] = []) =>
       return route.abort();
     }
     if (url.pathname.startsWith('/api/')) {
-      const body =
-        url.pathname === '/api/auth/session'
-          ? session
-          : url.pathname === '/api/extensions/runtime'
-            ? { contributions: [] }
-            : [];
+      const body = url.pathname === '/api/auth/session' ? session : emptyList;
       return route.fulfill({ json: body });
     }
     return route.continue();
@@ -65,10 +63,10 @@ test('keeps Browse startup within budget', async ({ page, baseURL }) => {
     definition_hash: '',
   };
   await page.route(
-    /\/api\/blueprints(?:\/catalogue|\?include_archived=true)$/,
-    (route) => route.fulfill({ json: [blueprint] }),
+    /\/api\/blueprints(?:\/catalog|\?include_archived=true)$/,
+    (route) => route.fulfill({ json: { items: [blueprint] } }),
   );
-  await page.route('**/api/v1/records/search', (route) =>
+  await page.route('**/api/records/search', (route) =>
     route.fulfill({
       json: {
         blueprint: { blueprint, attributes: [] },

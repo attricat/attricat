@@ -21,11 +21,7 @@ import {
 } from './api';
 import { recordQueryKeys } from './queryKeys';
 import { listUnresolvedRecordFindings, type Finding } from '../rules/api';
-import {
-  createdAtCursor,
-  nextKeysetCursor,
-  type KeysetCursor,
-} from '../../api/keysetCursor';
+import { firstPageCursor, nextPageCursor } from '../../api/listResponse';
 
 // Revisited virtual rows reuse their result; mutations explicitly invalidate it.
 const publicationStaleTimeMs = 60_000;
@@ -114,12 +110,8 @@ export const recordApprovalsOptions = (recordId: string) =>
     queryKey: recordQueryKeys.approvals(recordId),
     queryFn: ({ pageParam, signal }) =>
       getRecordApprovals(recordId, pageParam, signal),
-    initialPageParam: undefined as KeysetCursor | undefined,
-    getNextPageParam: (page) =>
-      nextKeysetCursor(page, (approval) => ({
-        before_time: approval.approved_at,
-        before_id: approval.id,
-      })),
+    initialPageParam: firstPageCursor,
+    getNextPageParam: nextPageCursor,
     staleTime: readAheadStaleTimeMs,
   });
 
@@ -128,8 +120,8 @@ export const recordRetentionHoldsOptions = (recordId: string) =>
     queryKey: recordQueryKeys.retentionHolds(recordId),
     queryFn: ({ pageParam, signal }) =>
       getRecordRetentionHolds(recordId, pageParam, signal),
-    initialPageParam: undefined as KeysetCursor | undefined,
-    getNextPageParam: (page) => nextKeysetCursor(page, createdAtCursor),
+    initialPageParam: firstPageCursor,
+    getNextPageParam: nextPageCursor,
     staleTime: readAheadStaleTimeMs,
   });
 
@@ -189,16 +181,14 @@ export const recordDiagnosticFindingsOptions = (recordId: string) =>
     queryKey: recordQueryKeys.diagnosticFindings(recordId),
     queryFn: async () => {
       const findings: Finding[] = [];
-      let offset: number | undefined = 0;
-      while (offset !== undefined) {
-        const page = await listUnresolvedRecordFindings(recordId, offset);
+      let cursor: string | undefined;
+      do {
+        const page = await listUnresolvedRecordFindings(recordId, cursor);
         findings.push(...page.items);
-        // An offset that does not move on would load the same page forever.
-        offset =
-          page.nextOffset !== undefined && page.nextOffset > offset
-            ? page.nextOffset
-            : undefined;
-      }
+        const next = nextPageCursor(page);
+        // A cursor that does not move on would load the same page forever.
+        cursor = next === cursor ? undefined : next;
+      } while (cursor !== undefined);
       return findings;
     },
     staleTime: readAheadStaleTimeMs,

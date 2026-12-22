@@ -42,7 +42,7 @@ attributes:
         .unwrap();
 
     let response = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({
             "blueprint": { "code": "timing_product" },
             "sort": { "field": "title", "direction": "asc" },

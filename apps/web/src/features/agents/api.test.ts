@@ -148,7 +148,7 @@ describe('agent API client', () => {
     fetchMock.mockResolvedValue({
       ok: true,
       status: 200,
-      json: () => Promise.resolve([]),
+      json: () => Promise.resolve({ items: [] }),
     });
 
     await listApprovals('space & slash/');

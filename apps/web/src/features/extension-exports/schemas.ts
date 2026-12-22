@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cursorPageSchema } from '../../api/listResponse';
 import {
   connectionGrantTypes,
   connectionStatuses,
@@ -80,11 +81,10 @@ export const handlerFailureSchema = z.object({
 });
 export type HandlerFailure = z.infer<typeof handlerFailureSchema>;
 
-export const extensionExportStatusSchema = z.object({
-  counts: z.array(exportStatusCountSchema),
-  mappings: z.array(exportMappingSchema),
-  next: z.uuid().nullable(),
-});
+/** One page of an extension's export mappings, with the counts by status. */
+export const extensionExportStatusSchema = cursorPageSchema(
+  exportMappingSchema,
+).extend({ counts: z.array(exportStatusCountSchema) });
 
 export const extensionConnectionSchema = z.object({
   id: z.uuid(),

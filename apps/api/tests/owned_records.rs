@@ -291,7 +291,7 @@ fn id(record: &Value) -> Uuid {
 
 async fn duplicate(client: &Client, base_url: &str, record: &Value) -> reqwest::Response {
     client
-        .post(format!("{base_url}/v1/records/{}/duplicate", id(record)))
+        .post(format!("{base_url}/records/{}/duplicate", id(record)))
         .send()
         .await
         .unwrap()
@@ -317,9 +317,9 @@ async fn owned_by(pool: &PgPool, blueprint: &str, attribute: &str, owner: Uuid) 
     .unwrap()
 }
 
-/// The record's form values, as returned by `GET /v1/records/{id}`.
+/// The record's form values, as returned by `GET /records/{id}`.
 async fn values(client: &Client, base_url: &str, record_id: Uuid) -> Vec<Value> {
-    get_json(client, format!("{base_url}/v1/records/{record_id}")).await["values"]
+    get_json(client, format!("{base_url}/records/{record_id}")).await["values"]
         .as_array()
         .unwrap()
         .clone()
@@ -410,7 +410,7 @@ async fn duplicating_an_order_copies_its_lines_and_their_components(pool: PgPool
     let second = line(&client, &base_url, &order, 2, "second").await;
     expect_success(
         client
-            .put(format!("{base_url}/v1/records/{}", id(&first)))
+            .put(format!("{base_url}/records/{}", id(&first)))
             .json(&json!({"values": [{
                 "kind": "scalar", "attribute_code": "note",
                 "context_id": context_id, "value": "pierwsza"
@@ -449,7 +449,7 @@ async fn duplicating_an_order_copies_its_lines_and_their_components(pool: PgPool
 
     let preview = get_json(
         &client,
-        format!("{base_url}/v1/records/{}/duplicate/preview", id(&order)),
+        format!("{base_url}/records/{}/duplicate/preview", id(&order)),
     )
     .await;
     let expected_counts = json!([
@@ -612,10 +612,10 @@ async fn an_owned_record_without_its_required_unique_value_refuses_the_whole_dup
 
 /// Sets a record's status, which may post its movements.
 async fn set_status(client: &Client, base_url: &str, record: &Value, status: &str) {
-    let form = get_json(client, format!("{base_url}/v1/records/{}", id(record))).await;
+    let form = get_json(client, format!("{base_url}/records/{}", id(record))).await;
     expect_success(
         client
-            .put(format!("{base_url}/v1/records/{}", id(record)))
+            .put(format!("{base_url}/records/{}", id(record)))
             .json(&json!({
                 "expected_updated_at": form["record"]["updated_at"],
                 "values": [scalar("status", status)],
@@ -998,7 +998,7 @@ async fn a_reader_of_the_order_reads_and_copies_its_lines(pool: PgPool) {
     let restricted = client_for(user);
     let preview = get_json(
         &restricted,
-        format!("{base_url}/v1/records/{}/duplicate/preview", id(&order)),
+        format!("{base_url}/records/{}/duplicate/preview", id(&order)),
     )
     .await;
     assert_eq!(
@@ -1101,7 +1101,7 @@ async fn nested_owned_records_are_copied_down_to_the_depth_limit(pool: PgPool) {
     let preview = expect_error(
         client
             .get(format!(
-                "{base_url}/v1/records/{}/duplicate/preview",
+                "{base_url}/records/{}/duplicate/preview",
                 id(&parent)
             ))
             .send()

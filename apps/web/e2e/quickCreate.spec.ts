@@ -15,7 +15,7 @@ type FormValue = { attribute_code: string; target_record_id?: string };
 
 /** The records a relationship of a saved record links to. */
 const linked = async (recordId: string, code: string) =>
-  (await request<{ values: FormValue[] }>(`/v1/records/${recordId}`)).values
+  (await request<{ values: FormValue[] }>(`/records/${recordId}`)).values
     .filter((value) => value.attribute_code === code)
     .map((value) => value.target_record_id)
     .sort();
@@ -108,7 +108,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const orderId = page.url().split('/').pop()!;
     const [buyerId] = await linked(orderId, 'buyer');
     const created = await request<{ values: { value?: unknown }[] }>(
-      `/v1/records/${buyerId}`,
+      `/records/${buyerId}`,
     );
     expect(JSON.stringify(created.values)).toContain('ada@example.com');
   });

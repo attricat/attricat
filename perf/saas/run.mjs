@@ -122,7 +122,7 @@ class Probes {
         const response = await client.timed(
           "probe",
           "GET",
-          `/v1/records/${recordId}`,
+          `/records/${recordId}`,
         );
         if (response.body?.record?.system_tags?.includes(NEW_ITEM_TAG)) {
           this.samples[tier].push(performance.now() - started);
@@ -156,7 +156,7 @@ class Probes {
 const act = async (name, workspace, client, random, probes, tier) => {
   const blueprint = { code: BLUEPRINTS.item };
   const search = (path, body) =>
-    client.timed(path, "POST", "/v1/records/search", { body });
+    client.timed(path, "POST", "/records/search", { body });
   const item = () => pick(random, workspace.sample_item_ids);
   switch (name) {
     case "search_text":
@@ -204,7 +204,7 @@ const act = async (name, workspace, client, random, probes, tier) => {
       return client.timed(
         name,
         "POST",
-        "/v1/records/facets/relationship-tree/children",
+        "/records/facets/relationship-tree/children",
         {
           body: {
             blueprint,
@@ -217,12 +217,12 @@ const act = async (name, workspace, client, random, probes, tier) => {
         },
       );
     case "record_read":
-      return client.timed(name, "GET", `/v1/records/${item()}`);
+      return client.timed(name, "GET", `/records/${item()}`);
     case "receipt_read_owned":
       return client.timed(
         name,
         "GET",
-        `/v1/records/${pick(random, workspace.sample_receipt_ids)}?include=owned_records`,
+        `/records/${pick(random, workspace.sample_receipt_ids)}?include=owned_records`,
       );
     case "list_category_items": {
       const category = pick(random, workspace.categories.leaves);
@@ -233,11 +233,11 @@ const act = async (name, workspace, client, random, probes, tier) => {
       );
     }
     case "list_movements":
-      return client.timed(name, "GET", `/v1/records/${item()}/movements`);
+      return client.timed(name, "GET", `/records/${item()}/movements`);
     case "record_create": {
       // Not from `random`: every run and phase needs SKUs nobody used before.
       const index = 10_000_000 + randomInt(89_999_999);
-      const response = await client.timed(name, "POST", "/v1/records", {
+      const response = await client.timed(name, "POST", "/records", {
         body: {
           blueprint,
           values: itemValues(
@@ -253,7 +253,7 @@ const act = async (name, workspace, client, random, probes, tier) => {
     }
     case "record_update": {
       const id = item();
-      return client.timed(name, "PUT", `/v1/records/${id}`, {
+      return client.timed(name, "PUT", `/records/${id}`, {
         body: {
           values: [scalarValue("price", Math.round(random() * 100_000) / 100)],
         },
@@ -266,7 +266,7 @@ const act = async (name, workspace, client, random, probes, tier) => {
         lines.push(sku(Math.floor(random() * workspace.loaded_items)));
       }
       lines.sort();
-      return client.timed(name, "POST", "/v1/records/batch", {
+      return client.timed(name, "POST", "/records/batch", {
         body: {
           operations: [
             {
@@ -378,7 +378,7 @@ const largeBacklog = async () => {
     const response = await client.timed(
       "backlog",
       "POST",
-      "/v1/records/batch",
+      "/records/batch",
       {
         body: {
           operations: batch.map((record_id) => ({

@@ -57,5 +57,5 @@ pub(crate) async fn record_rule_command(
 }
 
 fn record_path(record_id: Uuid) -> String {
-    format!("/v1/records/{}", segment(record_id))
+    format!("/records/{}", segment(record_id))
 }

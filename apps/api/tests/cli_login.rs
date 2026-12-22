@@ -231,7 +231,7 @@ async fn a_listening_client_needs_the_code_the_browser_hands_it(pool: PgPool) {
         .json()
         .await
         .unwrap();
-    let token = tokens
+    let token = tokens["items"]
         .as_array()
         .unwrap()
         .iter()

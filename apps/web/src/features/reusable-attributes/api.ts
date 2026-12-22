@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { request, jsonRequest, requestNoContent } from '../../api/request';
+import { itemsResponseSchema } from '../../api/listResponse';
 import {
   createReusableAttributeGroupSchema,
   createReusableAttributeSchema,
@@ -20,7 +21,7 @@ export const listReusableAttributes = (
 ) =>
   request(
     `/api/reusable-attributes${includeDrafts ? '?include_drafts=true' : ''}`,
-    z.array(reusableAttributeSchema),
+    itemsResponseSchema(reusableAttributeSchema),
     { signal },
   );
 
@@ -33,8 +34,8 @@ export const listBlueprintFilterReusableAttributes = (
   signal?: AbortSignal,
 ) =>
   request(
-    `/api/v1/records/reusable-attributes?${new URLSearchParams({ blueprint })}`,
-    z.array(reusableAttributeSchema),
+    `/api/records/reusable-attributes?${new URLSearchParams({ blueprint })}`,
+    itemsResponseSchema(reusableAttributeSchema),
     { signal },
   );
 
@@ -87,7 +88,7 @@ export const publishReusableAttributeRevision = (
 export const listReusableAttributeGroups = (signal?: AbortSignal) =>
   request(
     '/api/reusable-attribute-groups',
-    z.array(reusableAttributeGroupSchema),
+    itemsResponseSchema(reusableAttributeGroupSchema),
     { signal },
   );
 
@@ -124,7 +125,7 @@ export const deleteReusableAttributeGroup = (groupId: string) =>
 
 export const attachReusableAttribute = (recordId: string, revisionId: string) =>
   request(
-    `/api/v1/records/${uuidSegment(recordId)}/reusable-attributes`,
+    `/api/records/${uuidSegment(recordId)}/reusable-attributes`,
     z.unknown(),
     jsonRequest('POST', {
       reusable_attribute_revision_id: z.uuid().parse(revisionId),
@@ -136,7 +137,7 @@ export const attachReusableAttributeGroup = (
   groupId: string,
 ) =>
   request(
-    `/api/v1/records/${uuidSegment(recordId)}/reusable-attribute-groups/${uuidSegment(groupId)}`,
-    z.array(z.unknown()),
+    `/api/records/${uuidSegment(recordId)}/reusable-attribute-groups/${uuidSegment(groupId)}`,
+    itemsResponseSchema(z.unknown()),
     { method: 'POST' },
   );

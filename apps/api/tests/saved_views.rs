@@ -25,8 +25,8 @@ async fn saved_views_are_scoped_and_link_snapshots_are_reusable(pool: PgPool) {
         .json()
         .await
         .unwrap();
-    assert_eq!(listed.as_array().unwrap().len(), 1);
-    assert_eq!(listed[0]["state"], state);
+    assert_eq!(listed["items"].as_array().unwrap().len(), 1);
+    assert_eq!(listed["items"][0]["state"], state);
     for (search, expected) in [("LAPT", 1), ("desktops", 0)] {
         let filtered: Value = client
             .get(format!("{base_url}/saved-views"))
@@ -37,7 +37,11 @@ async fn saved_views_are_scoped_and_link_snapshots_are_reusable(pool: PgPool) {
             .json()
             .await
             .unwrap();
-        assert_eq!(filtered.as_array().unwrap().len(), expected, "{search}");
+        assert_eq!(
+            filtered["items"].as_array().unwrap().len(),
+            expected,
+            "{search}"
+        );
     }
     let too_long = "x".repeat(121);
     assert_eq!(

@@ -4,7 +4,7 @@
 //!
 //! Counts come from the SQL timing layer (one per completed statement,
 //! including `BEGIN`, `COMMIT` and savepoints), in a round-trip scope around
-//! the calls `POST /v1/records/batch` and the import worker make. Run with
+//! the calls `POST /records/batch` and the import worker make. Run with
 //! `--nocapture` to see them.
 
 use api::{
@@ -195,7 +195,7 @@ struct Writer {
 }
 
 impl Writer {
-    /// Authorizes and applies a batch as `POST /v1/records/batch` does, and
+    /// Authorizes and applies a batch as `POST /records/batch` does, and
     /// returns its operations and statement count.
     async fn batch(&self, operations: Vec<Value>) -> (Vec<Value>, u64) {
         // A request's authentication reads the workspace's generations,
@@ -335,7 +335,7 @@ async fn enable_workflow(client: &Client, base_url: &str) {
 async fn import(client: &Client, base_url: &str, pool: &PgPool, csv: String) -> u64 {
     let upload = expect_status(
         client
-            .post(format!("{base_url}/v1/record-imports"))
+            .post(format!("{base_url}/record-imports"))
             .query(&[("blueprint", "bw_plain"), ("file_name", "plain.csv")])
             .body(csv)
             .send()
@@ -347,7 +347,7 @@ async fn import(client: &Client, base_url: &str, pool: &PgPool, csv: String) -> 
     let id = upload["id"].as_str().unwrap();
     expect_status(
         client
-            .post(format!("{base_url}/v1/record-imports/{id}/preview"))
+            .post(format!("{base_url}/record-imports/{id}/preview"))
             .json(&json!({ "mapping": upload["suggested_mapping"] }))
             .send()
             .await
@@ -358,7 +358,7 @@ async fn import(client: &Client, base_url: &str, pool: &PgPool, csv: String) -> 
     run_import_tasks(pool).await;
     expect_status(
         client
-            .post(format!("{base_url}/v1/record-imports/{id}/start"))
+            .post(format!("{base_url}/record-imports/{id}/start"))
             .send()
             .await
             .unwrap(),
@@ -366,7 +366,7 @@ async fn import(client: &Client, base_url: &str, pool: &PgPool, csv: String) -> 
     )
     .await;
     let statements = run_import_tasks(pool).await;
-    let done = get_json(client, format!("{base_url}/v1/record-imports/{id}")).await;
+    let done = get_json(client, format!("{base_url}/record-imports/{id}")).await;
     assert_eq!(done["status"], "completed", "{done}");
     assert_eq!(done["created_count"], BATCH, "{done}");
     statements
@@ -463,7 +463,7 @@ async fn bulk_writes_cost_a_bounded_number_of_round_trips_per_record(pool: PgPoo
     let receipt_round_trips = queries as f64 / BATCH as f64;
     let first = get_json(
         &owner,
-        format!("{base_url}/v1/records/{}", item_ids[0].as_str().unwrap()),
+        format!("{base_url}/records/{}", item_ids[0].as_str().unwrap()),
     )
     .await;
     let on_hand = first["values"]

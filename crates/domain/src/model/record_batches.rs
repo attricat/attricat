@@ -27,7 +27,7 @@ pub enum RecordBatchOperation {
         #[serde(default)]
         values: Vec<NewAttributeValue>,
         /// Files the caller staged for the blueprint's file attributes, as on
-        /// `POST /v1/records`.
+        /// `POST /records`.
         #[serde(default)]
         files: Vec<NewFileAttributeValue>,
         #[serde(default)]
@@ -35,7 +35,7 @@ pub enum RecordBatchOperation {
         #[serde(default = "empty_json_object")]
         system_metadata: Value,
     },
-    /// Updates a record like `PUT /v1/records/{id}`.
+    /// Updates a record like `PUT /records/{id}`.
     Update {
         record_id: Uuid,
         expected_updated_at: Option<DateTime<Utc>>,

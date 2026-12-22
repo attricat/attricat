@@ -6,6 +6,7 @@ use super::{
     error::ApiError,
     extractors::{ApiJson, ApiPath, ApiQuery},
 };
+use crate::http::lists::{Items, Page, PageQuery};
 use crate::http::openapi::Created;
 use crate::model::Record;
 use crate::repository::{
@@ -13,54 +14,13 @@ use crate::repository::{
     UnlockRecordStatus,
 };
 use axum::{Json, extract::State};
-use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use uuid::Uuid;
 
 #[derive(Default, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct TransitionQuery {
     context_id: Option<Uuid>,
-}
-
-#[derive(Serialize, schemars::JsonSchema)]
-pub(super) struct Items<T> {
-    items: Vec<T>,
-}
-
-/// Continues a newest-first list before the timestamp and ID of its last item.
-#[derive(Default, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub(super) struct PageQuery {
-    before_time: Option<DateTime<Utc>>,
-    before_id: Option<Uuid>,
-}
-
-impl PageQuery {
-    fn before(self) -> Result<Option<(DateTime<Utc>, Uuid)>, ApiError> {
-        match (self.before_time, self.before_id) {
-            (Some(time), Some(id)) => Ok(Some((time, id))),
-            (None, None) => Ok(None),
-            _ => Err(ApiError::invalid_input(
-                "both cursor fields are required".to_owned(),
-            )),
-        }
-    }
-}
-
-#[derive(Serialize, schemars::JsonSchema)]
-pub(super) struct Page<T> {
-    items: Vec<T>,
-    has_more: bool,
-}
-
-impl<T> Page<T> {
-    /// Splits a [`RECORD_CONTROL_PAGE_SIZE`] page from one extra item.
-    fn new(mut items: Vec<T>) -> Self {
-        let has_more = items.len() > RECORD_CONTROL_PAGE_SIZE as usize;
-        items.truncate(RECORD_CONTROL_PAGE_SIZE as usize);
-        Self { items, has_more }
-    }
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -111,7 +71,9 @@ pub(super) async fn approvals(
         .await?
         .ok_or(ApiError::not_found("record"))?;
     let (items, has_more) = repository.record_approval_page(record_id, before).await?;
-    Ok(Json(Page { items, has_more }))
+    Ok(Json(Page::continued(items, has_more, |approval| {
+        (approval.approved_at, approval.id)
+    })))
 }
 
 pub(super) async fn record_holds(
@@ -124,10 +86,12 @@ pub(super) async fn record_holds(
         .get_record(record_id)
         .await?
         .ok_or(ApiError::not_found("record"))?;
-    Ok(Json(Page::new(
+    Ok(Json(Page::from_rows(
         repository
             .record_retention_holds(record_id, before, RECORD_CONTROL_PAGE_SIZE + 1)
             .await?,
+        RECORD_CONTROL_PAGE_SIZE as usize,
+        |hold| (hold.created_at, hold.id),
     )))
 }
 

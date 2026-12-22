@@ -176,7 +176,7 @@ async fn saving_a_rule_adds_its_current_revision_to_the_changelog(pool: PgPool) 
     let restored = expect_status(save(RULE).await.unwrap(), StatusCode::OK).await;
     assert_eq!(restored["version"], 3);
     let changelog: Value = client
-        .get(format!("{base_url}/rules/{rule_id}/revisions"))
+        .get(format!("{base_url}/rules/{rule_id}/versions"))
         .send()
         .await
         .unwrap()
@@ -184,7 +184,7 @@ async fn saving_a_rule_adds_its_current_revision_to_the_changelog(pool: PgPool) 
         .await
         .unwrap();
     assert_eq!(
-        changelog
+        changelog["items"]
             .as_array()
             .unwrap()
             .iter()
@@ -192,17 +192,17 @@ async fn saving_a_rule_adds_its_current_revision_to_the_changelog(pool: PgPool) 
             .collect::<Vec<_>>(),
         [3, 2, 1]
     );
-    assert_eq!(changelog[1]["definition"], warning);
-    assert!(changelog[0]["created_by_user_id"].is_string());
+    assert_eq!(changelog["items"][1]["definition"], warning);
+    assert!(changelog["items"][0]["created_by_user_id"].is_string());
     let second: Value = client
-        .get(format!("{base_url}/rules/{rule_id}/revisions/2"))
+        .get(format!("{base_url}/rules/{rule_id}/versions/2"))
         .send()
         .await
         .unwrap()
         .json()
         .await
         .unwrap();
-    assert_eq!(second, changelog[1]);
+    assert_eq!(second, changelog["items"][1]);
     let listed: Value = client
         .get(format!("{base_url}/rules"))
         .send()
@@ -211,8 +211,12 @@ async fn saving_a_rule_adds_its_current_revision_to_the_changelog(pool: PgPool) 
         .json()
         .await
         .unwrap();
-    assert_eq!(listed.as_array().unwrap().len(), 1, "one row per rule");
-    assert_eq!(listed[0]["version"], 3);
+    assert_eq!(
+        listed["items"].as_array().unwrap().len(),
+        1,
+        "one row per rule"
+    );
+    assert_eq!(listed["items"][0]["version"], 3);
     // The code names the rule; it cannot change.
     expect_error(
         save(&RULE.replace("required_title", "renamed"))
@@ -931,8 +935,10 @@ async fn validate_checks_the_definition_against_its_blueprint(pool: PgPool) {
             .send()
             .await
             .unwrap()
-            .json::<Vec<Value>>()
+            .json::<Value>()
             .await
+            .unwrap()["items"]
+            .as_array()
             .unwrap()
             .len(),
         1,
@@ -987,7 +993,7 @@ async fn record_changes_and_rechecks_run_every_enabled_rule_for_the_record(pool:
         .json()
         .await
         .unwrap();
-    let runs = runs.as_array().unwrap();
+    let runs = runs["items"].as_array().unwrap();
     assert_eq!(runs.len(), 2);
     // Runs that checked one record can be kept apart from runs over all.
     manual_run(&base_url, rule_id, None, "everything").await;
@@ -1004,7 +1010,11 @@ async fn record_changes_and_rechecks_run_every_enabled_rule_for_the_record(pool:
             .json()
             .await
             .unwrap();
-        assert_eq!(scoped.as_array().unwrap().len(), expected, "{scope}");
+        assert_eq!(
+            scoped["items"].as_array().unwrap().len(),
+            expected,
+            "{scope}"
+        );
     }
     assert!(
         runs.iter()
@@ -1035,8 +1045,8 @@ async fn record_changes_and_rechecks_run_every_enabled_rule_for_the_record(pool:
         .json()
         .await
         .unwrap();
-    assert_eq!(findings.as_array().unwrap().len(), 1);
-    assert_eq!(findings[0]["state"], "open");
+    assert_eq!(findings["items"].as_array().unwrap().len(), 1);
+    assert_eq!(findings["items"][0]["state"], "open");
 
     let get_json = |path: String| {
         let client = client.clone();
@@ -1066,9 +1076,12 @@ async fn record_changes_and_rechecks_run_every_enabled_rule_for_the_record(pool:
         .await
         .unwrap();
     assert_eq!(get_json(count_path).await["count"], 0);
-    assert_eq!(get_json(unresolved_path).await, json!([]));
+    assert_eq!(
+        get_json(unresolved_path).await,
+        json!({"items": [], "next_cursor": null})
+    );
     let all = get_json(format!("{base_url}/rule-findings?record_id={record_id}")).await;
-    assert_eq!(all[0]["state"], "resolved");
+    assert_eq!(all["items"][0]["state"], "resolved");
     // More severe findings come first even when they are older, so offset
     // pages do not reshuffle when a re-check touches a finding.
     sqlx::query("INSERT INTO rule_findings(id,workspace_id,rule_id,rule_version,record_id,context_id,evaluation_key,severity,message,evidence,created_at,updated_at) SELECT $2,workspace_id,rule_id,rule_version,record_id,context_id,'older-critical','critical',message,evidence,created_at - interval '1 hour',created_at - interval '1 hour' FROM rule_findings WHERE record_id=$1")
@@ -1079,7 +1092,8 @@ async fn record_changes_and_rechecks_run_every_enabled_rule_for_the_record(pool:
         .unwrap();
     let all = get_json(format!("{base_url}/rule-findings?record_id={record_id}")).await;
     assert_eq!(
-        all.as_array()
+        all["items"]
+            .as_array()
             .unwrap()
             .iter()
             .map(|finding| finding["severity"].as_str().unwrap())
@@ -1139,7 +1153,7 @@ async fn findings_filter_by_rule_blueprint_context_severity_and_state(pool: PgPo
                 .json()
                 .await
                 .unwrap();
-            findings
+            findings["items"]
                 .as_array()
                 .unwrap()
                 .iter()
@@ -1174,15 +1188,18 @@ async fn findings_filter_by_rule_blueprint_context_severity_and_state(pool: PgPo
             .is_empty()
     );
 
-    // Pages follow the filter and advertise the next offset.
-    let page = client
+    // Pages follow the filter and give the cursor of the next page.
+    let page: Value = client
         .get(format!("{base_url}/rule-findings?unresolved=true&limit=1"))
         .send()
         .await
+        .unwrap()
+        .json()
+        .await
         .unwrap();
-    assert_eq!(page.headers()["x-next-offset"], "1");
+    let next_cursor = page["next_cursor"].as_str().unwrap();
     assert_eq!(
-        messages("unresolved=true&limit=1&offset=1".into()).await,
+        messages(format!("unresolved=true&limit=1&cursor={next_cursor}")).await,
         ["warning-acknowledged"]
     );
 
@@ -1235,7 +1252,7 @@ async fn search_filters_and_sorts_by_data_quality(pool: PgPool) {
         let base_url = base_url.clone();
         async move {
             client
-                .post(format!("{base_url}/v1/records/search"))
+                .post(format!("{base_url}/records/search"))
                 .json(&body)
                 .send()
                 .await
@@ -1377,7 +1394,7 @@ async fn needs_attention_tag_follows_open_findings_and_is_reserved(pool: PgPool)
         let base_url = base_url.clone();
         async move {
             client
-                .put(format!("{base_url}/v1/records/{record_id}"))
+                .put(format!("{base_url}/records/{record_id}"))
                 .json(&body)
                 .send()
                 .await
@@ -1396,7 +1413,7 @@ async fn needs_attention_tag_follows_open_findings_and_is_reserved(pool: PgPool)
     let other = create_record(&client, &base_url, &blueprint).await;
     let added = client
         .put(format!(
-            "{base_url}/v1/records/{}",
+            "{base_url}/records/{}",
             other["id"].as_str().unwrap()
         ))
         .json(&json!({"system_tags": ["attricat.anything"]}))
@@ -1408,7 +1425,7 @@ async fn needs_attention_tag_follows_open_findings_and_is_reserved(pool: PgPool)
     // Search may filter by it.
     let found = expect_status(
         client
-            .post(format!("{base_url}/v1/records/search"))
+            .post(format!("{base_url}/records/search"))
             .json(&json!({"blueprint": {"code": "rule_task_product"}, "system_tags": [tag]}))
             .send()
             .await
@@ -1562,42 +1579,38 @@ async fn record_readers_see_the_records_findings(pool: PgPool) {
 
     let findings = get_json(
         &reader,
-        format!("{base_url}/v1/records/{flagged}/rule-findings"),
+        format!("{base_url}/records/{flagged}/rule-findings"),
     )
     .await;
-    assert_eq!(findings.as_array().unwrap().len(), 1);
-    assert_eq!(findings[0]["record_id"], json!(flagged));
+    assert_eq!(findings["items"].as_array().unwrap().len(), 1);
+    assert_eq!(findings["items"][0]["record_id"], json!(flagged));
     let count = get_json(
         &reader,
-        format!("{base_url}/v1/records/{flagged}/rule-findings/count"),
+        format!("{base_url}/records/{flagged}/rule-findings/count"),
     )
     .await;
     assert_eq!(count["count"], 1);
-    let rules = get_json(&reader, format!("{base_url}/v1/records/{flagged}/rules")).await;
-    assert_eq!(rules[0]["id"], json!(rule_id));
+    let rules = get_json(&reader, format!("{base_url}/records/{flagged}/rules")).await;
+    assert_eq!(rules["items"][0]["id"], json!(rule_id));
     // Counts span records the reader may not see.
-    assert!(rules[0].get("open_findings").is_none());
+    assert!(rules["items"][0].get("open_findings").is_none());
     let all_rules = get_json(&client, format!("{base_url}/rules")).await;
-    assert_eq!(all_rules[0]["open_findings"], 2);
-    assert_eq!(all_rules[0]["acknowledged_findings"], 0);
+    assert_eq!(all_rules["items"][0]["open_findings"], 2);
+    assert_eq!(all_rules["items"][0]["acknowledged_findings"], 0);
     let rule_runs = get_json(&client, format!("{base_url}/rule-runs?rule_id={rule_id}")).await;
     assert!(
-        rule_runs
+        rule_runs["items"]
             .as_array()
             .unwrap()
             .iter()
             .all(|run| run["rule_id"] == json!(rule_id))
     );
-    let runs = get_json(
-        &reader,
-        format!("{base_url}/v1/records/{flagged}/rule-runs"),
-    )
-    .await;
-    assert_eq!(runs, json!([]));
+    let runs = get_json(&reader, format!("{base_url}/records/{flagged}/rule-runs")).await;
+    assert_eq!(runs, json!({"items": [], "next_cursor": null}));
 
     for path in [
-        format!("{base_url}/v1/records/{other}/rule-findings"),
-        format!("{base_url}/v1/records/{other}/rules"),
+        format!("{base_url}/records/{other}/rule-findings"),
+        format!("{base_url}/records/{other}/rules"),
         format!("{base_url}/rule-findings?record_id={flagged}"),
         format!("{base_url}/rules"),
     ] {

@@ -841,7 +841,7 @@ pub async fn create_blueprint(client: &Client, base_url: &str, definition: &str)
 
 pub async fn create_record(client: &Client, base_url: &str, blueprint: &Value) -> Value {
     client
-        .post(format!("{base_url}/v1/records"))
+        .post(format!("{base_url}/records"))
         .json(&json!({
             "blueprint": {
                 "code": blueprint["blueprint"]["code"],

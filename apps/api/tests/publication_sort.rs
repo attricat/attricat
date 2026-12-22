@@ -63,7 +63,7 @@ attributes:
     for record in [&first, &third] {
         client
             .post(format!(
-                "{base_url}/v1/records/{}/publications",
+                "{base_url}/records/{}/publications",
                 record["id"].as_str().unwrap()
             ))
             .json(&json!({"context_id":web["id"]}))
@@ -75,7 +75,7 @@ attributes:
     }
     client
         .post(format!(
-            "{base_url}/v1/records/{}/publications",
+            "{base_url}/records/{}/publications",
             second["id"].as_str().unwrap()
         ))
         .json(&json!({"context_id":app["id"]}))
@@ -93,7 +93,7 @@ attributes:
         let mut cursor: Option<String> = None;
         let mut found = Vec::new();
         loop {
-            let response: Value = client.post(format!("{base_url}/v1/records/search"))
+            let response: Value = client.post(format!("{base_url}/records/search"))
                 .json(&json!({"blueprint":{"code":"publication_sort_product"},
                     "sort":{"field":"publication_status","direction":direction,"context_code":channel},
                     "page":{"size":1,"cursor":cursor}}))
@@ -114,7 +114,7 @@ attributes:
         }
     }
     let first_page: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({"blueprint":{"code":"publication_sort_product"},
             "sort":{"field":"publication_status","direction":"asc","context_code":"pub_sort_web"},
             "page":{"size":1}}))
@@ -127,7 +127,7 @@ attributes:
         .await
         .unwrap();
     let mismatch = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({"blueprint":{"code":"publication_sort_product"},
             "sort":{"field":"publication_status","direction":"asc","context_code":"pub_sort_app"},
             "page":{"size":1,"cursor":first_page["next_cursor"]}}))
@@ -137,7 +137,7 @@ attributes:
     // A cursor from another channel's order asks the client to start over.
     expect_error(mismatch, StatusCode::BAD_REQUEST, "invalid_search_cursor").await;
     let missing = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({"blueprint":{"code":"publication_sort_product"},
             "sort":{"field":"publication_status","direction":"asc"}}))
         .send()
@@ -156,7 +156,7 @@ attributes:
         .error_for_status()
         .unwrap();
     let disabled = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&json!({"blueprint":{"code":"publication_sort_product"},
             "sort":{"field":"publication_status","direction":"asc","context_code":"pub_sort_app"}}))
         .send()

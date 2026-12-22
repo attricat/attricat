@@ -1,4 +1,5 @@
-use axum::{Json, response::NoContent};
+use crate::http::lists::List;
+use axum::response::NoContent;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -93,8 +94,8 @@ pub(super) async fn list(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     AuthenticatedPrincipal(user_id, _): AuthenticatedPrincipal,
     ActiveWorkspace(workspace_id): ActiveWorkspace,
-) -> Result<Json<Vec<TokenMetadata>>, ApiError> {
-    Ok(Json(
+) -> Result<List<TokenMetadata>, ApiError> {
+    Ok(List(
         repository
             .list_personal_api_tokens(user_id, workspace_id)
             .await?

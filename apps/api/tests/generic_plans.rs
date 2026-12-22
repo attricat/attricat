@@ -128,7 +128,7 @@ attributes:
         for field in ["sku", "category.name"] {
             let (status, body) = status_json(
                 client
-                    .post(format!("{base_url}/v1/records/search"))
+                    .post(format!("{base_url}/records/search"))
                     .json(&json!({
                         "blueprint": {"code": "plan_item"},
                         "sort": {"field": field, "direction": "asc"},

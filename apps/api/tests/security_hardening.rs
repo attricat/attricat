@@ -431,7 +431,7 @@ async fn relationship_hydration_does_not_expose_unreadable_records(pool: PgPool)
         (&hidden, "CONFIDENTIAL", json!([root["id"]])),
         (&visible, "Visible", json!([root["id"]])),
     ] {
-        owner.put(format!("{base}/v1/records/{}", record["id"].as_str().unwrap()))
+        owner.put(format!("{base}/records/{}", record["id"].as_str().unwrap()))
             .json(&json!({"values":[scalar("title", title)], "relationships":[{"attribute_code":"related", "target_record_ids":targets}], "remove_values":[]}))
             .send().await.unwrap().error_for_status().unwrap();
     }
@@ -487,7 +487,7 @@ async fn relationship_hydration_does_not_expose_unreadable_records(pool: PgPool)
         assert!(!filtered.contains("CONFIDENTIAL"), "{suffix}");
         assert!(filtered.contains("Visible"), "{suffix}");
     }
-    let path = format!("{base}/v1/records/{root_id}/incoming-relationships");
+    let path = format!("{base}/records/{root_id}/incoming-relationships");
     let mut cursor = Value::Null;
     let mut ids = Vec::new();
     loop {

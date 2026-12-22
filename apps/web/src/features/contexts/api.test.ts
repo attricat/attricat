@@ -14,9 +14,11 @@ describe('context API client', () => {
     fetchMock.mockResolvedValue({
       ok: true,
       json: () =>
-        Promise.resolve([
-          { id: contextId, code: 'default', data: {}, parent_id: null },
-        ]),
+        Promise.resolve({
+          items: [
+            { id: contextId, code: 'default', data: {}, parent_id: null },
+          ],
+        }),
     });
 
     await expect(listContexts()).resolves.toEqual([
@@ -32,9 +34,11 @@ describe('context API client', () => {
     fetchMock.mockResolvedValue({
       ok: true,
       json: () =>
-        Promise.resolve([
-          { id: contextId, code: 'default', data: {}, parent_id: null },
-        ]),
+        Promise.resolve({
+          items: [
+            { id: contextId, code: 'default', data: {}, parent_id: null },
+          ],
+        }),
     });
 
     await listContexts(controller.signal);

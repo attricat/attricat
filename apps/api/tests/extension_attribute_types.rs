@@ -26,7 +26,7 @@ attributes:
     )
     .await;
     let record: Value = client
-        .post(format!("{base_url}/v1/records"))
+        .post(format!("{base_url}/records"))
         .json(&json!({
             "blueprint": {
                 "code": blueprint["blueprint"]["code"],
@@ -47,7 +47,7 @@ attributes:
         .await
         .unwrap();
     let record_id = record["id"].as_str().unwrap();
-    let values: Vec<Value> = client
+    let values: Value = client
         .get(format!("{base_url}/records/{record_id}/values/current"))
         .send()
         .await
@@ -57,7 +57,10 @@ attributes:
         .json()
         .await
         .unwrap();
-    assert_eq!(values[0]["value"], json!({"currency": "USD", "amount": 12}));
+    assert_eq!(
+        values["items"][0]["value"],
+        json!({"currency": "USD", "amount": 12})
+    );
 
     let replacement = client
         .post(format!("{base_url}/records/{record_id}/values"))
@@ -76,9 +79,12 @@ attributes:
         .unwrap()
         .error_for_status()
         .unwrap()
-        .json()
+        .json::<Value>()
         .await
-        .unwrap();
+        .unwrap()["items"]
+        .as_array()
+        .unwrap()
+        .clone();
     assert_eq!(
         history[0]["value"],
         json!({"currency": "USD", "amount": 12})

@@ -46,10 +46,11 @@ export const CommentComposer = ({
   const [preview, setPreview] = useState(false);
   const mutation = useMutation({
     meta: { toast: false },
-    mutationFn: (body: string) =>
-      comment
-        ? updateComment(recordId, comment.id, comment.revision, body)
-        : createComment(recordId, body),
+    mutationFn: async (body: string) => {
+      if (comment)
+        await updateComment(recordId, comment.id, comment.revision, body);
+      else await createComment(recordId, body);
+    },
     onSuccess: () => {
       draft.clear();
       onSaved();

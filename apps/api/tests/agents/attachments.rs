@@ -189,7 +189,7 @@ async fn record_conversation_mutations_uploads_and_events_require_record_read(po
         .json()
         .await
         .unwrap();
-    assert_eq!(approvals, json!([]));
+    assert_eq!(approvals, json!({"items": []}));
     let scoped_approvals = client
         .get(format!(
             "{base_url}/agent/approvals?conversation_id={conversation_id}"
@@ -208,7 +208,7 @@ async fn record_conversation_mutations_uploads_and_events_require_record_read(po
         .json()
         .await
         .unwrap();
-    assert_eq!(owner_approvals[0]["id"], call_id.to_string());
+    assert_eq!(owner_approvals["items"][0]["id"], call_id.to_string());
     for action in ["approve", "reject"] {
         let decision = client
             .post(format!("{base_url}/agent/tool-calls/{call_id}/{action}"))
@@ -585,8 +585,11 @@ async fn standalone_conversation_upload_survives_reconciliation_until_attached(p
         .json()
         .await
         .unwrap();
-    assert_eq!(messages[0]["attachments"][0]["id"], file_id.to_string());
-    assert_eq!(messages[0]["attachments"][0]["status"], "ready");
+    assert_eq!(
+        messages["items"][0]["attachments"][0]["id"],
+        file_id.to_string()
+    );
+    assert_eq!(messages["items"][0]["attachments"][0]["status"], "ready");
 
     let never_attached: Value = client
         .post(format!(

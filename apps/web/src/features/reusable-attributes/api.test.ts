@@ -47,7 +47,7 @@ const respond = (body: unknown) =>
 
 describe('reusable attribute API client', () => {
   it('uses the revision and publication endpoint contracts', async () => {
-    respond([attribute]);
+    respond({ items: [attribute] });
     await listReusableAttributes(true);
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/reusable-attributes?include_drafts=true',
@@ -148,7 +148,7 @@ describe('reusable attribute API client', () => {
     respond({});
     await attachReusableAttribute(id, id);
     expect(fetchMock).toHaveBeenLastCalledWith(
-      `/api/v1/records/${id}/reusable-attributes`,
+      `/api/records/${id}/reusable-attributes`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -156,10 +156,10 @@ describe('reusable attribute API client', () => {
       },
     );
 
-    respond([]);
+    respond({ items: [] });
     await attachReusableAttributeGroup(id, id);
     expect(fetchMock).toHaveBeenLastCalledWith(
-      `/api/v1/records/${id}/reusable-attribute-groups/${id}`,
+      `/api/records/${id}/reusable-attribute-groups/${id}`,
       { method: 'POST' },
     );
   });

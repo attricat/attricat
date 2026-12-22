@@ -4,6 +4,7 @@
 //! published, and nothing existing is mapped. The writes are audited as the
 //! operator's, because the workspace may have no owner yet.
 
+use crate::http::lists::Items;
 use crate::http::openapi::CREATED;
 use crate::http::openapi::JsonResponse;
 use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
@@ -46,6 +47,7 @@ pub(super) struct CatalogEntry<'a> {
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
+#[schemars(rename = "OperatorCatalogPrerequisite")]
 pub(super) struct CatalogPrerequisite<'a> {
     id: &'a str,
     /// The semver range of the prerequisite's applied version.
@@ -55,7 +57,7 @@ pub(super) struct CatalogPrerequisite<'a> {
 /// The packs this installation can install, by ID.
 pub(super) async fn catalog(
     State(state): State<AppState>,
-) -> JsonResponse<Vec<CatalogEntry<'static>>> {
+) -> JsonResponse<Items<CatalogEntry<'static>>> {
     let packs = state
         .solution_pack_catalog
         .packs()
@@ -77,7 +79,7 @@ pub(super) async fn catalog(
                 .collect(),
         })
         .collect::<Vec<_>>();
-    JsonResponse::new(Json(packs).into_response())
+    JsonResponse::new(Json(Items { items: packs }).into_response())
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]

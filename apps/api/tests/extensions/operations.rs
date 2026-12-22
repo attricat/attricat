@@ -278,9 +278,9 @@ async fn operation_http_routes_start_list_and_cancel_without_exposing_input(pool
         .unwrap();
     assert_eq!(response.status(), reqwest::StatusCode::OK);
     let runs = response.json::<Value>().await.unwrap();
-    assert_eq!(runs[0]["id"].as_str(), Some(id.as_str()));
-    assert!(runs[0].get("input").is_none());
-    assert!(runs[0].get("checkpoint").is_none());
+    assert_eq!(runs["items"][0]["id"].as_str(), Some(id.as_str()));
+    assert!(runs["items"][0].get("input").is_none());
+    assert!(runs["items"][0].get("checkpoint").is_none());
 
     let response = authenticated_client()
         .post(format!("{base}/extension-operation-runs/{id}/cancel"))
@@ -346,8 +346,8 @@ async fn operation_schedules_are_workspace_scoped_and_occurrences_deduplicated(p
         .unwrap();
     assert_eq!(response.status(), reqwest::StatusCode::OK);
     let body: Value = response.json().await.unwrap();
-    assert_eq!(body[0]["id"], schedule.id.to_string());
-    assert!(body[0].get("input").is_none());
+    assert_eq!(body["items"][0]["id"], schedule.id.to_string());
+    assert!(body["items"][0].get("input").is_none());
     let created = authenticated_client()
         .post(format!(
             "{base}/extensions/acme.schedule/operation-schedules"

@@ -3,22 +3,24 @@ import {
   commentCountSchema,
   commentInputSchema,
   commentPageSchema,
+  createdCommentSchema,
 } from './schemas';
-import { keysetQuery, type KeysetCursor } from '../../api/keysetCursor';
+import { cursorQuery } from '../../api/listResponse';
 import { uuidSegment } from '../../api/pathSegments';
 
 const commentsPath = (recordId: string) =>
-  `/api/v1/records/${uuidSegment(recordId)}/comments`;
+  `/api/records/${uuidSegment(recordId)}/comments`;
 
-export const listComments = (recordId: string, cursor?: KeysetCursor) =>
-  request(`${commentsPath(recordId)}${keysetQuery(cursor)}`, commentPageSchema);
+export const listComments = (recordId: string, cursor?: string) =>
+  request(`${commentsPath(recordId)}${cursorQuery(cursor)}`, commentPageSchema);
 
 export const getCommentCount = (recordId: string, signal?: AbortSignal) =>
   request(`${commentsPath(recordId)}/count`, commentCountSchema, { signal });
 
 export const createComment = (recordId: string, body: string) =>
-  requestNoContent(
+  request(
     commentsPath(recordId),
+    createdCommentSchema,
     jsonRequest('POST', commentInputSchema.parse({ body })),
   );
 

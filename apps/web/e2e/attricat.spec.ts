@@ -326,7 +326,7 @@ test('rejects a browser create that violates a blueprint schema', async ({
   page.on('request', (request) => {
     if (
       request.method() === 'POST' &&
-      new URL(request.url()).pathname === '/api/v1/records'
+      new URL(request.url()).pathname === '/api/records'
     )
       createRequests += 1;
   });

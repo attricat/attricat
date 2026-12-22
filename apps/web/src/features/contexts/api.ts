@@ -1,5 +1,5 @@
-import { z } from 'zod';
 import { request, jsonRequest, requestNoContent } from '../../api/request';
+import { itemsResponseSchema } from '../../api/listResponse';
 import {
   attributeContextSchema,
   createAttributeContextSchema,
@@ -11,7 +11,9 @@ export type { AttributeContext } from './schemas';
 export const listContexts = (
   signal?: AbortSignal,
 ): Promise<AttributeContext[]> =>
-  request('/api/contexts', z.array(attributeContextSchema), { signal });
+  request('/api/contexts', itemsResponseSchema(attributeContextSchema), {
+    signal,
+  });
 
 export const createContext = (
   code: string,
@@ -31,6 +33,6 @@ export const createContext = (
 };
 
 export const deleteContext = (id: string) =>
-  requestNoContent(`/api/contexts/id/${uuidSegment(id)}`, {
+  requestNoContent(`/api/contexts/${uuidSegment(id)}`, {
     method: 'DELETE',
   });

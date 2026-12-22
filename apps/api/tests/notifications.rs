@@ -140,7 +140,7 @@ async fn system_events_reach_the_inbox_of_each_affected_member(pool: PgPool) {
 
     // Saving the record again without changing the assignee is silent.
     let current: Value = owner_client
-        .get(format!("{base}/v1/records/{record_id}"))
+        .get(format!("{base}/records/{record_id}"))
         .send()
         .await
         .unwrap()
@@ -148,7 +148,7 @@ async fn system_events_reach_the_inbox_of_each_affected_member(pool: PgPool) {
         .await
         .unwrap();
     owner_client
-        .put(format!("{base}/v1/records/{record_id}"))
+        .put(format!("{base}/records/{record_id}"))
         .json(&json!({
             "expected_updated_at": current["record"]["updated_at"],
             "values": [scalar("title", "Review again")],
@@ -207,7 +207,7 @@ async fn system_events_reach_the_inbox_of_each_affected_member(pool: PgPool) {
     assert_eq!(page["items"][0]["data"]["team_name"], "Quality");
 
     // Comments reach assignees and earlier commenters, except the author.
-    let comments = format!("{base}/v1/records/{record_id}/comments");
+    let comments = format!("{base}/records/{record_id}/comments");
     owner_client
         .post(&comments)
         .json(&json!({"body": "Please check the **totals**."}))
@@ -256,7 +256,7 @@ async fn comments_notify_current_assignees_not_earlier_ones(pool: PgPool) {
     .unwrap();
     let id = record["id"].as_str().unwrap();
     let current: Value = owner_client
-        .get(format!("{base}/v1/records/{id}"))
+        .get(format!("{base}/records/{id}"))
         .send()
         .await
         .unwrap()
@@ -264,7 +264,7 @@ async fn comments_notify_current_assignees_not_earlier_ones(pool: PgPool) {
         .await
         .unwrap();
     owner_client
-        .put(format!("{base}/v1/records/{id}"))
+        .put(format!("{base}/records/{id}"))
         .json(&json!({
             "expected_updated_at": current["record"]["updated_at"],
             "values": [scalar("assignee", format!("user:{bob}"))],
@@ -275,7 +275,7 @@ async fn comments_notify_current_assignees_not_earlier_ones(pool: PgPool) {
         .error_for_status()
         .unwrap();
     owner_client
-        .post(format!("{base}/v1/records/{id}/comments"))
+        .post(format!("{base}/records/{id}/comments"))
         .json(&json!({"body": "Over to you."}))
         .send()
         .await
@@ -315,10 +315,7 @@ async fn mentions_notify_readers_once_instead_of_a_comment_notification(pool: Pg
     .json()
     .await
     .unwrap();
-    let comments = format!(
-        "{base}/v1/records/{}/comments",
-        record["id"].as_str().unwrap()
-    );
+    let comments = format!("{base}/records/{}/comments", record["id"].as_str().unwrap());
     let body = format!(
         "[@Ada](user:{ada}) and [@Bob](user:{bob}), see [@Ada](user:{ada}); \
          [@Outsider](user:{outsider}) [@Me](user:{owner})"
@@ -420,7 +417,7 @@ async fn members_read_mark_and_delete_only_their_own_notifications(pool: PgPool)
         .map(|item| item["id"].as_str().unwrap().to_owned())
         .collect();
     assert_eq!(ids.len(), 3);
-    assert_eq!(page["has_more"], false);
+    assert_eq!(page["next_cursor"], Value::Null);
     let count = |client: Client| {
         let base = base.clone();
         async move {
@@ -482,9 +479,8 @@ async fn members_read_mark_and_delete_only_their_own_notifications(pool: PgPool)
         &member_client,
         &base,
         &format!(
-            "?before_time={}&before_id={}",
-            urlencoding(last["created_at"].as_str().unwrap()),
-            last["id"].as_str().unwrap()
+            "?cursor={}",
+            page_cursor(&json!([last["created_at"], last["id"]]))
         ),
     )
     .await;
@@ -492,7 +488,7 @@ async fn members_read_mark_and_delete_only_their_own_notifications(pool: PgPool)
     assert_eq!(next["items"][0]["id"], json!(ids[2]));
     assert_eq!(
         member_client
-            .get(format!("{base}/notifications?before_id={}", ids[0]))
+            .get(format!("{base}/notifications?cursor={}", ids[0]))
             .send()
             .await
             .unwrap()
@@ -682,8 +678,4 @@ async fn agent_tools_act_on_the_initiating_users_inbox(pool: PgPool) {
     .unwrap();
     assert_eq!(empty["items"], json!([]));
     assert_eq!(empty["unread_count"], 0);
-}
-
-fn urlencoding(value: &str) -> String {
-    url::form_urlencoded::byte_serialize(value.as_bytes()).collect()
 }

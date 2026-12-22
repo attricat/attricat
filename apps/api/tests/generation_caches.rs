@@ -110,7 +110,7 @@ async fn published_versions_contexts_and_rules_apply_to_the_next_request(pool: P
     let record_id = record["id"].as_str().unwrap().to_owned();
     let update = |values: Value| {
         client
-            .put(format!("{base}/v1/records/{record_id}"))
+            .put(format!("{base}/records/{record_id}"))
             .json(&json!({ "values": values }))
     };
     let (status, body) = send(update(json!([
@@ -259,7 +259,7 @@ async fn explore_navigation_writes_and_publications_apply_to_the_next_request(po
     let sidebar = || async {
         let (status, body) = send(client.get(format!("{base}/workspace/navigation/sidebar"))).await;
         assert_eq!(status, StatusCode::OK, "{body}");
-        body
+        body["items"].clone()
     };
     // With no shortcuts configured, the sidebar lists every published
     // record blueprint the Explorer lists, and leaves out unlisted ones.

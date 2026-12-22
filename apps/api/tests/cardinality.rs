@@ -320,7 +320,7 @@ attributes:
 
     let preview: Value = client
         .post(format!(
-            "{base_url}/v1/records/{}/blueprint-migration/preview",
+            "{base_url}/records/{}/blueprint-migration/preview",
             record["id"].as_str().unwrap()
         ))
         .send()

@@ -86,6 +86,7 @@ impl JsonSchema for SeveritySchema {
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, schemars::JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[schemars(rename = "RuleTrigger")]
 pub enum Trigger {
     Manual,
     Schedule { cron: String, timezone: String },

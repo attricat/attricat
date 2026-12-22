@@ -5,7 +5,6 @@ use std::path::PathBuf;
 use clap::parser::ValueSource;
 use clap::{ArgMatches, Args, Parser, Subcommand};
 use url::Url;
-use uuid::Uuid;
 
 use crate::commands::agent::AgentCommand;
 use crate::commands::audit::AuditCommand;
@@ -35,42 +34,35 @@ use crate::error::CliError;
 
 pub(crate) const DEFAULT_SERVER_URL: &str = "http://127.0.0.1:3000/api";
 
+/// Where every list response of the API holds its items.
+pub(crate) const LIST_ITEMS_FIELD: &str = "items";
+
 /// Page size `acli` asks for when a command needs one and none is given.
 pub(crate) const DEFAULT_LIST_LIMIT: u32 = 25;
 
-/// The deepest offset any paged API endpoint accepts.
-pub(crate) const MAX_LIST_OFFSET: u16 = 10_000;
-
-/// Offset paging. Omitted values use the endpoint's default, and the endpoint
-/// enforces its own maximum page size.
-#[derive(Args, Clone, Copy, Default)]
+/// A page of a list. Omitted values use the endpoint's default, and the
+/// endpoint enforces its own maximum page size.
+#[derive(Args, Clone, Default)]
 pub(crate) struct PageArgs {
     /// Items per page.
     #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
     pub(crate) limit: Option<u16>,
-    /// Items to skip.
-    #[arg(long, value_parser = clap::value_parser!(u16).range(0..=i64::from(MAX_LIST_OFFSET)))]
-    pub(crate) offset: Option<u16>,
+    /// Continue after a page: its `next_cursor`.
+    #[arg(long)]
+    pub(crate) cursor: Option<String>,
 }
 
-/// Keyset paging for newest-first lists: pass the `created_at` and `id` of a
-/// page's last item to continue after it.
+/// Continues a list whose page size is fixed.
 #[derive(Args, Clone, Default)]
-pub(crate) struct BeforeArgs {
-    /// Continue after a page: the created_at of its last item.
-    #[arg(long, requires = "before_id")]
-    pub(crate) before_time: Option<String>,
-    /// Continue after a page: the id of its last item.
-    #[arg(long, requires = "before_time")]
-    pub(crate) before_id: Option<Uuid>,
+pub(crate) struct CursorArgs {
+    /// Continue after a page: its `next_cursor`.
+    #[arg(long)]
+    pub(crate) cursor: Option<String>,
 }
 
-impl BeforeArgs {
-    pub(crate) fn query(self) -> [(&'static str, Option<String>); 2] {
-        [
-            ("before_time", self.before_time),
-            ("before_id", self.before_id.map(|id| id.to_string())),
-        ]
+impl CursorArgs {
+    pub(crate) fn query(self) -> [(&'static str, Option<String>); 1] {
+        [("cursor", self.cursor)]
     }
 }
 
@@ -78,7 +70,7 @@ impl PageArgs {
     pub(crate) fn query(self) -> [(&'static str, Option<String>); 2] {
         [
             ("limit", self.limit.map(|limit| limit.to_string())),
-            ("offset", self.offset.map(|offset| offset.to_string())),
+            ("cursor", self.cursor),
         ]
     }
 }

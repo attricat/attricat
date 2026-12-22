@@ -115,7 +115,8 @@ impl Fixture {
                 .unwrap(),
             StatusCode::OK,
         )
-        .await
+        .await["items"]
+            .take()
     }
 
     /// Creates a webhook endpoint of `extension_id` and returns its public URL.

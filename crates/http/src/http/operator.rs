@@ -2,6 +2,7 @@
 //! routes bypass member authorization and carry their own bearer check. They
 //! do not exist unless the deployment configures an operator token.
 
+use crate::http::lists::List;
 use crate::http::openapi::{ACCEPTED, Accepted, CREATED, FileResponse, JsonResponse};
 use aide::axum::{
     ApiRouter,
@@ -32,10 +33,9 @@ use super::{
         ProviderResponse, PutProviderRequest, UpdateProviderStateRequest, delete_provider,
         put_provider, read_provider, update_provider_state,
     },
+    lists::{OffsetQuery, Page, offset_page},
     members::{deliver_invitation, deliverable_email, new_invitation_secrets},
-    operator_solution_packs,
-    pagination::{ArrayPage, array_response},
-    workspace_exports,
+    operator_solution_packs, workspace_exports,
 };
 use crate::{
     account::validate_password,
@@ -169,11 +169,11 @@ pub(super) fn documented_routes() -> ApiRouter<AppState> {
             get(list_workspace_exports).post(start_workspace_export),
         )
         .api_route(
-            "/operator/workspaces/{workspace_id}/exports/{export_id}",
+            "/operator/workspaces/{workspace_id}/exports/{workspace_export_id}",
             get(get_workspace_export),
         )
         .api_route(
-            "/operator/workspaces/{workspace_id}/exports/{export_id}/download",
+            "/operator/workspaces/{workspace_id}/exports/{workspace_export_id}/download",
             get(download_workspace_export),
         )
 }
@@ -262,16 +262,16 @@ async fn get_workspace(
 
 async fn list_workspaces(
     State(state): State<AppState>,
-    ApiQuery(page): ApiQuery<ArrayPage>,
-) -> Result<JsonResponse<Vec<OperatorWorkspace>>, ApiError> {
+    ApiQuery(page): ApiQuery<OffsetQuery>,
+) -> Result<Json<Page<OperatorWorkspace>>, ApiError> {
     let (limit, offset) = page.bounds()?;
-    Ok(array_response(
+    Ok(Json(offset_page(
         state
             .repository
             .list_operator_workspaces(limit, offset)
             .await?,
         (limit, offset),
-    ))
+    )))
 }
 
 /// Every field is required, so a request that names only some cannot reset
@@ -515,9 +515,9 @@ async fn start_workspace_export(
 async fn list_workspace_exports(
     State(state): State<AppState>,
     ApiPath(workspace_id): ApiPath<Uuid>,
-) -> Result<Json<Vec<WorkspaceExport>>, ApiError> {
+) -> Result<List<WorkspaceExport>, ApiError> {
     let repository = workspace_repository(&state, workspace_id).await?;
-    Ok(Json(repository.list_workspace_exports().await?))
+    Ok(List(repository.list_workspace_exports().await?))
 }
 
 async fn get_workspace_export(

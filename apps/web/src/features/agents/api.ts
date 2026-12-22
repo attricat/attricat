@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { request, jsonRequest } from '../../api/request';
+import { itemsResponseSchema } from '../../api/listResponse';
 import {
   conversationCreateResponseSchema,
   conversationDetailSchema,
@@ -65,13 +66,13 @@ export const createConversation = (
 export const listMessages = (id: string, signal?: AbortSignal) =>
   request(
     `/api/agent/conversations/${uuidSegment(id)}/messages`,
-    z.array(messageSchema),
+    itemsResponseSchema(messageSchema),
     { signal },
   );
 export const listRuns = (id: string, signal?: AbortSignal) =>
   request(
     `/api/agent/conversations/${uuidSegment(id)}/runs`,
-    z.array(runSchema),
+    itemsResponseSchema(runSchema),
     { signal },
   );
 export const sendMessage = (
@@ -95,7 +96,7 @@ export const sendMessage = (
 export const listApprovals = (conversationId: string, signal?: AbortSignal) =>
   request(
     `/api/agent/approvals?${new URLSearchParams({ conversation_id: conversationId })}`,
-    z.array(toolCallSchema),
+    itemsResponseSchema(toolCallSchema),
     { signal },
   );
 export const decideApproval = (id: string, approved: boolean) =>

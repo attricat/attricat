@@ -14,6 +14,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { firstPageCursor, nextPageCursor } from '../../api/listResponse';
 import { RotateCcwIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -113,9 +114,9 @@ export const ExtensionExportStatusSection = ({
   const page = useInfiniteQuery({
     queryKey: extensionExportQueryKeys.extensionPages(extensionId, filter),
     queryFn: ({ pageParam }) =>
-      extensionExportStatus(extensionId, { ...filter, after: pageParam }),
-    initialPageParam: null as string | null,
-    getNextPageParam: (last) => last.next,
+      extensionExportStatus(extensionId, { ...filter, cursor: pageParam }),
+    initialPageParam: firstPageCursor,
+    getNextPageParam: nextPageCursor,
     enabled: exports.length > 0 && overview.isSuccess,
     // A retried row can come back to this list once its push has finished.
     refetchInterval: ({ state: { error } }) =>
@@ -139,7 +140,7 @@ export const ExtensionExportStatusSection = ({
     });
   if (!exports.length) return null;
   const rows = countsByConnection(overview.data?.counts ?? []);
-  const mappings = page.data?.pages.flatMap((item) => item.mappings) ?? [];
+  const mappings = page.data?.pages.flatMap((item) => item.items) ?? [];
   // Polling and a deleted connection can take selected rows off the list, and
   // a retry must only name rows the person can still see ticked.
   const visibleSelected = selected.filter((recordId) =>

@@ -146,7 +146,7 @@ async fn avatars_are_processed_shared_with_members_and_reclaimed(pool: PgPool) {
         .await
         .unwrap();
     let owner_member = |members: &Value| {
-        members
+        members["items"]
             .as_array()
             .unwrap()
             .iter()
@@ -187,10 +187,7 @@ async fn avatars_are_processed_shared_with_members_and_reclaimed(pool: PgPool) {
         .json()
         .await
         .unwrap();
-    assert_eq!(
-        audit["events"][0]["actor_avatar_file_id"],
-        first_id.as_str()
-    );
+    assert_eq!(audit["items"][0]["actor_avatar_file_id"], first_id.as_str());
 
     // Any member may read the processed avatar, never the original upload.
     let avatar_url = |id: &str| format!("{base_url}/files/{id}/variants/avatar/download");

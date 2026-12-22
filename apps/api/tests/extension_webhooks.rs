@@ -368,9 +368,9 @@ async fn components_answer_webhooks_and_their_handlers_process_kept_payloads(poo
         StatusCode::OK,
     )
     .await;
-    assert_eq!(listed[0]["endpoint"], "shop-eu");
-    assert!(listed[0]["last_request_at"].is_string());
-    assert_eq!(listed[0]["last_reply_status"], 500);
+    assert_eq!(listed["items"][0]["endpoint"], "shop-eu");
+    assert!(listed["items"][0]["last_request_at"].is_string());
+    assert_eq!(listed["items"][0]["last_reply_status"], 500);
 
     // Rotating issues a new URL and retires the old one at once.
     let rotated = expect_status(

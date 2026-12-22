@@ -145,7 +145,7 @@ async fn the_catalog_lists_the_offered_packs(pool: PgPool) {
     let response = operator(&base, Method::GET, "solution-packs/catalog", None).await;
     assert_eq!(response.status(), StatusCode::OK);
     let catalog: Value = response.json().await.unwrap();
-    let packs = catalog.as_array().unwrap();
+    let packs = catalog["items"].as_array().unwrap();
     assert_eq!(packs.len(), 2);
     assert_eq!(packs[0]["id"], SHOP_PACK);
     assert_eq!(packs[0]["version"], "1.2.0");
@@ -174,7 +174,7 @@ async fn a_deployment_without_a_catalog_offers_nothing(pool: PgPool) {
         .json()
         .await
         .unwrap();
-    assert_eq!(catalog, json!([]));
+    assert_eq!(catalog, json!({"items": []}));
     let (status, error) =
         refusal(install(&base, bootstrap_workspace_id(), SHOP_PACK, false).await).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);

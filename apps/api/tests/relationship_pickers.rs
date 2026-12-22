@@ -126,7 +126,7 @@ async fn stock_item(client: &Client, base_url: &str, number: &str, product: &Val
 async fn labels(client: &Client, base_url: &str, records: &[&Value]) -> Vec<Value> {
     let body = expect_success(
         client
-            .post(format!("{base_url}/v1/records/labels"))
+            .post(format!("{base_url}/records/labels"))
             .json(&json!({"record_ids": records.iter().map(|record| &record["id"]).collect::<Vec<_>>()}))
             .send()
             .await
@@ -151,7 +151,7 @@ async fn labels(client: &Client, base_url: &str, records: &[&Value]) -> Vec<Valu
 async fn search(client: &Client, base_url: &str, query: &str) -> Vec<(String, Value)> {
     let body = expect_success(
         client
-            .post(format!("{base_url}/v1/records/search"))
+            .post(format!("{base_url}/records/search"))
             .json(&json!({
                 "blueprint": {"code": "lp_stock_item"},
                 "query": query,
@@ -206,7 +206,7 @@ async fn labels_show_linked_values_and_follow_their_changes(pool: PgPool) {
     // Renaming the product changes the label without saving the stock item.
     expect_success(
         client
-            .put(format!("{base_url}/v1/records/{}", id(&bolt)))
+            .put(format!("{base_url}/records/{}", id(&bolt)))
             .json(&json!({"values": [scalar("name", "Bolt M10")]}))
             .send()
             .await

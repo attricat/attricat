@@ -58,7 +58,9 @@ beforeEach(() => {
 
 describe('comment composer', () => {
   it('previews Markdown and submits a comment independently of record editing', async () => {
-    vi.mocked(createComment).mockResolvedValue(undefined);
+    vi.mocked(createComment).mockResolvedValue({
+      id: '00000000-0000-4000-8000-000000000409',
+    });
     const saved = vi.fn();
     renderComposer({ onSaved: saved });
     const user = userEvent.setup();
@@ -145,7 +147,9 @@ describe('comment composer', () => {
 
   it('suggests workspace members after @ and inserts the chosen mention', async () => {
     Element.prototype.scrollIntoView = vi.fn();
-    vi.mocked(createComment).mockResolvedValue(undefined);
+    vi.mocked(createComment).mockResolvedValue({
+      id: '00000000-0000-4000-8000-000000000409',
+    });
     renderComposer();
     const user = userEvent.setup();
     const input = screen.getByRole('textbox') as HTMLTextAreaElement;

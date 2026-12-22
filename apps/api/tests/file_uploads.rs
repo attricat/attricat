@@ -299,7 +299,7 @@ async fn uploads_files_to_the_fake_store_and_persists_derived_metadata(pool: PgP
     );
 
     let record: Value = client
-        .get(format!("{base_url}/v1/records/{record_id}"))
+        .get(format!("{base_url}/records/{record_id}"))
         .send()
         .await
         .unwrap()
@@ -365,7 +365,7 @@ async fn uploads_files_to_the_fake_store_and_persists_derived_metadata(pool: PgP
         .unwrap();
 
     let search: Value = client
-        .post(format!("{base_url}/v1/records/search"))
+        .post(format!("{base_url}/records/search"))
         .json(&serde_json::json!({
             "blueprint": { "code": "file_upload_product" },
             "filters": [],
@@ -389,7 +389,7 @@ async fn uploads_files_to_the_fake_store_and_persists_derived_metadata(pool: PgP
     );
 
     client
-        .put(format!("{base_url}/v1/records/{record_id}"))
+        .put(format!("{base_url}/records/{record_id}"))
         .json(&serde_json::json!({
             "values": [],
             "relationships": [],
@@ -477,7 +477,7 @@ attributes:
 
     let preview: Value = client
         .post(format!(
-            "{base_url}/v1/records/{record_id}/blueprint-migration/preview"
+            "{base_url}/records/{record_id}/blueprint-migration/preview"
         ))
         .send()
         .await
@@ -489,7 +489,7 @@ attributes:
         .unwrap();
     client
         .post(format!(
-            "{base_url}/v1/records/{record_id}/blueprint-migration"
+            "{base_url}/records/{record_id}/blueprint-migration"
         ))
         .json(&serde_json::json!({
             "migration_id": preview["migration_id"],
@@ -502,7 +502,7 @@ attributes:
         .unwrap();
 
     let migrated: Value = client
-        .get(format!("{base_url}/v1/records/{record_id}"))
+        .get(format!("{base_url}/records/{record_id}"))
         .send()
         .await
         .unwrap()
@@ -824,7 +824,7 @@ async fn file_reads_use_active_linked_record_scopes(pool: PgPool) {
     let reader = Client::builder().default_headers(headers).build().unwrap();
     let permitted_record_id = permitted_record["id"].as_str().unwrap();
     let form: Value = reader
-        .get(format!("{base_url}/v1/records/{permitted_record_id}"))
+        .get(format!("{base_url}/records/{permitted_record_id}"))
         .send()
         .await
         .unwrap()

@@ -191,6 +191,32 @@ describe('extension broker', () => {
     expect(requestText).toHaveBeenCalledTimes(1);
   });
 
+  it('reads the record form and refuses the retired versioned path', async () => {
+    const recordId = '22222222-2222-4222-8222-222222222222';
+    vi.mocked(requestText).mockClear();
+    vi.mocked(requestText).mockResolvedValueOnce('{"record":{}}');
+    await expect(
+      handleBrokerRequest(
+        {
+          method: 'attricat.read',
+          payload: { path: `/api/records/${recordId}` },
+        },
+        dependencies(['attricat.read']),
+      ),
+    ).resolves.toEqual({ record: {} });
+    expect(requestText).toHaveBeenCalledWith(`/api/records/${recordId}`);
+    await expect(
+      handleBrokerRequest(
+        {
+          method: 'attricat.read',
+          payload: { path: `/api/v1/records/${recordId}` },
+        },
+        dependencies(['attricat.read']),
+      ),
+    ).rejects.toThrow();
+    expect(requestText).toHaveBeenCalledTimes(1);
+  });
+
   it('denies blueprint reads outside the outlet revision', async () => {
     await expect(
       handleBrokerRequest(

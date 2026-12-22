@@ -42,7 +42,7 @@ attributes:
 "#;
 
 async fn search(client: &Client, base: &str, filters: Value, version: Option<i64>) -> Value {
-    expect_status(client.post(format!("{base}/v1/records/search"))
+    expect_status(client.post(format!("{base}/records/search"))
         .json(&json!({"blueprint":{"code":"presence_item","version":version},"filters":filters,"include_total":true,"page":{"size":100}}))
         .send().await.unwrap(), StatusCode::OK).await
 }
@@ -109,7 +109,7 @@ async fn scalar_presence_distinguishes_absence_from_false_zero_empty_and_restore
         StatusCode::CREATED,
     )
     .await;
-    expect_status(client.put(format!("{base}/v1/records/{}",absent["id"].as_str().unwrap()))
+    expect_status(client.put(format!("{base}/records/{}",absent["id"].as_str().unwrap()))
         .json(&json!({"values":[{"kind":"scalar","attribute_code":"text","context_id":context["id"],"value":"Only in alternate context"}]}))
         .send().await.unwrap(),StatusCode::OK).await;
     let workspace = bootstrap_workspace_id();
@@ -174,7 +174,7 @@ async fn scalar_presence_distinguishes_absence_from_false_zero_empty_and_restore
         ("payload", json!(false)),
         ("unknown", json!(false)),
     ] {
-        let response=client.post(format!("{base}/v1/records/search")).json(&json!({"blueprint":{"code":"presence_item"},"filters":[{"field":field,"operator":"is_set","value":value}]})).send().await.unwrap();
+        let response=client.post(format!("{base}/records/search")).json(&json!({"blueprint":{"code":"presence_item"},"filters":[{"field":field,"operator":"is_set","value":value}]})).send().await.unwrap();
         assert_eq!(
             response.status(),
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -193,7 +193,7 @@ async fn scalar_presence_distinguishes_absence_from_false_zero_empty_and_restore
     let id = present["id"].as_str().unwrap();
     expect_status(
         client
-            .put(format!("{base}/v1/records/{id}"))
+            .put(format!("{base}/records/{id}"))
             .json(&json!({"remove_values":[{"attribute_code":"assignee","context_id":null}]}))
             .send()
             .await
@@ -206,7 +206,7 @@ async fn scalar_presence_distinguishes_absence_from_false_zero_empty_and_restore
         &[&absent, &present],
     );
     let history = get_json(&client, format!("{base}/records/{id}/values/history")).await;
-    let entry = history
+    let entry = history["items"]
         .as_array()
         .unwrap()
         .iter()
@@ -238,7 +238,7 @@ async fn scalar_presence_distinguishes_absence_from_false_zero_empty_and_restore
     )
     .await;
     let denied = limited
-        .post(format!("{base}/v1/records/search"))
+        .post(format!("{base}/records/search"))
         .json(&json!({"blueprint":{"code":"presence_item"},"filters":presence("assignee",false)}))
         .send()
         .await
@@ -391,7 +391,7 @@ async fn file_presence_requires_an_attached_file(pool: PgPool) {
     );
     for operator in ["eq", "contains"] {
         let response = client
-            .post(format!("{base}/v1/records/search"))
+            .post(format!("{base}/records/search"))
             .json(&json!({"blueprint":{"code":"presence_item"},"filters":[{"field":"files","operator":operator,"value":"notes.txt"}]}))
             .send()
             .await
@@ -546,7 +546,7 @@ async fn presence_searches_attached_reusable_values_and_round_trips_saved_views(
     expect_status(
         client
             .post(format!(
-                "{base}/v1/records/{}/reusable-attributes",
+                "{base}/records/{}/reusable-attributes",
                 present["id"].as_str().unwrap()
             ))
             .json(&json!({"reusable_attribute_revision_id":published["id"]}))
@@ -663,7 +663,7 @@ async fn absence_is_scoped_and_paginated_and_requires_no_reachable_value(pool: P
     let mut ids = Vec::new();
     loop {
         assert!(ids.len() < 4, "pagination did not terminate");
-        let page=expect_status(client.post(format!("{base}/v1/records/search"))
+        let page=expect_status(client.post(format!("{base}/records/search"))
             .json(&json!({"blueprint":{"code":"presence_item"},"filters":presence("children.amount",false),"page":{"size":1,"cursor":cursor},"include_total":true}))
             .send().await.unwrap(),StatusCode::OK).await;
         if cursor.is_null() {
@@ -936,7 +936,7 @@ async fn filters_narrow_every_sort_and_cursor_page_without_narrowing_outdated_co
             .unwrap();
     let faceted = expect_status(
         client
-            .post(format!("{base}/v1/records/search"))
+            .post(format!("{base}/records/search"))
             .json(&json!({
                 "blueprint": {"code": "presence_item"},
                 "filters": [at_least_five],
@@ -1014,15 +1014,13 @@ async fn filters_resolve_contexts_pinned_revisions_and_deleted_targets(pool: PgP
     ]))
     .await;
     let search_in = |filters: Value, context_code: &'static str| {
-        let request = client
-            .post(format!("{base}/v1/records/search"))
-            .json(&json!({
-                "blueprint": {"code": "presence_item"},
-                "context_code": context_code,
-                "filters": filters,
-                "include_total": true,
-                "page": {"size": 100},
-            }));
+        let request = client.post(format!("{base}/records/search")).json(&json!({
+            "blueprint": {"code": "presence_item"},
+            "context_code": context_code,
+            "filters": filters,
+            "include_total": true,
+            "page": {"size": 100},
+        }));
         async move { expect_status(request.send().await.unwrap(), StatusCode::OK).await }
     };
     let eq = |field: &str, value: &str| json!([{"field": field, "operator": "eq", "value": value}]);

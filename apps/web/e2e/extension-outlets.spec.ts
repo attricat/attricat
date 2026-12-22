@@ -45,10 +45,12 @@ views:
   const version = blueprint.blueprint.version;
   await page.route('**/api/extensions/runtime*', (route) =>
     route.fulfill({
-      json: [
-        contribution('blueprint-panel-test', 'blueprint_panel'),
-        contribution('publish-check-test', 'blueprint_publish_check'),
-      ],
+      json: {
+        items: [
+          contribution('blueprint-panel-test', 'blueprint_panel'),
+          contribution('publish-check-test', 'blueprint_publish_check'),
+        ],
+      },
     }),
   );
   await page.route(`**/api/extensions/${extensionId}/*/artifact`, (route) =>
@@ -99,7 +101,7 @@ views:
     fields: [title]`);
   await page.route('**/api/extensions/runtime*', (route) =>
     route.fulfill({
-      json: [contribution('locale-test', 'blueprint_panel')],
+      json: { items: [contribution('locale-test', 'blueprint_panel')] },
     }),
   );
   // The frame formats with what it was given, as an extension would.

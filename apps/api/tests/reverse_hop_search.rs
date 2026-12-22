@@ -263,7 +263,7 @@ async fn order_ids(client: &Client, base_url: &str, body: Value) -> Vec<String> 
     body["page"] = json!({"size": 25});
     let response = expect_success(
         client
-            .post(format!("{base_url}/v1/records/search"))
+            .post(format!("{base_url}/records/search"))
             .json(&body)
             .send()
             .await
@@ -434,7 +434,7 @@ async fn reverse_hops_follow_precedence_and_limits(pool: PgPool) {
             body["blueprint"] = json!({"code": "rh_order"});
             body["page"] = json!({"size": 25});
             client
-                .post(format!("{base_url}/v1/records/search"))
+                .post(format!("{base_url}/records/search"))
                 .json(&body)
                 .send()
                 .await

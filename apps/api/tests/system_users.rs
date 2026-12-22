@@ -124,7 +124,7 @@ async fn system_comments_never_notify_the_system_user(pool: PgPool) {
         .unwrap();
     // A person's later comment would notify earlier commenters; the system
     // user is never one of them.
-    let path = format!("{base}/v1/records/{record_id}/comments");
+    let path = format!("{base}/records/{record_id}/comments");
     owner
         .post(&path)
         .json(&json!({"body": "Noted."}))

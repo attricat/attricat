@@ -4,6 +4,7 @@ use super::{
     error::ApiError,
     extractors::{ApiJson, ApiPath, ApiQuery},
 };
+use crate::http::lists::List;
 use crate::http::openapi::{Accepted, Created};
 use crate::{
     attricat_service::AttricatMutationService,
@@ -61,8 +62,8 @@ pub(super) async fn validate_blueprint_revision(
 pub(super) async fn list_record_blueprints(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiQuery(query): ApiQuery<BlueprintQuery>,
-) -> Result<Json<Vec<BlueprintListing>>, ApiError> {
-    Ok(Json(
+) -> Result<List<BlueprintListing>, ApiError> {
+    Ok(List(
         repository
             .list_record_blueprint_listings(query.include_drafts, query.include_archived)
             .await?,
@@ -70,8 +71,8 @@ pub(super) async fn list_record_blueprints(
 }
 pub(super) async fn list_blueprints(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
-) -> Result<Json<Vec<BlueprintListing>>, ApiError> {
-    Ok(Json(repository.list_blueprint_listings().await?))
+) -> Result<List<BlueprintListing>, ApiError> {
+    Ok(List(repository.list_blueprint_listings().await?))
 }
 pub(super) async fn archive_blueprint(
     State(state): State<AppState>,
@@ -110,8 +111,8 @@ pub(super) async fn create_blueprint_revision(
 pub(super) async fn list_blueprint_revisions(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(blueprint_id): ApiPath<Uuid>,
-) -> Result<Json<Vec<Blueprint>>, ApiError> {
-    Ok(Json(
+) -> Result<List<Blueprint>, ApiError> {
+    Ok(List(
         repository.list_blueprint_revisions(blueprint_id).await?,
     ))
 }
@@ -138,8 +139,8 @@ pub(super) async fn get_blueprint_revision(
 pub(super) async fn list_blueprint_migration_batches(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(blueprint_id): ApiPath<Uuid>,
-) -> Result<Json<Vec<BlueprintMigrationBatchStatus>>, ApiError> {
-    Ok(Json(
+) -> Result<List<BlueprintMigrationBatchStatus>, ApiError> {
+    Ok(List(
         repository
             .list_blueprint_migration_batches(blueprint_id)
             .await?,
@@ -233,13 +234,13 @@ pub(super) async fn get_blueprint_by_code(
 pub(super) async fn list_incoming_relationship_blueprints(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(code): ApiPath<String>,
-) -> Result<Json<serde_json::Value>, ApiError> {
+) -> Result<List<crate::repository::IncomingRelationshipBlueprint>, ApiError> {
     repository
         .get_blueprint_by_code(&code)
         .await?
         .ok_or_else(|| ApiError::not_found("blueprint"))?;
     let items = repository.incoming_relationship_blueprints(&code).await?;
-    Ok(Json(serde_json::json!({ "items": items })))
+    Ok(List(items))
 }
 pub(super) async fn get_blueprint_by_code_and_version(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
@@ -255,8 +256,8 @@ pub(super) async fn get_blueprint_by_code_and_version(
 pub(super) async fn list_generated_sequences(
     super::auth::ScopedRepository(repository): super::auth::ScopedRepository,
     ApiPath(blueprint_id): ApiPath<Uuid>,
-) -> Result<Json<Vec<GeneratedSequence>>, ApiError> {
-    Ok(Json(
+) -> Result<List<GeneratedSequence>, ApiError> {
+    Ok(List(
         repository.list_generated_sequences(blueprint_id).await?,
     ))
 }

@@ -13,10 +13,12 @@ async fn omitted_parent_uses_the_workspace_default_context(pool: PgPool) {
         .unwrap()
         .error_for_status()
         .unwrap()
-        .json::<Vec<Value>>()
+        .json::<Value>()
         .await
         .unwrap();
-    let default_id = contexts
+    let default_id = contexts["items"]
+        .as_array()
+        .unwrap()
         .iter()
         .find(|context| context["code"] == "default")
         .unwrap()["id"]
@@ -44,7 +46,7 @@ async fn updating_an_unknown_context_returns_not_found(pool: PgPool) {
     let client = authenticated_client();
 
     let response = client
-        .put(format!("{base_url}/contexts/id/{}", Uuid::new_v4()))
+        .put(format!("{base_url}/contexts/{}", Uuid::new_v4()))
         .json(&json!({
             "parent_id": "00000000-0000-4000-8000-000000000001",
             "data": {}
@@ -94,7 +96,7 @@ async fn deleting_a_context_a_conversation_references_reports_it_in_use(pool: Pg
         .unwrap();
 
     let response = client
-        .delete(format!("{base_url}/contexts/id/{context_id}"))
+        .delete(format!("{base_url}/contexts/{context_id}"))
         .send()
         .await
         .unwrap();

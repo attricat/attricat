@@ -1,6 +1,7 @@
 import { AuditLogIcon, RecordIcon } from '../../components/systemIcons';
 import { EmptyState } from '../../components/EmptyState';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { firstPageCursor, nextPageCursor } from '../../api/listResponse';
 import { ArrowLeftIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -41,8 +42,8 @@ export const RecordChangesPage = ({ recordId }: { recordId: string }) => {
   const changes = useInfiniteQuery({
     queryKey: recordQueryKeys.changes(recordId),
     queryFn: ({ pageParam }) => getRecordChanges(recordId, pageParam),
-    initialPageParam: 0,
-    getNextPageParam: (page) => page.next_offset,
+    initialPageParam: firstPageCursor,
+    getNextPageParam: nextPageCursor,
   });
   const changeItems = changes.data?.pages.flatMap((page) => page.items) ?? [];
   const linkedLabels = useRecordLabels(

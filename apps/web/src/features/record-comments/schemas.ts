@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cursorPageSchema } from '../../api/listResponse';
 import { authorKinds, maxCommentLength } from './constants';
 
 export const commentDraftSchema = z.object({ body: z.string() });
@@ -23,10 +24,9 @@ const commentSchema = z.object({
   created_at: z.string().datetime(),
   updated_at: z.string().datetime(),
 });
-export const commentPageSchema = z.object({
-  items: z.array(commentSchema),
-  has_more: z.boolean(),
-});
+export const commentPageSchema = cursorPageSchema(commentSchema);
+/** What creating a comment answers: the new comment's ID. */
+export const createdCommentSchema = z.object({ id: z.uuid() });
 export const commentCountSchema = z.object({
   count: z.number().int().nonnegative(),
 });

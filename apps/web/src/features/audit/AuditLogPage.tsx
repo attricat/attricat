@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { firstPageCursor, nextPageCursor } from '../../api/listResponse';
 import { Box, Typography } from '@mui/material';
 import { PageContainer } from '../../components/PageContainer';
 import { PageHeader } from '../../components/PageHeader';
@@ -29,14 +30,11 @@ export const AuditLogPage = () => {
   const events = useInfiniteQuery({
     queryKey: auditQueryKeys.events(filters),
     queryFn: ({ pageParam }) =>
-      listAuditEvents({ ...filters, limit: auditPageSize, offset: pageParam }),
-    initialPageParam: 0,
-    getNextPageParam: (page) => {
-      const next = page.offset + page.events.length;
-      return page.events.length > 0 && next < page.total ? next : undefined;
-    },
+      listAuditEvents({ ...filters, limit: auditPageSize, cursor: pageParam }),
+    initialPageParam: firstPageCursor,
+    getNextPageParam: nextPageCursor,
   });
-  const loadedEvents = events.data?.pages.flatMap((page) => page.events);
+  const loadedEvents = events.data?.pages.flatMap((page) => page.items);
   const total = events.data?.pages.at(-1)?.total;
   const updateDraft = (key: keyof AuditEventFilters, value: string) =>
     setDraftFilters((current) => ({

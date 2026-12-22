@@ -195,10 +195,10 @@ async fn data_health_completeness_counts_default_values(pool: PgPool) {
         .json()
         .await
         .unwrap();
-    assert_eq!(completeness[0]["active_records"], 1);
-    assert_eq!(completeness[0]["current_version"], 1);
-    assert_eq!(completeness[0]["outdated_records"], 0);
-    assert_eq!(completeness[0]["default_complete_records"], 1);
+    assert_eq!(completeness["items"][0]["active_records"], 1);
+    assert_eq!(completeness["items"][0]["current_version"], 1);
+    assert_eq!(completeness["items"][0]["outdated_records"], 0);
+    assert_eq!(completeness["items"][0]["default_complete_records"], 1);
 
     server.abort();
 }

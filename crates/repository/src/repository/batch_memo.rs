@@ -1,6 +1,6 @@
 //! What the operations of one record batch share within its transaction.
 //!
-//! Every operation of a batch (`POST /v1/records/batch`, a CSV import chunk)
+//! Every operation of a batch (`POST /records/batch`, a CSV import chunk)
 //! runs the same write path as a single-record write, which reads the
 //! catalog state it validates against: the context tree, the revision's
 //! attributes, movements and unique keys, the principal's permissions. In a

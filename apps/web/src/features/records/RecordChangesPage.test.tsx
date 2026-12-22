@@ -54,8 +54,8 @@ beforeEach(() => {
 it('loads successive pages of record changes without discarding prior changes', async () => {
   const recordId = '00000000-0000-4000-8000-000000000001';
   vi.mocked(getRecordChanges)
-    .mockResolvedValueOnce({ items: [change('title')], next_offset: 25 })
-    .mockResolvedValueOnce({ items: [change('subtitle')], next_offset: null });
+    .mockResolvedValueOnce({ items: [change('title')], next_cursor: 'page-2' })
+    .mockResolvedValueOnce({ items: [change('subtitle')], next_cursor: null });
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -68,7 +68,7 @@ it('loads successive pages of record changes without discarding prior changes', 
   expect(screen.getByText('Back to record')).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
   await waitFor(() =>
-    expect(getRecordChanges).toHaveBeenCalledWith(recordId, 25),
+    expect(getRecordChanges).toHaveBeenCalledWith(recordId, 'page-2'),
   );
   expect(
     await screen.findByText('subtitle', { selector: 'strong' }),
@@ -100,7 +100,7 @@ it('shows changed values as the record does, and removed attributes as JSON', as
       { ...change('size'), before_value: 's', after_value: 'l' },
       { ...change('legacy'), audit_event_id: 'size', after_value: 'old' },
     ],
-    next_offset: null,
+    next_cursor: null,
   });
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -120,7 +120,7 @@ it('says when a file a change names is no longer stored', async () => {
         deleted_file_ids: ['00000000-0000-4000-8000-000000000002'],
       },
     ],
-    next_offset: null,
+    next_cursor: null,
   });
   render(
     <QueryClientProvider client={new QueryClient()}>

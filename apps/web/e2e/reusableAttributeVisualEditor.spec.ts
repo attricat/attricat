@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createRecordBlueprint, request, suffix } from './helpers';
+import { createRecordBlueprint, requestItems, suffix } from './helpers';
 import {
   editorModes,
   editorModeStorageKey,
@@ -40,7 +40,7 @@ test('creates a reusable link attribute with the form', async ({ page }) => {
   await page.getByRole('button', { name: 'Create attribute' }).click();
   await expect(page).toHaveURL(/\/manage\/reusable-attributes$/);
 
-  const attributes = await request<{ code: string; definition: string }[]>(
+  const attributes = await requestItems<{ code: string; definition: string }>(
     '/reusable-attributes?include_drafts=true',
   );
   const created = attributes.find(({ code }) => code === `vendor_${id}`);
@@ -74,9 +74,11 @@ test('creates a reusable gallery with the form', async ({ page }) => {
   await page.getByRole('button', { name: 'Create attribute' }).click();
   await expect(page).toHaveURL(/\/manage\/reusable-attributes$/);
 
-  const attributes = await request<
-    { code: string; definition: string; file_policy: unknown }[]
-  >('/reusable-attributes?include_drafts=true');
+  const attributes = await requestItems<{
+    code: string;
+    definition: string;
+    file_policy: unknown;
+  }>('/reusable-attributes?include_drafts=true');
   const created = attributes.find(({ code }) => code === `gallery_${id}`);
   expect(created?.definition).toContain('value_type: file\n');
   expect(created?.definition).toContain(

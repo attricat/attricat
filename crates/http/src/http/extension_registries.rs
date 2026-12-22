@@ -1,3 +1,4 @@
+use crate::http::lists::List;
 use crate::http::openapi::Created;
 use crate::http::openapi::FileResponse;
 use axum::response::NoContent;
@@ -76,7 +77,7 @@ impl SourceResponse {
 pub(super) async fn list(
     State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
-) -> Result<Json<Vec<SourceResponse>>, ApiError> {
+) -> Result<List<SourceResponse>, ApiError> {
     let mut sources = vec![SourceResponse::official(state.official_registry.clone())];
     sources.extend(
         repository
@@ -85,7 +86,7 @@ pub(super) async fn list(
             .into_iter()
             .map(SourceResponse::custom),
     );
-    Ok(Json(sources))
+    Ok(List(sources))
 }
 pub(super) async fn create(
     State(state): State<AppState>,
@@ -136,8 +137,8 @@ pub(super) async fn remove(
 pub(super) async fn discover(
     State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
-) -> Result<Json<Vec<crate::extension_registry::DiscoveredExtension>>, ApiError> {
-    Ok(Json(discovered_extensions(&state, &repository).await?))
+) -> Result<List<crate::extension_registry::DiscoveredExtension>, ApiError> {
+    Ok(List(discovered_extensions(&state, &repository).await?))
 }
 
 /// An installed registry extension's newest version its registry reviewed.
@@ -155,10 +156,10 @@ pub(super) struct ExtensionUpdate {
 pub(super) async fn updates(
     State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
-) -> Result<Json<Vec<ExtensionUpdate>>, ApiError> {
+) -> Result<List<ExtensionUpdate>, ApiError> {
     let installations = repository.installed_extensions().await?;
     let listed = discovered_extensions(&state, &repository).await?;
-    Ok(Json(
+    Ok(List(
         installations
             .into_iter()
             .filter_map(|installation| {
