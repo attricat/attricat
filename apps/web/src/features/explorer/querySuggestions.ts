@@ -1,4 +1,5 @@
 import type { Attribute } from '../records/api';
+import { attributeLabel } from '../records/recordDisplay';
 import { attributeValueTypes } from '../records/valueTypes';
 import { relationshipPathSeparator } from './constants';
 import {
@@ -23,21 +24,24 @@ const maximumQuerySuggestions = 50;
 
 const booleanValues = ['true', 'false'];
 
+type LabelledSuggestion = {
+  code: string;
+  insert: string;
+  attribute: Attribute;
+  /**
+   * Where the typed label starts, when it began in earlier words of the
+   * query: `product na` for "Product name".
+   */
+  replaceStart?: number;
+};
+
 export type QuerySuggestion =
-  | {
-      kind: 'attribute';
-      code: string;
-      insert: string;
-      attribute: Attribute;
-    }
-  | {
+  | (LabelledSuggestion & { kind: 'attribute' })
+  | (LabelledSuggestion & {
       kind: 'relationship';
-      code: string;
-      insert: string;
-      attribute: Attribute;
       /** Display name of the linked blueprint, or its code. */
       target: string;
-    }
+    })
   | {
       /** Searches every field of the related record: `relationship:term`. */
       kind: 'allFields';
@@ -59,22 +63,75 @@ type QuerySuggestionResult = {
   valueType?: string;
 };
 
-const rank = (code: string, partial: string) => {
-  const candidate = code.toLowerCase();
+/** How well a suggestion matches the typed text; lower sorts first. */
+const matchRank = { exact: 0, prefix: 1, substring: 2 } as const;
+type MatchRank = (typeof matchRank)[keyof typeof matchRank];
+
+const rank = (text: string, partial: string): MatchRank | undefined => {
+  const candidate = text.toLowerCase();
   const typed = partial.toLowerCase();
-  if (!typed) return 1;
-  if (candidate.startsWith(typed)) return candidate === typed ? 0 : 1;
-  return candidate.includes(typed) ? 2 : undefined;
+  if (!typed) return matchRank.prefix;
+  if (candidate.startsWith(typed))
+    return candidate === typed ? matchRank.exact : matchRank.prefix;
+  return candidate.includes(typed) ? matchRank.substring : undefined;
 };
 
-const byRank = <T extends { code: string }>(items: T[], partial: string) =>
+const byRank = <T extends { code: string }>(
+  items: T[],
+  rankOf: (item: T) => MatchRank | undefined,
+) =>
   items
-    .map((item) => ({ item, rank: rank(item.code, partial) }))
+    .map((item) => ({ item, rank: rankOf(item) }))
     .filter(
-      (entry): entry is { item: T; rank: number } => entry.rank !== undefined,
+      (entry): entry is { item: T; rank: MatchRank } =>
+        entry.rank !== undefined,
     )
     .sort((left, right) => left.rank - right.rank)
     .map((entry) => entry.item);
+
+/** Ranks a field by its code or its label, whichever matches better. */
+const suggestionRank = (suggestion: QuerySuggestion, partial: string) => {
+  if (!('attribute' in suggestion)) return rank(suggestion.code, partial);
+  // Several typed words match the label, a stronger signal than one word.
+  if (suggestion.replaceStart !== undefined) return matchRank.exact;
+  const ranks = [
+    rank(suggestion.code, partial),
+    rank(attributeLabel(suggestion.attribute), partial),
+  ].filter((value) => value !== undefined);
+  return ranks.length > 0 ? (Math.min(...ranks) as MatchRank) : undefined;
+};
+
+type TypedPhrase = { text: string; start: number };
+
+/**
+ * The text being typed joined with the plain words before it, longest first.
+ * Labels can contain spaces, but a space also separates search terms, so the
+ * words of a label are recognized only by comparing them with the labels.
+ */
+const typedPhrases = (
+  query: string,
+  context: Extract<QueryCursorContext, { kind: 'field' }>,
+): TypedPhrase[] => {
+  if (context.path.length > 0 || !context.partial) return [];
+  const words = [...query.slice(0, context.replaceStart).matchAll(/\S+/g)];
+  const plain = words.slice(
+    words
+      .map(([word]) => word.includes(querySelectorSeparator))
+      .lastIndexOf(true) + 1,
+  );
+  return plain.map((word, index) => ({
+    text: [...plain.slice(index).map(([text]) => text), context.partial]
+      .join(' ')
+      .toLowerCase(),
+    start: word.index,
+  }));
+};
+
+const labelStart = (attribute: Attribute, phrases: TypedPhrase[]) => {
+  if (phrases.length === 0) return undefined;
+  const label = attributeLabel(attribute).toLowerCase();
+  return phrases.find((phrase) => label.startsWith(phrase.text))?.start;
+};
 
 const targetName = (
   code: string,
@@ -84,6 +141,7 @@ const targetName = (
 const fieldSuggestions = (
   schema: QuerySchema,
   context: Extract<QueryCursorContext, { kind: 'field' }>,
+  phrases: TypedPhrase[],
   blueprintNames: Map<string, string>,
 ): Omit<QuerySuggestionResult, 'context'> => {
   const depth = context.path.length;
@@ -130,6 +188,7 @@ const fieldSuggestions = (
         code: attribute.code,
         insert: attribute.code + relationshipPathSeparator,
         attribute,
+        replaceStart: labelStart(attribute, phrases),
         target: targets
           .map((code) => targetName(code, blueprintNames))
           .join(', '),
@@ -143,6 +202,7 @@ const fieldSuggestions = (
         code: attribute.code,
         insert: attribute.code + querySelectorSeparator,
         attribute,
+        replaceStart: labelStart(attribute, phrases),
       });
     }
   }
@@ -153,10 +213,12 @@ const fieldSuggestions = (
   });
   // The "all fields" row keeps its place: it matches the path, not `partial`.
   const [first, ...rest] = suggestions;
+  const rankOf = (suggestion: QuerySuggestion) =>
+    suggestionRank(suggestion, context.partial);
   const ranked =
     first?.kind === 'allFields'
-      ? [first, ...byRank(rest, context.partial)]
-      : byRank(suggestions, context.partial);
+      ? [first, ...byRank(rest, rankOf)]
+      : byRank(suggestions, rankOf);
   return {
     suggestions: ranked
       .slice(0, maximumQuerySuggestions)
@@ -187,7 +249,7 @@ const valueSuggestions = (
       code: value,
       insert: `${value} `,
     })),
-    context.partial,
+    (value) => rank(value.code, context.partial),
   ).filter((suggestion) => suggestion.code !== context.partial);
 };
 
@@ -207,7 +269,15 @@ export const querySuggestions = (
       valueType: attribute?.value_type,
     };
   }
-  return { context, ...fieldSuggestions(schema, context, blueprintNames) };
+  return {
+    context,
+    ...fieldSuggestions(
+      schema,
+      context,
+      typedPhrases(query, context),
+      blueprintNames,
+    ),
+  };
 };
 
 /** Inserts a suggestion, returning the new query and caret position. */
@@ -220,7 +290,8 @@ export const applyQuerySuggestion = (
     suggestion.kind === 'allFields'
       ? // Replace `rel.partial` with `rel:`.
         context.replaceStart - suggestion.code.length - 1
-      : context.replaceStart;
+      : (('attribute' in suggestion ? suggestion.replaceStart : undefined) ??
+        context.replaceStart);
   let end = context.replaceEnd;
   const last = suggestion.insert.at(-1);
   // Do not duplicate a separator that already follows the replaced text.

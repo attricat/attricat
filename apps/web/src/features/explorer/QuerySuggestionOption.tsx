@@ -30,6 +30,14 @@ const suggestionIcon = (suggestion: QuerySuggestion): LucideIcon => {
   }
 };
 
+/** The field's label, unless it only repeats the code the row already shows. */
+const distinctLabel = (suggestion: QuerySuggestion) => {
+  if (!('attribute' in suggestion)) return undefined;
+  const label = attributeLabel(suggestion.attribute);
+  const codeLabel = attributeLabel({ code: suggestion.attribute.code });
+  return label.toLowerCase() === codeLabel.toLowerCase() ? undefined : label;
+};
+
 /** One completion in the query input's suggestion list. */
 export const QuerySuggestionOption = ({
   active,
@@ -83,6 +91,7 @@ export const QuerySuggestionOption = ({
         : undefined;
   const description = describe(suggestion);
   const type = typeLabel(suggestion);
+  const label = distinctLabel(suggestion);
   return (
     <Box
       aria-selected={active}
@@ -135,6 +144,16 @@ export const QuerySuggestionOption = ({
                   field: suggestion.code,
                 })
               : suggestion.code}
+            {label && (
+              <Typography
+                color="textSecondary"
+                component="span"
+                sx={{ ml: 2 }}
+                variant="body2"
+              >
+                {label}
+              </Typography>
+            )}
           </Typography>
           {type && (
             <Typography

@@ -446,6 +446,7 @@ const productSchema = {
     { code: 'sku', value_type: 'string', name: 'SKU' },
     { code: 'title', value_type: 'string' },
     { code: 'width_mm', value_type: 'number' },
+    { code: 'ean', value_type: 'string', name: 'Barcode number' },
   ],
   table_path_attributes: [],
 } satisfies BlueprintWithAttributes;
@@ -482,6 +483,19 @@ describe('ExplorerSearchForm query autocomplete', () => {
     await user.keyboard('{Tab}');
     expect((input as HTMLInputElement).value).toBe('sku:');
     expect(screen.getByText(/Type a value to find in sku/)).toBeTruthy();
+  });
+
+  it('finds a field by its label and shows both', async () => {
+    const user = userEvent.setup();
+    renderQuery();
+    const input = screen.getByRole('combobox', { name: 'Query' });
+
+    await user.type(input, 'barcode nu');
+    const option = screen.getByRole('option', { name: /^ean/ });
+    expect(option.textContent).toContain('Barcode number');
+
+    await user.keyboard('{Tab}');
+    expect((input as HTMLInputElement).value).toBe('ean:');
   });
 
   it('shows the comparison forms for a number field', async () => {

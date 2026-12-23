@@ -280,6 +280,52 @@ describe('applyQuerySuggestion', () => {
   });
 });
 
+describe('suggestions by label', () => {
+  const labelled: QuerySchema = {
+    blueprint: { code: 'product', name: 'Product' },
+    attributes: [
+      { ...scalar('ean'), name: 'Barcode' },
+      { ...scalar('origin'), name: 'Country of origin' },
+      { ...relationship('maker', 'brand'), name: 'Manufacturer' },
+      scalar('bar'),
+    ],
+    targets: new Map([['brand', [{ ...scalar('title'), name: 'Full name' }]]]),
+  };
+  const suggest = (query: string) =>
+    querySuggestions(labelled, query, query.length, names);
+  const codes = (query: string) =>
+    suggest(query).suggestions.map((suggestion) => suggestion.code);
+  const accept = (query: string) => {
+    const { context, suggestions } = suggest(query);
+    return applyQuerySuggestion(query, context, suggestions[0]).query;
+  };
+
+  it('finds fields and relationships by label or code', () => {
+    expect(codes('BARC')).toEqual(['ean']);
+    expect(codes('ean')).toEqual(['ean']);
+    expect(codes('manu')).toEqual(['maker']);
+    expect(codes('maker.full')).toEqual(['maker.title']);
+  });
+
+  it('ranks an exact code before a label that starts with it', () => {
+    expect(codes('bar')).toEqual(['bar', 'ean']);
+  });
+
+  it('inserts the code in place of the typed label', () => {
+    expect(accept('linen barc')).toBe('linen ean:');
+    expect(accept('manu')).toBe('maker.');
+  });
+
+  it('replaces every typed word of a label', () => {
+    expect(accept('linen country of or')).toBe('linen origin:');
+    expect(accept('ean:country of')).toBe('ean:country origin:');
+  });
+
+  it('keeps earlier words that are not part of the label', () => {
+    expect(accept('linen country')).toBe('linen origin:');
+  });
+});
+
 describe('queryTargetCodes', () => {
   it('lists the targets every typed path walks through', () => {
     expect(
