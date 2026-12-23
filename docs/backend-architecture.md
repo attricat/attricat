@@ -181,6 +181,19 @@ one that does not:
   `/things/by-code/{code}`. A resource is created under its parent and then
   addressed at the top level by its own ID, as operation runs are. An action
   that is not a plain create, update or delete is `POST .../{verb}`.
+- **Versions.** A route's version travels in the `Attricat-Api-Version`
+  request header, never in the path, so a URL stays the same for the life of
+  the resource. A version is the date the change was made, as `YYYY-MM-DD`,
+  and belongs to one route: changing one route does not move the others.
+  Every route has a single version today, so no route reads the header yet
+  and clients need not send it. Add it with the first breaking change to a
+  released route: keep the old shape as the version a request without the
+  header gets, so existing clients keep working, serve the new shape to
+  requests that name the new date, and answer an unknown version with an
+  `ErrorCode`. Describe the header in `REQUEST_HEADERS` with the accepted
+  dates, and publish one API description per version rather than several
+  shapes in one operation. A change that only adds an optional field, a
+  route or an enum value a client may ignore needs no new version.
 - **Statuses.** `200` with the resource; `201` with the created resource;
   `202` with the run to follow when the work continues in the background;
   `204` only when there is nothing to return. Failures use `ApiError` and an
