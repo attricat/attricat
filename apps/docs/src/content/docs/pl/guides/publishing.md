@@ -15,17 +15,17 @@ Włączenie kanału wymaga uprawnienia `contexts.write`.
 
 ## Opublikuj rekord
 
-Na stronie rekordu ikona globu na pasku narzędzi pokazuje stan publikacji rekordu w wybranym kontekście. Jej podpowiedź mówi **Opublikowano** lub **Nieopublikowano** oraz kto i kiedy opublikował rekord. Jeśli wybrany kontekst nie jest kanałem, podpowiedź mówi **To nie jest kanał eksportu**. Przełącz karty kontekstów w sekcji **Dane**, aby zobaczyć inny kanał.
+Na stronie rekordu ikona globu na pasku narzędzi pokazuje stan publikacji rekordu w wybranym kontekście. Jej podpowiedź mówi **Opublikowano**, **Nieopublikowano** lub **Zmieniono od zatwierdzenia** oraz kto i kiedy opublikował rekord. Jeśli wybrany kontekst nie jest kanałem, podpowiedź mówi **To nie jest kanał eksportu**. Przełącz karty kontekstów w sekcji **Dane**, aby zobaczyć inny kanał.
 
 Publikuj z menu **Akcje** rekordu:
 
 - **Opublikuj** zatwierdza rekord dla wybranego kanału. Gdy rekord jest już w nim opublikowany, pozycja nazywa się **Opublikuj ponownie**.
 - **Opublikuj we wszystkich kanałach** zatwierdza go jednocześnie dla każdego włączonego kanału.
-- **Cofnij publikację** wycofuje zatwierdzenie dla wybranego kanału. Pojawia się tylko wtedy, gdy rekord jest w nim opublikowany.
+- **Cofnij publikację** wycofuje zatwierdzenie dla wybranego kanału. Pojawia się, gdy rekord jest w nim opublikowany lub był, dopóki zmiana nie wycofała zatwierdzenia.
 
-Gdy edycja wycofa zatwierdzenie, stan znów to **Nieopublikowano**, więc menu oferuje **Opublikuj**.
+Gdy zmiana rekordu lub jego kontekstu wycofa zatwierdzenie, stan to **Zmieniono od zatwierdzenia**. **Opublikuj** zatwierdza zmiany. **Cofnij publikację** każe eksporterom wycofać wersję, którą mogą nadal pokazywać; zobacz [Eksporty](#eksporty).
 
-W **Przeglądarce rekordów** wybierz kanał jako kontekst, aby zobaczyć kolumnę **Publikacja (*kontekst*)**. Posortuj ją, aby przenieść nieopublikowane rekordy na górę. Menu wiersza oferuje wtedy także **Opublikuj**, a dla opublikowanego rekordu **Cofnij publikację**.
+W **Przeglądarce rekordów** wybierz kanał jako kontekst, aby zobaczyć kolumnę **Publikacja (*kontekst*)**. Posortuj ją, aby przenieść nieopublikowane rekordy na górę. Menu wiersza oferuje wtedy także **Opublikuj**, a gdy publikację rekordu można cofnąć, także **Cofnij publikację**.
 
 Publikowanie wymaga uprawnienia `records.publish`. Mają je role właściciela i administratora; edytorzy go nie mają.
 
@@ -82,4 +82,4 @@ Zaufana edycja nadal musi przejść [kontrole publikacji](#wymagaj-kontroli-prze
 
 Zadania eksportu konektora zadeklarowane w schemacie uruchamiają się raz dla każdego włączonego kanału i obejmują tylko rekordy opublikowane w tym kanale w chwili odczytu każdej strony. Rekord, którego publikację cofnięto w trakcie eksportu, nie trafia do kolejnych stron. Danych już wysłanych do systemu zewnętrznego nie można wycofać. Zobacz [Zadania konektorów](/pl/reference/blueprint/#zadania-konektorów).
 
-Eksportery do marketplace'ów i sklepów internetowych mogą też wycofać rekord z miejsca docelowego po cofnięciu jego publikacji lub usunięciu. Stan eksportu każdego rekordu widać na jego [karcie Eksporty](/pl/guides/records/#eksporty).
+Eksportery do marketplace'ów i sklepów internetowych mogą też wycofać rekord z miejsca docelowego po cofnięciu jego publikacji lub usunięciu. Gdy publikację cofnęła zmiana rekordu lub jego kontekstu, eksporter może zamiast tego pozostawić ostatnią zatwierdzoną wersję, dopóki ktoś nie opublikuje rekordu ponownie; zależy to od rozszerzenia. Aby wycofać taką pozycję, wybierz **Cofnij publikację** albo usuń rekord. Stan eksportu każdego rekordu widać na jego [karcie Eksporty](/pl/guides/records/#eksporty).

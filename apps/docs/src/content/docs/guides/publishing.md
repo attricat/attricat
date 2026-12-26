@@ -15,17 +15,17 @@ Enabling a channel needs `contexts.write`.
 
 ## Publish a record
 
-On the record page, a globe icon in the toolbar shows the record's publication status in the selected context. Its tooltip says **Published** or **Not published**, and who published the record and when. If the selected context is not a channel, it says **Not an export channel**. Switch the context tabs under **Data** to see another channel.
+On the record page, a globe icon in the toolbar shows the record's publication status in the selected context. Its tooltip says **Published**, **Not published** or **Changed since approval**, and who published the record and when. If the selected context is not a channel, it says **Not an export channel**. Switch the context tabs under **Data** to see another channel.
 
 Publish from the record's **Actions** menu:
 
 - **Publish** approves the record for the selected channel. When the record is already published there, the item reads **Republish**.
 - **Publish to all channels** approves it for every enabled channel at once.
-- **Unpublish** withdraws the approval for the selected channel. It appears only when the record is published there.
+- **Unpublish** withdraws the approval for the selected channel. It appears when the record is published there, or was until a change withdrew the approval.
 
-After an edit withdraws the approval, the status is **Not published** again, so the menu offers **Publish**.
+After a change to the record or its context withdraws the approval, the status is **Changed since approval**. **Publish** approves the changes. **Unpublish** tells exporters to take down the version they may still show; see [Exports](#exports).
 
-In the Explorer, select a channel as the context to get a **Publication (*context*)** column. Sort it to bring unpublished records to the top. The row menu then also offers **Publish** and, for a published record, **Unpublish**.
+In the Explorer, select a channel as the context to get a **Publication (*context*)** column. Sort it to bring unpublished records to the top. The row menu then also offers **Publish** and, where the record can be unpublished, **Unpublish**.
 
 Publishing needs `records.publish`. The owner and admin roles have it; editors do not.
 
@@ -82,4 +82,4 @@ A retained edit still has to pass each channel's [publication checks](#require-c
 
 Connector export jobs declared on a blueprint run once per enabled channel and include only records published to that channel at the time each page is read. A record unpublished during an export drops out of the pages that follow. Data already sent to an external system cannot be recalled. See [Connector jobs](/reference/blueprint/#connector-jobs).
 
-Marketplace and storefront exporters can also withdraw a record from the destination after it is unpublished or deleted. Each record's export status is on its [Exports tab](/guides/records/#exports).
+Marketplace and storefront exporters can also withdraw a record from the destination after it is unpublished or deleted. When a change to the record or its context withdrew the approval, an exporter can instead leave the last approved version live until someone publishes the record again; whether it does depends on the extension. To take such an item down, choose **Unpublish**, or delete the record. Each record's export status is on its [Exports tab](/guides/records/#exports).

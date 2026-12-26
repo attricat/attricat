@@ -406,6 +406,11 @@ pub struct RecordPublicationStatus {
     pub published_by_user_id: Option<Uuid>,
     /// The publisher's name or, without one, email, for people to read.
     pub published_by_name: Option<String>,
+    /// Why the approval ended, when the record was published here before:
+    /// `manual`, `record_changed`, `checks_failed` or `context_changed`.
+    /// After `record_changed` and `context_changed` it can still be
+    /// unpublished, since a destination may show the last approved version.
+    pub withdrawn_reason: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]

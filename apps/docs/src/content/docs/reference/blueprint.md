@@ -1222,7 +1222,7 @@ connector_jobs:
     operation_id: export
     connection: shop-eu
     trigger:
-      events: [record.updated.v1, record.published.v1]
+      events: [record.published.v1, record.unpublished.v1]
       debounce_seconds: 30
     input: {}
 ```

@@ -111,8 +111,13 @@ predicate:
     { ...scalar('summary', 'Now complete'), context_id: root.id },
   ]);
   await openRecordInContext(page, record.id, channel.code);
-  await expect(publicationStatus(page, 'Not published')).toBeVisible();
+  await expect(publicationStatus(page, 'Changed since approval')).toBeVisible();
   await expect(page.getByText('Not ready', { exact: true })).toBeHidden();
+  // An exporter may have kept the approved version live, so the record can
+  // still be unpublished although the edit already withdrew its approval.
+  await page.getByRole('button', { name: 'Actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Unpublish', exact: true }).click();
+  await expect(publicationStatus(page, 'Not published')).toBeVisible();
   await publishFromMenu(page);
   await expect(publicationStatus(page, 'Published')).toBeVisible();
 

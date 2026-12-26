@@ -314,7 +314,11 @@ Publication is per channel/context approval metadata separate from mutable recor
 values. A `publication_channels` row explicitly designates a context as exportable;
 not every context is a channel. `record_channel_publications` holds one row for a
 record/context pair with nullable `published_at` and `published_by_user_id` fields.
-A populated pair is published; a null pair is not published.
+A populated pair is published; a null pair is not published, and
+`withdrawn_reason` then says why the approval ended (null for approvals that ended
+before the column existed). After `record_changed` and `context_changed` a person can
+still unpublish the record, because an exporter may have kept the approved version
+live.
 
 Publishing records the current actor and timestamp. Record-content changes withdraw
 approval in every channel by clearing those fields, unless the record's pinned

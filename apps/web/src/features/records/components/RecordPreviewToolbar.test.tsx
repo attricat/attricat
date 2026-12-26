@@ -164,6 +164,45 @@ describe('RecordPreviewToolbar readiness', () => {
     expect(screen.queryByText('Not published')).toBeNull();
   });
 
+  it('offers to unpublish a record whose approval an edit withdrew', async () => {
+    const unpublish = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RecordPreviewToolbar
+          canAskAgent
+          canCreate
+          canDelete={false}
+          canPublish
+          canWrite
+          loaded={false}
+          onDelete={vi.fn()}
+          onOpenAgent={vi.fn()}
+          publications={publications({
+            publication: {
+              context_id: storefront,
+              context_code: 'storefront',
+              status: 'not_published',
+              published_at: null,
+              published_by_user_id: null,
+              withdrawn_reason: 'record_changed',
+            },
+            unpublish,
+          })}
+          recordId="123e4567-e89b-12d3-a456-426614174001"
+        />
+      </QueryClientProvider>,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Changed since approval' }),
+    ).toBeTruthy();
+    const menu = openPublicationMenu();
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Publish' }),
+    ).toBeTruthy();
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Unpublish' }));
+    expect(unpublish).toHaveBeenCalledOnce();
+  });
+
   it('allows publishing a ready record', () => {
     const { onPublish } = renderToolbar({
       ...notReady,

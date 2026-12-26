@@ -22,6 +22,7 @@ use super::{
     AttricatRepository, ExtensionAttricatPageRequest, RepositoryError,
     record_values::resolve_on_path,
 };
+use crate::domain_events::UNPUBLISHED_RECORD_DELETED;
 use crate::model::{Attribute, AttributeValue, Record};
 use crate::persistence_rows::{Db, IntoDomain};
 
@@ -447,7 +448,9 @@ impl AttricatRepository {
     /// Records of `blueprint_id` withdrawn from `channel_id` (unpublished and
     /// still unpublished) or deleted since the cursor, in event order. A run
     /// `selection` (its records and run ID) reads each selected record's
-    /// latest withdrawal instead, in record order.
+    /// latest withdrawal instead, in record order. `reason` is `unpublished` or
+    /// `deleted`; `cause` is the event's own reason, which tells a person's
+    /// unpublish from an edit that only withdrew the approval.
     pub async fn extension_withdrawn_records(
         &self,
         blueprint_id: Uuid,
@@ -566,9 +569,12 @@ impl AttricatRepository {
         let mut last = after_sequence;
         for (sequence, event_type, record_id, occurred_at, cause) in &events {
             last = *sequence;
-            let reason = if event_type == "record.deleted.v1"
-                || cause.as_deref() == Some("record_deleted")
-            {
+            let cause = if event_type == "record.deleted.v1" {
+                Some(UNPUBLISHED_RECORD_DELETED)
+            } else {
+                cause.as_deref()
+            };
+            let reason = if cause == Some(UNPUBLISHED_RECORD_DELETED) {
                 "deleted"
             } else if republished.contains(record_id) {
                 continue;
@@ -578,6 +584,7 @@ impl AttricatRepository {
             items.push(json!({
                 "record_id": record_id,
                 "reason": reason,
+                "cause": cause,
                 "record_revision": sequence,
                 "occurred_at": occurred_at,
             }));

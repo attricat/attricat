@@ -16046,6 +16046,7 @@
           "Contexts and publication"
         ],
         "summary": "Unpublish a record from a channel",
+        "description": "Takes `{\"context_id\": \"…\"}`. Also works after a change to the record or its context ended the approval (`withdrawn_reason` is `record_changed` or `context_changed`), so exporters take down a version they kept live. `404` when there is nothing to unpublish.",
         "operationId": "post_records_record_id_publications_unpublish",
         "parameters": [
           {
@@ -36958,6 +36959,13 @@
           },
           "published_by_name": {
             "description": "The publisher's name or, without one, email, for people to read.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "withdrawn_reason": {
+            "description": "Why the approval ended, when the record was published here before:\n`manual`, `record_changed`, `checks_failed` or `context_changed`.\nAfter `record_changed` and `context_changed` it can still be\nunpublished, since a destination may show the last approved version.",
             "type": [
               "string",
               "null"

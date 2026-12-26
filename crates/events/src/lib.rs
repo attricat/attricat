@@ -188,14 +188,31 @@ pub struct BlueprintRevisionV1 {
     pub version: i64,
 }
 
+/// Why a `record.unpublished.v1` event withdrew a channel's approval: a person
+/// unpublished the record.
+pub const UNPUBLISHED_MANUAL: &str = "manual";
+/// A record edit withdrew every publication.
+pub const UNPUBLISHED_RECORD_CHANGED: &str = "record_changed";
+/// A retained edit left the record failing the channel's checks.
+pub const UNPUBLISHED_CHECKS_FAILED: &str = "checks_failed";
+/// The channel's context was changed or deleted.
+pub const UNPUBLISHED_CONTEXT_CHANGED: &str = "context_changed";
+/// The record was deleted.
+pub const UNPUBLISHED_RECORD_DELETED: &str = "record_deleted";
+/// Reasons that end an approval without anyone deciding to take the record
+/// down. An exporter may keep the last approved version live after them, so
+/// the record can still be unpublished.
+pub const APPROVAL_LAPSED_REASONS: [&str; 2] =
+    [UNPUBLISHED_RECORD_CHANGED, UNPUBLISHED_CONTEXT_CHANGED];
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct RecordPublicationV1 {
     pub record_id: Uuid,
     pub context_id: Uuid,
     pub published_at: Option<DateTime<Utc>>,
     pub published_by_user_id: Option<Uuid>,
-    /// `manual` identifies an explicit unpublish; other values identify the
-    /// mutation that automatically withdrew publication approval.
+    /// Why a `record.unpublished.v1` withdrew the approval: one of the
+    /// `UNPUBLISHED_*` reasons.
     pub reason: Option<String>,
 }
 

@@ -104,17 +104,8 @@ impl AttricatRepository {
         self.ensure_record_deletable(transaction, &record).await?;
         self.ensure_owners_unlocked(transaction, record_id).await?;
         self.ensure_movement_deletable(transaction, &record).await?;
-        // Withdraw live publications through the shared helper so consumers
-        // receive `record.unpublished`, then drop the record's rows.
-        self.clear_record_publications(transaction, record_id, "record_deleted")
+        self.close_record_publications(transaction, record_id)
             .await?;
-        sqlx::query(
-            "DELETE FROM record_channel_publications WHERE workspace_id = $1 AND record_id = $2",
-        )
-        .bind(self.workspace_id.0)
-        .bind(record_id)
-        .execute(&mut **transaction)
-        .await?;
         let result = sqlx::query(
             "UPDATE records SET deleted_at = now(), updated_at = now() WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL",
         )
