@@ -173,7 +173,13 @@ impl AttricatRepository {
                 self.ensure_new_targets_readable(&mut transaction, &targets, &current)
                     .await?;
             }
-            self.validate_relationship_targets(&mut transaction, &targets, &target_blueprint_codes)
+            // A link may be removed after the record it points at was deleted.
+            let checked = if replace {
+                targets.clone()
+            } else {
+                targets.difference(&current).copied().collect()
+            };
+            self.validate_relationship_targets(&mut transaction, &checked, &target_blueprint_codes)
                 .await?;
             let removals: Vec<_> = if replace {
                 current.difference(&targets).copied().collect()
