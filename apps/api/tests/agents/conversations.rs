@@ -202,6 +202,16 @@ async fn conversation_search_paginates_and_manual_titles_win(pool: PgPool) {
         .await
         .unwrap();
     let client = authenticated_client();
+    // The limit counts characters, so letters of several bytes take one each.
+    for (length, status) in [(120, 200), (121, 422)] {
+        let response = client
+            .get(format!("{base_url}/agent/conversations/search"))
+            .query(&[("q", "ż".repeat(length))])
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), status, "{length} characters");
+    }
     let first: Value = client
         .get(format!("{base_url}/agent/conversations/search?q=review"))
         .send()
