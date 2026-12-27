@@ -360,12 +360,13 @@ pub(crate) fn physical_blueprint_code(
         .ok_or_else(|| SolutionPackError::Invalid(format!("blueprint code '{code}' is not mapped")))
 }
 
-/// Sets a native definition's code and, for a rule, rewrites the blueprint
-/// codes its predicate names to the plan's physical codes.
+/// Sets a native definition's code and rewrites the blueprint codes that a
+/// rule's predicate or a workflow's event triggers name to the plan's
+/// physical codes.
 fn replace_codes(
     definition: &str,
     code: &str,
-    blueprints: Option<&BTreeMap<String, PlannedMapping>>,
+    blueprints: &BTreeMap<String, PlannedMapping>,
 ) -> Result<String, SolutionPackError> {
     let mut value: Value = attricat_yaml::from_str(definition)
         .map_err(|_| SolutionPackError::Invalid("validated definition is invalid".into()))?;
@@ -373,13 +374,28 @@ fn replace_codes(
         .as_object_mut()
         .expect("validated definition is a table");
     table.insert("code".into(), Value::String(code.to_owned()));
-    if let Some(blueprints) = blueprints
-        && let Some(predicate) = table.get_mut("predicate")
-    {
+    if let Some(predicate) = table.get_mut("predicate") {
         attricat_validation::predicate::visit_predicate_blueprint_codes(predicate, &mut |code| {
             *code = physical_blueprint_code(blueprints, code)?;
             Ok(())
         })?;
+    }
+    for trigger in table
+        .get_mut("triggers")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        for named in trigger
+            .get_mut("blueprints")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            if let Value::String(code) = named {
+                *code = physical_blueprint_code(blueprints, code)?;
+            }
+        }
     }
     attricat_yaml::to_string(&value)
         .map_err(|_| SolutionPackError::Invalid("validated definition is invalid".into()))
@@ -472,7 +488,7 @@ fn plan_rules(
         let enabled = rule.enabled && !enable_deferred;
         let normalized_payload = if action == PlanActionKind::Create {
             Some(serde_json::json!({
-                "definition": replace_codes(&rule.definition, &code, Some(input.blueprint_mappings))?,
+                "definition": replace_codes(&rule.definition, &code, input.blueprint_mappings)?,
                 "blueprint_id": blueprint.target_id,
                 "context_id": context.map(|context| context.target_id),
                 "enabled": enabled,
@@ -522,7 +538,13 @@ fn plan_workflows(
             .workflow(&resource.key)
             .expect("validated workflow");
         let code = physical_code(input.prefix, &resource.key)?;
-        let outcome = if input.seed.workflow_codes.contains(&code) {
+        let outcome = if !workflow
+            .referenced_blueprints
+            .iter()
+            .all(|key| input.blueprint_available(key))
+        {
+            (PlanActionKind::Blocked, "dependency_not_creatable")
+        } else if input.seed.workflow_codes.contains(&code) {
             (PlanActionKind::Conflict, "target_code_exists")
         } else {
             (PlanActionKind::Create, "target_absent")
@@ -530,7 +552,7 @@ fn plan_workflows(
         let (action, reason_code) = optional_outcome(resource.required, outcome);
         let normalized_payload = if action == PlanActionKind::Create {
             Some(serde_json::json!({
-                "definition": replace_codes(&workflow.definition, &code, None)?,
+                "definition": replace_codes(&workflow.definition, &code, input.blueprint_mappings)?,
                 "enabled": workflow.enabled,
             }))
         } else {
@@ -760,6 +782,25 @@ fn physical_search_state(
         }
         _ => {
             object.remove("context");
+        }
+    }
+    for list in ["attributeFilters", "relationshipFacets"] {
+        for entry in object
+            .get_mut(list)
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            if let Some(Value::String(field)) = entry.get_mut("field")
+                && let Some(source) = search.reverse_hops.get(field.as_str())
+                && let Some((_, rest)) = field.split_once(saved_search::FIELD_PATH_SEPARATOR)
+            {
+                *field = format!(
+                    "{}{}{rest}",
+                    blueprints[source].target_code,
+                    saved_search::FIELD_PATH_SEPARATOR
+                );
+            }
         }
     }
     if let Some(Value::Array(facets)) = object.get_mut("relationshipFacets") {

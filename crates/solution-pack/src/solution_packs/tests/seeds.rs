@@ -1171,6 +1171,52 @@ fn saved_search_state_is_validated_with_physical_codes_while_planning() {
 }
 
 #[test]
+fn workflow_triggers_name_blueprints_by_their_planned_codes() {
+    let source = std::str::from_utf8(REVIEW_WORKFLOW).unwrap().replace(
+        "  - type: manual\n",
+        "  - event_type: record.updated.v1\n    blueprints: [product, category]\n",
+    );
+    let path = "workflows/mark-reviewed.yaml";
+    let plan_with = |category_required: bool| {
+        let (mut manifest, mut files) = seed_manifest();
+        manifest["resources"]["workflows"][0]["sha256"] = json!(digest(source.as_bytes()));
+        for blueprint in manifest["resources"]["blueprints"].as_array_mut().unwrap() {
+            if blueprint["key"] == "blueprints/category" {
+                blueprint["required"] = json!(category_required);
+            }
+        }
+        files.retain(|(candidate, _)| *candidate != path);
+        files.push((path, source.as_bytes()));
+        let pack = ValidatedSolutionPack::from_tar_zst(&archive(&manifest, &files)).unwrap();
+        build_solution_pack_plan(
+            &pack,
+            "ecom",
+            BlueprintPublication::Publish,
+            &seed_workspace(SeedWorkspaceSnapshot::default()),
+        )
+        .unwrap()
+    };
+    let plan = plan_with(true);
+    let payload = action(&plan, "workflows/mark-reviewed")
+        .normalized_payload
+        .as_ref()
+        .unwrap();
+    let compiled = attricat_workflow::compile(payload["definition"].as_str().unwrap()).unwrap();
+    let attricat_workflow::Trigger::Event { blueprints, .. } = &compiled.triggers[0] else {
+        panic!("expected an event trigger");
+    };
+    assert_eq!(blueprints, &["ecom_product", "ecom_category"]);
+
+    // The workspace refuses a trigger naming a blueprint it does not have.
+    let plan = plan_with(false);
+    let workflow = action(&plan, "workflows/mark-reviewed");
+    assert_eq!(
+        (workflow.action, workflow.reason_code),
+        (PlanActionKind::Blocked, "dependency_not_creatable")
+    );
+}
+
+#[test]
 fn saved_search_filters_may_reach_back_through_linking_blueprints() {
     // Categories link to products through `products`, so on products
     // `category.name` reaches back through the categories listing them.
@@ -1210,12 +1256,23 @@ fn saved_search_filters_may_reach_back_through_linking_blueprints() {
             &seed_workspace(SeedWorkspaceSnapshot::default()),
         )
         .unwrap();
-        Ok::<_, String>(action(&plan, "saved-searches/unnamed").action)
+        let search = action(&plan, "saved-searches/unnamed");
+        assert_eq!(search.action, PlanActionKind::Create);
+        Ok::<_, String>(search.normalized_payload.as_ref().unwrap()["state"].clone())
     };
+    // The linking blueprint is named by the code the plan gives it.
+    let planned = plan_with(state("category.name")).unwrap();
     assert_eq!(
-        plan_with(state("category.name")),
-        Ok(PlanActionKind::Create)
+        planned["attributeFilters"][0]["field"],
+        "ecom_category.name"
     );
+    assert_eq!(
+        planned["relationshipFacets"][0]["field"],
+        "ecom_category.products"
+    );
+    // A path through the blueprint's own relationship names no blueprint.
+    let planned = plan_with(state("categories.name")).unwrap();
+    assert_eq!(planned["attributeFilters"][0]["field"], "categories.name");
     // The blueprint's own relationship still comes first.
     let refused = plan_with(state("categories.missing")).unwrap_err();
     assert!(refused.contains("unknown attribute 'missing'"), "{refused}");
