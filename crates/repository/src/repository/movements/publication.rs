@@ -17,8 +17,10 @@ impl AttricatRepository {
                 .await?;
         }
         for attribute in &compiled.attributes {
-            self.validate_target_scope(transaction, attribute).await?;
-            self.validate_picker_filter(transaction, attribute).await?;
+            self.validate_target_scope(transaction, compiled, attribute)
+                .await?;
+            self.validate_picker_filter(transaction, compiled, attribute)
+                .await?;
         }
         self.validate_owned_records(transaction, compiled).await?;
         Ok(())
@@ -213,16 +215,7 @@ impl AttricatRepository {
         .bind(RevisionStatus::Published.as_str())
         .fetch_all(&mut **transaction)
         .await?;
-        let shapes: HashMap<&str, TargetAttributeShape> = target
-            .attributes
-            .iter()
-            .map(|attribute| {
-                (
-                    attribute.code.as_str(),
-                    TargetAttributeShape::from(attribute),
-                )
-            })
-            .collect();
+        let shapes = attribute_shapes(target);
         let shape = |code: &str| shapes.get(code).copied();
         let mut warnings = Vec::new();
         for owner in owners {
@@ -272,6 +265,7 @@ impl AttricatRepository {
     pub(super) async fn validate_picker_filter(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
+        compiled: &CompiledBlueprint,
         attribute: &EffectiveAttribute,
     ) -> Result<(), RepositoryError> {
         if attribute.picker_filter.is_empty() {
@@ -280,19 +274,17 @@ impl AttricatRepository {
         let Some(target_code) = picker_filter_target(attribute) else {
             return Ok(());
         };
-        let Some(target) = self.published_blueprint(transaction, target_code).await? else {
+        let Some(shapes) = self
+            .target_shapes(transaction, compiled, target_code)
+            .await?
+        else {
             return Ok(());
         };
         match picker_filter_problem(
             &attribute.code,
             &attribute.picker_filter,
             target_code,
-            |code| {
-                target
-                    .attributes
-                    .get(code)
-                    .and_then(ReferencedAttribute::shape)
-            },
+            |code| shapes.get(code).copied(),
         ) {
             Some(problem) => Err(RepositoryError::InvalidBlueprintDefinition(problem)),
             None => Ok(()),
@@ -486,6 +478,7 @@ impl AttricatRepository {
     pub(super) async fn validate_target_scope(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
+        compiled: &CompiledBlueprint,
         attribute: &EffectiveAttribute,
     ) -> Result<(), RepositoryError> {
         let Some(scope) = &attribute.target_scope else {
@@ -494,18 +487,42 @@ impl AttricatRepository {
         let Some(target_code) = target_scope_target(attribute) else {
             return Ok(());
         };
-        let Some(target) = self.published_blueprint(transaction, target_code).await? else {
+        let Some(shapes) = self
+            .target_shapes(transaction, compiled, target_code)
+            .await?
+        else {
             return Ok(());
         };
         match target_scope_problem(&attribute.code, scope, target_code, |code| {
-            target
-                .attributes
-                .get(code)
-                .and_then(ReferencedAttribute::shape)
+            shapes.get(code).copied()
         }) {
             Some(problem) => Err(RepositoryError::InvalidBlueprintDefinition(problem)),
             None => Ok(()),
         }
+    }
+
+    /// The attributes of `target_code` a relationship of `compiled` is checked
+    /// against: those about to be published when it targets its own blueprint,
+    /// otherwise the published ones. `None` when it has no published revision.
+    async fn target_shapes(
+        &self,
+        transaction: &mut Transaction<'_, Postgres>,
+        compiled: &CompiledBlueprint,
+        target_code: &str,
+    ) -> Result<Option<HashMap<String, TargetAttributeShape>>, RepositoryError> {
+        if target_code == compiled.code {
+            return Ok(Some(attribute_shapes(compiled)));
+        }
+        Ok(self
+            .published_blueprint(transaction, target_code)
+            .await?
+            .map(|target| {
+                target
+                    .attributes
+                    .into_iter()
+                    .filter_map(|(code, attribute)| Some((code, attribute.shape()?)))
+                    .collect()
+            }))
     }
 
     pub(super) async fn published_blueprint(
@@ -547,4 +564,18 @@ impl AttricatRepository {
             attributes,
         }))
     }
+}
+
+/// The attributes of a compiled revision by code.
+fn attribute_shapes(compiled: &CompiledBlueprint) -> HashMap<String, TargetAttributeShape> {
+    compiled
+        .attributes
+        .iter()
+        .map(|attribute| {
+            (
+                attribute.code.clone(),
+                TargetAttributeShape::from(attribute),
+            )
+        })
+        .collect()
 }
