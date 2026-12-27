@@ -166,15 +166,17 @@ fn stored_plans_without_attribute_filters_still_deserialize() {
 fn changed_attribute_matching_reads_fact_codes() {
     let payload =
         serde_json::json!({"facts":[{"attribute_code":"title"},{"attribute_code":"license"}]});
-    assert!(changed_attributes_match(&[], &payload));
-    assert!(changed_attributes_match(&["license".into()], &payload));
-    assert!(!changed_attributes_match(&["body".into()], &payload));
-    assert!(!changed_attributes_match(
+    assert!(changed_facts_match(&[], &[], &payload));
+    assert!(changed_facts_match(&["license".into()], &[], &payload));
+    assert!(!changed_facts_match(&["body".into()], &[], &payload));
+    assert!(!changed_facts_match(
         &["body".into()],
+        &[],
         &serde_json::json!({"facts":[]})
     ));
-    assert!(!changed_attributes_match(
+    assert!(!changed_facts_match(
         &["body".into()],
+        &[],
         &serde_json::json!({})
     ));
 }

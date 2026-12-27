@@ -22,20 +22,6 @@ const RECORD_AUDIT_CHANGES_SQL: &str = r#"SELECT c.audit_event_id, e.occurred_at
                ORDER BY e.occurred_at DESC, c.id DESC"#;
 
 impl AttricatRepository {
-    pub async fn record_audit_changes(
-        &self,
-        record_id: Uuid,
-    ) -> Result<Vec<RecordAuditChange>, RepositoryError> {
-        Ok(
-            sqlx::query_as::<_, Db<RecordAuditChange>>(RECORD_AUDIT_CHANGES_SQL)
-                .bind(record_id)
-                .bind(self.workspace_id.0)
-                .fetch_all(&self.pool)
-                .await?
-                .into_domain(),
-        )
-    }
-
     pub async fn record_audit_changes_page(
         &self,
         record_id: Uuid,

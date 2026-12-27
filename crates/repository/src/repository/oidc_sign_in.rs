@@ -104,16 +104,6 @@ fn email_matches_invitation(email: &str, invitee_email: &str) -> bool {
 
 impl AttricatRepository {
     /// Returns a copy whose next mutation is audited as `user_id` signing in
-    /// with `method`. A sign-in has no request context yet.
-    pub fn audited_as_sign_in(&self, user_id: Uuid, method: &str) -> Self {
-        self.clone().with_audit_context(user_audit_context(
-            SIGNED_IN_ACTION,
-            user_id,
-            json!({ "method": method }),
-        ))
-    }
-
-    /// Returns a copy whose next mutation is audited as `user_id` signing in
     /// with a password, naming the second step it passed, if any.
     pub fn audited_as_password_sign_in(
         &self,

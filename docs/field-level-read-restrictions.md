@@ -152,7 +152,7 @@ remain:
    and call it at the existing chokepoints:
    - value reads: `form_values`, `file_form_values`, `reusable_form_values`,
      `current_values`, `extension_attricat_values_at`, `value_history*` and
-     `record_audit_changes*`;
+     `record_audit_changes_page`;
    - projection reads: `get_record`, every `projections -> 'preview'` select in
      `record_search.rs`, `build_preview`/`resolved_preview`, and
      `display_label(s)` (redact before building the label).
