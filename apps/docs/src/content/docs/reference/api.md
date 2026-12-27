@@ -52,6 +52,7 @@ Public routes that need no credentials: `/health`, `/health/live`, `/health/read
 | `default_context_protected` | 422 | The default context cannot be changed or deleted. |
 | `default_context_only` | 422 | The attribute can only be written in the default context. |
 | `context_cycle` | 422 | A context cannot become its own descendant. |
+| `context_move_too_large` | 422 | The workspace has more records than a context move can check at once. `details.max` is the limit. |
 | `context_in_use` | 422 | A context with descendants, values, or extension runs cannot be deleted. |
 | `invalid_blueprint_definition` | 422 | The blueprint YAML does not compile. The message says why. |
 | `attribute_value_schema_mismatch` | 422 | A value fails its attribute's `value_schema`. |
@@ -113,6 +114,7 @@ Public routes that need no credentials: `/health`, `/health/live`, `/health/read
 | `transition_conditions_unmet` | 422 | A status transition's conditions are not met. |
 | `rule_violation` | 422 | The write leaves the record violating an enforcing rule. |
 | `publication_checks_failed` | 422 | A channel's required checks fail. `details.context` is the channel code. |
+| `bulk_publish_too_large` | 422 | The blueprint revision has more records than one request can publish. `details.max` is the limit. |
 | `invalid_rule_definition` | 422 | The rule YAML is invalid or does not fit the latest published revision of its blueprint. |
 | `blueprint_not_published` | 422 | The blueprint has no published revision yet, for example when creating a rule for it. |
 | `blueprint_archived` | 409 | The blueprint is archived: it takes no new records, and a new revision cannot relate to it or own its records. `details.blueprint` is its code. Restore it first. |

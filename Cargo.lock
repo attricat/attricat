@@ -758,6 +758,7 @@ dependencies = [
  "metrics",
  "reqwest",
  "rust-s3",
+ "rustls",
  "secrecy",
  "thiserror 2.0.21",
  "tokio",

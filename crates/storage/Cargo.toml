@@ -16,6 +16,8 @@ metrics.workspace = true
 # Supplies rust-s3's TLS.
 reqwest.workspace = true
 rust-s3.workspace = true
+# Names the TLS error behind a failed request.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 secrecy.workspace = true
 thiserror.workspace = true
 tokio.workspace = true

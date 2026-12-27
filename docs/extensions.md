@@ -1696,7 +1696,12 @@ cursor (for example in extension storage, per job and channel) to continue
 where the last run stopped. The feed ends at the committed end of the event
 log, and waits up to ten seconds for event writes in progress. Behind a
 longer write a page has no records but `more: true` and the same cursor, so
-the component calls again rather than take it for the end. Change-triggered
+the component calls again rather than take it for the end. `history_purged` is
+true when [retention](configuration.md) deleted events after the cursor's
+position, so withdrawals may be missing from the page; an exporter can then
+compare its mappings with its destination. The last page's cursor passes the
+deleted events, so finish that work before saving it: a later run is not told
+again. A first run, from an empty cursor, reports it too. Change-triggered
 jobs skip a tick instead when a write holds that boundary for more than two
 seconds.
 

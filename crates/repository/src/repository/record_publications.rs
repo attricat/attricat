@@ -20,6 +20,10 @@ const CHANNEL_SELECT: &str = "SELECT c.context_id, a.code AS context_code, c.ena
 /// JSON-schema errors reported per record and channel.
 const MAX_SCHEMA_VIOLATIONS: usize = 10;
 const MAX_REQUIRED_RULE_CODES: usize = 32;
+/// The most records one bulk publication covers. It locks them all and checks
+/// and publishes them in one transaction, so that either all or none of them
+/// are published.
+pub const MAX_BULK_PUBLISH_RECORDS: usize = 20_000;
 
 /// One predicate a channel requires before publication.
 struct GateCheck {
@@ -523,13 +527,19 @@ impl AttricatRepository {
         }
         super::record_commands::lock_record_writes(&mut tx, workspace_id, false).await?;
         let record_ids: Vec<Uuid> = sqlx::query_scalar(
-            "SELECT id FROM records WHERE workspace_id = $1 AND blueprint_id = $2 AND blueprint_version = $3 AND deleted_at IS NULL ORDER BY id FOR UPDATE",
+            "SELECT id FROM records WHERE workspace_id = $1 AND blueprint_id = $2 AND blueprint_version = $3 AND deleted_at IS NULL ORDER BY id LIMIT $4 FOR UPDATE",
         )
         .bind(workspace_id)
         .bind(blueprint_id)
         .bind(blueprint_version)
+        .bind(MAX_BULK_PUBLISH_RECORDS as i64 + 1)
         .fetch_all(&mut *tx)
         .await?;
+        if record_ids.len() > MAX_BULK_PUBLISH_RECORDS {
+            return Err(RepositoryError::BulkPublishTooLarge {
+                max: MAX_BULK_PUBLISH_RECORDS,
+            });
+        }
         let channel_ids: Vec<Uuid> = match context_id {
             Some(context_id) => vec![context_id],
             None => sqlx::query_scalar(

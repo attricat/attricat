@@ -1,7 +1,7 @@
 //! Process startup and shutdown shared by the API server and file worker.
 use std::sync::Arc;
 
-use crate::storage::{ObjectStore, S3ObjectStore, StorageConfig};
+use crate::storage::{ObjectStore, ObjectStoreError, S3ObjectStore, StorageConfig};
 
 /// Connects to the configured S3 bucket and fails startup when it cannot be
 /// reached, rather than at the first upload.
@@ -11,8 +11,13 @@ pub async fn ready_object_store(
     let store = Arc::new(
         S3ObjectStore::new(storage).map_err(|_| "object storage client could not be created")?,
     );
-    store.readiness().await.map_err(|_| {
-        "object storage readiness failed: cannot access the configured S3 bucket; check S3_ENDPOINT, S3_BUCKET, and credentials"
+    store.readiness().await.map_err(|error| match error {
+        ObjectStoreError::UntrustedCertificate => {
+            "object storage readiness failed: the TLS certificate of S3_ENDPOINT is not trusted; it must be valid for that host and issued by a public certificate authority"
+        }
+        _ => {
+            "object storage readiness failed: cannot access the configured S3 bucket; check S3_ENDPOINT, S3_BUCKET, and credentials"
+        }
     })?;
     Ok(store)
 }

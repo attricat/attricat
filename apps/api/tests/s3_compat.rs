@@ -4,7 +4,10 @@
 //! configuration and secrets as the API and file worker.
 use api::{
     config::Config,
-    storage::{ObjectStore, ObjectStoreError, S3ObjectStore, StoredObject, StoredObjectStream},
+    storage::{
+        ObjectStore, ObjectStoreError, S3ObjectStore, StorageConfig, StoredObject,
+        StoredObjectStream,
+    },
 };
 use futures_util::TryStreamExt;
 use sha2::{Digest, Sha256};
@@ -97,4 +100,30 @@ async fn collect(object: StoredObjectStream) -> Vec<u8> {
         })
         .await
         .expect("read streamed object")
+}
+
+/// A private certificate authority is not trusted, and startup says so rather
+/// than blaming the endpoint or the credentials.
+#[tokio::test]
+async fn readiness_names_an_untrusted_certificate() {
+    let address = crate::support::serve_private_tls(axum::Router::new()).await;
+    let config = StorageConfig::from_values(
+        |name| {
+            Some(match name {
+                "S3_ENDPOINT" => format!("https://localhost:{}", address.port()),
+                "S3_REGION" => "us-east-1".to_owned(),
+                "S3_BUCKET" => "attricat".to_owned(),
+                "S3_ACCESS_KEY_ID" => "test".to_owned(),
+                "S3_FORCE_PATH_STYLE" => "true".to_owned(),
+                _ => return None,
+            })
+        },
+        Some("test".to_owned().into()),
+    )
+    .unwrap();
+    let store = S3ObjectStore::new(config).unwrap();
+    assert!(matches!(
+        store.readiness().await,
+        Err(ObjectStoreError::UntrustedCertificate)
+    ));
 }

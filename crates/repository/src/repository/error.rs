@@ -202,6 +202,8 @@ pub enum RepositoryError {
     DefaultContextProtected,
     #[error("a context cannot be its own descendant")]
     ContextCycle,
+    #[error("a context cannot move in a workspace with more than {max} records")]
+    ContextMoveTooLarge { max: usize },
     #[error("a context with descendants, active values or active extension runs cannot be deleted")]
     ContextInUse,
     #[error("the workspace's last owner cannot be removed; transfer ownership first")]
@@ -695,6 +697,8 @@ pub enum RepositoryError {
     InvalidDomainEvent(#[from] crate::domain_events::EventContractError),
     #[error("publication context is not an enabled channel")]
     PublicationChannelDisabled,
+    #[error("a revision with more than {max} records cannot be published at once")]
+    BulkPublishTooLarge { max: usize },
     #[error("an authenticated user is required to publish a record")]
     PublicationActorRequired,
     #[error("requested token permissions are not available to the current user")]

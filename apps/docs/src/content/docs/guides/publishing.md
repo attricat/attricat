@@ -38,6 +38,8 @@ acli record publication publish-all <record-id>
 acli blueprint publish-records-all <blueprint-id> <version>
 ```
 
+The last command publishes every record of a blueprint revision at once, up to 20,000 records. A revision with more returns `422 bulk_publish_too_large` and nothing is published; publish its records individually.
+
 ## Require checks before publication
 
 A channel can refuse records that are not ready, for example a supplier portal that must never receive a product without an SKU or with an expired certificate. In **Manage → Exports**, set the channel's **Publication checks**: **Required rules** and **Require a valid record**. With the API:

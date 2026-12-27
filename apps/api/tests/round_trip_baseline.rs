@@ -121,7 +121,7 @@ impl Snapshot {
         let (sum, count) = self.per_operation.get(scope).copied()?;
         let (old_sum, old_count) = before.per_operation.get(scope).copied().unwrap_or_default();
         let operations = count - old_count;
-        (operations > 0.0).then(|| (sum - old_sum) / operations)
+        (operations > 0.0).then_some((sum - old_sum) / operations)
     }
 
     fn statements_since(&self, before: &Self) -> f64 {

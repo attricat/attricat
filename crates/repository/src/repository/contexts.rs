@@ -13,6 +13,11 @@ use super::{AttricatRepository, RepositoryError, validate_code};
 use crate::model::{AttributeContext, CreateAttributeContext, Record, UpdateAttributeContext};
 use attricat_domain::permissions::Permission;
 
+/// The most records a workspace may hold for a context to move to another
+/// parent. The move revalidates every record in one transaction that keeps all
+/// record writers waiting, and it has to finish within an HTTP request.
+pub const MAX_CONTEXT_MOVE_RECORDS: usize = 5_000;
+
 impl AttricatRepository {
     pub async fn create_context(
         &self,
@@ -215,8 +220,9 @@ impl AttricatRepository {
         }
         // A move changes values resolved under the destination too, so a
         // subtree grant on the moved context alone doesn't cover it.
+        let moves = current_parent_id != Some(input.parent_id);
         if let Some(actor) = self.authorization_actor
-            && current_parent_id != Some(input.parent_id)
+            && moves
             && !Self::principal_may_on(
                 &mut transaction,
                 actor,
@@ -238,26 +244,11 @@ impl AttricatRepository {
             .bind(id).bind(input.parent_id).bind(input.data).bind(self.workspace_id.0).fetch_optional(&mut *transaction).await?
             .ok_or(RepositoryError::ContextCycle)?
             .into_domain();
-        let records = query_as::<_, Db<Record>>("SELECT id, blueprint_id, blueprint_version, projections, system_tags, system_metadata, ('attricat.sample'=ANY(system_tags)) AS is_sample, created_at, updated_at, deleted_at FROM records WHERE workspace_id = $1 AND deleted_at IS NULL")
-            .bind(self.workspace_id.0)
-            .fetch_all(&mut *transaction).await?
-            .into_domain();
-        // Re-index whole families first: syncing records one at a time
-        // could collide with another record's still-stale row.
-        self.rebuild_context_unique_keys(&mut transaction, &key_families)
-            .await?;
-        // Reparenting is not an edit of any record: it is revalidated
-        // structurally, without transition enforcement or status effects.
-        for record in &records {
-            self.validate_record_schema_with(
-                &mut transaction,
-                record,
-                super::record_commands::Revalidation::Structural,
-            )
-            .await?;
+        // Editing only the metadata changes no resolved value.
+        if moves {
+            self.revalidate_after_context_move(&mut transaction, &key_families)
+                .await?;
         }
-        self.validate_workspace_hierarchies(&mut transaction)
-            .await?;
         let affected_contexts: Vec<Uuid> = sqlx::query_scalar(
             "WITH RECURSIVE descendants AS (SELECT id FROM attribute_contexts WHERE workspace_id = $1 AND id = $2 UNION ALL SELECT child.id FROM attribute_contexts child JOIN descendants parent ON child.parent_id = parent.id WHERE child.workspace_id = $1) SELECT id FROM descendants",
         )
@@ -275,6 +266,41 @@ impl AttricatRepository {
         )
         .await?;
         Ok(result)
+    }
+
+    /// Rebuilds the unique keys and checks every record against the moved
+    /// inheritance chain. Refuses a workspace with more than
+    /// [`MAX_CONTEXT_MOVE_RECORDS`] records before doing either.
+    async fn revalidate_after_context_move(
+        &self,
+        transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        key_families: &[Uuid],
+    ) -> Result<(), RepositoryError> {
+        let records = query_as::<_, Db<Record>>("SELECT id, blueprint_id, blueprint_version, projections, system_tags, system_metadata, ('attricat.sample'=ANY(system_tags)) AS is_sample, created_at, updated_at, deleted_at FROM records WHERE workspace_id = $1 AND deleted_at IS NULL LIMIT $2")
+            .bind(self.workspace_id.0)
+            .bind(MAX_CONTEXT_MOVE_RECORDS as i64 + 1)
+            .fetch_all(&mut **transaction).await?
+            .into_domain();
+        if records.len() > MAX_CONTEXT_MOVE_RECORDS {
+            return Err(RepositoryError::ContextMoveTooLarge {
+                max: MAX_CONTEXT_MOVE_RECORDS,
+            });
+        }
+        // Re-index whole families first: syncing records one at a time
+        // could collide with another record's still-stale row.
+        self.rebuild_context_unique_keys(transaction, key_families)
+            .await?;
+        // Reparenting is not an edit of any record: it is revalidated
+        // structurally, without transition enforcement or status effects.
+        for record in &records {
+            self.validate_record_schema_with(
+                transaction,
+                record,
+                super::record_commands::Revalidation::Structural,
+            )
+            .await?;
+        }
+        self.validate_workspace_hierarchies(transaction).await
     }
 
     pub async fn delete_context(&self, id: Uuid) -> Result<(), RepositoryError> {

@@ -931,9 +931,9 @@ async fn reserve_upload_keys(
 fn storage_error(error: ObjectStoreError) -> ApiError {
     tracing::error!(error = %error, "object storage operation failed");
     match error {
-        ObjectStoreError::Unavailable | ObjectStoreError::TimedOut(_) => {
-            ApiError::storage_unavailable()
-        }
+        ObjectStoreError::Unavailable
+        | ObjectStoreError::UntrustedCertificate
+        | ObjectStoreError::TimedOut(_) => ApiError::storage_unavailable(),
         // The record of the file exists but its bytes do not, as after
         // restoring a database without its bucket.
         ObjectStoreError::NotFound => ApiError::not_found("file content"),

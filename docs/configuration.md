@@ -84,7 +84,7 @@ or inaccessible configured bucket.
 | `TASK_WORKER_ID` | Random process UUID | API | Stable 1–128-byte identity for the supervised generic task worker. |
 | `TASK_WORKER_CONCURRENCY` | `8` | API | Positive maximum number of registered generic-task handlers running at once. |
 | `TASK_WORKER_POLL_MILLIS` | `250` | API | Positive idle delay for the generic task worker. |
-| `TASK_WORKER_SHUTDOWN_GRACE_SECONDS` | `30` | API | Positive bounded drain period; unfinished generic task leases are allowed to expire. |
+| `TASK_WORKER_SHUTDOWN_GRACE_SECONDS` | `30` | API | Positive bounded drain period; unfinished generic tasks return to the queue without spending a failure. |
 | `BLUEPRINT_MIGRATION_PAGE_SIZE` | `100` | API | Record migration candidate keyset page size; must be between 1 and 1000. |
 | `BLUEPRINT_MIGRATION_CONCURRENCY` | `4` | API | Maximum concurrent record attempts within one migration batch; must be between 1 and 64. |
 | `ATTRICAT_API_URL` | `http://127.0.0.1:3000/api` | Vite, CLI | API base URL, including `/api`. The web app's development proxy forwards `/api` to its origin. |
@@ -289,8 +289,8 @@ Invalid values stop startup. Day counts must be positive integers.
 Some data is never swept: agent conversations with their messages,
 attachments, runs and tool calls; record status transitions and approvals;
 file-reference history; extension annotation revisions; blueprint migration
-batches; and connector job definitions. These are user content, control
-evidence or definitions.
+batches; connector job definitions; and lexicon entries, which have no
+per-workspace limit. These are user content, control evidence or definitions.
 
 Each workspace's event scan is bounded by its slowest consumer's watermark and
 its newest event, so a lagging consumer only holds back its own workspace. A

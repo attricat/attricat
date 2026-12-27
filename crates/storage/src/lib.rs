@@ -166,6 +166,10 @@ pub enum ObjectStoreError {
     NotFound,
     #[error("object storage is unavailable")]
     Unavailable,
+    /// The endpoint's TLS certificate failed verification. Only the readiness
+    /// check tells it apart; other operations report `Unavailable`.
+    #[error("the object storage TLS certificate is not trusted")]
+    UntrustedCertificate,
     #[error("object storage {0} timed out")]
     TimedOut(&'static str),
     #[error("object storage {0} failed")]
@@ -445,6 +449,28 @@ const HTTP_NOT_FOUND: u16 = 404;
 /// The lowest status a provider answers when the fault is on its side.
 const HTTP_SERVER_ERROR: u16 = 500;
 
+/// Whether a request failed because the server's certificate was refused. The
+/// TLS error sits inside an [`std::io::Error`], whose `source` skips over it.
+fn is_certificate_error(error: &(dyn std::error::Error + 'static)) -> bool {
+    let mut current = Some(error);
+    while let Some(error) = current {
+        if matches!(
+            error.downcast_ref(),
+            Some(rustls::Error::InvalidCertificate(_))
+        ) {
+            return true;
+        }
+        current = match error
+            .downcast_ref::<std::io::Error>()
+            .and_then(std::io::Error::get_ref)
+        {
+            Some(inner) => Some(inner),
+            None => error.source(),
+        };
+    }
+    false
+}
+
 /// An outage is `Unavailable` whether the store hangs, refuses connections, or
 /// answers with a server error, so clients can tell they may retry.
 fn classify_error(error: S3Error, operation: &'static str) -> ObjectStoreError {
@@ -719,7 +745,14 @@ impl ObjectStore for S3ObjectStore {
         )
         .await
         .map_err(|_| ObjectStoreError::TimedOut(READINESS_OPERATION))
-        .and_then(|listed| listed.map_err(|_| ObjectStoreError::Operation(READINESS_OPERATION)));
+        .and_then(|listed| {
+            listed.map_err(|error| match error {
+                S3Error::Reqwest(error) if is_certificate_error(&error) => {
+                    ObjectStoreError::UntrustedCertificate
+                }
+                _ => ObjectStoreError::Operation(READINESS_OPERATION),
+            })
+        });
         record_readiness(result.is_ok());
         result.map(|_| ())
     }
