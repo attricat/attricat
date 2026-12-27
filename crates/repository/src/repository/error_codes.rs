@@ -1088,6 +1088,11 @@ impl RepositoryError {
                 Code::ServiceUnavailable,
                 "the change conflicted with another one; try again",
             ),
+            error @ Self::Database(_) if error.is_unstorable_text() => ErrorDescription::new(
+                Unprocessable,
+                Code::InvalidInput,
+                "text must not contain NUL characters",
+            ),
             Self::Database(_) => {
                 ErrorDescription::new(Internal, Code::InternalError, "database operation failed")
             }

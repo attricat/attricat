@@ -713,6 +713,10 @@ pub enum RepositoryError {
 
 /// PostgreSQL's `deadlock_detected`.
 const DEADLOCK_DETECTED: &str = "40P01";
+/// PostgreSQL's `character_not_in_repertoire`, for a NUL in a text value.
+const CHARACTER_NOT_IN_REPERTOIRE: &str = "22021";
+/// PostgreSQL's `untranslatable_character`, for a NUL inside a JSON value.
+const UNTRANSLATABLE_CHARACTER: &str = "22P05";
 
 impl RepositoryError {
     /// Whether the database aborted this transaction to break a deadlock, so
@@ -725,6 +729,16 @@ impl RepositoryError {
             Self::RecordBatchOperationFailed { source, .. } => source.is_deadlock(),
             _ => false,
         }
+    }
+
+    /// Whether the database refused text holding a character it cannot store.
+    /// Rust strings are valid UTF-8, so that is always a NUL.
+    pub(super) fn is_unstorable_text(&self) -> bool {
+        matches!(self, Self::Database(sqlx::Error::Database(error))
+        if matches!(
+            error.code().as_deref(),
+            Some(CHARACTER_NOT_IN_REPERTOIRE | UNTRANSLATABLE_CHARACTER)
+        ))
     }
 
     pub fn invalid_blueprint_definition(error: impl std::fmt::Display) -> Self {

@@ -479,3 +479,28 @@ async fn conversation_detail_reports_a_read_only_agent(pool: PgPool) {
     assert_eq!(detail["title"], json!("demo"));
     server.abort();
 }
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn text_the_database_cannot_store_is_the_callers_mistake(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    // Once in a text column, once inside stored JSON.
+    let title = client
+        .post(format!("{base_url}/agent/conversations"))
+        .json(&json!({"title": "a\0b"}))
+        .send()
+        .await
+        .unwrap();
+    let context = client
+        .post(format!("{base_url}/contexts"))
+        .json(&json!({"code": "nul_data", "data": {"note": "a\0b"}}))
+        .send()
+        .await
+        .unwrap();
+    for response in [title, context] {
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let body: Value = response.json().await.unwrap();
+        assert_eq!(body["error"]["code"], "invalid_input");
+    }
+    server.abort();
+}
