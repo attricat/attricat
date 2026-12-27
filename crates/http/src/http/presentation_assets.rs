@@ -104,6 +104,7 @@ pub(super) async fn content(
     .await
     .map_err(|error| match error {
         ObjectStoreError::Unavailable
+        | ObjectStoreError::UntrustedCertificate
         | ObjectStoreError::TimedOut(_)
         | ObjectStoreError::Operation(_) => ApiError::storage_unavailable(),
         ObjectStoreError::NotFound => {

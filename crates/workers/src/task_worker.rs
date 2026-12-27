@@ -21,7 +21,7 @@ use tokio::{sync::watch, task::JoinSet, time};
 use uuid::Uuid;
 
 use crate::{
-    repository::{ClaimedTask, SystemRepository, TaskError},
+    repository::{ClaimedTask, SystemRepository, TaskError, TaskLease},
     task_queue::{MAX_TASK_ERROR_CODE_BYTES, MAX_TASK_ERROR_MESSAGE_BYTES, TaskKind, TaskStatus},
 };
 
@@ -44,6 +44,8 @@ const HANDLER_FAILURE_BACKOFF_FACTOR: i32 = 4;
 /// How long a task waits to try again after its domain row could not be settled
 /// when its failure budget ran out.
 const EXHAUSTED_SETTLE_RETRY_DELAY: chrono::TimeDelta = chrono::TimeDelta::seconds(30);
+/// How long shutdown may take to hand interrupted tasks back to the queue.
+const SHUTDOWN_RELEASE_TIMEOUT: Duration = Duration::from_secs(5);
 /// The error code of a handler that panicked.
 const HANDLER_PANIC_CODE: &str = "handler_panic";
 /// The error code of a task whose leases kept expiring without it settling.
@@ -236,6 +238,9 @@ async fn run(
         tracing::warn!(%error, "could not prepare task claim fairness rows");
     }
     let mut running = JoinSet::new();
+    // The lease each running execution holds, to release it if shutdown
+    // interrupts the execution.
+    let mut leases_held: HashMap<tokio::task::Id, TaskLease> = HashMap::new();
     let mut stopping = false;
     let mut metrics_tick = time::interval(METRICS_INTERVAL);
     metrics_tick.set_missed_tick_behavior(time::MissedTickBehavior::Skip);
@@ -273,7 +278,12 @@ async fn run(
             counter!("attricat_tasks_total", "kind" => task.kind.as_str(), "outcome" => "claimed")
                 .increment(1);
             let task_repository = repository.clone();
-            running.spawn(execute(task_repository, handler, task));
+            let lease = TaskLease {
+                task_id: task.id,
+                lease_token: task.lease_token,
+            };
+            let execution = running.spawn(execute(task_repository, handler, task));
+            leases_held.insert(execution.id(), lease);
         }
         if claim_failed {
             // Keep the executor alive across transient database failures;
@@ -291,9 +301,16 @@ async fn run(
                 stopping = true;
                 tracing::info!(running = running.len(), "task worker stopped claiming; draining active tasks");
             }
-            joined = running.join_next(), if !running.is_empty() => {
-                if let Some(Err(error)) = joined {
-                    tracing::error!(error = %error, "task worker task panicked");
+            joined = running.join_next_with_id(), if !running.is_empty() => {
+                match joined {
+                    Some(Ok((id, ()))) => {
+                        leases_held.remove(&id);
+                    }
+                    Some(Err(error)) => {
+                        leases_held.remove(&error.id());
+                        tracing::error!(error = %error, "task worker task panicked");
+                    }
+                    None => {}
                 }
             }
             _ = metrics_tick.tick() => {
@@ -308,8 +325,9 @@ async fn run(
         }
     }
     // Handlers keep heartbeating during this bounded grace period. Tasks that
-    // do not complete are aborted and their token-fenced lease is allowed to
-    // expire; no unsafe acknowledgement is made during shutdown.
+    // do not complete are aborted and handed back to the queue without
+    // spending a failure: a restart says nothing about the task. A task whose
+    // release fails is reclaimed once its lease expires.
     if time::timeout(config.shutdown_grace, async {
         while running.join_next().await.is_some() {}
     })
@@ -318,10 +336,34 @@ async fn run(
     {
         tracing::warn!(
             remaining = running.len(),
-            "task worker drain deadline elapsed; allowing leases to expire"
+            "task worker drain deadline elapsed; returning unfinished tasks to the queue"
         );
         running.abort_all();
-        while running.join_next().await.is_some() {}
+        let mut interrupted = Vec::new();
+        while let Some(joined) = running.join_next_with_id().await {
+            if let Err(error) = joined
+                && error.is_cancelled()
+                && let Some(lease) = leases_held.remove(&error.id())
+            {
+                interrupted.push(lease);
+            }
+        }
+        match time::timeout(
+            SHUTDOWN_RELEASE_TIMEOUT,
+            repository.release_interrupted_tasks(&interrupted),
+        )
+        .await
+        {
+            Ok(Ok(released)) => {
+                tracing::info!(released, "returned interrupted tasks to the queue");
+            }
+            Ok(Err(error)) => {
+                tracing::warn!(%error, "could not release interrupted tasks; their leases will expire");
+            }
+            Err(_) => {
+                tracing::warn!("releasing interrupted tasks timed out; their leases will expire");
+            }
+        }
     }
     Ok(())
 }

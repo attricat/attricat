@@ -13666,6 +13666,7 @@
           "Contexts and publication"
         ],
         "summary": "Publish a revision's records to a channel",
+        "description": "A revision with more than 20,000 records returns `422 bulk_publish_too_large`.",
         "operationId": "post_blueprints_blueprint_id_versions_version_record_publications",
         "parameters": [
           {
@@ -13731,6 +13732,7 @@
           "Contexts and publication"
         ],
         "summary": "Publish a revision's records to every channel",
+        "description": "A revision with more than 20,000 records returns `422 bulk_publish_too_large`.",
         "operationId": "post_blueprints_blueprint_id_versions_version_record_publications_publish_all",
         "parameters": [
           {
@@ -14339,7 +14341,7 @@
           "Contexts and publication"
         ],
         "summary": "Update a context",
-        "description": "The default context cannot be changed (`422 default_context_protected`), and a context cannot become its own descendant (`422 context_cycle`).",
+        "description": "The default context cannot be changed (`422 default_context_protected`), and a context cannot become its own descendant (`422 context_cycle`). A workspace with more than 5,000 records cannot move a context to another parent (`422 context_move_too_large`).",
         "operationId": "put_contexts_context_id",
         "parameters": [
           {
@@ -20152,6 +20154,7 @@
           "blueprint_in_use",
           "blueprint_revision_unchanged",
           "bootstrap_workspace_protected",
+          "bulk_publish_too_large",
           "catalog_reset_not_confirmed",
           "cli_login_denied",
           "cli_login_expired",
@@ -20161,6 +20164,7 @@
           "conflict",
           "context_cycle",
           "context_in_use",
+          "context_move_too_large",
           "csrf_failed",
           "csv_duplicate_key",
           "csv_empty",

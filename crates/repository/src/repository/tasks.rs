@@ -112,6 +112,13 @@ pub struct ClaimedTask {
     pub causation_id: Option<Uuid>,
 }
 
+/// The lease one execution of a task holds.
+#[derive(Debug, Clone, Copy)]
+pub struct TaskLease {
+    pub task_id: Uuid,
+    pub lease_token: Uuid,
+}
+
 /// Payload-free diagnostic record. Operator surfaces must use this instead of
 /// `ClaimedTask`, so task envelopes cannot accidentally expose domain data.
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -381,6 +388,27 @@ impl<S: super::RepositoryScope> AttricatRepository<S> {
         let changed = sqlx::query("UPDATE tasks SET status = 'queued', available_at = $4, lease_owner = NULL, lease_token = NULL, lease_until = NULL, updated_at = now() WHERE id = $1 AND status = 'leased' AND lease_until > now() AND lease_owner = $2 AND lease_token = $3")
             .bind(task_id).bind(lease_owner).bind(lease_token).bind(available_at).execute(&self.pool).await?.rows_affected();
         lease_held(changed)
+    }
+
+    /// Returns tasks a stopping worker interrupted to the queue, due at once and
+    /// without spending a failure. A lease that was settled or reclaimed in the
+    /// meantime is left alone. Returns how many tasks were released.
+    pub async fn release_interrupted_tasks(&self, leases: &[TaskLease]) -> Result<u64, TaskError> {
+        if leases.is_empty() {
+            return Ok(0);
+        }
+        let (ids, tokens): (Vec<Uuid>, Vec<Uuid>) = leases
+            .iter()
+            .map(|lease| (lease.task_id, lease.lease_token))
+            .unzip();
+        // no-workspace-filter: fenced by the ids and lease tokens of tasks this worker claimed
+        let released = sqlx::query("UPDATE tasks t SET status = 'queued', available_at = now(), lease_owner = NULL, lease_token = NULL, lease_until = NULL, updated_at = now() FROM UNNEST($1::uuid[], $2::uuid[]) AS held(task_id, lease_token) WHERE t.id = held.task_id AND t.status = 'leased' AND t.lease_token = held.lease_token")
+            .bind(&ids)
+            .bind(&tokens)
+            .execute(&self.pool)
+            .await?
+            .rows_affected();
+        Ok(released)
     }
 
     /// Records one failed attempt. Reaching the per-kind budget is terminal.

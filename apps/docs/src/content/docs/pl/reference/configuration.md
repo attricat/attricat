@@ -138,7 +138,7 @@ API uruchamia proces roboczy zadań dla wykonań agentów, reguł i przepływów
 | `TASK_WORKER_ID` | Losowy dla każdego procesu | Stała nazwa procesu roboczego zadań w tym procesie, od 1 do 128 bajtów. |
 | `TASK_WORKER_CONCURRENCY` | `8` | Liczba zadań uruchamianych przez ten proces jednocześnie. |
 | `TASK_WORKER_POLL_MILLIS` | `250` | Opóźnienie w stanie bezczynności między odpytaniami o nowe zadania. |
-| `TASK_WORKER_SHUTDOWN_GRACE_SECONDS` | `30` | Ile czasu przy zamykaniu mają uruchomione zadania na zakończenie. Niezakończone zadania są podejmowane ponownie po wygaśnięciu ich dzierżawy. |
+| `TASK_WORKER_SHUTDOWN_GRACE_SECONDS` | `30` | Ile czasu przy zamykaniu mają uruchomione zadania na zakończenie. Niezakończone zadania wracają do kolejki, a ponowne uruchomienie nie liczy się jako nieudana próba. |
 | `EVENT_DISPATCHER_LEASE_SECONDS` | `30` | Jak długo jedna próba dostarczenia utrzymuje dzierżawę. Krótsza dzierżawa zwiększa ryzyko podwójnego dostarczenia. |
 | `EVENT_DISPATCHER_RETRY_INITIAL_SECONDS` | `1` | Opóźnienie pierwszej ponownej próby po nieudanym dostarczeniu. Opóźnienia podwajają się po każdym niepowodzeniu. |
 | `EVENT_DISPATCHER_RETRY_MAX_SECONDS` | `60` | Górna granica opóźnienia ponownej próby. |
@@ -175,7 +175,7 @@ Co minutę API usuwa w małych partiach stare dane operacyjne: zakończoną prac
 | `AUDIT_EVENT_RETENTION_DAYS` | Nieustawione | Wpisy dziennika audytu. Bez ustawienia dziennik audytu jest przechowywany bezterminowo. |
 | `READ_NOTIFICATION_RETENTION_DAYS` | Nieustawione | Przeczytane powiadomienia. Nieprzeczytane nigdy nie są usuwane. Bez ustawienia są przechowywane bezterminowo. |
 
-Usuwane są też zakończone okna limitów logowania i resetowania hasła; nie wymagają ustawienia. To samo dotyczy stanu rozszerzeń: odrzucone i nieudane dostarczenia do rozszerzeń są usuwane po 30 dniach, publiczne linki do plików dzień po wygaśnięciu, niedokończone autoryzacje połączeń rozszerzeń w przeglądarce po wygaśnięciu, żądania ponowienia eksportu po 7 dniach, a ładunki webhooków zachowane przez rozszerzenia również po 7 dniach. Rozmowy z agentami, historia statusów i zatwierdzeń rekordów, historia migracji oraz definicje konektorów nigdy nie są usuwane przez czyszczenie.
+Usuwane są też zakończone okna limitów logowania i resetowania hasła; nie wymagają ustawienia. To samo dotyczy stanu rozszerzeń: odrzucone i nieudane dostarczenia do rozszerzeń są usuwane po 30 dniach, publiczne linki do plików dzień po wygaśnięciu, niedokończone autoryzacje połączeń rozszerzeń w przeglądarce po wygaśnięciu, żądania ponowienia eksportu po 7 dniach, a ładunki webhooków zachowane przez rozszerzenia również po 7 dniach. Rozmowy z agentami, historia statusów i zatwierdzeń rekordów, historia migracji, definicje konektorów oraz [tłumaczenia](/pl/builders/translations/) nigdy nie są usuwane przez czyszczenie.
 
 Liczby dni muszą być dodatnimi liczbami całkowitymi. Nieprawidłowa wartość przerywa start.
 
@@ -185,7 +185,7 @@ Attricat przechowuje przesłane pliki, wygenerowane warianty obrazów, artefakty
 
 | Zmienna | Opis |
 | --- | --- |
-| `S3_ENDPOINT` | Bezwzględny adres URL HTTP(S) usługi zgodnej z S3. |
+| `S3_ENDPOINT` | Bezwzględny adres URL HTTP(S) usługi zgodnej z S3. Certyfikat HTTPS musi pochodzić z publicznego urzędu certyfikacji; prywatny nie jest obsługiwany. |
 | `S3_REGION` | Region podpisywania. |
 | `S3_BUCKET` | Nazwa istniejącego zasobnika. W produkcji Attricat go nie tworzy. |
 | `S3_ACCESS_KEY_ID` | Identyfikator klucza dostępu. Jego klucz tajny to sekret `s3_secret_access_key`. |

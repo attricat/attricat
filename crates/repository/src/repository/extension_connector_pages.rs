@@ -582,6 +582,21 @@ impl AttricatRepository {
                 "occurred_at": occurred_at,
             }));
         }
+        // Withdrawals older than retention are gone. An exporter resuming from
+        // before them may have missed some and can reconcile with its destination.
+        let purged_through: i64 = sqlx::query_scalar(
+            "SELECT COALESCE((SELECT purged_through_sequence FROM domain_event_retention WHERE workspace_id=$1), 0)",
+        )
+        .bind(self.workspace_id.0)
+        .fetch_one(&self.pool)
+        .await?;
+        let more = events.len() == limit as usize;
+        // The last page has read everything retention left, so the cursor also
+        // passes what it deleted. Otherwise a channel without new withdrawals
+        // would report the same purge on every run.
+        if !more {
+            last = last.max(purged_through);
+        }
         let next_cursor = URL_SAFE_NO_PAD.encode(
             serde_json::to_vec(&WithdrawnCursor {
                 workspace_id: self.workspace_id.0,
@@ -598,18 +613,10 @@ impl AttricatRepository {
             })
             .expect("withdrawn cursor serializes"),
         );
-        // Withdrawals older than retention are gone. An exporter resuming from
-        // before them may have missed some and can reconcile with its destination.
-        let purged_through: i64 = sqlx::query_scalar(
-            "SELECT COALESCE((SELECT purged_through_sequence FROM domain_event_retention WHERE workspace_id=$1), 0)",
-        )
-        .bind(self.workspace_id.0)
-        .fetch_one(&self.pool)
-        .await?;
         Ok(json!({
             "records": items,
             "next_cursor": next_cursor,
-            "more": events.len() == limit as usize,
+            "more": more,
             "history_purged": after_sequence < purged_through,
         }))
     }

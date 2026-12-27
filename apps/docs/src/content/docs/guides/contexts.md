@@ -42,7 +42,7 @@ The `default` context always has the ID `00000000-0000-4000-8000-000000000001`.
 
 ## Change the tree
 
-You can move a context to a different parent with `acli context update <context-id> --parent-id <parent-id> --data <metadata-json>` or the [API](/reference/api/); the **Contexts** page only creates and deletes contexts. Before the move is saved, Attricat checks every record against its new inheritance chain. If any record would become invalid, for example by losing a required value, Attricat rejects the move.
+You can move a context to a different parent with `acli context update <context-id> --parent-id <parent-id> --data <metadata-json>` or the [API](/reference/api/); the **Contexts** page only creates and deletes contexts. Before the move is saved, Attricat checks every record against its new inheritance chain. If any record would become invalid, for example by losing a required value, Attricat rejects the move. A workspace with more than 5,000 records cannot move a context (`422 context_move_too_large`), so settle the tree before you load a large catalog. Changing only the metadata has no such limit.
 
 You cannot delete `default`, or a context that still has child contexts, values, or extension runs.
 

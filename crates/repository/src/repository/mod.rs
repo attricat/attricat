@@ -98,6 +98,7 @@ mod avatars;
 mod blueprint_connector_jobs;
 mod blueprint_migration_batches;
 pub use blueprint_migration_batches::blueprint_migration_task_id;
+pub use contexts::MAX_CONTEXT_MOVE_RECORDS;
 mod blueprints;
 pub(crate) use blueprints::{ATTRIBUTE_COLUMNS, LATEST_PUBLISHED_BY_CODE};
 mod batch_memo;
@@ -264,6 +265,7 @@ pub use operator_workspaces::{
 };
 pub use record_comments::{COMMENT_PAGE_SIZE, RecordComment};
 pub use record_imports::{CsvProblem, record_import_task_id};
+pub use record_publications::MAX_BULK_PUBLISH_RECORDS;
 pub use rules::{FindingSelection, MAX_BULK_ACKNOWLEDGE, RuleFindingFilter, RuleRunFilter};
 pub use saved_views::SavedView;
 pub use structural_constraints::UniqueKeyDuplicate;
@@ -413,7 +415,8 @@ pub use status::{
     TransitionOperation, UnlockRecordStatus,
 };
 pub use tasks::{
-    BackgroundProcessingStatus, ClaimedTask, TaskError, TaskSummary, bounded_task_error_message,
+    BackgroundProcessingStatus, ClaimedTask, TaskError, TaskLease, TaskSummary,
+    bounded_task_error_message,
 };
 pub use teams::{
     DirectoryTeam, DirectoryUser, DirectoryUserProfile, DirectoryUserTeam, Team, WorkspaceDirectory,
@@ -703,6 +706,16 @@ impl AttricatRepository {
                 agent: None,
             });
         }
+        // What this handler writes belongs to the workflow chain that caused the
+        // event, so a workflow and another handler that keep triggering each
+        // other still reach the causal depth limit.
+        if let Some(metadata) = repository
+            .audit_context
+            .as_mut()
+            .and_then(|audit| audit.metadata.as_object_mut())
+        {
+            metadata.extend(workflow_chain_metadata(&event.metadata));
+        }
         repository
     }
 
@@ -823,6 +836,17 @@ pub(super) const INITIATING_ACTOR_TOKEN_ID_METADATA_KEY: &str = "initiating_acto
 
 fn event_metadata_uuid(event: &crate::domain_events::DomainEvent, key: &str) -> Option<Uuid> {
     event.metadata.get(key)?.as_str()?.parse().ok()
+}
+
+/// The part of an event's metadata that places it in a chain of workflow runs.
+fn workflow_chain_metadata(metadata: &Value) -> Map<String, Value> {
+    [
+        workflow_runs::CAUSAL_DEPTH_METADATA_KEY,
+        workflow_runs::ROOT_TRIGGER_EVENT_METADATA_KEY,
+    ]
+    .into_iter()
+    .filter_map(|key| Some((key.to_owned(), metadata.get(key)?.clone())))
+    .collect()
 }
 
 fn event_metadata(audit: Option<&AuditContext>, is_worker: bool) -> Value {
@@ -1187,7 +1211,11 @@ impl AttricatRepository {
         let repository = self.for_extension(extension_id);
         let mut event =
             repository.core_event(&contract.event_type, aggregate_kind, aggregate_id, payload);
+        let chain = workflow_chain_metadata(&event.metadata);
         event.metadata = serde_json::json!({"event_contract": contract_id, "event_contract_version": contract.version});
+        if let Some(metadata) = event.metadata.as_object_mut() {
+            metadata.extend(chain);
+        }
         let transaction = repository.pool.begin().await?;
         repository
             .commit_mutation_with_event(transaction, event)
@@ -1732,5 +1760,34 @@ mod tests {
         assert_eq!(command_event.source.kind.as_str(), "plugin");
         assert_eq!(command_event.source.name, "extension:acme.computed");
         assert!(command_event.validate().is_ok());
+
+        // An event a workflow caused keeps its place in the chain when an
+        // extension reacts to it, so the causal depth limit still applies.
+        let mut caused_by_workflow = trigger.clone();
+        let root_trigger_event_id = Uuid::new_v4().to_string();
+        caused_by_workflow.metadata = serde_json::json!({
+            "workflow_causal_depth": 3,
+            "workflow_root_trigger_event_id": root_trigger_event_id,
+        });
+        let reaction = repository
+            .for_event_handler(&caused_by_workflow, "attricat.extensions.wasm")
+            .for_extension("acme.computed")
+            .core_event(
+                "context.updated.v1",
+                "context",
+                trigger.aggregate_id,
+                serde_json::json!({}),
+            );
+        assert_eq!(reaction.metadata["workflow_causal_depth"], 3);
+        assert_eq!(
+            reaction.metadata["workflow_root_trigger_event_id"],
+            root_trigger_event_id
+        );
+        assert!(
+            extension_event
+                .metadata
+                .get("workflow_causal_depth")
+                .is_none()
+        );
     }
 }

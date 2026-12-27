@@ -20,9 +20,9 @@ pub(in super::super) async fn stored_object_body(
         .get_stream(key)
         .await
         .map_err(|error| match error {
-            ObjectStoreError::Unavailable | ObjectStoreError::TimedOut(_) => {
-                ApiError::service_unavailable(unavailable)
-            }
+            ObjectStoreError::Unavailable
+            | ObjectStoreError::UntrustedCertificate
+            | ObjectStoreError::TimedOut(_) => ApiError::service_unavailable(unavailable),
             ObjectStoreError::NotFound | ObjectStoreError::Operation(_) => {
                 ApiError::internal(unreadable)
             }

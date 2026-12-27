@@ -1268,7 +1268,7 @@ results report the same `code`, `message` and `details`.
 | `409` | `record_import_state_conflict` | `status`: the import's current status |
 | `422` | `csv_malformed` | `line` where the file stops being valid CSV |
 | `422` | `csv_row_too_long` | `row` and `columns`: a row with more non-empty values than the header has columns |
-| `422` | `csv_too_many_rows`, `csv_too_many_columns`, `csv_export_too_large` | `max` |
+| `422` | `csv_too_many_rows`, `csv_too_many_columns`, `csv_export_too_large`, `bulk_publish_too_large`, `context_move_too_large` | `max` |
 | `422` | `generated_attribute_readonly` | `attribute`: a generated attribute, which no client can write |
 | `409` | `generated_sequence_not_raised` | `current` next value and the lower `requested` one; counters can only be raised |
 | `409` | `generated_reset_changed` | `attribute`, and the `previous` and `requested` `reset`; a blueprint revision cannot change the `reset` of an attribute an earlier revision generated |

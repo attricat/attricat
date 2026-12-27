@@ -273,7 +273,9 @@ pub(super) fn install_error(error: ExtensionInstallError) -> ApiError {
     match error {
         ExtensionInstallError::Package(_) => ApiError::invalid_input(error.to_string()),
         ExtensionInstallError::Storage(
-            ObjectStoreError::Unavailable | ObjectStoreError::TimedOut(_),
+            ObjectStoreError::Unavailable
+            | ObjectStoreError::UntrustedCertificate
+            | ObjectStoreError::TimedOut(_),
         ) => ApiError::service_unavailable("extension artifact storage is unavailable"),
         ExtensionInstallError::Storage(error) => {
             tracing::error!(%error, "extension artifact staging failed");

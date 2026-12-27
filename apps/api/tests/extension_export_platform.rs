@@ -1226,6 +1226,29 @@ async fn connector_runs_read_resolved_rows_close_out_withdrawals_and_resync(pool
         .unwrap();
     assert_eq!(full["records"][0]["record_id"], json!(product_ids[0]));
 
+    // Retention deleting events behind an older cursor is reported once: the
+    // cursor then passes them, though the channel has no new withdrawal.
+    sqlx::query("INSERT INTO domain_event_retention (workspace_id, scan_after_sequence, purged_through_sequence) SELECT workspace_id, 0, max(sequence) + 1 FROM domain_events WHERE workspace_id = $1 GROUP BY workspace_id")
+        .bind(bootstrap_workspace_id())
+        .execute(&pool)
+        .await
+        .unwrap();
+    let after = |cursor: Value| {
+        let repository = repository.clone();
+        async move {
+            repository
+                .extension_withdrawn_records(products.0, Some(channel), None, cursor.as_str(), 16)
+                .await
+                .unwrap()
+        }
+    };
+    let purged = after(full["next_cursor"].clone()).await;
+    assert_eq!(purged["records"], json!([]));
+    assert_eq!(purged["history_purged"], true);
+    let settled = after(purged["next_cursor"].clone()).await;
+    assert_eq!(settled["records"], json!([]));
+    assert_eq!(settled["history_purged"], false);
+
     // An idempotency key names one selection: reusing it for another
     // selection starts another resync, and repeating a request finds its run.
     let resync = |selection: &'static str| {

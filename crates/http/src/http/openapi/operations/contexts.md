@@ -18,7 +18,7 @@ Read a context by code
 
 Update a context
 
-The default context cannot be changed (`422 default_context_protected`), and a context cannot become its own descendant (`422 context_cycle`).
+The default context cannot be changed (`422 default_context_protected`), and a context cannot become its own descendant (`422 context_cycle`). A workspace with more than 5,000 records cannot move a context to another parent (`422 context_move_too_large`).
 
 ## DELETE /contexts/{context_id}
 
@@ -72,6 +72,10 @@ For each enabled channel: `{context_id, context_code, ready, violations}`. Nothi
 
 Publish a revision's records to a channel
 
+A revision with more than 20,000 records returns `422 bulk_publish_too_large`.
+
 ## POST /blueprints/{blueprint_id}/versions/{version}/record-publications/publish-all
 
 Publish a revision's records to every channel
+
+A revision with more than 20,000 records returns `422 bulk_publish_too_large`.

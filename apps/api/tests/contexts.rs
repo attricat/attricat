@@ -1,5 +1,6 @@
 use crate::support;
 
+use api::repository::MAX_CONTEXT_MOVE_RECORDS;
 use support::*;
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
@@ -106,5 +107,89 @@ async fn deleting_a_context_a_conversation_references_reports_it_in_use(pool: Pg
         response.json::<Value>().await.unwrap()["error"]["code"],
         "context_in_use"
     );
+    server.abort();
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn moving_a_context_refuses_a_workspace_over_its_limit(pool: PgPool) {
+    let (base_url, server) = start_server(pool.clone()).await;
+    let client = authenticated_client();
+    let mut contexts = Vec::new();
+    for code in ["market", "poland"] {
+        contexts.push(
+            client
+                .post(format!("{base_url}/contexts"))
+                .json(&json!({ "code": code, "data": {} }))
+                .send()
+                .await
+                .unwrap()
+                .error_for_status()
+                .unwrap()
+                .json::<Value>()
+                .await
+                .unwrap(),
+        );
+    }
+    let blueprint = create_blueprint(
+        &client,
+        &base_url,
+        r#"
+format_version: 1
+code: moved_product
+name: Moved product
+kind: record
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [title]
+attributes:
+  - code: title
+    value_type: string
+"#,
+    )
+    .await;
+    let record = create_record(&client, &base_url, &blueprint).await;
+    let extra = copy_record(&pool, &record, MAX_CONTEXT_MOVE_RECORDS).await;
+    let update = |parent: &Value, data: Value| {
+        client
+            .put(format!(
+                "{base_url}/contexts/{}",
+                contexts[1]["id"].as_str().unwrap()
+            ))
+            .json(&json!({ "parent_id": parent, "data": data }))
+            .send()
+    };
+
+    let refused = update(&contexts[0]["id"], json!({})).await.unwrap();
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let error: Value = refused.json().await.unwrap();
+    assert_eq!(error["error"]["code"], "context_move_too_large");
+    assert_eq!(error["error"]["details"]["max"], MAX_CONTEXT_MOVE_RECORDS);
+
+    // Metadata alone changes no resolved value, so any workspace may edit it.
+    let edited: Value = update(&contexts[1]["parent_id"], json!({ "currency": "PLN" }))
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(edited["data"]["currency"], "PLN");
+
+    sqlx::query("DELETE FROM records WHERE id = $1")
+        .bind(extra)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let moved: Value = update(&contexts[0]["id"], json!({}))
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(moved["parent_id"], contexts[0]["id"]);
     server.abort();
 }

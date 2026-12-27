@@ -17,6 +17,7 @@ pub(super) async fn verify_stored_object(
         .await
         .map_err(|error| match error {
             ObjectStoreError::Unavailable
+            | ObjectStoreError::UntrustedCertificate
             | ObjectStoreError::TimedOut(_)
             | ObjectStoreError::Operation(_) => {
                 RepositoryError::SolutionPackAssetStorageUnavailable
@@ -274,6 +275,7 @@ pub(super) async fn existing_presentation_assets(
             .await
             .map_err(|error| match error {
                 ObjectStoreError::Unavailable
+                | ObjectStoreError::UntrustedCertificate
                 | ObjectStoreError::TimedOut(_)
                 | ObjectStoreError::Operation(_) => {
                     RepositoryError::SolutionPackAssetStorageUnavailable

@@ -58,6 +58,7 @@ error_codes! {
     BlueprintInUse = "blueprint_in_use",
     BlueprintRevisionUnchanged = "blueprint_revision_unchanged",
     BootstrapWorkspaceProtected = "bootstrap_workspace_protected",
+    BulkPublishTooLarge = "bulk_publish_too_large",
     CatalogResetNotConfirmed = "catalog_reset_not_confirmed",
     CliLoginDenied = "cli_login_denied",
     CliLoginExpired = "cli_login_expired",
@@ -67,6 +68,7 @@ error_codes! {
     Conflict = "conflict",
     ContextCycle = "context_cycle",
     ContextInUse = "context_in_use",
+    ContextMoveTooLarge = "context_move_too_large",
     CsrfFailed = "csrf_failed",
     CsvDuplicateKey = "csv_duplicate_key",
     CsvEmpty = "csv_empty",
@@ -461,6 +463,9 @@ impl RepositoryError {
             Self::InvalidCode => plain(Unprocessable, Code::InvalidCode),
             Self::DefaultContextProtected => plain(Unprocessable, Code::DefaultContextProtected),
             Self::ContextCycle => plain(Unprocessable, Code::ContextCycle),
+            Self::ContextMoveTooLarge { max } => {
+                plain(Unprocessable, Code::ContextMoveTooLarge).with_details(json!({ "max": max }))
+            }
             Self::ContextInUse => plain(Unprocessable, Code::ContextInUse),
             Self::LastWorkspaceOwner => plain(Conflict, Code::LastWorkspaceOwner),
             Self::AccountSoleOwner(workspaces) => plain(Conflict, Code::AccountSoleOwner)
@@ -955,6 +960,9 @@ impl RepositoryError {
             })),
             Self::PublicationChannelDisabled => {
                 plain(Unprocessable, Code::PublicationChannelDisabled)
+            }
+            Self::BulkPublishTooLarge { max } => {
+                plain(Unprocessable, Code::BulkPublishTooLarge).with_details(json!({ "max": max }))
             }
             Self::PublicationActorRequired => plain(Internal, Code::InternalError),
             // `reason` is the message without its "invalid … definition"
