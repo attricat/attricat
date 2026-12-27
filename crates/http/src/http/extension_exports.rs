@@ -1137,8 +1137,7 @@ pub(super) async fn preview_export(
     if let Some(connection) = &input.connection {
         let found = repository
             .extension_connection(&extension_id, connection)
-            .await
-            .map_err(|_| ApiError::not_found("extension connection"))?;
+            .await?;
         if export
             .connection
             .as_ref()
