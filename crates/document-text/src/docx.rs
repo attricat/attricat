@@ -199,9 +199,12 @@ fn body_text(
         match event {
             Event::Start(element) => match element.local_name().as_ref() {
                 // Alternate content repeats a text box as a legacy fallback,
-                // and tracked formatting changes hold a paragraph's former
-                // style and numbering; neither describes the current text.
-                name @ ("Fallback" | "pPrChange") => skipped = Some((name.to_owned(), 1)),
+                // tracked formatting changes hold a paragraph's former style
+                // and numbering, and a tracked move repeats the moved text
+                // where it was; none describes the current text.
+                name @ ("Fallback" | "pPrChange" | "moveFrom") => {
+                    skipped = Some((name.to_owned(), 1))
+                }
                 "p" => paragraphs.push(Paragraph::default()),
                 "t" => in_text = true,
                 "tbl" => tables.push(Vec::new()),
