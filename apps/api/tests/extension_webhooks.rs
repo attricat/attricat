@@ -161,7 +161,7 @@ impl Fixture {
         format!("{}/extensions/{EXTENSION}/webhook-endpoints", self.base_url)
     }
 
-    /// Creates an endpoint and returns its public URL.
+    /// Creates an endpoint and returns its public URL, once its component answers.
     async fn create_endpoint(&self, endpoint: &str) -> String {
         let created = expect_status(
             self.client
@@ -175,7 +175,9 @@ impl Fixture {
         .await;
         assert_eq!(created["endpoint"], endpoint);
         assert!(created.get("token_sha256").is_none());
-        self.public_url(&created)
+        let url = self.public_url(&created);
+        wait_for_webhook_component(&url).await;
+        url
     }
 
     fn public_url(&self, issued: &Value) -> String {
