@@ -54,6 +54,8 @@ const SHA256_DIGEST_PREFIX: &str = "sha256:";
 pub const EXTENSION_ARCHIVE_SUFFIX: &str = ".tar.zst";
 const REGISTRY_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const REGISTRY_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+/// The wait before a catalogue read that failed at once is tried again.
+const REGISTRY_RETRY_DELAY: Duration = Duration::from_millis(250);
 /// Archives are far larger than catalogue responses.
 const ASSET_REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
 const USER_AGENT: &str = "attricat-extension-registry";
@@ -495,14 +497,29 @@ impl GitHubRegistry {
             releases: catalogue_cache(),
         })
     }
+    /// Sends a catalogue read, once more if the connection or the server
+    /// failed: one page reads the index several times, and a passing fault
+    /// should not break it. A timeout already took long enough, and any other
+    /// status is an answer.
+    async fn send(&self, request: reqwest::RequestBuilder) -> Result<Response, RegistryError> {
+        let retry = request.try_clone();
+        let sent = request.send().await;
+        let failed = match &sent {
+            Ok(response) => response.status().is_server_error(),
+            Err(error) => !error.is_timeout(),
+        };
+        let sent = match retry {
+            Some(retry) if failed => {
+                tokio::time::sleep(REGISTRY_RETRY_DELAY).await;
+                retry.send().await
+            }
+            _ => sent,
+        };
+        sent.map_err(|_| RegistryError::Unavailable)
+    }
     /// Requests a catalogue document, which must be served successfully.
     async fn fetch(&self, url: Url) -> Result<Response, RegistryError> {
-        let response = self
-            .client
-            .get(url)
-            .send()
-            .await
-            .map_err(|_| RegistryError::Unavailable)?;
+        let response = self.send(self.client.get(url)).await?;
         if response.status().is_success() {
             Ok(response)
         } else {
@@ -554,12 +571,12 @@ impl GitHubRegistry {
             ))
             .expect("validated repository path");
         let response = self
-            .client
-            .get(readme_url)
-            .header("Accept", "application/vnd.github.raw+json")
-            .send()
-            .await
-            .map_err(|_| RegistryError::Unavailable)?;
+            .send(
+                self.client
+                    .get(readme_url)
+                    .header("Accept", "application/vnd.github.raw+json"),
+            )
+            .await?;
         let readme = match response.status() {
             status if status.is_success() => {
                 let bytes = read_capped(response, MAX_README_BYTES).await?;
@@ -935,6 +952,8 @@ mod tests {
         "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
     const LIMITED: &str =
         "HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    const BAD_GATEWAY: &str =
+        "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
     fn acme() -> GitHubRepository {
         "acme/example".parse().unwrap()
     }
@@ -1029,6 +1048,24 @@ mod tests {
             registry.releases(&acme(), &[]).await,
             Err(RegistryError::RateLimited)
         ));
+        assert!(matches!(
+            registry.releases(&acme(), &[]).await,
+            Err(RegistryError::Unavailable)
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_catalogue_read_is_tried_again_after_a_server_error() {
+        let registry =
+            registry_answering(vec![BAD_GATEWAY.to_owned(), EMPTY_LIST.to_owned()]).await;
+        assert!(registry.releases(&acme(), &[]).await.unwrap().is_empty());
+        // Only once: a source that stays down is reported.
+        let registry = registry_answering(vec![
+            BAD_GATEWAY.to_owned(),
+            BAD_GATEWAY.to_owned(),
+            EMPTY_LIST.to_owned(),
+        ])
+        .await;
         assert!(matches!(
             registry.releases(&acme(), &[]).await,
             Err(RegistryError::Unavailable)
