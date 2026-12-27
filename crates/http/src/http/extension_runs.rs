@@ -471,7 +471,7 @@ pub(super) async fn adopt_annotation_namespace(
     ))
 }
 
-/// Privileged operator repair or cleanup of one extension namespace on an
+/// Privileged operator repair or cleanup of one extension namespace on a
 /// record. Requires `extensions.manage` plus `records.write` on the record.
 pub(super) async fn repair_annotations(
     State(state): State<AppState>,

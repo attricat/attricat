@@ -235,12 +235,12 @@ pub struct FindingMatch {
     context_id: Option<Uuid>,
     severity: Option<RuleFindingSeverity>,
 }
-/// Acknowledges many open findings; returns how many it acknowledged.
 /// How many findings a request acknowledged.
 #[derive(serde::Serialize, schemars::JsonSchema)]
 pub(super) struct AcknowledgedFindings {
     acknowledged: i64,
 }
+/// Acknowledges many open findings; returns how many it acknowledged.
 pub(super) async fn acknowledge_many(
     super::auth::ScopedRepository(repo): super::auth::ScopedRepository,
     ApiJson(input): ApiJson<AcknowledgeFindings>,

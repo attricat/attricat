@@ -11897,7 +11897,7 @@
             }
           },
           "200": {
-            "description": "Acknowledges many open findings; returns how many it acknowledged.\nHow many findings a request acknowledged.",
+            "description": "How many findings a request acknowledged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -33199,7 +33199,7 @@
         "additionalProperties": false
       },
       "AcknowledgedFindings": {
-        "description": "Acknowledges many open findings; returns how many it acknowledged.\nHow many findings a request acknowledged.",
+        "description": "How many findings a request acknowledged.",
         "type": "object",
         "properties": {
           "acknowledged": {
