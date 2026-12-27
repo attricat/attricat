@@ -10,10 +10,10 @@ use serde_json::Value;
 use uuid::Uuid;
 
 /// Event metadata keys that carry workflow causality across emitted events.
-pub(super) const CAUSAL_DEPTH_METADATA_KEY: &str = "workflow_causal_depth";
+pub const CAUSAL_DEPTH_METADATA_KEY: &str = "workflow_causal_depth";
 pub(super) const ROOT_TRIGGER_EVENT_METADATA_KEY: &str = "workflow_root_trigger_event_id";
 /// Events deeper than this in a workflow-caused chain do not fan out again.
-pub(super) const MAX_WORKFLOW_CAUSAL_DEPTH: i64 = 8;
+pub const MAX_WORKFLOW_CAUSAL_DEPTH: i64 = 8;
 /// Upper bound on overdue schedule occurrences processed in one tick.
 const MAX_SCHEDULE_CATCH_UP_OCCURRENCES: usize = 512;
 /// A schedule occurrence that is later than this is recorded as missed.
