@@ -346,7 +346,7 @@ impl OpenAiCompatibleClient {
         let mut events = SseReader::new(MAX_PROVIDER_FRAME_BUFFER_BYTES);
         let mut reply = ReplyBuilder::default();
         while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(stream_failed)?;
+            let chunk = chunk.map_err(map_request_error)?;
             for data in events.push(&chunk)? {
                 if data == DONE_SENTINEL {
                     return reply.finish();
@@ -408,7 +408,7 @@ impl OpenAiCompatibleClient {
         let mut events = SseReader::new(MAX_RESPONSES_EVENT_BYTES);
         let mut reply = ResponsesReply::default();
         while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(stream_failed)?;
+            let chunk = chunk.map_err(map_request_error)?;
             for data in events.push(&chunk)? {
                 // Not sent by OpenAI, but some compatible providers add it
                 // after the completed event, which alone ends the reply.
@@ -428,11 +428,6 @@ impl OpenAiCompatibleClient {
 
 /// The data of the event that ends a Chat Completions stream.
 const DONE_SENTINEL: &str = "[DONE]";
-
-fn stream_failed(error: reqwest::Error) -> ProviderError {
-    tracing::warn!(error = %error, "agent provider stream failed");
-    ProviderError::Unavailable
-}
 
 const CHAT_COMPLETIONS_PATH: &str = "chat/completions";
 const RESPONSES_PATH: &str = "responses";
@@ -1162,6 +1157,46 @@ mod tests {
                 );
             });
         }
+    }
+
+    #[test]
+    fn reports_a_stream_that_stalls_as_timed_out() {
+        tokio::runtime::Runtime::new().unwrap().block_on(async {
+            let app = Router::new().route(
+                "/v1/chat/completions",
+                post(|| async {
+                    let start = bytes::Bytes::from_static(
+                        b"data: {\"choices\":[{\"delta\":{\"content\":\"cut\"}}]}\n\n",
+                    );
+                    let stream =
+                        futures_util::stream::iter([Ok::<_, std::convert::Infallible>(start)])
+                            .chain(futures_util::stream::pending());
+                    Response::builder()
+                        .header(header::CONTENT_TYPE, "text/event-stream")
+                        .body(Body::from_stream(stream))
+                        .unwrap()
+                }),
+            );
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = tokio::spawn(async move {
+                axum::serve(listener, app).await.unwrap();
+            });
+            let config = AgentProviderConfig::from_values(
+                |name| match name {
+                    "LLM_BASE_URL" => Some(format!("http://{address}/v1")),
+                    "LLM_REQUEST_TIMEOUT_SECONDS" => Some("1".to_owned()),
+                    _ => None,
+                },
+                Some(secrecy::SecretString::from("test-key")),
+            )
+            .unwrap()
+            .unwrap();
+            let client = OpenAiCompatibleClient::new(&config).unwrap();
+            let result = client.stream(vec![], vec![], |_| {}).await;
+            server.abort();
+            assert!(matches!(result, Err(ProviderError::Timeout)), "{result:?}");
+        });
     }
 
     #[test]
