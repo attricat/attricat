@@ -83,7 +83,12 @@ pub struct CsvTable {
 
 /// Parses a whole file, choosing the separator from its header row.
 pub fn parse(bytes: &[u8]) -> Result<CsvTable, CsvProblem> {
-    let text = std::str::from_utf8(bytes).map_err(|_| CsvProblem::NotUtf8)?;
+    // UTF-16 without a byte order mark reads as UTF-8 full of NUL characters,
+    // which the database cannot store.
+    let text = std::str::from_utf8(bytes)
+        .ok()
+        .filter(|text| !text.contains('\0'))
+        .ok_or(CsvProblem::NotUtf8)?;
     let text = text.strip_prefix(UTF8_BYTE_ORDER_MARK).unwrap_or(text);
     let separator = detect_separator(text);
     parse_with(text, separator)
@@ -377,6 +382,8 @@ mod tests {
     fn refuses_text_that_is_not_utf8() {
         // "Łódź" in Windows-1250.
         assert_eq!(parse(b"name\n\xa3\xf3d\x9f\n"), Err(CsvProblem::NotUtf8));
+        // "a", a line break and "b" in UTF-16 without a byte order mark.
+        assert_eq!(parse(b"a\0\n\0b\0"), Err(CsvProblem::NotUtf8));
     }
 
     #[test]

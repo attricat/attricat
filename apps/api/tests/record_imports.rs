@@ -460,6 +460,7 @@ async fn unreadable_files_are_refused_with_their_problem(pool: PgPool) {
     let cp1250 = b"code,title\nx,\xbf\n".to_vec();
     for (csv, code) in [
         (cp1250, "csv_not_utf8"),
+        (b"c\0o\0d\0e\0\n\0x\0".to_vec(), "csv_not_utf8"),
         (b"".to_vec(), "csv_empty"),
         (b"code,title\n\"x,y\n".to_vec(), "csv_malformed"),
         (b"code,title\nx,y,z\n".to_vec(), "csv_row_too_long"),
