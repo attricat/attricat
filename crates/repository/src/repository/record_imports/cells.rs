@@ -78,7 +78,7 @@ pub fn parse_scalar(
         }
         ValueType::Time => {
             let (time, zone) = trimmed.split_once(' ').ok_or_else(invalid)?;
-            let time = NaiveTime::parse_from_str(time, "%H:%M:%S")
+            let time = NaiveTime::parse_from_str(time, "%H:%M:%S%.f")
                 .or_else(|_| NaiveTime::parse_from_str(time, "%H:%M"))
                 .map_err(|_| invalid())?;
             let zone = zone.trim();
@@ -318,6 +318,11 @@ mod tests {
             (
                 ValueType::Time,
                 json!({"time": "09:30:00", "time_zone": "Europe/Warsaw"}),
+                None,
+            ),
+            (
+                ValueType::Time,
+                json!({"time": "09:30:00.250", "time_zone": "Europe/Warsaw"}),
                 None,
             ),
             (ValueType::Json, json!({"tags": ["a", "-b"]}), None),
