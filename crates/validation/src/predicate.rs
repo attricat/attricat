@@ -738,6 +738,25 @@ mod tests {
     }
 
     #[test]
+    fn integers_a_float_cannot_hold_compare_exactly() {
+        let related = Related::default();
+        let subject = record(json!({
+            "lower": 9_007_199_254_740_992_i64, "upper": 9_007_199_254_740_993_i64
+        }));
+        let compare = |op: &str| {
+            holds(
+                json!({"type":"compare","attribute_code":"lower","op":op,"other_attribute_code":"upper"}),
+                &subject,
+                &related,
+            )
+        };
+        assert!(compare("lt").is_ok());
+        assert!(compare("ne").is_ok());
+        assert!(compare("eq").is_err());
+        assert!(compare("gte").is_err());
+    }
+
+    #[test]
     fn relative_dates_support_expiry() {
         let related = Related::default();
         let subject =

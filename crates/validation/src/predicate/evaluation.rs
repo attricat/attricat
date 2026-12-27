@@ -1,6 +1,7 @@
 //! Evaluating a predicate and describing its failures.
 
 use super::*;
+use serde_json::Number;
 
 /// Related data a predicate needs beyond the record's own resolved values.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -532,11 +533,19 @@ pub(super) fn parse_datetime(text: &str) -> Option<DateTime<Utc>> {
 /// in JSON Schema and to a person, although they serialize differently.
 pub(super) fn same_value(left: &Value, right: &Value) -> bool {
     match (left, right) {
-        (Value::Number(left), Value::Number(right)) => match (left.as_i64(), right.as_i64()) {
-            (Some(left), Some(right)) => left == right,
-            _ => left.as_f64() == right.as_f64(),
-        },
+        (Value::Number(left), Value::Number(right)) => {
+            compare_numbers(left, right) == Some(std::cmp::Ordering::Equal)
+        }
         _ => left == right,
+    }
+}
+
+/// Orders two numbers. Integers compare exactly, since a float cannot hold
+/// every one of them.
+fn compare_numbers(left: &Number, right: &Number) -> Option<std::cmp::Ordering> {
+    match (left.as_i64(), right.as_i64()) {
+        (Some(left), Some(right)) => Some(left.cmp(&right)),
+        _ => left.as_f64()?.partial_cmp(&right.as_f64()?),
     }
 }
 
@@ -555,8 +564,7 @@ fn compare(op: CompareOp, left: &Value, right: &Value) -> Option<bool> {
             }
         }
         (Value::Number(left), Value::Number(right)) if op != CompareOp::Disjoint => {
-            let ordering = left.as_f64()?.partial_cmp(&right.as_f64()?)?;
-            Some(ordering_holds(op, ordering))
+            Some(ordering_holds(op, compare_numbers(left, right)?))
         }
         (Value::String(left), Value::String(right)) if op != CompareOp::Disjoint => {
             if let (Some(left), Some(right)) = (parse_date(left), parse_date(right)) {
