@@ -80,7 +80,7 @@ pub(super) struct RunResponse {
     status: AgentRunStatus,
 }
 
-const MAX_CONVERSATION_SEARCH_BYTES: usize = 120;
+const MAX_CONVERSATION_SEARCH_CHARS: usize = 120;
 const MAX_CONVERSATION_SEARCH_CURSOR_BYTES: usize = 128;
 const CONVERSATION_SEARCH_PAGE_SIZE: usize = 30;
 const LAST_EVENT_ID_HEADER: &str = "last-event-id";
@@ -292,7 +292,7 @@ pub(super) async fn search_conversations(
     ApiQuery(query): ApiQuery<ConversationSearchQuery>,
 ) -> Result<Json<ConversationSearchPage>, ApiError> {
     let search = query.q.trim();
-    if search.len() > MAX_CONVERSATION_SEARCH_BYTES || search.contains('\0') {
+    if search.chars().count() > MAX_CONVERSATION_SEARCH_CHARS || search.contains('\0') {
         return Err(ApiError::invalid_input(
             "invalid conversation search".into(),
         ));

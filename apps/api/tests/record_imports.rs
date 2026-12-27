@@ -460,6 +460,7 @@ async fn unreadable_files_are_refused_with_their_problem(pool: PgPool) {
     let cp1250 = b"code,title\nx,\xbf\n".to_vec();
     for (csv, code) in [
         (cp1250, "csv_not_utf8"),
+        (b"c\0o\0d\0e\0\n\0x\0".to_vec(), "csv_not_utf8"),
         (b"".to_vec(), "csv_empty"),
         (b"code,title\n\"x,y\n".to_vec(), "csv_malformed"),
         (b"code,title\nx,y,z\n".to_vec(), "csv_row_too_long"),
@@ -612,6 +613,7 @@ async fn export_and_import_back(pool: PgPool) {
     create_blueprint(&client, &base, PRODUCT).await;
     let shoes = category(&client, &base, "shoes", "Buty").await;
     let hats = category(&client, &base, "hats", "Czapki, \"zimowe\"").await;
+    let two_lines = category(&client, &base, "wool\nhats", "Wełniane").await;
     let product = create_record_with(
         &client,
         &base,
@@ -627,6 +629,7 @@ async fn export_and_import_back(pool: PgPool) {
             relationship("category", &shoes),
             relationship("related", &shoes),
             relationship("related", &hats),
+            relationship("related", &two_lines),
         ]),
     )
     .await;
@@ -691,7 +694,7 @@ async fn export_and_import_back(pool: PgPool) {
     create_blueprint(&owner, &base, CATEGORY).await;
     create_blueprint(&owner, &base, PRODUCT).await;
     let imported = import_file(&owner, &pool, &base, "ci_category", &categories, None).await;
-    assert_eq!(imported["created_count"], 2);
+    assert_eq!(imported["created_count"], 3);
     let imported = import_file(&owner, &pool, &base, "ci_product", &products, None).await;
     assert_eq!(imported["created_count"], 2, "{imported}");
     assert_eq!(imported["issues"], json!([]));
@@ -708,7 +711,7 @@ async fn export_and_import_back(pool: PgPool) {
     assert_eq!(again["created_count"], 0);
     assert_eq!(export(&owner, &base, "ci_product").await, products);
     assert!(
-        products.contains("\"hats\nshoes\""),
+        products.contains("\"hats\nshoes\nwool hats\""),
         "a cell lists its targets by name, whatever their IDs: {products}"
     );
 }
@@ -790,6 +793,8 @@ async fn a_refused_import_row_leaves_no_audit_events_or_usage(pool: PgPool) {
         .map(|issue| issue["row"].as_i64().unwrap())
         .collect();
     assert_eq!(rows, [3], "{done}");
+    assert_eq!(done["issues"][0]["code"], "unique_key_conflict", "{done}");
+    assert_eq!(done["issues"][0]["column"], 0, "the SKU column: {done}");
     assert_eq!(done["created_count"], 2, "{done}");
     assert!(sku_record(&pool, "C-3").await.is_some());
 

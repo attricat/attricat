@@ -6,7 +6,10 @@ use crate::repository::CoordinatorLeadership;
 use crate::{
     domain_events::{ALL_EVENT_TYPES_V1, DomainEvent},
     event_dispatcher::{EventHandler, EventHandlerCommandContext},
-    repository::{AttricatRepository, ClaimedTask, SystemRepository},
+    repository::{
+        AttricatRepository, CAUSAL_DEPTH_METADATA_KEY, ClaimedTask, MAX_WORKFLOW_CAUSAL_DEPTH,
+        SystemRepository,
+    },
     task_queue::TaskKind,
     task_worker::{TaskHandler, TaskHandlerError, TaskOutcome},
 };
@@ -22,7 +25,6 @@ use std::{
 use tokio::sync::watch;
 use uuid::Uuid;
 
-const MAX_CAUSAL_DEPTH: usize = 8;
 /// The task error code of a failed workflow run.
 const TASK_ERROR_CODE: &str = "workflow_run";
 
@@ -253,8 +255,8 @@ async fn execute(
     let event: DomainEvent = serde::Deserialize::deserialize(&run.trigger_event)?;
     if event.aggregate_kind != "record"
         || (run.run.source == "event" && event.source_name.starts_with("workflow:"))
-        || (run.run.source == "event" && causal_depth(&event) >= MAX_CAUSAL_DEPTH)
-        || run.run.causal_depth as usize >= MAX_CAUSAL_DEPTH
+        || (run.run.source == "event" && causal_depth(&event) >= MAX_WORKFLOW_CAUSAL_DEPTH)
+        || i64::from(run.run.causal_depth) >= MAX_WORKFLOW_CAUSAL_DEPTH
     {
         return Ok(());
     }
@@ -282,11 +284,11 @@ async fn execute(
     Ok(())
 }
 
-fn causal_depth(event: &DomainEvent) -> usize {
+fn causal_depth(event: &DomainEvent) -> i64 {
     event
         .metadata
-        .get("workflow_causal_depth")
-        .and_then(Value::as_u64)
-        .filter(|depth| *depth <= MAX_CAUSAL_DEPTH as u64)
-        .unwrap_or(0) as usize
+        .get(CAUSAL_DEPTH_METADATA_KEY)
+        .and_then(Value::as_i64)
+        .filter(|depth| (0..=MAX_WORKFLOW_CAUSAL_DEPTH).contains(depth))
+        .unwrap_or(0)
 }

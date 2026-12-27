@@ -182,3 +182,20 @@ fn accepts_only_a_json_string_array_or_file_for_permissions() {
     );
     assert!(json_string_array_input("[\"records.read\", 1]", "--permissions").is_err());
 }
+
+#[test]
+fn json_arguments_are_inline_json_of_any_length_or_a_file() {
+    // Longer than a file name may be, which the file system reports
+    // differently from a file that does not exist.
+    let long = json!({ "description": "x".repeat(5_000) });
+    for value in [json!({ "name": "Blue shirt" }), long] {
+        assert_eq!(json_input(&value.to_string(), "--values").unwrap(), value);
+    }
+
+    let file = tempfile::NamedTempFile::new().unwrap();
+    fs::write(file.path(), r#"["a"]"#).unwrap();
+    assert_eq!(
+        json_input(file.path().to_str().unwrap(), "--values").unwrap(),
+        json!(["a"])
+    );
+}

@@ -130,9 +130,8 @@ const STORED_FILE_BYTES: &str = "(SELECT coalesce(sum(f.byte_size), 0) FROM file
      + (SELECT coalesce(sum(v.byte_size), 0) FROM file_variants v JOIN files f ON f.id = v.file_id AND f.workspace_id = v.workspace_id \
         WHERE v.workspace_id = $1 AND f.purged_at IS NULL)";
 
-/// Usage and limits of workspace `$1`, with the changes not yet folded.
 /// The columns of [`UsageRow`], over `w` (the workspace), `u` (its usage
-/// row) and `c` (its uncommitted changes), shared by the single and the
+/// row) and `c` (its changes not yet folded), shared by the single and the
 /// batch query.
 macro_rules! usage_columns {
     () => {
@@ -144,6 +143,7 @@ macro_rules! usage_columns {
     };
 }
 
+/// Usage and limits of workspace `$1`, with the changes not yet folded.
 const USAGE_SQL: &str = concat!(
     "SELECT ",
     usage_columns!(),

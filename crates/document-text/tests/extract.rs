@@ -56,6 +56,18 @@ fn word_documents_follow_package_relationships() {
 }
 
 #[test]
+fn word_documents_with_tracked_changes_read_as_if_accepted() {
+    let document = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
+        <w:p><w:pPr><w:rPr><w:moveFrom w:id="1"/></w:rPr></w:pPr><w:moveFromRangeStart w:id="2" w:name="move1"/><w:moveFrom w:id="3"><w:r><w:t>Moved text</w:t></w:r></w:moveFrom><w:moveFromRangeEnd w:id="2"/></w:p>
+        <w:p><w:r><w:t xml:space="preserve">Kept </w:t></w:r><w:del w:id="4"><w:r><w:delText>deleted</w:delText></w:r></w:del><w:ins w:id="5"><w:r><w:t>inserted</w:t></w:r></w:ins></w:p>
+        <w:p><w:moveToRangeStart w:id="6" w:name="move1"/><w:moveTo w:id="7"><w:r><w:t>Moved text</w:t></w:r></w:moveTo><w:moveToRangeEnd w:id="6"/></w:p>
+        </w:body></w:document>"#;
+    let package = archive(&[("word/document.xml", document.as_bytes().to_vec())]);
+    let document = extract(DOCX_MIME, &package, &Limits::DEFAULT).unwrap();
+    assert_eq!(document.sections[0].text, "Kept inserted\n\nMoved text");
+}
+
+#[test]
 fn workbooks_read_each_sheet_as_tab_separated_rows() {
     let document = extract(XLSX_MIME, PRICES_XLSX, &Limits::DEFAULT).unwrap();
     let labels = document

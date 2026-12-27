@@ -419,16 +419,15 @@ impl Manifest {
                     // the extension could type as JSON, so it needs no grant.
                     UiOutlet::ExtensionConfiguration => None,
                 };
-                if required.is_some_and(|capability| {
-                    !self
+                if let Some(capability) = required
+                    && !self
                         .permissions
                         .iter()
                         .chain(&self.optional_permissions)
                         .any(|item| item == capability)
-                }) {
+                {
                     return Err(ManifestError::Invalid(format!(
-                        "UI outlet requires capability '{}'",
-                        required.unwrap()
+                        "UI outlet requires capability '{capability}'"
                     )));
                 }
             }

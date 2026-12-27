@@ -44,6 +44,9 @@ export default defineConfig(({ mode }) => {
       mockReset: true,
       restoreMocks: true,
       setupFiles: ['./src/test/setup.ts'],
+      // Whole-page tests take seconds of CPU; the default 5 s fails them when
+      // the machine is busy with other work.
+      testTimeout: 30_000,
     },
   };
 });

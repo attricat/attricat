@@ -436,12 +436,6 @@ pub struct RateLimit {
     pub burst: Option<u32>,
 }
 
-/// The default budget of a release across its rules without a `rate_limit`.
-pub const DEFAULT_RATE_LIMIT: RateLimit = RateLimit {
-    requests: 60,
-    per_seconds: 60,
-    burst: None,
-};
 pub const MAX_RATE_LIMIT_REQUESTS: u32 = 100_000;
 pub const MAX_RATE_LIMIT_SECONDS: u32 = 86_400;
 pub const MAX_RESPONSE_HEADERS: usize = 16;

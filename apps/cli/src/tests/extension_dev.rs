@@ -213,3 +213,59 @@ async fn extension_dev_swaps_the_built_bundle() {
     );
     server.abort();
 }
+
+#[tokio::test]
+async fn extension_dev_rebuilds_after_a_change_made_during_the_first_build() {
+    let (swapped, mut swaps) = tokio::sync::mpsc::unbounded_channel();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        let app = axum::Router::new().route(
+            "/extensions/{extension_id}/dev-artifact",
+            axum::routing::put(move |body: String| async move {
+                swapped.send(body).unwrap();
+                axum::http::StatusCode::NO_CONTENT
+            }),
+        );
+        axum::serve(listener, app).await.unwrap();
+    });
+    let directory = tempfile::tempdir().unwrap();
+    let source = directory.path().join("source.js");
+    let bundle = directory.path().join("ui.js");
+    fs::write(&source, "first").unwrap();
+    let api = Api::new(
+        Client::new(),
+        Url::parse(&format!("http://{address}")).unwrap(),
+    );
+    // The first build reads the source, which is then saved again before the
+    // build ends.
+    let build = format!(
+        "cp '{source}' '{bundle}'; if grep -q first '{source}'; then sleep 0.1; printf second > '{source}'; fi",
+        source = source.display(),
+        bundle = bundle.display(),
+    );
+    let dev = crate::commands::extension::dev::dev(
+        &api,
+        crate::commands::extension::dev::DevOptions {
+            extension_id: "acme.native".into(),
+            bundle: Some(bundle),
+            server: None,
+            build: Some(build),
+            watch: vec![source],
+            once: false,
+        },
+    );
+    let swapped_twice = async {
+        assert_eq!(swaps.recv().await.unwrap(), "first");
+        assert_eq!(swaps.recv().await.unwrap(), "second");
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::select! {
+            result = dev => panic!("the dev loop ended: {result:?}"),
+            () = swapped_twice => {}
+        }
+    })
+    .await
+    .expect("the change must be built");
+    server.abort();
+}

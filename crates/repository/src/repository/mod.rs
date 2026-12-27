@@ -424,6 +424,7 @@ pub use teams::{
 pub use tokens::{AuthenticatedToken, PersonalApiToken};
 pub use upload_intents::AbandonedUpload;
 pub use users::{UserAccount, UserPreferencesChange};
+pub use workflow_runs::{CAUSAL_DEPTH_METADATA_KEY, MAX_WORKFLOW_CAUSAL_DEPTH};
 pub use workflow_runs::{ClaimedWorkflowRun, WorkflowActionResult, WorkflowRunTarget};
 pub use workflow_runs::{WorkflowRun, WorkflowRunSummary};
 pub use workspace_navigation::{

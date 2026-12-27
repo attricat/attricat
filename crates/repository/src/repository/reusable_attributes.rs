@@ -6,7 +6,7 @@ use attricat_domain::states::RevisionStatus;
 use attricat_validation::{CODE_PATTERN, is_valid_code};
 use schemars::JsonSchema;
 use serde::Deserialize;
-use sqlx::{Postgres, Transaction};
+use sqlx::{AssertSqlSafe, Postgres, Transaction};
 use std::collections::HashSet;
 use uuid::Uuid;
 
@@ -17,6 +17,13 @@ fn default_context_fallback() -> String {
 fn default_context_editable() -> String {
     ContextEditable::All.as_str().to_owned()
 }
+
+/// The columns of [`ReusableAttribute`], over `r` (its revision) and `d` (its
+/// definition).
+const REUSABLE_ATTRIBUTE_COLUMNS: &str = "r.id, r.definition_id, d.namespace, d.code, d.name, \
+     r.version, r.value_type, r.value_schema, r.default_value, r.file_policy, \
+     r.target_blueprint_code, r.cardinality, r.target_cardinality, r.tags, r.context_fallback, r.context_editable, \
+     r.readonly, r.searchable, r.facetable, r.status, r.published_at, r.definition";
 
 /// Every value type except `json`.
 const REUSABLE_ATTRIBUTE_VALUE_TYPES: &[ValueType] = &[
@@ -426,10 +433,10 @@ impl AttricatRepository {
         } else {
             Some(RevisionStatus::Published.as_str())
         };
-        Ok(sqlx::query_as::<_, Db<ReusableAttribute>>(r#"SELECT r.id, r.definition_id, d.namespace, d.code, d.name, r.version, r.value_type, r.value_schema, r.default_value, r.file_policy, r.target_blueprint_code, r.cardinality, r.target_cardinality, r.tags, r.context_fallback, r.context_editable, r.readonly, r.searchable, r.facetable, r.status, r.published_at, r.definition
+        Ok(sqlx::query_as::<_, Db<ReusableAttribute>>(AssertSqlSafe(format!(r#"SELECT {REUSABLE_ATTRIBUTE_COLUMNS}
             FROM reusable_attribute_revisions r JOIN reusable_attribute_definitions d ON d.id = r.definition_id
             WHERE r.workspace_id = $1 AND d.deleted_at IS NULL AND ($2::text IS NULL OR r.status = $2)
-            ORDER BY d.namespace, d.code, r.version DESC"#)
+            ORDER BY d.namespace, d.code, r.version DESC"#)))
             .bind(self.workspace_id()).bind(status).fetch_all(&self.pool).await?
         .into_domain())
     }
@@ -442,17 +449,25 @@ impl AttricatRepository {
         blueprint_version: i64,
         qualified_code: &str,
     ) -> Result<Option<ReusableAttribute>, RepositoryError> {
-        Ok(sqlx::query_as::<_, Db<ReusableAttribute>>(r#"SELECT r.id, r.definition_id, d.namespace, d.code, d.name, r.version, r.value_type, r.value_schema, r.default_value, r.file_policy, r.target_blueprint_code, r.cardinality, r.target_cardinality, r.tags, r.context_fallback, r.context_editable, r.readonly, r.searchable, r.facetable, r.status, r.published_at, r.definition
+        Ok(
+            sqlx::query_as::<_, Db<ReusableAttribute>>(AssertSqlSafe(format!(
+                r#"SELECT {REUSABLE_ATTRIBUTE_COLUMNS}
             FROM records e
             JOIN attributes a ON a.record_id = e.id AND a.deleted_at IS NULL
             JOIN reusable_attribute_revisions r ON r.id = a.reusable_attribute_revision_id
             JOIN reusable_attribute_definitions d ON d.id = r.definition_id
             WHERE e.workspace_id = $1 AND e.blueprint_id = $2 AND e.blueprint_version = $3
               AND e.deleted_at IS NULL AND a.code = $4 AND r.searchable
-            ORDER BY r.version DESC LIMIT 1"#)
-            .bind(self.workspace_id()).bind(blueprint_id).bind(blueprint_version).bind(qualified_code)
-            .fetch_optional(&self.pool).await?
-        .into_domain())
+            ORDER BY r.version DESC LIMIT 1"#
+            )))
+            .bind(self.workspace_id())
+            .bind(blueprint_id)
+            .bind(blueprint_version)
+            .bind(qualified_code)
+            .fetch_optional(&self.pool)
+            .await?
+            .into_domain(),
+        )
     }
 
     /// Lists the reusable fields the Explorer offers as filters on a
@@ -463,8 +478,10 @@ impl AttricatRepository {
         blueprint_id: Uuid,
         blueprint_version: i64,
     ) -> Result<Vec<ReusableAttribute>, RepositoryError> {
-        Ok(sqlx::query_as::<_, Db<ReusableAttribute>>(r#"SELECT * FROM (
-            SELECT DISTINCT ON (a.code) r.id, r.definition_id, d.namespace, d.code, d.name, r.version, r.value_type, r.value_schema, r.default_value, r.file_policy, r.target_blueprint_code, r.cardinality, r.target_cardinality, r.tags, r.context_fallback, r.context_editable, r.readonly, r.searchable, r.facetable, r.status, r.published_at, r.definition
+        Ok(
+            sqlx::query_as::<_, Db<ReusableAttribute>>(AssertSqlSafe(format!(
+                r#"SELECT * FROM (
+            SELECT DISTINCT ON (a.code) {REUSABLE_ATTRIBUTE_COLUMNS}
             FROM records e
             JOIN attributes a ON a.record_id = e.id AND a.deleted_at IS NULL
             JOIN reusable_attribute_revisions r ON r.id = a.reusable_attribute_revision_id
@@ -473,19 +490,24 @@ impl AttricatRepository {
               AND e.deleted_at IS NULL AND r.searchable
             ORDER BY a.code, r.version DESC) attached
             WHERE facetable
-            ORDER BY namespace, code"#)
-            .bind(self.workspace_id()).bind(blueprint_id).bind(blueprint_version)
-            .fetch_all(&self.pool).await?
-        .into_domain())
+            ORDER BY namespace, code"#
+            )))
+            .bind(self.workspace_id())
+            .bind(blueprint_id)
+            .bind(blueprint_version)
+            .fetch_all(&self.pool)
+            .await?
+            .into_domain(),
+        )
     }
 
     pub async fn reusable_attribute_revision(
         &self,
         revision_id: Uuid,
     ) -> Result<Option<ReusableAttribute>, RepositoryError> {
-        Ok(sqlx::query_as::<_, Db<ReusableAttribute>>(r#"SELECT r.id, r.definition_id, d.namespace, d.code, d.name, r.version, r.value_type, r.value_schema, r.default_value, r.file_policy, r.target_blueprint_code, r.cardinality, r.target_cardinality, r.tags, r.context_fallback, r.context_editable, r.readonly, r.searchable, r.facetable, r.status, r.published_at, r.definition
+        Ok(sqlx::query_as::<_, Db<ReusableAttribute>>(AssertSqlSafe(format!(r#"SELECT {REUSABLE_ATTRIBUTE_COLUMNS}
             FROM reusable_attribute_revisions r JOIN reusable_attribute_definitions d ON d.id = r.definition_id
-            WHERE r.id = $1 AND r.workspace_id = $2 AND d.deleted_at IS NULL"#)
+            WHERE r.id = $1 AND r.workspace_id = $2 AND d.deleted_at IS NULL"#)))
             .bind(revision_id).bind(self.workspace_id()).fetch_optional(&self.pool).await?
         .into_domain())
     }
@@ -837,7 +859,7 @@ impl AttricatRepository {
         transaction: &mut Transaction<'_, Postgres>,
         revision_id: Uuid,
     ) -> Result<Option<ReusableAttribute>, RepositoryError> {
-        Ok(sqlx::query_as::<_, Db<ReusableAttribute>>(r#"SELECT r.id, r.definition_id, d.namespace, d.code, d.name, r.version, r.value_type, r.value_schema, r.default_value, r.file_policy, r.target_blueprint_code, r.cardinality, r.target_cardinality, r.tags, r.context_fallback, r.context_editable, r.readonly, r.searchable, r.facetable, r.status, r.published_at, r.definition FROM reusable_attribute_revisions r JOIN reusable_attribute_definitions d ON d.id = r.definition_id WHERE r.id = $1 AND r.workspace_id = $2 FOR UPDATE"#)
+        Ok(sqlx::query_as::<_, Db<ReusableAttribute>>(AssertSqlSafe(format!(r#"SELECT {REUSABLE_ATTRIBUTE_COLUMNS} FROM reusable_attribute_revisions r JOIN reusable_attribute_definitions d ON d.id = r.definition_id WHERE r.id = $1 AND r.workspace_id = $2 FOR UPDATE"#)))
             .bind(revision_id).bind(self.workspace_id()).fetch_optional(&mut **transaction).await?
         .into_domain())
     }

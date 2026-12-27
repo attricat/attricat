@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use attricat_domain::model::RelationshipMatch;
+use attricat_domain::model::{CSV_MULTI_VALUE_SEPARATOR, RelationshipMatch};
 use attricat_domain::permissions::Permission;
 use attricat_domain::value_type::ValueType;
 use attricat_validation::unique_key::normalize_key_component;
@@ -280,12 +280,16 @@ impl AttricatRepository {
                     codes.insert(family.id, (key.attributes[0].clone(), *value_type));
                 }
             }
+            let key_attributes: Vec<String> = codes
+                .values()
+                .map(|(code, _): &(String, ValueType)| code.clone())
+                .collect();
             for page in ids.chunks(LABEL_PAGE) {
                 let records = crate::repository::record_values::load_records(
                     &mut connection,
                     self.workspace_id.0,
                     crate::repository::record_values::Selection::Records(page),
-                    None,
+                    Some(&key_attributes),
                     crate::repository::record_values::RecordState::After,
                 )
                 .await?;
@@ -304,7 +308,7 @@ impl AttricatRepository {
                             direct.exact.as_deref(),
                         );
                         if !text.is_empty() {
-                            names.insert(record.id, text);
+                            names.insert(record.id, one_line(&text));
                         }
                     }
                 }
@@ -318,12 +322,19 @@ impl AttricatRepository {
         for page in unnamed.chunks(LABEL_PAGE) {
             for label in self.record_labels(page).await? {
                 if let Some(text) = default_label(&label.display) {
-                    names.insert(label.id, super::csv_text::protect_text(text));
+                    names.insert(label.id, super::csv_text::protect_text(&one_line(text)));
                 }
             }
         }
         Ok(names)
     }
+}
+
+/// A target's name on one line, since a cell lists one target per line.
+/// Lookups compare a line break and a space alike, so it still names the
+/// same record.
+fn one_line(text: &str) -> String {
+    text.replace(['\r', CSV_MULTI_VALUE_SEPARATOR], " ")
 }
 
 fn default_label(display: &Value) -> Option<&str> {
@@ -341,5 +352,8 @@ mod tests {
     fn labels_compare_like_case_insensitive_keys() {
         assert_eq!(label_key("  Acme   Tools "), "acme tools");
         assert_eq!(label_key("ŁÓDŹ"), "łódź");
+        let name = "Acme\r\nTools";
+        assert!(!one_line(name).contains(CSV_MULTI_VALUE_SEPARATOR));
+        assert_eq!(label_key(&one_line(name)), label_key(name));
     }
 }

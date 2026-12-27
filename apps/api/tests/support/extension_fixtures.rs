@@ -87,6 +87,27 @@ pub fn build_test_component(package: &str, output: &str) -> Vec<u8> {
     std::fs::read(component).expect("component fixture must be readable")
 }
 
+/// Waits until the webhook test component behind the endpoint `url` answers its
+/// verification handshake. A server compiles a component on first use, which on
+/// a busy machine outlasts the time one `receive` has; the calls that time out
+/// are answered with a 500 while the compilation carries on.
+pub async fn wait_for_webhook_component(url: &str) {
+    const COMPILATION_WAIT: Duration = Duration::from_secs(120);
+    const RETRY_DELAY: Duration = Duration::from_millis(200);
+    tokio::time::timeout(COMPILATION_WAIT, async {
+        while !reqwest::get(format!("{url}?challenge=ready"))
+            .await
+            .unwrap()
+            .status()
+            .is_success()
+        {
+            tokio::time::sleep(RETRY_DELAY).await;
+        }
+    })
+    .await
+    .expect("the webhook test component must answer its handshake");
+}
+
 /// Runs queued extension operation tasks until none is left, immediately
 /// requeueing rescheduled ones. Bounded so a run that never settles cannot
 /// hang the test.

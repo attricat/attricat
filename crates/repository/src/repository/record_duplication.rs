@@ -129,10 +129,11 @@ impl AttricatRepository {
     /// into a new record, with the rules of [`CopyRules`], when its blueprint
     /// declares `duplicate`. Its `values` replace the source's on the copy.
     /// Live records that are part of it through its `owned_records`
-    /// attributes are copied in the same transaction, nested ones too, each with its own blueprint's rules and values and linked to the
-    /// copy of its owner. The copies of one level keep their source order. A
-    /// unique key that includes the owning relationship cannot conflict
-    /// under a new owner, so an owned record keeps its values.
+    /// attributes are copied in the same transaction, nested ones too, each
+    /// with its own blueprint's rules and values and linked to the copy of its
+    /// owner. The copies of one level keep their source order. A unique key
+    /// that includes the owning relationship cannot conflict under a new
+    /// owner, so an owned record keeps its values.
     ///
     /// `values` give the copy, in the default context, values of unique key
     /// attributes it leaves out, such as a new SKU; values of other
@@ -140,10 +141,10 @@ impl AttricatRepository {
     /// any other value.
     ///
     /// The duplicate fails as a whole when a record schema requires a unique
-    /// value the copy would lack and `values` does not supply it, when the caller cannot read an owned
-    /// record, when there are more owned records than
-    /// [`MAX_OWNED_RECORD_COPIES`], or when an owned record's copy would post
-    /// a movement or look posted without one (see
+    /// value the copy would lack and `values` does not supply it, when the
+    /// caller cannot read an owned record, when there are more owned records
+    /// than [`MAX_OWNED_RECORD_COPIES`], or when an owned record's copy would
+    /// post a movement or look posted without one (see
     /// [`Self::ensure_line_movements_repeatable`]). A record reached twice,
     /// through an ownership cycle, is copied once.
     pub async fn duplicate_record(
@@ -830,8 +831,7 @@ impl AttricatRepository {
 
 impl PlannedCopy {
     /// The create of this copy as `record_id`. An owned record's copy links
-    /// its back link to `owner_copy` instead of the
-    /// source's owner.
+    /// its back link to `owner_copy` instead of the source's owner.
     fn into_create(self, record_id: Uuid, owner_copy: Option<Uuid>) -> ChosenIdRecordCreate {
         let mut values = self.values;
         if let (Some((owning_attribute, _)), Some(owner_copy)) = (&self.owner, owner_copy) {

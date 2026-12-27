@@ -9,6 +9,9 @@ use attricat_domain::value_type::ValueType;
 use serde_json::Value;
 
 pub const EXPLORER_SEARCH_KIND: &str = "explorer_search";
+/// Longest name and description of a named saved search.
+pub const MAX_NAME_CHARS: usize = 120;
+pub const MAX_DESCRIPTION_CHARS: usize = 500;
 pub const MAX_STATE_BYTES: usize = 32 * 1024;
 /// Most attribute filters a search, and a relationship picker, applies.
 pub const MAX_FILTERS: usize = 20;
@@ -264,7 +267,8 @@ pub fn validate_state(kind: &str, state: &Value) -> Result<(), String> {
 }
 
 /// Normalizes a validated state: trims codes and the query, and drops
-/// defaults (false flags, empty lists, the default context, a blank query).
+/// defaults (false flags, empty lists, the default context, a blank context or
+/// query).
 pub fn normalize_state(state: &Value) -> Value {
     let mut state = state.clone();
     let Some(object) = state.as_object_mut() else {
@@ -291,8 +295,10 @@ pub fn normalize_state(state: &Value) -> Value {
     if object.get("context").and_then(Value::as_str) == Some(DEFAULT_CONTEXT_CODE) {
         object.remove("context");
     }
-    if object.get("query").and_then(Value::as_str) == Some("") {
-        object.remove("query");
+    for key in ["query", "context"] {
+        if object.get(key).and_then(Value::as_str) == Some("") {
+            object.remove(key);
+        }
     }
     state
 }
@@ -547,6 +553,13 @@ mod tests {
         let state = json!({"blueprint":" product ","query":"   ","locked":false,"context":"default","attributeFilters":[]});
         validate_state(EXPLORER_SEARCH_KIND, &state).unwrap();
         assert_eq!(normalize_state(&state), json!({"blueprint":"product"}));
+        // A blank context would be stored as an empty one, which is invalid.
+        let blank_context = json!({"blueprint":"product","context":"  "});
+        validate_state(EXPLORER_SEARCH_KIND, &blank_context).unwrap();
+        assert_eq!(
+            normalize_state(&blank_context),
+            json!({"blueprint":"product"})
+        );
         assert!(validate_state("dashboard", &state).is_err());
         assert!(validate_state(EXPLORER_SEARCH_KIND, &json!({"blueprint":"p","extra":1})).is_err());
         assert!(

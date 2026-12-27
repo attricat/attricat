@@ -7,6 +7,25 @@ use std::{sync::Arc, time::Duration};
 use support::*;
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_token_label_is_limited_in_characters(pool: PgPool) {
+    let (base, _server) = start_server(pool).await;
+    let client = authenticated_client();
+    for (length, issued) in [(120, true), (121, false)] {
+        let response = client
+            .post(format!("{base}/personal-access-tokens"))
+            .json(&json!({"label":"ż".repeat(length), "permissions":["blueprints.read"]}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(
+            response.status() == StatusCode::CREATED,
+            issued,
+            "{length} characters"
+        );
+    }
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
 async fn token_issuance_is_pool_safe_and_cannot_amplify_its_issuer(pool: PgPool) {
     let bounded = PgPoolOptions::new()
         .max_connections(1)

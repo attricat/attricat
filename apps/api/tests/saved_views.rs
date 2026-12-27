@@ -65,6 +65,16 @@ async fn saved_views_are_scoped_and_link_snapshots_are_reusable(pool: PgPool) {
     assert_eq!(loaded["name"], "Laptops");
     let changed: Value = client.put(format!("{base_url}/saved-views/{id}")).json(&json!({"kind":"explorer_search","name":"Hardware","visibility":"workspace","state":state})).send().await.unwrap().json().await.unwrap();
     assert_eq!(changed["name"], "Hardware");
+    // The limit counts characters, so letters of several bytes take one each.
+    for (length, status) in [(120, 200), (121, 422)] {
+        let renamed = client
+            .put(format!("{base_url}/saved-views/{id}"))
+            .json(&json!({"kind":"explorer_search","name":"ż".repeat(length),"visibility":"workspace","state":state}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(renamed.status(), status, "{length} characters");
+    }
     let link_payload = json!({"kind":"explorer_search","state":state});
     let first: Value = client
         .post(format!("{base_url}/view-state-links"))

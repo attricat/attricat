@@ -119,7 +119,8 @@ impl Fixture {
             .take()
     }
 
-    /// Creates a webhook endpoint of `extension_id` and returns its public URL.
+    /// Creates a webhook endpoint of `extension_id` and returns its public URL,
+    /// once its component answers.
     async fn endpoint(&self, extension_id: &str) -> String {
         let created = expect_status(
             self.client
@@ -135,7 +136,9 @@ impl Fixture {
         )
         .await;
         let origin = self.base_url.trim_end_matches("/api");
-        format!("{origin}{}", created["path"].as_str().unwrap())
+        let url = format!("{origin}{}", created["path"].as_str().unwrap());
+        wait_for_webhook_component(&url).await;
+        url
     }
 
     async fn deliver(&self, url: &str) -> StatusCode {

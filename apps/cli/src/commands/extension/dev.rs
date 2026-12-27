@@ -112,11 +112,12 @@ async fn put(api: &Api, file: &Path, route: &str, media_type: &str) -> Result<us
 /// Swaps once, then again after every change under the watched paths. A
 /// failed build is reported and the previous build keeps running.
 pub(crate) async fn dev(api: &Api, options: DevOptions) -> Result<String, CliError> {
+    // Taken before building, so a file saved during the build is built again.
+    let mut seen = newest_change(&options.watch);
     swap(api, &options).await?;
     if options.once {
         return Ok(String::new());
     }
-    let mut seen = newest_change(&options.watch);
     loop {
         tokio::time::sleep(WATCH_INTERVAL).await;
         let current = newest_change(&options.watch);

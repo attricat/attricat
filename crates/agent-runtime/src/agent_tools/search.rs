@@ -545,11 +545,10 @@ pub(super) async fn update_saved_search(
         .visibility
         .as_deref()
         .unwrap_or(existing.visibility.as_str());
-    let mut state = existing.state.clone();
     let blueprint = input
         .blueprint
         .as_deref()
-        .unwrap_or_else(|| state["blueprint"].as_str().unwrap_or(""))
+        .unwrap_or_else(|| existing.state["blueprint"].as_str().unwrap_or(""))
         .trim()
         .to_owned();
     if !valid_saved_search_input(SavedSearchInput {
@@ -577,40 +576,40 @@ pub(super) async fn update_saved_search(
     {
         return Err(ToolError::InvalidArguments("specify attributeFilters and relationshipFacets when changing blueprint or version to replace or clear old filters".to_owned()));
     }
-    state["blueprint"] = json!(blueprint);
+    let mut state = existing.state.as_object().cloned().unwrap_or_default();
+    let mut set = |field: &str, value: Option<Value>| {
+        match value {
+            Some(value) => state.insert(field.to_owned(), value),
+            None => state.remove(field),
+        };
+    };
+    set("blueprint", Some(json!(blueprint)));
     if let Some(version) = input.version {
-        state["version"] = json!(version);
-        state.as_object_mut().unwrap().remove("allVersions");
+        set("version", Some(json!(version)));
+        set("allVersions", None);
     }
     if let Some(all_versions) = input.all_versions {
+        set("allVersions", all_versions.then(|| json!(true)));
         if all_versions {
-            state["allVersions"] = json!(true);
-            state.as_object_mut().unwrap().remove("version");
-        } else {
-            state.as_object_mut().unwrap().remove("allVersions");
+            set("version", None);
         }
     }
-    if let Some(query) = input.query {
-        if query.trim().is_empty() {
-            state.as_object_mut().unwrap().remove("query");
-        } else {
-            state["query"] = json!(query.trim());
-        }
+    if let Some(query) = input.query.as_deref().map(str::trim) {
+        set("query", (!query.is_empty()).then(|| json!(query)));
     }
-    if let Some(filters) = input.attribute_filters.as_ref() {
-        if filters.is_empty() {
-            state.as_object_mut().unwrap().remove("attributeFilters");
-        } else {
-            state["attributeFilters"] = attribute_filters_state(filters);
-        }
+    if let Some(filters) = input.attribute_filters.as_deref() {
+        set(
+            "attributeFilters",
+            (!filters.is_empty()).then(|| attribute_filters_state(filters)),
+        );
     }
-    if let Some(facets) = input.relationship_facets.as_ref() {
-        if facets.is_empty() {
-            state.as_object_mut().unwrap().remove("relationshipFacets");
-        } else {
-            state["relationshipFacets"] = relationship_facets_state(facets);
-        }
+    if let Some(facets) = input.relationship_facets.as_deref() {
+        set(
+            "relationshipFacets",
+            (!facets.is_empty()).then(|| relationship_facets_state(facets)),
+        );
     }
+    let state = Value::Object(state);
     check_saved_search_filters(
         repository,
         actor,
