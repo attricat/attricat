@@ -16,7 +16,7 @@ mod validation;
 
 pub use evaluation::{
     CycleState, Evaluation, Failure, RecordSet, Related, Requirements, ResolvedRecord,
-    describe_predicate, evaluate,
+    describe_predicate, evaluate, same_value,
 };
 use evaluation::{parse_date, parse_datetime};
 pub use validation::{validate_checks, validate_predicate};
@@ -519,7 +519,6 @@ pub fn visit_schema_blueprint_codes<E>(
 
 #[cfg(test)]
 mod tests {
-    use super::evaluation::same_value;
     use super::*;
 
     fn types() -> HashMap<String, ValueType> {

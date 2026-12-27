@@ -4,6 +4,7 @@ use crate::{
     task_queue::{TaskInsert, TaskKind},
 };
 use attricat_domain::states::{RunStatus, WorkflowTargetStatus};
+use attricat_validation::predicate::same_value;
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 use uuid::Uuid;
@@ -615,11 +616,11 @@ fn workflow_trigger_matches(trigger: &attricat_workflow::Trigger, event: &Domain
                 .and_then(|path| {
                     super::workflow_actions::workflow_event_path(&event.metadata, path)
                 })
-                .is_some_and(|actual| actual == expected),
+                .is_some_and(|actual| same_value(actual, expected)),
         })
         && facts.iter().all(|(key, expected)| {
             super::workflow_actions::workflow_event_path(&event.payload, key)
-                .is_some_and(|actual| actual == expected)
+                .is_some_and(|actual| same_value(actual, expected))
         })
 }
 
@@ -699,6 +700,34 @@ mod tests {
             ..event
         };
         assert!(workflow_trigger_matches(&metadata_trigger, &metadata_event));
+
+        // A decimal keeps the digits it was stored with, so 10 may read 10.0.
+        let number_trigger = |expected: Value| attricat_workflow::Trigger::Event {
+            event_type: "record.updated.v1".into(),
+            envelope: Default::default(),
+            facts: [("facts.0.after_value".into(), expected)].into(),
+            attributes: Vec::new(),
+            blueprints: Vec::new(),
+            change_kinds: Vec::new(),
+            tags_added: Vec::new(),
+            tags_removed: Vec::new(),
+        };
+        let number_event = DomainEvent {
+            payload: json!({"facts":[{"attribute_code":"weight","after_value":10.0}]}),
+            ..metadata_event
+        };
+        for (expected, matches) in [
+            (json!(10), true),
+            (json!(10.0), true),
+            (json!(11), false),
+            (json!("10"), false),
+        ] {
+            assert_eq!(
+                workflow_trigger_matches(&number_trigger(expected.clone()), &number_event),
+                matches,
+                "{expected}"
+            );
+        }
     }
 
     #[test]

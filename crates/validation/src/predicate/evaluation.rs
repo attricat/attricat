@@ -531,7 +531,7 @@ pub(super) fn parse_datetime(text: &str) -> Option<DateTime<Utc>> {
 
 /// Whether two stored values are the same value: `1` and `1.0` are one number
 /// in JSON Schema and to a person, although they serialize differently.
-pub(super) fn same_value(left: &Value, right: &Value) -> bool {
+pub fn same_value(left: &Value, right: &Value) -> bool {
     match (left, right) {
         (Value::Number(left), Value::Number(right)) => {
             compare_numbers(left, right) == Some(std::cmp::Ordering::Equal)
