@@ -290,8 +290,7 @@ pub(super) async fn find_records(
         let room = MAX_FIND_RECORDS_CANDIDATES - candidates.len() + 1;
         let ids = repository
             .text_query_record_ids(&blueprint, None, &query, room as i64)
-            .await
-            .map_err(|error| ToolError::InvalidArguments(error.to_string()))?;
+            .await?;
         for id in ids {
             if candidates.len() == MAX_FIND_RECORDS_CANDIDATES {
                 truncated = true;
