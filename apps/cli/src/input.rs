@@ -66,10 +66,19 @@ pub(crate) struct RelationshipInput {
     pub(crate) target_record_ids: Vec<Uuid>,
 }
 
+/// Reads an argument that is JSON itself or the path of a JSON file.
 pub(crate) fn json_input(input: &str, label: &str) -> Result<Value, CliError> {
     let source = match fs::read_to_string(input) {
         Ok(value) => value,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => input.to_owned(),
+        // Inline JSON names no file, and a long one is no valid file name.
+        Err(error)
+            if matches!(
+                error.kind(),
+                io::ErrorKind::NotFound | io::ErrorKind::InvalidFilename
+            ) =>
+        {
+            input.to_owned()
+        }
         Err(error) => {
             return Err(CliError::Input(format!(
                 "cannot read {label} file: {error}"
