@@ -124,8 +124,6 @@ pub(crate) const MAX_REMOVE_VALUES: usize = 20;
 /// Relationship sets per relationship mutation, and targets per set.
 const MAX_RELATIONSHIP_SETS: usize = 20;
 const MAX_RELATIONSHIP_TARGETS: usize = 100;
-const MAX_SAVED_SEARCH_NAME_BYTES: usize = 120;
-const MAX_SAVED_SEARCH_DESCRIPTION_BYTES: usize = 500;
 const MAX_SAVED_SEARCH_QUERY_BYTES: usize = 4_096;
 const SAVED_SEARCH_VISIBILITIES: [&str; 2] = [
     SavedViewVisibility::NAMED[0].as_str(),
@@ -211,10 +209,10 @@ struct SavedSearchInput<'a> {
 
 fn valid_saved_search_input(input: SavedSearchInput<'_>) -> bool {
     !input.name.is_empty()
-        && input.name.len() <= MAX_SAVED_SEARCH_NAME_BYTES
-        && input
-            .description
-            .is_none_or(|description| description.len() <= MAX_SAVED_SEARCH_DESCRIPTION_BYTES)
+        && input.name.chars().count() <= attricat_validation::saved_search::MAX_NAME_CHARS
+        && input.description.is_none_or(|description| {
+            description.chars().count() <= attricat_validation::saved_search::MAX_DESCRIPTION_CHARS
+        })
         && SAVED_SEARCH_VISIBILITIES.contains(&input.visibility)
         && !input.blueprint.is_empty()
         && input.blueprint.len() <= MAX_BLUEPRINT_BYTES

@@ -9,6 +9,9 @@ use attricat_domain::value_type::ValueType;
 use serde_json::Value;
 
 pub const EXPLORER_SEARCH_KIND: &str = "explorer_search";
+/// Longest name and description of a named saved search.
+pub const MAX_NAME_CHARS: usize = 120;
+pub const MAX_DESCRIPTION_CHARS: usize = 500;
 pub const MAX_STATE_BYTES: usize = 32 * 1024;
 /// Most attribute filters a search, and a relationship picker, applies.
 pub const MAX_FILTERS: usize = 20;

@@ -13,7 +13,7 @@ use super::{
 };
 use crate::repository::SavedView;
 use attricat_domain::states::SavedViewVisibility;
-use attricat_validation::saved_search;
+use attricat_validation::saved_search::{self, MAX_DESCRIPTION_CHARS, MAX_NAME_CHARS};
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -33,8 +33,6 @@ pub(super) struct ListQuery {
 }
 
 const MAX_LIST_SEARCH_LENGTH: usize = 120;
-const MAX_NAME_BYTES: usize = 120;
-const MAX_DESCRIPTION_BYTES: usize = 500;
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -59,15 +57,15 @@ fn validate_named(
         .name
         .as_deref()
         .map(str::trim)
-        .filter(|s| !s.is_empty() && s.len() <= MAX_NAME_BYTES)
-        .ok_or_else(|| ApiError::text_length("name", 1, MAX_NAME_BYTES))?;
+        .filter(|s| !s.is_empty() && s.chars().count() <= MAX_NAME_CHARS)
+        .ok_or_else(|| ApiError::text_length("name", 1, MAX_NAME_CHARS))?;
     let Some(visibility) = SavedViewVisibility::parse(&input.visibility)
         .filter(|visibility| SavedViewVisibility::NAMED.contains(visibility))
         .filter(|_| {
             input
                 .description
                 .as_ref()
-                .is_none_or(|s| s.len() <= MAX_DESCRIPTION_BYTES)
+                .is_none_or(|s| s.chars().count() <= MAX_DESCRIPTION_CHARS)
         })
     else {
         return Err(ApiError::invalid_input(
