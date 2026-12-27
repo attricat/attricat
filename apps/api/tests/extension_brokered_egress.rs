@@ -1310,6 +1310,17 @@ async fn operators_authorize_connections_in_the_browser(pool: sqlx::PgPool) {
         get_json(&client, &connections).await["items"][0]["redirect_uri"],
         OAUTH_CALLBACK
     );
+    let renamed = expect_status(
+        client
+            .patch(format!("{connections}/web"))
+            .json(&json!({"display_name": "Web shop EU"}))
+            .send()
+            .await
+            .unwrap(),
+        StatusCode::OK,
+    )
+    .await;
+    assert_eq!(renamed["redirect_uri"], OAUTH_CALLBACK);
 
     let start = || {
         let client = client.clone();

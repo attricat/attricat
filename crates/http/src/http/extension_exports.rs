@@ -597,7 +597,7 @@ pub(super) async fn update_connection(
                 .map_err(|error| ApiError::invalid_input(error.to_string()))?;
         }
     }
-    Ok(Json(
+    Ok(Json(with_redirect_uri(
         repository
             .update_extension_connection(
                 &extension_id,
@@ -618,7 +618,7 @@ pub(super) async fn update_connection(
                 },
             )
             .await?,
-    ))
+    )))
 }
 
 pub(super) async fn delete_connection(
@@ -640,11 +640,11 @@ pub(super) async fn start_device_authorization(
     ApiPath((extension_id, connection)): ApiPath<(String, String)>,
 ) -> Result<Json<ExtensionConnection>, ApiError> {
     let installation = runtime_installation(&repository, &extension_id).await?;
-    Ok(Json(
+    Ok(Json(with_redirect_uri(
         connections::start_device_authorization(&repository, &installation, &connection)
             .await
             .map_err(token_error)?,
-    ))
+    )))
 }
 
 pub(super) async fn poll_device_authorization(
@@ -652,11 +652,11 @@ pub(super) async fn poll_device_authorization(
     ApiPath((extension_id, connection)): ApiPath<(String, String)>,
 ) -> Result<Json<ExtensionConnection>, ApiError> {
     let installation = runtime_installation(&repository, &extension_id).await?;
-    Ok(Json(
+    Ok(Json(with_redirect_uri(
         connections::poll_device_authorization(&repository, &installation, &connection)
             .await
             .map_err(token_error)?,
-    ))
+    )))
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -679,7 +679,7 @@ pub(super) async fn exchange_authorization_code(
         bounded_text(verifier, "code_verifier")?;
     }
     let installation = runtime_installation(&repository, &extension_id).await?;
-    Ok(Json(
+    Ok(Json(with_redirect_uri(
         connections::exchange_authorization_code(
             &repository,
             &installation,
@@ -690,7 +690,7 @@ pub(super) async fn exchange_authorization_code(
         )
         .await
         .map_err(token_error)?,
-    ))
+    )))
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -892,11 +892,11 @@ pub(super) async fn test_connection(
     connections::access_token(&repository, &installation, &connection)
         .await
         .map_err(token_error)?;
-    Ok(Json(
+    Ok(Json(with_redirect_uri(
         repository
             .extension_connection(&extension_id, &connection)
             .await?,
-    ))
+    )))
 }
 
 // ---- request budgets ------------------------------------------------------
