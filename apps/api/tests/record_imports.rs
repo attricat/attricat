@@ -793,6 +793,8 @@ async fn a_refused_import_row_leaves_no_audit_events_or_usage(pool: PgPool) {
         .map(|issue| issue["row"].as_i64().unwrap())
         .collect();
     assert_eq!(rows, [3], "{done}");
+    assert_eq!(done["issues"][0]["code"], "unique_key_conflict", "{done}");
+    assert_eq!(done["issues"][0]["column"], 0, "the SKU column: {done}");
     assert_eq!(done["created_count"], 2, "{done}");
     assert!(sku_record(&pool, "C-3").await.is_some());
 

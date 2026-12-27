@@ -76,6 +76,7 @@ pub(super) struct ImportRun<'a> {
     columns: Vec<PlannedColumn>,
     default_context_id: Uuid,
     update_key: Option<(EnforcedUniqueKey, Vec<ValueType>)>,
+    unique_keys: Vec<EnforcedUniqueKey>,
     /// Rows that repeat an earlier row's unique key value in the file.
     duplicates: HashMap<usize, RecordImportIssue>,
     columns_by_attribute: HashMap<String, usize>,
@@ -235,22 +236,23 @@ impl<'a> ImportRun<'a> {
             columns,
             default_context_id,
             update_key,
+            unique_keys: target.unique_keys,
             duplicates: HashMap::new(),
             columns_by_attribute: columns_by_attribute(mapping)
                 .into_iter()
                 .map(|(code, column)| (code.to_owned(), column))
                 .collect(),
         };
-        run.duplicates = run.duplicate_keys(&target.unique_keys);
+        run.duplicates = run.duplicate_keys();
         Ok(Ok(run))
     }
 
     /// Rows that repeat an earlier row's value of a unique key whose
     /// attributes all have a column in the default context. Values compare
     /// as keys compare them; relationship cells compare as text.
-    fn duplicate_keys(&self, keys: &[EnforcedUniqueKey]) -> HashMap<usize, RecordImportIssue> {
+    fn duplicate_keys(&self) -> HashMap<usize, RecordImportIssue> {
         let mut duplicates = HashMap::new();
-        for key in keys {
+        for key in &self.unique_keys {
             let columns: Option<Vec<&PlannedColumn>> = key
                 .attributes
                 .iter()
@@ -868,11 +870,14 @@ impl<'a> ImportRun<'a> {
             })
             .or_else(|| {
                 // A unique key names its attributes in the blueprint, not here.
-                details.get("key").and_then(Value::as_str).and_then(|_| {
-                    self.update_key
-                        .as_ref()
-                        .and_then(|(key, _)| key.attributes.first().cloned())
-                })
+                let code = details.get("key").and_then(Value::as_str)?;
+                self.unique_keys
+                    .iter()
+                    .find(|key| key.code == code)?
+                    .attributes
+                    .iter()
+                    .find(|attribute| self.columns_by_attribute.contains_key(*attribute))
+                    .cloned()
             });
         RecordImportIssue {
             row,
