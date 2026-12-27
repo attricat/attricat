@@ -613,6 +613,7 @@ async fn export_and_import_back(pool: PgPool) {
     create_blueprint(&client, &base, PRODUCT).await;
     let shoes = category(&client, &base, "shoes", "Buty").await;
     let hats = category(&client, &base, "hats", "Czapki, \"zimowe\"").await;
+    let two_lines = category(&client, &base, "wool\nhats", "Wełniane").await;
     let product = create_record_with(
         &client,
         &base,
@@ -628,6 +629,7 @@ async fn export_and_import_back(pool: PgPool) {
             relationship("category", &shoes),
             relationship("related", &shoes),
             relationship("related", &hats),
+            relationship("related", &two_lines),
         ]),
     )
     .await;
@@ -692,7 +694,7 @@ async fn export_and_import_back(pool: PgPool) {
     create_blueprint(&owner, &base, CATEGORY).await;
     create_blueprint(&owner, &base, PRODUCT).await;
     let imported = import_file(&owner, &pool, &base, "ci_category", &categories, None).await;
-    assert_eq!(imported["created_count"], 2);
+    assert_eq!(imported["created_count"], 3);
     let imported = import_file(&owner, &pool, &base, "ci_product", &products, None).await;
     assert_eq!(imported["created_count"], 2, "{imported}");
     assert_eq!(imported["issues"], json!([]));
@@ -709,7 +711,7 @@ async fn export_and_import_back(pool: PgPool) {
     assert_eq!(again["created_count"], 0);
     assert_eq!(export(&owner, &base, "ci_product").await, products);
     assert!(
-        products.contains("\"hats\nshoes\""),
+        products.contains("\"hats\nshoes\nwool hats\""),
         "a cell lists its targets by name, whatever their IDs: {products}"
     );
 }
