@@ -280,12 +280,16 @@ impl AttricatRepository {
                     codes.insert(family.id, (key.attributes[0].clone(), *value_type));
                 }
             }
+            let key_attributes: Vec<String> = codes
+                .values()
+                .map(|(code, _): &(String, ValueType)| code.clone())
+                .collect();
             for page in ids.chunks(LABEL_PAGE) {
                 let records = crate::repository::record_values::load_records(
                     &mut connection,
                     self.workspace_id.0,
                     crate::repository::record_values::Selection::Records(page),
-                    None,
+                    Some(&key_attributes),
                     crate::repository::record_values::RecordState::After,
                 )
                 .await?;
