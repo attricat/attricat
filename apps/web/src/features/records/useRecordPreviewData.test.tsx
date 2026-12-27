@@ -34,9 +34,10 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 
 const revision = { blueprint: { id: blueprintId, version: 3 }, attributes: [] };
 
-const later = <T,>(value: T) =>
-  new Promise<T>((resolve) => setTimeout(() => resolve(value), 20));
-
+/**
+ * Mocks the record's responses. The resolved values answer first, or the form
+ * with `formFirst`; the other one waits for the returned function.
+ */
 const mockRecord = (
   canWrite: boolean,
   { formFirst = false }: { formFirst?: boolean } = {},
@@ -46,14 +47,21 @@ const mockRecord = (
     values: {},
   } as never;
   const form = { can_write: canWrite, blueprint: revision } as never;
-  vi.mocked(getResolvedRecordPreview).mockImplementation(() =>
-    formFirst ? later(resolved) : Promise.resolve(resolved),
-  );
-  vi.mocked(getRecordForm).mockImplementation(() =>
-    formFirst ? Promise.resolve(form) : later(form),
-  );
+  let answerSecond = () => {};
+  const second = new Promise<void>((resolve) => {
+    answerSecond = resolve;
+  });
+  vi.mocked(getResolvedRecordPreview).mockImplementation(async () => {
+    if (formFirst) await second;
+    return resolved;
+  });
+  vi.mocked(getRecordForm).mockImplementation(async () => {
+    if (!formFirst) await second;
+    return form;
+  });
   vi.mocked(getBlueprintRevision).mockResolvedValue(revision as never);
   vi.mocked(getStatusTransitions).mockResolvedValue([] as never);
+  return answerSecond;
 };
 
 describe('useRecordPreviewData', () => {
@@ -62,7 +70,7 @@ describe('useRecordPreviewData', () => {
   });
 
   it('loads the revision the resolved values belong to', async () => {
-    mockRecord(true);
+    const answerForm = mockRecord(true);
     const { result } = renderHook(
       () => useRecordPreviewData(recordId, contextId),
       { wrapper },
@@ -70,6 +78,7 @@ describe('useRecordPreviewData', () => {
 
     await waitFor(() => expect(result.current.blueprint.isSuccess).toBe(true));
     expect(getBlueprintRevision).toHaveBeenCalledWith(blueprintId, 3);
+    answerForm();
     await waitFor(() =>
       expect(result.current.statusTransitions.isSuccess).toBe(true),
     );
@@ -80,24 +89,27 @@ describe('useRecordPreviewData', () => {
   });
 
   it('reuses the revision the form carries when it arrives first', async () => {
-    mockRecord(true, { formFirst: true });
+    const answerValues = mockRecord(true, { formFirst: true });
     const { result } = renderHook(
       () => useRecordPreviewData(recordId, contextId),
       { wrapper },
     );
 
+    await waitFor(() => expect(result.current.recordForm.isSuccess).toBe(true));
+    answerValues();
     await waitFor(() => expect(result.current.blueprint.isSuccess).toBe(true));
     expect(result.current.blueprint.data).toEqual(revision);
     expect(getBlueprintRevision).not.toHaveBeenCalled();
   });
 
   it('asks for status transitions only when the user can edit', async () => {
-    mockRecord(false);
+    const answerForm = mockRecord(false);
     const { result } = renderHook(
       () => useRecordPreviewData(recordId, contextId),
       { wrapper },
     );
 
+    answerForm();
     await waitFor(() => expect(result.current.recordForm.isSuccess).toBe(true));
     expect(result.current.statusTransitions.fetchStatus).toBe('idle');
     expect(getStatusTransitions).not.toHaveBeenCalled();
