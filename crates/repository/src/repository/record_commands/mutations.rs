@@ -8,6 +8,8 @@ impl AttricatRepository {
         record_id: Uuid,
         input: AppendAttributeValues,
     ) -> Result<Vec<AttributeValue>, RepositoryError> {
+        // Movements a status change applies update other records too.
+        let repository = self.tracking_record_mutations();
         let mut transaction = self.pool.begin().await?;
         if input
             .values
@@ -17,6 +19,11 @@ impl AttricatRepository {
             self.lock_relationship_cardinality_writes(&mut transaction)
                 .await?;
         }
+        let written = self
+            .written_status_codes(&mut transaction, record_id, &input.values)
+            .await?;
+        self.pre_lock_movement_rows(&mut transaction, record_id, &written)
+            .await?;
         let record = self.lock_record(&mut transaction, record_id).await?;
         let before = self
             .record_audit_snapshot(&mut transaction, record_id)
@@ -42,7 +49,8 @@ impl AttricatRepository {
             )
             .await?;
 
-        self.validate_record_schema_in(&mut transaction, &write, &record, Revalidation::Write)
+        repository
+            .validate_record_schema_in(&mut transaction, &write, &record, Revalidation::Write)
             .await?;
 
         let preview = write.preview(&mut transaction, record_id).await?;
@@ -101,7 +109,8 @@ impl AttricatRepository {
                     .expect("attribute-value-changed payload is serializable"),
             )
         };
-        self.commit_record_mutation(transaction, changes, event)
+        repository
+            .commit_record_mutation(transaction, changes, event)
             .await?;
         Ok(values)
     }
