@@ -345,6 +345,24 @@ attributes:
         .unwrap();
     assert_eq!(after.name.as_deref(), Some("Graphics SKUs updated"));
 
+    // A version and a sort belong to the blueprint they were chosen for.
+    let change = async |arguments: Value| {
+        agent_tools::execute_mutation(&repository, actor, "update_saved_search", arguments)
+            .await
+            .unwrap()
+    };
+    let pinned = change(json!({
+        "saved_view_id": saved_id, "version": 1, "attributeFilters": [],
+    }))
+    .await;
+    assert_eq!(pinned["state"]["version"], 1);
+    let moved = change(json!({"saved_view_id": saved_id, "blueprint": "deep_kind"})).await;
+    assert_eq!(moved["state"]["blueprint"], "deep_kind");
+    assert!(moved["state"].get("version").is_none());
+    assert!(moved["state"].get("sort").is_none());
+    assert_eq!(moved["state"]["query"], json!("ARC*"));
+    assert_eq!(moved["state"]["context"], browser_state["context"]);
+
     let kind_blueprint_id = kind["blueprint"]["id"].as_str().unwrap();
     let kind_draft: Value = client
         .post(format!(

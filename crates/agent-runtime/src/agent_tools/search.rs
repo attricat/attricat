@@ -564,7 +564,8 @@ pub(super) async fn update_saved_search(
             "invalid saved search input".to_owned(),
         ));
     }
-    if (blueprint != existing.state["blueprint"].as_str().unwrap_or("")
+    let changes_blueprint = blueprint != existing.state["blueprint"].as_str().unwrap_or("");
+    if (changes_blueprint
         || input
             .version
             .is_some_and(|version| existing.state["version"] != json!(version))
@@ -583,6 +584,11 @@ pub(super) async fn update_saved_search(
         };
     };
     set("blueprint", Some(json!(blueprint)));
+    if changes_blueprint {
+        // Both belong to the blueprint they were chosen for.
+        set("version", None);
+        set("sort", None);
+    }
     if let Some(version) = input.version {
         set("version", Some(json!(version)));
         set("allVersions", None);
