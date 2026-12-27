@@ -56,7 +56,8 @@ const MAX_OPAQUE_TOKEN_BYTES: usize = 128;
 /// The longest provider error code an OAuth callback keeps.
 const MAX_PROVIDER_ERROR_BYTES: usize = 64;
 
-fn installed_manifest(value: &Value) -> Result<Manifest, ApiError> {
+/// The manifest an installation stores, unless this version can't read it.
+pub(super) fn installed_manifest(value: &Value) -> Result<Manifest, ApiError> {
     serde::Deserialize::deserialize(value)
         .map_err(|_| ApiError::invalid_input("installed extension manifest is invalid".into()))
 }
