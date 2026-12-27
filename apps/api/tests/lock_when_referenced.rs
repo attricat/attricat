@@ -60,7 +60,7 @@ async fn referenced(client: &Client, base_url: &str, record: &Value) -> bool {
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn locked_values_change_only_while_no_record_links_to_them(pool: PgPool) {
-    let (base_url, server) = start_server(pool).await;
+    let (base_url, server) = start_server(pool.clone()).await;
     let client = authenticated_client();
     let product_blueprint = create_blueprint(&client, &base_url, PRODUCT).await;
     create_blueprint(&client, &base_url, LINE).await;
@@ -113,6 +113,27 @@ async fn locked_values_change_only_while_no_record_links_to_them(pool: PgPool) {
     )
     .await;
     assert_eq!(body["error"]["details"]["attribute"], "sku", "{body}");
+    // So does a link written by a transaction that started after this one but
+    // committed while this one waited for its lock.
+    sqlx::query(
+        "UPDATE attribute_values SET created_at = now() + interval '1 hour' WHERE record_id = $1::uuid",
+    )
+    .bind(line["id"].as_str().unwrap())
+    .execute(&pool)
+    .await
+    .unwrap();
+    expect_error(
+        update(
+            &client,
+            &base_url,
+            &product,
+            json!({"values": [scalar("sku", "P-3")]}),
+        )
+        .await,
+        StatusCode::CONFLICT,
+        "referenced_value_locked",
+    )
+    .await;
     // Other attributes, and resubmitting the same value, stay writable.
     expect_success(
         update(

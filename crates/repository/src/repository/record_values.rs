@@ -293,11 +293,13 @@ fn value_query(state: RecordState) -> String {
     };
     match state {
         RecordState::After => select("attribute_values", CURRENT_FILES),
-        // `now()` is the transaction start: rows created earlier are the
-        // original state, and rows archived by this transaction restore what
-        // it replaced. Intermediate rows of this transaction are excluded.
+        // `now()` is the transaction start, which dates exactly the rows this
+        // transaction writes: all others are the original state, and rows it
+        // archived restore what it replaced. Rows of a transaction that
+        // started later but committed while this one waited for a lock have a
+        // later date, so `<` would miss them.
         RecordState::Before => format!(
-            "{} AND v.created_at < now() UNION ALL {} AND v.archived_at = now() AND v.created_at < now()",
+            "{} AND v.created_at <> now() UNION ALL {} AND v.archived_at = now() AND v.created_at <> now()",
             select("attribute_values", CURRENT_FILES),
             select("attribute_value_history", ARCHIVED_FILES),
         ),

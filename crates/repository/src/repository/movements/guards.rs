@@ -359,7 +359,7 @@ impl AttricatRepository {
                     AND a.code = $3
                    JOIN records line ON line.id = m.record_id AND line.workspace_id = m.workspace_id
                     AND line.blueprint_id = $4 AND line.deleted_at IS NULL
-                   WHERE m.workspace_id = $1 AND m.applied_at < now())"#,
+                   WHERE m.workspace_id = $1 AND m.applied_at <> now())"#,
         )
         .bind(self.workspace_id.0)
         .bind(order_id)

@@ -128,17 +128,17 @@ pub(crate) async fn is_referenced(
                SELECT 1
                FROM attribute_values av
                JOIN records e ON e.id = av.record_id AND e.workspace_id = av.workspace_id
-                AND (e.deleted_at IS NULL OR e.deleted_at >= now())
+                AND (e.deleted_at IS NULL OR e.deleted_at = now())
                JOIN attributes a ON a.id = av.attribute_id AND a.deleted_at IS NULL
                 AND ((a.blueprint_id = e.blueprint_id AND a.blueprint_version = e.blueprint_version) OR a.record_id = e.id)
                WHERE av.workspace_id = $1 AND av.relationship_target_record_id = $2 AND av.active
-                 AND av.created_at < now() AND av.record_id <> $2
+                 AND av.created_at <> now() AND av.record_id <> $2
            ) OR EXISTS (
                SELECT 1
                FROM attribute_value_history h
                JOIN records e ON e.id = h.record_id AND e.workspace_id = h.workspace_id
-                AND (e.deleted_at IS NULL OR e.deleted_at >= now())
-               WHERE h.workspace_id = $1 AND h.archived_at = now() AND h.created_at < now()
+                AND (e.deleted_at IS NULL OR e.deleted_at = now())
+               WHERE h.workspace_id = $1 AND h.archived_at = now() AND h.created_at <> now()
                  AND h.relationship_target_record_id = $2 AND h.active AND h.record_id <> $2
            )"#,
     )

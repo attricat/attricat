@@ -162,8 +162,9 @@ response lists the record's `applied_movements`, and an order's form its
 rows rather than the blueprint:
 
 - `ensure_movement_values_unchanged` guards the inputs and managed values of
-  the movements that applied before this transaction (`applied_at < now()`),
-  so a draft stays editable until its movements apply.
+  the movements that another transaction applied (`applied_at <> now()`), so
+  a draft stays editable until its movements apply. `<` would miss a
+  transaction that started later but committed while this one waited for a lock.
 - Deletion is refused once any movement applied (`movement_record_undeletable`);
   a record with nothing applied may be deleted.
 - A reversal moves back every applied movement of the original, latest first

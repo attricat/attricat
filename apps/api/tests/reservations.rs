@@ -986,3 +986,47 @@ async fn status_movements_share_a_picked_target(pool: PgPool) {
     assert_eq!(fixture.stock(&steel).await, stock("10", "0"));
     server.abort();
 }
+
+/// A write that starts first can wait for the lock of an approval that starts
+/// later, so what the approval applied is dated after the write's own start.
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn movements_applied_while_a_write_waited_are_settled(pool: PgPool) {
+    let (fixture, server) = Fixture::new(pool.clone()).await;
+    let steel = fixture.material("Steel").await;
+    fixture.receive(&steel, 10).await;
+    let production = fixture
+        .create(
+            "po_production",
+            json!([scalar("number", "ZP/1"), scalar("status", "draft")]),
+        )
+        .await;
+    let line = |quantity: i64| {
+        json!([
+            relationship("production", &production),
+            relationship("item", &steel),
+            scalar("quantity", quantity)
+        ])
+    };
+    let steel_line = fixture.create("po_material_line", line(8)).await;
+    expect_success(fixture.set_status(&production, "approved").await).await;
+    sqlx::query("UPDATE record_movement_applications SET applied_at = now() + interval '1 hour'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    expect_error(
+        fixture.post("po_material_line", line(1)).await,
+        StatusCode::CONFLICT,
+        "movement_lines_locked",
+    )
+    .await;
+    expect_error(
+        fixture
+            .put(&steel_line, json!({"values": [scalar("quantity", 1)]}))
+            .await,
+        StatusCode::CONFLICT,
+        "movement_immutable",
+    )
+    .await;
+    server.abort();
+}

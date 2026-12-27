@@ -125,7 +125,9 @@ impl AttricatRepository {
         Ok(settled.into_iter().collect())
     }
 
-    /// Codes of the record's movements that applied before this transaction.
+    /// Codes of the record's movements that another transaction applied. This
+    /// one's have `applied_at = now()`; those of a transaction that started
+    /// later, but committed while this one waited, have a later time.
     pub(super) async fn applied_movements_before(
         &self,
         transaction: &mut Transaction<'_, Postgres>,
@@ -134,7 +136,7 @@ impl AttricatRepository {
         self.applied_movements_where(
             transaction,
             record_id,
-            concat!(applied_movements_sql!(), " AND applied_at < now()"),
+            concat!(applied_movements_sql!(), " AND applied_at <> now()"),
         )
         .await
     }
