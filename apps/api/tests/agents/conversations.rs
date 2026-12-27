@@ -256,6 +256,29 @@ async fn conversation_search_paginates_and_manual_titles_win(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(matching["items"][0]["id"], ids[0].to_string());
+    // Text is matched as it was written, not as stored JSON escapes it.
+    repository
+        .append_conversation_message(ids[0], None, "user", json!("the \"XL\" size\\fit"))
+        .await
+        .unwrap();
+    for (query, found) in [("\"xl\" SIZE\\fit", 1), ("\\\"xl", 0), ("fit\"", 0)] {
+        let matching: Value = client
+            .get(format!("{base_url}/agent/conversations/search"))
+            .query(&[("q", query)])
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(
+            matching["items"].as_array().unwrap().len(),
+            found,
+            "{query}"
+        );
+    }
     assert!(
         repository
             .set_generated_conversation_title(ids[0], "Sizing research")
