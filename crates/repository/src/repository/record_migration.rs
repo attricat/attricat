@@ -703,7 +703,9 @@ impl AttricatRepository {
         input: MigrateRecordRequest,
         expected_updated_at: Option<chrono::DateTime<chrono::Utc>>,
     ) -> Result<Record, RepositoryError> {
+        // A migrated status may apply movements, which change other records.
         self.for_transition_operation(TransitionOperation::BlueprintMigration)
+            .tracking_record_mutations()
             .write_migration(record_id, input, expected_updated_at)
             .await
     }
