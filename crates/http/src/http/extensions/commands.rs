@@ -209,20 +209,8 @@ pub(in super::super) async fn command(
         .await
     {
         Ok(response) => response,
-        Err(ExtensionRuntimeError::CommandRejected(mut rejection)) => {
-            // The reason reaches whoever ran the command, so it must not
-            // carry a secret the component read.
-            rejection.message = repository
-                .without_extension_secrets(&extension_id, &rejection.message)
-                .await;
-            // The code is returned too; one that carried a secret is replaced.
-            if repository
-                .without_extension_secrets(&extension_id, &rejection.code)
-                .await
-                != rejection.code
-            {
-                rejection.code = crate::extension_runtime::DEFAULT_REJECTION_CODE.into();
-            }
+        Err(ExtensionRuntimeError::CommandRejected(rejection)) => {
+            let rejection = rejection.without_secrets(&repository, &extension_id).await;
             return Err(ApiError::extension_command_rejected(
                 &extension_id,
                 &rejection,

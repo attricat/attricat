@@ -102,7 +102,7 @@ use operation_batch::{BatchError, BatchResult, run_operation_batch};
 use operation_state::*;
 use operation_task::*;
 use outcomes::retry_backoff;
-pub use outcomes::{CommandRejection, DEFAULT_REJECTION_CODE, InvocationFailure, Rejection};
+pub use outcomes::{CommandRejection, InvocationFailure, Rejection};
 pub use webhooks::{
     KeptPayload, MAX_WEBHOOK_REPLY_BYTES, WEBHOOK_RATE_LIMIT, WEBHOOK_RATE_WINDOW,
     WEBHOOK_RECEIVE_TIMEOUT, WEBHOOK_ROUTE_PREFIX, WebhookOutcome, WebhookReply, WebhookRequest,

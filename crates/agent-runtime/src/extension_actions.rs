@@ -11,9 +11,7 @@
 use std::collections::{BTreeSet, HashSet};
 
 use attricat_domain::permissions::Permission;
-use attricat_extension_runtime::{
-    DEFAULT_REJECTION_CODE, ExtensionHook, ExtensionRuntime, ExtensionRuntimeError, Viewer,
-};
+use attricat_extension_runtime::{ExtensionHook, ExtensionRuntime, ExtensionRuntimeError, Viewer};
 use attricat_repository::extensions::{
     AGENT_ACTIONS_CAPABILITY, ActionCondition, ActionInvocation, MAX_INTERACTIVE_SELECTION,
     UiContributionKind, UiOutlet, validate_schema,
@@ -630,24 +628,11 @@ async fn run_command(
     {
         Ok(response) => response,
         Err(ExtensionRuntimeError::CommandRejected(rejection)) => {
-            // The reason reaches the agent and the user, so it must not
-            // carry a secret the component read.
-            let reason = repository
-                .without_extension_secrets(extension_id, &rejection.message)
-                .await;
-            let code = if repository
-                .without_extension_secrets(extension_id, &rejection.code)
-                .await
-                == rejection.code
-            {
-                rejection.code
-            } else {
-                DEFAULT_REJECTION_CODE.into()
-            };
+            let rejection = rejection.without_secrets(repository, extension_id).await;
             return Err(json!({
                 "code": COMMAND_REJECTED,
                 "message": "The extension refused the request.",
-                "details": {"extension_id": extension_id, "rejection_code": code, "reason": reason},
+                "details": {"extension_id": extension_id, "rejection_code": rejection.code, "reason": rejection.message},
             }));
         }
         Err(error) => {

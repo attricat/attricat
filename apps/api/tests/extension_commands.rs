@@ -149,6 +149,21 @@ async fn a_command_rejection_reaches_the_person_in_their_language(pool: sqlx::Pg
         );
     }
 
+    // Neither part of a rejection may carry a secret of the extension.
+    api::repository::use_extension_credential_key(TEST_CREDENTIAL_KEY);
+    for (name, value) in [("in-code", "client_rejected"), ("in-reason", "NIP")] {
+        repository
+            .put_extension_secret(EXTENSION, name, value)
+            .await
+            .unwrap();
+    }
+    let rejected = command(json!({"reject": true}), None).await.unwrap();
+    assert_eq!(rejected.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        rejected.json::<Value>().await.unwrap()["error"]["details"],
+        json!({"extension_id": EXTENSION, "rejection_code": "rejected", "reason": "[redacted] is invalid"})
+    );
+
     // A fault reveals nothing of the component's text.
     let faulted = command(json!({"fault": true}), None).await.unwrap();
     assert_eq!(faulted.status(), StatusCode::SERVICE_UNAVAILABLE);
