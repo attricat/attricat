@@ -537,7 +537,7 @@ attributes:
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn relationship_sort_requires_one_effective_source_version(pool: PgPool) {
-    let (base_url, server) = start_server(pool).await;
+    let (base_url, server) = start_server(pool.clone()).await;
     let client = authenticated_client();
     let leaf = create_blueprint(
         &client,
@@ -696,6 +696,38 @@ attributes:
         error["error"]["code"],
         "relationship_path_sort_requires_single_result_version"
     );
+
+    // A system tag may contain dots, but it is no relationship path, so its
+    // sort takes records of several versions.
+    sqlx::query("UPDATE records SET system_tags = ARRAY['attricat.sample'] WHERE id = $1")
+        .bind(uuid::Uuid::parse_str(old_source["id"].as_str().unwrap()).unwrap())
+        .execute(&pool)
+        .await
+        .unwrap();
+    let mut by_tag = Vec::new();
+    let mut cursor = Value::Null;
+    for _ in 0..2 {
+        let response = client
+            .post(format!("{base_url}/records/search"))
+            .json(&json!({
+                "blueprint": {"code": "versioned_sort_source"},
+                "sort": {"field": "system_tag:attricat.sample", "direction": "desc"},
+                "page": {"size": 1, "cursor": cursor}
+            }))
+            .send()
+            .await
+            .unwrap();
+        let status = response.status();
+        let mut page: Value = response.json().await.unwrap();
+        assert_eq!(status, StatusCode::OK, "{page}");
+        by_tag.push(page["items"][0]["id"].take());
+        cursor = page["next_cursor"].take();
+    }
+    assert_eq!(
+        by_tag,
+        [old_source["id"].clone(), current_source["id"].clone()]
+    );
+    assert_eq!(cursor, Value::Null);
 
     let current_only: Value = client
         .post(format!("{base_url}/records/search"))
