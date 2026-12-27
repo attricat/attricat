@@ -11,10 +11,12 @@ const CORRELATION_ID_HEADER: &str = "x-correlation-id";
 
 /// Creates server-derived metadata that repository transactions persist before
 /// committing a successful mutation. Authorization failures never reach a
-/// scoped repository and are intentionally not audited.
+/// scoped repository and are intentionally not audited. `permission` is the one
+/// the route's policy asked for; a self-service route asks for none.
 pub(super) fn request_context(
     request: &Request,
     principal: AuthenticatedPrincipal,
+    permission: Option<Permission>,
 ) -> AuditContext {
     let request_id = request
         .extensions()
@@ -40,15 +42,17 @@ pub(super) fn request_context(
         .map(|path| super::canonical_route(path.as_str()).to_owned())
         .unwrap_or_else(|| "unmatched".to_owned());
     let method = request.method().clone();
-    let (authorization_scope, target) = audit_context(&method, &route, request.uri().path());
     AuditContext {
         actor_user_id: Some(principal.0),
         actor_token_id: principal.1,
         request_id,
         correlation_id,
         action: action(&method, &route),
-        authorization_scope,
-        target,
+        authorization_scope: match permission {
+            Some(permission) => json!({ "permission": permission }),
+            None => json!({ "type": "workspace" }),
+        },
+        target: audit_target(&route, request.uri().path()),
         metadata: redact_metadata(json!({ "method": method.as_str(), "route": route })),
         agent: None,
     }
@@ -76,72 +80,7 @@ fn action(method: &Method, route: &str) -> String {
     format!("attricat.{resource}.{verb}")
 }
 
-fn audit_permission(method: &Method, route: &str) -> Permission {
-    if route.starts_with("/records/{record_id}/comments") {
-        Permission::RecordsRead
-    } else if route == "/extensions/{extension_id}/{contribution_id}/command" {
-        Permission::RecordsWrite
-    } else if route == "/extensions/{extension_id}/{contribution_id}/operations"
-        || route.starts_with("/extension-runs")
-    {
-        Permission::RecordsRead
-    } else if route.starts_with("/solution-packs") || route.starts_with("/presentation-assets") {
-        Permission::SolutionPacksManage
-    } else if route.contains("connector-jobs")
-        || route.starts_with("/extension-registries")
-        || route.starts_with("/extensions")
-        || route.starts_with("/extension-operation-schedules")
-    {
-        Permission::ExtensionsManage
-    } else if route.starts_with("/workflows") {
-        Permission::WorkflowsManage
-    } else if route.starts_with("/rules") || route.starts_with("/rule-findings") {
-        Permission::RulesManage
-    } else if route.starts_with("/lexicon") {
-        Permission::BlueprintsWrite
-    } else if route.starts_with("/blueprints") {
-        if route.ends_with("/publish") || route.ends_with("/sequences/{attribute_code}/advance") {
-            Permission::BlueprintsPublish
-        } else {
-            Permission::BlueprintsWrite
-        }
-    } else if route.starts_with("/records/{record_id}/publications") {
-        Permission::RecordsPublish
-    } else if route == "/records/{record_id}/status-unlock" {
-        Permission::RecordsUnlock
-    } else if route.starts_with("/contexts") || route.starts_with("/publication-channels") {
-        Permission::ContextsWrite
-    } else if route.starts_with("/personal-access-tokens") {
-        Permission::TokensManage
-    } else if route == "/workspace/members/{member_id}/identity" {
-        // Linking a member's sign-in identity is workspace management.
-        Permission::WorkspaceManage
-    } else if route.starts_with("/workspace/members") || route.starts_with("/workspace/invitations")
-    {
-        Permission::MembersManage
-    } else if route.starts_with("/workspace/roles") {
-        Permission::RolesManage
-    } else if route.starts_with("/workspace/navigation") {
-        Permission::WorkspaceNavigationManage
-    } else if route == "/workspace/identity-provider"
-        || route == "/workspace/two-step-requirement"
-        || route == "/workspace/catalog-reset"
-        || route.starts_with("/workspace/exports")
-    {
-        Permission::WorkspaceManage
-    } else if route.starts_with("/workspace/agent-settings") {
-        Permission::AgentsManage
-    } else if route == "/workspace/tag-colors" {
-        Permission::TagColorsManage
-    } else if method == Method::DELETE {
-        Permission::RecordsDelete
-    } else {
-        Permission::RecordsWrite
-    }
-}
-
-fn audit_context(method: &Method, route: &str, path: &str) -> (Value, Value) {
-    let permission = audit_permission(method, route);
+fn audit_target(route: &str, path: &str) -> Value {
     let segments: Vec<_> = path
         .split('/')
         .filter(|segment| !segment.is_empty())
@@ -168,13 +107,10 @@ fn audit_context(method: &Method, route: &str, path: &str) -> (Value, Value) {
     } else {
         "catalog"
     };
-    (
-        json!({ "permission": permission }),
-        match identifier {
-            Some(id) => json!({ "type": target_type, "id": id }),
-            None => json!({ "type": target_type, "route": route }),
-        },
-    )
+    match identifier {
+        Some(id) => json!({ "type": target_type, "id": id }),
+        None => json!({ "type": target_type, "route": route }),
+    }
 }
 
 pub(crate) fn redact_metadata(value: Value) -> Value {
@@ -220,44 +156,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn mutation_audit_permissions_match_workspace_management_routes() {
-        assert_eq!(
-            audit_permission(&Method::POST, "/personal-access-tokens"),
-            Permission::TokensManage
-        );
-        assert_eq!(
-            audit_permission(&Method::PATCH, "/workspace/members/{id}"),
-            Permission::MembersManage
-        );
-        assert_eq!(
-            audit_permission(&Method::DELETE, "/workspace/roles/{id}"),
-            Permission::RolesManage
-        );
-        assert_eq!(
-            audit_permission(&Method::PUT, "/workspace/agent-settings"),
-            Permission::AgentsManage
-        );
-        assert_eq!(
-            audit_permission(&Method::PATCH, "/workspace/tag-colors"),
-            Permission::TagColorsManage
-        );
-        assert_eq!(
-            audit_permission(
-                &Method::POST,
-                "/extensions/{extension_id}/{contribution_id}/command"
-            ),
-            Permission::RecordsWrite
-        );
-    }
-
-    #[test]
-    fn workflow_mutations_audit_workflow_management_permission() {
-        assert_eq!(
-            audit_permission(&Method::POST, "/workflows/{workflow_id}/disable"),
-            Permission::WorkflowsManage
-        );
-        let (_, target) = audit_context(
-            &Method::POST,
+    fn workflow_mutations_target_their_workflow() {
+        let target = audit_target(
             "/workflows/{workflow_id}/disable",
             "/workflows/00000000-0000-4000-8000-000000000001/disable",
         );
