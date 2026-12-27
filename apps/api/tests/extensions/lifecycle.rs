@@ -63,6 +63,23 @@ async fn sideload_installs_a_validated_local_archive(pool: sqlx::PgPool) {
 }
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
+async fn an_archive_over_the_size_limit_is_refused_with_its_code(pool: sqlx::PgPool) {
+    let (base, server) =
+        start_server_with_object_store(pool, Arc::new(FakeObjectStore::available())).await;
+    let response = authenticated_client()
+        .post(format!("{base}/extensions/sideload"))
+        .header("content-type", "application/zstd")
+        .body(vec![0_u8; api::extensions::MAX_EXTENSION_ARCHIVE_BYTES + 1])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::PAYLOAD_TOO_LARGE);
+    let refusal: Value = response.json().await.unwrap();
+    assert_eq!(refusal["error"]["code"], "payload_too_large");
+    server.abort();
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
 async fn enabled_event_types_follow_authorized_consumption_contracts(pool: sqlx::PgPool) {
     let workspace = Uuid::from_u128(0x00000000000040008000000000000002);
     let repository = AttricatRepository::system(pool.clone()).for_workspace(workspace);

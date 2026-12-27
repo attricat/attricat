@@ -451,6 +451,22 @@ async fn a_spreadsheet_file_previews_every_row_then_creates_and_updates_records(
 }
 
 #[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_file_over_the_size_limit_is_refused_with_its_code(pool: PgPool) {
+    let (base, _server) = start_server(pool).await;
+    let response = authenticated_client()
+        .post(format!(
+            "{base}/record-imports?blueprint=ci_product&file_name=large.csv"
+        ))
+        .body(vec![b'x'; api::model::MAX_CSV_IMPORT_BYTES + 1])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    let refusal: Value = response.json().await.unwrap();
+    assert_eq!(refusal["error"]["code"], "payload_too_large");
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
 async fn unreadable_files_are_refused_with_their_problem(pool: PgPool) {
     let (base, _server) = start_server(pool.clone()).await;
     let client = authenticated_client();

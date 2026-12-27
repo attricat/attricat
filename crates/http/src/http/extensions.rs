@@ -21,7 +21,7 @@ use super::{
     conditional,
     error::ApiError,
     extension_field_notes::valid_locale,
-    extractors::{ApiJson, ApiPath, ApiQuery, ZSTD_MEDIA_TYPE, media_type},
+    extractors::{ApiBytes, ApiJson, ApiPath, ApiQuery, ZSTD_MEDIA_TYPE, media_type},
     lists::{Page, PageQuery},
     sessions::{validate_format_locale, validate_time_zone},
 };
@@ -429,7 +429,7 @@ pub(super) async fn sideload(
     State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
     headers: HeaderMap,
-    archive: Bytes,
+    ApiBytes(archive): ApiBytes,
 ) -> Result<Created<InstallationResponse>, ApiError> {
     // Demo visitors share an administrator account, so they cannot run their own
     // code on the host.
@@ -512,7 +512,7 @@ pub(super) async fn upgrade_archive(
     ScopedRepository(repository): ScopedRepository,
     ApiPath(extension_id): ApiPath<String>,
     headers: HeaderMap,
-    archive: Bytes,
+    ApiBytes(archive): ApiBytes,
 ) -> Result<Json<InstallationResponse>, ApiError> {
     super::demo::refuse_in_demo_workspace(&state, repository.workspace_id()).await?;
     require_zstd_archive(&headers)?;

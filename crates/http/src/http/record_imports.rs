@@ -6,7 +6,6 @@ use crate::http::openapi::FileResponse;
 use crate::http::openapi::{Accepted, Created};
 use axum::{
     Extension, Json,
-    body::Bytes,
     extract::State,
     http::{HeaderValue, header},
     response::IntoResponse,
@@ -18,7 +17,7 @@ use super::{
     AppState, RequestTiming,
     auth::{ActiveWorkspace, AuthenticatedPrincipal, ScopedRepository},
     error::ApiError,
-    extractors::{ApiJson, ApiPath, ApiQuery},
+    extractors::{ApiBytes, ApiJson, ApiPath, ApiQuery},
 };
 use crate::model::{
     CsvSeparator, MAX_CSV_EXPORT_ROWS, MAX_RECORD_IMPORT_FILE_NAME_CHARS,
@@ -75,7 +74,7 @@ pub(super) async fn upload(
     principal: AuthenticatedPrincipal,
     ScopedRepository(repository): ScopedRepository,
     ApiQuery(query): ApiQuery<UploadQuery>,
-    body: Bytes,
+    ApiBytes(body): ApiBytes,
 ) -> Result<Created<RecordImport>, ApiError> {
     let length = query.file_name.trim().chars().count();
     if length == 0 || length > MAX_RECORD_IMPORT_FILE_NAME_CHARS {
