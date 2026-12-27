@@ -353,6 +353,10 @@ impl OpenAiCompatibleClient {
                 }
                 let event: StreamChunk =
                     serde_json::from_str(&data).map_err(|_| ProviderError::Malformed)?;
+                // Some providers accept the request, then fail partway.
+                if let Some(error) = event.error {
+                    return Err(responses::failure(&error));
+                }
                 // Sent in the last chunk when asked for, and by some
                 // providers unasked, sometimes running totals in each.
                 if let Some(usage) = event.usage {
@@ -610,6 +614,8 @@ struct StreamChunk {
     choices: Vec<StreamChoice>,
     #[serde(default)]
     usage: Option<TokenUsage>,
+    #[serde(default)]
+    error: Option<Value>,
 }
 #[derive(Deserialize)]
 struct StreamChoice {
@@ -1127,6 +1133,33 @@ mod tests {
                 let result = client.stream(vec![], vec![], |_| {}).await;
                 server.abort();
                 assert!(matches!(result, Err(ProviderError::Malformed)), "{body}");
+            });
+        }
+    }
+
+    #[test]
+    fn reports_an_error_sent_during_a_stream() {
+        let text = "data: {\"choices\":[{\"delta\":{\"content\":\"cut\"}}]}\n\n";
+        for (code, message, expected) in [
+            ("server_error", "Overloaded.", ProviderError::Unavailable),
+            (
+                "context_length_exceeded",
+                "Too long.",
+                ProviderError::ConversationTooLong,
+            ),
+            ("invalid_prompt", "Invalid.", ProviderError::Rejected),
+        ] {
+            tokio::runtime::Runtime::new().unwrap().block_on(async {
+                let error = serde_json::json!({"error": {"code": code, "message": message}});
+                let body = format!("{text}data: {error}\n\ndata: [DONE]\n\n");
+                let (client, server) = mock_client(body).await;
+                let result = client.stream(vec![], vec![], |_| {}).await;
+                server.abort();
+                assert_eq!(
+                    result.unwrap_err().to_string(),
+                    expected.to_string(),
+                    "{code}"
+                );
             });
         }
     }
