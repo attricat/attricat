@@ -2,7 +2,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
-use crate::{Entry, Reference, plural::plural_categories};
+use crate::{
+    Entry, Reference,
+    plural::{DEFAULT_PLURAL_CATEGORY, plural_categories},
+};
 
 /// The language whose lexicon text falls back to the reference key.
 pub const SOURCE_LANGUAGE: &str = "en";
@@ -117,7 +120,9 @@ pub fn report(references: &[UsedReference], entries: &[Entry], languages: &[Stri
                         let categories = present.get(identity);
                         let counted = used.get(identity).copied().unwrap_or_default();
                         let has_plural_forms = categories.is_some_and(|categories| {
-                            categories.iter().any(|category| *category != "other")
+                            categories
+                                .iter()
+                                .any(|category| *category != DEFAULT_PLURAL_CATEGORY)
                         });
                         // Untranslated references are already listed; English
                         // has no untranslated list, so its gaps appear here.
