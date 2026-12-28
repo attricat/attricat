@@ -60,7 +60,7 @@ export const BrowseTree = ({ request, ...props }: TreeProps) => {
     : request;
   const selectionRoot = useLevelChildren(selectionRequest);
   // A stale selection fails the request; the tree then opens collapsed.
-  const stale = selectionRoot.isError && initialSelection.length > 0;
+  const stale = selectionRoot.isLoadingError && initialSelection.length > 0;
   const plainRoot = useLevelChildren(request, stale);
   const treeRequest = stale ? request : selectionRequest;
   const paths = (!stale && selectionRoot.data?.pages[0]?.selected_paths) || [];
@@ -140,7 +140,7 @@ const BrowseLevel = ({
   const indent = ancestry.length * browseRailIndent;
 
   if (children.isPending) return <LevelLoading depth={ancestry.length} />;
-  if (children.isError)
+  if (children.isLoadingError)
     return (
       <Typography color="error" sx={{ pl: indent + 1, py: 1 }} variant="body2">
         {errorMessage(children.error)}
@@ -178,6 +178,13 @@ const BrowseLevel = ({
           selected={selected}
         />
       ))}
+      {children.isFetchNextPageError && (
+        <ListItem disablePadding sx={{ pl: indent + 4 }}>
+          <Typography color="error" variant="body2">
+            {errorMessage(children.error)}
+          </Typography>
+        </ListItem>
+      )}
       {children.hasNextPage && (
         <ListItem disablePadding sx={{ pl: indent + 4 }}>
           <LoadMoreButton
