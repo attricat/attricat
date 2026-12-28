@@ -302,12 +302,14 @@ export const RuleEditorPage = ({ ruleId }: { ruleId?: string }) => {
       ) : (
         <ApiErrorAlert error={save.error} sx={{ mt: 3 }} />
       )}
+      {staleRule && <ApiErrorAlert error={rule.error} sx={{ mt: 1 }} />}
       {staleRule && (
         <Button
           disabled={rule.isFetching}
           onClick={async () => {
             const latest = await rule.refetch();
-            if (latest.data) {
+            // A failed load still holds the old revision as its data.
+            if (latest.isSuccess) {
               setPinned(latest.data);
               save.reset();
             }

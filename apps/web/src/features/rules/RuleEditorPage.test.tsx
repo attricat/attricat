@@ -352,6 +352,16 @@ describe('RuleEditorPage', () => {
     });
     expect(navigate).not.toHaveBeenCalled();
 
+    // A failed load says so and keeps the offer to try again.
+    vi.mocked(getRule).mockRejectedValueOnce(
+      new ApiRequestError(404, 'Not found', 'not_found'),
+    );
+    fireEvent.click(review);
+    expect(
+      await screen.findByText("It doesn't exist, or you can't access it."),
+    ).toBeTruthy();
+    await waitFor(() => expect(review).toHaveProperty('disabled', false));
+
     vi.mocked(getRule).mockResolvedValue(newer);
     fireEvent.click(review);
     await waitFor(() =>
