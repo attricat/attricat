@@ -9,8 +9,7 @@ import {
 } from '@mui/material';
 import { CloudUploadIcon } from 'lucide-react';
 import { IconLabel } from '../../components/IconLabel';
-import { useId, useRef, useState } from 'react';
-import { ImageGalleryEditor } from './ImageGalleryEditor';
+import { Suspense, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Attribute } from '../records/api';
 import { attributeLabel } from '../records/recordDisplay';
@@ -23,6 +22,14 @@ import { UploadedFileRow } from './UploadedFileRow';
 import { usePendingFileUploads } from './usePendingFileUploads';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { FieldHint } from '../../components/FieldHint';
+import { lazyComponent } from '../../components/lazyComponent';
+import { LoadingSpinner } from '../../components/LoadingState';
+
+// Reordering images brings dnd-kit, which other file fields do not need.
+const ImageGalleryEditor = lazyComponent(
+  () => import('./ImageGalleryEditor'),
+  'ImageGalleryEditor',
+);
 
 type FileAttributeEditorProps = {
   attribute: Attribute;
@@ -141,17 +148,19 @@ const FileAttributeEditorContent = (props: FileAttributeEditorProps) => {
           </Button>
         </Box>
         {policy.image_only ? (
-          <ImageGalleryEditor
-            files={uploads.uploaded}
-            disabled={!uploads.canUpload}
-            keepsLastFile={required}
-            ordered={policy.ordered}
-            // Picked images sit in the grid with the attached ones.
-            pendingTiles={uploads.pending.map((item) => (
-              <PendingImageTile key={item.id} {...pendingProps(item)} />
-            ))}
-            onChange={uploads.changeReferences}
-          />
+          <Suspense fallback={<LoadingSpinner label={t('common.loading')} />}>
+            <ImageGalleryEditor
+              files={uploads.uploaded}
+              disabled={!uploads.canUpload}
+              keepsLastFile={required}
+              ordered={policy.ordered}
+              // Picked images sit in the grid with the attached ones.
+              pendingTiles={uploads.pending.map((item) => (
+                <PendingImageTile key={item.id} {...pendingProps(item)} />
+              ))}
+              onChange={uploads.changeReferences}
+            />
+          </Suspense>
         ) : (
           <>
             {uploads.pending.map((item) => (

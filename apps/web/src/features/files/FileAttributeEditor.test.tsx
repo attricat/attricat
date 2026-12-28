@@ -356,7 +356,8 @@ describe('FileAttributeEditor', () => {
     expect(screen.getByRole('alert').textContent).toContain(
       'unsafe.svg was not added',
     );
-    expect(URL.createObjectURL).toHaveBeenCalledOnce();
+    // The image editor loads apart from the field.
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledOnce());
     // A picked image is not reported as missing.
     expect(screen.queryByText('No images attached.')).toBeNull();
     expect(await screen.findByText('Upload denied')).toBeTruthy();
@@ -512,7 +513,9 @@ describe('FileAttributeEditor', () => {
         files={images}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Move a.png later' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Move a.png later' }),
+    );
     expect(await screen.findByText('References changed; refresh')).toBeTruthy();
     expect(updateFileReferences).toHaveBeenCalledWith(recordId, 'document', {
       context_id: null,
