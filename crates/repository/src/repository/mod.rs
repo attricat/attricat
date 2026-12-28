@@ -421,7 +421,7 @@ pub use tasks::{
 pub use teams::{
     DirectoryTeam, DirectoryUser, DirectoryUserProfile, DirectoryUserTeam, Team, WorkspaceDirectory,
 };
-pub use tokens::{AuthenticatedToken, PersonalApiToken};
+pub use tokens::{AuthenticatedToken, MAX_TOKEN_LABEL_CHARS, PersonalApiToken};
 pub use upload_intents::AbandonedUpload;
 pub use users::{UserAccount, UserPreferencesChange};
 pub use workflow_runs::{CAUSAL_DEPTH_METADATA_KEY, MAX_WORKFLOW_CAUSAL_DEPTH};
