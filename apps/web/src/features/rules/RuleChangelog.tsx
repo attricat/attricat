@@ -12,7 +12,6 @@ import {
   Typography,
 } from '@mui/material';
 import { GitCompareArrowsIcon } from 'lucide-react';
-import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LoadingState } from '../../components/LoadingState';
 import { QueryErrorNotice } from '../../components/QueryErrorNotice';
@@ -29,12 +28,7 @@ import { RULE_DEFINITION_VIEWER_HEIGHT, ruleRoutes } from './constants';
 import { ruleRevisionsOptions } from './queryOptions';
 import type { RuleComparisonSearch } from './schemas';
 import { SectionPaper } from '../../components/SectionPaper';
-
-const YamlDiffEditor = lazy(() =>
-  import('../../components/YamlDiffEditor').then(({ YamlDiffEditor }) => ({
-    default: YamlDiffEditor,
-  })),
-);
+import { LazyYamlDiffEditor } from '../../components/LazyYamlDiffEditor';
 
 /**
  * The revisions to compare: those the URL names, else the shown revision and
@@ -215,20 +209,12 @@ export const RuleChangelog = ({
           </Stack>
           <Box sx={{ mt: 3 }}>
             {left ? (
-              <Suspense
-                fallback={
-                  <LoadingState>
-                    {t('rules.changelog.loadingDiff')}
-                  </LoadingState>
-                }
-              >
-                <YamlDiffEditor
-                  modified={right.definition}
-                  modifiedTitle={label(right.version)}
-                  original={left.definition}
-                  originalTitle={label(left.version)}
-                />
-              </Suspense>
+              <LazyYamlDiffEditor
+                modified={right.definition}
+                modifiedTitle={label(right.version)}
+                original={left.definition}
+                originalTitle={label(left.version)}
+              />
             ) : (
               <>
                 <Typography color="textSecondary" variant="body2">

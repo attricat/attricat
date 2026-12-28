@@ -80,7 +80,7 @@ test('keeps Browse startup within budget', async ({ page, baseURL }) => {
     page.getByRole('heading', { name: 'Browse', exact: true }),
   ).toBeVisible();
   await expect(page.getByText('No records yet')).toBeVisible();
-  await checkStartup(page, { scriptKiB: 2900, scripts: 175, api: 15 });
+  await checkStartup(page, { scriptKiB: 2300, scripts: 120, api: 15 });
 });
 
 /**
@@ -205,3 +205,44 @@ test('follows the dark theme and edits YAML with language features', async ({
   await expect(editor).toContainText('name: Offline');
   await expect(editor).not.toContainText('nme');
 });
+
+// Pausing before letting go can end the drag over no target.
+for (const pause of [0, 100, 600])
+  test(`keeps an attribute dropped after ${pause} ms`, async ({
+    page,
+    baseURL,
+  }) => {
+    await mockApi(page, baseURL!);
+    await page.goto('/manage/blueprints/new');
+    await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
+    await page.getByRole('button', { name: 'Add attribute' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add attribute' });
+    await dialog.getByRole('textbox', { name: 'Label' }).fill('Seat count');
+    await dialog.getByRole('combobox', { name: 'Type' }).click();
+    await page.getByRole('option', { name: /^Whole number/ }).click();
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    const minimum = page.getByRole('textbox', { name: 'Minimum' });
+    await minimum.fill('1');
+    await minimum.press('Enter');
+    const list = page.getByRole('list', { name: 'Attributes' });
+    const grip = list.getByRole('button', {
+      name: 'Drag to reorder Seat count',
+    });
+    // Scrolls to it and waits until the closing dialog no longer covers it.
+    await grip.hover();
+    const handle = await grip.boundingBox();
+    const target = await list.getByRole('listitem').first().boundingBox();
+    if (!handle || !target) throw new Error('attribute rows are not visible');
+    const x = handle.x + handle.width / 2;
+    await page.mouse.down();
+    await page.mouse.move(x, handle.y - handle.height, { steps: 5 });
+    await page.mouse.move(x, target.y + target.height * 0.25, { steps: 20 });
+    await page.waitForTimeout(pause);
+    await page.mouse.up();
+    await expect(page.locator('[data-dnd-dropping]')).toHaveCount(0);
+    // The menu follows the definition, not where the rows are drawn.
+    await list.getByRole('button', { name: 'Actions for Seat count' }).click();
+    await expect(
+      page.getByRole('menuitem', { name: 'Move up' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+  });

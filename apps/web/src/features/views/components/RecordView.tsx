@@ -1,11 +1,5 @@
 import { Alert, Box, Divider, Paper, Stack, Typography } from '@mui/material';
-import {
-  createElement,
-  lazy,
-  Suspense,
-  useContext,
-  type ReactNode,
-} from 'react';
+import { createElement, Suspense, useContext, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   viewBlockTypes,
@@ -46,13 +40,13 @@ import {
 } from '../schemas';
 import { StagedIncomingContext } from '../stagedIncoming';
 import { ownedRecordsNode } from '../ownedRecords';
+import { lazyComponent } from '../../../components/lazyComponent';
 
 // Loaded on demand, like the saved record's table: it reaches the record
 // editors, which use the view registry.
-const StagedIncomingTable = lazy(() =>
-  import('./StagedIncomingTable').then(({ StagedIncomingTable }) => ({
-    default: StagedIncomingTable,
-  })),
+const StagedIncomingTable = lazyComponent(
+  () => import('./StagedIncomingTable'),
+  'StagedIncomingTable',
 );
 
 export type RecordViewProps = {

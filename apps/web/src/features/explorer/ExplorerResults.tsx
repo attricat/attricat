@@ -2,7 +2,7 @@ import { Box, Button, Paper } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { ApiRequestError } from '../../api/request';
 import { isClientErrorStatus } from '../../api/httpStatus';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { searchRecords } from '../records/api';
 import { recordIdsQuery } from './querySyntax';
 import {
@@ -38,13 +38,13 @@ import {
   resultsShowBlueprintRevision,
   singleResultVersionScope,
 } from '../records/schemas';
+import { lazyComponent } from '../../components/lazyComponent';
 
 // The board brings dnd-kit, which the table most searches open with does
 // not need.
-const ExplorerBoard = lazy(() =>
-  import('./ExplorerBoard').then(({ ExplorerBoard }) => ({
-    default: ExplorerBoard,
-  })),
+const ExplorerBoard = lazyComponent(
+  () => import('./ExplorerBoard'),
+  'ExplorerBoard',
 );
 
 type Props = {

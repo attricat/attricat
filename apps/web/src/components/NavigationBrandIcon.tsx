@@ -91,9 +91,12 @@ export const NavigationBrandGraphic = ({
   </Box>
 );
 
-// Motion loads in its own chunk; the static graphic shows until then.
-const AnimatedNavigationBrandIcon = lazy(
-  () => import('./AnimatedNavigationBrandIcon'),
+// Motion loads in its own chunk; the static graphic shows until then, and
+// stays if the download fails.
+const AnimatedNavigationBrandIcon = lazy(() =>
+  import('./AnimatedNavigationBrandIcon').catch(() => ({
+    default: NavigationBrandGraphic,
+  })),
 );
 
 export const NavigationBrandIcon = ({ variant }: { variant: BrandVariant }) => (

@@ -1,14 +1,8 @@
 import { Alert, Box, Stack, Typography } from '@mui/material';
-import { lazy, Suspense, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { LoadingState } from '../../components/LoadingState';
-
-const YamlDiffEditor = lazy(() =>
-  import('../../components/YamlDiffEditor').then(({ YamlDiffEditor }) => ({
-    default: YamlDiffEditor,
-  })),
-);
+import { LazyYamlDiffEditor } from '../../components/LazyYamlDiffEditor';
 
 const codeList = (codes: readonly string[]) => codes.join(', ');
 
@@ -98,22 +92,14 @@ export const BlueprintChangesDialog = ({
         )}
         {open && (
           <Box>
-            <Suspense
-              fallback={
-                <LoadingState>
-                  {t('blueprints.review.loadingDiff')}
-                </LoadingState>
-              }
-            >
-              <YamlDiffEditor
-                modified={definition}
-                modifiedTitle={t('blueprints.review.unsaved')}
-                original={source.definition}
-                originalTitle={t('blueprints.review.sourceVersion', {
-                  version: source.version,
-                })}
-              />
-            </Suspense>
+            <LazyYamlDiffEditor
+              modified={definition}
+              modifiedTitle={t('blueprints.review.unsaved')}
+              original={source.definition}
+              originalTitle={t('blueprints.review.sourceVersion', {
+                version: source.version,
+              })}
+            />
           </Box>
         )}
       </Stack>

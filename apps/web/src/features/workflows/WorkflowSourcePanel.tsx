@@ -1,5 +1,5 @@
 import { Typography } from '@mui/material';
-import { YamlEditor } from '../../components/YamlEditor';
+import { LazyYamlEditor } from '../../components/LazyYamlEditor';
 import { editorHeight } from './constants';
 import { SectionPaper } from '../../components/SectionPaper';
 
@@ -15,7 +15,7 @@ export const WorkflowSourcePanel = ({
     <Typography component="h2" variant="h6">
       {title}
     </Typography>
-    <YamlEditor
+    <LazyYamlEditor
       ariaLabel={title}
       height={editorHeight}
       marginTop={1}

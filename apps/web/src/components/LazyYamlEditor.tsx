@@ -1,14 +1,13 @@
 import { Box } from '@mui/material';
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { minimumYamlEditorHeight } from '../features/blueprints/blueprintEditorUtils';
 import { LoadingSpinner } from './LoadingState';
 import type { YamlEditorProps } from './YamlEditor';
+import { lazyComponent } from './lazyComponent';
 
 // Monaco is several megabytes, so the page around the editor opens first.
-const YamlEditor = lazy(() =>
-  import('./YamlEditor').then(({ YamlEditor }) => ({ default: YamlEditor })),
-);
+const YamlEditor = lazyComponent(() => import('./YamlEditor'), 'YamlEditor');
 
 /**
  * `YamlEditor`, loaded on first use. Until Monaco arrives, a spinner holds

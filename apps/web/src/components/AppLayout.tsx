@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Box, Toolbar, useMediaQuery, useTheme } from '@mui/material';
-import { Fragment, useLayoutEffect, useState } from 'react';
+import { Fragment, Suspense, useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { pageTitle } from '../app/pageTitle';
 import { logout } from '../features/auth/api';
@@ -24,9 +24,9 @@ import { ExtensionRecordPickerHost } from '../features/extensions/ExtensionRecor
 import { NativeWarmup } from '../features/extensions/native/NativeWarmup';
 import { useWorkspaceLexicon } from '../features/lexicon/lexicon';
 import { SignInGate } from '../features/auth/SignInGate';
-import { TwoStepRequiredPage } from '../features/auth/TwoStepRequiredPage';
 import { useSessionCacheBoundary } from '../features/auth/useSessionCacheBoundary';
 import { DesktopNavigation } from './DesktopNavigation';
+import { lazyComponent } from './lazyComponent';
 import { AppLoading } from './LoadingState';
 import { MobileNavigation } from './MobileNavigation';
 import { publicRoutes, startRoute } from './navigation';
@@ -37,6 +37,13 @@ import { isWorkspaceSuspended } from '../features/auth/sessionExpiry';
 import { CommandPalette } from '../features/command-palette/CommandPalette';
 import { UsageLimitBanner } from '../features/usage/UsageLimitBanner';
 import { mainContentId, SkipToContentLink } from './SkipToContentLink';
+
+// Few sessions are asked for two-step login here, so the forms it shares with
+// signing in stay out of the app's initial JavaScript.
+const TwoStepRequiredPage = lazyComponent(
+  () => import('../features/auth/TwoStepRequiredPage'),
+  'TwoStepRequiredPage',
+);
 
 const signOutErrorMaxWidth = 480;
 
@@ -182,10 +189,12 @@ export const AppLayout = () => {
 
   if (session.data.two_step_pending)
     return (
-      <TwoStepRequiredPage
-        onSignOut={() => void signOut()}
-        session={session.data}
-      />
+      <Suspense fallback={<AppLoading />}>
+        <TwoStepRequiredPage
+          onSignOut={() => void signOut()}
+          session={session.data}
+        />
+      </Suspense>
     );
 
   return (

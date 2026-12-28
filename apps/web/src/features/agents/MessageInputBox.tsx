@@ -12,6 +12,7 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { composerBorderRadius, composerMaxRows } from './constants';
 import { progressSizes } from '../../components/iconSizes';
+import { isComposing } from '../../components/isComposing';
 
 type MessageInputBoxProps = {
   /** Whether a message may be sent now; typing is still possible. */
@@ -63,11 +64,7 @@ export const MessageInputBox = ({
         multiline
         onChange={(event) => onContentChange(event.target.value)}
         onKeyDown={(event) => {
-          if (
-            event.key === 'Enter' &&
-            !event.shiftKey &&
-            !event.nativeEvent.isComposing
-          ) {
+          if (event.key === 'Enter' && !event.shiftKey && !isComposing(event)) {
             event.preventDefault();
             onSubmit();
           }

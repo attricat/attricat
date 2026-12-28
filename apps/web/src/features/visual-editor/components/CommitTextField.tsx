@@ -1,5 +1,6 @@
 import { TextField, type TextFieldProps } from '@mui/material';
 import { useState } from 'react';
+import { isComposing } from '../../../components/isComposing';
 
 /**
  * A text field that keeps typing to itself and commits on blur or Enter
@@ -38,6 +39,7 @@ export const CommitTextField = ({
       onBlur={commit}
       onChange={(event) => setDraft({ base: value, text: event.target.value })}
       onKeyDown={(event) => {
+        if (isComposing(event)) return;
         // A multiline field takes Enter as a new line; Ctrl or Command with
         // it commits, as leaving the field does.
         const newLine = props.multiline && !event.ctrlKey && !event.metaKey;

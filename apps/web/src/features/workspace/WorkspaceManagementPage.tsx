@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Suspense } from 'react';
 import { Navigate } from '@tanstack/react-router';
 import { Box, Tabs } from '@mui/material';
 import type { LucideIcon } from 'lucide-react';
@@ -24,7 +25,6 @@ import { WorkspaceAgentSection } from './WorkspaceAgentSection';
 import { WorkspaceExportSection } from './WorkspaceExportSection';
 import { WorkspaceInvitationsSection } from './WorkspaceInvitationsSection';
 import { WorkspaceMembersSection } from './WorkspaceMembersSection';
-import { WorkspaceNavigationSection } from './WorkspaceNavigationSection';
 import { WorkspaceRolesSection } from './WorkspaceRolesSection';
 import { WorkspaceSignInSection } from './WorkspaceSignInSection';
 import { WorkspaceTagColorsSection } from './WorkspaceTagColorsSection';
@@ -35,6 +35,14 @@ import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { RouterTab } from '../../components/RouterLink';
 import { capabilities as capabilityCodes } from '../auth/capabilities';
 import type { Capability } from '../auth/useCan';
+import { lazyComponent } from '../../components/lazyComponent';
+import { LoadingState } from '../../components/LoadingState';
+
+// Reordering shortcuts brings dnd-kit, which no other section needs.
+const WorkspaceNavigationSection = lazyComponent(
+  () => import('./WorkspaceNavigationSection'),
+  'WorkspaceNavigationSection',
+);
 
 const workspaceSections = {
   members: 'members',
@@ -206,9 +214,17 @@ export const WorkspaceManagementPage = ({
             />
           )}
           {section === workspaceSections.navigation && (
-            <WorkspaceNavigationSection
-              canManage={can(capabilityCodes.workspaceNavigationManage)}
-            />
+            <Suspense
+              fallback={
+                <LoadingState sx={{ mt: 3 }}>
+                  {t('common.loading')}
+                </LoadingState>
+              }
+            >
+              <WorkspaceNavigationSection
+                canManage={can(capabilityCodes.workspaceNavigationManage)}
+              />
+            </Suspense>
           )}
           {section === workspaceSections.tagColors && (
             <WorkspaceTagColorsSection

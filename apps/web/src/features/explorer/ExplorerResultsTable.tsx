@@ -3,7 +3,6 @@ import { getCoreRowModel, useLegacyTable } from '@tanstack/react-table/legacy';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Paper } from '@mui/material';
 import {
-  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -15,7 +14,6 @@ import { useTranslation } from 'react-i18next';
 import type { BlueprintWithAttributes, RecordItem } from '../records/api';
 import { DeleteRecordDialog } from '../records/components/DeleteRecordDialog';
 import { DeleteRecordsDialog } from '../records/components/DeleteRecordsDialog';
-import { DuplicateRecordDialog } from '../records/components/DuplicateRecordDialog';
 import { useRecordBlueprintRevision } from '../records/useRecordPreviewData';
 import {
   estimatedResultRowHeight,
@@ -47,15 +45,17 @@ import { RecordIcon } from '../../components/systemIcons';
 import { useCan, useCanOn } from '../auth/useCan';
 import { capabilities, accessTargetKinds } from '../auth/capabilities';
 import { ExplorerFieldNotesProvider } from '../extensions/ExplorerFieldNotes';
+import { lazyComponent } from '../../components/lazyComponent';
 
-// The column dialog carries drag-and-drop; load it when first opened so it
-// stays out of the Explorer's startup bundle.
-const ExplorerColumnPreferencesDialog = lazy(() =>
-  import('./ExplorerColumnPreferencesDialog').then(
-    ({ ExplorerColumnPreferencesDialog }) => ({
-      default: ExplorerColumnPreferencesDialog,
-    }),
-  ),
+// Loaded when first opened: duplicating brings the field editors, and the
+// column dialog drag-and-drop, which the table does not need.
+const DuplicateRecordDialog = lazyComponent(
+  () => import('../records/components/DuplicateRecordDialog'),
+  'DuplicateRecordDialog',
+);
+const ExplorerColumnPreferencesDialog = lazyComponent(
+  () => import('./ExplorerColumnPreferencesDialog'),
+  'ExplorerColumnPreferencesDialog',
 );
 
 // Rows of one blueprint's table have similar heights. A table mounted again,
@@ -377,18 +377,20 @@ export const ExplorerResultsTable = ({
           />
         )}
         {duplicateRecordId && (
-          <DuplicateRecordDialog
-            blueprint={canCreateRecords ? blueprint.blueprint : undefined}
-            recordId={duplicateRecordId}
-            onClose={() => setDuplicateRecordId(null)}
-            onDuplicated={(copy) => {
-              setDuplicateRecordId(null);
-              void navigate({
-                params: { recordId: copy.id },
-                to: '/records/$recordId',
-              });
-            }}
-          />
+          <Suspense fallback={null}>
+            <DuplicateRecordDialog
+              blueprint={canCreateRecords ? blueprint.blueprint : undefined}
+              recordId={duplicateRecordId}
+              onClose={() => setDuplicateRecordId(null)}
+              onDuplicated={(copy) => {
+                setDuplicateRecordId(null);
+                void navigate({
+                  params: { recordId: copy.id },
+                  to: '/records/$recordId',
+                });
+              }}
+            />
+          </Suspense>
         )}
         {deleteRecordId && (
           <DeleteRecordDialog

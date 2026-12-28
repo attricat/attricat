@@ -1350,7 +1350,6 @@
       "removed_few": "Usuwa atrybuty {{codes}}. Rekordy zmigrowane do tej wersji nie zachowają ich wartości.",
       "removed_many": "Usuwa atrybuty {{codes}}. Rekordy zmigrowane do tej wersji nie zachowają ich wartości.",
       "removed_other": "Usuwa atrybuty {{codes}}. Rekordy zmigrowane do tej wersji nie zachowają ich wartości.",
-      "loadingDiff": "Wczytywanie porównania…",
       "unsaved": "Niezapisane zmiany",
       "sourceVersion": "Wersja {{version}}",
       "button": "Przejrzyj zmiany"
@@ -1454,7 +1453,6 @@
     "compareDefinitionsDescription": "Wybierz dwie wersje, aby sprawdzić różnice między ich niezmiennymi definicjami YAML.",
     "leftVersion": "Lewa wersja",
     "rightVersion": "Prawa wersja",
-    "loadingEditor": "Wczytywanie edytora...",
     "publishBlueprintTitle": "Opublikować schemat?",
     "publishBlueprintDescription": "Opublikować {{name}} w wersji {{version}}? Opublikowane schematy są dostępne podczas tworzenia rekordów.",
     "saveDraft": "Zapisz szkic",
@@ -3386,6 +3384,7 @@
   },
   "common": {
     "loadingEditor": "Wczytywanie edytora…",
+    "loadingComparison": "Wczytywanie porównania…",
     "actions": "Akcje",
     "versionNumber": "v{{version}}",
     "opensInNewTab": "Otwiera się w nowej karcie",
@@ -3801,7 +3800,6 @@
       "compareDescription": "Wybierz dwie rewizje, aby zobaczyć, jak zmieniła się między nimi definicja reguły.",
       "from": "Od",
       "to": "Do",
-      "loadingDiff": "Wczytywanie porównania…",
       "firstRevision": "To pierwsza rewizja reguły."
     },
     "publishWarnings": {

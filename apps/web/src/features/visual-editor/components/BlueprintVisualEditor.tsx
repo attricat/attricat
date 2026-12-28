@@ -1,5 +1,4 @@
 import { RestrictToVerticalAxis } from '@dnd-kit/abstract/modifiers';
-import { move } from '@dnd-kit/helpers';
 import { DragDropProvider } from '@dnd-kit/react';
 import { Box, Button, Chip, Stack, Tab, Tabs } from '@mui/material';
 import { CodeIcon, PlusIcon } from 'lucide-react';
@@ -9,6 +8,7 @@ import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EmptyState } from '../../../components/EmptyState';
 import { compactIconSize } from '../../../components/iconSizes';
 import { dragAnnouncementPlugins } from '../../../components/dragAccessibility';
+import { droppedOrder } from '../../../components/droppedOrder';
 import { useTabAccessibility } from '../../../components/useTabAccessibility';
 import { BlueprintIcon } from '../../../components/systemIcons';
 import { blueprintKinds } from '../../blueprints/constants';
@@ -92,11 +92,18 @@ export const BlueprintVisualEditor = ({
   const [removing, setRemoving] = useState<BlueprintAttribute>();
   const attributes =
     'blueprint' in parsed ? parsed.blueprint.attributes : undefined;
+  // A renamed attribute's row keeps the identity its first code gave it, so
+  // the field that was changed keeps the focus.
+  const [firstCodes, setFirstCodes] = useState<ReadonlyMap<string, string>>(
+    new Map(),
+  );
   // Row ids, unique even for repeated codes, and the labels drag
   // announcements use.
   const { ids, labels } = useMemo(() => {
     const listed = attributes ?? [];
-    const rowIds = listItemIds(listed.map(({ code }) => code));
+    const rowIds = listItemIds(
+      listed.map(({ code }) => firstCodes.get(code) ?? code),
+    );
     return {
       ids: rowIds,
       labels: new Map(
@@ -106,7 +113,7 @@ export const BlueprintVisualEditor = ({
         ]),
       ),
     };
-  }, [attributes]);
+  }, [attributes, firstCodes]);
   const plugins = useMemo(
     () =>
       dragAnnouncementPlugins({
@@ -148,6 +155,16 @@ export const BlueprintVisualEditor = ({
           (name) => `${definitionKeys.views}.${name}`,
         )),
   ];
+  // Rows count only the attributes shown; the definition can hold entries that
+  // are not attributes, such as an empty one.
+  const moveRow = (from: number, to: number) =>
+    onChange(
+      moveAttribute(
+        definition,
+        blueprint.attributes[from].location,
+        blueprint.attributes[to].location,
+      ),
+    );
   const toggle = (code: string) =>
     onExpandedChange((current) => {
       const next = new Set(current);
@@ -228,14 +245,12 @@ export const BlueprintVisualEditor = ({
               <DragDropProvider
                 modifiers={verticalOnly}
                 onDragEnd={(event) => {
-                  if (event.canceled) return;
-                  const order = move(ids, event);
+                  const order = droppedOrder(ids, event);
                   if (order === ids) return;
                   const moved = String(event.operation.source?.id);
                   const from = ids.indexOf(moved);
                   const to = order.indexOf(moved);
-                  if (from >= 0 && to >= 0 && from !== to)
-                    onChange(moveAttribute(definition, from, to));
+                  if (from >= 0 && to >= 0 && from !== to) moveRow(from, to);
                 }}
                 plugins={plugins}
               >
@@ -245,8 +260,8 @@ export const BlueprintVisualEditor = ({
                   spacing={1}
                   sx={{ m: 0, p: 0 }}
                 >
-                  {blueprint.attributes.map((attribute) => {
-                    const id = ids[attribute.location];
+                  {blueprint.attributes.map((attribute, index) => {
+                    const id = ids[index];
                     return (
                       <AttributeRow
                         attribute={attribute}
@@ -259,11 +274,8 @@ export const BlueprintVisualEditor = ({
                           !saved.has(attribute.code)
                         }
                         key={id}
-                        onMove={(to) =>
-                          onChange(
-                            moveAttribute(definition, attribute.location, to),
-                          )
-                        }
+                        index={index}
+                        onMove={(to) => moveRow(index, to)}
                         onRemove={() => setRemoving(attribute)}
                         onRequiredChange={(required) =>
                           onChange(
@@ -280,7 +292,15 @@ export const BlueprintVisualEditor = ({
                           definition={definition}
                           disabled={readOnly}
                           onChange={onChange}
-                          onRename={(code) =>
+                          onRename={(code) => {
+                            setFirstCodes((current) => {
+                              const next = new Map(current);
+                              next.delete(attribute.code);
+                              return next.set(
+                                code,
+                                current.get(attribute.code) ?? attribute.code,
+                              );
+                            });
                             // A renamed attribute stays open under its new code.
                             onExpandedChange(
                               (current) =>
@@ -289,8 +309,8 @@ export const BlueprintVisualEditor = ({
                                     (item) => item !== attribute.code,
                                   ),
                                 ),
-                            )
-                          }
+                            );
+                          }}
                           onShowYaml={onShowYaml}
                           saved={saved.has(attribute.code)}
                         />

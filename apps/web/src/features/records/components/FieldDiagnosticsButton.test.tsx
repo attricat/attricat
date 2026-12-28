@@ -315,7 +315,7 @@ describe('FieldDiagnosticsButton', () => {
       screen.getByRole('button', { name: 'Details of Main photo' }),
     );
     expect(
-      screen.getByText(
+      await screen.findByText(
         'Needed to change Sale status: In preparation → Available.',
       ),
     ).toBeTruthy();
@@ -329,6 +329,26 @@ describe('FieldDiagnosticsButton', () => {
         'In preparation → Available needs Main photo and Description.',
       ),
     ).toBeTruthy();
+  });
+
+  it('reads further connections from the blueprint definition', async () => {
+    const user = userEvent.setup();
+    render(
+      <FieldDiagnosticsContext
+        value={{
+          definition:
+            'unique_keys:\n  - code: vin_key\n    attributes: [meta_description]\n',
+        }}
+      >
+        <FieldDiagnosticsButton attribute={metaDescription} />
+      </FieldDiagnosticsContext>,
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Details of Meta description' }),
+    );
+    expect((await screen.findByRole('listitem')).textContent).toContain(
+      'vin_key',
+    );
   });
 
   it('leads to the fields a connection names', async () => {
@@ -363,7 +383,7 @@ describe('FieldDiagnosticsButton', () => {
     await user.click(
       screen.getByRole('button', { name: 'Details of Main photo' }),
     );
-    expect(screen.getByRole('listitem').textContent).toBe(
+    expect((await screen.findByRole('listitem')).textContent).toBe(
       'Locked when Sale status is Sold.',
     );
     await user.click(screen.getByRole('button', { name: 'Sale status' }));

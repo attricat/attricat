@@ -37,6 +37,7 @@ import { WorkflowSourcePanel } from './WorkflowSourcePanel';
 import { WorkflowIcon } from '../../components/systemIcons';
 import { capabilities } from '../auth/capabilities';
 import { httpStatus } from '../../api/httpStatus';
+import { isUnavailable } from '../../api/queryRetries';
 import { ApiRequestError } from '../../api/request';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { notFoundError } from '../../api/errors';
@@ -112,7 +113,7 @@ export const WorkflowDetailPage = ({ workflowId }: { workflowId: string }) => {
         <LoadingState>{t('workflows.loading')}</LoadingState>
       </PageContainer>
     );
-  if (revisions.isError)
+  if (!revisions.data || isUnavailable(revisions))
     return (
       <PageContainer>
         <ApiErrorAlert error={revisions.error} />
@@ -165,6 +166,7 @@ export const WorkflowDetailPage = ({ workflowId }: { workflowId: string }) => {
           {t('workflows.readOnly')}
         </Alert>
       )}
+      <ApiErrorAlert error={revisions.error} sx={{ mt: 2 }} />
       {runRecordMissing ? (
         <Alert severity="error" sx={{ mt: 2 }}>
           {t('workflows.runRecordNotFound')}

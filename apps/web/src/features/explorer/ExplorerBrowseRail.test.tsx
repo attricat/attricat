@@ -192,6 +192,29 @@ describe('ExplorerBrowseRail', () => {
     expect(screen.getAllByText('Sneakers')).toHaveLength(1);
   });
 
+  it('keeps the tree when loading more of it fails', async () => {
+    const mock = vi.mocked(getRelationshipTreeFacetChildren);
+    const paged = mock.getMockImplementation()!;
+    let online = false;
+    mock.mockImplementation(async (input, signal) => {
+      if (input.cursor && !online) throw new Error('Connection lost');
+      const page = await paged(input, signal);
+      if (input.parent_id !== undefined) return page;
+      return { ...page, next_cursor: input.cursor ? null : apparelId };
+    });
+    renderRail({ selectedIds: [sneakersId] });
+    expect(await screen.findByText('Sneakers')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText('Connection lost')).toBeTruthy();
+    expect(screen.getByText('Sneakers')).toBeTruthy();
+    online = true;
+    await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Connection lost')).toBeNull(),
+    );
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+  });
+
   it('opens collapsed when the selection is stale', async () => {
     const mock = vi.mocked(getRelationshipTreeFacetChildren);
     const paged = mock.getMockImplementation()!;

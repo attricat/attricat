@@ -1,4 +1,4 @@
-import { dropTargetOutline } from '../../../components/dragStyles';
+import { dropTargetOutline, liftedSx } from '../../../components/dragStyles';
 import type { Draggable } from '@dnd-kit/abstract';
 import { useDroppable } from '@dnd-kit/react';
 import { SortableKeyboardPlugin } from '@dnd-kit/dom/sortable';
@@ -8,7 +8,6 @@ import {
   Button,
   Chip,
   Divider,
-  IconButton,
   Menu,
   MenuItem,
   Stack,
@@ -20,7 +19,6 @@ import {
   EllipsisIcon,
   FolderInputIcon,
   FolderOutputIcon,
-  GripVerticalIcon,
   MoveIcon,
   PlusIcon,
   Trash2Icon,
@@ -75,6 +73,7 @@ import {
   useNewGroupLabel,
 } from './useBlockTitle';
 import { useLayoutEditor } from './layoutEditorContext';
+import { DragHandle } from '../../../components/DragHandle';
 
 /** A block row's height, the same with or without a caption line. */
 const blockRowMinHeight = 44;
@@ -471,13 +470,9 @@ const BlockItem = ({
         border: 1,
         borderColor: open ? 'primary.main' : 'divider',
         borderRadius: 1,
-        boxShadow: isDragSource ? 3 : 0,
-        // Shadows barely show on dark paper, so outline the lifted row too.
-        outline: (theme) =>
-          isDragSource ? `1px solid ${theme.palette.divider}` : 'none',
         listStyle: 'none',
         position: 'relative',
-        zIndex: isDragSource ? 1 : undefined,
+        ...liftedSx(isDragSource),
       }}
     >
       <Stack
@@ -490,18 +485,13 @@ const BlockItem = ({
           pr: 1,
         }}
       >
-        <IconButton
-          aria-label={t('blueprintVisual.list.drag', { item: title })}
+        <DragHandle
           disabled={disabled}
-          ref={handleRef}
-          size="small"
-          sx={{
-            cursor: isDragSource ? 'grabbing' : 'grab',
-            touchAction: 'none',
-          }}
-        >
-          <GripVerticalIcon aria-hidden size={compactIconSize} />
-        </IconButton>
+          iconSize={compactIconSize}
+          dragging={isDragSource}
+          handleRef={handleRef}
+          label={t('blueprintVisual.list.drag', { item: title })}
+        />
         <ExpandChevron
           onClick={() => select(open ? undefined : block.path)}
           open={open}

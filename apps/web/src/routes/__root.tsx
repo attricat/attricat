@@ -7,6 +7,10 @@ import {
 
 export const Route = createRootRoute({
   component: AppLayout,
-  errorComponent: ({ reset }) => <RouterErrorScreen onRetry={reset} />,
+  // The whole page is gone by now, and rendering it again cannot recover code
+  // that failed to load, so a retry starts over.
+  errorComponent: () => (
+    <RouterErrorScreen onRetry={() => window.location.reload()} />
+  ),
   notFoundComponent: NotFoundScreen,
 });

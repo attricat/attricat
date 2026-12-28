@@ -34,6 +34,7 @@ import {
   mentionSuggestionListMaxHeight,
 } from './constants';
 import { useCursorPlacement } from '../../components/useCursorPlacement';
+import { isComposing } from '../../components/isComposing';
 
 type Props = Omit<
   TextFieldProps,
@@ -105,7 +106,7 @@ export const MentionTextField = ({
   const onKeyDown = (
     event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
-    if (!open) return;
+    if (!open || isComposing(event)) return;
     switch (event.key) {
       case 'ArrowDown':
       case 'ArrowUp': {

@@ -94,7 +94,10 @@ export const RecordChangesPage = ({ recordId }: { recordId: string }) => {
           {t('records.loadingChanges')}
         </LoadingState>
       )}
-      <ApiErrorAlert error={changes.error} sx={{ mt: 3 }} />
+      <ApiErrorAlert
+        error={changes.isFetchNextPageError ? null : changes.error}
+        sx={{ mt: 3 }}
+      />
       {changes.data && (
         <Box sx={{ mt: 3 }}>
           {groupChangesByEvent(changeItems).map(([eventId, eventChanges]) => (

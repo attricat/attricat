@@ -6,6 +6,7 @@ import {
   blueprintConnections,
   predicateAttributeCodes,
 } from './attributeConnections';
+import { definitionConnections } from './definitionConnections';
 
 const saleStatus: Attribute = {
   code: 'sale_status',
@@ -102,7 +103,6 @@ describe('blueprintConnections', () => {
           },
         ],
       },
-      definition: undefined,
     });
 
     expect(connections).toEqual([
@@ -129,7 +129,6 @@ describe('blueprintConnections', () => {
     const connections = blueprintConnections({
       attributes,
       recordSchema: null,
-      definition: undefined,
     });
 
     expect(connections).toEqual([
@@ -157,11 +156,36 @@ describe('blueprintConnections', () => {
     ]);
   });
 
+  it('includes the attributes rules check and enforce', () => {
+    const rule = {
+      name: 'Sold vehicles record the sale date',
+      compiled_plan: {
+        predicate: { type: 'required', attribute_code: 'sold_on' },
+        enforcement: {
+          transitions: [{ attribute_code: 'sale_status', to: 'sold' }],
+        },
+      },
+    } as Rule;
+
+    expect(
+      blueprintConnections({
+        attributes: [],
+        recordSchema: null,
+        rules: [rule],
+      }),
+    ).toEqual([
+      {
+        kind: attributeConnectionKinds.rule,
+        attributeCodes: ['sold_on', 'sale_status'],
+        name: 'Sold vehicles record the sale date',
+      },
+    ]);
+  });
+});
+
+describe('definitionConnections', () => {
   it('reads unique keys, the dropdown label and includes from the definition', () => {
-    const connections = blueprintConnections({
-      attributes: [],
-      recordSchema: null,
-      definition: `
+    const connections = definitionConnections(`
 attributes:
   - code: meta_description
     from: seo.meta_description
@@ -176,8 +200,7 @@ views:
   dropdown_option:
     type: dropdown_option
     fields: [stock_number, title]
-`,
-    });
+`);
 
     expect(connections).toEqual([
       {
@@ -200,39 +223,6 @@ views:
   });
 
   it('ignores a definition it cannot parse', () => {
-    expect(
-      blueprintConnections({
-        attributes: [],
-        recordSchema: null,
-        definition: '[[',
-      }),
-    ).toEqual([]);
-  });
-
-  it('includes the attributes rules check and enforce', () => {
-    const rule = {
-      name: 'Sold vehicles record the sale date',
-      compiled_plan: {
-        predicate: { type: 'required', attribute_code: 'sold_on' },
-        enforcement: {
-          transitions: [{ attribute_code: 'sale_status', to: 'sold' }],
-        },
-      },
-    } as Rule;
-
-    expect(
-      blueprintConnections({
-        attributes: [],
-        recordSchema: null,
-        definition: undefined,
-        rules: [rule],
-      }),
-    ).toEqual([
-      {
-        kind: attributeConnectionKinds.rule,
-        attributeCodes: ['sold_on', 'sale_status'],
-        name: 'Sold vehicles record the sale date',
-      },
-    ]);
+    expect(definitionConnections('[[')).toEqual([]);
   });
 });

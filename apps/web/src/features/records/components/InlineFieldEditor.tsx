@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useBeforeUnloadWarning } from '../../drafts/useBeforeUnloadWarning';
+import { isComposing } from '../../../components/isComposing';
 
 /** Input types where a change is part of typing rather than a final choice. */
 const textEntryInputTypes = new Set([
@@ -158,7 +159,7 @@ export const InlineFieldEditor = ({
         if (draft !== null) commit(draft);
       }}
       onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
-        if (!isTextEntry(event.target as Element)) return;
+        if (!isTextEntry(event.target as Element) || isComposing(event)) return;
         if (event.key === 'Escape') {
           setDraft(null);
           setError(undefined);

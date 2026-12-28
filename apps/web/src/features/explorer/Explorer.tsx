@@ -2,7 +2,7 @@ import { navigationRoutes } from '../../components/navigation';
 import { viewBlockTypes } from '../views/schemas';
 import { Box, useMediaQuery, useTheme } from '@mui/material';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { PageContainer } from '../../components/PageContainer';
 import {
   SavedSearchesButton,
@@ -11,7 +11,7 @@ import {
 import { SavedSearchTabs } from '../saved-views/SavedSearchTabs';
 import type { SavedView } from '../saved-views/schemas';
 import { ExplorerBrowseRail } from './ExplorerBrowseRail';
-import { ExplorerRecordPanel } from './ExplorerRecordPanel';
+import { LazyExplorerRecordPanel } from './LazyExplorerRecordPanel';
 import { usePanelRecordId, usePanelRecordReader } from './panelRecord';
 import { ExplorerFilterBar } from './ExplorerFilterBar';
 import { ExplorerLoadErrors } from './ExplorerLoadErrors';
@@ -364,13 +364,15 @@ const ExplorerPanelSlot = ({
   const recordId = usePanelRecordId();
   if (recordId === undefined) return null;
   return (
-    <ExplorerRecordPanel
-      contextId={contextId}
-      recordId={recordId}
-      key={recordId}
-      onClose={onClose}
-      onOpenRecord={onOpenRecord}
-      resultIds={resultIds}
-    />
+    <Suspense fallback={null}>
+      <LazyExplorerRecordPanel
+        contextId={contextId}
+        recordId={recordId}
+        key={recordId}
+        onClose={onClose}
+        onOpenRecord={onOpenRecord}
+        resultIds={resultIds}
+      />
+    </Suspense>
   );
 };
