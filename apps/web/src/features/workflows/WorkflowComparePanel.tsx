@@ -1,6 +1,6 @@
 import { Box, MenuItem, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { YamlDiffEditor } from '../../components/YamlDiffEditor';
+import { LazyYamlDiffEditor } from '../../components/LazyYamlDiffEditor';
 import { compareSelectMinWidth } from './constants';
 import type { Workflow } from './schemas';
 import { SectionPaper } from '../../components/SectionPaper';
@@ -35,7 +35,7 @@ export const WorkflowComparePanel = ({
         ))}
       </TextField>
       <Box sx={{ mt: 2 }}>
-        <YamlDiffEditor
+        <LazyYamlDiffEditor
           modified={current.definition}
           modifiedTitle={t('workflows.currentRevision')}
           original={compared?.definition ?? ''}

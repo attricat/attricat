@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Alert, Box, Button, Typography } from '@mui/material';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import type { ApiErrorCode } from '../../api/errors';
@@ -49,12 +49,8 @@ import { RuleScopeFields, type RuleScope } from './RuleScopeFields';
 import { ruleTemplates } from './templates';
 import { SectionPaper } from '../../components/SectionPaper';
 import { offeredBlueprints } from '../blueprints/archivedBlueprints';
+import { LazyYamlDiffEditor } from '../../components/LazyYamlDiffEditor';
 
-const YamlDiffEditor = lazy(() =>
-  import('../../components/YamlDiffEditor').then(({ YamlDiffEditor }) => ({
-    default: YamlDiffEditor,
-  })),
-);
 const noScope: RuleScope = { contextId: null };
 const ruleScopeDraftSchema: z.ZodType<RuleScope> = z.object({
   blueprintId: z.string().optional(),
@@ -372,20 +368,14 @@ export const RuleEditorPage = ({ ruleId }: { ruleId?: string }) => {
             ruleId={source.id}
           />
           <Box sx={{ mt: 2 }}>
-            <Suspense
-              fallback={
-                <LoadingState>{t('rules.changelog.loadingDiff')}</LoadingState>
-              }
-            >
-              <YamlDiffEditor
-                modified={definition}
-                modifiedTitle={t('rules.editor.unsavedChange')}
-                original={source.definition}
-                originalTitle={t('rules.changelog.currentRevisionOption', {
-                  version: source.version,
-                })}
-              />
-            </Suspense>
+            <LazyYamlDiffEditor
+              modified={definition}
+              modifiedTitle={t('rules.editor.unsavedChange')}
+              original={source.definition}
+              originalTitle={t('rules.changelog.currentRevisionOption', {
+                version: source.version,
+              })}
+            />
           </Box>
         </SectionPaper>
       )}

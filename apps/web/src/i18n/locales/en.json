@@ -1278,7 +1278,6 @@
       "added_other": "Adds the attributes {{codes}}.",
       "removed_one": "Removes the attribute {{codes}}. Records migrated to this revision won't keep its values.",
       "removed_other": "Removes the attributes {{codes}}. Records migrated to this revision won't keep their values.",
-      "loadingDiff": "Loading the comparison…",
       "unsaved": "Unsaved changes",
       "sourceVersion": "Version {{version}}",
       "button": "Review changes"
@@ -1378,7 +1377,6 @@
     "compareDefinitionsDescription": "Choose two revisions to inspect the changes between their immutable YAML definitions.",
     "leftVersion": "Left version",
     "rightVersion": "Right version",
-    "loadingEditor": "Loading editor...",
     "publishBlueprintTitle": "Publish blueprint?",
     "publishBlueprintDescription": "Publish {{name}} version {{version}}? Published blueprints are available for creating records.",
     "saveDraft": "Save draft",
@@ -3250,6 +3248,7 @@
   },
   "common": {
     "loadingEditor": "Loading editor…",
+    "loadingComparison": "Loading the comparison…",
     "actions": "Actions",
     "versionNumber": "v{{version}}",
     "opensInNewTab": "Opens in a new tab",
@@ -3657,7 +3656,6 @@
       "compareDescription": "Choose two revisions to see how the rule's definition changed between them.",
       "from": "From",
       "to": "To",
-      "loadingDiff": "Loading the comparison…",
       "firstRevision": "This is the rule's first revision."
     },
     "publishWarnings": {

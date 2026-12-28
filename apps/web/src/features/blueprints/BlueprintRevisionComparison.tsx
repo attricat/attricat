@@ -1,18 +1,12 @@
 import { Box, Stack, Typography } from '@mui/material';
-import { lazy, Suspense, type ComponentProps } from 'react';
+import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Blueprint } from './schemas';
 import type { BlueprintRevisionComparison as Comparison } from './useBlueprintRevisionComparison';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
-import { LoadingState } from '../../components/LoadingState';
 import { RevisionSelect } from '../../components/RevisionSelect';
 import { SectionPaper } from '../../components/SectionPaper';
-
-const YamlDiffEditor = lazy(() =>
-  import('../../components/YamlDiffEditor').then(({ YamlDiffEditor }) => ({
-    default: YamlDiffEditor,
-  })),
-);
+import { LazyYamlDiffEditor } from '../../components/LazyYamlDiffEditor';
 
 export const BlueprintRevisionComparison = ({
   comparison,
@@ -61,20 +55,14 @@ export const BlueprintRevisionComparison = ({
       </Stack>
       <ApiErrorAlert error={left.error ?? right.error} sx={{ mt: 2 }} />
       <Box sx={{ mt: 3 }}>
-        <Suspense
-          fallback={
-            <LoadingState>{t('blueprints.loadingEditor')}</LoadingState>
-          }
-        >
-          {left.data && right.data && (
-            <YamlDiffEditor
-              modified={right.data.blueprint.definition}
-              modifiedTitle={revisionTitle(right.data.blueprint)}
-              original={left.data.blueprint.definition}
-              originalTitle={revisionTitle(left.data.blueprint)}
-            />
-          )}
-        </Suspense>
+        {left.data && right.data && (
+          <LazyYamlDiffEditor
+            modified={right.data.blueprint.definition}
+            modifiedTitle={revisionTitle(right.data.blueprint)}
+            original={left.data.blueprint.definition}
+            originalTitle={revisionTitle(left.data.blueprint)}
+          />
+        )}
       </Box>
     </SectionPaper>
   );
