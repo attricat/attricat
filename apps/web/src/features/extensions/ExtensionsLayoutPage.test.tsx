@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import '../../i18n';
+import i18n from '../../i18n';
 import { authQueryKeys } from '../auth/queryKeys';
 import { currentSession } from '../auth/api';
 import { workspaceExtensionLayout } from './managementApi';
@@ -87,5 +93,27 @@ describe('ExtensionsLayoutPage', () => {
       layout(['server']),
     );
     await waitFor(() => expect(field).toHaveProperty('value', draft));
+  });
+
+  it('keeps showing the layout when the language changes', async () => {
+    const client = new QueryClient();
+    vi.mocked(currentSession).mockResolvedValue({
+      capabilities: { extensions_manage: true },
+    } as never);
+    vi.mocked(workspaceExtensionLayout).mockResolvedValue(layout([]) as never);
+    render(
+      <QueryClientProvider client={client}>
+        <ExtensionsLayoutPage />
+      </QueryClientProvider>,
+    );
+    const field = await screen.findByRole('textbox');
+    const shown = JSON.stringify(layout([]), null, 2);
+    await waitFor(() => expect(field).toHaveProperty('value', shown));
+    try {
+      await act(() => i18n.changeLanguage('pl'));
+      expect(field).toHaveProperty('value', shown);
+    } finally {
+      await act(() => i18n.changeLanguage('en'));
+    }
   });
 });

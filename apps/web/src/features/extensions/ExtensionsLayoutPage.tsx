@@ -57,7 +57,9 @@ export const ExtensionsLayoutPage = () => {
           form.state.values.layout === hydratedLayout.current ||
           form.state.values.layout === serialized
         ) {
-          form.reset({ layout: serialized });
+          // Without `keepDefaultValues`, the next render would put the form's
+          // own empty default back.
+          form.reset({ layout: serialized }, { keepDefaultValues: true });
         }
         hydratedLayout.current = serialized;
       }
