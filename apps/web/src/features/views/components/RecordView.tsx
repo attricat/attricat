@@ -231,18 +231,19 @@ export const RecordView = ({
     if (node.type === viewBlockTypes.accordion)
       return (
         <Box key={key}>
-          {node.sections
-            .filter((section) => section.children.some(rendersContent))
-            .map((section) => (
-              <ViewAccordionSection
-                invalidFields={invalidFields}
-                key={section.label}
-                label={section.label}
-                nodes={section.children}
-              >
-                {renderNodes(section.children)}
-              </ViewAccordionSection>
-            ))}
+          {node.sections.map(
+            (section, index) =>
+              section.children.some(rendersContent) && (
+                <ViewAccordionSection
+                  invalidFields={invalidFields}
+                  key={index}
+                  label={section.label}
+                  nodes={section.children}
+                >
+                  {renderNodes(section.children)}
+                </ViewAccordionSection>
+              ),
+          )}
         </Box>
       );
     if (node.type === viewBlockTypes.stack)

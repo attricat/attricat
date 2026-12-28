@@ -116,6 +116,29 @@ describe('RecordView layouts', () => {
     expect(screen.queryByText('Invoice')).toBeNull();
     expect(screen.getByText('Notes')).toBeTruthy();
   });
+
+  it('shows accordion sections that share a label', () => {
+    const reported = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <RecordView
+        attributes={[{ code: 'title', name: 'Title', value_type: 'string' }]}
+        values={{}}
+        view={
+          {
+            type: 'accordion',
+            sections: ['Notes', 'Notes'].map((label) => ({
+              label,
+              children: [{ type: 'field', field: 'title' }],
+            })),
+          } as unknown as ViewDefinition
+        }
+      />,
+    );
+    expect(screen.getAllByText('Notes')).toHaveLength(2);
+    // React warns about sections that share a key, and can keep stale ones.
+    expect(reported).not.toHaveBeenCalled();
+    reported.mockRestore();
+  });
 });
 
 describe('RecordView suffixes', () => {
