@@ -25,4 +25,13 @@ describe('FreshnessSection', () => {
     // A band this version does not know keeps the server's label.
     expect(screen.getByText('a later band')).toBeTruthy();
   });
+
+  it('groups the digits of large counts', () => {
+    const query = {
+      data: [{ label: '0-29 days', records: 1234567 }],
+      error: null,
+    } as unknown as UseQueryResult<FreshnessBand[]>;
+    render(<FreshnessSection query={query} />);
+    expect(screen.getByText('1,234,567')).toBeTruthy();
+  });
 });
