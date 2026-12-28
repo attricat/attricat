@@ -1,5 +1,7 @@
 //! Movements triggered by status changes, and line movements of a header record.
 
+use std::collections::BTreeMap;
+
 use super::*;
 
 impl AttricatRepository {
@@ -233,7 +235,8 @@ impl AttricatRepository {
             .line_blueprints(transaction, record.blueprint_id, record.blueprint_version)
             .await?
         {
-            let mut by_relationship: HashMap<&str, Vec<&MovementDefinition>> = HashMap::new();
+            // Sorted, so that every save applies and locks them in one order.
+            let mut by_relationship: BTreeMap<&str, Vec<&MovementDefinition>> = BTreeMap::new();
             for movement in &line.movements {
                 for trigger in &movement.apply_on {
                     if let Some(relationship) = trigger.relationship.as_deref()
