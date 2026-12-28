@@ -42,7 +42,7 @@ export const ImportLexiconDialog = ({
     if (!selected) return;
     let content: LexiconFile;
     try {
-      content = parseLexiconFile(selected.name, await selected.text());
+      content = await parseLexiconFile(selected.name, await selected.text());
     } catch {
       setFileError(t('lexicon.invalidFile'));
       return;
