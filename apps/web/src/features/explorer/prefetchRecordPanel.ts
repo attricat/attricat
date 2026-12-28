@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { BlueprintWithAttributes, RecordItem } from '../records/api';
 import { recordQueryKeys } from '../records/queryKeys';
 import { resolvedRecordPreviewOptions } from '../records/queryOptions';
+import { LazyExplorerRecordPanel } from './LazyExplorerRecordPanel';
 
 /**
  * Starts loading what the record panel shows first, so that a record whose
@@ -14,6 +15,7 @@ export const prefetchRecordPanel = (
   blueprint: BlueprintWithAttributes,
   contextId: string | undefined,
 ) => {
+  LazyExplorerRecordPanel.preload();
   const { id, version } = blueprint.blueprint;
   const revisionKey = recordQueryKeys.blueprintRevision(id, version);
   if (
