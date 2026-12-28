@@ -17,6 +17,7 @@ import { clearBudget, listBudgets, setBudget } from './api';
 import { extensionExportQueryKeys } from './queryKeys';
 import type { HostPermissionBudget } from './schemas';
 import { ActionsHeaderCell } from '../../components/ActionsHeaderCell';
+import { isUnavailable } from '../../api/queryRetries';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert';
 import { EmptyValue } from '../../components/EmptyValue';
 
@@ -135,7 +136,7 @@ export const ExtensionBudgetsSection = ({
     queryKey: extensionExportQueryKeys.budgets(extensionId),
     queryFn: () => listBudgets(extensionId),
   });
-  if (budgets.isError) return <ApiErrorAlert error={budgets.error} />;
+  if (isUnavailable(budgets)) return <ApiErrorAlert error={budgets.error} />;
   if (!budgets.data?.length) return null;
   return (
     <Paper sx={{ p: 4 }}>

@@ -1,5 +1,6 @@
 import { Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { isUnavailable } from '../../../api/queryRetries';
 import { RecordView } from '../../views/components/RecordView';
 import { recordHeadingComponentId } from '../../views/components/blocks/RecordHeadingDefinition';
 import { VIEW_FIELD_ROW_SPACING } from '../../views/constants';
@@ -20,7 +21,7 @@ export const LinkedRecordValues = ({
   const { t } = useTranslation();
   const resolved = useResolvedRecordPreview(recordId, contextId);
   const blueprint = useRecordBlueprintRevision(resolved.data?.record);
-  if (resolved.isError || blueprint.isError)
+  if (isUnavailable(resolved) || isUnavailable(blueprint))
     return (
       <Typography color="textSecondary" variant="body2">
         {t('records.relatedRecordUnavailable')}

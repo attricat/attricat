@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { httpStatus } from './httpStatus';
-import { retryUnlessRefused } from './queryRetries';
+import { isUnavailable, retryUnlessRefused } from './queryRetries';
 import { ApiRequestError } from './request';
 
 describe('retryUnlessRefused', () => {
@@ -23,5 +23,20 @@ describe('retryUnlessRefused', () => {
       ),
     ).toBe(true);
     expect(retryUnlessRefused(3, new Error('offline'))).toBe(false);
+  });
+});
+
+describe('isUnavailable', () => {
+  const offline = new Error('offline');
+  const deleted = new ApiRequestError(httpStatus.notFound, 'gone');
+
+  it('keeps what loaded before when only a refresh failed', () => {
+    expect(isUnavailable({ data: undefined, error: offline })).toBe(true);
+    expect(isUnavailable({ data: [], error: offline })).toBe(false);
+    expect(isUnavailable({ data: [], error: null })).toBe(false);
+  });
+
+  it('drops what loaded before once the API refuses it', () => {
+    expect(isUnavailable({ data: [], error: deleted })).toBe(true);
   });
 });
