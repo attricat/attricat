@@ -142,7 +142,8 @@ export const RelationshipField = ({
           onClose={() => setCreateRequest(null)}
           onCreated={(id) => {
             setCreateRequest(null);
-            change(isSingle ? [id] : [...selectedIds, id]);
+            // An existing record chosen instead may already be linked.
+            change(isSingle ? [id] : [...new Set([...selectedIds, id])]);
           }}
           request={createRequest}
         />
