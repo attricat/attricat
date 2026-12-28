@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
 import type { ExplorerSearch } from './search';
-import type { RecordSearchScope } from '../records/api';
 import { CreateRecordButton } from './CreateRecordButton';
 import { PageHeader } from '../../components/PageHeader';
 import { ExplorerIcon } from '../../components/systemIcons';
@@ -20,8 +19,6 @@ type Props = {
   locked: boolean;
   /** The search's relationship facets; a picker's new record starts from them. */
   relationshipFacets?: ExplorerSearch['relationshipFacets'];
-  /** The search the results show, which Export saves; absent while it cannot run. */
-  exportScope?: RecordSearchScope;
   /** Where extensions' actions for the blueprint are offered. */
   extensionSurface?: PaletteSurface;
 };
@@ -32,7 +29,6 @@ export const ExplorerPageHeader = ({
   blueprintRecord,
   locked,
   relationshipFacets,
-  exportScope,
   extensionSurface,
 }: Props) => {
   const { t } = useTranslation();
@@ -58,8 +54,6 @@ export const ExplorerPageHeader = ({
         blueprint && (
           <ExplorerActionsMenu
             blueprint={{ ...blueprintRecord, code: blueprint }}
-            canImport={canCreate && !locked}
-            exportScope={exportScope}
             extensionSurface={extensionSurface}
           />
         )

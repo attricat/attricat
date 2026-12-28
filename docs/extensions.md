@@ -3211,7 +3211,7 @@ root:
 
 ```sh
 (cd ../../extensions/attricat-connector-csv && just pack)
-ATTRICAT_CONNECTOR_CSV_ARCHIVE="$(pwd)/../../extensions/attricat-connector-csv/dist/attricat-connector-csv-0.1.0.tar.zst" \
+ATTRICAT_CONNECTOR_CSV_ARCHIVE="$(pwd)/../../extensions/attricat-connector-csv/dist/attricat-connector-csv-2.0.0.tar.zst" \
   cargo test -p api --test integration extensions::packaged_csv_connector_exports_through_the_real_host
 ```
 

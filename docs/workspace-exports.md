@@ -102,17 +102,16 @@ export.
 
 ## Bringing it back
 
-Each blueprint's records are also written as CSV in the format the
-[CSV import](../apps/docs/src/content/docs/guides/csv-import-export.md) reads,
-in files of at most 5,000 records. Into an empty workspace: create the contexts,
-publish the blueprints from their YAML definitions, then import the CSV files,
-relationship targets first. That brings back current attribute values.
+There is no import of a whole archive. The archive holds everything in open
+formats, for reference and for other systems: the blueprints as YAML
+definitions that publish into another workspace, and the records as JSON Lines
+whose relationships name target record IDs. To move records between Attricat
+workspaces, export them to CSV with the
+[CSV extension](../apps/docs/src/content/docs/guides/csv-import-export.md) and
+import those files, relationship targets first.
 
-There is no import of a whole archive. Files, comments, history, publication
-state, saved views, members and the original record IDs are not imported;
-they are in the archive in open formats for reference and for other systems.
-A blueprint without a published revision gets no CSV file; it is listed under
-`csv_skipped` in the manifest and its records are still in `records/`.
+Archives of `format_version` 1 also held each blueprint's records as CSV under
+`csv/`, with `csv` and `csv_skipped` in the manifest. Version 2 leaves them out.
 
 ## Operating notes
 

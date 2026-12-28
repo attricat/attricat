@@ -1,6 +1,6 @@
-# Search and CSV
+# Search
 
-Search records, read the facets a search offers, save searches, and move records in and out as CSV.
+Search records, read the facets a search offers, and save searches.
 
 ## POST /records/search
 
@@ -108,51 +108,3 @@ Create a shareable snapshot of a search
 ## GET /view-state-links/{link_id}
 
 Read a shareable snapshot
-
-## POST /records/export
-
-Export records as CSV
-
-Takes a search body and returns every record it finds as `text/csv` that imports back. `separator` is `,` (default), `;` or a tab (`%09`). More than 50,000 records returns `422 csv_export_too_large`. The [CSV import and export guide](/guides/csv-import-export/) describes the file format.
-
-## GET /record-imports
-
-List your imports
-
-Your recent imports, optionally for one `blueprint`. Imports are visible only to you.
-
-## POST /record-imports
-
-Upload a CSV file to import
-
-`?blueprint=product&file_name=products.csv`, with the file as the body (up to 10 MB). Returns the file's `columns` and a `suggested_mapping`. Files that cannot be read return `422` with a `csv_*` code, such as `csv_not_utf8`.
-
-Imports need `records.write`, run with your permissions, and are visible only to you. The [CSV import and export guide](/guides/csv-import-export/) describes the file format.
-
-## GET /record-imports/{import_id}
-
-Read one of your imports
-
-With its progress and issues.
-
-## GET /record-import-options
-
-List what an import mapping may use
-
-The attributes, contexts and unique keys a mapping into the blueprint `blueprint` names may use.
-
-## POST /record-imports/{import_id}/preview
-
-Check an import's rows
-
-`{"mapping": {"columns": [{"column": 0, "attribute_code": "sku"}], "update_key": "sku"}}` checks every row in the background, writing nothing. Read the import until `status` is `previewed`; `preview` then counts the rows that create, update or fail, and `issues` lists problems by `row` and `column`.
-
-## POST /record-imports/{import_id}/start
-
-Import the checked rows
-
-Imports the checked rows in the background, skipping rows with problems, until `status` is `completed` or `failed`.
-
-## POST /record-imports/{import_id}/cancel
-
-Stop an import

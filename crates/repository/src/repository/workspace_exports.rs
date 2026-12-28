@@ -36,7 +36,7 @@ pub use runner::{WorkspaceExportLimits, WorkspaceExportRun};
 /// The `format` the archive's manifest names.
 pub const WORKSPACE_EXPORT_FORMAT: &str = "attricat-workspace-export";
 /// Raised when the archive's layout changes in a way readers must know.
-pub const WORKSPACE_EXPORT_FORMAT_VERSION: u32 = 1;
+pub const WORKSPACE_EXPORT_FORMAT_VERSION: u32 = 2;
 /// How long a finished archive can be downloaded unless the deployment sets
 /// `WORKSPACE_EXPORT_RETENTION_DAYS`.
 pub const DEFAULT_WORKSPACE_EXPORT_RETENTION_DAYS: u32 = 7;

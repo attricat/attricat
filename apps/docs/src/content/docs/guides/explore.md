@@ -146,7 +146,7 @@ The **Actions** menu works on the selection:
 
 - **Send to agent conversation** sends the records to an [agent conversation](/guides/agents/) with instructions.
 - **Create saved search** saves a search that matches exactly these records.
-- **Export to CSV** saves the selected records as a file that import reads.
+- **Export to CSV** saves the selected records as a file that [import](/guides/csv-import-export/) reads.
 - **Delete N records** deletes them after you confirm, if you may delete records. Either all are deleted or none: when one cannot be deleted, the dialog says why.
 - Installed extensions can add their own bulk actions.
 

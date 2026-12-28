@@ -440,15 +440,6 @@ pub(super) fn policy(method: &Method, path: &str) -> Option<Policy> {
     if path == "/records/batch" {
         return Some(write(TargetKind::RecordBatch));
     }
-    // An import writes through record batches as its uploader, whose
-    // permissions every chunk checks again; creating needs a workspace grant.
-    if path.starts_with("/record-imports") || path == "/record-import-options" {
-        return Some(write(TargetKind::None));
-    }
-    // An export reads what the same search would list.
-    if path == "/records/export" {
-        return Some(read(TargetKind::None));
-    }
     if path == "/records/labels"
         || path == "/records/publications"
         || path == "/records/extension-field-notes"

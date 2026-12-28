@@ -64,7 +64,7 @@ reads (see [Performance validation](../docs/performance-validation.md)):
 | Item create (unique key, relationship, balance) | 45.1 | 9.6 |
 | Item update, 2 values | 31.1 | 11.4 |
 | Receipt with owned lines posting movements | 79.3 | 31.4 |
-| CSV import, simple blueprint | 37.4 | 9.8 |
+| Built-in CSV import (since removed), simple blueprint | 37.4 | 9.8 |
 
 ## Saves that write many rows
 

@@ -159,7 +159,7 @@ Trasy publiczne, które nie wymagają danych uwierzytelniających: `/health`, `/
 | --- | --- |
 | [Schematy](/reference/api-operations/operations/tags/blueprints/) | Schematy, rewizje, liczniki, migracje rekordów i atrybuty wielokrotnego użytku. |
 | [Rekordy](/reference/api-operations/operations/tags/records/) | Rekordy z wartościami, relacjami, historią, statusami i komentarzami oraz zmiany wsadowe. |
-| [Wyszukiwanie i CSV](/reference/api-operations/operations/tags/search-and-csv/) | Wyszukiwanie rekordów, fasety, zapisane wyszukiwania oraz import i eksport CSV. |
+| [Wyszukiwanie](/reference/api-operations/operations/tags/search/) | Wyszukiwanie rekordów, fasety i zapisane wyszukiwania. |
 | [Pliki](/reference/api-operations/operations/tags/files/) | Przesyłanie, pobieranie i blokady retencji. |
 | [Konteksty i publikacja](/reference/api-operations/operations/tags/contexts-and-publication/) | Konteksty, kanały publikacji i publikowanie rekordów. |
 | [Reguły](/reference/api-operations/operations/tags/rules/) | Reguły, ich uruchomienia i ustalenia. |

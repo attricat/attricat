@@ -12,7 +12,6 @@ use api::{
     storage::FakeObjectStore,
 };
 
-use crate::record_imports::{CATEGORY, PRODUCT, category};
 use crate::support;
 use support::*;
 
@@ -23,6 +22,103 @@ const PERMISSIONS: &[&str] = &[
     "client.explorer_action",
     "client.operations.start",
 ];
+
+pub(crate) const CATEGORY: &str = r#"
+format_version: 1
+code: ci_category
+name: Category
+kind: record
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [title]
+  table:
+    type: table
+    columns:
+      - {field: code}
+      - {field: title}
+unique_keys:
+  - code: code
+    attributes: [code]
+attributes:
+  - code: code
+    name: Code
+    value_type: string
+  - code: title
+    name: Title
+    value_type: string
+"#;
+
+pub(crate) const PRODUCT: &str = r#"
+format_version: 1
+code: ci_product
+name: Product
+kind: record
+views:
+  dropdown_option:
+    type: dropdown_option
+    fields: [name]
+  table:
+    type: table
+    columns:
+      - {field: sku}
+      - {field: name}
+unique_keys:
+  - code: sku
+    attributes: [sku]
+attributes:
+  - code: sku
+    name: SKU
+    value_type: string
+    context_editable: default
+  - code: name
+    name: Product name
+    value_type: string
+    value_schema: '{"type":"string","maxLength":40}'
+  - code: price
+    name: Price
+    value_type: number
+    context_editable: default
+  - code: active
+    name: Active
+    value_type: boolean
+    context_editable: default
+  - code: released
+    name: Released
+    value_type: date
+    context_editable: default
+  - code: size
+    name: Size
+    value_type: string
+    context_editable: default
+    value_schema: '{"type":"string","enum":["s","l"],"x-attricat-enum-labels":{"s":"Small","l":"Large"}}'
+  - code: notes
+    name: Notes
+    value_type: string
+    context_editable: default
+  - code: category
+    name: Category
+    value_type: relationship
+    target_blueprint: ci_category
+    cardinality: one
+    context_editable: default
+  - code: related
+    name: Related categories
+    value_type: relationship
+    target_blueprint: ci_category
+    cardinality: many
+    context_editable: default
+"#;
+
+pub(crate) async fn category(client: &Client, base: &str, code: &str, title: &str) -> Value {
+    create_record_with(
+        client,
+        base,
+        "ci_category",
+        json!([scalar("code", code), scalar("title", title)]),
+    )
+    .await
+}
 
 fn system(pool: &PgPool) -> AttricatRepository {
     AttricatRepository::system(pool.clone()).for_workspace(bootstrap_workspace_id())
@@ -154,6 +250,79 @@ async fn rows_create_or_update_by_unique_key_once_per_batch(pool: PgPool) {
         )
         .await;
     assert!(reused.is_err());
+    server.abort();
+}
+
+async fn count(pool: &PgPool, query: &'static str) -> i64 {
+    sqlx::query_scalar(query).fetch_one(pool).await.unwrap()
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_refused_row_leaves_no_audit_events_or_usage(pool: PgPool) {
+    let (_, server) = start_server(pool.clone()).await;
+    let repository = system(&pool);
+    published_blueprint(&repository, CATEGORY).await;
+    let product = published_blueprint(&repository, PRODUCT).await;
+    let scope = scope(product, owner_id());
+    let named = |key: &str, sku: &str, name: &str| json!({"key": key, "values": [value("sku", sku), value("name", name)]});
+    write(
+        &repository,
+        &scope,
+        json!({"batch_key": "run:0", "rows": [named("2", "A-1", "Old name")]}),
+    )
+    .await;
+    // Room for exactly the two new rows: a refused row still counted would
+    // refuse the last one.
+    repository
+        .set_usage_limits(api::repository::UsageLimits {
+            records: Some(3),
+            file_bytes: None,
+        })
+        .await
+        .unwrap();
+    let created = "SELECT count(*) FROM domain_events WHERE event_type = 'record.created.v1'";
+    let audited = "SELECT count(DISTINCT c.record_id) FROM audit_event_changes c JOIN audit_events e ON e.id = c.audit_event_id WHERE e.action = 'attricat.extensions.operations.write'";
+    let before = (count(&pool, created).await, count(&pool, audited).await);
+
+    // The second row creates a second A-1, which its unique key refuses only
+    // once its values are written.
+    let outcomes = write(
+        &repository,
+        &scope,
+        json!({"batch_key": "run:1", "rows": [
+            named("2", "B-2", "Second"), named("3", "A-1", "Again"), named("4", "C-3", "Third"),
+        ]}),
+    )
+    .await;
+    let statuses: Vec<Status> = outcomes.iter().map(|row| row.status.clone()).collect();
+    assert_eq!(
+        statuses,
+        [Status::Applied, Status::Rejected, Status::Applied]
+    );
+    assert_eq!(
+        outcomes[1].error.as_ref().unwrap().code,
+        "unique_key_conflict"
+    );
+    assert_eq!(count(&pool, created).await - before.0, 2);
+    assert_eq!(count(&pool, audited).await - before.1, 2);
+    assert_eq!(repository.workspace_usage().await.unwrap().records.used, 3);
+
+    // Past the limit, rows still update records but create none.
+    let outcomes = write(
+        &repository,
+        &scope,
+        json!({"batch_key": "run:2", "update_key": "sku", "rows": [
+            named("2", "A-1", "New name"), named("3", "D-4", "Fresh"),
+        ]}),
+    )
+    .await;
+    assert_eq!(outcomes[0].effect, Some(BlueprintRecordEffect::Update));
+    assert_eq!(outcomes[0].status, Status::Applied);
+    assert_eq!(
+        outcomes[1].error.as_ref().unwrap().code,
+        "record_limit_reached"
+    );
+    assert_eq!(live_records(&pool, product).await, 3);
     server.abort();
 }
 

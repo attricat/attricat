@@ -143,11 +143,7 @@ describe('BackgroundProcessingPage', () => {
 
   it('names every kind of task', async () => {
     vi.mocked(getBackgroundProcessingStatus).mockResolvedValue(
-      [
-        'record_import.v1',
-        'workspace_export.v1',
-        'solution_pack_install.v1',
-      ].map((kind) => ({
+      ['workspace_export.v1', 'solution_pack_install.v1'].map((kind) => ({
         kind,
         queued: 1,
         running: 0,
@@ -158,10 +154,7 @@ describe('BackgroundProcessingPage', () => {
     );
     renderPage();
     expect(
-      await screen.findByRole('rowheader', { name: 'Record imports' }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('rowheader', { name: 'Workspace exports' }),
+      await screen.findByRole('rowheader', { name: 'Workspace exports' }),
     ).toBeTruthy();
     expect(
       screen.getByRole('rowheader', { name: 'Solution pack installs' }),

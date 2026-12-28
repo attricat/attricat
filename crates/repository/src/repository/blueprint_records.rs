@@ -6,6 +6,10 @@
 //! ordinary record batch path, so they get exactly the validation, rules and
 //! limits of any other write.
 
+mod key_text;
+mod shape;
+mod targets;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use attricat_domain::canonical_json::canonical_json_sha256;
@@ -25,15 +29,14 @@ use uuid::Uuid;
 use super::extension_attricat_data::{
     MAX_EXTENSION_BATCH_KEY_BYTES, MAX_EXTENSION_INTENT_KEY_BYTES,
 };
-use super::record_imports::csv_text::unprotect_text;
-use super::record_imports::targets::{LookupFailure, MAX_LABEL_LOOKUP_RECORDS};
-use super::record_imports::{ImportTarget, context_id};
 use super::record_values::{RecordState, RecordValues, Selection, load_records};
 use super::structural_constraints::{EnforcedUniqueKey, key_hash};
 use super::{
     AttricatRepository, ExtensionAttricatIntentStatus, InteractiveRunScope, RepositoryError,
 };
 use crate::extensions::InteractiveScope;
+use shape::{WritableBlueprint, context_id};
+use targets::{LookupFailure, MAX_LABEL_LOOKUP_RECORDS};
 
 /// Texts one lookup may resolve.
 pub const MAX_BLUEPRINT_RECORD_LOOKUP_TEXTS: usize = 500;
@@ -264,12 +267,12 @@ impl AttricatRepository {
     async fn blueprint_run_target(
         &self,
         scope: &InteractiveRunScope,
-    ) -> Result<ImportTarget, RepositoryError> {
+    ) -> Result<WritableBlueprint, RepositoryError> {
         let blueprint: BlueprintWithAttributes = self
             .get_blueprint_revision(scope.blueprint_id, scope.blueprint_version)
             .await?
             .ok_or(RepositoryError::NotFound("blueprint"))?;
-        self.import_target_of(blueprint).await
+        self.writable_blueprint(blueprint).await
     }
 
     /// What an import into the run's blueprint revision may fill.
@@ -345,7 +348,7 @@ impl AttricatRepository {
     async fn search_run_contents(
         &self,
         run_id: Uuid,
-        target: &ImportTarget,
+        target: &WritableBlueprint,
     ) -> Result<(i64, Vec<BlueprintRecordContexts>), RepositoryError> {
         let count: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM extension_operation_run_records WHERE operation_run_id = $1 AND workspace_id = $2",
@@ -484,7 +487,7 @@ impl AttricatRepository {
     async fn linked_record_names(
         &self,
         scope: &InteractiveRunScope,
-        target: &ImportTarget,
+        target: &WritableBlueprint,
         records: impl Iterator<Item = &RecordValues> + Clone,
         default_context_id: Uuid,
     ) -> Result<HashMap<String, HashMap<Uuid, String>>, RepositoryError> {
@@ -503,10 +506,7 @@ impl AttricatRepository {
             ids.retain(|id| readable.contains(id));
             let named = self
                 .target_names(set, set.default_match(), &ids, default_context_id)
-                .await?
-                .into_iter()
-                .map(|(id, name)| (id, unprotect_text(&name).to_owned()))
-                .collect();
+                .await?;
             names.insert(code.clone(), named);
         }
         Ok(names)
@@ -770,7 +770,7 @@ impl AttricatRepository {
     async fn match_unique_key(
         &self,
         scope: &InteractiveRunScope,
-        target: &ImportTarget,
+        target: &WritableBlueprint,
         key: &EnforcedUniqueKey,
         rows: &[RowValues],
     ) -> Result<HashMap<String, (Uuid, DateTime<Utc>)>, RepositoryError> {
@@ -811,7 +811,7 @@ fn linked_ids(value: &Value) -> impl Iterator<Item = Uuid> + '_ {
 
 fn record_data(
     record: &RecordValues,
-    target: &ImportTarget,
+    target: &WritableBlueprint,
     names: &HashMap<String, HashMap<Uuid, String>>,
 ) -> BlueprintRecordData {
     let mut values = Vec::new();
@@ -906,7 +906,7 @@ fn check_write(write: &BlueprintRecordWrite) -> Result<(), RepositoryError> {
 fn row_values(
     row: &BlueprintRecordRow,
     input_hash: String,
-    target: &ImportTarget,
+    target: &WritableBlueprint,
     update_key: Option<&EnforcedUniqueKey>,
     readable: &HashSet<Uuid>,
 ) -> Result<RowValues, RepositoryError> {
@@ -977,7 +977,7 @@ fn row_values(
 fn plan_row(
     row: RowValues,
     matches: &HashMap<String, (Uuid, DateTime<Utc>)>,
-    target: &ImportTarget,
+    target: &WritableBlueprint,
     blueprint_version: i64,
 ) -> PlannedRow {
     let existing = row.key_hash.as_ref().and_then(|hash| matches.get(hash));

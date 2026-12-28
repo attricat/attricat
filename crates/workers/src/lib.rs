@@ -15,7 +15,6 @@ mod heartbeat;
 pub mod maintenance;
 pub mod malware_scan;
 mod preparation_backoff;
-pub mod record_import_worker;
 pub mod rule_runtime;
 pub mod solution_pack_housekeeping;
 pub mod solution_pack_install_worker;

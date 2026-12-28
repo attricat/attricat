@@ -37,11 +37,7 @@ const surface: PaletteSurface = {
 describe('ExplorerActionsMenu', () => {
   it('offers extension actions with the current search, also without results', async () => {
     const { rerender } = render(
-      <ExplorerActionsMenu
-        blueprint={blueprint}
-        canImport={false}
-        extensionSurface={surface}
-      />,
+      <ExplorerActionsMenu blueprint={blueprint} extensionSurface={surface} />,
     );
     await userEvent
       .setup()
@@ -49,7 +45,7 @@ describe('ExplorerActionsMenu', () => {
     expect(
       screen.getByRole('menuitem', { name: 'explorer_action lamp' }),
     ).toBeTruthy();
-    rerender(<ExplorerActionsMenu blueprint={blueprint} canImport={false} />);
+    rerender(<ExplorerActionsMenu blueprint={blueprint} />);
     expect(
       screen.queryByRole('menuitem', { name: 'explorer_action lamp' }),
     ).toBeNull();

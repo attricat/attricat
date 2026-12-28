@@ -29,14 +29,13 @@ use super::{
     WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_FORMAT_VERSION, WORKSPACE_EXPORT_MEDIA_TYPE,
     sections::{
         RECORD_TABLES, Section, WORKSPACE_TABLES, blueprint_definition_path, compression_for,
-        context_codes, csv_path, records_path,
+        context_codes, records_path,
     },
     zip_writer::{
         EntryCompression, FinishedEntry, MAX_CLASSIC_ENTRY_BYTES, ZipCheckpoint, ZipStreamWriter,
     },
 };
 use crate::repository::{AttricatRepository, RepositoryError, stored_code};
-use attricat_domain::model::CsvSeparator;
 
 /// The archive's own description of its format.
 const README: &str = include_str!("README.md");
@@ -44,8 +43,6 @@ const README: &str = include_str!("README.md");
 const TABLE_PAGE_ROWS: i64 = 1000;
 /// Records one query reads; their values are loaded together.
 const RECORD_PAGE_ROWS: i64 = 500;
-/// Records per CSV file, so each stays within what an import accepts.
-pub const CSV_FILE_RECORDS: i64 = 5000;
 /// Blueprint definitions or files one query reads.
 const OBJECT_PAGE_ROWS: i64 = 100;
 /// The most of a stored file written between two checks for a full part.
@@ -128,10 +125,6 @@ pub(super) struct Progress {
     counts: BTreeMap<String, u64>,
     /// Record files by blueprint code.
     record_files: BTreeMap<String, Vec<String>>,
-    /// CSV files by blueprint code.
-    csv_files: BTreeMap<String, Vec<String>>,
-    /// Blueprints whose records cannot be written as CSV.
-    csv_skipped: Vec<String>,
     missing_files: Vec<Value>,
     missing_file_count: u64,
     /// When the workspace was suspended at the start, if it was.
@@ -271,18 +264,14 @@ impl AttricatRepository {
         }));
         plan.extend(RECORD_TABLES.map(|table| Section::Table { table }));
         plan.push(Section::ValueHistory);
-        plan.extend(families.iter().map(|family| Section::Csv {
-            blueprint_id: family.id,
-            code: family.code.clone(),
-        }));
         plan.extend([
             Section::FileIndex,
             Section::Files,
             Section::Manifest,
             Section::CentralDirectory,
         ]);
-        // Files and records appear about twice (records as JSON and CSV),
-        // plus history; the estimate keeps a margin for that.
+        // Records appear once, plus their history; the estimate keeps a
+        // margin for that.
         let estimate = 2 * (totals.file_bytes + totals.records * ESTIMATED_RECORD_BYTES);
         let planned =
             (estimate / PLANNED_PARTS + PART_ROUNDING - 1) / PART_ROUNDING * PART_ROUNDING;
@@ -349,8 +338,7 @@ impl AttricatRepository {
                         "{{exported_at}}",
                         &run.created_at.format("%Y-%m-%d %H:%M UTC").to_string(),
                     )
-                    .replace("{{export_id}}", &run.export_id.to_string())
-                    .replace("{{csv_rows}}", &CSV_FILE_RECORDS.to_string());
+                    .replace("{{export_id}}", &run.export_id.to_string());
                 run.writer
                     .write_entry("README.md", EntryCompression::Text, readme.as_bytes());
                 true
@@ -470,52 +458,7 @@ impl AttricatRepository {
                 }
                 done
             }
-            Section::Csv { blueprint_id, code } => {
-                let after = parse_id(run.progress.cursor.key.as_deref());
-                let ids = Self::export_record_ids(
-                    &mut connection,
-                    workspace_id,
-                    blueprint_id,
-                    after,
-                    CSV_FILE_RECORDS,
-                )
-                .await?;
-                drop(connection);
-                let first = after.is_none();
-                if ids.is_empty() && !first {
-                    true
-                } else {
-                    match self
-                        .export_records_csv_unfiltered(&code, &ids, CsvSeparator::Comma)
-                        .await
-                    {
-                        Ok(csv) => {
-                            let part = run.progress.cursor.part.max(1);
-                            let path = csv_path(&code, part);
-                            run.writer
-                                .write_entry(&path, EntryCompression::Text, csv.as_bytes());
-                            run.progress
-                                .csv_files
-                                .entry(code.clone())
-                                .or_default()
-                                .push(path);
-                            run.progress.cursor.part = part + 1;
-                            if let Some(last) = ids.last() {
-                                run.progress.cursor.key = Some(last.to_string());
-                            }
-                            (ids.len() as i64) < CSV_FILE_RECORDS
-                        }
-                        // A blueprint without a published revision has no
-                        // import format; its JSON Lines file still holds
-                        // the records.
-                        Err(RepositoryError::NotFound(_)) => {
-                            run.progress.csv_skipped.push(code.clone());
-                            true
-                        }
-                        Err(error) => return Err(error),
-                    }
-                }
-            }
+            Section::Retired => true,
             Section::FileIndex => {
                 if !run.writer.has_open_entry() {
                     run.writer
@@ -983,7 +926,6 @@ impl Progress {
                     "id": blueprint_id,
                     "code": code,
                     "records": self.record_files.get(code).cloned().unwrap_or_default(),
-                    "csv": self.csv_files.get(code).cloned().unwrap_or_default(),
                 })),
                 _ => None,
             })
@@ -1001,7 +943,6 @@ impl Progress {
             "suspended_throughout": unchanged,
             "counts": self.counts,
             "blueprints": blueprints,
-            "csv_skipped": self.csv_skipped,
             "missing_file_count": self.missing_file_count,
             "missing_files": self.missing_files,
         })

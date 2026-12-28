@@ -201,7 +201,7 @@ curl -X POST "$ATTRICAT_API_URL/files/<file-id>/retention-holds" \
 
 ## Export the workspace
 
-Workspace owners can download everything the workspace stores in one ZIP archive from **Workspace management → Export**: every blueprint and its revisions, every record with all its values in every context, relationships, comments, value history, status changes, saved views, contexts, publication state, members and roles, and the original of every stored file. Records are also written as CSV files in the format the [CSV import](/guides/csv-import-export/) reads, so they can be imported into another workspace; files, comments and history are in the archive for reference but are not imported. The archive's `README.md` describes its layout.
+Workspace owners can download everything the workspace stores in one ZIP archive from **Workspace management → Export**: every blueprint and its revisions, every record with all its values in every context, relationships, comments, value history, status changes, saved views, contexts, publication state, members and roles, and the original of every stored file. The records are JSON Lines files, an open format other systems can read. Attricat has no import of a whole archive; to move records between workspaces, [export them to CSV](/guides/csv-import-export/) and import that file. The archive's `README.md` describes its layout.
 
 The export runs in the background and people can keep working meanwhile; the page shows its progress. Only one export runs at a time. A finished archive can be downloaded for 7 days by default (the deployment's `WORKSPACE_EXPORT_RETENTION_DAYS`), and is then deleted. Starting and downloading an export are recorded in the audit log.
 

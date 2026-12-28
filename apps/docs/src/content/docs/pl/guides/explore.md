@@ -146,7 +146,7 @@ Menu **Akcje** działa na zaznaczeniu:
 
 - **Wyślij do rozmowy z agentem** wysyła rekordy do [rozmowy z agentem](/pl/guides/agents/) wraz z instrukcjami.
 - **Utwórz zapisane wyszukiwanie** zapisuje wyszukiwanie obejmujące dokładnie te rekordy.
-- **Eksportuj do CSV** zapisuje zaznaczone rekordy w pliku, który czyta import.
+- **Eksportuj do CSV** zapisuje zaznaczone rekordy w pliku, który czyta [import](/pl/guides/csv-import-export/).
 - **Usuń N rekordów** usuwa je po potwierdzeniu, jeśli masz uprawnienie do usuwania rekordów. Usuwane są wszystkie albo żaden: gdy któregoś nie można usunąć, okno podaje powód.
 - Zainstalowane rozszerzenia mogą dodać własne działania zbiorcze.
 

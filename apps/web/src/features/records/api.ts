@@ -1,10 +1,5 @@
 import { z } from 'zod';
-import {
-  request,
-  requestBlob,
-  requestNoContent,
-  jsonRequest,
-} from '../../api/request';
+import { request, requestNoContent, jsonRequest } from '../../api/request';
 import type { DataQualityFilter } from '../rules/constants';
 import type {
   DefaultValuesRequest,
@@ -14,7 +9,6 @@ import type {
   SystemTagFacetRequest,
 } from './schemas';
 import {
-  CSV_SEPARATOR_PARAM,
   recordBatchOperations,
   RECORD_CHANGES_PAGE_SIZE,
   RECORD_SEARCH_PAGE_SIZE,
@@ -247,16 +241,6 @@ export type RecordSearchScope = Omit<
 export const searchRecordsRequest = (scope: RecordSearchScope) =>
   searchRecordsPayload(scope);
 export type SearchRecordsRequest = ReturnType<typeof searchRecordsRequest>;
-
-/**
- * Every record the search finds, as the CSV file an import reads. The
- * server pages through the search itself.
- */
-export const exportRecordsCsv = (scope: RecordSearchScope, separator: string) =>
-  requestBlob(
-    `/api/records/export?${new URLSearchParams({ [CSV_SEPARATOR_PARAM]: separator })}`,
-    searchRecordsInit(scope),
-  );
 
 /** One page of a relationship facet's root nodes or of one node's children. */
 export const getRelationshipTreeFacetChildren = (

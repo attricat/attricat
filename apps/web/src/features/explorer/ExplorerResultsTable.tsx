@@ -300,7 +300,6 @@ export const ExplorerResultsTable = ({
                   )
               : undefined
           }
-          selectionExportScope={selectionScope}
           onOpenColumnPreferences={() => {
             setColumnPreferencesLoaded(true);
             setColumnPreferencesOpen(true);

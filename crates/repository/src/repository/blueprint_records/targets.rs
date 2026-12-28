@@ -1,24 +1,24 @@
-//! Finding the records a relationship cell names, by label or unique key,
-//! and naming a record the same way in an export.
+//! Finding the records a text names, by label or unique key, and naming a
+//! record the same way.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use attricat_domain::model::{CSV_MULTI_VALUE_SEPARATOR, RelationshipMatch};
+use attricat_domain::model::RelationshipMatch;
 use attricat_domain::permissions::Permission;
 use attricat_domain::value_type::ValueType;
 use attricat_validation::unique_key::normalize_key_component;
 use serde_json::Value;
 use uuid::Uuid;
 
-use super::cells::parse_scalar;
-use super::mapping::ImportAttribute;
+use super::key_text::{format_key_text, parse_key_text};
+use super::shape::WritableAttribute;
 use crate::repository::structural_constraints::{
     EnforcedUniqueKey, enforced_unique_keys, key_hash,
 };
 use crate::repository::{AttricatRepository, AuthorizationActor, RepositoryError};
 
-/// Records a label lookup reads at most. Keys look up only the values a
-/// file holds, so they have no such limit.
+/// Records a label lookup reads at most. Keys look up only the texts
+/// asked for, so they have no such limit.
 pub const MAX_LABEL_LOOKUP_RECORDS: i64 = 50_000;
 /// Records whose labels one query reads.
 const LABEL_PAGE: usize = 1000;
@@ -58,7 +58,7 @@ pub fn label_key(text: &str) -> String {
         .to_lowercase()
 }
 
-/// Labels of the target records, read once per import.
+/// Labels of the target records.
 pub struct LabelIndex {
     by_label: HashMap<String, Vec<Uuid>>,
 }
@@ -89,7 +89,7 @@ impl AttricatRepository {
     /// attribute code.
     pub(in crate::repository) async fn relationship_targets(
         &self,
-        attributes: &[ImportAttribute],
+        attributes: &[WritableAttribute],
     ) -> Result<HashMap<String, TargetSet>, RepositoryError> {
         let mut families: HashMap<Option<String>, Vec<TargetFamily>> = HashMap::new();
         let mut targets = HashMap::new();
@@ -206,7 +206,7 @@ impl AttricatRepository {
             };
             let mut by_hash: HashMap<String, Vec<&str>> = HashMap::new();
             for text in texts {
-                let Ok(value) = parse_scalar(*value_type, &[], text) else {
+                let Some(value) = parse_key_text(*value_type, text) else {
                     continue;
                 };
                 let Some(component) =
@@ -262,12 +262,12 @@ impl AttricatRepository {
         .await
     }
 
-    /// How an export names each target: by its family's key value when
+    /// How each target is named: by its family's key value when
     /// `matching` is by key and the record has one, else by its label.
     pub(in crate::repository) async fn target_names(
         &self,
         targets: &TargetSet,
-        matching: attricat_domain::model::RelationshipMatch,
+        matching: RelationshipMatch,
         ids: &[Uuid],
         default_context_id: Uuid,
     ) -> Result<HashMap<Uuid, String>, RepositoryError> {
@@ -302,11 +302,8 @@ impl AttricatRepository {
                         .get(code)
                         .and_then(|attribute| attribute.by_context.get(&default_context_id))
                     {
-                        let text = super::cells::format_scalar(
-                            *value_type,
-                            &direct.value,
-                            direct.exact.as_deref(),
-                        );
+                        let text =
+                            format_key_text(*value_type, &direct.value, direct.exact.as_deref());
                         if !text.is_empty() {
                             names.insert(record.id, one_line(&text));
                         }
@@ -322,7 +319,7 @@ impl AttricatRepository {
         for page in unnamed.chunks(LABEL_PAGE) {
             for label in self.record_labels(page).await? {
                 if let Some(text) = default_label(&label.display) {
-                    names.insert(label.id, super::csv_text::protect_text(&one_line(text)));
+                    names.insert(label.id, one_line(text));
                 }
             }
         }
@@ -330,11 +327,11 @@ impl AttricatRepository {
     }
 }
 
-/// A target's name on one line, since a cell lists one target per line.
+/// A target's name on one line, so that a file can list one target per line.
 /// Lookups compare a line break and a space alike, so it still names the
 /// same record.
 fn one_line(text: &str) -> String {
-    text.replace(['\r', CSV_MULTI_VALUE_SEPARATOR], " ")
+    text.replace(['\r', '\n'], " ")
 }
 
 fn default_label(display: &Value) -> Option<&str> {
@@ -353,7 +350,7 @@ mod tests {
         assert_eq!(label_key("  Acme   Tools "), "acme tools");
         assert_eq!(label_key("ŁÓDŹ"), "łódź");
         let name = "Acme\r\nTools";
-        assert!(!one_line(name).contains(CSV_MULTI_VALUE_SEPARATOR));
+        assert!(!one_line(name).contains('\n'));
         assert_eq!(label_key(&one_line(name)), label_key(name));
     }
 }

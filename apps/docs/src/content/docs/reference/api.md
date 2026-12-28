@@ -159,7 +159,7 @@ The [operation reference](/reference/api-operations/) lists every route with wha
 | --- | --- |
 | [Blueprints](/reference/api-operations/operations/tags/blueprints/) | Blueprints, revisions, counters, record migrations and reusable attributes. |
 | [Records](/reference/api-operations/operations/tags/records/) | Records with their values, relationships, history, statuses and comments, and batch changes. |
-| [Search and CSV](/reference/api-operations/operations/tags/search-and-csv/) | Record search, facets, saved searches, and CSV import and export. |
+| [Search](/reference/api-operations/operations/tags/search/) | Record search, facets, and saved searches. |
 | [Files](/reference/api-operations/operations/tags/files/) | Uploads, downloads and retention holds. |
 | [Contexts and publication](/reference/api-operations/operations/tags/contexts-and-publication/) | Contexts, publication channels and publishing records. |
 | [Rules](/reference/api-operations/operations/tags/rules/) | Rules, their runs and findings. |
