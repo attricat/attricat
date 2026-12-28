@@ -1,4 +1,4 @@
-import { parseDocument, type Document } from 'yaml';
+import { CST, Lexer, parseDocument, type Document } from 'yaml';
 
 /**
  * How edited documents are printed: never fold long lines, so a JSON Schema
@@ -18,25 +18,29 @@ const normalized = (line: string) => line.replace(/\s+/g, '');
 
 type FlowPadding = { map: boolean; seq: boolean };
 
-const quoteCharacters = new Set(["'", '"']);
-
 /**
- * Calls `visit` with each flow bracket of `line` outside quotes and
- * comments, and the index just inside it.
+ * Calls `visit` with each bracket of a flow collection in `text`, and its
+ * index. Brackets in scalars and comments are text and are left out.
  */
 const flowBrackets = (
-  line: string,
+  text: string,
   visit: (bracket: string, index: number) => void,
 ) => {
-  let quote: string | undefined;
-  for (let index = 0; index < line.length; index += 1) {
-    const character = line[index];
-    if (quote) {
-      if (character === quote) quote = undefined;
-    } else if (quoteCharacters.has(character)) quote = character;
-    else if (character === '#' && (index === 0 || line[index - 1] === ' '))
-      return;
-    else if ('[]{}'.includes(character)) visit(character, index);
+  let index = 0;
+  let scalar = false;
+  for (const token of new Lexer().lex(text)) {
+    // Control tokens stand for nothing in the text; one announces a scalar.
+    if (
+      token === CST.DOCUMENT ||
+      token === CST.FLOW_END ||
+      token === CST.SCALAR
+    ) {
+      scalar = token === CST.SCALAR;
+      continue;
+    }
+    if (!scalar && ['[', ']', '{', '}'].includes(token)) visit(token, index);
+    scalar = false;
+    index += token.length;
   }
 };
 
@@ -46,34 +50,39 @@ const flowBrackets = (
  */
 const flowPadding = (text: string): FlowPadding => {
   const votes = { map: 0, seq: 0 };
-  for (const line of text.split('\n'))
-    flowBrackets(line, (bracket, index) => {
-      const next = line[index + 1];
-      if ((bracket !== '[' && bracket !== '{') || next === undefined) return;
-      if (next === ']' || next === '}') return;
-      const vote = next === ' ' ? 1 : -1;
-      if (bracket === '[') votes.seq += vote;
-      else votes.map += vote;
-    });
+  flowBrackets(text, (bracket, index) => {
+    const next = text[index + 1];
+    if ((bracket !== '[' && bracket !== '{') || next === undefined) return;
+    if (next === ']' || next === '}' || next === '\n') return;
+    const vote = next === ' ' ? 1 : -1;
+    if (bracket === '[') votes.seq += vote;
+    else votes.map += vote;
+  });
   return { map: votes.map > 0, seq: votes.seq > 0 };
 };
 
 /**
- * Pads or unpads the flow brackets of a printed `line` to match `padding`.
- * The printer always pads, as `[ a ]` and `{ a: b }`.
+ * Pads or unpads the flow brackets of the `printed` document to match
+ * `padding`. The printer always pads, as `[ a ]` and `{ a: b }`.
  */
-const withFlowPadding = (line: string, padding: FlowPadding) => {
-  const removals = new Set<number>();
-  flowBrackets(line, (bracket, index) => {
+const withFlowPadding = (printed: string, padding: FlowPadding) => {
+  let result = '';
+  let kept = 0;
+  const removeSpace = (index: number) => {
+    // Two brackets around one space both name it.
+    if (printed[index] !== ' ' || index < kept) return;
+    result += printed.slice(kept, index);
+    kept = index + 1;
+  };
+  flowBrackets(printed, (bracket, index) => {
     const padded =
       bracket === '[' || bracket === ']' ? padding.seq : padding.map;
     if (padded) return;
-    if ((bracket === '[' || bracket === '{') && line[index + 1] === ' ')
-      removals.add(index + 1);
-    if ((bracket === ']' || bracket === '}') && line[index - 1] === ' ')
-      removals.add(index - 1);
+    if (bracket === '[' || bracket === '{') removeSpace(index + 1);
+    // Several spaces, or one that starts the line, are indentation.
+    else if (/\S/.test(printed[index - 2])) removeSpace(index - 1);
   });
-  return [...line].filter((_, index) => !removals.has(index)).join('');
+  return result + printed.slice(kept);
 };
 
 const isBlank = (line: string) => normalized(line) === '';
@@ -201,16 +210,14 @@ export const editYaml = (
   if (printedBefore === printedAfter) return text;
 
   const original = text.split('\n');
-  const before = printedBefore.split('\n');
+  const padding = flowPadding(text);
+  const before = withFlowPadding(printedBefore, padding).split('\n');
+  const after = withFlowPadding(printedAfter, padding).split('\n');
   const lineOf = alignPrinting(original, before);
   if (!lineOf) return printedAfter;
 
-  const padding = flowPadding(text);
   const result = [...original];
-  for (const { end, lines, start } of lineHunks(
-    before,
-    printedAfter.split('\n'),
-  ).reverse()) {
+  for (const { end, lines, start } of lineHunks(before, after).reverse()) {
     const replaced = lineOf
       .slice(start, end)
       .filter((line): line is number => line !== undefined);
@@ -222,11 +229,7 @@ export const editYaml = (
       .at(-1);
     const from = replaced[0] ?? (previous === undefined ? 0 : previous + 1);
     const to = replaced.length > 0 ? replaced.at(-1)! + 1 : from;
-    result.splice(
-      from,
-      to - from,
-      ...lines.map((line) => withFlowPadding(line, padding)),
-    );
+    result.splice(from, to - from, ...lines);
   }
   return result.join('\n');
 };
