@@ -87,7 +87,7 @@ impl From<RepositoryError> for LookupFailure {
 impl AttricatRepository {
     /// The target blueprints of each relationship among `attributes`, by
     /// attribute code.
-    pub(super) async fn relationship_targets(
+    pub(in crate::repository) async fn relationship_targets(
         &self,
         attributes: &[ImportAttribute],
     ) -> Result<HashMap<String, TargetSet>, RepositoryError> {
@@ -164,7 +164,7 @@ impl AttricatRepository {
     }
 
     /// Every target record's label in the default context.
-    pub(super) async fn label_index(
+    pub(in crate::repository) async fn label_index(
         &self,
         targets: &TargetSet,
     ) -> Result<LabelIndex, LookupFailure> {
@@ -193,7 +193,7 @@ impl AttricatRepository {
     }
 
     /// The records each text names by key, for the texts given.
-    pub(super) async fn find_by_key(
+    pub(in crate::repository) async fn find_by_key(
         &self,
         targets: &TargetSet,
         texts: &[&str],
@@ -246,7 +246,7 @@ impl AttricatRepository {
     }
 
     /// The records among `ids` that `actor` may read.
-    pub(super) async fn readable_records(
+    pub(in crate::repository) async fn readable_records(
         &self,
         actor: AuthorizationActor,
         ids: &[Uuid],
@@ -264,7 +264,7 @@ impl AttricatRepository {
 
     /// How an export names each target: by its family's key value when
     /// `matching` is by key and the record has one, else by its label.
-    pub(super) async fn target_names(
+    pub(in crate::repository) async fn target_names(
         &self,
         targets: &TargetSet,
         matching: attricat_domain::model::RelationshipMatch,

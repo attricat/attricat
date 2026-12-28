@@ -317,9 +317,9 @@ implemented. Attricat does not send outbound webhooks.
 
 The host ABI is the single WIT package `attricat:host` at
 `crates/extension-runtime/wit-host/attricat-extension.wit`, currently
-`attricat:host@1.8.0` (`SUPPORTED_HOST_API` in `crates/extension-manifest`). A
+`attricat:host@1.9.0` (`SUPPORTED_HOST_API` in `crates/extension-manifest`). A
 release's `attricat.host_api` range must accept that version, for example
-`">=1.0.0, <2.0.0"`, `"^1.0"`, `"^1.1"`, `"^1.2"`, `"^1.3"`, `"^1.4"`, `"^1.5"`, `"^1.6"`, `"^1.7"` or `"^1.8"`.
+`">=1.0.0, <2.0.0"`, `"^1.0"`, `"^1.1"`, `"^1.2"`, `"^1.3"`, `"^1.4"`, `"^1.5"`, `"^1.6"`, `"^1.7"`, `"^1.8"` or `"^1.9"`.
 1.5 adds the client method `records.pick` and 1.6 the client methods
 `blueprints.get` and `blueprints.pick`; both leave the WIT unchanged. 1.7
 adds `transfer.exchange-v1` and `artifacts.publish-input` (see
@@ -338,7 +338,7 @@ The package defines the interfaces `api`, `handler`, `artifacts`,
 `operations`, and since
 1.1 `clock`, `outcomes`, `event-handler`, `command-handler` and
 `deferrable-operations`, since 1.2 `webhook-receiver`, since 1.3
-`commands`, since 1.4 `viewer`, and since 1.8 `deployment`. The `imports` world
+`commands`, since 1.4 `viewer`, since 1.8 `deployment`, and since 1.9 `blueprint-records`. The `imports` world
 imports every host interface. A component targets the combined
 `attricat-extension` world (exports `handler` and `operations`), the narrower
 `handler-extension` or `operation-extension` world, the 1.1
@@ -1417,6 +1417,39 @@ disagree on what they declare) and stores it bound to the caller and the extensi
 that user can pass it as `input_file_id` for that extension within
 `EXTENSION_INPUT_UPLOAD_LIFETIME_SECONDS`. The file lifecycle then keeps the object
 while a pending run's input artifact needs it.
+
+#### Importing records in bulk (attricat:host 1.9)
+
+`blueprint-records` gives a blueprint run what an import needs beyond `create` and
+`upsert` intents. It is linked everywhere but answers only in a blueprint run, acts
+as the run's initiator with their current access, and needs `attricat.read`
+(`describe`, `resolve`) or `attricat.write` (`write`).
+
+- `describe()` returns the run's revision as an import sees it: the attributes a
+  client may write (no files, owned records, generated values or balances) with
+  their names in every workspace language, choices, whether contexts can hold
+  their own values and how links can be named; the context codes; and the
+  blueprint's unique keys.
+- `resolve({attribute_code, match, texts})` finds the records up to 500 texts name
+  in a relationship attribute, by `label` or by the target's `key`. Texts compare
+  as case-insensitive unique keys do. Records the initiator cannot read are left
+  out, so a text can match none, one or several. A label lookup reads every target's
+  label, so it is refused past 50,000 target records; use keys there, and resolve
+  each distinct text once.
+- `write({batch_key, dry_run, update_key, rows})` creates or updates 1-50 records,
+  with at most 1,000 values, in one transaction through the record batch path, so
+  rows get the validation, rules and limits of any other write. `update_key` names
+  a unique key of any number of attributes; a row whose key matches a record updates
+  it. A row's `values` and `links` name attributes and contexts by code.
+
+`write` answers one outcome per row, in order: `status` (`applied`,
+`already_applied`, `validated` or `rejected`), `effect` (`create` or `update`),
+`record_id`, and for a rejection an `error` with the `code`, `message` and `details`
+of an API error. A rejected row is undone alone. `batch_key` must be the current
+batch's; an applied row is remembered under it and its `key`, so a replayed batch
+reports it as `already_applied`, and the same key with other input fails the call.
+A dry run rolls back, so it cannot see rows of other calls: an extension checks for
+values repeated within its input itself.
 
 ### Runs, results, and retention
 

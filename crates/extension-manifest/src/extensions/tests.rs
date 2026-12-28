@@ -16,11 +16,12 @@ fn host_api_ranges_must_accept_the_supported_abi() {
         "^1.6",
         "^1.7",
         "^1.8",
+        "^1.9",
     ] {
         value.attricat.host_api = range.into();
         assert!(value.validate(SUPPORTED_HOST_API).is_ok(), "{range}");
     }
-    for range in [">=1.9.0, <2.0.0", "^2", "<1.0.0"] {
+    for range in [">=1.10.0, <2.0.0", "^2", "<1.0.0"] {
         value.attricat.host_api = range.into();
         assert!(value.validate(SUPPORTED_HOST_API).is_err(), "{range}");
     }

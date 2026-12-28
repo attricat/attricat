@@ -12,10 +12,10 @@
 // links every import for every invocation and only calls the export that the
 // invocation needs. Imports that are meaningless for an invocation return an
 // error instead of being absent: run-bound interfaces (artifacts, attricat-data,
-// catalog, transfer, selection) fail outside an operation run, and direct
+// catalog, transfer, selection, blueprint-records) fail outside an operation run, and direct
 // catalog reads/writes through `api` fail inside one, because operation runs
 // access catalog data only through their run-scoped interfaces.
-package attricat:host@1.8.0;
+package attricat:host@1.9.0;
 
 interface api {
   record event {
@@ -352,6 +352,30 @@ interface deployment {
   web-url: func() -> option<string>;
 }
 
+/// 1.9: the records of a blueprint run's own blueprint revision, for imports
+/// that match, link and write many records at once. Every call acts as the
+/// person who started the run, with their current access, and fails outside a
+/// blueprint run. Requests are bounded to 64 KiB of JSON and results to 1 MiB.
+interface blueprint-records {
+  /// What an import may fill: the revision's writable attributes with their
+  /// names in every workspace language, choices and link targets, the
+  /// workspace's contexts, and the unique keys records can be matched by.
+  describe: func() -> result<string, string>;
+  /// Finds the records that texts name in a relationship attribute, by label
+  /// or by the target blueprint's unique key:
+  /// `{"attribute_code", "match": "label"|"key", "texts": [..]}`. Answers
+  /// `{"matches": [{"text", "record_ids"}]}` in request order, leaving out
+  /// records the person cannot read.
+  resolve: func(request: string) -> result<string, string>;
+  /// Creates or updates 1-50 records in one transaction:
+  /// `{"batch_key", "dry_run", "update_key"?, "rows": [{"key", "values",
+  /// "links"}]}`. With `update_key`, a row whose unique key matches a record
+  /// updates it. A row that fails is undone and reported alone; the others
+  /// still apply. A row already applied under the same batch and row key is
+  /// reported as before and not written again.
+  write: func(request: string) -> result<string, string>;
+}
+
 /// Every host import. Worlds below differ only in exports.
 world imports {
   import api;
@@ -363,6 +387,7 @@ world imports {
   import clock;
   import viewer;
   import deployment;
+  import blueprint-records;
 }
 
 /// Event handlers and client commands.

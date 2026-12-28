@@ -16,7 +16,7 @@ pub(crate) mod csv_text;
 mod export;
 pub(crate) mod mapping;
 mod planner;
-mod targets;
+pub(super) mod targets;
 
 use std::collections::HashMap;
 
@@ -141,7 +141,7 @@ pub(super) struct ImportTarget {
 }
 
 impl ImportTarget {
-    fn context_codes(&self) -> Vec<String> {
+    pub(super) fn context_codes(&self) -> Vec<String> {
         self.contexts
             .nodes()
             .iter()
@@ -162,6 +162,14 @@ impl AttricatRepository {
             .await?
             .filter(|blueprint| blueprint.blueprint.kind == "record")
             .ok_or(RepositoryError::NotFound("blueprint"))?;
+        self.import_target_of(blueprint).await
+    }
+
+    /// [`Self::import_target`] for a revision already read.
+    pub(super) async fn import_target_of(
+        &self,
+        blueprint: BlueprintWithAttributes,
+    ) -> Result<ImportTarget, RepositoryError> {
         let entries = self.list_lexicon_entries(None).await?;
         let mut connection = self.pool.acquire().await?;
         let contexts = ContextTree::load(&mut connection, self.workspace_id.0).await?;
@@ -607,7 +615,10 @@ fn bounded_issues(mut issues: Vec<RecordImportIssue>, kept: usize) -> Vec<Record
 }
 
 /// The default context's ID, or the context a column names.
-fn context_id(contexts: &ContextTree, code: Option<&str>) -> Result<Uuid, RepositoryError> {
+pub(super) fn context_id(
+    contexts: &ContextTree,
+    code: Option<&str>,
+) -> Result<Uuid, RepositoryError> {
     let code = code.unwrap_or(DEFAULT_CONTEXT_CODE);
     contexts
         .nodes()

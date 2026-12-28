@@ -10,7 +10,7 @@ wit_bindgen::generate!({
     world: "operation-extension",
 });
 
-use attricat::host::{artifacts, attricat as catalog, attricat_data, selection};
+use attricat::host::{artifacts, attricat as catalog, attricat_data, blueprint_records, selection};
 use exports::attricat::host::operations::{BatchResult, Guest, OperationRequest};
 use serde_json::{Value, json};
 
@@ -19,6 +19,9 @@ const OUTPUT: &str = "summary.txt";
 const IMPORT_OPERATION: &str = "import";
 /// The most input bytes the fixture reads.
 const MAX_IMPORT_BYTES: u32 = 4096;
+
+/// The operation that makes the `blueprint-records` calls its input lists.
+const RECORDS_OPERATION: &str = "records";
 
 struct Component;
 
@@ -85,6 +88,35 @@ fn import(request: &OperationRequest) -> Result<BatchResult, String> {
     })
 }
 
+/// Makes the input's calls in order and keeps each answer in the checkpoint.
+/// Writes get the current batch key unless they name one.
+fn records(request: &OperationRequest) -> Result<BatchResult, String> {
+    let input = parse(&request.input)?;
+    let mut answers = Vec::new();
+    for call in input["calls"].as_array().into_iter().flatten() {
+        let mut body = call["request"].clone();
+        let answer = match call["call"].as_str() {
+            Some("describe") => blueprint_records::describe(),
+            Some("resolve") => blueprint_records::resolve(&body.to_string()),
+            _ => {
+                if body["batch_key"].is_null() {
+                    body["batch_key"] = json!(request.batch_key);
+                }
+                blueprint_records::write(&body.to_string())
+            }
+        };
+        answers.push(match answer {
+            Ok(answer) => json!({"ok": parse(&answer)?}),
+            Err(error) => json!({"error": error}),
+        });
+    }
+    Ok(BatchResult {
+        checkpoint: json!({"answers": answers}).to_string(),
+        progress: json!({"completed": 1, "total": 1}).to_string(),
+        done: true,
+    })
+}
+
 impl Guest for Component {
     fn prepare(_request: OperationRequest) -> Result<String, String> {
         Ok("prepared".into())
@@ -97,6 +129,9 @@ impl Guest for Component {
     fn process_batch(request: OperationRequest) -> Result<BatchResult, String> {
         if request.operation_id == IMPORT_OPERATION {
             return import(&request);
+        }
+        if request.operation_id == RECORDS_OPERATION {
+            return records(&request);
         }
         let mut checkpoint = parse(&request.checkpoint)?;
         let cursor = checkpoint["cursor"].as_str().unwrap_or_default().to_owned();

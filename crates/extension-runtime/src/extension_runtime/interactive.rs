@@ -12,8 +12,8 @@ use attricat_domain::permissions::Permission;
 use super::*;
 use crate::extensions::InteractiveScope;
 use crate::repository::{
-    ExtensionAttricatBatch, ExtensionAttricatIntent, InteractiveRunScope,
-    MAX_SELECTION_LINK_ANCHORS, SelectionLink,
+    BlueprintRecordLookup, BlueprintRecordWrite, ExtensionAttricatBatch, ExtensionAttricatIntent,
+    InteractiveRunScope, MAX_SELECTION_LINK_ANCHORS, SelectionLink,
 };
 
 const SELECTION_SCOPE_ERROR: &str =
@@ -267,6 +267,63 @@ impl wit::selection::Host for OperationState {
             .await
             .map_err(|error| error.to_string())?;
         bounded_serialize(&page)
+    }
+}
+
+const BLUEPRINT_RUN_ERROR: &str = "this interface is available only during a blueprint run";
+
+async fn load_blueprint_scope(
+    repository: &AttricatRepository,
+    run_id: Uuid,
+) -> Result<InteractiveRunScope, String> {
+    load_scope(repository, run_id)
+        .await?
+        .filter(|scope| scope.scope == InteractiveScope::Blueprint)
+        .ok_or_else(|| BLUEPRINT_RUN_ERROR.to_owned())
+}
+
+impl wit::blueprint_records::Host for OperationState {
+    async fn describe(&mut self) -> Result<String, String> {
+        let scope = load_blueprint_scope(&self.repository, self.run_id).await?;
+        let mut host = self.host();
+        host.require_active(ATTRICAT_READ_CAPABILITY).await?;
+        let shape = self
+            .repository
+            .blueprint_record_shape(&scope)
+            .await
+            .map_err(|error| error.to_string())?;
+        bounded_serialize(&shape)
+    }
+
+    async fn resolve(&mut self, request: String) -> Result<String, String> {
+        let lookup: BlueprintRecordLookup = parse_host_request(&request, "record lookup")?;
+        let scope = load_blueprint_scope(&self.repository, self.run_id).await?;
+        let mut host = self.host();
+        host.require_active(ATTRICAT_READ_CAPABILITY).await?;
+        let matches = self
+            .repository
+            .resolve_blueprint_records(&scope, lookup)
+            .await
+            .map_err(|error| error.to_string())?;
+        bounded_serialize(&matches)
+    }
+
+    async fn write(&mut self, request: String) -> Result<String, String> {
+        let write: BlueprintRecordWrite = parse_host_request(&request, "record write")?;
+        require_operation_batch_key(&write.batch_key, &self.batch_key)?;
+        let scope = load_blueprint_scope(&self.repository, self.run_id).await?;
+        let mut host = self.host();
+        host.require_active(ATTRICAT_WRITE_CAPABILITY).await?;
+        let repository = self.repository.for_interactive_run(
+            &self.installation.extension_id,
+            self.run_id,
+            &scope,
+        );
+        let outcomes = repository
+            .write_blueprint_records(&scope, write)
+            .await
+            .map_err(|error| error.to_string())?;
+        bounded_serialize(&outcomes)
     }
 }
 

@@ -96,6 +96,10 @@ mod audit_events;
 mod authorization;
 mod avatars;
 mod blueprint_connector_jobs;
+mod blueprint_records;
+pub use blueprint_records::{
+    BlueprintRecordEffect, BlueprintRecordLookup, BlueprintRecordOutcome, BlueprintRecordWrite,
+};
 mod blueprint_migration_batches;
 pub use blueprint_migration_batches::blueprint_migration_task_id;
 pub use contexts::MAX_CONTEXT_MOVE_RECORDS;
