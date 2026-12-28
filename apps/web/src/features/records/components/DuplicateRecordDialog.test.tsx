@@ -33,7 +33,11 @@ const recordForm = {
 
 const renderDialog = (onClose = vi.fn()) =>
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
       <DuplicateRecordDialog
         blueprint={{ code: 'equipment', name: 'Equipment' }}
         onClose={onClose}
@@ -87,6 +91,21 @@ describe('DuplicateRecordDialog', () => {
     resolve({ owned_records: [], required_values: ['code'] });
     expect(await screen.findByLabelText(/Code/)).toBeTruthy();
     expect(duplicateRecord).not.toHaveBeenCalled();
+  });
+
+  it('says why the fields it must ask for could not load', async () => {
+    vi.mocked(getDuplicatePreview).mockResolvedValue({
+      owned_records: [],
+      required_values: ['code'],
+    });
+    vi.mocked(getRecordForm).mockRejectedValue(
+      new ApiRequestError(500, 'The form is unavailable.'),
+    );
+    renderDialog();
+
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    const confirm = screen.getByRole('button', { name: 'Duplicate record' });
+    expect((confirm as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('says nothing more for a record that owns no records', async () => {
