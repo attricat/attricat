@@ -184,6 +184,11 @@ pub(super) async fn search_record_previews(
     Ok(JsonResponse::new(response))
 }
 
+/// Records one step of [`searched_record_ids`] finds. Every step resolves the
+/// search again, so pages of the size clients get would spend most of a large
+/// search on that.
+const SEARCHED_IDS_PAGE_SIZE: u32 = 1_000;
+
 /// Every record a search finds, in its order, or `None` past `max`.
 pub(super) async fn searched_record_ids(
     state: &AppState,
@@ -202,18 +207,19 @@ pub(super) async fn searched_record_ids(
             include_blueprint: false,
             include_previews: false,
             page: crate::model::SearchPage {
-                size: Some(state.max_record_page_size),
+                size: Some(SEARCHED_IDS_PAGE_SIZE),
                 cursor: cursor.take(),
             },
             ..input.clone()
         };
-        let response = search_records(
+        let response = search_records_page(
             state,
             repository.clone(),
             principal,
             workspace,
             timing,
             page,
+            SEARCHED_IDS_PAGE_SIZE,
         )
         .await?;
         ids.extend(response.items.iter().map(|item| item.id));
@@ -236,6 +242,29 @@ pub(super) async fn search_records(
     timing: &RequestTiming,
     input: SearchRecordsRequest,
 ) -> Result<crate::model::RecordSearchResponse, ApiError> {
+    let max_page_size = state.max_record_page_size;
+    search_records_page(
+        state,
+        repository,
+        principal,
+        workspace,
+        timing,
+        input,
+        max_page_size,
+    )
+    .await
+}
+
+/// [`search_records`] with pages of up to `max_page_size` records.
+async fn search_records_page(
+    state: &AppState,
+    repository: crate::repository::AttricatRepository,
+    principal: super::auth::AuthenticatedPrincipal,
+    workspace: super::auth::ActiveWorkspace,
+    timing: &RequestTiming,
+    input: SearchRecordsRequest,
+    max_page_size: u32,
+) -> Result<crate::model::RecordSearchResponse, ApiError> {
     let caller = principal.0;
     let code = &input.blueprint.code;
     // Each filter and facet resolves with its own queries, so bound them all;
@@ -249,7 +278,7 @@ pub(super) async fn search_records(
         "page.size",
         input.page.size,
         DEFAULT_PAGE_SIZE,
-        state.max_record_page_size,
+        max_page_size,
     )?;
     // The export status filter is a predicate of the page query, so it never
     // materializes the records it matches.
