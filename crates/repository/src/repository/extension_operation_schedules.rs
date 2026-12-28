@@ -221,6 +221,8 @@ impl AttricatRepository {
             .bind(self.workspace_id()).fetch_all(&self.pool).await.map_err(Into::into)
     }
 
+    /// Changes a schedule. Enabling it starts a new interval; a shorter
+    /// interval also brings forward a run still further away than that.
     pub async fn update_extension_operation_schedule(
         &self,
         id: Uuid,
@@ -228,7 +230,7 @@ impl AttricatRepository {
         interval_seconds: i32,
     ) -> Result<Option<ExtensionOperationSchedule>, RepositoryError> {
         validate_interval(interval_seconds)?;
-        sqlx::query_as(AssertSqlSafe(format!("UPDATE extension_operation_schedules SET enabled=$3,interval_seconds=$4,next_at=CASE WHEN $3 AND NOT enabled THEN clock_timestamp()+($4*interval '1 second') ELSE next_at END,paused_reason=NULL,updated_at=clock_timestamp() WHERE id=$1 AND workspace_id=$2 RETURNING {PROJECTION}")))
+        sqlx::query_as(AssertSqlSafe(format!("UPDATE extension_operation_schedules SET enabled=$3,interval_seconds=$4,next_at=CASE WHEN $3 AND NOT enabled THEN clock_timestamp()+($4*interval '1 second') WHEN $3 THEN LEAST(next_at,clock_timestamp()+($4*interval '1 second')) ELSE next_at END,paused_reason=NULL,updated_at=clock_timestamp() WHERE id=$1 AND workspace_id=$2 RETURNING {PROJECTION}")))
             .bind(id).bind(self.workspace_id()).bind(enabled).bind(interval_seconds)
             .fetch_optional(&self.pool).await.map_err(Into::into)
     }

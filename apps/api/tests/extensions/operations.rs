@@ -462,6 +462,25 @@ async fn operation_schedules_are_workspace_scoped_and_occurrences_deduplicated(p
         .update_extension_operation_schedule(schedule.id, true, 60)
         .await
         .unwrap();
+    // A shorter interval applies to the run being waited for, and neither a
+    // longer one nor the same one postpones it.
+    let update = async |interval_seconds| {
+        repository
+            .update_extension_operation_schedule(schedule.id, true, interval_seconds)
+            .await
+            .unwrap()
+            .unwrap()
+            .next_at
+    };
+    let next_at = update(60).await;
+    assert_eq!(update(30 * 24 * 60 * 60).await, next_at);
+    sqlx::query("UPDATE extension_operation_schedules SET next_at=clock_timestamp()+interval '30 days' WHERE id=$1")
+        .bind(schedule.id).execute(&pool).await.unwrap();
+    let shortened = update(60).await;
+    assert!(
+        shortened <= chrono::Utc::now() + chrono::Duration::minutes(2),
+        "still due at {shortened}"
+    );
     repository.disable_extension("acme.schedule").await.unwrap();
     sqlx::query("UPDATE extension_operation_schedules SET next_at=clock_timestamp()-interval '1 second' WHERE id=$1")
         .bind(schedule.id).execute(&pool).await.unwrap();
