@@ -12,7 +12,7 @@ import {
   InfoIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Suspense, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { monoFontFamily } from '../../../app/theme';
 import { compactIconSize, smallIconSize } from '../../../components/iconSizes';
@@ -28,7 +28,6 @@ import { fileAttributeHint } from '../attributeHints';
 import { attributeLabel } from '../recordDisplay';
 import { attributeValueTypes } from '../valueTypes';
 import { useRevealField } from '../../views/fieldReveal';
-import { FieldConnectionList } from './FieldConnectionList';
 import { FieldDiagnosticSection } from './FieldDiagnosticSection';
 import { FieldEditorDiagnosis } from './FieldEditorDiagnosis';
 import { FieldFindingsDetails } from './FieldFindingsDetails';
@@ -44,6 +43,13 @@ import {
 import { CopyIconButton } from '../../../components/CopyIconButton';
 import { fieldTypeIconPadding } from './recordFieldRowLayout';
 import { RouterLink } from '../../../components/RouterLink';
+import { lazyComponent } from '../../../components/lazyComponent';
+
+// Brings the YAML parser, which a record's page needs for nothing else.
+const FieldConnections = lazyComponent(
+  () => import('./FieldConnections'),
+  'FieldConnections',
+);
 
 const diagnosticsPopoverMaxWidth = 360;
 /** Keeps a type icon button about as tall as a line of its label. */
@@ -128,10 +134,6 @@ const FieldDiagnostics = ({
   if (!diagnostics) return plain;
   const showInDefinition = diagnostics.showInDefinition?.(attribute.code);
   const label = attributeLabel(attribute);
-  const connections =
-    diagnostics.connections?.filter((connection) =>
-      connection.attributeCodes.includes(attribute.code),
-    ) ?? [];
   const severity = findings && worstSeverity(findings);
   const problem = Boolean(severity) || editorProblem;
   // A blueprint preview can hide details; a field with something wrong
@@ -151,6 +153,8 @@ const FieldDiagnostics = ({
                 })
               : t('records.fieldDiagnostics.open', { field: label })
           }
+          onFocus={FieldConnections.preload}
+          onPointerEnter={FieldConnections.preload}
           onClick={(event) => {
             setRevealing(false);
             setAnchor(event.currentTarget);
@@ -277,26 +281,20 @@ const FieldDiagnostics = ({
             </FieldDiagnosticSection>
           )}
           <FieldValueSource attribute={attribute} resolved={resolved} />
-          {connections.length > 0 && (
-            <FieldDiagnosticSection
-              title={t('records.fieldDiagnostics.connections')}
-            >
-              <FieldConnectionList
-                attributeCode={attribute.code}
-                attributes={diagnostics.attributes ?? []}
-                connections={connections}
-                onReveal={
-                  revealField
-                    ? (code) => {
-                        setRevealing(true);
-                        setAnchor(null);
-                        revealField(code);
-                      }
-                    : undefined
-                }
-              />
-            </FieldDiagnosticSection>
-          )}
+          <Suspense fallback={null}>
+            <FieldConnections
+              attributeCode={attribute.code}
+              onReveal={
+                revealField
+                  ? (code) => {
+                      setRevealing(true);
+                      setAnchor(null);
+                      revealField(code);
+                    }
+                  : undefined
+              }
+            />
+          </Suspense>
           {editorDiagnosis && (
             <FieldDiagnosticSection title={t('records.fieldDiagnostics.input')}>
               <FieldEditorDiagnosis diagnosis={editorDiagnosis} />

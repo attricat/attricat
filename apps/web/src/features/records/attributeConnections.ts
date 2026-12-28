@@ -1,9 +1,7 @@
 import { isJsonObject } from '../../api/jsonObject';
-import { parseStrictYaml } from '../../components/yamlSyntax';
 import type { Rule } from '../rules/schemas';
 import type { Attribute } from './api';
 import { attributeLabel } from './recordDisplay';
-import { relationshipPathSeparator } from '../explorer/constants';
 import {
   statusConfiguration,
   statusCovers,
@@ -51,14 +49,15 @@ export type AttributeConnection = {
 
 type JsonObject = Record<string, unknown>;
 
-const strings = (value: unknown) =>
+/** The strings of a list; nothing for any other value. */
+export const strings = (value: unknown) =>
   Array.isArray(value)
     ? value.filter((item): item is string => typeof item === 'string')
     : [];
 /** The objects of a list; nothing for any other value. */
-const objects = (value: unknown) =>
+export const objects = (value: unknown) =>
   Array.isArray(value) ? value.filter(isJsonObject) : [];
-const unique = (codes: readonly string[]) => [...new Set(codes)];
+export const unique = (codes: readonly string[]) => [...new Set(codes)];
 
 /**
  * Codes of this record's attributes that a predicate reads. Inside `linked`
@@ -260,87 +259,21 @@ const ruleConnections = (rules: readonly Rule[]): AttributeConnection[] =>
       : [];
   });
 
-/** Parts that only the blueprint's definition source records. */
-const definitionConnections = (definition: string): AttributeConnection[] => {
-  const parsed = parseStrictYaml(definition);
-  if ('error' in parsed || !isJsonObject(parsed.data)) return [];
-  const source = parsed.data;
-  const includes = new Map(
-    objects(source.includes).map((include) => [include.alias, include]),
-  );
-  const views = isJsonObject(source.views) ? source.views : {};
-  // A path such as `product.name` connects the label to its relationship.
-  const dropdown = isJsonObject(views.dropdown_option)
-    ? unique(
-        strings(views.dropdown_option.fields).map(
-          (field) => field.split(relationshipPathSeparator)[0],
-        ),
-      )
-    : [];
-  return [
-    ...objects(source.unique_keys).flatMap((key) => {
-      const codes = strings(key.attributes);
-      return codes.length > 0 && typeof key.code === 'string'
-        ? [
-            {
-              kind: attributeConnectionKinds.uniqueKey,
-              attributeCodes: codes,
-              name: key.code,
-            },
-          ]
-        : [];
-    }),
-    ...(dropdown.length > 0
-      ? [
-          {
-            kind: attributeConnectionKinds.dropdownLabel,
-            attributeCodes: dropdown,
-          },
-        ]
-      : []),
-    ...objects(source.attributes).flatMap((attribute) => {
-      if (
-        typeof attribute.code !== 'string' ||
-        typeof attribute.from !== 'string'
-      )
-        return [];
-      const include = includes.get(attribute.from.split('.')[0]);
-      return [
-        {
-          kind: attributeConnectionKinds.include,
-          attributeCodes: [attribute.code],
-          ...(include && typeof include.code === 'string'
-            ? {
-                name: include.code,
-                ...(typeof include.version === 'number' && {
-                  version: include.version,
-                }),
-              }
-            : { name: attribute.from }),
-          detail: attribute.from,
-        },
-      ];
-    }),
-  ];
-};
-
 /**
- * Everything in a blueprint revision, and in the rules enabled for it, that
- * ties attributes to each other or to a part of the blueprint.
+ * What a blueprint's attributes and record schema, and the rules enabled for
+ * it, tie attributes to. `definitionConnections` reads the parts that only the
+ * definition source records.
  */
 export const blueprintConnections = ({
   attributes,
   recordSchema,
-  definition,
   rules = [],
 }: {
   attributes: readonly Attribute[];
   recordSchema: unknown;
-  definition: unknown;
   rules?: readonly Rule[];
 }): AttributeConnection[] => [
   ...recordSchemaConnections(recordSchema),
   ...statusConnections(attributes),
-  ...(typeof definition === 'string' ? definitionConnections(definition) : []),
   ...ruleConnections(rules),
 ];

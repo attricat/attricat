@@ -56,7 +56,6 @@ export const useBlueprintFieldDiagnostics = ({
       blueprintConnections({
         attributes,
         recordSchema,
-        definition,
         rules:
           revisionId === undefined
             ? undefined
@@ -69,14 +68,7 @@ export const useBlueprintFieldDiagnostics = ({
                   ),
               ),
       }),
-    [
-      attributes,
-      definition,
-      recordSchema,
-      revisionId,
-      revisionVersion,
-      rules.data,
-    ],
+    [attributes, recordSchema, revisionId, revisionVersion, rules.data],
   );
   const contextCode = record?.contextCode;
   const contextId = record?.contextId;
@@ -99,6 +91,7 @@ export const useBlueprintFieldDiagnostics = ({
       connections,
       contextCode,
       contextId,
+      definition: typeof definition === 'string' ? definition : undefined,
       findings:
         findingsStatus === fieldFindingsStatuses.loaded
           ? findings.data
@@ -112,6 +105,7 @@ export const useBlueprintFieldDiagnostics = ({
       connections,
       contextCode,
       contextId,
+      definition,
       findings.data,
       findings.error,
       findingsStatus,
