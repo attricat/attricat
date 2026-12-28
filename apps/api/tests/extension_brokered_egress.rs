@@ -1409,7 +1409,7 @@ async fn operators_authorize_connections_in_the_browser(pool: sqlx::PgPool) {
     let declined = start().await;
     let refused = query(&[("state", &declined["state"]), ("error", "access_denied")]);
     assert_eq!(
-        callback(refused.clone(), Some(other_cookie)).await,
+        callback(refused.clone(), Some(other_cookie.clone())).await,
         returned("expired")
     );
     assert!(get_json(&client, &connections).await["items"][0]["last_error"].is_null());
@@ -1430,6 +1430,34 @@ async fn operators_authorize_connections_in_the_browser(pool: sqlx::PgPool) {
     for secret in ["s3cret", "tok-code", "\"rc\"", declined["state"].as_str()] {
         assert!(!after.to_string().contains(secret), "{secret}");
     }
+
+    // The same holds while the extension cannot complete it.
+    let interrupted = start().await;
+    let approved = query(&[("state", &interrupted["state"]), ("code", "code-1")]);
+    repository.disable_extension(EXTENSION).await.unwrap();
+    assert_eq!(
+        callback(approved.clone(), Some(other_cookie)).await,
+        returned("expired")
+    );
+    assert!(get_json(&client, &connections).await["items"][0]["last_error"].is_null());
+    assert_eq!(
+        callback(approved.clone(), Some(cookie.clone())).await,
+        format!(
+            "https://attricat.test/manage/extensions/{EXTENSION}?connection=web&authorization=failed"
+        )
+    );
+    assert!(
+        get_json(&client, &connections).await["items"][0]["last_error"]
+            .as_str()
+            .unwrap()
+            .contains("must be enabled")
+    );
+    repository.enable_extension(EXTENSION).await.unwrap();
+    // The failure used the request up.
+    assert_eq!(
+        callback(approved, Some(cookie.clone())).await,
+        returned("expired")
+    );
 
     // An authorization nobody completed is cleared once it has expired.
     let abandoned = start().await;
