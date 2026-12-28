@@ -162,6 +162,7 @@
     "extension_destination_mismatch": "To uprawnienie hosta trzeba zatwierdzić dla miejsca docelowego, do którego prowadzi teraz. Odśwież stronę i zatwierdź je ponownie.",
     "extension_destination_unapproved": "Tego rozszerzenia nie można włączyć, dopóki miejsce docelowe uprawnienia hosta {{host_permission_id}} nie zostanie ponownie zatwierdzone.",
     "extension_input_file_unavailable": "Plik dla tej akcji nie jest już dostępny. Wybierz go ponownie.",
+    "extension_run_search_too_large": "Wyszukiwanie znajduje więcej niż {{max}} rekordów. Najpierw je zawęź.",
     "file_attribute_readonly": "Ten atrybut plikowy jest tylko do odczytu.",
     "file_cardinality_exceeded": "Liczba plików nie pasuje do atrybutu.",
     "file_count_exceeded": "Zbyt wiele plików w jednym żądaniu.",

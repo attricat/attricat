@@ -10,26 +10,27 @@ use crate::http::lists::List;
 use crate::http::openapi::Accepted;
 use crate::http::openapi::FileResponse;
 use axum::response::NoContent;
-use axum::{Json, extract::State};
+use axum::{Extension, Json, extract::State};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
 use super::{
-    AppState,
+    AppState, RequestTiming,
     auth::{ActiveWorkspace, AuthenticatedPrincipal, ScopedRepository},
     error::ApiError,
     extractors::{ApiJson, ApiPath, ApiQuery},
 };
 use crate::{
     extensions::{
-        ActionInvocation, CLIENT_FILES_UPLOAD_CAPABILITY, MAX_EXTENSION_IDENTIFIER_BYTES, UiOutlet,
-        validate_schema,
+        ActionInvocation, CLIENT_FILES_UPLOAD_CAPABILITY, InteractiveScope,
+        MAX_EXTENSION_IDENTIFIER_BYTES, UiOutlet, validate_schema,
     },
+    model::SearchRecordsRequest,
     repository::{
         AttricatRepository, ExtensionAnnotationNamespace, ExtensionAnnotationPatch,
-        ExtensionAnnotations, InteractiveRun, InteractiveRunArtifact, RepositoryError,
-        StartInteractiveOperation,
+        ExtensionAnnotations, InteractiveRun, InteractiveRunArtifact, MAX_SEARCH_RUN_RECORDS,
+        RepositoryError, StartInteractiveOperation,
     },
 };
 use attricat_domain::permissions::Permission;
@@ -56,7 +57,12 @@ pub(super) struct SelectionRequest {
     blueprint_id: Uuid,
     blueprint_version: i64,
     context_id: Option<Uuid>,
+    /// The selected records; empty for an operation that takes none.
     record_ids: Vec<Uuid>,
+    /// The search whose results an operation of scope `search` runs on. The
+    /// server runs it as the caller; it must name the selection's blueprint.
+    #[serde(default)]
+    search: Option<SearchRecordsRequest>,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -176,9 +182,11 @@ impl RunResponse {
 /// that names that operation. An action's run uses the input its manifest
 /// fixes, whatever the browser echoes back; a dialog chooses its own.
 pub(super) async fn start(
+    State(state): State<AppState>,
     ScopedRepository(repository): ScopedRepository,
     principal: AuthenticatedPrincipal,
     ActiveWorkspace(workspace): ActiveWorkspace,
+    Extension(timing): Extension<RequestTiming>,
     ApiPath((extension_id, contribution_id)): ApiPath<(String, String)>,
     ApiJson(input): ApiJson<StartInteractiveRequest>,
 ) -> Result<Accepted<StartRunResponse>, ApiError> {
@@ -268,6 +276,34 @@ pub(super) async fn start(
     let operation_input = action_input.unwrap_or(input.input);
     validate_schema(&operation.request_schema, &operation_input)
         .map_err(|error| ApiError::invalid_input(error.to_string()))?;
+    let searches = operation
+        .interactive
+        .as_ref()
+        .is_some_and(|interactive| interactive.scope == InteractiveScope::Search);
+    let record_ids = match input.selection.search {
+        Some(search) if searches && input.selection.record_ids.is_empty() => {
+            super::record_reads::searched_record_ids(
+                &state,
+                repository.clone(),
+                principal,
+                ActiveWorkspace(workspace),
+                &timing,
+                search,
+                MAX_SEARCH_RUN_RECORDS,
+            )
+            .await?
+            .ok_or(RepositoryError::ExtensionRunSearchTooLarge {
+                max: MAX_SEARCH_RUN_RECORDS,
+            })?
+        }
+        None if !searches => input.selection.record_ids,
+        _ => {
+            return Err(ApiError::invalid_input(
+                "a search operation takes a search and no records; other operations take no search"
+                    .into(),
+            ));
+        }
+    };
     let run_id = repository
         .start_interactive_extension_operation(StartInteractiveOperation {
             extension_id,
@@ -276,7 +312,7 @@ pub(super) async fn start(
             operation_id: input.operation_id,
             input: operation_input,
             idempotency_key: input.idempotency_key,
-            record_ids: input.selection.record_ids,
+            record_ids,
             blueprint_id: input.selection.blueprint_id,
             blueprint_version: input.selection.blueprint_version,
             context_id: input.selection.context_id,

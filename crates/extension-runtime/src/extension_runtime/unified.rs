@@ -275,6 +275,10 @@ impl wit::blueprint_records::Host for UnifiedState {
         <OperationState as wit::blueprint_records::Host>::resolve(self.run()?, request).await
     }
 
+    async fn page(&mut self, request: String) -> Result<String, String> {
+        <OperationState as wit::blueprint_records::Host>::page(self.run()?, request).await
+    }
+
     async fn write(&mut self, request: String) -> Result<String, String> {
         <OperationState as wit::blueprint_records::Host>::write(self.run()?, request).await
     }

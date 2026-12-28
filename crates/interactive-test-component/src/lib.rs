@@ -97,6 +97,7 @@ fn records(request: &OperationRequest) -> Result<BatchResult, String> {
         let mut body = call["request"].clone();
         let answer = match call["call"].as_str() {
             Some("describe") => blueprint_records::describe(),
+            Some("page") => blueprint_records::page(&body.to_string()),
             Some("resolve") => blueprint_records::resolve(&body.to_string()),
             _ => {
                 if body["batch_key"].is_null() {

@@ -315,10 +315,20 @@ impl Manifest {
                     )));
                 };
                 // A revision-wide toolbar action names no records to run on,
-                // and every other action surface names some.
+                // and every other action surface names some. A search run takes
+                // the Explorer's search, or its selected records.
                 let scope = declared.interactive.as_ref().map(|item| item.scope);
                 let toolbar = contribution.outlet == Some(UiOutlet::ExplorerAction);
-                if toolbar != (scope == Some(InteractiveScope::Blueprint)) {
+                if scope == Some(InteractiveScope::Search) {
+                    if !matches!(
+                        contribution.outlet,
+                        Some(UiOutlet::ExplorerAction | UiOutlet::ExplorerBulkAction)
+                    ) {
+                        return Err(invalid(
+                            "can start a search operation only from the Explorer's actions".into(),
+                        ));
+                    }
+                } else if toolbar != (scope == Some(InteractiveScope::Blueprint)) {
                     return Err(invalid(if toolbar {
                         "cannot start a selection operation without records".into()
                     } else {

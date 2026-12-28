@@ -184,6 +184,49 @@ pub(super) async fn search_record_previews(
     Ok(JsonResponse::new(response))
 }
 
+/// Every record a search finds, in its order, or `None` past `max`.
+pub(super) async fn searched_record_ids(
+    state: &AppState,
+    repository: crate::repository::AttricatRepository,
+    principal: super::auth::AuthenticatedPrincipal,
+    workspace: super::auth::ActiveWorkspace,
+    timing: &RequestTiming,
+    input: SearchRecordsRequest,
+    max: usize,
+) -> Result<Option<Vec<uuid::Uuid>>, ApiError> {
+    let mut ids = Vec::new();
+    let mut cursor = None;
+    loop {
+        let page = SearchRecordsRequest {
+            include_total: false,
+            include_blueprint: false,
+            include_previews: false,
+            page: crate::model::SearchPage {
+                size: Some(state.max_record_page_size),
+                cursor: cursor.take(),
+            },
+            ..input.clone()
+        };
+        let response = search_records(
+            state,
+            repository.clone(),
+            principal,
+            workspace,
+            timing,
+            page,
+        )
+        .await?;
+        ids.extend(response.items.iter().map(|item| item.id));
+        if ids.len() > max {
+            return Ok(None);
+        }
+        match response.next_cursor {
+            Some(next) => cursor = Some(next),
+            None => return Ok(Some(ids)),
+        }
+    }
+}
+
 /// One page of a record search, as `POST /records/search` answers it.
 pub(super) async fn search_records(
     state: &AppState,

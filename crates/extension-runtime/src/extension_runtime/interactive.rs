@@ -12,8 +12,9 @@ use attricat_domain::permissions::Permission;
 use super::*;
 use crate::extensions::InteractiveScope;
 use crate::repository::{
-    BlueprintRecordLookup, BlueprintRecordWrite, ExtensionAttricatBatch, ExtensionAttricatIntent,
-    InteractiveRunScope, MAX_SELECTION_LINK_ANCHORS, SelectionLink,
+    BlueprintRecordLookup, BlueprintRecordPageRequest, BlueprintRecordWrite,
+    ExtensionAttricatBatch, ExtensionAttricatIntent, InteractiveRunScope,
+    MAX_SELECTION_LINK_ANCHORS, SelectionLink,
 };
 
 const SELECTION_SCOPE_ERROR: &str =
@@ -45,6 +46,7 @@ fn check_batch_scope(
                 Some(_) => return Err("intent targets a record outside the run selection".into()),
                 None => return Err("interactive runs cannot create or upsert records".into()),
             },
+            InteractiveScope::Search => return Err("search runs only read records".into()),
             InteractiveScope::Blueprint => match intent {
                 ExtensionAttricatIntent::Create {
                     blueprint_id,
@@ -258,6 +260,7 @@ impl wit::selection::Host for OperationState {
         }
         let scope = load_scope(&self.repository, self.run_id)
             .await?
+            .filter(|scope| scope.scope != InteractiveScope::Search)
             .ok_or_else(|| "this run has no interactive selection".to_owned())?;
         let mut host = self.host();
         host.require_active(ATTRICAT_READ_CAPABILITY).await?;
@@ -270,7 +273,18 @@ impl wit::selection::Host for OperationState {
     }
 }
 
-const BLUEPRINT_RUN_ERROR: &str = "this interface is available only during a blueprint run";
+const BLUEPRINT_RUN_ERROR: &str = "this call is not available in this kind of run";
+
+/// The scope of a run that may read its blueprint's shape and records.
+async fn load_records_scope(
+    repository: &AttricatRepository,
+    run_id: Uuid,
+) -> Result<InteractiveRunScope, String> {
+    load_scope(repository, run_id)
+        .await?
+        .filter(|scope| scope.scope != InteractiveScope::Selection)
+        .ok_or_else(|| BLUEPRINT_RUN_ERROR.to_owned())
+}
 
 async fn load_blueprint_scope(
     repository: &AttricatRepository,
@@ -284,12 +298,12 @@ async fn load_blueprint_scope(
 
 impl wit::blueprint_records::Host for OperationState {
     async fn describe(&mut self) -> Result<String, String> {
-        let scope = load_blueprint_scope(&self.repository, self.run_id).await?;
+        let scope = load_records_scope(&self.repository, self.run_id).await?;
         let mut host = self.host();
         host.require_active(ATTRICAT_READ_CAPABILITY).await?;
         let shape = self
             .repository
-            .blueprint_record_shape(&scope)
+            .blueprint_record_shape(&scope, self.run_id)
             .await
             .map_err(|error| error.to_string())?;
         bounded_serialize(&shape)
@@ -306,6 +320,22 @@ impl wit::blueprint_records::Host for OperationState {
             .await
             .map_err(|error| error.to_string())?;
         bounded_serialize(&matches)
+    }
+
+    async fn page(&mut self, request: String) -> Result<String, String> {
+        let page: BlueprintRecordPageRequest = parse_host_request(&request, "record page")?;
+        let scope = load_records_scope(&self.repository, self.run_id).await?;
+        if scope.scope != InteractiveScope::Search {
+            return Err(BLUEPRINT_RUN_ERROR.into());
+        }
+        let mut host = self.host();
+        host.require_active(ATTRICAT_READ_CAPABILITY).await?;
+        let page = self
+            .repository
+            .blueprint_record_page(&scope, self.run_id, &page)
+            .await
+            .map_err(|error| error.to_string())?;
+        bounded_serialize(&page)
     }
 
     async fn write(&mut self, request: String) -> Result<String, String> {

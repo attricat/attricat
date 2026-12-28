@@ -360,11 +360,13 @@ impl ServerOperation {
                         interactive.max_selection == 0
                             || interactive.max_selection > MAX_INTERACTIVE_SELECTION
                     }
-                    InteractiveScope::Blueprint => interactive.max_selection != 0,
+                    InteractiveScope::Blueprint | InteractiveScope::Search => {
+                        interactive.max_selection != 0
+                    }
                 })
         {
             return Err(ManifestError::Invalid(format!(
-                "interactive operation '{}' requires version 1 and max_selection 1-{MAX_INTERACTIVE_SELECTION}, or scope 'blueprint' without max_selection",
+                "interactive operation '{}' requires version 1 and max_selection 1-{MAX_INTERACTIVE_SELECTION}, or scope 'blueprint' or 'search' without max_selection",
                 self.id
             )));
         }

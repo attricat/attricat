@@ -21,8 +21,7 @@ use super::{
 };
 use crate::model::{
     CsvSeparator, MAX_CSV_EXPORT_ROWS, MAX_RECORD_IMPORT_FILE_NAME_CHARS,
-    PreviewRecordImportRequest, RecordImport, RecordImportOptions, SearchPage,
-    SearchRecordsRequest,
+    PreviewRecordImportRequest, RecordImport, RecordImportOptions, SearchRecordsRequest,
 };
 use crate::repository::RepositoryError;
 
@@ -157,40 +156,19 @@ pub(super) async fn export(
     ApiJson(input): ApiJson<SearchRecordsRequest>,
 ) -> Result<FileResponse, ApiError> {
     let blueprint = input.blueprint.code.clone();
-    let mut ids = Vec::new();
-    let mut cursor = None;
-    loop {
-        let page = SearchRecordsRequest {
-            include_total: false,
-            include_blueprint: false,
-            include_previews: false,
-            page: SearchPage {
-                size: Some(state.max_record_page_size),
-                cursor: cursor.take(),
-            },
-            ..input.clone()
-        };
-        let response = super::record_reads::search_records(
-            &state,
-            repository.clone(),
-            principal,
-            workspace,
-            &timing,
-            page,
-        )
-        .await?;
-        ids.extend(response.items.iter().map(|item| item.id));
-        if ids.len() > MAX_CSV_EXPORT_ROWS {
-            return Err(RepositoryError::CsvExportTooLarge {
-                max: MAX_CSV_EXPORT_ROWS,
-            }
-            .into());
-        }
-        match response.next_cursor {
-            Some(next) => cursor = Some(next),
-            None => break,
-        }
-    }
+    let ids = super::record_reads::searched_record_ids(
+        &state,
+        repository.clone(),
+        principal,
+        workspace,
+        &timing,
+        input,
+        MAX_CSV_EXPORT_ROWS,
+    )
+    .await?
+    .ok_or(RepositoryError::CsvExportTooLarge {
+        max: MAX_CSV_EXPORT_ROWS,
+    })?;
     let csv = repository
         .export_records_csv(
             principal.actor(),

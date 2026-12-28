@@ -98,7 +98,8 @@ mod avatars;
 mod blueprint_connector_jobs;
 mod blueprint_records;
 pub use blueprint_records::{
-    BlueprintRecordEffect, BlueprintRecordLookup, BlueprintRecordOutcome, BlueprintRecordWrite,
+    BlueprintRecordEffect, BlueprintRecordLookup, BlueprintRecordOutcome,
+    BlueprintRecordPageRequest, BlueprintRecordWrite,
 };
 mod blueprint_migration_batches;
 pub use blueprint_migration_batches::blueprint_migration_task_id;
@@ -341,7 +342,7 @@ pub use extension_export_state::{
 };
 pub use extension_interactive_operations::{
     INITIATOR_ACCESS_REVOKED, InteractiveRun, InteractiveRunArtifact, InteractiveRunFailure,
-    InteractiveRunScope, InteractiveRunStatus, MAX_SELECTION_LINK_ANCHORS,
+    InteractiveRunScope, InteractiveRunStatus, MAX_SEARCH_RUN_RECORDS, MAX_SELECTION_LINK_ANCHORS,
     OPERATION_OUTPUT_RETENTION_DAYS, SelectionLink, StartInteractiveOperation,
 };
 pub use extension_operation_artifacts::{ExtensionOperationArtifact, MAX_OPERATION_ARTIFACT_BYTES};

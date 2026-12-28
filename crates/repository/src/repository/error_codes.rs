@@ -104,6 +104,7 @@ error_codes! {
     ExtensionDestinationMismatch = "extension_destination_mismatch",
     ExtensionDestinationUnapproved = "extension_destination_unapproved",
     ExtensionInputFileUnavailable = "extension_input_file_unavailable",
+    ExtensionRunSearchTooLarge = "extension_run_search_too_large",
     FileAttributeReadonly = "file_attribute_readonly",
     FileCardinalityExceeded = "file_cardinality_exceeded",
     FileCountExceeded = "file_count_exceeded",
@@ -908,6 +909,10 @@ impl RepositoryError {
                     Some(details) => described.with_details(details),
                     None => described,
                 }
+            }
+            Self::ExtensionRunSearchTooLarge { max } => {
+                plain(Unprocessable, Code::ExtensionRunSearchTooLarge)
+                    .with_details(json!({ "max": max }))
             }
             Self::CsvExportTooLarge { max } => {
                 plain(Unprocessable, Code::CsvExportTooLarge).with_details(json!({ "max": max }))

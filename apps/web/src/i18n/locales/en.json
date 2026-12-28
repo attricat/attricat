@@ -160,6 +160,7 @@
     "extension_destination_mismatch": "This host permission must be approved for the destination it reaches now. Refresh and approve it again.",
     "extension_destination_unapproved": "This extension cannot be enabled until the destination of host permission {{host_permission_id}} is approved again.",
     "extension_input_file_unavailable": "The file for this action is no longer available. Choose it again.",
+    "extension_run_search_too_large": "The search finds more than {{max}} records. Narrow it down first.",
     "file_attribute_readonly": "This file attribute is read-only.",
     "file_cardinality_exceeded": "The number of files doesn't fit the attribute.",
     "file_count_exceeded": "Too many files in one request.",

@@ -6,7 +6,7 @@
 //! ordinary record batch path, so they get exactly the validation, rules and
 //! limits of any other write.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use attricat_domain::canonical_json::canonical_json_sha256;
 use attricat_domain::constants::DEFAULT_CONTEXT_CODE;
@@ -25,15 +25,22 @@ use uuid::Uuid;
 use super::extension_attricat_data::{
     MAX_EXTENSION_BATCH_KEY_BYTES, MAX_EXTENSION_INTENT_KEY_BYTES,
 };
+use super::record_imports::csv_text::unprotect_text;
 use super::record_imports::targets::{LookupFailure, MAX_LABEL_LOOKUP_RECORDS};
 use super::record_imports::{ImportTarget, context_id};
+use super::record_values::{RecordState, RecordValues, Selection, load_records};
 use super::structural_constraints::{EnforcedUniqueKey, key_hash};
 use super::{
     AttricatRepository, ExtensionAttricatIntentStatus, InteractiveRunScope, RepositoryError,
 };
+use crate::extensions::InteractiveScope;
 
 /// Texts one lookup may resolve.
 pub const MAX_BLUEPRINT_RECORD_LOOKUP_TEXTS: usize = 500;
+/// Records one page of a search run may hold.
+pub const MAX_BLUEPRINT_RECORD_PAGE: u32 = 200;
+/// Leaves headroom below the 1 MiB host answer bound for the page envelope.
+const RECORD_PAGE_BUDGET_BYTES: usize = 960 * 1024;
 /// How many times a write runs again after losing a deadlock.
 const MAX_WRITE_ATTEMPTS: u32 = 3;
 
@@ -47,6 +54,59 @@ pub struct BlueprintRecordShape {
     /// Context codes, the default context first.
     pub contexts: Vec<String>,
     pub unique_keys: Vec<BlueprintRecordKey>,
+    /// How many records a search run holds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub record_count: Option<i64>,
+    /// The contexts other than the default that hold values of a search
+    /// run's records.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub used_contexts: Option<Vec<BlueprintRecordContexts>>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct BlueprintRecordContexts {
+    pub attribute_code: String,
+    pub context_codes: Vec<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BlueprintRecordPageRequest {
+    #[serde(default)]
+    pub cursor: String,
+    pub limit: u32,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct BlueprintRecordPage {
+    pub records: Vec<BlueprintRecordData>,
+    pub skipped: usize,
+    pub next_cursor: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct BlueprintRecordData {
+    pub record_id: Uuid,
+    pub values: Vec<BlueprintRecordDataValue>,
+    pub links: Vec<BlueprintRecordDataLinks>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct BlueprintRecordDataValue {
+    pub attribute_code: String,
+    pub context_code: String,
+    pub value: Value,
+    /// A number's exact decimal text, which JSON readers may round.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exact: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct BlueprintRecordDataLinks {
+    pub attribute_code: String,
+    pub context_code: String,
+    /// The linked records' names, sorted, without those the person cannot read.
+    pub names: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -216,12 +276,21 @@ impl AttricatRepository {
     pub async fn blueprint_record_shape(
         &self,
         scope: &InteractiveRunScope,
+        run_id: Uuid,
     ) -> Result<BlueprintRecordShape, RepositoryError> {
         let target = self.blueprint_run_target(scope).await?;
         let relationships = self.relationship_targets(&target.attributes).await?;
         let mut contexts = target.context_codes();
         contexts.sort_by_key(|code| code.as_str() != DEFAULT_CONTEXT_CODE);
+        let (record_count, used_contexts) = if scope.scope == InteractiveScope::Search {
+            let (count, used) = self.search_run_contents(run_id, &target).await?;
+            (Some(count), Some(used))
+        } else {
+            (None, None)
+        };
         Ok(BlueprintRecordShape {
+            record_count,
+            used_contexts,
             blueprint_id: scope.blueprint_id,
             blueprint_code: target.blueprint.blueprint.code.clone(),
             blueprint_version: scope.blueprint_version,
@@ -269,6 +338,178 @@ impl AttricatRepository {
                 })
                 .collect(),
         })
+    }
+
+    /// How many records a search run holds, and which contexts have values of
+    /// their own among them.
+    async fn search_run_contents(
+        &self,
+        run_id: Uuid,
+        target: &ImportTarget,
+    ) -> Result<(i64, Vec<BlueprintRecordContexts>), RepositoryError> {
+        let count: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM extension_operation_run_records WHERE operation_run_id = $1 AND workspace_id = $2",
+        )
+        .bind(run_id)
+        .bind(self.workspace_id.0)
+        .fetch_one(&self.pool)
+        .await?;
+        let rows: Vec<(String, Uuid)> = sqlx::query_as(
+            r#"SELECT DISTINCT a.code, v.context_id
+               FROM extension_operation_run_records m
+               JOIN attribute_values v ON v.record_id = m.record_id AND v.workspace_id = m.workspace_id AND v.active
+               JOIN attributes a ON a.id = v.attribute_id AND a.workspace_id = v.workspace_id
+               WHERE m.operation_run_id = $1 AND m.workspace_id = $2 AND v.context_id <> $3"#,
+        )
+        .bind(run_id)
+        .bind(self.workspace_id.0)
+        .bind(context_id(&target.contexts, None)?)
+        .fetch_all(&self.pool)
+        .await?;
+        let mut used: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for (attribute, context) in rows {
+            used.entry(attribute)
+                .or_default()
+                .insert(target.contexts.code(context));
+        }
+        Ok((
+            count,
+            target
+                .attributes
+                .iter()
+                .filter(|attribute| attribute.contextual)
+                .filter_map(|attribute| {
+                    used.remove(&attribute.code)
+                        .map(|contexts| BlueprintRecordContexts {
+                            attribute_code: attribute.code.clone(),
+                            context_codes: contexts.into_iter().collect(),
+                        })
+                })
+                .collect(),
+        ))
+    }
+
+    /// One page of a search run's records with each context's own values,
+    /// leaving out those deleted or no longer readable since the run started.
+    pub async fn blueprint_record_page(
+        &self,
+        scope: &InteractiveRunScope,
+        run_id: Uuid,
+        request: &BlueprintRecordPageRequest,
+    ) -> Result<BlueprintRecordPage, RepositoryError> {
+        if request.limit == 0 || request.limit > MAX_BLUEPRINT_RECORD_PAGE {
+            return Err(invalid(format!(
+                "a record page takes 1-{MAX_BLUEPRINT_RECORD_PAGE} records"
+            )));
+        }
+        let start: i32 = if request.cursor.is_empty() {
+            0
+        } else {
+            request
+                .cursor
+                .parse()
+                .ok()
+                .filter(|start| *start >= 0)
+                .ok_or_else(|| invalid("record page cursor is invalid"))?
+        };
+        let members: Vec<(i32, Uuid)> = sqlx::query_as(
+            "SELECT position, record_id FROM extension_operation_run_records WHERE operation_run_id = $1 AND workspace_id = $2 AND position >= $3 ORDER BY position LIMIT $4",
+        )
+        .bind(run_id)
+        .bind(self.workspace_id.0)
+        .bind(start)
+        .bind(i64::from(request.limit) + 1)
+        .fetch_all(&self.pool)
+        .await?;
+        let limit = request.limit as usize;
+        let mut next = members.get(limit).map(|(position, _)| *position);
+        let page = &members[..members.len().min(limit)];
+        let ids: Vec<Uuid> = page.iter().map(|(_, id)| *id).collect();
+        let readable = self.readable_records(scope.actor, &ids).await?;
+        let ids: Vec<Uuid> = ids.into_iter().filter(|id| readable.contains(id)).collect();
+
+        let target = self.blueprint_run_target(scope).await?;
+        let default_context_id = context_id(&target.contexts, None)?;
+        let codes: Vec<String> = target
+            .attributes
+            .iter()
+            .map(|attribute| attribute.code.clone())
+            .collect();
+        let mut connection = self.pool.acquire().await?;
+        let records = load_records(
+            &mut connection,
+            self.workspace_id.0,
+            Selection::Records(&ids),
+            Some(&codes),
+            RecordState::After,
+        )
+        .await?;
+        drop(connection);
+        let names = self
+            .linked_record_names(scope, &target, records.values(), default_context_id)
+            .await?;
+
+        let mut answer = BlueprintRecordPage {
+            records: Vec::new(),
+            skipped: 0,
+            next_cursor: None,
+        };
+        let mut bytes = 0;
+        for (position, record_id) in page {
+            let Some(record) = records
+                .get(record_id)
+                .filter(|record| record.blueprint_id == scope.blueprint_id)
+            else {
+                answer.skipped += 1;
+                continue;
+            };
+            let data = record_data(record, &target, &names);
+            let size = serde_json::to_vec(&data).map_or(usize::MAX, |data| data.len());
+            if size > RECORD_PAGE_BUDGET_BYTES {
+                answer.skipped += 1;
+                continue;
+            }
+            if bytes + size > RECORD_PAGE_BUDGET_BYTES {
+                next = Some(*position);
+                break;
+            }
+            bytes += size;
+            answer.records.push(data);
+        }
+        answer.next_cursor = next.map(|position| position.to_string());
+        Ok(answer)
+    }
+
+    /// The names of the records linked by `records`, by attribute.
+    async fn linked_record_names(
+        &self,
+        scope: &InteractiveRunScope,
+        target: &ImportTarget,
+        records: impl Iterator<Item = &RecordValues> + Clone,
+        default_context_id: Uuid,
+    ) -> Result<HashMap<String, HashMap<Uuid, String>>, RepositoryError> {
+        let relationships = self.relationship_targets(&target.attributes).await?;
+        let mut names = HashMap::new();
+        for (code, set) in &relationships {
+            let mut ids: Vec<Uuid> = records
+                .clone()
+                .filter_map(|record| record.attributes.get(code))
+                .flat_map(|values| values.by_context.values())
+                .flat_map(|direct| linked_ids(&direct.value))
+                .collect();
+            ids.sort_unstable();
+            ids.dedup();
+            let readable = self.readable_records(scope.actor, &ids).await?;
+            ids.retain(|id| readable.contains(id));
+            let named = self
+                .target_names(set, set.default_match(), &ids, default_context_id)
+                .await?
+                .into_iter()
+                .map(|(id, name)| (id, unprotect_text(&name).to_owned()))
+                .collect();
+            names.insert(code.clone(), named);
+        }
+        Ok(names)
     }
 
     /// The records each text names in a relationship attribute, keeping only
@@ -557,6 +798,60 @@ impl AttricatRepository {
             .into_iter()
             .map(|(hash, id, updated_at)| (hash, (id, updated_at)))
             .collect())
+    }
+}
+
+fn linked_ids(value: &Value) -> impl Iterator<Item = Uuid> + '_ {
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|id| id.as_str()?.parse().ok())
+}
+
+fn record_data(
+    record: &RecordValues,
+    target: &ImportTarget,
+    names: &HashMap<String, HashMap<Uuid, String>>,
+) -> BlueprintRecordData {
+    let mut values = Vec::new();
+    let mut links = Vec::new();
+    for attribute in &target.attributes {
+        let Some(held) = record
+            .attributes
+            .get(&attribute.code)
+            .filter(|held| !held.record_scoped)
+        else {
+            continue;
+        };
+        for (context, direct) in &held.by_context {
+            let context_code = target.contexts.code(*context);
+            if attribute.is_relationship() {
+                let named = names.get(&attribute.code);
+                let mut linked: Vec<String> = linked_ids(&direct.value)
+                    .filter_map(|id| named?.get(&id).cloned())
+                    .collect();
+                // Sorted by name, so a file reads the same in any workspace.
+                linked.sort_unstable();
+                links.push(BlueprintRecordDataLinks {
+                    attribute_code: attribute.code.clone(),
+                    context_code,
+                    names: linked,
+                });
+            } else {
+                values.push(BlueprintRecordDataValue {
+                    attribute_code: attribute.code.clone(),
+                    context_code,
+                    value: direct.value.clone(),
+                    exact: direct.exact.clone(),
+                });
+            }
+        }
+    }
+    BlueprintRecordData {
+        record_id: record.id,
+        values,
+        links,
     }
 }
 

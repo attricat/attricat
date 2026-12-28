@@ -198,7 +198,7 @@ async fn links_reach_only_records_the_initiator_can_read(pool: PgPool) {
     assert_eq!(by_label[1], [garden]);
 
     let shape = repository
-        .blueprint_record_shape(&owner_scope)
+        .blueprint_record_shape(&owner_scope, Uuid::new_v4())
         .await
         .unwrap();
     let shape = serde_json::to_value(shape).unwrap();
@@ -274,6 +274,182 @@ fn record_id(record: &Value) -> Uuid {
         .unwrap()
 }
 
+/// An extension whose one toolbar action makes `input`'s calls in a run of
+/// `scope`.
+fn records_archive(scope: &str, input: &Value) -> Vec<u8> {
+    let server_wasm = build_test_component(
+        "attricat-interactive-test-component",
+        "interactive-test.component.wasm",
+    );
+    let manifest = serde_json::to_vec(&json!({
+        "manifest_version": 1, "name": "Records", "version": "1.0.0",
+        "description": "blueprint-records integration test",
+        "icons": {"48": "icon.png"},
+        "attricat": {"id": EXTENSION, "host_api": "^1.9"},
+        "permissions": PERMISSIONS,
+        "configuration": {"version": 1, "schema": {"type": "object", "additionalProperties": false}},
+        "artifacts": [{"id": "server", "kind": "server_wasm", "path": "server.wasm"}],
+        "server": {"operations": [{
+            "id": "records", "handler": "records", "request_schema": {"type": "object"},
+            "interactive": {"version": 1, "scope": scope}
+        }]},
+        "ui": [{"id": "import", "version": 1, "kind": "action", "outlet": "explorer_action",
+                "view": "table", "title": "Import",
+                "invoke": {"operation": {"id": "records", "input": input}}}]
+    }))
+    .unwrap();
+    tar_zst(&[("manifest.json", &manifest), ("server.wasm", &server_wasm)])
+}
+
+#[sqlx::test(migrator = "api::MIGRATOR")]
+async fn a_component_reads_what_a_search_found(pool: PgPool) {
+    let repository = system(&pool);
+    published_blueprint(&repository, CATEGORY).await;
+    let placed = PRODUCT.replacen(
+        "  table:\n    type: table\n",
+        "  table:\n    type: table\n    extensions: [acme.records/import]\n",
+        1,
+    );
+    let product = published_blueprint(&repository, &placed).await;
+    let (base, server) = start_server(pool.clone()).await;
+    let owner = authenticated_client();
+    let tools = record_id(&category(&owner, &base, "tools", "Tools").await);
+    let rows: Vec<Value> = ["C-3", "C-1", "C-2", "X-9"]
+        .iter()
+        .map(|sku| {
+            json!({"key": sku, "values": [value("sku", *sku), value("name", "=Lamp"), value("price", 12.5)],
+                   "links": [{"attribute_code": "category", "record_ids": [tools]}]})
+        })
+        .collect();
+    let written = write(
+        &repository,
+        &scope(product, owner_id()),
+        json!({"batch_key": "seed", "rows": rows}),
+    )
+    .await;
+    assert!(written.iter().all(|row| row.status == Status::Applied));
+
+    let input = json!({"calls": [
+        {"call": "describe"},
+        {"call": "page", "request": {"cursor": "", "limit": 2}},
+        {"call": "page", "request": {"cursor": "2", "limit": 2}},
+        {"call": "write", "request": {"rows": [{"key": "1", "values": []}]}}
+    ]});
+    let store = Arc::new(FakeObjectStore::available());
+    let release = install_extension(
+        &repository,
+        store.clone(),
+        EXTENSION,
+        &records_archive("search", &input),
+        PERMISSIONS,
+    )
+    .await;
+    // Someone who may read two of the three records found, and no category.
+    let (reader, membership) = add_workspace_user(&pool).await;
+    for index in [0, 1] {
+        let record = written[index].record_id.unwrap();
+        grant_role(
+            &pool,
+            membership,
+            VIEWER_ROLE_ID,
+            GrantScope::Record(record),
+        )
+        .await;
+    }
+    let body = |key: &str, search: Value| {
+        json!({
+            "release_id": release, "operation_id": "records", "input": input,
+            "idempotency_key": key,
+            "selection": {"blueprint_id": product.0, "blueprint_version": product.1,
+                          "context_id": null, "record_ids": [], "search": search}
+        })
+    };
+    let search = json!({
+        "blueprint": {"code": "ci_product"}, "query": "C-",
+        "sort": {"field": "sku", "direction": "asc"}
+    });
+    let url = format!("{base}/extensions/{EXTENSION}/import/operations");
+    let run_as = |client: Client, key: &'static str| {
+        let (url, body) = (url.clone(), body(key, search.clone()));
+        let (pool, repository, store) = (pool.clone(), repository.clone(), store.clone());
+        async move {
+            let started = expect_status(
+                client.post(url).json(&body).send().await.unwrap(),
+                StatusCode::ACCEPTED,
+            )
+            .await;
+            let run_id: Uuid = started["run_id"].as_str().unwrap().parse().unwrap();
+            drain_extension_operations(&repository, store).await;
+            let checkpoint: Value =
+                sqlx::query_scalar("SELECT checkpoint FROM extension_operation_runs WHERE id = $1")
+                    .bind(run_id)
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+            (run_id, checkpoint["answers"].clone())
+        }
+    };
+
+    let (_, answers) = run_as(owner.clone(), "all").await;
+    assert_eq!(answers[0]["ok"]["record_count"], 3, "{answers}");
+    let skus = |page: &Value| -> Vec<String> {
+        page["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|record| {
+                record["values"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|value| value["attribute_code"] == "sku")
+                    .unwrap()["value"]
+                    .as_str()
+                    .unwrap()
+                    .to_owned()
+            })
+            .collect()
+    };
+    assert_eq!(skus(&answers[1]["ok"]), ["C-1", "C-2"]);
+    assert_eq!(answers[1]["ok"]["next_cursor"], "2");
+    assert_eq!(skus(&answers[2]["ok"]), ["C-3"]);
+    assert_eq!(answers[2]["ok"]["next_cursor"], Value::Null);
+    let first = &answers[1]["ok"]["records"][0];
+    assert_eq!(first["links"][0]["names"], json!(["tools"]), "{first}");
+    assert!(answers[3]["error"].is_string(), "a search run cannot write");
+
+    // The reader's run holds only what they can read, without hidden names.
+    let (run_id, answers) = run_as(client_for(reader), "readable").await;
+    assert_eq!(answers[0]["ok"]["record_count"], 2, "{answers}");
+    assert_eq!(skus(&answers[1]["ok"]), ["C-1", "C-3"]);
+    assert_eq!(
+        answers[1]["ok"]["records"][0]["links"][0]["names"],
+        json!([])
+    );
+    // Losing one of the records later does not take the finished run away.
+    sqlx::query("UPDATE records SET deleted_at = now() WHERE id = $1")
+        .bind(written[0].record_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let detail = client_for(reader)
+        .get(format!("{base}/extension-runs/{run_id}?scope=own"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(detail.status(), StatusCode::OK);
+
+    // A search operation needs a search.
+    let refused = owner
+        .post(&url)
+        .json(&body("none", Value::Null))
+        .send()
+        .await
+        .unwrap();
+    assert!(refused.status().is_client_error());
+    server.abort();
+}
+
 #[sqlx::test(migrator = "api::MIGRATOR")]
 async fn a_component_writes_through_the_interface_in_a_blueprint_run(pool: PgPool) {
     let repository = system(&pool);
@@ -294,33 +470,12 @@ async fn a_component_writes_through_the_interface_in_a_blueprint_run(pool: PgPoo
             {"key": "2", "values": [value("sku", "W-2")]}
         ]}}
     ]});
-    let server_wasm = build_test_component(
-        "attricat-interactive-test-component",
-        "interactive-test.component.wasm",
-    );
-    let manifest = serde_json::to_vec(&json!({
-        "manifest_version": 1, "name": "Records", "version": "1.0.0",
-        "description": "blueprint-records integration test",
-        "icons": {"48": "icon.png"},
-        "attricat": {"id": EXTENSION, "host_api": "^1.9"},
-        "permissions": PERMISSIONS,
-        "configuration": {"version": 1, "schema": {"type": "object", "additionalProperties": false}},
-        "artifacts": [{"id": "server", "kind": "server_wasm", "path": "server.wasm"}],
-        "server": {"operations": [{
-            "id": "records", "handler": "records", "request_schema": {"type": "object"},
-            "interactive": {"version": 1, "scope": "blueprint"}
-        }]},
-        "ui": [{"id": "import", "version": 1, "kind": "action", "outlet": "explorer_action",
-                "view": "table", "title": "Import",
-                "invoke": {"operation": {"id": "records", "input": input}}}]
-    }))
-    .unwrap();
     let store = Arc::new(FakeObjectStore::available());
     let release = install_extension(
         &repository,
         store.clone(),
         EXTENSION,
-        &tar_zst(&[("manifest.json", &manifest), ("server.wasm", &server_wasm)]),
+        &records_archive("blueprint", &input),
         PERMISSIONS,
     )
     .await;

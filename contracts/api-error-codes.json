@@ -69,6 +69,7 @@
     "extension_destination_unapproved",
     "extension_input_file_unavailable",
     "extension_not_allowed",
+    "extension_run_search_too_large",
     "file_attribute_readonly",
     "file_cardinality_exceeded",
     "file_count_exceeded",

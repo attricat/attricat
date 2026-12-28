@@ -1405,8 +1405,8 @@ revision, without system tags or metadata; `apply_extension_attricat_create` the
 checks the initiator's live grants for the new ID (only a workspace grant covers an
 ID that does not exist) and read access to link targets. Record reads stay refused,
 and `attricat.schema` works only for the run's own revision. A toolbar
-(`explorer_action`) operation action must start a blueprint operation, and every
-other surface must not.
+(`explorer_action`) operation action must start a blueprint or search operation; a
+blueprint operation starts nowhere else.
 
 An operation action's `accepts` lists media types, and needs `client.files.upload`
 and `artifacts.read`. The host picks the file and posts it to
@@ -1421,9 +1421,10 @@ while a pending run's input artifact needs it.
 #### Importing records in bulk (attricat:host 1.9)
 
 `blueprint-records` gives a blueprint run what an import needs beyond `create` and
-`upsert` intents. It is linked everywhere but answers only in a blueprint run, acts
-as the run's initiator with their current access, and needs `attricat.read`
-(`describe`, `resolve`) or `attricat.write` (`write`).
+`upsert` intents. It is linked everywhere but answers only in a blueprint run (and,
+for `describe` and `page`, a [search run](#exporting-a-whole-search-attricathost-19)),
+acts as the run's initiator with their current access, and needs `attricat.read`
+(`describe`, `resolve`, `page`) or `attricat.write` (`write`).
 
 - `describe()` returns the run's revision as an import sees it: the attributes a
   client may write (no files, owned records, generated values or balances) with
@@ -1451,6 +1452,28 @@ reports it as `already_applied`, and the same key with other input fails the cal
 A dry run rolls back, so it cannot see rows of other calls: an extension checks for
 values repeated within its input itself.
 
+#### Exporting a whole search (attricat:host 1.9)
+
+An operation declared with `interactive: {"version": 1, "scope": "search"}` runs on
+everything a record search finds, up to 50,000 records. Only `explorer_action` and
+`explorer_bulk_action` actions may start one, and it declares no `max_selection`.
+The start request sends `selection.search`, a `POST /records/search` body, with no
+`record_ids`. The server runs that search as the caller and freezes the record IDs
+in the search's order; more than the limit is refused with
+`422 extension_run_search_too_large`. The records' values are not frozen.
+
+A search run only reads: every write is refused, and `selection.page` does not
+answer. `blueprint-records.describe()` adds `record_count` and `used_contexts`, the
+contexts that hold their own values, by attribute. `page({cursor, limit})` returns
+up to 200 records with each context's own values and links by name; it may return
+fewer to stay within 1 MiB, so follow `next_cursor` until it is null.
+
+Records the initiator cannot read are left out when the run starts and again as each
+page is read; `skipped` counts those a page lost, and linked records they cannot
+read are not named. Unlike a selection run, a finished search run stays readable
+and downloadable by its initiator until its outputs expire, even if they lose
+access to some of its records.
+
 ### Runs, results, and retention
 
 Users follow their runs under **Profile → Extension runs**
@@ -1475,7 +1498,7 @@ Operators can read, cancel, or download any run, except with `?scope=own` on
 which limits every caller to runs they started. Run responses include
 `initiated_by_me`. The initiator can always
 cancel their own run (cancelling reveals nothing about the selection), but can
-read or download it only while they can still read every selected record:
+read or download a selection run only while they can still read every selected record:
 because a combined artifact may contain any member, losing access to one
 member denies every download of that run. Outputs are downloadable only after the run
 completes and for 30 days; history keeps the run but marks outputs expired.

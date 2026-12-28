@@ -20198,6 +20198,7 @@
           "extension_destination_mismatch",
           "extension_destination_unapproved",
           "extension_input_file_unavailable",
+          "extension_run_search_too_large",
           "file_attribute_readonly",
           "file_cardinality_exceeded",
           "file_count_exceeded",
@@ -22996,11 +22997,23 @@
             "format": "uuid"
           },
           "record_ids": {
+            "description": "The selected records; empty for an operation that takes none.",
             "type": "array",
             "items": {
               "type": "string",
               "format": "uuid"
             }
+          },
+          "search": {
+            "description": "The search whose results an operation of scope `search` runs on. The\nserver runs it as the caller; it must name the selection's blueprint.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchRecordsRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -23009,6 +23022,293 @@
           "blueprint_version",
           "record_ids"
         ]
+      },
+      "SearchRecordsRequest": {
+        "type": "object",
+        "properties": {
+          "blueprint": {
+            "$ref": "#/components/schemas/SearchBlueprint"
+          },
+          "query": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchFilter"
+            }
+          },
+          "relationship_filters": {
+            "description": "Filters source records by targets reached through one to three relationship hops.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelationshipFilter"
+            }
+          },
+          "system_tags": {
+            "description": "All requested tags must be present. System tags are outside blueprint data.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "export_status": {
+            "description": "Restrict results to records with this export status at one export\nextension's destination.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExportStatusFilter"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data_quality": {
+            "description": "Restrict results by their unresolved rule findings. Requires\n`rules.read`.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DataQualityFilter"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "outdated": {
+            "description": "Restrict results to records pinned to an older published blueprint revision.",
+            "type": "boolean",
+            "default": false
+          },
+          "relationship_tree_facets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelationshipTreeFacetRequest"
+            }
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchSort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "context_code": {
+            "description": "Context whose values filters, sorting and table values resolve, with each\nattribute's context fallback. Defaults to `default`.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "include_total": {
+            "description": "Include a bounded result count. Clients should request this only for the first page.",
+            "type": "boolean",
+            "default": false
+          },
+          "include_blueprint": {
+            "description": "`false` omits `blueprint` from the response, for later pages of a\nclient that kept the first page's.",
+            "type": "boolean",
+            "default": true
+          },
+          "include_previews": {
+            "description": "`false` omits each item's `preview` and `related` records unless a\ntable column uses an extension renderer, whose cell context carries\nthem. Table values and display labels are always returned.",
+            "type": "boolean",
+            "default": true
+          },
+          "page": {
+            "$ref": "#/components/schemas/SearchPage"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "blueprint"
+        ]
+      },
+      "SearchBlueprint": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "code"
+        ]
+      },
+      "SearchFilter": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "operator": {
+            "type": "string"
+          },
+          "value": {}
+        },
+        "additionalProperties": false,
+        "required": [
+          "field",
+          "operator",
+          "value"
+        ]
+      },
+      "RelationshipFilter": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "selected_target_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "default": []
+          },
+          "match": {
+            "description": "A [`crate::states::RelationshipMatch`] code; `any` when omitted. Kept\nas text so an unknown mode is reported with its own error code.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "field"
+        ]
+      },
+      "ExportStatusFilter": {
+        "description": "Records whose export to `extension_id` (and `connection`, or its default\ndestination) has `status`.",
+        "type": "object",
+        "properties": {
+          "extension_id": {
+            "type": "string"
+          },
+          "connection": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "extension_id",
+          "status"
+        ]
+      },
+      "DataQualityFilter": {
+        "type": "string",
+        "enum": [
+          "open",
+          "acknowledged",
+          "clean"
+        ]
+      },
+      "RelationshipTreeFacetRequest": {
+        "type": "object",
+        "properties": {
+          "source_relationship_field": {
+            "description": "Relationship whose targets form the tree, or a dotted path of up to\nthree relationships, such as `model.brand`, whose last targets do;\neach hop of a path needs a single target blueprint and\n`cardinality: one`. Omit it to facet the searched blueprint by its\nown `hierarchy_field`: a record then matches when it is a selected\nnode or one of its descendants.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "hierarchy_field": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "context_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "selected_target_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "context_id"
+        ]
+      },
+      "SearchSort": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string"
+          },
+          "context_code": {
+            "description": "Required when sorting publication status; identifies the selected channel.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "field",
+          "direction"
+        ]
+      },
+      "SearchPage": {
+        "type": "object",
+        "properties": {
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0
+          },
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
       },
       "StartRunResponse": {
         "type": "object",
@@ -24710,6 +25010,11 @@
             "description": "One blueprint revision: the run selects nothing, cannot read records,\nand may only create or upsert records of that revision.",
             "type": "string",
             "const": "blueprint"
+          },
+          {
+            "description": "Every record a search found when the run started, of one blueprint.\nThe run only reads them, through `blueprint-records`.",
+            "type": "string",
+            "const": "search"
           }
         ]
       },
@@ -35503,293 +35808,6 @@
         "required": [
           "items"
         ]
-      },
-      "SearchRecordsRequest": {
-        "type": "object",
-        "properties": {
-          "blueprint": {
-            "$ref": "#/components/schemas/SearchBlueprint"
-          },
-          "query": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          },
-          "filters": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SearchFilter"
-            }
-          },
-          "relationship_filters": {
-            "description": "Filters source records by targets reached through one to three relationship hops.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RelationshipFilter"
-            }
-          },
-          "system_tags": {
-            "description": "All requested tags must be present. System tags are outside blueprint data.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "default": []
-          },
-          "export_status": {
-            "description": "Restrict results to records with this export status at one export\nextension's destination.",
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ExportStatusFilter"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "data_quality": {
-            "description": "Restrict results by their unresolved rule findings. Requires\n`rules.read`.",
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/DataQualityFilter"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "outdated": {
-            "description": "Restrict results to records pinned to an older published blueprint revision.",
-            "type": "boolean",
-            "default": false
-          },
-          "relationship_tree_facets": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RelationshipTreeFacetRequest"
-            }
-          },
-          "sort": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SearchSort"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "context_code": {
-            "description": "Context whose values filters, sorting and table values resolve, with each\nattribute's context fallback. Defaults to `default`.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          },
-          "include_total": {
-            "description": "Include a bounded result count. Clients should request this only for the first page.",
-            "type": "boolean",
-            "default": false
-          },
-          "include_blueprint": {
-            "description": "`false` omits `blueprint` from the response, for later pages of a\nclient that kept the first page's.",
-            "type": "boolean",
-            "default": true
-          },
-          "include_previews": {
-            "description": "`false` omits each item's `preview` and `related` records unless a\ntable column uses an extension renderer, whose cell context carries\nthem. Table values and display labels are always returned.",
-            "type": "boolean",
-            "default": true
-          },
-          "page": {
-            "$ref": "#/components/schemas/SearchPage"
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "blueprint"
-        ]
-      },
-      "SearchBlueprint": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "version": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int64"
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "code"
-        ]
-      },
-      "SearchFilter": {
-        "type": "object",
-        "properties": {
-          "field": {
-            "type": "string"
-          },
-          "operator": {
-            "type": "string"
-          },
-          "value": {}
-        },
-        "additionalProperties": false,
-        "required": [
-          "field",
-          "operator",
-          "value"
-        ]
-      },
-      "RelationshipFilter": {
-        "type": "object",
-        "properties": {
-          "field": {
-            "type": "string"
-          },
-          "selected_target_ids": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "default": []
-          },
-          "match": {
-            "description": "A [`crate::states::RelationshipMatch`] code; `any` when omitted. Kept\nas text so an unknown mode is reported with its own error code.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "field"
-        ]
-      },
-      "ExportStatusFilter": {
-        "description": "Records whose export to `extension_id` (and `connection`, or its default\ndestination) has `status`.",
-        "type": "object",
-        "properties": {
-          "extension_id": {
-            "type": "string"
-          },
-          "connection": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          },
-          "status": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "extension_id",
-          "status"
-        ]
-      },
-      "DataQualityFilter": {
-        "type": "string",
-        "enum": [
-          "open",
-          "acknowledged",
-          "clean"
-        ]
-      },
-      "RelationshipTreeFacetRequest": {
-        "type": "object",
-        "properties": {
-          "source_relationship_field": {
-            "description": "Relationship whose targets form the tree, or a dotted path of up to\nthree relationships, such as `model.brand`, whose last targets do;\neach hop of a path needs a single target blueprint and\n`cardinality: one`. Omit it to facet the searched blueprint by its\nown `hierarchy_field`: a record then matches when it is a selected\nnode or one of its descendants.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          },
-          "hierarchy_field": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          },
-          "context_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "selected_target_ids": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "default": []
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "context_id"
-        ]
-      },
-      "SearchSort": {
-        "type": "object",
-        "properties": {
-          "field": {
-            "type": "string"
-          },
-          "direction": {
-            "type": "string"
-          },
-          "context_code": {
-            "description": "Required when sorting publication status; identifies the selected channel.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "field",
-          "direction"
-        ]
-      },
-      "SearchPage": {
-        "type": "object",
-        "properties": {
-          "size": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "uint32",
-            "minimum": 0
-          },
-          "cursor": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "additionalProperties": false
       },
       "RecordSearchResponse": {
         "type": "object",

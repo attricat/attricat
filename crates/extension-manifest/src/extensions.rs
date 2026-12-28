@@ -800,6 +800,9 @@ pub enum InteractiveScope {
     /// One blueprint revision: the run selects nothing, cannot read records,
     /// and may only create or upsert records of that revision.
     Blueprint,
+    /// Every record a search found when the run started, of one blueprint.
+    /// The run only reads them, through `blueprint-records`.
+    Search,
 }
 
 impl InteractiveScope {
@@ -807,7 +810,15 @@ impl InteractiveScope {
         match self {
             Self::Selection => "selection",
             Self::Blueprint => "blueprint",
+            Self::Search => "search",
         }
+    }
+
+    /// The scope a stored code names.
+    pub fn parse(code: &str) -> Option<Self> {
+        [Self::Selection, Self::Blueprint, Self::Search]
+            .into_iter()
+            .find(|scope| scope.as_str() == code)
     }
 
     fn is_selection(&self) -> bool {

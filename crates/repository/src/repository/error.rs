@@ -445,6 +445,8 @@ pub enum RepositoryError {
     CsvUnreadable(super::record_imports::CsvProblem),
     #[error("the search finds more than {max} records; narrow it to export them")]
     CsvExportTooLarge { max: usize },
+    #[error("the search finds more than {max} records; narrow it first")]
+    ExtensionRunSearchTooLarge { max: usize },
     #[error("invalid record import: {0}")]
     InvalidRecordImport(String),
     #[error("the import is {0}, so it cannot do that now")]
